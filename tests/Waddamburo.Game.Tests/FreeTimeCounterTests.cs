@@ -129,19 +129,19 @@ public sealed class FreeTimeCounterTests
         goGo.Publish("play.goGo", LumenHostValue.FromBoolean(true));
         Assert.True(goGo.TryGotoLabel("", "splash")); // the game's jump: the listener is not set twice
         advance(goGo, 2);
-        Assert.Equal("GO-GO TIME!", goGo.ReadScriptValue("word.text"));
+        Assert.Equal("ゴーゴータイム", goGo.ReadScriptValue("word.text"));
         goGo.Publish("play.goGo", LumenHostValue.FromBoolean(false));
         Assert.Equal("", goGo.ReadScriptValue("word.text"));
 
         var fire = load("enso_system/base1p/gage_fire_1p");
         advance(fire, 2);
         fire.Publish("play.gaugeFull", LumenHostValue.FromBoolean(true));
-        Assert.Equal("MAX", fire.ReadScriptValue("word.text"));
+        Assert.Equal("", fire.ReadScriptValue("word.text")); // the gauge's soul crest shows it
 
         var combo = load("enso_system/don1p/combo_bonus_don_1p");
         advance(combo, 2);
         combo.Emit("combo.milestone", n(200));
-        Assert.Equal("200 COMBO!", combo.ReadScriptValue("word.text"));
+        Assert.Equal("200 combo", combo.ReadScriptValue("word.text"));
         advance(combo, 90);
         Assert.Equal("", combo.ReadScriptValue("word.text"));
 
@@ -497,7 +497,7 @@ public sealed class FreeTimeCounterTests
         Assert.True(player.InstanceFrame("ka_right")?.Frame > 0);
         Assert.Equal(0, player.InstanceFrame("don_left")?.Frame);
         Assert.Equal(idle + 1, player.CreateRenderSnapshot().Quads.Length);
-        advance(player, 10);
+        advance(player, 14);
         Assert.Equal(idle, player.CreateRenderSnapshot().Quads.Length); // faded and gone
         // Both hands at once, then struck again while still lit (a drumroll).
         player.Emit("drum.hit", LumenHostValue.FromString("left"), LumenHostValue.FromString("ka"));

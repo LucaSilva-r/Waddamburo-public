@@ -228,9 +228,12 @@ public sealed class TaikoLongNotePresentation
     private bool onRoute(int index) =>
         PlayableChart.IsOn(_chart.LongNotes[index].Branch, _session.BranchAt(_chart.LongNotes[index].StartTime));
 
-    /// <summary>Visible long notes with their start times (for chart-order drawing); <paramref name="bodies"/> false: their text only (ドロン).</summary>
+    /// <summary>
+    /// Visible long notes with their start times (for chart-order drawing); <paramref name="bodies"/> false: their text only
+    /// (ドロン). <paramref name="right"/>: how far right on the level lane one is still kept (<see cref="NoteGeometry.DrawnRight"/>).
+    /// </summary>
     public IEnumerable<(TimeSpan Start, LumenSceneLayer Layer)> NoteLayers(TimeSpan time,
-        Func<TimeSpan, TimeSpan, ChartBranch?, (float X, float Y)> position, (float X, float Y) target, bool bodies = true)
+        Func<TimeSpan, TimeSpan, ChartBranch?, (float X, float Y)> position, (float X, float Y) target, bool bodies = true, float right = 1380)
     {
         var retained = new HashSet<int>();
         for (var index = _chart.LongNotes.Length - 1; index >= 0; index--)
@@ -246,7 +249,7 @@ public sealed class TaikoLongNotePresentation
             if (note.IsBalloon && time >= note.StartTime && !held && !unplayed) continue;
             var head = held ? target : position(unplayed ? note.EndTime : note.StartTime, note.StartTime, note.Branch);
             var tail = note.IsBalloon ? head : position(note.EndTime, note.StartTime, note.Branch);
-            if (Math.Max(head.X, tail.X) < -100 || Math.Min(head.X, tail.X) > 1380
+            if (Math.Max(head.X, tail.X) < -100 || Math.Min(head.X, tail.X) > right
                 || Math.Max(head.Y, tail.Y) < -100 || Math.Min(head.Y, tail.Y) > 820) continue;
             var (dx, dy) = (tail.X - head.X, tail.Y - head.Y);
             var length = MathF.Sqrt(dx * dx + dy * dy);

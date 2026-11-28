@@ -102,7 +102,7 @@ public sealed class TaikoLumenPresentation
             : new LumenMatrix(lane.M11, lane.M12, lane.M21, lane.M22,
                 _hitX - (lane.M11 * _hitX + lane.M21 * _hitY), _hitY - (lane.M12 * _hitX + lane.M22 * _hitY));
         _mods = new ChartModValues(chart.Effects.Mods);
-        _geometry = new NoteGeometry(chart, _hitX, _hitY, _mods);
+        _geometry = new NoteGeometry(chart, _hitX, _hitY, _mods, MathF.Sqrt(lane.M11 * lane.M11 + lane.M12 * lane.M12));
         _layout = new ChartModValues(chart.Effects.Layout);
         _stage = new StageEffects(_mods, _geometry, targetMoves: !chart.Effects.JudgeMoves.IsEmpty, _layout);
         StageEffects.Prime(_background.Concat(_foreground));
@@ -122,7 +122,7 @@ public sealed class TaikoLumenPresentation
         ArgumentNullException.ThrowIfNull(effects);
         var chart = _chart with { Effects = effects };
         var mods = new ChartModValues(effects.Mods);
-        var geometry = new NoteGeometry(chart, _hitX, _hitY, mods);
+        var geometry = new NoteGeometry(chart, _hitX, _hitY, mods, _geometry.LaneScale);
         _layout = new ChartModValues(effects.Layout);
         var stage = new StageEffects(mods, geometry, targetMoves: !effects.JudgeMoves.IsEmpty, _layout);
         _chart = chart;
@@ -285,7 +285,7 @@ public sealed class TaikoLumenPresentation
         var notes = new List<(TimeSpan Start, LumenSceneLayer Layer)>();
         if (_longNotes is not null)
             notes.AddRange(_longNotes.NoteLayers(time,
-                (noteTime, controlTime, route) => _geometry.Point(noteTime, time, controlTime, route), _geometry.Origin(time), bodies: !Doron)
+                (noteTime, controlTime, route) => _geometry.Point(noteTime, time, controlTime, route), _geometry.Origin(time), bodies: !Doron, right: _geometry.DrawnRight)
                 .Select(note => (note.Start, inLane(note.Layer))));
         var hitNotes = new List<LumenSceneLayer>(1);
         var texts = new List<LumenSceneLayer>();

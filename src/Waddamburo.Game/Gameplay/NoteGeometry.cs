@@ -19,7 +19,9 @@ public sealed class NoteGeometry
     private readonly bool _noteMods;
     private readonly bool _beatsRunBack; // a negative tempo counts the beats down (TJA #BPMCHANGE -x)
 
-    public NoteGeometry(PlayableChart chart, float hitX, float hitY, ChartModValues mods)
+    /// <param name="laneScale">How much a skin's place scales the lane about the target: notes are worked out on a level
+    /// lane of scale 1, so the stage's right edge on it is further out by 1 / scale.</param>
+    public NoteGeometry(PlayableChart chart, float hitX, float hitY, ChartModValues mods, float laneScale = 1)
     {
         _chart = chart;
         _effects = chart.Effects;
@@ -29,7 +31,16 @@ public sealed class NoteGeometry
         _noteMods = mods.Touches("notes");
         _beatsRunBack = _effects.Beats.Any(static point => point.BeatsPerSecond < 0);
         WideView = mods.Touches("playfield") || mods.Touches("camera");
+        _laneScale = laneScale > 0.01f ? laneScale : 1;
     }
+
+    private readonly float _laneScale;
+
+    /// <summary>The lane's scale about the target (1: as authored).</summary>
+    public float LaneScale => _laneScale;
+
+    // Where a stage x lies on the level lane (the lane's scale undone about the target).
+    private float laneX(float stageX) => HitX + (stageX - HitX) / _laneScale;
 
     /// <summary>The hit target's centre before any #JPOSSCROLL move.</summary>
     public float HitX { get; }
@@ -85,17 +96,19 @@ public sealed class NoteGeometry
             return null;
         var (x, y) = Point(noteTime, time, controlTime ?? noteTime, route, hitNote);
         y += yOffset;
-        var margin = WideView ? 1500 : 100;
+        // Kept past the edge by more than the biggest note's half width, so a note is whole from its first pixel in.
+        var margin = WideView ? 1500 : 150;
         // A left-anchored lane on a stage of another width: its right edge is the stage's width (fewer notes at 4:3);
-        // past 16:9 no more notes than at 16:9 (as osu!taiko): they fade in at the 16:9 distance.
+        // past 16:9 no more notes than at 16:9 (as osu!taiko): they fade in beyond the 16:9 screen's edge, where a 16:9
+        // screen never shows them. Edges are on the level lane (a scaled lane reaches further).
         var stage = Waddamburo.Lumen.Rendering.LumenStage.Width;
-        var right = WideView ? 1280 : Math.Min(stage, 1280);
-        if (x < -margin || x > right + margin || y < -margin || y > 720 + margin)
+        var right = WideView ? 1280 : laneX(Math.Min(stage, 1280));
+        var capped = !WideView && stage > 1280;
+        if (x < -margin || x > right + (capped ? 100 : margin) || y < -margin || y > 720 + margin)
             return null;
         var (turn, size, alpha) = (0d, 1f, 1f);
-        var capped = !WideView && stage > 1280;
-        if (capped && x > 1240)
-            alpha = Math.Clamp((1340 - (float)x) / 100, 0, 1);
+        if (capped && x > right)
+            alpha = Math.Clamp((right + 100 - (float)x) / 100, 0, 1);
         if (barLine && scroll.Imaginary != 0)
             turn = Math.Atan2(scroll.Imaginary, scroll.Multiplier);
         // Note mods on the note itself: dizzy turns it by how far it is, zoom sizes it, alpha fades it.
@@ -103,7 +116,7 @@ public sealed class NoteGeometry
             (turn, size, alpha) = (_mods.Value("notes", "dizzy", time) * (x - HitX) / 100,
                 (float)_mods.Value("notes", "zoom", time), Math.Clamp((float)_mods.Value("notes", "alpha", time), 0, 1));
         var (cos, sin) = ((float)Math.Cos(turn), (float)Math.Sin(turn));
-        return new NotePlacement(new LumenMatrix(size * cos, size * sin, -size * sin, size * cos, x, y), capped && x > 1240 ? Math.Min(alpha, Math.Clamp((1340 - (float)x) / 100, 0, 1)) : alpha);
+        return new NotePlacement(new LumenMatrix(size * cos, size * sin, -size * sin, size * cos, x, y), capped && x > right ? Math.Min(alpha, Math.Clamp((right + 100 - (float)x) / 100, 0, 1)) : alpha);
     }
 
     /// <summary>
@@ -136,7 +149,7 @@ public sealed class NoteGeometry
         if (scroll.Show is not null || scroll.Wait is not null)
             return (scroll.Show is { } show ? noteTime - show : TimeSpan.MinValue, noteTime + TimeSpan.FromSeconds(1500 / Math.Max(1, speed)));
         if (scroll.Multiplier > 0 && scroll.Imaginary == 0 && _effects.JudgeMoves.IsEmpty)
-            return VisibleWindow(noteTime, pixelsPerSecond(at, route), HitX);
+            return VisibleWindow(noteTime, pixelsPerSecond(at, route), HitX, DrawnRight);
         // Backwards or slanted scroll, a moving target: from any side, within a screen's diagonal of the target.
         var reach = TimeSpan.FromSeconds(1500 / speed);
         return speed < 1 ? (TimeSpan.MinValue, TimeSpan.MaxValue) : (noteTime - reach, noteTime + reach);
@@ -151,7 +164,7 @@ public sealed class NoteGeometry
     /// <summary>A bar line follows whichever route is playing, so it stays listed for as long as the slowest would show it.</summary>
     public (TimeSpan From, TimeSpan Until) BarWindow(TimeSpan time) => _chart.ScrollPointAt(time).ByBeat || WideView
         ? Window(time, null)
-        : VisibleWindow(time, Enum.GetValues<ChartBranch>().Min(route => pixelsPerSecond(time, route)), HitX);
+        : VisibleWindow(time, Enum.GetValues<ChartBranch>().Min(route => pixelsPerSecond(time, route)), HitX, DrawnRight);
 
     private double pixelsPerSecond(TimeSpan controlTime, ChartBranch? route) =>
         ScrollPixelsPerSecond(_chart.BeatsPerMinuteAt(controlTime, route), _chart.ScrollAt(controlTime, route));
@@ -164,11 +177,17 @@ public sealed class NoteGeometry
     public static double ScrollPixelsPerSecond(double beatsPerMinute, double scrollMultiplier) =>
         beatsPerMinute / 240 * 948 * scrollMultiplier;
 
-    /// <summary>When something moving at this speed is between x -100 and 1380, the lane's drawn range; always, if it barely moves.</summary>
-    public static (TimeSpan From, TimeSpan Until) VisibleWindow(TimeSpan noteTime, double pixelsPerSecond, float hitX) =>
+    /// <summary>
+    /// When something moving at this speed is between x -100 and <paramref name="right"/> (1380 for a lane as authored),
+    /// the lane's drawn range; always, if it barely moves.
+    /// </summary>
+    public static (TimeSpan From, TimeSpan Until) VisibleWindow(TimeSpan noteTime, double pixelsPerSecond, float hitX, float right = 1380) =>
         pixelsPerSecond < 1
             ? (TimeSpan.MinValue, TimeSpan.MaxValue)
-            : (noteTime - TimeSpan.FromSeconds((1380 - hitX) / pixelsPerSecond), noteTime + TimeSpan.FromSeconds((hitX + 100) / pixelsPerSecond));
+            : (noteTime - TimeSpan.FromSeconds((right - hitX) / pixelsPerSecond), noteTime + TimeSpan.FromSeconds((hitX + 100) / pixelsPerSecond));
+
+    /// <summary>How far right on the level lane things stay listed: the 16:9 edge on it and the margin Place keeps.</summary>
+    public float DrawnRight => _laneScale == 1 ? 1380 : laneX(1280) + 150;
 
     // NotITG-style note mods, by screen axis: drunk and beat across the lane, tipsy and wave along it.
     private (double X, double Y) noteMods(double x, double y, double distance, TimeSpan noteTime, TimeSpan time)
