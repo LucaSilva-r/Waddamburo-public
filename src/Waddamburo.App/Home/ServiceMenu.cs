@@ -20,7 +20,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     private readonly OverlayMenu _menu = new(application, fontPath);
 
     // Section: one of the settings page's sections (its title in the page's section).
-    private enum Page { Main, Coin, Game, Sound, Io, Bookkeeping, Others, Section, Drums, Libraries, Network, Releases, WiiReleases, NijiiroInstalls, Lyrics }
+    private enum Page { Main, Coin, Game, Sound, Io, Bookkeeping, Others, Section, Drums, Pads, Buttons, Controller, Touch, Libraries, Network, Releases, WiiReleases, NijiiroInstalls, Lyrics }
 
     /// <summary>The settings to preview the lyrics with while the LYRICS page is open, else null.</summary>
     public ArcadeSettings? LyricsPreview => _menu.IsOpen && _menu.Page?.Tag is Page.Lyrics ? _settings : null;
@@ -188,7 +188,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     private OverlayPage page(Page page, string section = "") => new(
         () => page == Page.Section ? upper(section) : _home && page == Page.Main ? S("service.settings") : title(page),
         () => rowsFor(page, section),
-        Defaults: page is Page.Coin or Page.Game or Page.Sound or Page.Others or Page.Section,
+        Defaults: page is Page.Controller or Page.Touch or Page.Coin or Page.Game or Page.Sound or Page.Others or Page.Section,
         // I/O TEST tests the drum, so it doesn't move there; SOUND TEST is driven by it (each move a ka, each pick a don).
         DrumTest: page is Page.Io,
         Back: page == Page.Main ? close : null,
@@ -241,7 +241,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         else
         {
             _drum?.Invoke(true);
-            var target = _menu.Selection - 2; // the pad rows follow PLAYER and DEVICE, then the buttons
+            var target = selectedBinding;
             set(s => target < 4
                 ? s with { Controls = ControlBindings.Bind(s.Controls, _player * 4 + target, captured, replace: _guided > 0, _device) }
                 : s with { Buttons = ControlBindings.BindButton(s.Buttons, buttons[target - 4], captured) });
@@ -276,6 +276,21 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
 
     private string[] buttonNames => _home ? [.. HomeMenu.ButtonLabels.Select(static name => upper(Strings.T(name.Label)))] : [S("service.button.coin"), S("service.button.service"), S("service.button.screenshot"), S("service.button.card_1p"), S("service.button.card_2p")];
 
+    private const int FirstPadRow = 3; // Player, Device, Set Up All Pads
+    private int selectedBinding => _menu.Page?.Tag switch
+    {
+        Page.Pads when _menu.Selection - FirstPadRow is >= 0 and < 4 => _menu.Selection - FirstPadRow,
+        Page.Buttons when _menu.Selection >= 1 && _menu.Selection <= buttons.Length => _menu.Selection - 1 + 4,
+        _ => -1,
+    };
+
+    private Row deviceRow() =>
+        new(S("service.device"), 400, () => $"{{{Devices[_device]}}}", 640, step => _device = wrap(_device, step, 0, PlatformInfo.IsMobile ? 1 : 2), () => true);
+
+    private Row bindingRow(string name, int pad) => new(name, 400,
+        () => _listening && selectedBinding == pad ? (_tick / 18 % 2 == 0 ? Prompts[_device] : "") : padValue(pad), 640,
+        Enter: () => listen(0), Hint: S("service.pad.hint"));
+
     // A pad's (0-3) or a button's (4 on, see buttons) inputs on the shown device, by name.
     // line: a drum pad's second line, its inputs after the first four.
     private string padValue(int pad, int line = 0)
@@ -293,8 +308,8 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     // DRUM CONTROLS: Backspace or Delete on a pad or button clears its inputs on the shown device. True when it did.
     private bool clearSelected(SdlKeyboardSnapshot pulses)
     {
-        var target = _menu.Selection - 2; // as in listening(): the pad rows follow PLAYER and DEVICE, then the buttons
-        if (_menu.Page?.Tag is not Page.Drums || target < 0 || target >= 4 + buttons.Length
+        var target = selectedBinding;
+        if (target < 0
             || !(pulses.IsDown(SdlKeyboardKey.Backspace) || pulses.IsDown(SdlKeyboardKey.Delete)))
             return false;
         string kept(string list) => string.Join(", ", ControlBindings.Inputs(list).Where(token => !ControlBindings.OnDevice(token, _device)));
@@ -528,18 +543,19 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         ],
         Page.Drums =>
         [
-            new(S("service.player"), 400, () => $"{{{_player + 1}P}}", 640, _ => _player = 1 - _player, () => true),
-            new(S("service.device"), 400, () => $"{{{Devices[_device]}}}", 640, step => _device = wrap(_device, step, 0, PlatformInfo.IsMobile ? 1 : 2), () => true),
-            // A drum pad takes up to eight keys: four on its row, the rest on the line under it (kept even when empty,
-            // so the page doesn't move as keys come and go).
-            .. PadNames.Concat(buttonNames).SelectMany((name, pad) => (Row[])[new Row(name, 400,
-                () => _listening && _menu.Selection == pad + 2 ? (_tick / 18 % 2 == 0 ? Prompts[_device] : "") : padValue(pad), 640,
-                Enter: () => listen(0), Hint: S("service.pad.hint")),
-                .. pad < 4 ? [new Row("", 400, () => padValue(pad, line: 1), 640)] : (Row[])[]]),
-            new(S("service.set_up_all_pads"), 400, Gap: true, Enter: () => { _menu.Selection = 2; listen(4); },
-                Hint: S("service.set_up_all_pads.hint")),
-            new(S("service.reset_to_default"), 400, Enter: () => set(s => s with { Controls = ControlBindings.Reset(s.Controls, _player, _device) }),
-                Hint: S("service.reset_to_default.hint")),
+            new(title(Page.Controller), 400, Enter: () => open(Page.Controller)),
+            new(title(Page.Pads), 400, Enter: () => open(Page.Pads)),
+            new(title(Page.Buttons), 400, Enter: () => open(Page.Buttons)),
+            .. PlatformInfo.IsMobile ? [new Row(title(Page.Touch), 400, Enter: () => open(Page.Touch))] : (Row[])[],
+            new(S("service.io_test"), 400, Enter: () => open(Page.Io)),
+            new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
+        ],
+        Page.Controller =>
+        [
+            new(S("service.controller_menus"), 400,
+                () => $"{{{S(_settings.PadMenusAsDrum ? "service.controller_menus.drum" : "service.controller_menus.gamepad")}}}", 640,
+                Step: _ => set(s => s with { PadMenusAsDrum = !s.PadMenusAsDrum }),
+                IsDefault: () => _settings.PadMenusAsDrum == Defaults.PadMenusAsDrum, Hint: S("service.controller_menus.hint")),
             new(S("service.vibration"), 400, () => $"{{{S(_settings.ControllerVibration switch
                 {
                     ControllerVibration.Off => "service.off",
@@ -552,37 +568,55 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             new(S("service.first_controller"), 400, () => $"{{{(_settings.FirstControllerP2 ? 2 : 1)}P}}", 640,
                 Step: _ => set(s => s with { FirstControllerP2 = !s.FirstControllerP2 }),
                 IsDefault: () => _settings.FirstControllerP2 == Defaults.FirstControllerP2, Hint: S("service.first_controller.hint")),
-            // Touch screens: the on-screen drum (and the menus' touch buttons); Auto hides it while a controller plays.
-            .. !PlatformInfo.IsMobile ? (Row[])[] :
+            new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
+        ],
+        Page.Pads =>
+        [
+            new(S("service.player"), 400, () => $"{{{_player + 1}P}}", 640, _ => _player = 1 - _player, () => true),
+            deviceRow(),
+            new(S("service.set_up_all_pads"), 400, Gap: true, Enter: () => { _menu.Selection = FirstPadRow; listen(4); },
+                Hint: S("service.set_up_all_pads.hint")),
+            .. PadNames.SelectMany((name, pad) => new Row[] {
+                bindingRow(name, pad), new("", 400, () => padValue(pad, line: 1), 640),
+            }),
+            new(S("service.reset_to_default"), 400, Enter: () => set(s => s with { Controls = ControlBindings.Reset(s.Controls, _player, _device) }),
+                Hint: S("service.reset_to_default.hint")),
+            new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
+        ],
+        Page.Buttons =>
+        [
+            deviceRow(),
+            .. buttonNames.Select((name, index) => bindingRow(name, index + 4)),
+            new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
+        ],
+        Page.Touch =>
+        [
+            new(S("settings.touch_drum"), 400, () => $"{{{S(_settings.TouchDrum switch
+                {
+                    TouchDrumMode.On => "service.on",
+                    TouchDrumMode.Off => "service.off",
+                    _ => "service.auto",
+                })}}}", 640,
+                Step: step => set(s => s with { TouchDrum = (TouchDrumMode)wrap((int)s.TouchDrum, step, 0, 2) }),
+                IsDefault: () => _settings.TouchDrum == Defaults.TouchDrum, Hint: S("settings.touch_drum.hint")),
+            new(S("settings.touch_drum_layout"), 400, () => $"{{{S(_settings.TouchDrumLayout == TouchDrumLayout.Split
+                    ? "settings.touch_drum_layout.split" : "settings.touch_drum_layout.single")}}}", 640,
+                Step: step => set(s => s with { TouchDrumLayout = (TouchDrumLayout)wrap((int)s.TouchDrumLayout, step, 0, 1) }),
+                IsDefault: () => _settings.TouchDrumLayout == Defaults.TouchDrumLayout, Hint: S("settings.touch_drum_layout.hint")),
+            .. _settings.TouchDrumLayout == TouchDrumLayout.Whole ? (Row[])
             [
-                new(S("settings.touch_drum"), 400, () => $"{{{S(_settings.TouchDrum switch
-                    {
-                        TouchDrumMode.On => "service.on",
-                        TouchDrumMode.Off => "service.off",
-                        _ => "service.auto",
-                    })}}}", 640,
-                    Step: step => set(s => s with { TouchDrum = (TouchDrumMode)wrap((int)s.TouchDrum, step, 0, 2) }),
-                    IsDefault: () => _settings.TouchDrum == Defaults.TouchDrum, Hint: S("settings.touch_drum.hint")),
-                new(S("settings.touch_drum_layout"), 400, () => $"{{{S(_settings.TouchDrumLayout == TouchDrumLayout.Split
-                        ? "settings.touch_drum_layout.split" : "settings.touch_drum_layout.single")}}}", 640,
-                    Step: step => set(s => s with { TouchDrumLayout = (TouchDrumLayout)wrap((int)s.TouchDrumLayout, step, 0, 1) }),
-                    IsDefault: () => _settings.TouchDrumLayout == Defaults.TouchDrumLayout, Hint: S("settings.touch_drum_layout.hint")),
-                .. _settings.TouchDrumLayout == TouchDrumLayout.Whole ? (Row[])
-                [
-                    new(S("settings.touch_drum_size"), 400, () => $"{_settings.TouchDrumSize}%", 640,
-                        Step: step => set(s => s with { TouchDrumSize = Math.Clamp(s.TouchDrumSize + 10 * step, 50, 150) }),
-                        IsDefault: () => _settings.TouchDrumSize == Defaults.TouchDrumSize, Hint: S("settings.touch_drum_size.hint")),
-                ] :
-                [
-                    new(S("settings.touch_drum_edit"), 400, Enter: editTouchDrum, Hint: S("settings.touch_drum_edit.hint")),
-                    new(S("settings.touch_drum_reset"), 400, Enter: () => set(s => s with
-                    {
-                        TouchDonLeft = Defaults.TouchDonLeft,
-                        TouchDonRight = Defaults.TouchDonRight,
-                    }), Hint: S("settings.touch_drum_reset.hint")),
-                ],
+                new(S("settings.touch_drum_size"), 400, () => $"{_settings.TouchDrumSize}%", 640,
+                    Step: step => set(s => s with { TouchDrumSize = Math.Clamp(s.TouchDrumSize + 10 * step, 50, 150) }),
+                    IsDefault: () => _settings.TouchDrumSize == Defaults.TouchDrumSize, Hint: S("settings.touch_drum_size.hint")),
+            ] :
+            [
+                new(S("settings.touch_drum_edit"), 400, Enter: editTouchDrum, Hint: S("settings.touch_drum_edit.hint")),
+                new(S("settings.touch_drum_reset"), 400, Enter: () => set(s => s with
+                {
+                    TouchDonLeft = Defaults.TouchDonLeft,
+                    TouchDonRight = Defaults.TouchDonRight,
+                }), Hint: S("settings.touch_drum_reset.hint")),
             ],
-            new(S("service.io_test"), 400, Enter: () => open(Page.Io)),
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
         ],
         Page.Libraries =>
@@ -684,6 +718,10 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         Page.Network => S("service.network_options"),
         Page.Lyrics => S("service.lyrics"),
         Page.Drums => S("service.drum_controls"),
+        Page.Controller => S("service.device.controller"),
+        Page.Pads => S("service.pad_bindings"),
+        Page.Buttons => S("service.button_bindings"),
+        Page.Touch => S("settings.touch_drum"),
         Page.Libraries => S("service.song_libraries"),
         Page.Releases => S("service.arcade_releases"),
         Page.WiiReleases => S("service.wii_releases"),

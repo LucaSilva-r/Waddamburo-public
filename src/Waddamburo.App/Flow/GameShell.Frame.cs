@@ -245,6 +245,8 @@ internal sealed partial class GameShell
         // Player setup is played with the drum itself (rims choose, the face picks): not an overlay here.
         Application.OverlayOpen = HomeMenuOpen || _service is { IsOpen: true } || _inputOverlays.Any(static overlay => overlay.IsOpen)
             || _playerSetup is { SignInOpen: true };
+        Application.DrumMenuCommands = !HomeMenuOpen && _service is not { IsOpen: true }
+            && (_search.IsOpen || _scores.IsOpen || Room.Typing || DeviceTransfer.Typing);
         Application.TouchSearch = !Application.OverlayOpen && Active.Id == FlowScenes.SongSelect;
         // As the notices key: not over a lane (the attract's demo excepted), nor while search takes the letters.
         Application.TouchNotices = !Application.OverlayOpen && _notices is not null && (!Scenes.OnLane || _gameplay.Demo) && !_search.IsOpen;

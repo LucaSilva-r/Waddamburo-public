@@ -21,9 +21,9 @@ of a pad hits while the first is still held. An input that is not bound keeps it
 the arrows, a letter used as a shortcut); a pad's own letter, once unbound, does nothing. A
 controller's Start is Escape.
 
-Settings > Drum Controls (`ServiceMenu`: the arcade service menu's page, also the home settings') shows one
-player's four pads on one device at a time (Player, then Device: Keyboard, Controller or MIDI), then the
-buttons (at home the ones beside the drum, on a cabinet the coin and service switches). Enter on a pad, then the next input of
+Settings > Drum Controls groups the options into Controller, Drum Pad Bindings, Button Bindings,
+and (on mobile) Touch Drum. Drum Pad Bindings selects the player and device (Keyboard, Controller
+or MIDI). Button Bindings selects the device for the home buttons or cabinet switches. Enter on a pad, then the next input of
 that device is added to it (taken from the pad it was on, either player's; removed if the pad already
 had it; a pad keeps eight keyboard keys at most, a ninth replacing the oldest); other
 devices' inputs are ignored meanwhile. Set Up All Pads asks for the four pads in turn, each hit
@@ -57,6 +57,11 @@ The drum navigates every menu (rims move, centre picks), and so do the usual con
   button also arrives as the system Back key: while a controller is connected the system Back is ignored.
 - `pad_menus = drum` (In Menus: Drum on the Controller page): for a drum that shows up as a
   controller, whose buttons are its pads: the bindings apply everywhere.
+
+For a Taiko Force LV5 with the PS4 E-box, open Settings > Drum Controls > Controller and set In Menus to Drum. The desktop default bindings already match
+the four zones: left rim = D-pad Left, left centre = D-pad Right, right centre = Cross
+(SDL South), and right rim = Circle (SDL East). If you previously changed the bindings,
+Drum Pad Bindings > Set Up All Pads lets you tap the four zones in that order.
 
 In the menus a mouse wheel notch is a press of its own (`WheelUp`/`WheelDown`): a row in the Escape
 menu, a board in Song Select with fast scrolling on.
