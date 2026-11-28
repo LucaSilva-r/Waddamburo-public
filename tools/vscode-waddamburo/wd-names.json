@@ -618,6 +618,22 @@
       "sample": "3"
     },
     {
+      "name": "best.score",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "This drum's player's best score on the chart under the cursor (its shown course on a song), normal scoring; read with the drum's number (Wd.get(\"best.score\", 1)). No value for a guest at the arcade, without scores, or never played.",
+      "sample": "987650"
+    },
+    {
+      "name": "best.crown",
+      "kind": "state",
+      "type": "text",
+      "scope": "select",
+      "description": "This drum's player's best crown on that chart: none (played, not cleared), clear, fullCombo or dondaful (all GOOD). No value when best.score has none.",
+      "sample": "fullCombo"
+    },
+    {
       "name": "scores.name",
       "kind": "list",
       "type": "text",
@@ -798,7 +814,7 @@
       "kind": "request",
       "type": "name: text, drum: number (optional: 1 left, 2 right)",
       "scope": "app",
-      "description": "Plays the skin's sound of that name (drum.don, ui.ka, banner.clear, a name of the skin's own): for that drum's side and tone when one is given, else centred.",
+      "description": "Plays the skin's sound of that name (drum.don, ui.ka, banner.clear, a name of the skin's own, from its sounds/sounds.json): for that drum's side and tone when one is given, else centred. Played while handling a drum.hit, it replaces the engine's ui.don / ui.ka tick for that press.",
       "sample": "\"ui.don\", 1"
     },
     {

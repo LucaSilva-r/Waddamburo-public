@@ -267,6 +267,11 @@ internal sealed partial class GameShell : IDisposable
         : TaikoGuest.Profiles[side] is { } profile ? scores.Crowns(profile.Baid)
         : Arcade.Home ? scores.Crowns(ScoreProfile.LocalGuestBaid) : null;
 
+    /// <summary>A drum's player's best score and crown on a chart (null: a guest, no scores, or never played).</summary>
+    public (long Score, TaikoCrown Crown)? Best(int side, string chartKey) => Sync.Scores is not { } scores ? null
+        : TaikoGuest.Profiles[side] is { } profile ? scores.Best(profile.Baid, chartKey)
+        : Arcade.Home ? scores.Best(ScoreProfile.LocalGuestBaid, chartKey) : null;
+
     /// <summary>Whether the active screen's movies are done with it (the skin answers).</summary>
     public bool ScreenEnded => Hosts.Ended(Active.Id, [.. Active.Player.Layers.Select(static layer => layer.Player)]);
     public GameFlowCoordinator Coordinator { get; }
@@ -539,10 +544,13 @@ internal sealed partial class GameShell : IDisposable
             // A drum's pads: left rim, left face, right face, right rim.
             var (drum, place) = (pad / 4 + 1, pad % 4);
             var don = place is 1 or 2;
+            var played = _skinSounds;
             foreach (var movie in ours)
                 movie.EmitFor(drum, "drum.hit", LumenHostValue.FromString(place < 2 ? "left" : "right"),
                     LumenHostValue.FromString(don ? "don" : "ka"), LumenHostValue.FromNumber(drum));
-            Sounds?.Play(new SoundRequest(don ? "ui.don" : "ui.ka", drum - 1), trace: false);
+            // A press the movie answered with a sound of its own (sound.play) has no tick of the engine's.
+            if (played == _skinSounds)
+                Sounds?.Play(new SoundRequest(don ? "ui.don" : "ui.ka", drum - 1), trace: false);
         }
     }
 
@@ -1188,13 +1196,25 @@ internal sealed partial class GameShell : IDisposable
     // (sounds/ beside the executable) when free_movies is on or there is no game sound data, then the game's (never on
     // Waddamburo's frontend).
     // ponytail: free_movies is read once, at start.
+    // sound.play requests so far: a drum press a movie answers with its own sound plays no ui.don / ui.ka.
+    private int _skinSounds;
+
     private GameSounds createSounds(AudioEngine audio, string? soundRoot, string? arcadePath)
     {
         var green = new GreenSoundSet(soundRoot ?? Path.Combine(AppContext.BaseDirectory, "sounds"));
         // Waddamburo's frontend never plays the game's sounds: a name no pack has is silent.
         ISoundSet set = soundRoot is null || !Frontend.GameSounds ? new SilentSoundSet() : green;
-        if ((soundRoot is null || Arcade.FreeMovies || !Frontend.GameSounds) && SoundPack.Load(Path.Combine(AppContext.BaseDirectory, "sounds"), set) is { } ours)
-            set = ours;
+        if (soundRoot is null || Arcade.FreeMovies || !Frontend.GameSounds)
+        {
+            // The engine's sounds (drums, coins), then the skin's own (its menus' cues; it may silence the engine's
+            // ui.don / ui.ka with an empty list): the bundled skin, then the user's movies folder or the skin in development.
+            string?[] packs = [Path.Combine(AppContext.BaseDirectory, "sounds"), Path.Combine(AppContext.BaseDirectory, "movies", "sounds"),
+                arcadePath is null ? null : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(arcadePath))!, "movies", "sounds"),
+                SkinDevReload.Folder is { } skinDev ? Path.Combine(skinDev, "sounds") : null];
+            foreach (var pack in packs)
+                if (pack is not null && SoundPack.Load(pack, set) is { } loaded)
+                    set = loaded;
+        }
         if (arcadePath is not null && SoundPack.Load(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(arcadePath))!, "sounds"), set) is { } own)
             set = own;
         var sounds = new GameSounds(audio, set);
@@ -1208,6 +1228,7 @@ internal sealed partial class GameShell : IDisposable
             int? drum = arguments.Length > 1 && arguments[1].Kind == LumenHostValueKind.Number && arguments[1].AsNumber() is 1 or 2
                 ? (int)arguments[1].AsNumber() - 1 : null;
             sounds.Play(new SoundRequest(name.AsString(), drum, drum is { } side ? TaikoGuest.Tones[side] : 0));
+            _skinSounds++;
             return null;
         });
         return sounds;

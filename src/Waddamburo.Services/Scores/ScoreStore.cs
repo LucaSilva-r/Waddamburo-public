@@ -927,6 +927,31 @@ public sealed class ScoreStore : IDisposable
         return crowns;
     }
 
+    /// <summary>
+    /// The player's best score (normal scoring: no true-score plays) and best crown on a chart, by key: local plays and
+    /// the server's bests (as <see cref="Crowns"/>); null when never played.
+    /// </summary>
+    public (long Score, TaikoCrown Crown)? Best(long baid, string chartKey)
+    {
+        lock (_connection)
+        {
+            using var command = _connection.CreateCommand();
+            command.CommandText = """
+                SELECT MAX(score), MAX(crown) FROM (
+                    SELECT score, cleared + (cleared AND miss = 0) + (cleared AND miss = 0 AND good = 0) AS crown FROM plays
+                        WHERE baid = $baid AND chart_key = $key AND (options & 2) = 0
+                    UNION ALL
+                    SELECT bests.score, bests.crown FROM remote_bests bests
+                    JOIN chart_hashes hashes ON hashes.sha256 = bests.sha256 WHERE bests.baid = $baid AND hashes.chart_key = $key
+                )
+                """;
+            command.Parameters.AddWithValue("$baid", baid);
+            command.Parameters.AddWithValue("$key", chartKey);
+            using var reader = command.ExecuteReader();
+            return reader.Read() && !reader.IsDBNull(0) ? (reader.GetInt64(0), (TaikoCrown)reader.GetInt32(1)) : null;
+        }
+    }
+
     /// <summary>The chart keys already hashed (as strings).</summary>
     /// <summary>Forgets every stored chart hash: the library is hashed again (Settings > Song Libraries).</summary>
     public void ForgetChartHashes()

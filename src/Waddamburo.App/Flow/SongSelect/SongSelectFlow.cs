@@ -520,6 +520,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             if (!host.OwnReady())
                 return;
             var loaded = _songRows = new LibraryRows(songTree(host.Catalog));
+            Array.Fill(_bestKey, "\0"); // read the bests again: a song may have been played since
             host.Session.StartCountdown(SongSelectSeconds);
             // Where the cursor starts: a folder, or a song inside it (back from a song).
             var folder = Math.Clamp(host.Session.StartCategory, 0, Math.Max(0, loaded.Rows.Count - 1));
@@ -543,7 +544,8 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             SongTag tagged => (tagged.Folder, tagged.Song, _shownCourse),
             _ => (-1, -1, -1),
         };
-        IReadOnlyList<Waddamburo.Game.Scores.RankingEntry>? ranks = folder >= 0 && session.Catalog.TryGetSong(folder, position, out var song)
+        var song = folder >= 0 && session.Catalog.TryGetSong(folder, position, out var found) ? found : null;
+        IReadOnlyList<Waddamburo.Game.Scores.RankingEntry>? ranks = song is not null
             && Shell.Rankings?.For(song) is { } courses && (uint)course < (uint)courses.Length ? courses[course] : null;
         movie.Publish("scores.count", ranks is null ? LumenHostValue.Undefined : LumenHostValue.FromNumber(ranks.Count));
         for (var index = 0; index < (ranks?.Count ?? 0); index++)
@@ -551,7 +553,28 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             movie.PublishItem("scores.name", index, LumenHostValue.FromString(ranks![index].Name));
             movie.PublishItem("scores.score", index, LumenHostValue.FromNumber(ranks[index].Score));
         }
+        // Each drum's player's own best on that chart (read from the score store once per chart, not every frame).
+        var key = song is not null
+            ? song.Descriptor.Charts.FirstOrDefault(chart => chart.Course is { } c && (int)c == course)?.Key.ToString() : null;
+        for (var side = 0; side < 2; side++)
+        {
+            if (_bestKey[side] != key || _bestPlayer[side] != TaikoGuest.Profiles[side]?.Baid)
+                (_bestKey[side], _bestPlayer[side], _best[side]) = (key, TaikoGuest.Profiles[side]?.Baid, key is null ? null : Shell.Best(side, key));
+            movie.Publish("best.score", _best[side] is { } best ? LumenHostValue.FromNumber(best.Score) : LumenHostValue.Undefined, side + 1);
+            movie.Publish("best.crown", _best[side] is { } crowned ? LumenHostValue.FromString(crowned.Crown switch
+            {
+                Waddamburo.Game.Scores.TaikoCrown.Clear => "clear",
+                Waddamburo.Game.Scores.TaikoCrown.FullCombo => "fullCombo",
+                Waddamburo.Game.Scores.TaikoCrown.Dondaful => "dondaful",
+                _ => "none",
+            }) : LumenHostValue.Undefined, side + 1);
+        }
     }
+
+    // The bests published last, per drum: for which chart and player.
+    private readonly string?[] _bestKey = new string?[2];
+    private readonly long?[] _bestPlayer = new long?[2];
+    private readonly (long Score, Waddamburo.Game.Scores.TaikoCrown Crown)?[] _best = new (long, Waddamburo.Game.Scores.TaikoCrown)?[2];
 
     private static IReadOnlyList<LibraryNode> songTree(SongSelectCatalogView catalog)
     {
