@@ -149,7 +149,7 @@ public sealed class FreeTimeCounterTests
         advance(added, 2);
         added.Emit("score.added", n(960));
         Assert.Equal("+960", added.ReadScriptValue("word.text"));
-        advance(added, 40);
+        advance(added, 60); // held a second, faded
         Assert.Equal("", added.ReadScriptValue("word.text"));
     }
 
