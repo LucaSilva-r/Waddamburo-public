@@ -136,6 +136,29 @@ public sealed unsafe partial class SdlApplication
     /// </summary>
     public bool PadsAsGamepad { get; set; } = true;
 
+    /// <summary>
+    /// The first two controllers connected trade numbers (a lone controller is controller 2: player 2's bindings,
+    /// rumble and capture). In menus controller 2 is then the gamepad and controller 1 player 1's drum.
+    /// </summary>
+    public bool SwapFirstControllers
+    {
+        get => _swapFirstControllers;
+        set
+        {
+            if (_swapFirstControllers == value)
+                return;
+            _swapFirstControllers = value;
+            // Held buttons went down under the old numbers (their release would not match).
+            _heldInputs.RemoveWhere(static input => input.Kind is SdlInputKind.PadButton or SdlInputKind.PadTrigger);
+            refreshPressedKeys();
+        }
+    }
+
+    private bool _swapFirstControllers;
+
+    // A controller's number from its slot (1 = the first connected) and back: 1 and 2 trade places when swapped.
+    private int swapped(int number) => _swapFirstControllers && number is 1 or 2 ? 3 - number : number;
+
 
     private readonly System.Text.StringBuilder _typed = new();
 
@@ -152,8 +175,8 @@ public sealed unsafe partial class SdlApplication
             return;
         static ushort strength(float value) => (ushort)(Math.Clamp(value, 0, 1) * ushort.MaxValue);
         foreach (var number in pads)
-            if (number >= 1 && number <= _pads.Length && _pads[number - 1].Pad != IntPtr.Zero)
-                SDL_RumbleGamepad((SDL_Gamepad*)_pads[number - 1].Pad, strength(low), strength(high), (uint)duration.TotalMilliseconds);
+            if (number >= 1 && number <= _pads.Length && _pads[swapped(number) - 1].Pad != IntPtr.Zero)
+                SDL_RumbleGamepad((SDL_Gamepad*)_pads[swapped(number) - 1].Pad, strength(low), strength(high), (uint)duration.TotalMilliseconds);
     }
 
     // The touch keyboard button: hides the screen keyboard (the list under it shows; typing stays on for a physical
@@ -298,21 +321,28 @@ public sealed unsafe partial class SdlApplication
             return SdlKeyboardKey.Escape;
         if (input.Kind == SdlInputKind.PadButton && button == SDL_GamepadButton.SDL_GAMEPAD_BUTTON_EAST)
             return null;
-        if (input.Device == 2)
+        // Swapped (SwapFirstControllers): controller 1 is player 1's drum, controller 2 the gamepad.
+        if (input.Device == (_swapFirstControllers ? 1 : 2))
+        {
+            var drum = _swapFirstControllers ? 0 : 4;
             return input.Kind != SdlInputKind.PadButton ? null : button switch
             {
-                SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_LEFT or SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_UP => SdlInputBindings.Pads[4],
-                SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_RIGHT or SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_DOWN => SdlInputBindings.Pads[7],
-                SDL_GamepadButton.SDL_GAMEPAD_BUTTON_SOUTH => SdlInputBindings.Pads[5],
+                SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_LEFT or SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_UP => SdlInputBindings.Pads[drum],
+                SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_RIGHT or SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_DOWN => SdlInputBindings.Pads[drum + 3],
+                SDL_GamepadButton.SDL_GAMEPAD_BUTTON_SOUTH => SdlInputBindings.Pads[drum + 1],
                 _ => null,
             };
-        return input.Kind != SdlInputKind.PadButton ? _bindings.Button(input) : button switch
+        }
+        // The buttons are bound on controller 1 by default (pad1:): swapped, the gamepad (controller 2) has them too.
+        SdlKeyboardKey? bound(SdlInput input) => _bindings.Button(input)
+            ?? (_swapFirstControllers && input.Device == 2 ? _bindings.Button(input with { Device = 1 }) : null);
+        return input.Kind != SdlInputKind.PadButton ? bound(input) : button switch
         {
             SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_LEFT => SdlKeyboardKey.Left,
             SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_RIGHT => SdlKeyboardKey.Right,
             SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_UP => SdlKeyboardKey.Up,
             SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_DOWN => SdlKeyboardKey.Down,
-            _ => _bindings.Button(input),
+            _ => bound(input),
         };
     }
 
@@ -495,7 +525,7 @@ public sealed unsafe partial class SdlApplication
 
     private const ulong MouseFinger = ulong.MaxValue;
 
-    private int padNumber(SDL_JoystickID id) => Array.FindIndex(_pads, pad => pad.Pad != IntPtr.Zero && pad.Id == id) + 1;
+    private int padNumber(SDL_JoystickID id) => swapped(Array.FindIndex(_pads, pad => pad.Pad != IntPtr.Zero && pad.Id == id) + 1);
 
     // A controller connected: it takes the first free number (one plugged back in takes its old one).
     private void addPad(SDL_JoystickID which)

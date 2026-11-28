@@ -740,6 +740,8 @@
   "search.legend.crowns": "crown=fc  oni=notcleared  (notcleared, cleared, fc, dondaful)  ·  すべての語と条件に一致",
   "service.vibration": "振動",
   "service.vibration.hint": "大音符：大音符、連打、風船、くす玉。すべての音符：音符を叩くたび。すべて：太鼓を叩くたび。",
+  "service.first_controller": "1台目のコントローラー",
+  "service.first_controller.hint": "2P：最初に接続したコントローラーがコントローラー2（2Pの入力）、2台目がコントローラー1になり、1台だけで右側（2P）で遊べます。メニューでは引き続き十字キーとボタンが使えます。",
   "service.vibration.big_notes": "大音符",
   "service.vibration.every_hit": "すべて",
   "service.vibration.all_notes": "すべての音符",

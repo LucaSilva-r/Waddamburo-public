@@ -214,6 +214,9 @@ public sealed partial record ArcadeSettings
         # the menu and its right button goes back, and the pads above count in songs only; drum = a drum that
         # shows up as a controller: the pads above everywhere.
         pad_menus = gamepad
+        # first_controller: 2p = the first controller connected is controller 2 (pad2: above) and the second is
+        # controller 1, so one controller alone plays on the right; the menus still take its D-pad and buttons.
+        first_controller = 1p
         # fast_song_scroll: in song select the list keeps up with quick rim hits and the mouse wheel, and
         # Page Up/Down or three quick rim hits one way skip ten songs; false = the original, one board
         # at a time.
@@ -472,6 +475,9 @@ public sealed partial record ArcadeSettings
 
     /// <summary>A controller's bound pads also drive the menus (a drum); false: it is a gamepad there.</summary>
     public bool PadMenusAsDrum { get; init; }
+
+    /// <summary>The first two controllers connected trade numbers: a lone controller is controller 2 and plays 2P.</summary>
+    public bool FirstControllerP2 { get; init; }
 
     /// <summary>Milliseconds a drum pad ignores hits for after one (a drum that sends double hits); 0 = off.</summary>
     public int DrumDebounceMs { get; init; }

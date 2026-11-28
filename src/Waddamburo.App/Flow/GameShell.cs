@@ -432,6 +432,7 @@ internal sealed partial class GameShell : IDisposable
                 Console.Error.WriteLine($"Warning CONTROLS: {ArcadeSettings.FileName}: {problem}.");
             } : null);
         Application.PadsAsGamepad = !Arcade.PadMenusAsDrum;
+        Application.SwapFirstControllers = Arcade.FirstControllerP2;
         Application.MouseControls = Arcade.MouseControls;
         return problems;
     }
@@ -556,7 +557,9 @@ internal sealed partial class GameShell : IDisposable
 
     private SdlKeyboardSnapshot menuKeys(SdlKeyboardSnapshot keys)
     {
-        var drum = Credit.PlayerSide == 1 && !Credit.TwoPlayers && Active.Id != FlowScenes.Retry ? 4 : 0;
+        // first_controller = 2p: the menus' arrows are the right drum until someone joins (the entry joins them as 2P).
+        var right = Credit.PlayerSide == 1 || Arcade.FirstControllerP2 && Players.JoinedSides.Count == 0;
+        var drum = right && !Credit.TwoPlayers && Active.Id != FlowScenes.Retry ? 4 : 0;
         Application.ClickPad = drum + 1;
         IEnumerable<SdlKeyboardKey> drumToo(SdlKeyboardKey key) => key switch
         {

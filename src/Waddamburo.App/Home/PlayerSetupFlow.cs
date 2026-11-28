@@ -153,6 +153,9 @@ internal sealed class PlayerSetupFlow : IDisposable
         IsOpen = false;
     }
 
+    /// <summary>The arrows and the mouse wheel drive the right column (first_controller = 2p).</summary>
+    public bool ArrowsRight { get; set; }
+
     /// <summary>What each column shows now.</summary>
     public SetupColumn[] Columns() => [column(0), column(1)];
 
@@ -173,12 +176,13 @@ internal sealed class PlayerSetupFlow : IDisposable
         // opened it, or a few more, cannot lock a drum in or start.
         if (!InputEnabled)
             return;
-        // Left drum: D/K rims, F/J centres; right drum: Z/V rims, X/C centres. The left column also takes the
-        // arrows (a controller's D-pad) and the mouse wheel.
-        input(0, keys.IsDown(SdlKeyboardKey.D) || keys.IsDown(SdlKeyboardKey.Left) || keys.IsDown(SdlKeyboardKey.WheelUp),
-            keys.IsDown(SdlKeyboardKey.K) || keys.IsDown(SdlKeyboardKey.Right) || keys.IsDown(SdlKeyboardKey.WheelDown),
+        // Left drum: D/K rims, F/J centres; right drum: Z/V rims, X/C centres. The arrows (a controller's D-pad) and
+        // the mouse wheel go to the left column, or the right one (ArrowsRight).
+        bool up = keys.IsDown(SdlKeyboardKey.Left) || keys.IsDown(SdlKeyboardKey.WheelUp),
+            down = keys.IsDown(SdlKeyboardKey.Right) || keys.IsDown(SdlKeyboardKey.WheelDown);
+        input(0, keys.IsDown(SdlKeyboardKey.D) || !ArrowsRight && up, keys.IsDown(SdlKeyboardKey.K) || !ArrowsRight && down,
             keys.IsDown(SdlKeyboardKey.F) || keys.IsDown(SdlKeyboardKey.J));
-        input(1, keys.IsDown(SdlKeyboardKey.Z), keys.IsDown(SdlKeyboardKey.V),
+        input(1, keys.IsDown(SdlKeyboardKey.Z) || ArrowsRight && up, keys.IsDown(SdlKeyboardKey.V) || ArrowsRight && down,
             keys.IsDown(SdlKeyboardKey.X) || keys.IsDown(SdlKeyboardKey.C));
         // S: the left column's account joins by itself from now on (toggle); Delete forgets it.
         if (current(0) is { Kind: SetupChoiceKind.Account } highlighted && !_sides[0].Ready)

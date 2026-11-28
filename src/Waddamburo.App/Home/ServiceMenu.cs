@@ -569,6 +569,9 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
                 })}}}", 640,
                 Step: step => set(s => s with { ControllerVibration = (ControllerVibration)wrap((int)s.ControllerVibration, step, 0, 3) }),
                 IsDefault: () => _settings.ControllerVibration == Defaults.ControllerVibration, Gap: true, Hint: S("service.vibration.hint")),
+            new(S("service.first_controller"), 400, () => $"{{{(_settings.FirstControllerP2 ? 2 : 1)}P}}", 640,
+                Step: _ => set(s => s with { FirstControllerP2 = !s.FirstControllerP2 }),
+                IsDefault: () => _settings.FirstControllerP2 == Defaults.FirstControllerP2, Hint: S("service.first_controller.hint")),
             // Touch screens: the on-screen drum (and the menus' touch buttons); Auto hides it while a controller plays.
             .. !PlatformInfo.IsMobile ? (Row[])[] :
             [
