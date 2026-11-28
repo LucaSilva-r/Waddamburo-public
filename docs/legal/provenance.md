@@ -220,7 +220,7 @@ No SDL or binding source is copied into the repository; the NuGet package suppli
 the dynamically loaded platform-native SDL library.
 
 Rendering goes through bgfx (bgfx.cmake v1.161.9510-579, BSD-2-Clause), built from
-its pinned release archive by `native/bgfx` and loaded dynamically. Its generated C#
+its pinned release archive by `native/bgfx` and loaded dynamically. The Windows x64 package patches bx to use its portable SIMD implementation and the baseline x86-64 compiler target. Its generated C#
 bindings are vendored unchanged as `Rendering/Bgfx/bgfx.generated.cs` apart from one
 added line marking the file generated. The compositor, Don renderer, and their
 `.sc` shader sources under `src/Waddamburo.Platform.Sdl/Shaders/Bgfx/` are original
