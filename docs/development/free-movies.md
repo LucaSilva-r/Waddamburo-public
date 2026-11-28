@@ -293,10 +293,10 @@ Then (2026-11-15):
   `name@tone{t}@side{s}`, `name@tone{t}`, `name@side{s}`, `name@{variant}`, `name`; an entry is one sound or a list
   played at once, with `file` (must stay inside the folder: skins are downloaded), `bus`, `gain`, `pan`, `pitch`,
   `delay`; `tones` lists the drum sounds. A name a pack lacks is asked of the next set down. The chain
-  (`GameShell.createSounds`): the user's pack in `USRDIR/waddamburo/sounds`, ours (`sounds/` in the repository,
-  copied beside the executable) when `free_movies` is on or there is no game sound data, then the game's
+  (`GameShell.createSounds`): the user's pack in `USRDIR/waddamburo/sounds`, the skin's (`movies/sounds/`, in the skin
+  submodule, copied beside the executable; then the user's or in-development skin's) when `free_movies` is on or there is no game sound data, then the game's
   (`GreenSoundSet`), or silence. A source's cache key has a `Variant`, so one file with two settings decodes twice.
-- **Our placeholder sounds**: `sounds/*.wav`, synthesised by `tools/sounds/placeholder_sounds.py` (drum don and ka,
+- **Our placeholder sounds**: `movies/sounds/*.wav` (in the skin), synthesised by `tools/sounds/placeholder_sounds.py` (drum don and ka,
   a second tone pitched up, menu ticks, coin, calibration clicks). Everything else is silent on our skin for now.
 - **`sound.play(name[, drum])`**: the first request of scope `app` (`WdRequests.App`, asked by every movie whatever
   its screen): the skin's sound of that name, for that drum's side and tone, else centred.

@@ -1,4 +1,4 @@
-"""Writes the engine's placeholder sounds (sounds/*.wav): plain synthesised tones, original work, no samples.
+"""Writes the engine's placeholder sounds (movies/sounds/*.wav, the skin submodule): plain synthesised tones, original work, no samples.
 Run from the repository root: python3 tools/sounds/placeholder_sounds.py"""
 import math, random, struct, wave
 
@@ -6,7 +6,7 @@ RATE = 48000
 random.seed(7)
 
 def write(name, samples):
-    with wave.open(f"sounds/{name}.wav", "wb") as out:
+    with wave.open(f"movies/sounds/{name}.wav", "wb") as out:
         out.setnchannels(1); out.setsampwidth(2); out.setframerate(RATE)
         out.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, s)) * 32000)) for s in samples))
 

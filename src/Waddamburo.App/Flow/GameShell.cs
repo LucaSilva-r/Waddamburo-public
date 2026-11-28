@@ -1195,8 +1195,8 @@ internal sealed partial class GameShell : IDisposable
         };
     }
 
-    // The sounds the engine's names play, the first that has one: the user's pack (USRDIR/waddamburo/sounds), ours
-    // (sounds/ beside the executable) when free_movies is on or there is no game sound data, then the game's (never on
+    // The sounds the engine's names play, the first that has one: the user's pack (USRDIR/waddamburo/sounds), the skin's
+    // (movies/sounds beside the executable, or the user's / in-development skin) when free_movies is on or there is no game sound data, then the game's (never on
     // Waddamburo's frontend).
     // ponytail: free_movies is read once, at start.
     // sound.play requests so far: a drum press a movie answers with its own sound plays no ui.don / ui.ka.
@@ -1209,9 +1209,9 @@ internal sealed partial class GameShell : IDisposable
         ISoundSet set = soundRoot is null || !Frontend.GameSounds ? new SilentSoundSet() : green;
         if (soundRoot is null || Arcade.FreeMovies || !Frontend.GameSounds)
         {
-            // The engine's sounds (drums, coins), then the skin's own (its menus' cues; it may silence the engine's
-            // ui.don / ui.ka with an empty list): the bundled skin, then the user's movies folder or the skin in development.
-            string?[] packs = [Path.Combine(AppContext.BaseDirectory, "sounds"), Path.Combine(AppContext.BaseDirectory, "movies", "sounds"),
+            // The skin's sounds (drums, coins, its menus' cues; an empty list silences a name): the bundled skin, then the
+            // user's movies folder or the skin in development.
+            string?[] packs = [Path.Combine(AppContext.BaseDirectory, "movies", "sounds"),
                 arcadePath is null ? null : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(arcadePath))!, "movies", "sounds"),
                 SkinDevReload.Folder is { } skinDev ? Path.Combine(skinDev, "sounds") : null];
             foreach (var pack in packs)
