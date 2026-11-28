@@ -381,8 +381,8 @@ public sealed unsafe partial class SdlApplication
                 {
                     if (padNumber(currentEvent.gdevice.which) is var number and > 0)
                     {
-                        SDL_CloseGamepad((SDL_Gamepad*)_pads[number - 1].Pad);
-                        _pads[number - 1] = default;
+                        SDL_CloseGamepad((SDL_Gamepad*)_pads[swapped(number) - 1].Pad);
+                        _pads[swapped(number) - 1] = default;
                         _heldInputs.RemoveWhere(input => input.Device == number);
                         refreshPressedKeys();
                     }

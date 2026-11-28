@@ -732,6 +732,8 @@
   "search.legend.crowns": "crown=fc  oni=notcleared  (notcleared, cleared, fc, dondaful)  ·  every word and filter must match",
   "service.vibration": "VIBRATION",
   "service.vibration.hint": "Big notes: big notes, rolls, balloons and kusudama. All notes: every note hit too. Every hit: any drum hit.",
+  "service.first_controller": "FIRST CONTROLLER",
+  "service.first_controller.hint": "2P: the first controller connected is controller 2 (2P's inputs) and the second is controller 1, so one controller alone plays on the right. The menus still take its D-pad and buttons.",
   "service.vibration.big_notes": "BIG NOTES",
   "service.vibration.every_hit": "EVERY HIT",
   "service.vibration.all_notes": "ALL NOTES",
