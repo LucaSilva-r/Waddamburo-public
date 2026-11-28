@@ -57,6 +57,9 @@ public sealed unsafe partial class SdlApplication
     /// </summary>
     public bool OverlayOpen { get; set; }
 
+    /// <summary>The open overlay reads arrow and Enter commands directly (search, scores and text prompts).</summary>
+    public bool DrumMenuCommands { get; set; }
+
     private readonly (SDL_JoystickID Id, IntPtr Pad)[] _pads = new (SDL_JoystickID, IntPtr)[MaximumPads];
     private readonly MidiInput _midi = new();
     private SdlInputBindings _bindings = SdlInputBindings.Keyboard;
@@ -417,7 +420,7 @@ public sealed unsafe partial class SdlApplication
         // always a gamepad (a drum controller's bound pads first), whatever is bound; bindings only add inputs.
         : OverlayOpen && input.Kind == SdlInputKind.Key && mapKey(keycode(input)) is (SdlKeyboardKey.Enter or SdlKeyboardKey.Escape
             or SdlKeyboardKey.Up or SdlKeyboardKey.Down or SdlKeyboardKey.Left or SdlKeyboardKey.Right) and var menuKey ? menuKey
-        : OverlayOpen && input.Device != 0 && !PadsAsGamepad ? _bindings.Pad(input) ?? menuButton(input)
+        : OverlayOpen && input.Device != 0 && !PadsAsGamepad ? drumOverlayButton(input)
         : _menuInput && PadsAsGamepad && input.Device != 0 ? menuButton(input)
         // In songs a controller is its drum only (its buttons are the keyboard's there).
         : _bindings.Pad(input) ?? (input.Device == 0 ? _bindings.Button(input) : null) ?? input.Kind switch
@@ -428,6 +431,20 @@ public sealed unsafe partial class SdlApplication
         SdlInputKind.PadButton when input.Code == (int)SDL_GamepadButton.SDL_GAMEPAD_BUTTON_BACK => SdlKeyboardKey.Space,
         _ => null,
     };
+
+    private SdlKeyboardKey? drumOverlayButton(SdlInput input)
+    {
+        if (_bindings.Pad(input) is not { } pad)
+            return menuButton(input);
+        if (!DrumMenuCommands)
+            return pad;
+        return (SdlInputBindings.Pads.IndexOf(pad) % 4) switch
+        {
+            0 => SdlKeyboardKey.Up,
+            3 => SdlKeyboardKey.Down,
+            _ => SdlKeyboardKey.Enter,
+        };
+    }
 
     // The key at that place in the keyboard's layout.
     private static SDL_Keycode keycode(SdlInput input) =>
