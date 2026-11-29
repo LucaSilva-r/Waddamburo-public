@@ -1010,6 +1010,14 @@
       "sample": "Don-chan"
     },
     {
+      "name": "seat.waiting",
+      "kind": "state",
+      "type": "bool",
+      "scope": "entry",
+      "description": "Nobody at this drum yet (never hit): the seat shows it is free; a hit takes it (Don plays as the shown choice).",
+      "sample": "false"
+    },
+    {
       "name": "seat.ready",
       "kind": "state",
       "type": "bool",

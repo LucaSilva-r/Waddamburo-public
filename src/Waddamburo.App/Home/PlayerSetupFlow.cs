@@ -32,6 +32,9 @@ internal sealed record SetupColumn(SetupChoice Choice, bool Ready, string? Code,
 {
     /// <summary>Where the code is entered, with the code filled in, for the QR code on the stand.</summary>
     public string? QrUrl { get; init; }
+
+    /// <summary>Nobody at this drum yet: not the starter's, never hit (its choice is only what a hit would pick).</summary>
+    public bool Waiting { get; init; }
 }
 
 /// <summary>
@@ -122,6 +125,7 @@ internal sealed class PlayerSetupFlow : IDisposable
         else
             select(_sides[starter], SetupChoiceKind.Guest);
         _sides[starter].Touched = touched;
+        _starter = starter;
         loadAvatars();
     }
 
@@ -129,6 +133,7 @@ internal sealed class PlayerSetupFlow : IDisposable
     public void Reopen(IReadOnlyList<ScoreProfile?> profiles, IReadOnlyCollection<int> joined)
     {
         IsOpen = true;
+        _starter = -1;
         InputEnabled = false;
         foreach (var side in _sides)
             reset(side, idleChoice);
@@ -167,6 +172,8 @@ internal sealed class PlayerSetupFlow : IDisposable
 
     /// <summary>What each column shows now.</summary>
     public SetupColumn[] Columns() => [column(0), column(1)];
+
+    private int _starter = -1; // the drum Open started on (its column shows its default account before any hit)
 
     /// <summary>Per tick while open, with that tick's key presses.</summary>
     public void Tick(SdlKeyboardSnapshot keys)
@@ -332,7 +339,11 @@ internal sealed class PlayerSetupFlow : IDisposable
         int? seconds = side.Code is null ? null
             : Math.Max(0, (int)Math.Ceiling((side.CodeDeadline - DateTime.UtcNow).TotalSeconds));
         var message = !side.Ready && sameAccount() ? Strings.T("setup.already_chosen") : side.Message;
-        return new SetupColumn(current(index), side.Ready, side.Code, seconds, message) { QrUrl = side.Code is null ? null : side.QrUrl };
+        return new SetupColumn(current(index), side.Ready, side.Code, seconds, message)
+        {
+            QrUrl = side.Code is null ? null : side.QrUrl,
+            Waiting = index != _starter && !side.Touched && !side.Ready,
+        };
     }
 
     /// <summary>A drum nobody picked for yet starts on Guest, not Join with code (Waddamburo's: a DON there just plays).</summary>

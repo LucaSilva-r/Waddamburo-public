@@ -150,6 +150,7 @@ public static class WdNames
         new("seat.next", WdKind.State, "text", "entry", "What follows the choice: modes (a new session) or songs (a second player joined from song select: back to the songs).", "modes"),
         new("seat.choice", WdKind.State, "text", "entry", "What this drum shows: guest, account, code (join with a code from a phone), friend (a player who joined with a code), signIn (add a TaikOnline account).", "account"),
         new("seat.label", WdKind.State, "text", "entry", "The name of this drum's choice: the account's or friend's, or the option's.", "Don-chan"),
+        new("seat.waiting", WdKind.State, "bool", "entry", "Nobody at this drum yet (never hit): the seat shows it is free; a hit takes it (Don plays as the shown choice).", "false"),
         new("seat.ready", WdKind.State, "bool", "entry", "This drum locked its choice in (a rim hit unlocks it).", "false"),
         new("seat.avatar", WdKind.State, "bool", "entry", "This drum's choice has an account picture, in the fill seat<drum>/avatar.", "true"),
         new("seat.code", WdKind.State, "text", "entry", "The code this drum's player enters on the website (join with a code, or sign in); no value when none is up.", "123 456"),

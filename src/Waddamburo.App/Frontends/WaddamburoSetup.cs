@@ -96,6 +96,7 @@ internal sealed class WaddamburoSetup : IDisposable
             }), drum);
             movie.Publish("seat.label", LumenHostValue.FromString(column.Choice.Label), drum);
             movie.Publish("seat.ready", LumenHostValue.FromBoolean(column.Ready), drum);
+            movie.Publish("seat.waiting", LumenHostValue.FromBoolean(column.Waiting), drum);
             var code = signing ? $"{signIn!.Code[..3]}-{signIn.Code[3..]}" : column.Code;
             movie.Publish("seat.code", text(code), drum);
             movie.Publish("seat.codeSeconds", signing ? LumenHostValue.FromNumber(Math.Max(0, (int)(signIn!.Deadline - DateTime.UtcNow).TotalSeconds))
