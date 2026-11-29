@@ -142,6 +142,8 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
     public static IReadOnlyList<string> Skins { get; set; } = [];
 
     // The Gameplay Skin row's value: 0 automatic, 1 original, then each skin (a name the data lacks shows as automatic).
+    public static Game.Scenes.InstalledSkin[] Installed { get; set; } = [];
+
     private static int skinIndex(ArcadeSettings s) => s.GameplaySkin.ToLowerInvariant() switch
     {
         "auto" => 0,
@@ -171,6 +173,16 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
             Shown: static _ => !PlatformInfo.IsMobile),
         new(Setting: toggle("settings.upload_custom_songs", static s => s.UploadCustomSongs, static (s, v) => s with { UploadCustomSongs = v })),
         new(Setting: toggle("settings.upload_banner", static s => s.UploadBanner, static (s, v) => s with { UploadBanner = v })),
+        new(Shown: static s => s.WaddamburoFrontend, Setting: new(T("settings.skin"),
+            static s => Array.FindIndex(Installed, skin => skin.Folder == s.SkinFolder) + 1,
+            static (s, v) => s with { SkinFolder = v == 0 ? "" : Installed[v - 1].Folder },
+            static (value, step) =>
+            {
+                var next = value + Math.Sign(step);
+                while (next > 0 && next <= Installed.Length && !Installed[next - 1].Compatible)
+                    next += Math.Sign(step);
+                return next > Installed.Length ? value : Math.Max(0, next);
+            }, 0, static v => v == 0 ? T("settings.skin.default") : Installed[v - 1].Name, int.MaxValue, Hint: T("settings.skin.hint"))),
         new(Setting: new(T("settings.gameplay_skin"), skinIndex,
             static (s, v) => s with { GameplaySkin = (v = Math.Min(v, Skins.Count + 1)) switch { 0 => "auto", 1 => "original", _ => Skins[v - 2] } },
             static (value, step) => Math.Min(value + Math.Sign(step), Skins.Count + 1), 0,

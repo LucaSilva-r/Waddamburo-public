@@ -1034,10 +1034,16 @@ internal sealed partial class GameShell : IDisposable
                 ? ArcadeSettings.CacheRoot(Path.GetDirectoryName(Path.GetFullPath(settings))!, Arcade.CacheFolder) : null;
             (MovieContent, Upscale) = GameMovieContent.Create(Application, Skin, Path.GetFullPath(assetRoot), cacheRoot, () => Arcade);
             // Movie packages (USRDIR/waddamburo/movies/<archive>/<movie>) replace the game's movies one by one.
-            MovieContent.PackageRoot = options.ArcadePath is { } home ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(home))!, "movies") : null;
-            // Skin development: the skin folder being edited stands in for the user's movies folder (SkinDevReload).
-            if (SkinDevReload.Folder is { } skinDev)
-                MovieContent.PackageRoot = skinDev;
+            var skinHome = options.ArcadePath is { } home ? Path.GetDirectoryName(Path.GetFullPath(home)) : null;
+            var chosen = InstalledSkins.Choose(skinHome, Frontend.GameMovies ? "" : Arcade.SkinFolder, SkinDevReload.Folder);
+            MovieContent.PackageRoot = chosen.Root;
+            HomeMenu.Installed = skinHome is null || Frontend.GameMovies ? [] : InstalledSkins.List(skinHome);
+            if (chosen.Rejected)
+            {
+                var message = Strings.T("settings.skin.rejected", Arcade.SkinFolder);
+                Console.Error.WriteLine(message);
+                Sync.Notices.AddLocal(message, NoticeSeverity.Warning);
+            }
             MovieContent.DecodeImage = GameMovieContent.DecodeImage;
             MovieContent.DecodeSized = GameMovieContent.DecodeSized;
             MovieContent.PixelsPerUnit = static () => GameMovieContent.PixelsPerUnit;
@@ -1274,7 +1280,8 @@ internal sealed partial class GameShell : IDisposable
             // user's movies folder or the skin in development.
             string?[] packs = [Path.Combine(AppContext.BaseDirectory, "movies", "sounds"),
                 arcadePath is null ? null : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(arcadePath))!, "movies", "sounds"),
-                SkinDevReload.Folder is { } skinDev ? Path.Combine(skinDev, "sounds") : null];
+                InstalledSkins.Choose(arcadePath is null ? null : Path.GetDirectoryName(Path.GetFullPath(arcadePath)),
+                    Frontend.GameMovies ? "" : Arcade.SkinFolder, SkinDevReload.Folder).Root is { } packRoot ? Path.Combine(packRoot, "sounds") : null];
             foreach (var pack in packs)
                 if (pack is not null && SoundPack.Load(pack, set) is { } loaded)
                     set = loaded;

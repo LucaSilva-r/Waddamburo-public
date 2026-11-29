@@ -519,6 +519,8 @@ public sealed partial record ArcadeSettings
     /// The gameplay skin for every song: "auto" (each song's own theme), "original" (the regular gameplay) or
     /// a skin's name (an enso_ archive, as SCENEPRESET names them).
     /// </summary>
+    public string SkinFolder { get; init; } = "";
+
     public string GameplaySkin { get; init; } = "auto";
 
     /// <summary>In the menus the mouse wheel is the rims (replays: it seeks) and a left click a don.</summary>

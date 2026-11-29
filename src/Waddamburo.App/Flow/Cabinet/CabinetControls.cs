@@ -91,7 +91,7 @@ internal sealed class CabinetControls(GameShell shell, InputLatches input, Actio
                 Console.Error.WriteLine($"Error SETTINGS_SAVE: {exception.Message}");
             }
         shell.Book.Save();
-        if (settings.Language != before.Language || settings.EnglishTitles != before.EnglishTitles
+        if (settings.SkinFolder != before.SkinFolder || settings.Language != before.Language || settings.EnglishTitles != before.EnglishTitles
             || settings.TjaFolder != before.TjaFolder || settings.OsuFolder != before.OsuFolder || settings.OsuStableFolder != before.OsuStableFolder
             || settings.NijiiroFolder != before.NijiiroFolder || settings.StockFolders != before.StockFolders
             || settings.CacheFolder != before.CacheFolder)

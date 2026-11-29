@@ -197,7 +197,14 @@ internal sealed class HomeControls : IDisposable
 
     private void applySettings(ArcadeSettings settings)
     {
+        var skinChanged = _shell.Arcade.SkinFolder != settings.SkinFolder;
         _shell.Arcade = settings;
+        if (skinChanged)
+        {
+            // ponytail: rebuild every screen on restart, as for other startup settings.
+            save();
+            _shell.RequestRestart();
+        }
         _audio.Apply(settings);
         _shell.ApplyDisplay();
         _shell.ApplyControls();
