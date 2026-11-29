@@ -241,6 +241,9 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
                 ? LumenHostValue.FromNumber(stars) : LumenHostValue.Undefined, lane);
             Shell.Gameplay.Publish("player.name", LumenHostValue.FromString(
                 TaikoGuest.Profiles[_play.Charts.Length == 2 ? lane : _side]?.DisplayName ?? Strings.T("setup.guest")), lane);
+            // The name board's account picture, as on the menus' boards.
+            if (Shell.AvatarOf(_play.Charts.Length == 2 ? lane : _side) is { } avatar)
+                Shell.Gameplay.Fill("avatar", avatar, lane);
         }
         var hitOffsets = _play.HitOffsets; // this play's, also for a judgement reported after the next one began
         if (_play.Review is null && _play.Charts.Length > 0)

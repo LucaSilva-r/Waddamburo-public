@@ -442,6 +442,10 @@ internal sealed partial class GameShell : IDisposable
     // The app's and the session's state, told every tick to each movie of ours on stage (free-movies.md, Scopes): the
     // screen, the credits, the network, who plays and their names. Publish tells a movie only what changed.
     // ponytail: rebuilt every tick (a few small values); events from the coin bank and the link if it ever shows.
+    /// <summary>A side's player's account picture as a surface (Waddamburo's accounts); null for a guest.</summary>
+    internal Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey? AvatarOf(int side) =>
+        _accountPicker?.AvatarFile(TaikoGuest.Profiles[side]) is { } avatar ? Titles.GetImage(avatar) : null;
+
     private string? _screenName, _screenFrom; // screen.name now and the one before it (screen.from)
 
     private void publishAppState(FlowScene scene)

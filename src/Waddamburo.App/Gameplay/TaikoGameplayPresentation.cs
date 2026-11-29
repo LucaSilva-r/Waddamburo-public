@@ -57,6 +57,13 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
     /// <summary>What was last published under <paramref name="name"/> (for every lane, or one).</summary>
     public LumenHostValue Provided(string name, int? lane = null) => _provided.GetValueOrDefault((lane, name), LumenHostValue.Undefined);
 
+    /// <summary>A host-drawn slot in one lane's movies (its name board's "avatar").</summary>
+    public void Fill(string slot, LumenNativeSurfaceKey surface, int lane)
+    {
+        if ((uint)lane < (uint)_lanes.Length)
+            _lanes[lane].Fill(slot, surface);
+    }
+
     public void Publish(string name, LumenHostValue value, int? lane = null)
     {
         _provided[(lane, name)] = value;
@@ -532,6 +539,13 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         private readonly LumenPlayer? _dancers;
         private readonly LumenPlayer[] _noteFaces;
         private readonly ILaneMovies _gameMovies;
+        private readonly LumenPlayer[] _mine;
+
+        /// <summary>A host-drawn slot (the name board's "avatar") in this lane's own movies.</summary>
+        public void Fill(string slot, LumenNativeSurfaceKey surface)
+        {
+            foreach (var movie in _mine) movie.SetNativeFill(slot, surface);
+        }
         private readonly LumenSceneLayer[] _fixedLayers;
         private readonly Action<TimeSpan> _onChartTime; // end-of-song banner check
         private readonly Action<bool> _setMissed = static _ => { }; // a reviewed play's full combo, from its bake
@@ -635,7 +649,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             // This drum's movies get them as their own. The movies both drums share (song_info) belong to neither; they,
             // and every other movie on stage, get them under the player's number (Everyone, set once all lanes exist).
             Drum = (players == 2 ? lane : side) + 1;
-            var mine = layers.Where(pair => !(players == 2 && GameplaySceneComposition.SharedRoles.Contains(pair.Key)))
+            var mine = _mine = layers.Where(pair => !(players == 2 && GameplaySceneComposition.SharedRoles.Contains(pair.Key)))
                 .Select(static pair => pair.Value.Player).ToArray();
             var published = Published;
             void publish(string name, LumenHostValue value)
