@@ -122,7 +122,7 @@ public sealed partial class LumenPlayer : IAvm1Host
         bootstrapPackageClasses();
         enterFrame(_root, 0, queueActions: true);
         drainActions();
-        layOut();
+        declared();
     }
 
     public float StageWidth { get; }
@@ -457,7 +457,7 @@ public sealed partial class LumenPlayer : IAvm1Host
         dispatchEnterFrameHandlers();
         drainActions();
         advanceLoadedMovies(inputSnapshot);
-        layOut();
+        declared();
     }
 
     private readonly List<DisplayInstance> _loadedClips = [];
@@ -1841,6 +1841,9 @@ public sealed partial class LumenPlayer : IAvm1Host
             context.OnCommit(() => placeScriptChild(duplicateAt, duplicate));
             return new Avm1Lookup(true, duplicate);
         }
+        // clip.tween({_x: 360, _alpha: 0}, frames, "out", onDone) / clip.stopTweens() (LumenPlayer.Tweens.cs).
+        if (target.Object is DisplayInstance tweened && name is "tween" or "stopTweens")
+            return new Avm1Lookup(true, name == "tween" ? tween(tweened, arguments) : stopTweens(tweened));
         if (target.Object is DisplayInstance targetInstance && name is "play" or "stop")
         {
             if (ReferenceEquals(targetInstance, instance))
@@ -3481,14 +3484,26 @@ public sealed partial class LumenPlayer : IAvm1Host
 
     // A text field's own settings (a package's field: its style, its text, its bind), read once per field.
     // A field's fixed drawing facts, read once from its package (its HTML's alignment and colour need a regex each).
-    private readonly record struct FieldText(int Settings, string? Text, string? Bind, char Align, uint Colour);
+    private readonly record struct FieldText(int Settings, string? Text, string? Bind, char Align, uint Colour,
+        string? Format = null, string? Empty = null);
     private readonly Dictionary<LmbTextDefinition, FieldText> _fieldTexts = [];
 
-    // What a field shows: a script's text, else its bind's Wd state, else its own text.
-    private string? shownText(DisplayInstance instance, FieldText own) =>
-        instance.Variables.TryGetValue("text", out var value) ? toAvmString(value)
-            : own.Bind is { } bind && Provided(bind) is { Kind: not LumenHostValueKind.Undefined } given ? toAvmString(fromHostValue(given))
-            : own.Text;
+    // What a field shows: a script's text, else its bind's Wd state (as its "format" says; its "empty" while there is
+    // none), else its own text.
+    private string? shownText(DisplayInstance instance, FieldText own)
+    {
+        if (instance.Variables.TryGetValue("text", out var value))
+            return toAvmString(value);
+        if (own.Bind is not { } bind)
+            return own.Text;
+        var (name, drum) = splitName(bind);
+        return Provided(name, drum) is { Kind: not LumenHostValueKind.Undefined } given
+            ? LumenFormat.Apply(own.Format, given, toAvmString(fromHostValue(given))) : own.Empty ?? own.Text;
+    }
+
+    // "result.score@2": the name and the drum (0: the movie's own).
+    private static (string Name, int Drum) splitName(string name) =>
+        name.Length > 2 && name[^2] == '@' && name[^1] is '1' or '2' ? (name[..^2], name[^1] - '0') : (name, 0);
 
     private FieldText fieldText(LmbTextDefinition field, string html)
     {
@@ -3501,11 +3516,12 @@ public sealed partial class LumenPlayer : IAvm1Host
                 using var settings = System.Text.Json.JsonDocument.Parse(json);
                 string? read(string key) => settings.RootElement.TryGetProperty(key, out var value)
                     && value.ValueKind == System.Text.Json.JsonValueKind.String ? value.GetString() : null;
-                made = made with { Settings = LumenTextSurface.SettingsId(json), Text = read("text"), Bind = read("bind") };
+                made = made with { Settings = LumenTextSurface.SettingsId(json), Text = read("text"), Bind = read("bind"),
+                    Format = read("format"), Empty = read("empty") };
                 // A bound field reads the provider as a script would (the editor's live link mirrors what was read).
                 if (made.Bind is { } bind)
                 {
-                    _providerAsked.Add(bind);
+                    _providerAsked.Add(splitName(bind).Name);
                     UsesProvider = true;
                 }
             }
@@ -3691,6 +3707,9 @@ public sealed partial class LumenPlayer : IAvm1Host
 
         /// <summary>A text field's text as laid out (LumenPlayer.textBox), for the key it was measured with.</summary>
         public LumenNativeSurfaceKey MeasuredKey { get; set; }
+
+        /// <summary>Its sprite's "on" rules' last values seen (LumenPlayer.Declared), by rule.</summary>
+        public string?[]? OnSeen { get; set; }
         public (float Left, float Top, float Width, float Height) Measured { get; set; }
 
         public bool ScriptTransformed { get; set; }

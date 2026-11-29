@@ -1016,6 +1016,8 @@ internal sealed partial class GameShell : IDisposable
             Frontends.WaddamburoScreens.Instance.Skin = Waddamburo.Game.Scenes.SkinScenes.Find([MovieContent.PackageRoot, MovieContent.BundledRoot],
                 static problem => Console.Error.WriteLine($"Skin scenes ignored: {problem}"));
             // Its fonts and text styles, from the same folder.
+            Waddamburo.Game.Scenes.SkinTheme.Load([MovieContent.PackageRoot, MovieContent.BundledRoot],
+                static problem => Console.Error.WriteLine($"Skin theme ignored: {problem}"));
             Waddamburo.Game.Scenes.SkinText.Current = Waddamburo.Game.Scenes.SkinText.Find([MovieContent.PackageRoot, MovieContent.BundledRoot],
                 static problem => Console.Error.WriteLine($"Skin text styles ignored: {problem}"));
             MovieContent.PreferBundled = () => Arcade.FreeMovies || !Frontend.GameMovies;

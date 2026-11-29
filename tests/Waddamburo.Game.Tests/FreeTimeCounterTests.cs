@@ -128,11 +128,12 @@ public sealed class FreeTimeCounterTests
         var goGo = load("enso_system/base1p/action_gogotime");
         advance(goGo, 2);
         goGo.Publish("play.goGo", LumenHostValue.FromBoolean(true));
-        Assert.True(goGo.TryGotoLabel("", "splash")); // the game's jump: the listener is not set twice
+        Assert.True(goGo.TryGotoLabel("", "splash")); // the game's jump
         advance(goGo, 2);
-        Assert.Equal("ゴーゴータイム", goGo.ReadScriptValue("word.text"));
+        Assert.True(goGo.TryGetInstanceBounds("word", out _)); // shown by play.goGo (movie.json "show")
         goGo.Publish("play.goGo", LumenHostValue.FromBoolean(false));
-        Assert.Equal("", goGo.ReadScriptValue("word.text"));
+        advance(goGo, 1);
+        Assert.False(goGo.TryGetInstanceBounds("word", out _));
 
         var fire = load("enso_system/base1p/gage_fire_1p");
         advance(fire, 2);

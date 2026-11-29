@@ -30,6 +30,15 @@ public static class MoviePackage
 
         /// <summary>Sprites that lay their children out ("layout"), by character id.</summary>
         public ImmutableArray<(uint Sprite, MovieLayout Layout)> Layouts { get; init; } = [];
+
+        /// <summary>Layers shown only while a Wd state says so ("show"), by sprite and depth.</summary>
+        public ImmutableArray<(uint Sprite, uint Depth, MovieShow Show)> Shows { get; init; } = [];
+
+        /// <summary>Layers drawn in a skin colour ("tint": a theme name, "#rrggbb", or a template "course.{play.course}").</summary>
+        public ImmutableArray<(uint Sprite, uint Depth, string Tint)> Tints { get; init; } = [];
+
+        /// <summary>Sprites that jump to a label when a Wd state changes or an event comes ("on"), by character id.</summary>
+        public ImmutableArray<(uint Sprite, ImmutableArray<MovieOn> On)> Ons { get; init; } = [];
     }
 
     private static readonly JsonDocumentOptions Options = new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
@@ -94,6 +103,9 @@ public static class MoviePackage
         private readonly List<(uint Sprite, uint Depth, string Anchor)> _anchors = [];
         private readonly List<(uint Shape, float Left, float Top, float Right, float Bottom)> _slices = [];
         private readonly List<(uint Sprite, MovieLayout Layout)> _layouts = [];
+        private readonly List<(uint Sprite, uint Depth, MovieShow Show)> _shows = [];
+        private readonly List<(uint Sprite, ImmutableArray<MovieOn> On)> _ons = [];
+        private readonly List<(uint Sprite, uint Depth, string Tint)> _tints = [];
         private readonly List<string> _strings = [""]; // Index 0 is "no name".
         private readonly List<(float A, float B, float C, float D, float X, float Y)> _matrices = [];
         private readonly List<(short R, short G, short B, short A)> _colours = [];
@@ -142,16 +154,16 @@ public static class MoviePackage
                 var own = System.Text.Json.Nodes.JsonNode.Parse(field.Value.GetRawText())!.AsObject();
                 own.Remove("rect");
                 foreach (var (key, value) in own)
-                    if (key is not ("style" or "text" or "bind") && !Text.TextStyleJson.Keys.Contains(key))
+                    if (key is not ("style" or "text" or "bind" or "format" or "empty") && !Text.TextStyleJson.Keys.Contains(key))
                         throw new FormatException($"{FileName}: text \"{field.Name}\": \"{key}\" is no text setting.");
-                    else if (key is "style" or "text" or "bind" && value?.GetValueKind() != JsonValueKind.String)
+                    else if (key is "style" or "text" or "bind" or "format" or "empty" && value?.GetValueKind() != JsonValueKind.String)
                         throw new FormatException($"{FileName}: text \"{field.Name}\": \"{key}\" is a string.");
                 var align = own["align"]?.GetValueKind() == JsonValueKind.String ? own["align"]!.GetValue<string>() : "left";
                 if (align is not ("left" or "center" or "right"))
                     throw new FormatException($"{FileName}: text \"{field.Name}\" needs align left, center or right.");
                 var settings = new System.Text.Json.Nodes.JsonObject();
                 foreach (var (key, value) in own)
-                    if (key is not ("style" or "text" or "bind"))
+                    if (key is not ("style" or "text" or "bind" or "format" or "empty"))
                         settings[key] = value?.DeepClone();
                 try
                 {
@@ -212,7 +224,7 @@ public static class MoviePackage
                     BinaryPrimitives.WriteUInt32BigEndian(payload.AsSpan(index * 4), words[index]);
                 writeRecord(stream, tag, payload);
             }
-            return new Assembled(stream.ToArray(), [.. textures.Select(static texture => texture.File)]) { Anchors = [.. _anchors], Slices = [.. _slices], Layouts = [.. _layouts] };
+            return new Assembled(stream.ToArray(), [.. textures.Select(static texture => texture.File)]) { Anchors = [.. _anchors], Slices = [.. _slices], Layouts = [.. _layouts], Shows = [.. _shows], Ons = [.. _ons], Tints = [.. _tints] };
         }
 
         // One textured quad: "rect" [x, y, width, height] in the shape's own space, "uv" [left, top, right, bottom]
@@ -259,6 +271,8 @@ public static class MoviePackage
             var frames = Enumerable.Range(0, frameCount).Select(static _ => new List<(uint, uint[])>()).ToArray();
             if (sprite.Value.TryGetProperty("layout", out var layoutValue))
                 _layouts.Add((_characters[sprite.Name], layout(layoutValue, $"sprite \"{sprite.Name}\" layout")));
+            if (sprite.Value.TryGetProperty("on", out var onValue))
+                _ons.Add((_characters[sprite.Name], MovieOn.Read(onValue, $"{FileName}: sprite \"{sprite.Name}\" on")));
             var layerIndex = 0u;
             foreach (var layer in sprite.Value.TryGetProperty("layers", out var layers) ? layers.EnumerateArray() : default)
             {
@@ -276,6 +290,13 @@ public static class MoviePackage
                     if (anchor != "center")
                         _anchors.Add((_characters[sprite.Name], depth, anchor));
                 }
+                // "show": a Wd state the layer is shown by ("play.goGo", "!play.goGo", {"play.branch": ["expert", "master"]}).
+                if (layer.TryGetProperty("show", out var showValue))
+                    _shows.Add((_characters[sprite.Name], depth, MovieShow.Read(showValue, $"{FileName}: {where} show")));
+                // "tint": the skin's colour it is drawn in (theme.json), with {Wd name} filled in: "course.{play.course}".
+                if (layer.TryGetProperty("tint", out var tintValue))
+                    _tints.Add((_characters[sprite.Name], depth, tintValue.ValueKind == JsonValueKind.String && tintValue.GetString() is { Length: > 0 } tint
+                        ? tint : throw new FormatException($"{FileName}: {where}: \"tint\" is a colour's name, \"#rrggbb\" or \"set.{{Wd name}}\".")));
                 var name = layer.TryGetProperty("name", out var nameValue) ? text(nameValue.GetString() ?? "") : 0;
                 var blend = (layer.TryGetProperty("blend", out var blendValue) ? blendValue.GetString() : "normal") switch
                 {
@@ -550,4 +571,77 @@ public sealed record MovieLayout(bool Row, float X, float Y, float Width, float 
     public (float Left, float Top, float Right, float Bottom) Padding { get; init; }
 
     public static int Place(string word) => word switch { "center" => 1, "end" => 2, _ => 0 };
+}
+
+/// <summary>
+/// A Wd state a layer is shown by ("show"): truthy (a value that is not false, 0 or empty), or one of
+/// <see cref="Values"/>; <see cref="Not"/> turns it round. <see cref="Drum"/>: a name's "@2" (0: the movie's own).
+/// </summary>
+public sealed record MovieShow(string Name, int Drum, ImmutableArray<string> Values, bool Not)
+{
+    public static MovieShow Read(JsonElement value, string where)
+    {
+        if (value.ValueKind == JsonValueKind.String)
+        {
+            var text = value.GetString() ?? "";
+            var not = text.StartsWith('!');
+            var (name, drum) = MovieOn.SplitName(not ? text[1..] : text, where);
+            return new MovieShow(name, drum, [], not);
+        }
+        if (value.ValueKind == JsonValueKind.Object && value.EnumerateObject().ToArray() is [var only])
+        {
+            var not = only.Name.StartsWith('!');
+            var (name, drum) = MovieOn.SplitName(not ? only.Name[1..] : only.Name, where);
+            ImmutableArray<string> values = only.Value.ValueKind == JsonValueKind.Array
+                ? [.. only.Value.EnumerateArray().Select(static each => MovieOn.Text(each))]
+                : [MovieOn.Text(only.Value)];
+            return new MovieShow(name, drum, values, not);
+        }
+        throw new FormatException($"{where}: a state's name (\"play.goGo\", \"!play.goGo\") or one name with its values ({{\"play.branch\": [\"expert\", \"master\"]}}).");
+    }
+}
+
+/// <summary>
+/// A sprite's jump on a Wd state's change or an event ("on"): to the label its value (an event: its first argument)
+/// names in <see cref="Labels"/>, or the "*" one. <see cref="Drum"/>: a name's "@2" (0: the movie's own).
+/// </summary>
+public sealed record MovieOn(string Name, int Drum, ImmutableDictionary<string, string> Labels)
+{
+    public static ImmutableArray<MovieOn> Read(JsonElement value, string where)
+    {
+        if (value.ValueKind != JsonValueKind.Object)
+            throw new FormatException($"{where}: {{\"<Wd name>\": \"label\" or {{\"<value>\": \"label\", \"*\": \"label\"}}}}.");
+        var rules = ImmutableArray.CreateBuilder<MovieOn>();
+        foreach (var entry in value.EnumerateObject())
+        {
+            var (name, drum) = SplitName(entry.Name, where);
+            var labels = entry.Value.ValueKind == JsonValueKind.String
+                ? ImmutableDictionary<string, string>.Empty.Add("*", entry.Value.GetString() ?? "")
+                : entry.Value.ValueKind == JsonValueKind.Object
+                    ? entry.Value.EnumerateObject().ToImmutableDictionary(static each => each.Name, each => each.Value.ValueKind == JsonValueKind.String
+                        ? each.Value.GetString() ?? "" : throw new FormatException($"{where} \"{entry.Name}\": labels are strings."))
+                    : throw new FormatException($"{where} \"{entry.Name}\": a label, or {{\"<value>\": \"label\"}}.");
+            rules.Add(new MovieOn(name, drum, labels));
+        }
+        return rules.ToImmutable();
+    }
+
+    // "result.score@2" -> ("result.score", 2).
+    internal static (string Name, int Drum) SplitName(string text, string where)
+    {
+        var at = text.LastIndexOf('@');
+        if (at < 0)
+            return text.Length > 0 ? (text, 0) : throw new FormatException($"{where}: a Wd name is needed.");
+        return int.TryParse(text.AsSpan(at + 1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var drum)
+            && drum is 1 or 2 && at > 0 ? (text[..at], drum) : throw new FormatException($"{where}: \"{text}\": a drum is @1 or @2.");
+    }
+
+    // A JSON value as the text a Wd value is compared with.
+    internal static string Text(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.String => value.GetString() ?? "",
+        JsonValueKind.True => "true",
+        JsonValueKind.False => "false",
+        _ => value.GetRawText(),
+    };
 }

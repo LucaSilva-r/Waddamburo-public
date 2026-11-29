@@ -274,6 +274,22 @@ public sealed class ActionScriptTests
     }
 
     [Fact]
+    public void ATweenMovesAClipThenCallsBack()
+    {
+        var (player, reports) = run("""
+            var clip = this.clip;
+            clip.tween({ _x: 100, _alpha: 0 }, 4, "linear", function() { report("done", this._x, this._alpha); });
+            this.onEnterFrame = function() { report(clip._x); };
+            stop();
+            """);
+        for (var tick = 0; tick < 5; tick++)
+            player.Advance();
+        // A tween takes its first step at the end of the tick it starts in (here the first frame); each listener sees the
+        // tick before's: 25, 50, 75, then done at 100.
+        Assert.Equal(["25", "50", "75", "done,100,0", "100", "100"], reports);
+    }
+
+    [Fact]
     public void WhatTheEngineKnowsIsThereOnTheFirstFrame()
     {
         var (_, reports) = run("""report(Wd.get("result.score", 1)); stop();""",

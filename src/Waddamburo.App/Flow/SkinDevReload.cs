@@ -74,6 +74,9 @@ internal sealed class SkinDevReload(GameShell shell, string root, Action forgetK
         if (changed.Any(static file => Path.GetFileName(file) == SkinScenes.FileName))
             Frontends.WaddamburoScreens.Instance.Skin = SkinScenes.Find([root, Path.Combine(AppContext.BaseDirectory, "movies")],
                 static problem => Console.Error.WriteLine($"Skin scenes ignored: {problem}"));
+        if (changed.Any(static file => Path.GetFileName(file) == SkinTheme.FileName))
+            SkinTheme.Load([root, Path.Combine(AppContext.BaseDirectory, "movies")],
+                static problem => Console.Error.WriteLine($"Skin theme ignored: {problem}"));
         // Text styles and fonts: every text drawn again in them, the screen going on.
         if (changed.Any(static file => Path.GetFileName(file) == SkinText.FileName || Path.GetExtension(file) is ".ttf" or ".otf"))
             SkinText.Current = SkinText.Find([root, Path.Combine(AppContext.BaseDirectory, "movies")],

@@ -1,4 +1,5 @@
 using Waddamburo.Lumen.Provider;
+using Waddamburo.Lumen.Rendering;
 
 namespace Waddamburo.Lumen.Runtime;
 
@@ -76,6 +77,7 @@ public sealed partial class LumenPlayer
         else _provided[(name, -1, drum)] = value;
         ProviderTap?.Invoke(new(WdKind.State, name, drum, 0, [value]));
         tell(name, drum, [fromHostValue(value)]);
+        stateChanged();
     }
 
     /// <summary>Sets one place of a list (WdKind.List) for this movie; undefined withdraws it. Listeners get the index and the value.</summary>
@@ -104,6 +106,7 @@ public sealed partial class LumenPlayer
         if (WdNames.Find(name) is not { Kind: WdKind.Event })
             throw new ArgumentException($"'{name}' is not an event of the provider (WdNames).", nameof(name));
         ProviderTap?.Invoke(new(WdKind.Event, name, drum, 0, arguments.ToArray()));
+        heard(name, drum, arguments.Length > 0 ? arguments[0] : LumenHostValue.Undefined);
         if (_providerListeners.Count == 0)
             return;
         var converted = new Avm1Value[arguments.Length];
@@ -127,6 +130,27 @@ public sealed partial class LumenPlayer
         to(drum);
         if (drum == 1 && !_hasOwnDrum) to(0); // a movie of no drum hears player 1 as "its own"
         if (told) drainActions();
+    }
+
+    // A colour as scripts give it: a theme name or "#rrggbb", 0xRRGGBB, or [r, g, b] (0..255).
+    private uint? colourOf(Avm1Value value, string method)
+    {
+        if (value.String is { } name)
+        {
+            if (LumenTheme.Find(name) is { } found)
+                return found;
+            if ((_providerWarned ??= []).Add("colour " + name))
+                Console.Error.WriteLine($"{Name ?? "A movie"}: Wd.{method}(\"{name}\"): the skin's theme.json has no such colour.");
+            return null;
+        }
+        if (value.TryGetNumber(out var number) && double.IsFinite(number))
+            return (uint)Math.Clamp(number, 0, 0xffffff);
+        if (value.Object is Avm1ArrayObject { Values.Count: >= 3 } array)
+        {
+            uint channel(int i) => array.Values[i].TryGetNumber(out var c) && double.IsFinite(c) ? (uint)Math.Clamp(c, 0, 255) : 0;
+            return channel(0) << 16 | channel(1) << 8 | channel(2);
+        }
+        return null;
     }
 
     private Avm1Object createProvider()
@@ -187,6 +211,24 @@ public sealed partial class LumenPlayer
                 }
             }
             return new Avm1Lookup(true, Avm1Value.Undefined);
+        });
+        // Wd.format(value, "+{,}"): the value as a bound field's "format" shows it (LumenFormat).
+        wd.Properties["format"] = new Avm1MethodWrapper((_, arguments) => new Avm1Lookup(true, arguments.Count < 1 ? ""
+            : LumenFormat.Apply(arguments.Count > 1 ? arguments[1].String : null, toHostValue(arguments[0]), toAvmString(arguments[0]))));
+        // Wd.color("course.oni"): the skin's colour (theme.json) as 0xRRGGBB; undefined (and said once) when it has none.
+        wd.Properties["color"] = new Avm1MethodWrapper((_, arguments) => new Avm1Lookup(true,
+            colourOf(arguments.Count > 0 ? arguments[0] : Avm1Value.Undefined, "color") is { } rgb ? (double)rgb : Avm1Value.Undefined));
+        // Wd.tint(clip, colour[, alpha]): the clip drawn in that colour (a theme name, "#rrggbb", 0xRRGGBB or [r, g, b]),
+        // its alpha multiplied by alpha (0..1, 1 when left out). False when the clip or the colour is not there.
+        wd.Properties["tint"] = new Avm1MethodWrapper((_, arguments) =>
+        {
+            if (arguments.Count < 2 || arguments[0].Reference is not DisplayInstance clip
+                || colourOf(arguments[1], "tint") is not { } rgb)
+                return new Avm1Lookup(true, false);
+            var alpha = arguments.Count > 2 && arguments[2].TryGetNumber(out var a) && double.IsFinite(a) ? (float)a : 1f;
+            clip.ScriptColored = true;
+            clip.Color = new ColorState(new((rgb >> 16 & 0xff) / 255f, (rgb >> 8 & 0xff) / 255f, (rgb & 0xff) / 255f, alpha), LumenRenderColor.Transparent);
+            return new Avm1Lookup(true, true);
         });
         // Wd.request(name, ...): true when the engine took it. A refusal is no error in the movie; why is printed.
         wd.Properties["request"] = new Avm1MethodWrapper((_, arguments) =>

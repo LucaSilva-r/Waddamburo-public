@@ -379,6 +379,19 @@ game's arrangement, so parts of ours and the game's mix; our movies are authored
   measure; its own box without one), a container its box. `background` names a child stretched behind the others
   (grown by `padding`), so a pill hugs its text. A script still moves the container; the layout owns its children's
   places. ponytail: no wrapping rows, no grow/shrink of children, horizontal text only.
+- Declared instead of scripted (2026-11-29, `LumenPlayer.Layout.cs`, `MovieShow`, `MovieOn`): a bound field's
+  `"format"` (`{}` the value, `{,}` grouped, `{%}` percent, `{.1}` decimals: `"+{,}"`, `"{} combo"`) and `"empty"` (shown
+  while the state has none); a layer's `"show"` (`"play.goGo"`, `"!play.goGo"`, `{"play.branch": ["expert", "master"]}`);
+  a layer's `"tint"` (a theme colour, `"#rrggbb"`, or `"course.{play.course}"`); a sprite's `"on"`
+  (`{"transition.phase": {"cover": "close", "reveal": "open"}, "note.judged": {"good": "hit", "*": "miss"}}`: a
+  state's change or an event, by its value or first argument, jumps the sprite to that label). Any Wd name may end in
+  `@1` / `@2` for that drum. Shows, tints and layouts are applied after each tick's scripts; a state's "on" as it changes.
+- Skin colours: `theme.json` (`Game/Scenes/SkinTheme`, `LumenTheme`): `{"colors": {"red": "#d6222b"}, "sets":
+  {"course": {"oni": "#e0367a"}}}`, a colour may name another. Scripts: `Wd.color("course.oni")` (0xRRGGBB),
+  `Wd.tint(clip, "genre.anime", alpha)` (a name, "#rrggbb", 0xRRGGBB or [r, g, b]), `Wd.format(value, "+{,}")`.
+- Tweens: `clip.tween({_x: 360, _alpha: 0}, frames, "out", onDone)` (`linear`, `in`, `out`, `inOut`; cubic) moves
+  `_x _y _xscale _yscale _rotation _alpha _width _height` from where they are, a step a tick after the scripts; a new
+  tween of a property replaces the one under way; `clip.stopTweens()`. ponytail: no delay (chain with onDone).
 - A 9-sliced shape (`slice`) keeps its corners when the shape itself is scaled (as Flash's scale9Grid), not only when a
   stretch anchor widens it.
 - Text rules (field or text.json style): `"fit": "ellipsis"` (one line, cut with "…"; shrinks to `minSize` first if

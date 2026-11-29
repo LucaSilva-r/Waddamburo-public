@@ -152,6 +152,9 @@ public sealed class LumenMovieContent
             ClipAnchors = assembled.Anchors.ToDictionary(static each => (each.Sprite, (long)each.Depth), static each => Lumen.Rendering.LumenStage.Parse(each.Anchor)),
             ShapeSlices = assembled.Slices.ToDictionary(static each => each.Shape, static each => (each.Left, each.Top, each.Right, each.Bottom)),
             Layouts = assembled.Layouts.ToDictionary(static each => each.Sprite, static each => each.Layout),
+            Shows = assembled.Shows.ToDictionary(static each => (each.Sprite, (long)each.Depth), static each => each.Show),
+            Ons = assembled.Ons.ToDictionary(static each => each.Sprite, static each => each.On),
+            Tints = assembled.Tints.ToDictionary(static each => (each.Sprite, (long)each.Depth), static each => each.Tint),
         };
     }
 
@@ -240,7 +243,8 @@ public sealed class LumenMovieContent
         ILumenHostBinding? hostBinding = null,
         Func<string, LumenLoadedMovie?>? movieLoader = null,
         Action<LumenPlayer>? beforeFirstFrame = null) =>
-        new(Definition, stageWidth, stageHeight, hostBinding: hostBinding, movieLoader: movieLoader, beforeFirstFrame: beforeFirstFrame) { Name = Name, StandIn = IsStandIn, ClipAnchors = ClipAnchors, ShapeSlices = ShapeSlices, Layouts = Layouts };
+        new(Definition, stageWidth, stageHeight, hostBinding: hostBinding, movieLoader: movieLoader, beforeFirstFrame: beforeFirstFrame) { Name = Name, StandIn = IsStandIn, ClipAnchors = ClipAnchors, ShapeSlices = ShapeSlices, Layouts = Layouts,
+            Shows = Shows, Ons = Ons, Tints = Tints };
 
     /// <summary>A package's clips anchored to a stage edge (by sprite id and depth; MoviePackage.Assembled.Anchors).</summary>
     public IReadOnlyDictionary<(uint Sprite, long Depth), Lumen.Rendering.LumenAnchor>? ClipAnchors { get; private init; }
@@ -250,6 +254,11 @@ public sealed class LumenMovieContent
 
     /// <summary>A package's sprites that lay their children out (MoviePackage.Assembled.Layouts).</summary>
     public IReadOnlyDictionary<uint, Waddamburo.Formats.Package.MovieLayout>? Layouts { get; private init; }
+
+    /// <summary>A package's layers shown by a Wd state, and sprites that jump on one (MoviePackage.Assembled.Shows, Ons).</summary>
+    public IReadOnlyDictionary<(uint Sprite, long Depth), Waddamburo.Formats.Package.MovieShow>? Shows { get; private init; }
+    public IReadOnlyDictionary<uint, System.Collections.Immutable.ImmutableArray<Waddamburo.Formats.Package.MovieOn>>? Ons { get; private init; }
+    public IReadOnlyDictionary<(uint Sprite, long Depth), string>? Tints { get; private init; }
 
     /// <summary>Made by <see cref="Empty"/>: its players accept any callback.</summary>
     public bool IsStandIn { get; private init; }

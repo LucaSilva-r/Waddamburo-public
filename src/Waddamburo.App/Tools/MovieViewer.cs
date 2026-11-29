@@ -408,6 +408,8 @@ internal static class MovieViewer
             textStamp = stamp;
             Waddamburo.Game.Scenes.SkinText.Current = Waddamburo.Game.Scenes.SkinText.Find([textRoot],
                 static problem => Console.Error.WriteLine($"Skin text styles ignored: {problem}"));
+            // ponytail: the theme is read with the text styles (a theme.json edit shows after the next text.json one).
+            Waddamburo.Game.Scenes.SkinTheme.Load([textRoot], static problem => Console.Error.WriteLine($"Skin theme ignored: {problem}"));
         }
         readSkinText();
         if (inspector is not null)

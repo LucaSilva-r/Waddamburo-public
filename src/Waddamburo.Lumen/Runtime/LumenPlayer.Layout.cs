@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Waddamburo.Formats.Lmb;
 using Waddamburo.Formats.Package;
+using Waddamburo.Lumen.Provider;
 using Waddamburo.Lumen.Rendering;
 
 namespace Waddamburo.Lumen.Runtime;
@@ -12,21 +13,148 @@ public sealed partial class LumenPlayer
     /// <summary>Sprites that lay their children out, by character id (a package's "layout").</summary>
     public IReadOnlyDictionary<uint, MovieLayout>? Layouts { get; init; }
 
-    private void layOut()
+    /// <summary>Layers shown only while a Wd state says so (a package's "show"), by their sprite and depth.</summary>
+    public IReadOnlyDictionary<(uint Sprite, long Depth), MovieShow>? Shows { get; init; }
+
+    /// <summary>Sprites that jump to a label on a Wd state's change or an event (a package's "on"), by character id.</summary>
+    public IReadOnlyDictionary<uint, ImmutableArray<MovieOn>>? Ons { get; init; }
+
+    /// <summary>Layers drawn in a skin colour (a package's "tint"), by their sprite and depth.</summary>
+    public IReadOnlyDictionary<(uint Sprite, long Depth), string>? Tints { get; init; }
+
+    private static readonly IReadOnlyDictionary<uint, MovieLayout> NoLayouts = new Dictionary<uint, MovieLayout>();
+
+    // What movie.json declares instead of scripting it, after each tick's scripts: "show", "on" for a state, "layout".
+    private void declared()
     {
-        if (Layouts is { Count: > 0 } layouts)
-            layOut(_root, layouts);
+        stepTweens();
+        if (Layouts is not { Count: > 0 } && Shows is not { Count: > 0 } && Ons is not { Count: > 0 } && Tints is not { Count: > 0 })
+            return;
+        _onClips.RemoveAll(static clip => clip.Removed);
+        _jumped = false;
+        declared(_root, Layouts ?? NoLayouts);
+        // A jump's frame scripts run now, as a script's gotoAndPlay would have them.
+        if (_jumped)
+            drainActions();
     }
 
+    private bool _jumped;
+
     // Children first: a container inside another is sized by its own box, which does not depend on its children.
-    private void layOut(DisplayInstance instance, IReadOnlyDictionary<uint, MovieLayout> layouts)
+    private void declared(DisplayInstance instance, IReadOnlyDictionary<uint, MovieLayout> layouts)
     {
         var children = instance.Children.Values;
         for (var index = 0; index < children.Count; index++)
-            if (children[index] is { Removed: false, Children.Count: > 0 } child)
-                layOut(child, layouts);
+        {
+            if (children[index] is not { Removed: false } child)
+                continue;
+            if (Shows is { Count: > 0 } shows && shows.TryGetValue((instance.CharacterId, child.Depth - TimelineDepthBase), out var show))
+                child.Visible = shown(show);
+            if (Tints is { Count: > 0 } tints && tints.TryGetValue((instance.CharacterId, child.Depth - TimelineDepthBase), out var tint)
+                && LumenTheme.Find(filled(tint)) is { } rgb)
+                child.Color = child.Color with { Multiply = new((rgb >> 16 & 0xff) / 255f, (rgb >> 8 & 0xff) / 255f, (rgb & 0xff) / 255f, child.Color.Multiply.Alpha) };
+            if (child.Children.Count > 0)
+                declared(child, layouts);
+        }
+        if (Ons is { Count: > 0 } ons && ons.TryGetValue(instance.CharacterId, out var rules))
+            watchStates(instance, rules);
         if (layouts.TryGetValue(instance.CharacterId, out var layout))
             arrange(instance, layout, layouts);
+    }
+
+    // A template's {Wd name} (or {name@2}) replaced by the state's value: "course.{play.course}" -> "course.oni".
+    private string filled(string template)
+    {
+        var open = template.IndexOf('{');
+        if (open < 0)
+            return template;
+        var close = template.IndexOf('}', open);
+        if (close < 0)
+            return template;
+        var (name, drum) = splitName(template[(open + 1)..close]);
+        var value = Provided(name, drum);
+        return filled(template[..open] + (value.Kind == LumenHostValueKind.Undefined ? "" : toAvmString(fromHostValue(value))) + template[(close + 1)..]);
+    }
+
+    private bool shown(MovieShow show)
+    {
+        var value = Provided(show.Name, show.Drum);
+        bool on;
+        if (show.Values.IsDefaultOrEmpty)
+            on = value.Kind switch
+            {
+                LumenHostValueKind.Undefined => false,
+                LumenHostValueKind.Boolean => value.AsBoolean(),
+                LumenHostValueKind.Number => value.AsNumber() != 0,
+                _ => toAvmString(fromHostValue(value)).Length > 0,
+            };
+        else
+            on = value.Kind != LumenHostValueKind.Undefined && show.Values.Contains(toAvmString(fromHostValue(value)));
+        return on != show.Not;
+    }
+
+    // Clips whose sprite has "on" rules: events go to them as they come (heard), states are compared after each tick.
+    private readonly List<DisplayInstance> _onClips = [];
+
+    private void watchStates(DisplayInstance clip, ImmutableArray<MovieOn> rules)
+    {
+        if (clip.OnSeen is null)
+        {
+            clip.OnSeen = new string?[rules.Length];
+            _onClips.Add(clip);
+        }
+        for (var index = 0; index < rules.Length; index++)
+        {
+            var rule = rules[index];
+            if (WdNames.Find(rule.Name) is not { Kind: WdKind.State })
+                continue;
+            var value = Provided(rule.Name, rule.Drum);
+            var text = value.Kind == LumenHostValueKind.Undefined ? null : toAvmString(fromHostValue(value));
+            if (text == clip.OnSeen[index])
+                continue;
+            clip.OnSeen[index] = text;
+            if (text is not null)
+                _jumped |= jumpTo(clip, rule, text);
+        }
+    }
+
+    // A state changed: clips with "on" rules jump at once, as a script's listener would.
+    private void stateChanged()
+    {
+        if (_onClips.Count == 0 || Ons is not { } ons)
+            return;
+        _jumped = false;
+        foreach (var clip in _onClips.ToArray())
+            if (!clip.Removed && ons.TryGetValue(clip.CharacterId, out var rules))
+                watchStates(clip, rules);
+        if (_jumped)
+            drainActions();
+    }
+
+    // An event: each watching clip with a rule for it jumps by its first argument.
+    private void heard(string name, int drum, LumenHostValue first)
+    {
+        if (_onClips.Count == 0 || Ons is not { } ons)
+            return;
+        var text = first.Kind == LumenHostValueKind.Undefined ? "" : toAvmString(fromHostValue(first));
+        var jumped = false;
+        foreach (var clip in _onClips.ToArray())
+            if (!clip.Removed && ons.TryGetValue(clip.CharacterId, out var rules))
+                foreach (var rule in rules)
+                    if (rule.Name == name && (rule.Drum == drum || rule.Drum == 0 && (drum == 0 || drum == 1 && !_hasOwnDrum)))
+                        jumped |= jumpTo(clip, rule, text);
+        if (jumped)
+            drainActions();
+    }
+
+    private bool jumpTo(DisplayInstance clip, MovieOn rule, string value)
+    {
+        if (!rule.Labels.TryGetValue(value, out var label) && !rule.Labels.TryGetValue("*", out label))
+            return false;
+        if (!tryResolveTimelineFrame(clip, label, out var frame))
+            return false;
+        jumpInstance(clip, frame, true);
+        return true;
     }
 
     private readonly List<(DisplayInstance Child, float Left, float Top, float Width, float Height)> _laidOut = [];
