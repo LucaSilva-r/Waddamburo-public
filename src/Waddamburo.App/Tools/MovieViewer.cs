@@ -34,8 +34,18 @@ internal static class MovieViewer
         if (!Directory.Exists(root))
             throw new DirectoryNotFoundException($"No skin folder at {root}.");
         Console.WriteLine($"Skin: {root}");
-        return run(LumenMovieContent.Placeholder("skin", ""), windowWidth, windowHeight, null, frameLimit, tickLimit, screenshotPath, [], inputTimeline,
-            skin: root);
+        var data = Environment.GetCommandLineArgs().FirstOrDefault(arg => arg.StartsWith("--data=", StringComparison.Ordinal))?[7..]
+            ?? GameDataLayout.DefaultRoot();
+        var library = new Waddamburo.Editor.SkinLibrary(Path.Combine(Path.GetFullPath(data), "waddamburo"),
+            Path.Combine(AppContext.BaseDirectory, "movies"), Path.Combine(AppContext.BaseDirectory, "skins", "starter"));
+        while (true)
+        {
+            string? next = null;
+            var result = run(LumenMovieContent.Placeholder("skin", ""), windowWidth, windowHeight, null, frameLimit, tickLimit, screenshotPath, [], inputTimeline,
+                skin: root, library: library, switchSkin: path => next = path, data: Path.GetFullPath(data));
+            if (next is null) return result;
+            root = next;
+        }
     }
 
     public static int Run(
@@ -64,7 +74,7 @@ internal static class MovieViewer
 
     private static int run(LumenMovieContent content, int windowWidth, int windowHeight, int? seekFrame, int? frameLimit,
         int? tickLimit, string? screenshotPath, ImmutableArray<CallbackInvocation> callbackInvocations, SdlKeyboardTimeline inputTimeline,
-        string? package = null, string? skin = null)
+        string? package = null, string? skin = null, Waddamburo.Editor.SkinLibrary? library = null, Action<string>? switchSkin = null, string? data = null)
     {
         var plain = Environment.GetCommandLineArgs().Contains("--plain", StringComparer.Ordinal);
         foreach (var diagnostic in content.Diagnostics)
@@ -291,6 +301,9 @@ internal static class MovieViewer
             skinStage.Fixed = key => key == "gameplay" ? gameplayLayers() : [];
             inspector.Skin = skinStage;
             inspector.Scenes = scenes;
+            inspector.Library = library;
+            inspector.Template = library?.Template(skin) == true;
+            inspector.SwitchSkin = path => { switchSkin?.Invoke(path); application.RequestQuit(); };
             inspector.ShowHome();
             // Started from a running game (F7): its screens and its movies' data, live.
             if (Environment.GetCommandLineArgs().FirstOrDefault(static arg => arg.StartsWith("--attach=", StringComparison.Ordinal)) is { } attach
@@ -318,7 +331,7 @@ internal static class MovieViewer
                 // :w<width> shows the screen at that stage width (960 4:3 ... 1680 21:9).
                 if (parts.FirstOrDefault(static part => part.StartsWith('w')) is { } wide && float.TryParse(wide[1..], System.Globalization.CultureInfo.InvariantCulture, out var width))
                     inspector.SceneStageWidth = width;
-                inspector.ShowScene(parts[0]);
+                if (!inspector.Template) inspector.ShowScene(parts[0]);
             }
             else if (inspect?.Split('=', 2) is [_, "text"])
                 inspector.ShowText();

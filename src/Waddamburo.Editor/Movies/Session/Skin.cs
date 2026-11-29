@@ -69,7 +69,7 @@ public sealed partial class MovieInspectorSession
 
     public void FollowGame(string key)
     {
-        if (!SkinScenes.Screens.ContainsKey(key))
+        if (Template || !SkinScenes.Screens.ContainsKey(key))
             return;
         if (_page != Page.Component)
             openScene(key);
@@ -248,7 +248,7 @@ public sealed partial class MovieInspectorSession
         Lumen.Rendering.LumenStage.Width = _page == Page.Scene ? _sceneStageWidth : Lumen.Rendering.LumenStage.BaseWidth;
         pollProblems();
         _application.StageRegion = new RenderRectangle(0, 0, .0001f, .0001f); // the package's own stage hides under the page
-        if (!io.WantTextInput)
+        if (!Template && !io.WantTextInput)
         {
             // On the Text tab the keys work on text.json, elsewhere on scenes.json.
             var text = textTabShown;
@@ -326,6 +326,8 @@ public sealed partial class MovieInspectorSession
             ImGui.TextUnformatted(skinName());
             ImGui.SameLine();
             ImGui.TextDisabled(Skin!.Root);
+            skinLibraryPanel();
+            ImGui.BeginDisabled(Template);
             if (ImGui.BeginTabBar("##home tabs"))
             {
                 if (ImGui.BeginTabItem("Scenes"))
@@ -358,6 +360,7 @@ public sealed partial class MovieInspectorSession
                 }
                 ImGui.EndTabBar();
             }
+            ImGui.EndDisabled();
         }
         ImGui.End();
     }
