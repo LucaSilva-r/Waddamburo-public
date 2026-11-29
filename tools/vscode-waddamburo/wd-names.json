@@ -740,9 +740,9 @@
     {
       "name": "select.course",
       "kind": "request",
-      "type": "course: text (easy, normal, hard, oni, ura)",
+      "type": "course: text (easy, normal, hard, oni, ura), drum: number (optional, 1 or 2)",
       "scope": "select",
-      "description": "The course the movie shows: scores.* are the song under the cursor's for it, and song.start on a song plays it.",
+      "description": "The course the movie shows: scores.* are the song under the cursor's for it, and song.start on a song plays it. With a drum, that drum's course only (two players may play different courses); without, both.",
       "sample": "\"oni\""
     },
     {

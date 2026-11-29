@@ -560,6 +560,7 @@ internal sealed partial class GameShell : IDisposable
                     : cardBoard && (card?.Player ?? Hosts.Entry?.Session?.Card?.DisplayName) is not null));
                 var waiting = card?.Player ?? Hosts.Entry?.Session?.Card?.DisplayName;
                 movie.Publish("player.name", side is { } own ? names[own] : cardBoard ? text(waiting) : LumenHostValue.Undefined);
+                movie.Publish("player.side", side is { } boardSide ? LumenHostValue.FromNumber(boardSide) : LumenHostValue.Undefined);
                 // Our boards show the player's avatar in their "avatar" slot (Waddamburo's accounts; a guest has none).
                 if (side is { } player && joined.Contains(player) && _accountPicker?.AvatarFile(TaikoGuest.Profiles[player]) is { } avatar)
                     movie.SetNativeFill("avatar", Titles.GetImage(avatar));

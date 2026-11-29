@@ -733,13 +733,21 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     // Plays the chart's course for every joined drum.
     // The course the movie shows (select.course): song.start on a song plays its chart of it.
     private int _shownCourse = (int)TaikoCourse.Oni;
+    // Each drum's course (two players may play different ones); select.course without a drum sets both.
+    private readonly int[] _drumCourses = [(int)TaikoCourse.Oni, (int)TaikoCourse.Oni];
 
     private string? chooseCourse(LumenHostValue[] arguments)
     {
-        if (arguments is not [{ Kind: LumenHostValueKind.Text } name]
-            || !Enum.TryParse<TaikoCourse>(name.AsString(), ignoreCase: true, out var course) || !Enum.IsDefined(course))
-            return "select.course takes easy, normal, hard, oni or ura";
+        if (arguments.Length is not (1 or 2) || arguments[0].Kind != LumenHostValueKind.Text
+            || arguments.Length == 2 && arguments[1].Kind != LumenHostValueKind.Number
+            || !Enum.TryParse<TaikoCourse>(arguments[0].AsString(), ignoreCase: true, out var course) || !Enum.IsDefined(course))
+            return "select.course takes easy, normal, hard, oni or ura (and a drum, 1 or 2)";
+        var drum = arguments.Length > 1 ? (int)arguments[1].AsNumber() : 0;
+        if (drum is not (0 or 1 or 2))
+            return "select.course's drum is 1 or 2";
         _shownCourse = (int)course;
+        if (drum != 2) _drumCourses[0] = (int)course;
+        if (drum != 1) _drumCourses[1] = (int)course;
         return null;
     }
 
@@ -757,7 +765,13 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             return rows.Selected?.Tag is SongTag ? $"the song has no {(TaikoCourse)_shownCourse} chart" : "the cursor is not on a chart or a song";
         if (Shell.PlayRequests.Pending is not null)
             return "a song is already starting";
-        int course(int side) => Shell.Credit.TwoPlayers || Shell.Credit.PlayerSide == side ? chart.Course : -1;
+        // On a song with two players, each drum's own course (select.course with its drum); on a chart row, that chart's.
+        var own = rows.Selected?.Tag is SongTag && Shell.Credit.TwoPlayers;
+        if (own)
+            foreach (var side in (int[])[0, 1])
+                if (!rows.Selected!.Children.Any(child => child.Tag is ChartTag { Course: var c } && c == _drumCourses[side]))
+                    return $"the song has no {(TaikoCourse)_drumCourses[side]} chart for {side + 1}P";
+        int course(int side) => !(Shell.Credit.TwoPlayers || Shell.Credit.PlayerSide == side) ? -1 : own ? _drumCourses[side] : chart.Course;
         session.Select(chart.Folder, chart.Song, course(0), course(1), TaikoGuest.Options);
         session.RecordLastCourses(chart.Folder, chart.Song, course(0), course(1));
         session.StopCountdown();
