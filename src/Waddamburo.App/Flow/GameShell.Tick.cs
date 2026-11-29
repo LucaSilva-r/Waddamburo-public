@@ -93,7 +93,7 @@ internal sealed partial class GameShell
         keys = scene.MapKeys(_input.Pulses(keys));
         // Home: Backspace is Escape too (a Tatacon's B button), except while it edits text or is being bound.
         var escape = _input.EscapePressed(keys, menuKey: Arcade.Home && !_search.IsOpen && !Room.Typing && !DeviceTransfer.Typing && !_home.CapturingBinding ? GameActions.Key(GameAction.Menu) : null);
-        // The back button (Backspace, a controller's B) steps back in our song select first; its movie asks menu.open
+        // The back button (Backspace, a controller's B) steps back in our song select first; its movie asks select.menu
         // when there is nothing to step back from. Escape opens the menu as anywhere.
         if (escape && !_menuAsked && !keys.IsDown(SdlKeyboardKey.Escape) && !_home.MenuOpen && !_inputOverlays.Any(static overlay => overlay.IsOpen)
             && scene is SongSelect.SongSelectFlow select && select.Back())
@@ -177,7 +177,7 @@ internal sealed partial class GameShell
     // An open overlay takes the tick's input; with none open, each may open on its own key (Tab, R).
     private bool _menuAsked;
 
-    /// <summary>The home menu opens on the next tick, as for Escape (a movie's menu.open).</summary>
+    /// <summary>The home menu opens on the next tick, as for Escape (a movie's select.menu).</summary>
     public void OpenMenu() => _menuAsked = true;
 
     private bool overlaysTake(SdlKeyboardSnapshot keys, bool escape) =>

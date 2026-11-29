@@ -12,12 +12,6 @@ public enum SongSortMode { Title, Artist, Creator, Difficulty, DateAdded, Bpm, L
 /// <summary>A library's folder grouping and song order, cycled from the song select's own spines.</summary>
 public sealed record SongBrowse(SongGroupMode Group = SongGroupMode.Title, SongSortMode Sort = SongSortMode.Title)
 {
-    /// <summary>
-    /// The most songs one folder holds: its count label has three digits, so a bigger group is split
-    /// into numbered parts.
-    /// </summary>
-    public const int MaxFolderSongs = 999;
-
     public SongBrowse NextGroup() => this with { Group = next(Group) };
 
     public SongBrowse NextSort() => this with { Sort = next(Sort) };
@@ -60,16 +54,7 @@ public sealed record SongBrowse(SongGroupMode Group = SongGroupMode.Title, SongS
                 .OrderBy(static group => group.Key.Order).ThenBy(static group => group.Key.Name, StringComparer.Ordinal)
                 .Select(static group => (group.Key.Name, group.Select(static pair => pair.song))),
         };
-        var folders = new List<(string, IReadOnlyList<SongDescriptor>)>();
-        foreach (var (name, members) in groups)
-        {
-            var sorted = sort(members.Distinct()).ToArray();
-            var parts = (sorted.Length + MaxFolderSongs - 1) / MaxFolderSongs;
-            for (var part = 0; part < parts; part++)
-                folders.Add((parts == 1 ? name : $"{name} {part + 1}/{parts}",
-                    sorted[(part * MaxFolderSongs)..Math.Min(sorted.Length, (part + 1) * MaxFolderSongs)]));
-        }
-        return folders;
+        return [.. groups.Select(group => (group.Name, (IReadOnlyList<SongDescriptor>)[.. sort(group.Songs.Distinct())]))];
     }
 
     /// <summary>

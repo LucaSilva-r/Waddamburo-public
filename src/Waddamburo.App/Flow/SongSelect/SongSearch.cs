@@ -214,6 +214,8 @@ internal sealed class SongSearch(GameShell shell, SongCatalogSnapshot catalog) :
         var crowns = _crowns;
         // Waiwai's folder lists only songs it has a composition for (SongSelectCatalogView): the count says the same.
         var waiwai = shell.Credit.Waiwai;
+        // Green's song select lists up to 999 songs a folder; ours all of them.
+        var most = shell.Frontend.GameMovies ? Waddamburo.Skins.Green.Screens.SongSelectLimits.MaxFolderSongs : int.MaxValue;
         _ = Task.Run(() =>
         {
             try
@@ -224,7 +226,7 @@ internal sealed class SongSearch(GameShell shell, SongCatalogSnapshot catalog) :
                         return (!waiwai || song.WaiwaiComposition is not null) && SongBrowse.Matches(song, query, crowns is null ? null : chart => crowns.GetValueOrDefault(chart.Key.ToString()));
                     })
                     .OrderBy(static song => song.Title.English ?? song.Title.Primary, StringComparer.OrdinalIgnoreCase)
-                    .Take(SongBrowse.MaxFolderSongs)
+                    .Take(most)
                     .Select(static song => song.Key).ToArray();
                 if (!stale())
                     _result = new(query, songs);

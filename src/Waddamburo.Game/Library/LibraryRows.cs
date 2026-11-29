@@ -91,6 +91,15 @@ public sealed class LibraryRows
     public bool SelectionChanged { get; private set; } = true;
 
     // Request answers: null taken, else why not.
+    /// <summary>The titles of the open rows a row is in, outermost first, joined with " › " (selected.path); "" at the top.</summary>
+    public string Path(int index)
+    {
+        var titles = new List<string>();
+        for (var at = (uint)index < (uint)_parents.Count ? _parents[index] : -1; at >= 0; at = _parents[at])
+            titles.Insert(0, _rows[at].Node.Title);
+        return string.Join(" › ", titles);
+    }
+
     /// <summary>The rows the movie asked for last (rows.window).</summary>
     public (int First, int Count) Shown => _window;
 
@@ -192,6 +201,8 @@ public sealed class LibraryRows
         movie.Publish("selected.kind", Selected is { } chosen ? LumenHostValue.FromString(chosen.Kind.ToString().ToLowerInvariant()) : LumenHostValue.Undefined);
         movie.Publish("selected.title", Selected is { } titled ? LumenHostValue.FromString(titled.Title) : LumenHostValue.Undefined);
         movie.Publish("selected.bpm", Selected?.Bpm is { } bpm ? LumenHostValue.FromNumber(Math.Round(bpm, 2)) : LumenHostValue.Undefined);
+        publishCharts(movie);
+        movie.Publish("selected.path", Path(Cursor) is { Length: > 0 } path ? LumenHostValue.FromString(path) : LumenHostValue.Undefined);
         movie.Publish("selected.parent", (uint)Cursor < (uint)_parents.Count && _parents[Cursor] >= 0
             ? LumenHostValue.FromNumber(_parents[Cursor]) : LumenHostValue.Undefined);
         var end = Math.Min(_rows.Count, _window.First + _window.Count);
@@ -221,6 +232,23 @@ public sealed class LibraryRows
             _published.Add(index);
         }
         SelectionChanged = false;
+    }
+
+    // The charts of the node under the cursor (chart.*), for a movie's course or chart picker.
+    private int _chartsShown;
+
+    private void publishCharts(LumenPlayer movie)
+    {
+        var charts = Selected?.Children.Where(static child => child.Kind == LibraryNodeKind.Chart).ToList() ?? [];
+        movie.Publish("chart.count", LumenHostValue.FromNumber(charts.Count));
+        for (var index = 0; index < Math.Max(charts.Count, _chartsShown); index++)
+        {
+            var chart = index < charts.Count ? charts[index] : null;
+            movie.PublishItem("chart.name", index, chart is null ? LumenHostValue.Undefined : LumenHostValue.FromString(chart.Title));
+            movie.PublishItem("chart.course", index, chart?.Course is { } course ? LumenHostValue.FromString(course) : LumenHostValue.Undefined);
+            movie.PublishItem("chart.stars", index, chart?.Stars is { } stars ? LumenHostValue.FromNumber(stars) : LumenHostValue.Undefined);
+        }
+        _chartsShown = charts.Count;
     }
 
     /// <summary>

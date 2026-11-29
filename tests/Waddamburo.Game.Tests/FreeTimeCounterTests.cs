@@ -219,6 +219,16 @@ public sealed class FreeTimeCounterTests
         select.PublishItem("row.depth", 1, n(1));
         select.PublishItem("row.title", 1, text("Senbonzakura"));
         select.PublishItem("row.levels", 1, text("3,5,6,7,"));
+        // Its charts, one a course (no ura).
+        select.Publish("chart.count", n(4));
+        string[] courses = ["easy", "normal", "hard", "oni"];
+        int[] stars = [3, 5, 6, 7];
+        for (var index = 0; index < 4; index++)
+        {
+            select.PublishItem("chart.course", index, text(courses[index]));
+            select.PublishItem("chart.stars", index, n(stars[index]));
+            select.PublishItem("chart.name", index, text(char.ToUpperInvariant(courses[index][0]) + courses[index][1..]));
+        }
         advance(select, 2);
         // The folder as a spoke with its count, the song under the cursor grown, its details and courses on the right.
         Assert.Equal("VOCALOID", select.ReadScriptValue("list.p0.htext.text"));
@@ -231,10 +241,10 @@ public sealed class FreeTimeCounterTests
         Assert.Equal(["select.course oni"], asked); // the shown course, told at once
         select.EmitFor(1, "drum.hit", text("right"), text("don")); // DON on a song: the drum goes to the courses
         select.EmitFor(1, "drum.hit", text("left"), text("ka"));   // back one: hard
-        Assert.Equal(["select.course oni", "select.course hard"], asked);
-        select.Publish("select.timeLeft", n(0)); // out of time: the course under the drum is played, once
+        Assert.Equal(["select.course oni", "select.chart", "select.course hard", "select.chart"], asked);
+        select.Publish("select.timeLeft", n(0)); // out of time: the chart under the drum is played, once
         advance(select, 3);
-        Assert.Equal(["select.course oni", "select.course hard", "song.start"], asked);
+        Assert.Equal(["select.course oni", "select.chart", "select.course hard", "select.chart", "select.chart", "song.start"], asked);
         Assert.Empty(select.Diagnostics);
     }
 

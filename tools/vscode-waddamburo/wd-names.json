@@ -650,6 +650,14 @@
       "sample": "154"
     },
     {
+      "name": "selected.path",
+      "kind": "state",
+      "type": "text",
+      "scope": "select",
+      "description": "The folders the cursor is in, outermost first, joined with \" › \" (a breadcrumb); no value at the top.",
+      "sample": "Original › J-POP"
+    },
+    {
       "name": "selected.parent",
       "kind": "state",
       "type": "number",
@@ -746,6 +754,46 @@
       "sample": ""
     },
     {
+      "name": "chart.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "How many charts the song under the cursor has (its courses, or every difficulty of an osu! set): the length of the chart.* lists; 0 off a song.",
+      "sample": "4"
+    },
+    {
+      "name": "chart.name",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "A chart's name: its course (Oni) or its difficulty (an osu! chart's, Inner Oni).",
+      "sample": "Inner Oni"
+    },
+    {
+      "name": "chart.course",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "A chart's course: easy, normal, hard, oni or ura (an osu! chart: oni, its judgement).",
+      "sample": "oni"
+    },
+    {
+      "name": "chart.stars",
+      "kind": "list",
+      "type": "number",
+      "scope": "select",
+      "description": "A chart's stars.",
+      "sample": "9"
+    },
+    {
+      "name": "select.chart",
+      "kind": "request",
+      "type": "chart: number, drum: number (optional, 1 or 2)",
+      "scope": "select",
+      "description": "The chart (its index in chart.*) of the song under the cursor that song.start plays, and scores.* are for; with a drum, that drum's only (two players). Leaving the song forgets it.",
+      "sample": "2"
+    },
+    {
       "name": "select.course",
       "kind": "request",
       "type": "course: text (easy, normal, hard, oni, ura), drum: number (optional, 1 or 2)",
@@ -774,11 +822,11 @@
       "kind": "event",
       "type": "",
       "scope": "select",
-      "description": "The back button was pressed (Backspace, a controller's B): a movie steps back (out of the course choice, closes the folder the cursor is in); with nothing to step back from it asks menu.open.",
+      "description": "The back button was pressed (Backspace, a controller's B): a movie steps back (out of the course choice, closes the folder the cursor is in); with nothing to step back from it asks select.menu.",
       "sample": ""
     },
     {
-      "name": "menu.open",
+      "name": "select.menu",
       "kind": "request",
       "type": "",
       "scope": "select",

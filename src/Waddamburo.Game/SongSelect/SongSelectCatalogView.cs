@@ -170,7 +170,7 @@ public sealed class SongSelectCatalogView
         SongSearchResults? search = null, bool danDojo = false,
         IReadOnlyList<(string Id, string Name)>? danSeries = null, bool online = false, SongKey? onlySong = null,
         Func<SongKey, SongDescriptor?>? received = null, bool courseStar = false, IReadOnlyList<string>? recentCharts = null, Random? random = null, bool rollFolder = false,
-        SongSelectEvent? eventFolder = null, bool byGame = false, bool everyLibrary = false)
+        SongSelectEvent? eventFolder = null, bool byGame = false, bool everyLibrary = false, int? folderLimit = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         Revision = snapshot.Revision;
@@ -193,7 +193,7 @@ public sealed class SongSelectCatalogView
             ? [.. snapshot.Categories.Select(static category => (SongSourceKind?)category.Key.Source).Distinct()]
             : [library];
         var listed = sources.SelectMany(source => source is { } osu && osu.IsOsu() && browse is not null
-            ? browsed(snapshot, browse, osu)
+            ? browsed(snapshot, browse, osu, folderLimit)
             : snapshot.Categories
                 .Where(category => source is null || category.Key.Source == source)
                 // The Wii libraries' per-disc folders (WiiLibraryProvider), listed instead of the genres when grouped by game.
@@ -363,7 +363,7 @@ public sealed class SongSelectCatalogView
     // An osu! library's folders (lazer or stable) by the browse's grouping; its collections come from the provider's
     // collection categories. A grouping with no folder (no collections) lists every song.
     private static IEnumerable<(CategoryKey Key, string Name, IEnumerable<SongDescriptor> Songs, SongCategoryDescriptor? Descriptor)> browsed(
-        SongCatalogSnapshot snapshot, SongBrowse browse, SongSourceKind library)
+        SongCatalogSnapshot snapshot, SongBrowse browse, SongSourceKind library, int? folderLimit)
     {
         var songs = snapshot.Songs.Values.Where(song => song.Key.Source == library).ToArray();
         var collections = snapshot.Categories
@@ -373,8 +373,28 @@ public sealed class SongSelectCatalogView
         var folders = browse.Folders(songs, collections, DateTimeOffset.UtcNow);
         if (folders.Count == 0)
             folders = (browse with { Group = SongGroupMode.All }).Folders(songs, [], DateTimeOffset.UtcNow);
-        return folders.Select(folder => (new CategoryKey(library, $"{browse.Group}:{folder.Name}"),
+        return SplitFolders(folders, folderLimit).Select(folder => (new CategoryKey(library, $"{browse.Group}:{folder.Name}"),
             folder.Name, folder.Songs.AsEnumerable(), (SongCategoryDescriptor?)null));
+    }
+
+    /// <summary>
+    /// Folders cut into numbered parts of at most <paramref name="limit"/> songs ("A 1/2", "A 2/2"), for a song select
+    /// that cannot list more in one (null: as they are).
+    /// </summary>
+    public static IReadOnlyList<(string Name, IReadOnlyList<SongDescriptor> Songs)> SplitFolders(
+        IReadOnlyList<(string Name, IReadOnlyList<SongDescriptor> Songs)> folders, int? limit)
+    {
+        if (limit is not { } most || folders.All(folder => folder.Songs.Count <= most))
+            return folders;
+        var split = new List<(string, IReadOnlyList<SongDescriptor>)>();
+        foreach (var (name, songs) in folders)
+        {
+            var parts = (songs.Count + most - 1) / most;
+            for (var part = 0; part < parts; part++)
+                split.Add((parts == 1 ? name : $"{name} {part + 1}/{parts}",
+                    [.. songs.Skip(part * most).Take(most)]));
+        }
+        return split;
     }
 
     /// <summary>
