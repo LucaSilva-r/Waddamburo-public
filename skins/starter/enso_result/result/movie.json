@@ -1,0 +1,246 @@
+{
+  "format": 2,
+  "root": "main",
+  "texts": {
+    "heading": {
+      "rect": [
+        0,
+        0,
+        1100,
+        90
+      ],
+      "size": 45,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "stat0": {
+      "rect": [
+        0,
+        0,
+        1080,
+        58
+      ],
+      "size": 29,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "stat1": {
+      "rect": [
+        0,
+        0,
+        1080,
+        58
+      ],
+      "size": 29,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "stat2": {
+      "rect": [
+        0,
+        0,
+        1080,
+        58
+      ],
+      "size": 29,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "stat3": {
+      "rect": [
+        0,
+        0,
+        1080,
+        58
+      ],
+      "size": 29,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "stat4": {
+      "rect": [
+        0,
+        0,
+        1080,
+        58
+      ],
+      "size": 29,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "stat5": {
+      "rect": [
+        0,
+        0,
+        1080,
+        58
+      ],
+      "size": 29,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "stat6": {
+      "rect": [
+        0,
+        0,
+        1080,
+        58
+      ],
+      "size": 29,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "stat7": {
+      "rect": [
+        0,
+        0,
+        1080,
+        58
+      ],
+      "size": 29,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "help": {
+      "rect": [
+        0,
+        0,
+        1080,
+        44
+      ],
+      "size": 22,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    }
+  },
+  "sprites": {
+    "main": {
+      "frames": 1,
+      "scripts": {
+        "0": "scripts/main.as"
+      },
+      "layers": [
+        {
+          "character": "heading",
+          "name": "heading",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 90,
+              "y": 50
+            }
+          ]
+        },
+        {
+          "character": "stat0",
+          "name": "stat0",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 100,
+              "y": 155
+            }
+          ]
+        },
+        {
+          "character": "stat1",
+          "name": "stat1",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 100,
+              "y": 207
+            }
+          ]
+        },
+        {
+          "character": "stat2",
+          "name": "stat2",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 100,
+              "y": 259
+            }
+          ]
+        },
+        {
+          "character": "stat3",
+          "name": "stat3",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 100,
+              "y": 311
+            }
+          ]
+        },
+        {
+          "character": "stat4",
+          "name": "stat4",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 100,
+              "y": 363
+            }
+          ]
+        },
+        {
+          "character": "stat5",
+          "name": "stat5",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 100,
+              "y": 415
+            }
+          ]
+        },
+        {
+          "character": "stat6",
+          "name": "stat6",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 100,
+              "y": 467
+            }
+          ]
+        },
+        {
+          "character": "stat7",
+          "name": "stat7",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 100,
+              "y": 519
+            }
+          ]
+        },
+        {
+          "character": "help",
+          "name": "help",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 90,
+              "y": 635
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

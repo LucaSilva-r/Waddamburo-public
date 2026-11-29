@@ -1,0 +1,499 @@
+{
+  "format": 2,
+  "root": "main",
+  "texts": {
+    "pathLabel": {
+      "rect": [
+        0,
+        0,
+        1140,
+        52
+      ],
+      "size": 26,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "row0": {
+      "rect": [
+        0,
+        0,
+        570,
+        52
+      ],
+      "size": 26,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "row1": {
+      "rect": [
+        0,
+        0,
+        570,
+        52
+      ],
+      "size": 26,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "row2": {
+      "rect": [
+        0,
+        0,
+        570,
+        52
+      ],
+      "size": 26,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "row3": {
+      "rect": [
+        0,
+        0,
+        570,
+        52
+      ],
+      "size": 26,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "row4": {
+      "rect": [
+        0,
+        0,
+        570,
+        52
+      ],
+      "size": 26,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "row5": {
+      "rect": [
+        0,
+        0,
+        570,
+        52
+      ],
+      "size": 26,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "row6": {
+      "rect": [
+        0,
+        0,
+        570,
+        52
+      ],
+      "size": 26,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "row7": {
+      "rect": [
+        0,
+        0,
+        570,
+        52
+      ],
+      "size": 26,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "row8": {
+      "rect": [
+        0,
+        0,
+        570,
+        52
+      ],
+      "size": 26,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "row9": {
+      "rect": [
+        0,
+        0,
+        570,
+        52
+      ],
+      "size": 26,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "row10": {
+      "rect": [
+        0,
+        0,
+        570,
+        52
+      ],
+      "size": 26,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "row11": {
+      "rect": [
+        0,
+        0,
+        570,
+        52
+      ],
+      "size": 26,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "heading": {
+      "rect": [
+        0,
+        0,
+        570,
+        72
+      ],
+      "size": 36,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "subtitle": {
+      "rect": [
+        0,
+        0,
+        570,
+        44
+      ],
+      "size": 22,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "charts": {
+      "rect": [
+        0,
+        0,
+        570,
+        46
+      ],
+      "size": 23,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "best": {
+      "rect": [
+        0,
+        0,
+        570,
+        52
+      ],
+      "size": 26,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "rank0": {
+      "rect": [
+        0,
+        0,
+        570,
+        44
+      ],
+      "size": 22,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "rank1": {
+      "rect": [
+        0,
+        0,
+        570,
+        44
+      ],
+      "size": 22,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "rank2": {
+      "rect": [
+        0,
+        0,
+        570,
+        44
+      ],
+      "size": 22,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "help": {
+      "rect": [
+        0,
+        0,
+        570,
+        36
+      ],
+      "size": 18,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    }
+  },
+  "sprites": {
+    "main": {
+      "frames": 1,
+      "scripts": {
+        "0": "scripts/main.as"
+      },
+      "layers": [
+        {
+          "character": "pathLabel",
+          "name": "pathLabel",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 45,
+              "y": 30
+            }
+          ]
+        },
+        {
+          "character": "row0",
+          "name": "row0",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 48,
+              "y": 100
+            }
+          ]
+        },
+        {
+          "character": "row1",
+          "name": "row1",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 48,
+              "y": 145
+            }
+          ]
+        },
+        {
+          "character": "row2",
+          "name": "row2",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 48,
+              "y": 190
+            }
+          ]
+        },
+        {
+          "character": "row3",
+          "name": "row3",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 48,
+              "y": 235
+            }
+          ]
+        },
+        {
+          "character": "row4",
+          "name": "row4",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 48,
+              "y": 280
+            }
+          ]
+        },
+        {
+          "character": "row5",
+          "name": "row5",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 48,
+              "y": 325
+            }
+          ]
+        },
+        {
+          "character": "row6",
+          "name": "row6",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 48,
+              "y": 370
+            }
+          ]
+        },
+        {
+          "character": "row7",
+          "name": "row7",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 48,
+              "y": 415
+            }
+          ]
+        },
+        {
+          "character": "row8",
+          "name": "row8",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 48,
+              "y": 460
+            }
+          ]
+        },
+        {
+          "character": "row9",
+          "name": "row9",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 48,
+              "y": 505
+            }
+          ]
+        },
+        {
+          "character": "row10",
+          "name": "row10",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 48,
+              "y": 550
+            }
+          ]
+        },
+        {
+          "character": "row11",
+          "name": "row11",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 48,
+              "y": 595
+            }
+          ]
+        },
+        {
+          "character": "heading",
+          "name": "heading",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 660,
+              "y": 100
+            }
+          ]
+        },
+        {
+          "character": "subtitle",
+          "name": "subtitle",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 660,
+              "y": 165
+            }
+          ]
+        },
+        {
+          "character": "charts",
+          "name": "charts",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 660,
+              "y": 245
+            }
+          ]
+        },
+        {
+          "character": "best",
+          "name": "best",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 660,
+              "y": 350
+            }
+          ]
+        },
+        {
+          "character": "rank0",
+          "name": "rank0",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 660,
+              "y": 425
+            }
+          ]
+        },
+        {
+          "character": "rank1",
+          "name": "rank1",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 660,
+              "y": 465
+            }
+          ]
+        },
+        {
+          "character": "rank2",
+          "name": "rank2",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 660,
+              "y": 505
+            }
+          ]
+        },
+        {
+          "character": "help",
+          "name": "help",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 660,
+              "y": 600
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

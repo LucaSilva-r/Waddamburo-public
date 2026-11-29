@@ -1,0 +1,418 @@
+{
+  "format": 1,
+  "scenes": {
+    "boot": {
+      "layers": [
+        {
+          "movie": "attract/kidou/kidou",
+          "role": "boot"
+        }
+      ]
+    },
+    "entry": {
+      "layers": [
+        {
+          "movie": "entry/entry",
+          "role": "player-entry"
+        },
+        {
+          "movie": "indicator/player_name",
+          "role": "indicator-part",
+          "x": 32,
+          "y": 12,
+          "side": 0,
+          "anchor": "left"
+        },
+        {
+          "movie": "indicator/player_name",
+          "role": "indicator-part",
+          "x": 316,
+          "y": 12,
+          "side": 1,
+          "anchor": "left"
+        }
+      ],
+      "opensFrom": [
+        "song-select"
+      ]
+    },
+    "song-select": {
+      "layers": [
+        {
+          "movie": "song_select/song_select",
+          "role": "song-select"
+        },
+        {
+          "movie": "indicator/player_name",
+          "role": "indicator-part",
+          "x": 32,
+          "y": 674,
+          "side": 0,
+          "anchor": "left"
+        },
+        {
+          "movie": "indicator/player_name",
+          "role": "indicator-part",
+          "x": 976,
+          "y": 674,
+          "side": 1,
+          "anchor": "right"
+        }
+      ],
+      "opensFrom": [
+        "entry",
+        "result"
+      ]
+    },
+    "tutorial": {
+      "layers": [
+        {
+          "movie": "tutorial/tutorial",
+          "role": "tutorial"
+        }
+      ]
+    },
+    "dani-select": {
+      "layers": [
+        {
+          "movie": "dani_select/dani_select",
+          "role": "dani-select"
+        },
+        {
+          "movie": "indicator/player_name",
+          "role": "dani-board-0",
+          "x": 60,
+          "y": 638,
+          "side": 0,
+          "anchor": "left"
+        },
+        {
+          "movie": "indicator/player_name",
+          "role": "dani-board-1",
+          "x": 948,
+          "y": 638,
+          "side": 1,
+          "anchor": "right"
+        }
+      ]
+    },
+    "result": {
+      "layers": [
+        {
+          "movie": "enso_result/result",
+          "role": "result"
+        }
+      ]
+    },
+    "dani-result": {
+      "layers": [
+        {
+          "movie": "dani_result/dani_result",
+          "role": "dani-result"
+        }
+      ]
+    },
+    "rainbow": {
+      "layers": [
+        {
+          "movie": "intermission/scene_change_rainbow",
+          "role": "rainbow-transition"
+        }
+      ]
+    },
+    "shutter": {
+      "layers": [
+        {
+          "movie": "intermission/shutter",
+          "role": "rainbow-transition"
+        }
+      ]
+    },
+    "fade": {
+      "layers": [
+        {
+          "movie": "intermission/scene_change_fade",
+          "role": "rainbow-transition"
+        }
+      ]
+    },
+    "dan-cover": {
+      "layers": [
+        {
+          "movie": "intermission/scene_change_dani1",
+          "role": "rainbow-transition"
+        }
+      ]
+    },
+    "dan-exit-cover": {
+      "layers": [
+        {
+          "movie": "intermission/scene_change_dani2",
+          "role": "rainbow-transition"
+        }
+      ]
+    },
+    "dan-shutter": {
+      "layers": [
+        {
+          "movie": "intermission/dani_shutter",
+          "role": "rainbow-transition"
+        }
+      ]
+    },
+    "gameplay": {
+      "layers": [],
+      "places": {
+        "sinuchi_combo_bonus_don_1p": {
+          "x": 0,
+          "y": 0
+        },
+        "combo_bonus_don_1p": {
+          "x": 0,
+          "y": 0
+        },
+        "combo_bonus_1p": {
+          "x": 0,
+          "y": 0
+        },
+        "renda_num": {
+          "x": 0,
+          "y": 0
+        },
+        "score_add_don_1p": {
+          "x": 0,
+          "y": 0
+        },
+        "score_add_1p": {
+          "x": 0,
+          "y": 0
+        },
+        "song_info": {
+          "x": 0,
+          "y": 0,
+          "anchor": "right"
+        },
+        "action_result": {
+          "x": 41.3,
+          "y": 195.3,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "fukidashi_level_1p": {
+          "x": 41.3,
+          "y": 171,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "gage_don_1p": {
+          "x": 245,
+          "y": 280.3,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "gage_fire_1p": {
+          "x": 41.3,
+          "y": 195.3,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "lane": {
+          "x": 41.3,
+          "y": 195.3,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "lane_hit": {
+          "x": 41.3,
+          "y": 195.3,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "lane_hit_effect": {
+          "x": 41.3,
+          "y": 195.3,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "lane_obi": {
+          "x": 41.3,
+          "y": 195.3,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "onp_kiseki_don_1p": {
+          "x": 41.3,
+          "y": 195.3,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "sinuchi_combo_bonus_don_1p@1": {
+          "x": 0,
+          "y": 31
+        },
+        "sinuchi_combo_bonus_don_1p@2": {
+          "x": 0,
+          "y": 183
+        },
+        "combo_bonus_don_1p@1": {
+          "x": 0,
+          "y": 31
+        },
+        "combo_bonus_don_1p@2": {
+          "x": 0,
+          "y": 183
+        },
+        "combo_bonus_1p@1": {
+          "x": 0,
+          "y": 31
+        },
+        "combo_bonus_1p@2": {
+          "x": 0,
+          "y": 183
+        },
+        "renda_num@1": {
+          "x": 0,
+          "y": 31
+        },
+        "renda_num@2": {
+          "x": 0,
+          "y": 183
+        },
+        "score_add_don_1p@1": {
+          "x": 0,
+          "y": 45.3
+        },
+        "score_add_don_1p@2": {
+          "x": 0,
+          "y": 197.3
+        },
+        "score_add_1p@1": {
+          "x": 0,
+          "y": 45.3
+        },
+        "score_add_1p@2": {
+          "x": 0,
+          "y": 197.3
+        },
+        "action_result@1": {
+          "x": 41.3,
+          "y": 226.3,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "action_result@2": {
+          "x": 41.3,
+          "y": 378.3,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "fukidashi_level_1p@1": {
+          "x": 41.3,
+          "y": 202,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "fukidashi_level_1p@2": {
+          "x": 41.3,
+          "y": 354,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "gage_don_1p@1": {
+          "x": 245,
+          "y": 311.3,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "gage_don_1p@2": {
+          "x": 245,
+          "y": 657.3,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "gage_fire_1p@1": {
+          "x": 41.3,
+          "y": 226.3,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "gage_fire_1p@2": {
+          "x": 41.3,
+          "y": 378.3,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "lane@1": {
+          "x": 41.3,
+          "y": 226.3,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "lane@2": {
+          "x": 41.3,
+          "y": 378.3,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "lane_hit@1": {
+          "x": 41.3,
+          "y": 226.3,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "lane_hit@2": {
+          "x": 41.3,
+          "y": 378.3,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "lane_hit_effect@1": {
+          "x": 41.3,
+          "y": 226.3,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "lane_hit_effect@2": {
+          "x": 41.3,
+          "y": 378.3,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "lane_obi@1": {
+          "x": 41.3,
+          "y": 226.3,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "lane_obi@2": {
+          "x": 41.3,
+          "y": 378.3,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "onp_kiseki_don_1p@1": {
+          "x": 41.3,
+          "y": 226.3,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "onp_kiseki_don_1p@2": {
+          "x": 41.3,
+          "y": 378.3,
+          "scaleX": 0.9,
+          "scaleY": 0.9
+        },
+        "player_name@1": {
+          "x": 40,
+          "y": 20,
+          "anchor": "left"
+        },
+        "player_name@2": {
+          "x": 40,
+          "y": 660,
+          "anchor": "left"
+        }
+      }
+    }
+  }
+}

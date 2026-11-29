@@ -249,6 +249,28 @@ public sealed class FreeTimeCounterTests
     }
 
     [Fact]
+    public void StarterSelectAsksForRowsAndStartsTheChosenChart()
+    {
+        var player = load("../skins/starter/song_select/song_select");
+        var requests = new List<string>();
+        player.RequestHandler = (name, args) => { requests.Add(name); return LumenHostValue.FromBoolean(true); };
+        player.Publish("rows.count", n(1));
+        player.Publish("selected.row", n(0));
+        player.Publish("chart.count", n(2));
+        player.PublishItem("row.kind", 0, LumenHostValue.FromString("song"));
+        player.PublishItem("row.title", 0, LumenHostValue.FromString("Test song"));
+        advance(player, 2);
+        Assert.Equal("▶ Test song", player.ReadScriptValue("row0.text"));
+        var right = LumenHostValue.FromString("right");
+        player.EmitFor(1, "drum.hit", right, LumenHostValue.FromString("don"));
+        player.EmitFor(1, "drum.hit", right, LumenHostValue.FromString("ka"));
+        player.EmitFor(1, "drum.hit", right, LumenHostValue.FromString("don"));
+        Assert.Contains("rows.window", requests);
+        Assert.Contains("select.chart", requests);
+        Assert.Equal("song.start", requests[^1]);
+    }
+
+    [Fact]
     public void TheDanSelectListsTheRowsAndPlaysAnOpenCourse()
     {
         var select = load("dani_select/dani_select");

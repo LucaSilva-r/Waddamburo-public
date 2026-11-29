@@ -1,0 +1,131 @@
+{
+  "format": 2,
+  "root": "main",
+  "texts": {
+    "logo": {
+      "rect": [
+        0,
+        0,
+        1080,
+        124
+      ],
+      "size": 62,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "mode": {
+      "rect": [
+        0,
+        0,
+        1080,
+        84
+      ],
+      "size": 42,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "seatOne": {
+      "rect": [
+        0,
+        0,
+        1080,
+        50
+      ],
+      "size": 25,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "seatTwo": {
+      "rect": [
+        0,
+        0,
+        1080,
+        50
+      ],
+      "size": 25,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    },
+    "music": {
+      "rect": [
+        0,
+        0,
+        1080,
+        44
+      ],
+      "size": 22,
+      "color": "#ffffff",
+      "fit": "shrink",
+      "text": ""
+    }
+  },
+  "sprites": {
+    "main": {
+      "frames": 1,
+      "scripts": {
+        "0": "scripts/main.as"
+      },
+      "layers": [
+        {
+          "character": "logo",
+          "name": "logo",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 100,
+              "y": 110
+            }
+          ]
+        },
+        {
+          "character": "mode",
+          "name": "mode",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 100,
+              "y": 260
+            }
+          ]
+        },
+        {
+          "character": "seatOne",
+          "name": "seatOne",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 100,
+              "y": 365
+            }
+          ]
+        },
+        {
+          "character": "seatTwo",
+          "name": "seatTwo",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 100,
+              "y": 410
+            }
+          ]
+        },
+        {
+          "character": "music",
+          "name": "music",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 100,
+              "y": 580
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
