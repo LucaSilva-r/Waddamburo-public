@@ -147,6 +147,16 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         // free play): back to the entry, which joins them (traced session28: SE_SELECT 0 as Song Select
         // stops, then the entry with the first player in, SetPrevious(SCENE_SONGSELECT, that drum)), under
         // the plain rainbow a folder change uses (seen on the cabinet).
+        // At home in Waddamburo's frontend a hit of the other drum joins its player (a guest) right here: Song Select
+        // comes back for two on the same song.
+        if (Shell.Arcade.Home && !Shell.Frontend.GameMovies && Shell.Players.JoinedSides.Count == 1 && input.DrumSide is { } guest
+            && !Shell.Players.JoinedSides.Contains(guest) && Shell.PlayRequests.Pending is null)
+        {
+            Shell.Hosts.SongSelect?.RememberCurrentSong();
+            Shell.Sounds?.Play("select.join");
+            Shell.Reload.Start(() => Shell.Players.Join(guest), FlowScenes.SongSelect);
+            return;
+        }
         if (!Shell.Arcade.Home && Shell.Players.JoinedSides.Count == 1 && input.DrumSide is { } joining
             && !Shell.Players.JoinedSides.Contains(joining) && Shell.PlayRequests.Pending is null
             && (Shell.Coins is null || Shell.Coins.Missing(1) == 0))
