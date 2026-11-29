@@ -117,6 +117,7 @@ public static class WdNames
         new("row.close", WdKind.Request, "row: number", "select", "Closes the open row.", "3"),
         new("song.start", WdKind.Request, "", "select", "Plays the chart under the cursor (or, on a song, its chart of the select.course course), for every joined drum (the rainbow, then the song).", ""),
         new("select.course", WdKind.Request, "course: text (easy, normal, hard, oni, ura), drum: number (optional, 1 or 2)", "select", "The course the movie shows: scores.* are the song under the cursor's for it, and song.start on a song plays it. With a drum, that drum's course only (two players may play different courses); without, both.", "\"oni\""),
+        new("select.join", WdKind.Request, "drum: number (1 left, 2 right)", "select", "The drum not playing joins (home): who's playing? on the entry, with the players in and that drum choosing, then the songs again. A movie plays its own exit first.", "2"),
         new("select.timeLeft", WdKind.State, "number", "select", "Seconds left to choose; no value while no countdown runs (at home). At 0 a movie picks what it can.", "37"),
         new("course.start", WdKind.Request, "", "select", "Plays the dan course under the cursor (refused when one of its songs is not in the library).", ""),
         new("result.course", WdKind.State, "text", "result", "The course this drum's player played: easy, normal, hard, oni or ura. Each result.* is read with the drum's number (Wd.get(\"result.score\", 2)); a drum that did not play has none.", "oni"),

@@ -148,8 +148,8 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         // stops, then the entry with the first player in, SetPrevious(SCENE_SONGSELECT, that drum)), under
         // the plain rainbow a folder change uses (seen on the cabinet).
         // At home in Waddamburo's frontend a hit of the other drum joins its player (a guest) right here: Song Select
-        // comes back for two on the same song.
-        if (Shell.Arcade.Home && !Shell.Frontend.GameMovies && Shell.Players.JoinedSides.Count == 1 && input.DrumSide is { } guest
+        // comes back for two on the same song. With "who's playing?" our movie asks (select.join) once its exit played.
+        if (Shell.Arcade.Home && !Shell.Frontend.GameMovies && Shell.Setup is null && Shell.Players.JoinedSides.Count == 1 && input.DrumSide is { } guest
             && !Shell.Players.JoinedSides.Contains(guest) && Shell.PlayRequests.Pending is null)
         {
             Shell.Hosts.SongSelect?.RememberCurrentSong();
@@ -523,6 +523,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 .Handle("row.close", arguments => at(arguments, 0) is { } row ? rows(loaded => closeSongRow(loaded, host.Session, row)) : "row.close takes a row")
                 .Handle("song.start", _ => rows(loaded => startSong(loaded, host.Session)))
                 .Handle("select.course", chooseCourse)
+                .Handle("select.join", joinFromSongs)
                 .Handle("tone.choose", arguments => at(arguments, 0) is { } tone && at(arguments, 1) is { } drum and (1 or 2)
                     ? chooseTone(drum - 1, tone) : "tone.choose takes a tone and a drum (1 or 2)")
                 .Install(Shell.Active.Player.Layers.Select(static layer => layer.Player));
@@ -735,6 +736,27 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     private int _shownCourse = (int)TaikoCourse.Oni;
     // Each drum's course (two players may play different ones); select.course without a drum sets both.
     private readonly int[] _drumCourses = [(int)TaikoCourse.Oni, (int)TaikoCourse.Oni];
+
+    // select.join(drum): the other drum's player joins: "who's playing?" on the entry with the players in and that drum
+    // choosing, then the songs again. Our movie asks once its exit (the drum back to the entry's) has played.
+    private string? joinFromSongs(LumenHostValue[] arguments)
+    {
+        if (arguments is not [{ Kind: LumenHostValueKind.Number } drum] || drum.AsNumber() is not (1 or 2))
+            return "select.join takes the drum's number, 1 or 2";
+        var side = (int)drum.AsNumber() - 1;
+        if (Shell.Setup is not { } setup || !Shell.Arcade.Home)
+            return "who's playing? is home only";
+        if (Shell.Players.JoinedSides.Contains(side) || Shell.Players.JoinedSides.Count != 1)
+            return "that drum is already in";
+        if (Shell.PlayRequests.Pending is not null)
+            return "a song is starting";
+        Shell.Hosts.SongSelect?.RememberCurrentSong();
+        Shell.Sounds?.Play("select.join");
+        Shell.Credit.EntryTrigger = 3;
+        setup.Rejoin(side, toSongs: true);
+        Shell.Scenes.FadeTo(FlowScenes.Entry);
+        return null;
+    }
 
     private string? chooseCourse(LumenHostValue[] arguments)
     {
