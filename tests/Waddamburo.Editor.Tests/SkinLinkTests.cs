@@ -9,12 +9,13 @@ public sealed class SkinLinkTests
     public void WhatTheGameGivesItsMoviesReachesTheEditor()
     {
         using var server = new SkinLinkServer();
-        using var live = new SkinLive(server.Port);
+        using var game = new SkinLinkServer(server.Port);
+        var live = new SkinLive(server);
         var waited = System.Diagnostics.Stopwatch.StartNew();
         while (!server.TakeJoined() && waited.ElapsedMilliseconds < 5000) Thread.Sleep(10);
-        server.Send(SkinLinkWire.Screen("song-select"));
-        server.Send(SkinLinkWire.Provided("song_select/song_select", new(WdKind.List, "row.title", 0, 3, [LumenHostValue.FromString("Senbonzakura")])));
-        server.Send(SkinLinkWire.Provided("song_select/song_select", new(WdKind.State, "made.up", 0, 0, [LumenHostValue.FromNumber(1)])));
+        game.Send(SkinLinkWire.Screen("song-select"));
+        game.Send(SkinLinkWire.Provided("song_select/song_select", new(WdKind.List, "row.title", 0, 3, [LumenHostValue.FromString("Senbonzakura")])));
+        game.Send(SkinLinkWire.Provided("song_select/song_select", new(WdKind.State, "made.up", 0, 0, [LumenHostValue.FromNumber(1)])));
         string? followed = null;
         live.ScreenChanged += screen => followed = screen;
         while (!live.Holds("song_select/song_select") && waited.ElapsedMilliseconds < 5000)
@@ -36,12 +37,13 @@ public sealed class SkinLinkTests
         Assert.Equal(("entry/entry", "{ \"format\": 2 }"), SkinLinkWire.TryPackage(SkinLinkWire.Package("entry/entry", "{ \"format\": 2 }")));
         Assert.Null(SkinLinkWire.TryPackage(SkinLinkWire.Show("entry")));
         using var server = new SkinLinkServer();
-        using var live = new SkinLive(server.Port);
+        using var game = new SkinLinkServer(server.Port);
+        var live = new SkinLive(server);
         var waited = System.Diagnostics.Stopwatch.StartNew();
         while (!server.TakeJoined() && waited.ElapsedMilliseconds < 5000) Thread.Sleep(10);
         live.Show("song-select");
         string? line = null;
-        while (!server.TryTake(out line) && waited.ElapsedMilliseconds < 5000) Thread.Sleep(10);
+        while (!game.TryTake(out line) && waited.ElapsedMilliseconds < 5000) Thread.Sleep(10);
         Assert.Equal(("show", "song-select"), SkinLinkWire.Command(line!));
     }
 

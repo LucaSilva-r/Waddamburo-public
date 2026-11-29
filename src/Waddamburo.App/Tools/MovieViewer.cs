@@ -182,7 +182,9 @@ internal static class MovieViewer
         Waddamburo.Editor.SkinStage? skinStage = null;
         Waddamburo.Editor.SceneDocument? skinScenes = null;
         Action? exampleTick = null;
-        Waddamburo.Editor.SkinLive? skinLive = null;
+        using var server = skin is not null && interactive ? new Waddamburo.Editor.SkinLinkServer() : null;
+        using var child = server is null ? null : new Waddamburo.Editor.GameChild(data!, skin!, server.Port);
+        var skinLive = server is null ? null : new Waddamburo.Editor.SkinLive(server);
         string? shownSprite = null;
         string? shownSpriteId = null;
         LumenPlayer previewPlayer(LumenMovieContent movie)
@@ -305,20 +307,13 @@ internal static class MovieViewer
             inspector.Template = library?.Template(skin) == true;
             inspector.SwitchSkin = path => { switchSkin?.Invoke(path); application.RequestQuit(); };
             inspector.ShowHome();
-            // Started from a running game (F7): its screens and its movies' data, live.
-            if (Environment.GetCommandLineArgs().FirstOrDefault(static arg => arg.StartsWith("--attach=", StringComparison.Ordinal)) is { } attach
-                && int.TryParse(attach["--attach=".Length..], out var port))
+            if (skinLive is not null && child is not null)
             {
-                try
-                {
-                    skinLive = skinStage.Live = new Waddamburo.Editor.SkinLive(port);
-                    skinLive.ScreenChanged += inspector.FollowGame;
-                    skinLive.Notice += inspector.GameNotice;
-                }
-                catch (System.Net.Sockets.SocketException error)
-                {
-                    Console.Error.WriteLine($"Could not join the game: {error.Message}");
-                }
+                skinStage.Live = skinLive;
+                skinLive.ScreenChanged += inspector.FollowGame;
+                skinLive.Notice += inspector.GameNotice;
+                inspector.Child = child;
+                child.Start();
             }
             // --inspect=scene:<screen> starts on that screen's scene view.
             // --inspect=scene:<screen>[:left|right|both][:dojo] starts on that screen's scene view, in that variant.

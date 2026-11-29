@@ -27,21 +27,11 @@ from the current folder). `--inspect=scene:<screen>` starts on a scene view (for
 - **Gameplay's own movies** (lane, hit target, gauge, song info, combo...) are listed first and placed with the same
   tools as the skin's layers, written as scenes.json gameplay `places`; Back to the layout's place drops one. The
   notes follow `lane_hit` (the hit target); the engine's note templates are not shown.
-- **Beside the game (F7)**: in Waddamburo's frontend, F7 starts the skin editor as a second process
-  (`--skin=<folder> --attach=<port>`, `App/Flow/SkinEditorLink`), on `--skin-dev`'s folder or the nearest `movies/`
-  (`SkinStage.FindRoot`). The game then plays that folder's packages and shows a saved change at once
-  (`SkinDevReload`: the folder listed every half second, kept copies dropped, the screen shown again; Song Select
-  under its quick rainbow; during a song, after it). Over a loopback socket (`Skin/SkinLink.cs`, one JSON line a
-  message) the game tells the editor its screen (the scene view follows) and everything its provider gives each movie
-  on it (`LumenPlayer.ProviderTap`, `ProvidedNow` for a late join); the editor's players of those movies follow it
-  (`SkinLive.Follow`), shown as "Live from the game" in the scenario picker: the real song list, the real play. F7 is
-  caught by the window loop before ImGui (`SdlApplication.SkinEditorKey`). The game sends each state at most once a
-  tick (its last value) and events in order; the editor takes them in for at most 4 ms a tick, so a song never holds
-  it up. While the editor runs (`GameShell.SkinEditing`): plays are voided (not saved, not sent) with the
-  "Scores not saved: skin editor open" banner, and the game does not pause when it loses focus. Closing the editor
-  restarts the game from boot (`RequestRestart`): nothing of the session stays. Batches keep the order things were
-  given in (`ProvidedBatch`: an older value of a state dropped, nothing reordered): scripts react to it (Song Select
-  shifts its panels on a count that follows its own open).
+- **Beside the game (F7)**. Press F7 in the Waddamburo frontend to open its current skin in the editor.
+  The original game exits. The editor starts a muted preview game and receives its current screen and movie
+  data over a loopback connection. Preview plays are void and the game keeps running when the editor has focus.
+  Use the home page to create or open a skin, stop or restart its preview, or enable sound. Closing the editor
+  closes its game. After a crash the log and Restart button remain available.
 - **A saved package swaps in place** (`SkinDevReload` → `LumenGameSceneInstance.Swap`): its movie on the shown screen
   is replaced, the screen going on: the engine's states and lists, request handler, editor tap and host carried over,
   its textures appended (`ScenePresenter.AddSceneTextures`). Song Select keeps its list and cursor (its flow restarts

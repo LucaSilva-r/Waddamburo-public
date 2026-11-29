@@ -31,7 +31,7 @@ internal sealed class MenuAudio(AudioEngine? audio, GameSounds? sounds, Action<b
         _settings = settings;
         if (audio?.Mixer is not { } mixer) return;
         static float level(int percent) => percent * percent / 10000f;
-        mixer.MasterVolume = level(settings.MasterVolume);
+        mixer.MasterVolume = Environment.GetCommandLineArgs().Contains("--skin-muted") ? 0 : level(settings.MasterVolume);
         // The menu volume scales everything in the menus but the drums: the player's own hits (and the tone board's
         // previews) keep the drum volume alone. The attract volume scales it all, the demo play's drums included.
         var scope = _scope switch

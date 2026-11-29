@@ -197,7 +197,7 @@ internal sealed partial class GameShell : IDisposable
     public bool DevAutoplay => BuildInfo.Dev && Arcade.DevAutoplay;
 
     /// <summary>The skin editor runs beside the game (F7): plays count for nothing, the window may lose focus.</summary>
-    public bool SkinEditing => _editorLink?.Editing == true;
+    public bool SkinEditing => _editorLink is not null;
 
     public bool Autoplay => Options.Autoplay || (Arcade.Home && Arcade.Autoplay && Match?.InSong != true);
 
@@ -369,20 +369,13 @@ internal sealed partial class GameShell : IDisposable
     // F7 (Waddamburo's frontend): the skin editor beside the game, on the skin folder the game now plays from.
     private void openSkinEditor()
     {
-        if (Frontend.GameMovies)
-            return;
-        if (_editorLink is null)
-        {
-            var root = SkinDevReload.Folder ?? Waddamburo.Editor.SkinStage.FindRoot();
-            if (_skinDev is null)
-            {
-                MovieContent.PackageRoot = root;
-                _skinDev = new SkinDevReload(this, root, _presenter.ForgetKept, swapMovie);
-                _skinDev.ReloadNow(scenes: true);
-            }
-            _editorLink = new SkinEditorLink(this, root, swapMovie);
-        }
-        _editorLink.Launch();
+        if (Frontend.GameMovies || SkinEditing) return;
+        var root = MovieContent.PackageRoot is { } package && File.Exists(Path.Combine(package, "skin.json"))
+            ? package : MovieContent.BundledRoot!;
+        var data = Options.ArcadePath is { } path ? Directory.GetParent(Path.GetDirectoryName(Path.GetFullPath(path))!)!.FullName
+            : GameDataLayout.DefaultRoot();
+        using var editor = Process.Start(Waddamburo.Editor.GameChild.Command($"--skin={root}", $"--data={data}", "--no-crash-screen"));
+        if (editor is not null) Application.RequestQuit();
     }
     private readonly Dictionary<SceneId, FlowScene> _scenes;
     private readonly WaiwaiOutcome? _diagnosticWaiwai;
@@ -1097,6 +1090,9 @@ internal sealed partial class GameShell : IDisposable
             DeviceTransfer = new DeviceTransfer(this, _libraries.SyncLibraries(dataRoot));
             _inputOverlays = [_search, _scores, Room, CustomUploadPrompt];
             Reload = new SongSelectReload(this);
+            if (Environment.GetCommandLineArgs().FirstOrDefault(arg => arg.StartsWith("--attach=", StringComparison.Ordinal)) is { } attach
+                && int.TryParse(attach[9..], out var port) && SkinDevReload.Folder is { } previewRoot)
+                _editorLink = new SkinEditorLink(this, previewRoot, port, swapMovie);
             Application.SkinEditorKey = openSkinEditor;
             Application.MediaKey = key => Jukebox?.Press(key);
             if (SkinDevReload.Folder is { } developed)

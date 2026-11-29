@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Waddamburo.Editor;
 using Waddamburo.Game.Flow;
 using Waddamburo.Game.Scenes;
@@ -11,32 +10,12 @@ namespace Waddamburo.App.Flow;
 /// the editor is told which screen the game shows and everything the game's provider gives each movie on it
 /// (<see cref="SkinLinkWire"/>), so its previews show the real song list, the real play.
 /// </summary>
-internal sealed class SkinEditorLink(GameShell shell, string root, Action<int, Waddamburo.Game.LumenMovieContent> swap) : IDisposable
+internal sealed class SkinEditorLink(GameShell shell, string root, int port, Action<int, Waddamburo.Game.LumenMovieContent> swap) : IDisposable
 {
     private readonly Dictionary<string, string> _edited = new(StringComparer.Ordinal); // folder -> movie.json being edited
-    private readonly SkinLinkServer _server = new();
+    private readonly SkinLinkServer _server = new(port);
     private LumenGameSceneInstance? _tapped;
-    private Process? _editor;
-    private bool _restarting;
-
     public string Root => root;
-
-    /// <summary>Starts the editor (again, if it was closed); a running one is left as it is.</summary>
-    public void Launch()
-    {
-        if (_editor is { HasExited: false })
-            return;
-        var executable = Environment.ProcessPath ?? "dotnet";
-        var start = new ProcessStartInfo(executable) { UseShellExecute = false, WorkingDirectory = Environment.CurrentDirectory };
-        // Run as `dotnet Waddamburo.App.dll`: the editor the same way.
-        if (Path.GetFileNameWithoutExtension(executable).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
-            start.ArgumentList.Add(typeof(SkinEditorLink).Assembly.Location);
-        start.ArgumentList.Add($"--skin={root}");
-        start.ArgumentList.Add($"--attach={_server.Port}");
-        start.ArgumentList.Add("--no-crash-screen");
-        _editor = Process.Start(start);
-        Console.WriteLine($"Skin editor started on {root} (link port {_server.Port}).");
-    }
 
     private string? _wanted;      // a screen the editor asked for, being reached
     private int _wantedSince;
@@ -52,21 +31,10 @@ internal sealed class SkinEditorLink(GameShell shell, string root, Action<int, W
         if (_server.Connected) _batch.Add(movie, provided);
     }
 
-    /// <summary>An editor session runs (from F7 until the editor closes): plays are not saved, the window may lose focus.</summary>
-    public bool Editing => _editor is { HasExited: false };
-
     public void Tick()
     {
         foreach (var (movie, provided) in _batch.Take())
             _server.Send(SkinLinkWire.Provided(movie, provided));
-        // The editor closed: the game starts again from the beginning, as it was before the session (nothing of it kept).
-        if (_editor is { HasExited: true } && !_restarting)
-        {
-            _restarting = true;
-            Console.WriteLine("Skin editor closed: starting the game again, clean.");
-            shell.RequestRestart();
-            return;
-        }
         while (_server.TryTake(out var line))
         {
             if (SkinLinkWire.Command(line) is ("show", var asked))

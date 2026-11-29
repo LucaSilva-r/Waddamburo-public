@@ -1,4 +1,4 @@
-using System.Text.Json;
+using System.Text.Json.Nodes;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Lumen.Provider;
 
@@ -29,10 +29,10 @@ public sealed class SkinLibrary(string home, string bundled, string starter)
             copy(fromStarter ? starter : bundled, staging);
             if (File.Exists(Path.Combine(starter, "README.md")))
                 File.Copy(Path.Combine(starter, "README.md"), Path.Combine(staging, "README.md"), true);
-            File.WriteAllText(Path.Combine(staging, "skin.json"), JsonSerializer.Serialize(new
+            File.WriteAllText(Path.Combine(staging, "skin.json"), new JsonObject
             {
-                format = 1, name, author = author.Trim(), version = "0.1.0", contract = WdNames.Contract
-            }, new JsonSerializerOptions { WriteIndented = true }) + "\n");
+                ["format"] = 1, ["name"] = name, ["author"] = author.Trim(), ["version"] = "0.1.0", ["contract"] = WdNames.Contract
+            }.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }) + "\n");
             Directory.CreateDirectory(Path.Combine(home, "skins"));
             for (var index = 1; ; index++)
             {

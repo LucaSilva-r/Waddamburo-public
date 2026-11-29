@@ -253,7 +253,7 @@ public sealed class FreeTimeCounterTests
     {
         var player = load("../skins/starter/song_select/song_select");
         var requests = new List<string>();
-        player.RequestHandler = (name, args) => { requests.Add(name); return LumenHostValue.FromBoolean(true); };
+        player.RequestHandler = (name, args) => { requests.Add(name); return null; };
         player.Publish("rows.count", n(1));
         player.Publish("selected.row", n(0));
         player.Publish("chart.count", n(2));

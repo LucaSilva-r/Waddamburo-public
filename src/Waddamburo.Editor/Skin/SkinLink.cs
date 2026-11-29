@@ -110,7 +110,7 @@ public static class SkinLinkWire
 /// <summary>The game's end: listens on a loopback port, sends lines to the editor that joins (one at a time).</summary>
 public sealed class SkinLinkServer : IDisposable
 {
-    private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+    private readonly TcpListener? _listener;
     private readonly BlockingCollection<string> _outgoing = new(new ConcurrentQueue<string>(), 20000);
     private readonly ConcurrentQueue<string> _incoming = new();
 
@@ -119,14 +119,26 @@ public sealed class SkinLinkServer : IDisposable
     private volatile bool _joined;
     private TcpClient? _client;
 
-    public SkinLinkServer()
+    public SkinLinkServer(int? connect = null)
     {
-        _listener.Start();
-        new Thread(accept) { IsBackground = true, Name = "Skin link" }.Start();
+        if (connect is int port)
+        {
+            var client = new TcpClient();
+            client.Connect(IPAddress.Loopback, port);
+            _client = client;
+            _joined = true;
+            new Thread(() => read(client)) { IsBackground = true, Name = "Skin link reader" }.Start();
+        }
+        else
+        {
+            _listener = new(IPAddress.Loopback, 0);
+            _listener.Start();
+            new Thread(accept) { IsBackground = true, Name = "Skin link" }.Start();
+        }
         new Thread(write) { IsBackground = true, Name = "Skin link writer" }.Start();
     }
 
-    public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
+    public int Port => ((IPEndPoint)_listener!.LocalEndpoint).Port;
 
     /// <summary>An editor is joined.</summary>
     public bool Connected => _client?.Connected == true;
@@ -151,7 +163,7 @@ public sealed class SkinLinkServer : IDisposable
         {
             while (true)
             {
-                var client = _listener.AcceptTcpClient();
+                var client = _listener!.AcceptTcpClient();
                 Interlocked.Exchange(ref _client, client)?.Dispose();
                 while (_outgoing.TryTake(out _)) { }
                 _joined = true;
@@ -193,7 +205,7 @@ public sealed class SkinLinkServer : IDisposable
 
     public void Dispose()
     {
-        _listener.Stop();
+        _listener?.Stop();
         _outgoing.CompleteAdding();
         _client?.Dispose();
     }
@@ -204,23 +216,15 @@ public sealed class SkinLinkServer : IDisposable
 /// handing it on to the editor's own players of that movie (the scene view, the live window, the component editor),
 /// which then show what the game shows: the real song list, the real score while a song plays.
 /// </summary>
-public sealed class SkinLive : IDisposable
+public sealed class SkinLive(SkinLinkServer transport)
 {
-    private readonly TcpClient _client = new();
-    private readonly ConcurrentQueue<string> _incoming = new();
     private readonly Dictionary<string, Dictionary<(WdKind Kind, string Name, int Drum, int Index), LumenHostValue>> _held = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<WeakReference<LumenPlayer>>> _players = new(StringComparer.Ordinal);
-
-    public SkinLive(int port)
-    {
-        _client.Connect(IPAddress.Loopback, port);
-        new Thread(read) { IsBackground = true, Name = "Skin link reader" }.Start();
-    }
 
     /// <summary>The screen the game shows (a skin screen key), or null before it said.</summary>
     public string? Screen { get; private set; }
 
-    public bool Connected { get; private set; } = true;
+    public bool Connected => transport.Connected;
 
     /// <summary>Raised when the game shows another screen.</summary>
     public event Action<string>? ScreenChanged;
@@ -229,7 +233,7 @@ public sealed class SkinLive : IDisposable
     public event Action<string>? Notice;
 
     /// <summary>Asks the game to show a screen (a skin key); it says so if it cannot.</summary>
-    public void Show(string key) => send(SkinLinkWire.Show(key));
+    public void Show(string key) => transport.Send(SkinLinkWire.Show(key));
 
     private (string Folder, string Json)? _edited;
     private long _editedSent;
@@ -246,37 +250,11 @@ public sealed class SkinLive : IDisposable
             return;
         _edited = null;
         _editedSent = System.Diagnostics.Stopwatch.GetTimestamp();
-        send(SkinLinkWire.Package(edited.Folder, edited.Json));
-    }
-
-    private void send(string line)
-    {
-        if (!Connected) return;
-        try
-        {
-            var bytes = Encoding.UTF8.GetBytes(line + "\n");
-            _client.GetStream().Write(bytes);
-        }
-        catch (Exception error) when (error is IOException or SocketException or ObjectDisposedException or InvalidOperationException)
-        {
-            Connected = false;
-        }
+        transport.Send(SkinLinkWire.Package(edited.Folder, edited.Json));
     }
 
     /// <summary>The game has given this movie something (it is on the game's screen, or was).</summary>
     public bool Holds(string movie) => _held.ContainsKey(movie);
-
-    private void read()
-    {
-        try
-        {
-            using var reader = new StreamReader(_client.GetStream(), Encoding.UTF8);
-            while (reader.ReadLine() is { } line)
-                _incoming.Enqueue(line);
-        }
-        catch (Exception error) when (error is IOException or SocketException or ObjectDisposedException) { }
-        Connected = false;
-    }
 
     /// <summary>
     /// Takes what arrived (on the editor's thread, once a tick) and passes it to the players that show it: a state by its
@@ -285,10 +263,11 @@ public sealed class SkinLive : IDisposable
     /// </summary>
     public void Drain()
     {
+        if (transport.TakeJoined()) { Screen = null; _held.Clear(); }
         sendEdited();
         var budget = System.Diagnostics.Stopwatch.StartNew();
         var batch = new ProvidedBatch();
-        while (budget.Elapsed.TotalMilliseconds < 4 && _incoming.TryDequeue(out var line))
+        while (budget.Elapsed.TotalMilliseconds < 4 && transport.TryTake(out var line))
         {
             if (SkinLinkWire.Command(line) is ("notice", var text))
             {
@@ -347,7 +326,6 @@ public sealed class SkinLive : IDisposable
         }
     }
 
-    public void Dispose() => _client.Dispose();
 }
 
 /// <summary>

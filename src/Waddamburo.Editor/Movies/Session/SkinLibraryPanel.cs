@@ -4,6 +4,7 @@ namespace Waddamburo.Editor;
 
 public sealed partial class MovieInspectorSession
 {
+    public GameChild? Child { get; set; }
     public SkinLibrary? Library { get; set; }
     public Action<string>? SwitchSkin { get; set; }
     public bool Template { get; set; }
@@ -12,6 +13,26 @@ public sealed partial class MovieInspectorSession
 
     private void skinLibraryPanel()
     {
+        if (Child is { } child)
+        {
+            if (ImGui.Button(child.Running ? "Stop" : "Play"))
+            {
+                if (child.Running) child.Stop();
+                else child.Start();
+            }
+            ImGui.SameLine();
+            if (ImGui.Button("Restart")) child.Restart();
+            ImGui.SameLine();
+            var muted = child.Muted;
+            if (ImGui.Checkbox("Muted", ref muted))
+            {
+                child.Muted = muted;
+                if (child.Running) child.Restart();
+            }
+            ImGui.SameLine();
+            ImGui.TextDisabled(child.Running ? "Running" : child.ExitCode is int code and not 0 ? $"Crashed (code {code})" : "Stopped");
+            if (child.ExitCode is not null && ImGui.CollapsingHeader("Game log")) ImGui.TextUnformatted(child.Log);
+        }
         if (Library is not { } library) return;
         void createDialog(bool starter)
         {
