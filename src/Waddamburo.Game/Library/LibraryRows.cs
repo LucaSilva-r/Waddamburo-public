@@ -49,11 +49,27 @@ public sealed class LibraryRows
     private (int First, int Count) _window = (0, 0);
     private readonly HashSet<int> _published = [];
 
-    public LibraryRows(IEnumerable<LibraryNode> top)
+    public LibraryRows(IEnumerable<LibraryNode> top, bool single = false)
     {
         _top = [.. top];
+        Single = single;
         rebuild();
     }
+
+    /// <summary>One folder open at a time: opening one closes every open row that is not above it.</summary>
+    public bool Single { get; }
+
+    /// <summary>The last open closed other rows (Single): rows above it may have moved. Reading it clears it.</summary>
+    public bool TakeClosedOthers()
+    {
+        var closed = _closedOthers;
+        _closedOthers = false;
+        return closed;
+    }
+    private bool _closedOthers;
+
+    /// <summary>How deep the deepest row shown is (rows.depth): 0 with nothing open.</summary>
+    public int Depth { get; private set; }
 
     public IReadOnlyList<(LibraryNode Node, int Depth)> Rows => _rows;
 
@@ -99,7 +115,15 @@ public sealed class LibraryRows
         var node = _rows[index].Node;
         if (node.Children.Count == 0)
             return $"row {index} ({node.Title}) has nothing to open";
-        if (_open.Add(node)) rebuild();
+        if (Single)
+        {
+            // Every open row not above this one closes.
+            var above = new HashSet<LibraryNode>();
+            for (var at = _parents[index]; at >= 0; at = _parents[at])
+                above.Add(_rows[at].Node);
+            _closedOthers |= _open.RemoveWhere(open => !above.Contains(open)) > 0;
+        }
+        if (_open.Add(node) || _closedOthers) rebuild();
         return null;
     }
 
@@ -146,6 +170,7 @@ public sealed class LibraryRows
             path.Add(index);
         }
         Cursor = selected is null ? 0 : Math.Max(0, _rows.FindIndex(row => row.Node == selected));
+        Depth = rows.Count == 0 ? 0 : rows.Max(static row => row.Item2);
     }
 
     /// <summary>
@@ -159,6 +184,7 @@ public sealed class LibraryRows
     {
         ArgumentNullException.ThrowIfNull(movie);
         movie.Publish("rows.count", LumenHostValue.FromNumber(_rows.Count));
+        movie.Publish("rows.depth", LumenHostValue.FromNumber(Depth));
         movie.Publish("selected.row", LumenHostValue.FromNumber(Cursor));
         movie.Publish("selected.kind", Selected is { } chosen ? LumenHostValue.FromString(chosen.Kind.ToString().ToLowerInvariant()) : LumenHostValue.Undefined);
         movie.Publish("selected.title", Selected is { } titled ? LumenHostValue.FromString(titled.Title) : LumenHostValue.Undefined);

@@ -541,7 +541,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 .Handle("rows.window", arguments => at(arguments, 0) is { } first && at(arguments, 1) is { } count
                     ? rows(loaded => loaded.Window(first, count)) : "rows.window takes the first row and how many")
                 .Handle("select.row", arguments => at(arguments, 0) is { } row ? rows(loaded => selectSongRow(loaded, host.Session, row)) : "select.row takes a row")
-                .Handle("row.open", arguments => at(arguments, 0) is { } row ? rows(loaded => openSongRow(loaded, host.Session, row)) : "row.open takes a row")
+                .Handle("row.open", arguments => at(arguments, 0) is { } row ? rows(loaded => opened(loaded, openSongRow(loaded, host.Session, row))) : "row.open takes a row")
                 .Handle("row.close", arguments => at(arguments, 0) is { } row ? rows(loaded => closeSongRow(loaded, host.Session, row)) : "row.close takes a row")
                 .Handle("song.start", _ => rows(loaded => startSong(loaded, host.Session)))
                 .Handle("select.course", chooseCourse)
@@ -671,7 +671,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     // The list of what the session's catalog holds, rows built and crowns hooked up.
     private LibraryRows songRows(SongSelectSession session)
     {
-        var loaded = _songRows = new LibraryRows(songTree(session.Catalog));
+        var loaded = _songRows = new LibraryRows(songTree(session.Catalog), single: true);
         Array.Fill(_bestKey, "\0"); // read the bests again: a song may have been played since
         _crowns.Clear();
         var catalog = session.Catalog;
@@ -801,6 +801,15 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         return null;
     }
 
+    // A row opened by the movie: when that closed other folders (one open at a time) the rows above it moved too, so the
+    // movie lays them out anew (rows.rebuilt).
+    private string? opened(LibraryRows rows, string? refused)
+    {
+        if (rows.TakeClosedOthers())
+            _songMovie?.Emit("rows.rebuilt");
+        return refused;
+    }
+
     private string? openSongRow(LibraryRows rows, SongSelectSession session, int row)
     {
         if ((uint)row >= (uint)rows.Rows.Count)
@@ -847,6 +856,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             && (library is null || category.Library == library));
         if (!placeCursor(rows, session, folder, -1))
             selectSongRow(rows, session, 0);
+        rows.TakeClosedOthers(); // told as rows.rebuilt below
         _songMovie?.Emit("rows.rebuilt");
     }
 

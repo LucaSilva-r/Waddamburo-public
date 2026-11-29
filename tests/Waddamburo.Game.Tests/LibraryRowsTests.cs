@@ -31,6 +31,23 @@ public sealed class LibraryRowsTests
     }
 
     [Fact]
+    public void OneFolderOpenAtATimeClosesTheOthersButNotTheOnesAbove()
+    {
+        var rows = new LibraryRows([folder("Namco", folder("Anime", chart("a")), folder("Pop", chart("b"))), folder("Osu", chart("c"))], single: true);
+        Assert.Null(rows.Open(0));
+        Assert.Null(rows.Open(1)); // Anime, inside Namco: Namco stays open
+        Assert.False(rows.TakeClosedOthers());
+        Assert.Equal(["Namco", "Anime", "a", "Pop", "Osu"], rows.Rows.Select(static row => row.Node.Title));
+        Assert.Equal(2, rows.Depth);
+        Assert.Null(rows.Open(3)); // Pop: Anime closes
+        Assert.True(rows.TakeClosedOthers());
+        Assert.Equal(["Namco", "Anime", "Pop", "b", "Osu"], rows.Rows.Select(static row => row.Node.Title));
+        Assert.Null(rows.Open(4)); // Osu: Namco and Pop close
+        Assert.Equal(["Namco", "Osu", "c"], rows.Rows.Select(static row => row.Node.Title));
+        Assert.Equal(1, rows.Depth);
+    }
+
+    [Fact]
     public void OnlyTheWindowIsPublishedAndRowsThatLeaveItAreDropped()
     {
         var rows = new LibraryRows([folder("A"), folder("B"), folder("C")]);

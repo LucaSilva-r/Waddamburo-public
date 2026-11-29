@@ -111,6 +111,7 @@ public static class WdNames
         new("best.crown", WdKind.State, "text", "select", "This drum's player's best crown on that chart: none (played, not cleared), clear, fullCombo or dondaful (all GOOD). No value when best.score has none.", "fullCombo"),
         new("scores.name", WdKind.List, "text", "select", "A rank's player, best first.", "Don"),
         new("scores.score", WdKind.List, "number", "select", "A rank's score, best first.", "1002340"),
+        new("rows.depth", WdKind.State, "number", "select", "How deep the deepest row shown is (row.depth): 0 with no folder open. Our song select draws each depth on its own ring and moves the drum left as it grows.", "2"),
         new("rows.window", WdKind.Request, "first: number, count: number", "select", "The rows the movie shows: the engine gives row.* for those (up to 200) and drops the rest.", "0, 12"),
         new("select.row", WdKind.Request, "row: number", "select", "Moves the cursor to the row.", "3"),
         new("row.open", WdKind.Request, "row: number", "select", "Opens the row in place (a folder, a song, a course): its nodes come in under it.", "3"),
