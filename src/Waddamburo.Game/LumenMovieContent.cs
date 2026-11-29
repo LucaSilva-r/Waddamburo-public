@@ -237,8 +237,9 @@ public sealed class LumenMovieContent
         float stageWidth = 1280,
         float stageHeight = 720,
         ILumenHostBinding? hostBinding = null,
-        Func<string, LumenLoadedMovie?>? movieLoader = null) =>
-        new(Definition, stageWidth, stageHeight, hostBinding: hostBinding, movieLoader: movieLoader) { Name = Name, StandIn = IsStandIn, ClipAnchors = ClipAnchors, ShapeSlices = ShapeSlices };
+        Func<string, LumenLoadedMovie?>? movieLoader = null,
+        Action<LumenPlayer>? beforeFirstFrame = null) =>
+        new(Definition, stageWidth, stageHeight, hostBinding: hostBinding, movieLoader: movieLoader, beforeFirstFrame: beforeFirstFrame) { Name = Name, StandIn = IsStandIn, ClipAnchors = ClipAnchors, ShapeSlices = ShapeSlices };
 
     /// <summary>A package's clips anchored to a stage edge (by sprite id and depth; MoviePackage.Assembled.Anchors).</summary>
     public IReadOnlyDictionary<(uint Sprite, long Depth), Lumen.Rendering.LumenAnchor>? ClipAnchors { get; private init; }

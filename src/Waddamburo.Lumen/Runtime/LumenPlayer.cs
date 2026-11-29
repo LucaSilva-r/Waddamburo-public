@@ -58,7 +58,8 @@ public sealed partial class LumenPlayer : IAvm1Host
         LumenRuntimeLimits? limits = null,
         ILumenHostBinding? hostBinding = null,
         Func<string, LumenLoadedMovie?>? movieLoader = null,
-        bool scriptsEnabled = true)
+        bool scriptsEnabled = true,
+        Action<LumenPlayer>? beforeFirstFrame = null)
     {
         ArgumentNullException.ThrowIfNull(movie);
         MovieLoader = movieLoader;
@@ -116,6 +117,8 @@ public sealed partial class LumenPlayer : IAvm1Host
         // engine may drive a fresh note movie in the same tick). None of the game's 701 movies has the string.
         UsesProvider = movie.Strings.Any(static text => text.Value == "Wd");
         hostBinding?.Install(new LumenHostContext(_globals, _externalInterface, findNumericVariableName));
+        // What the engine already knows (Publish) is there when the first frame's scripts read it.
+        beforeFirstFrame?.Invoke(this);
         bootstrapPackageClasses();
         enterFrame(_root, 0, queueActions: true);
         drainActions();

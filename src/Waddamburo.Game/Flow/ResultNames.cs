@@ -34,6 +34,7 @@ public static class ResultNames
             tell("result.maxCombo", n(play.MaxCombo));
             tell("result.rolls", n(play.Rolls + play.BalloonHits));
             tell("result.gauge", n((double)play.GaugeSegments / TaikoSoulGauge.Segments));
+            tell("result.gaugeClearLine", n((double)TaikoSoulGauge.ClearFor(play.Course) / TaikoSoulGauge.Max));
             tell("result.cleared", LumenHostValue.FromBoolean(play.Cleared));
             tell("result.fullCombo", LumenHostValue.FromBoolean(play.FullCombo));
         }

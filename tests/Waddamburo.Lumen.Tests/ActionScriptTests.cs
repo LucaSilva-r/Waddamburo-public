@@ -21,7 +21,8 @@ public sealed class ActionScriptTests
         }
         """;
 
-    private static (LumenPlayer Player, List<string> Reports) run(string script, string? classes = null, bool clean = true)
+    private static (LumenPlayer Player, List<string> Reports) run(string script, string? classes = null, bool clean = true,
+        Action<LumenPlayer>? beforeFirstFrame = null)
     {
         var reports = new List<string>();
         var files = new Dictionary<string, string> { ["main.as"] = script, ["classes.as"] = classes ?? "" };
@@ -38,7 +39,7 @@ public sealed class ActionScriptTests
                 var kind => kind.ToString().ToLowerInvariant(),
             })));
             return LumenHostValue.FromNumber(reports.Count);
-        })));
+        })), beforeFirstFrame: beforeFirstFrame);
         Assert.True(!clean || player.Diagnostics.IsEmpty, string.Join(" | ", player.Diagnostics.Select(static each => $"{each.Code}: {each.Message}")));
         return (player, reports);
     }
@@ -270,6 +271,14 @@ public sealed class ActionScriptTests
         Assert.Equal(["start,false,undefined", "score,undefined,undefined", "undefined", "score,100,100", "judged,good,true"], reports);
         Assert.Throws<ArgumentException>(() => player.Publish("play.scroe", LumenHostValue.FromNumber(1)));
         Assert.Throws<ArgumentException>(() => player.Emit("play.score"));
+    }
+
+    [Fact]
+    public void WhatTheEngineKnowsIsThereOnTheFirstFrame()
+    {
+        var (_, reports) = run("""report(Wd.get("result.score", 1)); stop();""",
+            beforeFirstFrame: player => player.Publish("result.score", LumenHostValue.FromNumber(1000), 1));
+        Assert.Equal(["1000"], reports);
     }
 
     [Fact]

@@ -74,13 +74,17 @@ public sealed class LumenGameSceneInstance : IGameSceneInstance
     {
         var old = Player.Layers[index];
         var host = index < _hosts.Length ? _hosts[index] : new LumenLayerHost(null);
-        var player = content.CreatePlayer(Player.StageWidth, Player.StageHeight, new InGameBinding(host.Binding));
+        // Everything the old movie was told, before the new one's first frame reads it.
+        var player = content.CreatePlayer(Player.StageWidth, Player.StageHeight, new InGameBinding(host.Binding),
+            beforeFirstFrame: made =>
+            {
+                foreach (var provided in old.Player.ProvidedNow())
+                {
+                    if (provided.Kind == Lumen.Provider.WdKind.List) made.PublishItem(provided.Name, provided.Index, provided.Values[0], provided.Drum);
+                    else made.Publish(provided.Name, provided.Values[0], provided.Drum);
+                }
+            });
         player.Name = old.Player.Name;
-        foreach (var provided in old.Player.ProvidedNow())
-        {
-            if (provided.Kind == Lumen.Provider.WdKind.List) player.PublishItem(provided.Name, provided.Index, provided.Values[0], provided.Drum);
-            else player.Publish(provided.Name, provided.Values[0], provided.Drum);
-        }
         player.RequestHandler = old.Player.RequestHandler;
         player.ProviderTap = old.Player.ProviderTap;
         host.Initialize?.Invoke(player);
@@ -124,6 +128,12 @@ public sealed class LumenGameSceneLoader : IGameSceneLoader
     private readonly ILumenLayerHostFactory _hostFactory;
     private readonly float _stageWidth;
     private readonly float _stageHeight;
+
+    /// <summary>
+    /// Called for each movie of a scene being loaded, before its first frame runs: the host publishes what the movie
+    /// may read at once (the screen, the results...), so a skin's scripts never see a screen's values arrive late.
+    /// </summary>
+    public Action<SceneId, LumenPlayer>? Prepare { get; set; }
 
     public LumenGameSceneLoader(
         ILumenMovieContentSource contentSource,
@@ -169,7 +179,9 @@ public sealed class LumenGameSceneLoader : IGameSceneLoader
                 if (host.Binding is IDisposable or IAsyncDisposable)
                     lifetimes.Add(host.Binding);
                 hosts.Add(host);
-                var player = content.CreatePlayer(_stageWidth, _stageHeight, new InGameBinding(host.Binding));
+                var prepare = Prepare;
+                var player = content.CreatePlayer(_stageWidth, _stageHeight, new InGameBinding(host.Binding),
+                    beforeFirstFrame: prepare is null ? null : made => prepare(definition.Id, made));
                 player.Name = layer.MovieId;
                 host.Initialize?.Invoke(player);
                 var textureCount = checked((uint)content.Textures.Length);

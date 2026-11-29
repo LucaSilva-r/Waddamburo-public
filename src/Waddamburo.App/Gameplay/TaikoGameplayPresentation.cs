@@ -54,6 +54,9 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
     private readonly Dictionary<(int? Lane, string Name), LumenHostValue> _provided = [];
 
     /// <summary>Publishes a provider state (WdNames) to the movies of one lane, or of every lane.</summary>
+    /// <summary>What was last published under <paramref name="name"/> (for every lane, or one).</summary>
+    public LumenHostValue Provided(string name, int? lane = null) => _provided.GetValueOrDefault((lane, name), LumenHostValue.Undefined);
+
     public void Publish(string name, LumenHostValue value, int? lane = null)
     {
         _provided[(lane, name)] = value;

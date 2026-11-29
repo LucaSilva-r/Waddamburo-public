@@ -152,9 +152,13 @@ internal sealed partial class GameShell
     }
 
     // The pending switch leads to a screen of our skin that opens from the active one by itself.
-    private bool opensItself() => !Frontend.GameMovies && Frontends.WaddamburoScreens.Instance.Skin is { } skin
-        && Coordinator.Flow.PendingTransition is { } request && Catalog.TryResolve(Active.Id, request, out var target)
-        && skin.OpensFrom(target!.Id, Active.Id);
+    private bool opensItself() => Coordinator.Flow.PendingTransition is { } request
+        && Catalog.TryResolve(Active.Id, request, out var target) && SkinOpensItself(target!.Id);
+
+    /// <summary>A screen of our skin that becomes <paramref name="scene"/> opens from the active one by itself
+    /// (scenes.json opensFrom): the switch is a cut, not a fade.</summary>
+    internal bool SkinOpensItself(SceneId scene) => !Frontend.GameMovies
+        && Frontends.WaddamburoScreens.Instance.Skin is { } skin && skin.OpensFrom(scene, Active.Id);
 
     // An open overlay takes the tick's input; with none open, each may open on its own key (Tab, R).
     private bool overlaysTake(SdlKeyboardSnapshot keys, bool escape) =>

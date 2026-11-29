@@ -169,6 +169,12 @@ thin VS Code extension) warns where it is written. A mistake shows an empty fiel
 | a screen: `entry`, `select`, `play`, `result`, ... | while that screen is up | `select.timeLeft`, `play.score`, `result.*` |
 | `note` | one roll's own movie | `note.length`, `note.hit` |
 
+**From the first line** (2026-11-29): what a screen knows when it opens is on its movies before their first frame
+runs (`LumenGameSceneLoader.Prepare` → `GameShell.prepareMovie`: the app state, then `FlowScene.Prepare`, e.g. the
+results), so a script reads it at the top of `main.as`; no waiting a frame. `screen.from` says which screen came
+before (the song wheel grows from the results' drum). A live skin reload (`Swap`) carries the old movie's values the
+same way. ponytail: song select's and the entry's name boards are still told on the screen's first tick.
+
 Scopes nest: an inner one sees the outer ones. Modes **add** names to a screen, never multiply screens (`dan.*`,
 later AI battle and Waiwai extras); a movie asks `Wd.has` for a mode's extras. Results are their own scope, filled
 from the finished play. **Nesting**: the scope belongs to the movie the scene places; its child clips, attached

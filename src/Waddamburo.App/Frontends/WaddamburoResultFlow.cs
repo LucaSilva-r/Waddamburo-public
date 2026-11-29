@@ -29,20 +29,27 @@ internal sealed class WaddamburoResultFlow(GameShell shell, GameplayFlow gamepla
             _continued = true;
             return null;
         }).Install(movies);
+        if (Shell.Dan.Result is not null)
+            Shell.Scenes.Prefetch(Shell.Screens.DaniSelect(Shell.Credit.PlayerSide));
+        else
+            Shell.Scenes.Prefetch(Shell.Screens.SongSelect(Shell.Players.SongSelectSides));
+    }
+
+    // The results (and the song as the play had it) are on each movie before its first frame.
+    public override void Prepare(SceneId scene, Waddamburo.Lumen.Runtime.LumenPlayer movie)
+    {
         if (Shell.Dan.Result is { } dan)
         {
             string?[] titles = [.. gameplay.CourseSongs.Select(static song => song.Descriptor.Title.English ?? song.Descriptor.Title.Primary)];
-            foreach (var movie in movies)
-                ResultNames.PublishDan(movie, dan, Shell.Credit.PlayerSide + 1, titles);
-            Shell.Scenes.Prefetch(Shell.Screens.DaniSelect(Shell.Credit.PlayerSide));
+            ResultNames.PublishDan(movie, dan, Shell.Credit.PlayerSide + 1, titles);
+            return;
         }
-        else
-        {
-            var plays = Shell.PlayResults();
-            foreach (var movie in movies)
-                ResultNames.Publish(movie, plays, Shell.Credit);
-            Shell.Scenes.Prefetch(Shell.Screens.SongSelect(Shell.Players.SongSelectSides));
-        }
+        var plays = Shell.PlayResults();
+        ResultNames.Publish(movie, plays, Shell.Credit);
+        foreach (var name in (string[])["song.title", "song.subtitle", "song.artist", "song.genre", "song.source"])
+            movie.Publish(name, Shell.Gameplay.Provided(name));
+        for (var lane = 0; lane < plays.Count; lane++)
+            movie.Publish("play.level", Shell.Gameplay.Provided("play.level", lane), plays.Count == 2 ? lane + 1 : Shell.Credit.PlayerSide + 1);
     }
 
     public override void Tick(FlowInput input)

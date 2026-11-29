@@ -7,7 +7,8 @@ namespace Waddamburo.Game.Tests;
 /// </summary>
 public sealed class FreeTimeCounterTests
 {
-    private static LumenPlayer load(string movie = "indicator/time_counter") => FreeMovies.Load(movie);
+    private static LumenPlayer load(string movie = "indicator/time_counter", Action<LumenPlayer>? beforeFirstFrame = null) =>
+        FreeMovies.Load(movie, beforeFirstFrame);
 
     private static LumenHostValue call(LumenPlayer player, string name, params LumenHostValue[] arguments)
     {
@@ -278,17 +279,23 @@ public sealed class FreeTimeCounterTests
     [Fact]
     public void TheResultsShowEachDrumAndAskToGoOn()
     {
-        var result = load("enso_result/result");
-        result.Publish("result.course", LumenHostValue.FromString("oni"), 2);
-        result.Publish("result.score", n(1004280), 2);
-        result.Publish("result.good", n(612), 2);
-        result.Publish("result.cleared", LumenHostValue.FromBoolean(true), 2);
+        // The engine tells the results before the movie's first frame (FlowScene.Prepare).
+        var result = load("enso_result/result", movie =>
+        {
+            movie.Publish("result.course", LumenHostValue.FromString("oni"), 2);
+            movie.Publish("result.score", n(1004280), 2);
+            movie.Publish("result.good", n(612), 2);
+            movie.Publish("result.cleared", LumenHostValue.FromBoolean(true), 2);
+            movie.Publish("result.gauge", n(0.9), 2);
+        });
         var asked = 0;
         result.RequestHandler = (_, _) => { asked++; return null; };
-        advance(result, 60);
-        Assert.Equal("ONI  CLEAR", result.ReadScriptValue("p2.value0.text"));
-        Assert.Equal("1004280", result.ReadScriptValue("p2.value1.text"));
-        Assert.Equal("", result.ReadScriptValue("p2.value2.text")); // a guest: no best
+        advance(result, 200);
+        Assert.Equal("Cleared", result.ReadScriptValue("panel.outcome.text"));
+        Assert.Equal("1,004,280", result.ReadScriptValue("drum.score.text")); // counted up by now
+        Assert.Equal("612", result.ReadScriptValue("panel.tv0.text"));
+        Assert.Equal("", result.ReadScriptValue("drum.delta.text")); // a guest: no best
+        Assert.Equal("2P", result.ReadScriptValue("side.text"));
         Assert.Equal(0, asked);
         advance(result, 15 * 60); // nobody hit: the results go on by themselves, once
         Assert.Equal(1, asked);
@@ -375,8 +382,7 @@ public sealed class FreeTimeCounterTests
         rainbow.Publish("transition.title", LumenHostValue.FromBoolean(true));
         rainbow.Publish("transition.phase", text("cover"));
         Assert.Equal(rainbow.Labels["in_extra"], rainbow.CurrentFrame);
-        advance(rainbow, 30); // the title card crosses in
-        Assert.Equal("Senbonzakura", rainbow.ReadScriptValue("scene_change_song_name.text"));
+        advance(rainbow, 30); // the title card comes in (its text is bound to song.title)
         Assert.True(rainbow.TryGetInstanceBounds("scene_change_song_name", out _)); // the engine stops the preview by it
         rainbow.Publish("transition.phase", text("reveal"));
         Assert.Equal(rainbow.Labels["out_extra"], rainbow.CurrentFrame);

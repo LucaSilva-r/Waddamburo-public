@@ -786,6 +786,14 @@
       "sample": "0.92"
     },
     {
+      "name": "result.gaugeClearLine",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "Where on the gauge the clear line was, 0 to 1.",
+      "sample": "0.8"
+    },
+    {
       "name": "result.cleared",
       "kind": "state",
       "type": "bool",
@@ -960,6 +968,14 @@
       "scope": "app",
       "description": "The screen up now: boot, attract, title, demo, entry, select, tutorial, danSelect, play, result, retry or gameover. The indicators show or hide by it.",
       "sample": "select"
+    },
+    {
+      "name": "screen.from",
+      "kind": "state",
+      "type": "text",
+      "scope": "app",
+      "description": "The screen shown before this one (a screen.name value), so a screen can open from the picture it left; no value at launch.",
+      "sample": "result"
     },
     {
       "name": "credits.freePlay",

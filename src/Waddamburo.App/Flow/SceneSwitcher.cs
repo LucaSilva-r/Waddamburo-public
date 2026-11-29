@@ -80,7 +80,8 @@ internal sealed class SceneSwitcher(
     {
         if (_fadeTarget is not null) return;
         // Results -> revival opens on the revival's own shutter.
-        if (scene == FlowScenes.Retry)
+        // and a screen of our skin that opens from this one's last picture (scenes.json opensFrom) is a cut.
+        if (scene == FlowScenes.Retry || shell.SkinOpensItself(scene))
         {
             Show(scene);
             return;
