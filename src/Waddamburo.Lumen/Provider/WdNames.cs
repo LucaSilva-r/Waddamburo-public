@@ -20,6 +20,9 @@ public sealed record WdName(string Name, WdKind Kind, string Type, string Scope,
 /// </summary>
 public static class WdNames
 {
+    /// <summary>Bump when a movie name is removed or changes meaning. Adding names preserves the contract.</summary>
+    public const int Contract = 2;
+
     public const int Version = 1;
 
     public static ImmutableArray<WdName> All { get; } =

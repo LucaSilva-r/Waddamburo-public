@@ -53,6 +53,27 @@ public sealed class SkinLintTests
         }
     }
 
+    [Theory]
+    [InlineData("null", null)]
+    [InlineData("{}", null)]
+    [InlineData("{\"contract\":\"2\"}", null)]
+    [InlineData("{\"contract\":1}", 1)]
+    [InlineData("{\"contract\":2}", 2)]
+    public void AMovieContractMustMatchTheEngine(string json, int? expected)
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            File.WriteAllText(Path.Combine(root.FullName, "skin.json"), json);
+            Assert.Equal(expected, Game.Scenes.SkinInfo.Read(root.FullName)?.Contract);
+            var errors = SkinLint.Check(root.FullName).Where(problem => problem.Level == SkinLint.Level.Error);
+            Assert.Equal(expected != Lumen.Provider.WdNames.Contract, errors.Any());
+            if (expected == 1)
+                Assert.Contains(errors, problem => problem.Text.Contains("made for contract 1"));
+        }
+        finally { root.Delete(true); }
+    }
+
     // The skin the engine ships lints clean of errors (its own CI runs --lint-skin too).
     [Fact]
     public void TheShippedSkinHasNoErrors()

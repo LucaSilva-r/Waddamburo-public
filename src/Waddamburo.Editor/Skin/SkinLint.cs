@@ -31,14 +31,18 @@ public static class SkinLint
         // skin.json: the skin's name and the contract it was made for.
         var manifest = Path.Combine(root, "skin.json");
         if (!File.Exists(manifest))
-            found.Add(new(Level.Warning, "skin.json", 0, 0, "No skin.json: the skin has no name, author, version or contract."));
+            found.Add(new(Level.Error, "skin.json", 0, 0, "No skin.json: the skin has no name, author, version or contract."));
         else
             try
             {
-                var node = JsonNode.Parse(File.ReadAllText(manifest))!.AsObject();
-                foreach (var field in (string[])["name", "author", "version", "contract"])
+                var node = JsonNode.Parse(File.ReadAllText(manifest)) as JsonObject ?? throw new JsonException("Expected a skin object.");
+                foreach (var field in (string[])["name", "author", "version"])
                     if (node[field] is null)
                         found.Add(new(Level.Warning, "skin.json", 0, 0, $"skin.json has no \"{field}\"."));
+                var info = SkinInfo.Read(root);
+                if (info?.Contract != Waddamburo.Lumen.Provider.WdNames.Contract)
+                    found.Add(new(Level.Error, "skin.json", 0, 0, info is null ? "Missing or invalid skin manifest contract."
+                        : $"Skin made for contract {info.Contract}, this Waddamburo is {Waddamburo.Lumen.Provider.WdNames.Contract}."));
             }
             catch (Exception error) when (error is JsonException or InvalidOperationException)
             {
