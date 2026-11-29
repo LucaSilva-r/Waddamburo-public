@@ -152,6 +152,13 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
     /// </summary>
     public Task<LumenMovieContent> Decode(string archiveId, string movieId)
     {
+        // A skin's package plays this movie: that is what to have ready, not the archive's.
+        if (packageDirectory(archiveId, movieId) is { } package)
+        {
+            var pixelsPerUnit = PixelsPerUnit?.Invoke() ?? 2;
+            return Task.Run(() => LumenMovieContent.LoadPackage(package, DecodeImage!, _limits,
+                decodeSized: DecodeSized, pixelsPerUnit: pixelsPerUnit));
+        }
         if (_warmArchive is not { } last || last.ArchiveId != archiveId)
             _warmArchive = last = (archiveId, Task.Run(() => DdpArchive.Open(File.ReadAllBytes(resolveArchivePath(archiveId)), _limits)));
         return last.Archive.ContinueWith(task => decoded(archiveId,
@@ -207,14 +214,19 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
                 {
                     try
                     {
-                        return await drawn.WaitAsync(cancellationToken).ConfigureAwait(false);
+                        // The prefetch may have read the archive's movie instead (another frontend asked for it).
+                        if (await drawn.WaitAsync(cancellationToken).ConfigureAwait(false) is { } fresh && fresh.PackageDirectory == package)
+                            return fresh;
                     }
                     catch (Exception) when (drawn.IsFaulted)
                     {
                         // A failed prefetch loads normally below, reporting its own error.
                     }
                 }
-                return owner.Reuse?.Invoke(archiveId, movieId) ?? LumenMovieContent.LoadPackage(package, owner.DecodeImage!, owner._limits,
+                // Only a kept copy of this same package: the key may also have held the archive's movie (another frontend).
+                if (owner.Reuse?.Invoke(archiveId, movieId) is { } same && same.PackageDirectory == package)
+                    return same;
+                return LumenMovieContent.LoadPackage(package, owner.DecodeImage!, owner._limits,
                     decodeSized: owner.DecodeSized, pixelsPerUnit: owner.PixelsPerUnit?.Invoke() ?? 2);
             }
             if (owner.PackagesOnly?.Invoke() == true)

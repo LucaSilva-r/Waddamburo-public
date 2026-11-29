@@ -149,6 +149,7 @@ public sealed class LumenMovieContent
         var name = Path.GetFileName(root);
         return new LumenMovieContent($"{name}/{name}.lm", semantic.Value, textures.MoveToImmutable(), semantic.Diagnostics)
         {
+            PackageDirectory = directory,
             ClipAnchors = assembled.Anchors.ToDictionary(static each => (each.Sprite, (long)each.Depth), static each => Lumen.Rendering.LumenStage.Parse(each.Anchor)),
             ShapeSlices = assembled.Slices.ToDictionary(static each => each.Shape, static each => (each.Left, each.Top, each.Right, each.Bottom)),
             Layouts = assembled.Layouts.ToDictionary(static each => each.Sprite, static each => each.Layout),
@@ -248,6 +249,9 @@ public sealed class LumenMovieContent
 
     /// <summary>A package's clips anchored to a stage edge (by sprite id and depth; MoviePackage.Assembled.Anchors).</summary>
     public IReadOnlyDictionary<(uint Sprite, long Depth), Lumen.Rendering.LumenAnchor>? ClipAnchors { get; private init; }
+
+    /// <summary>The package folder this movie was read from; null for an archive's movie.</summary>
+    public string? PackageDirectory { get; private init; }
 
     /// <summary>A package's 9-sliced shapes (by character id; MoviePackage.Assembled.Slices).</summary>
     public IReadOnlyDictionary<uint, (float Left, float Top, float Right, float Bottom)>? ShapeSlices { get; private init; }
