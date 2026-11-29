@@ -371,6 +371,20 @@ game's arrangement, so parts of ours and the game's mix; our movies are authored
 - A key (format 2): `frame` and only the channels it names (`x`, `y`, `scaleX`, `scaleY`, `rotation`, `alpha`,
   `tint`); each channel runs between its own keys by the first one's `ease` (`in`, `out`, `inOut`, linear) or `hold`.
   Format 1 keys hold every channel; the editor upgrades on open.
+- A sprite's `layout` (2026-11-29, `MovieLayout`, `LumenPlayer.Layout.cs`) places its children as CSS's flex box:
+  `{"direction": "column" | "row", "box": [x, y, w, h], "justify": "start" | "center" | "end", "align": ...,
+  "gap": 4, "background": "bubble", "padding": [l, t, r, b]}`. After each tick's scripts, children (in depth order) go
+  one after another along the box, each at the start, centre or end across it; a hidden child or an empty text takes no
+  room. A child's size is what it draws: a text field its text as laid out (`LumenTextSurface.Measure`, the native
+  measure; its own box without one), a container its box. `background` names a child stretched behind the others
+  (grown by `padding`), so a pill hugs its text. A script still moves the container; the layout owns its children's
+  places. ponytail: no wrapping rows, no grow/shrink of children, horizontal text only.
+- A 9-sliced shape (`slice`) keeps its corners when the shape itself is scaled (as Flash's scale9Grid), not only when a
+  stretch anchor widens it.
+- Text rules (field or text.json style): `"fit": "ellipsis"` (one line, cut with "…"; shrinks to `minSize` first if
+  set), `"maxLines": 2` with `wrap` (the last line cut), `"minSize"` (shrink, wrap and ellipsis go no smaller),
+  `"collapse"` (default true: runs of spaces, tabs, no-break and ideographic spaces are one). Native ABI 1.11:
+  `waddamburo_text_context_measure_styled` lays out as drawing does and returns size, lines, font size, cut.
 - `MoviePackage.Assemble` turns it into the Lumen record stream in memory, so packages go through the same parser,
   validation and player as archive movies. Packages get no patches and no upscaling.
 - ponytail: loose directories only (a single-file archive when packs are shared); textures decoded at every load,

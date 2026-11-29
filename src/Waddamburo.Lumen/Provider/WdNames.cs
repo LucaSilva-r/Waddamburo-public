@@ -96,6 +96,8 @@ public static class WdNames
         new("row.course", WdKind.List, "text", "select", "A chart's course (easy, normal, hard, oni, ura); no value for one without a course.", "oni"),
         new("row.playable", WdKind.List, "bool", "select", "The row can be played: a course whose songs are all in the library.", "true"),
         new("row.levels", WdKind.List, "text", "select", "A song's stars for each course, easy, normal, hard, oni, ura, comma separated, empty where the song has no chart of that course; no value for other rows.", "3,5,6,7,"),
+        new("row.crown", WdKind.List, "text", "select", "A song's crown for the player (1P's, else the one playing): none (played, not cleared), clear, fullCombo or dondaful, on the hardest course with a crown (else the hardest played); no value for a song never played or another row.", "fullCombo"),
+        new("row.crownCourse", WdKind.List, "text", "select", "The course row.crown is on: easy, normal, hard, oni or ura.", "oni"),
         new("selected.row", WdKind.State, "number", "select", "The row under the cursor.", "3"),
         new("selected.kind", WdKind.State, "text", "select", "The kind of node under the cursor.", "course"),
         new("selected.title", WdKind.State, "text", "select", "The title of the node under the cursor.", "六段"),

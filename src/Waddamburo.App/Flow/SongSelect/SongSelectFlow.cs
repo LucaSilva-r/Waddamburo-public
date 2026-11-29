@@ -521,6 +521,9 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 return;
             var loaded = _songRows = new LibraryRows(songTree(host.Catalog));
             Array.Fill(_bestKey, "\0"); // read the bests again: a song may have been played since
+            _crowns.Clear();
+            var catalog = host.Catalog;
+            loaded.Crown = node => node.Tag is SongTag tag ? crownOf(catalog, tag) : null;
             host.Session.StartCountdown(SongSelectSeconds);
             // Where the cursor starts: a folder, or a song inside it (back from a song).
             var folder = Math.Clamp(host.Session.StartCategory, 0, Math.Max(0, loaded.Rows.Count - 1));
@@ -569,6 +572,46 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 _ => "none",
             }) : LumenHostValue.Undefined, side + 1);
         }
+    }
+
+    // A song's crown in the list (row.crown): the player's best on the hardest course with a crown, else the hardest
+    // played. Read from the score store once per song while the list is up.
+    private readonly Dictionary<(SongTag Song, long? Player), (string, string)?> _crowns = [];
+    private static readonly string[] CourseNames = ["easy", "normal", "hard", "oni", "ura"];
+
+    private (string Crown, string Course)? crownOf(SongSelectCatalogView catalog, SongTag tag)
+    {
+        var side = Shell.Players.JoinedSides.Contains(0) || Shell.Players.JoinedSides.Count == 0 ? 0 : 1;
+        var key = (tag, TaikoGuest.Profiles[side]?.Baid);
+        if (_crowns.TryGetValue(key, out var known))
+            return known;
+        (string, string)? found = null;
+        if (catalog.TryGetSong(tag.Folder, tag.Song, out var song))
+        {
+            (Waddamburo.Game.Scores.TaikoCrown Crown, int Course)? best = null;
+            foreach (var chart in song.Descriptor.Charts)
+            {
+                if (chart.Course is not { } course || (int)course >= CourseNames.Length || Shell.Best(side, chart.Key.ToString()) is not { } record)
+                    continue;
+                // A crown beats none; between two alike, the harder course.
+                var crowned = record.Crown != Waddamburo.Game.Scores.TaikoCrown.None;
+                var better = best is not { } held ? true
+                    : crowned != (held.Crown != Waddamburo.Game.Scores.TaikoCrown.None) ? crowned
+                    : (int)course > held.Course;
+                if (better)
+                    best = (record.Crown, (int)course);
+            }
+            if (best is { } chosen)
+                found = (chosen.Crown switch
+                {
+                    Waddamburo.Game.Scores.TaikoCrown.Clear => "clear",
+                    Waddamburo.Game.Scores.TaikoCrown.FullCombo => "fullCombo",
+                    Waddamburo.Game.Scores.TaikoCrown.Dondaful => "dondaful",
+                    _ => "none",
+                }, CourseNames[chosen.Course]);
+        }
+        _crowns[key] = found;
+        return found;
     }
 
     // The bests published last, per drum: for which chart and player.

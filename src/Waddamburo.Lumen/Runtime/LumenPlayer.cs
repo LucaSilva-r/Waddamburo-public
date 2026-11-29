@@ -122,6 +122,7 @@ public sealed partial class LumenPlayer : IAvm1Host
         bootstrapPackageClasses();
         enterFrame(_root, 0, queueActions: true);
         drainActions();
+        layOut();
     }
 
     public float StageWidth { get; }
@@ -456,6 +457,7 @@ public sealed partial class LumenPlayer : IAvm1Host
         dispatchEnterFrameHandlers();
         drainActions();
         advanceLoadedMovies(inputSnapshot);
+        layOut();
     }
 
     private readonly List<DisplayInstance> _loadedClips = [];
@@ -3148,7 +3150,7 @@ public sealed partial class LumenPlayer : IAvm1Host
 
                 if (instance.SliceDrawing is { } slice)
                 {
-                    appendSliced(geometry, slice, transform, color, blend, maskDepth, quads);
+                    appendSliced(geometry, slice, instance.Transform, transform, color, blend, maskDepth, quads);
                     continue;
                 }
                 quads.Add(new LumenRenderQuad(
@@ -3436,9 +3438,16 @@ public sealed partial class LumenPlayer : IAvm1Host
 
     // A 9-sliced shape (a package's "slice": insets from each side, in its own units): nine quads, row by row, their
     // columns marked (LumenRenderQuad.Slice) so a stretch moves the corners and caps and widens only the middle.
-    private static void appendSliced(LmbShapeGeometry geometry, (float Left, float Top, float Right, float Bottom) slice, LumenMatrix transform,
-        ColorState color, LumenRenderBlend blend, byte maskDepth, ImmutableArray<LumenRenderQuad>.Builder quads)
+    // A 9-sliced shape: its corners and caps keep their size when the shape itself is scaled (as Flash's scale9Grid; a
+    // parent's scale scales them too), and when a stretch anchor widens it (stretch).
+    private static void appendSliced(LmbShapeGeometry geometry, (float Left, float Top, float Right, float Bottom) slice, LumenMatrix own,
+        LumenMatrix transform, ColorState color, LumenRenderBlend blend, byte maskDepth, ImmutableArray<LumenRenderQuad>.Builder quads)
     {
+        // Drawn insets shrink by the shape's own scale; the texture's stay as authored (the corners sample the whole cap).
+        var drawn = slice;
+        float scaleX = MathF.Sqrt(own.M11 * own.M11 + own.M12 * own.M12), scaleY = MathF.Sqrt(own.M21 * own.M21 + own.M22 * own.M22);
+        if (scaleX > 0 && scaleY > 0)
+            drawn = (slice.Left / scaleX, slice.Top / scaleY, slice.Right / scaleX, slice.Bottom / scaleY);
         var vertices = geometry.Vertices;
         float x0 = vertices.Min(static v => v.X), x1 = vertices.Max(static v => v.X), y0 = vertices.Min(static v => v.Y), y1 = vertices.Max(static v => v.Y);
         var topLeft = vertices.MinBy(static v => v.X + v.Y);
@@ -3446,19 +3455,21 @@ public sealed partial class LumenPlayer : IAvm1Host
         float width = x1 - x0, height = y1 - y0;
         if (width <= 0 || height <= 0)
             return;
-        float[] xs = [x0, x0 + Math.Min(slice.Left, width / 2), x1 - Math.Min(slice.Right, width / 2), x1];
-        float[] ys = [y0, y0 + Math.Min(slice.Top, height / 2), y1 - Math.Min(slice.Bottom, height / 2), y1];
+        float[] xs = [x0, x0 + Math.Min(drawn.Left, width / 2), x1 - Math.Min(drawn.Right, width / 2), x1];
+        float[] ys = [y0, y0 + Math.Min(drawn.Top, height / 2), y1 - Math.Min(drawn.Bottom, height / 2), y1];
         float u(float x) => topLeft.U + (bottomRight.U - topLeft.U) * (x - x0) / width;
         float v(float y) => topLeft.V + (bottomRight.V - topLeft.V) * (y - y0) / height;
-        LumenRenderVertex at(float x, float y)
+        float[] us = [u(x0), u(x0 + Math.Min(slice.Left, width / 2)), u(x1 - Math.Min(slice.Right, width / 2)), u(x1)];
+        float[] vs = [v(y0), v(y0 + Math.Min(slice.Top, height / 2)), v(y1 - Math.Min(slice.Bottom, height / 2)), v(y1)];
+        LumenRenderVertex at(int column, int row)
         {
-            var (px, py) = transform.Transform(x, y);
-            return new LumenRenderVertex(px, py, u(x), v(y));
+            var (px, py) = transform.Transform(xs[column], ys[row]);
+            return new LumenRenderVertex(px, py, us[column], vs[row]);
         }
         for (var row = 0; row < 3; row++)
             for (var column = 0; column < 3; column++)
                 quads.Add(new LumenRenderQuad(geometry.TextureIndex,
-                    at(xs[column], ys[row]), at(xs[column + 1], ys[row]), at(xs[column + 1], ys[row + 1]), at(xs[column], ys[row + 1]),
+                    at(column, row), at(column + 1, row), at(column + 1, row + 1), at(column, row + 1),
                     color.Multiply, color.Add, blend, MaskDepth: maskDepth) { Slice = (byte)(column + 1) });
     }
 
@@ -3472,6 +3483,12 @@ public sealed partial class LumenPlayer : IAvm1Host
     // A field's fixed drawing facts, read once from its package (its HTML's alignment and colour need a regex each).
     private readonly record struct FieldText(int Settings, string? Text, string? Bind, char Align, uint Colour);
     private readonly Dictionary<LmbTextDefinition, FieldText> _fieldTexts = [];
+
+    // What a field shows: a script's text, else its bind's Wd state, else its own text.
+    private string? shownText(DisplayInstance instance, FieldText own) =>
+        instance.Variables.TryGetValue("text", out var value) ? toAvmString(value)
+            : own.Bind is { } bind && Provided(bind) is { Kind: not LumenHostValueKind.Undefined } given ? toAvmString(fromHostValue(given))
+            : own.Text;
 
     private FieldText fieldText(LmbTextDefinition field, string html)
     {
@@ -3508,9 +3525,7 @@ public sealed partial class LumenPlayer : IAvm1Host
             return;
         var html = field.HtmlStringIndex < _movie.Strings.Length ? _movie.Strings[(int)field.HtmlStringIndex].Value : "";
         var own = fieldText(field, html);
-        var text = instance.Variables.TryGetValue("text", out var value) ? toAvmString(value)
-            : own.Bind is { } bind && Provided(bind) is { Kind: not LumenHostValueKind.Undefined } given ? toAvmString(fromHostValue(given))
-            : own.Text;
+        var text = shownText(instance, own);
         if (text is not { Length: > 0 })
             return;
         var box = _movie.Bounds[(int)field.BoundsIndex];
@@ -3673,6 +3688,10 @@ public sealed partial class LumenPlayer : IAvm1Host
         /// <summary>A text field's last surface key and the text it was made for.</summary>
         public LumenNativeSurfaceKey TextKey { get; set; }
         public string? TextKeyText { get; set; }
+
+        /// <summary>A text field's text as laid out (LumenPlayer.textBox), for the key it was measured with.</summary>
+        public LumenNativeSurfaceKey MeasuredKey { get; set; }
+        public (float Left, float Top, float Width, float Height) Measured { get; set; }
 
         public bool ScriptTransformed { get; set; }
 

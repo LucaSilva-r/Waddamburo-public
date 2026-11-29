@@ -45,6 +45,12 @@ public static partial class LumenTextSurface
     /// </summary>
     public static Func<int, float>? Margin { get; set; }
 
+    /// <summary>
+    /// Where a key's text comes out in its box, as the renderer lays it out (left and top from the box's corner, width,
+    /// height, in the box's units): the host that resolves styles sets it. Layouts (MovieLayout) size text by it.
+    /// </summary>
+    public static Func<LumenNativeSurfaceKey, (float Left, float Top, float Width, float Height)?>? Measure { get; set; }
+
     /// <summary>The settings a key's number stands for; null for 0 or an unknown one.</summary>
     public static string? Settings(int id) => s_settings.GetValueOrDefault(id);
 

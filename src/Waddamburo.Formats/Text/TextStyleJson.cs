@@ -9,6 +9,7 @@ namespace Waddamburo.Formats.Text;
 /// <code>
 /// { "font": "pop", "size": 64, "spacing": -6, "lineHeight": 1.1, "slant": 0.12,
 ///   "align": "center", "valign": "center", "fit": "squeeze", "vertical": false,
+///   "maxLines": 2, "minSize": 24, "collapse": true,
 ///   "layers": [ { "grow": 17, "offset": [4, 5], "blur": 6, "color": "#000000b0" },
 ///               { "grow": 9, "color": "#e01818" },
 ///               { "color": ["#ffffff", "#c8c8d0"], "gradient": { "angle": 20, "from": 0.3, "to": 0.7, "over": "line" } } ] }
@@ -20,7 +21,8 @@ public static class TextStyleJson
 {
     /// <summary>The style keys (a text field may set any of them, besides its own rect, style, text and bind).</summary>
     public static readonly ImmutableHashSet<string> Keys =
-        ["font", "size", "spacing", "lineHeight", "slant", "align", "valign", "fit", "vertical", "layers", "color"];
+        ["font", "size", "spacing", "lineHeight", "slant", "align", "valign", "fit", "vertical", "layers", "color",
+            "maxLines", "minSize", "collapse"];
 
     /// <summary><paramref name="over"/>'s settings over <paramref name="under"/>'s (a new object; "color" applies last).</summary>
     public static JsonObject Merge(JsonObject under, JsonObject over)
@@ -69,9 +71,13 @@ public static class TextStyleJson
                 "clip" => TextFit.Clip,
                 "squeeze" => TextFit.Squeeze,
                 "wrap" => TextFit.Wrap,
-                var other => throw new FormatException($"\"fit\" is clip, shrink, squeeze or wrap, not \"{other}\"."),
+                "ellipsis" => TextFit.Ellipsis,
+                var other => throw new FormatException($"\"fit\" is clip, shrink, squeeze, wrap or ellipsis, not \"{other}\"."),
             },
-            style["vertical"]?.GetValue<bool>() ?? false);
+            style["vertical"]?.GetValue<bool>() ?? false,
+            (int)number(style, "maxLines", 0),
+            number(style, "minSize", 0),
+            style["collapse"]?.GetValue<bool>() ?? true);
     }
 
     /// <summary>

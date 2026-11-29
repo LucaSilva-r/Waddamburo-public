@@ -614,7 +614,7 @@ static waddamburo_text_result render_title_row(
 
 uint32_t WADDAMBURO_TEXT_CALL waddamburo_text_get_abi_version(void)
 {
-    return WADDAMBURO_TEXT_ABI_VERSION_1_10;
+    return WADDAMBURO_TEXT_ABI_VERSION_1_11;
 }
 
 waddamburo_text_context *WADDAMBURO_TEXT_CALL waddamburo_text_context_create(
@@ -1315,6 +1315,236 @@ static int styled_place(
     return 1;
 }
 
+/* A styled text laid out and fitted in its surface, before drawing: what render and measure share. */
+typedef struct styled_text {
+    styled_glyph *glyphs;
+    float *line_length;
+    uint32_t count, lines;
+    int vertical, need_distance, any_wrap, truncated;
+    float font_px, spacing, reach, pad, avail_w, avail_h, squeeze;
+    float ascender, descender, line_box, line_advance, main_length, cross_length;
+} styled_text;
+
+/* Spaces that collapse_space turns into one: the space, tab, no-break, the typographic ones, the ideographic. */
+static int styled_is_space(uint32_t s)
+{
+    return s == ' ' || s == '\t' || s == 0xa0U || (s >= 0x2000U && s <= 0x200aU) || s == 0x202fU || s == 0x205fU ||
+        s == 0x3000U;
+}
+
+static void styled_flags(styled_text *t, uint32_t i)
+{
+    uint32_t s = t->glyphs[i].scalar;
+    t->glyphs[i].rotate = (uint8_t)(t->vertical && !is_beside_scalar(s) && is_rotated_scalar(s));
+    t->glyphs[i].group = (uint8_t)(t->vertical && i > 0U && is_horizontal_group_scalar(s) &&
+        is_horizontal_group_scalar(t->glyphs[i - 1U].scalar) && !t->glyphs[i - 1U].group);
+}
+
+/* Lays the glyphs out at t->font_px (lines no longer than `limit`) and measures the block. 0 on a FreeType failure. */
+static int styled_run(waddamburo_text_context *context, styled_text *t, const waddamburo_text_style *style, float scale,
+    float limit, FT_Error *ft_error)
+{
+    float line_factor = style->line_height > 0.0f ? style->line_height : 1.0f;
+    t->spacing = style->letter_spacing * scale * (t->font_px / (style->font_px * scale));
+    t->lines = styled_layout(context, t->glyphs, t->count, t->vertical, t->font_px, t->spacing, limit, t->line_length, ft_error);
+    if (t->lines == 0U)
+        return 0;
+    line_metrics(context->faces[0], t->font_px, &t->ascender, &t->descender);
+    t->line_box = t->vertical ? t->font_px : t->ascender - t->descender;
+    t->line_advance = t->line_box * line_factor;
+    t->main_length = 0.0f;
+    for (uint32_t l = 0U; l < t->lines; ++l)
+        if (t->line_length[l] > t->main_length) t->main_length = t->line_length[l];
+    t->cross_length = (float)(t->lines - 1U) * t->line_advance + t->line_box;
+    t->squeeze = 1.0f;
+    return 1;
+}
+
+/* Decodes, lays out and fits the text in a width x height surface (the layers' reach and a pixel kept clear on every
+ * side), cutting it with an ellipsis where the style says so. The caller frees t->glyphs and t->line_length. */
+static waddamburo_text_result styled_prepare(
+    waddamburo_text_context *context, const char *utf8_text, const waddamburo_text_style *style, float scale,
+    uint32_t width, uint32_t height, styled_text *t, waddamburo_text_error *error)
+{
+    const uint8_t *cursor;
+    uint32_t max_lines = 0U, collapse = 0U;
+    float min_px = 0.0f, avail_main, avail_cross, limit;
+    FT_Error ft_error = 0;
+    int at_floor = 0;
+
+    memset(t, 0, sizeof(*t));
+    if (style->struct_size >= offsetof(waddamburo_text_style, collapse_space) + sizeof(style->collapse_space)) {
+        max_lines = style->max_lines;
+        min_px = style->min_font_px * scale;
+        collapse = style->collapse_space;
+    }
+    if (style->fit == WADDAMBURO_TEXT_FIT_ELLIPSIS)
+        max_lines = 1U;
+    else if (style->fit != WADDAMBURO_TEXT_FIT_WRAP)
+        max_lines = 0U;
+    /* One more than the text may hold: the ellipsis. */
+    t->glyphs = (styled_glyph *)calloc(STYLED_MAX_SCALARS + 1U, sizeof(*t->glyphs));
+    if (t->glyphs == NULL)
+        return set_error(error, WADDAMBURO_TEXT_ERROR_MEMORY, 0, "Unable to allocate the styled text.");
+    for (cursor = (const uint8_t *)utf8_text; *cursor != 0U;) {
+        uint32_t s;
+        if (t->count == STYLED_MAX_SCALARS)
+            return set_error(error, WADDAMBURO_TEXT_ERROR_TEXT, 0, "Text exceeds 1024 Unicode scalars.");
+        if (!decode_utf8(&cursor, &s))
+            return set_error(error, WADDAMBURO_TEXT_ERROR_TEXT, 0, "Text is not valid UTF-8.");
+        if (s == '\r')
+            continue;
+        if (collapse && styled_is_space(s)) {
+            /* One space between words: none at a line's start or after another. */
+            if (t->count == 0U || t->glyphs[t->count - 1U].scalar == ' ' || t->glyphs[t->count - 1U].scalar == '\n')
+                continue;
+            s = ' ';
+        }
+        if (collapse && s == '\n' && t->count > 0U && t->glyphs[t->count - 1U].scalar == ' ')
+            t->count--;
+        t->glyphs[t->count++].scalar = s;
+    }
+    if (collapse && t->count > 0U && t->glyphs[t->count - 1U].scalar == ' ')
+        t->count--;
+    if (t->count == 0U)
+        return WADDAMBURO_TEXT_OK;
+
+    t->vertical = style->vertical != 0U;
+    for (uint32_t i = 0U; i < t->count; ++i)
+        styled_flags(t, i);
+    /* How far each layer's shape reaches out of the text (grow and offset; a wrapping layer's on top of the layers in
+     * front of it), front to back; the reach is the farthest, blur included. */
+    {
+        float front = 0.0f;
+        for (uint32_t l = style->layer_count; l-- > 0U;) {
+            const waddamburo_text_layer *layer = &style->layers[l];
+            float shift = fabsf(layer->offset_x) > fabsf(layer->offset_y) ? fabsf(layer->offset_x) : fabsf(layer->offset_y);
+            float shape;
+            if (!(layer->grow >= 0.0f && layer->grow <= 256.0f && layer->blur >= 0.0f && layer->blur <= 256.0f))
+                return set_error(error, WADDAMBURO_TEXT_ERROR_INVALID_ARGUMENT, 0, "A text layer's grow or blur is out of range.");
+            shape = layer->grow + shift + (layer->wrap ? front : 0.0f);
+            if (shape > front) front = shape;
+            if (shape + layer->blur > t->reach) t->reach = shape + layer->blur;
+            if (layer->grow > 0.0f) t->need_distance = 1;
+            if (layer->wrap) t->any_wrap = 1;
+        }
+    }
+    t->pad = t->reach * scale + 1.0f;
+    t->avail_w = (float)width - 2.0f * t->pad;
+    t->avail_h = (float)height - 2.0f * t->pad;
+    if (t->avail_w < 1.0f) t->avail_w = 1.0f;
+    if (t->avail_h < 1.0f) t->avail_h = 1.0f;
+    t->line_length = (float *)calloc((size_t)t->count + 2U, sizeof(*t->line_length));
+    if (t->line_length == NULL)
+        return set_error(error, WADDAMBURO_TEXT_ERROR_MEMORY, 0, "Unable to allocate the styled text.");
+    avail_main = t->vertical ? t->avail_h : t->avail_w;
+    avail_cross = t->vertical ? t->avail_w : t->avail_h;
+    limit = style->fit == WADDAMBURO_TEXT_FIT_WRAP ? avail_main : STYLED_FAR;
+    /* An ellipsis without a smallest size keeps its size: it cuts instead of shrinking. */
+    if (style->fit == WADDAMBURO_TEXT_FIT_ELLIPSIS && min_px <= 0.0f)
+        min_px = style->font_px * scale;
+    if (min_px < 4.0f)
+        min_px = 4.0f;
+
+    /* Fit: lay out, measure, and size down (or squeeze along the line) until the text fits. */
+    t->font_px = style->font_px * scale;
+    if (t->font_px < min_px)
+        t->font_px = min_px;
+    for (int attempt = 0; attempt < 16; ++attempt) {
+        float fit;
+        if (!styled_run(context, t, style, scale, limit, &ft_error))
+            return set_error(error, WADDAMBURO_TEXT_ERROR_FONT, ft_error, "FreeType could not lay out the text.");
+        if (style->fit == WADDAMBURO_TEXT_FIT_CLIP || at_floor)
+            break;
+        if (style->fit == WADDAMBURO_TEXT_FIT_SQUEEZE) {
+            if (t->main_length > avail_main)
+                t->squeeze = avail_main / t->main_length;
+            if (t->cross_length <= avail_cross)
+                break;
+            t->font_px *= avail_cross / t->cross_length * 0.999f;
+        } else {
+            fit = avail_main / (t->main_length > 0.0f ? t->main_length : 1.0f);
+            if (avail_cross / t->cross_length < fit)
+                fit = avail_cross / t->cross_length;
+            if (max_lines > 0U && t->lines > max_lines && fit >= 0.98f)
+                fit = 0.97f;    /* too many lines: smaller, so more fits on each */
+            if (fit >= 1.0f)
+                break;
+            /* Wrapped text is as tall as the square of its size: shrink by about the root, and lay out again. */
+            t->font_px *= style->fit == WADDAMBURO_TEXT_FIT_WRAP ? fminf(sqrtf(fit), 0.98f) : fit * 0.999f;
+        }
+        if (t->font_px <= min_px) {
+            t->font_px = min_px;
+            at_floor = 1;   /* once more at the smallest size, then cut what still does not fit */
+        }
+    }
+
+    /* Cut: at most max_lines lines, the last one ending in an ellipsis that fits on it. */
+    if (max_lines > 0U && (t->lines > max_lines || t->main_length > avail_main)) {
+        uint32_t keep = 0U;
+        while (keep < t->count && t->glyphs[keep].line < max_lines && t->glyphs[keep].scalar != '\n')
+            keep++;
+        for (int attempt = 0; attempt < (int)STYLED_MAX_SCALARS; ++attempt) {
+            while (keep > 0U && (t->glyphs[keep - 1U].scalar == ' ' || t->glyphs[keep - 1U].scalar == '\n'))
+                keep--;
+            t->glyphs[keep].scalar = 0x2026U;
+            t->count = keep + 1U;
+            styled_flags(t, keep);
+            if (!styled_run(context, t, style, scale, limit, &ft_error))
+                return set_error(error, WADDAMBURO_TEXT_ERROR_FONT, ft_error, "FreeType could not lay out the text.");
+            if ((t->lines <= max_lines && t->main_length <= avail_main) || keep == 0U)
+                break;
+            keep--;
+        }
+        t->truncated = 1;
+    }
+    return WADDAMBURO_TEXT_OK;
+}
+
+static int styled_arguments_valid(const waddamburo_text_context *context, const char *utf8_text,
+    const waddamburo_text_style *style, float scale, uint32_t width, uint32_t height)
+{
+    return context != NULL && utf8_text != NULL && style != NULL &&
+        style->struct_size >= offsetof(waddamburo_text_style, max_lines) &&
+        width != 0U && height != 0U && scale > 0.0f && scale <= 8.0f &&
+        style->font_px * scale >= 1.0f && style->font_px * scale <= 1024.0f &&
+        style->layer_count != 0U && style->layer_count <= STYLED_MAX_LAYERS && style->layers != NULL &&
+        style->align <= 2U && style->vertical_align <= 2U && style->fit <= 4U;
+}
+
+waddamburo_text_result WADDAMBURO_TEXT_CALL waddamburo_text_context_measure_styled(
+    waddamburo_text_context *context,
+    const char *utf8_text,
+    const waddamburo_text_style *style,
+    float scale,
+    uint32_t width,
+    uint32_t height,
+    waddamburo_text_measure *measure,
+    waddamburo_text_error *error)
+{
+    styled_text t;
+    waddamburo_text_result result;
+    if (!error_is_valid(error))
+        return WADDAMBURO_TEXT_ERROR_INVALID_ARGUMENT;
+    if (!styled_arguments_valid(context, utf8_text, style, scale, width, height) || measure == NULL ||
+        measure->struct_size < sizeof(*measure))
+        return set_error(error, WADDAMBURO_TEXT_ERROR_INVALID_ARGUMENT, 0, "Invalid styled text arguments.");
+    result = styled_prepare(context, utf8_text, style, scale, width, height, &t, error);
+    if (result == WADDAMBURO_TEXT_OK) {
+        float along = t.main_length * t.squeeze / scale, across = t.count == 0U ? 0.0f : t.cross_length / scale;
+        measure->width = t.vertical ? across : along;
+        measure->height = t.vertical ? along : across;
+        measure->lines = t.count == 0U ? 0U : t.lines;
+        measure->font_px = t.font_px / scale;
+        measure->truncated = (uint32_t)t.truncated;
+        set_error(error, WADDAMBURO_TEXT_OK, 0, "");
+    }
+    transform_faces(context, NULL);
+    free(t.glyphs);
+    free(t.line_length);
+    return result;
+}
+
 waddamburo_text_result WADDAMBURO_TEXT_CALL waddamburo_text_context_render_styled_rgba8(
     waddamburo_text_context *context,
     const char *utf8_text,
@@ -1327,6 +1557,7 @@ waddamburo_text_result WADDAMBURO_TEXT_CALL waddamburo_text_context_render_style
     waddamburo_text_error *error)
 {
     waddamburo_text_result result = WADDAMBURO_TEXT_OK;
+    styled_text t;
     styled_glyph *glyphs = NULL;
     float *line_length = NULL, *band_top = NULL, *band_bottom = NULL, *band_left = NULL, *band_right = NULL;
     uint32_t *row_band = NULL;
@@ -1336,124 +1567,32 @@ waddamburo_text_result WADDAMBURO_TEXT_CALL waddamburo_text_context_render_style
     uint32_t region_left = 0U, region_top = 0U, region_width = 0U, region_height = 0U;
     size_t region_count;
     uint64_t pixel_count;
-    const uint8_t *cursor;
     int vertical;
-    float font_px, spacing, line_factor, reach = 0.0f, pad, avail_w, avail_h, squeeze = 1.0f;
-    float ascender = 0.0f, descender = 0.0f, line_box, line_advance, main_length = 0.0f, cross_length = 0.0f;
+    float font_px, reach, pad, avail_w, avail_h, squeeze;
+    float ascender, descender, line_advance, cross_length;
     FT_Error ft_error = 0;
-    int need_distance = 0, any_wrap = 0;
+    int need_distance, any_wrap;
     float **placed = NULL;          /* each layer's shape as placed, when a layer wraps the ones in front */
     uint8_t *wrap_ink = NULL;
     float *wrap_distance = NULL;
 
     if (!error_is_valid(error))
         return WADDAMBURO_TEXT_ERROR_INVALID_ARGUMENT;
-    if (context == NULL || utf8_text == NULL || style == NULL || style->struct_size < sizeof(*style) ||
-        rgba8 == NULL || width == 0U || height == 0U || !(scale > 0.0f && scale <= 8.0f) ||
-        !(style->font_px * scale >= 1.0f && style->font_px * scale <= 1024.0f) ||
-        style->layer_count == 0U || style->layer_count > STYLED_MAX_LAYERS || style->layers == NULL ||
-        style->align > 2U || style->vertical_align > 2U || style->fit > 3U)
+    if (!styled_arguments_valid(context, utf8_text, style, scale, width, height) || rgba8 == NULL)
         return set_error(error, WADDAMBURO_TEXT_ERROR_INVALID_ARGUMENT, 0, "Invalid styled text arguments.");
     pixel_count = (uint64_t)width * height;
     if (pixel_count > (UINT64_C(1) << 26) || rgba8_capacity != pixel_count * 4U)
         return set_error(error, WADDAMBURO_TEXT_ERROR_INVALID_ARGUMENT, 0, "RGBA8 buffer size does not match the styled text surface.");
     memset(rgba8, 0, (size_t)pixel_count * 4U);
 
-    glyphs = (styled_glyph *)calloc(STYLED_MAX_SCALARS, sizeof(*glyphs));
-    if (glyphs == NULL)
-        return set_error(error, WADDAMBURO_TEXT_ERROR_MEMORY, 0, "Unable to allocate the styled text.");
-    for (cursor = (const uint8_t *)utf8_text; *cursor != 0U;) {
-        if (count == STYLED_MAX_SCALARS) {
-            result = set_error(error, WADDAMBURO_TEXT_ERROR_TEXT, 0, "Text exceeds 1024 Unicode scalars.");
-            goto done;
-        }
-        if (!decode_utf8(&cursor, &glyphs[count].scalar)) {
-            result = set_error(error, WADDAMBURO_TEXT_ERROR_TEXT, 0, "Text is not valid UTF-8.");
-            goto done;
-        }
-        if (glyphs[count].scalar != '\r')
-            count++;
-    }
-    if (count == 0U)
+    result = styled_prepare(context, utf8_text, style, scale, width, height, &t, error);
+    glyphs = t.glyphs;
+    line_length = t.line_length;
+    if (result != WADDAMBURO_TEXT_OK || t.count == 0U)
         goto done;
-
-    vertical = style->vertical != 0U;
-    for (uint32_t i = 0U; i < count; ++i) {
-        uint32_t s = glyphs[i].scalar;
-        glyphs[i].rotate = (uint8_t)(vertical && !is_beside_scalar(s) && is_rotated_scalar(s));
-        glyphs[i].group = (uint8_t)(vertical && i > 0U && is_horizontal_group_scalar(s) &&
-            is_horizontal_group_scalar(glyphs[i - 1U].scalar) && !glyphs[i - 1U].group);
-    }
-    /* How far each layer's shape reaches out of the text (grow and offset; a wrapping layer's on top of the layers in
-     * front of it), front to back; the reach is the farthest, blur included. */
-    {
-        float front = 0.0f;
-        for (uint32_t l = style->layer_count; l-- > 0U;) {
-            const waddamburo_text_layer *layer = &style->layers[l];
-            float shift = fabsf(layer->offset_x) > fabsf(layer->offset_y) ? fabsf(layer->offset_x) : fabsf(layer->offset_y);
-            float shape;
-            if (!(layer->grow >= 0.0f && layer->grow <= 256.0f && layer->blur >= 0.0f && layer->blur <= 256.0f)) {
-                result = set_error(error, WADDAMBURO_TEXT_ERROR_INVALID_ARGUMENT, 0, "A text layer's grow or blur is out of range.");
-                goto done;
-            }
-            shape = layer->grow + shift + (layer->wrap ? front : 0.0f);
-            if (shape > front) front = shape;
-            if (shape + layer->blur > reach) reach = shape + layer->blur;
-            if (layer->grow > 0.0f) need_distance = 1;
-            if (layer->wrap) any_wrap = 1;
-        }
-    }
-    pad = reach * scale + 1.0f;
-    avail_w = (float)width - 2.0f * pad;
-    avail_h = (float)height - 2.0f * pad;
-    if (avail_w < 1.0f) avail_w = 1.0f;
-    if (avail_h < 1.0f) avail_h = 1.0f;
-    line_length = (float *)calloc((size_t)count + 1U, sizeof(*line_length));
-    if (line_length == NULL) {
-        result = set_error(error, WADDAMBURO_TEXT_ERROR_MEMORY, 0, "Unable to allocate the styled text.");
-        goto done;
-    }
-
-    /* Fit: lay out, measure, and size down (or squeeze along the line) until the text fits. */
-    font_px = style->font_px * scale;
-    line_factor = style->line_height > 0.0f ? style->line_height : 1.0f;
-    for (int attempt = 0; attempt < 16; ++attempt) {
-        float avail_main = vertical ? avail_h : avail_w, avail_cross = vertical ? avail_w : avail_h, fit;
-        spacing = style->letter_spacing * scale * (font_px / (style->font_px * scale));
-        lines = styled_layout(context, glyphs, count, vertical, font_px, spacing,
-            style->fit == WADDAMBURO_TEXT_FIT_WRAP ? avail_main : STYLED_FAR, line_length, &ft_error);
-        if (lines == 0U) {
-            result = set_error(error, WADDAMBURO_TEXT_ERROR_FONT, ft_error, "FreeType could not lay out the text.");
-            goto done;
-        }
-        line_metrics(context->faces[0], font_px, &ascender, &descender);
-        line_box = vertical ? font_px : ascender - descender;
-        line_advance = line_box * line_factor;
-        main_length = 0.0f;
-        for (uint32_t l = 0U; l < lines; ++l)
-            if (line_length[l] > main_length) main_length = line_length[l];
-        cross_length = (float)(lines - 1U) * line_advance + line_box;
-        squeeze = 1.0f;
-        if (style->fit == WADDAMBURO_TEXT_FIT_CLIP || font_px <= 4.0f)
-            break;
-        if (style->fit == WADDAMBURO_TEXT_FIT_SQUEEZE) {
-            if (main_length > avail_main)
-                squeeze = avail_main / main_length;
-            if (cross_length <= avail_cross)
-                break;
-            font_px *= avail_cross / cross_length * 0.999f;
-        } else {
-            fit = avail_main / (main_length > 0.0f ? main_length : 1.0f);
-            if (avail_cross / cross_length < fit)
-                fit = avail_cross / cross_length;
-            if (fit >= 1.0f)
-                break;
-            /* Wrapped text is as tall as the square of its size: shrink by about the root, and lay out again. */
-            font_px *= style->fit == WADDAMBURO_TEXT_FIT_WRAP ? fminf(sqrtf(fit), 0.98f) : fit * 0.999f;
-        }
-        if (font_px < 4.0f)
-            font_px = 4.0f;
-    }
+    count = t.count; lines = t.lines; vertical = t.vertical; font_px = t.font_px; reach = t.reach; pad = t.pad;
+    avail_w = t.avail_w; avail_h = t.avail_h; squeeze = t.squeeze; ascender = t.ascender; descender = t.descender;
+    line_advance = t.line_advance; cross_length = t.cross_length; need_distance = t.need_distance; any_wrap = t.any_wrap;
 
     mask = (uint8_t *)calloc((size_t)pixel_count, 1U);
     band_top = (float *)calloc((size_t)count + 2U, sizeof(*band_top));

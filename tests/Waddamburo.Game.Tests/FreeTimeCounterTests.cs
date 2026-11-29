@@ -222,7 +222,7 @@ public sealed class FreeTimeCounterTests
         // The folder as a spoke with its count, the song under the cursor grown, its details and courses on the right.
         Assert.Equal("VOCALOID", select.ReadScriptValue("list.p0.htext.text"));
         Assert.Equal("1 song", select.ReadScriptValue("list.p0.hcount.text"));
-        Assert.Equal("Senbonzakura", select.ReadScriptValue("list.p1.btitle.text"));
+        Assert.Equal("Senbonzakura", select.ReadScriptValue("list.p1.big.btitle.text"));
         Assert.Equal("Senbonzakura", select.ReadScriptValue("detail.title.text"));
         Assert.Equal("BPM 154", select.ReadScriptValue("detail.bpm.text"));
         Assert.Equal("7", select.ReadScriptValue("c3.level.text"));

@@ -229,7 +229,7 @@ public sealed class ActionScriptTests
 
     [Theory]
     [InlineData("\"bad\": 1", "\"bad\" is no text setting")]
-    [InlineData("\"fit\": \"stretch\"", "\"fit\" is clip, shrink, squeeze or wrap")]
+    [InlineData("\"fit\": \"stretch\"", "\"fit\" is clip, shrink, squeeze, wrap or ellipsis")]
     [InlineData("\"layers\": [ { \"color\": \"red\" } ]", "colour like")]
     public void ATextFieldsSettingsAreChecked(string setting, string message)
     {

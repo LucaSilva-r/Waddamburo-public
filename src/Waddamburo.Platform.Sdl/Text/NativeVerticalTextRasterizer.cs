@@ -6,6 +6,9 @@ namespace Waddamburo.Platform.Sdl.Text;
 
 public sealed record RgbaTextSurface(uint Width, uint Height, byte[] Pixels);
 
+/// <summary>A styled text as laid out in its box: size in logical units (without the layers' reach), lines, font size, cut.</summary>
+public readonly record struct StyledTextMeasure(float Width, float Height, int Lines, float FontPx, bool Truncated);
+
 /// <summary>
 /// One rendered glyph: its fill and outline masks (8-bit, <see cref="Width"/> x <see cref="Height"/>), the
 /// masks' top-left from the pen position on the baseline (<see cref="Top"/> above it), and the size's metrics.
@@ -26,7 +29,7 @@ public enum SongTitleTextProfile : uint
 public static unsafe partial class NativeVerticalTextRasterizer
 {
     // The oldest library each call works with: one of the same major version, this minor or later.
-    private const uint AbiVersion = 0x0001_0007, StyledAbiVersion = 0x0001_000a;
+    private const uint AbiVersion = 0x0001_0007, StyledAbiVersion = 0x0001_000b;
 
     private static bool compatible(uint needed) => GetAbiVersion() is var version && version >> 16 == needed >> 16 && version >= needed;
     private const uint SquashFlag = 1; // WADDAMBURO_TEXT_SONG_TITLE_SQUASH
@@ -132,6 +135,26 @@ public static unsafe partial class NativeVerticalTextRasterizer
                 LazyThreadSafetyMode.ExecutionAndPublication)).Value.RenderStyled(text, style, scale, width, height);
     }
 
+    /// <summary>
+    /// How <see cref="RenderStyled"/> lays the text out in that box, without drawing: its size (logical units, without the
+    /// layers' reach), lines, the font size used and whether it was cut.
+    /// </summary>
+    public static StyledTextMeasure MeasureStyled(string fontPath, string text, Waddamburo.Formats.Text.TextStyle style, float scale,
+        uint width, uint height)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fontPath);
+        ArgumentOutOfRangeException.ThrowIfZero(width);
+        ArgumentOutOfRangeException.ThrowIfZero(height);
+        requireFont(fontPath);
+        if (!compatible(StyledAbiVersion))
+            throw new InvalidOperationException("The native text rasterizer ABI is incompatible.");
+        return FontContexts.GetOrAdd(
+            chain(fontPath),
+            static path => new Lazy<NativeFontContext>(
+                () => new NativeFontContext(path),
+                LazyThreadSafetyMode.ExecutionAndPublication)).Value.MeasureStyled(text, style, scale, width, height);
+    }
+
     public static RgbaTextSurface Render(string fontPath, string text, uint width, uint height)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fontPath);
@@ -232,22 +255,8 @@ public static unsafe partial class NativeVerticalTextRasterizer
         {
             var pixels = new byte[checked((int)((ulong)width * height * 4))];
             var error = new NativeTextError { StructSize = (uint)Unsafe.SizeOf<NativeTextError>() };
-            var layers = style.Layers.IsDefaultOrEmpty ? [new Waddamburo.Formats.Text.TextLayer()] : style.Layers.AsSpan();
-            var native = stackalloc NativeTextLayer[Math.Min(layers.Length, 16)];
-            for (var i = 0; i < Math.Min(layers.Length, 16); i++)
-                native[i] = new NativeTextLayer
-                {
-                    Grow = layers[i].Grow, OffsetX = layers[i].OffsetX, OffsetY = layers[i].OffsetY, Blur = layers[i].Blur,
-                    TopRgba = layers[i].Top, BottomRgba = layers[i].Bottom,
-                    GradientAngle = layers[i].Angle, GradientFrom = layers[i].From, GradientTo = layers[i].To, GradientOver = layers[i].OverText ? 1U : 0U, Wrap = layers[i].Wrap ? 1U : 0U,
-                };
-            var nativeStyle = new NativeTextStyle
-            {
-                StructSize = (uint)Unsafe.SizeOf<NativeTextStyle>(),
-                FontPx = style.Size, LetterSpacing = style.LetterSpacing, LineHeight = style.LineHeight, Slant = style.Slant,
-                Align = (uint)style.Align, VerticalAlign = (uint)style.VerticalAlign, Fit = (uint)style.Fit,
-                Vertical = style.Vertical ? 1U : 0U, LayerCount = (uint)Math.Min(layers.Length, 16), Layers = native,
-            };
+            var native = stackalloc NativeTextLayer[16];
+            var nativeStyle = marshal(style, native);
             lock (_sync)
             {
                 fixed (byte* destination = pixels)
@@ -261,6 +270,44 @@ public static unsafe partial class NativeVerticalTextRasterizer
                 }
             }
             return new RgbaTextSurface(width, height, pixels);
+        }
+
+        public StyledTextMeasure MeasureStyled(string text, Waddamburo.Formats.Text.TextStyle style, float scale, uint width, uint height)
+        {
+            var error = new NativeTextError { StructSize = (uint)Unsafe.SizeOf<NativeTextError>() };
+            var measure = new NativeTextMeasure { StructSize = (uint)Unsafe.SizeOf<NativeTextMeasure>() };
+            var native = stackalloc NativeTextLayer[16];
+            var nativeStyle = marshal(style, native);
+            lock (_sync)
+            {
+                var result = MeasureStyledWithContext(_handle.DangerousGetHandle(), text, &nativeStyle, scale, width, height, &measure, &error);
+                if (result != 0)
+                    throw new InvalidOperationException(error.Message.Length == 0
+                        ? $"Styled text measuring failed with code {result}."
+                        : error.Message);
+            }
+            return new StyledTextMeasure(measure.Width, measure.Height, (int)measure.Lines, measure.FontPx, measure.Truncated != 0);
+        }
+
+        // The style as the native side reads it; its layers go in `native` (16 places).
+        private static NativeTextStyle marshal(Waddamburo.Formats.Text.TextStyle style, NativeTextLayer* native)
+        {
+            var layers = style.Layers.IsDefaultOrEmpty ? [new Waddamburo.Formats.Text.TextLayer()] : style.Layers.AsSpan();
+            for (var i = 0; i < Math.Min(layers.Length, 16); i++)
+                native[i] = new NativeTextLayer
+                {
+                    Grow = layers[i].Grow, OffsetX = layers[i].OffsetX, OffsetY = layers[i].OffsetY, Blur = layers[i].Blur,
+                    TopRgba = layers[i].Top, BottomRgba = layers[i].Bottom,
+                    GradientAngle = layers[i].Angle, GradientFrom = layers[i].From, GradientTo = layers[i].To, GradientOver = layers[i].OverText ? 1U : 0U, Wrap = layers[i].Wrap ? 1U : 0U,
+                };
+            return new NativeTextStyle
+            {
+                StructSize = (uint)Unsafe.SizeOf<NativeTextStyle>(),
+                FontPx = style.Size, LetterSpacing = style.LetterSpacing, LineHeight = style.LineHeight, Slant = style.Slant,
+                Align = (uint)style.Align, VerticalAlign = (uint)style.VerticalAlign, Fit = (uint)style.Fit,
+                Vertical = style.Vertical ? 1U : 0U, LayerCount = (uint)Math.Min(layers.Length, 16), Layers = native,
+                MaxLines = (uint)Math.Max(0, style.MaxLines), MinFontPx = style.MinSize, CollapseSpace = style.Collapse ? 1U : 0U,
+            };
         }
 
         public GlyphMasks RenderGlyph(int scalar, float fontPx, uint outlineRadius)
@@ -337,6 +384,20 @@ public static unsafe partial class NativeVerticalTextRasterizer
         public uint Vertical;
         public uint LayerCount;
         public NativeTextLayer* Layers;
+        public uint MaxLines;
+        public float MinFontPx;
+        public uint CollapseSpace;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeTextMeasure
+    {
+        public uint StructSize;
+        public float Width;
+        public float Height;
+        public uint Lines;
+        public float FontPx;
+        public uint Truncated;
     }
 
     private sealed class NativeTextContextHandle : SafeHandle
@@ -384,6 +445,21 @@ public static unsafe partial class NativeVerticalTextRasterizer
         uint height,
         byte* rgba8,
         ulong rgba8Capacity,
+        NativeTextError* error);
+
+    [LibraryImport(
+        "waddamburo_text",
+        EntryPoint = "waddamburo_text_context_measure_styled",
+        StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    private static partial int MeasureStyledWithContext(
+        nint context,
+        string text,
+        NativeTextStyle* style,
+        float scale,
+        uint width,
+        uint height,
+        NativeTextMeasure* measure,
         NativeTextError* error);
 
     [LibraryImport(

@@ -27,6 +27,9 @@ public static class MoviePackage
 
         /// <summary>9-sliced shapes ("slice": [left, top, right, bottom] insets, in the shape's units) by character id.</summary>
         public ImmutableArray<(uint Shape, float Left, float Top, float Right, float Bottom)> Slices { get; init; } = [];
+
+        /// <summary>Sprites that lay their children out ("layout"), by character id.</summary>
+        public ImmutableArray<(uint Sprite, MovieLayout Layout)> Layouts { get; init; } = [];
     }
 
     private static readonly JsonDocumentOptions Options = new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
@@ -89,7 +92,8 @@ public static class MoviePackage
         private readonly List<byte[]> _actions = [];
         private readonly List<float[]> _bounds = [];
         private readonly List<(uint Sprite, uint Depth, string Anchor)> _anchors = [];
-            private readonly List<(uint Shape, float Left, float Top, float Right, float Bottom)> _slices = [];
+        private readonly List<(uint Shape, float Left, float Top, float Right, float Bottom)> _slices = [];
+        private readonly List<(uint Sprite, MovieLayout Layout)> _layouts = [];
         private readonly List<string> _strings = [""]; // Index 0 is "no name".
         private readonly List<(float A, float B, float C, float D, float X, float Y)> _matrices = [];
         private readonly List<(short R, short G, short B, short A)> _colours = [];
@@ -208,7 +212,7 @@ public static class MoviePackage
                     BinaryPrimitives.WriteUInt32BigEndian(payload.AsSpan(index * 4), words[index]);
                 writeRecord(stream, tag, payload);
             }
-            return new Assembled(stream.ToArray(), [.. textures.Select(static texture => texture.File)]) { Anchors = [.. _anchors], Slices = [.. _slices] };
+            return new Assembled(stream.ToArray(), [.. textures.Select(static texture => texture.File)]) { Anchors = [.. _anchors], Slices = [.. _slices], Layouts = [.. _layouts] };
         }
 
         // One textured quad: "rect" [x, y, width, height] in the shape's own space, "uv" [left, top, right, bottom]
@@ -253,6 +257,8 @@ public static class MoviePackage
             if (frameCount is < 1 or > ushort.MaxValue)
                 throw new FormatException($"{FileName}: sprite \"{sprite.Name}\" needs 1 to 65535 frames.");
             var frames = Enumerable.Range(0, frameCount).Select(static _ => new List<(uint, uint[])>()).ToArray();
+            if (sprite.Value.TryGetProperty("layout", out var layoutValue))
+                _layouts.Add((_characters[sprite.Name], layout(layoutValue, $"sprite \"{sprite.Name}\" layout")));
             var layerIndex = 0u;
             foreach (var layer in sprite.Value.TryGetProperty("layers", out var layers) ? layers.EnumerateArray() : default)
             {
@@ -446,6 +452,31 @@ public static class MoviePackage
         private static double number(JsonElement element, string name, double fallback) =>
             element.TryGetProperty(name, out var value) ? value.GetDouble() : fallback;
 
+        // "layout": {"direction": "column" | "row", "box": [x, y, width, height], "justify": "start" | "center" | "end",
+        // "align": "start" | "center" | "end", "gap": 4, "background": "bubble", "padding": [left, top, right, bottom]}.
+        private static MovieLayout layout(JsonElement value, string where)
+        {
+            if (value.ValueKind != JsonValueKind.Object || !value.TryGetProperty("box", out var boxValue))
+                throw new FormatException($"{FileName}: {where} needs a \"box\": [x, y, width, height].");
+            var box = floats(boxValue, 4, where + " box");
+            if (box[2] < 0 || box[3] < 0)
+                throw new FormatException($"{FileName}: {where} box: width and height from 0.");
+            string word(string name, string fallback, params string[] allowed)
+            {
+                var text = value.TryGetProperty(name, out var found) ? found.GetString() ?? "" : fallback;
+                return allowed.Contains(text) ? text
+                    : throw new FormatException($"{FileName}: {where}: \"{name}\" is {string.Join(", ", allowed)}.");
+            }
+            var padding = value.TryGetProperty("padding", out var paddingValue) ? floats(paddingValue, 4, where + " padding") : [0f, 0f, 0f, 0f];
+            return new MovieLayout(word("direction", "column", "column", "row") == "row", box[0], box[1], box[2], box[3],
+                MovieLayout.Place(word("justify", "start", "start", "center", "end")), MovieLayout.Place(word("align", "start", "start", "center", "end")),
+                (float)number(value, "gap", 0))
+            {
+                Background = value.TryGetProperty("background", out var background) ? background.GetString() : null,
+                Padding = (padding[0], padding[1], padding[2], padding[3]),
+            };
+        }
+
         private static float[] floats(JsonElement element, int count, string what)
         {
             var values = element.EnumerateArray().Select(static value => value.GetSingle()).ToArray();
@@ -501,4 +532,22 @@ public static class MoviePackage
     }
 
     private readonly record struct Pose(float X, float Y, float ScaleX, float ScaleY, float Rotation, float Alpha, float Red, float Green, float Blue);
+}
+
+/// <summary>
+/// A sprite that places its children itself, as CSS's flex box does: one after another down (<see cref="Row"/>: across)
+/// its box, from its start, centred or to its end (<see cref="Justify"/>), each one at the start, centre or end of the box
+/// across (<see cref="Align"/>), <see cref="Gap"/> apart. A child's size is what it draws (a text field's text as laid out);
+/// a hidden or empty child takes no room. 0: start, 1: center, 2: end.
+/// </summary>
+public sealed record MovieLayout(bool Row, float X, float Y, float Width, float Height, int Justify, int Align, float Gap)
+{
+    /// <summary>
+    /// The child (by instance name) stretched behind the others instead of placed among them: over the box they take up
+    /// grown by <see cref="Padding"/> (a 9-sliced shape keeps its corners: a pill that hugs its text).
+    /// </summary>
+    public string? Background { get; init; }
+    public (float Left, float Top, float Right, float Bottom) Padding { get; init; }
+
+    public static int Place(string word) => word switch { "center" => 1, "end" => 2, _ => 0 };
 }

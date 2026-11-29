@@ -26,6 +26,45 @@ internal sealed class TextFieldTextures : IDisposable
         this.application = application;
         this.fontPath = fontPath;
         LumenTextSurface.Margin = margin;
+        LumenTextSurface.Measure = measure;
+    }
+
+    private readonly Dictionary<LumenNativeSurfaceKey, (float, float, float, float)?> _measured = [];
+
+    // Where a field's text comes out in its box: measured as Resolve draws it (same style, same surface), placed by the
+    // style's alignment. ponytail: horizontal text only (a vertical one gets its whole box); cleared past 4096 texts.
+    private (float Left, float Top, float Width, float Height)? measure(LumenNativeSurfaceKey key)
+    {
+        if (_version != SkinText.Version)
+        {
+            _margins.Clear();
+            _measured.Clear();
+            _version = SkinText.Version;
+            release();
+        }
+        if (_measured.TryGetValue(key, out var known))
+            return known;
+        if (_measured.Count >= 4096)
+            _measured.Clear();
+        (float, float, float, float)? found = null;
+        if (LumenTextSurface.TryParse(key, out var text, out var width, out var height, out var size, out var align, out var rgb, out var settings))
+        {
+            var grown = settings != 0 ? margin(settings) * 2 : 0;
+            uint w = (uint)Math.Max(1, (int)MathF.Ceiling(width + grown)), h = (uint)Math.Max(1, (int)MathF.Ceiling(height + grown));
+            var (style, font) = SkinText.Current.Resolve(LumenTextSurface.Settings(settings), size, align, rgb);
+            try
+            {
+                var laid = NativeVerticalTextRasterizer.MeasureStyled(font is not null && File.Exists(font) ? font : fontPath, text, style, 1, w, h);
+                found = style.Vertical ? (0, 0, width, height)
+                    : ((width - laid.Width) * 0.5f * (int)style.Align, (height - laid.Height) * 0.5f * (int)style.VerticalAlign, laid.Width, laid.Height);
+            }
+            catch (Exception error) when (error is InvalidOperationException or FileNotFoundException or DllNotFoundException or EntryPointNotFoundException)
+            {
+                found = null;
+            }
+        }
+        _measured[key] = found;
+        return found;
     }
 
     // A styled field's quad grows by its style's reach (and a unit: the renderer's own pixel of room) on every side.
@@ -105,6 +144,8 @@ internal sealed class TextFieldTextures : IDisposable
         release();
         if (LumenTextSurface.Margin == margin)
             LumenTextSurface.Margin = null;
+        if (LumenTextSurface.Measure == measure)
+            LumenTextSurface.Measure = null;
     }
 
     private void release()

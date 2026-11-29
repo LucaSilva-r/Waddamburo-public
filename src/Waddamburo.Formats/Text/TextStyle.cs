@@ -16,6 +16,8 @@ public enum TextFit
     Squeeze,
     /// <summary>Broken into lines, then shrunk if still too big.</summary>
     Wrap,
+    /// <summary>One line, shrunk no smaller than <see cref="TextStyle.MinSize"/> (none: not at all), then cut with "…".</summary>
+    Ellipsis,
 }
 
 /// <summary>
@@ -47,8 +49,15 @@ public sealed record TextStyle(
     TextAlign Align = TextAlign.Start,
     TextAlign VerticalAlign = TextAlign.Center,
     TextFit Fit = TextFit.Shrink,
-    bool Vertical = false)
+    bool Vertical = false,
+    int MaxLines = 0,
+    float MinSize = 0,
+    bool Collapse = true)
 {
+    // MaxLines: with Wrap, at most that many lines, the last cut with "…". MinSize: Shrink, Wrap and Ellipsis go no
+    // smaller (what still does not fit is cut, or runs out with Shrink). Collapse: runs of spaces (tabs, full-width) are
+    // one, none at a line's ends.
+
     /// <summary>How far the layers reach out of the text (grow + blur + offset): the renderer keeps the text that far in.</summary>
     public float Reach
     {

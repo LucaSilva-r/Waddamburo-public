@@ -116,6 +116,12 @@ public sealed class LibraryRows
         Cursor = selected is null ? 0 : Math.Max(0, _rows.FindIndex(row => row.Node == selected));
     }
 
+    /// <summary>
+    /// A row's crown for row.crown / row.crownCourse: the player's best crown (none, clear, fullCombo, dondaful) and the
+    /// course it is on; null for a row never played (the host's score store answers, Library knows no scores).
+    /// </summary>
+    public Func<LibraryNode, (string Crown, string Course)?>? Crown { get; set; }
+
     /// <summary>Tells the movie where the rows stand (each value only when it changed: the provider drops repeats).</summary>
     public void Publish(LumenPlayer movie)
     {
@@ -145,13 +151,16 @@ public sealed class LibraryRows
             movie.PublishItem("row.course", index, text(node.Course));
             movie.PublishItem("row.playable", index, LumenHostValue.FromBoolean(node.Playable));
             movie.PublishItem("row.levels", index, node.Levels is { } levels ? LumenHostValue.FromString(Levels(levels)) : LumenHostValue.Undefined);
+            var crown = Crown?.Invoke(node);
+            movie.PublishItem("row.crown", index, text(crown?.Crown));
+            movie.PublishItem("row.crownCourse", index, text(crown?.Course));
             _published.Add(index);
         }
         SelectionChanged = false;
     }
 
     private static readonly string[] Names = ["row.kind", "row.depth", "row.opened", "row.title", "row.subtitle", "row.count",
-        "row.stars", "row.course", "row.playable", "row.levels"];
+        "row.stars", "row.course", "row.playable", "row.levels", "row.crown", "row.crownCourse"];
 
     /// <summary>row.levels' text: each course's stars, easy to ura, comma separated, empty where there is none ("3,5,6,7,").</summary>
     public static string Levels(IReadOnlyList<int?> levels) => string.Join(",", levels.Select(static level => level?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? ""));

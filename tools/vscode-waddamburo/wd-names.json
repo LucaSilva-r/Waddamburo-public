@@ -578,6 +578,22 @@
       "sample": "3,5,6,7,"
     },
     {
+      "name": "row.crown",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "A song's crown for the player (1P's, else the one playing): none (played, not cleared), clear, fullCombo or dondaful, on the hardest course with a crown (else the hardest played); no value for a song never played or another row.",
+      "sample": "fullCombo"
+    },
+    {
+      "name": "row.crownCourse",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "The course row.crown is on: easy, normal, hard, oni or ura.",
+      "sample": "oni"
+    },
+    {
       "name": "selected.row",
       "kind": "state",
       "type": "number",

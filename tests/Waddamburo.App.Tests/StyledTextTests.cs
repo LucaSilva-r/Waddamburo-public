@@ -76,4 +76,35 @@ public sealed class StyledTextTests
         bool inked(int x) => Enumerable.Range(0, 80).Any(y => at(surface, x, y).A > 0);
         Assert.Equal(overflows, inked(119));
     }
+
+    // Measuring lays the text out as drawing does: an ellipsis cuts to the box at its own size, two lines wrap then cut.
+    [Fact]
+    public void LongTextsAreCutWithAnEllipsis()
+    {
+        var plain = new TextStyle("plain", 30, [TextLayer.Solid(0xffffffff)]);
+        var line = NativeVerticalTextRasterizer.MeasureStyled(Font, "A very long title that will never fit", plain with { Fit = TextFit.Ellipsis }, 1, 200, 60);
+        Assert.True(line.Truncated);
+        Assert.Equal(1, line.Lines);
+        Assert.Equal(30, line.FontPx, 1);
+        Assert.True(line.Width <= 198, $"{line.Width}");
+        var shortOne = NativeVerticalTextRasterizer.MeasureStyled(Font, "Short", plain with { Fit = TextFit.Ellipsis }, 1, 200, 60);
+        Assert.False(shortOne.Truncated);
+        var two = NativeVerticalTextRasterizer.MeasureStyled(Font, "A very long title that will never fit in two lines of this box at all",
+            plain with { Fit = TextFit.Wrap, MaxLines = 2, MinSize = 24 }, 1, 200, 200);
+        Assert.True(two.Truncated);
+        Assert.Equal(2, two.Lines);
+        Assert.True(two.FontPx >= 24, $"{two.FontPx}");
+    }
+
+    // Runs of spaces (ideographic too) are one space: a padded title measures as the tidy one.
+    [Fact]
+    public void SpacesCollapse()
+    {
+        var plain = new TextStyle("plain", 30, [TextLayer.Solid(0xffffffff)], Fit: TextFit.Clip);
+        var padded = NativeVerticalTextRasterizer.MeasureStyled(Font, "  Mirumiru \u3000  Mirai ", plain, 1, 600, 60);
+        var tidy = NativeVerticalTextRasterizer.MeasureStyled(Font, "Mirumiru Mirai", plain, 1, 600, 60);
+        Assert.Equal(tidy.Width, padded.Width, 1);
+        var kept = NativeVerticalTextRasterizer.MeasureStyled(Font, "Mirumiru    Mirai", plain with { Collapse = false }, 1, 600, 60);
+        Assert.True(kept.Width > tidy.Width);
+    }
 }

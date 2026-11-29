@@ -27,6 +27,7 @@ extern "C" {
 #define WADDAMBURO_TEXT_ABI_VERSION_1_8 UINT32_C(0x00010008)
 #define WADDAMBURO_TEXT_ABI_VERSION_1_9 UINT32_C(0x00010009)
 #define WADDAMBURO_TEXT_ABI_VERSION_1_10 UINT32_C(0x0001000a)
+#define WADDAMBURO_TEXT_ABI_VERSION_1_11 UINT32_C(0x0001000b)
 
 /* Song-title flags (ABI 1.5): a column too long for its slot keeps its font size and is squashed
  * vertically (as the arcade does), instead of the whole font shrinking. Compact and expanded only. */
@@ -191,6 +192,7 @@ typedef struct waddamburo_text_layer {
 #define WADDAMBURO_TEXT_FIT_SHRINK UINT32_C(1)    /* the whole font shrinks */
 #define WADDAMBURO_TEXT_FIT_SQUEEZE UINT32_C(2)   /* squeezed along the line only (as the game's titles) */
 #define WADDAMBURO_TEXT_FIT_WRAP UINT32_C(3)      /* broken into lines, then shrunk if still too big */
+#define WADDAMBURO_TEXT_FIT_ELLIPSIS UINT32_C(4)  /* ABI 1.11: one line, shrunk to min_font_px, then cut with an ellipsis */
 
 typedef struct waddamburo_text_style {
     uint32_t struct_size;
@@ -204,13 +206,41 @@ typedef struct waddamburo_text_style {
     uint32_t vertical;      /* 1: top to bottom, columns right to left (punctuation turned) */
     uint32_t layer_count;   /* 1..16 */
     const waddamburo_text_layer *layers;
+    /* ABI 1.11 (read when struct_size covers them; 0 is the 1.10 behaviour): */
+    uint32_t max_lines;     /* wrap: at most this many lines, the last cut with an ellipsis when the text is longer */
+    float min_font_px;      /* shrink, wrap, ellipsis: never smaller; what still does not fit is cut (wrap, ellipsis) */
+    uint32_t collapse_space;/* 1: runs of spaces (tabs, no-break, em, ideographic) are one space, none at a line's ends */
 } waddamburo_text_style;
+
+/* What a styled text comes out as in its box (ABI 1.11), in the caller's (logical) units, without the layers' reach:
+ * the laid-out text's width and height, its line count, the font size used, and 1 when it was cut. */
+typedef struct waddamburo_text_measure {
+    uint32_t struct_size;
+    float width;
+    float height;
+    uint32_t lines;
+    float font_px;
+    uint32_t truncated;
+} waddamburo_text_measure;
 
 /* Renders utf8_text (newlines break lines) into a width x height premultiplied RGBA8 surface. All the
  * style's lengths are multiplied by `scale` (the drawable's pixel density over the logical box). The
  * text is fitted to the surface less the layers' reach (grow + blur + offset) and a pixel on every
  * side: a caller wanting the text to fill a box makes the surface that much larger. An empty text
  * gives a transparent surface. */
+/* Lays the text out as render_styled_rgba8 would in a width x height surface (the same fitting and cutting) and
+ * says how big it comes out, without drawing (ABI 1.11). */
+WADDAMBURO_TEXT_API waddamburo_text_result WADDAMBURO_TEXT_CALL
+waddamburo_text_context_measure_styled(
+    waddamburo_text_context *context,
+    const char *utf8_text,
+    const waddamburo_text_style *style,
+    float scale,
+    uint32_t width,
+    uint32_t height,
+    waddamburo_text_measure *measure,
+    waddamburo_text_error *error);
+
 WADDAMBURO_TEXT_API waddamburo_text_result WADDAMBURO_TEXT_CALL
 waddamburo_text_context_render_styled_rgba8(
     waddamburo_text_context *context,
