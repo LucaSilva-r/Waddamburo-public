@@ -27,6 +27,7 @@ internal sealed class WaddamburoSetup : IDisposable
         this.shell = shell;
         _flow = new PlayerSetupFlow(book, Online.UpdateGate.Server(shell.Arcade), shell.Arcade.ServerInsecure, shell.Sync.ClientFor,
             Path.Combine(Path.GetDirectoryName(scoresPath) ?? ".", "avatars"));
+        _flow.IdleOnGuest = true;
         _flow.Confirmed += confirmed;
         _flow.Refused += () => shell.Sounds?.Play("player.refused");
         _flow.Cancelled += cancelled;
@@ -42,7 +43,7 @@ internal sealed class WaddamburoSetup : IDisposable
     {
         _toSongs = false;
         _shownTicks = 0;
-        _flow.Open(starter);
+        _flow.Open(starter, touched: false); // nobody has hit a drum yet: only a drum that chooses plays
     }
 
     /// <summary>
@@ -123,7 +124,9 @@ internal sealed class WaddamburoSetup : IDisposable
                 shell.FetchShop(side, profile);
                 shell.RefreshPlayer(side);
             }
-            if (shell.Hosts.Entry?.Session is { } session)
+            // A drum the entry already has (it joined before, the other drum joins now) is put back among the players
+            // as it is; a new one joins the entry (which tells the players).
+            if (shell.Hosts.Entry?.Session is { } session && !session.IsJoined(side))
                 Flow.EntryFlow.join(session, side);
             else
                 shell.Players.Join(side);

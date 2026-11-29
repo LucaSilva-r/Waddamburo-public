@@ -105,7 +105,13 @@ internal sealed class PlayerSetupFlow : IDisposable
     /// Opens with the drum that started on the default account (or Guest); the other drum waits on Join
     /// with code (Guest offline) and plays only if it locks something in before the start.
     /// </summary>
-    public void Open(int starter)
+    public void Open(int starter) => Open(starter, touched: true);
+
+    /// <summary>
+    /// As <see cref="Open(int)"/>; <paramref name="touched"/> false: the starter's column only shows the default account,
+    /// it plays only once its drum chooses (Waddamburo opens the setup before any drum is hit).
+    /// </summary>
+    public void Open(int starter, bool touched)
     {
         IsOpen = true;
         InputEnabled = false;
@@ -115,7 +121,7 @@ internal sealed class PlayerSetupFlow : IDisposable
             select(_sides[starter], SetupChoiceKind.Account, first.Baid);
         else
             select(_sides[starter], SetupChoiceKind.Guest);
-        _sides[starter].Touched = true;
+        _sides[starter].Touched = touched;
         loadAvatars();
     }
 
@@ -329,8 +335,11 @@ internal sealed class PlayerSetupFlow : IDisposable
         return new SetupColumn(current(index), side.Ready, side.Code, seconds, message) { QrUrl = side.Code is null ? null : side.QrUrl };
     }
 
-    // A drum nobody picked for yet: Join with code (Guest when there is no server).
-    private SetupChoiceKind idleChoice => _server is null ? SetupChoiceKind.Guest : SetupChoiceKind.Friend;
+    /// <summary>A drum nobody picked for yet starts on Guest, not Join with code (Waddamburo's: a DON there just plays).</summary>
+    public bool IdleOnGuest { get; set; }
+
+    // A drum nobody picked for yet: Join with code (Guest when there is no server, or IdleOnGuest).
+    private SetupChoiceKind idleChoice => _server is null || IdleOnGuest ? SetupChoiceKind.Guest : SetupChoiceKind.Friend;
 
     private static void reset(Side side, SetupChoiceKind choice)
     {
