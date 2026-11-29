@@ -266,6 +266,22 @@
       "sample": "0.4"
     },
     {
+      "name": "play.lane",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Which lane this drum plays on: 0 the top one, 1 the one below it (two players).",
+      "sample": "1"
+    },
+    {
+      "name": "play.lanes",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "How many lanes the screen has: 1, or 2 for two players (a lane's movies arrange themselves by it).",
+      "sample": "2"
+    },
+    {
       "name": "dan.rank",
       "kind": "state",
       "type": "number",

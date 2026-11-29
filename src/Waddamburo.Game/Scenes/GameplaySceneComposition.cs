@@ -288,6 +288,13 @@ public static class GameplaySceneComposition
     /// The name a skin places the first player's gameplay movie by (scenes.json gameplay places): the movie's own, the
     /// course gauges sharing "gage_don_1p" (one shows at a time); null for one the engine places (notes, bar lines).
     /// </summary>
+    /// <summary>A second lane's (or the right drum's) movie by its first player's name: score_add_katsu_2p -> score_add_don_1p.</summary>
+    public static string FirstPlayerName(string movie) =>
+        movie.Contains("_katsu_2p", StringComparison.Ordinal) ? movie.Replace("_katsu_2p", "_don_1p", StringComparison.Ordinal)
+        : movie.Contains("_katsu_1p", StringComparison.Ordinal) ? movie.Replace("_katsu_1p", "_don_1p", StringComparison.Ordinal)
+        : movie.EndsWith("_2p", StringComparison.Ordinal) ? movie[..^3] + "_1p"
+        : movie;
+
     public static string? PlaceName(string movie) => LayoutIndex(movie) is null ? null
         : movie.StartsWith("gage_don_1p_", StringComparison.Ordinal) ? "gage_don_1p" : movie;
 

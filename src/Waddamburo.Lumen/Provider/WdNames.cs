@@ -57,6 +57,8 @@ public static class WdNames
         new("play.nextNoteKind", WdKind.State, "text", "play", "The next note: don, ka, bigDon or bigKa; no value when none is left.", "ka"),
         new("play.level", WdKind.State, "number", "play", "The stars of the course being played; no value when the song has none.", "8"),
         new("play.progress", WdKind.State, "number", "play", "How far through the song, 0 to 1, in hundredths.", "0.4"),
+        new("play.lane", WdKind.State, "number", "play", "Which lane this drum plays on: 0 the top one, 1 the one below it (two players).", "1"),
+        new("play.lanes", WdKind.State, "number", "play", "How many lanes the screen has: 1, or 2 for two players (a lane's movies arrange themselves by it).", "2"),
         new("dan.rank", WdKind.State, "number", "play", "The dan course's rank, 0 for the lowest; no value outside a course.", "9"),
         new("dan.name", WdKind.State, "text", "play", "The dan course's name, as its series writes it.", "六段"),
         new("dan.song", WdKind.State, "number", "play", "Which song of the dan course is playing, from 1.", "2"),

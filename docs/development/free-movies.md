@@ -428,8 +428,11 @@ A skin folder (`movies/`, or `USRDIR/waddamburo/movies` over it) holds, beside i
   gameplay's own movies where the skin wants it (place, scale, turn; by movie name, the course gauges sharing
   `gage_don_1p`); one left out stays at the layout's place. The notes, bar lines and rolls follow the hit target's
   movie (`lane_hit`, the one with the `target` clip): worked out on a level lane, then put in its frame
-  (`TaikoLumenPresentation` lane frame). ponytail: the first lane only; the second player's keeps the layout's
-  places, and the right drum's player alone (katsu1p movies) too. A screen the file leaves out, or a
+  (`TaikoLumenPresentation` lane frame). With two players each lane has its own places:
+  `"lane@1"` the top lane (else the one-player `"lane"`), `"lane@2"` the bottom one (its 2P movies are placed by their
+  first player's names; a missing 2P package plays the 1P one, which reads its own lane's values). Lanes arrange their
+  insides by `play.lane` (0 top, 1 bottom) and `play.lanes`. ponytail: the right drum's player alone (katsu1p movies)
+  keeps the one-player places. A screen the file leaves out, or a
   file that does not read (printed at boot), is the built-in one (`WaddamburoScreens`). The user's folder's file wins
   whole over the bundled one. Green's frontend ignores it.
 - `text.json` (`Game/Scenes/SkinText.cs`): the skin's fonts and text styles. `{"format": 1, "fonts": {"pop":

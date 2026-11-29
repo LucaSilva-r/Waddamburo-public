@@ -96,15 +96,28 @@ internal sealed class WaddamburoScreens : IScreenCompositions
         // (Green's moves the lane to (0, 184)); the skin's places go over it. The layout given is Green's frontend's.
         [.. GameplaySceneComposition.Create(id, random, Layout, null, side, twoPlayers, dojo).Layers
             .Where(static layer => !GameplaySceneComposition.IsGreenDecoration(layer))
-            // ponytail: the first lane only; the second player's (two players) keeps the layout's places.
-            .Select(layer => layer.HostId != GameplaySceneComposition.PlayerTwoHostId && Skin?.Places.GetValueOrDefault(GameplaySceneComposition.PlaceName(Path.GetFileNameWithoutExtension(layer.MovieId)) ?? "")
-                is { } place ? new SceneLayerDefinition(layer.ArchiveId, layer.MovieId, place.Transform, layer.HostId, layer.AnchorId) { Anchor = place.Anchor } : layer)
+            // With two players each lane has its own: "lane@1" the top one (else the one-player "lane"), "lane@2" the bottom
+            // one (its movies are the 2P variants, placed by their 1P names); a lane left out keeps the layout's places.
+            .Select(layer => placeOf(layer, twoPlayers) is { } place
+                ? new SceneLayerDefinition(layer.ArchiveId, layer.MovieId, place.Transform, layer.HostId, layer.AnchorId) { Anchor = place.Anchor } : layer)
             // On a wider stage gameplay stays where a 16:9 screen in the middle has it (the judge circle as far from that
             // screen's left as on Green's), its panel stretching to the left edge and its lane to the right one; on a narrower
             // one it keeps to the left edge. The song's title holds the right. A skin's place may say otherwise.
             .Select(static layer => layer.Anchor != Lumen.Rendering.LumenAnchor.Center ? layer
                 : layer with { Anchor = Path.GetFileNameWithoutExtension(layer.MovieId).StartsWith("song_info", StringComparison.Ordinal)
                     ? Lumen.Rendering.LumenAnchor.Right : Lumen.Rendering.LumenAnchor.LeftWhenNarrow })];
+
+    private SkinScenes.Layer? placeOf(SceneLayerDefinition layer, bool twoPlayers)
+    {
+        if (Skin is not { } skin)
+            return null;
+        var second = layer.HostId == GameplaySceneComposition.PlayerTwoHostId;
+        if (GameplaySceneComposition.PlaceName(GameplaySceneComposition.FirstPlayerName(Path.GetFileNameWithoutExtension(layer.MovieId))) is not { } name)
+            return null;
+        if (second)
+            return skin.Places.GetValueOrDefault(name + "@2");
+        return (twoPlayers ? skin.Places.GetValueOrDefault(name + "@1") : null) ?? skin.Places.GetValueOrDefault(name);
+    }
 
     public SceneDefinition Results => skin("result", BuiltInResults);
 
