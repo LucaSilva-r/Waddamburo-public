@@ -75,6 +75,8 @@
     <PackageReference Include="Svg.Skia" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <PackageReference Include="SharpCompress" />
+    <!-- The menu music player as a desktop media player on Linux (MPRIS over D-Bus), for the media keys (MIT). -->
+    <PackageReference Include="Tmds.DBus.Protocol" />
   </ItemGroup>
 
   <!-- NuGet runtime assets must enter the single-file bundle (not a loose cimgui.dll). -->

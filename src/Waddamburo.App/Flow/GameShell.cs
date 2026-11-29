@@ -144,6 +144,14 @@ internal sealed partial class GameShell : IDisposable
     /// <summary>The game's screens' sound controllers (its movies ask for bank cues); null without audio.</summary>
     public GreenScreenSounds? GreenSounds { get; private set; }
     public SongPreviewController? Previews { get; }
+
+    /// <summary>The main menu's music player (our entry movie only); null without audio.</summary>
+    public MenuJukebox? Jukebox { get; }
+    private readonly MprisPlayer? _mpris;
+
+    // The menu's song's title, as the song list shows it.
+    private string? jukeboxTitle() => Jukebox?.Song?.Descriptor.Title is { } title
+        ? (Arcade.EnglishTitles ? title.English : title.Japanese) ?? title.Primary : null;
     public SongTitleTextureCache Titles { get; }
     public CoinBank? Coins { get; internal set; } // the cabinet controls replace it as the service menu closes
 
@@ -504,6 +512,9 @@ internal sealed partial class GameShell : IDisposable
         var card = Sync.Pairing?.Shown();
         // The beat of the song previewing now, for movies that move with it.
         var beat = Previews?.NowPlaying() is { } playing ? Previews.Beats?.At(playing.Song, playing.Position) : null;
+        // The menu's music player's song (its title as the song list shows it).
+        var song = Jukebox is { Active: true, Song.Descriptor: { } playingSong }
+            ? (Title: jukeboxTitle(), playingSong.Artist, Jukebox.Category) : default((string? Title, string? Artist, string? Category)?);
         var names = new LumenHostValue[2];
         for (var side = 0; side < 2; side++)
             names[side] = joined.Contains(side) ? LumenHostValue.FromString(TaikoGuest.Profiles[side]?.DisplayName ?? Strings.T("setup.guest"))
@@ -516,6 +527,10 @@ internal sealed partial class GameShell : IDisposable
             movie.Publish("stage.width", LumenHostValue.FromNumber(Waddamburo.Lumen.Rendering.LumenStage.Width));
             movie.Publish("music.beat", beat is { } now ? LumenHostValue.FromNumber(now.Beat) : LumenHostValue.Undefined);
             movie.Publish("music.bpm", beat is { } tempo ? LumenHostValue.FromNumber(tempo.Bpm) : LumenHostValue.Undefined);
+            movie.Publish("music.title", text(song?.Title));
+            movie.Publish("music.artist", text(song?.Artist));
+            movie.Publish("music.category", text(song?.Category));
+            movie.Publish("music.paused", LumenHostValue.FromBoolean(Jukebox?.Paused == true));
             movie.Publish("credits.freePlay", LumenHostValue.FromBoolean(Coins is null));
             movie.Publish("credits.count", number(Coins?.Credits));
             movie.Publish("credits.service", Coins is { } bank ? LumenHostValue.FromBoolean(bank.Service) : LumenHostValue.Undefined);
@@ -924,6 +939,8 @@ internal sealed partial class GameShell : IDisposable
                     Beats = new MusicBeats(song => FindSong(song)?.Descriptor.Charts.FirstOrDefault() is { } chart
                         ? Assets.LoadChartAsync(chart.Key, chart.ChartAsset).AsTask().GetAwaiter().GetResult() : null),
                 };
+            Jukebox = Previews is null ? null : new MenuJukebox(Previews, () => SongCatalog.Categories);
+            _mpris = Jukebox is null ? null : MprisPlayer.Start(Jukebox, jukeboxTitle);
             _boot.Begin("SOUND DATA");
             Sounds = Audio is null ? null : createSounds(Audio, options.SoundRoot, options.ArcadePath);
             _boot.Begin("GRAPHICS");
@@ -1075,6 +1092,7 @@ internal sealed partial class GameShell : IDisposable
             _inputOverlays = [_search, _scores, Room, CustomUploadPrompt];
             Reload = new SongSelectReload(this);
             Application.SkinEditorKey = openSkinEditor;
+            Application.MediaKey = key => Jukebox?.Press(key);
             if (SkinDevReload.Folder is { } developed)
                 _skinDev = new SkinDevReload(this, developed, _presenter.ForgetKept, swapMovie);
             var entry = new EntryFlow(this);
@@ -1737,6 +1755,7 @@ internal sealed partial class GameShell : IDisposable
         _notices?.Dispose();
         _timingMarks.Dispose();
         Titles.Dispose();
+        _mpris?.Dispose();
         Previews?.Dispose();
         Audio?.Dispose();
         AudioOutput.Dispose();

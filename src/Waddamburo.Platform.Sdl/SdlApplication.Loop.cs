@@ -224,6 +224,20 @@ public sealed unsafe partial class SdlApplication
                         skinEditor();
                     continue;
                 }
+                // The keyboard's media keys (the menu's music player), whatever has the keyboard.
+                if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_KEY_DOWN && MediaKey is { } media
+                    && currentEvent.key.key switch
+                    {
+                        SDL_Keycode.SDLK_MEDIA_PLAY_PAUSE or SDL_Keycode.SDLK_MEDIA_PLAY or SDL_Keycode.SDLK_MEDIA_PAUSE => SdlMediaKey.PlayPause,
+                        SDL_Keycode.SDLK_MEDIA_NEXT_TRACK => SdlMediaKey.Next,
+                        SDL_Keycode.SDLK_MEDIA_PREVIOUS_TRACK => SdlMediaKey.Previous,
+                        _ => (SdlMediaKey?)null,
+                    } is { } mediaKey)
+                {
+                    if (!currentEvent.key.repeat)
+                        media(mediaKey);
+                    continue;
+                }
                 if (_renderer!.ImGuiLayer?.ProcessEvent(currentEvent) == true)
                 {
                     // A key pressed before UI capture must still be released in game state.

@@ -241,6 +241,9 @@ public sealed unsafe partial class SdlApplication
     /// <summary>Run on F7 in the window, whatever has the keyboard (the game: its skin editor); null: F7 is a plain key.</summary>
     public Action? SkinEditorKey { get; set; }
 
+    /// <summary>Run on the keyboard's media keys (play/pause, next, previous); null: they do nothing.</summary>
+    public Action<SdlMediaKey>? MediaKey { get; set; }
+
     public bool MouseControls { get; set; } = true;
 
     /// <summary>The <see cref="SdlInputBindings.Pads"/> entry a menu click presses: the first player's left don, or a lone right-drum player's.</summary>

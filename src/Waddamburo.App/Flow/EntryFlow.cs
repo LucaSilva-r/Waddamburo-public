@@ -30,6 +30,8 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
 
     public override void Exit(SceneId scene)
     {
+        if (Shell.Jukebox is { Active: true } jukebox)
+            jukebox.Stop(keepPlaying: false);
         if (_bgm is { } bgm)
             Shell.Audio?.Mixer.Stop(bgm, TimeSpan.FromMilliseconds(20));
         _bgm = null;
@@ -42,10 +44,22 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
         ? mode.AsString() switch
         {
             "dan" => Shell.StartDanDojo(),
-            "normal" => Shell.Coordinator.Flow.TryRequestTransition(new LumenSceneRequest(1, 0, 0)) ? null : "the entry is not the active screen",
+            "normal" => Shell.Coordinator.Flow.TryRequestTransition(new LumenSceneRequest(1, 0, 0)) ? playOn() : "the entry is not the active screen",
             var other => $"there is no mode '{other}' (normal, dan)",
         }
         : "session.start takes the mode's name";
+
+    // Play: the menu's song comes along to Song Select, playing, the cursor on it.
+    private string? playOn()
+    {
+        if (Shell.Jukebox is { Active: true } jukebox)
+        {
+            if (jukebox.Song is { } song)
+                Shell.Select.Memory.FocusSong(song.Descriptor.Key);
+            jukebox.Stop(keepPlaying: !jukebox.Paused);
+        }
+        return null;
+    }
 
     // Our entry movie (it reads the provider): set up once the screen is ready, as the game's asks with InitInfo.
     private LumenPlayer? _ours;
@@ -114,6 +128,14 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
         {
             _ready = true;
             host.InitInfo();
+            // Our menu plays the libraries' songs (the music player) instead of the entry's jingle.
+            if (Shell.Jukebox is { Active: false } jukebox && Shell.Options.JinglePath is null)
+            {
+                if (_bgm is { } bgm)
+                    Shell.Audio?.Mixer.Stop(bgm, TimeSpan.FromMilliseconds(20));
+                _bgm = null;
+                jukebox.Start();
+            }
             // The drum that brought the players here joins at once (the attract's trigger: 0 the left drum, 1 the
             // right, 2 both; 3 a coin and 4 none join nobody).
             var trigger = Shell.Credit.EntryTrigger;

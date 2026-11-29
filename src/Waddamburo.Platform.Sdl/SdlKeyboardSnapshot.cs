@@ -94,3 +94,11 @@ public enum SdlKeyboardKey
     CardP1 = 1003,
     CardP2 = 1004,
 }
+
+/// <summary>A media key of the keyboard (<see cref="SdlApplication.MediaKey"/>).</summary>
+public enum SdlMediaKey
+{
+    PlayPause,
+    Next,
+    Previous,
+}

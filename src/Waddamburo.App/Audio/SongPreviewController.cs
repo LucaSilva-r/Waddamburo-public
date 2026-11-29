@@ -28,6 +28,31 @@ internal sealed class SongPreviewController : ISongPreviewController, IDisposabl
     // The preview playing now: its song, where in its audio it started, and when (null: none, or Song Select's music).
     private (SongKey Song, TimeSpan From, long Since)? _playing;
 
+    /// <summary>
+    /// What plays after a preview reaches its song's end (the main menu's music player picks the next song); null: the
+    /// preview starts again from its preview point.
+    /// </summary>
+    public Func<SongPreviewRequest?>? Next { get; set; }
+
+    /// <summary>The preview is paused (the menu's music player); a new preview or Silence plays again.</summary>
+    public bool Paused { get; private set; }
+
+    /// <summary>Pauses or resumes the preview playing now (nothing playing: nothing happens).</summary>
+    public void TogglePause()
+    {
+        lock (_gate)
+        {
+            if (_current?.Handle is not { } handle || _playing is not { } playing)
+                return;
+            Paused = !Paused;
+            _audio.Mixer.SetStreamPaused(handle, Paused);
+            // Paused: the position stands still (From holds it, Since is reset on resume).
+            _playing = Paused
+                ? (playing.Song, playing.From + System.Diagnostics.Stopwatch.GetElapsedTime(playing.Since), 0)
+                : (playing.Song, playing.From, System.Diagnostics.Stopwatch.GetTimestamp());
+        }
+    }
+
     /// <summary>Loads the beat map of each song previewed (null: none).</summary>
     public MusicBeats? Beats { get; init; }
 
@@ -39,7 +64,7 @@ internal sealed class SongPreviewController : ISongPreviewController, IDisposabl
     {
         lock (_gate)
             return _playing is { } playing
-                ? (playing.Song, playing.From + System.Diagnostics.Stopwatch.GetElapsedTime(playing.Since))
+                ? (playing.Song, playing.From + (Paused ? TimeSpan.Zero : System.Diagnostics.Stopwatch.GetElapsedTime(playing.Since)))
                 : null;
     }
 
@@ -79,6 +104,7 @@ internal sealed class SongPreviewController : ISongPreviewController, IDisposabl
         lock (_gate)
         {
             _held = false;
+            Paused = false;
             stopCurrent();
         }
     }
@@ -101,6 +127,9 @@ internal sealed class SongPreviewController : ISongPreviewController, IDisposabl
             // Held (a song chosen): the music under the rainbow stays as it is; only a looping preview starts again.
             if (_held && (request is null || _current is not null))
                 return;
+            // The song playing now under the cursor again (the menu's music came along to Song Select): it plays on.
+            if (request is not null && !Paused && _playing?.Song == request.Song && _current is not null)
+                return;
             if (request is not null && !_resolver.Resolves(request.Audio))
                 throw new ArgumentException("The preview asset belongs to another catalog provider.", nameof(request));
             // Its beat map loads while the preview waits out its debounce and opens its audio.
@@ -114,6 +143,7 @@ internal sealed class SongPreviewController : ISongPreviewController, IDisposabl
             }
 
             stopCurrent();
+            Paused = false;
             operation = new Operation(request, delay);
             _current = operation;
             operation.Task = Task.Run(() => startAsync(operation));
@@ -188,6 +218,17 @@ internal sealed class SongPreviewController : ISongPreviewController, IDisposabl
             var ended = operation.Request is not null && finish(operation);
             again = ended && playing.Elapsed >= TimeSpan.FromSeconds(1);
             restoreBackground = ended && !again;
+            if (ended && Next is { } next)
+            {
+                (again, restoreBackground) = (false, false);
+                try
+                {
+                    replace(next(), TimeSpan.Zero);
+                }
+                catch (ObjectDisposedException)
+                {
+                }
+            }
         }
         catch (OperationCanceledException) when (operation.Cancellation.IsCancellationRequested)
         {

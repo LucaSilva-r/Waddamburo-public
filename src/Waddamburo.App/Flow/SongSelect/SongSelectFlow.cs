@@ -29,7 +29,9 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         Shell.Players.StopWatching();
         if (scene == FlowScenes.SongSelect)
         {
-            Shell.Previews?.StartBackground(Shell.Credit.Waiwai, Shell.Credit.AiBattle);
+            // The main menu's song plays on (Play took it along, the cursor on it); else Song Select's music.
+            if (Shell.Previews?.NowPlaying() is null || Shell.Credit.Waiwai || Shell.Credit.AiBattle)
+                Shell.Previews?.StartBackground(Shell.Credit.Waiwai, Shell.Credit.AiBattle);
             if (Shell.Arcade.Home)
                 foreach (var side in Shell.Players.JoinedSides)
                     Shell.RefreshPlayer(side); // rewards earned meanwhile (an AI battle win) show in the menu
