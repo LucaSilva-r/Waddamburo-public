@@ -92,7 +92,8 @@ public sealed class SongSelectSession
         _playRequests = playRequests ?? throw new ArgumentNullException(nameof(playRequests));
     }
 
-    public SongSelectCatalogView Catalog { get; }
+    /// <summary>What is listed; replaced in place when our skin's tree is regrouped (an osu! Group or Sort choice).</summary>
+    public SongSelectCatalogView Catalog { get; set; }
 
     // --- The screen's state, whatever movie shows it ---
 

@@ -242,24 +242,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         // A choice in a Group or Sort folder (osu! and Wii libraries): applied, saved, Song Select reloading on that folder.
         if (Shell.Hosts.SongSelect?.Session.BrowsePicked is (var control, var value))
         {
-            Shell.Reload.Start(() =>
-            {
-                var browse = Shell.SelectMemory.PickBrowse(control, value);
-                Shell.Arcade = Shell.Arcade with { OsuBrowse = browse };
-                if (Shell.Options.ArcadePath is { } path)
-                {
-                    try
-                    {
-                        ArcadeSettings.SaveMenuSettings(path, Shell.Arcade);
-                    }
-                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                    {
-                        Console.Error.WriteLine($"Error SETTINGS_SAVE: {exception.Message}");
-                    }
-                }
-                if (Shell.SelectMemory.Library is not (SongSourceKind.Wii or SongSourceKind.WiiU))
-                    Console.WriteLine($"osu!lazer library: group by {SongBrowse.Name(browse.Group)}, sort by {SongBrowse.Name(browse.Sort)}.");
-            });
+            Shell.Reload.Start(() => pickBrowse(control, value));
             return;
         }
         // P marks the song under the cursor (or in course select) favourite, or unmarks it, and says so in a
@@ -435,6 +418,37 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         }
     }
 
+    /// <summary>
+    /// The back button on Song Select: our movie hears select.back and steps back itself (true); the game's movie has
+    /// no such step (false: the menu opens).
+    /// </summary>
+    public bool Back()
+    {
+        if (_songMovie is not { } movie || !ReferenceEquals(_songScene, Shell.Active) || _songRows is null)
+            return false;
+        movie.Emit("select.back");
+        return true;
+    }
+
+    // A Group or Sort choice: kept for the next Song Select and saved in config.cfg.
+    private void pickBrowse(SongBrowseControl control, string value)
+    {
+        var browse = Shell.SelectMemory.PickBrowse(control, value);
+        Shell.Arcade = Shell.Arcade with { OsuBrowse = browse };
+        if (Shell.Options.ArcadePath is { } path)
+        {
+            try
+            {
+                ArcadeSettings.SaveMenuSettings(path, Shell.Arcade);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"Error SETTINGS_SAVE: {exception.Message}");
+            }
+        }
+        Console.WriteLine($"Song Select: group by {SongBrowse.Name(browse.Group)}, sort by {SongBrowse.Name(browse.Sort)}.");
+    }
+
     // A library folder (home mode): Song Select reloads listing that library.
     private bool switchLibrary()
     {
@@ -488,6 +502,12 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     private sealed record FolderTag(int Folder, bool Choice);
     private sealed record SongTag(int Folder, int Song);
     private sealed record ChartTag(int Folder, int Song, int Course);
+    // A library's folder (our tree lists every library, its genres inside).
+    private sealed record LibraryTag(SongSourceKind Library);
+    // A back row every this many songs (and at a folder's end): drums close the folder without the wiggle.
+    private const int BackEvery = 20;
+    // The library open last: the next Song Select opens it (when it starts on no song).
+    private SongSourceKind? _openLibrary;
     private LumenPlayer? _songMovie;
     private LibraryRows? _songRows;
     private const int SongSelectSeconds = 100; // the game's song select asks StartTimer(100)
@@ -526,6 +546,11 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 .Handle("song.start", _ => rows(loaded => startSong(loaded, host.Session)))
                 .Handle("select.course", chooseCourse)
                 .Handle("select.join", joinFromSongs)
+                .Handle("menu.open", _ =>
+                {
+                    Shell.OpenMenu();
+                    return null;
+                })
                 .Handle("tone.choose", arguments => at(arguments, 0) is { } tone && at(arguments, 1) is { } drum and (1 or 2)
                     ? chooseTone(drum - 1, tone) : "tone.choose takes a tone and a drum (1 or 2)")
                 .Install(Shell.Active.Player.Layers.Select(static layer => layer.Player));
@@ -541,18 +566,20 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         {
             if (!host.OwnReady())
                 return;
-            var loaded = _songRows = new LibraryRows(songTree(host.Catalog));
-            Array.Fill(_bestKey, "\0"); // read the bests again: a song may have been played since
-            _crowns.Clear();
-            var catalog = host.Catalog;
-            loaded.Crown = node => node.Tag is SongTag tag ? crownOf(catalog, tag) : null;
+            var loaded = songRows(host.Session);
             host.Session.StartCountdown(SongSelectSeconds);
-            // Where the cursor starts: a folder, or a song inside it (back from a song).
-            var folder = Math.Clamp(host.Session.StartCategory, 0, Math.Max(0, loaded.Rows.Count - 1));
-            if (host.Session.StartSong >= 0 && openSongRow(loaded, host.Session, folder) is null)
-                selectSongRow(loaded, host.Session, folder + 1 + host.Session.StartSong);
-            else
-                selectSongRow(loaded, host.Session, folder);
+            // Where the cursor starts: a folder, or a song inside it (back from a song); else the library open last.
+            var startKey = host.Catalog.Categories.ElementAtOrDefault(host.Session.StartCategory)?.Key;
+            var start = host.Session.StartSong >= 0 || _openLibrary is null || startKey == SongSelectCatalogView.SearchKey
+                ? (host.Session.StartCategory, host.Session.StartSong) : (-1, -1);
+            if (!placeCursor(loaded, host.Session, start.Item1, start.Item2)
+                && loaded.Top.FirstOrDefault(node => node.Tag is LibraryTag tag && tag.Library == _openLibrary) is { } library)
+            {
+                openSongRow(loaded, host.Session, loaded.IndexOf(library));
+                selectSongRow(loaded, host.Session, loaded.IndexOf(library));
+            }
+            else if (start.Item1 < 0)
+                selectSongRow(loaded, host.Session, 0);
         }
         _songRows.Publish(movie);
         publishScores(movie, host.Session, _songRows);
@@ -641,7 +668,78 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     private readonly long?[] _bestPlayer = new long?[2];
     private readonly (long Score, Waddamburo.Game.Scores.TaikoCrown Crown)?[] _best = new (long, Waddamburo.Game.Scores.TaikoCrown)?[2];
 
-    private static IReadOnlyList<LibraryNode> songTree(SongSelectCatalogView catalog)
+    // The list of what the session's catalog holds, rows built and crowns hooked up.
+    private LibraryRows songRows(SongSelectSession session)
+    {
+        var loaded = _songRows = new LibraryRows(songTree(session.Catalog));
+        Array.Fill(_bestKey, "\0"); // read the bests again: a song may have been played since
+        _crowns.Clear();
+        var catalog = session.Catalog;
+        loaded.Crown = node => node.Tag is SongTag tag ? crownOf(catalog, tag) : null;
+        return loaded;
+    }
+
+    // The cursor on a folder of the catalog (its library opened), or on a song in it (the folder opened too); false
+    // when the folder is not listed.
+    private bool placeCursor(LibraryRows rows, SongSelectSession session, int category, int song)
+    {
+        if (category < 0)
+            return false;
+        LibraryNode? library = null, folder = null;
+        foreach (var node in rows.Top)
+        {
+            if (node.Tag is FolderTag top && top.Folder == category)
+                folder = node;
+            else if (node.Group && node.Children.FirstOrDefault(child => child.Tag is FolderTag inner && inner.Folder == category) is { } found)
+                (library, folder) = (node, found);
+        }
+        if (folder is null)
+            return false;
+        if (library is not null)
+            openSongRow(rows, session, rows.IndexOf(library));
+        var at = rows.IndexOf(folder);
+        if (song >= 0 && openSongRow(rows, session, at) is null
+            && folder.Children.FirstOrDefault(child => child.Tag is SongTag tag && tag.Song == song) is { } songNode)
+            selectSongRow(rows, session, rows.IndexOf(songNode));
+        else
+            selectSongRow(rows, session, at);
+        return true;
+    }
+
+    // Our tree: the folders across libraries (search, favourites, history, the dojo) at the top, each library a folder
+    // of its genres (or osu! groups) when there are more than one. Every folder ends with a back row, and has one
+    // every BackEvery songs.
+    private static List<LibraryNode> songTree(SongSelectCatalogView catalog)
+    {
+        var top = new List<LibraryNode>();
+        var libraries = new Dictionary<SongSourceKind, LibraryNode>();
+        var grouped = catalog.Categories.Select(static category => category.Library).OfType<SongSourceKind>().Distinct().Skip(1).Any();
+        foreach (var folder in songFolders(catalog))
+        {
+            var category = catalog.Categories[((FolderTag)folder.Tag!).Folder];
+            if (grouped && category.Library is { } source)
+            {
+                if (!libraries.TryGetValue(source, out var library))
+                {
+                    top.Add(libraries[source] = library = new LibraryNode(LibraryNodeKind.Folder, SongSelectCatalogView.LibraryName(source))
+                    {
+                        Tag = new LibraryTag(source),
+                        Group = true,
+                    });
+                }
+                library.Children.Add(folder);
+            }
+            else
+                top.Add(folder);
+        }
+        foreach (var library in libraries.Values)
+            library.Children.Add(backRow());
+        return top;
+    }
+
+    private static LibraryNode backRow() => new(LibraryNodeKind.Back, "Back");
+
+    private static IEnumerable<LibraryNode> songFolders(SongSelectCatalogView catalog)
     {
         var folders = new List<LibraryNode>();
         for (var index = 0; index < catalog.Categories.Length; index++)
@@ -654,7 +752,9 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 {
                     var entry = category.Songs[position];
                     var title = entry.Descriptor.Title;
-                    var song = new LibraryNode(LibraryNodeKind.Song, title.English ?? title.Primary)
+                    // A Group or Sort choice decides like a folder (row.open applies it), not like a song.
+                    var option = SongSelectCatalogView.BrowseOptionOf(entry.Descriptor.Key) is not null;
+                    var song = new LibraryNode(option ? LibraryNodeKind.Folder : LibraryNodeKind.Song, title.English ?? title.Primary)
                     {
                         Subtitle = entry.Descriptor.Subtitle,
                         Artist = entry.Descriptor.Artist,
@@ -671,6 +771,8 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                             Bpm = entry.Descriptor.Bpm,
                         });
                     folder.Children.Add(song);
+                    if ((position + 1) % BackEvery == 0 || position == category.Songs.Length - 1)
+                        folder.Children.Add(backRow());
                 }
             folders.Add(folder);
         }
@@ -699,12 +801,24 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         return null;
     }
 
-    private static string? openSongRow(LibraryRows rows, SongSelectSession session, int row)
+    private string? openSongRow(LibraryRows rows, SongSelectSession session, int row)
     {
         if ((uint)row >= (uint)rows.Rows.Count)
             return $"there is no row {row} ({rows.Rows.Count} rows)";
-        switch (rows.Rows[row].Node.Tag)
+        var node = rows.Rows[row].Node;
+        // A back row closes the folder it is in.
+        if (node.Kind == LibraryNodeKind.Back)
+            return rows.Parent(row) is var parent and >= 0 ? closeSongRow(rows, session, parent) : "the back row is in no folder";
+        switch (node.Tag)
         {
+            case LibraryTag library when rows.Open(row) is null:
+                _openLibrary = library.Library;
+                return null;
+            // A Group or Sort choice: applied in place, the list regrouped (no reload), the cursor on that folder.
+            case SongTag song when session.Catalog.TryGetSong(song.Folder, song.Song, out var option)
+                && SongSelectCatalogView.BrowseOptionOf(option.Descriptor.Key) is (var control, var value):
+                regroup(session, control, value);
+                return null;
             // A library, the dojo, the tutorial: the flow takes over (a reload, another screen).
             case FolderTag { Choice: true } choice:
                 session.Choose(choice.Folder);
@@ -717,6 +831,23 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 return null;
         }
         return rows.Open(row);
+    }
+
+    // Our tree after a Group or Sort choice: the catalog listed again, the rows rebuilt, the cursor on the Group (or Sort)
+    // folder of the library it was in.
+    private void regroup(SongSelectSession session, SongBrowseControl control, string value)
+    {
+        pickBrowse(control, value);
+        var library = _songRows?.Rows.Select(static row => row.Node.Tag).OfType<LibraryTag>().FirstOrDefault(tag => tag.Library == _openLibrary)?.Library;
+        session.LeaveCourses();
+        session.Close();
+        session.Catalog = Shell.Select.CreateView();
+        var rows = songRows(session);
+        var folder = session.Catalog.Categories.ToList().FindIndex(category => category.Control == control
+            && (library is null || category.Library == library));
+        if (!placeCursor(rows, session, folder, -1))
+            selectSongRow(rows, session, 0);
+        _songMovie?.Emit("rows.rebuilt");
     }
 
     private static string? closeSongRow(LibraryRows rows, SongSelectSession session, int row)

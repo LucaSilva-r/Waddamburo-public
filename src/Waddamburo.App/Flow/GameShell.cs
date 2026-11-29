@@ -1173,6 +1173,7 @@ internal sealed partial class GameShell : IDisposable
             InOnlineRoom = () => Room.Session is not null,
             Received = ReceivedSongs.Find,
             RandomSongFolder = () => Arcade.RandomSongFolder,
+            LibraryTree = () => !Frontend.GameMovies,
             HomeTutorialSeen = () => Arcade.Home && Arcade.TutorialSeen,
         };
 

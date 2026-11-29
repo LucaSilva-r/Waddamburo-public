@@ -72,6 +72,10 @@ public sealed record SongSelectCategory(
     /// <summary>The open folder's description lines ('\n'); null takes <see cref="Art"/>'s lines.</summary>
     public string? Description { get; init; }
 
+    /// <summary>The library this folder belongs to (its genres, groups and Group/Sort folders); null for the folders
+    /// across libraries (search, favourites, history, the dojo...).</summary>
+    public SongSourceKind? Library { get; init; }
+
     /// <summary>Green's own feature folder art (see <see cref="SongSelectEvent.Art"/>): the folder is one of the movie's feature folders.</summary>
     public string? FeatureArt { get; init; }
 }
@@ -166,7 +170,7 @@ public sealed class SongSelectCatalogView
         SongSearchResults? search = null, bool danDojo = false,
         IReadOnlyList<(string Id, string Name)>? danSeries = null, bool online = false, SongKey? onlySong = null,
         Func<SongKey, SongDescriptor?>? received = null, bool courseStar = false, IReadOnlyList<string>? recentCharts = null, Random? random = null, bool rollFolder = false,
-        SongSelectEvent? eventFolder = null, bool byGame = false)
+        SongSelectEvent? eventFolder = null, bool byGame = false, bool everyLibrary = false)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         Revision = snapshot.Revision;
@@ -183,14 +187,19 @@ public sealed class SongSelectCatalogView
             new SongSelectCategory(new CategoryKey(SongSourceKind.Stock, "tutorial"), "How to Play", TutorialLabel,
                 SongCategoryPresentation.AlwaysVisible | SongCategoryPresentation.FolderEnd, boardStyle(""), []),
         };
-        var listed = library is { } osu && osu.IsOsu() && browse is not null
+        // everyLibrary (our skin's one tree): each library listed as if it were the one shown (its osu! grouping, its
+        // Wii discs), one after another.
+        SongSourceKind?[] sources = everyLibrary && library is null
+            ? [.. snapshot.Categories.Select(static category => (SongSourceKind?)category.Key.Source).Distinct()]
+            : [library];
+        var listed = sources.SelectMany(source => source is { } osu && osu.IsOsu() && browse is not null
             ? browsed(snapshot, browse, osu)
             : snapshot.Categories
-                .Where(category => library is null || category.Key.Source == library)
+                .Where(category => source is null || category.Key.Source == source)
                 // The Wii libraries' per-disc folders (WiiLibraryProvider), listed instead of the genres when grouped by game.
-                .Where(category => category.Key.StableId.StartsWith("release:", StringComparison.Ordinal) == (byGame && wii(library)))
+                .Where(category => category.Key.StableId.StartsWith("release:", StringComparison.Ordinal) == (byGame && wii(source)))
                 .Select(category => (category.Key, category.Name, Songs: category.Songs.Select(key => snapshot.Songs[key]),
-                    Descriptor: (SongCategoryDescriptor?)category));
+                    Descriptor: (SongCategoryDescriptor?)category)));
         var searchFolder = search is null ? [] : new[]
         {
             new SongSelectCategory(SearchKey, $"Search: {search.Query}", FeatureLabel, SongCategoryPresentation.AlwaysVisible,
@@ -218,7 +227,8 @@ public sealed class SongSelectCatalogView
                         .Where(song => mode == SongSelectMode.Normal || song.WaiwaiComposition is not null)
                         .Select(CreateSong)])
                 {
-                    Tint = library is { } tinted && tinted.IsOsu() && browse is not null ? LibraryTint(tinted)
+                    Library = category.Key.Source,
+                    Tint = category.Key.Source is var tinted && tinted.IsOsu() && browse is not null && sources.Contains(tinted) ? LibraryTint(tinted)
                         : category.Descriptor?.Colour is { } rgb ? ((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb) : null,
                     Outline = category.Descriptor?.OutlineColour,
                     Images = (category.Descriptor?.SpineImage, category.Descriptor?.HeaderImage, category.Descriptor?.BoxImage),
@@ -293,15 +303,15 @@ public sealed class SongSelectCatalogView
                     danSeries is { Count: > 0 } ? SongCategoryPresentation.AlwaysVisible : SongCategoryPresentation.FolderEnd,
                     boardStyle(""), [.. (danSeries ?? []).Select(static series => danSeriesSong(series.Id, series.Name))]),
             } : [])
-            .Concat(library is { } browsing && browsing.IsOsu() && browse is not null ? new[]
+            .Concat(sources.OfType<SongSourceKind>().Where(static source => source.IsOsu()).SelectMany(browsing => browse is null ? [] : new[]
             {
                 control(browsing, SongBrowseControl.Group, $"Group: {SongBrowse.Name(browse.Group)}",
                     Enum.GetValues<SongGroupMode>().Select(static group => (group.ToString(), SongBrowse.Name(group)))),
                 control(browsing, SongBrowseControl.Sort, $"Sort: {SongBrowse.Name(browse.Sort)}",
                     Enum.GetValues<SongSortMode>().Select(static sort => (sort.ToString(), SongBrowse.Name(sort)))),
-            } : [])
-            .Concat(wii(library) ? new[] { control(library!.Value, SongBrowseControl.Group, $"Group: {(byGame ? "Game" : "Genre")}",
-                [("Genre", "Genre"), ("Game", "Game")]) } : [])
+            }))
+            .Concat(sources.Where(wii).Select(source => control(source!.Value, SongBrowseControl.Group, $"Group: {(byGame ? "Game" : "Genre")}",
+                [("Genre", "Genre"), ("Game", "Game")])))
             .Concat((links ?? []).Select(link => new SongSelectCategory(new CategoryKey(link, "library"),
                 LibraryName(link), FeatureLabel, SongCategoryPresentation.AlwaysVisible | SongCategoryPresentation.FolderEnd,
                 boardStyle(""), [], link)
@@ -399,7 +409,7 @@ public sealed class SongSelectCatalogView
         IEnumerable<(string Value, string Title)> options) =>
         new(new CategoryKey(library, $"control:{control}"), name, FeatureLabel,
             SongCategoryPresentation.AlwaysVisible | SongCategoryPresentation.HideSongCount, boardStyle(""),
-            [.. options.Select(option => optionSong(control, option.Value, option.Title))], Control: control);
+            [.. options.Select(option => optionSong(control, option.Value, option.Title))], Control: control) { Library = library };
 
     private const string BrowseOptionPrefix = "browse-option:";
 

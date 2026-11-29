@@ -518,7 +518,7 @@
       "kind": "list",
       "type": "text",
       "scope": "select",
-      "description": "A row's node: folder, song, chart or course (a dan course: its charts are its songs). Only the rows of the window asked for (rows.window) have values.",
+      "description": "A row's node: folder, song, chart, course (a dan course: its charts are its songs) or back (a row that closes the folder it is in: decided, a movie closes selected.parent). Only the rows of the window asked for (rows.window) have values.",
       "sample": "song"
     },
     {
@@ -752,6 +752,30 @@
       "scope": "select",
       "description": "The drum not playing joins (home): who's playing? on the entry, with the players in and that drum choosing, then the songs again. A movie plays its own exit first.",
       "sample": "2"
+    },
+    {
+      "name": "rows.rebuilt",
+      "kind": "event",
+      "type": "",
+      "scope": "select",
+      "description": "The list was built again (an osu! Group or Sort choice): every row's index changed; a movie lets go of its rows and lays them out anew from selected.row.",
+      "sample": ""
+    },
+    {
+      "name": "select.back",
+      "kind": "event",
+      "type": "",
+      "scope": "select",
+      "description": "The back button was pressed (Backspace, a controller's B): a movie steps back (out of the course choice, closes the folder the cursor is in); with nothing to step back from it asks menu.open.",
+      "sample": ""
+    },
+    {
+      "name": "menu.open",
+      "kind": "request",
+      "type": "",
+      "scope": "select",
+      "description": "Opens the home menu, as Escape does (a movie's select.back with nothing to step back from).",
+      "sample": ""
     },
     {
       "name": "select.timeLeft",
@@ -1096,6 +1120,38 @@
       "scope": "app",
       "description": "The tempo of the song playing now, where it is (it changes with the chart's BPM changes); no value as for music.beat.",
       "sample": "154"
+    },
+    {
+      "name": "music.title",
+      "kind": "state",
+      "type": "text",
+      "scope": "app",
+      "description": "The main menu's music player: the title of the song playing (a random song of the libraries; the keyboard's media keys pause, skip and go back; Play opens Song Select on it). No value elsewhere or when none plays.",
+      "sample": "Senbonzakura"
+    },
+    {
+      "name": "music.artist",
+      "kind": "state",
+      "type": "text",
+      "scope": "app",
+      "description": "The main menu's music player: the artist of the song playing; no value when the song names none.",
+      "sample": "Kurousa-P"
+    },
+    {
+      "name": "music.category",
+      "kind": "state",
+      "type": "text",
+      "scope": "app",
+      "description": "The main menu's music player: the folder the song playing is listed in (a genre, an osu! group).",
+      "sample": "Vocaloid"
+    },
+    {
+      "name": "music.paused",
+      "kind": "state",
+      "type": "bool",
+      "scope": "app",
+      "description": "The main menu's music player is paused (music.beat stands still).",
+      "sample": "false"
     },
     {
       "name": "stage.width",

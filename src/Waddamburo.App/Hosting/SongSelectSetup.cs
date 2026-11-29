@@ -32,6 +32,12 @@ internal sealed class SongSelectSetup(
     /// <summary>Whether Song Select offers the Online folder.</summary>
     public Func<bool>? OnlineAvailable { get; init; }
 
+    /// <summary>
+    /// Our skin's song select: every library in one tree (no library folders that reload), no by-difficulty folder and
+    /// no Online folder.
+    /// </summary>
+    public Func<bool>? LibraryTree { get; init; }
+
     /// <summary>The player is in an online room: songs are played together, so no dan dojo.</summary>
     public Func<bool>? InOnlineRoom { get; init; }
 
@@ -76,20 +82,7 @@ internal sealed class SongSelectSetup(
     public SongSelectSession CreateSession(bool counting)
     {
         var memory = Memory;
-        var linked = Credit.Waiwai ? Array.Empty<SongSourceKind>() : memory.Libraries();
-        var view = new SongSelectCatalogView(catalog.Without(lockedSongs()), Credit.Waiwai ? SongSelectMode.Waiwai : SongSelectMode.Normal,
-            modeSwitch: Credit.TwoPlayers, library: linked.Length > 0 && memory.OnlineSong is null ? memory.Library : null,
-            // AI battle too: its song select takes the custom folders (SongSelectGenrePatch), the other libraries' among them.
-            links: linked.Where(library => library != memory.Library), favourites: Favourites?.Songs,
-            tutorial: HomeTutorialSeen?.Invoke() != true && !(Credit.AiBattle ? Credit.AiTutorialSeen : Credit.Waiwai ? Credit.WaiwaiTutorialSeen : Credit.TutorialSeen),
-            browse: memory.OsuBrowse, search: memory.Search, // As on the game: no dan dojo for two players, or without an account (it works offline once its list is saved).
-            danDojo: !Credit.AiBattle && Dan?.Available == true && !Credit.TwoPlayers && TaikoGuest.Profiles[Credit.PlayerSide] is not null
-                && InOnlineRoom?.Invoke() != true,
-            danSeries: arcade.Home ? Dan?.AllSeries : null,
-            online: !Credit.Waiwai && !Credit.AiBattle && !Credit.TwoPlayers && OnlineAvailable?.Invoke() == true, onlySong: memory.OnlineSong, received: Received,
-            courseStar: memory.OnlineSong is null, rollFolder: RandomSongFolder?.Invoke() == true,
-            eventFolder: memory.OnlineSong is null ? Event?.Invoke() : null, byGame: memory.WiiByGame,
-            recentCharts: Credit.TwoPlayers || memory.OnlineSong is not null ? null : RecentCharts?.Invoke(Credit.PlayerSide));
+        var view = CreateView();
         var (start, startSong) = memory.Start(view, _current?.Picked);
         return _current = new SongSelectSession(view, textures, previews, playRequests)
         {
@@ -98,5 +91,27 @@ internal sealed class SongSelectSetup(
             StartSong = startSong,
             ForcePick = memory.OnlineSong is not null,
         };
+    }
+
+    /// <summary>What Song Select lists now (the credit's mode, the libraries, the grouping, the folders offered).</summary>
+    public SongSelectCatalogView CreateView()
+    {
+        var memory = Memory;
+        var tree = LibraryTree?.Invoke() == true;
+        var linked = Credit.Waiwai || tree ? Array.Empty<SongSourceKind>() : memory.Libraries();
+        return new SongSelectCatalogView(catalog.Without(lockedSongs()), Credit.Waiwai ? SongSelectMode.Waiwai : SongSelectMode.Normal,
+            modeSwitch: Credit.TwoPlayers, library: linked.Length > 0 && memory.OnlineSong is null ? memory.Library : null,
+            everyLibrary: tree && memory.OnlineSong is null,
+            // AI battle too: its song select takes the custom folders (SongSelectGenrePatch), the other libraries' among them.
+            links: linked.Where(library => library != memory.Library), favourites: Favourites?.Songs,
+            tutorial: HomeTutorialSeen?.Invoke() != true && !(Credit.AiBattle ? Credit.AiTutorialSeen : Credit.Waiwai ? Credit.WaiwaiTutorialSeen : Credit.TutorialSeen),
+            browse: memory.OsuBrowse, search: memory.Search, // As on the game: no dan dojo for two players, or without an account (it works offline once its list is saved).
+            danDojo: !Credit.AiBattle && Dan?.Available == true && !Credit.TwoPlayers && TaikoGuest.Profiles[Credit.PlayerSide] is not null
+                && InOnlineRoom?.Invoke() != true,
+            danSeries: arcade.Home ? Dan?.AllSeries : null,
+            online: !tree && !Credit.Waiwai && !Credit.AiBattle && !Credit.TwoPlayers && OnlineAvailable?.Invoke() == true, onlySong: memory.OnlineSong, received: Received,
+            courseStar: !tree && memory.OnlineSong is null, rollFolder: RandomSongFolder?.Invoke() == true,
+            eventFolder: memory.OnlineSong is null ? Event?.Invoke() : null, byGame: memory.WiiByGame,
+            recentCharts: Credit.TwoPlayers || memory.OnlineSong is not null ? null : RecentCharts?.Invoke(Credit.PlayerSide));
     }
 }

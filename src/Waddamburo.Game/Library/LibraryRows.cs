@@ -2,7 +2,8 @@ using Waddamburo.Lumen.Runtime;
 
 namespace Waddamburo.Game.Library;
 
-public enum LibraryNodeKind { Folder, Song, Chart, Course }
+/// <summary>A node's kind; Back is a row that closes the folder it is in (drums need no wiggle to go up).</summary>
+public enum LibraryNodeKind { Folder, Song, Chart, Course, Back }
 
 /// <summary>One node of the library tree (free-movies.md, Song select: one library tree).</summary>
 public sealed class LibraryNode(LibraryNodeKind kind, string title)
@@ -23,7 +24,13 @@ public sealed class LibraryNode(LibraryNodeKind kind, string title)
     public bool Playable { get; init; } = true;
     /// <summary>What the engine knows it by (a course's status, a chart's key).</summary>
     public object? Tag { get; init; }
+    /// <summary>A folder of folders (a library): row.folder names the folder under it, not it.</summary>
+    public bool Group { get; init; }
     public List<LibraryNode> Children { get; } = [];
+
+    /// <summary>How many nodes it holds, its back rows not counted; a group, the songs of its folders (read once the tree is built).</summary>
+    public int Count => _count ??= Group ? Children.Sum(static child => child.Count) : Children.Count(static child => child.Kind != LibraryNodeKind.Back);
+    private int? _count;
 }
 
 /// <summary>
@@ -54,6 +61,15 @@ public sealed class LibraryRows
     public int Cursor { get; private set; }
 
     public LibraryNode? Selected => (uint)Cursor < (uint)_rows.Count ? _rows[Cursor].Node : null;
+
+    /// <summary>The row a row is in (the open row above it); -1 at the top.</summary>
+    public int Parent(int index) => (uint)index < (uint)_parents.Count ? _parents[index] : -1;
+
+    /// <summary>The row showing a node; -1 when it is not shown (its folder is closed).</summary>
+    public int IndexOf(LibraryNode node) => _rows.FindIndex(row => row.Node == node);
+
+    /// <summary>The top nodes (closed or not).</summary>
+    public IReadOnlyList<LibraryNode> Top => _top;
 
     /// <summary>The selection changed since the last publish (a movie's details follow it).</summary>
     public bool SelectionChanged { get; private set; } = true;
@@ -124,7 +140,9 @@ public sealed class LibraryRows
             var depth = rows[index].Item2;
             if (path.Count > depth) path.RemoveRange(depth, path.Count - depth);
             _parents.Add(path.Count > 0 ? path[^1] : -1);
-            _tops.Add(path.Count > 0 ? path[0] : index);
+            // The outermost row under it that is no group (a library's genre, not the library).
+            var top = path.FindIndex(row => !rows[row].Item1.Group);
+            _tops.Add(top >= 0 ? path[top] : index);
             path.Add(index);
         }
         Cursor = selected is null ? 0 : Math.Max(0, _rows.FindIndex(row => row.Node == selected));
@@ -162,7 +180,7 @@ public sealed class LibraryRows
             movie.PublishItem("row.opened", index, LumenHostValue.FromBoolean(_open.Contains(node)));
             movie.PublishItem("row.title", index, LumenHostValue.FromString(node.Title));
             movie.PublishItem("row.subtitle", index, text(node.Subtitle));
-            movie.PublishItem("row.count", index, node.Children.Count > 0 ? LumenHostValue.FromNumber(node.Children.Count) : LumenHostValue.Undefined);
+            movie.PublishItem("row.count", index, node.Count > 0 ? LumenHostValue.FromNumber(node.Count) : LumenHostValue.Undefined);
             movie.PublishItem("row.stars", index, node.Stars is { } stars ? LumenHostValue.FromNumber(stars) : LumenHostValue.Undefined);
             movie.PublishItem("row.course", index, text(node.Course));
             movie.PublishItem("row.playable", index, LumenHostValue.FromBoolean(node.Playable));

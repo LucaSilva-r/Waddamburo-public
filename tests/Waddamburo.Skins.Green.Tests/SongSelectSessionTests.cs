@@ -373,6 +373,23 @@ public sealed class SongSelectSessionTests
     }
 
     [Fact]
+    public async Task EveryLibraryViewTagsEachFolderWithItsLibrary()
+    {
+        using var catalog = new GlobalSongCatalog([new SyntheticProvider(), new SyntheticProvider(source: SongSourceKind.OsuLazer)]);
+        var snapshot = await catalog.RefreshAsync();
+
+        var view = new SongSelectCatalogView(snapshot, browse: new SongBrowse(), everyLibrary: true);
+
+        // Our tree: each folder knows its library; the osu! one is grouped and carries its Group and Sort folders.
+        Assert.Contains(view.Categories, static category => category.Library == SongSourceKind.Tja && category.Name == "Anime");
+        var osu = view.Categories.Where(static category => category.Library == SongSourceKind.OsuLazer).ToArray();
+        Assert.Equal([SongBrowseControl.Group, SongBrowseControl.Sort], osu.Select(static category => category.Control).OfType<SongBrowseControl>());
+        Assert.Contains(osu, static category => category.Control is null && !category.Songs.IsEmpty);
+        // The game's single list (no library, not every library): no Group or Sort folders.
+        Assert.DoesNotContain(new SongSelectCatalogView(snapshot, browse: new SongBrowse()).Categories, static category => category.Control is not null);
+    }
+
+    [Fact]
     public async Task TutorialFolderComesFirstInNormalSelectOnly()
     {
         using var catalog = new GlobalSongCatalog([new SyntheticProvider()]);
@@ -420,7 +437,8 @@ public sealed class SongSelectSessionTests
 
     private sealed class SyntheticProvider(bool includeUra = false, SongSourceKind source = SongSourceKind.Tja) : ISongCatalogProvider
     {
-        public CatalogProviderId Id { get; } = new("synthetic");
+        // One per source: two libraries can be scanned together.
+        public CatalogProviderId Id { get; } = new(source == SongSourceKind.Tja ? "synthetic" : $"synthetic-{source}");
 
         public SongSourceKind Source => source;
 
