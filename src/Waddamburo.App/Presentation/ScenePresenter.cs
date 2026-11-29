@@ -69,6 +69,7 @@ internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenM
             unkeep(kept.Textures);
         _kept.Clear();
         dropWarming();
+        movies.Prefetch([]); // and movies decoded ahead from the old files
     }
 
     private void dropStale()

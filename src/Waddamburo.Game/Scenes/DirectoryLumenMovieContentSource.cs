@@ -123,10 +123,17 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
     /// </summary>
     public void Prefetch(IEnumerable<(string ArchiveId, string MovieId)> movies)
     {
-        if (PackagesOnly?.Invoke() == true)
-            return; // packages load on demand; there is no archive to open ahead
         var fresh = new ConcurrentDictionary<(string ArchiveId, string MovieId), Task<LumenMovieContent>>();
-        foreach (var archive in movies.Distinct().GroupBy(static movie => movie.ArchiveId))
+        var archives = new List<(string ArchiveId, string MovieId)>();
+        // Packages: their SVGs drawn on a worker (at the pixel density of now), so the switch to them does not stall.
+        var pixelsPerUnit = PixelsPerUnit?.Invoke() ?? 2;
+        foreach (var movie in movies.Distinct())
+            if (packageDirectory(movie.ArchiveId, movie.MovieId) is { } package)
+                fresh[movie] = Task.Run(() => LumenMovieContent.LoadPackage(package, DecodeImage!, _limits,
+                    decodeSized: DecodeSized, pixelsPerUnit: pixelsPerUnit));
+            else if (PackagesOnly?.Invoke() != true) // packages only: no archive to open ahead
+                archives.Add(movie);
+        foreach (var archive in archives.GroupBy(static movie => movie.ArchiveId))
         {
             var opened = Task.Run(() => DdpArchive.Open(File.ReadAllBytes(resolveArchivePath(archive.Key)), _limits));
             foreach (var movie in archive)
@@ -191,11 +198,25 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
             ArgumentException.ThrowIfNullOrWhiteSpace(archiveId);
             ArgumentException.ThrowIfNullOrWhiteSpace(movieId);
             cancellationToken.ThrowIfCancellationRequested();
-            // A package is the user's or our own work: no patches, no upscaling, no archive needed.
-            // ponytail: read and decoded here on every load; cache with the prefetches if a package gets heavy.
+            // A package is the user's or our own work: no patches, no upscaling, no archive needed. The copy the screen
+            // before kept (its textures on the GPU already) when there is one: decoding its SVGs again stalls the switch.
+            // ponytail: a kept copy is drawn at the pixel density it was decoded at; forget kept copies when that changes.
             if (owner.packageDirectory(archiveId, movieId) is { } package)
-                return LumenMovieContent.LoadPackage(package, owner.DecodeImage!, owner._limits,
+            {
+                if (owner._prefetched.TryRemove((archiveId, movieId), out var drawn))
+                {
+                    try
+                    {
+                        return await drawn.WaitAsync(cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (Exception) when (drawn.IsFaulted)
+                    {
+                        // A failed prefetch loads normally below, reporting its own error.
+                    }
+                }
+                return owner.Reuse?.Invoke(archiveId, movieId) ?? LumenMovieContent.LoadPackage(package, owner.DecodeImage!, owner._limits,
                     decodeSized: owner.DecodeSized, pixelsPerUnit: owner.PixelsPerUnit?.Invoke() ?? 2);
+            }
             if (owner.PackagesOnly?.Invoke() == true)
             {
                 var slot = $"{Path.GetDirectoryName(archiveId)}/{Path.GetFileNameWithoutExtension(movieId)}";

@@ -37,7 +37,11 @@ internal sealed partial class GameShell
         var start = Stopwatch.GetTimestamp();
         var allocated = GC.GetAllocatedBytesForCurrentThread();
         tickOnce(keyboard);
-        _tickStatsTicks += Stopwatch.GetTimestamp() - start;
+        var spent = Stopwatch.GetTimestamp() - start;
+        if (Stopwatch.GetElapsedTime(0, spent).TotalMilliseconds > 8) // a tick that drops frames: where it was
+            Console.WriteLine(FormattableString.Invariant(
+                $"Slow tick {Tick} ({Active.Id}): {Stopwatch.GetElapsedTime(0, spent).TotalMilliseconds:F1} ms, {(GC.GetAllocatedBytesForCurrentThread() - allocated) / 1024.0 / 1024:F1} MiB."));
+        _tickStatsTicks += spent;
         _tickStatsBytes += GC.GetAllocatedBytesForCurrentThread() - allocated;
         if (Tick % 600 == 0)
         {
