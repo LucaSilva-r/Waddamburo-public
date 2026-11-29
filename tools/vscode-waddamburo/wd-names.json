@@ -698,6 +698,14 @@
       "sample": "1002340"
     },
     {
+      "name": "rows.depth",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "How deep the deepest row shown is (row.depth): 0 with no folder open. Our song select draws each depth on its own ring and moves the drum left as it grows.",
+      "sample": "2"
+    },
+    {
       "name": "rows.window",
       "kind": "request",
       "type": "first: number, count: number",

@@ -91,6 +91,9 @@ public sealed class LibraryRows
     public bool SelectionChanged { get; private set; } = true;
 
     // Request answers: null taken, else why not.
+    /// <summary>The rows the movie asked for last (rows.window).</summary>
+    public (int First, int Count) Shown => _window;
+
     public string? Window(int first, int count)
     {
         if (first < 0 || count < 0 || count > 200)
@@ -218,6 +221,19 @@ public sealed class LibraryRows
             _published.Add(index);
         }
         SelectionChanged = false;
+    }
+
+    /// <summary>
+    /// Takes back every row value told to the movie (another list replaces this one: its rows must not show these
+    /// values before they are told their own).
+    /// </summary>
+    public void Forget(LumenPlayer movie)
+    {
+        ArgumentNullException.ThrowIfNull(movie);
+        foreach (var index in _published)
+            foreach (var name in Names)
+                movie.PublishItem(name, index, LumenHostValue.Undefined);
+        _published.Clear();
     }
 
     private static readonly string[] Names = ["row.kind", "row.depth", "row.opened", "row.title", "row.subtitle", "row.count",

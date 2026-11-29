@@ -46,6 +46,11 @@ public static class LumenRenderFrameAdapter
         for (var index = 0; index < snapshot.Count; index++)
         {
             ref readonly var quad = ref snapshot[index];
+            // Drawn fully transparent (a faded-out part): nothing to see, so not sent to the GPU. Mask shapes stencil and an
+            // additive quad may still add its colour offset, so those always go.
+            if (quad.MaskOperation == LumenRenderMaskOperation.Draw && quad.Blend != LumenRenderBlend.Add
+                && quad.MultiplyColor.Alpha <= 0 && quad.AddColor.Alpha <= 0)
+                continue;
             RenderTextureId? texture = quad.NativeSurface is { } surface
                 ? (resolveNativeSurface ?? throw new InvalidOperationException(
                     $"Native Lumen surface '{surface}' has no platform resolver."))(surface)

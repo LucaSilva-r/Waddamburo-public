@@ -581,6 +581,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             else if (start.Item1 < 0)
                 selectSongRow(loaded, host.Session, 0);
         }
+        finishRegroup(movie, host.Session);
         _songRows.Publish(movie);
         publishScores(movie, host.Session, _songRows);
         movie.Publish("select.timeLeft", host.Session.TimeLeft is { } left ? LumenHostValue.FromNumber(left) : LumenHostValue.Undefined);
@@ -669,9 +670,9 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     private readonly (long Score, Waddamburo.Game.Scores.TaikoCrown Crown)?[] _best = new (long, Waddamburo.Game.Scores.TaikoCrown)?[2];
 
     // The list of what the session's catalog holds, rows built and crowns hooked up.
-    private LibraryRows songRows(SongSelectSession session)
+    private LibraryRows songRows(SongSelectSession session, List<LibraryNode>? tree = null)
     {
-        var loaded = _songRows = new LibraryRows(songTree(session.Catalog), single: true);
+        var loaded = _songRows = new LibraryRows(tree ?? songTree(session.Catalog), single: true);
         Array.Fill(_bestKey, "\0"); // read the bests again: a song may have been played since
         _crowns.Clear();
         var catalog = session.Catalog;
@@ -727,7 +728,12 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                         Group = true,
                     });
                 }
-                library.Children.Add(folder);
+                // Its Group and Sort folders first, before its genres or groups.
+                if (category.Control is not null)
+                    library.Children.Insert(library.Children.Count(child => child.Tag is FolderTag { } tag
+                        && catalog.Categories[tag.Folder].Control is not null), folder);
+                else
+                    library.Children.Add(folder);
             }
             else
                 top.Add(folder);
@@ -805,8 +811,12 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     // movie lays them out anew (rows.rebuilt).
     private string? opened(LibraryRows rows, string? refused)
     {
-        if (rows.TakeClosedOthers())
-            _songMovie?.Emit("rows.rebuilt");
+        // The rows it shows are told first: it dresses its spokes as soon as it hears rows.rebuilt.
+        if (rows.TakeClosedOthers() && _songMovie is { } movie)
+        {
+            rows.Publish(movie);
+            movie.Emit("rows.rebuilt");
+        }
         return refused;
     }
 
@@ -844,20 +854,53 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
 
     // Our tree after a Group or Sort choice: the catalog listed again, the rows rebuilt, the cursor on the Group (or Sort)
     // folder of the library it was in.
+    // The list being built again in the background (a whole library regrouped takes a moment), and what to put the
+    // cursor on when it is there.
+    private Task<(SongSelectCatalogView View, List<LibraryNode> Tree)>? _regrouping;
+    private (SongBrowseControl Control, SongSourceKind? Library) _regroupAt;
+
     private void regroup(SongSelectSession session, SongBrowseControl control, string value)
     {
+        if (_regrouping is not null)
+            return;
         pickBrowse(control, value);
-        var library = _songRows?.Rows.Select(static row => row.Node.Tag).OfType<LibraryTag>().FirstOrDefault(tag => tag.Library == _openLibrary)?.Library;
+        _regroupAt = (control, _songRows?.Rows.Select(static row => row.Node.Tag).OfType<LibraryTag>()
+            .FirstOrDefault(tag => tag.Library == _openLibrary)?.Library);
+        _regrouping = Task.Run(() =>
+        {
+            var view = Shell.Select.CreateView();
+            return (view, songTree(view));
+        });
+    }
+
+    // The regrouped list is ready: it replaces the rows, the cursor on the Group (or Sort) folder chosen from, the rows
+    // the movie shows told before it hears rows.rebuilt (else it dresses its spokes with the old rows' values).
+    private void finishRegroup(LumenPlayer movie, SongSelectSession session)
+    {
+        if (_regrouping is not { IsCompleted: true } done)
+            return;
+        _regrouping = null;
+        if (!done.IsCompletedSuccessfully)
+        {
+            Console.Error.WriteLine($"Song Select regroup failed: {done.Exception?.GetBaseException().Message}");
+            return;
+        }
+        var (view, tree) = done.Result;
+        var shown = _songRows?.Shown ?? (0, 0);
+        _songRows?.Forget(movie);
         session.LeaveCourses();
         session.Close();
-        session.Catalog = Shell.Select.CreateView();
-        var rows = songRows(session);
-        var folder = session.Catalog.Categories.ToList().FindIndex(category => category.Control == control
+        session.Catalog = view;
+        var rows = songRows(session, tree);
+        var (control, library) = _regroupAt;
+        var folder = view.Categories.ToList().FindIndex(category => category.Control == control
             && (library is null || category.Library == library));
         if (!placeCursor(rows, session, folder, -1))
             selectSongRow(rows, session, 0);
-        rows.TakeClosedOthers(); // told as rows.rebuilt below
-        _songMovie?.Emit("rows.rebuilt");
+        rows.TakeClosedOthers();
+        rows.Window(shown.First, shown.Count);
+        rows.Publish(movie);
+        movie.Emit("rows.rebuilt");
     }
 
     private static string? closeSongRow(LibraryRows rows, SongSelectSession session, int row)
