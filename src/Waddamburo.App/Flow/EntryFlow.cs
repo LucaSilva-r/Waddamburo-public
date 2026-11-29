@@ -59,10 +59,17 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
             return "player.join takes the drum's number, 1 or 2";
         if (Shell.Hosts.Entry?.Session is not { } session || !_ready)
             return "the entry is not ready yet";
-        return join(session, (int)drum.AsNumber() - 1);
+        // Waddamburo at home: a second drum chooses who plays too (an account, a code, Sign in) before it joins.
+        var side = (int)drum.AsNumber() - 1;
+        if (Shell.Setup is { IsOpen: false } setup && session.JoinedCount > 0 && !session.IsJoined(side))
+        {
+            setup.Rejoin(side, toSongs: false);
+            return null;
+        }
+        return join(session, side);
     }
 
-    private static string? join(EntrySession session, int side)
+    internal static string? join(EntrySession session, int side)
     {
         if (session.IsJoined(side))
             return "that drum is already in";
@@ -116,6 +123,7 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
         for (var side = 0; side < 2; side++)
             movie.Publish("player.joined", LumenHostValue.FromBoolean(host.Session.IsJoined(side)), side + 1);
         movie.Publish("entry.timeLeft", host.Session.TimeLeft is { } left ? LumenHostValue.FromNumber(left) : LumenHostValue.Undefined);
-        movie.Publish("entry.setup", LumenHostValue.FromBoolean(host.Session.SetupMode));
+        movie.Publish("entry.setup", LumenHostValue.FromBoolean(host.Session.SetupMode || Shell.Setup?.IsOpen == true));
+        Shell.Setup?.Feed(movie);
     }
 }

@@ -211,6 +211,9 @@ internal sealed partial class GameShell : IDisposable
     /// <summary>Waddamburo's "who's playing?" (none on Green's frontend).</summary>
     internal Frontends.AccountPicker? AccountPicker => _accountPicker;
 
+    /// <summary>Waddamburo's "who's playing?" at home (each drum chooses; friends join with a code; Sign in adds accounts).</summary>
+    internal Frontends.WaddamburoSetup? Setup { get; private set; }
+
     private readonly PairingPill _pill;
     private readonly PerformanceOverlay _performance;
     private bool _performanceSetting;
@@ -443,8 +446,11 @@ internal sealed partial class GameShell : IDisposable
     // screen, the credits, the network, who plays and their names. Publish tells a movie only what changed.
     // ponytail: rebuilt every tick (a few small values); events from the coin bank and the link if it ever shows.
     /// <summary>A side's player's account picture as a surface (Waddamburo's accounts); null for a guest.</summary>
-    internal Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey? AvatarOf(int side) =>
-        _accountPicker?.AvatarFile(TaikoGuest.Profiles[side]) is { } avatar ? Titles.GetImage(avatar) : null;
+    internal Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey? AvatarOf(int side) => AvatarOf(TaikoGuest.Profiles[side]);
+
+    /// <summary>A profile's account picture as a surface, once downloaded; null for none (a guest, a picture not yet here).</summary>
+    internal Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey? AvatarOf(Waddamburo.Game.Scores.ScoreProfile? profile) =>
+        _accountPicker?.AvatarFile(profile) is { } avatar ? Titles.GetImage(avatar) : null;
 
     private string? _screenName, _screenFrom; // screen.name now and the one before it (screen.from)
 
@@ -506,6 +512,7 @@ internal sealed partial class GameShell : IDisposable
         {
             movie.Publish("screen.name", screen);
             movie.Publish("screen.from", text(screenFrom));
+            movie.Publish("seat.open", LumenHostValue.FromBoolean(Setup?.IsOpen == true));
             movie.Publish("stage.width", LumenHostValue.FromNumber(Waddamburo.Lumen.Rendering.LumenStage.Width));
             movie.Publish("music.beat", beat is { } now ? LumenHostValue.FromNumber(now.Beat) : LumenHostValue.Undefined);
             movie.Publish("music.bpm", beat is { } tempo ? LumenHostValue.FromNumber(tempo.Bpm) : LumenHostValue.Undefined);
@@ -1000,6 +1007,8 @@ internal sealed partial class GameShell : IDisposable
                 _accountPicker = new Frontends.AccountPicker(Application, options.FontPath, Options.Accounts,
                     Path.Combine(Path.GetDirectoryName(options.ScoresPath) ?? ".", "avatars"),
                     Online.UpdateGate.Server(Arcade) is { } avatarServer ? Waddamburo.Services.Scores.ScoreClient.CreateHttp(avatarServer, Arcade.ServerInsecure) : null);
+            if (!Frontend.Attract && Arcade.Home && Options.Accounts is { } waddamburoBook)
+                Setup = new Frontends.WaddamburoSetup(this, waddamburoBook, options.ScoresPath);
             else if (Arcade.Home && Options.Accounts is { } setupBook)
                 _playerSetup = new PlayerSetupController(this, setupBook, options.FontPath, options.ServiceFontPath ?? options.FontPath, options.ScoresPath);
             // The settings file sits in USRDIR/waddamburo, the caches under it unless cache_folder moves them.
@@ -1571,7 +1580,11 @@ internal sealed partial class GameShell : IDisposable
         if (Frontend.Attract)
             return FlowScenes.Logo;
         Credit.EntryTrigger = 3; // nobody joined: the entry waits for the picker's player
-        _accountPicker?.Open(seat);
+        _accountPicker?.Preload();
+        if (Setup is { } setup)
+            setup.Open(0);
+        else
+            _accountPicker?.Open(seat);
         return FlowScenes.Entry;
     }
 
@@ -1714,6 +1727,7 @@ internal sealed partial class GameShell : IDisposable
         Editor?.Close();
         _playerSetup?.Dispose();
         _accountPicker?.Dispose();
+        Setup?.Dispose();
         _art?.Dispose();
         Painter.Dispose();
         Rankings?.Dispose();

@@ -970,6 +970,86 @@
       "sample": "0"
     },
     {
+      "name": "seat.open",
+      "kind": "state",
+      "type": "bool",
+      "scope": "app",
+      "description": "Waddamburo's \"who's playing?\" is up: each drum chooses on its own (the engine reads the drums), the movie shows each drum's seat.* (read with the drum's number). The chosen players then join (player.joined).",
+      "sample": "true"
+    },
+    {
+      "name": "seat.next",
+      "kind": "state",
+      "type": "text",
+      "scope": "entry",
+      "description": "What follows the choice: modes (a new session) or songs (a second player joined from song select: back to the songs).",
+      "sample": "modes"
+    },
+    {
+      "name": "seat.choice",
+      "kind": "state",
+      "type": "text",
+      "scope": "entry",
+      "description": "What this drum shows: guest, account, code (join with a code from a phone), friend (a player who joined with a code), signIn (add a TaikOnline account).",
+      "sample": "account"
+    },
+    {
+      "name": "seat.label",
+      "kind": "state",
+      "type": "text",
+      "scope": "entry",
+      "description": "The name of this drum's choice: the account's or friend's, or the option's.",
+      "sample": "Don-chan"
+    },
+    {
+      "name": "seat.ready",
+      "kind": "state",
+      "type": "bool",
+      "scope": "entry",
+      "description": "This drum locked its choice in (a rim hit unlocks it).",
+      "sample": "false"
+    },
+    {
+      "name": "seat.avatar",
+      "kind": "state",
+      "type": "bool",
+      "scope": "entry",
+      "description": "This drum's choice has an account picture, in the fill seat<drum>/avatar.",
+      "sample": "true"
+    },
+    {
+      "name": "seat.code",
+      "kind": "state",
+      "type": "text",
+      "scope": "entry",
+      "description": "The code this drum's player enters on the website (join with a code, or sign in); no value when none is up.",
+      "sample": "123 456"
+    },
+    {
+      "name": "seat.codeUrl",
+      "kind": "state",
+      "type": "text",
+      "scope": "entry",
+      "description": "Where setup.code is entered; no value when none is up.",
+      "sample": "taikonline.com/link"
+    },
+    {
+      "name": "seat.codeSeconds",
+      "kind": "state",
+      "type": "number",
+      "scope": "entry",
+      "description": "Seconds before setup.code runs out.",
+      "sample": "54"
+    },
+    {
+      "name": "seat.message",
+      "kind": "state",
+      "type": "text",
+      "scope": "entry",
+      "description": "A word for this drum (the account is the other drum's, a code failed...); no value when there is none.",
+      "sample": "Already chosen"
+    },
+    {
       "name": "session.start",
       "kind": "request",
       "type": "mode: text (normal, dan)",

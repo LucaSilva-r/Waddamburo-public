@@ -83,6 +83,9 @@ internal sealed class PlayerSetupFlow : IDisposable
 
     public bool IsOpen { get; private set; }
 
+    /// <summary>The drum whose code (Join with code, Sign in) is under way; -1 for none.</summary>
+    public int WorkSide => _workSide;
+
     /// <summary>A Sign in waiting for the website's approval (the sign-in overlay shows it); null otherwise.</summary>
     public PendingSignIn? SignIn { get; private set; }
 

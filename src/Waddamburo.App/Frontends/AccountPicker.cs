@@ -53,6 +53,14 @@ internal sealed class AccountPicker(SdlApplication application, string fontPath,
 
     public void Close() => _picked = null;
 
+    /// <summary>Downloads the stored accounts' avatars (AvatarFile has them once they arrive), without opening the list.</summary>
+    public void Preload()
+    {
+        foreach (var account in accounts)
+            if (account.Avatar is { } url)
+                load(url);
+    }
+
     /// <summary>
     /// Gives our entry movie the choice (account.*) and the avatars as they arrive (acct&lt;i&gt;/avatar fills), once a
     /// frame. A movie that does not listen to account.picking is left alone: the list here is drawn instead.
