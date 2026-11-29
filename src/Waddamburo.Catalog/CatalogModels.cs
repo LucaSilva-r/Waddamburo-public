@@ -61,7 +61,10 @@ public sealed record SongChartDescriptor
 
     public CatalogAssetKey ChartAsset { get; }
 
-    public TaikoCourse? Course { get; }
+    public TaikoCourse? Course { get; private init; }
+
+    /// <summary>The same chart offered under another course (a song select with one chart a course deals them out).</summary>
+    public SongChartDescriptor InCourse(TaikoCourse course) => this with { Course = course };
 
     public int? Level { get; }
 
@@ -117,7 +120,10 @@ public sealed record SongDescriptor
 
     public string? Artist { get; }
 
-    public ImmutableArray<SongChartDescriptor> Charts { get; }
+    public ImmutableArray<SongChartDescriptor> Charts { get; private init; }
+
+    /// <summary>The same song with only these charts (a song select with one chart a course deals a set into several).</summary>
+    public SongDescriptor WithCharts(IEnumerable<SongChartDescriptor> charts) => this with { Charts = [.. charts] };
 
     public CatalogAssetKey? AudioAsset { get; }
 

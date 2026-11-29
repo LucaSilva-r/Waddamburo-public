@@ -15,12 +15,14 @@ public sealed record PackagedChart(string StableId, TaikoCourse Course, int? Lev
 /// <remarks>
 /// Bytes: "WDBS", version, header length (u32), UTF-8 JSON header, then per chart a length (u32) and its canonical bytes and a
 /// length and its drawing bytes, then the audio's length (u32) and bytes. Version 2 added the drawing bytes (a version 1
-/// guest refuses the package rather than play the chart without its gimmicks).
+/// guest refuses the package rather than play the chart without its gimmicks). Version 3 carries every chart, several of
+/// one course (an osu! set's Oni charts), up to <see cref="MaxCharts"/>.
 /// </remarks>
 public sealed record SongPackage(SongKey Song, SongTitle Title, string? Artist, string? Subtitle, TimeSpan? PreviewStart,
     IReadOnlyList<PackagedChart> Charts, byte[] Audio)
 {
-    private const byte Version = 2;
+    private const byte Version = 3;
+    private const int MaxCharts = 64;
     private const int MaxHeaderBytes = 64 * 1024;
     private const int MaxText = 256;
     private static readonly TimeSpan MaxLength = TimeSpan.FromMinutes(30);
@@ -91,9 +93,9 @@ public sealed record SongPackage(SongKey Song, SongTitle Title, string? Artist, 
             var charts = new List<PackagedChart>();
             foreach (var entry in header.GetProperty("charts").EnumerateArray())
             {
-                if (charts.Count == 5 || text(entry, "id") is not { Length: > 0 } id || text(entry, "name") is not { Length: > 0 } name
+                if (charts.Count == MaxCharts || text(entry, "id") is not { Length: > 0 } id || text(entry, "name") is not { Length: > 0 } name
                     || !entry.GetProperty("course").TryGetInt32(out var courseIndex) || (uint)courseIndex > 4
-                    || charts.Any(chart => (int)chart.Course == courseIndex || chart.StableId == id)
+                    || charts.Any(chart => chart.StableId == id)
                     || !entry.GetProperty("duration_ms").TryGetInt64(out var durationMs))
                     return null;
                 int? level = entry.TryGetProperty("level", out var levelValue) && levelValue.TryGetInt32(out var parsed) && parsed is >= 0 and <= 99
@@ -134,12 +136,10 @@ public sealed record SongPackage(SongKey Song, SongTitle Title, string? Artist, 
         if (song.Key.Source is not (SongSourceKind.Tja or SongSourceKind.OsuLazer or SongSourceKind.OsuStable) || song.AudioAsset is not { } audioAsset)
             return null;
         var packaged = new List<PackagedChart>();
-        foreach (var course in Enum.GetValues<TaikoCourse>())
+        foreach (var descriptor in song.Charts.Where(static chart => chart.Course is not null).Take(MaxCharts))
         {
-            if (song.Charts.FirstOrDefault(chart => chart.Course == course) is not { } descriptor)
-                continue;
             var chart = await charts.LoadChartAsync(descriptor.Key, descriptor.ChartAsset, cancellationToken).ConfigureAwait(false);
-            packaged.Add(new PackagedChart(descriptor.Key.StableId, course, descriptor.Level, descriptor.DifficultyName, chart));
+            packaged.Add(new PackagedChart(descriptor.Key.StableId, descriptor.Course!.Value, descriptor.Level, descriptor.DifficultyName, chart));
         }
         await using var input = await assets.OpenReadAsync(audioAsset, cancellationToken).ConfigureAwait(false);
         using var audio = new MemoryStream();

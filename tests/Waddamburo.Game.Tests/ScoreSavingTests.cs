@@ -579,6 +579,45 @@ public sealed class ScoreSavingTests
     }
 
     [Fact]
+    public void OsuPlaysSavedUnderASetEntryKeepTheirBestUnderTheSetsKey()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"waddamburo-scores-{Guid.NewGuid():N}.db");
+        try
+        {
+            var set = $"{Guid.NewGuid():N}:0123abcd";
+            var entry = new ChartKey(new SongKey(SongSourceKind.OsuLazer, set + ":1"), "hash"); // the old key: set, audio, entry
+            int version;
+            using (var store = new ScoreStore(path))
+            {
+                var osu = chart(source: SongSourceKind.OsuLazer);
+                store.Save(new PlayRecord(Guid.NewGuid(), 42, "sha", entry, "normal",
+                    new TaikoPlayResult(TaikoCourse.Oni, 777_000, 3, 0, 0, 3, 50, 50, true), DateTimeOffset.UtcNow, new TaikoReplay().Encode()),
+                    ChartUpload.From(osu, TaikoCourse.Oni, null));
+            }
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path}"))
+            {
+                connection.Open();
+                using var read = connection.CreateCommand();
+                read.CommandText = "PRAGMA user_version";
+                version = Convert.ToInt32(read.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
+                using var back = connection.CreateCommand();
+                back.CommandText = $"PRAGMA user_version = {version - 1}"; // before the osu! key step: it runs again
+                back.ExecuteNonQuery();
+            }
+            using var updated = new ScoreStore(path);
+            var key = new ChartKey(new SongKey(SongSourceKind.OsuLazer, set), "hash");
+            Assert.Equal(777_000, updated.Best(42, key.ToString())?.Score);
+            Assert.Null(updated.Best(42, entry.ToString()));
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void AiBattleStandingDerivesFromLocalAndServerBattles()
     {
         var path = Path.Combine(Path.GetTempPath(), $"waddamburo-scores-{Guid.NewGuid():N}.db");

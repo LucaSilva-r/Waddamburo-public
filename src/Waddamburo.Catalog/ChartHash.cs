@@ -12,6 +12,12 @@ public static class ChartHash
     /// <summary>Bump when the serialization changes; every chart then gets a new identity.</summary>
     public const byte FormatVersion = 1;
 
+    /// <summary>
+    /// The course a chart is played and hashed with: its own, but always Oni for an osu! chart (judged as Oni, whatever
+    /// slot a song select with one chart a course shows it in).
+    /// </summary>
+    public static TaikoCourse PlayedCourse(ChartKey chart, TaikoCourse course) => chart.Song.Source.IsOsu() ? TaikoCourse.Oni : course;
+
     public static string Compute(PlayableChart chart, TaikoCourse course) =>
         Convert.ToHexStringLower(SHA256.HashData(Serialize(chart, course)));
 

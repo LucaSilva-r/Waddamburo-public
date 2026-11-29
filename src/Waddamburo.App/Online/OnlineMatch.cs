@@ -442,7 +442,9 @@ internal sealed class OnlineMatch(GameShell shell)
     {
         var mine = request.Players[0];
         var song = shell.FindSong(request.Song);
-        if (song?.Descriptor.Charts.FirstOrDefault(chart => chart.Course == theirs.Course) is not { } chart)
+        // Their chart by its id (an osu! set has many Oni charts), else by course.
+        if ((song?.Descriptor.Charts.FirstOrDefault(chart => chart.Key.StableId == theirs.Chart)
+            ?? song?.Descriptor.Charts.FirstOrDefault(chart => chart.Course == theirs.Course)) is not { } chart)
             return null;
         var localSlot = shell.Players.JoinedSides.Count > 0 && shell.Players.JoinedSides.Min == 1 ? LocalPlayerSlot.PlayerTwo : LocalPlayerSlot.PlayerOne;
         var partnerSlot = localSlot == LocalPlayerSlot.PlayerOne ? LocalPlayerSlot.PlayerTwo : LocalPlayerSlot.PlayerOne;

@@ -373,6 +373,22 @@ public sealed class SongSelectSessionTests
     }
 
     [Fact]
+    public void GreenDealsAnOsuSetIntoEntriesOfOneChartACourse()
+    {
+        var key = new SongKey(SongSourceKind.OsuLazer, "set:audio");
+        var charts = Enumerable.Range(1, 5).Select(stars => new SongChartDescriptor(new ChartKey(key, $"c{stars}"), $"D{stars}",
+            new CatalogAssetKey(new CatalogProviderId("osu"), $"c{stars}"), TaikoCourse.Oni, stars));
+        var song = new SongDescriptor(key, new SongTitle("Set"), null, charts, null);
+        var entries = Waddamburo.Skins.Green.Screens.SongSelectLimits.Entries(song).ToArray();
+        Assert.Equal(2, entries.Length);
+        Assert.Equal([TaikoCourse.Easy, TaikoCourse.Normal, TaikoCourse.Hard, TaikoCourse.Oni], entries[0].Charts.Select(static chart => chart.Course!.Value));
+        Assert.Equal("D5", Assert.Single(entries[1].Charts).DifficultyName);
+        Assert.Equal(TaikoCourse.Easy, entries[1].Charts[0].Course);
+        // Dealt into a slot, still played and hashed as Oni.
+        Assert.Equal(TaikoCourse.Oni, ChartHash.PlayedCourse(entries[1].Charts[0].Key, entries[1].Charts[0].Course!.Value));
+    }
+
+    [Fact]
     public async Task EveryLibraryViewTagsEachFolderWithItsLibrary()
     {
         using var catalog = new GlobalSongCatalog([new SyntheticProvider(), new SyntheticProvider(source: SongSourceKind.OsuLazer)]);

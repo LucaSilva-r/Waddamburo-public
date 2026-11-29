@@ -32,7 +32,8 @@ public sealed class ChartHashes(ScoreStore? store,
             return hash;
         if (store?.ChartHashOf(chart.Key.ToString()) is { } stored)
             return _known[chart.Key] = stored;
-        hash = ChartHash.Compute(await loadChart(chart.Key, chart.ChartAsset, cancellationToken).ConfigureAwait(false), course);
+        hash = ChartHash.Compute(await loadChart(chart.Key, chart.ChartAsset, cancellationToken).ConfigureAwait(false),
+            ChartHash.PlayedCourse(chart.Key, course));
         store?.SaveChartHashes([(chart.Key.ToString(), hash)]);
         return _known[chart.Key] = hash;
     }
@@ -85,7 +86,7 @@ public sealed class ChartHashes(ScoreStore? store,
                 try
                 {
                     var hash = ChartHash.Compute(await loadChart(chart.Key, chart.ChartAsset, CancellationToken.None)
-                        .ConfigureAwait(false), chart.Course!.Value);
+                        .ConfigureAwait(false), ChartHash.PlayedCourse(chart.Key, chart.Course!.Value));
                     _known[chart.Key] = hash;
                     batch.Add((chart.Key.ToString(), hash));
                 }

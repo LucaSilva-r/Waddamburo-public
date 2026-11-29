@@ -409,6 +409,13 @@ public sealed class ScoreStore : IDisposable
         ALTER TABLE plays ADD COLUMN side INTEGER NOT NULL DEFAULT 0;
         ALTER TABLE plays ADD COLUMN select_seconds INTEGER;
         """,
+        // osu! sets are one song now (no entry number in their keys): old plays keep their bests under the new keys. Their
+        // cached hashes were made with the slot course; osu! charts hash as Oni now, so they are made again.
+        """
+        UPDATE plays SET chart_key = substr(chart_key, 1, instr(chart_key, ':') + 41) || substr(chart_key, instr(chart_key, '/'))
+            WHERE (chart_key GLOB 'OsuLazer:*' OR chart_key GLOB 'OsuStable:*') AND substr(chart_key, instr(chart_key, ':') + 42, 1) = ':';
+        DELETE FROM chart_hashes WHERE chart_key GLOB 'OsuLazer:*' OR chart_key GLOB 'OsuStable:*';
+        """,
     ];
 
     private readonly SqliteConnection _connection;

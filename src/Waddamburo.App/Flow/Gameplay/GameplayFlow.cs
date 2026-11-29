@@ -974,13 +974,13 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
                 // Online players only (the guest's baid is never uploaded), from the board song select fetched.
                 // ponytail: 真打 plays get no rank-in on the results (song select fetched the normal board only).
                 if (cleared && lane < Shell.Credit.Placements.Length && profile.Baid != ScoreProfile.LocalGuestBaid && _song is not null && !shinuchi
-                    && Shell.Rankings?.For(_song) is { } boards && (int)player.Course < boards.Length)
+                    && Shell.Rankings is { } rankings && rankings.TryGet(player.Chart, out var board))
                 {
-                    var top = boards[(int)player.Course] ?? []; // fetched, nobody on it yet
+                    var top = board ?? []; // fetched, nobody on it yet
                     var placement = Shell.Credit.Placements[lane] = RankingBoard.Place(top, profile.Baid, profile.DisplayName,
                         (int)Shell.Gameplay.Results[lane].Score);
                     if (placement.RankIn >= 0)
-                        Shell.Rankings.Record(_song, (int)player.Course, placement.Top);
+                        rankings.Record(player.Chart, placement.Top);
                 }
                 var battle = _mode.Battle(lane, profile, scores, sha, cleared, played, player);
                 Shell.RememberUploadChart(player.Chart, player.ChartAsset);

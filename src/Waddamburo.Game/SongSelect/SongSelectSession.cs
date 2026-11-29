@@ -321,8 +321,23 @@ public sealed class SongSelectSession
         // Either side may play alone; -1 = that drum has no player.
         if (playerOneCourse < 0 && playerTwoCourse < 0)
             throw new ArgumentOutOfRangeException(nameof(playerOneCourse), "Song Select selected no player's course.");
-        var playerOne = chart(selected, playerOneCourse, required: false);
-        var playerTwo = chart(selected, playerTwoCourse, required: false);
+        return SelectCharts(category, song, chart(selected, playerOneCourse, required: false),
+            chart(selected, playerTwoCourse, required: false), options);
+    }
+
+    /// <summary>
+    /// Plays these charts of the song (each drum's; null: that drum has no player): a song select that picks charts, not
+    /// courses (an osu! set's many Oni charts).
+    /// </summary>
+    public SongSelection SelectCharts(int category, int song, SongChartDescriptor? playerOne, SongChartDescriptor? playerTwo,
+        IReadOnlyList<Gameplay.TaikoPlayOptions>? options = null)
+    {
+        if (!Catalog.TryGetSong(category, song, out var selected))
+            throw new ArgumentOutOfRangeException(nameof(song));
+        if (playerOne is null && playerTwo is null)
+            throw new ArgumentException("Song Select selected no player's chart.", nameof(playerOne));
+        if (new[] { playerOne, playerTwo }.OfType<SongChartDescriptor>().Any(chart => !selected.Descriptor.Charts.Contains(chart)))
+            throw new ArgumentException($"A chart is not one of song '{selected.Descriptor.Key}'.", nameof(playerOne));
         var selection = new SongSelection(
             Catalog.Revision,
             selected.Descriptor.Key,
@@ -371,5 +386,5 @@ public sealed class SongSelectSession
         duet && !chart.DuetChartAssets.IsEmpty
             ? chart.DuetChartAssets[player == LocalPlayerSlot.PlayerOne ? 0 : 1]
             : chart.ChartAsset,
-        chart.Course ?? throw new InvalidOperationException($"Chart '{chart.Key}' has no Taiko course."));
+        ChartHash.PlayedCourse(chart.Key, chart.Course ?? throw new InvalidOperationException($"Chart '{chart.Key}' has no Taiko course.")));
 }

@@ -104,6 +104,7 @@ internal sealed class SongSelectSetup(
             everyLibrary: tree && memory.OnlineSong is null,
             // Green's movie lists up to 999 songs a folder; ours has no limit.
             folderLimit: tree ? null : Waddamburo.Skins.Green.Screens.SongSelectLimits.MaxFolderSongs,
+            entries: tree ? null : Waddamburo.Skins.Green.Screens.SongSelectLimits.Entries,
             // AI battle too: its song select takes the custom folders (SongSelectGenrePatch), the other libraries' among them.
             links: linked.Where(library => library != memory.Library), favourites: Favourites?.Songs,
             tutorial: HomeTutorialSeen?.Invoke() != true && !(Credit.AiBattle ? Credit.AiTutorialSeen : Credit.Waiwai ? Credit.WaiwaiTutorialSeen : Credit.TutorialSeen),
