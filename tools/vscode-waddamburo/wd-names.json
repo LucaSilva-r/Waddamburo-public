@@ -594,6 +594,14 @@
       "sample": "oni"
     },
     {
+      "name": "row.folder",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "The name of the top row a row is under (a top row's own): its genre or folder, however far the row is from it.",
+      "sample": "Anime"
+    },
+    {
       "name": "selected.row",
       "kind": "state",
       "type": "number",
@@ -624,6 +632,14 @@
       "scope": "select",
       "description": "The tempo of the song (or chart) under the cursor; no value when it has none or the cursor is on a folder.",
       "sample": "154"
+    },
+    {
+      "name": "selected.parent",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "The row the cursor's row is under (the open folder it is in); no value at the top.",
+      "sample": "4"
     },
     {
       "name": "scores.count",

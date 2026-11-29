@@ -36,6 +36,9 @@ public sealed class LibraryRows
     private readonly List<LibraryNode> _top;
     private readonly HashSet<LibraryNode> _open = [];
     private List<(LibraryNode Node, int Depth)> _rows = [];
+    // Each row's parent row (-1 at the top) and the top row it is under (itself at the top).
+    private List<int> _parents = [];
+    private List<int> _tops = [];
     private (int First, int Count) _window = (0, 0);
     private readonly HashSet<int> _published = [];
 
@@ -113,6 +116,17 @@ public sealed class LibraryRows
         add(_top, 0);
         var selected = Selected;
         _rows = rows;
+        _parents = new List<int>(rows.Count);
+        _tops = new List<int>(rows.Count);
+        var path = new List<int>();
+        for (var index = 0; index < rows.Count; index++)
+        {
+            var depth = rows[index].Item2;
+            if (path.Count > depth) path.RemoveRange(depth, path.Count - depth);
+            _parents.Add(path.Count > 0 ? path[^1] : -1);
+            _tops.Add(path.Count > 0 ? path[0] : index);
+            path.Add(index);
+        }
         Cursor = selected is null ? 0 : Math.Max(0, _rows.FindIndex(row => row.Node == selected));
     }
 
@@ -131,6 +145,8 @@ public sealed class LibraryRows
         movie.Publish("selected.kind", Selected is { } chosen ? LumenHostValue.FromString(chosen.Kind.ToString().ToLowerInvariant()) : LumenHostValue.Undefined);
         movie.Publish("selected.title", Selected is { } titled ? LumenHostValue.FromString(titled.Title) : LumenHostValue.Undefined);
         movie.Publish("selected.bpm", Selected?.Bpm is { } bpm ? LumenHostValue.FromNumber(Math.Round(bpm, 2)) : LumenHostValue.Undefined);
+        movie.Publish("selected.parent", (uint)Cursor < (uint)_parents.Count && _parents[Cursor] >= 0
+            ? LumenHostValue.FromNumber(_parents[Cursor]) : LumenHostValue.Undefined);
         var end = Math.Min(_rows.Count, _window.First + _window.Count);
         foreach (var index in _published.Where(index => index < _window.First || index >= end).ToArray())
         {
@@ -151,6 +167,7 @@ public sealed class LibraryRows
             movie.PublishItem("row.course", index, text(node.Course));
             movie.PublishItem("row.playable", index, LumenHostValue.FromBoolean(node.Playable));
             movie.PublishItem("row.levels", index, node.Levels is { } levels ? LumenHostValue.FromString(Levels(levels)) : LumenHostValue.Undefined);
+            movie.PublishItem("row.folder", index, LumenHostValue.FromString(_rows[_tops[index]].Node.Title));
             var crown = Crown?.Invoke(node);
             movie.PublishItem("row.crown", index, text(crown?.Crown));
             movie.PublishItem("row.crownCourse", index, text(crown?.Course));
@@ -160,7 +177,7 @@ public sealed class LibraryRows
     }
 
     private static readonly string[] Names = ["row.kind", "row.depth", "row.opened", "row.title", "row.subtitle", "row.count",
-        "row.stars", "row.course", "row.playable", "row.levels", "row.crown", "row.crownCourse"];
+        "row.stars", "row.course", "row.playable", "row.levels", "row.crown", "row.crownCourse", "row.folder"];
 
     /// <summary>row.levels' text: each course's stars, easy to ura, comma separated, empty where there is none ("3,5,6,7,").</summary>
     public static string Levels(IReadOnlyList<int?> levels) => string.Join(",", levels.Select(static level => level?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? ""));
