@@ -56,7 +56,7 @@ internal sealed class SkinDevReload(GameShell shell, string root, Action forgetK
     public void ReloadNow(bool scenes)
     {
         if (scenes)
-            Frontends.WaddamburoScreens.Instance.Skin = SkinScenes.Find([root, Path.Combine(AppContext.BaseDirectory, "movies")],
+            Frontends.WaddamburoScreens.Instance.Skin = SkinScenes.Find([root, Waddamburo.Game.Scenes.InstalledSkins.Bundled],
                 static problem => Console.Error.WriteLine($"Skin scenes ignored: {problem}"));
         forgetKept();
         _pending = true;
@@ -72,14 +72,14 @@ internal sealed class SkinDevReload(GameShell shell, string root, Action forgetK
             return;
         Console.WriteLine($"Skin dev: {changed.Length} file(s) changed ({Path.GetRelativePath(root, changed[0])}{(changed.Length > 1 ? ", ..." : "")}).");
         if (changed.Any(static file => Path.GetFileName(file) == SkinScenes.FileName))
-            Frontends.WaddamburoScreens.Instance.Skin = SkinScenes.Find([root, Path.Combine(AppContext.BaseDirectory, "movies")],
+            Frontends.WaddamburoScreens.Instance.Skin = SkinScenes.Find([root, Waddamburo.Game.Scenes.InstalledSkins.Bundled],
                 static problem => Console.Error.WriteLine($"Skin scenes ignored: {problem}"));
         if (changed.Any(static file => Path.GetFileName(file) == SkinTheme.FileName))
-            SkinTheme.Load([root, Path.Combine(AppContext.BaseDirectory, "movies")],
+            SkinTheme.Load([root, Waddamburo.Game.Scenes.InstalledSkins.Bundled],
                 static problem => Console.Error.WriteLine($"Skin theme ignored: {problem}"));
         // Text styles and fonts: every text drawn again in them, the screen going on.
         if (changed.Any(static file => Path.GetFileName(file) == SkinText.FileName || Path.GetExtension(file) is ".ttf" or ".otf"))
-            SkinText.Current = SkinText.Find([root, Path.Combine(AppContext.BaseDirectory, "movies")],
+            SkinText.Current = SkinText.Find([root, Waddamburo.Game.Scenes.InstalledSkins.Bundled],
                 static problem => Console.Error.WriteLine($"Skin text styles ignored: {problem}"));
         forgetKept();
         // Packages only (no scenes.json): their movies on the screen are swapped in place, the screen going on. A song's

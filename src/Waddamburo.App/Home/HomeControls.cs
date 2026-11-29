@@ -155,8 +155,15 @@ internal sealed class HomeControls : IDisposable
             return;
         _settingsOverlay = true;
         settings.Health = _shell.Sync.Health;
+        var originalSkin = _shell.Arcade.SkinFolder;
         settings.Open(_shell.Arcade, 0, don => _shell.Sounds?.Menu(don),
-            _ => { }, applySettings, _shell.RehashLibrary, _shell.Options.TjaRoot, command, 
+            selected =>
+            {
+                if (selected.SkinFolder == originalSkin) return;
+                save();
+                // ponytail: a restart rebuilds the screens after the player has finished choosing.
+                _shell.RequestRestart();
+            }, applySettings, _shell.RehashLibrary, _shell.Options.TjaRoot, command,
             canCalibrate: _menu.CalibrationOffered, openDevices: _shell.DeviceTransfer.Open);
 
         void command(HomeMenuAction action)
@@ -197,14 +204,7 @@ internal sealed class HomeControls : IDisposable
 
     private void applySettings(ArcadeSettings settings)
     {
-        var skinChanged = _shell.Arcade.SkinFolder != settings.SkinFolder;
         _shell.Arcade = settings;
-        if (skinChanged)
-        {
-            // ponytail: rebuild every screen on restart, as for other startup settings.
-            save();
-            _shell.RequestRestart();
-        }
         _audio.Apply(settings);
         _shell.ApplyDisplay();
         _shell.ApplyControls();

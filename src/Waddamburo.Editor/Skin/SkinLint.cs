@@ -88,7 +88,7 @@ public static class SkinLint
             .Select(file => relative(Path.GetDirectoryName(file)!)).Where(static folder => !folder.StartsWith('.')).ToHashSet(StringComparer.Ordinal);
         foreach (var key in scenes?.Keys ?? [])
             foreach (var layer in scenes!.Layers(key)!)
-                if (!packages.Contains(layer.Movie))
+                if (!packages.Contains(layer.Movie) && !File.Exists(Path.Combine(InstalledSkins.Bundled, layer.Movie, MoviePackage.FileName)))
                     found.Add(new(Level.Warning, SkinScenes.FileName, 0, 0, $"{key}: {layer.Movie} has no package (the game shows a label there).", layer.Movie));
         foreach (var package in packages.Order(StringComparer.Ordinal))
             checkPackage(root, package, found, text, theme);

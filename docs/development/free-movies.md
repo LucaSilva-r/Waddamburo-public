@@ -413,10 +413,12 @@ lists them. Viewer: `--package=<folder>` reloads on save. ponytail: no optimisat
 
 ## Skin files (2026-11-27)
 
-A skin folder (`movies/`, or `USRDIR/waddamburo/movies` over it) holds, beside its packages:
+For the player workflow, see the [starter skin author guide](../../skins/starter/README.md).
 
-- `skin.json`: `format`, `name`, `author`, `version`, `contract` (the engine contract it was made for). Read by the
-  editor and the planned skin fetch; the engine does not need it to play.
+A player skin lives in `USRDIR/waddamburo/skins/<folder>/`. Missing packages come from the bundled Drumhead skin.
+The default selection still checks the existing `USRDIR/waddamburo/movies/` overrides. A skin folder contains:
+
+- `skin.json`: `format`, `name`, `author`, `version`, `contract` (the engine contract it was made for). The engine checks the contract when selecting an installed skin or starting a development preview.
 - `scenes.json` (`Game/Scenes/SkinScenes.cs`): Waddamburo's frontend's screens as data, which movies make each screen
   and where. `{"format": 1, "scenes": {"<screen>": {"layers": [{"movie": "entry/entry", "role": "player-entry",
   "x": 0, "y": 0, "side": 0}]}}}`. `movie` is the package folder under the skin; `role` is the host that drives it

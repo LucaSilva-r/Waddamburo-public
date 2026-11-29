@@ -10,7 +10,7 @@ public sealed class SkinLibrary(string home, string bundled, string starter)
     public string Starter => starter;
     public string Installed(string folder) => Path.Combine(home, "skins", folder);
     public InstalledSkin[] Skins() => InstalledSkins.List(home);
-    public bool Template(string root) => new[] { bundled, starter, SkinStage.FindRoot() }
+    public bool Template(string root) => new[] { bundled, starter, SkinStage.FindRoot(), Path.Combine(SkinStage.FindRoot(), "..", "skins", "starter") }
         .Any(path => Path.GetRelativePath(path, root) == ".");
 
     public string Create(string name, string author, bool fromStarter)
@@ -26,7 +26,7 @@ public sealed class SkinLibrary(string home, string bundled, string starter)
         var staging = Path.Combine(home, ".new-skin-" + Guid.NewGuid().ToString("N"));
         try
         {
-            copy(fromStarter ? starter : bundled, staging);
+            CopyPackage(fromStarter ? starter : bundled, staging);
             if (File.Exists(Path.Combine(starter, "README.md")))
                 File.Copy(Path.Combine(starter, "README.md"), Path.Combine(staging, "README.md"), true);
             File.WriteAllText(Path.Combine(staging, "skin.json"), new JsonObject
@@ -44,7 +44,7 @@ public sealed class SkinLibrary(string home, string bundled, string starter)
         finally { if (Directory.Exists(staging)) Directory.Delete(staging, true); }
     }
 
-    private static void copy(string source, string target)
+    internal static void CopyPackage(string source, string target)
     {
         Directory.CreateDirectory(target);
         foreach (var entry in new DirectoryInfo(source).EnumerateFileSystemInfos())
@@ -52,7 +52,7 @@ public sealed class SkinLibrary(string home, string bundled, string starter)
             if (entry.Name.StartsWith(".git", StringComparison.OrdinalIgnoreCase) || entry.Name == ".editor"
                 || entry.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
             var next = Path.Combine(target, entry.Name);
-            if (entry is DirectoryInfo) copy(entry.FullName, next);
+            if (entry is DirectoryInfo) CopyPackage(entry.FullName, next);
             else File.Copy(entry.FullName, next);
         }
     }

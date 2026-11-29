@@ -15,7 +15,7 @@ public sealed class GameChild(string data, string skin, int port) : IDisposable
 
     public static ProcessStartInfo Command(params string[] arguments)
     {
-        var executable = Environment.ProcessPath ?? throw new InvalidOperationException("Cannot locate the running application.");
+        var executable = Environment.GetEnvironmentVariable("APPIMAGE") ?? Environment.ProcessPath ?? throw new InvalidOperationException("Cannot locate the running application.");
         var start = new ProcessStartInfo(executable) { UseShellExecute = false };
         if (Path.GetFileNameWithoutExtension(executable).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
             start.ArgumentList.Add(Assembly.GetEntryAssembly()!.Location);

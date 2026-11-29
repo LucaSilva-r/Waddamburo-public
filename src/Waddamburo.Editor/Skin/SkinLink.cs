@@ -182,6 +182,11 @@ public sealed class SkinLinkServer : IDisposable
                 _incoming.Enqueue(line);
         }
         catch (Exception error) when (error is IOException or SocketException or ObjectDisposedException or InvalidOperationException) { }
+        finally
+        {
+            Interlocked.CompareExchange(ref _client, null, client);
+            client.Dispose();
+        }
     }
 
     private void write()

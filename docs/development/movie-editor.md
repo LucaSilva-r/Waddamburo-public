@@ -29,7 +29,8 @@ from the current folder). `--inspect=scene:<screen>` starts on a scene view (for
   notes follow `lane_hit` (the hit target); the engine's note templates are not shown.
 - **Beside the game (F7)**. Press F7 in the Waddamburo frontend to open its current skin in the editor.
   The original game exits. The editor starts a muted preview game and receives its current screen and movie
-  data over a loopback connection. Preview plays are void and the game keeps running when the editor has focus.
+  data over a loopback connection. The home page stays open while browsing skins. An open scene view follows the
+  game. Preview plays are void and the game keeps running when the editor has focus.
   Use the home page to create or open a skin, stop or restart its preview, or enable sound. Closing the editor
   closes its game. After a crash the log and Restart button remain available.
 - **A saved package swaps in place** (`SkinDevReload` → `LumenGameSceneInstance.Swap`): its movie on the shown screen
@@ -39,9 +40,8 @@ from the current folder). `--inspect=scene:<screen>` starts on a scene view (for
   it (the lane holds its movies). A script's own state (a timer mid-way) starts over.
 - **Unsaved edits reach the game**: linked by F7, each change of a package's movie.json is sent (`SkinLinkWire.Package`,
   at most ten times a second, the last always) and the game swaps that movie in place when it is on screen (not on a
-  song's lane: those wait). Artwork imported but not saved reaches it on save; scripts are saved files anyway. `--skin-dev=<folder>` alone gives the
-  reload without the editor. ponytail: unsaved edits reach the game on save only; the editor's movies send no
-  requests to the game.
+  song's lane: those wait). Imported artwork and scripts reach the game when saved. Launching with
+  `--skin-dev=<folder>` also enables file reload in a standalone game.
 - The component editor's player gets the same data as its part in the skin (live, else the example data); its Wd
   panel publishes only what was typed.
 - **Picking a screen moves the game** (linked by F7): a click on the home page's flow map, or Show in game in a scene
@@ -262,3 +262,11 @@ read back from its bytecode by `Avm1Text` (Formats/Lmb): statements for straight
 branches, an instruction listing when a jump crosses a value on the stack; held in the in-memory description and
 shown in the editor only, never written to disk. It is a reading aid for how a movie is wired, not a source to copy:
 replacements are still written from the contract and the observed behaviour.
+
+
+### Desktop skin authoring smoke test
+
+1. Launch the Waddamburo frontend on a scratch installation. Press **F7** and check that the original game closes and the editor starts a muted preview on the active skin.
+2. From Drumhead, choose **New skin…**, create a skin from Starter, and wait for its new preview. Open Song Select, make a visible change, and save. Check the running preview and the **Problems** tab.
+3. Use **Stop**, **Play**, and **Restart**. Open Drumhead and confirm it offers **Duplicate**. Close the editor and confirm its preview exits.
+4. Start the game normally. Open Settings and choose the new skin, then exit Settings. Confirm the restarted game uses it and that **Default (Drumhead)** restores Drumhead.

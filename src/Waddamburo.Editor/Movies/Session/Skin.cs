@@ -71,7 +71,8 @@ public sealed partial class MovieInspectorSession
     {
         if (Template || !SkinScenes.Screens.ContainsKey(key))
             return;
-        if (_page != Page.Component)
+        if (_page == Page.Home) return;
+        if (_page == Page.Scene)
             openScene(key);
         else if (usedIn().GetValueOrDefault(relativeFolder() ?? "")?.Contains(key) == true)
             _sceneKey = key;
@@ -205,13 +206,19 @@ public sealed partial class MovieInspectorSession
 
     private void openPackage(string folder)
     {
-        if (!Skin!.Exists(folder))
+        if (!Skin!.LocalPackage(folder))
         {
             // A slot the screens name with no package yet: an empty one, to draw in.
             var directory = Path.Combine(Skin.Root, folder);
-            Directory.CreateDirectory(directory);
-            File.WriteAllText(Path.Combine(directory, Formats.Package.MoviePackage.FileName),
+            var inherited = Path.Combine(InstalledSkins.Bundled, folder);
+            if (File.Exists(Path.Combine(inherited, Formats.Package.MoviePackage.FileName)))
+                SkinLibrary.CopyPackage(inherited, directory);
+            else
+            {
+                Directory.CreateDirectory(directory);
+                File.WriteAllText(Path.Combine(directory, Formats.Package.MoviePackage.FileName),
                 "{\n  \"format\": 2,\n  \"frameRate\": 60,\n  \"root\": \"main\",\n  \"sprites\": { \"main\": { \"frames\": 1, \"layers\": [] } }\n}\n");
+            }
             Skin.Reload();
         }
         _sceneKey ??= usedIn().GetValueOrDefault(folder)?.FirstOrDefault();

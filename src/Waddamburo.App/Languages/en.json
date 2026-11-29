@@ -118,6 +118,7 @@
   "settings.discord_presence": "Discord Status",
   "settings.discord_presence.hint": "Shows what you're playing on your Discord profile (the song, its course, who you play against online) while Discord runs on this PC.",
   "settings.skin": "Skin",
+  "settings.skin.other": "{0} (other version)",
   "settings.skin.default": "Default (Drumhead)",
   "settings.skin.hint": "Choose an installed skin. Changing it restarts the game.",
   "settings.skin.rejected": "Skin ‘{0}’ is missing or incompatible. Using the default skin.",

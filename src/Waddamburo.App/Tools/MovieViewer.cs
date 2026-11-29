@@ -37,7 +37,7 @@ internal static class MovieViewer
         var data = Environment.GetCommandLineArgs().FirstOrDefault(arg => arg.StartsWith("--data=", StringComparison.Ordinal))?[7..]
             ?? GameDataLayout.DefaultRoot();
         var library = new Waddamburo.Editor.SkinLibrary(Path.Combine(Path.GetFullPath(data), "waddamburo"),
-            Path.Combine(AppContext.BaseDirectory, "movies"), Path.Combine(AppContext.BaseDirectory, "skins", "starter"));
+            Waddamburo.Game.Scenes.InstalledSkins.Bundled, Waddamburo.Game.Scenes.InstalledSkins.Starter);
         while (true)
         {
             string? next = null;
@@ -404,7 +404,7 @@ internal static class MovieViewer
                 surface => placeholders.TryGetValue(surface, out var placeholder) ? placeholder : textFields.Resolve(surface));
         // The skin's fonts and text styles (its text.json; the skin found up from a lone package), read again when saved.
         var textRoot = skin ?? (package is null ? null : findSkinUp(package));
-        var textStamp = DateTime.MinValue;
+        DateTime? textStamp = null;
         void readSkinText()
         {
             if (textRoot is null)
@@ -414,10 +414,10 @@ internal static class MovieViewer
             if (stamp == textStamp)
                 return;
             textStamp = stamp;
-            Waddamburo.Game.Scenes.SkinText.Current = Waddamburo.Game.Scenes.SkinText.Find([textRoot],
+            Waddamburo.Game.Scenes.SkinText.Current = Waddamburo.Game.Scenes.SkinText.Find([textRoot, Waddamburo.Game.Scenes.InstalledSkins.Bundled],
                 static problem => Console.Error.WriteLine($"Skin text styles ignored: {problem}"));
             // ponytail: the theme is read with the text styles (a theme.json edit shows after the next text.json one).
-            Waddamburo.Game.Scenes.SkinTheme.Load([textRoot], static problem => Console.Error.WriteLine($"Skin theme ignored: {problem}"));
+            Waddamburo.Game.Scenes.SkinTheme.Load([textRoot, Waddamburo.Game.Scenes.InstalledSkins.Bundled], static problem => Console.Error.WriteLine($"Skin theme ignored: {problem}"));
         }
         readSkinText();
         if (inspector is not null)

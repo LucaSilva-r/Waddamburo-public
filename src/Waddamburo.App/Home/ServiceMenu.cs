@@ -423,6 +423,8 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
                     Step: _ => set(s => s with { TimerFreeze = !s.TimerFreeze }), IsDefault: () => _settings.TimerFreeze == Defaults.TimerFreeze),
             ],
             .. shared(SongsSection),
+            .. _settings.WaddamburoFrontend ? HomeMenu.Installed.Where(skin => !skin.Compatible)
+                .Select(skin => new Row(Strings.T("settings.skin.other", skin.Name), 400, Colour: static () => new RenderColor(.55f, .55f, .55f, 1))) : [],
             new(S("service.lyrics"), 400, Enter: () => open(Page.Lyrics), Hint: S("service.lyrics.hint")),
             new(S("service.background_video"), 400, () => $"{{{S(_settings.BackgroundVideo switch
                 {

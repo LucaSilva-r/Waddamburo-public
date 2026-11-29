@@ -56,7 +56,7 @@ public sealed partial class MovieInspectorSession
             if (ImGui.RadioButton("Starter", _starter)) _starter = true;
             ImGui.SameLine();
             if (ImGui.RadioButton("Drumhead", !_starter)) _starter = false;
-            if (ImGui.Button("Create") && !string.IsNullOrWhiteSpace(_newName))
+            if (ImGui.Button("Create") && !string.IsNullOrWhiteSpace(_newName) && canSwitch())
                 try { switchTo(library.Create(_newName, _newAuthor, _starter)); }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
                 { _notice = error.Message; }
@@ -73,13 +73,15 @@ public sealed partial class MovieInspectorSession
         }
     }
 
+    private bool canSwitch()
+    {
+        if (Scenes?.IsDirty != true && _textStyles?.IsDirty != true && _document?.IsDirty != true) return true;
+        _notice = "Save your edits before opening another skin.";
+        return false;
+    }
+
     private void switchTo(string root)
     {
-        if (Scenes?.IsDirty == true || _textStyles?.IsDirty == true || _document?.IsDirty == true)
-        {
-            _notice = "Save your edits before opening another skin.";
-            return;
-        }
-        SwitchSkin?.Invoke(root);
+        if (canSwitch()) SwitchSkin?.Invoke(root);
     }
 }

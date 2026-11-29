@@ -15,7 +15,7 @@ function tellChart() {
 function goBack() {
     if (picking) { picking = false; return; }
     var parent = Wd.get("selected.parent");
-    if (parent >= 0) Wd.request("row.close", parent);
+    if (parent != undefined && parent >= 0) Wd.request("row.close", parent);
     else Wd.request("select.menu");
 }
 function decide() {
@@ -64,7 +64,9 @@ this.onEnterFrame = function() {
     }
     this.pathLabel.text = label(Wd.get("selected.path"));
     this.heading.text = label(Wd.get("row.title", cur));
-    this.subtitle.text = label(Wd.get("row.subtitle", cur));
+    var sub = label(Wd.get("row.subtitle", cur));
+    if (Wd.get("row.kind",cur) == "folder") sub = label(Wd.get("row.count",cur))+" songs";
+    this.subtitle.text = sub == "" ? label(Wd.get("row.folder",cur)) : sub;
     var total = Wd.get("chart.count"), start = Math.max(0, chart-1);
     var line = start > 0 ? "‹ "+start+"   " : "";
     for (var j = start; j < total && j < start+3; j++) {
@@ -76,6 +78,14 @@ this.onEnterFrame = function() {
     this.best.text = "Best   "+label(Wd.get("best.score", 1));
     for (var k = 0; k < 3; k++) ranks[k].text = k < Wd.get("scores.count") ? (k+1)+".  "+Wd.get("scores.name", k)+"    "+Wd.get("scores.score", k) : "";
     this.help.text = picking ? "Ka · chart      Don · confirm" : "Ka · move      Don · choose";
-    if (!started && Wd.get("select.timeLeft") == 0) decide();
+    if (!started && Wd.get("select.timeLeft") == 0) {
+        var kind = Wd.get("row.kind",cur);
+        if (kind == "song") {
+            if (!picking || chart < 0) chart = 0;
+            tellChart(); started = Wd.request("song.start");
+        } else if (kind == "back") Wd.request("select.row", Math.max(0,cur-1));
+        else if (Wd.get("row.opened",cur)) Wd.request("select.row", Math.min(count-1,cur+1));
+        else if (kind != undefined) decide();
+    }
 };
 stop();

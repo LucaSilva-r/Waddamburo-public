@@ -118,6 +118,7 @@
   "settings.discord_presence": "Discordステータス",
   "settings.discord_presence.hint": "このPCでDiscordが起動中、プレイ中の曲・難易度・オンライン対戦相手をDiscordのプロフィールに表示します。",
   "settings.skin": "スキン",
+  "settings.skin.other": "{0}（他のバージョン）",
   "settings.skin.default": "デフォルト (Drumhead)",
   "settings.skin.hint": "インストール済みのスキンを選択。変更すると再起動します。",
   "settings.skin.rejected": "スキン「{0}」がないか互換性がありません。デフォルトを使用します。",

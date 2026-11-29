@@ -45,7 +45,7 @@ public sealed class SkinStage
         for (var folder = new DirectoryInfo(Environment.CurrentDirectory); folder is not null; folder = folder.Parent)
             if (File.Exists(Path.Combine(folder.FullName, "movies", "skin.json")))
                 return Path.Combine(folder.FullName, "movies");
-        return Path.Combine(AppContext.BaseDirectory, "movies");
+        return Waddamburo.Game.Scenes.InstalledSkins.Bundled;
     }
 
     /// <summary>The running game this editor was started from (F7 in the game), whose movies' data the previews follow; null: none.</summary>
@@ -68,7 +68,9 @@ public sealed class SkinStage
         .Where(static folder => !folder.StartsWith('.'))
         .Order(StringComparer.Ordinal)];
 
-    public bool Exists(string folder) => File.Exists(Path.Combine(Root, folder, Formats.Package.MoviePackage.FileName));
+    internal bool LocalPackage(string folder) => File.Exists(Path.Combine(Root, folder, Formats.Package.MoviePackage.FileName));
+
+    public bool Exists(string folder) => LocalPackage(folder) || File.Exists(Path.Combine(InstalledSkins.Bundled, folder, Formats.Package.MoviePackage.FileName));
 
     /// <summary>The package open in the component editor plays from its document (null: none, every package from disk).</summary>
     public void SetLive(string? folder, Func<string>? json = null, Func<string, byte[]>? readFile = null)
@@ -100,9 +102,10 @@ public sealed class SkinStage
         LumenMovieContent loaded;
         try
         {
-            loaded = !Exists(folder) ? LumenMovieContent.Placeholder(folder, $"{folder} (no package yet)")
-                : live ? LumenMovieContent.LoadPackage(Path.Combine(Root, folder), _decode, scriptErrors: [], movieJson: _live!.Value.Json(), readFile: _live.Value.ReadFile)
-                : LumenMovieContent.LoadPackage(Path.Combine(Root, folder), _decode, scriptErrors: []);
+            var directory = Path.Combine(LocalPackage(folder) ? Root : InstalledSkins.Bundled, folder);
+            loaded = !File.Exists(Path.Combine(directory, Formats.Package.MoviePackage.FileName)) ? LumenMovieContent.Placeholder(folder, $"{folder} (no package yet)")
+                : live ? LumenMovieContent.LoadPackage(directory, _decode, scriptErrors: [], movieJson: _live!.Value.Json(), readFile: _live.Value.ReadFile)
+                : LumenMovieContent.LoadPackage(directory, _decode, scriptErrors: []);
         }
         catch (Exception error) when (error is FormatException or IOException or InvalidDataException or InvalidOperationException)
         {

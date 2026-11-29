@@ -149,7 +149,7 @@ public static class Boot
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
         }
-        if (s_startingUp && (earlyArcade?.AutoUpdate ?? true)
+        if (s_startingUp && !a.HasPrefix("--attach=") && (earlyArcade?.AutoUpdate ?? true)
             && SelfUpdate.UpdateNow(a.Raw, a.WindowSize.Width, a.WindowSize.Height, earlyArcade?.Fullscreen ?? false))
         {
             return 0;
@@ -161,6 +161,8 @@ public static class Boot
         // Cabinet settings (free play, credits, songs per session) beside the game data.
         var arcadePath = Path.Combine(layout.Shared, Waddamburo.Game.Flow.ArcadeSettings.FileName);
         var arcade = earlyArcade ?? Waddamburo.Game.Flow.ArcadeSettings.LoadOrCreate(arcadePath);
+        if (a.HasPrefix("--attach="))
+            arcade = arcade with { WaddamburoFrontend = true, Fullscreen = false };
         // The game's own font is Green's frontend's; Waddamburo's draws with the bundled one.
         layout = layout.ForFrontend(!Frontends.Frontend.For(arcade).GameMovies);
         Console.WriteLine($"Title font: {layout.FontPath}");

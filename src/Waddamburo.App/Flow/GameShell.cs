@@ -1033,7 +1033,7 @@ internal sealed partial class GameShell : IDisposable
             HomeMenu.Installed = skinHome is null || Frontend.GameMovies ? [] : InstalledSkins.List(skinHome);
             if (chosen.Rejected)
             {
-                var message = Strings.T("settings.skin.rejected", Arcade.SkinFolder);
+                var message = Strings.T("settings.skin.rejected", SkinDevReload.Folder ?? Arcade.SkinFolder);
                 Console.Error.WriteLine(message);
                 Sync.Notices.AddLocal(message, NoticeSeverity.Warning);
             }
@@ -1041,7 +1041,7 @@ internal sealed partial class GameShell : IDisposable
             MovieContent.DecodeSized = GameMovieContent.DecodeSized;
             MovieContent.PixelsPerUnit = static () => GameMovieContent.PixelsPerUnit;
             GameMovieContent.PixelsPerUnit = Math.Clamp(Application.GetPixelSize().Height / 720f, 1f, 3f);
-            MovieContent.BundledRoot = Path.Combine(AppContext.BaseDirectory, "movies");
+            MovieContent.BundledRoot = Waddamburo.Game.Scenes.InstalledSkins.Bundled;
             // Waddamburo's screens: the skin's scenes.json (the user's movies folder before the bundled one) over the built-in ones.
             Frontends.WaddamburoScreens.Instance.Skin = Waddamburo.Game.Scenes.SkinScenes.Find([MovieContent.PackageRoot, MovieContent.BundledRoot],
                 static problem => Console.Error.WriteLine($"Skin scenes ignored: {problem}"));
@@ -1091,11 +1091,11 @@ internal sealed partial class GameShell : IDisposable
             _inputOverlays = [_search, _scores, Room, CustomUploadPrompt];
             Reload = new SongSelectReload(this);
             if (Environment.GetCommandLineArgs().FirstOrDefault(arg => arg.StartsWith("--attach=", StringComparison.Ordinal)) is { } attach
-                && int.TryParse(attach[9..], out var port) && SkinDevReload.Folder is { } previewRoot)
-                _editorLink = new SkinEditorLink(this, previewRoot, port, swapMovie);
+                && int.TryParse(attach[9..], out var port))
+                _editorLink = new SkinEditorLink(this, chosen.Rejected ? MovieContent.BundledRoot : chosen.Root ?? MovieContent.BundledRoot, port, swapMovie);
             Application.SkinEditorKey = openSkinEditor;
             Application.MediaKey = key => Jukebox?.Press(key);
-            if (SkinDevReload.Folder is { } developed)
+            if (!chosen.Rejected && SkinDevReload.Folder is { } developed)
                 _skinDev = new SkinDevReload(this, developed, _presenter.ForgetKept, swapMovie);
             var entry = new EntryFlow(this);
             var ending = new CreditEndFlow(this, _gameplay);
@@ -1274,7 +1274,7 @@ internal sealed partial class GameShell : IDisposable
         {
             // The skin's sounds (drums, coins, its menus' cues; an empty list silences a name): the bundled skin, then the
             // user's movies folder or the skin in development.
-            string?[] packs = [Path.Combine(AppContext.BaseDirectory, "movies", "sounds"),
+            string?[] packs = [Path.Combine(InstalledSkins.Bundled, "sounds"),
                 arcadePath is null ? null : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(arcadePath))!, "movies", "sounds"),
                 InstalledSkins.Choose(arcadePath is null ? null : Path.GetDirectoryName(Path.GetFullPath(arcadePath)),
                     Frontend.GameMovies ? "" : Arcade.SkinFolder, SkinDevReload.Folder).Root is { } packRoot ? Path.Combine(packRoot, "sounds") : null];

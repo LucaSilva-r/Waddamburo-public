@@ -41,9 +41,10 @@ internal sealed class CabinetControls(GameShell shell, InputLatches input, Actio
             _queuedCoinSounds.Clear();
             service.Health = shell.Sync.Health;
             shell.Book.Save();
+            var initialSkin = shell.Arcade.SkinFolder;
             service.Open(shell.Arcade, credits,
                 don => shell.Sounds?.Menu(don),
-                leave,
+                settings => leave(settings, initialSkin),
                 settings =>
                 {
                     shell.Arcade = settings;
@@ -78,7 +79,7 @@ internal sealed class CabinetControls(GameShell shell, InputLatches input, Actio
 
     // The service menu's EXIT: its settings are saved and take effect, and the attract loop starts from the logo.
     // Those read only at start (languages, song folders, the audio device, the cache) restart the game.
-    private void leave(ArcadeSettings settings)
+    private void leave(ArcadeSettings settings, string initialSkin)
     {
         var before = shell.Arcade;
         if (shell.Options.ArcadePath is { } path)
@@ -91,7 +92,7 @@ internal sealed class CabinetControls(GameShell shell, InputLatches input, Actio
                 Console.Error.WriteLine($"Error SETTINGS_SAVE: {exception.Message}");
             }
         shell.Book.Save();
-        if (settings.SkinFolder != before.SkinFolder || settings.Language != before.Language || settings.EnglishTitles != before.EnglishTitles
+        if (settings.SkinFolder != initialSkin || settings.Language != before.Language || settings.EnglishTitles != before.EnglishTitles
             || settings.TjaFolder != before.TjaFolder || settings.OsuFolder != before.OsuFolder || settings.OsuStableFolder != before.OsuStableFolder
             || settings.NijiiroFolder != before.NijiiroFolder || settings.StockFolders != before.StockFolders
             || settings.CacheFolder != before.CacheFolder)
