@@ -333,7 +333,7 @@ public sealed class LumenMovieContent
 
     // ponytail: own 2x64-bit multiply-rotate hash (no hashing package referenced); not for hostile input, fine for
     // telling ~11k game textures apart.
-    private static UInt128 Hash(LumenTextureContent texture)
+    public static UInt128 Hash(LumenTextureContent texture)
     {
         var kind = !texture.Bc7.IsEmpty ? 1UL : !texture.Blocks.IsEmpty ? 2UL + (ulong)texture.BlockFormat : 8UL;
         var data = kind == 1 ? texture.Bc7.Span : kind == 8 ? texture.Rgba8.AsSpan() : texture.Blocks.Span;

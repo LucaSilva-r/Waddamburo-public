@@ -7,6 +7,7 @@ public static class EditorIcons
 {
     public static readonly string[] Names = 
     [
+        "bold", "italic", "baseline", "remove-formatting", "align-left", "align-center", "align-right", "palette",
         "folder", "image", "shapes", "clapperboard", "type",
         "skip-back", "step-back", "play", "pause", "step-forward", "skip-forward",
         "eye", "eye-off", "move", "rotate-cw", "scaling", "maximize", "file-code", "plus", "search", "circle", "square-dashed-mouse-pointer",

@@ -19,6 +19,57 @@ public sealed class StyledTextTests
         return (surface.Pixels[i], surface.Pixels[i + 1], surface.Pixels[i + 2], surface.Pixels[i + 3]);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CanvasSelectionCellsFollowFontSizeAndUnicodeOffsets(bool vertical)
+    {
+        var style = new TextStyle("game", 16, [TextLayer.Solid(0xffffffff)], Vertical: vertical);
+        var small = NativeVerticalTextRasterizer.Cells(Font, "A🥁日", style, 400, 400);
+        var large = NativeVerticalTextRasterizer.Cells(Font, "A🥁日", style with { Size = 48 }, 400, 400);
+        Assert.Equal(new[] { 0, 1, 3 }, large.Select(c => c.Offset));
+        Assert.True(large[0].Height > small[0].Height * 2);
+        Assert.True(vertical ? large[2].Y > large[0].Y : large[2].X > large[0].X);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MixedFontMetricsDriveBothCaretAndPaint(bool vertical)
+    {
+        var fonts = BundledFonts.Extract(Path.Combine(Path.GetTempPath(), "waddamburo-test-fonts"));
+        var style = new TextStyle("game", 18, [TextLayer.Solid(0xffffffff)], Vertical: vertical);
+        const string text = "A日B";
+        TextFontRun[] runs = [new(0, 1, null), new(1, 2, fonts.Service), new(4, 1, null)];
+        var plain = NativeVerticalTextRasterizer.Cells(Font, text, style, 180, 180);
+        var mixed = NativeVerticalTextRasterizer.Cells(Font, text, style, 180, 180, runs);
+        Assert.True(vertical ? mixed[2].Y > plain[2].Y + 10 : mixed[2].X > plain[2].X + 10);
+        var painted = NativeVerticalTextRasterizer.RenderStyled(Font, text, style, 1, 180, 180, 1, 4, fonts: runs).Pixels;
+        var ink = Enumerable.Range(0, 180*180).Where(i => painted[4*i+3] > 0).ToArray();
+        Assert.NotEmpty(ink);
+        Assert.All(ink, i =>
+        {
+            Assert.InRange(i % 180, mixed[1].X - 2, mixed[1].X + mixed[1].Width + 2);
+            Assert.InRange(i / 180, mixed[1].Y - 2, mixed[1].Y + mixed[1].Height + 2);
+        });
+    }
+
+    [Fact]
+    public void WrapUsesTheLargestSizeThatFitsAfterReflow()
+    {
+        const string caption = "This is a test for a first text replacement";
+        var style = new TextStyle("game", 24, [TextLayer.Solid(0xffffffff)], Fit: TextFit.Wrap);
+        var actual = NativeVerticalTextRasterizer.MeasureStyled(Font, caption, style, 1, 242, 48);
+        Assert.InRange(actual.Height, 1, 46);
+        Assert.InRange(actual.Width, 1, 240);
+        for (float size = 4; size <= 24; size += .25f)
+        {
+            var fixedSize = NativeVerticalTextRasterizer.MeasureStyled(Font, caption, style with { Size = size, MinSize = size }, 1, 242, 48);
+            if (fixedSize.Height <= 46 && fixedSize.Width <= 240)
+                Assert.True(actual.FontPx + .02f >= size, $"Wrap chose {actual.FontPx}px although {size}px fits.");
+        }
+    }
+
     [Fact]
     public void LayersStackFromTheBack()
     {

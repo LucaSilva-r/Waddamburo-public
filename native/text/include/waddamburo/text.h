@@ -27,6 +27,10 @@ extern "C" {
 #define WADDAMBURO_TEXT_ABI_VERSION_1_8 UINT32_C(0x00010008)
 #define WADDAMBURO_TEXT_ABI_VERSION_1_9 UINT32_C(0x00010009)
 #define WADDAMBURO_TEXT_ABI_VERSION_1_10 UINT32_C(0x0001000a)
+#define WADDAMBURO_TEXT_ABI_VERSION_1_15 UINT32_C(0x0001000f)
+#define WADDAMBURO_TEXT_ABI_VERSION_1_14 UINT32_C(0x0001000e)
+#define WADDAMBURO_TEXT_ABI_VERSION_1_13 UINT32_C(0x0001000d)
+#define WADDAMBURO_TEXT_ABI_VERSION_1_12 UINT32_C(0x0001000c)
 #define WADDAMBURO_TEXT_ABI_VERSION_1_11 UINT32_C(0x0001000b)
 
 /* Song-title flags (ABI 1.5): a column too long for its slot keeps its font size and is squashed
@@ -194,6 +198,13 @@ typedef struct waddamburo_text_layer {
 #define WADDAMBURO_TEXT_FIT_WRAP UINT32_C(3)      /* broken into lines, then shrunk if still too big */
 #define WADDAMBURO_TEXT_FIT_ELLIPSIS UINT32_C(4)  /* ABI 1.11: one line, shrunk to min_font_px, then cut with an ellipsis */
 
+/* Font metrics starting at a UTF-8 offset. A null context uses the paragraph font. */
+typedef struct waddamburo_text_font_run {
+    uint32_t start;
+    float size_ratio;
+    waddamburo_text_context *font;
+} waddamburo_text_font_run;
+
 typedef struct waddamburo_text_style {
     uint32_t struct_size;
     float font_px;          /* the em size */
@@ -210,10 +221,24 @@ typedef struct waddamburo_text_style {
     uint32_t max_lines;     /* wrap: at most this many lines, the last cut with an ellipsis when the text is longer */
     float min_font_px;      /* shrink, wrap, ellipsis: never smaller; what still does not fit is cut (wrap, ellipsis) */
     uint32_t collapse_space;/* 1: runs of spaces (tabs, no-break, em, ideographic) are one space, none at a line's ends */
+    /* ABI 1.12: lay out the entire string and paint this UTF-8 byte range. A zero end paints all. */
+    uint32_t paint_start, paint_end;
+    /* ABI 1.14: rich runs share layout padding and can paint one layer (one-based, zero paints all). */
+    uint32_t use_layout_reach;
+    float layout_reach;
+    uint32_t paint_layer;
+    /* ABI 1.15: ordered font runs used by both hit testing and painting. */
+    uint32_t font_run_count;
+    const waddamburo_text_font_run *font_runs;
 } waddamburo_text_style;
 
 /* What a styled text comes out as in its box (ABI 1.11), in the caller's (logical) units, without the layers' reach:
  * the laid-out text's width and height, its line count, the font size used, and 1 when it was cut. */
+typedef struct waddamburo_text_cell {
+    uint32_t byte_offset;
+    float x, y, width, height;
+} waddamburo_text_cell;
+
 typedef struct waddamburo_text_measure {
     uint32_t struct_size;
     float width;
@@ -221,6 +246,9 @@ typedef struct waddamburo_text_measure {
     uint32_t lines;
     float font_px;
     uint32_t truncated;
+    /* Optional editor hit geometry, in drawable pixels (ABI 1.13). */
+    waddamburo_text_cell *cells;
+    uint32_t capacity, count;
 } waddamburo_text_measure;
 
 /* Renders utf8_text (newlines break lines) into a width x height premultiplied RGBA8 surface. All the

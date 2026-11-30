@@ -1030,6 +1030,8 @@ internal sealed partial class GameShell : IDisposable
             var skinHome = options.ArcadePath is { } home ? Path.GetDirectoryName(Path.GetFullPath(home)) : null;
             var chosen = InstalledSkins.Choose(skinHome, Frontend.GameMovies ? "" : Arcade.SkinFolder, SkinDevReload.Folder);
             MovieContent.PackageRoot = chosen.Root;
+            if (chosen.Root is { } overrideRoot)
+                GreenSkin.TextureOverrides = GreenOverrideRenderer.Open(overrideRoot, options.FontPath);
             HomeMenu.Installed = skinHome is null || Frontend.GameMovies ? [] : InstalledSkins.List(skinHome);
             if (chosen.Rejected)
             {

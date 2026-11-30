@@ -56,7 +56,7 @@ public sealed partial class MovieInspectorSession
         return continues;
     }
 
-    private void textTab()
+    private void textTab(bool showSamples = true)
     {
         if (_textStyles is not { } document)
         {
@@ -89,33 +89,38 @@ public sealed partial class MovieInspectorSession
             ImGui.TableSetupColumn("list", ImGuiTableColumnFlags.WidthFixed, 280);
             ImGui.TableSetupColumn("style", ImGuiTableColumnFlags.WidthStretch);
             ImGui.TableNextColumn();
+            if (!showSamples) ImGui.BeginChild("##global style library");
             styleList(document);
             fontList(document);
+            if (!showSamples) ImGui.EndChild();
             ImGui.TableNextColumn();
             if (_textStyle is { } name && styles?[name] is JsonObject style)
             {
                 // Settings beside the samples: every change is seen at once.
-                ImGui.BeginChild("##style settings", new Vector2(Math.Min(460, ImGui.GetContentRegionAvail().X * .45f), 0));
+                ImGui.BeginChild("##style settings", new Vector2(showSamples ? Math.Min(460, ImGui.GetContentRegionAvail().X * .45f) : 0, 0));
                 ImGui.SeparatorText(name);
                 ImGui.PushItemWidth(-150);
                 styleSettings("style", style, null, (change, continues) => document.Edit(_ => change(), continues));
                 ImGui.PopItemWidth();
                 ImGui.EndChild();
-                ImGui.SameLine();
-                ImGui.BeginChild("##style samples");
-                ImGui.SeparatorText("Samples");
-                ImGui.SetNextItemWidth(-1);
-                ImGui.InputTextWithHint("##sample", "Your own text to try", ref _textSample, 400);
-                var settings = new JsonObject { ["style"] = name }.ToJsonString();
-                var vertical = style["vertical"]?.GetValueKind() == JsonValueKind.True;
-                var size = (float)(TextStyleJson.Number(style["size"]) ?? 24);
-                foreach (var sample in _textSample.Length > 0 ? [_textSample, .. Samples] : Samples)
+                if (showSamples)
                 {
-                    var box = vertical ? new Vector2(size * 1.6f, 420) : new Vector2(Math.Max(120, ImGui.GetContentRegionAvail().X - size * 1.2f), size * 1.6f);
-                    textPreview(sample, settings, box, size, 'l', 0xffffff);
-                    if (vertical) ImGui.SameLine();
+                    ImGui.SameLine();
+                    ImGui.BeginChild("##style samples");
+                    ImGui.SeparatorText("Samples");
+                    ImGui.SetNextItemWidth(-1);
+                    ImGui.InputTextWithHint("##sample", "Your own text to try", ref _textSample, 400);
+                    var settings = new JsonObject { ["style"] = name }.ToJsonString();
+                    var vertical = style["vertical"]?.GetValueKind() == JsonValueKind.True;
+                    var size = (float)(TextStyleJson.Number(style["size"]) ?? 24);
+                    foreach (var sample in _textSample.Length > 0 ? [_textSample, .. Samples] : Samples)
+                    {
+                        var box = vertical ? new Vector2(size * 1.6f, 420) : new Vector2(Math.Max(120, ImGui.GetContentRegionAvail().X - size * 1.2f), size * 1.6f);
+                        textPreview(sample, settings, box, size, 'l', 0xffffff);
+                        if (vertical) ImGui.SameLine();
+                    }
+                    ImGui.EndChild();
                 }
-                ImGui.EndChild();
             }
             else
                 ImGui.TextDisabled("No style yet: make one on the left.");
@@ -230,7 +235,7 @@ public sealed partial class MovieInspectorSession
     /// <paramref name="inherited"/> (a text field over its style): a setting the field does not set shows the style's,
     /// and setting it makes it the field's own (shown in the accent colour, with x to give it back to the style).
     /// </summary>
-    private void styleSettings(string id, JsonObject settings, JsonObject? inherited, Action<Action, bool> edit)
+    private void styleSettings(string id, JsonObject settings, JsonObject? inherited, Action<Action, bool> edit, bool layersOnly = false)
     {
         ImGui.PushID(id);
         JsonNode? value(string key) => settings[key] ?? inherited?[key];
@@ -268,23 +273,26 @@ public sealed partial class MovieInspectorSession
             }
         });
 
-        string[] fonts = [SkinText.GameFont, .. (_textStyles?.Json["fonts"] as JsonObject ?? []).Select(static font => font.Key)];
-        choice("font", "Font", SkinText.GameFont, fonts);
-        numberControl("size", "Size", 24, .2f, 1, 512);
-        numberControl("spacing", "Letter spacing", 0, .1f, -64, 64);
-        numberControl("lineHeight", "Line height (0: the font's)", 0, .01f, 0, 4, "%.2f");
-        numberControl("slant", "Slant", 0, .005f, -1, 1, "%.3f");
-        choice("align", "Align", "left", ["left", "center", "right"]);
-        choice("valign", "Vertical align", "center", ["top", "center", "bottom"]);
-        choice("fit", "Too long", "shrink", ["shrink", "squeeze", "wrap", "clip"]);
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("shrink: the whole text gets smaller. squeeze: narrower along the line only (as the game's titles).\nwrap: onto more lines, then smaller. clip: runs out of its box.");
-        label("vertical", () =>
+        if (!layersOnly)
         {
-            var vertical = value("vertical")?.GetValueKind() == JsonValueKind.True;
-            if (ImGui.Checkbox("Vertical (top to bottom)", ref vertical))
-                set("vertical", vertical, false);
-        });
+            string[] fonts = [SkinText.GameFont, .. (_textStyles?.Json["fonts"] as JsonObject ?? []).Select(static font => font.Key)];
+            choice("font", "Font", SkinText.GameFont, fonts);
+            numberControl("size", "Size", 24, .2f, 1, 512);
+            numberControl("spacing", "Letter spacing", 0, .1f, -64, 64);
+            numberControl("lineHeight", "Line height (0: the font's)", 0, .01f, 0, 4, "%.2f");
+            numberControl("slant", "Slant", 0, .005f, -1, 1, "%.3f");
+            choice("align", "Align", "left", ["left", "center", "right"]);
+            choice("valign", "Vertical align", "center", ["top", "center", "bottom"]);
+            choice("fit", "Too long", "shrink", ["shrink", "squeeze", "wrap", "clip"]);
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("shrink: the whole text gets smaller. squeeze: narrower along the line only (as the game's titles).\nwrap: onto more lines, then smaller. clip: runs out of its box.");
+            label("vertical", () =>
+            {
+                var vertical = value("vertical")?.GetValueKind() == JsonValueKind.True;
+                if (ImGui.Checkbox("Vertical (top to bottom)", ref vertical))
+                    set("vertical", vertical, false);
+            });
+        }
 
         // The look: layers, back to front.
         ImGui.SeparatorText("Look (back to front)");
@@ -430,7 +438,7 @@ public sealed partial class MovieInspectorSession
         };
     }
 
-    private static string hex(Vector4 colour)
+    internal static string hex(Vector4 colour)
     {
         static int b(float v) => (int)MathF.Round(Math.Clamp(v, 0, 1) * 255);
         return b(colour.W) == 255 ? $"#{b(colour.X):x2}{b(colour.Y):x2}{b(colour.Z):x2}" : $"#{b(colour.X):x2}{b(colour.Y):x2}{b(colour.Z):x2}{b(colour.W):x2}";

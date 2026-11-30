@@ -16,7 +16,7 @@ public sealed partial class MovieInspectorSession
             _notice = null;
             return true;
         }
-        catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is InvalidOperationException or IOException or InvalidDataException or UnauthorizedAccessException)
         {
             _notice = exception.Message;
             return false;

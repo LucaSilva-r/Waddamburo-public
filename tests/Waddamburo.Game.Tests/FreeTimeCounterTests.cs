@@ -101,15 +101,23 @@ public sealed class FreeTimeCounterTests
         Assert.Equal("CARD:  Katsu-chan", card.ReadScriptValue("line.text"));
     }
 
-    [Fact]
-    public void EveryMovieOfTheEngineLoadsAndRunsItsFirstFrames()
+    [Theory]
+    [InlineData("movies")]
+    [InlineData("skins/starter")]
+    public void EveryMovieOfTheEngineLoadsAndRunsItsFirstFrames(string skin)
     {
         var directory = AppContext.BaseDirectory;
         while (!Directory.Exists(Path.Combine(directory, "movies", "indicator", "time_counter")))
             directory = Path.GetDirectoryName(directory) ?? throw new DirectoryNotFoundException("movies");
-        var packages = Directory.EnumerateFiles(Path.Combine(directory, "movies"), "movie.json", SearchOption.AllDirectories)
+        var root = Path.Combine(directory, skin);
+        var packages = Directory.EnumerateFiles(root, "movie.json", SearchOption.AllDirectories)
             .Select(static file => Path.GetDirectoryName(file)!).Order(StringComparer.Ordinal).ToArray();
         Assert.True(packages.Length >= 30);
+        foreach (var bundled in Directory.EnumerateFiles(Path.Combine(directory, "movies"), "movie.json", SearchOption.AllDirectories))
+        {
+            var relative = Path.GetRelativePath(Path.Combine(directory, "movies"), bundled);
+            Assert.True(File.Exists(Path.Combine(root, relative)), $"{skin} is missing {relative}");
+        }
         foreach (var package in packages)
         {
             var errors = new List<Waddamburo.Formats.Package.ActionScriptException>();
@@ -246,6 +254,47 @@ public sealed class FreeTimeCounterTests
         advance(select, 3);
         Assert.Equal(["select.course oni", "select.chart", "select.course hard", "select.chart", "select.chart", "song.start"], asked);
         Assert.Empty(select.Diagnostics);
+    }
+
+    [Fact]
+    public void StarterEntryDisplaysWaitingSeatsAndBothOnlineChoices()
+    {
+        var entry = load("../skins/starter/entry/entry");
+        static LumenHostValue text(string value) => LumenHostValue.FromString(value);
+        entry.Publish("seat.open", LumenHostValue.FromBoolean(true));
+        entry.Publish("seat.label", text("Guest"), 2);
+        entry.Publish("seat.waiting", LumenHostValue.FromBoolean(true), 2);
+        advance(entry, 2);
+        Assert.Contains("Open seat", Assert.IsType<string>(entry.ReadScriptValue("seatTwo.text")));
+        entry.Publish("seat.waiting", LumenHostValue.FromBoolean(false), 2);
+        entry.Publish("seat.choice", text("signIn"), 2);
+        advance(entry, 1);
+        Assert.Contains("Don to sign in", Assert.IsType<string>(entry.ReadScriptValue("seatTwo.text")));
+        entry.Publish("seat.choice", text("code"), 2);
+        entry.Publish("seat.code", text("123-456"), 2);
+        entry.Publish("seat.codeUrl", text("example.test/join"), 2);
+        advance(entry, 1);
+        Assert.Contains("123-456    example.test/join", Assert.IsType<string>(entry.ReadScriptValue("seatTwo.text")));
+    }
+
+    [Fact]
+    public void StarterBreadcrumbIncludesTheOpenFolderBeforeTheCursorMoves()
+    {
+        var player = load("../skins/starter/song_select/song_select");
+        static LumenHostValue text(string value) => LumenHostValue.FromString(value);
+        player.RequestHandler = (_, _) => null;
+        player.Publish("rows.count", n(1));
+        player.Publish("selected.row", n(0));
+        player.Publish("selected.path", text("Original"));
+        player.PublishItem("row.kind", 0, text("folder"));
+        player.PublishItem("row.title", 0, text("Anime"));
+        player.PublishItem("row.folder", 0, text("Anime"));
+        advance(player, 2);
+        Assert.Equal("Original", player.ReadScriptValue("pathLabel.text"));
+        player.PublishItem("row.opened", 0, LumenHostValue.FromBoolean(true));
+        advance(player, 1);
+        Assert.Equal("Original › Anime", player.ReadScriptValue("pathLabel.text"));
+        Assert.Empty(player.Diagnostics);
     }
 
     [Fact]

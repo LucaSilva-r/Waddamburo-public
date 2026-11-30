@@ -161,8 +161,30 @@ internal static class MovieViewer
         foreach (var invocation in callbackInvocations.Where(static invocation => invocation.Tick is null))
             invoke(invocation);
         // Dynamic text fields, in the bundled title font (the game uses the player's font).
-        using var textFields = new Presentation.TextFieldTextures(application,
-            BundledFonts.Extract(Path.Combine(Path.GetDirectoryName(ReleaseConsole.CrashFolder)!, "fonts")).Title);
+        var viewerFont = BundledFonts.Extract(Path.Combine(Path.GetDirectoryName(ReleaseConsole.CrashFolder)!, "fonts")).Title;
+        using var textFields = new Presentation.TextFieldTextures(application, viewerFont);
+        var dataRoot = data ?? Environment.GetCommandLineArgs().FirstOrDefault(arg => arg.StartsWith("--data=", StringComparison.Ordinal))?[7..]
+            ?? GameDataLayout.DefaultRoot();
+        var textRoot = skin ?? (package is null ? null : findSkinUp(package)) ?? Path.Combine(
+            Boot.AppHome ?? Path.Combine(dataRoot, BuildInfo.Nightly ? "waddamburo-nightly" : "waddamburo"), "movies");
+        var overrides = Presentation.GreenOverrideRenderer.Open(textRoot, viewerFont);
+        var overrideUploads = new List<RenderTextureId>();
+        bool refreshOverrides = false;
+        void previewOverrides()
+        {
+            foreach (var previous in overrideUploads) application.ReleaseTexture(previous);
+            overrideUploads.Clear();
+            if (package is not null || !Directory.Exists(overrides.DirectoryPath)) return;
+            textureIds = [.. content.Textures.Select(texture =>
+            {
+                var replacement = overrides.Resolve(texture);
+                if (ReferenceEquals(texture, replacement)) return upload(texture);
+                var id = application.UploadRgba8((uint)replacement.Width, (uint)replacement.Height, replacement.Pixels());
+                overrideUploads.Add(id);
+                return id;
+            })];
+            nameTextures(content, textureIds);
+        }
         var readPath = DiagnosticSwitches.Read;
         object? lastRead = null;
         var debugger = interactive ? new InteractiveMovieDebugger(player) : null;
@@ -384,6 +406,7 @@ internal static class MovieViewer
                 content = next;
                 textureIds = nextTextures;
                 nameTextures(content, textureIds);
+                previewOverrides();
                 shownSprite = shownSpriteId = null;
                 player = previewPlayer(content);
                 if (debugger is not null) debugger.Player = player;
@@ -403,7 +426,7 @@ internal static class MovieViewer
                     : throw new InvalidDataException($"Render snapshot references missing texture {index}."),
                 surface => placeholders.TryGetValue(surface, out var placeholder) ? placeholder : textFields.Resolve(surface));
         // The skin's fonts and text styles (its text.json; the skin found up from a lone package), read again when saved.
-        var textRoot = skin ?? (package is null ? null : findSkinUp(package));
+
         DateTime? textStamp = null;
         void readSkinText()
         {
@@ -413,6 +436,7 @@ internal static class MovieViewer
             var stamp = File.Exists(file) ? File.GetLastWriteTimeUtc(file) : DateTime.MinValue;
             if (stamp == textStamp)
                 return;
+            refreshOverrides = textStamp.HasValue;
             textStamp = stamp;
             Waddamburo.Game.Scenes.SkinText.Current = Waddamburo.Game.Scenes.SkinText.Find([textRoot, Waddamburo.Game.Scenes.InstalledSkins.Bundled],
                 static problem => Console.Error.WriteLine($"Skin text styles ignored: {problem}"));
@@ -420,6 +444,7 @@ internal static class MovieViewer
             Waddamburo.Game.Scenes.SkinTheme.Load([textRoot, Waddamburo.Game.Scenes.InstalledSkins.Bundled], static problem => Console.Error.WriteLine($"Skin theme ignored: {problem}"));
         }
         readSkinText();
+        previewOverrides();
         if (inspector is not null)
         {
             // Text authoring: the skin's text.json, edited with undo (unsaved styles drawn at once), and previews drawn as
@@ -427,6 +452,29 @@ internal static class MovieViewer
             if (textRoot is not null)
                 inspector.TextStyles = new Waddamburo.Editor.TextDocument(textRoot);
             inspector.TextTexture = textFields.Resolve;
+            inspector.OverrideFolder = overrides.DirectoryPath;
+            LumenTextureContent original(string name)
+            {
+                var index = document!.Root["textures"]!.AsObject().Select(entry => entry.Key).ToList().IndexOf(name);
+                if (package is not null || index < 0) throw new InvalidOperationException("Select an archive texture.");
+                return content.Textures[index];
+            }
+            inspector.CaptionFont = viewerFont;
+            inspector.OriginalTexture = name => (nint)upload(original(name)).Value;
+            inspector.ReadComposition = name => overrides.Composition(original(name));
+            RenderTextureId? compositionPreview = null;
+            inspector.DrawComposition = (layout, width, height) =>
+            {
+                var pixels = Presentation.GreenOverrideRenderer.Render(layout, width, height, viewerFont);
+                if (compositionPreview is { } previous) application.ReleaseTexture(previous);
+                compositionPreview = application.UploadRgba8((uint)width, (uint)height, pixels);
+                return (nint)compositionPreview.Value.Value;
+            };
+            inspector.SaveTextureOverride = (name, bytes) =>
+            {
+                overrides.Save(original(name), bytes);
+                refreshOverrides = true;
+            };
         }
         var simulationTick = 0;
         var treeEvery = int.TryParse(DiagnosticSwitches.TreeEvery, out var every) ? every : 0;
@@ -435,6 +483,11 @@ internal static class MovieViewer
             createFrame,
             keyboard =>
             {
+                if (refreshOverrides)
+                {
+                    previewOverrides();
+                    refreshOverrides = false;
+                }
                 simulationTick++;
                 skinLive?.Drain();
                 if (simulationTick % 30 == 0)

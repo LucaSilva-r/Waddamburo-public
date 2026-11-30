@@ -18,7 +18,8 @@ public static class StageHandles
     {
         var min = toScreen(boxMin);
         var max = toScreen(boxMax);
-        var centre = min + (max - min) * pivotFraction;
+        var pivot = boxMin + (boxMax - boxMin) * pivotFraction;
+        var centre = toScreen(pivot);
         // The chosen transform centre is visible in every tool.
         draw.AddCircle(centre, 6, text, 20, 1.5f);
         draw.AddLine(centre - new Vector2(10, 0), centre + new Vector2(10, 0), text, 1);
@@ -32,14 +33,16 @@ public static class StageHandles
         }
         if (tool == 3)
         {
-            var knob = new Vector2(centre.X, min.Y - 28);
-            draw.AddLine(new(centre.X, min.Y), knob, outline, 1.5f);
+            var top = toScreen(new(pivot.X, boxMin.Y));
+            var outward = top - centre;
+            var knob = top + (outward.LengthSquared() > .001f ? Vector2.Normalize(outward) : -Vector2.UnitY) * 28;
+            draw.AddLine(top, knob, outline, 1.5f);
             var over = Vector2.Distance(knob, mouse) < 10;
             draw.AddCircleFilled(knob, 6, over ? text : outline);
             if (over) hit = Rotate;
-            square(min, 3); square(new(centre.X, min.Y), 4); square(new(max.X, min.Y), 5);
-            square(new(max.X, centre.Y), 6); square(max, 7); square(new(centre.X, max.Y), 8);
-            square(new(min.X, max.Y), 9); square(new(min.X, centre.Y), 10);
+            square(min, 3); square(top, 4); square(toScreen(new(boxMax.X, boxMin.Y)), 5);
+            square(toScreen(new(boxMax.X, pivot.Y)), 6); square(max, 7); square(toScreen(new(pivot.X, boxMax.Y)), 8);
+            square(toScreen(new(boxMin.X, boxMax.Y)), 9); square(toScreen(new(boxMin.X, pivot.Y)), 10);
             if (hit == Rotate) ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
             else if (hit is 4 or 8) ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeNS);
             else if (hit is 6 or 10) ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeEW);

@@ -149,11 +149,12 @@ public sealed partial class MovieInspectorSession : IDisposable
         }
         _thumbBudget = 0;
         pollAssetFile();
+        pollOverrideArtwork();
         refreshAssetSelection();
         pollMovieFiles();
-        if (io.KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.S, false)) saveDocument();
-        if (io.KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.O, false)) pickMovie(false);
-        if (!io.WantTextInput)
+        if (!_compositionOpen && io.KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.S, false)) saveDocument();
+        if (!_compositionOpen && io.KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.O, false)) pickMovie(false);
+        if (!io.WantTextInput && !_compositionOpen)
         {
             if (ImGui.IsKeyPressed(ImGuiKey.Space, false)) togglePlayback();
             // Delete (or Backspace) removes what was clicked last, wherever the pointer is: the selected keys, or the

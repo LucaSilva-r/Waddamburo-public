@@ -1,3 +1,4 @@
+using Waddamburo.Formats.Text;
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -120,19 +121,19 @@ public static unsafe partial class NativeVerticalTextRasterizer
     /// <see cref="Waddamburo.Formats.Text.TextStyle"/>, whose font is <paramref name="fontPath"/>. Premultiplied RGBA8.
     /// </summary>
     public static RgbaTextSurface RenderStyled(string fontPath, string text, Waddamburo.Formats.Text.TextStyle style, float scale,
-        uint width, uint height)
+        uint width, uint height, uint paintStart = 0, uint paintEnd = 0, float? layoutReach = null, uint paintLayer = 0, TextFontRun[]? fonts = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fontPath);
         ArgumentOutOfRangeException.ThrowIfZero(width);
         ArgumentOutOfRangeException.ThrowIfZero(height);
         requireFont(fontPath);
-        if (!compatible(StyledAbiVersion))
+        if (!compatible(fonts is { Length: > 0 } ? 0x0001_000f : layoutReach.HasValue || paintLayer != 0 ? 0x0001_000e : paintEnd == 0 ? StyledAbiVersion : 0x0001_000c))
             throw new InvalidOperationException("The native text rasterizer ABI is incompatible.");
         return FontContexts.GetOrAdd(
             chain(fontPath),
             static path => new Lazy<NativeFontContext>(
                 () => new NativeFontContext(path),
-                LazyThreadSafetyMode.ExecutionAndPublication)).Value.RenderStyled(text, style, scale, width, height);
+                LazyThreadSafetyMode.ExecutionAndPublication)).Value.RenderStyled(text, style, scale, width, height, paintStart, paintEnd, layoutReach, paintLayer, fonts);
     }
 
     /// <summary>
@@ -152,7 +153,33 @@ public static unsafe partial class NativeVerticalTextRasterizer
             chain(fontPath),
             static path => new Lazy<NativeFontContext>(
                 () => new NativeFontContext(path),
-                LazyThreadSafetyMode.ExecutionAndPublication)).Value.MeasureStyled(text, style, scale, width, height);
+                LazyThreadSafetyMode.ExecutionAndPublication)).Value.MeasureStyled(text, style, scale, width, height, null, out _);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct TextCell
+    {
+        public int Offset;
+        public float X, Y, Width, Height;
+    }
+
+    public static TextCell[] Cells(string fontPath, string text, Waddamburo.Formats.Text.TextStyle style, uint width, uint height, TextFontRun[]? fonts = null)
+    {
+        if (!compatible(fonts is { Length: > 0 } ? 0x0001_000fu : 0x0001_000du)) throw new InvalidOperationException("Text editing requires native text ABI 1.13.");
+        var context = FontContexts.GetOrAdd(chain(fontPath), static path => new Lazy<NativeFontContext>(() => new NativeFontContext(path))).Value;
+        var cells = new TextCell[Math.Min(1025, text.Length + 1)];
+        context.MeasureStyled(text, style, 1, width, height, cells, out int count, fonts);
+        Array.Resize(ref cells, count);
+        var bytes = System.Text.Encoding.UTF8.GetBytes(text);
+        int bytePosition = 0, charPosition = 0;
+        foreach (ref var cell in cells.AsSpan())
+        {
+            int next = Math.Clamp(cell.Offset, bytePosition, bytes.Length);
+            charPosition += System.Text.Encoding.UTF8.GetCharCount(bytes.AsSpan(bytePosition, next - bytePosition));
+            bytePosition = next;
+            cell.Offset = charPosition;
+        }
+        return cells;
     }
 
     public static RgbaTextSurface Render(string fontPath, string text, uint width, uint height)
@@ -201,6 +228,26 @@ public static unsafe partial class NativeVerticalTextRasterizer
     {
         private readonly NativeTextContextHandle _handle;
         private readonly object _sync = new();
+
+        // Alternate faces belong to this context and share its lock across layout and paint.
+        private readonly Dictionary<string, NativeFontContext> _alternateFonts = new();
+        private NativeFontRun[]? fontRuns(TextFontRun[]? runs)
+        {
+            if (runs is not { Length: > 0 }) return null;
+            var native = new NativeFontRun[runs.Length];
+            for (int i = 0; i < runs.Length; i++)
+            {
+                var run = runs[i];
+                native[i].Start = run.Start;
+                native[i].SizeRatio = run.SizeRatio;
+                if (run.FontPath is not { } path) continue;
+                var key = chain(path);
+                if (!_alternateFonts.TryGetValue(key, out var font))
+                    _alternateFonts[key] = font = new NativeFontContext(key);
+                native[i].Font = font._handle.DangerousGetHandle();
+            }
+            return native;
+        }
 
         public NativeFontContext(string fontPath)
         {
@@ -251,14 +298,22 @@ public static unsafe partial class NativeVerticalTextRasterizer
             return new RgbaTextSurface(width, height, pixels);
         }
 
-        public RgbaTextSurface RenderStyled(string text, Waddamburo.Formats.Text.TextStyle style, float scale, uint width, uint height)
+        public RgbaTextSurface RenderStyled(string text, Waddamburo.Formats.Text.TextStyle style, float scale, uint width, uint height, uint paintStart, uint paintEnd, float? layoutReach, uint paintLayer, TextFontRun[]? fonts)
         {
             var pixels = new byte[checked((int)((ulong)width * height * 4))];
             var error = new NativeTextError { StructSize = (uint)Unsafe.SizeOf<NativeTextError>() };
             var native = stackalloc NativeTextLayer[16];
             var nativeStyle = marshal(style, native);
+            nativeStyle.PaintStart = paintStart;
+            nativeStyle.PaintEnd = paintEnd;
+            nativeStyle.UseLayoutReach = layoutReach.HasValue ? 1u : 0u;
+            nativeStyle.LayoutReach = layoutReach.GetValueOrDefault();
+            nativeStyle.PaintLayer = paintLayer;
             lock (_sync)
+            fixed (NativeFontRun* metrics = fontRuns(fonts))
             {
+                nativeStyle.FontRuns = metrics;
+                nativeStyle.FontRunCount = (uint)(fonts?.Length ?? 0);
                 fixed (byte* destination = pixels)
                 {
                     var result = RenderStyledWithContext(_handle.DangerousGetHandle(), text, &nativeStyle, scale, width, height,
@@ -272,20 +327,27 @@ public static unsafe partial class NativeVerticalTextRasterizer
             return new RgbaTextSurface(width, height, pixels);
         }
 
-        public StyledTextMeasure MeasureStyled(string text, Waddamburo.Formats.Text.TextStyle style, float scale, uint width, uint height)
+        public StyledTextMeasure MeasureStyled(string text, Waddamburo.Formats.Text.TextStyle style, float scale, uint width, uint height, TextCell[]? cells, out int count, TextFontRun[]? fonts = null)
         {
             var error = new NativeTextError { StructSize = (uint)Unsafe.SizeOf<NativeTextError>() };
             var measure = new NativeTextMeasure { StructSize = (uint)Unsafe.SizeOf<NativeTextMeasure>() };
             var native = stackalloc NativeTextLayer[16];
             var nativeStyle = marshal(style, native);
             lock (_sync)
+            fixed (NativeFontRun* metrics = fontRuns(fonts))
+            fixed (TextCell* destination = cells)
             {
+                nativeStyle.FontRuns = metrics;
+                nativeStyle.FontRunCount = (uint)(fonts?.Length ?? 0);
+                measure.Cells = destination;
+                measure.Capacity = (uint)(cells?.Length ?? 0);
                 var result = MeasureStyledWithContext(_handle.DangerousGetHandle(), text, &nativeStyle, scale, width, height, &measure, &error);
                 if (result != 0)
                     throw new InvalidOperationException(error.Message.Length == 0
                         ? $"Styled text measuring failed with code {result}."
                         : error.Message);
             }
+            count = (int)measure.Count;
             return new StyledTextMeasure(measure.Width, measure.Height, (int)measure.Lines, measure.FontPx, measure.Truncated != 0);
         }
 
@@ -387,6 +449,18 @@ public static unsafe partial class NativeVerticalTextRasterizer
         public uint MaxLines;
         public float MinFontPx;
         public uint CollapseSpace;
+        public uint PaintStart, PaintEnd, UseLayoutReach;
+        public float LayoutReach;
+        public uint PaintLayer, FontRunCount;
+        public NativeFontRun* FontRuns;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeFontRun
+    {
+        public uint Start;
+        public float SizeRatio;
+        public nint Font;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -398,6 +472,8 @@ public static unsafe partial class NativeVerticalTextRasterizer
         public uint Lines;
         public float FontPx;
         public uint Truncated;
+        public TextCell* Cells;
+        public uint Capacity, Count;
     }
 
     private sealed class NativeTextContextHandle : SafeHandle

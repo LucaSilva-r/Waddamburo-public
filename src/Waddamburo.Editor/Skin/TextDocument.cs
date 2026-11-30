@@ -69,6 +69,7 @@ public sealed class TextDocument
 
     public void Save()
     {
+        Directory.CreateDirectory(Root);
         File.WriteAllText(FilePath, Text);
         _saved = Text;
     }

@@ -1,0 +1,69 @@
+using System.Runtime.InteropServices;
+using Waddamburo.Game;
+
+namespace Waddamburo.Skins.Green;
+
+/// <summary>Whole-image replacements shared by every archive slot with the same original pixels.</summary>
+public sealed class GreenTextureOverrides(string root, Func<byte[], LumenTextureContent, LumenTextureContent> render)
+{
+    public string DirectoryPath { get; } = Path.Combine(root, "texture-overrides");
+
+    private string folder(LumenTextureContent source) => Path.Combine(DirectoryPath, $"{source.Width}x{source.Height}");
+
+    private string path(LumenTextureContent source)
+    {
+        var rgba = new LumenTextureContent(0, source.Width, source.Height, ImmutableCollectionsMarshal.AsImmutableArray(source.Pixels()));
+        return Path.Combine(folder(source), $"{LumenMovieContent.Hash(rgba):x32}.override");
+    }
+
+    public Waddamburo.Game.Scenes.TextureTextComposition? Composition(LumenTextureContent source)
+    {
+        if (!Directory.Exists(folder(source))) return null;
+        var file = path(source);
+        if (!File.Exists(file)) return null;
+        try
+        {
+            using var stream = File.OpenRead(file);
+            if (stream.ReadByte() != '{') return null;
+            stream.Position = 0;
+            return Waddamburo.Game.Scenes.TextureTextComposition.Read(System.Text.Json.Nodes.JsonNode.Parse(stream), source.Width, source.Height);
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or System.Text.Json.JsonException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"Could not read texture caption ({file}): {error.Message}");
+            return null;
+        }
+    }
+
+    public LumenTextureContent Resolve(LumenTextureContent source)
+    {
+        if (!Directory.Exists(folder(source))) return source;
+        var file = path(source);
+        if (!File.Exists(file)) return source;
+        try { return render(File.ReadAllBytes(file), source); }
+        catch (Exception error) when (error is IOException or InvalidDataException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            Console.Error.WriteLine($"Texture override ignored ({file}): {error.Message}");
+            return source;
+        }
+    }
+
+    public void Save(LumenTextureContent source, byte[]? replacement)
+    {
+        var file = path(source);
+        if (replacement is null)
+        {
+            if (File.Exists(file)) File.Delete(file);
+            return;
+        }
+        render(replacement, source);
+        Directory.CreateDirectory(folder(source));
+        var temporary = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllBytes(temporary, replacement);
+            File.Move(temporary, file, true);
+        }
+        finally { File.Delete(temporary); }
+    }
+}

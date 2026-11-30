@@ -37,7 +37,13 @@ public sealed partial class MovieInspectorSession
             ImGui.TextWrapped(file.GetValue<string>());
             if (TextureOf?.Invoke(name) is { } image)
                 ImGui.TextUnformatted($"{image.Width} x {image.Height}");
-            ImGui.BeginDisabled(_document!.ReadOnly || _assetFileDialog is not null);
+            if (_document!.ReadOnly && SaveTextureOverride is not null)
+            {
+                archiveOverrideControls(name);
+                assetUsers(group, name);
+                return;
+            }
+            ImGui.BeginDisabled(_document.ReadOnly || _assetFileDialog is not null);
             if (ImGui.Button("Replace artwork...")) pickTexture(name);
             ImGui.EndDisabled();
             ImGui.TextWrapped("Replacement keeps the texture name and every shape using it. Undo restores the previous artwork.");

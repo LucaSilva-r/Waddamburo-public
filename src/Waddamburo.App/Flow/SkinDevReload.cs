@@ -85,7 +85,8 @@ internal sealed class SkinDevReload(GameShell shell, string root, Action forgetK
         // Packages only (no scenes.json): their movies on the screen are swapped in place, the screen going on. A song's
         // lane holds its movies itself: then the whole screen again, once the song is over.
         var packages = changed.Select(packageOf).OfType<string>().ToHashSet(StringComparer.Ordinal);
-        if (swap is null || changed.Any(static file => Path.GetFileName(file) == SkinScenes.FileName))
+        if (swap is null || changed.Any(static file => Path.GetFileName(file) == SkinScenes.FileName || Path.GetExtension(file) == ".override")
+            || shell.Frontend.GameMovies && changed.Any(static file => Path.GetFileName(file) == SkinText.FileName))
             _pending = true;
         else if (shell.Scenes.OnLane)
             _pending = packages.Count > 0;

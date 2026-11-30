@@ -33,8 +33,12 @@ public sealed class GreenSkin : ISkin
         public bool TitleShown(LumenPlayer movie) => GameIntermissions.TitleShown(movie);
     }
 
+    public GreenTextureOverrides? TextureOverrides { get; set; }
+
     public void Decoded(string archive, LumenMovieContent content, Action applyUpscales, Action<byte[]> made)
     {
+        if (TextureOverrides is { } overrides && Directory.Exists(overrides.DirectoryPath))
+            content.ReplaceTextures((texture, _) => overrides.Resolve(texture));
         // Pixel art: whole pixels, never the upscaler's guesses (cached ones included).
         if (PixelArt.IsArchive(archive))
         {

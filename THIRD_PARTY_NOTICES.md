@@ -125,3 +125,22 @@ Original SVGs are stored unchanged in `src/Waddamburo.Editor/Resources/Lucide/`.
 | `step-back.svg` | `aaeb883bd737e64a3c46651d2a9610bfe78d658415fa56bdfcc6f026303aaaf7` |
 | `step-forward.svg` | `9253ad46e005b2b4a011e9bbeb66aadab56306e4b3674e7da3008af2274a0bb7` |
 | `type.svg` | `82c514732330f9c36c0f1f7fd1034634fa6ad21ba2016ffa76cf5d9608c3d6b1` |
+
+The ribbon also embeds the following unmodified icons from [Lucide 0.468.0](https://github.com/lucide-icons/lucide/tree/0.468.0/icons) under the same license.
+
+| File | SHA-256 |
+| --- | --- |
+| `bold.svg` | `79217276da6c19176d70060a93c792b2b30aae18a95fb0690c263a71851aed96` |
+| `italic.svg` | `dcce4f9719febb8b04b030133c1d4ad82f68d13932ac806fbee620422000ac83` |
+| `baseline.svg` | `9c440837ca30e011f684665ff3d0154b1d71fe401b9ff5bbc9d4d88f224f835a` |
+| `remove-formatting.svg` | `aa3e6103e5ed9b6a8323867c600b4af8c415680feb73cddf578337d3e756fe91` |
+| `align-left.svg` | `0023fac7527cb21f84b2e25737a5839507430099d74af054eb198f5d836a860e` |
+| `align-center.svg` | `8f0c548d9e7a2dd20bdc826101d3a45366f8b3d26ddd08561a3d87d718a7857c` |
+| `align-right.svg` | `fd9e93099fb853767b97c41c8ff54615fb02068320245f65aa36b19468506f74` |
+| `palette.svg` | `fbe81d6b4e00ee35dfc9100ddeaaee72e2e1aeb4acb16568b768c316588d104d` |
+
+## Starter skin
+
+Starter adapts movie timelines and ActionScript callbacks from the MIT-licensed Waddamburo Drumhead skin, copyright 2026 Luca Silva. The source revision is [a9b3c34](https://github.com/LucaSilva-r/waddamburo-skin/tree/a9b3c342867e73c868e02623d49d8069063dcd60). The adapted packages cover attract, tutorial, Dan, gameplay effects, retry, shop and indicators. Starter supplies their SVG artwork and synthesised PCM cues.
+
+Kosugi Maru Regular is distributed unmodified under Apache License 2.0, copyright 2010 The Kosugi Maru Project Authors. [Font source](https://github.com/google/fonts/tree/2fe1e8c6b137fb13041a7cfca6fdcd8a910ea4dc/apache/kosugimaru). The font and license ship in `skins/starter/fonts/`.

@@ -308,7 +308,9 @@ the existing SDL binding/native dependency and notices are unchanged.
 
 Inter Regular 4.0, copyright The Inter Project Authors, SIL Open Font License 1.1. Source: https://github.com/rsms/inter/releases/download/v4.0/Inter-4.0.zip (`extras/ttf/Inter-Regular.ttf`), gzip-compressed without font modifications into `src/Waddamburo.App/Resources/fonts/Inter-Regular.ttf.gz` for the editor UI. License: `eng/packaging/licenses/Inter.txt`.
 
-The movie editor uses twenty-two Lucide SVG icons (asset kinds, transport, tools, eye; seventeen added 2026-11-12 from the same revision), vendored unchanged from the official
+The caption ribbon adds eight unmodified formatting and alignment icons from the Lucide 0.468.0 release. Their source and hashes are listed in THIRD_PARTY_NOTICES.md.
+
+The movie editor also uses twenty-two Lucide SVG icons (asset kinds, transport, tools, eye; seventeen added 2026-11-12 from the same revision), vendored unchanged from the official
 repository at revision `03eae6069edfc373673bd05d723491f05ba936e3`
 (<https://github.com/lucide-icons/lucide/tree/03eae6069edfc373673bd05d723491f05ba936e3/icons>, accessed 2026-11-11),
 in `src/Waddamburo.Editor/Resources/Lucide/`. The subset is listed with its exact file hashes in THIRD_PARTY_NOTICES.md; the hashes and ISC/Feather MIT attribution are in
@@ -323,3 +325,9 @@ from the publicly described algorithm in [RPCS3 issue 7482](https://github.com/R
 there to SSL and zecoxao): the payload is XORed with SHA-1 of a header-derived seed and the block index. Entry layout
 was checked on user-supplied update files. No code is copied; no key is embedded (the seed comes from each package's
 header). The Green import's file list comes from the user's game manifests (`eng/green-data-list.py`).
+
+## Starter skin
+
+Starter adapts movie timelines and ActionScript callbacks from the MIT-licensed Waddamburo Drumhead skin, copyright 2026 Luca Silva. The source revision is [a9b3c34](https://github.com/LucaSilva-r/waddamburo-skin/tree/a9b3c342867e73c868e02623d49d8069063dcd60). The adapted packages cover attract, tutorial, Dan, gameplay effects, retry, shop and indicators. Starter supplies their SVG artwork and synthesised PCM cues.
+
+Kosugi Maru Regular is distributed unmodified under Apache License 2.0, copyright 2010 The Kosugi Maru Project Authors. [Font source](https://github.com/google/fonts/tree/2fe1e8c6b137fb13041a7cfca6fdcd8a910ea4dc/apache/kosugimaru). The font and license ship in `skins/starter/fonts/`.

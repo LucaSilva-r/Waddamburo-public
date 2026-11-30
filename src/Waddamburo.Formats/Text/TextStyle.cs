@@ -76,3 +76,6 @@ public sealed record TextStyle(
         }
     }
 }
+
+/// <summary>A change of font metrics at a UTF-8 byte offset within one laid-out string.</summary>
+public readonly record struct TextFontRun(uint Start, float SizeRatio, string? FontPath);

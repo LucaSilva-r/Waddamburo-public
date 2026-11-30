@@ -614,7 +614,7 @@ static waddamburo_text_result render_title_row(
 
 uint32_t WADDAMBURO_TEXT_CALL waddamburo_text_get_abi_version(void)
 {
-    return WADDAMBURO_TEXT_ABI_VERSION_1_11;
+    return WADDAMBURO_TEXT_ABI_VERSION_1_15;
 }
 
 waddamburo_text_context *WADDAMBURO_TEXT_CALL waddamburo_text_context_create(
@@ -1032,6 +1032,9 @@ waddamburo_text_result WADDAMBURO_TEXT_CALL waddamburo_text_context_render_glyph
 #define STYLED_FAR 1e30f
 
 typedef struct styled_glyph {
+    waddamburo_text_context *font;
+    float ratio, px, ascent, descent;
+    uint32_t byte_offset;
     uint32_t scalar;
     float advance;  /* horizontal: pen advance at the layout's size */
     float kern;     /* horizontal: kerning with the glyph before */
@@ -1065,7 +1068,7 @@ static float styled_step(const styled_glyph *glyphs, uint32_t i, int vertical, f
 {
     if (vertical) {
         uint32_t s = glyphs[i].scalar;
-        float lead = font_px + spacing;
+        float lead = (glyphs[i - 1U].px > 0 ? glyphs[i - 1U].px : font_px) + spacing;
         if (glyphs[i].group)
             return 0.0f;
         return is_beside_scalar(s) ? lead * 0.3f : has_reduced_leading(s) ? lead * 0.8f : lead;
@@ -1075,7 +1078,7 @@ static float styled_step(const styled_glyph *glyphs, uint32_t i, int vertical, f
 
 static float styled_own(const styled_glyph *glyph, int vertical, float font_px)
 {
-    return vertical ? font_px : glyph->advance;
+    return vertical ? (glyph->px > 0 ? glyph->px : font_px) : glyph->advance;
 }
 
 /* Measures the glyphs at font_px and cuts them into lines no longer than `limit` along the line.
@@ -1089,12 +1092,23 @@ static uint32_t styled_layout(
     float x = 0.0f;
     FT_Face previous_face = NULL;
     FT_UInt previous_index = 0U;
-    *ft_error = size_faces(context, (FT_UInt)(font_px + 0.5f));
-    if (*ft_error != 0)
-        return 0U;
+    waddamburo_text_context *last_font = NULL;
+    FT_UInt last_size = 0;
     for (uint32_t i = 0U; i < count; ++i) {
         FT_Face face;
         FT_UInt index;
+        styled_glyph *g = &glyphs[i];
+        waddamburo_text_context *font = g->font ? g->font : context;
+        g->px = fmaxf(1.0f, font_px * (g->ratio > 0 ? g->ratio : 1.0f));
+        FT_UInt size = (FT_UInt)(g->px + 0.5f);
+        if (font != last_font || size != last_size) {
+            previous_face = NULL;
+            *ft_error = size_faces(font, size);
+            if (*ft_error != 0) return 0U;
+            last_font = font;
+            last_size = size;
+        }
+        line_metrics(font->faces[0], g->px, &g->ascent, &g->descent);
         glyphs[i].hidden = glyphs[i].scalar == '\n';
         glyphs[i].kern = 0.0f;
         glyphs[i].advance = 0.0f;
@@ -1102,7 +1116,7 @@ static uint32_t styled_layout(
             previous_face = NULL;
             continue;
         }
-        *ft_error = load_char(context, glyphs[i].scalar, FT_LOAD_DEFAULT | FT_LOAD_TARGET_NORMAL, &face);
+        *ft_error = load_char(font, glyphs[i].scalar, FT_LOAD_DEFAULT | FT_LOAD_TARGET_NORMAL, &face);
         if (*ft_error != 0)
             return 0U;
         glyphs[i].advance = (float)face->glyph->advance.x / 64.0f;
@@ -1243,6 +1257,16 @@ static float styled_channel(uint32_t rgba, int shift)
     return (float)((rgba >> shift) & 255U) / 255.0f;
 }
 
+static FT_Error styled_select_font(waddamburo_text_context *font, float px,
+    waddamburo_text_context **previous, FT_UInt *previous_size)
+{
+    FT_UInt size = (FT_UInt)(px + 0.5f);
+    if (*previous == font && *previous_size == size) return 0;
+    *previous = font;
+    *previous_size = size;
+    return size_faces(font, size);
+}
+
 /* Renders one glyph's coverage into the mask with its pen at (pen_x, baseline) under `matrix`
  * (NULL: none); turned clockwise with its box's top-left at (pen_x, baseline) when `rotate`. */
 static FT_Error styled_draw_glyph(
@@ -1349,8 +1373,15 @@ static int styled_run(waddamburo_text_context *context, styled_text *t, const wa
     t->lines = styled_layout(context, t->glyphs, t->count, t->vertical, t->font_px, t->spacing, limit, t->line_length, ft_error);
     if (t->lines == 0U)
         return 0;
-    line_metrics(context->faces[0], t->font_px, &t->ascender, &t->descender);
-    t->line_box = t->vertical ? t->font_px : t->ascender - t->descender;
+    t->ascender = t->glyphs[0].ascent;
+    t->descender = t->glyphs[0].descent;
+    t->line_box = t->glyphs[0].px;
+    for (uint32_t i = 1; i < t->count; ++i) {
+        t->ascender = fmaxf(t->ascender, t->glyphs[i].ascent);
+        t->descender = fminf(t->descender, t->glyphs[i].descent);
+        t->line_box = fmaxf(t->line_box, t->glyphs[i].px);
+    }
+    if (!t->vertical) t->line_box = t->ascender - t->descender;
     t->line_advance = t->line_box * line_factor;
     t->main_length = 0.0f;
     for (uint32_t l = 0U; l < t->lines; ++l)
@@ -1370,7 +1401,7 @@ static waddamburo_text_result styled_prepare(
     uint32_t max_lines = 0U, collapse = 0U;
     float min_px = 0.0f, avail_main, avail_cross, limit;
     FT_Error ft_error = 0;
-    int at_floor = 0;
+    int final_size = 0;
 
     memset(t, 0, sizeof(*t));
     if (style->struct_size >= offsetof(waddamburo_text_style, collapse_space) + sizeof(style->collapse_space)) {
@@ -1390,6 +1421,7 @@ static waddamburo_text_result styled_prepare(
         uint32_t s;
         if (t->count == STYLED_MAX_SCALARS)
             return set_error(error, WADDAMBURO_TEXT_ERROR_TEXT, 0, "Text exceeds 1024 Unicode scalars.");
+        const uint32_t byte_offset = (uint32_t)(cursor - (const uint8_t *)utf8_text);
         if (!decode_utf8(&cursor, &s))
             return set_error(error, WADDAMBURO_TEXT_ERROR_TEXT, 0, "Text is not valid UTF-8.");
         if (s == '\r')
@@ -1402,6 +1434,7 @@ static waddamburo_text_result styled_prepare(
         }
         if (collapse && s == '\n' && t->count > 0U && t->glyphs[t->count - 1U].scalar == ' ')
             t->count--;
+        t->glyphs[t->count].byte_offset = byte_offset;
         t->glyphs[t->count++].scalar = s;
     }
     if (collapse && t->count > 0U && t->glyphs[t->count - 1U].scalar == ' ')
@@ -1409,6 +1442,20 @@ static waddamburo_text_result styled_prepare(
     if (t->count == 0U)
         return WADDAMBURO_TEXT_OK;
 
+    if (style->struct_size >= sizeof(*style) && style->font_run_count) {
+        uint32_t r = 0;
+        if (!style->font_runs) return set_error(error, WADDAMBURO_TEXT_ERROR_INVALID_ARGUMENT, 0, "Missing font runs.");
+        for (uint32_t i = 0; i < t->count; ++i) {
+            styled_glyph *g = &t->glyphs[i];
+            while (r + 1 < style->font_run_count && style->font_runs[r + 1].start <= g->byte_offset) ++r;
+            const waddamburo_text_font_run *run = &style->font_runs[r];
+            if (run->start > g->byte_offset) continue;
+            if (!(run->size_ratio > 0 && run->size_ratio * style->font_px * scale <= 1024))
+                return set_error(error, WADDAMBURO_TEXT_ERROR_INVALID_ARGUMENT, 0, "Invalid run font size.");
+            g->font = run->font;
+            g->ratio = run->size_ratio;
+        }
+    }
     t->vertical = style->vertical != 0U;
     for (uint32_t i = 0U; i < t->count; ++i)
         styled_flags(t, i);
@@ -1429,7 +1476,10 @@ static waddamburo_text_result styled_prepare(
             if (layer->wrap) t->any_wrap = 1;
         }
     }
-    t->pad = t->reach * scale + 1.0f;
+    float layout_reach = t->reach;
+    if (style->struct_size >= offsetof(waddamburo_text_style, paint_layer) + sizeof(style->paint_layer) && style->use_layout_reach)
+        layout_reach = style->layout_reach;
+    t->pad = layout_reach * scale + 1.0f;
     t->avail_w = (float)width - 2.0f * t->pad;
     t->avail_h = (float)height - 2.0f * t->pad;
     if (t->avail_w < 1.0f) t->avail_w = 1.0f;
@@ -1450,12 +1500,30 @@ static waddamburo_text_result styled_prepare(
     t->font_px = style->font_px * scale;
     if (t->font_px < min_px)
         t->font_px = min_px;
+    float wrap_low = min_px, wrap_high = t->font_px;
     for (int attempt = 0; attempt < 16; ++attempt) {
         float fit;
         if (!styled_run(context, t, style, scale, limit, &ft_error))
             return set_error(error, WADDAMBURO_TEXT_ERROR_FONT, ft_error, "FreeType could not lay out the text.");
-        if (style->fit == WADDAMBURO_TEXT_FIT_CLIP || at_floor)
+        if (style->fit == WADDAMBURO_TEXT_FIT_CLIP || final_size)
             break;
+        if (style->fit == WADDAMBURO_TEXT_FIT_WRAP) {
+            /* A small size change can move a word to the preceding line. Measure each trial
+             * with its actual breaks, keeping the largest fitting size (or the configured floor). */
+            int fits = t->main_length <= avail_main && t->cross_length <= avail_cross &&
+                (max_lines == 0U || t->lines <= max_lines);
+            if (attempt == 0 && fits) break;
+            if (fits) wrap_low = t->font_px;
+            else wrap_high = t->font_px;
+            if (wrap_high - wrap_low < 0.01f || attempt == 14) {
+                if (t->font_px == wrap_low) break;
+                t->font_px = wrap_low;
+                final_size = 1; /* lay out the chosen size once more */
+            } else {
+                t->font_px = (wrap_low + wrap_high) * 0.5f;
+            }
+            continue;
+        }
         if (style->fit == WADDAMBURO_TEXT_FIT_SQUEEZE) {
             if (t->main_length > avail_main)
                 t->squeeze = avail_main / t->main_length;
@@ -1466,16 +1534,13 @@ static waddamburo_text_result styled_prepare(
             fit = avail_main / (t->main_length > 0.0f ? t->main_length : 1.0f);
             if (avail_cross / t->cross_length < fit)
                 fit = avail_cross / t->cross_length;
-            if (max_lines > 0U && t->lines > max_lines && fit >= 0.98f)
-                fit = 0.97f;    /* too many lines: smaller, so more fits on each */
             if (fit >= 1.0f)
                 break;
-            /* Wrapped text is as tall as the square of its size: shrink by about the root, and lay out again. */
-            t->font_px *= style->fit == WADDAMBURO_TEXT_FIT_WRAP ? fminf(sqrtf(fit), 0.98f) : fit * 0.999f;
+            t->font_px *= fit * 0.999f;
         }
         if (t->font_px <= min_px) {
             t->font_px = min_px;
-            at_floor = 1;   /* once more at the smallest size, then cut what still does not fit */
+            final_size = 1;   /* once more at the smallest size, then cut what still does not fit */
         }
     }
 
@@ -1527,7 +1592,7 @@ waddamburo_text_result WADDAMBURO_TEXT_CALL waddamburo_text_context_measure_styl
     if (!error_is_valid(error))
         return WADDAMBURO_TEXT_ERROR_INVALID_ARGUMENT;
     if (!styled_arguments_valid(context, utf8_text, style, scale, width, height) || measure == NULL ||
-        measure->struct_size < sizeof(*measure))
+        measure->struct_size < offsetof(waddamburo_text_measure, truncated) + sizeof(measure->truncated))
         return set_error(error, WADDAMBURO_TEXT_ERROR_INVALID_ARGUMENT, 0, "Invalid styled text arguments.");
     result = styled_prepare(context, utf8_text, style, scale, width, height, &t, error);
     if (result == WADDAMBURO_TEXT_OK) {
@@ -1537,12 +1602,35 @@ waddamburo_text_result WADDAMBURO_TEXT_CALL waddamburo_text_context_measure_styl
         measure->lines = t.count == 0U ? 0U : t.lines;
         measure->font_px = t.font_px / scale;
         measure->truncated = (uint32_t)t.truncated;
+        if (measure->struct_size >= sizeof(*measure)) {
+            measure->count = 0U;
+            for (uint32_t i = 0; measure->cells && i < t.count && i < measure->capacity; ++i) {
+                styled_glyph *g = &t.glyphs[i];
+                waddamburo_text_cell *c = &measure->cells[measure->count++];
+                float main = t.pad + ((t.vertical ? t.avail_h : t.avail_w) - t.line_length[g->line] * t.squeeze)
+                    * 0.5f * (float)style->align + g->x * t.squeeze;
+                float cross = ((t.vertical ? t.avail_w : t.avail_h) - t.cross_length) * 0.5f * (float)style->vertical_align
+                    + (float)g->line * t.line_advance;
+                float advance = g->hidden ? 0 : styled_own(g, t.vertical, t.font_px) * t.squeeze;
+                c->byte_offset = g->byte_offset;
+                c->x = t.vertical ? t.pad + t.avail_w - cross - t.line_box : main;
+                c->y = t.vertical ? main : t.pad + cross;
+                c->width = t.vertical ? t.line_box : advance;
+                c->height = t.vertical ? advance : t.line_box;
+            }
+        }
         set_error(error, WADDAMBURO_TEXT_OK, 0, "");
     }
     transform_faces(context, NULL);
     free(t.glyphs);
     free(t.line_length);
     return result;
+}
+
+static int paint_glyph(const waddamburo_text_style *style, const styled_glyph *glyph)
+{
+    return style->struct_size < offsetof(waddamburo_text_style, paint_end) + sizeof(style->paint_end) ||
+        style->paint_end == 0U || (glyph->byte_offset >= style->paint_start && glyph->byte_offset < style->paint_end);
 }
 
 waddamburo_text_result WADDAMBURO_TEXT_CALL waddamburo_text_context_render_styled_rgba8(
@@ -1603,11 +1691,8 @@ waddamburo_text_result WADDAMBURO_TEXT_CALL waddamburo_text_context_render_style
         result = set_error(error, WADDAMBURO_TEXT_ERROR_MEMORY, 0, "Unable to allocate the styled text surface.");
         goto done;
     }
-    ft_error = size_faces(context, (FT_UInt)(font_px + 0.5f));
-    if (ft_error != 0) {
-        result = set_error(error, WADDAMBURO_TEXT_ERROR_FONT, ft_error, "FreeType could not size the text.");
-        goto done;
-    }
+    waddamburo_text_context *last_font = NULL;
+    FT_UInt last_size = 0;
     if (!vertical) {
         FT_Matrix matrix;
         float top = pad + (avail_h - cross_length) * 0.5f * (float)style->vertical_align;
@@ -1625,11 +1710,14 @@ waddamburo_text_result WADDAMBURO_TEXT_CALL waddamburo_text_context_render_style
         for (uint32_t i = 0U; i < count; ++i) {
             const styled_glyph *g = &glyphs[i];
             float line_start, baseline;
-            if (g->hidden || g->scalar == '\n' || g->scalar == ' ')
+            if (!paint_glyph(style, g) || g->hidden || g->scalar == '\n' || g->scalar == ' ')
                 continue;
             line_start = pad + (avail_w - line_length[g->line] * squeeze) * 0.5f * (float)style->align;
             baseline = top + (float)g->line * line_advance + ascender;
-            ft_error = styled_draw_glyph(context, g->scalar, &matrix, line_start + g->x * squeeze, baseline, 0,
+            waddamburo_text_context *font = g->font ? g->font : context;
+            ft_error = styled_select_font(font, g->px, &last_font, &last_size);
+            if (ft_error != 0) break;
+            ft_error = styled_draw_glyph(font, g->scalar, &matrix, line_start + g->x * squeeze, baseline, 0,
                 mask, width, height, NULL, NULL, NULL);
             if (ft_error != 0)
                 break;
@@ -1637,7 +1725,7 @@ waddamburo_text_result WADDAMBURO_TEXT_CALL waddamburo_text_context_render_style
     } else {
         /* Columns right to left; vertical_align places the block across them (start: the right). */
         float right = pad + avail_w - (avail_w - cross_length) * 0.5f * (float)style->vertical_align;
-        float ascent = ascender * squeeze;
+
         FT_Matrix upright, turned;
         upright.xx = 0x10000; upright.xy = 0; upright.yx = 0; upright.yy = (FT_Fixed)(squeeze * 65536.0f);
         turned.xx = (FT_Fixed)(squeeze * 65536.0f); turned.xy = 0; turned.yx = 0; turned.yy = 0x10000;
@@ -1651,25 +1739,29 @@ waddamburo_text_result WADDAMBURO_TEXT_CALL waddamburo_text_context_render_style
             }
             while (i + members < count && glyphs[i + members].group)
                 members++;
-            centre = right - (float)g->line * line_advance - font_px * 0.5f;
+            centre = right - (float)g->line * line_advance - t.line_box * 0.5f;
             cell_top = pad + (avail_h - line_length[g->line] * squeeze) * 0.5f * (float)style->align + g->x * squeeze;
-            band_left[bands] = centre - font_px * 0.5f;
-            band_right[bands] = centre + font_px * 0.5f;
+            band_left[bands] = centre - g->px * 0.5f;
+            band_right[bands] = centre + g->px * 0.5f;
             band_top[bands] = cell_top;
-            band_bottom[bands++] = cell_top + font_px * squeeze;
+            band_bottom[bands++] = cell_top + g->px * squeeze;
             if (g->rotate) {
+                if (!paint_glyph(style, g)) { i++; continue; }
                 uint32_t rows = 0U, columns = 0U;
                 FT_Face face;
                 /* Measured first: the turned glyph is centred on the column. */
-                transform_faces(context, &turned);
-                ft_error = load_char(context, g->scalar, FT_LOAD_DEFAULT | FT_LOAD_TARGET_NORMAL | FT_LOAD_RENDER, &face);
-                transform_faces(context, NULL);
+                waddamburo_text_context *font = g->font ? g->font : context;
+                ft_error = styled_select_font(font, g->px, &last_font, &last_size);
+                if (ft_error != 0) break;
+                transform_faces(font, &turned);
+                ft_error = load_char(font, g->scalar, FT_LOAD_DEFAULT | FT_LOAD_TARGET_NORMAL | FT_LOAD_RENDER, &face);
+                transform_faces(font, NULL);
                 if (ft_error != 0)
                     break;
                 rows = face->glyph->bitmap.rows;
                 columns = face->glyph->bitmap.width;
-                ft_error = styled_draw_glyph(context, g->scalar, &turned, centre - (float)rows * 0.5f,
-                    cell_top + (font_px * squeeze - (float)columns) * 0.5f, 1, mask, width, height, NULL, NULL, NULL);
+                ft_error = styled_draw_glyph(font, g->scalar, &turned, centre - (float)rows * 0.5f,
+                    cell_top + (g->px * squeeze - (float)columns) * 0.5f, 1, mask, width, height, NULL, NULL, NULL);
                 i++;
                 continue;
             }
@@ -1678,8 +1770,12 @@ waddamburo_text_result WADDAMBURO_TEXT_CALL waddamburo_text_context_render_style
             x = centre - group_width * 0.5f;
             for (uint32_t k = 0U; k < members && ft_error == 0; ++k) {
                 uint32_t s = glyphs[i + k].scalar;
-                float baseline = cell_top + ascent + ((s == '\'' || s == '"') ? font_px * squeeze * 0.7f : 0.0f);
-                ft_error = styled_draw_glyph(context, s, &upright, x, baseline, 0, mask, width, height, NULL, NULL, NULL);
+                waddamburo_text_context *font = glyphs[i+k].font ? glyphs[i+k].font : context;
+                ft_error = styled_select_font(font, glyphs[i+k].px, &last_font, &last_size);
+                if (ft_error != 0) break;
+                float baseline = cell_top + glyphs[i+k].ascent * squeeze + ((s == '\'' || s == '"') ? font_px * squeeze * 0.7f : 0.0f);
+                if (paint_glyph(style, &glyphs[i + k]))
+                    ft_error = styled_draw_glyph(font, s, &upright, x, baseline, 0, mask, width, height, NULL, NULL, NULL);
                 x += glyphs[i + k].advance;
             }
             i += members;
@@ -1775,6 +1871,9 @@ waddamburo_text_result WADDAMBURO_TEXT_CALL waddamburo_text_context_render_style
     }
     for (uint32_t l = 0U; l < style->layer_count; ++l) {
         const waddamburo_text_layer *layer = &style->layers[l];
+        if (style->struct_size >= offsetof(waddamburo_text_style, paint_layer) + sizeof(style->paint_layer) &&
+            style->paint_layer != 0U && style->paint_layer != l + 1U)
+            continue;
         float blur = layer->blur * scale;
         int offset_x = (int)floorf(layer->offset_x * scale + 0.5f), offset_y = (int)floorf(layer->offset_y * scale + 0.5f);
         float top[4], bottom[4];

@@ -270,7 +270,7 @@ internal sealed class UpscaleTool : IDisposable
         Parallel.For(0, textures.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 }, index =>
         {
             var texture = textures[index];
-            if (texture.Width * texture.Height < 256 || texture.Rgba8.IsDefaultOrEmpty && texture.Blocks.IsEmpty)
+            if (!texture.Upscalable || texture.Width * texture.Height < 256 || texture.Rgba8.IsDefaultOrEmpty && texture.Blocks.IsEmpty)
                 return;
             var key = knownKey(archive, content.Name, texture.Index);
             if (key is null)
