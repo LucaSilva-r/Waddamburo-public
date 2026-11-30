@@ -84,7 +84,7 @@ public sealed partial class MovieInspectorSession : IDisposable
         _trail.Clear();
         _assetNames.Clear();
         _assetFolder = "";
-        _texturesView = false;
+        _texturesView = title.EndsWith(".nut", StringComparison.OrdinalIgnoreCase);
         _key = null;
         _notice = null;
         Paused = true;

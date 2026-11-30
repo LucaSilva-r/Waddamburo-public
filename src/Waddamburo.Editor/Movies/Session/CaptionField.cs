@@ -32,13 +32,15 @@ internal sealed partial class CaptionField
 
     public void Select(int anchor, int cursor)
     {
+        anchor = Math.Clamp(anchor, 0, Text.Length);
+        cursor = Math.Clamp(cursor, 0, Text.Length);
         _selectionFrom = Math.Min(anchor, cursor);
         _selectionTo = Math.Max(anchor, cursor);
         _captionCursor = cursor;
         _captionInput.Select(Text, anchor, cursor);
     }
 
-    public bool Keyboard(TextureTextComposition.Box box, bool focus)
+    public bool Keyboard(TextureTextComposition.Box box, bool focus, bool suppressSelectionSync = false)
     {
         Bind(box);
         bool changed = false;
@@ -52,7 +54,7 @@ internal sealed partial class CaptionField
         Typing = ImGui.IsItemActive();
         // ImGui can collapse the selection on the frame a click outside ends editing.
         // Preserve the last active range for controls and popups in the parent window.
-        if (_captionInput.Selection is { } selection && (Typing || edited)
+        if (!suppressSelectionSync && _captionInput.Selection is { } selection && (Typing || edited)
             && !(ImGui.IsMouseClicked(ImGuiMouseButton.Left) && !ImGui.IsItemHovered()))
             (_selectionFrom, _selectionTo, _captionCursor) = selection;
         if (edited)
@@ -64,7 +66,8 @@ internal sealed partial class CaptionField
         return changed;
     }
 
-    public bool Toolbar(TextureTextComposition.Box box, Func<string, string, bool, bool> button, bool editText = true, Action<string?>? manageStyles = null)
+    public bool Toolbar(TextureTextComposition.Box box, Func<string, string, bool, bool> button, bool editText = true,
+        Action<string?>? manageStyles = null, Action<Action<uint>>? pickColor = null)
     {
         Bind(box);
         bool changed = false;
@@ -143,6 +146,15 @@ internal sealed partial class CaptionField
             {
                 format("color=" + MovieInspectorSession.hex(_selectionColour));
                 ImGui.CloseCurrentPopup();
+            }
+            if (pickColor is not null)
+            {
+                ImGui.SameLine();
+                if (ImGui.Button("Pick from texture"))
+                {
+                    pickColor(rgba => format("color=" + TextureTextComposition.FormatColor(rgba)));
+                    ImGui.CloseCurrentPopup();
+                }
             }
             ImGui.EndPopup();
         }

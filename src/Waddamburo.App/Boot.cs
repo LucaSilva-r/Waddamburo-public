@@ -60,12 +60,15 @@ public static class Boot
             // A skin's MCP server (an assistant working on the skin): stdin/stdout are its protocol.
             if (args is [var mcp] && (mcp == "--mcp" || mcp.StartsWith("--mcp=", StringComparison.Ordinal)))
                 return SkinMcp.Run(mcp == "--mcp" ? "" : mcp["--mcp=".Length..]);
-            if (args is ["--export-translation", var usrdir, var skin, var tar])
+            if (args is ["--export-translation", var usrdir, var skin, var tar]
+                || args is ["--export-translation", var usrdir2, var skin2, var tar2, "--with-song-titles"])
             {
+                bool withTitles = args.Length == 5;
+                string u = withTitles ? args[1] : args[1], s = withTitles ? args[2] : args[2], t = withTitles ? args[3] : args[3];
                 var fonts = BundledFonts.Extract(Path.Combine(Path.GetTempPath(), "waddamburo-export-fonts"));
                 Waddamburo.Game.Scenes.SkinText.Current = Waddamburo.Game.Scenes.SkinText.Find(
-                    [skin, Waddamburo.Game.Scenes.InstalledSkins.Bundled], Console.Error.WriteLine);
-                Console.WriteLine(Presentation.TranslationPack.Export(usrdir, Path.Combine(skin, "texture-overrides"), fonts.Title, tar));
+                    [s, Waddamburo.Game.Scenes.InstalledSkins.Bundled], Console.Error.WriteLine);
+                Console.WriteLine(Presentation.TranslationPack.Export(u, Path.Combine(s, "texture-overrides"), fonts.Title, t, includeSongTitles: withTitles));
                 return 0;
             }
             ReleaseConsole.Begin();

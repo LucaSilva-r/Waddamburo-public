@@ -19,39 +19,60 @@ internal static class GreenOverrideRenderer
         if (bytes is [(byte)'{', ..])
         {
             var composition = TextureTextComposition.Read(JsonNode.Parse(bytes), width, height);
-            pixels = Render(composition, width, height, fontPath);
+            pixels = Render(composition, width, height, fontPath, composition.KeepOriginal ? source.Pixels() : null);
         }
         else
             (width, height, pixels) = GameMovieContent.DecodeImage(bytes) ?? throw new InvalidDataException("Invalid artwork.");
         return new LumenTextureContent(source.Index, width, height, ImmutableCollectionsMarshal.AsImmutableArray(pixels)) { Upscalable = false };
     }
 
-    public static byte[] Render(TextureTextComposition composition, int width, int height, string fontPath)
+    public static byte[] Render(TextureTextComposition composition, int width, int height, string fontPath, byte[]? originalPixels = null)
     {
         var pixels = new byte[checked(width * height * 4)];
         using var target = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
         using var canvas = new SKCanvas(target);
         canvas.Clear(SKColors.Transparent);
+        if (composition.KeepOriginal && originalPixels is not null)
+        {
+            if (originalPixels.Length != pixels.Length)
+                throw new InvalidDataException("Original texture size does not match composition dimensions.");
+            using var sourceBitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul));
+            Marshal.Copy(originalPixels, 0, sourceBitmap.GetPixels(), originalPixels.Length);
+            using var sourceImage = SKImage.FromBitmap(sourceBitmap);
+            canvas.DrawImage(sourceImage, 0, 0, SKSamplingOptions.Default);
+        }
         foreach (var box in composition.Boxes)
         {
+            var m = box.Transform;
+            canvas.SetMatrix(new SKMatrix(m.M11, m.M21, m.M31, m.M12, m.M22, m.M32, 0, 0, 1));
+            if (box.IsShape)
+            {
+                drawShape(canvas, box);
+                continue;
+            }
             if (box.Text.Length == 0) continue;
             var (style, font) = box.Typography();
             var path = font is not null && File.Exists(font) ? font : fontPath;
             var area = box.ContentArea;
-            var m = box.Transform;
-            canvas.SetMatrix(new SKMatrix(m.M11, m.M21, m.M31, m.M12, m.M22, m.M32, 0, 0, 1));
             Waddamburo.Formats.Text.TextFontRun[]? fonts = null;
-            void paint(string text, Waddamburo.Formats.Text.TextStyle look, uint start, uint end, uint paintLayer = 0, float? layoutReach = null)
+            float layoutReach = box.LayoutReach(style);
+            void paint(string text, Waddamburo.Formats.Text.TextStyle look, uint start, uint end, uint paintLayer = 0)
             {
+                // Reserve the full outline/style reach inside ContentArea so outlines never spill out or get clipped
+                // at the box/texture edge, plus a small outer margin for negative glyph sidebearings.
+                const int extra = 4;
+                int logicalW = area.Width + 2 * extra;
+                int logicalH = area.Height + 2 * extra;
                 // Resolve four coverage samples per texel for small outlined captions.
-                var scale = (long)area.Width * area.Height <= 1024 * 1024 && style.Size <= 512 &&
+                var scale = (long)logicalW * logicalH <= 1024 * 1024 && style.Size <= 512 &&
                     (fonts is null || fonts.All(run => run.SizeRatio * style.Size <= 512)) ? 2 : 1;
-                int w = area.Width * scale, h = area.Height * scale;
-                var layer = NativeVerticalTextRasterizer.RenderStyled(path, text, look with { Size = style.Size }, scale, (uint)w, (uint)h, start, end, layoutReach, paintLayer, fonts).Pixels;
+                int w = logicalW * scale, h = logicalH * scale;
+                var layer = NativeVerticalTextRasterizer.RenderStyled(path, text, look with { Size = style.Size }, scale, (uint)w, (uint)h,
+                    start, end, layoutReach + extra, paintLayer, fonts).Pixels;
                 using var bitmap = new SKBitmap(new SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Premul));
                 Marshal.Copy(layer, 0, bitmap.GetPixels(), layer.Length);
                 using var image = SKImage.FromBitmap(bitmap);
-                canvas.DrawImage(image, SKRect.Create(area.X, area.Y, area.Width, area.Height), new SKSamplingOptions(SKFilterMode.Linear));
+                canvas.DrawImage(image, SKRect.Create(area.X - extra, area.Y - extra, logicalW, logicalH), new SKSamplingOptions(SKFilterMode.Linear));
             }
             if (box.RichText)
             {
@@ -59,10 +80,10 @@ internal static class GreenOverrideRenderer
                 fonts = caption.FontRuns(style, fontPath);
                 var (text, runs) = CompositionMarkup.Parse(caption, style, (bool?)box.Settings["bold"] == true, (bool?)box.Settings["italic"] == true);
                 if (runs.Count == 1)
-                    paint(text, runs[0].Look, 0, 0, layoutReach: runs[0].Look.Reach == style.Reach ? null : style.Reach);
+                    paint(text, runs[0].Look, 0, 0);
                 else
                     foreach (var pass in CompositionMarkup.PaintLayers(runs))
-                        paint(text, pass.Run.Look, pass.Run.Start, pass.Run.End, pass.Layer, style.Reach);
+                        paint(text, pass.Run.Look, pass.Run.Start, pass.Run.End, pass.Layer);
             }
             else paint(box.Text, style, 0, 0);
         }
@@ -73,5 +94,75 @@ internal static class GreenOverrideRenderer
                 for (var c = 0; c < 3; c++)
                     pixels[i + c] = (byte)Math.Min(255, pixels[i + c] * 255 / alpha);
         return pixels;
+    }
+
+    private static void drawShape(SKCanvas canvas, TextureTextComposition.Box box)
+    {
+        static SKColor toSkColor(uint rgba) => new((byte)(rgba >> 24), (byte)(rgba >> 16), (byte)(rgba >> 8), (byte)rgba);
+
+        using var paint = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Fill };
+        SKShader? shader = null;
+        SKMaskFilter? maskFilter = null;
+        try
+        {
+            var fill = box.Fill;
+            if (fill.Type == TextureTextComposition.ShapeFillType.Solid || fill.Stops.Count < 2)
+            {
+                paint.Color = toSkColor(fill.Type == TextureTextComposition.ShapeFillType.Solid
+                    ? fill.Color
+                    : fill.Stops.Count == 1 ? fill.Stops[0].Color : fill.Color);
+            }
+            else
+            {
+                var ordered = fill.Stops.OrderBy(static s => s.Offset).ToArray();
+                var colors = new SKColor[ordered.Length];
+                var positions = new float[ordered.Length];
+                for (int i = 0; i < ordered.Length; i++)
+                {
+                    colors[i] = toSkColor(ordered[i].Color);
+                    positions[i] = Math.Clamp(ordered[i].Offset, 0f, 1f);
+                }
+                if (fill.Type == TextureTextComposition.ShapeFillType.Linear)
+                {
+                    float radians = fill.Angle * (MathF.PI / 180f);
+                    float dx = MathF.Sin(radians), dy = MathF.Cos(radians);
+                    float halfSpan = (MathF.Abs(dx) * box.Width + MathF.Abs(dy) * box.Height) / 2f;
+                    float cx = box.Width / 2f, cy = box.Height / 2f;
+                    shader = SKShader.CreateLinearGradient(
+                        new SKPoint(cx - dx * halfSpan, cy - dy * halfSpan),
+                        new SKPoint(cx + dx * halfSpan, cy + dy * halfSpan),
+                        colors, positions, SKShaderTileMode.Clamp);
+                }
+                else
+                {
+                    shader = SKShader.CreateRadialGradient(
+                        new SKPoint(fill.CenterX, fill.CenterY),
+                        MathF.Max(0.001f, fill.Radius),
+                        colors, positions, SKShaderTileMode.Clamp,
+                        SKMatrix.CreateScale(box.Width, box.Height));
+                }
+                paint.Shader = shader;
+            }
+            if (box.Blur > 0)
+            {
+                maskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, box.Blur);
+                paint.MaskFilter = maskFilter;
+            }
+            var rect = SKRect.Create(0, 0, box.Width, box.Height);
+            if (box.Kind == TextureTextComposition.BoxKind.Ellipse)
+                canvas.DrawOval(rect, paint);
+            else if (box.CornerRadius > 0)
+            {
+                float radius = MathF.Min(box.CornerRadius, MathF.Min(box.Width, box.Height) / 2f);
+                canvas.DrawRoundRect(rect, radius, radius, paint);
+            }
+            else
+                canvas.DrawRect(rect, paint);
+        }
+        finally
+        {
+            shader?.Dispose();
+            maskFilter?.Dispose();
+        }
     }
 }

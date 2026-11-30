@@ -38,13 +38,15 @@ internal static class MovieViewer
             ?? GameDataLayout.DefaultRoot();
         var library = new Waddamburo.Editor.SkinLibrary(Path.Combine(Path.GetFullPath(data), "waddamburo"),
             Waddamburo.Game.Scenes.InstalledSkins.Bundled, Waddamburo.Game.Scenes.InstalledSkins.Starter);
+        bool switched = false;
         while (true)
         {
             string? next = null;
             var result = run(LumenMovieContent.Placeholder("skin", ""), windowWidth, windowHeight, null, frameLimit, tickLimit, screenshotPath, [], inputTimeline,
-                skin: root, library: library, switchSkin: path => next = path, data: Path.GetFullPath(data));
+                skin: root, library: library, switchSkin: path => next = path, data: Path.GetFullPath(data), showLauncher: !switched);
             if (next is null) return result;
             root = next;
+            switched = true;
         }
     }
 
@@ -74,7 +76,8 @@ internal static class MovieViewer
 
     private static int run(LumenMovieContent content, int windowWidth, int windowHeight, int? seekFrame, int? frameLimit,
         int? tickLimit, string? screenshotPath, ImmutableArray<CallbackInvocation> callbackInvocations, SdlKeyboardTimeline inputTimeline,
-        string? package = null, string? skin = null, Waddamburo.Editor.SkinLibrary? library = null, Action<string>? switchSkin = null, string? data = null)
+        string? package = null, string? skin = null, Waddamburo.Editor.SkinLibrary? library = null, Action<string>? switchSkin = null, string? data = null,
+        bool showLauncher = false)
     {
         var plain = Environment.GetCommandLineArgs().Contains("--plain", StringComparer.Ordinal);
         foreach (var diagnostic in content.Diagnostics)
@@ -328,7 +331,8 @@ internal static class MovieViewer
             inspector.Library = library;
             inspector.Template = library?.Template(skin) == true;
             inspector.SwitchSkin = path => { switchSkin?.Invoke(path); application.RequestQuit(); };
-            inspector.ShowHome();
+            if (showLauncher && inspect is null) inspector.ShowLauncher();
+            else inspector.ShowHome();
             if (skinLive is not null && child is not null)
             {
                 skinStage.Live = skinLive;
@@ -380,15 +384,39 @@ internal static class MovieViewer
                     throw new InvalidDataException("The Lumen archive exceeds the file size limit.");
                 return DdpArchive.Open(File.ReadAllBytes(path));
             }
+            inspector.GameDataArchives = () =>
+            {
+                var list = new List<(string Label, string FullPath)>();
+                var packed = Path.Combine(dataRoot, "data", "lumendata", "packed");
+                if (Directory.Exists(packed))
+                    foreach (var path in Directory.EnumerateFiles(packed, "*.ddp", SearchOption.AllDirectories).Order(StringComparer.OrdinalIgnoreCase))
+                        list.Add(($"[DDP] {Path.GetRelativePath(packed, path).Replace('\\', '/')}", path));
+                foreach (var (relative, fullPath) in Presentation.TranslationPack.ShippedNutFiles(dataRoot, nutdataOnly: true))
+                {
+                    var label = relative.StartsWith("data/nutdata/", StringComparison.OrdinalIgnoreCase) ? relative["data/nutdata/".Length..] : relative;
+                    list.Add(($"[NUT] {label}", fullPath));
+                }
+                return list;
+            };
             inspector.ArchiveMovies = path => [.. readArchive(path).Index.Movies.Select(movie => movie.Name)];
             inspector.OpenMovie = (path, movie) =>
             {
-                if (movie is null && !Path.GetFileName(path).Equals(Waddamburo.Formats.Package.MoviePackage.FileName, StringComparison.OrdinalIgnoreCase))
+                bool isNut = Path.GetExtension(path).Equals(".nut", StringComparison.OrdinalIgnoreCase);
+                if (movie is null && !isNut && !Path.GetFileName(path).Equals(Waddamburo.Formats.Package.MoviePackage.FileName, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("Choose the movie.json file of a movie package.");
-                var nextPackage = movie is null ? Path.GetDirectoryName(Path.GetFullPath(path))! : null;
+                var nextPackage = movie is null && !isNut ? Path.GetDirectoryName(Path.GetFullPath(path))! : null;
                 var errors = new List<Waddamburo.Formats.Package.ActionScriptException>();
-                var next = nextPackage is not null ? LumenMovieContent.LoadPackage(nextPackage, decodeOnce, scriptErrors: errors)
-                    : LumenMovieContent.Load(readArchive(path).OpenMovie(movie!));
+                LumenMovieContent next;
+                if (nextPackage is not null)
+                    next = LumenMovieContent.LoadPackage(nextPackage, decodeOnce, scriptErrors: errors);
+                else if (isNut)
+                {
+                    if (new FileInfo(path).Length > ParserLimits.Default.MaxFileBytes)
+                        throw new InvalidDataException("The NUT file exceeds the file size limit.");
+                    next = LumenMovieContent.FromNutPack(Path.GetFileName(path), Waddamburo.Formats.Nut.NutFile.Parse(File.ReadAllBytes(path)));
+                }
+                else
+                    next = LumenMovieContent.Load(readArchive(path).OpenMovie(movie!));
                 if (next.Diagnostics.Any(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error))
                     throw new InvalidDataException("The movie contains semantic errors and cannot be opened.");
                 Waddamburo.Editor.MovieDocument nextDocument;
@@ -453,7 +481,7 @@ internal static class MovieViewer
                 inspector.TextStyles = new Waddamburo.Editor.TextDocument(textRoot);
             inspector.TextTexture = textFields.Resolve;
             inspector.OverrideFolder = overrides.DirectoryPath;
-            inspector.ExportTranslation = path => Presentation.TranslationPack.Export(dataRoot, overrides.DirectoryPath, viewerFont, path);
+            inspector.ExportTranslation = (path, withTitles) => Presentation.TranslationPack.Export(dataRoot, overrides.DirectoryPath, viewerFont, path, includeSongTitles: withTitles);
             LumenTextureContent original(string name)
             {
                 var index = document!.Root["textures"]!.AsObject().Select(entry => entry.Key).ToList().IndexOf(name);
@@ -462,11 +490,12 @@ internal static class MovieViewer
             }
             inspector.CaptionFont = viewerFont;
             inspector.OriginalTexture = name => (nint)upload(original(name)).Value;
+            inspector.OriginalPixels = name => original(name).Pixels();
             inspector.ReadComposition = name => overrides.Composition(original(name));
             RenderTextureId? compositionPreview = null;
-            inspector.DrawComposition = (layout, width, height) =>
+            inspector.DrawComposition = (name, layout, width, height) =>
             {
-                var pixels = Presentation.GreenOverrideRenderer.Render(layout, width, height, viewerFont);
+                var pixels = Presentation.GreenOverrideRenderer.Render(layout, width, height, viewerFont, layout.KeepOriginal ? original(name).Pixels() : null);
                 if (compositionPreview is { } previous) application.ReleaseTexture(previous);
                 compositionPreview = application.UploadRgba8((uint)width, (uint)height, pixels);
                 return (nint)compositionPreview.Value.Value;

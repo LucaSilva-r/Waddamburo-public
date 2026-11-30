@@ -311,6 +311,11 @@ public sealed partial class MovieInspectorSession
                 var fill = colours(value("color") ?? (inherited["layers"] as JsonArray)?.LastOrDefault()?["color"]);
                 if (ImGui.ColorEdit4("Fill colour", ref fill.Top, ImGuiColorEditFlags.AlphaBar))
                     set("color", hex(fill.Top), styleContinues());
+                if (_compositionOpen && _referencePixels is not null)
+                {
+                    ImGui.SameLine();
+                    colorPickButton("fill", $"{id}:fill", rgba => set("color", TextureTextComposition.FormatColor(rgba), false), closePopup: layersOnly);
+                }
             });
             ImGui.TextDisabled($"{(inherited["layers"] as JsonArray)?.Count ?? 1} layer(s) from the style.");
             ImGui.SameLine();
@@ -386,12 +391,30 @@ public sealed partial class MovieInspectorSession
                 var (top, bottom, gradient) = colours(layer["color"]);
                 if (ImGui.ColorEdit4(gradient ? "Top" : "Colour", ref top, ImGuiColorEditFlags.AlphaBar))
                     edit(() => layer["color"] = gradient ? new JsonArray(hex(top), hex(bottom)) : hex(top), styleContinues());
+                if (_compositionOpen && _referencePixels is not null)
+                {
+                    ImGui.SameLine();
+                    colorPickButton("top", $"{id}:{index}:top", rgba =>
+                    {
+                        var picked = TextureTextComposition.FormatColor(rgba);
+                        edit(() => layer["color"] = gradient ? new JsonArray(picked, hex(bottom)) : picked, false);
+                    }, closePopup: layersOnly);
+                }
                 if (ImGui.Checkbox("Gradient", ref gradient))
                     edit(() => layer["color"] = gradient ? new JsonArray(hex(top), hex(bottom)) : hex(top), false);
                 if (gradient)
                 {
                     if (ImGui.ColorEdit4("Bottom", ref bottom, ImGuiColorEditFlags.AlphaBar))
                         edit(() => layer["color"] = new JsonArray(hex(top), hex(bottom)), styleContinues());
+                    if (_compositionOpen && _referencePixels is not null)
+                    {
+                        ImGui.SameLine();
+                        colorPickButton("bottom", $"{id}:{index}:bottom", rgba =>
+                        {
+                            var picked = TextureTextComposition.FormatColor(rgba);
+                            edit(() => layer["color"] = new JsonArray(hex(top), picked), false);
+                        }, closePopup: layersOnly);
+                    }
                     // Its direction and where it changes: { angle, from, to, over } (left out while all default).
                     var settingsOf = layer["gradient"] as JsonObject;
                     var angle = (float)(TextStyleJson.Number(settingsOf?["angle"]) ?? 0);

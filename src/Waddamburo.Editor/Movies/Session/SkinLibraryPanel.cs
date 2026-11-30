@@ -42,6 +42,11 @@ public sealed partial class MovieInspectorSession
         if (ImGui.Button("New skin…")) createDialog(true);
         ImGui.SameLine();
         if (ImGui.Button("Open skin…")) ImGui.OpenPopup("Open a skin");
+        if (OpenMovie is not null)
+        {
+            ImGui.SameLine();
+            if (ImGui.Button("Open Lumen archive…")) openArchive();
+        }
         if (Template)
         {
             ImGui.SameLine();

@@ -163,12 +163,12 @@ public static unsafe partial class NativeVerticalTextRasterizer
         public float X, Y, Width, Height;
     }
 
-    public static TextCell[] Cells(string fontPath, string text, Waddamburo.Formats.Text.TextStyle style, uint width, uint height, TextFontRun[]? fonts = null)
+    public static TextCell[] Cells(string fontPath, string text, Waddamburo.Formats.Text.TextStyle style, uint width, uint height, TextFontRun[]? fonts = null, float? layoutReach = null)
     {
-        if (!compatible(fonts is { Length: > 0 } ? 0x0001_000fu : 0x0001_000du)) throw new InvalidOperationException("Text editing requires native text ABI 1.13.");
+        if (!compatible(fonts is { Length: > 0 } ? 0x0001_000fu : layoutReach.HasValue ? 0x0001_000eu : 0x0001_000du)) throw new InvalidOperationException("Text editing requires native text ABI 1.13.");
         var context = FontContexts.GetOrAdd(chain(fontPath), static path => new Lazy<NativeFontContext>(() => new NativeFontContext(path))).Value;
         var cells = new TextCell[Math.Min(1025, text.Length + 1)];
-        context.MeasureStyled(text, style, 1, width, height, cells, out int count, fonts);
+        context.MeasureStyled(text, style, 1, width, height, cells, out int count, fonts, layoutReach);
         Array.Resize(ref cells, count);
         var bytes = System.Text.Encoding.UTF8.GetBytes(text);
         int bytePosition = 0, charPosition = 0;
@@ -327,12 +327,14 @@ public static unsafe partial class NativeVerticalTextRasterizer
             return new RgbaTextSurface(width, height, pixels);
         }
 
-        public StyledTextMeasure MeasureStyled(string text, Waddamburo.Formats.Text.TextStyle style, float scale, uint width, uint height, TextCell[]? cells, out int count, TextFontRun[]? fonts = null)
+        public StyledTextMeasure MeasureStyled(string text, Waddamburo.Formats.Text.TextStyle style, float scale, uint width, uint height, TextCell[]? cells, out int count, TextFontRun[]? fonts = null, float? layoutReach = null)
         {
             var error = new NativeTextError { StructSize = (uint)Unsafe.SizeOf<NativeTextError>() };
             var measure = new NativeTextMeasure { StructSize = (uint)Unsafe.SizeOf<NativeTextMeasure>() };
             var native = stackalloc NativeTextLayer[16];
             var nativeStyle = marshal(style, native);
+            nativeStyle.UseLayoutReach = layoutReach.HasValue ? 1u : 0u;
+            nativeStyle.LayoutReach = layoutReach.GetValueOrDefault();
             lock (_sync)
             fixed (NativeFontRun* metrics = fontRuns(fonts))
             fixed (TextCell* destination = cells)

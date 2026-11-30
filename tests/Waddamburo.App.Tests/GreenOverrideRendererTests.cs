@@ -128,4 +128,145 @@ public sealed class GreenOverrideRendererTests
         }
         finally { root.Delete(true); }
     }
+
+    [Fact]
+    public void KeepOriginalAndCoverShapesCompositeOverOriginalTexture()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var font = BundledFonts.Extract(root.FullName).Title;
+            var overrides = GreenOverrideRenderer.Open(root.FullName, font);
+            // Solid blue original texture (64x64)
+            var originalBytes = new byte[64 * 64 * 4];
+            for (int i = 0; i < originalBytes.Length; i += 4)
+            {
+                originalBytes[i] = 10;
+                originalBytes[i + 1] = 20;
+                originalBytes[i + 2] = 220;
+                originalBytes[i + 3] = 255;
+            }
+            var original = new LumenTextureContent(3, 64, 64, [.. originalBytes]);
+
+            var draft = new Waddamburo.Game.Scenes.TextureTextComposition { KeepOriginal = true };
+            // Solid red rectangle covering top-left quadrant
+            draft.Boxes.Add(new()
+            {
+                Kind = Waddamburo.Game.Scenes.TextureTextComposition.BoxKind.Rectangle,
+                X = 0, Y = 0, Width = 32, Height = 32,
+                Fill = new() { Type = Waddamburo.Game.Scenes.TextureTextComposition.ShapeFillType.Solid, Color = 0xff0000ff }
+            });
+            // Green circle in bottom-right quadrant
+            draft.Boxes.Add(new()
+            {
+                Kind = Waddamburo.Game.Scenes.TextureTextComposition.BoxKind.Ellipse,
+                X = 32, Y = 32, Width = 32, Height = 32,
+                Fill = new() { Type = Waddamburo.Game.Scenes.TextureTextComposition.ShapeFillType.Solid, Color = 0x00ff00ff }
+            });
+            // White text over the red rectangle
+            draft.Boxes.Add(new()
+            {
+                X = 0, Y = 0, Width = 32, Height = 32, Text = "A",
+                Settings = new System.Text.Json.Nodes.JsonObject { ["color"] = "#ffffff", ["size"] = 24, ["align"] = "center", ["valign"] = "center" }
+            });
+
+            overrides.Save(original, draft.Encode());
+            var reopened = overrides.Composition(original)!;
+            Assert.True(reopened.KeepOriginal);
+            Assert.Equal(3, reopened.Boxes.Count);
+            Assert.Equal(Waddamburo.Game.Scenes.TextureTextComposition.BoxKind.Rectangle, reopened.Boxes[0].Kind);
+            Assert.Equal(Waddamburo.Game.Scenes.TextureTextComposition.BoxKind.Ellipse, reopened.Boxes[1].Kind);
+            Assert.Equal(Waddamburo.Game.Scenes.TextureTextComposition.BoxKind.Text, reopened.Boxes[2].Kind);
+
+            var resolved = overrides.Resolve(original).Pixels();
+            static (byte R, byte G, byte B, byte A) at(byte[] px, int x, int y)
+            {
+                int o = (y * 64 + x) * 4;
+                return (px[o], px[o + 1], px[o + 2], px[o + 3]);
+            }
+
+            // Untouched top-right corner retains original blue texture.
+            Assert.Equal((10, 20, 220, 255), at(resolved, 56, 8));
+            // Top-left corner is covered by the red rectangle.
+            Assert.Equal((255, 0, 0, 255), at(resolved, 2, 2));
+            // Center of bottom-right circle is green, while outside the circle (corner 33,33) stays original blue.
+            Assert.Equal((0, 255, 0, 255), at(resolved, 48, 48));
+            Assert.Equal((10, 20, 220, 255), at(resolved, 33, 33));
+            // Text "A" painted white pixels on top of the red rectangle.
+            Assert.Contains(
+                from y in Enumerable.Range(0, 32)
+                from x in Enumerable.Range(0, 32)
+                let p = at(resolved, x, y)
+                where p.R > 240 && p.G > 240 && p.B > 240
+                select p,
+                _ => true);
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
+    public void ShapeLinearAndRadialGradientsRoundTripAndRender()
+    {
+        var font = BundledFonts.Extract(Path.Combine(Path.GetTempPath(), "waddamburo-composition-test-fonts")).Title;
+        var draft = new Waddamburo.Game.Scenes.TextureTextComposition();
+        var linear = new Waddamburo.Game.Scenes.TextureTextComposition.Box
+        {
+            Kind = Waddamburo.Game.Scenes.TextureTextComposition.BoxKind.Rectangle,
+            X = 0, Y = 0, Width = 64, Height = 32, CornerRadius = 4,
+            Fill = new()
+            {
+                Type = Waddamburo.Game.Scenes.TextureTextComposition.ShapeFillType.Linear,
+                Angle = 90,
+            }
+        };
+        linear.Fill.Stops.Clear();
+        linear.Fill.Stops.Add(new() { Offset = 0f, Color = 0xff0000ff });
+        linear.Fill.Stops.Add(new() { Offset = 0.5f, Color = 0x00ff00ff });
+        linear.Fill.Stops.Add(new() { Offset = 1f, Color = 0x0000ffff });
+        draft.Boxes.Add(linear);
+
+        var radial = new Waddamburo.Game.Scenes.TextureTextComposition.Box
+        {
+            Kind = Waddamburo.Game.Scenes.TextureTextComposition.BoxKind.Ellipse,
+            X = 0, Y = 32, Width = 64, Height = 32,
+            Fill = new()
+            {
+                Type = Waddamburo.Game.Scenes.TextureTextComposition.ShapeFillType.Radial,
+                CenterX = 0.5f, CenterY = 0.5f, Radius = 0.5f,
+            }
+        };
+        radial.Fill.Stops.Clear();
+        radial.Fill.Stops.Add(new() { Offset = 0f, Color = 0xffffffff });
+        radial.Fill.Stops.Add(new() { Offset = 1f, Color = 0x000000ff });
+        draft.Boxes.Add(radial);
+
+        var saved = Waddamburo.Game.Scenes.TextureTextComposition.Read(
+            System.Text.Json.Nodes.JsonNode.Parse(draft.Encode()), 64, 64);
+        Assert.Equal(2, saved.Boxes.Count);
+        Assert.Equal(3, saved.Boxes[0].Fill.Stops.Count);
+        Assert.Equal(90f, saved.Boxes[0].Fill.Angle);
+        Assert.Equal(4f, saved.Boxes[0].CornerRadius);
+        Assert.Equal(Waddamburo.Game.Scenes.TextureTextComposition.ShapeFillType.Radial, saved.Boxes[1].Fill.Type);
+
+        var pixels = GreenOverrideRenderer.Render(saved, 64, 64, font);
+        static (byte R, byte G, byte B, byte A) at(byte[] px, int x, int y)
+        {
+            int o = (y * 64 + x) * 4;
+            return (px[o], px[o + 1], px[o + 2], px[o + 3]);
+        }
+
+        // Linear gradient at 90 deg (left to right): red -> green -> blue
+        var left = at(pixels, 4, 16);
+        var mid = at(pixels, 32, 16);
+        var right = at(pixels, 60, 16);
+        Assert.True(left.R > 200 && left.B < 30);
+        Assert.True(mid.G > 200 && mid.R < 30 && mid.B < 30);
+        Assert.True(right.B > 200 && right.R < 30);
+
+        // Radial gradient: white at center (32, 48), dark near edge (60, 48)
+        var center = at(pixels, 32, 48);
+        var edge = at(pixels, 60, 48);
+        Assert.True(center.R > 240 && center.G > 240 && center.B > 240);
+        Assert.True(edge.R < 60 && edge.G < 60 && edge.B < 60 && edge.A == 255);
+    }
 }

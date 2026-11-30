@@ -228,6 +228,21 @@ public sealed class LumenMovieContent
         return new LumenMovieContent(name, semantic.Value, [], semantic.Diagnostics) { IsStandIn = true };
     }
 
+    /// <summary>Wraps a standalone NUT texture pack so the movie editor can inspect and override its textures.</summary>
+    public static LumenMovieContent FromNutPack(string name, NutFile nut)
+    {
+        ArgumentNullException.ThrowIfNull(nut);
+        var assembled = Formats.Package.MoviePackage.Assemble("""
+            { "format": 2, "root": "main",
+              "sprites": { "main": { "frames": 1, "layers": [] } } }
+            """, _ => "");
+        var semantic = LmbSemanticReader.Read(LmbFile.Parse(assembled.Lmb), validationContext: new LmbSemanticValidationContext(0));
+        var textures = ImmutableArray.CreateBuilder<LumenTextureContent>(nut.Textures.Length);
+        for (int i = 0; i < nut.Textures.Length; i++)
+            textures.Add(LumenTextureContent.FromNut(i, nut.Textures[i], false));
+        return new LumenMovieContent(name, semantic.Value, textures.MoveToImmutable(), semantic.Diagnostics) { IsStandIn = true };
+    }
+
     /// <summary>Whether the movie has semantic errors (it would not load), without decoding its textures.</summary>
     public static bool HasErrors(DdpMovieView movie, ParserLimits? limits = null)
     {

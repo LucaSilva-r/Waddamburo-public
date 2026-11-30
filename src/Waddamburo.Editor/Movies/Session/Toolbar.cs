@@ -15,7 +15,7 @@ public sealed partial class MovieInspectorSession
         if (ImGui.BeginMenu("File"))
         {
             if (ImGui.MenuItem("Open movie package...", "Ctrl+O", false, OpenMovie is not null)) pickMovie(false);
-            if (ImGui.MenuItem("Open Lumen archive...", "", false, OpenMovie is not null)) pickMovie(true);
+            if (ImGui.MenuItem("Open Lumen archive...", "", false, OpenMovie is not null)) openArchive();
             ImGui.Separator();
             if (ImGui.MenuItem("Save", "Ctrl+S", false, _document is { ReadOnly: false })) saveDocument();
             greenTranslationMenuItems();
