@@ -48,7 +48,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: true # movies/: Waddamburo's own screens (waddamburo-skin)
+          submodules: true # Drumhead and Starter skin repositories
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
@@ -105,7 +105,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: true # movies/: Waddamburo's own screens (waddamburo-skin)
+          submodules: true # Drumhead and Starter skin repositories
 
       - uses: actions/setup-dotnet@v6
         with:

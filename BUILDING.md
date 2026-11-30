@@ -20,9 +20,10 @@ git clone --recurse-submodules https://github.com/LucaSilva-r/Waddamburo-public.
 cd Waddamburo-public
 ```
 
-`movies/` is Waddamburo's own screens, a separate repository
-([waddamburo-skin](https://github.com/LucaSilva-r/waddamburo-skin)) included as a submodule. In a checkout made
-without `--recurse-submodules`, run `git submodule update --init` once.
+The bundled skins live in separate repositories included as submodules. Drumhead lives at `movies/`
+([waddamburo-skin](https://github.com/LucaSilva-r/waddamburo-skin)) and Starter lives at `skins/starter/`
+([waddamburo-starter-skin](https://github.com/LucaSilva-r/waddamburo-starter-skin)). In a checkout made without
+`--recurse-submodules`, run `git submodule update --init`.
 
 Run the commands below from this checkout unless a step changes the directory.
 

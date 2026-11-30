@@ -2,3 +2,7 @@
 	path = movies
 	url = https://github.com/LucaSilva-r/waddamburo-skin.git
 	branch = main
+[submodule "skins/starter"]
+	path = skins/starter
+	url = https://github.com/LucaSilva-r/waddamburo-starter-skin.git
+	branch = main

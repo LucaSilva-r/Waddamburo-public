@@ -413,7 +413,7 @@ lists them. Viewer: `--package=<folder>` reloads on save. ponytail: no optimisat
 
 ## Skin files (2026-11-27)
 
-For the player workflow, see the [starter skin author guide](../../skins/starter/README.md).
+For the player workflow, see the [starter skin author guide](https://github.com/LucaSilva-r/waddamburo-starter-skin#readme).
 
 A player skin lives in `USRDIR/waddamburo/skins/<folder>/`. Missing packages come from the bundled Drumhead skin.
 The default selection still checks the existing `USRDIR/waddamburo/movies/` overrides. A skin folder contains:
