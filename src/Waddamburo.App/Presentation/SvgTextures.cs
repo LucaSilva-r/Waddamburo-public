@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using SkiaSharp;
 using Svg.Skia;
 
@@ -39,17 +40,27 @@ internal static class SvgTextures
         return rasterize(picture, width, height);
     }
 
+    // Draw directly into a pinned managed byte[] so Skia never allocates large native SKBitmap buffers
+    // (which fragment glibc per-thread malloc arenas on Linux) and we avoid a redundant bitmap.Bytes copy.
     private static (int Width, int Height, byte[] Rgba) rasterize(SKPicture picture, int width, int height)
     {
-        using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul));
-        using (var canvas = new SKCanvas(bitmap))
+        var rgba = new byte[checked(width * height * 4)];
+        var pin = GCHandle.Alloc(rgba, GCHandleType.Pinned);
+        try
         {
+            var info = new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+            using var surface = SKSurface.Create(info, pin.AddrOfPinnedObject(), width * 4);
+            var canvas = surface.Canvas;
             canvas.Clear(SKColors.Transparent);
             canvas.Scale(width / picture.CullRect.Width, height / picture.CullRect.Height);
             canvas.Translate(-picture.CullRect.Left, -picture.CullRect.Top);
             canvas.DrawPicture(picture);
         }
-        return (width, height, bitmap.Bytes);
+        finally
+        {
+            pin.Free();
+        }
+        return (width, height, rgba);
     }
 
     private static bool flat(byte[] rgba)
@@ -72,14 +83,6 @@ internal static class SvgTextures
         var height = (int)MathF.Ceiling(picture.CullRect.Height * scale);
         if (width > MaxSide || height > MaxSide)
             throw new InvalidDataException($"An SVG texture of {width} x {height} is too large ({MaxSide} at most).");
-        using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul));
-        using (var canvas = new SKCanvas(bitmap))
-        {
-            canvas.Clear(SKColors.Transparent);
-            canvas.Scale(scale);
-            canvas.Translate(-picture.CullRect.Left, -picture.CullRect.Top);
-            canvas.DrawPicture(picture);
-        }
-        return (width, height, bitmap.Bytes);
+        return rasterize(picture, width, height);
     }
 }

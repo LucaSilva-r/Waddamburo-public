@@ -60,11 +60,11 @@ public sealed unsafe partial class SdlApplication
     /// <summary>F9: upscaled textures shown (true) or the originals, for comparison.</summary>
     public bool ShowUpscaled => _renderer?.ShowReplacements ?? true;
 
-    public bool TryReplaceRgba8(RenderTextureId texture, uint width, uint height, ReadOnlySpan<byte> pixels)
+    public bool TryReplaceRgba8(RenderTextureId texture, uint width, uint height, ReadOnlySpan<byte> pixels, bool keepOriginal = true)
     {
         ensureOwnerThread();
         ObjectDisposedException.ThrowIf(_disposed, this);
-        return _renderer!.TryReplaceRgba8(texture, width, height, pixels);
+        return _renderer!.TryReplaceRgba8(texture, width, height, pixels, keepOriginal);
     }
 
     // The last presented frame as bgfx saw it: GPU-bound, submit-bound or waiting on the swapchain.

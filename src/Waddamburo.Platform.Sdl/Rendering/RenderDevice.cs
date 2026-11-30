@@ -112,17 +112,28 @@ internal sealed unsafe partial class RenderDevice : IDisposable
     }
 
     /// <summary>
+    /// <summary>
     /// Swaps an owned texture for new pixels of any size under the same id (UVs are normalised, so
-    /// an upscaled copy drops in); false when the texture is gone. The original stays for
-    /// <see cref="ShowReplacements"/> off (a comparison toggle).
+    /// an upscaled copy drops in); false when the texture is gone. When <paramref name="keepOriginal"/> is true
+    /// (the upscaler), the original stays for <see cref="ShowReplacements"/> off; when false (SVG sharpening),
+    /// the old GPU texture is destroyed immediately.
     /// </summary>
-    public bool TryReplaceRgba8(RenderTextureId id, uint width, uint height, ReadOnlySpan<byte> pixels)
+    public bool TryReplaceRgba8(RenderTextureId id, uint width, uint height, ReadOnlySpan<byte> pixels, bool keepOriginal = true)
     {
         if ((ulong)pixels.Length != checked((ulong)width * height * 4))
             throw new ArgumentException("RGBA8 data must contain exactly width * height * 4 bytes.", nameof(pixels));
         if (!replaceable(id))
             return false;
-        replace(id, BgfxSupport.CreateRgba8(width, height, pixels));
+        var created = BgfxSupport.CreateRgba8(width, height, pixels);
+        if (!keepOriginal && !_atlased.ContainsKey(id.Value))
+        {
+            bgfx.destroy_texture(_textures[id.Value]);
+            _textures[id.Value] = created;
+            if (_replacements.Remove(id.Value, out var previous))
+                bgfx.destroy_texture(previous);
+        }
+        else
+            replace(id, created);
         return true;
     }
 

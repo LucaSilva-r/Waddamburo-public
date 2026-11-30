@@ -168,7 +168,7 @@ internal static class SceneTextures
                 continue;
             // Not drawn (not an SVG after all): kept as it is, not tried again for these pixels a unit.
             if (_svgs.TryGetValue(done.Id, out var svg)
-                && (done.Image is not { } image || application.TryReplaceRgba8(done.Id, (uint)image.Width, (uint)image.Height, image.Rgba)))
+                && (done.Image is not { } image || application.TryReplaceRgba8(done.Id, (uint)image.Width, (uint)image.Height, image.Rgba, keepOriginal: false)))
             {
                 _svgs[done.Id] = svg with { PixelsPerUnit = done.PixelsPerUnit };
                 if (done.Image is not null)
@@ -188,8 +188,8 @@ internal static class SceneTextures
         {
             if (_sharpening.Count >= MaxConcurrentSharpen)
                 break;
-            // Within 5%: as sharp as it gets; a texture of one flat colour stays small (SvgTextures.DecodeAt).
-            if (MathF.Abs(svg.PixelsPerUnit - pixelsPerUnit) <= 0.05f * pixelsPerUnit || !_sharpening.Add(id))
+            // Only sharpen upward (within 5% or already sharper: keep it so toggling fullscreen does not re-rasterize).
+            if (svg.PixelsPerUnit >= pixelsPerUnit * 0.95f || !_sharpening.Add(id))
                 continue;
             var (bytes, units, wanted) = (svg.Svg, svg.Units, pixelsPerUnit);
             _ = Task.Run(() => _sharpened.Enqueue((id, wanted,
