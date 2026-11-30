@@ -95,8 +95,24 @@ public sealed partial class LumenPlayer
 
     // Clips whose sprite has "on" rules: events go to them as they come (heard), states are compared after each tick.
     private readonly List<DisplayInstance> _onClips = [];
+    private HashSet<string>? _onStateNames;
 
-    private void watchStates(DisplayInstance clip, ImmutableArray<MovieOn> rules)
+    private bool watchesState(string name)
+    {
+        if (Ons is not { Count: > 0 } ons)
+            return false;
+        if (_onStateNames is null)
+        {
+            _onStateNames = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var rules in ons.Values)
+                foreach (var rule in rules)
+                    if (WdNames.Find(rule.Name) is { Kind: WdKind.State })
+                        _onStateNames.Add(rule.Name);
+        }
+        return _onStateNames.Contains(name);
+    }
+
+    private void watchStates(DisplayInstance clip, ImmutableArray<MovieOn> rules, string? onlyName = null)
     {
         if (clip.OnSeen is null)
         {
@@ -106,6 +122,8 @@ public sealed partial class LumenPlayer
         for (var index = 0; index < rules.Length; index++)
         {
             var rule = rules[index];
+            if (onlyName is not null && rule.Name != onlyName)
+                continue;
             if (WdNames.Find(rule.Name) is not { Kind: WdKind.State })
                 continue;
             var value = Provided(rule.Name, rule.Drum);
@@ -118,15 +136,15 @@ public sealed partial class LumenPlayer
         }
     }
 
-    // A state changed: clips with "on" rules jump at once, as a script's listener would.
-    private void stateChanged()
+    // A state changed: clips with "on" rules watching that state jump at once, as a script's listener would.
+    private void stateChanged(string name)
     {
-        if (_onClips.Count == 0 || Ons is not { } ons)
+        if (_onClips.Count == 0 || !watchesState(name) || Ons is not { } ons)
             return;
         _jumped = false;
         foreach (var clip in _onClips.ToArray())
             if (!clip.Removed && ons.TryGetValue(clip.CharacterId, out var rules))
-                watchStates(clip, rules);
+                watchStates(clip, rules, name);
         if (_jumped)
             drainActions();
     }
@@ -180,39 +198,40 @@ public sealed partial class LumenPlayer
             along += layout.Row ? item.Width : item.Height;
         var (boxAlong, boxAcross) = layout.Row ? (layout.Width, layout.Height) : (layout.Height, layout.Width);
         var cursor = (layout.Row ? layout.X : layout.Y) + (boxAlong - along) * 0.5f * layout.Justify;
+        float minX = float.PositiveInfinity, minY = float.PositiveInfinity, maxX = float.NegativeInfinity, maxY = float.NegativeInfinity;
         foreach (var (child, left, top, width, height) in _laidOut)
         {
             var (itemAlong, itemAcross) = layout.Row ? (width, height) : (height, width);
             var across = (layout.Row ? layout.Y : layout.X) + (boxAcross - itemAcross) * 0.5f * layout.Align;
             var (x, y) = layout.Row ? (cursor, across) : (across, cursor);
             child.Transform = child.Transform with { X = child.Transform.X + x - left, Y = child.Transform.Y + y - top };
+            minX = MathF.Min(minX, x);
+            minY = MathF.Min(minY, y);
+            maxX = MathF.Max(maxX, x + width);
+            maxY = MathF.Max(maxY, y + height);
             cursor += itemAlong + layout.Gap;
         }
-        if (background is not null)
-            stretchBehind(background, layout, layouts);
+        if (background is not null && minX <= maxX)
+            stretchBehind(background, layout, layouts, minX, minY, maxX, maxY);
     }
 
     // The background over what the others take up (as placed now), grown by the padding: scaled from its own size.
-    private void stretchBehind(DisplayInstance background, MovieLayout layout, IReadOnlyDictionary<uint, MovieLayout> layouts)
+    private void stretchBehind(DisplayInstance background, MovieLayout layout, IReadOnlyDictionary<uint, MovieLayout> layouts,
+        float minX, float minY, float maxX, float maxY)
     {
-        float minX = float.PositiveInfinity, minY = float.PositiveInfinity, maxX = float.NegativeInfinity, maxY = float.NegativeInfinity;
-        foreach (var (child, _, _, _, _) in _laidOut)
-            if (contentBox(child, layouts) is { } box)
-            {
-                (minX, minY) = (MathF.Min(minX, box.Left), MathF.Min(minY, box.Top));
-                (maxX, maxY) = (MathF.Max(maxX, box.Left + box.Width), MathF.Max(maxY, box.Top + box.Height));
-            }
         var kept = background.Transform;
         background.Transform = LumenMatrix.Identity;
         var natural = contentBox(background, layouts);
         background.Transform = kept;
-        if (natural is not { Width: > 0, Height: > 0 } own || minX > maxX)
+        if (natural is not { Width: > 0, Height: > 0 } own)
             return;
         var (left, top, right, bottom) = layout.Padding;
         float x = minX - left, y = minY - top, width = maxX - minX + left + right, height = maxY - minY + top + bottom;
         var (scaleX, scaleY) = (width / own.Width, height / own.Height);
         background.Transform = new LumenMatrix(scaleX, 0, 0, scaleY, x - own.Left * scaleX, y - own.Top * scaleY);
     }
+
+    private readonly ImmutableArray<LumenRenderQuad>.Builder _layoutQuads = ImmutableArray.CreateBuilder<LumenRenderQuad>();
 
     // What a child takes up in its container's units: a text field its text as laid out, a container its box, anything
     // else what it draws. Null when it shows nothing.
@@ -223,11 +242,12 @@ public sealed partial class LumenPlayer
             return textBox(child, field) is { } local ? around(child.Transform, local.Left, local.Top, local.Width, local.Height) : null;
         if (layouts.TryGetValue(child.CharacterId, out var inner))
             return around(child.Transform, inner.X, inner.Y, inner.Width, inner.Height);
-        var quads = ImmutableArray.CreateBuilder<LumenRenderQuad>();
-        appendInstance(child, LumenMatrix.Identity, ColorState.Identity, LumenRenderBlend.Normal, 1, quads);
+        _layoutQuads.Clear();
+        appendInstance(child, LumenMatrix.Identity, ColorState.Identity, LumenRenderBlend.Normal, 1, _layoutQuads);
         float minX = float.PositiveInfinity, minY = float.PositiveInfinity, maxX = float.NegativeInfinity, maxY = float.NegativeInfinity;
-        foreach (var quad in quads)
+        for (var i = 0; i < _layoutQuads.Count; i++)
         {
+            var quad = _layoutQuads[i];
             if (quad.MaskOperation != LumenRenderMaskOperation.Draw)
                 continue;
             foreach (var vertex in (ReadOnlySpan<LumenRenderVertex>)[quad.TopLeft, quad.TopRight, quad.BottomRight, quad.BottomLeft])

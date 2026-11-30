@@ -61,40 +61,46 @@ public sealed partial class LumenPlayer
     private (string, int, int) own(string name, int index, int drum) =>
         (name, index, drum == 0 && !_hasOwnDrum && WdNames.Find(name)?.Scope != "app" ? 1 : drum);
 
+    private bool hasListeners(string name, int drum) =>
+        _providerListeners.ContainsKey((name, drum))
+        || drum == 1 && !_hasOwnDrum && _providerListeners.ContainsKey((name, 0));
+
     /// <summary>
     /// Sets a state's value for this movie; its listeners hear of a change. Undefined withdraws it.
     /// <paramref name="drum"/>: 0 for the drum this movie belongs to, or the player's number (1 left, 2 right).
     /// </summary>
     public void Publish(string name, LumenHostValue value, int drum = 0)
     {
-        if (WdNames.Find(name) is not { Kind: WdKind.State })
+        if (WdNames.Find(name) is not { Kind: WdKind.State } entry)
             throw new ArgumentException($"'{name}' is not a state of the provider (WdNames).", nameof(name));
         // A name of the whole app (credits, the screen) says nothing about which drum the movie belongs to.
-        if (drum == 0 && WdNames.Find(name)!.Scope != "app") _hasOwnDrum = true;
+        if (drum == 0 && entry.Scope != "app") _hasOwnDrum = true;
         if (_provided.TryGetValue((name, -1, drum), out var before) ? before == value : value.Kind == LumenHostValueKind.Undefined)
             return;
         if (value.Kind == LumenHostValueKind.Undefined) _provided.Remove((name, -1, drum));
         else _provided[(name, -1, drum)] = value;
         ProviderTap?.Invoke(new(WdKind.State, name, drum, 0, [value]));
-        tell(name, drum, [fromHostValue(value)]);
-        stateChanged();
+        if (hasListeners(name, drum))
+            tell(name, drum, [fromHostValue(value)]);
+        stateChanged(name);
     }
 
     /// <summary>Sets one place of a list (WdKind.List) for this movie; undefined withdraws it. Listeners get the index and the value.</summary>
     public void PublishItem(string name, int index, LumenHostValue value, int drum = 0)
     {
-        if (WdNames.Find(name) is not { Kind: WdKind.List })
+        if (WdNames.Find(name) is not { Kind: WdKind.List } entry)
             throw new ArgumentException($"'{name}' is not a list of the provider (WdNames).", nameof(name));
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         // A name of the whole app (credits, the screen) says nothing about which drum the movie belongs to.
-        if (drum == 0 && WdNames.Find(name)!.Scope != "app") _hasOwnDrum = true;
+        if (drum == 0 && entry.Scope != "app") _hasOwnDrum = true;
         var key = (name, index, drum);
         if (_provided.TryGetValue(key, out var before) ? before == value : value.Kind == LumenHostValueKind.Undefined)
             return;
         if (value.Kind == LumenHostValueKind.Undefined) _provided.Remove(key);
         else _provided[key] = value;
         ProviderTap?.Invoke(new(WdKind.List, name, drum, index, [value]));
-        tell(name, drum, [(double)index, fromHostValue(value)]);
+        if (hasListeners(name, drum))
+            tell(name, drum, [(double)index, fromHostValue(value)]);
     }
 
     /// <summary>Something happened at this moment on this movie's drum; listeners get the arguments in WdNames' order.</summary>

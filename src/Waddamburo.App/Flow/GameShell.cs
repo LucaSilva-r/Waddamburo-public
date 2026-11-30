@@ -455,27 +455,59 @@ internal sealed partial class GameShell : IDisposable
 
     private string? _screenName, _screenFrom; // screen.name now and the one before it (screen.from)
 
+    private readonly List<Waddamburo.Lumen.Runtime.LumenPlayer> _providerMovies = [];
+    private readonly LumenHostValue[] _playerNames = new LumenHostValue[2];
+    private readonly string?[] _boardAvatarPath = new string?[2];
+    private readonly Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey[] _boardAvatarKey = new Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey[2];
+
     private void publishAppState(FlowScene scene)
     {
-        var movies = Active.Player.Layers.Select(static layer => layer.Player)
-            .Concat(_indicators?.Scene.Player.Layers.Select(static layer => layer.Player) ?? [])
-            .Concat(Overlay.Player is { } shown ? [shown] : [])
-            .Where(static player => player.UsesProvider).ToArray();
-        if (movies.Length == 0)
+        _providerMovies.Clear();
+        foreach (var layer in Active.Player.Layers)
+            if (layer.Player.UsesProvider)
+                _providerMovies.Add(layer.Player);
+        if (_indicators is { } indicators)
+            foreach (var layer in indicators.Scene.Player.Layers)
+                if (layer.Player.UsesProvider)
+                    _providerMovies.Add(layer.Player);
+        if (Overlay.Player is { UsesProvider: true } shown)
+            _providerMovies.Add(shown);
+        if (_providerMovies.Count == 0)
             return;
         var screenName = screenNameOf(scene, Active.Id);
         if (screenName != _screenName)
             (_screenFrom, _screenName) = (_screenName, screenName);
-        publishAppState(movies, Active.Id, screenName, _screenFrom, boards: true);
+        publishAppState(_providerMovies, Active.Id, screenName, _screenFrom, boards: true);
     }
 
     private static string screenNameOf(FlowScene flow, SceneId scene) => flow.ScreenFor(scene) switch
     {
+        ScreenKind.Boot => "boot",
+        ScreenKind.Attract => "attract",
         ScreenKind.Title => "title",
+        ScreenKind.Demo => "demo",
+        ScreenKind.Entry => "entry",
         ScreenKind.Select => "select",
+        ScreenKind.Tutorial => "tutorial",
         ScreenKind.DanSelect => "danSelect",
+        ScreenKind.Play => "play",
+        ScreenKind.Result => "result",
+        ScreenKind.Retry => "retry",
         ScreenKind.GameOver => "gameover",
         var kind => kind.ToString().ToLowerInvariant(),
+    };
+
+    private static string linkStateName(Online.LinkState state) => state switch
+    {
+        Online.LinkState.Checking => "checking",
+        Online.LinkState.Online => "online",
+        Online.LinkState.NoInternet => "noInternet",
+        Online.LinkState.Unreachable => "unreachable",
+        Online.LinkState.Timeout => "timeout",
+        Online.LinkState.ServerError => "serverError",
+        Online.LinkState.NoToken => "noToken",
+        Online.LinkState.Unauthorized => "unauthorized",
+        _ => "none",
     };
 
     // A screen's movie being loaded, before its first frame: the app's state as the screen will have it, then what its
@@ -485,17 +517,18 @@ internal sealed partial class GameShell : IDisposable
         if (!movie.UsesProvider || !_scenes.TryGetValue(scene, out var flow))
             return;
         var name = screenNameOf(flow, scene);
-        publishAppState([movie], scene, name, name != _screenName ? _screenName : _screenFrom, boards: false);
+        _providerMovies.Clear();
+        _providerMovies.Add(movie);
+        publishAppState(_providerMovies, scene, name, name != _screenName ? _screenName : _screenFrom, boards: false);
         flow.Prepare(scene, movie);
     }
 
-    private void publishAppState(Waddamburo.Lumen.Runtime.LumenPlayer[] movies, SceneId shown, string screenName, string? screenFrom, bool boards)
+    private void publishAppState(List<Waddamburo.Lumen.Runtime.LumenPlayer> movies, SceneId shown, string screenName, string? screenFrom, bool boards)
     {
         var screen = LumenHostValue.FromString(screenName);
-        var network = LumenHostValue.FromString(Sync.Health is { } health
-            ? char.ToLowerInvariant(health.State.ToString()[0]) + health.State.ToString()[1..] : "none");
-        LumenHostValue number(int? value) => value is { } some ? LumenHostValue.FromNumber(some) : LumenHostValue.Undefined;
-        LumenHostValue text(string? value) => value is { } some ? LumenHostValue.FromString(some) : LumenHostValue.Undefined;
+        var network = LumenHostValue.FromString(Sync.Health is { } health ? linkStateName(health.State) : "none");
+        static LumenHostValue number(int? value) => value is { } some ? LumenHostValue.FromNumber(some) : LumenHostValue.Undefined;
+        static LumenHostValue text(string? value) => value is { } some ? LumenHostValue.FromString(some) : LumenHostValue.Undefined;
         var joined = Players.JoinedSides;
         // The screen's countdown, as its host runs it (the game's screens and ours alike).
         var timer = number(shown == FlowScenes.Entry ? Hosts.Entry?.Session?.TimeLeft
@@ -508,12 +541,12 @@ internal sealed partial class GameShell : IDisposable
         // The menu's music player's song (its title as the song list shows it).
         var song = Jukebox is { Active: true, Song.Descriptor: { } playingSong }
             ? (Title: jukeboxTitle(), playingSong.Artist, Jukebox.Category) : default((string? Title, string? Artist, string? Category)?);
-        var names = new LumenHostValue[2];
         for (var side = 0; side < 2; side++)
-            names[side] = joined.Contains(side) ? LumenHostValue.FromString(TaikoGuest.Profiles[side]?.DisplayName ?? Strings.T("setup.guest"))
+            _playerNames[side] = joined.Contains(side) ? LumenHostValue.FromString(TaikoGuest.Profiles[side]?.DisplayName ?? Strings.T("setup.guest"))
                 : LumenHostValue.Undefined;
-        foreach (var movie in movies)
+        for (var m = 0; m < movies.Count; m++)
         {
+            var movie = movies[m];
             movie.Publish("screen.name", screen);
             movie.Publish("screen.from", text(screenFrom));
             movie.Publish("seat.open", LumenHostValue.FromBoolean(Setup?.IsOpen == true));
@@ -539,7 +572,7 @@ internal sealed partial class GameShell : IDisposable
             for (var side = 0; side < 2; side++)
             {
                 movie.Publish("player.joined", LumenHostValue.FromBoolean(joined.Contains(side)), side + 1);
-                movie.Publish("player.name", names[side], side + 1);
+                movie.Publish("player.name", _playerNames[side], side + 1);
             }
         }
         // ponytail: the boards are told on the screen's first tick, not before its first frame.
@@ -547,31 +580,38 @@ internal sealed partial class GameShell : IDisposable
             return;
         // The front-end screens' parts: the timer's song tab, and each name board told its own drum's player (the
         // engine laid the boards out; the entry's centre board shows a paired card's player).
-        var layers = Active.Layers.ToList();
-        for (var index = 0; index < layers.Count; index++)
+        var layers = Active.Layers;
+        for (var index = 0; index < layers.Length; index++)
         {
             var movie = Active.Player.Layers[index].Player;
             if (!movie.UsesProvider)
                 continue;
             var definition = layers[index].Definition;
-            var name = Path.GetFileNameWithoutExtension(definition.MovieId);
-            if (name == "time_counter")
+            var name = Path.GetFileNameWithoutExtension(definition.MovieId.AsSpan());
+            if (name.SequenceEqual("time_counter"))
             {
                 movie.Publish("song.stage", number(stage is > 4 ? 4 : stage));
                 movie.Publish("song.finalStage", LumenHostValue.FromBoolean(stage >= Arcade.SongsPerSession));
             }
-            else if (name == "player_name")
+            else if (name.SequenceEqual("player_name"))
             {
                 var side = FlowScenes.BoardSide(definition);
                 var cardBoard = side is null && shown == FlowScenes.Entry && definition.Transform.Y == 185;
                 movie.Publish("player.joined", LumenHostValue.FromBoolean(side is { } drum ? joined.Contains(drum)
                     : cardBoard && (card?.Player ?? Hosts.Entry?.Session?.Card?.DisplayName) is not null));
                 var waiting = card?.Player ?? Hosts.Entry?.Session?.Card?.DisplayName;
-                movie.Publish("player.name", side is { } own ? names[own] : cardBoard ? text(waiting) : LumenHostValue.Undefined);
+                movie.Publish("player.name", side is { } own ? _playerNames[own] : cardBoard ? text(waiting) : LumenHostValue.Undefined);
                 movie.Publish("player.side", side is { } boardSide ? LumenHostValue.FromNumber(boardSide) : LumenHostValue.Undefined);
                 // Our boards show the player's avatar in their "avatar" slot (Waddamburo's accounts; a guest has none).
                 if (side is { } player && joined.Contains(player) && _accountPicker?.AvatarFile(TaikoGuest.Profiles[player]) is { } avatar)
-                    movie.SetNativeFill("avatar", Titles.GetImage(avatar));
+                {
+                    if (_boardAvatarPath[player] != avatar)
+                    {
+                        _boardAvatarPath[player] = avatar;
+                        _boardAvatarKey[player] = Titles.GetImage(avatar);
+                    }
+                    movie.SetNativeFill("avatar", _boardAvatarKey[player]);
+                }
             }
         }
     }
