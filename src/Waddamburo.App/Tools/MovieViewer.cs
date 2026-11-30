@@ -453,6 +453,7 @@ internal static class MovieViewer
                 inspector.TextStyles = new Waddamburo.Editor.TextDocument(textRoot);
             inspector.TextTexture = textFields.Resolve;
             inspector.OverrideFolder = overrides.DirectoryPath;
+            inspector.ExportTranslation = path => Presentation.TranslationPack.Export(dataRoot, overrides.DirectoryPath, viewerFont, path);
             LumenTextureContent original(string name)
             {
                 var index = document!.Root["textures"]!.AsObject().Select(entry => entry.Key).ToList().IndexOf(name);

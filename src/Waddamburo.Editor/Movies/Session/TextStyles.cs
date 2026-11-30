@@ -26,11 +26,14 @@ public sealed partial class MovieInspectorSession
         {
             _textStyles = value;
             if (value is not null)
+            {
+                var fallback = SkinText.Find([InstalledSkins.Bundled == value.Root ? null : InstalledSkins.Bundled]);
                 value.Changed += () =>
                 {
                     // Unsaved styles are drawn at once, on the stage and in every preview.
-                    if (value.Parsed is { } parsed) SkinText.Current = parsed;
+                    if (value.Parsed is { } parsed) SkinText.Current = parsed.WithFallback(fallback);
                 };
+            }
         }
     }
 
@@ -69,8 +72,13 @@ public sealed partial class MovieInspectorSession
         if (_textStyle is not null && styles?[_textStyle] is null)
             _textStyle = null;
         _textStyle ??= styles?.FirstOrDefault().Key;
-        if (ImGui.Button(document.IsDirty ? "Save text.json*" : "Saved") && document.IsDirty)
-            document.Save();
+        if (document.SaveError is { } saveError)
+        {
+            if (ImGui.Button("Retry save")) document.Save();
+            ImGui.SameLine();
+            ImGui.TextWrapped(saveError);
+        }
+        else ImGui.TextDisabled(document.IsDirty ? "Unsaved" : "Autosaved");
         ImGui.SameLine();
         ImGui.BeginDisabled(!document.CanUndo);
         if (ImGui.Button("Undo##text")) document.Undo();

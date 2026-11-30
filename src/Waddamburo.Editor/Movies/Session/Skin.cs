@@ -280,6 +280,7 @@ public sealed partial class MovieInspectorSession
             if (ImGui.MenuItem("Home", "", _page == Page.Home)) _page = Page.Home;
             if (ImGui.MenuItem("Save scenes", "Ctrl+S", false, Scenes?.IsDirty == true)) saveScenes();
             if (ImGui.MenuItem("Export skin (zip)")) exportSkin();
+            greenTranslationMenuItems();
             if (ImGui.MenuItem("Copy assistant setup (MCP)")) copyMcpSetup();
             ImGui.Separator();
             if (ImGui.MenuItem("Close")) requestOpenOrClose(true);
@@ -310,6 +311,7 @@ public sealed partial class MovieInspectorSession
             ImGui.SameLine();
             ImGui.TextColored(new(1, .45f, .35f, 1), _notice ?? $"scenes.json: {Scenes!.Problem}");
         }
+        if (_packStatus is not null) ImGui.TextDisabled(_packStatus);
         ImGui.EndMainMenuBar();
         var title = $"Waddamburo — {skinName()}{(Scenes?.IsDirty == true ? " *" : "")}";
         if (_windowTitle != title) { _application.SetWindowTitle(title); _windowTitle = title; }

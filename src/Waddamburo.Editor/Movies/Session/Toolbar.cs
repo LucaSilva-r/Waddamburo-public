@@ -18,6 +18,7 @@ public sealed partial class MovieInspectorSession
             if (ImGui.MenuItem("Open Lumen archive...", "", false, OpenMovie is not null)) pickMovie(true);
             ImGui.Separator();
             if (ImGui.MenuItem("Save", "Ctrl+S", false, _document is { ReadOnly: false })) saveDocument();
+            greenTranslationMenuItems();
             ImGui.Separator();
             if (ImGui.MenuItem("Close")) requestOpenOrClose(true);
             ImGui.EndMenu();
@@ -35,6 +36,7 @@ public sealed partial class MovieInspectorSession
             ImGui.SameLine();
             ImGui.TextColored(new(1, .45f, .35f, 1), _notice ?? $"{ScriptErrors.Count} script error(s): {ScriptErrors[0].Message}");
         }
+        if (_packStatus is not null) ImGui.TextDisabled(_packStatus);
         ImGui.EndMainMenuBar();
         var title = $"Waddamburo — {_title}{(_document?.IsDirty == true ? " *" : "")}";
         if (_windowTitle != title) { _application.SetWindowTitle(title); _windowTitle = title; }

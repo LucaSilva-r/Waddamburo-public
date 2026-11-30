@@ -51,23 +51,34 @@ public sealed class SkinText
     /// <summary>Changes whenever <see cref="Current"/> is set: what was drawn with the one before is drawn again.</summary>
     public static int Version { get; private set; }
 
-    /// <summary>The first root's text.json that reads (a mistake: told, and the next root's), else <see cref="Empty"/>.</summary>
+    public SkinText WithFallback(SkinText fallback)
+    {
+        if (fallback == Empty) return this;
+        var fonts = new Dictionary<string, string>(fallback.Fonts);
+        var styles = new Dictionary<string, JsonObject>(fallback.Styles);
+        foreach (var pair in Fonts) fonts[pair.Key] = pair.Value;
+        foreach (var pair in Styles) styles[pair.Key] = pair.Value;
+        return new SkinText(fonts, styles);
+    }
+
+    /// <summary>Combine the roots’ text libraries, with earlier roots taking precedence by name. Defaults to <see cref="Empty"/>.</summary>
     public static SkinText Find(IEnumerable<string?> roots, Action<string>? problem = null)
     {
-        foreach (var root in roots)
+        var result = Empty;
+        foreach (var root in roots.Distinct().Reverse())
         {
             if (root is null || !File.Exists(Path.Combine(root, FileName)))
                 continue;
             try
             {
-                return Parse(File.ReadAllText(Path.Combine(root, FileName)), root);
+                result = Parse(File.ReadAllText(Path.Combine(root, FileName)), root).WithFallback(result);
             }
             catch (Exception error) when (error is InvalidDataException or JsonException)
             {
                 problem?.Invoke($"{Path.Combine(root, FileName)}: {error.Message}");
             }
         }
-        return Empty;
+        return result;
     }
 
     /// <summary>Reads and checks a text.json (font paths from <paramref name="root"/>); a mistake throws <see cref="InvalidDataException"/>.</summary>

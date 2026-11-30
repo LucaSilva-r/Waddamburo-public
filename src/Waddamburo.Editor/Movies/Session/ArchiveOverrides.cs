@@ -11,6 +11,10 @@ public sealed partial class MovieInspectorSession
     public Action<string, byte[]?>? SaveTextureOverride { get; set; }
     public Func<string, TextureTextComposition?>? ReadComposition { get; set; }
     public Func<TextureTextComposition, int, int, nint>? DrawComposition { get; set; }
+    public Func<string, string>? ExportTranslation { get; set; }
+    private Task<string?>? _packPicker;
+    private Task<string>? _packExport;
+    private string? _packStatus;
     public string? OverrideFolder { get; set; }
     private TextureTextComposition _composition = new();
     private int _boxIndex, _previewStyleVersion;
@@ -549,8 +553,40 @@ public sealed partial class MovieInspectorSession
         return changed;
     }
 
+    private void greenTranslationMenuItems()
+    {
+        if (OverrideFolder is { } overrides && ImGui.MenuItem("Open Green replacement skin folder"))
+            attempt(() =>
+            {
+                var folder = Directory.CreateDirectory(overrides).Parent!;
+                if (!Waddamburo.Platform.Sdl.SdlApplication.OpenUrl(new Uri(folder.FullName)))
+                    throw new InvalidOperationException($"Could not open {folder.FullName}.");
+            });
+        if (ExportTranslation is null) return;
+        if (ImGui.MenuItem("Export TaikoZucchini translation pack...", "", false, _packPicker is null && _packExport is null))
+            _packPicker = _application.PickFileAsync(true, "TaikoZucchini translation pack", "tar");
+    }
+
     private void pollOverrideArtwork()
     {
+        try
+        {
+            if (_packPicker is { IsCompleted: true } picked)
+            {
+                _packPicker = null;
+                if (picked.GetAwaiter().GetResult() is { } path && ExportTranslation is { } export)
+                {
+                    _packStatus = "Rendering replacements and checking game archives...";
+                    _packExport = Task.Run(() => export(Path.HasExtension(path) ? path : path + ".tar"));
+                }
+            }
+            if (_packExport is { IsCompleted: true } done)
+            {
+                _packExport = null;
+                _packStatus = done.GetAwaiter().GetResult();
+            }
+        }
+        catch (Exception error) { _packStatus = $"Translation export failed: {error.Message}"; }
         if (_overridePicker is not { } picker || !picker.File.IsCompleted) return;
         _overridePicker = null;
         attempt(() =>

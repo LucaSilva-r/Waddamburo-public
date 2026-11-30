@@ -5,6 +5,23 @@ namespace Waddamburo.Editor.Tests;
 public sealed class CompositionTextTests
 {
     [Fact]
+    public void LocalStyleLibraryKeepsBundledCaptionOutlines()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var bundled = root.CreateSubdirectory("bundled");
+            File.WriteAllText(Path.Combine(bundled.FullName, "text.json"),
+                """{"format":1,"styles":{"title":{"layers":[{"grow":4,"color":"#ff0000"},{"color":"#ffffff"}]},"accent":{"size":16}}}""");
+            File.WriteAllText(Path.Combine(root.FullName, "text.json"), """{"format":1,"styles":{"accent":{"size":32}}}""");
+            var library = SkinText.Find([root.FullName, bundled.FullName]);
+            Assert.Equal(0xff0000ffu, library.Resolve("""{"style":"title"}""", 24, 'c', 0xffffff).Style.Layers[0].Top);
+            Assert.Equal(32, library.Resolve("""{"style":"accent"}""", 24, 'c', 0xffffff).Style.Size);
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
     public void SavedAppearanceTracksGlobalEditsAndKeepsLocalOverrides()
     {
         var previous = SkinText.Current;

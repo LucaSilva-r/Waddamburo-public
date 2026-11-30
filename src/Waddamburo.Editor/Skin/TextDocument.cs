@@ -39,6 +39,8 @@ public sealed class TextDocument
 
     public string? Problem { get; private set; }
 
+    public string? SaveError { get; private set; }
+
     public bool IsDirty => Text != _saved;
 
     public bool CanUndo => _undo.Count > 0;
@@ -69,9 +71,24 @@ public sealed class TextDocument
 
     public void Save()
     {
-        Directory.CreateDirectory(Root);
-        File.WriteAllText(FilePath, Text);
-        _saved = Text;
+        if (Parsed is null) return;
+        string temporary = FilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            Directory.CreateDirectory(Root);
+            try
+            {
+                File.WriteAllText(temporary, Text);
+                File.Move(temporary, FilePath, true);
+            }
+            finally { File.Delete(temporary); }
+            _saved = Text;
+            SaveError = null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            SaveError = error.Message;
+        }
     }
 
     private void step(Stack<string> from, Stack<string> to)
@@ -109,6 +126,8 @@ public sealed class TextDocument
             Parsed = null;
             Problem = error.Message;
         }
+        if (IsDirty && Parsed is not null) Save();
+        else SaveError = null;
         Changed?.Invoke();
     }
 }

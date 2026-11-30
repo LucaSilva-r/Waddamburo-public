@@ -60,6 +60,14 @@ public static class Boot
             // A skin's MCP server (an assistant working on the skin): stdin/stdout are its protocol.
             if (args is [var mcp] && (mcp == "--mcp" || mcp.StartsWith("--mcp=", StringComparison.Ordinal)))
                 return SkinMcp.Run(mcp == "--mcp" ? "" : mcp["--mcp=".Length..]);
+            if (args is ["--export-translation", var usrdir, var skin, var tar])
+            {
+                var fonts = BundledFonts.Extract(Path.Combine(Path.GetTempPath(), "waddamburo-export-fonts"));
+                Waddamburo.Game.Scenes.SkinText.Current = Waddamburo.Game.Scenes.SkinText.Find(
+                    [skin, Waddamburo.Game.Scenes.InstalledSkins.Bundled], Console.Error.WriteLine);
+                Console.WriteLine(Presentation.TranslationPack.Export(usrdir, Path.Combine(skin, "texture-overrides"), fonts.Title, tar));
+                return 0;
+            }
             ReleaseConsole.Begin();
             if (SelfUpdate.HandOff(ref args))
                 return 0;
