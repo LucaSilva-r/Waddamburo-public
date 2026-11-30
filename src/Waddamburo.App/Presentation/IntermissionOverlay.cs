@@ -150,19 +150,30 @@ internal static class SceneTextures
     private static float _wanted;
     private static long _wantedSince;
 
+    private const int MaxConcurrentSharpen = 2, MaxSharpenUploadsPerFrame = 2;
+
     /// <summary>
     /// Each frame (main thread): once the screen's pixels per unit have held for a moment after a change (a resize
-    /// settled), the SVG textures up are drawn again for them in the background and swapped in as they are done.
+    /// settled), the SVG textures up are drawn again for them in the background (bounded concurrency and per-frame
+    /// upload cap so a resize neither spikes RAM nor stalls the frame) and swapped in as they are done.
     /// </summary>
     public static void Sharpen(SdlApplication application, float pixelsPerUnit)
     {
-        while (_sharpened.TryDequeue(out var done))
+        var uploaded = 0;
+        while (uploaded < MaxSharpenUploadsPerFrame && _sharpened.TryDequeue(out var done))
         {
             _sharpening.Remove(done.Id);
+            // Discard stale work if the window resized again while this texture was rasterizing.
+            if (MathF.Abs(done.PixelsPerUnit - pixelsPerUnit) > 0.05f * pixelsPerUnit)
+                continue;
             // Not drawn (not an SVG after all): kept as it is, not tried again for these pixels a unit.
             if (_svgs.TryGetValue(done.Id, out var svg)
                 && (done.Image is not { } image || application.TryReplaceRgba8(done.Id, (uint)image.Width, (uint)image.Height, image.Rgba)))
+            {
                 _svgs[done.Id] = svg with { PixelsPerUnit = done.PixelsPerUnit };
+                if (done.Image is not null)
+                    uploaded++;
+            }
         }
         if (MathF.Abs(pixelsPerUnit - _wanted) > 0.01f)
         {
@@ -171,8 +182,12 @@ internal static class SceneTextures
         }
         if (System.Diagnostics.Stopwatch.GetElapsedTime(_wantedSince).TotalMilliseconds < 300)
             return;
+        if (_sharpening.Count >= MaxConcurrentSharpen)
+            return;
         foreach (var (id, svg) in _svgs)
         {
+            if (_sharpening.Count >= MaxConcurrentSharpen)
+                break;
             // Within 5%: as sharp as it gets; a texture of one flat colour stays small (SvgTextures.DecodeAt).
             if (MathF.Abs(svg.PixelsPerUnit - pixelsPerUnit) <= 0.05f * pixelsPerUnit || !_sharpening.Add(id))
                 continue;

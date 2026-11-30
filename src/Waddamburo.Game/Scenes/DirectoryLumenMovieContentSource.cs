@@ -159,6 +159,11 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
             return Task.Run(() => LumenMovieContent.LoadPackage(package, DecodeImage!, _limits,
                 decodeSized: DecodeSized, pixelsPerUnit: pixelsPerUnit));
         }
+        if (PackagesOnly?.Invoke() == true)
+        {
+            var slot = $"{Path.GetDirectoryName(archiveId)}/{Path.GetFileNameWithoutExtension(movieId)}";
+            return Task.FromResult(LumenMovieContent.Placeholder(movieId, slot));
+        }
         if (_warmArchive is not { } last || last.ArchiveId != archiveId)
             _warmArchive = last = (archiveId, Task.Run(() => DdpArchive.Open(File.ReadAllBytes(resolveArchivePath(archiveId)), _limits)));
         return last.Archive.ContinueWith(task => decoded(archiveId,

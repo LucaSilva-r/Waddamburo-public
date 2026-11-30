@@ -171,8 +171,10 @@ internal sealed partial class GameShell
 
     /// <summary>A screen of our skin that becomes <paramref name="scene"/> opens from the active one by itself
     /// (scenes.json opensFrom): the switch is a cut, not a fade.</summary>
-    internal bool SkinOpensItself(SceneId scene) => !Frontend.GameMovies
-        && Frontends.WaddamburoScreens.Instance.Skin is { } skin && skin.OpensFrom(scene, Active.Id);
+    internal bool SkinOpensItself(SceneId scene) => SkinOpensItself(scene, Active.Id);
+
+    internal bool SkinOpensItself(SceneId scene, SceneId from) => !Frontend.GameMovies
+        && Frontends.WaddamburoScreens.Instance.Skin is { } skin && skin.OpensFrom(scene, from);
 
     // An open overlay takes the tick's input; with none open, each may open on its own key (Tab, R).
     private bool _menuAsked;

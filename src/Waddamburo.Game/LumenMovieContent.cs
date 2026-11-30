@@ -147,7 +147,7 @@ public sealed class LumenMovieContent
         var semantic = LmbSemanticReader.Read(LmbFile.Parse(assembled.Lmb, parserLimits), parserLimits,
             new LmbSemanticValidationContext(textures.Count));
         var name = Path.GetFileName(root);
-        return new LumenMovieContent($"{name}/{name}.lm", semantic.Value, textures.MoveToImmutable(), semantic.Diagnostics)
+        return new LumenMovieContent($"{name}/{name}.lm", semantic.Value with { RawFile = null, UninterpretedRecords = [] }, textures.MoveToImmutable(), semantic.Diagnostics)
         {
             PackageDirectory = directory,
             ClipAnchors = assembled.Anchors.ToDictionary(static each => (each.Sprite, (long)each.Depth), static each => Lumen.Rendering.LumenStage.Parse(each.Anchor)),

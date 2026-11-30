@@ -26,7 +26,30 @@ public sealed class LibraryNode(LibraryNodeKind kind, string title)
     public object? Tag { get; init; }
     /// <summary>A folder of folders (a library): row.folder names the folder under it, not it.</summary>
     public bool Group { get; init; }
-    public List<LibraryNode> Children { get; } = [];
+    private readonly List<LibraryNode> _children = [];
+    private Action<List<LibraryNode>>? _populate;
+
+    /// <summary>Optional lazy populator for <see cref="Children"/>, invoked once on first access.</summary>
+    public Action<List<LibraryNode>>? Populate { init => _populate = value; }
+
+    /// <summary>Known child count (excluding back rows) so <see cref="Count"/> does not force <see cref="Populate"/>.</summary>
+    public int? InitialCount { init => _count = value; }
+
+    public List<LibraryNode> Children
+    {
+        get
+        {
+            if (_populate is { } populate)
+            {
+                _populate = null;
+                populate(_children);
+            }
+            return _children;
+        }
+    }
+
+    internal string? LevelsText => Levels is null ? null : _levelsText ??= LibraryRows.Levels(Levels);
+    private string? _levelsText;
 
     /// <summary>How many nodes it holds, its back rows not counted; a group, the songs of its folders (read once the tree is built).</summary>
     public int Count => _count ??= Group ? Children.Sum(static child => child.Count) : Children.Count(static child => child.Kind != LibraryNodeKind.Back);
@@ -48,6 +71,9 @@ public sealed class LibraryRows
     private List<int> _tops = [];
     private (int First, int Count) _window = (0, 0);
     private readonly HashSet<int> _published = [];
+    private readonly List<int> _stale = [];
+    private LumenPlayer? _lastMovie;
+    private bool _dirty = true;
 
     public LibraryRows(IEnumerable<LibraryNode> top, bool single = false)
     {
@@ -107,7 +133,11 @@ public sealed class LibraryRows
     {
         if (first < 0 || count < 0 || count > 200)
             return "rows.window takes a first row of 0 or more and up to 200 rows";
-        _window = (first, count);
+        if (_window != (first, count))
+        {
+            _window = (first, count);
+            _dirty = true;
+        }
         return null;
     }
 
@@ -115,7 +145,11 @@ public sealed class LibraryRows
     {
         if ((uint)index >= (uint)_rows.Count)
             return $"there is no row {index} ({_rows.Count} rows)";
-        if (index != Cursor) SelectionChanged = true;
+        if (index != Cursor)
+        {
+            SelectionChanged = true;
+            _dirty = true;
+        }
         Cursor = index;
         return null;
     }
@@ -183,22 +217,45 @@ public sealed class LibraryRows
         }
         Cursor = selected is null ? 0 : Math.Max(0, _rows.FindIndex(row => row.Node == selected));
         Depth = rows.Count == 0 ? 0 : rows.Max(static row => row.Item2);
+        _dirty = true;
     }
 
     /// <summary>
     /// A row's crown for row.crown / row.crownCourse: the player's best crown (none, clear, fullCombo, dondaful) and the
     /// course it is on; null for a row never played (the host's score store answers, Library knows no scores).
     /// </summary>
-    public Func<LibraryNode, (string Crown, string Course)?>? Crown { get; set; }
+    public Func<LibraryNode, (string Crown, string Course)?>? Crown
+    {
+        get;
+        set
+        {
+            field = value;
+            _dirty = true;
+        }
+    }
+
+    private static string kindName(LibraryNodeKind kind) => kind switch
+    {
+        LibraryNodeKind.Folder => "folder",
+        LibraryNodeKind.Song => "song",
+        LibraryNodeKind.Chart => "chart",
+        LibraryNodeKind.Course => "course",
+        LibraryNodeKind.Back => "back",
+        _ => "folder",
+    };
 
     /// <summary>Tells the movie where the rows stand (each value only when it changed: the provider drops repeats).</summary>
     public void Publish(LumenPlayer movie)
     {
         ArgumentNullException.ThrowIfNull(movie);
+        if (!_dirty && ReferenceEquals(movie, _lastMovie))
+            return;
+        _lastMovie = movie;
+        _dirty = false;
         movie.Publish("rows.count", LumenHostValue.FromNumber(_rows.Count));
         movie.Publish("rows.depth", LumenHostValue.FromNumber(Depth));
         movie.Publish("selected.row", LumenHostValue.FromNumber(Cursor));
-        movie.Publish("selected.kind", Selected is { } chosen ? LumenHostValue.FromString(chosen.Kind.ToString().ToLowerInvariant()) : LumenHostValue.Undefined);
+        movie.Publish("selected.kind", Selected is { } chosen ? LumenHostValue.FromString(kindName(chosen.Kind)) : LumenHostValue.Undefined);
         movie.Publish("selected.title", Selected is { } titled ? LumenHostValue.FromString(titled.Title) : LumenHostValue.Undefined);
         movie.Publish("selected.bpm", Selected?.Bpm is { } bpm ? LumenHostValue.FromNumber(Math.Round(bpm, 2)) : LumenHostValue.Undefined);
         publishCharts(movie);
@@ -206,7 +263,11 @@ public sealed class LibraryRows
         movie.Publish("selected.parent", (uint)Cursor < (uint)_parents.Count && _parents[Cursor] >= 0
             ? LumenHostValue.FromNumber(_parents[Cursor]) : LumenHostValue.Undefined);
         var end = Math.Min(_rows.Count, _window.First + _window.Count);
-        foreach (var index in _published.Where(index => index < _window.First || index >= end).ToArray())
+        _stale.Clear();
+        foreach (var index in _published)
+            if (index < _window.First || index >= end)
+                _stale.Add(index);
+        foreach (var index in _stale)
         {
             foreach (var name in Names) movie.PublishItem(name, index, LumenHostValue.Undefined);
             _published.Remove(index);
@@ -215,7 +276,7 @@ public sealed class LibraryRows
         {
             var (node, depth) = _rows[index];
             static LumenHostValue text(string? value) => value is null ? LumenHostValue.Undefined : LumenHostValue.FromString(value);
-            movie.PublishItem("row.kind", index, LumenHostValue.FromString(node.Kind.ToString().ToLowerInvariant()));
+            movie.PublishItem("row.kind", index, LumenHostValue.FromString(kindName(node.Kind)));
             movie.PublishItem("row.depth", index, LumenHostValue.FromNumber(depth));
             movie.PublishItem("row.opened", index, LumenHostValue.FromBoolean(_open.Contains(node)));
             movie.PublishItem("row.title", index, LumenHostValue.FromString(node.Title));
@@ -224,7 +285,7 @@ public sealed class LibraryRows
             movie.PublishItem("row.stars", index, node.Stars is { } stars ? LumenHostValue.FromNumber(stars) : LumenHostValue.Undefined);
             movie.PublishItem("row.course", index, text(node.Course));
             movie.PublishItem("row.playable", index, LumenHostValue.FromBoolean(node.Playable));
-            movie.PublishItem("row.levels", index, node.Levels is { } levels ? LumenHostValue.FromString(Levels(levels)) : LumenHostValue.Undefined);
+            movie.PublishItem("row.levels", index, text(node.LevelsText));
             movie.PublishItem("row.folder", index, LumenHostValue.FromString(_rows[_tops[index]].Node.Title));
             var crown = Crown?.Invoke(node);
             movie.PublishItem("row.crown", index, text(crown?.Crown));
@@ -239,16 +300,29 @@ public sealed class LibraryRows
 
     private void publishCharts(LumenPlayer movie)
     {
-        var charts = Selected?.Children.Where(static child => child.Kind == LibraryNodeKind.Chart).ToList() ?? [];
-        movie.Publish("chart.count", LumenHostValue.FromNumber(charts.Count));
-        for (var index = 0; index < Math.Max(charts.Count, _chartsShown); index++)
+        var count = 0;
+        if (Selected is { } selected && (selected.Kind == LibraryNodeKind.Song || selected.Kind == LibraryNodeKind.Course))
         {
-            var chart = index < charts.Count ? charts[index] : null;
-            movie.PublishItem("chart.name", index, chart is null ? LumenHostValue.Undefined : LumenHostValue.FromString(chart.Title));
-            movie.PublishItem("chart.course", index, chart?.Course is { } course ? LumenHostValue.FromString(course) : LumenHostValue.Undefined);
-            movie.PublishItem("chart.stars", index, chart?.Stars is { } stars ? LumenHostValue.FromNumber(stars) : LumenHostValue.Undefined);
+            var children = selected.Children;
+            for (var i = 0; i < children.Count; i++)
+            {
+                var chart = children[i];
+                if (chart.Kind != LibraryNodeKind.Chart)
+                    continue;
+                movie.PublishItem("chart.name", count, LumenHostValue.FromString(chart.Title));
+                movie.PublishItem("chart.course", count, chart.Course is { } course ? LumenHostValue.FromString(course) : LumenHostValue.Undefined);
+                movie.PublishItem("chart.stars", count, chart.Stars is { } stars ? LumenHostValue.FromNumber(stars) : LumenHostValue.Undefined);
+                count++;
+            }
         }
-        _chartsShown = charts.Count;
+        movie.Publish("chart.count", LumenHostValue.FromNumber(count));
+        for (var index = count; index < _chartsShown; index++)
+        {
+            movie.PublishItem("chart.name", index, LumenHostValue.Undefined);
+            movie.PublishItem("chart.course", index, LumenHostValue.Undefined);
+            movie.PublishItem("chart.stars", index, LumenHostValue.Undefined);
+        }
+        _chartsShown = count;
     }
 
     /// <summary>
@@ -262,6 +336,7 @@ public sealed class LibraryRows
             foreach (var name in Names)
                 movie.PublishItem(name, index, LumenHostValue.Undefined);
         _published.Clear();
+        _dirty = true;
     }
 
     private static readonly string[] Names = ["row.kind", "row.depth", "row.opened", "row.title", "row.subtitle", "row.count",

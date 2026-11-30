@@ -59,7 +59,7 @@ internal static class ScreenGraph
             [shell.Screens.DaniResults, shell.Arcade.Home ? shell.Screens.DaniSelect(credit.PlayerSide) : Waddamburo.Skins.Green.GreenScenes.DaniGameOver];
 
         if (from == FlowScenes.Boot)
-            return [initial(FlowScenes.Logo)];
+            return [initial(shell.Frontend.Attract ? FlowScenes.Logo : FlowScenes.Entry)];
         if (from == FlowScenes.Logo)
             return attract(FlowScenes.Title);
         if (from == FlowScenes.Title)
@@ -70,8 +70,10 @@ internal static class ScreenGraph
             return attract(FlowScenes.Logo);
         // Entry's mode select picks the credit's Song Select (they share most of their textures).
         if (from == FlowScenes.Entry)
-            return [shell.Screens.SongSelect([0]), Waddamburo.Skins.Green.GreenScenes.RewardShopVisit, Waddamburo.Skins.Green.GreenScenes.SongSelectScene([0], waiwai: true),
-                Waddamburo.Skins.Green.GreenScenes.SongSelectScene([0], aiBattle: true)];
+            return [shell.Screens.SongSelect([0]),
+                .. shell.Frontend.Rewards ? [Waddamburo.Skins.Green.GreenScenes.RewardShopVisit] : Array.Empty<SceneDefinition>(),
+                .. shell.Frontend.Waiwai ? [Waddamburo.Skins.Green.GreenScenes.SongSelectScene([0], waiwai: true)] : Array.Empty<SceneDefinition>(),
+                .. shell.Frontend.AiBattle ? [Waddamburo.Skins.Green.GreenScenes.SongSelectScene([0], aiBattle: true)] : Array.Empty<SceneDefinition>()];
         if (from == FlowScenes.SongSelect)
             return [gameplayParts(shell, dan: false), .. afterSong(),
                 initial(credit.AiBattle ? FlowScenes.AiTutorial : credit.Waiwai ? FlowScenes.WaiwaiTutorial : FlowScenes.Tutorial),

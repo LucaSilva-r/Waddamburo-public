@@ -606,11 +606,15 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             movie.PublishItem("scores.score", index, LumenHostValue.FromNumber(ranks[index].Score));
         }
         // Each drum's player's own best on that chart (read from the score store once per chart, not every frame).
-        var key = descriptor?.Key.ToString();
+        var chartKey = descriptor?.Key;
         for (var side = 0; side < 2; side++)
         {
-            if (_bestKey[side] != key || _bestPlayer[side] != TaikoGuest.Profiles[side]?.Baid)
-                (_bestKey[side], _bestPlayer[side], _best[side]) = (key, TaikoGuest.Profiles[side]?.Baid, key is null ? null : Shell.Best(side, key));
+            if (_bestChartKey[side] != chartKey || _bestPlayer[side] != TaikoGuest.Profiles[side]?.Baid)
+            {
+                _bestChartKey[side] = chartKey;
+                _bestPlayer[side] = TaikoGuest.Profiles[side]?.Baid;
+                _best[side] = chartKey is { } k ? Shell.Best(side, k.ToString()) : null;
+            }
             movie.Publish("best.score", _best[side] is { } best ? LumenHostValue.FromNumber(best.Score) : LumenHostValue.Undefined, side + 1);
             movie.Publish("best.crown", _best[side] is { } crowned ? LumenHostValue.FromString(crowned.Crown switch
             {
@@ -663,7 +667,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     }
 
     // The bests published last, per drum: for which chart and player.
-    private readonly string?[] _bestKey = new string?[2];
+    private readonly ChartKey?[] _bestChartKey = new ChartKey?[2];
     private readonly long?[] _bestPlayer = new long?[2];
     private readonly (long Score, Waddamburo.Game.Scores.TaikoCrown Crown)?[] _best = new (long, Waddamburo.Game.Scores.TaikoCrown)?[2];
 
@@ -671,7 +675,8 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     private LibraryRows songRows(SongSelectSession session, List<LibraryNode>? tree = null)
     {
         var loaded = _songRows = new LibraryRows(tree ?? songTree(session.Catalog), single: true);
-        Array.Fill(_bestKey, "\0"); // read the bests again: a song may have been played since
+        Array.Fill(_bestChartKey, null); // read the bests again: a song may have been played since
+        Array.Fill(_bestPlayer, long.MinValue);
         _crowns.Clear();
         var catalog = session.Catalog;
         loaded.Crown = node => node.Tag is SongTag tag ? crownOf(catalog, tag) : null;
@@ -743,52 +748,77 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
 
     private static LibraryNode backRow() => new(LibraryNodeKind.Back, "Back");
 
-    private static IEnumerable<LibraryNode> songFolders(SongSelectCatalogView catalog)
+    private static readonly TaikoCourse[] AllCourses = Enum.GetValues<TaikoCourse>();
+
+    private static List<LibraryNode> songFolders(SongSelectCatalogView catalog)
     {
-        var folders = new List<LibraryNode>();
+        var folders = new List<LibraryNode>(catalog.Categories.Length);
         for (var index = 0; index < catalog.Categories.Length; index++)
         {
+            var categoryIndex = index;
             var category = catalog.Categories[index];
             var choice = (category.Presentation & SongCategoryPresentation.FolderEnd) != 0;
-            var folder = new LibraryNode(LibraryNodeKind.Folder, category.Name) { Tag = new FolderTag(index, choice) };
-            var songs = 0;
-            if (!choice)
-                for (var position = 0; position < category.Songs.Length; position++)
-                {
-                    var entry = category.Songs[position];
-                    var title = entry.Descriptor.Title;
-                    var osu = entry.Descriptor.Key.Source.IsOsu();
-                    // A Group or Sort choice decides like a folder (row.open applies it), not like a song.
-                    var option = SongSelectCatalogView.BrowseOptionOf(entry.Descriptor.Key) is not null;
-                    var song = new LibraryNode(option ? LibraryNodeKind.Folder : LibraryNodeKind.Song, title.English ?? title.Primary)
-                    {
-                        Subtitle = entry.Descriptor.Subtitle,
-                        Artist = entry.Descriptor.Artist,
-                        Tag = new SongTag(index, position),
-                        Levels = [.. Enum.GetValues<TaikoCourse>().Select(course => entry.HasCourse(course) ? entry.Level(course) ?? 1 : (int?)null)],
-                        Bpm = entry.Descriptor.Bpm,
-                    };
-                    // Its charts in course order (an osu! set's, all Oni, in star order), named by course or difficulty.
-                    var charts = entry.Descriptor.Charts.Select(static (chart, at) => (chart, at)).Where(static pair => pair.chart.Course is not null)
-                        .OrderBy(static pair => pair.chart.Course).ThenBy(static pair => pair.chart.Level).ThenBy(static pair => pair.at);
-                    foreach (var (chart, at) in charts)
-                        song.Children.Add(new LibraryNode(LibraryNodeKind.Chart, osu ? chart.DifficultyName : chart.Course!.Value.ToString())
-                        {
-                            Stars = chart.Level ?? 1,
-                            Course = chart.Course!.Value.ToString().ToLowerInvariant(),
-                            Tag = new ChartTag(index, position, at, (int)chart.Course!.Value),
-                            Bpm = entry.Descriptor.Bpm,
-                        });
-                    folder.Children.Add(song);
-                    songs++;
-                    if (songs % BackEvery == 0)
-                        folder.Children.Add(backRow());
-                }
-            if (folder.Children.Count > 0 && folder.Children[^1].Kind != LibraryNodeKind.Back)
-                folder.Children.Add(backRow());
+            var folder = new LibraryNode(LibraryNodeKind.Folder, category.Name)
+            {
+                Tag = new FolderTag(categoryIndex, choice),
+                InitialCount = choice ? 0 : category.Songs.Length,
+                Populate = choice ? null : children => populateFolder(category, categoryIndex, children),
+            };
             folders.Add(folder);
         }
         return folders;
+    }
+
+    private static void populateFolder(SongSelectCategory category, int categoryIndex, List<LibraryNode> children)
+    {
+        var songs = 0;
+        for (var position = 0; position < category.Songs.Length; position++)
+        {
+            var songIndex = position;
+            var entry = category.Songs[position];
+            var title = entry.Descriptor.Title;
+            // A Group or Sort choice decides like a folder (row.open applies it), not like a song.
+            var option = SongSelectCatalogView.BrowseOptionOf(entry.Descriptor.Key) is not null;
+            var levels = new int?[AllCourses.Length];
+            for (var c = 0; c < AllCourses.Length; c++)
+                levels[c] = entry.HasCourse(AllCourses[c]) ? entry.Level(AllCourses[c]) ?? 1 : null;
+            var chartCount = 0;
+            for (var c = 0; c < entry.Descriptor.Charts.Length; c++)
+                if (entry.Descriptor.Charts[c].Course is not null)
+                    chartCount++;
+            var song = new LibraryNode(option ? LibraryNodeKind.Folder : LibraryNodeKind.Song, title.English ?? title.Primary)
+            {
+                Subtitle = entry.Descriptor.Subtitle,
+                Artist = entry.Descriptor.Artist,
+                Tag = new SongTag(categoryIndex, songIndex),
+                Levels = levels,
+                Bpm = entry.Descriptor.Bpm,
+                InitialCount = chartCount,
+                Populate = chartCount == 0 ? null : list => populateCharts(entry, categoryIndex, songIndex, list),
+            };
+            children.Add(song);
+            songs++;
+            if (songs % BackEvery == 0)
+                children.Add(backRow());
+        }
+        if (children.Count > 0 && children[^1].Kind != LibraryNodeKind.Back)
+            children.Add(backRow());
+    }
+
+    private static void populateCharts(SongSelectSong entry, int categoryIndex, int songIndex, List<LibraryNode> children)
+    {
+        var osu = entry.Descriptor.Key.Source.IsOsu();
+        // Its charts in course order (an osu! set's, all Oni, in star order), named by course or difficulty.
+        var charts = entry.Descriptor.Charts.Select(static (chart, at) => (chart, at)).Where(static pair => pair.chart.Course is not null)
+            .OrderBy(static pair => pair.chart.Course).ThenBy(static pair => pair.chart.Level).ThenBy(static pair => pair.at);
+        foreach (var (chart, at) in charts)
+            children.Add(new LibraryNode(LibraryNodeKind.Chart, osu ? chart.DifficultyName : chart.Course!.Value.ToString())
+            {
+                Stars = chart.Level ?? 1,
+                Course = CourseNames[(int)chart.Course!.Value],
+                Tag = new ChartTag(categoryIndex, songIndex, at, (int)chart.Course!.Value),
+                Bpm = entry.Descriptor.Bpm,
+            });
     }
 
     private string? selectSongRow(LibraryRows rows, SongSelectSession session, int row)

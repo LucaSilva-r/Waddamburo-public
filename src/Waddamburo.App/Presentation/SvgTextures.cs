@@ -13,18 +13,34 @@ internal static class SvgTextures
 
     /// <summary>
     /// The drawing at <paramref name="width"/> x <paramref name="height"/> pixels (the size a shape shows it at); a drawing
-    /// of one flat colour (a background, a bar) stays at its own size, as it looks the same at any.
+    /// of one flat colour (a background, a bar) stays tiny, as it looks the same at any size.
     /// </summary>
     public static (int Width, int Height, byte[] Rgba)? DecodeAt(byte[] svg, int width, int height)
     {
-        if (Decode(svg) is not { } own)
-            return null;
-        if (own.Width == width && own.Height == height || flat(own.Rgba))
-            return own;
+        if (width <= 0 || height <= 0 || width > MaxSide || height > MaxSide)
+            throw new InvalidDataException($"An SVG texture of {width} x {height} is too large ({MaxSide} at most).");
         using var document = new SKSvg();
         using var stream = new MemoryStream(svg);
-        if (document.Load(stream) is not { } picture)
-            return own;
+        if (document.Load(stream) is not { } picture || picture.CullRect.Width <= 0 || picture.CullRect.Height <= 0)
+            return null;
+        var ownWidth = (int)MathF.Ceiling(picture.CullRect.Width);
+        var ownHeight = (int)MathF.Ceiling(picture.CullRect.Height);
+        if (ownWidth > MaxSide || ownHeight > MaxSide)
+            throw new InvalidDataException($"An SVG texture of {ownWidth} x {ownHeight} is too large ({MaxSide} at most).");
+        if (ownWidth == width && ownHeight == height)
+            return rasterize(picture, width, height);
+        // Probe at a small size first when the document's own size is small; large drawings rasterize straight at target.
+        if (ownWidth <= 256 && ownHeight <= 256)
+        {
+            var own = rasterize(picture, ownWidth, ownHeight);
+            if (flat(own.Rgba))
+                return own;
+        }
+        return rasterize(picture, width, height);
+    }
+
+    private static (int Width, int Height, byte[] Rgba) rasterize(SKPicture picture, int width, int height)
+    {
         using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul));
         using (var canvas = new SKCanvas(bitmap))
         {
