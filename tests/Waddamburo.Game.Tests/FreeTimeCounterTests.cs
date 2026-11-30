@@ -433,6 +433,27 @@ public sealed class FreeTimeCounterTests
         Assert.Empty(shutter.Diagnostics);
     }
 
+    [Theory]
+    [InlineData("scene_change_rainbow", "in", "out")]
+    [InlineData("scene_change_fade", "in", "out")]
+    [InlineData("scene_change_dani1", "in", "out")]
+    [InlineData("scene_change_dani2", "in", "out")]
+    [InlineData("shutter", "close", "open")]
+    [InlineData("dani_shutter", "close", "open")]
+    public void StarterTransitionsCoverHoldAndReveal(string package, string cover, string reveal)
+    {
+        var movie = load("../skins/starter/intermission/" + package);
+        movie.Publish("transition.phase", LumenHostValue.FromString("cover"));
+        Assert.Equal(movie.Labels[cover], movie.CurrentFrame);
+        advance(movie, 60);
+        Assert.Equal(24, movie.CurrentFrame);
+        movie.Publish("transition.phase", LumenHostValue.FromString("reveal"));
+        Assert.Equal(movie.Labels[reveal], movie.CurrentFrame);
+        advance(movie, 60);
+        Assert.Equal(47, movie.CurrentFrame);
+        Assert.Empty(movie.Diagnostics);
+    }
+
     [Fact]
     public void TheJudgementWordFollowsTheHits()
     {

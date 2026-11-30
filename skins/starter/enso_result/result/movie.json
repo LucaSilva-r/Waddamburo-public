@@ -3,120 +3,70 @@
   "root": "main",
   "texts": {
     "heading": {
-      "rect": [
-        0,
-        0,
-        1100,
-        90
-      ],
+      "rect": [0, 0, 1070, 75],
       "size": 45,
       "color": "#ffffff",
       "fit": "shrink",
       "text": ""
     },
     "stat0": {
-      "rect": [
-        0,
-        0,
-        1080,
-        58
-      ],
+      "rect": [0, 0, 470, 56],
       "size": 29,
       "color": "#ffffff",
       "fit": "shrink",
       "text": ""
     },
     "stat1": {
-      "rect": [
-        0,
-        0,
-        1080,
-        58
-      ],
+      "rect": [0, 0, 470, 56],
       "size": 29,
       "color": "#ffffff",
       "fit": "shrink",
       "text": ""
     },
     "stat2": {
-      "rect": [
-        0,
-        0,
-        1080,
-        58
-      ],
+      "rect": [0, 0, 470, 56],
       "size": 29,
       "color": "#ffffff",
       "fit": "shrink",
       "text": ""
     },
     "stat3": {
-      "rect": [
-        0,
-        0,
-        1080,
-        58
-      ],
+      "rect": [0, 0, 470, 56],
       "size": 29,
       "color": "#ffffff",
       "fit": "shrink",
       "text": ""
     },
     "stat4": {
-      "rect": [
-        0,
-        0,
-        1080,
-        58
-      ],
+      "rect": [0, 0, 470, 56],
       "size": 29,
       "color": "#ffffff",
       "fit": "shrink",
       "text": ""
     },
     "stat5": {
-      "rect": [
-        0,
-        0,
-        1080,
-        58
-      ],
+      "rect": [0, 0, 470, 56],
       "size": 29,
       "color": "#ffffff",
       "fit": "shrink",
       "text": ""
     },
     "stat6": {
-      "rect": [
-        0,
-        0,
-        1080,
-        58
-      ],
+      "rect": [0, 0, 470, 56],
       "size": 29,
       "color": "#ffffff",
       "fit": "shrink",
       "text": ""
     },
     "stat7": {
-      "rect": [
-        0,
-        0,
-        1080,
-        58
-      ],
+      "rect": [0, 0, 470, 56],
       "size": 29,
       "color": "#ffffff",
       "fit": "shrink",
       "text": ""
     },
     "help": {
-      "rect": [
-        0,
-        0,
-        1080,
-        44
-      ],
+      "rect": [0, 0, 1000, 40],
       "size": 22,
       "color": "#ffffff",
       "fit": "shrink",
@@ -126,121 +76,72 @@
   "sprites": {
     "main": {
       "frames": 1,
-      "scripts": {
-        "0": "scripts/main.as"
-      },
+      "scripts": {"0": "scripts/main.as"},
       "layers": [
-        {
-          "character": "heading",
-          "name": "heading",
-          "keys": [
-            {
-              "frame": 0,
-              "x": 90,
-              "y": 50
-            }
-          ]
-        },
-        {
-          "character": "stat0",
-          "name": "stat0",
-          "keys": [
-            {
-              "frame": 0,
-              "x": 100,
-              "y": 155
-            }
-          ]
-        },
-        {
-          "character": "stat1",
-          "name": "stat1",
-          "keys": [
-            {
-              "frame": 0,
-              "x": 100,
-              "y": 207
-            }
-          ]
-        },
-        {
-          "character": "stat2",
-          "name": "stat2",
-          "keys": [
-            {
-              "frame": 0,
-              "x": 100,
-              "y": 259
-            }
-          ]
-        },
-        {
-          "character": "stat3",
-          "name": "stat3",
-          "keys": [
-            {
-              "frame": 0,
-              "x": 100,
-              "y": 311
-            }
-          ]
-        },
-        {
-          "character": "stat4",
-          "name": "stat4",
-          "keys": [
-            {
-              "frame": 0,
-              "x": 100,
-              "y": 363
-            }
-          ]
-        },
-        {
-          "character": "stat5",
-          "name": "stat5",
-          "keys": [
-            {
-              "frame": 0,
-              "x": 100,
-              "y": 415
-            }
-          ]
-        },
-        {
-          "character": "stat6",
-          "name": "stat6",
-          "keys": [
-            {
-              "frame": 0,
-              "x": 100,
-              "y": 467
-            }
-          ]
-        },
-        {
-          "character": "stat7",
-          "name": "stat7",
-          "keys": [
-            {
-              "frame": 0,
-              "x": 100,
-              "y": 519
-            }
-          ]
-        },
-        {
-          "character": "help",
-          "name": "help",
-          "keys": [
-            {
-              "frame": 0,
-              "x": 90,
-              "y": 635
-            }
-          ]
-        }
+        {"character": "ground", "name": "ground", "keys": [{"frame": 0, "x": 0, "y": 0}], "anchor": "stretch"},
+        {"character": "headerRule", "name": "headerRule", "keys": [{"frame": 0, "x": 105, "y": 154}]},
+        {"character": "card0", "name": "card0", "keys": [{"frame": 0, "x": 87, "y": 180}]},
+        {"character": "card1", "name": "card1", "keys": [{"frame": 0, "x": 639, "y": 180}]},
+        {"character": "card2", "name": "card2", "keys": [{"frame": 0, "x": 87, "y": 280}]},
+        {"character": "card3", "name": "card3", "keys": [{"frame": 0, "x": 639, "y": 280}]},
+        {"character": "card4", "name": "card4", "keys": [{"frame": 0, "x": 87, "y": 380}]},
+        {"character": "card5", "name": "card5", "keys": [{"frame": 0, "x": 639, "y": 380}]},
+        {"character": "card6", "name": "card6", "keys": [{"frame": 0, "x": 87, "y": 480}]},
+        {"character": "card7", "name": "card7", "keys": [{"frame": 0, "x": 639, "y": 480}]},
+        {"character": "heading", "name": "heading", "keys": [{"frame": 0, "x": 99, "y": 76}]},
+        {"character": "stat0", "name": "stat0", "keys": [{"frame": 0, "x": 118, "y": 192}]},
+        {"character": "stat1", "name": "stat1", "keys": [{"frame": 0, "x": 670, "y": 192}]},
+        {"character": "stat2", "name": "stat2", "keys": [{"frame": 0, "x": 118, "y": 292}]},
+        {"character": "stat3", "name": "stat3", "keys": [{"frame": 0, "x": 670, "y": 292}]},
+        {"character": "stat4", "name": "stat4", "keys": [{"frame": 0, "x": 118, "y": 392}]},
+        {"character": "stat5", "name": "stat5", "keys": [{"frame": 0, "x": 670, "y": 392}]},
+        {"character": "stat6", "name": "stat6", "keys": [{"frame": 0, "x": 118, "y": 492}]},
+        {"character": "stat7", "name": "stat7", "keys": [{"frame": 0, "x": 670, "y": 492}]},
+        {"character": "help", "name": "help", "keys": [{"frame": 0, "x": 110, "y": 634}]}
       ]
+    }
+  },
+  "textures": {"blocks": "textures/blocks.svg", "accent": "textures/accent.svg", "focus": "textures/focus.svg", "card": "textures/card.svg"},
+  "shapes": {
+    "ground": {
+      "texture": "blocks",
+      "rect": [0, 0, 1280, 720]
+    },
+    "headerRule": {
+      "texture": "accent",
+      "rect": [0, 0, 132, 6]
+    },
+    "card0": {
+      "texture": "focus",
+      "rect": [0, 0, 505, 78]
+    },
+    "card1": {
+      "texture": "card",
+      "rect": [0, 0, 505, 78]
+    },
+    "card2": {
+      "texture": "card",
+      "rect": [0, 0, 505, 78]
+    },
+    "card3": {
+      "texture": "card",
+      "rect": [0, 0, 505, 78]
+    },
+    "card4": {
+      "texture": "card",
+      "rect": [0, 0, 505, 78]
+    },
+    "card5": {
+      "texture": "card",
+      "rect": [0, 0, 505, 78]
+    },
+    "card6": {
+      "texture": "card",
+      "rect": [0, 0, 505, 78]
+    },
+    "card7": {
+      "texture": "card",
+      "rect": [0, 0, 505, 78]
     }
   }
 }

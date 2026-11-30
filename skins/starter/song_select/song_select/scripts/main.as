@@ -1,5 +1,7 @@
-// Each text field has a fixed place in movie.json. Change that file to move the list.
+// The package places the fixed panels. A small frame loop moves the song cards past the center.
 var rows = [this.row0,this.row1,this.row2,this.row3,this.row4,this.row5,this.row6,this.row7,this.row8,this.row9,this.row10,this.row11];
+var plates = [this.plate0,this.plate1,this.plate2,this.plate3,this.plate4,this.plate5,this.plate6,this.plate7,this.plate8,this.plate9,this.plate10,this.plate11];
+var scroll = -1;
 var ranks = [this.rank0,this.rank1,this.rank2];
 var firstShown = -1;
 var picking = false;
@@ -46,7 +48,7 @@ function hit(side, part) {
 Wd.on("drum.hit", hit, 1);
 Wd.on("drum.hit", hit, 2);
 Wd.on("select.back", goBack);
-Wd.on("rows.rebuilt", function() { firstShown = -1; picking = false; });
+Wd.on("rows.rebuilt", function() { firstShown = -1; scroll = -1; picking = false; });
 
 // The engine sends row details only for the requested window.
 this.onEnterFrame = function() {
@@ -56,14 +58,28 @@ this.onEnterFrame = function() {
     if (first != firstShown || Wd.get("row.kind", cur) == undefined) {
         firstShown = first; Wd.request("rows.window", first, rows.length);
     }
+    // Ease towards the new row. Snap on large jumps so the list doesn't slide past unloaded rows.
+    if (scroll < 0 || Math.abs(cur - scroll) > 2) scroll = cur;
+    scroll += (cur - scroll) * 0.28;
     for (var i = 0; i < rows.length; i++) {
-        var r = first+i, name = Wd.get("row.title", r), depth = Wd.get("row.depth", r);
-        rows[i]._x = 48 + 18*(depth == undefined ? 0 : depth);
+        var r = first + i;
+        var name = Wd.get("row.title", r);
+        var depth = Wd.get("row.depth", r);
+        var current = r == cur;
+        var y = current ? 282 : 298 + (r - scroll) * 56 + (r < cur ? -35 : 48);
+        var indent = depth == undefined ? 0 : Math.min(depth, 3) * 10;
+        var visible = r < count && name != undefined && y >= 91 && y <= 568;
+        rows[i]._visible = visible;
+        plates[i]._visible = visible && !current;
+        rows[i]._x = (current ? 386 : 401) + indent;
+        rows[i]._y = y;
+        plates[i]._x = 382 + indent;
+        plates[i]._y = y - 5;
         var prefix = Wd.get("row.kind", r) == "folder" ? (Wd.get("row.opened", r) ? "− " : "+ ") : "";
-        rows[i].text = r >= count || name == undefined ? "" : (r == cur ? "▶ " : "    ") + prefix + name;
+        rows[i].text = !visible ? "" : (current ? "▶ " : "") + prefix + name;
     }
     this.pathLabel.text = label(Wd.get("selected.path"));
-    this.heading.text = label(Wd.get("row.title", cur));
+    this.heading.text = Wd.get("row.kind",cur) == "folder" ? "Folder" : "Song details";
     var sub = label(Wd.get("row.subtitle", cur));
     if (Wd.get("row.kind",cur) == "folder") sub = label(Wd.get("row.count",cur))+" songs";
     this.subtitle.text = sub == "" ? label(Wd.get("row.folder",cur)) : sub;
@@ -75,7 +91,8 @@ this.onEnterFrame = function() {
     }
     if (total > start+3) line += (total-start-3)+" ›";
     this.charts.text = picking && chart < 0 ? "‹ Back" : line;
-    this.best.text = "Best   "+label(Wd.get("best.score", 1));
+    var bestScore = Wd.get("best.score", 1);
+    this.best.text = bestScore == undefined ? "" : "Best   " + bestScore;
     for (var k = 0; k < 3; k++) ranks[k].text = k < Wd.get("scores.count") ? (k+1)+".  "+Wd.get("scores.name", k)+"    "+Wd.get("scores.score", k) : "";
     this.help.text = picking ? "Ka · chart      Don · confirm" : "Ka · move      Don · choose";
     if (!started && Wd.get("select.timeLeft") == 0) {

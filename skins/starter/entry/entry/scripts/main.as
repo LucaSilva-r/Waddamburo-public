@@ -1,8 +1,10 @@
 // The engine handles drum input during seat setup. The movie draws each drum's choices.
 var dan = false, account = -1;
+var pulse = 0;
 function shown(value) { return value == undefined ? "" : value; }
 function beginMode() { Wd.request("session.start", dan ? "dan" : "normal"); }
 function hit(d, side, part) {
+    pulse = 18;
     if (Wd.get("seat.open")) return;
     if (Wd.get("account.picking")) {
         var count = Wd.get("account.count")+1;
@@ -23,6 +25,11 @@ function seat(d) {
     return "P"+d+"    "+shown(Wd.get("seat.label",d))+"    "+shown(Wd.get("seat.code",d))+"    "+shown(Wd.get("seat.message",d));
 }
 this.onEnterFrame = function() {
+    // A hit swells the badge briefly. The panel also follows the selected mode.
+    pulse *= 0.84;
+    this.badge._xscale = this.badge._yscale = 100 + pulse;
+    var target = dan ? 115 : 87;
+    this.modeCard._x += (target - this.modeCard._x) * 0.2;
     this.logo.text = "Waddamburo";
     var joined = Wd.get("player.joined",1) || Wd.get("player.joined",2);
     this.mode.text = Wd.get("account.picking") ? (account < 0 ? "Guest" : shown(Wd.get("account.name",account))) :

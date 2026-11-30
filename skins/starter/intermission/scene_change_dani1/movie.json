@@ -1,0 +1,26 @@
+{
+  "format": 2,
+  "root": "main",
+  "sprites": {
+    "main": {
+      "frames": 48,
+      "layers": [
+        {"character": "left", "anchor": "stretch", "keys": [{"frame": 0, "x": -640}, {"frame": 1, "x": -640, "ease": "inOut"}, {"frame": 24, "x": 0}, {"frame": 25, "x": 0, "ease": "inOut"}, {"frame": 47, "x": -640}]},
+        {"character": "right", "anchor": "stretch", "keys": [{"frame": 0, "x": 1280}, {"frame": 1, "x": 1280, "ease": "inOut"}, {"frame": 24, "x": 640}, {"frame": 25, "x": 640, "ease": "inOut"}, {"frame": 47, "x": 1280}]}
+      ],
+      "labels": {"wait": 0, "in": 1, "out": 25},
+      "scripts": {"0": "scripts/main.as", "24": "scripts/stop.as", "47": "scripts/stop.as"}
+    }
+  },
+  "textures": {"blocks": "textures/blocks.svg", "card": "textures/card.svg"},
+  "shapes": {
+    "left": {
+      "texture": "blocks",
+      "rect": [0, 0, 640, 720]
+    },
+    "right": {
+      "texture": "card",
+      "rect": [0, 0, 640, 720]
+    }
+  }
+}
