@@ -216,14 +216,6 @@ public sealed unsafe partial class SdlApplication
                         SDL_SetWindowFullscreen(_window, (SDL_GetWindowFlags(_window) & SDL_WindowFlags.SDL_WINDOW_FULLSCREEN) == 0);
                     continue;
                 }
-                if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_KEY_DOWN && currentEvent.key.key == SDL_Keycode.SDLK_F7
-                    && SkinEditorKey is { } skinEditor && !bound(currentEvent.key.scancode))
-                {
-                    // F7: the skin editor beside the game (before any overlay can take the key).
-                    if (!currentEvent.key.repeat)
-                        skinEditor();
-                    continue;
-                }
                 // The keyboard's media keys (the menu's music player), whatever has the keyboard.
                 if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_KEY_DOWN && MediaKey is { } media
                     && currentEvent.key.key switch

@@ -9,7 +9,7 @@ namespace Waddamburo.Game.Scenes;
 public sealed class TextureTextComposition
 {
     public enum BoxKind { Text, Rectangle, Ellipse }
-    public enum ShapeFillType { Solid, Linear, Radial }
+    public enum ShapeFillType { Solid, Linear, Radial, Erase }
 
     public sealed class GradientStop
     {
@@ -113,6 +113,8 @@ public sealed class TextureTextComposition
     }
 
     public bool KeepOriginal;
+    /// <summary>Optional custom background image (PNG or SVG bytes) composited beneath all boxes.</summary>
+    public byte[]? Background;
     public List<Box> Boxes { get; } = [];
 
     public static string FormatColor(uint rgba) =>
@@ -137,6 +139,7 @@ public sealed class TextureTextComposition
             null or "" or "solid" => ShapeFillType.Solid,
             "linear" => ShapeFillType.Linear,
             "radial" => ShapeFillType.Radial,
+            "erase" or "mask" or "clear" => ShapeFillType.Erase,
             var other => throw new InvalidDataException($"Unknown shape fill type \"{other}\"."),
         };
         if (node["Color"] is { } solid) fill.Color = parseColor(solid, "Color");
@@ -182,9 +185,12 @@ public sealed class TextureTextComposition
             {
                 ShapeFillType.Linear => "linear",
                 ShapeFillType.Radial => "radial",
+                ShapeFillType.Erase => "erase",
                 _ => "solid",
             }
         };
+        if (fill.Type == ShapeFillType.Erase)
+            return obj;
         if (fill.Type == ShapeFillType.Solid)
         {
             obj["Color"] = FormatColor(fill.Color);
@@ -212,6 +218,11 @@ public sealed class TextureTextComposition
         var result = new TextureTextComposition();
         if (node is not JsonObject root) throw new InvalidDataException("Expected a text composition.");
         result.KeepOriginal = (bool?)root["KeepOriginal"] ?? false;
+        if (root["Background"] is JsonValue bgValue && bgValue.TryGetValue<string>(out var bgBase64) && !string.IsNullOrEmpty(bgBase64))
+        {
+            try { result.Background = Convert.FromBase64String(bgBase64); }
+            catch (FormatException error) { throw new InvalidDataException("Invalid background image data.", error); }
+        }
         if (root["Boxes"] is not JsonArray boxes)
         {
             result.Boxes.Add(new Box { Text = (string?)root["Text"] ?? throw new InvalidDataException("Missing caption."),
@@ -297,6 +308,7 @@ public sealed class TextureTextComposition
         }
         var root = new JsonObject();
         if (KeepOriginal) root["KeepOriginal"] = true;
+        if (Background is { Length: > 0 }) root["Background"] = Convert.ToBase64String(Background);
         root["Boxes"] = boxes;
         return Encoding.UTF8.GetBytes(root.ToJsonString());
     }

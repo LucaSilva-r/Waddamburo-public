@@ -370,6 +370,11 @@ public static class Boot
             Console.WriteLine($"{root}: {errors} error(s), {problems.Count - errors} warning(s).");
             return errors > 0 ? 1 : 0;
         }
+        if (a.TranslatePath is not null)
+        {
+            MovieViewer.RunTranslation(a.TranslatePath, a.WindowSize.Width, a.WindowSize.Height, a.FrameLimit, a.TickLimit, a.ScreenshotPath, a.InputTimeline);
+            return 0;
+        }
         if (a.SkinPath is not null)
         {
             MovieViewer.RunSkin(a.SkinPath, a.WindowSize.Width, a.WindowSize.Height, a.FrameLimit, a.TickLimit, a.ScreenshotPath, a.InputTimeline);

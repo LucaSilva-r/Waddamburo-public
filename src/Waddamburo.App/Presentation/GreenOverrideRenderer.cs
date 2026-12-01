@@ -26,6 +26,19 @@ internal static class GreenOverrideRenderer
         return new LumenTextureContent(source.Index, width, height, ImmutableCollectionsMarshal.AsImmutableArray(pixels)) { Upscalable = false };
     }
 
+    private static (byte[] Source, int TargetWidth, int TargetHeight, int Width, int Height, byte[] Rgba)? _cachedBackground;
+
+    private static (int Width, int Height, byte[] Rgba) decodeBackground(byte[] bytes, int width, int height)
+    {
+        if (_cachedBackground is { } cached && ReferenceEquals(cached.Source, bytes)
+            && cached.TargetWidth == width && cached.TargetHeight == height)
+            return (cached.Width, cached.Height, cached.Rgba);
+        var decoded = GameMovieContent.DecodeSized(bytes, width, height)
+            ?? throw new InvalidDataException("Invalid background artwork.");
+        _cachedBackground = (bytes, width, height, decoded.Width, decoded.Height, decoded.Rgba);
+        return decoded;
+    }
+
     public static byte[] Render(TextureTextComposition composition, int width, int height, string fontPath, byte[]? originalPixels = null)
     {
         var pixels = new byte[checked(width * height * 4)];
@@ -40,6 +53,17 @@ internal static class GreenOverrideRenderer
             Marshal.Copy(originalPixels, 0, sourceBitmap.GetPixels(), originalPixels.Length);
             using var sourceImage = SKImage.FromBitmap(sourceBitmap);
             canvas.DrawImage(sourceImage, 0, 0, SKSamplingOptions.Default);
+        }
+        if (composition.Background is { Length: > 0 } backgroundBytes)
+        {
+            var (bgWidth, bgHeight, bgRgba) = decodeBackground(backgroundBytes, width, height);
+            using var bgBitmap = new SKBitmap(new SKImageInfo(bgWidth, bgHeight, SKColorType.Rgba8888, SKAlphaType.Unpremul));
+            Marshal.Copy(bgRgba, 0, bgBitmap.GetPixels(), bgRgba.Length);
+            using var bgImage = SKImage.FromBitmap(bgBitmap);
+            if (bgWidth == width && bgHeight == height)
+                canvas.DrawImage(bgImage, 0, 0, SKSamplingOptions.Default);
+            else
+                canvas.DrawImage(bgImage, SKRect.Create(0, 0, width, height), new SKSamplingOptions(SKFilterMode.Linear));
         }
         foreach (var box in composition.Boxes)
         {
@@ -106,7 +130,12 @@ internal static class GreenOverrideRenderer
         try
         {
             var fill = box.Fill;
-            if (fill.Type == TextureTextComposition.ShapeFillType.Solid || fill.Stops.Count < 2)
+            if (fill.Type == TextureTextComposition.ShapeFillType.Erase)
+            {
+                paint.BlendMode = SKBlendMode.DstOut;
+                paint.Color = SKColors.White;
+            }
+            else if (fill.Type == TextureTextComposition.ShapeFillType.Solid || fill.Stops.Count < 2)
             {
                 paint.Color = toSkColor(fill.Type == TextureTextComposition.ShapeFillType.Solid
                     ? fill.Color

@@ -269,4 +269,143 @@ public sealed class GreenOverrideRendererTests
         Assert.True(center.R > 240 && center.G > 240 && center.B > 240);
         Assert.True(edge.R < 60 && edge.G < 60 && edge.B < 60 && edge.A == 255);
     }
+
+    [Fact]
+    public void EraseShapesClearOriginalPixelsToTransparent()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var font = BundledFonts.Extract(root.FullName).Title;
+            var overrides = GreenOverrideRenderer.Open(root.FullName, font);
+            var originalBytes = new byte[64 * 64 * 4];
+            for (int i = 0; i < originalBytes.Length; i += 4)
+            {
+                originalBytes[i] = 10;
+                originalBytes[i + 1] = 20;
+                originalBytes[i + 2] = 220;
+                originalBytes[i + 3] = 255;
+            }
+            var original = new LumenTextureContent(4, 64, 64, [.. originalBytes]);
+
+            var draft = new Waddamburo.Game.Scenes.TextureTextComposition { KeepOriginal = true };
+            draft.Boxes.Add(new()
+            {
+                Kind = Waddamburo.Game.Scenes.TextureTextComposition.BoxKind.Rectangle,
+                X = 0, Y = 0, Width = 32, Height = 32,
+                Fill = new() { Type = Waddamburo.Game.Scenes.TextureTextComposition.ShapeFillType.Erase }
+            });
+            draft.Boxes.Add(new()
+            {
+                Kind = Waddamburo.Game.Scenes.TextureTextComposition.BoxKind.Ellipse,
+                X = 32, Y = 32, Width = 32, Height = 32,
+                Fill = new() { Type = Waddamburo.Game.Scenes.TextureTextComposition.ShapeFillType.Erase }
+            });
+            draft.Boxes.Add(new()
+            {
+                X = 0, Y = 0, Width = 32, Height = 32, Text = "A",
+                Settings = new System.Text.Json.Nodes.JsonObject { ["color"] = "#ffffff", ["size"] = 24, ["align"] = "center", ["valign"] = "center" }
+            });
+
+            overrides.Save(original, draft.Encode());
+            var reopened = overrides.Composition(original)!;
+            Assert.Equal(Waddamburo.Game.Scenes.TextureTextComposition.ShapeFillType.Erase, reopened.Boxes[0].Fill.Type);
+            Assert.Equal(Waddamburo.Game.Scenes.TextureTextComposition.ShapeFillType.Erase, reopened.Boxes[1].Fill.Type);
+
+            var resolved = overrides.Resolve(original).Pixels();
+            static (byte R, byte G, byte B, byte A) at(byte[] px, int x, int y)
+            {
+                int o = (y * 64 + x) * 4;
+                return (px[o], px[o + 1], px[o + 2], px[o + 3]);
+            }
+
+            // Untouched top-right corner retains original blue.
+            Assert.Equal((10, 20, 220, 255), at(resolved, 56, 8));
+            // Erased top-left corner is completely transparent.
+            Assert.Equal((0, 0, 0, 0), at(resolved, 2, 2));
+            // Center of erased bottom-right circle is transparent; corner outside the circle keeps original blue.
+            Assert.Equal((0, 0, 0, 0), at(resolved, 48, 48));
+            Assert.Equal((10, 20, 220, 255), at(resolved, 33, 33));
+            // White text drawn after the erase mask appears cleanly over the erased region.
+            Assert.Contains(
+                from y in Enumerable.Range(0, 32)
+                from x in Enumerable.Range(0, 32)
+                let p = at(resolved, x, y)
+                where p.R > 240 && p.G > 240 && p.B > 240 && p.A > 240
+                select p,
+                _ => true);
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
+    public void CustomBackgroundCompositesWithOriginalAndSupportsInPlaceText()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var font = BundledFonts.Extract(root.FullName).Title;
+            var overrides = GreenOverrideRenderer.Open(root.FullName, font);
+            var originalBytes = new byte[64 * 64 * 4];
+            var bgPixels = new byte[64 * 64 * 4];
+            for (int y = 0; y < 64; y++)
+                for (int x = 0; x < 64; x++)
+                {
+                    int o = (y * 64 + x) * 4;
+                    originalBytes[o] = 10;
+                    originalBytes[o + 1] = 20;
+                    originalBytes[o + 2] = 220;
+                    originalBytes[o + 3] = 255;
+                    if (x < 32)
+                    {
+                        bgPixels[o + 1] = 200;
+                        bgPixels[o + 3] = 255;
+                    }
+                }
+            var original = new LumenTextureContent(5, 64, 64, [.. originalBytes]);
+            var bgPng = Waddamburo.Upscale.PngFile.Encode(64, 64, bgPixels);
+
+            // Raw PNG override opens as a composition background automatically.
+            overrides.Save(original, bgPng);
+            var fromRaw = overrides.Composition(original)!;
+            Assert.NotNull(fromRaw.Background);
+            Assert.Equal(bgPng, fromRaw.Background);
+
+            // Composition with background only (KeepOriginal = false) + text on top.
+            var draft = new Waddamburo.Game.Scenes.TextureTextComposition { KeepOriginal = false, Background = bgPng };
+            draft.Boxes.Add(new()
+            {
+                X = 0, Y = 0, Width = 32, Height = 32, Text = "B",
+                Settings = new System.Text.Json.Nodes.JsonObject { ["color"] = "#ffffff", ["size"] = 24, ["align"] = "center", ["valign"] = "center" }
+            });
+            overrides.Save(original, draft.Encode());
+            var reopened = overrides.Composition(original)!;
+            Assert.Equal(bgPng, reopened.Background);
+
+            static (byte R, byte G, byte B, byte A) at(byte[] px, int x, int y)
+            {
+                int o = (y * 64 + x) * 4;
+                return (px[o], px[o + 1], px[o + 2], px[o + 3]);
+            }
+
+            var bgOnly = overrides.Resolve(original).Pixels();
+            Assert.Equal((0, 200, 0, 255), at(bgOnly, 2, 2));
+            Assert.Equal((0, 0, 0, 0), at(bgOnly, 56, 8));
+            Assert.Contains(
+                from y in Enumerable.Range(0, 32)
+                from x in Enumerable.Range(0, 32)
+                let p = at(bgOnly, x, y)
+                where p.R > 240 && p.G > 240 && p.B > 240 && p.A > 240
+                select p,
+                _ => true);
+
+            // With KeepOriginal = true, transparent parts of the background reveal the original texture underneath.
+            draft.KeepOriginal = true;
+            overrides.Save(original, draft.Encode());
+            var overOriginal = overrides.Resolve(original).Pixels();
+            Assert.Equal((0, 200, 0, 255), at(overOriginal, 2, 2));
+            Assert.Equal((10, 20, 220, 255), at(overOriginal, 56, 8));
+        }
+        finally { root.Delete(true); }
+    }
 }

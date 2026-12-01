@@ -142,6 +142,12 @@ public sealed partial class MovieInspectorSession : IDisposable
         if (ImGui.GetFrameCount() == 120 && Environment.GetEnvironmentVariable("WADDAMBURO_EDITOR_FAIL") is not null)
             _failNow = true;
         pollOverrideArtwork();
+        if (_page == Page.Translation)
+        {
+            pollMovieFiles();
+            translationOverviewPage(size);
+            return;
+        }
         if (Skin is not null && _page != Page.Component)
         {
             pollMovieFiles();
@@ -153,7 +159,11 @@ public sealed partial class MovieInspectorSession : IDisposable
         refreshAssetSelection();
         pollMovieFiles();
         if (!_compositionOpen && io.KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.S, false)) saveDocument();
-        if (!_compositionOpen && io.KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.O, false)) pickMovie(false);
+        if (!_compositionOpen && io.KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.O, false))
+        {
+            if (TranslationStudio) openArchive();
+            else pickMovie(false);
+        }
         if (!io.WantTextInput && !_compositionOpen)
         {
             if (ImGui.IsKeyPressed(ImGuiKey.Space, false)) togglePlayback();
@@ -176,6 +186,7 @@ public sealed partial class MovieInspectorSession : IDisposable
         _timelineShown = false;
         var menuHeight = menuBar();
         movieDialogs();
+        translationMergeModal();
         var player = _player();
         var clips = player.InspectDisplayList();
         _selection.RemoveWhere(path => clips.All(clip => clip.Path != path));

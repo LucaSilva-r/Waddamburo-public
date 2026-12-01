@@ -48,7 +48,7 @@ public sealed class SkinStage
         return Waddamburo.Game.Scenes.InstalledSkins.Bundled;
     }
 
-    /// <summary>The running game this editor was started from (F7 in the game), whose movies' data the previews follow; null: none.</summary>
+    /// <summary>The preview game this editor started (--skin), whose movies' data the previews follow; null: none.</summary>
     public SkinLive? Live
     {
         get;

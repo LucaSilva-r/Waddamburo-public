@@ -12,6 +12,8 @@ public sealed partial class MovieInspectorSession
     public Func<string, TextureTextComposition?>? ReadComposition { get; set; }
     public Func<string, TextureTextComposition, int, int, nint>? DrawComposition { get; set; }
     public Func<string, bool, string>? ExportTranslation { get; set; }
+    public Action<string, string>? ExportTexturePng { get; set; }
+    public Func<string, int>? ExportAllTexturesPng { get; set; }
     private Task<string?>? _packPicker;
     private Task<string>? _packExport;
     private string? _packStatus;
@@ -76,20 +78,40 @@ public sealed partial class MovieInspectorSession
     private int[] _boxPickCycle = [];
     private int _boxPickIndex;
     private (Task<string?> File, MovieDocument Movie, string Name)? _overridePicker;
+    private (Task<string?> File, MovieDocument Movie, string Name)? _pngExportPicker;
+    private (Task<string?> Folder, MovieDocument Movie)? _allPngExportPicker;
+    private Task<string?>? _backgroundPicker;
+    private string? _lastExportDir;
+
+    private void startExportTexturePng(string name)
+    {
+        if (_pngExportPicker is not null || ExportTexturePng is null || _document is null) return;
+        string? start = _lastExportDir is not null ? Path.Combine(_lastExportDir, $"{name}.png") : null;
+        attempt(() => _pngExportPicker = (_application.PickFileAsync(true, "PNG image", "png", start), _document, name));
+    }
 
     private void archiveOverrideControls(string name)
     {
         ImGui.SeparatorText("Green texture override");
         ImGui.TextWrapped($"Applies to every matching archive texture. Saved in {OverrideFolder}");
         if (ImGui.Button("Replace artwork...") && _overridePicker is null)
-            attempt(() => _overridePicker = (_application.PickFileAsync(false, "PNG or SVG artwork", "png;svg"), _document!, name));
+            attempt(() => _overridePicker = (_application.PickFileAsync(false, "PNG or SVG artwork", "png;svg", _lastExportDir), _document!, name));
+        if (ExportTexturePng is not null)
+        {
+            ImGui.SameLine();
+            ImGui.BeginDisabled(_pngExportPicker is not null);
+            if (ImGui.Button("Export PNG...")) startExportTexturePng(name);
+            ImGui.EndDisabled();
+            ImGui.SetItemTooltip("Export the original archive texture as a PNG so you can clean or edit it externally.");
+        }
         if (TextureOf?.Invoke(name) is { } texture)
         {
             if (ImGui.Button("Edit text composition..."))
             {
                 var existing = ReadComposition?.Invoke(name);
                 _composition = existing ?? new();
-                if (existing is null) addBox(texture.Width, texture.Height);
+                if (existing is null || (_composition.Boxes.Count == 0 && _composition.Background is not null))
+                    addBox(texture.Width, texture.Height);
                 _compositionHistory = new(_composition);
                 _captionTyping = false;
                 _continuingEdit = false;
@@ -99,6 +121,8 @@ public sealed partial class MovieInspectorSession
                 _canvasEditing = _composition.Boxes.Count > 0 && !_composition.Boxes[0].IsShape;
                 _focusCaption = _canvasEditing;
                 _draggingCaption = false;
+                _originalOpacity = _composition.Background is not null ? 0f : .5f;
+                _backgroundPicker = null;
                 cancelColorPick();
                 _boxGesture = null;
                 _referenceImage = OriginalTexture?.Invoke(name) ?? 0;
@@ -121,7 +145,8 @@ public sealed partial class MovieInspectorSession
         _compositionChanged = true;
     }
 
-    private void addShape(TextureTextComposition.BoxKind kind, int width, int height)
+    private void addShape(TextureTextComposition.BoxKind kind, int width, int height,
+        TextureTextComposition.ShapeFillType fillType = TextureTextComposition.ShapeFillType.Solid)
     {
         int w = kind == TextureTextComposition.BoxKind.Ellipse
             ? Math.Clamp(Math.Min(width, height) / 2, 1, Math.Min(width, height))
@@ -136,6 +161,7 @@ public sealed partial class MovieInspectorSession
             Height = h,
             X = MathF.Round((width - w) / 2f),
             Y = MathF.Round((height - h) / 2f),
+            Fill = new() { Type = fillType },
         };
         int insertAt = _composition.Boxes.FindIndex(static b => !b.IsShape);
         if (insertAt < 0) insertAt = _composition.Boxes.Count;
@@ -182,10 +208,48 @@ public sealed partial class MovieInspectorSession
         if (ImGui.Button("Cancel")) ImGui.CloseCurrentPopup();
         ImGui.SameLine(0, 20);
         bool ribbonChanged = false;
+        if (_backgroundPicker is { IsCompleted: true } bgPicked)
+        {
+            _backgroundPicker = null;
+            attempt(() =>
+            {
+                if (bgPicked.GetAwaiter().GetResult() is { } path)
+                {
+                    _lastExportDir = Path.GetDirectoryName(path);
+                    _composition.Background = File.ReadAllBytes(path);
+                    _originalOpacity = 0f;
+                    ribbonChanged = true;
+                }
+            });
+        }
         if (ImGui.Checkbox("Keep original texture", ref _composition.KeepOriginal))
             ribbonChanged = true;
-        ImGui.SetItemTooltip("Keep the original texture underneath so you can cover up parts with boxes or circles and place new text over it.");
-        ImGui.SameLine(0, 20);
+        ImGui.SetItemTooltip("Keep the original texture underneath so you can cover up or mask out parts and place new text over it.");
+        ImGui.SameLine(0, 12);
+        ImGui.BeginDisabled(_backgroundPicker is not null);
+        if (ImGui.Button(_composition.Background is not null ? "Replace background..." : "Background PNG..."))
+            attempt(() => _backgroundPicker = _application.PickFileAsync(false, "PNG or SVG background", "png;svg", _lastExportDir));
+        ImGui.EndDisabled();
+        ImGui.SetItemTooltip("Place a cleaned PNG or SVG background underneath the text boxes (for example, after removing text in Photoshop).");
+        if (_composition.Background is not null)
+        {
+            ImGui.SameLine(0, 4);
+            if (ImGui.Button("Clear bg"))
+            {
+                _composition.Background = null;
+                ribbonChanged = true;
+            }
+            ImGui.SetItemTooltip("Remove the custom background image.");
+        }
+        if (ExportTexturePng is not null)
+        {
+            ImGui.SameLine(0, 12);
+            ImGui.BeginDisabled(_pngExportPicker is not null);
+            if (ImGui.Button("Export PNG...")) startExportTexturePng(name);
+            ImGui.EndDisabled();
+            ImGui.SetItemTooltip("Export the original texture as a PNG so you can clean or edit it externally.");
+        }
+        ImGui.SameLine(0, 16);
         colorPickButton("eyedropper", "topbar:eyedropper", rgba => ImGui.SetClipboardText(TextureTextComposition.FormatColor(rgba)), label: "Eyedropper");
         if (_lastPickedColor is { } lastPicked)
         {
@@ -238,12 +302,17 @@ public sealed partial class MovieInspectorSession
         if (ImGui.RadioButton("Edit text", _canvasEditing)) { _canvasEditing = true; _focusCaption = true; }
         ImGui.EndDisabled();
         ImGui.SameLine();
-        ImGui.BeginDisabled(_composition.KeepOriginal);
+        bool originalInOutput = _composition.KeepOriginal && _composition.Background is null;
+        ImGui.BeginDisabled(originalInOutput);
         ImGui.SetNextItemWidth(85);
         ImGui.SliderFloat("Original opacity", ref _originalOpacity, 0, 1);
         ImGui.EndDisabled();
-        if (_composition.KeepOriginal && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            ImGui.SetTooltip("Original texture is kept in the final output.");
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+            ImGui.SetTooltip(originalInOutput
+                ? "Original texture is kept in the final output."
+                : _composition.Background is not null
+                    ? "Overlay the original texture on top of your background to check text alignment (not included in final output)."
+                    : "Reference opacity of the original texture underneath (not included in final output).");
         ImGui.EndGroup();
         float availableHeight = Math.Max(1, ImGui.GetContentRegionAvail().Y);
         float canvasHeight = _stylesPanelOpen ? Math.Max(1, availableHeight * (1 - _stylesPanelFraction) - 10) : 0;
@@ -320,10 +389,22 @@ public sealed partial class MovieInspectorSession
         var size = new Vector2(width, height) * scale;
         ImGui.InvisibleButton("##texture canvas", size + new Vector2(2 * padding));
         var draw = ImGui.GetWindowDrawList();
-        draw.AddRectFilled(origin, origin + size, color(.18f, .19f, .21f));
-        if (!_composition.KeepOriginal && _referenceImage != 0 && _originalOpacity > 0)
+        draw.PushClipRect(origin, origin + size, true);
+        draw.AddRectFilled(origin, origin + size, color(.16f, .17f, .19f));
+        const float cell = 10;
+        uint lightCell = color(.22f, .23f, .26f);
+        for (float y = 0; y < size.Y; y += cell)
+        {
+            int row = (int)(y / cell);
+            for (float x = (row & 1) * cell; x < size.X; x += cell * 2)
+                draw.AddRectFilled(origin + new Vector2(x, y), origin + new Vector2(x + cell, y + cell), lightCell);
+        }
+        draw.PopClipRect();
+        if (_composition.Background is null && !_composition.KeepOriginal && _referenceImage != 0 && _originalOpacity > 0)
             draw.AddImage(_referenceImage, origin, origin + size, Vector2.Zero, Vector2.One, color(1, 1, 1, _originalOpacity));
         if (_compositionImage != 0) draw.AddImage(_compositionImage, origin, origin + size);
+        if (_composition.Background is not null && _referenceImage != 0 && _originalOpacity > 0)
+            draw.AddImage(_referenceImage, origin, origin + size, Vector2.Zero, Vector2.One, color(1, 1, 1, _originalOpacity));
 
         var mouse = ImGui.GetMousePos();
         var cursor = (mouse - origin) / scale;
@@ -782,6 +863,7 @@ public sealed partial class MovieInspectorSession
         {
             TextureTextComposition.ShapeFillType.Linear => "Linear",
             TextureTextComposition.ShapeFillType.Radial => "Radial",
+            TextureTextComposition.ShapeFillType.Erase => "Erase",
             _ => "Solid",
         };
         if (ImGui.BeginCombo("##fill type", fillName))
@@ -790,7 +872,7 @@ public sealed partial class MovieInspectorSession
             {
                 if (ImGui.Selectable(label, fill.Type == type))
                 {
-                    if (fill.Type == TextureTextComposition.ShapeFillType.Solid && type != TextureTextComposition.ShapeFillType.Solid && fill.Stops.Count < 2)
+                    if (type is TextureTextComposition.ShapeFillType.Linear or TextureTextComposition.ShapeFillType.Radial && fill.Stops.Count < 2)
                     {
                         fill.Stops.Clear();
                         fill.Stops.Add(new() { Offset = 0, Color = fill.Color });
@@ -804,10 +886,16 @@ public sealed partial class MovieInspectorSession
             fillOption("Solid", TextureTextComposition.ShapeFillType.Solid);
             fillOption("Linear", TextureTextComposition.ShapeFillType.Linear);
             fillOption("Radial", TextureTextComposition.ShapeFillType.Radial);
+            fillOption("Erase", TextureTextComposition.ShapeFillType.Erase);
             ImGui.EndCombo();
         }
-        ImGui.SetItemTooltip("Fill type");
-        if (fill.Type == TextureTextComposition.ShapeFillType.Solid)
+        ImGui.SetItemTooltip("Fill type (use Erase to clear original pixels underneath to transparent)");
+        if (fill.Type == TextureTextComposition.ShapeFillType.Erase)
+        {
+            ImGui.SameLine();
+            ImGui.TextDisabled("Clears pixels underneath to transparent");
+        }
+        else if (fill.Type == TextureTextComposition.ShapeFillType.Solid)
         {
             ImGui.SameLine();
             var c = rgbaToVec4(fill.Color);
@@ -926,9 +1014,13 @@ public sealed partial class MovieInspectorSession
         {
             var box = boxes[i];
             if (box.Kind == TextureTextComposition.BoxKind.Rectangle)
-                return $"Box {i + 1}   Rect {box.Width}x{box.Height}";
+                return box.Fill.Type == TextureTextComposition.ShapeFillType.Erase
+                    ? $"Box {i + 1}   Mask Rect {box.Width}x{box.Height}"
+                    : $"Box {i + 1}   Rect {box.Width}x{box.Height}";
             if (box.Kind == TextureTextComposition.BoxKind.Ellipse)
-                return $"Box {i + 1}   Circle {box.Width}x{box.Height}";
+                return box.Fill.Type == TextureTextComposition.ShapeFillType.Erase
+                    ? $"Box {i + 1}   Mask Circle {box.Width}x{box.Height}"
+                    : $"Box {i + 1}   Circle {box.Width}x{box.Height}";
             var text = box.RichText ? new CompositionText(box.Text, true, SkinText.Current.Styles.ContainsKey).Text : box.Text;
             return $"Box {i + 1}   {text.Split('\n')[0]}";
         }
@@ -966,6 +1058,13 @@ public sealed partial class MovieInspectorSession
             changed = true;
         }
         ImGui.SameLine();
+        if (ImGui.Button("Add mask"))
+        {
+            addShape(TextureTextComposition.BoxKind.Rectangle, width, height, TextureTextComposition.ShapeFillType.Erase);
+            changed = true;
+        }
+        ImGui.SetItemTooltip("Add an erase mask that clears the original graphic underneath to transparent.");
+        ImGui.SameLine();
         ImGui.BeginDisabled(boxes.Count == 0);
         if (ImGui.Button("Remove"))
         {
@@ -995,31 +1094,53 @@ public sealed partial class MovieInspectorSession
         return changed;
     }
 
-    private void greenTranslationMenuItems()
+    private void translationProjectMenu()
     {
-        if (OverrideFolder is { } overrides && ImGui.MenuItem("Open Green replacement skin folder"))
-            attempt(() =>
+        if (TranslationProjectRoot is null && ExportTranslation is null) return;
+        if (!ImGui.BeginMenu("Project")) return;
+        if (SetTranslationProject is not null && ImGui.MenuItem("Switch project folder...", "", false, _projectFolderPicker is null))
+            startPickTranslationProject();
+        if (SetTranslationProject is not null && TranslationProjectRoot is not null
+            && ImGui.MenuItem("Save copy to folder...", "", false, _copyProjectPicker is null))
+            startCopyTranslationProject();
+        if (TranslationProjectRoot is { } projectRoot)
+        {
+            if (ImGui.MenuItem("Show in file manager"))
+                attempt(() =>
+                {
+                    var folder = Directory.CreateDirectory(projectRoot);
+                    if (!Waddamburo.Platform.Sdl.SdlApplication.OpenUrl(new Uri(folder.FullName)))
+                        throw new InvalidOperationException($"Could not open {folder.FullName}.");
+                });
+            ImGui.Separator();
+            if (ImGui.MenuItem("Share project (.zip)...", "", false, _shareZipPicker is null))
+                startShareTranslationZip();
+            if (ImGui.MenuItem("Merge from folder...", "", false, _mergeProjectPicker is null))
+                startMergeTranslationProject(fromZip: false);
+            if (ImGui.MenuItem("Merge from .zip...", "", false, _mergeProjectPicker is null))
+                startMergeTranslationProject(fromZip: true);
+        }
+        if (ExportTranslation is not null)
+        {
+            ImGui.Separator();
+            bool exportIdle = _packPicker is null && _packExport is null;
+            if (ImGui.MenuItem("Export TaikoZucchini (.tar)...", "", false, exportIdle))
             {
-                var folder = Directory.CreateDirectory(overrides).Parent!;
-                if (!Waddamburo.Platform.Sdl.SdlApplication.OpenUrl(new Uri(folder.FullName)))
-                    throw new InvalidOperationException($"Could not open {folder.FullName}.");
-            });
-        if (ExportTranslation is null) return;
-        bool exportIdle = _packPicker is null && _packExport is null;
-        if (ImGui.MenuItem("Export TaikoZucchini translation pack...", "", false, exportIdle))
-        {
-            _exportWithSongTitles = false;
-            _packPicker = _application.PickFileAsync(true, "TaikoZucchini translation pack", "tar");
+                _exportWithSongTitles = false;
+                _packPicker = _application.PickFileAsync(true, "TaikoZucchini translation pack", "tar");
+            }
+            if (ImGui.MenuItem("Export TaikoZucchini + song titles (.tar)...", "", false, exportIdle))
+            {
+                _exportWithSongTitles = true;
+                _packPicker = _application.PickFileAsync(true, "TaikoZucchini translation pack", "tar");
+            }
         }
-        if (ImGui.MenuItem("Export TaikoZucchini pack (+ English song titles)...", "", false, exportIdle))
-        {
-            _exportWithSongTitles = true;
-            _packPicker = _application.PickFileAsync(true, "TaikoZucchini translation pack", "tar");
-        }
+        ImGui.EndMenu();
     }
 
     private void pollOverrideArtwork()
     {
+        pollTranslationProject();
         try
         {
             if (_packPicker is { IsCompleted: true } picked)
@@ -1041,12 +1162,39 @@ public sealed partial class MovieInspectorSession
             }
         }
         catch (Exception error) { _packStatus = $"Translation export failed: {error.Message}"; }
+        if (_pngExportPicker is { File.IsCompleted: true } pngPicker)
+        {
+            _pngExportPicker = null;
+            attempt(() =>
+            {
+                if (pngPicker.Movie == _document && pngPicker.File.GetAwaiter().GetResult() is { } path && ExportTexturePng is { } exportPng)
+                {
+                    _lastExportDir = Path.GetDirectoryName(path);
+                    exportPng(pngPicker.Name, path);
+                    _packStatus = $"Exported {Path.GetFileName(Path.HasExtension(path) ? path : path + ".png")}";
+                }
+            });
+        }
+        if (_allPngExportPicker is { Folder.IsCompleted: true } allPngPicker)
+        {
+            _allPngExportPicker = null;
+            attempt(() =>
+            {
+                if (allPngPicker.Movie == _document && allPngPicker.Folder.GetAwaiter().GetResult() is { } folder && ExportAllTexturesPng is { } exportAll)
+                {
+                    _lastExportDir = folder;
+                    int count = exportAll(folder);
+                    _packStatus = $"Exported {count} textures to {folder}";
+                }
+            });
+        }
         if (_overridePicker is not { } picker || !picker.File.IsCompleted) return;
         _overridePicker = null;
         attempt(() =>
         {
             if (picker.Movie == _document && picker.File.GetAwaiter().GetResult() is { } path)
             {
+                _lastExportDir = Path.GetDirectoryName(path);
                 SaveTextureOverride!(picker.Name, File.ReadAllBytes(path));
             }
         });

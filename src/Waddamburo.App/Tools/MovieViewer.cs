@@ -38,16 +38,28 @@ internal static class MovieViewer
             ?? GameDataLayout.DefaultRoot();
         var library = new Waddamburo.Editor.SkinLibrary(Path.Combine(Path.GetFullPath(data), "waddamburo"),
             Waddamburo.Game.Scenes.InstalledSkins.Bundled, Waddamburo.Game.Scenes.InstalledSkins.Starter);
-        bool switched = false;
         while (true)
         {
             string? next = null;
             var result = run(LumenMovieContent.Placeholder("skin", ""), windowWidth, windowHeight, null, frameLimit, tickLimit, screenshotPath, [], inputTimeline,
-                skin: root, library: library, switchSkin: path => next = path, data: Path.GetFullPath(data), showLauncher: !switched);
+                skin: root, library: library, switchSkin: path => next = path, data: Path.GetFullPath(data));
             if (next is null) return result;
             root = next;
-            switched = true;
         }
+    }
+
+    /// <summary>
+    /// Standalone Green archive &amp; translation studio: starts directly on the Translation Project Overview
+    /// without skin editing or a live game window.
+    /// </summary>
+    public static int RunTranslation(string projectFolder, int windowWidth, int windowHeight, int? frameLimit, int? tickLimit, string? screenshotPath,
+        SdlKeyboardTimeline inputTimeline)
+    {
+        var data = Environment.GetCommandLineArgs().FirstOrDefault(arg => arg.StartsWith("--data=", StringComparison.Ordinal))?[7..]
+            ?? GameDataLayout.DefaultRoot();
+        string? initialProject = string.IsNullOrWhiteSpace(projectFolder) ? null : Path.GetFullPath(projectFolder);
+        return run(LumenMovieContent.Placeholder("translation", ""), windowWidth, windowHeight, null, frameLimit, tickLimit, screenshotPath, [], inputTimeline,
+            data: Path.GetFullPath(data), translationProject: initialProject, startTranslation: true);
     }
 
     public static int Run(
@@ -77,7 +89,7 @@ internal static class MovieViewer
     private static int run(LumenMovieContent content, int windowWidth, int windowHeight, int? seekFrame, int? frameLimit,
         int? tickLimit, string? screenshotPath, ImmutableArray<CallbackInvocation> callbackInvocations, SdlKeyboardTimeline inputTimeline,
         string? package = null, string? skin = null, Waddamburo.Editor.SkinLibrary? library = null, Action<string>? switchSkin = null, string? data = null,
-        bool showLauncher = false)
+        string? translationProject = null, bool startTranslation = false)
     {
         var plain = Environment.GetCommandLineArgs().Contains("--plain", StringComparer.Ordinal);
         foreach (var diagnostic in content.Diagnostics)
@@ -168,9 +180,23 @@ internal static class MovieViewer
         using var textFields = new Presentation.TextFieldTextures(application, viewerFont);
         var dataRoot = data ?? Environment.GetCommandLineArgs().FirstOrDefault(arg => arg.StartsWith("--data=", StringComparison.Ordinal))?[7..]
             ?? GameDataLayout.DefaultRoot();
-        var textRoot = skin ?? (package is null ? null : findSkinUp(package)) ?? Path.Combine(
-            Boot.AppHome ?? Path.Combine(dataRoot, BuildInfo.Nightly ? "waddamburo-nightly" : "waddamburo"), "movies");
-        var overrides = Presentation.GreenOverrideRenderer.Open(textRoot, viewerFont);
+        var appHome = Boot.AppHome ?? Path.Combine(dataRoot, BuildInfo.Nightly ? "waddamburo-nightly" : "waddamburo");
+        var translationPrefPath = Path.Combine(appHome, "translation-project.txt");
+        string? savedTranslationRoot = null;
+        try
+        {
+            if (File.Exists(translationPrefPath))
+            {
+                var candidate = File.ReadAllText(translationPrefPath).Trim();
+                if (!string.IsNullOrWhiteSpace(candidate) && Directory.Exists(candidate))
+                    savedTranslationRoot = candidate;
+            }
+        }
+        catch (IOException) { }
+        var textRoot = skin ?? (package is null ? null : findSkinUp(package)) ?? Path.Combine(appHome, "movies");
+        var translationRoot = translationProject ?? savedTranslationRoot ?? textRoot;
+        if (translationProject is not null) Directory.CreateDirectory(translationRoot);
+        var overrides = Presentation.GreenOverrideRenderer.Open(translationRoot, viewerFont);
         var overrideUploads = new List<RenderTextureId>();
         bool refreshOverrides = false;
         void previewOverrides()
@@ -331,8 +357,6 @@ internal static class MovieViewer
             inspector.Library = library;
             inspector.Template = library?.Template(skin) == true;
             inspector.SwitchSkin = path => { switchSkin?.Invoke(path); application.RequestQuit(); };
-            if (showLauncher && inspect is null) inspector.ShowLauncher();
-            else inspector.ShowHome();
             if (skinLive is not null && child is not null)
             {
                 skinStage.Live = skinLive;
@@ -341,6 +365,7 @@ internal static class MovieViewer
                 inspector.Child = child;
                 child.Start();
             }
+            inspector.ShowHome();
             // --inspect=scene:<screen> starts on that screen's scene view.
             // --inspect=scene:<screen>[:left|right|both][:dojo] starts on that screen's scene view, in that variant.
             if (inspect?.Split('=', 2) is [_, var start] && start.StartsWith("scene:", StringComparison.Ordinal))
@@ -439,6 +464,7 @@ internal static class MovieViewer
                 player = previewPlayer(content);
                 if (debugger is not null) debugger.Player = player;
                 inspector.SetDocument(document, content.Name, gameData: package is null);
+                inspector.TextStyles = new Waddamburo.Editor.TextDocument(package is null ? translationRoot : textRoot);
                 inspector.ScriptErrors = errors;
                 document.Changed += reloadDocument;
                 document.Saved += markSaved;
@@ -455,21 +481,27 @@ internal static class MovieViewer
                 surface => placeholders.TryGetValue(surface, out var placeholder) ? placeholder : textFields.Resolve(surface));
         // The skin's fonts and text styles (its text.json; the skin found up from a lone package), read again when saved.
 
-        DateTime? textStamp = null;
+        (DateTime Skin, DateTime Translation)? textStamp = null;
         void readSkinText()
         {
-            if (textRoot is null)
-                return;
-            var file = Path.Combine(textRoot, Waddamburo.Game.Scenes.SkinText.FileName);
-            var stamp = File.Exists(file) ? File.GetLastWriteTimeUtc(file) : DateTime.MinValue;
+            static DateTime stampOf(string? root)
+            {
+                if (root is null) return DateTime.MinValue;
+                var file = Path.Combine(root, Waddamburo.Game.Scenes.SkinText.FileName);
+                return File.Exists(file) ? File.GetLastWriteTimeUtc(file) : DateTime.MinValue;
+            }
+            var stamp = (stampOf(textRoot), stampOf(translationRoot));
             if (stamp == textStamp)
                 return;
             refreshOverrides = textStamp.HasValue;
             textStamp = stamp;
-            Waddamburo.Game.Scenes.SkinText.Current = Waddamburo.Game.Scenes.SkinText.Find([textRoot, Waddamburo.Game.Scenes.InstalledSkins.Bundled],
+            string?[] roots = string.Equals(translationRoot, textRoot, StringComparison.OrdinalIgnoreCase)
+                ? [textRoot, Waddamburo.Game.Scenes.InstalledSkins.Bundled]
+                : [translationRoot, textRoot, Waddamburo.Game.Scenes.InstalledSkins.Bundled];
+            Waddamburo.Game.Scenes.SkinText.Current = Waddamburo.Game.Scenes.SkinText.Find(roots,
                 static problem => Console.Error.WriteLine($"Skin text styles ignored: {problem}"));
             // ponytail: the theme is read with the text styles (a theme.json edit shows after the next text.json one).
-            Waddamburo.Game.Scenes.SkinTheme.Load([textRoot, Waddamburo.Game.Scenes.InstalledSkins.Bundled], static problem => Console.Error.WriteLine($"Skin theme ignored: {problem}"));
+            Waddamburo.Game.Scenes.SkinTheme.Load(roots, static problem => Console.Error.WriteLine($"Skin theme ignored: {problem}"));
         }
         readSkinText();
         previewOverrides();
@@ -477,11 +509,45 @@ internal static class MovieViewer
         {
             // Text authoring: the skin's text.json, edited with undo (unsaved styles drawn at once), and previews drawn as
             // the game draws text fields.
-            if (textRoot is not null)
-                inspector.TextStyles = new Waddamburo.Editor.TextDocument(textRoot);
+            var activeTextRoot = package is null ? translationRoot : textRoot;
+            if (activeTextRoot is not null)
+                inspector.TextStyles = new Waddamburo.Editor.TextDocument(activeTextRoot);
             inspector.TextTexture = textFields.Resolve;
+            inspector.TranslationProjectRoot = translationRoot;
             inspector.OverrideFolder = overrides.DirectoryPath;
+            inspector.SetTranslationProject = folder =>
+            {
+                var (resolved, _) = Waddamburo.Editor.TranslationProject.ResolveDirectories(folder);
+                Directory.CreateDirectory(resolved);
+                translationRoot = resolved;
+                overrides = Presentation.GreenOverrideRenderer.Open(translationRoot, viewerFont);
+                try
+                {
+                    Directory.CreateDirectory(appHome);
+                    File.WriteAllText(translationPrefPath, translationRoot);
+                }
+                catch (IOException) { }
+                inspector.TranslationProjectRoot = translationRoot;
+                inspector.OverrideFolder = overrides.DirectoryPath;
+                if (package is null)
+                    inspector.TextStyles = new Waddamburo.Editor.TextDocument(translationRoot);
+                textStamp = null;
+                readSkinText();
+                refreshOverrides = true;
+            };
+            inspector.ReloadTranslationStyles = () =>
+            {
+                if (package is null)
+                    inspector.TextStyles = new Waddamburo.Editor.TextDocument(translationRoot);
+                textStamp = null;
+                readSkinText();
+                refreshOverrides = true;
+            };
+            inspector.ScanTranslationOverview = () => Presentation.TranslationPack.ScanOverview(dataRoot, translationRoot, viewerFont);
             inspector.ExportTranslation = (path, withTitles) => Presentation.TranslationPack.Export(dataRoot, overrides.DirectoryPath, viewerFont, path, includeSongTitles: withTitles);
+            inspector.TranslationStudio = startTranslation;
+            if (startTranslation)
+                inspector.ShowTranslationOverview();
             LumenTextureContent original(string name)
             {
                 var index = document!.Root["textures"]!.AsObject().Select(entry => entry.Key).ToList().IndexOf(name);
@@ -504,6 +570,27 @@ internal static class MovieViewer
             {
                 overrides.Save(original(name), bytes);
                 refreshOverrides = true;
+            };
+            inspector.ExportTexturePng = (name, destination) =>
+            {
+                var tex = original(name);
+                var targetPath = Path.HasExtension(destination) ? destination : destination + ".png";
+                Waddamburo.Upscale.PngFile.Write(targetPath, (uint)tex.Width, (uint)tex.Height, tex.Pixels());
+            };
+            inspector.ExportAllTexturesPng = folder =>
+            {
+                if (package is not null) throw new InvalidOperationException("Open a .ddp or .nut archive first.");
+                Directory.CreateDirectory(folder);
+                var names = document!.Root["textures"]!.AsObject().Select(entry => entry.Key).ToList();
+                var invalid = Path.GetInvalidFileNameChars();
+                for (int i = 0; i < names.Count; i++)
+                {
+                    var tex = content.Textures[i];
+                    var safe = string.Concat(names[i].Select(c => invalid.Contains(c) ? '_' : c));
+                    if (string.IsNullOrWhiteSpace(safe)) safe = $"texture_{i}";
+                    Waddamburo.Upscale.PngFile.Write(Path.Combine(folder, $"{safe}.png"), (uint)tex.Width, (uint)tex.Height, tex.Pixels());
+                }
+                return names.Count;
             };
         }
         var simulationTick = 0;

@@ -10,7 +10,7 @@ using Waddamburo.Lumen.Runtime;
 namespace Waddamburo.Editor;
 
 /// <summary>
-/// The live link between a running game and the skin editor it started (F7 in the game): one JSON line a message
+/// The live link between the skin editor (--skin) and the preview game it started: one JSON line a message
 /// over a loopback socket, game to editor. <c>{"t":"screen","k":"song-select"}</c> when the game shows a screen (the
 /// skin's key), then for each movie on it (by skin folder) what the provider gives it:
 /// <c>{"t":"s|i|e","m":"song_select/song_select","n":"row.title","d":0,"x":3,"v":["Senbonzakura"]}</c> (a state, a

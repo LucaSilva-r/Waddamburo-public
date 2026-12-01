@@ -199,7 +199,7 @@ internal sealed partial class GameShell : IDisposable
     /// <summary>Development builds: the player's lane is drummed live by the bot (Settings > Developer).</summary>
     public bool DevAutoplay => BuildInfo.Dev && Arcade.DevAutoplay;
 
-    /// <summary>The skin editor runs beside the game (F7): plays count for nothing, the window may lose focus.</summary>
+    /// <summary>The skin editor (--skin) runs this game as its live preview: plays count for nothing, the window may lose focus.</summary>
     public bool SkinEditing => _editorLink is not null;
 
     public bool Autoplay => Options.Autoplay || (Arcade.Home && Arcade.Autoplay && Match?.InSong != true);
@@ -369,17 +369,6 @@ internal sealed partial class GameShell : IDisposable
         Active.Swap(index, content);
     }
 
-    // F7 (Waddamburo's frontend): the skin editor beside the game, on the skin folder the game now plays from.
-    private void openSkinEditor()
-    {
-        if (Frontend.GameMovies || SkinEditing) return;
-        var root = MovieContent.PackageRoot is { } package && File.Exists(Path.Combine(package, "skin.json"))
-            ? package : MovieContent.BundledRoot!;
-        var data = Options.ArcadePath is { } path ? Directory.GetParent(Path.GetDirectoryName(Path.GetFullPath(path))!)!.FullName
-            : GameDataLayout.DefaultRoot();
-        using var editor = Process.Start(Waddamburo.Editor.GameChild.Command($"--skin={root}", $"--data={data}", "--no-crash-screen"));
-        if (editor is not null) Application.RequestQuit();
-    }
     private readonly Dictionary<SceneId, FlowScene> _scenes;
     private readonly WaiwaiOutcome? _diagnosticWaiwai;
     private ISystemIndicators? _indicators;
@@ -1196,7 +1185,6 @@ internal sealed partial class GameShell : IDisposable
             if (Environment.GetCommandLineArgs().FirstOrDefault(arg => arg.StartsWith("--attach=", StringComparison.Ordinal)) is { } attach
                 && int.TryParse(attach[9..], out var port))
                 _editorLink = new SkinEditorLink(this, chosen.Rejected ? MovieContent.BundledRoot : chosen.Root ?? MovieContent.BundledRoot, port, swapMovie);
-            Application.SkinEditorKey = openSkinEditor;
             Application.MediaKey = key => Jukebox?.Press(key);
             if (!chosen.Rejected && SkinDevReload.Folder is { } developed)
                 _skinDev = new SkinDevReload(this, developed, _presenter.ForgetKept, swapMovie);

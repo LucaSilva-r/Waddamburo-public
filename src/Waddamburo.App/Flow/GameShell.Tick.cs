@@ -64,9 +64,6 @@ internal sealed partial class GameShell
         _benchmark?.Tick();
         _skinDev?.Tick();
         _editorLink?.Tick();
-        // F7 headless (--press=F7@tick); in a window the loop calls it (SdlApplication.SkinEditorKey).
-        if (keys.Presses.Any(static press => press.Key == SdlKeyboardKey.F7))
-            openSkinEditor();
         _flowSmoke?.Tick();
         Book.PowerOnTicks++;
         if (_gameplay.Playing)

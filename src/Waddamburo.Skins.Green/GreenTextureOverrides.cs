@@ -23,10 +23,10 @@ public sealed class GreenTextureOverrides(string root, Func<byte[], LumenTexture
         if (!File.Exists(file)) return null;
         try
         {
-            using var stream = File.OpenRead(file);
-            if (stream.ReadByte() != '{') return null;
-            stream.Position = 0;
-            return Waddamburo.Game.Scenes.TextureTextComposition.Read(System.Text.Json.Nodes.JsonNode.Parse(stream), source.Width, source.Height);
+            var bytes = File.ReadAllBytes(file);
+            if (bytes is not [(byte)'{', ..])
+                return new Waddamburo.Game.Scenes.TextureTextComposition { Background = bytes };
+            return Waddamburo.Game.Scenes.TextureTextComposition.Read(System.Text.Json.Nodes.JsonNode.Parse(bytes), source.Width, source.Height);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or System.Text.Json.JsonException or InvalidOperationException or UnauthorizedAccessException)
         {

@@ -5,7 +5,7 @@ using Waddamburo.Game.Scenes;
 namespace Waddamburo.App.Flow;
 
 /// <summary>
-/// The skin editor started from the game (F7, Waddamburo's frontend): a second process on the same skin folder, kept
+/// The skin editor's preview game (--attach, started by --skin): a second process on the same skin folder, kept
 /// in step both ways. The game plays the folder's packages and shows a saved change at once (<see cref="SkinDevReload"/>);
 /// the editor is told which screen the game shows and everything the game's provider gives each movie on it
 /// (<see cref="SkinLinkWire"/>), so its previews show the real song list, the real play.

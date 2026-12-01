@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Xml.Linq;
 using SkiaSharp;
+using Waddamburo.Editor;
 using Waddamburo.Formats.Ddp;
 using Waddamburo.Formats.Nut;
 using Waddamburo.Game;
@@ -60,6 +61,142 @@ internal static class TranslationPack
         }
         result.Sort(static (a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.RelativePath, b.RelativePath));
         return result;
+    }
+
+    /// <param name="font">Given: each matched translation also gets its original and rendered replacement as previews.</param>
+    public static TranslationOverviewReport ScanOverview(string usrdir, string projectRoot, string? font = null)
+    {
+        var originals = new Dictionary<string, LumenTextureContent>(StringComparer.Ordinal);
+        var (resolvedRoot, overrideDirectory) = TranslationProject.ResolveDirectories(projectRoot);
+        var files = Directory.Exists(overrideDirectory)
+            ? Directory.GetFiles(overrideDirectory, "*.override", SearchOption.AllDirectories)
+            : [];
+
+        var entries = new Dictionary<string, (string FullPath, int Width, int Height, string Kind, string Summary, List<TranslationArchiveMatch> Matches)>(StringComparer.Ordinal);
+        var dimensions = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var file in files)
+        {
+            string key = Path.GetRelativePath(overrideDirectory, file).Replace('\\', '/');
+            int slash = key.IndexOf('/');
+            string size = slash > 0 ? key[..slash] : "";
+            int width = 0, height = 0;
+            if (size.Split('x') is [var wStr, var hStr] && int.TryParse(wStr, out var w) && int.TryParse(hStr, out var h))
+            {
+                width = w;
+                height = h;
+                dimensions.Add(size);
+            }
+            var (kind, summary) = TranslationProject.DescribeOverride(File.ReadAllBytes(file), width, height);
+            entries[key] = (file, width, height, kind, summary, []);
+        }
+
+        var archiveSummaries = new List<TranslationArchiveSummary>();
+        int scannedArchives = 0;
+        int totalAffectedSlots = 0;
+
+        void recordArchive(string relativePath, string fullPath, bool isNut, int totalTextures, Dictionary<string, int> keyCounts)
+        {
+            if (keyCounts.Count == 0) return;
+            int archiveSlots = 0;
+            foreach (var (key, count) in keyCounts)
+            {
+                entries[key].Matches.Add(new(relativePath, fullPath, isNut, count));
+                archiveSlots += count;
+            }
+            totalAffectedSlots += archiveSlots;
+            var keys = keyCounts.Keys.Order(StringComparer.Ordinal).ToArray();
+            archiveSummaries.Add(new(relativePath, fullPath, isNut, archiveSlots, totalTextures, keys));
+        }
+
+        if (entries.Count > 0)
+        {
+            string packedRoot = Path.Combine(usrdir, "data", "lumendata", "packed");
+            if (Directory.Exists(packedRoot))
+            {
+                foreach (string path in Directory.EnumerateFiles(packedRoot, "*.ddp", SearchOption.AllDirectories).Order(StringComparer.OrdinalIgnoreCase))
+                {
+                    var bytes = File.ReadAllBytes(path);
+                    if (!bytes.AsSpan().StartsWith("LM_NUT_TYPE1"u8)) continue;
+                    scannedArchives++;
+                    var index = DdpArchiveIndex.Parse(bytes);
+                    int totalTextures = 0;
+                    var keyCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+                    foreach (var entry in index.Textures)
+                    {
+                        var pack = NutFile.Parse(bytes.AsMemory(checked((int)entry.Offset), checked((int)entry.Length)));
+                        totalTextures += pack.Textures.Length;
+                        foreach (var texture in pack.Textures)
+                        {
+                            string size = $"{texture.Width}x{texture.Height}";
+                            if (!dimensions.Contains(size)) continue;
+                            var source = LumenTextureContent.FromNut(0, texture, false);
+                            string key = $"{size}/{LumenMovieContent.Hash(source):x32}.override";
+                            if (!entries.ContainsKey(key)) continue;
+                            keyCounts[key] = keyCounts.GetValueOrDefault(key) + 1;
+                            originals.TryAdd(key, source);
+                        }
+                    }
+                    string relative = Path.GetRelativePath(packedRoot, path).Replace('\\', '/');
+                    recordArchive(relative, path, isNut: false, totalTextures, keyCounts);
+                }
+            }
+
+            foreach (var (relative, path) in ShippedNutFiles(usrdir))
+            {
+                var bytes = File.ReadAllBytes(path);
+                if (!bytes.AsSpan().StartsWith("NTP3"u8)) continue;
+                scannedArchives++;
+                var pack = NutFile.Parse(bytes);
+                var keyCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+                foreach (var texture in pack.Textures)
+                {
+                    string size = $"{texture.Width}x{texture.Height}";
+                    if (!dimensions.Contains(size)) continue;
+                    var source = LumenTextureContent.FromNut(0, texture, false);
+                    string key = $"{size}/{LumenMovieContent.Hash(source):x32}.override";
+                    if (!entries.ContainsKey(key)) continue;
+                    keyCounts[key] = keyCounts.GetValueOrDefault(key) + 1;
+                    originals.TryAdd(key, source);
+                }
+                string label = relative.StartsWith("data/", StringComparison.OrdinalIgnoreCase) ? relative["data/".Length..] : relative;
+                recordArchive(label, path, isNut: true, pack.Textures.Length, keyCounts);
+            }
+        }
+
+        // ponytail: every preview rendered on each scan (full size, in memory); render on demand if projects grow large.
+        (TranslationPreview?, TranslationPreview?) previews(string key, string file)
+        {
+            if (font is null || !originals.TryGetValue(key, out var original)) return (null, null);
+            TranslationPreview? replaced = null;
+            try
+            {
+                var image = GreenOverrideRenderer.Replacement(File.ReadAllBytes(file), original, font);
+                replaced = new(image.Width, image.Height, image.Pixels());
+            }
+            catch (Exception error) when (error is InvalidDataException or System.Text.Json.JsonException or InvalidOperationException or IOException)
+            { }
+            return (new(original.Width, original.Height, original.Pixels()), replaced);
+        }
+        var overrideList = entries
+            .Select(kvp => (kvp, preview: previews(kvp.Key, kvp.Value.FullPath)))
+            .Select(x => new TranslationOverrideEntry(
+                x.kvp.Key,
+                x.kvp.Value.FullPath,
+                x.kvp.Value.Width,
+                x.kvp.Value.Height,
+                x.kvp.Value.Kind,
+                x.kvp.Value.Summary,
+                x.kvp.Value.Matches.OrderBy(static m => m.RelativePath, StringComparer.OrdinalIgnoreCase).ToArray(),
+                x.preview.Item1,
+                x.preview.Item2))
+            .OrderByDescending(static e => e.Matches.Count)
+            .ThenBy(static e => e.Matches.Count > 0 ? e.Matches[0].RelativePath : "", StringComparer.OrdinalIgnoreCase)
+            .ThenBy(static e => e.Key, StringComparer.Ordinal)
+            .ToArray();
+
+        archiveSummaries.Sort(static (a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.RelativePath, b.RelativePath));
+        int unmatched = overrideList.Count(static e => e.Matches.Count == 0);
+        return new(resolvedRoot, overrideList, archiveSummaries, totalAffectedSlots, unmatched, scannedArchives);
     }
 
     public static string Export(string usrdir, string overrideDirectory, string font, string destination, bool includeSongTitles = false)

@@ -14,7 +14,7 @@ namespace Waddamburo.Editor;
 /// </summary>
 public sealed partial class MovieInspectorSession
 {
-    private enum Page { Home, Scene, Component }
+    private enum Page { Home, Scene, Component, Translation }
 
     /// <summary>The skin's packages, played for previews (null: no skin, a single package).</summary>
     public SkinStage? Skin { get; set; }
@@ -59,15 +59,6 @@ public sealed partial class MovieInspectorSession
 
     /// <summary>Starts on the skin's home page.</summary>
     public void ShowHome() => _page = Page.Home;
-
-    /// <summary>Opens the startup choice dialog (open a Bandai Lumen archive or edit a skin).</summary>
-    public void ShowLauncher()
-    {
-        _page = Page.Home;
-        _showLauncher = true;
-    }
-
-    private bool _showLauncher;
 
     /// <summary>
     /// The game the editor was started from shows another screen: the scene view follows it (from the home page or the
@@ -274,60 +265,9 @@ public sealed partial class MovieInspectorSession
         }
         var top = skinMenuBar();
         movieDialogs();
-        launcherDialog();
         if (_page == Page.Home || _sceneKey is null) homePage(top, size);
         else scenePage(top, size);
         dragGhost();
-    }
-
-    private void launcherDialog()
-    {
-        if (_showLauncher)
-        {
-            ImGui.OpenPopup("Waddamburo Editor");
-            _showLauncher = false;
-        }
-        var center = ImGui.GetIO().DisplaySize * .5f;
-        ImGui.SetNextWindowPos(center, ImGuiCond.Appearing, new(.5f, .5f));
-        ImGui.SetNextWindowSize(new(560, 0), ImGuiCond.Appearing);
-        bool open = true;
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(18, 16));
-        if (ImGui.BeginPopupModal("Waddamburo Editor", ref open, ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove))
-        {
-            ImGui.TextUnformatted("What would you like to do?");
-            ImGui.Spacing();
-            if (ImGui.BeginTable("##launcher choices", 2, ImGuiTableFlags.SizingStretchSame))
-            {
-                ImGui.TableNextColumn();
-                ImGui.BeginChild("##launch archive", new(250, 155), ImGuiChildFlags.Borders);
-                ImGui.TextUnformatted("Bandai Lumen Archive");
-                ImGui.Separator();
-                ImGui.TextWrapped("Open a .ddp game archive to inspect movies, replace textures, edit text compositions, or export TaikoZucchini translation packs.");
-                ImGui.SetCursorPosY(ImGui.GetWindowHeight() - ImGui.GetFrameHeightWithSpacing() - 4);
-                ImGui.BeginDisabled(OpenMovie is null);
-                if (ImGui.Button("Open Lumen archive...", new(-1, 0)))
-                {
-                    ImGui.CloseCurrentPopup();
-                    openArchive();
-                }
-                ImGui.EndDisabled();
-                ImGui.EndChild();
-
-                ImGui.TableNextColumn();
-                ImGui.BeginChild("##launch skin", new(250, 155), ImGuiChildFlags.Borders);
-                ImGui.TextUnformatted("Skin Editor");
-                ImGui.Separator();
-                ImGui.TextWrapped($"Edit screens, movie packages, text styles, and layouts ({skinName()}).");
-                ImGui.SetCursorPosY(ImGui.GetWindowHeight() - ImGui.GetFrameHeightWithSpacing() - 4);
-                if (ImGui.Button("Edit skin", new(-1, 0)))
-                    ImGui.CloseCurrentPopup();
-                ImGui.EndChild();
-
-                ImGui.EndTable();
-            }
-            ImGui.EndPopup();
-        }
-        ImGui.PopStyleVar();
     }
 
     private float skinMenuBar()
@@ -338,12 +278,10 @@ public sealed partial class MovieInspectorSession
         if (ImGui.BeginMenu("File"))
         {
             if (ImGui.MenuItem("Home", "", _page == Page.Home)) _page = Page.Home;
-            if (ImGui.MenuItem("Open Lumen archive...", "", false, OpenMovie is not null)) openArchive();
             if (ImGui.MenuItem("Open movie package...", "Ctrl+O", false, OpenMovie is not null)) pickMovie(false);
             ImGui.Separator();
             if (ImGui.MenuItem("Save scenes", "Ctrl+S", false, Scenes?.IsDirty == true)) saveScenes();
             if (ImGui.MenuItem("Export skin (zip)")) exportSkin();
-            greenTranslationMenuItems();
             if (ImGui.MenuItem("Copy assistant setup (MCP)")) copyMcpSetup();
             ImGui.Separator();
             if (ImGui.MenuItem("Close")) requestOpenOrClose(true);

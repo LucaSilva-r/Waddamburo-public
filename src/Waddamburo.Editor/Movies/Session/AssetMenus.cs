@@ -46,6 +46,12 @@ public sealed partial class MovieInspectorSession
         if (!ImGui.BeginPopupContextItem("##asset context")) return;
         selectAsset(asset.Group, asset.Name);
         ImGui.TextDisabled(asset.Name);
+        if (asset.Group == "textures" && _document!.ReadOnly && ExportTexturePng is not null)
+        {
+            if (ImGui.MenuItem("Export PNG...", "", false, _pngExportPicker is null))
+                startExportTexturePng(asset.Name);
+            ImGui.Separator();
+        }
         ImGui.BeginDisabled(_document!.ReadOnly);
         if (ImGui.MenuItem("Rename...", "F2")) requestAssetDialog(AssetDialog.RenameAsset, asset.Name, asset.Id);
         if (asset.Group == "textures" && ImGui.MenuItem("Replace artwork...", "", false, _assetFileDialog is null)) pickTexture(asset.Name);

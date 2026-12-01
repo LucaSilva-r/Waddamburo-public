@@ -24,6 +24,9 @@ internal sealed record BootArguments(string[] Raw)
     /// <summary>--skin[=folder]: the movie editor on a whole skin (its home page); bare: the skin found from here.</summary>
     public string? SkinPath { get; init; }
 
+    /// <summary>--translate[=folder]: the Green archive &amp; translation studio (overview + .ddp/.nut editing).</summary>
+    public string? TranslatePath { get; init; }
+
     /// <summary>--lint-skin[=folder]: a skin's problems printed, exit 1 when one is an error (CI).</summary>
     public string? LintSkinPath { get; init; }
 
@@ -101,6 +104,7 @@ internal sealed record BootArguments(string[] Raw)
             MovieName = option(args, "--movie="),
             PackagePath = option(args, "--package="),
             SkinPath = option(args, "--skin=") ?? (args.Contains("--skin") ? "" : null),
+            TranslatePath = option(args, "--translate=") ?? (args.Contains("--translate") ? "" : null),
             LintSkinPath = option(args, "--lint-skin=") ?? (args.Contains("--lint-skin") ? "" : null),
             LintJson = args.Contains("--json"),
             DumpWdPath = option(args, "--dump-wd=") ?? (args.Contains("--dump-wd") ? "" : null),
@@ -158,6 +162,7 @@ internal sealed record BootArguments(string[] Raw)
             || parsed.ArchivePath is not null
             || parsed.PackagePath is not null
             || parsed.SkinPath is not null
+            || parsed.TranslatePath is not null
             || parsed.LintSkinPath is not null
             || parsed.DumpWdPath is not null
             || parsed.MovieName is not null
