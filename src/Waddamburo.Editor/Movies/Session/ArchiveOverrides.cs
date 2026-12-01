@@ -388,7 +388,8 @@ public sealed partial class MovieInspectorSession
         var available = ImGui.GetContentRegionAvail();
         float scale = Math.Max(.001f, Math.Min((available.X - 2 * padding) / width, (available.Y - 12 - 2 * padding) / height));
         var size = new Vector2(width, height) * scale;
-        ImGui.InvisibleButton("##texture canvas", size + new Vector2(2 * padding));
+        // The whole canvas takes clicks: handles of a box reaching past the texture stay grabbable.
+        ImGui.InvisibleButton("##texture canvas", Vector2.Max(size + new Vector2(2 * padding), available - new Vector2(0, 12)));
         var draw = ImGui.GetWindowDrawList();
         draw.PushClipRect(origin, origin + size, true);
         draw.AddRectFilled(origin, origin + size, color(.16f, .17f, .19f));

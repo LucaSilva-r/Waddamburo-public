@@ -36,6 +36,15 @@ public sealed partial class MovieInspectorSession
     /// <summary>Switches the language being edited (and exported).</summary>
     public Action<string>? SetTranslationLanguage { get; set; }
 
+    /// <summary>Starts Waddamburo on the current project and language, to see the translation in the game.</summary>
+    public Action? LaunchGame { get; set; }
+
+    /// <summary>Turns the running game's pick mode on: the texture clicked there opens here.</summary>
+    public Action? PickInGame { get; set; }
+
+    /// <summary>Whether the game started by <see cref="LaunchGame"/> is still running.</summary>
+    public Func<bool>? GameRunning { get; set; }
+
     private string _newLanguage = "";
 
     /// <summary>The open archive's texture whose replacement has this key (null: none in this movie).</summary>
@@ -45,6 +54,42 @@ public sealed partial class MovieInspectorSession
     // (the document shown when it was clicked: the one to wait past).
     private (string Key, MovieDocument? Before)? _pendingComposition;
     private string? _autoOpenComposition;
+
+    // Textures picked in the game (its inspect mode), from the game's output thread: opened here a frame later.
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(string Archive, string Movie, int Texture)> _reveals = new();
+    private (int Texture, MovieDocument? Before)? _pendingTexture;
+
+    /// <summary>Opens an archive's movie and selects one of its textures (by index); safe from any thread.</summary>
+    public void Reveal(string archive, string movie, int texture) => _reveals.Enqueue((archive, movie, texture));
+
+    private void pollReveals()
+    {
+        if (_reveals.TryDequeue(out var reveal))
+        {
+            if (_document is not null && _page != Page.Translation && _openMoviePath == reveal.Archive && _openArchiveMovie == reveal.Movie)
+                selectTextureAt(reveal.Texture);
+            else
+            {
+                _pendingTexture = (reveal.Texture, _document);
+                _openMoviePath = reveal.Archive;
+                _openArchiveMovie = reveal.Movie;
+                requestOpenOrClose(false);
+            }
+            _application.RaiseWindow();
+        }
+        if (_pendingTexture is { } pending && _document is not null && !ReferenceEquals(_document, pending.Before))
+        {
+            _pendingTexture = null;
+            selectTextureAt(pending.Texture);
+        }
+    }
+
+    private void selectTextureAt(int index)
+    {
+        var names = _document!.Root["textures"]!.AsObject().Select(static entry => entry.Key).ToList();
+        if (index < names.Count) selectAsset("textures", names[index]);
+        else _notice = $"Texture {index} is one the game made itself (not in the archive).";
+    }
 
     private void editTranslation(TranslationOverrideEntry entry)
     {
@@ -56,6 +101,7 @@ public sealed partial class MovieInspectorSession
     // Called each frame: once the archive is open, select the texture and open its text composition.
     private void pollPendingComposition()
     {
+        pollReveals();
         if (_pendingComposition is not { } pending || ReferenceEquals(_document, pending.Before) || _document is null) return;
         _pendingComposition = null;
         if (TextureForKey?.Invoke(pending.Key) is { } name)
@@ -331,6 +377,8 @@ public sealed partial class MovieInspectorSession
         attempt(() =>
         {
             var result = TranslationProject.Merge(sourceFolder, TranslationProjectRoot, takeTheirs);
+            TranslationStrings?.Reload();
+            TranslationStrings?.Migrate(); // replacements merged from a project made before languages
             ReloadTranslationStyles?.Invoke();
             var parts = new List<string>();
             if (result.AddedOverrides > 0) parts.Add($"{result.AddedOverrides} added");
@@ -858,6 +906,12 @@ public sealed partial class MovieInspectorSession
         }
         translationProjectMenu();
         languageMenu();
+        if (LaunchGame is not null && ImGui.MenuItem("Test in Waddamburo")) attempt(LaunchGame);
+        ImGui.SetItemTooltip("Starts the game with this project's textures in the current language (F5).");
+        if (PickInGame is not null && ImGui.MenuItem("Pick in game", "", false, GameRunning?.Invoke() == true)) attempt(PickInGame);
+        ImGui.SetItemTooltip(GameRunning?.Invoke() == true
+            ? "Brings up the game: the texture you click there opens here (the wheel goes through stacked ones).\nF7 or F4 in the game does the same."
+            : "Start the game with Test in Waddamburo first.");
         ImGui.Separator();
         if (archiveOpen)
         {

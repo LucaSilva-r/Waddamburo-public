@@ -360,6 +360,12 @@ internal sealed partial class GameShell : IDisposable
     public SongSelectReload Reload { get; }
 
     private SkinDevReload? _skinDev;
+
+    /// <summary>The translation project given on the command line (--translation=, the Studio's Test), or null.</summary>
+    public static string? TranslationProject { get; } = CommandLine("--translation=") is { Length: > 0 } project ? Path.GetFullPath(project) : null;
+
+    private static string? CommandLine(string prefix) =>
+        Environment.GetCommandLineArgs().FirstOrDefault(arg => arg.StartsWith(prefix, StringComparison.Ordinal))?[prefix.Length..];
     private SkinEditorLink? _editorLink;
 
     // A saved package's movie in its layer's place on the shown screen (SkinDevReload), its textures after the scene's.
@@ -1120,11 +1126,14 @@ internal sealed partial class GameShell : IDisposable
             var skinHome = options.ArcadePath is { } home ? Path.GetDirectoryName(Path.GetFullPath(home)) : null;
             var chosen = InstalledSkins.Choose(skinHome, Frontend.GameMovies ? "" : Arcade.SkinFolder, SkinDevReload.Folder);
             MovieContent.PackageRoot = chosen.Root;
-            if (chosen.Root is { } overrideRoot)
+            // Texture translation: the skin folder's, or a project the Translation Studio launched the game on.
+            if ((TranslationProject ?? chosen.Root) is { } overrideRoot)
             {
-                GreenSkin.TextureOverrides = GreenOverrideRenderer.Open(overrideRoot, options.FontPath);
+                var overrides = GreenSkin.TextureOverrides = GreenOverrideRenderer.Open(overrideRoot, options.FontPath);
+                HomeMenu.TextureLanguages = overrides.Strings.Languages;
                 // ponytail: the language at load; changing it in settings shows after a restart.
-                GreenSkin.TextureOverrides.Strings.Language = Strings.Language;
+                overrides.Strings.Language = CommandLine("--translation-language=") is { Length: > 0 } language ? language
+                    : Arcade.TextureLanguage is "auto" or "" ? Strings.Language : Arcade.TextureLanguage;
             }
             HomeMenu.Installed = skinHome is null || Frontend.GameMovies ? [] : InstalledSkins.List(skinHome);
             if (chosen.Rejected)
@@ -1144,7 +1153,7 @@ internal sealed partial class GameShell : IDisposable
             // Its fonts and text styles, from the same folder.
             Waddamburo.Game.Scenes.SkinTheme.Load([MovieContent.PackageRoot, MovieContent.BundledRoot],
                 static problem => Console.Error.WriteLine($"Skin theme ignored: {problem}"));
-            Waddamburo.Game.Scenes.SkinText.Current = Waddamburo.Game.Scenes.SkinText.Find([MovieContent.PackageRoot, MovieContent.BundledRoot],
+            Waddamburo.Game.Scenes.SkinText.Current = Waddamburo.Game.Scenes.SkinText.Find([TranslationProject, MovieContent.PackageRoot, MovieContent.BundledRoot],
                 static problem => Console.Error.WriteLine($"Skin text styles ignored: {problem}"));
             MovieContent.PreferBundled = () => Arcade.FreeMovies || !Frontend.GameMovies;
             // Waddamburo's frontend never shows a movie of the game's: a slot without one of ours shows a placeholder.
@@ -1192,6 +1201,25 @@ internal sealed partial class GameShell : IDisposable
             Application.MediaKey = key => Jukebox?.Press(key);
             if (!chosen.Rejected && SkinDevReload.Folder is { } developed)
                 _skinDev = new SkinDevReload(this, developed, _presenter.ForgetKept, swapMovie);
+            // A project the Translation Studio launched the game on: a save there shows at once (its textures swapped).
+            else if (TranslationProject is { } translation)
+                _skinDev = new SkinDevReload(this, translation, _presenter.ForgetKept, retexture: (index, content) =>
+                {
+                    _presenter.AddSceneTextures(content);
+                    Active.Retexture(index, content);
+                });
+            if (TranslationProject is not null)
+                // The Studio's commands on stdin: "pick" turns the inspect mode on (a click then sends the texture back).
+                new Thread(() =>
+                {
+                    try
+                    {
+                        using var input = new StreamReader(Console.OpenStandardInput());
+                        while (input.ReadLine() is { } line)
+                            if (line.Trim() == "pick") Application.SetInspect(true);
+                    }
+                    catch (IOException) { }
+                }) { IsBackground = true, Name = "Translation Studio commands" }.Start();
             var entry = new EntryFlow(this);
             var ending = new CreditEndFlow(this, _gameplay);
             var songSelect = SongSelectFlow = new SongSelectFlow(this, _gameplay, calibration);
@@ -1622,7 +1650,8 @@ internal sealed partial class GameShell : IDisposable
                 },
                 profileFrame: () => Active.Id == FlowScenes.Gameplay && !Overlay.IsShown,
                 togglePerformanceOverlay: _performance.Toggle,
-                pointerMoved: _performance.SetPointer,
+                pointerMoved: (x, y) => { _performance.SetPointer(x, y); _pointer = (x, y); },
+                inspectScrolled: notches => _pickDepth += notches < 0 ? 1 : -1,
                 performanceVisible: () => _performance.Visible,
                 pointerClicked: inspectAt,
                 toggleInspect: () => Console.WriteLine($"Inspect {((LumenPlayer.Inspect = !LumenPlayer.Inspect) ? "on: left-click lists what is drawn there" : "off")}."),

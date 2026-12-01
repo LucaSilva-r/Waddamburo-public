@@ -675,6 +675,9 @@ public sealed partial record ArcadeSettings
     /// <summary>The menus' language code ("en", "ja"); "auto" follows the system's at each start.</summary>
     public string Language { get; init; } = SystemLanguage;
 
+    /// <summary>The language of translated textures (a translation project's strings/&lt;code&gt;.json); "auto": the menus'.</summary>
+    public string TextureLanguage { get; init; } = "auto";
+
     /// <summary>"ja" on a Japanese system, else "en": the languages Waddamburo and the song titles both have.</summary>
     public static string SystemLanguage => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ja" ? "ja" : "en";
 

@@ -96,6 +96,19 @@ public sealed class LumenGameSceneInstance : IGameSceneInstance
         return player;
     }
 
+    /// <summary>
+    /// Points a layer's movie at the textures of a fresh decode of it (its texture replacements changed), the movie
+    /// playing on where it is: the new textures go after the scene's, the old ones stay unused until the scene ends.
+    /// </summary>
+    public void Retexture(int index, LumenMovieContent content)
+    {
+        var offset = (uint)Textures.Length;
+        var count = (uint)content.Textures.Length;
+        Player.ReplaceLayer(index, Player.Layers[index] with { TextureOffset = offset, TextureCount = count });
+        Layers = Layers.SetItem(index, Layers[index] with { TextureOffset = offset, TextureCount = count });
+        Textures = Textures.AddRange(content.Textures);
+    }
+
     public ImmutableArray<LumenTextureContent> Textures { get; private set; }
 
     /// <summary>Keeps texture dimensions and indices while dropping uploaded CPU pixels.</summary>

@@ -144,7 +144,8 @@ public sealed unsafe partial class SdlApplication
         Action? toggleInspect = null,
         Action<SdlFrameMetrics>? performanceSample = null,
         Action? pointerReleased = null,
-        Action<float>? pointerScrolled = null)
+        Action<float>? pointerScrolled = null,
+        Action<float>? inspectScrolled = null)
     {
         ensureOwnerThread();
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -185,6 +186,15 @@ public sealed unsafe partial class SdlApplication
         var previousProfileEligible = false;
         var windowFocused = true;
         var inspecting = false; // F4: a click inspects, it does not decide
+        var cursorBeforeInspect = false;
+        void flipInspect()
+        {
+            toggleInspect!();
+            inspecting = !inspecting;
+            // The pointer shows while inspecting, whatever it did before; after, it is as it was.
+            if (inspecting) { cursorBeforeInspect = SDL_CursorVisible(); SDL_ShowCursor(); }
+            else if (!cursorBeforeInspect) SDL_HideCursor();
+        }
         _quitRequested = false;
         while (running && !_quitRequested && (frameLimit is null || renderedFrames < frameLimit))
         {
@@ -193,6 +203,12 @@ public sealed unsafe partial class SdlApplication
                 BgfxSupport.SurfaceReturned();
                 _renderer!.SurfaceLost();
                 _pixelSize = null; // Android: the surface came back, perhaps at another size
+            }
+            // Inspect mode asked for from elsewhere (SetInspect: the Translation Studio's pick, a pick made).
+            if (Interlocked.Exchange(ref _inspectRequest, 0) is var request and not 0 && toggleInspect is not null && (request == 1) != inspecting)
+            {
+                flipInspect();
+                if (inspecting) SDL_RaiseWindow(_window); // asked from another window: this one comes up to be clicked
             }
             while (_injected.TryDequeue(out var injected))
                 pendingPresses.Add(new SdlKeyPress(injected, TimeSpan.FromTicks(checked((long)(SDL_GetTicksNS() / 100)))));
@@ -313,21 +329,19 @@ public sealed unsafe partial class SdlApplication
                     pointerReleased();
                 }
                 else if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_KEY_DOWN
-                    && currentEvent.key.key == SDL_Keycode.SDLK_F4 && toggleInspect is not null && !bound(currentEvent.key.scancode))
+                    && currentEvent.key.key is SDL_Keycode.SDLK_F4 or SDL_Keycode.SDLK_F7 && toggleInspect is not null && !bound(currentEvent.key.scancode))
                 {
-                    // F4: inspect mode (a left click lists what is drawn under the pointer).
+                    // F4 or F7 (F4 is often a card button): inspect mode (a left click lists what is drawn under the pointer).
                     if (!currentEvent.key.repeat)
-                    {
-                        toggleInspect();
-                        inspecting = !inspecting;
-                        _ = SDL_CursorVisible() ? SDL_HideCursor() : SDL_ShowCursor();
-                    }
+                        flipInspect();
                 }
                 else if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_MOUSE_WHEEL)
                 {
                     // Tools receive precise wheel deltas; game menus translate each notch into a key press.
                     // ponytail: the menus read one press per key and tick, so a flick faster than 60 notches a second loses some.
-                    if (pointerScrolled is not null && !_capturing)
+                    if (inspecting && inspectScrolled is not null)
+                        inspectScrolled(currentEvent.wheel.y);
+                    else if (pointerScrolled is not null && !_capturing)
                         pointerScrolled(currentEvent.wheel.y);
                     else if (_menuInput && MouseControls && !_capturing && currentEvent.wheel.y != 0)
                         for (var notch = 0; notch < Math.Max(1, (int)Math.Abs(currentEvent.wheel.y)); notch++)

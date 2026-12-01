@@ -29,6 +29,7 @@ public sealed unsafe class ImGuiLayer : IDisposable
             io.NativePtr->IniFilename = null; // No imgui.ini in a song or game directory.
             io.BackendFlags |= ImGuiBackendFlags.RendererHasVtxOffset;
             io.ConfigFlags |= ImGuiConfigFlags.NavEnableKeyboard;
+            io.ConfigWindowsMoveFromTitleBarOnly = true; // a drag on a canvas never moves its window
             ImGui.StyleColorsDark();
             using (var resource = typeof(ImGuiLayer).Assembly.GetManifestResourceStream("Waddamburo.EditorFont.gz")!)
             using (var gzip = new GZipStream(resource, CompressionMode.Decompress))

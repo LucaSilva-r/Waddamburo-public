@@ -33,16 +33,19 @@ internal sealed partial class GameShell
     }
 
     private LumenRenderSnapshot? _inspected;
+    private (float X, float Y) _pointer; // the pointer (0-1 of the window), for the inspect mode's marker
+    private int _pickDepth; // inspect: which of the textures stacked under the pointer (the wheel goes through them)
 
-    // Inspect mode: every scene quad under the click, topmost first (the stage is assumed to fill the window).
-    private void inspectAt(float x, float y)
+    /// <summary>What the Studio reads from a picked texture's line: archive, movie, the texture's index in the movie.</summary>
+    public const string PickPrefix = "Translation pick: ";
+
+    // Every scene quad under a point (0-1 of the window; the stage is assumed to fill it), topmost first.
+    private static LumenRenderQuad[] quadsAt(LumenRenderSnapshot scene, float x, float y)
     {
-        if (!LumenPlayer.Inspect || _inspected is not { } scene)
-            return;
         float px = x * scene.StageWidth, py = y * scene.StageHeight;
         static float cross(LumenRenderVertex a, LumenRenderVertex b, float px, float py) =>
             (b.X - a.X) * (py - a.Y) - (b.Y - a.Y) * (px - a.X);
-        var hits = scene.Quads.Where(quad => quad.MaskOperation == LumenRenderMaskOperation.Draw).Where(quad =>
+        return [.. scene.Quads.Where(quad => quad.MaskOperation == LumenRenderMaskOperation.Draw).Where(quad =>
         {
             var edges = new[]
             {
@@ -50,10 +53,72 @@ internal sealed partial class GameShell
                 cross(quad.BottomRight, quad.BottomLeft, px, py), cross(quad.BottomLeft, quad.TopLeft, px, py),
             };
             return edges.All(static edge => edge >= 0) || edges.All(static edge => edge <= 0);
-        }).Reverse().ToArray();
-        Console.WriteLine($"Inspect at stage ({px:0}, {py:0}): {hits.Length} quads, topmost first.");
+        }).Reverse()];
+    }
+
+    // The movie textures under a point, topmost first, each with its layer (native surfaces are not the movie's).
+    private (LumenRenderQuad Quad, LoadedLumenLayer Layer)[] texturesAt(LumenRenderSnapshot scene, float x, float y) =>
+        [.. quadsAt(scene, x, y).Where(static quad => quad.NativeSurface is null)
+            .Select(quad => (quad, layer: Active.Layers.FirstOrDefault(layer =>
+                quad.TextureIndex >= layer.TextureOffset && quad.TextureIndex < layer.TextureOffset + layer.TextureCount)))
+            .Where(static hit => hit.layer is not null)
+            .DistinctBy(static hit => hit.quad.TextureIndex).Select(static hit => (hit.quad, hit.layer!))];
+
+    private (LumenRenderQuad Quad, LoadedLumenLayer Layer, int Depth, int Count)? picked(LumenRenderSnapshot scene)
+    {
+        var hits = texturesAt(scene, _pointer.X, _pointer.Y);
+        if (hits.Length == 0) return null;
+        var depth = ((_pickDepth % hits.Length) + hits.Length) % hits.Length;
+        return (hits[depth].Quad, hits[depth].Layer, depth, hits.Length);
+    }
+
+    // Inspect mode: every scene quad under the click, topmost first; started from the Translation Studio, the texture
+    // marked under the pointer goes to it too.
+    private void inspectAt(float x, float y)
+    {
+        if (!LumenPlayer.Inspect || _inspected is not { } scene)
+            return;
+        var hits = quadsAt(scene, x, y);
+        Console.WriteLine($"Inspect at stage ({x * scene.StageWidth:0}, {y * scene.StageHeight:0}): {hits.Length} quads, topmost first.");
         foreach (var quad in hits)
             Console.WriteLine($"  {quad.Source ?? "?"}{(quad.NativeSurface is { } surface ? $" -> surface {surface.Value}" : $" (scene texture {quad.TextureIndex})")}");
+        _pointer = (x, y);
+        if (TranslationProject is not null && picked(scene) is { } pick)
+        {
+            Console.WriteLine($"{PickPrefix}{pick.Layer.Definition.ArchiveId}\t{pick.Layer.Definition.MovieId}\t{pick.Quad.TextureIndex - pick.Layer.TextureOffset}");
+            Application.SetInspect(false); // one pick per request
+            Sync.Notices.AddLocal($"Opened in the Translation Studio: {Path.GetFileNameWithoutExtension(pick.Layer.Definition.MovieId)}, texture {pick.Quad.TextureIndex - pick.Layer.TextureOffset}.", Waddamburo.Services.Online.NoticeSeverity.Info);
+        }
+    }
+
+    // Inspect mode: the texture under the pointer outlined, and what it is in a box at the top left.
+    private IEnumerable<RenderQuad> inspectMarker(LumenRenderSnapshot scene)
+    {
+        if (picked(scene) is not { } pick) yield break;
+        var template = Painter.Rect(0, 0, 1, 1, new RenderColor(1, .2f, .6f, 1));
+        RenderVertex at(LumenRenderVertex point) => new(point.X / scene.StageWidth, point.Y / scene.StageHeight, 0, 0);
+        LumenRenderVertex[] corners = [pick.Quad.TopLeft, pick.Quad.TopRight, pick.Quad.BottomRight, pick.Quad.BottomLeft];
+        yield return Painter.Rect(0, 0, 1, 1, new RenderColor(1, .2f, .6f, .18f)) with
+            { TopLeft = at(corners[0]), TopRight = at(corners[1]), BottomRight = at(corners[2]), BottomLeft = at(corners[3]) };
+        const float thickness = 3; // stage pixels
+        for (var i = 0; i < 4; i++)
+        {
+            LumenRenderVertex a = corners[i], b = corners[(i + 1) % 4];
+            float dx = b.X - a.X, dy = b.Y - a.Y, length = MathF.Max(.001f, MathF.Sqrt(dx * dx + dy * dy));
+            float nx = -dy / length * thickness / 2, ny = dx / length * thickness / 2;
+            yield return template with
+            {
+                TopLeft = at(a with { X = a.X - nx, Y = a.Y - ny }), TopRight = at(b with { X = b.X - nx, Y = b.Y - ny }),
+                BottomRight = at(b with { X = b.X + nx, Y = b.Y + ny }), BottomLeft = at(a with { X = a.X + nx, Y = a.Y + ny }),
+            };
+        }
+        var index = pick.Quad.TextureIndex - pick.Layer.TextureOffset;
+        var texture = Active.Textures.Length > pick.Quad.TextureIndex ? Active.Textures[(int)pick.Quad.TextureIndex] : default;
+        var label = $"{Path.GetFileNameWithoutExtension(pick.Layer.Definition.MovieId)} · texture {index} · {texture.Width}x{texture.Height}"
+            + (pick.Count > 1 ? $" · {pick.Depth + 1}/{pick.Count} (wheel: next)" : "")
+            + (TranslationProject is not null ? " · click: open in the Studio" : "");
+        foreach (var quad in Fitted([Painter.Rect(8, 8, 720, 34, new RenderColor(0, 0, 0, .75f)), Painter.Text(label, 16, 25, 704, 26, anchor: 0)]))
+            yield return quad;
     }
 
     // A decoded movie: cached upscales, then its Lumen patch. The layout check comes first (upscales change
@@ -163,6 +228,8 @@ internal sealed partial class GameShell
             if (overlay != _search)
                 quads.AddRange(Fitted(overlay.Quads(), centred: true));
         quads.AddRange(indicatorQuads(true));
+        if (LumenPlayer.Inspect && _inspected is { } inspected)
+            quads.AddRange(inspectMarker(inspected));
         quads.AddRange(Fitted(pill()));
         if (_notices is not null)
             // A replay being watched shows its toasts (a report's answer, a sanction); a song being played holds them.

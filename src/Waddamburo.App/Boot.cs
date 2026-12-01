@@ -174,6 +174,9 @@ public static class Boot
         var arcade = earlyArcade ?? Waddamburo.Game.Flow.ArcadeSettings.LoadOrCreate(arcadePath);
         if (a.HasPrefix("--attach="))
             arcade = arcade with { WaddamburoFrontend = true, Fullscreen = false };
+        // Started by the Translation Studio: the game's own movies (Green's frontend), the ones being translated.
+        else if (a.HasPrefix("--translation="))
+            arcade = arcade with { WaddamburoFrontend = false, FreeMovies = false };
         // The game's own font is Green's frontend's; Waddamburo's draws with the bundled one.
         layout = layout.ForFrontend(!Frontends.Frontend.For(arcade).GameMovies);
         Console.WriteLine($"Title font: {layout.FontPath}");

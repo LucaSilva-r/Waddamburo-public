@@ -118,6 +118,18 @@ public sealed unsafe partial class SdlApplication : IDisposable
     }
 
     /// <summary>Updates the desktop window's title on its creating thread.</summary>
+    private int _inspectRequest; // 1 on, 2 off, 0 nothing asked
+
+    /// <summary>Turns the inspect mode (F4) on or off at the next frame; from any thread.</summary>
+    public void SetInspect(bool on) => Volatile.Write(ref _inspectRequest, on ? 1 : 2);
+
+    /// <summary>Brings the window to the front (the desktop may only flash it instead).</summary>
+    public void RaiseWindow()
+    {
+        ensureOwnerThread();
+        if (!_disposed) SDL_RaiseWindow(_window);
+    }
+
     public void SetWindowTitle(string title)
     {
         ensureOwnerThread();

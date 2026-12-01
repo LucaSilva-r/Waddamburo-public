@@ -11,8 +11,14 @@ namespace Waddamburo.App.Flow;
 /// reloads under its quick rainbow, its music playing on; during a song the reload waits for the lane to be left.
 /// ponytail: the whole folder is listed every half second; a watcher if a skin grows past a few thousand files.
 /// </summary>
-internal sealed class SkinDevReload(GameShell shell, string root, Action forgetKept, Action<int, LumenMovieContent>? swap = null)
+internal sealed class SkinDevReload(GameShell shell, string root, Action forgetKept, Action<int, LumenMovieContent>? swap = null,
+    Action<int, LumenMovieContent>? retexture = null)
 {
+    // A translation project (retexture given): a save decodes the screen's movies again on a worker and swaps in their
+    // textures, the movies playing on. ponytail: every layer of the screen, not just those showing a changed texture.
+    private bool _retexture;
+    private (LumenGameSceneInstance Scene, Task<LumenMovieContent>[] Loads)? _retexturing;
+
     private readonly HashSet<string> _swaps = new(StringComparer.Ordinal); // packages saved, their movies to swap on screen
     private const int Every = 30;
     private Dictionary<string, DateTime> _stamps = list(root);
@@ -32,6 +38,11 @@ internal sealed class SkinDevReload(GameShell shell, string root, Action forgetK
     {
         if (shell.Tick % Every == 0)
             look();
+        if (retexture is not null)
+        {
+            retextureTick();
+            return;
+        }
         if (_swaps.Count > 0 && !shell.Scenes.OnLane && !shell.Reload.Busy && !shell.Scenes.FadePending
             && shell.Coordinator.Flow.State == GameFlowState.Active)
             swapSaved();
@@ -62,6 +73,27 @@ internal sealed class SkinDevReload(GameShell shell, string root, Action forgetK
         _pending = true;
     }
 
+    private void retextureTick()
+    {
+        if (_retexturing is { } running)
+        {
+            if (!running.Loads.All(static load => load.IsCompleted)) return;
+            _retexturing = null;
+            if (!ReferenceEquals(running.Scene, shell.Active)) { _retexture = true; return; } // the screen changed meanwhile
+            for (var index = 0; index < running.Loads.Length; index++)
+                if (running.Loads[index].IsCompletedSuccessfully) retexture!(index, running.Loads[index].Result);
+                else Console.Error.WriteLine($"Translation: {running.Scene.Layers[index].Definition.MovieId} not updated: {running.Loads[index].Exception?.GetBaseException().Message}");
+            Console.WriteLine($"Translation: {running.Scene.Id} textures updated.");
+            return;
+        }
+        if (!_retexture || shell.Scenes.OnLane || shell.Reload.Busy || shell.Scenes.FadePending || shell.Coordinator.Flow.State != GameFlowState.Active)
+            return;
+        _retexture = false;
+        var scene = shell.Active;
+        _retexturing = (scene, [.. scene.Layers.Select(layer => Task.Run(() =>
+            shell.MovieContent.LoadAsync(layer.Definition.ArchiveId, layer.Definition.MovieId, CancellationToken.None).AsTask()))]);
+    }
+
     private void look()
     {
         var now = list(root);
@@ -79,9 +111,17 @@ internal sealed class SkinDevReload(GameShell shell, string root, Action forgetK
                 static problem => Console.Error.WriteLine($"Skin theme ignored: {problem}"));
         // Text styles and fonts: every text drawn again in them, the screen going on.
         if (changed.Any(static file => Path.GetFileName(file) == SkinText.FileName || Path.GetExtension(file) is ".ttf" or ".otf"))
-            SkinText.Current = SkinText.Find([root, Waddamburo.Game.Scenes.InstalledSkins.Bundled],
+            SkinText.Current = SkinText.Find([root, shell.MovieContent.PackageRoot, Waddamburo.Game.Scenes.InstalledSkins.Bundled],
                 static problem => Console.Error.WriteLine($"Skin text styles ignored: {problem}"));
+        // A translation's text (strings/<lang>.json): read again, drawn when the screen shows again.
+        if (changed.Any(static file => Path.GetFileName(Path.GetDirectoryName(file)) == TranslationStrings.Folder))
+            shell.GreenSkin.TextureOverrides?.Strings.Reload();
         forgetKept();
+        if (retexture is not null)
+        {
+            _retexture = true;
+            return;
+        }
         // Packages only (no scenes.json): their movies on the screen are swapped in place, the screen going on. A song's
         // lane holds its movies itself: then the whole screen again, once the song is over.
         var packages = changed.Select(packageOf).OfType<string>().ToHashSet(StringComparer.Ordinal);

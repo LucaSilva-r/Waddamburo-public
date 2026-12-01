@@ -591,6 +591,36 @@ internal static class MovieViewer
                 }
                 finally { if (stylesRoot is not null) Waddamburo.Game.Scenes.SkinText.Current = current; }
             };
+            System.Diagnostics.Process? game = null;
+            inspector.GameRunning = () => game is { HasExited: false };
+            inspector.PickInGame = () =>
+            {
+                if (game is not { HasExited: false } running) return;
+                running.StandardInput.WriteLine("pick");
+                running.StandardInput.Flush();
+            };
+            inspector.LaunchGame = () =>
+            {
+                if (game is { HasExited: false }) game.Kill(entireProcessTree: true); // a fresh start in the language now
+
+                var start = Waddamburo.Editor.GameChild.Command($"--game-data={dataRoot}",
+                    $"--translation={translationRoot}", $"--translation-language={overrides.Strings.Language}", "--no-crash-screen");
+                start.RedirectStandardOutput = start.RedirectStandardError = start.RedirectStandardInput = true;
+                game = new System.Diagnostics.Process { StartInfo = start };
+                // Its output passes through; a texture picked in its inspect mode (F4) opens here.
+                game.OutputDataReceived += (_, line) =>
+                {
+                    if (line.Data is not { } text) return;
+                    Console.WriteLine(text);
+                    if (text.StartsWith(Flow.GameShell.PickPrefix, StringComparison.Ordinal)
+                        && text[Flow.GameShell.PickPrefix.Length..].Split('\t') is [var archive, var movie, var index] && int.TryParse(index, out var texture))
+                        inspector.Reveal(Path.Combine(dataRoot, "data", "lumendata", "packed", archive), movie, texture);
+                };
+                game.ErrorDataReceived += (_, line) => { if (line.Data is { } text) Console.Error.WriteLine(text); };
+                game.Start();
+                game.BeginOutputReadLine();
+                game.BeginErrorReadLine();
+            };
             inspector.ScanTranslationOverview = () => Presentation.TranslationPack.ScanOverview(dataRoot, translationRoot, viewerFont, overrides.Strings.Language);
             inspector.ExportTranslation = (path, withTitles) => Presentation.TranslationPack.Export(dataRoot, overrides.DirectoryPath, viewerFont, path, includeSongTitles: withTitles, language: overrides.Strings.Language);
             inspector.TranslationStudio = startTranslation;

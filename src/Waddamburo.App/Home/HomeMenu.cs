@@ -141,6 +141,9 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
     /// <summary>The gameplay skins in the player's data, by name (set once by the host).</summary>
     public static IReadOnlyList<string> Skins { get; set; } = [];
 
+    /// <summary>The languages the texture translation has strings in (set once by the host).</summary>
+    public static IReadOnlyList<string> TextureLanguages { get; set; } = [];
+
     // The Gameplay Skin row's value: 0 automatic, 1 original, then each skin (a name the data lacks shows as automatic).
     public static Game.Scenes.InstalledSkin[] Installed { get; set; } = [];
 
@@ -159,6 +162,13 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
             static s => Math.Max(0, Array.IndexOf(Available, s.Language == "auto" ? Language : s.Language)),
             static (s, v) => s with { Language = Available[v] }, static (value, step) => value + Math.Sign(step), 0,
             static value => Name(Available[value]), Available.Length - 1, Hint: T("settings.language.hint"))),
+        // 0 follows the menus' language, then each language the translation project has text in.
+        new(Setting: new(T("settings.texture_language"),
+            static s => s.TextureLanguage == "auto" ? 0 : TextureLanguages.ToList().IndexOf(s.TextureLanguage) + 1,
+            static (s, v) => s with { TextureLanguage = v == 0 || v > TextureLanguages.Count ? "auto" : TextureLanguages[v - 1] },
+            static (value, step) => Math.Clamp(value + Math.Sign(step), 0, TextureLanguages.Count), 0,
+            static value => value == 0 || value > TextureLanguages.Count ? T("settings.texture_language.auto") : Name(TextureLanguages[value - 1]),
+            int.MaxValue, Hint: T("settings.texture_language.hint")), Shown: static _ => TextureLanguages.Count > 1),
         new(Setting: new(T("settings.title_language"), static s => s.EnglishTitles ? 0 : 1, static (s, v) => s with { EnglishTitles = v == 0 },
             static (value, _) => 1 - value, 0, static value => Name(value == 0 ? "en" : "ja"), 1, Hint: T("settings.title_language.hint"))),
         new(T("section.songs")),

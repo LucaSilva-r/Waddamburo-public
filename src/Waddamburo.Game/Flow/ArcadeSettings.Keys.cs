@@ -190,6 +190,8 @@ public sealed partial record ArcadeSettings
             [("1p", false), ("2p", true)]),
         new("language", static (s, value, _) => s with { Language = value.Length > 0 ? value.ToLowerInvariant() : SystemLanguage },
             static s => s.Language),
+        new("texture_language", static (s, value, _) => s with { TextureLanguage = value.Length > 0 ? value.ToLowerInvariant() : "auto" },
+            static s => s.TextureLanguage),
         choice("title_language", static s => s.EnglishTitles, static (s, v) => s with { EnglishTitles = v },
             [("english", true), ("japanese", false)]),
 

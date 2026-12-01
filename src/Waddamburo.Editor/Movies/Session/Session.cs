@@ -165,6 +165,7 @@ public sealed partial class MovieInspectorSession : IDisposable
             if (TranslationStudio) openArchive();
             else pickMovie(false);
         }
+        if (TranslationStudio && LaunchGame is not null && !_compositionOpen && ImGui.IsKeyPressed(ImGuiKey.F5, false)) attempt(LaunchGame);
         if (!io.WantTextInput && !_compositionOpen)
         {
             if (ImGui.IsKeyPressed(ImGuiKey.Space, false)) togglePlayback();
