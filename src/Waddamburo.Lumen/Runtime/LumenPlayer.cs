@@ -1844,6 +1844,23 @@ public sealed partial class LumenPlayer : IAvm1Host
         // clip.tween({_x: 360, _alpha: 0}, frames, "out", onDone) / clip.stopTweens() (LumenPlayer.Tweens.cs).
         if (target.Object is DisplayInstance tweened && name is "tween" or "stopTweens")
             return new Avm1Lookup(true, name == "tween" ? tween(tweened, arguments) : stopTweens(tweened));
+        if (target.Object is DisplayInstance shaded && name == "setShaderParam")
+        {
+            if (arguments.Count >= 2 && tryDisplayNumber(arguments[0], out var slotNum))
+            {
+                var slot = (int)slotNum;
+                var x = tryDisplayNumber(arguments[1], out var vx) ? (float)vx : 0f;
+                var y = arguments.Count > 2 && tryDisplayNumber(arguments[2], out var vy) ? (float)vy : 0f;
+                var z = arguments.Count > 3 && tryDisplayNumber(arguments[3], out var vz) ? (float)vz : 0f;
+                var w = arguments.Count > 4 && tryDisplayNumber(arguments[4], out var vw) ? (float)vw : 0f;
+                var vec = new System.Numerics.Vector4(x, y, z, w);
+                var current = shaded.Shader ?? new Rendering.LumenShader("", default, default);
+                // Scripts set the same values every frame: a new object only when one changes.
+                if (slot == 0 && current.Param0 != vec) shaded.Shader = current with { Param0 = vec };
+                else if (slot == 1 && current.Param1 != vec) shaded.Shader = current with { Param1 = vec };
+            }
+            return new Avm1Lookup(true, Avm1Value.Undefined);
+        }
         if (target.Object is DisplayInstance targetInstance && name is "play" or "stop")
         {
             if (ReferenceEquals(targetInstance, instance))
@@ -2414,6 +2431,7 @@ public sealed partial class LumenPlayer : IAvm1Host
                 "_yscale" => new Avm1Lookup(true, decompose(instance.Transform).ScaleY * 100d),
                 "_rotation" => new Avm1Lookup(true, decompose(instance.Transform).Rotation * 180d / Math.PI),
                 "_alpha" => new Avm1Lookup(true, instance.Color.Multiply.Alpha * 100d),
+                "_shader" => new Avm1Lookup(true, instance.Shader?.Name ?? ""),
                 "_currentframe" => new Avm1Lookup(true, (double)instance.Frame + 1),
                 "_totalframes" => new Avm1Lookup(true, (double)(_sprites.TryGetValue(instance.CharacterId, out var sprite)
                     ? sprite.Frames.Length : 1)),
@@ -2466,7 +2484,7 @@ public sealed partial class LumenPlayer : IAvm1Host
         }
         if (target is DisplayInstance instance)
         {
-            if (name is "_name" or "_visible" or "_x" or "_y" or "_xscale" or "_yscale" or "_rotation" or "_alpha")
+            if (name is "_name" or "_visible" or "_x" or "_y" or "_xscale" or "_yscale" or "_rotation" or "_alpha" or "_shader")
                 (instance.Written ??= new(StringComparer.Ordinal))[name] = (_action, value);
             switch (name)
             {
@@ -2523,6 +2541,11 @@ public sealed partial class LumenPlayer : IAvm1Host
                             Multiply = instance.Color.Multiply with { Alpha = (float)(alpha / 100d) },
                         };
                     }
+                    return;
+                case "_shader":
+                    var shaderName = value.Kind is Avm1Kind.Undefined or Avm1Kind.Null ? "" : toAvmString(value).Trim();
+                    if (shaderName != (instance.Shader?.Name ?? ""))
+                        instance.Shader = (instance.Shader ?? new Rendering.LumenShader("", default, default)) with { Name = shaderName };
                     return;
                 default:
                     instance.Variables[name] = value;
@@ -3022,16 +3045,27 @@ public sealed partial class LumenPlayer : IAvm1Host
         ImmutableArray<LumenRenderQuad>.Builder quads,
         byte maskDepth = 0)
     {
+        var start = quads.Count;
         // To an edge (stretch-right, stretch-left) at any width; keeping its margins (stretch) only on another one.
-        if (anchorOf(instance) is not { } stretched || !Rendering.LumenStage.Stretches(stretched)
-            || stretched == Rendering.LumenAnchor.Stretch && Rendering.LumenStage.Width == Rendering.LumenStage.BaseWidth)
+        if (anchorOf(instance) is { } stretched && Rendering.LumenStage.Stretches(stretched)
+            && !(stretched == Rendering.LumenAnchor.Stretch && Rendering.LumenStage.Width == Rendering.LumenStage.BaseWidth))
         {
             appendInstanceDrawn(instance, parentTransform, parentColor, parentBlend, interpolationFraction, quads, maskDepth);
-            return;
+            stretch(quads, start, stretched);
         }
-        var start = quads.Count;
-        appendInstanceDrawn(instance, parentTransform, parentColor, parentBlend, interpolationFraction, quads, maskDepth);
-        stretch(quads, start, stretched);
+        else
+        {
+            appendInstanceDrawn(instance, parentTransform, parentColor, parentBlend, interpolationFraction, quads, maskDepth);
+        }
+        if (instance.Shader is { Name.Length: > 0 } clipShader)
+        {
+            for (var index = start; index < quads.Count; index++)
+            {
+                var quad = quads[index];
+                if (quad.Shader is null && quad.MaskOperation == LumenRenderMaskOperation.Draw)
+                    quads[index] = quad with { Shader = clipShader };
+            }
+        }
     }
 
     private void stretch(ImmutableArray<LumenRenderQuad>.Builder quads, int start, Rendering.LumenAnchor kind)
@@ -3715,6 +3749,8 @@ public sealed partial class LumenPlayer : IAvm1Host
         public bool ScriptTransformed { get; set; }
 
         public ushort BlendMode { get; set; }
+
+        public Rendering.LumenShader? Shader { get; set; }
 
         public LumenMatrix Transform { get; set; } = LumenMatrix.Identity;
 

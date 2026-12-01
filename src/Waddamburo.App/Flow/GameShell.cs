@@ -149,6 +149,7 @@ internal sealed partial class GameShell : IDisposable
     public MenuJukebox? Jukebox { get; }
     private readonly MprisPlayer? _mpris;
     private readonly AudioSpectrum? _spectrum;
+    private readonly byte[] _audioTextureBytes = new byte[AudioSpectrum.TextureWidth * AudioSpectrum.TextureHeight];
     private long _spectrumTick = -1;
     private readonly SongBackgroundService _songBackgrounds;
 
@@ -542,7 +543,15 @@ internal sealed partial class GameShell : IDisposable
         if (_spectrum is not null && Audio is not null && _spectrumTick != Tick)
         {
             _spectrumTick = Tick;
+            // Skin shader audio only while one draws; the tick it stops sends silence once (HighResolution clears it).
+            var feed = _spectrum.HighResolution || Application.SkinShadersDrawn;
+            _spectrum.HighResolution = Application.SkinShadersDrawn;
             _spectrum.Update(Audio.Mixer);
+            if (feed)
+            {
+                _spectrum.CopyAudioTextureR8(_audioTextureBytes);
+                Application.UpdateAudio(_audioTextureBytes, _spectrum.HighResolution ? _spectrum.Levels : default);
+            }
         }
         // Blurred song background for Entry and Song Select: keeps the previous backdrop during hover debounce so
         // switching songs crossfades smoothly, and clears when hovering a folder or leaving the menus.
@@ -1156,6 +1165,7 @@ internal sealed partial class GameShell : IDisposable
                 static problem => Console.Error.WriteLine($"Skin theme ignored: {problem}"));
             Waddamburo.Game.Scenes.SkinText.Current = Waddamburo.Game.Scenes.SkinText.Find([TranslationProject, MovieContent.PackageRoot, MovieContent.BundledRoot],
                 static problem => Console.Error.WriteLine($"Skin text styles ignored: {problem}"));
+            Application.SetSkinShaderRoots([MovieContent.PackageRoot ?? "", MovieContent.BundledRoot]);
             MovieContent.PreferBundled = () => Arcade.FreeMovies || !Frontend.GameMovies;
             // Waddamburo's frontend never shows a movie of the game's: a slot without one of ours shows a placeholder.
             MovieContent.PackagesOnly = () => !Frontend.GameMovies;

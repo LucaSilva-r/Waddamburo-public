@@ -31,6 +31,18 @@ internal sealed unsafe partial class RenderDevice : IDisposable
     private readonly bgfx.ProgramHandle _maskProgram;
     private readonly bgfx.ProgramHandle _lumaProgram;
     private readonly bgfx.UniformHandle _lumaUniform;
+    private readonly SkinShaderCache _skinShaders = new();
+    private readonly bgfx.UniformHandle _skinTimeUniform;
+    private readonly bgfx.UniformHandle _skinParam0Uniform;
+    private readonly bgfx.UniformHandle _skinParam1Uniform;
+    private readonly bgfx.UniformHandle _skinUvRectUniform;
+    private readonly bgfx.UniformHandle _skinAudioUniform;
+    private System.Numerics.Vector4 _skinAudio;
+    private readonly bgfx.UniformHandle _audioSampler;
+    private readonly bgfx.TextureHandle _audioTexture;
+    private readonly long _startTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+    private long _lastFrameTimestamp;
+    private System.Numerics.Vector4 _skinTime;
     // The frosted backdrop: its own program (absent where its shader isn't packaged) and quarter-size targets.
     private readonly bgfx.ProgramHandle? _blurProgram;
     private readonly bgfx.UniformHandle _blurUniform;
@@ -54,6 +66,14 @@ internal sealed unsafe partial class RenderDevice : IDisposable
         _maskProgram = BgfxSupport.LoadProgram("vs_quad", "fs_mask");
         _lumaProgram = BgfxSupport.LoadProgram("vs_quad", "fs_luma");
         _lumaUniform = bgfx.create_uniform("u_luma", bgfx.UniformType.Vec4, 1);
+        _skinTimeUniform = bgfx.create_uniform("u_skin_time", bgfx.UniformType.Vec4, 1);
+        _skinParam0Uniform = bgfx.create_uniform("u_skin_param0", bgfx.UniformType.Vec4, 1);
+        _skinParam1Uniform = bgfx.create_uniform("u_skin_param1", bgfx.UniformType.Vec4, 1);
+        _skinUvRectUniform = bgfx.create_uniform("u_skin_uv_rect", bgfx.UniformType.Vec4, 1);
+        _skinAudioUniform = bgfx.create_uniform("u_skin_audio", bgfx.UniformType.Vec4, 1);
+        _audioSampler = bgfx.create_uniform("s_audio", bgfx.UniformType.Sampler, 1);
+        _audioTexture = createInitialAudioTexture();
+        _lastFrameTimestamp = _startTimestamp;
         _textureSampler = bgfx.create_uniform("s_texture", bgfx.UniformType.Sampler, 1);
         _blurUniform = bgfx.create_uniform("u_blur", bgfx.UniformType.Vec4, 1);
         try
@@ -291,18 +311,65 @@ internal sealed unsafe partial class RenderDevice : IDisposable
     // Draws submitted and frames presented: a line at exit (the atlas's measure).
     private long _drawsSubmitted, _framesPresented;
 
+    /// <summary>Sets the ordered skin directories searched for compiled custom fragment shaders.</summary>
+    public void SetSkinShaderRoots(IReadOnlyList<string> roots) => _skinShaders.SetSearchRoots(roots);
+
+    /// <summary>Drops all cached custom skin shader programs so updated <c>.bin</c> files are loaded next frame.</summary>
+    public void InvalidateSkinShaders() => _skinShaders.Invalidate();
+
+    /// <summary>
+    /// Uploads the 256×2 R8 audio texture (<c>s_audio</c>: row 0 spectrum, row 1 waveform) and the
+    /// <c>u_skin_audio</c> levels (bass, mid, high, energy) for skin shaders.
+    /// </summary>
+    public void UpdateAudio(ReadOnlySpan<byte> r8, System.Numerics.Vector4 levels)
+    {
+        if (_disposed)
+            return;
+        const int w = Media.AudioSpectrum.TextureWidth;
+        const int h = Media.AudioSpectrum.TextureHeight;
+        if (r8.Length < w * h)
+            throw new ArgumentException($"Expected at least {w * h} bytes for s_audio.", nameof(r8));
+        _skinAudio = levels;
+        bgfx.update_texture_2d(_audioTexture, 0, 0, 0, 0, w, h, BgfxSupport.Copy(r8[..(w * h)]), ushort.MaxValue);
+    }
+
+    private static bgfx.TextureHandle createInitialAudioTexture()
+    {
+        const int w = Media.AudioSpectrum.TextureWidth;
+        const int h = Media.AudioSpectrum.TextureHeight;
+        var pixels = new byte[w * h];
+        pixels.AsSpan(w).Fill(128); // row 0 silent spectrum (0), row 1 centred waveform (0.5)
+        var texture = bgfx.create_texture_2d(w, h, false, 1, bgfx.TextureFormat.R8, 0, null, 0);
+        if (!texture.Valid)
+            throw new InvalidOperationException("bgfx could not create the s_audio texture.");
+        bgfx.update_texture_2d(texture, 0, 0, 0, 0, w, h, BgfxSupport.Copy(pixels), ushort.MaxValue);
+        return texture;
+    }
+
+    /// <summary>A skin shader drew in the last presented frame (the audio texture is only fed while one does).</summary>
+    public bool SkinShadersDrawn { get; private set; }
+
     public RenderCapture? Present(RenderFrame frame, bool capture = false)
     {
         _framesPresented++;
+        SkinShadersDrawn = false;
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(frame);
         validateFrame(frame);
+
+        var now = System.Diagnostics.Stopwatch.GetTimestamp();
+        // Wrapped hourly: a float of seconds since start loses precision on a cabinet left running for hours.
+        // ponytail: one jump per hour in time-based effects; pass sin/cos phases instead if that ever shows.
+        var elapsed = (float)(System.Diagnostics.Stopwatch.GetElapsedTime(_startTimestamp, now).TotalSeconds % 3600d);
+        var delta = (float)System.Diagnostics.Stopwatch.GetElapsedTime(_lastFrameTimestamp, now).TotalSeconds;
+        _lastFrameTimestamp = now;
 
         int pixelWidth, pixelHeight;
         if (!SDL_GetWindowSizeInPixels(_window, &pixelWidth, &pixelHeight))
             throw new InvalidOperationException($"Failed to query the window pixel size: {SDL_GetError()}");
         var width = (uint)Math.Max(1, pixelWidth);
         var height = (uint)Math.Max(1, pixelHeight);
+        _skinTime = new System.Numerics.Vector4(elapsed, delta, width, height);
         if (width != _width || height != _height || _resetFlags != BgfxSupport.ResetFlags || _frameLatency != BgfxSupport.MaxFrameLatency
             || _surfaceLost)
         {
@@ -746,7 +813,8 @@ internal sealed unsafe partial class RenderDevice : IDisposable
         for (var index = 0; index < quadCount; index++)
         {
             var quad = quads[index];
-            if (atlasRect(quad.Texture.Value) is { } rect)
+            // A skin shader gets its texture's own 0..1 UVs; u_skin_uv_rect places them in the atlas page.
+            if (quad.Shader is null && atlasRect(quad.Texture.Value) is { } rect)
                 quad = quad with
                 {
                     TopLeft = inAtlas(quad.TopLeft, rect), TopRight = inAtlas(quad.TopRight, rect),
@@ -754,7 +822,7 @@ internal sealed unsafe partial class RenderDevice : IDisposable
                 };
             var multiply = quad.MultiplyColor;
             // An additive quad tells fs_quad by its multiply alpha, stored as -1 - alpha (normal ones are 0..1).
-            if (quad.Blend == RenderBlend.Add && quad.LumaKey <= 0)
+            if (quad.Blend == RenderBlend.Add && quad.LumaKey <= 0 && quad.Shader is null)
                 multiply = multiply with { Alpha = -1 - multiply.Alpha };
             var add = quad.AddColor;
             var corners = vertices.Slice(index * 6, 6);
@@ -788,12 +856,35 @@ internal sealed unsafe partial class RenderDevice : IDisposable
             bgfx.set_stencil(stencil, (uint)bgfx.StencilFlags.None);
             bgfx.set_texture(0, _textureSampler, drawn(first.Texture.Value), samplerFor(first));
             bgfx.set_transient_vertex_buffer(0, &buffer, (uint)start * 6, (uint)(index - start) * 6);
-            var program = first.MaskOperation != RenderMaskOperation.Draw ? _maskProgram : first.LumaKey > 0 ? _lumaProgram : _quadProgram;
-            if (first.LumaKey > 0)
+            bgfx.ProgramHandle program;
+            if (first.MaskOperation != RenderMaskOperation.Draw)
+                program = _maskProgram;
+            else if (first.Shader is { } skinShader && _skinShaders.TryGet(skinShader.Name, out var customProgram))
             {
+                program = customProgram;
+                SkinShadersDrawn = true;
+                var time = _skinTime;
+                var p0 = skinShader.Param0;
+                var p1 = skinShader.Param1;
+                var uvRect = atlasRect(first.Texture.Value) is { } placed
+                    ? new System.Numerics.Vector4(placed.U, placed.V, placed.Width, placed.Height)
+                    : new System.Numerics.Vector4(0, 0, 1, 1);
+                var audio = _skinAudio;
+                bgfx.set_uniform(_skinTimeUniform, &time, 1);
+                bgfx.set_uniform(_skinParam0Uniform, &p0, 1);
+                bgfx.set_uniform(_skinParam1Uniform, &p1, 1);
+                bgfx.set_uniform(_skinUvRectUniform, &uvRect, 1);
+                bgfx.set_uniform(_skinAudioUniform, &audio, 1);
+                bgfx.set_texture(1, _audioSampler, _audioTexture, (uint)(bgfx.SamplerFlags.UClamp | bgfx.SamplerFlags.VClamp));
+            }
+            else if (first.LumaKey > 0)
+            {
+                program = _lumaProgram;
                 var luma = new System.Numerics.Vector4(first.LumaKey, 0, 0, 0);
                 bgfx.set_uniform(_lumaUniform, &luma, 1);
             }
+            else
+                program = _quadProgram;
             bgfx.submit(view, program, 0, (byte)bgfx.DiscardFlags.All);
             _drawsSubmitted++;
             start = index;
@@ -812,6 +903,7 @@ internal sealed unsafe partial class RenderDevice : IDisposable
     {
         var why = blendState(a.Blend) != blendState(b.Blend) ? "blend" : a.MaskOperation != b.MaskOperation || a.MaskDepth != b.MaskDepth ? "mask"
             : a.Sampling != b.Sampling ? "sampling" : tiles(a) != tiles(b) ? "tiles" : a.LumaKey != b.LumaKey ? "luma"
+            : !sameShader(a, b) ? "shader"
             : _atlased.ContainsKey(a.Texture.Value) || _atlased.ContainsKey(b.Texture.Value) ? "atlas page" : "texture";
         _breaks[why] = _breaks.GetValueOrDefault(why) + 1;
     }
@@ -820,9 +912,13 @@ internal sealed unsafe partial class RenderDevice : IDisposable
     // which Lumen movies interleave, share draws.
     private static RenderBlend blendState(RenderBlend blend) => blend == RenderBlend.Add ? RenderBlend.Normal : blend;
 
+    private static bool sameShader(in RenderQuad a, in RenderQuad b) =>
+        // Shaded quads batch only on one texture: u_skin_uv_rect is per draw, not per atlas page.
+        Equals(a.Shader, b.Shader) && (a.Shader is null || (a.Blend == b.Blend && a.Texture == b.Texture));
+
     private static bool sameBatch(in RenderQuad a, in RenderQuad b) =>
         blendState(a.Blend) == blendState(b.Blend) && a.MaskOperation == b.MaskOperation && a.LumaKey == b.LumaKey
-        && a.MaskDepth == b.MaskDepth && a.Sampling == b.Sampling && tiles(a) == tiles(b);
+        && a.MaskDepth == b.MaskDepth && a.Sampling == b.Sampling && tiles(a) == tiles(b) && sameShader(a, b);
 
     private static ulong stateFor(in RenderQuad quad)
     {
@@ -830,8 +926,8 @@ internal sealed unsafe partial class RenderDevice : IDisposable
             return 0; // stencil only: no colour writes
         // Premultiplied source: normal s + d(1 - sa), add s + d, screen s + d(1 - s), multiply sd + d(1 - sa).
         var source = quad.Blend == RenderBlend.Multiply ? bgfx.StateFlags.BlendDstColor : bgfx.StateFlags.BlendOne;
-        // fs_luma has no additive flag: its quads keep their own blend.
-        var destination = (quad.LumaKey > 0 ? quad.Blend : blendState(quad.Blend)) switch
+        // fs_luma and custom skin shaders have no additive flag: their quads keep their own blend.
+        var destination = (quad.LumaKey > 0 || quad.Shader is not null ? quad.Blend : blendState(quad.Blend)) switch
         {
             RenderBlend.Add => bgfx.StateFlags.BlendOne,
             RenderBlend.Screen => bgfx.StateFlags.BlendInvSrcColor,
@@ -925,6 +1021,14 @@ internal sealed unsafe partial class RenderDevice : IDisposable
         bgfx.destroy_program(_maskProgram);
         bgfx.destroy_program(_lumaProgram);
         bgfx.destroy_uniform(_lumaUniform);
+        _skinShaders.Dispose();
+        bgfx.destroy_texture(_audioTexture);
+        bgfx.destroy_uniform(_audioSampler);
+        bgfx.destroy_uniform(_skinTimeUniform);
+        bgfx.destroy_uniform(_skinParam0Uniform);
+        bgfx.destroy_uniform(_skinParam1Uniform);
+        bgfx.destroy_uniform(_skinUvRectUniform);
+        bgfx.destroy_uniform(_skinAudioUniform);
         if (_blurProgram is { } blurProgram)
             bgfx.destroy_program(blurProgram);
         bgfx.destroy_uniform(_blurUniform);

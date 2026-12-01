@@ -331,3 +331,10 @@ header). The Green import's file list comes from the user's game manifests (`eng
 Starter adapts movie timelines and ActionScript callbacks from the MIT-licensed Waddamburo Drumhead skin, copyright 2026 Luca Silva. The source revision is [a9b3c34](https://github.com/LucaSilva-r/waddamburo-skin/tree/a9b3c342867e73c868e02623d49d8069063dcd60). The adapted packages cover attract, tutorial, Dan, gameplay effects, retry, shop and indicators. Starter supplies their SVG artwork and synthesised PCM cues.
 
 Kosugi Maru Regular is distributed unmodified under Apache License 2.0, copyright 2010 The Kosugi Maru Project Authors. [Font source](https://github.com/google/fonts/tree/2fe1e8c6b137fb13041a7cfca6fdcd8a910ea4dc/apache/kosugimaru). The font and license ship in `skins/starter/fonts/`.
+
+### Skin shaders and Shader Slang toolchain
+
+- Destination: `native/slang/CMakeLists.txt`, `src/Waddamburo.Platform.Sdl/Shaders/`
+- Upstream dependency: [Shader Slang](https://github.com/shader-slang/slang) release `v2026.23` (`slangc` and `libslang-compiler`, desktop builds only).
+- License: `Apache-2.0 WITH LLVM-exception` (recorded in `THIRD_PARTY_NOTICES.md`).
+- Implementation: The C# bgfx shader binary packer (`BgfxShaderBinWriter`) and Slang compilation wrapper (`SkinShaderCompiler`) are independently implemented against bgfx's `FSH` version 12 container format.

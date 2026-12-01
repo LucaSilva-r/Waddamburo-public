@@ -103,6 +103,7 @@ public static class SkinLint
                 foreach (var problem in PreviewScenario.Load(root, screen).Problems)
                     found.Add(new(Level.Warning, relative(file), 0, 0, problem));
             }
+        checkShaders(root, found);
         return found;
     }
 
@@ -182,12 +183,42 @@ public static class SkinLint
             found.Add(new(Level.Warning, movie, 0, 0, $"Unused {group[..^1]} \"{name}\".", package));
     }
 
+    private static void checkShaders(string root, List<Problem> found)
+    {
+        var shadersDir = Path.Combine(root, "shaders");
+        if (!Directory.Exists(shadersDir))
+            return;
+        var compiledDir = Path.Combine(shadersDir, "compiled");
+        string[] requiredTokens = ["spirv", "glsl", "essl", "metal"];
+        foreach (var file in Directory.EnumerateFiles(shadersDir, "*.slang", SearchOption.TopDirectoryOnly).Order(StringComparer.Ordinal))
+        {
+            var name = Path.GetFileNameWithoutExtension(file);
+            var rel = Path.GetRelativePath(root, file).Replace('\\', '/');
+            var srcStamp = File.GetLastWriteTimeUtc(file);
+            var missingOrStale = requiredTokens.Where(token =>
+            {
+                var bin = Path.Combine(compiledDir, $"{name}.{token}.bin");
+                return !File.Exists(bin) || File.GetLastWriteTimeUtc(bin) < srcStamp;
+            }).ToArray();
+            if (missingOrStale.Length > 0)
+                found.Add(new(Level.Warning, rel, 0, 0,
+                    $"Shader \"{name}\" has missing or stale compiled binaries ({string.Join(", ", missingOrStale)}). Run --compile-shaders."));
+        }
+    }
+
     /// <summary>
     /// The skin as one zip to share (its folder, without the editor's caches and version control), beside the folder:
     /// &lt;name&gt;-&lt;version&gt;.zip. Returns its path.
     /// </summary>
     public static string Export(string root)
     {
+        if (Directory.Exists(Path.Combine(root, "shaders"))
+            && Waddamburo.Platform.Sdl.Shaders.SkinShaderCompiler.FindSlangc() is { } slangc)
+        {
+            foreach (var (shaderName, result) in Waddamburo.Platform.Sdl.Shaders.SkinShaderCompiler.CompileSkinDirectory(root, slangc))
+                if (!result.Succeeded)
+                    Console.Error.WriteLine($"Skin export: shader '{shaderName}' failed to compile:\n{result.Error}");
+        }
         var name = Path.GetFileName(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar));
         var version = "";
         try

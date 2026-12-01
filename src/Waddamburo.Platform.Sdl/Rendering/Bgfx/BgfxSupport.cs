@@ -110,6 +110,37 @@ namespace Waddamburo.Platform.Sdl.Rendering
             return program.Valid ? program : throw new InvalidOperationException($"bgfx could not link {vertex}/{fragment}.");
         }
 
+        public static string? RendererShaderToken() => bgfx.get_renderer_type() switch
+        {
+            bgfx.RendererType.Vulkan => "spirv",
+            bgfx.RendererType.OpenGL => "glsl",
+            bgfx.RendererType.OpenGLES => "essl",
+            bgfx.RendererType.Metal => "metal",
+            bgfx.RendererType.Direct3D11 => "dx11",
+            _ => null,
+        };
+
+        /// <summary>Links a packaged vertex shader with a custom fragment shader binary (<c>FSH</c>).</summary>
+        public static bool TryLoadProgramFromFragmentBytes(string vertex, ReadOnlySpan<byte> fragmentBin, out bgfx.ProgramHandle program)
+        {
+            program = default;
+            if (fragmentBin.IsEmpty)
+                return false;
+            var fs = bgfx.create_shader(Copy(fragmentBin));
+            if (!fs.Valid)
+                return false;
+            bgfx.ShaderHandle vs;
+            try { vs = LoadShader(vertex); }
+            catch { bgfx.destroy_shader(fs); throw; }
+            program = bgfx.create_program(vs, fs, true);
+            if (program.Valid)
+                return true;
+            // A failed link keeps its shaders: release them, or every bad skin shader leaks two handles.
+            bgfx.destroy_shader(vs);
+            bgfx.destroy_shader(fs);
+            return false;
+        }
+
         private static bgfx.ShaderHandle LoadShader(string name)
         {
             var token = bgfx.get_renderer_type() switch

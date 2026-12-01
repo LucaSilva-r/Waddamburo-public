@@ -10,6 +10,10 @@ public sealed class AudioSpectrum
     public const int FftSize = 1024;
     public const int BandCount = 16;
 
+    /// <summary>Dimensions of the GPU <c>s_audio</c> texture (row 0 = log-frequency spectrum, row 1 = PCM waveform).</summary>
+    public const int TextureWidth = 256;
+    public const int TextureHeight = 2;
+
     private const float MinFrequencyHz = 40f;
     private const float MaxFrequencyHz = 14_000f;
     private const float FloorDb = -52f;
@@ -23,6 +27,10 @@ public sealed class AudioSpectrum
     private readonly int[] _bandStart = new int[BandCount];
     private readonly int[] _bandEnd = new int[BandCount];
     private readonly float[] _bands = new float[BandCount];
+    private readonly int[] _specStart = new int[TextureWidth];
+    private readonly int[] _specEnd = new int[TextureWidth];
+    private readonly float[] _spectrum = new float[TextureWidth];
+    private readonly float[] _waveform = new float[TextureWidth];
 
     public AudioSpectrum(int sampleRate)
     {
@@ -45,10 +53,73 @@ public sealed class AudioSpectrum
             _bandStart[b] = start;
             _bandEnd[b] = end;
         }
+        for (var i = 0; i < TextureWidth; i++)
+        {
+            var f0 = fMin * MathF.Pow(ratio, (float)i / TextureWidth);
+            var f1 = fMin * MathF.Pow(ratio, (float)(i + 1) / TextureWidth);
+            var start = Math.Clamp((int)MathF.Floor(f0 * FftSize / sampleRate), 1, halfBins - 1);
+            var end = Math.Clamp((int)MathF.Ceiling(f1 * FftSize / sampleRate), start, halfBins - 1);
+            _specStart[i] = start;
+            _specEnd[i] = end;
+            _waveform[i] = 0.5f;
+        }
+    }
+
+    /// <summary>
+    /// Also analyse the 256-bin <see cref="Spectrum"/> and <see cref="Waveform"/> (only while a skin shader reads them).
+    /// Turned off, they fall back to silence, so a shader shown again doesn't start from an old song's spectrum.
+    /// </summary>
+    public bool HighResolution
+    {
+        get;
+        set
+        {
+            if (field && !value)
+            {
+                Array.Clear(_spectrum);
+                Array.Fill(_waveform, 0.5f);
+            }
+            field = value;
+        }
+    }
+
+    /// <summary>Levels for skin shaders' <c>u_skin_audio</c>: smoothed bass, mid, high and overall energy (0..1).</summary>
+    public System.Numerics.Vector4 Levels
+    {
+        get
+        {
+            static float average(ReadOnlySpan<float> bands)
+            {
+                var sum = 0f;
+                foreach (var band in bands)
+                    sum += band;
+                return sum / bands.Length;
+            }
+            return new(Bass, average(_bands.AsSpan(4, 5)), average(_bands.AsSpan(9, 6)), Energy);
+        }
     }
 
     /// <summary>Smoothed perceptual magnitudes (0..1) from lowest bass (0) to highest treble (BandCount - 1).</summary>
     public ReadOnlySpan<float> Bands => _bands;
+
+    /// <summary>High-resolution (256-bin) smoothed log-frequency spectrum (0..1) for GPU shaders (<c>s_audio</c> row 0).</summary>
+    public ReadOnlySpan<float> Spectrum => _spectrum;
+
+    /// <summary>256-sample mono PCM waveform (0..1, 0.5 = silence) for GPU shaders (<c>s_audio</c> row 1).</summary>
+    public ReadOnlySpan<float> Waveform => _waveform;
+
+    /// <summary>Packs <see cref="Spectrum"/> (row 0) and <see cref="Waveform"/> (row 1) into a 256×2 R8 buffer (512 bytes).</summary>
+    public void CopyAudioTextureR8(Span<byte> destination)
+    {
+        const int required = TextureWidth * TextureHeight;
+        if (destination.Length < required)
+            throw new ArgumentException($"Expected at least {required} bytes.", nameof(destination));
+        for (var i = 0; i < TextureWidth; i++)
+        {
+            destination[i] = (byte)Math.Clamp((int)MathF.Round(_spectrum[i] * 255f), 0, 255);
+            destination[TextureWidth + i] = (byte)Math.Clamp((int)MathF.Round(_waveform[i] * 255f), 0, 255);
+        }
+    }
 
     /// <summary>Overall smoothed music energy (0..1).</summary>
     public float Energy { get; private set; }
@@ -130,6 +201,36 @@ public sealed class AudioSpectrum
         var energyTarget = energySum / weightSum;
         Bass = smooth(Bass, bassTarget, 0.30f, 0.12f);
         Energy = smooth(Energy, energyTarget, 0.26f, 0.10f);
+
+        // High-resolution 256-bin log-frequency spectrum + 256-sample waveform for GPU shaders (s_audio).
+        const int waveStep = FftSize / TextureWidth;
+        // The low log bins share the same few FFT bins: their level is measured once.
+        int lastStart = -1, lastEnd = -1;
+        var levelDb = 0f;
+        for (var i = 0; HighResolution && i < TextureWidth; i++)
+        {
+            var start = _specStart[i];
+            var end = _specEnd[i];
+            if (start != lastStart || end != lastEnd)
+            {
+                var sumSq = 0f;
+                for (var k = start; k <= end; k++)
+                {
+                    var re = _real[k] * scale;
+                    var im = _imag[k] * scale;
+                    sumSq += re * re + im * im;
+                }
+                levelDb = 20f * MathF.Log10(MathF.Sqrt(sumSq / (end - start + 1)) + 1e-6f);
+                (lastStart, lastEnd) = (start, end);
+            }
+            var db = levelDb + 6f * i / (TextureWidth - 1);
+            var norm = Math.Clamp((db - FloorDb) / (CeilingDb - FloorDb), 0f, 1f);
+            var target = norm * MathF.Sqrt(norm);
+            var current = _spectrum[i];
+            var next = current + (target - current) * (target > current ? 0.50f : 0.18f);
+            _spectrum[i] = next < 0.002f ? 0f : next;
+            _waveform[i] = Math.Clamp(monoSamples[i * waveStep] * 0.5f + 0.5f, 0f, 1f);
+        }
     }
 
     /// <summary>Smoothly decays all bands and energy toward zero when no music is playing.</summary>
@@ -139,6 +240,12 @@ public sealed class AudioSpectrum
         {
             var next = _bands[b] * 0.84f;
             _bands[b] = next < 0.002f ? 0f : next;
+        }
+        for (var i = 0; HighResolution && i < TextureWidth; i++)
+        {
+            var next = _spectrum[i] * 0.84f;
+            _spectrum[i] = next < 0.002f ? 0f : next;
+            _waveform[i] += (0.5f - _waveform[i]) * 0.25f;
         }
         Bass = smooth(Bass, 0f, 0.30f, 0.14f);
         Energy = smooth(Energy, 0f, 0.26f, 0.12f);

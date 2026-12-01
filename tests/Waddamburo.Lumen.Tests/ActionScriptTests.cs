@@ -395,4 +395,45 @@ public sealed class ActionScriptTests
         player.Publish("play.score", LumenHostValue.FromNumber(1), 1);
         Assert.Equal(["undefined,undefined", "1,1"], reports);
     }
+
+    [Fact]
+    public void ClipShaderAndParamsFlowToRenderedQuads()
+    {
+        var (player, reports) = run("""
+            this.clip._shader = "pulse";
+            this.clip.setShaderParam(0, 1, 2, 3, 4);
+            this.clip.setShaderParam(1, 5, 6, 7, 8);
+            report(this.clip._shader);
+            stop();
+            """, beforeFirstFrame: static p => p.SetNativeFill("clip", new Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey("box")));
+        Assert.Equal(["pulse"], reports);
+        var snapshot = player.CreateRenderSnapshot();
+        Assert.NotEmpty(snapshot.Quads);
+        Assert.All(snapshot.Quads, static quad =>
+        {
+            Assert.Equal("pulse", quad.Shader?.Name);
+            Assert.Equal(new System.Numerics.Vector4(1, 2, 3, 4), quad.Shader?.Param0);
+            Assert.Equal(new System.Numerics.Vector4(5, 6, 7, 8), quad.Shader?.Param1);
+        });
+    }
+
+    [Fact]
+    public void ShaderParamsSetBeforeTheShaderAreKeptAndClearingDrawsDefault()
+    {
+        var (player, reports) = run("""
+            this.clip.setShaderParam(0, 1, 2, 3, 4);
+            this.clip._shader = "pulse";
+            report(this.clip._shader);
+            stop();
+            """, beforeFirstFrame: static p => p.SetNativeFill("clip", new Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey("box")));
+        Assert.Equal(["pulse"], reports);
+        Assert.All(player.CreateRenderSnapshot().Quads,
+            static quad => Assert.Equal(new System.Numerics.Vector4(1, 2, 3, 4), quad.Shader?.Param0));
+        var (cleared, _) = run("""
+            this.clip._shader = "pulse";
+            this.clip._shader = "";
+            stop();
+            """, beforeFirstFrame: static p => p.SetNativeFill("clip", new Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey("box")));
+        Assert.All(cleared.CreateRenderSnapshot().Quads, static quad => Assert.Null(quad.Shader));
+    }
 }

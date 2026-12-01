@@ -108,6 +108,15 @@ internal static class MovieViewer
             resizable: screenshotPath is null,
             highPixelDensity: screenshotPath is null);
         Console.WriteLine($"Renderer: {application.GpuDriver}");
+        var shaderRoots = new List<string>();
+        if (skin is not null) shaderRoots.Add(skin);
+        if (package is not null)
+        {
+            for (var dir = Path.GetFullPath(package); dir is not null; dir = Path.GetDirectoryName(dir))
+                if (File.Exists(Path.Combine(dir, "skin.json"))) { shaderRoots.Add(dir); break; }
+        }
+        shaderRoots.Add(Waddamburo.Game.Scenes.InstalledSkins.Bundled);
+        application.SetSkinShaderRoots(shaderRoots);
         var interactive = frameLimit is null && tickLimit is null;
         var inspect = Environment.GetCommandLineArgs().FirstOrDefault(static each => each.StartsWith("--inspect", StringComparison.Ordinal));
         var inspecting = skin is not null || (!plain && (interactive || inspect is not null));
