@@ -44,7 +44,21 @@ public sealed record TranslationMergeResult(
     int KeptExistingOverrides,
     int AddedStyles,
     int AddedFonts,
-    IReadOnlyList<string> ConflictKeys);
+    IReadOnlyList<TranslationMergeConflict> Conflicts)
+{
+    public IReadOnlyList<string> ConflictKeys => Conflicts.Select(static c => c.Key).ToArray();
+}
+
+public enum TranslationConflictKind { Texture, Style, Font, FontFile }
+
+/// <summary>
+/// Both projects have a different version of one thing. <see cref="Key"/>: the texture's override path, the style or
+/// font name, or the font file's path under fonts/. Mine/Theirs: file paths (textures, font files) or the JSON entries.
+/// </summary>
+public sealed record TranslationMergeConflict(TranslationConflictKind Kind, string Key, string Mine, string Theirs)
+{
+    public string Id => $"{Kind}:{Key}";
+}
 
 /// <summary>Shareable folder layout and merge/copy helpers for Green translation projects.</summary>
 public static class TranslationProject
@@ -114,14 +128,46 @@ public static class TranslationProject
     }
 
     public static TranslationMergeResult PreviewMerge(string sourcePath, string targetRoot) =>
-        withExtractedIfZip(sourcePath, folder => mergeInternal(folder, targetRoot, overwriteConflicts: false, dryRun: true));
+        withExtractedIfZip(sourcePath, folder => mergeInternal(folder, targetRoot, static _ => false, dryRun: true));
 
     public static TranslationMergeResult Merge(string sourcePath, string targetRoot, bool overwriteConflicts) =>
-        withExtractedIfZip(sourcePath, folder => mergeInternal(folder, targetRoot, overwriteConflicts, dryRun: false));
+        Merge(sourcePath, targetRoot, _ => overwriteConflicts);
+
+    /// <summary>Merges, asking <paramref name="takeTheirs"/> for each conflict (true: the source's version wins).</summary>
+    public static TranslationMergeResult Merge(string sourcePath, string targetRoot, Func<TranslationMergeConflict, bool> takeTheirs) =>
+        withExtractedIfZip(sourcePath, folder => mergeInternal(folder, targetRoot, takeTheirs, dryRun: false));
+
+    /// <summary>
+    /// Extracts a shared project .zip into a new temporary folder and returns the project root inside it, for a merge
+    /// that is previewed and then carried out. The caller deletes <c>Temporary</c>.
+    /// </summary>
+    public static (string Root, string Temporary) ExtractZip(string zipPath)
+    {
+        var temp = Directory.CreateTempSubdirectory("waddamburo-merge-");
+        try
+        {
+            ZipFile.ExtractToDirectory(zipPath, temp.FullName);
+            return (projectRootIn(temp.FullName), temp.FullName);
+        }
+        catch
+        {
+            temp.Delete(true);
+            throw;
+        }
+    }
+
+    // If the zip wrapped everything in a single top-level folder, descend into it.
+    private static string projectRootIn(string folder)
+    {
+        if (!Directory.Exists(Path.Combine(folder, "texture-overrides")) && !File.Exists(Path.Combine(folder, SkinText.FileName))
+            && Directory.GetDirectories(folder) is [var only])
+            return only;
+        return folder;
+    }
 
     /// <summary>Copies a project's overrides, text.json, and fonts into a new folder.</summary>
     public static TranslationMergeResult CopyTo(string sourceRoot, string destinationRoot) =>
-        mergeInternal(sourceRoot, destinationRoot, overwriteConflicts: true, dryRun: false);
+        mergeInternal(sourceRoot, destinationRoot, static _ => true, dryRun: false);
 
     /// <summary>Packages a translation project (texture-overrides, text.json, fonts) into a shareable .zip file.</summary>
     public static int ExportZip(string projectRoot, string zipPath)
@@ -179,14 +225,7 @@ public static class TranslationProject
         try
         {
             ZipFile.ExtractToDirectory(sourcePath, temp.FullName);
-            // If the zip wrapped everything in a single top-level folder, descend into it.
-            var root = temp.FullName;
-            if (!Directory.Exists(Path.Combine(root, "texture-overrides")) && !File.Exists(Path.Combine(root, SkinText.FileName)))
-            {
-                var subdirs = Directory.GetDirectories(root);
-                if (subdirs.Length == 1) root = subdirs[0];
-            }
-            return action(root);
+            return action(projectRootIn(temp.FullName));
         }
         finally
         {
@@ -194,7 +233,7 @@ public static class TranslationProject
         }
     }
 
-    private static TranslationMergeResult mergeInternal(string sourceFolder, string targetRoot, bool overwriteConflicts, bool dryRun)
+    private static TranslationMergeResult mergeInternal(string sourceFolder, string targetRoot, Func<TranslationMergeConflict, bool> takeTheirs, bool dryRun)
     {
         var (sourceRoot, sourceOverrides) = ResolveDirectories(sourceFolder);
         var (destRoot, destOverrides) = ResolveDirectories(targetRoot);
@@ -202,7 +241,7 @@ public static class TranslationProject
             throw new InvalidOperationException("Source and destination project folders are the same.");
 
         int added = 0, identical = 0, overwritten = 0, kept = 0, addedStyles = 0, addedFonts = 0;
-        var conflicts = new List<string>();
+        var conflicts = new List<TranslationMergeConflict>();
 
         if (Directory.Exists(sourceOverrides))
         {
@@ -229,8 +268,9 @@ public static class TranslationProject
                     }
                     else
                     {
-                        conflicts.Add(rel);
-                        if (overwriteConflicts)
+                        var conflict = new TranslationMergeConflict(TranslationConflictKind.Texture, rel, dest, file);
+                        conflicts.Add(conflict);
+                        if (takeTheirs(conflict))
                         {
                             if (!dryRun) File.WriteAllBytes(dest, srcBytes);
                             overwritten++;
@@ -256,7 +296,7 @@ public static class TranslationProject
                     ? JsonNode.Parse(File.ReadAllText(dstTextPath)) as JsonObject ?? new JsonObject { ["format"] = 1 }
                     : new JsonObject { ["format"] = 1 };
                 bool textChanged = false;
-                void mergeSection(string section, ref int counter)
+                void mergeSection(string section, TranslationConflictKind kind, ref int counter)
                 {
                     if (srcNode[section] is not JsonObject srcSec) return;
                     if (dstNode[section] is not JsonObject dstSec)
@@ -273,15 +313,22 @@ public static class TranslationProject
                             counter++;
                             textChanged = true;
                         }
-                        else if (overwriteConflicts && !JsonNode.DeepEquals(dstSec[key], value))
+                        else if (!JsonNode.DeepEquals(dstSec[key], value))
                         {
-                            dstSec[key] = value.DeepClone();
-                            textChanged = true;
+                            var conflict = new TranslationMergeConflict(kind, key, dstSec[key]?.ToJsonString() ?? "null", value.ToJsonString());
+                            conflicts.Add(conflict);
+                            if (takeTheirs(conflict))
+                            {
+                                dstSec[key] = value.DeepClone();
+                                textChanged = true;
+                                overwritten++;
+                            }
+                            else kept++;
                         }
                     }
                 }
-                mergeSection("fonts", ref addedFonts);
-                mergeSection("styles", ref addedStyles);
+                mergeSection("fonts", TranslationConflictKind.Font, ref addedFonts);
+                mergeSection("styles", TranslationConflictKind.Style, ref addedStyles);
                 if (textChanged && !dryRun)
                 {
                     Directory.CreateDirectory(destRoot);
@@ -307,10 +354,21 @@ public static class TranslationProject
                         File.Copy(fontFile, dest);
                     }
                 }
+                else if (!File.ReadAllBytes(dest).AsSpan().SequenceEqual(File.ReadAllBytes(fontFile)))
+                {
+                    var conflict = new TranslationMergeConflict(TranslationConflictKind.FontFile, rel.Replace('\\', '/'), dest, fontFile);
+                    conflicts.Add(conflict);
+                    if (takeTheirs(conflict))
+                    {
+                        if (!dryRun) File.Copy(fontFile, dest, overwrite: true);
+                        overwritten++;
+                    }
+                    else kept++;
+                }
             }
         }
 
-        conflicts.Sort(StringComparer.Ordinal);
+        conflicts.Sort(static (a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : StringComparer.Ordinal.Compare(a.Key, b.Key));
         return new(added, identical, overwritten, kept, addedStyles, addedFonts, conflicts);
     }
 }

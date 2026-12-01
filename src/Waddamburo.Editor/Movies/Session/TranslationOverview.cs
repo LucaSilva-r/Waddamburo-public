@@ -22,7 +22,35 @@ public sealed partial class MovieInspectorSession
     private Task<string?>? _copyProjectPicker;
     private Task<string?>? _shareZipPicker;
     private Task<string?>? _mergeProjectPicker;
-    private (string SourceFolder, TranslationMergeResult Preview)? _pendingMerge;
+    /// <summary>
+    /// Renders an override's bytes over an original texture, with the text styles of the project at the third argument
+    /// (over this project's; null: this project's alone). Null result: it does not render.
+    /// </summary>
+    public Func<byte[], TranslationPreview, string?, TranslationPreview?>? RenderTranslation { get; set; }
+
+    // A merge waiting on the user's choices: its source folder (Temporary: an extracted .zip, deleted afterwards).
+    private (string SourceFolder, string? Temporary, TranslationMergeResult Preview, MergeRow[] Rows)? _pendingMerge;
+    private readonly Dictionary<string, bool> _mergeTheirs = new(StringComparer.Ordinal); // conflict id -> take theirs
+
+    private sealed record MergeRow(TranslationMergeConflict Conflict, string Label, string Detail,
+        TranslationPreview? Original, TranslationPreview? Mine, TranslationPreview? Theirs, string MineText, string TheirsText,
+        string[] MineStyles, string[] TheirsStyles);
+
+    // The text style names a composition's boxes use (style, appearanceStyle, legacy appearance).
+    // ponytail: rich-text style tags inside the text are not read.
+    private static string[] stylesUsed(byte[] bytes)
+    {
+        if (bytes is not [(byte)'{', ..]) return [];
+        try
+        {
+            return (System.Text.Json.Nodes.JsonNode.Parse(bytes)?["Boxes"] as System.Text.Json.Nodes.JsonArray ?? [])
+                .Select(box => box?["Settings"] as System.Text.Json.Nodes.JsonObject)
+                .SelectMany(settings => new[] { "style", "appearanceStyle", "appearance" }
+                    .Select(key => settings?[key] is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<string>(out var name) ? name : null))
+                .OfType<string>().Distinct().ToArray();
+        }
+        catch (System.Text.Json.JsonException) { return []; }
+    }
     private bool _showMergeModal;
     private static readonly Vector2 PreviewBox = new(256, 72); // one thumbnail; original above, translation below
     // Before/after thumbnails of the shown report's translations, uploaded on first draw, released with the report.
@@ -99,12 +127,12 @@ public sealed partial class MovieInspectorSession
             : _application.PickFolderAsync(TranslationProjectRoot));
     }
 
-    private void finishMerge(string sourceFolder, bool overwriteConflicts)
+    private void finishMerge(string sourceFolder, Func<TranslationMergeConflict, bool> takeTheirs)
     {
         if (TranslationProjectRoot is null) return;
         attempt(() =>
         {
-            var result = TranslationProject.Merge(sourceFolder, TranslationProjectRoot, overwriteConflicts);
+            var result = TranslationProject.Merge(sourceFolder, TranslationProjectRoot, takeTheirs);
             ReloadTranslationStyles?.Invoke();
             var parts = new List<string>();
             if (result.AddedOverrides > 0) parts.Add($"{result.AddedOverrides} added");
@@ -181,19 +209,73 @@ public sealed partial class MovieInspectorSession
             _mergeProjectPicker = null;
             attempt(() =>
             {
-                if (pickedMerge.GetAwaiter().GetResult() is { } folder && TranslationProjectRoot is { } current)
+                if (pickedMerge.GetAwaiter().GetResult() is { } picked && TranslationProjectRoot is { } current)
                 {
-                    var preview = TranslationProject.PreviewMerge(folder, current);
-                    if (preview.ConflictKeys.Count == 0)
-                        finishMerge(folder, overwriteConflicts: false);
-                    else
+                    var (folder, temporary) = picked.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && File.Exists(picked)
+                        ? TranslationProject.ExtractZip(picked) : (picked, null);
+                    try
                     {
-                        _pendingMerge = (folder, preview);
-                        _showMergeModal = true;
+                        var preview = TranslationProject.PreviewMerge(folder, current);
+                        if (preview.Conflicts.Count == 0)
+                        {
+                            finishMerge(folder, static _ => false);
+                            if (temporary is not null) Directory.Delete(temporary, true);
+                        }
+                        else
+                        {
+                            _mergeTheirs.Clear();
+                            _pendingMerge = (folder, temporary, preview, preview.Conflicts.Select(c => mergeRow(c, folder)).ToArray());
+                            _showMergeModal = true;
+                        }
+                    }
+                    catch
+                    {
+                        if (temporary is not null) Directory.Delete(temporary, true);
+                        throw;
                     }
                 }
             });
         }
+    }
+
+    // What a conflict row shows: textures as original / mine / theirs thumbnails (when the overview found the original
+    // in the game data), styles and fonts as their JSON, font files by size.
+    // Each side is drawn as its author sees it: mine with this project's text styles, theirs with theirs.
+    private MergeRow mergeRow(TranslationMergeConflict conflict, string sourceFolder)
+    {
+        static string kb(string path) => $"{new FileInfo(path).Length / 1024.0:0.#} KB";
+        switch (conflict.Kind)
+        {
+            case TranslationConflictKind.Texture:
+            {
+                int width = 0, height = 0;
+                if (conflict.Key.Split('/')[0].Split('x') is [var w, var h]) { int.TryParse(w, out width); int.TryParse(h, out height); }
+                var entry = _overviewReport?.Overrides.FirstOrDefault(e => e.Key == conflict.Key);
+                byte[] mine = File.ReadAllBytes(conflict.Mine), theirs = File.ReadAllBytes(conflict.Theirs);
+                TranslationPreview? theirsPreview = null;
+                if (entry?.Original is { } original && RenderTranslation is { } render)
+                    try { theirsPreview = render(theirs, original, sourceFolder); }
+                    catch (Exception error) when (error is InvalidDataException or System.Text.Json.JsonException or InvalidOperationException) { }
+                var where = entry is { Matches.Count: > 0 } ? string.Join(", ", entry.Matches.Select(m => m.RelativePath)) : "not found in the game data";
+                return new(conflict, $"Texture {width}x{height}", where, entry?.Original, entry?.Replaced, theirsPreview,
+                    TranslationProject.DescribeOverride(mine, width, height).Summary, TranslationProject.DescribeOverride(theirs, width, height).Summary,
+                    stylesUsed(mine), stylesUsed(theirs));
+            }
+            case TranslationConflictKind.FontFile:
+                return new(conflict, "Font file", "fonts/" + conflict.Key, null, null, null, kb(conflict.Mine), kb(conflict.Theirs), [], []);
+            default:
+                return new(conflict, conflict.Kind == TranslationConflictKind.Style ? "Text style" : "Font", conflict.Key, null, null, null,
+                    conflict.Mine, conflict.Theirs, [], []);
+        }
+    }
+
+    private void endMerge()
+    {
+        if (_pendingMerge?.Temporary is { } temporary)
+            try { Directory.Delete(temporary, true); } catch (IOException) { }
+        _pendingMerge = null;
+        _mergeTheirs.Clear();
+        releasePreviews();
     }
 
     private void translationMergeModal()
@@ -205,46 +287,89 @@ public sealed partial class MovieInspectorSession
         }
         if (_pendingMerge is not { } pending) return;
         bool open = true;
-        ImGui.SetNextWindowSize(new(520, 0), ImGuiCond.Appearing);
-        if (ImGui.BeginPopupModal("Merge translation project", ref open, ImGuiWindowFlags.AlwaysAutoResize))
+        var display = ImGui.GetIO().DisplaySize;
+        ImGui.SetNextWindowSize(new(Math.Min(1000, display.X - 40), Math.Min(680, display.Y - 40)), ImGuiCond.Appearing);
+        ImGui.SetNextWindowPos(display / 2, ImGuiCond.Appearing, new(.5f, .5f));
+        if (ImGui.BeginPopupModal("Merge translation project", ref open))
         {
             var p = pending.Preview;
-            ImGui.TextWrapped($"Merging from: {pending.SourceFolder}");
+            ImGui.TextWrapped($"From: {pending.SourceFolder}");
+            ImGui.TextDisabled($"{p.AddedOverrides} new translations, {p.IdenticalOverrides} identical, {p.AddedStyles} new styles, {p.AddedFonts} new fonts: these are added as they are.");
             ImGui.Spacing();
-            ImGui.TextUnformatted($"New translations: {p.AddedOverrides}");
-            ImGui.TextUnformatted($"Already identical: {p.IdenticalOverrides}");
-            ImGui.TextColored(new(1, .75f, .3f, 1), $"Conflicts (different edits to the same texture): {p.ConflictKeys.Count}");
-            if (p.AddedStyles > 0 || p.AddedFonts > 0)
-                ImGui.TextUnformatted($"New text styles: {p.AddedStyles}, new fonts: {p.AddedFonts}");
-            ImGui.Spacing();
-            ImGui.BeginChild("##merge conflicts", new(480, Math.Min(160, 24 + p.ConflictKeys.Count * 20)), ImGuiChildFlags.Borders);
-            foreach (var key in p.ConflictKeys)
-                ImGui.TextUnformatted(key);
-            ImGui.EndChild();
-            ImGui.Spacing();
-            if (ImGui.Button("Merge (keep mine on conflicts)"))
-            {
-                _pendingMerge = null;
-                ImGui.CloseCurrentPopup();
-                finishMerge(pending.SourceFolder, overwriteConflicts: false);
-            }
+            ImGui.TextColored(new(1, .75f, .3f, 1), $"{pending.Rows.Length} conflict{(pending.Rows.Length == 1 ? "" : "s")}: both projects have a different version. Pick the one to keep.");
+            if (ImGui.Button("All mine")) foreach (var row in pending.Rows) _mergeTheirs[row.Conflict.Id] = false;
             ImGui.SameLine();
-            if (ImGui.Button("Merge (use theirs on conflicts)"))
+            if (ImGui.Button("All theirs")) foreach (var row in pending.Rows) _mergeTheirs[row.Conflict.Id] = true;
+
+            var box = new Vector2(240, 64);
+            if (ImGui.BeginTable("##merge conflicts", 4, ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY
+                | ImGuiTableFlags.Resizable, new(0, -ImGui.GetFrameHeightWithSpacing() - 4)))
             {
-                _pendingMerge = null;
+                ImGui.TableSetupScrollFreeze(0, 1);
+                ImGui.TableSetupColumn("Conflict", ImGuiTableColumnFlags.WidthStretch, .6f);
+                ImGui.TableSetupColumn("Original", ImGuiTableColumnFlags.WidthFixed, box.X + 8);
+                ImGui.TableSetupColumn("Mine (this project)", ImGuiTableColumnFlags.WidthStretch, 1);
+                ImGui.TableSetupColumn("Theirs (merging in)", ImGuiTableColumnFlags.WidthStretch, 1);
+                ImGui.TableHeadersRow();
+                var chosen = ImGui.GetColorU32(new Vector4(.25f, .45f, .3f, .55f));
+                foreach (var row in pending.Rows)
+                {
+                    var id = row.Conflict.Id;
+                    bool theirs = _mergeTheirs.GetValueOrDefault(id);
+                    bool texture = row.Conflict.Kind == TranslationConflictKind.Texture;
+                    ImGui.TableNextRow();
+                    ImGui.PushID(id);
+                    ImGui.TableSetColumnIndex(0);
+                    ImGui.TextUnformatted(row.Label);
+                    ImGui.TextDisabled(row.Detail);
+                    if (ImGui.IsItemHovered()) ImGui.SetTooltip(row.Conflict.Key);
+                    // The kept texture's look also depends on the text styles it uses: say so when one of those is
+                    // being kept from the other side.
+                    foreach (var style in theirs ? row.TheirsStyles : row.MineStyles)
+                        if (pending.Rows.Any(other => other.Conflict.Kind == TranslationConflictKind.Style && other.Conflict.Key == style)
+                            && _mergeTheirs.GetValueOrDefault($"{TranslationConflictKind.Style}:{style}") != theirs)
+                        {
+                            ImGui.PushTextWrapPos(0);
+                            ImGui.TextColored(new(1, .75f, .3f, 1),
+                                $"Uses text style \"{style}\", kept from {(theirs ? "mine" : "theirs")}: it will not look like this thumbnail.");
+                            ImGui.PopTextWrapPos();
+                        }
+                    ImGui.TableSetColumnIndex(1);
+                    if (texture) previewImage(row.Original, box);
+                    void side(bool isTheirs, TranslationPreview? preview, string text)
+                    {
+                        if (isTheirs == theirs) ImGui.TableSetBgColor(ImGuiTableBgTarget.CellBg, chosen);
+                        if (ImGui.RadioButton(isTheirs ? "Theirs" : "Mine", isTheirs == theirs)) _mergeTheirs[id] = isTheirs;
+                        if (texture) previewImage(preview, box);
+                        ImGui.PushTextWrapPos(0);
+                        ImGui.TextDisabled(text);
+                        ImGui.PopTextWrapPos();
+                    }
+                    ImGui.TableSetColumnIndex(2);
+                    side(false, row.Mine, row.MineText);
+                    ImGui.TableSetColumnIndex(3);
+                    side(true, row.Theirs, row.TheirsText);
+                    ImGui.PopID();
+                }
+                ImGui.EndTable();
+            }
+            int taking = pending.Rows.Count(r => _mergeTheirs.GetValueOrDefault(r.Conflict.Id));
+            if (ImGui.Button($"Merge (keep {pending.Rows.Length - taking} mine, take {taking} theirs)"))
+            {
+                var choices = new Dictionary<string, bool>(_mergeTheirs);
                 ImGui.CloseCurrentPopup();
-                finishMerge(pending.SourceFolder, overwriteConflicts: true);
+                finishMerge(pending.SourceFolder, c => choices.GetValueOrDefault(c.Id));
+                endMerge();
             }
             ImGui.SameLine();
             if (ImGui.Button("Cancel"))
             {
-                _pendingMerge = null;
                 ImGui.CloseCurrentPopup();
+                endMerge();
             }
             ImGui.EndPopup();
         }
-        else if (!open)
-            _pendingMerge = null;
+        if (!open) endMerge();
     }
 
     private void translationOverviewPage(Vector2 size)

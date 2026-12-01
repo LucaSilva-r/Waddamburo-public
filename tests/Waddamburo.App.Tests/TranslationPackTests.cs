@@ -194,7 +194,9 @@ public sealed class TranslationPackTests
             var preview = Waddamburo.Editor.TranslationProject.PreviewMerge(bob, alice);
             Assert.Equal(1, preview.AddedOverrides);
             Assert.Equal(1, preview.IdenticalOverrides);
-            Assert.Equal(["32x16/bbbb.override"], preview.ConflictKeys);
+            Assert.Equal(["32x16/bbbb.override", "title"], preview.ConflictKeys);
+            Assert.Equal([Waddamburo.Editor.TranslationConflictKind.Texture, Waddamburo.Editor.TranslationConflictKind.Style],
+                preview.Conflicts.Select(static c => c.Kind));
             Assert.Equal(1, preview.AddedStyles);
             Assert.Equal(1, preview.AddedFonts);
             Assert.False(File.Exists(Path.Combine(alice, "texture-overrides", "32x16", "cccc.override")));
@@ -202,7 +204,7 @@ public sealed class TranslationPackTests
             // Merge keeping existing on conflicts.
             var keepMine = Waddamburo.Editor.TranslationProject.Merge(bob, alice, overwriteConflicts: false);
             Assert.Equal(1, keepMine.AddedOverrides);
-            Assert.Equal(1, keepMine.KeptExistingOverrides);
+            Assert.Equal(2, keepMine.KeptExistingOverrides);
             Assert.Equal(0, keepMine.OverwrittenOverrides);
             Assert.Equal(bobOnly, File.ReadAllBytes(Path.Combine(alice, "texture-overrides", "32x16", "cccc.override")));
             Assert.Equal(aliceConflict, File.ReadAllBytes(Path.Combine(alice, "texture-overrides", "32x16", "bbbb.override")));
@@ -214,8 +216,19 @@ public sealed class TranslationPackTests
 
             // Merge overwriting conflicts.
             var takeTheirs = Waddamburo.Editor.TranslationProject.Merge(bob, alice, overwriteConflicts: true);
-            Assert.Equal(1, takeTheirs.OverwrittenOverrides);
+            Assert.Equal(2, takeTheirs.OverwrittenOverrides);
             Assert.Equal(bobConflict, File.ReadAllBytes(Path.Combine(alice, "texture-overrides", "32x16", "bbbb.override")));
+            mergedText = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(alice, "text.json")))!.AsObject();
+            Assert.Equal("#000000", (string?)mergedText["styles"]!["title"]!["color"]);
+
+            // Per-conflict choice: back to Alice's texture, Bob's (now identical) style untouched; a changed font file conflicts.
+            File.WriteAllBytes(Path.Combine(alice, "texture-overrides", "32x16", "bbbb.override"), aliceConflict);
+            File.WriteAllBytes(Path.Combine(alice, "fonts", "custom.ttf"), [9, 9]);
+            var picked = Waddamburo.Editor.TranslationProject.Merge(bob, alice,
+                c => c.Kind == Waddamburo.Editor.TranslationConflictKind.FontFile);
+            Assert.Equal(["32x16/bbbb.override", "custom.ttf"], picked.ConflictKeys);
+            Assert.Equal(aliceConflict, File.ReadAllBytes(Path.Combine(alice, "texture-overrides", "32x16", "bbbb.override")));
+            Assert.Equal([1, 2, 3, 4], File.ReadAllBytes(Path.Combine(alice, "fonts", "custom.ttf")));
 
             // Share project as .zip and merge it into a fresh project folder.
             var zipPath = Path.Combine(root.FullName, "shared.zip");

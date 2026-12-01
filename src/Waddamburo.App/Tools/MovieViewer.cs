@@ -543,6 +543,21 @@ internal static class MovieViewer
                 readSkinText();
                 refreshOverrides = true;
             };
+            inspector.RenderTranslation = (bytes, original, stylesRoot) =>
+            {
+                // ponytail: the other project's styles are swapped in globally for the one render (redraws text once after).
+                var current = Waddamburo.Game.Scenes.SkinText.Current;
+                if (stylesRoot is not null)
+                    Waddamburo.Game.Scenes.SkinText.Current = Waddamburo.Game.Scenes.SkinText.Find([stylesRoot],
+                        static problem => Console.Error.WriteLine($"Merged text styles ignored: {problem}")).WithFallback(current);
+                try
+                {
+                    var image = Presentation.GreenOverrideRenderer.Replacement(bytes,
+                        new LumenTextureContent(0, original.Width, original.Height, ImmutableArray.Create(original.Rgba)), viewerFont);
+                    return new(image.Width, image.Height, image.Pixels());
+                }
+                finally { if (stylesRoot is not null) Waddamburo.Game.Scenes.SkinText.Current = current; }
+            };
             inspector.ScanTranslationOverview = () => Presentation.TranslationPack.ScanOverview(dataRoot, translationRoot, viewerFont);
             inspector.ExportTranslation = (path, withTitles) => Presentation.TranslationPack.Export(dataRoot, overrides.DirectoryPath, viewerFont, path, includeSongTitles: withTitles);
             inspector.TranslationStudio = startTranslation;
