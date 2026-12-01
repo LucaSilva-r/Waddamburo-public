@@ -148,6 +148,9 @@ internal sealed partial class GameShell : IDisposable
     /// <summary>The main menu's music player (our entry movie only); null without audio.</summary>
     public MenuJukebox? Jukebox { get; }
     private readonly MprisPlayer? _mpris;
+    private readonly AudioSpectrum? _spectrum;
+    private long _spectrumTick = -1;
+    private readonly SongBackgroundService _songBackgrounds;
 
     // The menu's song's title, as the song list shows it.
     private string? jukeboxTitle() => Jukebox?.Song?.Descriptor.Title is { } title
@@ -537,10 +540,44 @@ internal sealed partial class GameShell : IDisposable
         var stage = shown == FlowScenes.SongSelect && !Arcade.Home ? Credit.SongsPlayed + 1 : (int?)null;
         var card = Sync.Pairing?.Shown();
         // The beat of the song previewing now, for movies that move with it.
-        var beat = Previews?.NowPlaying() is { } playing ? Previews.Beats?.At(playing.Song, playing.Position) : null;
+        var nowPlaying = Previews?.NowPlaying();
+        var beat = nowPlaying is { } playing ? Previews!.Beats?.At(playing.Song, playing.Position) : null;
+        // Audio spectrum (FFT) for visualizers: updated once per tick from the mixer's current music output.
+        if (_spectrum is not null && Audio is not null && _spectrumTick != Tick)
+        {
+            _spectrumTick = Tick;
+            _spectrum.Update(Audio.Mixer);
+        }
+        // Blurred song background for Entry and Song Select: keeps the previous backdrop during hover debounce so
+        // switching songs crossfades smoothly, and clears when hovering a folder or leaving the menus.
+        if (shown == FlowScenes.Entry)
+        {
+            var entrySong = Jukebox?.Song?.Descriptor ?? (nowPlaying is { } np ? FindSong(np.Song)?.Descriptor : null);
+            _songBackgrounds.Select(entrySong?.BackgroundAsset);
+        }
+        else if (shown == FlowScenes.SongSelect)
+        {
+            if (nowPlaying is { } np)
+                _songBackgrounds.Select(FindSong(np.Song)?.Descriptor.BackgroundAsset);
+            else if (Previews?.RequestedSong is null)
+            {
+                var cursor = Hosts.SongSelect?.SongUnderCursor?.Descriptor;
+                _songBackgrounds.Select(cursor is { AudioAsset: null } ? cursor.BackgroundAsset : null);
+            }
+        }
+        else
+        {
+            _songBackgrounds.Select(null);
+        }
         // The menu's music player's song (its title as the song list shows it).
         var song = Jukebox is { Active: true, Song.Descriptor: { } playingSong }
             ? (Title: jukeboxTitle(), playingSong.Artist, Jukebox.Category) : default((string? Title, string? Artist, string? Category)?);
+        var hasBackground = LumenHostValue.FromBoolean(_songBackgrounds.HasBackground);
+        var backgroundSlot = _songBackgrounds.ActiveSlot is { } bgSlot
+            ? LumenHostValue.FromNumber(bgSlot) : LumenHostValue.Undefined;
+        var fftCount = LumenHostValue.FromNumber(AudioSpectrum.BandCount);
+        var energy = LumenHostValue.FromNumber(_spectrum is not null ? Math.Round(_spectrum.Energy, 3) : 0);
+        var bass = LumenHostValue.FromNumber(_spectrum is not null ? Math.Round(_spectrum.Bass, 3) : 0);
         for (var side = 0; side < 2; side++)
             _playerNames[side] = joined.Contains(side) ? LumenHostValue.FromString(TaikoGuest.Profiles[side]?.DisplayName ?? Strings.T("setup.guest"))
                 : LumenHostValue.Undefined;
@@ -557,6 +594,28 @@ internal sealed partial class GameShell : IDisposable
             movie.Publish("music.artist", text(song?.Artist));
             movie.Publish("music.category", text(song?.Category));
             movie.Publish("music.paused", LumenHostValue.FromBoolean(Jukebox?.Paused == true));
+            movie.Publish("music.fft.count", fftCount);
+            movie.Publish("music.energy", energy);
+            movie.Publish("music.bass", bass);
+            if (_spectrum is not null)
+            {
+                var bands = _spectrum.Bands;
+                for (var b = 0; b < bands.Length; b++)
+                    movie.PublishItem("music.fft", b, LumenHostValue.FromNumber(Math.Round(bands[b], 3)));
+            }
+            else
+            {
+                for (var b = 0; b < AudioSpectrum.BandCount; b++)
+                    movie.PublishItem("music.fft", b, LumenHostValue.FromNumber(0));
+            }
+            movie.Publish("music.background", hasBackground);
+            movie.Publish("music.background.slot", backgroundSlot);
+            if (shown == FlowScenes.Entry || shown == FlowScenes.SongSelect)
+            {
+                movie.SetNativeFill("songBg", SongBackgroundService.CurrentSurface);
+                movie.SetNativeFill("songBg0", SongBackgroundService.Slot0Surface);
+                movie.SetNativeFill("songBg1", SongBackgroundService.Slot1Surface);
+            }
             movie.Publish("credits.freePlay", LumenHostValue.FromBoolean(Coins is null));
             movie.Publish("credits.count", number(Coins?.Credits));
             movie.Publish("credits.service", Coins is { } bank ? LumenHostValue.FromBoolean(bank.Service) : LumenHostValue.Undefined);
@@ -963,6 +1022,7 @@ internal sealed partial class GameShell : IDisposable
                     + $"{audioDevice.HardwareFormat.SampleRate} Hz, "
                     + $"{audioDevice.HardwareBufferFrames} hardware frames.");
             Audio = audioDevice is null ? null : new AudioEngine(audioDevice) { TraceContext = () => $"{DescribeScene()} at tick {Tick}" };
+            _spectrum = Audio is null ? null : new AudioSpectrum(Audio.Mixer.Format.SampleRate);
             Previews = Audio is null
                 ? null
                 : new SongPreviewController(Audio, Assets, FindJingle("JINGLE_GENRE.nub"), FindJingle("JINGLE_WAIGENRE.nub"),
@@ -979,6 +1039,7 @@ internal sealed partial class GameShell : IDisposable
             _boot.Begin("GRAPHICS");
             Titles = new SongTitleTextureCache(Application, options.FontPath, asynchronous: !Headless, english: Arcade.EnglishTitles,
                 squash: () => Arcade.SquashTitles, assetRoot: assetRoot);
+            _songBackgrounds = new SongBackgroundService(Application, Assets);
             _pill = new PairingPill(Application, options.FontPath);
             _art = new NativeArt(Application, options.FontPath, dataRoot);
             AiBattle.Levels = Waddamburo.Game.Gameplay.GhostTuning.Load(dataRoot);
@@ -1800,6 +1861,7 @@ internal sealed partial class GameShell : IDisposable
         _performance.Dispose();
         _notices?.Dispose();
         _timingMarks.Dispose();
+        _songBackgrounds.Dispose();
         Titles.Dispose();
         _mpris?.Dispose();
         Previews?.Dispose();

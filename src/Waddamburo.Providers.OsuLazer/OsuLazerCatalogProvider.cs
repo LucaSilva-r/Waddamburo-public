@@ -157,6 +157,11 @@ public sealed class OsuLazerCatalogProvider : ISongCatalogProvider, ICatalogAsse
                     }).DistinctBy(static chart => chart.Key).ToArray();
                     var artist = orEnglish(first.ArtistUnicode, first.Artist);
                     var subtitle = artist;
+                    var bgAsset = entry
+                        .Select(static beatmap => beatmap.BackgroundFilename.Replace('\\', '/'))
+                        .Where(static name => name.Length > 0)
+                        .Select(name => files.TryGetValue(name, out var hash) && isHash(hash) ? new CatalogAssetKey(provider, $"file:{hash}") : null)
+                        .FirstOrDefault(static asset => asset is not null);
                     songs.Add(new SongDescriptor(
                         songKey,
                         new SongTitle(orEnglish(first.TitleUnicode, first.Title, "?"),
@@ -167,6 +172,7 @@ public sealed class OsuLazerCatalogProvider : ISongCatalogProvider, ICatalogAsse
                         first.PreviewTime > 0 ? TimeSpan.FromMilliseconds(first.PreviewTime) : null,
                         subtitle)
                     {
+                        BackgroundAsset = bgAsset,
                         Creator = nullIfBlank(first.Creator),
                         OnlineSetId = set.OnlineId > 0 ? set.OnlineId : null,
                         DateAdded = set.DateAdded,

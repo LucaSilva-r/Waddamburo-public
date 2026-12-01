@@ -211,6 +211,12 @@ public sealed partial class AudioMixer
     private float _masterVolume = 1f;
     private readonly BusState _output = new();
     private readonly float[] _busGains = [.. Enum.GetValues<AudioBus>().Select(static _ => 1f)];
+    // Music monitor ring buffer (software-mix path): mono Bgm/Preview samples for FFT visualization.
+    private const int SoftwareMonitorMask = 2047;
+    private readonly float[] _musicRing = new float[2048];
+    private float[] _musicScratch = [];
+    private long _musicRingWrite;
+    private bool _musicRingActive;
     // Drum hits played by the device itself, one voice per clip (a clip replaying cuts its own tail).
     private Func<DirectVoice>? _createDirect;
     private readonly Dictionary<AudioClip, (DirectVoice Voice, AudioPlaybackHandle Handle)> _direct = [];
@@ -519,12 +525,19 @@ public sealed partial class AudioMixer
         {
             var hadVoices = _voices.Count != 0 || _streamVoices.Count != 0;
             var frameCount = interleavedDestination.Length / Format.Channels;
+            if (_musicScratch.Length < frameCount)
+                _musicScratch = new float[frameCount];
+            var musicScratch = _musicScratch.AsSpan(0, frameCount);
+            musicScratch.Clear();
+            var hadMusic = false;
+            var invChannels = 1f / Format.Channels;
             for (var voiceIndex = _voices.Count - 1; voiceIndex >= 0; voiceIndex--)
             {
                 var voice = _voices[voiceIndex];
                 if (voice.Paused)
                     continue;
                 var bus = _buses[(int)voice.Bus];
+                var isMusic = voice.Bus is AudioBus.Bgm or AudioBus.Preview;
                 for (var outputFrame = 0; outputFrame < frameCount; outputFrame++)
                 {
                     var loopEnd = voice.Clip.LoopRegion?.EndFrame ?? voice.Clip.FrameCount;
@@ -544,15 +557,21 @@ public sealed partial class AudioMixer
                     var fade = voice.FadeFramesTotal == 0
                         ? 1f
                         : (float)voice.FadeFramesRemaining / voice.FadeFramesTotal;
-                    var gain = bus.Muted
-                        ? 0f
-                        : _masterVolume * _busGains[(int)voice.Bus] * bus.VolumeAt(outputFrame) * voice.Volume * fade;
+                    var relativeGain = bus.Muted ? 0f : bus.VolumeAt(outputFrame) * voice.Volume * fade;
+                    var gain = _masterVolume * _busGains[(int)voice.Bus] * relativeGain;
                     var sourceOffset = voice.Position * Format.Channels;
                     var outputOffset = outputFrame * Format.Channels;
+                    var mono = 0f;
                     for (var channel = 0; channel < Format.Channels; channel++)
                     {
-                        interleavedDestination[outputOffset + channel] +=
-                            voice.Clip.Samples[sourceOffset + channel] * gain;
+                        var sample = voice.Clip.Samples[sourceOffset + channel];
+                        interleavedDestination[outputOffset + channel] += sample * gain;
+                        mono += sample;
+                    }
+                    if (isMusic && relativeGain > 0f)
+                    {
+                        musicScratch[outputFrame] += mono * invChannels * relativeGain;
+                        hadMusic = true;
                     }
                     voice.Position++;
                     if (voice.FadeFramesRemaining > 0 && --voice.FadeFramesRemaining == 0)
@@ -574,18 +593,28 @@ public sealed partial class AudioMixer
                 if (sampleCount < 0 || sampleCount > interleavedDestination.Length || sampleCount % Format.Channels != 0)
                     throw new InvalidDataException("An audio stream source returned a partial or invalid frame count.");
                 var bus = _buses[(int)voice.Bus];
+                var isMusic = voice.Bus is AudioBus.Bgm or AudioBus.Preview;
                 var streamedFrames = sampleCount / Format.Channels;
                 for (var frame = 0; frame < streamedFrames; frame++)
                 {
                     var fade = voice.FadeFramesTotal == 0
                         ? 1f
                         : (float)voice.FadeFramesRemaining / voice.FadeFramesTotal;
-                    var gain = bus.Muted
-                        ? 0f
-                        : _masterVolume * _busGains[(int)voice.Bus] * bus.VolumeAt(frame) * voice.Volume * fade;
+                    var relativeGain = bus.Muted ? 0f : bus.VolumeAt(frame) * voice.Volume * fade;
+                    var gain = _masterVolume * _busGains[(int)voice.Bus] * relativeGain;
                     var offset = frame * Format.Channels;
+                    var mono = 0f;
                     for (var channel = 0; channel < Format.Channels; channel++)
-                        interleavedDestination[offset + channel] += voice.Buffer[offset + channel] * gain;
+                    {
+                        var sample = voice.Buffer[offset + channel];
+                        interleavedDestination[offset + channel] += sample * gain;
+                        mono += sample;
+                    }
+                    if (isMusic && relativeGain > 0f)
+                    {
+                        musicScratch[frame] += mono * invChannels * relativeGain;
+                        hadMusic = true;
+                    }
                     if (voice.FadeFramesRemaining > 0 && --voice.FadeFramesRemaining == 0)
                         break;
                 }
@@ -595,6 +624,14 @@ public sealed partial class AudioMixer
                     voice.Source.Dispose();
                 }
             }
+            _musicRingActive = hadMusic;
+            if (hadMusic)
+            {
+                for (var frame = 0; frame < frameCount; frame++)
+                    _musicRing[(_musicRingWrite + frame) & SoftwareMonitorMask] =
+                        Math.Clamp(musicScratch[frame] * _output.VolumeAt(frame), -1f, 1f);
+                _musicRingWrite += frameCount;
+            }
             for (var index = 0; index < interleavedDestination.Length; index++)
                 interleavedDestination[index] = Math.Clamp(
                     interleavedDestination[index] * _output.VolumeAt(index / Format.Channels), -1f, 1f);
@@ -602,6 +639,33 @@ public sealed partial class AudioMixer
                 bus.Advance(frameCount);
             _output.Advance(frameCount);
             return hadVoices;
+        }
+    }
+
+    /// <summary>
+    /// Copies the latest <paramref name="monoDestination"/> frames of music (<see cref="AudioBus.Bgm"/> and
+    /// <see cref="AudioBus.Preview"/>) currently playing out of the speakers; returns false when no music is active.
+    /// </summary>
+    public bool SampleMusic(Span<float> monoDestination)
+    {
+        monoDestination.Clear();
+        if (monoDestination.IsEmpty)
+            return false;
+        lock (_gate)
+        {
+            if (_createStream is not null)
+                return sampleDeviceMusic(monoDestination);
+            if (!_musicRingActive || _musicRingWrite == 0)
+                return false;
+            var count = Math.Min(monoDestination.Length, _musicRing.Length);
+            var start = _musicRingWrite - count;
+            var offset = monoDestination.Length - count;
+            for (var i = 0; i < count; i++)
+            {
+                var pos = start + i;
+                monoDestination[offset + i] = pos >= 0 ? _musicRing[pos & SoftwareMonitorMask] : 0f;
+            }
+            return true;
         }
     }
 

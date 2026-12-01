@@ -16,6 +16,32 @@ public static class OsuTaikoChartReader
     /// The beatmap's background video ([Events] <c>Video,offset,"file"</c>, or <c>1,...</c>): its file name in the set
     /// and its start after the audio (milliseconds). Null: none.
     /// </summary>
+    /// <summary>The background image named in the .osu file's [Events] section, or null when none.</summary>
+    public static string? Background(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var events = false;
+        foreach (var raw in text.Split('\n'))
+        {
+            var line = raw.Trim();
+            if (line.StartsWith('[') && line.EndsWith(']'))
+            {
+                if (events)
+                    break;
+                events = line == "[Events]";
+                continue;
+            }
+            if (!events || line.Length == 0 || line.StartsWith("//", StringComparison.Ordinal))
+                continue;
+            if (line.Split(',', 3) is not [var type, _, var file] || type != "0")
+                continue;
+            var name = file.Split(',')[0].Trim().Trim('"');
+            if (name.Length > 0)
+                return name.Replace('\\', '/');
+        }
+        return null;
+    }
+
     public static (string File, TimeSpan Offset)? Video(string text)
     {
         ArgumentNullException.ThrowIfNull(text);

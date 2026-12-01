@@ -62,6 +62,7 @@ internal sealed partial class GameShell
     public RenderTextureId? ResolveSurface(LumenNativeSurfaceKey surface) =>
         _attract.Movie?.Resolve(surface) ?? _gameplay.ResolveVideo(surface) ?? Don?.Resolve(surface)
         ?? _art.Resolve(surface)
+        ?? _songBackgrounds.Resolve(surface)
         ?? Titles.Resolve(surface);
 
     // One displayed frame. Depth order (traced): scene, msg_coins (-950), intermission (-2000),
@@ -110,6 +111,7 @@ internal sealed partial class GameShell
                 : held.Frame);
         }
         Titles.UploadCompleted();
+        _songBackgrounds.UploadCompleted();
         var still = _gameplay.Rainbow.State == RainbowTransitionState.Covered;
         // The screens ahead load where it cannot be seen or heard: not during a song, not while a transition moves.
         _presenter.UploadAhead(still, warm: !Scenes.OnLane && !Scenes.FadePending && (still || !Overlay.IsShown) && !_attract.PreparingMovie);

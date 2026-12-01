@@ -131,7 +131,9 @@ public sealed partial class AudioMixer
                 if (voice.ClipPosition >= loopEnd)
                     voice.ClipPosition = loopStart;
                 var frames = Math.Min(loopEnd - voice.ClipPosition, ReadFrames);
-                voice.Stream.Put(clip.Samples.Slice(voice.ClipPosition * channels, frames * channels));
+                var slice = clip.Samples.Slice(voice.ClipPosition * channels, frames * channels);
+                voice.Stream.Put(slice);
+                voice.RecordMonitor(slice, channels);
                 voice.ClipPosition += frames;
             }
             return;
@@ -144,7 +146,9 @@ public sealed partial class AudioMixer
             var samples = source.Read(_scratch.AsSpan(0, ReadFrames * channels));
             if (samples < 0 || samples % channels != 0)
                 throw new InvalidDataException("An audio stream source returned a partial or invalid frame count.");
-            voice.Stream.Put(_scratch.AsSpan(0, samples));
+            var slice = _scratch.AsSpan(0, samples);
+            voice.Stream.Put(slice);
+            voice.RecordMonitor(slice, channels);
             if (samples == 0)
             {
                 voice.Ended = source.IsCompleted;
@@ -162,6 +166,56 @@ public sealed partial class AudioMixer
         return Math.Clamp(_masterVolume * _busGains[(int)voice.Bus] * bus.VolumeAt(0) * voice.Volume * fade * _output.VolumeAt(0), 0f, 1f);
     }
 
+    private float monitorGainOf(DeviceVoice voice)
+    {
+        var bus = _buses[(int)voice.Bus];
+        if (bus.Muted)
+            return 0f;
+        var fade = voice.FadeFramesTotal == 0 ? 1f : Math.Max(0f, (float)voice.FadeFramesRemaining / voice.FadeFramesTotal);
+        return Math.Clamp(bus.VolumeAt(0) * voice.Volume * fade * _output.VolumeAt(0), 0f, 1f);
+    }
+
+    private bool sampleDeviceMusic(Span<float> monoDestination)
+    {
+        var channels = Format.Channels;
+        var invChannels = 1f / channels;
+        var contributed = false;
+        foreach (var voice in _deviceVoices)
+        {
+            if (voice.Paused || voice.Bus is not (AudioBus.Bgm or AudioBus.Preview))
+                continue;
+            var gain = monitorGainOf(voice);
+            if (gain <= 0f)
+                continue;
+            var played = (long)voice.Stream.SubmittedFrames - (long)voice.Stream.QueuedFrames;
+            if (played <= 0)
+                continue;
+            var start = played - monoDestination.Length;
+            if (voice.Clip is { } clip && !voice.Loop)
+            {
+                var samples = clip.Samples;
+                var frameCount = clip.FrameCount;
+                for (var i = 0; i < monoDestination.Length; i++)
+                {
+                    var frame = start + i;
+                    if (frame < 0 || frame >= frameCount)
+                        continue;
+                    var offset = (int)frame * channels;
+                    var mono = 0f;
+                    for (var ch = 0; ch < channels; ch++)
+                        mono += samples[offset + ch];
+                    monoDestination[i] += mono * invChannels * gain;
+                }
+                contributed = true;
+            }
+            else if (voice.ReadMonitor(start, monoDestination, gain))
+            {
+                contributed = true;
+            }
+        }
+        return contributed;
+    }
+
     private static void release(DeviceVoice voice)
     {
         voice.Stream.Destroy();
@@ -171,6 +225,14 @@ public sealed partial class AudioMixer
     private sealed class DeviceVoice(AudioPlaybackHandle handle, AudioBus bus, float volume, VoiceChannel stream, AudioClip? clip,
         bool loop, IAudioStreamSource? source, bool live)
     {
+        // Power-of-2 ring buffer (~2.7s at 48 kHz) covering desktop/mobile/Switch StreamAhead for music FFT monitoring.
+        private const int MonitorSize = 1 << 17;
+        private const int MonitorMask = MonitorSize - 1;
+        private readonly float[]? _monitor = bus is AudioBus.Bgm or AudioBus.Preview && (clip is null || loop)
+            ? new float[MonitorSize]
+            : null;
+        private long _monitorWriteFrame;
+
         public AudioPlaybackHandle Handle { get; } = handle;
         public AudioBus Bus { get; } = bus;
         public float Volume { get; } = volume;
@@ -190,6 +252,41 @@ public sealed partial class AudioMixer
         {
             get => _paused;
             set => Stream.Paused = _paused = value;
+        }
+
+        public void RecordMonitor(ReadOnlySpan<float> interleaved, int channels)
+        {
+            if (_monitor is null || interleaved.IsEmpty)
+                return;
+            var frames = interleaved.Length / channels;
+            var invChannels = 1f / channels;
+            var write = _monitorWriteFrame;
+            for (var f = 0; f < frames; f++)
+            {
+                var offset = f * channels;
+                var mono = 0f;
+                for (var ch = 0; ch < channels; ch++)
+                    mono += interleaved[offset + ch];
+                _monitor[(write + f) & MonitorMask] = mono * invChannels;
+            }
+            _monitorWriteFrame = write + frames;
+        }
+
+        public bool ReadMonitor(long startFrame, Span<float> monoDestination, float gain)
+        {
+            if (_monitor is null || _monitorWriteFrame == 0)
+                return false;
+            var oldest = Math.Max(0L, _monitorWriteFrame - MonitorSize);
+            var endFrame = startFrame + monoDestination.Length;
+            if (endFrame <= oldest || startFrame >= _monitorWriteFrame)
+                return false;
+            for (var i = 0; i < monoDestination.Length; i++)
+            {
+                var frame = startFrame + i;
+                if (frame >= oldest && frame < _monitorWriteFrame)
+                    monoDestination[i] += _monitor[frame & MonitorMask] * gain;
+            }
+            return true;
         }
 
         public void BeginFade(long frames)

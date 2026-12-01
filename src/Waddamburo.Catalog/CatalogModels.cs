@@ -127,6 +127,9 @@ public sealed record SongDescriptor
 
     public CatalogAssetKey? AudioAsset { get; }
 
+    /// <summary>The song's background image (e.g. osu! beatmap background or TJA BGIMAGE/PREIMAGE), when available.</summary>
+    public CatalogAssetKey? BackgroundAsset { get; init; }
+
     public TimeSpan? PreviewStart { get; }
 
     public string? Subtitle { get; }

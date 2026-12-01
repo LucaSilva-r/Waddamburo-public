@@ -171,6 +171,7 @@ public sealed partial class TjaCatalogProvider : ISongCatalogProvider, ICatalogA
                 parsePreview(firstMetadata(files, "DEMOSTART"), representative.RelativePath, diagnostics),
                 normalizeSubtitle(japaneseSubtitle ?? firstMetadata(files, "SUBTITLE")))
             {
+                BackgroundAsset = resolveBackground(files, cached),
                 EnglishSubtitle = normalizeSubtitle(firstMetadata(files, "SUBTITLEEN") ?? (japaneseSubtitle is null ? null : firstMetadata(files, "SUBTITLE"))),
                 ScenePresets = [.. (firstMetadata(files, "SCENEPRESET") ?? "")
                     .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)],
@@ -512,6 +513,36 @@ public sealed partial class TjaCatalogProvider : ISongCatalogProvider, ICatalogA
                 $"'{relativeChartPath}' has an invalid WAVE value: {exception.Message}"));
             return new ResolvedTjaAudio($"chart:{relativeChartPath}", null);
         }
+    }
+
+    private CatalogAssetKey? resolveBackground(IReadOnlyList<InspectedTjaFile> files, CatalogMetadataScope? cached)
+    {
+        foreach (var header in new[] { "BGIMAGE", "PREIMAGE" })
+            foreach (var file in files)
+            {
+                var raw = file.Metadata.Get(header);
+                if (string.IsNullOrWhiteSpace(raw))
+                    continue;
+                var name = unquote(raw);
+                try
+                {
+                    if (isPortableRooted(name))
+                        continue;
+                    var chartPath = resolveContainedPath(file.RelativePath);
+                    var local = name.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
+                    var combined = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(chartPath)!, local));
+                    var relative = normalizeRelative(Path.GetRelativePath(_root, combined));
+                    _ = resolveContainedPath(relative);
+                    if (!(cached?.Exists(combined) ?? File.Exists(combined)))
+                        continue;
+                    if (cached is null) rejectReparsePoints(combined);
+                    return TjaAssetKeyCodec.Encode(Id, relative);
+                }
+                catch (Exception exception) when (exception is ArgumentException or IOException or NotSupportedException)
+                {
+                }
+            }
+        return null;
     }
 
     private TimeSpan? parsePreview(

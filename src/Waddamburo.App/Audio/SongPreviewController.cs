@@ -56,6 +56,16 @@ internal sealed class SongPreviewController : ISongPreviewController, IDisposabl
     /// <summary>Loads the beat map of each song previewed (null: none).</summary>
     public MusicBeats? Beats { get; init; }
 
+    /// <summary>The song currently playing or waiting out its hover debounce; null when silent or on background music.</summary>
+    public SongKey? RequestedSong
+    {
+        get
+        {
+            lock (_gate)
+                return _current?.Request?.Song;
+        }
+    }
+
     /// <summary>
     /// The song previewing now and how far into its audio it is (counted from when its stream started: close enough to
     /// draw by, not to judge by); null when no preview plays.
