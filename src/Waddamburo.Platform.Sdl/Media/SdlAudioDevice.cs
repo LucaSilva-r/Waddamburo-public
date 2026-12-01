@@ -40,7 +40,8 @@ public sealed unsafe class SdlAudioDevice : IAudioOutput
         // choose another size; an explicit user setting takes precedence.
         if (Environment.GetEnvironmentVariable("SDL_AUDIO_DEVICE_SAMPLE_FRAMES") is null)
             SDL_SetHint("SDL_AUDIO_DEVICE_SAMPLE_FRAMES",
-                requestedBufferFrames.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                PlatformInfo.SnapAudioFrames(requestedBufferFrames, PlatformInfo.AudioBurstFrames)
+                    .ToString(System.Globalization.CultureInfo.InvariantCulture));
         if (!SDL_InitSubSystem(SDL_InitFlags.SDL_INIT_AUDIO))
             throw sdlFailure("initialize SDL audio");
         _audioInitialized = true;

@@ -44,6 +44,10 @@ public sealed class WaddamburoActivity : SDLActivity
         foreach (var pair in (Intent?.GetStringExtra("env") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
             if (pair.Split('=', 2) is [var key, var value] && key.StartsWith("WADDAMBURO_", StringComparison.Ordinal))
                 System.Environment.SetEnvironmentVariable(key, value);
+        // The output's burst: audio_buffer_frames snaps to whole bursts (256 crackles on a 240-frame device).
+        if (GetSystemService(AudioService) is global::Android.Media.AudioManager audio
+            && int.TryParse(audio.GetProperty(global::Android.Media.AudioManager.PropertyOutputFramesPerBuffer), out var burst))
+            Waddamburo.Platform.Sdl.PlatformInfo.AudioBurstFrames = burst;
         Waddamburo.App.Boot.AppHome = Path.Combine(FilesDir!.AbsolutePath, "waddamburo");
         Waddamburo.App.Boot.DeviceName = GameFolder.DeviceName; // the setup's pairing and import report too
         Waddamburo.App.Boot.OpenGameFiles = () => RunOnUiThread(() =>
