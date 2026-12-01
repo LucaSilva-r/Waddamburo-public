@@ -419,15 +419,30 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     }
 
     /// <summary>
-    /// The back button on Song Select: our movie hears select.back and steps back itself (true); the game's movie has
-    /// no such step (false: the menu opens).
+    /// The back button on Song Select / Dan Select: our movie hears select.back and steps back itself (true); the
+    /// game's movie has no such step (false).
     /// </summary>
     public bool Back()
     {
+        if (Shell.Active.Id == FlowScenes.DaniSelect)
+        {
+            if (_danMovie is not { } danMovie || !ReferenceEquals(_danScene, Shell.Active) || _danRows is null)
+                return false;
+            danMovie.Emit("select.back");
+            return true;
+        }
         if (_songMovie is not { } movie || !ReferenceEquals(_songScene, Shell.Active) || _songRows is null)
             return false;
         movie.Emit("select.back");
         return true;
+    }
+
+    private string? backToTitle()
+    {
+        if (Shell.Room.Session is not null)
+            return "leave the online room first";
+        Shell.GoToAttract();
+        return null;
     }
 
     // A Group or Sort choice: kept for the next Song Select and saved in config.cfg.
@@ -553,6 +568,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                     Shell.OpenMenu();
                     return null;
                 })
+                .Handle("select.title", _ => backToTitle())
                 .Handle("tone.choose", arguments => at(arguments, 0) is { } tone && at(arguments, 1) is { } drum and (1 or 2)
                     ? chooseTone(drum - 1, tone) : "tone.choose takes a tone and a drum (1 or 2)")
                 .Install(Shell.Active.Player.Layers.Select(static layer => layer.Player));
@@ -1065,6 +1081,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     // Our dan select (it reads the provider): the dojo as library rows (series, courses, their songs), the select
     // scope's requests, the selected course's requirements as the dan.exam lists.
     private LumenPlayer? _danMovie;
+    private LumenGameSceneInstance? _danScene;
     private LibraryRows? _danRows;
     private IReadOnlyList<LibraryNode> _danTree = [];
     private int _danExams;
@@ -1073,7 +1090,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     {
         if (movie != _danMovie)
         {
-            (_danMovie, _danRows, _danExams) = (movie, null, 0);
+            (_danMovie, _danScene, _danRows, _danExams) = (movie, Shell.Active, null, 0);
             string? rows(Func<LibraryRows, string?> act) => _danRows is { } loaded ? act(loaded) : "the courses are not loaded yet";
             static int? at(LumenHostValue[] arguments, int index) =>
                 arguments.Length > index && arguments[index].Kind == LumenHostValueKind.Number ? (int)arguments[index].AsNumber() : null;
@@ -1084,6 +1101,12 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 .Handle("row.open", arguments => at(arguments, 0) is { } row ? rows(loaded => loaded.Open(row)) : "row.open takes a row")
                 .Handle("row.close", arguments => at(arguments, 0) is { } row ? rows(loaded => loaded.Close(row)) : "row.close takes a row")
                 .Handle("course.start", _ => rows(startCourse))
+                .Handle("select.menu", _ =>
+                {
+                    Shell.OpenMenu();
+                    return null;
+                })
+                .Handle("select.title", _ => backToTitle())
                 .Install(Shell.Active.Player.Layers.Select(static layer => layer.Player));
         }
         if (_danRows is null && Shell.Dan is { Ready: true } dan)

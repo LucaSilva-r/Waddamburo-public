@@ -434,6 +434,7 @@ internal sealed partial class GameShell : IDisposable
                 Console.Error.WriteLine($"Warning CONTROLS: {ArcadeSettings.FileName}: {problem}.");
             } : null);
         Application.PadsAsGamepad = !Arcade.PadMenusAsDrum;
+        Application.BackInMenus = !Frontend.GameMovies || Arcade.FreeMovies;
         Application.SwapFirstControllers = Arcade.FirstControllerP2;
         Application.MouseControls = Arcade.MouseControls;
         return problems;

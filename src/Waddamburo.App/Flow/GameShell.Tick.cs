@@ -88,13 +88,23 @@ internal sealed partial class GameShell
         Application.MenuInput = !Scenes.OnLane || _home.MenuOpen || _gameplay.Reviewing && !_gameplay.Attempting;
         var held = keys;
         keys = scene.MapKeys(_input.Pulses(keys));
-        // Home: Backspace is Escape too (a Tatacon's B button), except while it edits text or is being bound.
-        var escape = _input.EscapePressed(keys, menuKey: Arcade.Home && !_search.IsOpen && !Room.Typing && !DeviceTransfer.Typing && !_home.CapturingBinding ? GameActions.Key(GameAction.Menu) : null);
-        // The back button (Backspace, a controller's B) steps back in our song select first; its movie asks select.menu
-        // when there is nothing to step back from. Escape opens the menu as anywhere.
-        if (escape && !_menuAsked && !keys.IsDown(SdlKeyboardKey.Escape) && !_home.MenuOpen && !_inputOverlays.Any(static overlay => overlay.IsOpen)
-            && scene is SongSelect.SongSelectFlow select && select.Back())
-            escape = false;
+        var freeMovies = !Frontend.GameMovies || Arcade.FreeMovies;
+        var overlayOpen = _home.MenuOpen || _inputOverlays.Any(static overlay => overlay.IsOpen);
+        var typingOrCapturing = _search.IsOpen || Room.Typing || DeviceTransfer.Typing || _home.CapturingBinding;
+        // Home: on Green, Backspace is Escape too (a Tatacon's B button), except while editing text or capturing a
+        // binding. On the free movie skins it is Back only (closes an overlay, or steps back on the screen) and never
+        // opens the pause menu — Escape / Start does.
+        var backAsEscape = Arcade.Home && !typingOrCapturing && (!freeMovies || overlayOpen);
+        var escape = _input.EscapePressed(keys, menuKey: backAsEscape ? GameActions.Key(GameAction.Menu) : null);
+        // The back button (Backspace, a controller's B) steps back in our Entry, Song Select and Dan Select screens.
+        if (freeMovies && !typingOrCapturing && !overlayOpen && !keys.IsDown(SdlKeyboardKey.Escape)
+            && GameActions.Down(keys, GameAction.Menu))
+        {
+            if (scene is SongSelect.SongSelectFlow select)
+                select.Back();
+            else if (scene is EntryFlow entry)
+                entry.Back();
+        }
         escape |= _menuAsked;
         _menuAsked = false;
         // Focus is followed whichever overlay takes the keys (the mute in background).

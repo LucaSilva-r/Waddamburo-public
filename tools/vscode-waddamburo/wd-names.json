@@ -822,7 +822,7 @@
       "kind": "event",
       "type": "",
       "scope": "select",
-      "description": "The back button was pressed (Backspace, a controller's B): a movie steps back (out of the course choice, closes the folder the cursor is in); with nothing to step back from it asks select.menu.",
+      "description": "The back button was pressed (Backspace, a controller's B): a movie steps back (out of the course choice, closes the folder the cursor is in); with nothing to step back from it asks select.title.",
       "sample": ""
     },
     {
@@ -830,7 +830,15 @@
       "kind": "request",
       "type": "",
       "scope": "select",
-      "description": "Opens the home menu, as Escape does (a movie's select.back with nothing to step back from).",
+      "description": "Opens the home menu, as Escape does.",
+      "sample": ""
+    },
+    {
+      "name": "select.title",
+      "kind": "request",
+      "type": "",
+      "scope": "select",
+      "description": "Returns to the title / entry screen (a movie's select.back with nothing to step back from).",
       "sample": ""
     },
     {
@@ -1016,6 +1024,14 @@
       "scope": "entry",
       "description": "The home player setup is open over the entry: it has the drums. When it closes, player.joined says who plays.",
       "sample": "false"
+    },
+    {
+      "name": "entry.back",
+      "kind": "event",
+      "type": "",
+      "scope": "entry",
+      "description": "The back button was pressed (Backspace, a controller's B): the entry movie steps back (e.g. out of its mode choice).",
+      "sample": ""
     },
     {
       "name": "account.picking",
@@ -1208,6 +1224,54 @@
       "scope": "app",
       "description": "The main menu's music player is paused (music.beat stands still).",
       "sample": "false"
+    },
+    {
+      "name": "music.fft.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "How many frequency bands music.fft carries (16, logarithmically spaced from bass to treble).",
+      "sample": "16"
+    },
+    {
+      "name": "music.fft",
+      "kind": "list",
+      "type": "number",
+      "scope": "app",
+      "description": "Smoothed magnitude (0 to 1) of frequency band i (0 lowest bass to music.fft.count - 1 highest treble) of the music playing now, for visualizers.",
+      "sample": "0.42"
+    },
+    {
+      "name": "music.energy",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "Overall smoothed loudness (0 to 1) of the music playing now (0 when silent).",
+      "sample": "0.35"
+    },
+    {
+      "name": "music.bass",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "Smoothed low-frequency energy (0 to 1) of the music playing now (0 when silent).",
+      "sample": "0.58"
+    },
+    {
+      "name": "music.background",
+      "kind": "state",
+      "type": "bool",
+      "scope": "app",
+      "description": "The song playing or selected now has a blurred, darkened background ready in the fill songBg (and crossfade fills songBg0 / songBg1).",
+      "sample": "true"
+    },
+    {
+      "name": "music.background.slot",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "Which crossfade fill (0 for songBg0, 1 for songBg1) holds the current song background; no value when none is shown.",
+      "sample": "0"
     },
     {
       "name": "stage.width",

@@ -140,6 +140,12 @@ public sealed unsafe partial class SdlApplication
     public bool PadsAsGamepad { get; set; } = true;
 
     /// <summary>
+    /// On screens with a Back action (the free movie skins), a gamepad's east button (B / Circle) presses Backspace
+    /// outside overlays too, while drum controls in menus are off. False (Green): east only closes overlays.
+    /// </summary>
+    public bool BackInMenus { get; set; }
+
+    /// <summary>
     /// The first two controllers connected trade numbers (a lone controller is controller 2: player 2's bindings,
     /// rumble and capture). In menus controller 2 is then the gamepad and controller 1 player 1's drum.
     /// </summary>
@@ -317,13 +323,13 @@ public sealed unsafe partial class SdlApplication
         if (input.Kind is not (SdlInputKind.PadButton or SdlInputKind.PadTrigger))
             return null;
         var button = (SDL_GamepadButton)input.Code;
-        // Start opens the menu; B goes back out of an overlay only (on a game screen Escape opens the settings, which B
-        // did by surprise).
+        // Start opens the menu; B goes back out of an overlay, or presses Back on free movie screens (on Green,
+        // Escape/Backspace opens the settings, which B would do by surprise).
         if (input.Kind == SdlInputKind.PadButton && (button == SDL_GamepadButton.SDL_GAMEPAD_BUTTON_START
             || button == SDL_GamepadButton.SDL_GAMEPAD_BUTTON_EAST && OverlayOpen))
             return SdlKeyboardKey.Escape;
         if (input.Kind == SdlInputKind.PadButton && button == SDL_GamepadButton.SDL_GAMEPAD_BUTTON_EAST)
-            return null;
+            return BackInMenus ? SdlKeyboardKey.Backspace : null;
         // Swapped (SwapFirstControllers): controller 1 is player 1's drum, controller 2 the gamepad.
         if (input.Device == (_swapFirstControllers ? 1 : 2))
         {

@@ -63,8 +63,18 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
 
     // Our entry movie (it reads the provider): set up once the screen is ready, as the game's asks with InitInfo.
     private LumenPlayer? _ours;
+    private LumenGameSceneInstance? _oursScene;
     private bool _ready;
     private const int EntrySeconds = 50; // the game's entry asks StartTimer(50)
+
+    /// <summary>The back button on Entry: our movie hears entry.back and steps back out of its mode dial.</summary>
+    public bool Back()
+    {
+        if (_ours is not { } movie || !ReferenceEquals(_oursScene, Shell.Active))
+            return false;
+        movie.Emit("entry.back");
+        return true;
+    }
 
     // player.join(drum): what the game's entry does inside EntryCoin, and on its first join.
     private string? join(LumenHostValue[] arguments)
@@ -123,7 +133,7 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
         if (Shell.Hosts.Entry is not { Movie: { UsesProvider: true } movie } host)
             return;
         if (movie != _ours)
-            (_ours, _ready) = (movie, false);
+            (_ours, _oursScene, _ready) = (movie, Shell.Active, false);
         if (!_ready && host.PollReady())
         {
             _ready = true;
