@@ -19,6 +19,12 @@ public static class PlatformInfo
     public static int AudioBurstFrames { get; set; }
 
     /// <summary>
+    /// Whether the system grants low-latency audio to a stream like the game's (Android: a probe track at start); null
+    /// unknown or not applicable.
+    /// </summary>
+    public static bool? LowLatencyAudio { get; set; }
+
+    /// <summary>
     /// The requested audio period snapped to whole bursts. Android's mixer pulls whole bursts (and periods of several):
     /// a period that doesn't divide them (256 against 240) leaves SDL's three-period ring short on some pulls, heard as
     /// crackling with no underrun counted anywhere.

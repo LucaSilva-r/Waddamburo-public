@@ -21,6 +21,7 @@ public sealed unsafe class SdlAudioDevice : IAudioOutput
     private bool _audioInitialized;
     private bool _disposed;
     private ulong _submittedFrames;
+    private static bool s_toldNoLowLatency;
     private readonly List<DirectVoice> _directVoices = [];
     private readonly HashSet<VoiceChannel> _voiceStreams = [];
 
@@ -76,6 +77,12 @@ public sealed unsafe class SdlAudioDevice : IAudioOutput
             Driver = SDL_GetCurrentAudioDriver() ?? "unknown";
             Console.WriteLine(FormattableString.Invariant(
                 $"SDL audio: {Driver}, {sampleRate} Hz requested, device {HardwareFormat.SampleRate} Hz x{HardwareFormat.Channels}, {HardwareBufferFrames} frames."));
+            if (PlatformInfo.LowLatencyAudio == false && !s_toldNoLowLatency)
+            {
+                s_toldNoLowLatency = true; // once a run: the output reopens on settings changes
+                Console.WriteLine("Audio: the system denied low-latency output (~100 ms more delay); a system sound effect is the usual cause.");
+                AudioNotices.Raise(AudioProblem.NoLowLatency, "");
+            }
         }
         catch
         {

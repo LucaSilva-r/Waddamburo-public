@@ -61,6 +61,7 @@ internal sealed class AudioOutputHost(GameShell shell) : IDisposable
         AudioProblem.DeviceMissing => Strings.T("audio.device_missing", detail),
         AudioProblem.AsioDriverMissing => Strings.T("audio.asio_driver_missing", detail),
         AudioProblem.AsioOutputsMissing => Strings.T("audio.asio_outputs_missing", detail),
+        AudioProblem.NoLowLatency => Strings.T("audio.no_low_latency"),
         _ => detail.Split('|') is [var frames, var ms] ? Strings.T("audio.period_fallback", frames, ms) : detail,
     }, NoticeSeverity.Warning);
 
