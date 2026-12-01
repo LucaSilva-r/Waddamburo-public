@@ -69,6 +69,7 @@ internal static class TranslationPack
     {
         var strings = new TranslationStrings(TranslationProject.ResolveDirectories(projectRoot).ProjectRoot) { Language = language ?? TranslationStrings.DefaultFallback };
         var originals = new Dictionary<string, LumenTextureContent>(StringComparer.Ordinal);
+        var skipped = new List<string>(); // archives that could not be read (a texture format not supported)
         var (resolvedRoot, overrideDirectory) = TranslationProject.ResolveDirectories(projectRoot);
         var files = Directory.Exists(overrideDirectory)
             ? Directory.GetFiles(overrideDirectory, "*.override", SearchOption.AllDirectories)
@@ -120,51 +121,59 @@ internal static class TranslationPack
             {
                 foreach (string path in Directory.EnumerateFiles(packedRoot, "*.ddp", SearchOption.AllDirectories).Order(StringComparer.OrdinalIgnoreCase))
                 {
-                    var bytes = File.ReadAllBytes(path);
-                    if (!bytes.AsSpan().StartsWith("LM_NUT_TYPE1"u8)) continue;
-                    scannedArchives++;
-                    var index = DdpArchiveIndex.Parse(bytes);
-                    int totalTextures = 0;
-                    var keyCounts = new Dictionary<string, int>(StringComparer.Ordinal);
-                    foreach (var entry in index.Textures)
+                    try
                     {
-                        var pack = NutFile.Parse(bytes.AsMemory(checked((int)entry.Offset), checked((int)entry.Length)));
-                        totalTextures += pack.Textures.Length;
-                        foreach (var texture in pack.Textures)
+                        var bytes = File.ReadAllBytes(path);
+                        if (!bytes.AsSpan().StartsWith("LM_NUT_TYPE1"u8)) continue;
+                        scannedArchives++;
+                        var index = DdpArchiveIndex.Parse(bytes);
+                        int totalTextures = 0;
+                        var keyCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+                        foreach (var entry in index.Textures)
                         {
-                            string size = $"{texture.Width}x{texture.Height}";
-                            if (!dimensions.Contains(size)) continue;
-                            var source = LumenTextureContent.FromNut(0, texture, false);
-                            string key = $"{size}/{LumenMovieContent.Hash(source):x32}.override";
-                            if (!entries.ContainsKey(key)) continue;
-                            keyCounts[key] = keyCounts.GetValueOrDefault(key) + 1;
-                            originals.TryAdd(key, source);
+                            var pack = NutFile.Parse(bytes.AsMemory(checked((int)entry.Offset), checked((int)entry.Length)));
+                            totalTextures += pack.Textures.Length;
+                            foreach (var texture in pack.Textures)
+                            {
+                                string size = $"{texture.Width}x{texture.Height}";
+                                if (!dimensions.Contains(size)) continue;
+                                var source = LumenTextureContent.FromNut(0, texture, false);
+                                string key = $"{size}/{LumenMovieContent.Hash(source):x32}.override";
+                                if (!entries.ContainsKey(key)) continue;
+                                keyCounts[key] = keyCounts.GetValueOrDefault(key) + 1;
+                                originals.TryAdd(key, source);
+                            }
                         }
+                        string relative = Path.GetRelativePath(packedRoot, path).Replace('\\', '/');
+                        recordArchive(relative, path, isNut: false, totalTextures, keyCounts);
                     }
-                    string relative = Path.GetRelativePath(packedRoot, path).Replace('\\', '/');
-                    recordArchive(relative, path, isNut: false, totalTextures, keyCounts);
+                    catch (FormatException error) { skipped.Add($"{Path.GetFileName(path)}: {error.Message}"); }
                 }
             }
 
             foreach (var (relative, path) in ShippedNutFiles(usrdir))
             {
-                var bytes = File.ReadAllBytes(path);
-                if (!bytes.AsSpan().StartsWith("NTP3"u8)) continue;
-                scannedArchives++;
-                var pack = NutFile.Parse(bytes);
-                var keyCounts = new Dictionary<string, int>(StringComparer.Ordinal);
-                foreach (var texture in pack.Textures)
+                try
                 {
-                    string size = $"{texture.Width}x{texture.Height}";
-                    if (!dimensions.Contains(size)) continue;
-                    var source = LumenTextureContent.FromNut(0, texture, false);
-                    string key = $"{size}/{LumenMovieContent.Hash(source):x32}.override";
-                    if (!entries.ContainsKey(key)) continue;
-                    keyCounts[key] = keyCounts.GetValueOrDefault(key) + 1;
-                    originals.TryAdd(key, source);
+                    var bytes = File.ReadAllBytes(path);
+                    if (!bytes.AsSpan().StartsWith("NTP3"u8)) continue;
+                    scannedArchives++;
+                    var pack = NutFile.Parse(bytes);
+                    var keyCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+                    foreach (var texture in pack.Textures)
+                    {
+                        string size = $"{texture.Width}x{texture.Height}";
+                        if (!dimensions.Contains(size)) continue;
+                        var source = LumenTextureContent.FromNut(0, texture, false);
+                        string key = $"{size}/{LumenMovieContent.Hash(source):x32}.override";
+                        if (!entries.ContainsKey(key)) continue;
+                        keyCounts[key] = keyCounts.GetValueOrDefault(key) + 1;
+                        originals.TryAdd(key, source);
+                    }
+                    string label = relative.StartsWith("data/", StringComparison.OrdinalIgnoreCase) ? relative["data/".Length..] : relative;
+                    recordArchive(label, path, isNut: true, pack.Textures.Length, keyCounts);
                 }
-                string label = relative.StartsWith("data/", StringComparison.OrdinalIgnoreCase) ? relative["data/".Length..] : relative;
-                recordArchive(label, path, isNut: true, pack.Textures.Length, keyCounts);
+                catch (FormatException error) { skipped.Add($"{relative}: {error.Message}"); }
             }
         }
 
@@ -203,7 +212,8 @@ internal static class TranslationPack
 
         archiveSummaries.Sort(static (a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.RelativePath, b.RelativePath));
         int unmatched = overrideList.Count(static e => e.Matches.Count == 0);
-        return new(resolvedRoot, overrideList, archiveSummaries, totalAffectedSlots, unmatched, scannedArchives);
+        foreach (var problem in skipped) Console.Error.WriteLine($"Translation scan skipped {problem}");
+        return new(resolvedRoot, overrideList, archiveSummaries, totalAffectedSlots, unmatched, scannedArchives, skipped);
     }
 
     /// <param name="language">The language the pack is in: each replacement's text in it, else the fallback's; one
@@ -230,6 +240,7 @@ internal static class TranslationPack
         var songs = includeSongTitles ? loadGreenSongs(usrdir) : null;
         var metadata = includeSongTitles ? StockCatalogProvider.ReadStockMetadata() : null;
         int archives = 0, slots = 0, titleSlots = 0, version = SkinText.Version;
+        var skipped = new List<string>(); // archives that could not be read (a texture format not supported)
         string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
@@ -276,91 +287,99 @@ internal static class TranslationPack
                 {
                     foreach (string path in Directory.EnumerateFiles(root, "*.ddp", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
                     {
-                        var bytes = File.ReadAllBytes(path);
-                        if (!bytes.AsSpan().StartsWith("LM_NUT_TYPE1"u8)) continue;
-                        var index = DdpArchiveIndex.Parse(bytes);
-                        List<Patch> patches = [];
-                        foreach (var entry in index.Textures.OrderBy(e => e.Offset))
+                        try
                         {
-                            var pack = NutFile.Parse(bytes.AsMemory(checked((int)entry.Offset), checked((int)entry.Length)));
-                            foreach (var texture in pack.Textures)
+                            var bytes = File.ReadAllBytes(path);
+                            if (!bytes.AsSpan().StartsWith("LM_NUT_TYPE1"u8)) continue;
+                            var index = DdpArchiveIndex.Parse(bytes);
+                            List<Patch> patches = [];
+                            foreach (var entry in index.Textures.OrderBy(e => e.Offset))
                             {
-                                string size = $"{texture.Width}x{texture.Height}";
-                                if (!dimensions.Contains(size)) continue;
-                                var source = LumenTextureContent.FromNut(0, texture, false);
-                                string key = $"{size}/{LumenMovieContent.Hash(source):x32}.override";
-                                if (!replacements.TryGetValue(key, out var replacement)) continue;
-                                matched.Add(key);
-                                var encoding = (key, texture.Format, (int)texture.MipCount);
-                                if (!encoded.TryGetValue(encoding, out var blob))
+                                var pack = NutFile.Parse(bytes.AsMemory(checked((int)entry.Offset), checked((int)entry.Length)));
+                                foreach (var texture in pack.Textures)
                                 {
-                                    var image = GreenOverrideRenderer.Replacement(replacement, source, font);
-                                    blob = storePayload(texture, image);
-                                    encoded.Add(encoding, blob);
+                                    string size = $"{texture.Width}x{texture.Height}";
+                                    if (!dimensions.Contains(size)) continue;
+                                    var source = LumenTextureContent.FromNut(0, texture, false);
+                                    string key = $"{size}/{LumenMovieContent.Hash(source):x32}.override";
+                                    if (!replacements.TryGetValue(key, out var replacement)) continue;
+                                    matched.Add(key);
+                                    var encoding = (key, texture.Format, (int)texture.MipCount);
+                                    if (!encoded.TryGetValue(encoding, out var blob))
+                                    {
+                                        var image = GreenOverrideRenderer.Replacement(replacement, source, font);
+                                        blob = storePayload(texture, image);
+                                        encoded.Add(encoding, blob);
+                                    }
+                                    checkBlob(Path.GetFileName(path), texture, blob);
+                                    patches.Add(new(checked((uint)(entry.Offset + texture.DataOffset)), blob.Length, blob.Digest));
                                 }
-                                checkBlob(Path.GetFileName(path), texture, blob);
-                                patches.Add(new(checked((uint)(entry.Offset + texture.DataOffset)), blob.Length, blob.Digest));
                             }
+                            if (patches.Count > 0) writeWdt(path, bytes, patches);
                         }
-                        if (patches.Count > 0) writeWdt(path, bytes, patches);
+                        catch (FormatException error) { skipped.Add($"{Path.GetFileName(path)}: {error.Message}"); }
                     }
                 }
 
                 // Standalone .nut files shipped with Green (manual overrides + optional batch English song titles).
                 foreach (var (relative, path) in ShippedNutFiles(usrdir))
                 {
-                    var titleKind = includeSongTitles ? songTitleKind(relative) : null;
-                    if (replacements.Count == 0 && titleKind is null) continue;
-                    var bytes = File.ReadAllBytes(path);
-                    if (!bytes.AsSpan().StartsWith("NTP3"u8)) continue;
-                    var pack = NutFile.Parse(bytes);
-                    List<Patch> patches = [];
-                    foreach (var texture in pack.Textures)
+                    try
                     {
-                        bool handled = false;
-                        string size = $"{texture.Width}x{texture.Height}";
-                        if (dimensions.Contains(size))
+                        var titleKind = includeSongTitles ? songTitleKind(relative) : null;
+                        if (replacements.Count == 0 && titleKind is null) continue;
+                        var bytes = File.ReadAllBytes(path);
+                        if (!bytes.AsSpan().StartsWith("NTP3"u8)) continue;
+                        var pack = NutFile.Parse(bytes);
+                        List<Patch> patches = [];
+                        foreach (var texture in pack.Textures)
                         {
-                            var source = LumenTextureContent.FromNut(0, texture, false);
-                            string key = $"{size}/{LumenMovieContent.Hash(source):x32}.override";
-                            if (replacements.TryGetValue(key, out var replacement))
+                            bool handled = false;
+                            string size = $"{texture.Width}x{texture.Height}";
+                            if (dimensions.Contains(size))
                             {
-                                matched.Add(key);
-                                var encoding = (key, texture.Format, (int)texture.MipCount);
-                                if (!encoded.TryGetValue(encoding, out var blob))
+                                var source = LumenTextureContent.FromNut(0, texture, false);
+                                string key = $"{size}/{LumenMovieContent.Hash(source):x32}.override";
+                                if (replacements.TryGetValue(key, out var replacement))
                                 {
-                                    var image = GreenOverrideRenderer.Replacement(replacement, source, font);
-                                    blob = storePayload(texture, image);
-                                    encoded.Add(encoding, blob);
+                                    matched.Add(key);
+                                    var encoding = (key, texture.Format, (int)texture.MipCount);
+                                    if (!encoded.TryGetValue(encoding, out var blob))
+                                    {
+                                        var image = GreenOverrideRenderer.Replacement(replacement, source, font);
+                                        blob = storePayload(texture, image);
+                                        encoded.Add(encoding, blob);
+                                    }
+                                    checkBlob(Path.GetFileName(path), texture, blob);
+                                    patches.Add(new(checked((uint)texture.DataOffset), blob.Length, blob.Digest));
+                                    handled = true;
                                 }
+                            }
+                            if (!handled && titleKind is { } kind && texture.GlobalId is { } uniqueId
+                                && songs is not null && metadata is not null
+                                && songs.TryGetValue(uniqueId, out var song)
+                                && metadata.TryGetValue(song.MusicId, out var info)
+                                && !string.IsNullOrWhiteSpace(info.EnglishTitle))
+                            {
+                                uint outlineRgb = kind.UseGenreOutline ? genreOutlineRgb(song.Genre) : 0U;
+                                string? subtitle = kind.IncludeSubtitle ? info.EnglishSubtitle : null;
+                                var rendered = renderSongTitle(font, info.EnglishTitle, subtitle, kind.Profile, outlineRgb, texture.Width, texture.Height);
+                                var blob = storePayload(texture, rendered);
                                 checkBlob(Path.GetFileName(path), texture, blob);
                                 patches.Add(new(checked((uint)texture.DataOffset), blob.Length, blob.Digest));
-                                handled = true;
+                                titleSlots++;
                             }
                         }
-                        if (!handled && titleKind is { } kind && texture.GlobalId is { } uniqueId
-                            && songs is not null && metadata is not null
-                            && songs.TryGetValue(uniqueId, out var song)
-                            && metadata.TryGetValue(song.MusicId, out var info)
-                            && !string.IsNullOrWhiteSpace(info.EnglishTitle))
-                        {
-                            uint outlineRgb = kind.UseGenreOutline ? genreOutlineRgb(song.Genre) : 0U;
-                            string? subtitle = kind.IncludeSubtitle ? info.EnglishSubtitle : null;
-                            var rendered = renderSongTitle(font, info.EnglishTitle, subtitle, kind.Profile, outlineRgb, texture.Width, texture.Height);
-                            var blob = storePayload(texture, rendered);
-                            checkBlob(Path.GetFileName(path), texture, blob);
-                            patches.Add(new(checked((uint)texture.DataOffset), blob.Length, blob.Digest));
-                            titleSlots++;
-                        }
+                        if (patches.Count > 0) writeWdt(path, bytes, patches);
                     }
-                    if (patches.Count > 0) writeWdt(path, bytes, patches);
+                    catch (FormatException error) { skipped.Add($"{relative}: {error.Message}"); }
                 }
             }
             if (slots == 0) throw new InvalidDataException("No matching original textures were found in the selected game data.");
             if (version != SkinText.Version) throw new InvalidOperationException("The skin styles changed during export. Export again.");
             File.Move(temporary, destination, true);
             string titleSummary = titleSlots > 0 ? $" (including {titleSlots} song title slots)" : "";
-            return $"Exported {blobs.Count} payloads for {slots} texture slots{titleSummary} in {archives} files ({strings.Language}). Unmatched overrides: {replacements.Count - matched.Count}.{(files.Length > replacements.Count ? $" Left Japanese (no {strings.Language} or {strings.Fallback} text): {files.Length - replacements.Count}." : "")}";
+            return $"Exported {blobs.Count} payloads for {slots} texture slots{titleSummary} in {archives} files ({strings.Language}). Unmatched overrides: {replacements.Count - matched.Count}.{(skipped.Count > 0 ? $" Skipped {skipped.Count} unreadable archive(s): {string.Join("; ", skipped)}." : "")}{(files.Length > replacements.Count ? $" Left Japanese (no {strings.Language} or {strings.Fallback} text): {files.Length - replacements.Count}." : "")}";
         }
         finally { File.Delete(temporary); }
     }

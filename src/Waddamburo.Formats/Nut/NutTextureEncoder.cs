@@ -19,9 +19,9 @@ public static class NutTextureEncoder
             }
             return argb;
         }
-        bool bc3 = format == NutPixelFormat.Bc3;
-        if (!bc3 && format != NutPixelFormat.Bc1) throw new ArgumentOutOfRangeException(nameof(format));
-        int stride = bc3 ? 16 : 8;
+        bool bc3 = format == NutPixelFormat.Bc3, bc2 = format == NutPixelFormat.Bc2;
+        if (!bc3 && !bc2 && format != NutPixelFormat.Bc1) throw new ArgumentOutOfRangeException(nameof(format));
+        int stride = bc3 || bc2 ? 16 : 8;
         var data = new byte[checked(((width + 3) / 4) * ((height + 3) / 4) * stride)];
         Span<int> colors = stackalloc int[16];
         Span<byte> alpha = stackalloc byte[16];
@@ -36,7 +36,10 @@ public static class NutTextureEncoder
                 alpha[p] = rgba[i + 3];
             }
             if (bc3) writeAlpha(alpha, data.AsSpan(offset, 8));
-            writeColor(colors, alpha, !bc3 && alpha.ContainsAnyInRange((byte)0, (byte)127), data.AsSpan(offset + stride - 8, 8));
+            if (bc2)
+                for (int p = 0; p < 16; p++) // 4-bit alpha, rounded
+                    data[offset + p / 2] |= (byte)((alpha[p] * 15 + 127) / 255 << (4 * (p & 1)));
+            writeColor(colors, alpha, format == NutPixelFormat.Bc1 && alpha.ContainsAnyInRange((byte)0, (byte)127), data.AsSpan(offset + stride - 8, 8));
             offset += stride;
         }
         return data;

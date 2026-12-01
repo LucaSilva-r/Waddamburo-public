@@ -616,6 +616,12 @@ public sealed partial class MovieInspectorSession
                     $"({report.TotalAffectedSlots} texture slot{(report.TotalAffectedSlots == 1 ? "" : "s")})" +
                     (report.UnmatchedOverrides > 0 ? $"  ·  {report.UnmatchedOverrides} unmatched" : "") +
                     $"  (scanned {report.ScannedArchives} archives)");
+                if (report.SkippedArchives is { Count: > 0 } skipped)
+                {
+                    ImGui.SameLine();
+                    ImGui.TextColored(new(1, .65f, .3f, 1), $"· {skipped.Count} could not be read");
+                    ImGui.SetItemTooltip(string.Join("\n", skipped));
+                }
 
                 ImGui.SetNextItemWidth(340);
                 ImGui.InputTextWithHint("##overview search", "Filter by translated text, .ddp archive, or size...", ref _overviewSearch, 128);

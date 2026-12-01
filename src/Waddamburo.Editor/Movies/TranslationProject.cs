@@ -35,7 +35,8 @@ public sealed record TranslationOverviewReport(
     IReadOnlyList<TranslationArchiveSummary> Archives,
     int TotalAffectedSlots,
     int UnmatchedOverrides,
-    int ScannedArchives);
+    int ScannedArchives,
+    IReadOnlyList<string>? SkippedArchives = null);
 
 public sealed record TranslationMergeResult(
     int AddedOverrides,
