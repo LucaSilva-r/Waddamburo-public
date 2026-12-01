@@ -84,12 +84,11 @@ internal static class GreenOverrideRenderer
             {
                 // Reserve the full outline/style reach inside ContentArea so outlines never spill out or get clipped
                 // at the box/texture edge, plus a small outer margin for negative glyph sidebearings.
-                const int extra = 4;
+                const int extra = NativeVerticalTextRasterizer.CompositionMargin;
                 int logicalW = area.Width + 2 * extra;
                 int logicalH = area.Height + 2 * extra;
                 // Resolve four coverage samples per texel for small outlined captions.
-                var scale = (long)logicalW * logicalH <= 1024 * 1024 && style.Size <= 512 &&
-                    (fonts is null || fonts.All(run => run.SizeRatio * style.Size <= 512)) ? 2 : 1;
+                var scale = NativeVerticalTextRasterizer.CompositionScale(logicalW, logicalH, style, fonts);
                 int w = logicalW * scale, h = logicalH * scale;
                 var layer = NativeVerticalTextRasterizer.RenderStyled(path, text, look with { Size = style.Size }, scale, (uint)w, (uint)h,
                     start, end, layoutReach + extra, paintLayer, fonts).Pixels;

@@ -64,8 +64,10 @@ internal static class TranslationPack
     }
 
     /// <param name="font">Given: each matched translation also gets its original and rendered replacement as previews.</param>
-    public static TranslationOverviewReport ScanOverview(string usrdir, string projectRoot, string? font = null)
+    /// <param name="language">The language previews and summaries are drawn in (null: the fallback).</param>
+    public static TranslationOverviewReport ScanOverview(string usrdir, string projectRoot, string? font = null, string? language = null)
     {
+        var strings = new TranslationStrings(TranslationProject.ResolveDirectories(projectRoot).ProjectRoot) { Language = language ?? TranslationStrings.DefaultFallback };
         var originals = new Dictionary<string, LumenTextureContent>(StringComparer.Ordinal);
         var (resolvedRoot, overrideDirectory) = TranslationProject.ResolveDirectories(projectRoot);
         var files = Directory.Exists(overrideDirectory)
@@ -86,7 +88,10 @@ internal static class TranslationPack
                 height = h;
                 dimensions.Add(size);
             }
-            var (kind, summary) = TranslationProject.DescribeOverride(File.ReadAllBytes(file), width, height);
+            var raw = File.ReadAllBytes(file);
+            var localized = strings.Localize(key, raw);
+            var (kind, summary) = TranslationProject.DescribeOverride(localized ?? raw, width, height);
+            if (localized is null) summary = $"(no {strings.Language} text) " + summary;
             entries[key] = (file, width, height, kind, summary, []);
         }
 
@@ -170,7 +175,9 @@ internal static class TranslationPack
             TranslationPreview? replaced = null;
             try
             {
-                var image = GreenOverrideRenderer.Replacement(File.ReadAllBytes(file), original, font);
+                var bytes = strings.Localize(key, File.ReadAllBytes(file));
+                if (bytes is null) return (new(original.Width, original.Height, original.Pixels()), null);
+                var image = GreenOverrideRenderer.Replacement(bytes, original, font);
                 replaced = new(image.Width, image.Height, image.Pixels());
             }
             catch (Exception error) when (error is InvalidDataException or System.Text.Json.JsonException or InvalidOperationException or IOException)
@@ -199,8 +206,12 @@ internal static class TranslationPack
         return new(resolvedRoot, overrideList, archiveSummaries, totalAffectedSlots, unmatched, scannedArchives);
     }
 
-    public static string Export(string usrdir, string overrideDirectory, string font, string destination, bool includeSongTitles = false)
+    /// <param name="language">The language the pack is in: each replacement's text in it, else the fallback's; one
+    /// with neither is left out (the original shows).</param>
+    public static string Export(string usrdir, string overrideDirectory, string font, string destination, bool includeSongTitles = false,
+        string? language = null)
     {
+        var strings = new TranslationStrings(Path.GetDirectoryName(Path.GetFullPath(overrideDirectory))!) { Language = language ?? TranslationStrings.DefaultFallback };
         if (!Path.GetExtension(destination).Equals(".tar", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Choose a .tar file for the translation pack.");
         string root = Path.Combine(usrdir, "data", "lumendata", "packed");
@@ -208,7 +219,10 @@ internal static class TranslationPack
             ? Directory.GetFiles(overrideDirectory, "*.override", SearchOption.AllDirectories) : [];
         if (files.Length == 0 && !includeSongTitles)
             throw new InvalidDataException("There are no saved texture replacements to export.");
-        var replacements = files.ToDictionary(file => Path.GetRelativePath(overrideDirectory, file).Replace('\\', '/'), File.ReadAllBytes);
+        var replacements = files.Select(file => Path.GetRelativePath(overrideDirectory, file).Replace('\\', '/'))
+            .Select(key => (key, bytes: strings.Localize(key, File.ReadAllBytes(Path.Combine(overrideDirectory, key)))))
+            .Where(static pair => pair.bytes is not null)
+            .ToDictionary(static pair => pair.key, static pair => pair.bytes!);
         var dimensions = replacements.Keys.Select(key => key.Split('/')[0]).ToHashSet();
         var matched = new HashSet<string>();
         var blobs = new HashSet<string>();
@@ -346,7 +360,7 @@ internal static class TranslationPack
             if (version != SkinText.Version) throw new InvalidOperationException("The skin styles changed during export. Export again.");
             File.Move(temporary, destination, true);
             string titleSummary = titleSlots > 0 ? $" (including {titleSlots} song title slots)" : "";
-            return $"Exported {blobs.Count} payloads for {slots} texture slots{titleSummary} in {archives} files. Unmatched overrides: {files.Length - matched.Count}.";
+            return $"Exported {blobs.Count} payloads for {slots} texture slots{titleSummary} in {archives} files ({strings.Language}). Unmatched overrides: {replacements.Count - matched.Count}.{(files.Length > replacements.Count ? $" Left Japanese (no {strings.Language} or {strings.Fallback} text): {files.Length - replacements.Count}." : "")}";
         }
         finally { File.Delete(temporary); }
     }

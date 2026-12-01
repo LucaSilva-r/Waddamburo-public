@@ -106,8 +106,9 @@ public sealed partial class MovieInspectorSession
         }
         if (TextureOf?.Invoke(name) is { } texture)
         {
-            if (ImGui.Button("Edit text composition..."))
+            if (ImGui.Button("Edit text composition...") || _autoOpenComposition == name)
             {
+                _autoOpenComposition = null;
                 var existing = ReadComposition?.Invoke(name);
                 _composition = existing ?? new();
                 if (existing is null || (_composition.Boxes.Count == 0 && _composition.Background is not null))
@@ -545,8 +546,10 @@ public sealed partial class MovieInspectorSession
             {
                 try
                 {
-                    _cells = Waddamburo.Platform.Sdl.Text.NativeVerticalTextRasterizer.Cells(
-                        font is not null && File.Exists(font) ? font : CaptionFont!, _captionField.Text, look, (uint)area.Width, (uint)area.Height,
+                    // Measured as drawn (margin, supersampling): else the line breaks can differ and the selection
+                    // lands on other letters than the ones drawn there.
+                    _cells = Waddamburo.Platform.Sdl.Text.NativeVerticalTextRasterizer.CompositionCells(
+                        font is not null && File.Exists(font) ? font : CaptionFont!, _captionField.Text, look, area.Width, area.Height,
                         _captionField.Caption.FontRuns(look, CaptionFont!), selected.LayoutReach(look));
                 }
                 catch (InvalidOperationException error) { _cells = []; _previewError = error.Message; }
@@ -1124,12 +1127,13 @@ public sealed partial class MovieInspectorSession
         {
             ImGui.Separator();
             bool exportIdle = _packPicker is null && _packExport is null;
-            if (ImGui.MenuItem("Export TaikoZucchini (.tar)...", "", false, exportIdle))
+            var packLanguage = TranslationStrings is { } strings ? $" in {strings.Language}" : "";
+            if (ImGui.MenuItem($"Export TaikoZucchini{packLanguage} (.tar)...", "", false, exportIdle))
             {
                 _exportWithSongTitles = false;
                 _packPicker = _application.PickFileAsync(true, "TaikoZucchini translation pack", "tar");
             }
-            if (ImGui.MenuItem("Export TaikoZucchini + song titles (.tar)...", "", false, exportIdle))
+            if (ImGui.MenuItem($"Export TaikoZucchini{packLanguage} + song titles (.tar)...", "", false, exportIdle))
             {
                 _exportWithSongTitles = true;
                 _packPicker = _application.PickFileAsync(true, "TaikoZucchini translation pack", "tar");

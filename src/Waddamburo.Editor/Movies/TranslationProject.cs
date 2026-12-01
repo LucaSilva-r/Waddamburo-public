@@ -44,16 +44,18 @@ public sealed record TranslationMergeResult(
     int KeptExistingOverrides,
     int AddedStyles,
     int AddedFonts,
-    IReadOnlyList<TranslationMergeConflict> Conflicts)
+    IReadOnlyList<TranslationMergeConflict> Conflicts,
+    int AddedTexts = 0)
 {
     public IReadOnlyList<string> ConflictKeys => Conflicts.Select(static c => c.Key).ToArray();
 }
 
-public enum TranslationConflictKind { Texture, Style, Font, FontFile }
+public enum TranslationConflictKind { Texture, Text, Style, Font, FontFile }
 
 /// <summary>
 /// Both projects have a different version of one thing. <see cref="Key"/>: the texture's override path, the style or
-/// font name, or the font file's path under fonts/. Mine/Theirs: file paths (textures, font files) or the JSON entries.
+/// font name, the font file's path under fonts/, or a text's "lang key#id". Mine/Theirs: file paths (textures, font
+/// files), the JSON entries (styles, fonts) or the texts.
 /// </summary>
 public sealed record TranslationMergeConflict(TranslationConflictKind Kind, string Key, string Mine, string Theirs)
 {
@@ -195,6 +197,13 @@ public static class TranslationProject
                     archive.CreateEntryFromFile(textJson, SkinText.FileName, CompressionLevel.Optimal);
                     fileCount++;
                 }
+                var stringsDir = Path.Combine(root, TranslationStrings.Folder);
+                if (Directory.Exists(stringsDir))
+                    foreach (var file in Directory.EnumerateFiles(stringsDir, "*.json"))
+                    {
+                        archive.CreateEntryFromFile(file, $"{TranslationStrings.Folder}/{Path.GetFileName(file)}", CompressionLevel.Optimal);
+                        fileCount++;
+                    }
                 var fontsDir = Path.Combine(root, "fonts");
                 if (Directory.Exists(fontsDir))
                 {
@@ -284,6 +293,41 @@ public static class TranslationProject
             }
         }
 
+        // Texts per language: a text only they have is added, one both have differently is a conflict.
+        int addedTexts = 0;
+        var sourceStrings = Path.Combine(sourceRoot, TranslationStrings.Folder);
+        if (Directory.Exists(sourceStrings))
+        {
+            var theirs = new TranslationStrings(sourceRoot);
+            var mine = new TranslationStrings(destRoot);
+            foreach (var file in Directory.EnumerateFiles(sourceStrings, "*.json").Order(StringComparer.Ordinal))
+            {
+                var language = Path.GetFileNameWithoutExtension(file);
+                if (JsonNode.Parse(File.ReadAllText(file)) is not JsonObject keys) continue;
+                foreach (var (key, boxes) in keys)
+                    foreach (var (id, _) in boxes as JsonObject ?? [])
+                    {
+                        if (theirs.Get(language, key, id) is not { } text) continue;
+                        var existing = mine.Get(language, key, id);
+                        if (existing == text) continue;
+                        if (existing is null)
+                        {
+                            if (!dryRun) mine.Set(language, key, id, text);
+                            addedTexts++;
+                            continue;
+                        }
+                        var conflict = new TranslationMergeConflict(TranslationConflictKind.Text, $"{language} {key}#{id}", existing, text);
+                        conflicts.Add(conflict);
+                        if (takeTheirs(conflict))
+                        {
+                            if (!dryRun) mine.Set(language, key, id, text);
+                            overwritten++;
+                        }
+                        else kept++;
+                    }
+            }
+        }
+
         // Merge text.json styles and font entries (never clobbering existing entries unless overwriteConflicts).
         var srcTextPath = Path.Combine(sourceRoot, SkinText.FileName);
         if (File.Exists(srcTextPath))
@@ -369,6 +413,6 @@ public static class TranslationProject
         }
 
         conflicts.Sort(static (a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : StringComparer.Ordinal.Compare(a.Key, b.Key));
-        return new(added, identical, overwritten, kept, addedStyles, addedFonts, conflicts);
+        return new(added, identical, overwritten, kept, addedStyles, addedFonts, conflicts, addedTexts);
     }
 }

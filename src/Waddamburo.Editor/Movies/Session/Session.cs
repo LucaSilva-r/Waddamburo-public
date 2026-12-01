@@ -142,6 +142,7 @@ public sealed partial class MovieInspectorSession : IDisposable
         if (ImGui.GetFrameCount() == 120 && Environment.GetEnvironmentVariable("WADDAMBURO_EDITOR_FAIL") is not null)
             _failNow = true;
         pollOverrideArtwork();
+        pollPendingComposition();
         if (_page == Page.Translation)
         {
             pollMovieFiles();

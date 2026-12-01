@@ -197,6 +197,20 @@ internal static class MovieViewer
         var translationRoot = translationProject ?? savedTranslationRoot ?? textRoot;
         if (translationProject is not null) Directory.CreateDirectory(translationRoot);
         var overrides = Presentation.GreenOverrideRenderer.Open(translationRoot, viewerFont);
+        // The Studio's language (kept between runs); a project from before languages gets its text moved to strings/.
+        var languagePrefPath = Path.Combine(appHome, "translation-language.txt");
+        void openStrings()
+        {
+            try
+            {
+                if (File.Exists(languagePrefPath) && File.ReadAllText(languagePrefPath).Trim() is { Length: > 0 } saved)
+                    overrides.Strings.Language = saved;
+            }
+            catch (IOException) { }
+            if (startTranslation && overrides.Strings.Migrate() is > 0 and var moved)
+                Console.WriteLine($"Translation: moved the text of {moved} replacement(s) to {Waddamburo.Game.Scenes.TranslationStrings.Folder}/{overrides.Strings.Fallback}.json");
+        }
+        openStrings();
         var overrideUploads = new List<RenderTextureId>();
         bool refreshOverrides = false;
         void previewOverrides()
@@ -521,6 +535,8 @@ internal static class MovieViewer
                 Directory.CreateDirectory(resolved);
                 translationRoot = resolved;
                 overrides = Presentation.GreenOverrideRenderer.Open(translationRoot, viewerFont);
+                openStrings();
+                inspector.TranslationStrings = overrides.Strings;
                 try
                 {
                     Directory.CreateDirectory(appHome);
@@ -535,16 +551,33 @@ internal static class MovieViewer
                 readSkinText();
                 refreshOverrides = true;
             };
+            inspector.TranslationStrings = overrides.Strings;
+            inspector.SetTranslationLanguage = language =>
+            {
+                overrides.Strings.Language = language;
+                try
+                {
+                    Directory.CreateDirectory(appHome);
+                    File.WriteAllText(languagePrefPath, language);
+                }
+                catch (IOException) { }
+                refreshOverrides = true;
+            };
             inspector.ReloadTranslationStyles = () =>
             {
+                overrides.Strings.Reload();
                 if (package is null)
                     inspector.TextStyles = new Waddamburo.Editor.TextDocument(translationRoot);
                 textStamp = null;
                 readSkinText();
                 refreshOverrides = true;
             };
-            inspector.RenderTranslation = (bytes, original, stylesRoot) =>
+            inspector.RenderTranslation = (key, bytes, original, stylesRoot) =>
             {
+                // The text in the Studio's language, from the strings of the project the bytes come from.
+                var strings = stylesRoot is null ? overrides.Strings : new Waddamburo.Game.Scenes.TranslationStrings(stylesRoot) { Language = overrides.Strings.Language };
+                if (strings.Localize(key, bytes) is not { } localized) return null;
+                bytes = localized;
                 // ponytail: the other project's styles are swapped in globally for the one render (redraws text once after).
                 var current = Waddamburo.Game.Scenes.SkinText.Current;
                 if (stylesRoot is not null)
@@ -558,8 +591,8 @@ internal static class MovieViewer
                 }
                 finally { if (stylesRoot is not null) Waddamburo.Game.Scenes.SkinText.Current = current; }
             };
-            inspector.ScanTranslationOverview = () => Presentation.TranslationPack.ScanOverview(dataRoot, translationRoot, viewerFont);
-            inspector.ExportTranslation = (path, withTitles) => Presentation.TranslationPack.Export(dataRoot, overrides.DirectoryPath, viewerFont, path, includeSongTitles: withTitles);
+            inspector.ScanTranslationOverview = () => Presentation.TranslationPack.ScanOverview(dataRoot, translationRoot, viewerFont, overrides.Strings.Language);
+            inspector.ExportTranslation = (path, withTitles) => Presentation.TranslationPack.Export(dataRoot, overrides.DirectoryPath, viewerFont, path, includeSongTitles: withTitles, language: overrides.Strings.Language);
             inspector.TranslationStudio = startTranslation;
             if (startTranslation)
                 inspector.ShowTranslationOverview();
@@ -573,6 +606,16 @@ internal static class MovieViewer
             inspector.OriginalTexture = name => (nint)upload(original(name)).Value;
             inspector.OriginalPixels = name => original(name).Pixels();
             inspector.ReadComposition = name => overrides.Composition(original(name));
+            inspector.TextureForKey = key =>
+            {
+                if (package is not null || document is null) return null;
+                var size = key.Split('/')[0];
+                var names = document.Root["textures"]!.AsObject().Select(entry => entry.Key).ToList();
+                for (int i = 0; i < names.Count && i < content.Textures.Length; i++)
+                    if ($"{content.Textures[i].Width}x{content.Textures[i].Height}" == size && overrides.Key(content.Textures[i]) == key)
+                        return names[i];
+                return null;
+            };
             RenderTextureId? compositionPreview = null;
             inspector.DrawComposition = (name, layout, width, height) =>
             {

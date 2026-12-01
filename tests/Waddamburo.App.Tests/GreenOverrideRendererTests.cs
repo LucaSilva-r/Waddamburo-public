@@ -408,4 +408,19 @@ public sealed class GreenOverrideRendererTests
         }
         finally { root.Delete(true); }
     }
+
+    [Fact]
+    public void EditingCellsBreakLinesWhereTheRendererDoes()
+    {
+        // At this width the plain 1x measure fit two lines while the drawn (margin, 2x) layout wraps to three: the
+        // selection then sat on other letters than the ones drawn.
+        var font = BundledFonts.Extract(Path.Combine(Path.GetTempPath(), "waddamburo-composition-test-fonts")).Title;
+        const string text = "Testing for replacing text with multiple colors";
+        var box = new Waddamburo.Game.Scenes.TextureTextComposition.Box { Width = 452, Height = 110,
+            Settings = System.Text.Json.Nodes.JsonNode.Parse("""{"size":40,"fit":"wrap","layers":[{"grow":6,"color":"#000000"},{"color":"#ffffff"}]}""")!.AsObject() };
+        var (look, _) = box.Typography();
+        var cells = Waddamburo.Platform.Sdl.Text.NativeVerticalTextRasterizer.CompositionCells(font, text, look, 452, 110, null, box.LayoutReach(look));
+        var lineStarts = cells.Where((c, i) => i > 0 && c.Y > cells[i - 1].Y + 5).Select(c => c.Offset);
+        Assert.Equal([22, 41], lineStarts);
+    }
 }

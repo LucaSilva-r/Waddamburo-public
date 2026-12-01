@@ -1,5 +1,6 @@
 using System.Numerics;
 using ImGuiNET;
+using Waddamburo.Game.Scenes;
 using Waddamburo.Platform.Sdl.Rendering;
 
 namespace Waddamburo.Editor;
@@ -23,10 +24,207 @@ public sealed partial class MovieInspectorSession
     private Task<string?>? _shareZipPicker;
     private Task<string?>? _mergeProjectPicker;
     /// <summary>
-    /// Renders an override's bytes over an original texture, with the text styles of the project at the third argument
-    /// (over this project's; null: this project's alone). Null result: it does not render.
+    /// Renders an override (its key, its bytes) over an original texture in the Studio's language, with the text and
+    /// styles of the project at the last argument (over this project's; null: this project's alone). Null result: no
+    /// text in this language (the original shows) or it does not render.
     /// </summary>
-    public Func<byte[], TranslationPreview, string?, TranslationPreview?>? RenderTranslation { get; set; }
+    public Func<string, byte[], TranslationPreview, string?, TranslationPreview?>? RenderTranslation { get; set; }
+
+    /// <summary>The project's text per language; its <c>Language</c> is the one being edited.</summary>
+    public TranslationStrings? TranslationStrings { get; set; }
+
+    /// <summary>Switches the language being edited (and exported).</summary>
+    public Action<string>? SetTranslationLanguage { get; set; }
+
+    private string _newLanguage = "";
+
+    /// <summary>The open archive's texture whose replacement has this key (null: none in this movie).</summary>
+    public Func<string, string?>? TextureForKey { get; set; }
+
+    // An Edit click on the overview: the replacement to open in the text composition editor once its archive is open
+    // (the document shown when it was clicked: the one to wait past).
+    private (string Key, MovieDocument? Before)? _pendingComposition;
+    private string? _autoOpenComposition;
+
+    private void editTranslation(TranslationOverrideEntry entry)
+    {
+        if (entry.Matches.Count == 0 || OpenMovie is null) return;
+        _pendingComposition = (entry.Key, _document);
+        attempt(() => selectArchivePath(entry.Matches.MaxBy(static m => m.SlotCount)!.FullPath));
+    }
+
+    // Called each frame: once the archive is open, select the texture and open its text composition.
+    private void pollPendingComposition()
+    {
+        if (_pendingComposition is not { } pending || ReferenceEquals(_document, pending.Before) || _document is null) return;
+        _pendingComposition = null;
+        if (TextureForKey?.Invoke(pending.Key) is { } name)
+        {
+            selectAsset("textures", name);
+            _autoOpenComposition = name;
+        }
+        else _notice = "That texture is not in this movie: open the archive's other movie.";
+    }
+
+    private bool editButton(TranslationOverrideEntry entry)
+    {
+        ImGui.BeginDisabled(entry.Matches.Count == 0 || OpenMovie is null);
+        bool clicked = ImGui.SmallButton("Edit");
+        ImGui.EndDisabled();
+        ImGui.SetItemTooltip(entry.Matches.Count == 0 ? "Not found in the game data." : "Open its archive and edit the text composition.");
+        if (clicked) editTranslation(entry);
+        return clicked;
+    }
+
+    // The Text tab: every text box of the project, one row each, edited in the Studio's language.
+    private readonly Dictionary<string, string> _stringEdits = new(StringComparer.Ordinal); // "key#id" -> text being typed
+    private readonly Dictionary<string, TranslationPreview?> _textPreviews = new(StringComparer.Ordinal); // re-rendered after an edit
+    private (TranslationOverviewReport Report, (TranslationOverrideEntry Entry, string[] Ids)[] Rows)? _textRows;
+    private bool _missingOnly;
+
+    // One row per replacement with text: its text boxes' ids, in the composition's order.
+    private (TranslationOverrideEntry Entry, string[] Ids)[] textRows(TranslationOverviewReport report)
+    {
+        if (_textRows is { } cached && cached.Report == report) return cached.Rows;
+        var rows = new List<(TranslationOverrideEntry, string[])>();
+        foreach (var entry in report.Overrides)
+        {
+            try
+            {
+                var bytes = File.ReadAllBytes(entry.FullPath);
+                if (bytes is not [(byte)'{', ..]) continue;
+                var composition = TextureTextComposition.Read(System.Text.Json.Nodes.JsonNode.Parse(bytes), Math.Max(1, entry.Width), Math.Max(1, entry.Height));
+                var ids = composition.Boxes.Where(static b => !b.IsShape && b.Id.Length > 0).Select(static b => b.Id).ToArray();
+                if (ids.Length > 0) rows.Add((entry, ids));
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException or System.Text.Json.JsonException) { }
+        }
+        _textRows = (report, rows.ToArray());
+        return _textRows.Value.Rows;
+    }
+
+    private void textTab(TranslationOverviewReport report, TranslationStrings strings, Func<string, bool> matches)
+    {
+        var rows = textRows(report);
+        string language = strings.Language, fallback = strings.Fallback;
+        bool translating = language != fallback;
+        int total = rows.Sum(static r => r.Ids.Length);
+        int done = rows.Sum(r => r.Ids.Count(id => strings.Get(language, r.Entry.Key, id) is not null));
+        ImGui.Checkbox("Missing only", ref _missingOnly);
+        ImGui.SameLine(0, 16);
+        ImGui.TextDisabled($"{done} / {total} texts in {language}" + (translating ? $" (the rest show the {fallback} text)" : ""));
+        if (rows.Length == 0)
+        {
+            ImGui.TextDisabled("No text boxes yet: open an archive and edit a texture's text composition.");
+            return;
+        }
+        if (!ImGui.BeginTable("##text table", translating ? 3 : 2,
+            ImGuiTableFlags.BordersInnerH | ImGuiTableFlags.RowBg | ImGuiTableFlags.Resizable | ImGuiTableFlags.ScrollY)) return;
+        ImGui.TableSetupScrollFreeze(0, 1);
+        ImGui.TableSetupColumn($"Preview ({language})", ImGuiTableColumnFlags.WidthFixed, PreviewBox.X + 8);
+        if (translating) ImGui.TableSetupColumn($"{fallback} (fallback)", ImGuiTableColumnFlags.WidthStretch, .8f);
+        ImGui.TableSetupColumn(language, ImGuiTableColumnFlags.WidthStretch, 1);
+        ImGui.TableHeadersRow();
+        var spacing = ImGui.GetStyle().ItemSpacing.Y;
+        foreach (var (entry, ids) in rows)
+        {
+            var texts = ids.Select(id => strings.Get(language, entry.Key, id)).ToArray();
+            var fallbackTexts = ids.Select(id => strings.Get(fallback, entry.Key, id) ?? "").ToArray();
+            if (_missingOnly && texts.All(static t => t is not null)) continue;
+            if (!matches(entry.Key) && !texts.Any(t => matches(t ?? "")) && !fallbackTexts.Any(matches)) continue;
+            // Each box gets a field two lines tall at least; together they fill the preview's height.
+            var fieldHeight = Math.Max(ImGui.GetTextLineHeight() * 2 + ImGui.GetStyle().FramePadding.Y * 2,
+                (PreviewBox.Y - spacing * (ids.Length - 1)) / ids.Length);
+            ImGui.TableNextRow();
+            ImGui.PushID(entry.Key);
+            ImGui.TableSetColumnIndex(0);
+            previewImage(_textPreviews.TryGetValue(entry.Key, out var edited) ? edited : entry.Replaced, PreviewBox);
+            editButton(entry);
+            if (translating)
+            {
+                // Each English text level with its field.
+                ImGui.TableSetColumnIndex(1);
+                ImGui.PushTextWrapPos(0);
+                for (int i = 0; i < ids.Length; i++)
+                {
+                    var top = ImGui.GetCursorPosY();
+                    ImGui.TextDisabled(fallbackTexts[i].Length > 0 ? fallbackTexts[i] : "(none)");
+                    // Pad with an item (ImGui asserts on a bare cursor move past the content).
+                    var pad = top + fieldHeight + spacing - ImGui.GetCursorPosY();
+                    if (pad > spacing) ImGui.Dummy(new(1, pad - spacing));
+                }
+                ImGui.PopTextWrapPos();
+            }
+            ImGui.TableSetColumnIndex(translating ? 2 : 1);
+            for (int i = 0; i < ids.Length; i++)
+            {
+                var id = ids[i];
+                var editKey = entry.Key + "#" + id;
+                ImGui.PushID(id);
+                var buffer = _stringEdits.TryGetValue(editKey, out var typing) ? typing : texts[i] ?? "";
+                // Enter saves (a caption rarely wants a line break: Ctrl+Enter for one).
+                if (ImGui.InputTextMultiline("##text", ref buffer, 4096, new(-1, fieldHeight), ImGuiInputTextFlags.CtrlEnterForNewLine))
+                    _stringEdits[editKey] = buffer;
+                if (ImGui.IsItemDeactivatedAfterEdit())
+                {
+                    _stringEdits.Remove(editKey);
+                    attempt(() =>
+                    {
+                        var typed = buffer.Trim();
+                        strings.Set(language, entry.Key, id, typed.Length == 0 ? null : typed);
+                        if (entry.Original is { } original && RenderTranslation is { } render)
+                            _textPreviews[entry.Key] = render(entry.Key, File.ReadAllBytes(entry.FullPath), original, null);
+                        ReloadTranslationStyles?.Invoke(); // the open archive's textures draw the new text
+                    });
+                }
+                if (texts[i] is null && translating && ImGui.IsItemHovered()) ImGui.SetTooltip($"Not translated: the {fallback} text shows. Type to translate.");
+                ImGui.PopID();
+            }
+            ImGui.PopID();
+        }
+        ImGui.EndTable();
+    }
+
+    // The Language menu: switch the language being edited, or start a new one.
+    private void languageMenu()
+    {
+        if (TranslationStrings is not { } strings || SetTranslationLanguage is null) return;
+        bool add = false;
+        if (ImGui.BeginMenu($"Language: {strings.Language}"))
+        {
+            foreach (var language in strings.Languages)
+                if (ImGui.MenuItem(language + (language == strings.Fallback ? "  (fallback)" : ""), "", language == strings.Language)
+                    && language != strings.Language)
+                    switchLanguage(language);
+            ImGui.Separator();
+            add = ImGui.MenuItem("Add language...");
+            ImGui.EndMenu();
+        }
+        if (add) { _newLanguage = ""; ImGui.OpenPopup("Add language"); }
+        if (ImGui.BeginPopupModal("Add language", ImGuiWindowFlags.AlwaysAutoResize))
+        {
+            ImGui.TextUnformatted("Language code (as in Waddamburo's language setting, e.g. it, de, pt-br):");
+            ImGui.SetNextItemWidth(160);
+            if (ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
+            bool enter = ImGui.InputText("##code", ref _newLanguage, 16, ImGuiInputTextFlags.EnterReturnsTrue);
+            var code = _newLanguage.Trim().ToLowerInvariant();
+            bool valid = code.Length > 0 && code.All(static c => char.IsAsciiLetterLower(c) || c == '-');
+            ImGui.BeginDisabled(!valid);
+            if (ImGui.Button("Add") || enter && valid) { switchLanguage(code); ImGui.CloseCurrentPopup(); }
+            ImGui.EndDisabled();
+            ImGui.SameLine();
+            if (ImGui.Button("Cancel")) ImGui.CloseCurrentPopup();
+            ImGui.EndPopup();
+        }
+    }
+
+    private void switchLanguage(string language)
+    {
+        SetTranslationLanguage!(language);
+        _stringEdits.Clear();
+        _overviewReport = null;
+        startOverviewScan();
+    }
 
     // A merge waiting on the user's choices: its source folder (Temporary: an extracted .zip, deleted afterwards).
     private (string SourceFolder, string? Temporary, TranslationMergeResult Preview, MergeRow[] Rows)? _pendingMerge;
@@ -141,6 +339,7 @@ public sealed partial class MovieInspectorSession
             if (result.IdenticalOverrides > 0) parts.Add($"{result.IdenticalOverrides} identical");
             if (result.AddedStyles > 0) parts.Add($"{result.AddedStyles} styles");
             if (result.AddedFonts > 0) parts.Add($"{result.AddedFonts} fonts");
+            if (result.AddedTexts > 0) parts.Add($"{result.AddedTexts} texts");
             _packStatus = parts.Count > 0 ? "Merged: " + string.Join(", ", parts) : "Merge: nothing new to import.";
             _overviewReport = null;
             if (_page == Page.Translation) startOverviewScan();
@@ -155,6 +354,7 @@ public sealed partial class MovieInspectorSession
             try
             {
                 releasePreviews();
+                _textPreviews.Clear();
                 _overviewReport = scan.GetAwaiter().GetResult();
                 _overviewError = null;
             }
@@ -254,12 +454,19 @@ public sealed partial class MovieInspectorSession
                 byte[] mine = File.ReadAllBytes(conflict.Mine), theirs = File.ReadAllBytes(conflict.Theirs);
                 TranslationPreview? theirsPreview = null;
                 if (entry?.Original is { } original && RenderTranslation is { } render)
-                    try { theirsPreview = render(theirs, original, sourceFolder); }
+                    try { theirsPreview = render(conflict.Key, theirs, original, sourceFolder); }
                     catch (Exception error) when (error is InvalidDataException or System.Text.Json.JsonException or InvalidOperationException) { }
+                string describe(byte[] bytes) => TranslationProject.DescribeOverride(bytes, width, height).Summary;
                 var where = entry is { Matches.Count: > 0 } ? string.Join(", ", entry.Matches.Select(m => m.RelativePath)) : "not found in the game data";
                 return new(conflict, $"Texture {width}x{height}", where, entry?.Original, entry?.Replaced, theirsPreview,
-                    TranslationProject.DescribeOverride(mine, width, height).Summary, TranslationProject.DescribeOverride(theirs, width, height).Summary,
+                    describe(TranslationStrings?.Localize(conflict.Key, mine) ?? mine),
+                    describe(new TranslationStrings(sourceFolder) { Language = TranslationStrings?.Language ?? TranslationStrings.DefaultFallback }.Localize(conflict.Key, theirs) ?? theirs),
                     stylesUsed(mine), stylesUsed(theirs));
+            }
+            case TranslationConflictKind.Text:
+            {
+                var (language, where) = conflict.Key.Split(' ', 2) is [var l, var w] ? (l, w) : ("", conflict.Key);
+                return new(conflict, $"Text ({language})", where, null, null, null, conflict.Mine, conflict.Theirs, [], []);
             }
             case TranslationConflictKind.FontFile:
                 return new(conflict, "Font file", "fonts/" + conflict.Key, null, null, null, kb(conflict.Mine), kb(conflict.Theirs), [], []);
@@ -294,7 +501,7 @@ public sealed partial class MovieInspectorSession
         {
             var p = pending.Preview;
             ImGui.TextWrapped($"From: {pending.SourceFolder}");
-            ImGui.TextDisabled($"{p.AddedOverrides} new translations, {p.IdenticalOverrides} identical, {p.AddedStyles} new styles, {p.AddedFonts} new fonts: these are added as they are.");
+            ImGui.TextDisabled($"{p.AddedOverrides} new translations, {p.IdenticalOverrides} identical, {p.AddedTexts} new texts, {p.AddedStyles} new styles, {p.AddedFonts} new fonts: these are added as they are.");
             ImGui.Spacing();
             ImGui.TextColored(new(1, .75f, .3f, 1), $"{pending.Rows.Length} conflict{(pending.Rows.Length == 1 ? "" : "s")}: both projects have a different version. Pick the one to keep.");
             if (ImGui.Button("All mine")) foreach (var row in pending.Rows) _mergeTheirs[row.Conflict.Id] = false;
@@ -526,7 +733,7 @@ public sealed partial class MovieInspectorSession
                             ImGui.TableSetupColumn("Size", ImGuiTableColumnFlags.WidthFixed, 80);
                             ImGui.TableSetupColumn("Translation", ImGuiTableColumnFlags.WidthStretch, 0.45f);
                             ImGui.TableSetupColumn("Affected archives", ImGuiTableColumnFlags.WidthStretch, 0.55f);
-                            ImGui.TableSetupColumn("", ImGuiTableColumnFlags.WidthFixed, 68);
+                            ImGui.TableSetupColumn("", ImGuiTableColumnFlags.WidthFixed, 110);
                             ImGui.TableHeadersRow();
 
                             string? deletePath = null;
@@ -541,7 +748,7 @@ public sealed partial class MovieInspectorSession
                                 ImGui.TableSetColumnIndex(0);
                                 previewImage(entry.Original, PreviewBox);
                                 ImGui.SetCursorPosY(ImGui.GetCursorPosY() - ImGui.GetStyle().ItemSpacing.Y + 4);
-                                previewImage(entry.Replaced, PreviewBox);
+                                previewImage(_textPreviews.TryGetValue(entry.Key, out var edited) ? edited : entry.Replaced, PreviewBox);
 
                                 ImGui.TableSetColumnIndex(1);
                                 middle();
@@ -586,6 +793,8 @@ public sealed partial class MovieInspectorSession
 
                                 ImGui.TableSetColumnIndex(5);
                                 middle();
+                                editButton(entry);
+                                ImGui.SameLine();
                                 if (ImGui.SmallButton("Remove"))
                                     deletePath = entry.FullPath;
 
@@ -605,6 +814,12 @@ public sealed partial class MovieInspectorSession
                             }
                         }
                         ImGui.EndChild();
+                        ImGui.EndTabItem();
+                    }
+
+                    if (TranslationStrings is { } strings && ImGui.BeginTabItem($"Text ({strings.Language})###text tab"))
+                    {
+                        textTab(report, strings, text => _overviewSearch.Length == 0 || text.Contains(_overviewSearch, StringComparison.OrdinalIgnoreCase));
                         ImGui.EndTabItem();
                     }
 
@@ -636,6 +851,7 @@ public sealed partial class MovieInspectorSession
             ImGui.EndMenu();
         }
         translationProjectMenu();
+        languageMenu();
         ImGui.Separator();
         if (archiveOpen)
         {

@@ -242,4 +242,61 @@ public sealed class TranslationPackTests
         }
         finally { root.Delete(true); }
     }
+
+    [Fact]
+    public void TranslationStringsKeepTextPerLanguageWithFallback()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            const string key = "32x16/aaaa.override";
+            var overrides = Path.Combine(root.FullName, "texture-overrides", "32x16");
+            Directory.CreateDirectory(overrides);
+            // A replacement from before languages: inline text, no box ids.
+            File.WriteAllText(Path.Combine(overrides, "aaaa.override"),
+                """{"Boxes":[{"Text":"Hello","Width":32,"Height":16},{"Kind":"rectangle","Width":8,"Height":8}]}""");
+            var strings = new Waddamburo.Game.Scenes.TranslationStrings(root.FullName);
+            Assert.Equal(1, strings.Migrate());
+            Assert.Equal(0, strings.Migrate());
+            Assert.Equal("Hello", strings.Get("en", key, "t1"));
+            var layout = File.ReadAllBytes(Path.Combine(overrides, "aaaa.override"));
+            Assert.DoesNotContain("Hello", System.Text.Encoding.UTF8.GetString(layout));
+
+            // Italian missing: the English text shows; Italian set: it wins.
+            static string text(byte[]? bytes) => (string)System.Text.Json.Nodes.JsonNode.Parse(bytes!)!["Boxes"]![0]!["Text"]!;
+            Assert.Equal("Hello", text(strings.Localize(key, layout, "it")));
+            strings.Set("it", key, "t1", "Ciao");
+            Assert.Equal("Ciao", text(new Waddamburo.Game.Scenes.TranslationStrings(root.FullName).Localize(key, layout, "it")));
+
+            // Editing in Italian: text equal to the English stays untranslated; a new box gets its own id.
+            strings.Language = "it";
+            var composition = Waddamburo.Game.Scenes.TextureTextComposition.Read(System.Text.Json.Nodes.JsonNode.Parse(layout), 32, 16);
+            strings.Fill(composition, key);
+            composition.Boxes[0].Text = "Hello";
+            composition.Boxes.Add(new() { Text = "Nuovo", Width = 32, Height = 16 });
+            strings.Store(composition, key);
+            Assert.Null(strings.Get("it", key, "t1"));
+            Assert.Equal("Nuovo", strings.Get("it", key, "t2"));
+
+            // No text in either language: the original texture stays.
+            strings.Set("en", key, "t1", null);
+            strings.Set("it", key, "t2", null);
+            Assert.Null(strings.Localize(key, composition.Encode(), "de"));
+
+            // Merge: a text only they have is added, a different one conflicts.
+            var other = Path.Combine(root.FullName, "other");
+            var theirs = new Waddamburo.Game.Scenes.TranslationStrings(other);
+            theirs.Set("it", key, "t1", "Salve");
+            theirs.Set("de", key, "t1", "Hallo");
+            strings.Set("it", key, "t1", "Ciao");
+            var preview = Waddamburo.Editor.TranslationProject.PreviewMerge(other, root.FullName);
+            Assert.Equal(1, preview.AddedTexts);
+            Assert.Equal(["it 32x16/aaaa.override#t1"], preview.ConflictKeys);
+            Waddamburo.Editor.TranslationProject.Merge(other, root.FullName, _ => true);
+            var merged = new Waddamburo.Game.Scenes.TranslationStrings(root.FullName);
+            Assert.Equal("Salve", merged.Get("it", key, "t1"));
+            Assert.Equal("Hallo", merged.Get("de", key, "t1"));
+        }
+        finally { root.Delete(true); }
+    }
 }

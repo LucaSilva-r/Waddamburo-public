@@ -31,6 +31,8 @@ public sealed class TextureTextComposition
         public BoxKind Kind = BoxKind.Text;
         public bool IsShape => Kind != BoxKind.Text;
         public string Text = "";
+        /// <summary>A text box's name in the translation strings (<see cref="TranslationStrings"/>); empty: none yet.</summary>
+        public string Id = "";
         public bool RichText;
         public int Width, Height;
         public int Left, Top, Right, Bottom;
@@ -247,6 +249,7 @@ public sealed class TextureTextComposition
                 Height = (int?)item?["Height"] ?? height,
                 RichText = (bool?)item?["RichText"] ?? false,
                 Text = (string?)item?["Text"] ?? "",
+                Id = (string?)item?["Id"] ?? "",
                 Settings = item?["Settings"]?.DeepClone() as JsonObject ?? new(),
                 CornerRadius = Math.Max(0, (float)(TextStyleJson.Number(item?["CornerRadius"]) ?? 0)),
                 Blur = Math.Clamp((float)(TextStyleJson.Number(item?["Blur"]) ?? 0), 0, 128),
@@ -300,10 +303,12 @@ public sealed class TextureTextComposition
             }
             else
             {
-                boxes.Add(new JsonObject { ["Text"] = box.Text, ["RichText"] = box.RichText, ["X"] = box.X, ["Y"] = box.Y, ["Width"] = box.Width,
+                var text = new JsonObject { ["Text"] = box.Text, ["RichText"] = box.RichText, ["X"] = box.X, ["Y"] = box.Y, ["Width"] = box.Width,
                     ["Padding"] = new JsonArray(box.Left, box.Top, box.Right, box.Bottom),
                     ["Linear"] = new JsonArray(box.Transform.M11, box.Transform.M12, box.Transform.M21, box.Transform.M22),
-                    ["Height"] = box.Height, ["Settings"] = box.Settings.DeepClone() });
+                    ["Height"] = box.Height, ["Settings"] = box.Settings.DeepClone() };
+                if (box.Id.Length > 0) text["Id"] = box.Id;
+                boxes.Add(text);
             }
         }
         var root = new JsonObject();

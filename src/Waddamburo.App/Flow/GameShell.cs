@@ -1121,7 +1121,11 @@ internal sealed partial class GameShell : IDisposable
             var chosen = InstalledSkins.Choose(skinHome, Frontend.GameMovies ? "" : Arcade.SkinFolder, SkinDevReload.Folder);
             MovieContent.PackageRoot = chosen.Root;
             if (chosen.Root is { } overrideRoot)
+            {
                 GreenSkin.TextureOverrides = GreenOverrideRenderer.Open(overrideRoot, options.FontPath);
+                // ponytail: the language at load; changing it in settings shows after a restart.
+                GreenSkin.TextureOverrides.Strings.Language = Strings.Language;
+            }
             HomeMenu.Installed = skinHome is null || Frontend.GameMovies ? [] : InstalledSkins.List(skinHome);
             if (chosen.Rejected)
             {

@@ -163,12 +163,38 @@ public static unsafe partial class NativeVerticalTextRasterizer
         public float X, Y, Width, Height;
     }
 
-    public static TextCell[] Cells(string fontPath, string text, Waddamburo.Formats.Text.TextStyle style, uint width, uint height, TextFontRun[]? fonts = null, float? layoutReach = null)
+    /// <summary>Margin (units) a text composition box is laid out with on every side, for glyphs reaching out.</summary>
+    public const int CompositionMargin = 4;
+
+    /// <summary>
+    /// The supersampling a text composition box is laid out and drawn at (its size with the margin). Measuring for
+    /// editing uses the same, or the line breaks can differ from what is drawn.
+    /// </summary>
+    public static int CompositionScale(int logicalWidth, int logicalHeight, Waddamburo.Formats.Text.TextStyle style, TextFontRun[]? fonts) =>
+        (long)logicalWidth * logicalHeight <= 1024 * 1024 && style.Size <= 512 &&
+        (fonts is null || fonts.All(run => run.SizeRatio * style.Size <= 512)) ? 2 : 1;
+
+    /// <summary>
+    /// The cells of a text composition box's text laid out exactly as it is drawn (its margin and supersampling), in
+    /// the box's units from its content area's corner: what selection and caret placement must use.
+    /// </summary>
+    public static TextCell[] CompositionCells(string fontPath, string text, Waddamburo.Formats.Text.TextStyle style, int width, int height,
+        TextFontRun[]? fonts, float layoutReach)
+    {
+        int w = width + 2 * CompositionMargin, h = height + 2 * CompositionMargin;
+        var scale = CompositionScale(w, h, style, fonts);
+        var cells = Cells(fontPath, text, style, (uint)(w * scale), (uint)(h * scale), fonts, layoutReach + CompositionMargin, scale);
+        for (int i = 0; i < cells.Length; i++) { cells[i].X -= CompositionMargin; cells[i].Y -= CompositionMargin; }
+        return cells;
+    }
+
+    /// <param name="scale">Laid out at this supersampling (width and height in its pixels); cells come back in units.</param>
+    public static TextCell[] Cells(string fontPath, string text, Waddamburo.Formats.Text.TextStyle style, uint width, uint height, TextFontRun[]? fonts = null, float? layoutReach = null, int scale = 1)
     {
         if (!compatible(fonts is { Length: > 0 } ? 0x0001_000fu : layoutReach.HasValue ? 0x0001_000eu : 0x0001_000du)) throw new InvalidOperationException("Text editing requires native text ABI 1.13.");
         var context = FontContexts.GetOrAdd(chain(fontPath), static path => new Lazy<NativeFontContext>(() => new NativeFontContext(path))).Value;
         var cells = new TextCell[Math.Min(1025, text.Length + 1)];
-        context.MeasureStyled(text, style, 1, width, height, cells, out int count, fonts, layoutReach);
+        context.MeasureStyled(text, style, scale, width, height, cells, out int count, fonts, layoutReach);
         Array.Resize(ref cells, count);
         var bytes = System.Text.Encoding.UTF8.GetBytes(text);
         int bytePosition = 0, charPosition = 0;
@@ -178,6 +204,7 @@ public static unsafe partial class NativeVerticalTextRasterizer
             charPosition += System.Text.Encoding.UTF8.GetCharCount(bytes.AsSpan(bytePosition, next - bytePosition));
             bytePosition = next;
             cell.Offset = charPosition;
+            (cell.X, cell.Y, cell.Width, cell.Height) = (cell.X / scale, cell.Y / scale, cell.Width / scale, cell.Height / scale);
         }
         return cells;
     }
