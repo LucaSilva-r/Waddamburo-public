@@ -67,7 +67,7 @@ internal sealed class WaddamburoScreens : IScreenCompositions
         skin("song-select", screen(FlowScenes.SongSelect, [movie("song_select", "song_select", "song-select"), .. sides.Select(board)]), sides);
 
     public SceneDefinition DaniSelect(int side) => skin("dani-select",
-        screen(FlowScenes.DaniSelect, movie("dani_select", "dani_select", "dani-select"), movie("indicator", "player_name", side == 1 ? "dani-board-1" : "dani-board-0", side == 1 ? 948 : 60, 638)), [side]);
+        screen(FlowScenes.DaniSelect, movie("song_select", "song_select", "dani-select"), movie("indicator", "player_name", side == 1 ? "dani-board-1" : "dani-board-0", side == 1 ? 976 : 32, 674)), [side]);
 
     /// <summary>
     /// The gameplay roles only (lane, gauge, notes, rolls, balloons, hit effects, combo, song info, name board) at the
@@ -125,7 +125,8 @@ internal sealed class WaddamburoScreens : IScreenCompositions
 
     public SceneDefinition DaniResults => skin("dani-result", BuiltInDaniResults);
 
-    private static readonly SceneDefinition BuiltInDaniResults = screen(FlowScenes.Result, movie("dani_result", "dani_result", "dani-result"));
+    // A course's results are the results movie's (it reads dan.passed), as scenes.json has them.
+    private static readonly SceneDefinition BuiltInDaniResults = screen(FlowScenes.Result, movie("enso_result", "result", "dani-result"));
 
     public SceneDefinition Rainbow => skin("rainbow", RainbowTransitionComposition.Create(new SceneId("rainbow-transition")));
 
@@ -133,11 +134,11 @@ internal sealed class WaddamburoScreens : IScreenCompositions
 
     public SceneDefinition Fade => skin("fade", transition("fade", "scene_change_fade"));
 
-    public SceneDefinition DanCover => skin("dan-cover", transition("dan-cover", "scene_change_dani1"));
+    public SceneDefinition DanCover => skin("dan-cover", transition("dan-cover", "scene_change_rainbow"));
 
-    public SceneDefinition DanExitCover => skin("dan-exit-cover", transition("dan-exit-cover", "scene_change_dani2"));
+    public SceneDefinition DanExitCover => skin("dan-exit-cover", transition("dan-exit-cover", "scene_change_rainbow"));
 
-    public SceneDefinition DanShutter => skin("dan-shutter", transition("dan-shutter", "dani_shutter"));
+    public SceneDefinition DanShutter => skin("dan-shutter", transition("dan-shutter", "shutter"));
 
     private static SceneDefinition transition(string id, string name) =>
         screen(new SceneId(id), movie("intermission", name, RainbowTransitionComposition.StaticHostId));

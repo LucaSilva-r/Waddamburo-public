@@ -61,9 +61,13 @@ public static class ResultNames
         movie.Publish("result.bad", n(total.Bads), drum);
         movie.Publish("result.maxCombo", n(total.MaxCombo), drum);
         movie.Publish("result.rolls", n(total.Rolls), drum);
-        movie.Publish("result.gauge", n(total.GaugePercent), drum);
+        movie.Publish("result.gauge", n(total.GaugePercent / 100.0), drum);
         movie.Publish("result.cleared", LumenHostValue.FromBoolean(dan.Level > 0), drum);
         var requirements = dan.Course.Requirements;
+        // The gauge's line on a course: its soul gauge exam's red target, else none.
+        var soul = requirements.FirstOrDefault(static requirement => requirement.Type == "soul_gauge");
+        movie.Publish("result.gaugeClearLine", soul is { Red: [var line, ..] } ? n(line / 100.0) : LumenHostValue.Undefined, drum);
+        movie.Publish("dan.rank", n(dan.Course.Rank));
         movie.Publish("dan.exam.count", n(requirements.Count));
         for (var index = 0; index < requirements.Count; index++)
         {

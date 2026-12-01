@@ -286,7 +286,7 @@
       "kind": "state",
       "type": "number",
       "scope": "play",
-      "description": "The dan course's rank, 0 for the lowest; no value outside a course.",
+      "description": "The dan course's rank, 0 for the lowest (11 the first dan, 21 to 24 the four masters, 29 a challenge course), during its play and on its results; no value outside a course.",
       "sample": "9"
     },
     {
@@ -608,6 +608,22 @@
       "scope": "select",
       "description": "The course row.crown is on: easy, normal, hard, oni or ura.",
       "sample": "oni"
+    },
+    {
+      "name": "row.rank",
+      "kind": "list",
+      "type": "number",
+      "scope": "select",
+      "description": "A dan course's rank, as dan.rank numbers it (0 the lowest kyu, 11 the first dan, 21 to 24 the four masters, 29 a challenge course); no value for other rows.",
+      "sample": "12"
+    },
+    {
+      "name": "row.medal",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "A dan course's best pass for the player (1P's, else the one playing): red or gold; no value for a course never passed or another row.",
+      "sample": "gold"
     },
     {
       "name": "row.folder",
@@ -1461,8 +1477,8 @@
       "name": "dan.songTitle",
       "kind": "list",
       "type": "text",
-      "scope": "result",
-      "description": "A course song's title, on the course's results.",
+      "scope": "play",
+      "description": "A course song's title, from its first song's play to the course's results.",
       "sample": "Senbonzakura"
     },
     {

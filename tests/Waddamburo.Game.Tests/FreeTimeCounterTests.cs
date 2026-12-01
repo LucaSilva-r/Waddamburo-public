@@ -58,25 +58,36 @@ public sealed class FreeTimeCounterTests
         revival.Publish("revival.result", LumenHostValue.FromString("success"));
         Assert.Equal("REVIVED!", revival.ReadScriptValue("heading.text"));
 
-        var dan = load("dani_result/dani_result");
-        dan.Publish("dan.name", LumenHostValue.FromString("六段"));
-        dan.Publish("dan.passed", LumenHostValue.FromString("red"));
-        dan.Publish("result.score", n(812340), 1);
-        dan.Publish("dan.exam.count", n(1));
-        dan.PublishItem("dan.exam.type", 0, LumenHostValue.FromString("bads"));
-        dan.PublishItem("dan.exam.target", 0, n(25));
-        dan.PublishItem("dan.exam.value", 0, n(9));
-        dan.PublishItem("dan.songTitle", 0, LumenHostValue.FromString("Senbonzakura"));
-        dan.PublishItem("dan.songGood", 0, n(300));
-        dan.PublishItem("dan.songOk", 0, n(20));
-        dan.PublishItem("dan.songBad", 0, n(3));
-        dan.Advance();
-        Assert.Equal("六段", dan.ReadScriptValue("heading.text"));
-        Assert.Equal("PASS", dan.ReadScriptValue("outcome.text"));
-        Assert.Equal("812340", dan.ReadScriptValue("tvalue0.text"));
-        Assert.Equal("BADs   9 / 25", dan.ReadScriptValue("exam0.text"));
-        Assert.Equal("1.  Senbonzakura   GOOD 300  OK 20  BAD 3", dan.ReadScriptValue("song0.text"));
-        Assert.Equal("", dan.ReadScriptValue("song1.text"));
+        // A course's results are the results movie's, told dan.passed (scenes.json dani-result).
+        var dan = load("enso_result/result", movie =>
+        {
+            movie.Publish("dan.name", LumenHostValue.FromString("六段"));
+            movie.Publish("dan.rank", n(16));
+            movie.Publish("dan.passed", LumenHostValue.FromString("red"));
+            movie.Publish("dan.songsPlayed", n(1));
+            movie.Publish("result.score", n(812340), 1);
+            movie.Publish("result.gauge", n(1), 1);
+            movie.Publish("result.cleared", LumenHostValue.FromBoolean(true), 1);
+            movie.Publish("dan.exam.count", n(1));
+            movie.PublishItem("dan.exam.type", 0, LumenHostValue.FromString("bads"));
+            movie.PublishItem("dan.exam.target", 0, n(25));
+            movie.PublishItem("dan.exam.gold", 0, n(5));
+            movie.PublishItem("dan.exam.value", 0, n(9));
+            movie.PublishItem("dan.songTitle", 0, LumenHostValue.FromString("Senbonzakura"));
+            movie.PublishItem("dan.songGood", 0, n(300));
+            movie.PublishItem("dan.songOk", 0, n(20));
+            movie.PublishItem("dan.songBad", 0, n(3));
+        });
+        dan.RequestHandler = (_, _) => null;
+        advance(dan, 200);
+        Assert.Equal("六段", dan.ReadScriptValue("header.title.text"));
+        Assert.Equal("合格", dan.ReadScriptValue("panel.outcome.text"));
+        Assert.Equal("812,340", dan.ReadScriptValue("drum.score.text"));
+        Assert.Equal("9", dan.ReadScriptValue("panel.dan.x0.value.text"));
+        Assert.Equal("合格", dan.ReadScriptValue("panel.dan.x0.mark.text")); // under 25, not under 5
+        Assert.Equal("Senbonzakura", dan.ReadScriptValue("panel.dan.s0.title.text"));
+        Assert.Equal("300", dan.ReadScriptValue("panel.dan.s0.good.text"));
+        Assert.Empty(dan.Diagnostics);
     }
 
     [Fact]
@@ -322,39 +333,66 @@ public sealed class FreeTimeCounterTests
     [Fact]
     public void TheDanSelectListsTheRowsAndPlaysAnOpenCourse()
     {
-        var select = load("dani_select/dani_select");
+        static LumenHostValue text(string value) => LumenHostValue.FromString(value);
+        // The dojo is the song wheel, told it is on the dan select screen before its first frame.
+        var select = load("song_select/song_select", movie => movie.Publish("screen.name", text("danSelect")));
         var asked = new List<string>();
         select.RequestHandler = (name, arguments) =>
         {
-            asked.Add(name + (arguments.Length > 0 ? " " + arguments[0].AsNumber().ToString(System.Globalization.CultureInfo.InvariantCulture) : ""));
+            asked.Add(name + (arguments.Length > 0 && arguments[0].Kind == LumenHostValueKind.Number
+                ? " " + arguments[0].AsNumber().ToString(System.Globalization.CultureInfo.InvariantCulture) : ""));
             return null;
         };
-        static LumenHostValue text(string value) => LumenHostValue.FromString(value);
+        // The Green series open, two courses under it; the cursor on the first.
         select.Publish("rows.count", n(3));
+        select.Publish("rows.depth", n(1));
         select.Publish("selected.row", n(1));
         select.Publish("selected.kind", text("course"));
         select.Publish("selected.title", text("六段"));
+        select.Publish("selected.path", text("Green"));
+        select.Publish("selected.parent", n(0));
         select.PublishItem("row.kind", 0, text("folder"));
         select.PublishItem("row.depth", 0, n(0));
         select.PublishItem("row.opened", 0, LumenHostValue.FromBoolean(true));
         select.PublishItem("row.title", 0, text("Green"));
-        select.PublishItem("row.kind", 1, text("course"));
-        select.PublishItem("row.depth", 1, n(1));
-        select.PublishItem("row.opened", 1, LumenHostValue.FromBoolean(true));
-        select.PublishItem("row.title", 1, text("六段"));
-        select.PublishItem("row.kind", 2, text("chart"));
-        select.PublishItem("row.depth", 2, n(2));
-        select.PublishItem("row.title", 2, text("Senbonzakura"));
-        select.PublishItem("row.stars", 2, n(9));
+        select.PublishItem("row.folder", 0, text("Green"));
+        select.PublishItem("row.count", 0, n(2));
+        foreach (var (row, title) in new[] { (1, "六段"), (2, "七段") })
+        {
+            select.PublishItem("row.kind", row, text("course"));
+            select.PublishItem("row.depth", row, n(1));
+            select.PublishItem("row.title", row, text(title));
+            select.PublishItem("row.folder", row, text("Green"));
+            select.PublishItem("row.rank", row, n(15 + row));
+        }
+        select.PublishItem("row.medal", 1, text("gold"));
+        select.Publish("chart.count", n(1));
+        select.PublishItem("chart.name", 0, text("Senbonzakura"));
+        select.PublishItem("chart.course", 0, text("oni"));
+        select.PublishItem("chart.stars", 0, n(9));
         select.Publish("dan.exam.count", n(1));
         select.PublishItem("dan.exam.type", 0, text("bads"));
         select.PublishItem("dan.exam.target", 0, n(10));
-        advance(select, 2);
-        Assert.Equal("  - Green", select.ReadScriptValue("row0.text"));
-        Assert.Equal(">     - 六段", select.ReadScriptValue("row1.text"));
-        Assert.Equal("            Senbonzakura   Lv 9", select.ReadScriptValue("row2.text"));
-        Assert.Equal("BADs under 10", select.ReadScriptValue("rule0.text"));
-        Assert.Equal("六段", select.ReadScriptValue("course.text"));
+        select.PublishItem("dan.exam.gold", 0, n(5));
+        advance(select, 60);
+        Assert.Equal("Dan dojo", select.ReadScriptValue("crumb.heading.text"));
+        Assert.Equal("六段", select.ReadScriptValue("detail.title.text"));
+        Assert.Equal("Green  ·  1 song  ·  金合格", select.ReadScriptValue("detail.sub.text"));
+        Assert.Equal("Senbonzakura", select.ReadScriptValue("danInfo.s0.title.text"));
+        Assert.Equal("★9", select.ReadScriptValue("danInfo.s0.stars.text"));
+        Assert.Equal("不可", select.ReadScriptValue("danInfo.x0.name.text"));
+        Assert.Equal("10", select.ReadScriptValue("danInfo.x0.red.text"));
+        Assert.Equal("5", select.ReadScriptValue("danInfo.x0.gold.text"));
+        Assert.DoesNotContain(asked, request => request.StartsWith("select.course", StringComparison.Ordinal));
+        // DON asks to confirm; a rim takes it back; DON twice plays the course.
+        select.EmitFor(1, "drum.hit", text("left"), text("don"));
+        Assert.Equal("confirm", select.ReadScriptValue("mode"));
+        Assert.DoesNotContain("course.start", asked);
+        select.EmitFor(1, "drum.hit", text("right"), text("ka"));
+        Assert.Equal("browse", select.ReadScriptValue("mode"));
+        select.EmitFor(1, "drum.hit", text("left"), text("don"));
+        select.EmitFor(1, "drum.hit", text("left"), text("don"));
+        Assert.Equal("course.start", asked[^1]);
         Assert.Empty(select.Diagnostics);
     }
 
@@ -445,12 +483,15 @@ public sealed class FreeTimeCounterTests
     {
         var card = load("enso_dojo/between");
         advance(card, 2);
+        foreach (var (index, title) in new[] { (0, "Senbonzakura"), (1, "Yoru ni Kakeru"), (2, "Kurenai") })
+            card.PublishItem("dan.songTitle", index, LumenHostValue.FromString(title));
         card.Publish("dan.song", n(2));
-        Assert.Equal("Song 2", card.ReadScriptValue("card.text"));
-        card.Publish("song.title", LumenHostValue.FromString("Senbonzakura")); // the title comes after the number
-        Assert.Equal("Song 2:  Senbonzakura", card.ReadScriptValue("card.text"));
-        advance(card, 180);
-        Assert.Equal("", card.ReadScriptValue("card.text"));
+        Assert.Equal("2曲目 · SONG 2 OF 3", card.ReadScriptValue("card.label.text"));
+        card.Publish("song.title", LumenHostValue.FromString("Yoru ni Kakeru")); // the title comes after the number
+        Assert.Equal("Yoru ni Kakeru", card.ReadScriptValue("card.title.text"));
+        Assert.Equal(180.0, card.ReadScriptValue("left")); // frames the card shows
+        advance(card, 181);
+        Assert.Equal(0.0, card.ReadScriptValue("left"));
         Assert.Empty(card.Diagnostics);
     }
 
@@ -578,15 +619,19 @@ public sealed class FreeTimeCounterTests
         panel.PublishItem("dan.exam.type", 1, LumenHostValue.FromString("soul_gauge"));
         panel.PublishItem("dan.exam.target", 1, n(100));
         panel.Publish("dan.exam.count", n(2));
-        Assert.Equal("BAD under 10", panel.ReadScriptValue("row0.label.text"));
+        Assert.Equal("不可", panel.ReadScriptValue("rowHolder.row0.name.text"));
+        Assert.Equal("10 未満", panel.ReadScriptValue("rowHolder.row0.rule.text"));
+        Assert.Equal("/ 10", panel.ReadScriptValue("rowHolder.row0.unit.text"));
+        Assert.Equal("合格", panel.ReadScriptValue("rowHolder.row0.chipText.text")); // no BAD yet: under its allowance
         panel.PublishItem("dan.exam.value", 1, n(64));
         panel.PublishItem("dan.exam.possible", 0, LumenHostValue.FromBoolean(false));
-        Assert.Equal("64%", panel.ReadScriptValue("row1.value.text"));
-        Assert.Equal("Soul gauge 100% or more", panel.ReadScriptValue("row1.label.text"));
-        Assert.Equal("BAD under 10  FAILED", panel.ReadScriptValue("row0.label.text"));
+        Assert.Equal("64", panel.ReadScriptValue("rowHolder.row1.value.text"));
+        Assert.Equal("%", panel.ReadScriptValue("rowHolder.row1.unit.text"));
+        Assert.Equal("100% 以上", panel.ReadScriptValue("rowHolder.row1.rule.text"));
+        Assert.Equal("不合格", panel.ReadScriptValue("rowHolder.row0.chipText.text"));
         panel.Publish("dan.exam.count", n(1)); // the list shrank: the row goes
         advance(panel, 1);
-        Assert.NotEqual("DisplayInstance", panel.ReadScriptValue("row1")?.GetType().Name);
+        Assert.NotEqual("DisplayInstance", panel.ReadScriptValue("rowHolder.row1")?.GetType().Name);
         Assert.Empty(panel.Diagnostics);
     }
 

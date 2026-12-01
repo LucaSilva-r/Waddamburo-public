@@ -234,6 +234,17 @@ public sealed class LibraryRows
         }
     }
 
+    /// <summary>A dan course's best pass for row.medal: red or gold; null for none (the host's score store answers).</summary>
+    public Func<LibraryNode, string?>? Medal
+    {
+        get;
+        set
+        {
+            field = value;
+            _dirty = true;
+        }
+    }
+
     private static string kindName(LibraryNodeKind kind) => kind switch
     {
         LibraryNodeKind.Folder => "folder",
@@ -290,6 +301,9 @@ public sealed class LibraryRows
             var crown = Crown?.Invoke(node);
             movie.PublishItem("row.crown", index, text(crown?.Crown));
             movie.PublishItem("row.crownCourse", index, text(crown?.Course));
+            movie.PublishItem("row.rank", index, node.Tag is Waddamburo.Game.Dan.DanCourseStatus course
+                ? LumenHostValue.FromNumber(course.Course.Rank) : LumenHostValue.Undefined);
+            movie.PublishItem("row.medal", index, text(Medal?.Invoke(node)));
             _published.Add(index);
         }
         SelectionChanged = false;
@@ -340,7 +354,7 @@ public sealed class LibraryRows
     }
 
     private static readonly string[] Names = ["row.kind", "row.depth", "row.opened", "row.title", "row.subtitle", "row.count",
-        "row.stars", "row.course", "row.playable", "row.levels", "row.crown", "row.crownCourse", "row.folder"];
+        "row.stars", "row.course", "row.playable", "row.levels", "row.crown", "row.crownCourse", "row.folder", "row.rank", "row.medal"];
 
     /// <summary>row.levels' text: each course's stars, easy to ura, comma separated, empty where there is none ("3,5,6,7,").</summary>
     public static string Levels(IReadOnlyList<int?> levels) => string.Join(",", levels.Select(static level => level?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? ""));

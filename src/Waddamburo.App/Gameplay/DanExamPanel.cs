@@ -28,6 +28,9 @@ internal sealed class DanExamPanel(DanCourse course,
             publish("dan.rank", LumenHostValue.FromNumber(course.Rank));
             publish("dan.name", LumenHostValue.FromString(course.Name));
             publish("dan.exam.count", LumenHostValue.FromNumber(_exams.OnPanel.Count));
+            // ponytail: the catalogue's titles (Japanese); the results' come from the library.
+            for (var index = 0; index < course.Songs.Count; index++)
+                publishItem("dan.songTitle", index, LumenHostValue.FromString(course.Songs[index].Title ?? course.Songs[index].SongKey));
             setTypes();
         }
         if (_song != song)

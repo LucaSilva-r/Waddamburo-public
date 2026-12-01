@@ -1090,7 +1090,13 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     {
         if (movie != _danMovie)
         {
-            (_danMovie, _danScene, _danRows, _danExams) = (movie, Shell.Active, null, 0);
+            // The rows outlive the screen: back from a course, the dojo opens where it was (its medals read again).
+            (_danMovie, _danScene, _danExams) = (movie, Shell.Active, 0);
+            if (_danRows is { } kept && Shell.Dan is { Ready: true } again)
+            {
+                kept.Medal = medalOf(again.Bests());
+                tellRequirements(movie, kept.Selected?.Tag as DanCourseStatus);
+            }
             string? rows(Func<LibraryRows, string?> act) => _danRows is { } loaded ? act(loaded) : "the courses are not loaded yet";
             static int? at(LumenHostValue[] arguments, int index) =>
                 arguments.Length > index && arguments[index].Kind == LumenHostValueKind.Number ? (int)arguments[index].AsNumber() : null;
@@ -1112,7 +1118,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         if (_danRows is null && Shell.Dan is { Ready: true } dan)
         {
             _danTree = dan.Tree();
-            _danRows = new LibraryRows(_danTree);
+            _danRows = new LibraryRows(_danTree) { Medal = medalOf(dan.Bests()) };
         }
         if (_danRows is not { } loaded)
             return;
@@ -1120,6 +1126,11 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             tellRequirements(movie, loaded.Selected?.Tag as DanCourseStatus);
         loaded.Publish(movie);
     }
+
+    // row.medal: the player's best pass of a course (by its hash), red or gold.
+    private static Func<LibraryNode, string?> medalOf(IReadOnlyDictionary<string, int> bests) => node =>
+        node.Tag is DanCourseStatus status && bests.TryGetValue(status.Course.Hash, out var level)
+            ? level >= 2 ? "gold" : level == 1 ? "red" : null : null;
 
     private string? startCourse(LibraryRows rows)
     {

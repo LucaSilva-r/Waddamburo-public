@@ -142,7 +142,12 @@ timed it itself), told as `revival.norma` / `hits` / `timeLeft` / `result` (scop
 course's results get its totals as `result.*` under the player's drum, `dan.passed`, `dan.songsPlayed`, the
 requirements' final values on the `dan.exam.*` lists and per-song lists (`dan.songTitle`, `dan.songGood` / `Ok` /
 `Bad`), and end with `result.continue`. `screen.name` says `retry` and `gameover`. Ours: `enso_result/retry_game`,
-`reward_shop/shop_gameover`, `dani_result/dani_result`, `dani_result/dani_gameover`. User-checked in arcade (2026-11-15): revival both ways, a real course's results.
+`reward_shop/shop_gameover`, `dani_result/dani_gameover`. User-checked in arcade (2026-11-15): revival both ways, a real course's results.
+Since 2026-12-01 (Drumhead dan dojo) a course's results are `enso_result/result` (it reads `dan.passed`: rank, 合格 /
+金合格 / 不合格, exams and songs in its panel) and the dan transitions are the rainbow and the shutter. Dan select is
+the song wheel (`song_select/song_select`, `screen.name` danSelect): series folders and their courses on its rings,
+`row.rank` / `row.medal` (the player's best pass) on the spokes, the course's songs (`chart.*`) and exams in place of
+the course crests, and a confirm prompt before `course.start`. The in-song panel reads `dan.songTitle` too.
 
 **Waiwai and AI battle** (2026-11-15): their rules raise events (`WaiwaiVoltage`, `AiBattleProgress`), the game's
 movies are told by `GameWaiwaiMovies` / `GameAiBattleMovies`, and every movie of ours on the lanes gets names:

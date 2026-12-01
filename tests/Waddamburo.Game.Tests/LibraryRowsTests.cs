@@ -51,7 +51,7 @@ public sealed class LibraryRowsTests
     public void OnlyTheWindowIsPublishedAndRowsThatLeaveItAreDropped()
     {
         var rows = new LibraryRows([folder("A"), folder("B"), folder("C")]);
-        var movie = FreeMovies.Load("dani_select/dani_select");
+        var movie = FreeMovies.Load("song_select/song_select");
         Assert.Null(rows.Window(0, 2));
         rows.Publish(movie);
         Assert.Equal(3d, movie.Provided("rows.count").AsNumber());
