@@ -418,6 +418,23 @@ public sealed class ActionScriptTests
     }
 
     [Fact]
+    public void PooledCallArgumentsNeverReachWhatAScriptKept()
+    {
+        // Math and host calls hand their argument arrays back for reuse; what a script kept (arguments, an array
+        // literal, a nested call's result) must not change when later calls of the same size reuse them.
+        var (_, reports) = run("""
+            function keep() { return arguments; }
+            var kept = keep(1, 2);
+            var list = [3, 4];
+            var low = Math.min(Math.max(5, 6), Math.min(7, 8));
+            for (var i = 0; i < 50; i++) Math.max(i, i + 1);
+            report(kept[0] + "," + kept[1] + "," + list[0] + "," + list[1] + "," + low + "," + Math.abs(-9));
+            stop();
+            """);
+        Assert.Equal(["1,2,3,4,6,9"], reports);
+    }
+
+    [Fact]
     public void ShaderParamsSetBeforeTheShaderAreKeptAndClearingDrawsDefault()
     {
         var (player, reports) = run("""

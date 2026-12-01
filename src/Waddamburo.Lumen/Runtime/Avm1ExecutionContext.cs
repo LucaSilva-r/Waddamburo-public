@@ -1,13 +1,49 @@
 namespace Waddamburo.Lumen.Runtime;
 
-internal sealed class Avm1ExecutionContext(
-    IAvm1Host host,
-    object owner,
-    Avm1Value thisValue,
-    Avm1LexicalScope? lexicalScope,
-    object? timelineTarget,
-    Avm1ExecutionContext? transactionParent)
+internal sealed class Avm1ExecutionContext
 {
+    private readonly IAvm1Host host;
+    private object owner;
+    private Avm1Value thisValue;
+    private Avm1LexicalScope? lexicalScope;
+    private object? timelineTarget;
+    private Avm1ExecutionContext? transactionParent;
+
+    public Avm1ExecutionContext(IAvm1Host host, object owner, Avm1Value thisValue, Avm1LexicalScope? lexicalScope,
+        object? timelineTarget, Avm1ExecutionContext? transactionParent)
+    {
+        this.host = host;
+        this.owner = owner;
+        this.thisValue = thisValue;
+        this.lexicalScope = lexicalScope;
+        this.timelineTarget = timelineTarget;
+        this.transactionParent = transactionParent;
+        _transientInChain = transactionParent?._transientInChain == true;
+    }
+
+    /// <summary>
+    /// Committed, and nothing kept a reference to it: no commit action (a host command's closure holds its context)
+    /// went on to the parent. Such a context can serve the next call (one object per script call was a fifth of a
+    /// song select tick's garbage).
+    /// </summary>
+    public bool Reusable => _commitActions is null || _commitActions.Count == 0;
+
+    /// <summary>Ready for another call of the same host, as if new; only for a <see cref="Reusable"/> one.</summary>
+    public void Reuse(object owner, Avm1Value thisValue, Avm1LexicalScope? lexicalScope, object? timelineTarget,
+        Avm1ExecutionContext? transactionParent)
+    {
+        this.owner = owner;
+        this.thisValue = thisValue;
+        this.lexicalScope = lexicalScope;
+        this.timelineTarget = timelineTarget;
+        this.transactionParent = transactionParent;
+        _transientMembers?.Clear();
+        _transientChildren?.Clear();
+        _transientInChain = transactionParent?._transientInChain == true;
+        InstructionOffset = 0;
+        PendingPlayback = null;
+    }
+
     // Writes apply at once, as in Flash (a failing action keeps what it did). What waits for the call to end: clips it
     // creates (placed on commit; the transient tables let the script reach them before), host commands, playback.
     // Every write used to wait in a table, so every read probed those tables up the call chain first (a third of a
@@ -15,7 +51,7 @@ internal sealed class Avm1ExecutionContext(
     private List<Action>? _commitActions;
     private Dictionary<MemberKey, Avm1Value>? _transientMembers;
     private Dictionary<DisplayKey, object?>? _transientChildren;
-    private bool _transientInChain = transactionParent?._transientInChain == true;
+    private bool _transientInChain;
 
     public Avm1Lookup GetVariable(string name) => host.ReadVariable(this, name);
 
@@ -41,17 +77,17 @@ internal sealed class Avm1ExecutionContext(
             LexicalScope.Define(name, value);
     }
 
-    public Avm1LexicalScope? LexicalScope { get; } = lexicalScope;
+    public Avm1LexicalScope? LexicalScope => lexicalScope;
 
     /// <summary>The clip whose script runs (its timeline for a function's call).</summary>
-    public object Owner { get; } = owner;
+    public object Owner => owner;
 
-    public Avm1Value ThisValue { get; } = thisValue;
+    public Avm1Value ThisValue => thisValue;
 
     /// <summary>The execution this one commits into (null: commits to the player).</summary>
     public Avm1ExecutionContext? TransactionParent => transactionParent;
 
-    public object? TimelineTarget { get; } = timelineTarget;
+    public object? TimelineTarget => timelineTarget;
     public int InstructionOffset { get; set; }
     public bool? PendingPlayback { get; set; }
 

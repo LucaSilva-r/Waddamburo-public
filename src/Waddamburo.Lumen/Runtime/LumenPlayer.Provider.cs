@@ -189,11 +189,20 @@ public sealed partial class LumenPlayer
             var index = arguments.Count > 1 && arguments[1].TryGetNumber(out var number) && number >= 0 ? (int)number : -2;
             return own(name, index, drum(arguments, 2));
         }
-        wd.Properties["get"] = new Avm1MethodWrapper((_, arguments) => new Avm1Lookup(true,
-            known(arguments, "get") is { } name && _provided.TryGetValue(asked(name, arguments), out var value)
-                ? fromHostValue(value) : Avm1Value.Undefined));
-        wd.Properties["has"] = new Avm1MethodWrapper((_, arguments) => new Avm1Lookup(true,
-            known(arguments, "has") is { } name && _provided.ContainsKey(asked(name, arguments))));
+        // get and has only read their arguments (into a key): the popped array can go back (Avm1ScratchPool).
+        wd.Properties["get"] = new Avm1MethodWrapper((_, arguments) =>
+        {
+            var found = known(arguments, "get") is { } name && _provided.TryGetValue(asked(name, arguments), out var value)
+                ? fromHostValue(value) : Avm1Value.Undefined;
+            Avm1ScratchPool.MarkConsumed(arguments);
+            return new Avm1Lookup(true, found);
+        });
+        wd.Properties["has"] = new Avm1MethodWrapper((_, arguments) =>
+        {
+            var found = known(arguments, "has") is { } name && _provided.ContainsKey(asked(name, arguments));
+            Avm1ScratchPool.MarkConsumed(arguments);
+            return new Avm1Lookup(true, found);
+        });
         wd.Properties["on"] = new Avm1MethodWrapper((self, arguments) =>
         {
             if (known(arguments, "on") is { } name && arguments.Count > 1 && arguments[1].Object is Avm1FunctionValue function)

@@ -1478,9 +1478,17 @@ public sealed partial class LumenPlayer : IAvm1Host
         if (parentContext is null)
             _action++;
         // One object per script call: the callbacks are this player's (IAvm1Host), the call's own state rides on the
-        // context (a closure and eleven delegates per call were most of a song select tick's garbage).
+        // context (a closure and eleven delegates per call were most of a song select tick's garbage). A function call's
+        // comes back to the pool when it ends with nothing holding it (Avm1ExecutionContext.Reusable).
+        if (_contextPool.TryPop(out var reused))
+        {
+            reused.Reuse(instance, thisValue, lexicalScope, timelineTarget, parentContext);
+            return reused;
+        }
         return new(this, instance, thisValue, lexicalScope, timelineTarget, parentContext);
     }
+
+    private readonly Stack<Avm1ExecutionContext> _contextPool = new();
 
     // The action now running (outermost executions counted), for DisplayInstance.Written.
     private int _action;
@@ -2148,13 +2156,29 @@ public sealed partial class LumenPlayer : IAvm1Host
         Avm1NativeFunction function,
         IReadOnlyList<Avm1Value> arguments)
     {
+        // Math: the numbers straight through (same conversions as the general path below, without its arrays).
+        if (!TraceHostCalls && (function.Unary is not null || function.Binary is not null))
+        {
+            double number(int index) => toHostNumber(toHostValue(arguments[index]));
+            var value = function.Unary is { } unary
+                ? arguments.Count < 1 ? double.NaN : unary(number(0))
+                : arguments.Count < 2 ? double.NaN : function.Binary!(number(0), number(1));
+            Avm1ScratchPool.MarkConsumed(arguments);
+            return new Avm1Lookup(true, value);
+        }
         try
         {
-            var builder = ImmutableArray.CreateBuilder<LumenHostValue>(arguments.Count);
-            for (var index = 0; index < arguments.Count; index++)
-                builder.Add(toHostValue(arguments[index]));
-            var converted = builder.MoveToImmutable();
+            // One array, wrapped as it is (no builder object); none at all without arguments.
+            var converted = ImmutableArray<LumenHostValue>.Empty;
+            if (arguments.Count > 0)
+            {
+                var values = new LumenHostValue[arguments.Count];
+                for (var index = 0; index < values.Length; index++)
+                    values[index] = toHostValue(arguments[index]);
+                converted = System.Runtime.InteropServices.ImmutableCollectionsMarshal.AsImmutableArray(values);
+            }
             var result = function.Callback(new LumenHostCall(converted));
+            Avm1ScratchPool.MarkConsumed(arguments); // copied into converted: the popped array can go back
             if (function.Host && LumenEdgeLog.Enabled)
                 edge("out", $"{function.Name}({describe(converted)}) -> {describe(result)}");
             if (TraceHostCalls)
@@ -2284,6 +2308,8 @@ public sealed partial class LumenPlayer : IAvm1Host
                 parentContext.PendingPlayback = nestedPlayback;
             // Its writes are in: nothing reaches the call's scope now unless a function defined in it kept it.
             Avm1LexicalScope.Return(scope);
+            if (context.Reusable)
+                _contextPool.Push(context);
             return new Avm1Lookup(true, returnValue);
         }
         finally
@@ -2737,21 +2763,15 @@ public sealed partial class LumenPlayer : IAvm1Host
         var math = new Avm1Object();
         math.Properties["random"] = new Avm1NativeFunction(
             "Math.random", _ => LumenHostValue.FromNumber(EdgeRandom.NextDouble()));
-        math.Properties["floor"] = new Avm1NativeFunction(
-            "Math.floor",
-            call => LumenHostValue.FromNumber(
-                call.Arguments.IsEmpty ? double.NaN : Math.Floor(toHostNumber(call.Arguments[0]))));
-        math.Properties["abs"] = new Avm1NativeFunction(
-            "Math.abs",
-            call => LumenHostValue.FromNumber(
-                call.Arguments.IsEmpty ? double.NaN : Math.Abs(toHostNumber(call.Arguments[0]))));
-        // The rest of the ActionScript 2 Math object (round is floor(x + 0.5), as in Flash).
+        // The ActionScript 2 Math object (round is floor(x + 0.5), as in Flash). Unary/Binary: invokeHost's fast path.
         void unary(string name, Func<double, double> function) => math.Properties[name] = new Avm1NativeFunction(
             $"Math.{name}", call => LumenHostValue.FromNumber(
-                call.Arguments.IsEmpty ? double.NaN : function(toHostNumber(call.Arguments[0]))));
+                call.Arguments.IsEmpty ? double.NaN : function(toHostNumber(call.Arguments[0])))) { Unary = function };
         void binary(string name, Func<double, double, double> function) => math.Properties[name] = new Avm1NativeFunction(
             $"Math.{name}", call => LumenHostValue.FromNumber(call.Arguments.Length < 2
-                ? double.NaN : function(toHostNumber(call.Arguments[0]), toHostNumber(call.Arguments[1]))));
+                ? double.NaN : function(toHostNumber(call.Arguments[0]), toHostNumber(call.Arguments[1])))) { Binary = function };
+        unary("floor", Math.Floor);
+        unary("abs", Math.Abs);
         unary("ceil", Math.Ceiling);
         unary("round", value => Math.Floor(value + 0.5));
         unary("sqrt", Math.Sqrt);
