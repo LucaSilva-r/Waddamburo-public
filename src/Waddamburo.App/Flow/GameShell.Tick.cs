@@ -29,6 +29,7 @@ internal sealed partial class GameShell
 
     private void tick(SdlKeyboardSnapshot keyboard)
     {
+        advanceSkinOverlays();
         if (!s_tickStats)
         {
             tickOnce(keyboard);
@@ -87,7 +88,8 @@ internal sealed partial class GameShell
         // A reviewed play takes the mouse wheel (seeking) like a menu does.
         Application.MenuInput = !Scenes.OnLane || _home.MenuOpen || _gameplay.Reviewing && !_gameplay.Attempting;
         var held = keys;
-        keys = scene.MapKeys(_input.Pulses(keys));
+        var pulses = _input.Pulses(keys);
+        keys = scene.MapKeys(pulses);
         var freeMovies = !Frontend.GameMovies || Arcade.FreeMovies;
         var overlayOpen = _home.MenuOpen || _inputOverlays.Any(static overlay => overlay.IsOpen);
         var typingOrCapturing = _search.IsOpen || Room.Typing || DeviceTransfer.Typing || _home.CapturingBinding;
@@ -96,9 +98,12 @@ internal sealed partial class GameShell
         // opens the pause menu — Escape / Start does.
         var backAsEscape = Arcade.Home && !typingOrCapturing && (!freeMovies || overlayOpen);
         var escape = _input.EscapePressed(keys, menuKey: backAsEscape ? GameActions.Key(GameAction.Menu) : null);
+        // The drum's back button: a quick rim trill (left-right-left-right-left, either side first), off the lane or over a menu.
+        var drumBack = drumBackGesture(pulses) && !typingOrCapturing && (!Scenes.OnLane || overlayOpen);
+        escape |= drumBack && overlayOpen;
         // The back button (Backspace, a controller's B) steps back in our Entry, Song Select and Dan Select screens.
         if (freeMovies && !typingOrCapturing && !overlayOpen && !keys.IsDown(SdlKeyboardKey.Escape)
-            && GameActions.Down(keys, GameAction.Menu))
+            && (GameActions.Down(keys, GameAction.Menu) || drumBack))
         {
             if (scene is SongSelect.SongSelectFlow select)
                 select.Back();
@@ -189,6 +194,34 @@ internal sealed partial class GameShell
     /// <summary>The home menu opens on the next tick, as for Escape (a movie's select.menu).</summary>
     public void OpenMenu() => _menuAsked = true;
 
+    // The drum's back gesture: a quick trill, BackHits alternating rim hits all within BackWindow ticks (0.3 s); a
+    // centre hit breaks it. Quick enough that wandering over the rims doesn't close things.
+    private const int BackHits = 5, BackWindow = 18;
+    private int _backHits, _backSide = -1;
+    private long _backStart = -100;
+
+    private bool drumBackGesture(SdlKeyboardSnapshot keys)
+    {
+        // keys: this tick's hits (InputLatches.Pulses), so a tap between ticks counts and a held rim doesn't repeat.
+        bool down(params int[] pads) => pads.Any(index => keys.IsDown(SdlInputBindings.Pads[index]));
+        if (down(1, 2, 5, 6))
+            _backHits = 0;
+        var fired = false;
+        // Both rims in one tick (a fast roll): the side not hit last first.
+        foreach (var side in (int[])(_backSide == 0 ? [1, 0] : [0, 1]))
+        {
+            if (!down(side == 0 ? [0, 4] : [3, 7]))
+                continue;
+            var goesOn = side != _backSide && _backHits > 0 && Tick - _backStart <= BackWindow;
+            (_backHits, _backSide) = (goesOn ? _backHits + 1 : 1, side);
+            if (!goesOn)
+                _backStart = Tick;
+            if (_backHits >= BackHits)
+                (fired, _backHits) = (true, 0);
+        }
+        return fired;
+    }
+
     private bool overlaysTake(SdlKeyboardSnapshot keys, bool escape) =>
         _inputOverlays.LastOrDefault(static overlay => overlay.IsOpen) is { } open
             ? open.Tick(keys, escape) || true
@@ -217,6 +250,21 @@ internal sealed partial class GameShell
         return true;
     }
 
+    // The skin's overlay movies (notices, settings) every tick, whoever takes the input: a menu holds the scene, not them.
+    private void advanceSkinOverlays()
+    {
+        _notices?.Movie?.Advance();
+        _scores.Feed();
+        if (SettingsMovie is { } settingsMovie)
+        {
+            if (_home.SkinnedMenu is { } menu)
+                settingsMovie.Show(menu);
+            else
+                settingsMovie.Hidden = true;
+            settingsMovie.Advance();
+        }
+    }
+
     // The scene's movies and the overlays drawn with it advance one tick.
     private void advance(FlowScene scene, SdlKeyboardSnapshot keys)
     {
@@ -240,6 +288,7 @@ internal sealed partial class GameShell
             _indicators.SetScene(_scenes.GetValueOrDefault(Active.Id, scene).ScreenFor(Active.Id));
         }
         _indicators.Advance();
+
     }
 
     // Everything the game is doing stops and its state goes: sounds, fades, menus, the song (dropped unsaved), a

@@ -146,6 +146,7 @@
           "SharpCompress": "[0.50.4, )",
           "SkiaSharp.NativeAssets.Linux.NoDependencies": "[4.152.0, )",
           "Svg.Skia": "[5.2.3, )",
+          "Tmds.DBus.Protocol": "[0.21.3, )",
           "Waddamburo.Catalog": "[0.0.0-dev, )",
           "Waddamburo.Editor": "[0.0.0-dev, )",
           "Waddamburo.Features": "[0.0.0-dev, )",
@@ -321,6 +322,12 @@
           "Svg.Model": "5.2.3",
           "Svg.SceneGraph": "5.2.3"
         }
+      },
+      "Tmds.DBus.Protocol": {
+        "type": "CentralTransitive",
+        "requested": "[0.21.3, )",
+        "resolved": "0.21.3",
+        "contentHash": "hDwB8WsQoyALQKqIbwzS68UKdlnafDm4T/DkO/JrA/YIneP/rKv96SxYPVXeh3FP4i/SXfShrYftKLtciJAIlw=="
       }
     },
     "net10.0-android36.0/android-arm64": {

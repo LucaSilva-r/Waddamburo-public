@@ -489,10 +489,22 @@ public sealed unsafe partial class SdlApplication
         // A MIDI drum sends hits, not holds.
         if (input.Kind != SdlInputKind.Midi && !_heldInputs.Add(input))
             return null;
+        // The way back to the built-in settings when a skin's menu fails: Shift+Escape, or Start with B (either first).
+        if (builtInMenuChord(input))
+            return SdlKeyboardKey.BuiltInMenu;
         var pressed = translate(input);
         if (pressed is { } held && input.Kind != SdlInputKind.Midi)
             _pressedKeys.Add(held);
         return pressed;
+    }
+
+    private bool builtInMenuChord(SdlInput input)
+    {
+        const int start = (int)SDL_GamepadButton.SDL_GAMEPAD_BUTTON_START, back = (int)SDL_GamepadButton.SDL_GAMEPAD_BUTTON_EAST;
+        if (input.Kind == SdlInputKind.PadButton && input.Code is start or back)
+            return _heldInputs.Contains(input with { Code = input.Code == start ? back : start });
+        return input.Kind == SdlInputKind.Key && mapKey(keycode(input)) == SdlKeyboardKey.Escape
+            && _heldInputs.Any(held => held.Kind == SdlInputKind.Key && mapKey(keycode(held)) == SdlKeyboardKey.Shift);
     }
 
     private void inputUp(SdlInput input)

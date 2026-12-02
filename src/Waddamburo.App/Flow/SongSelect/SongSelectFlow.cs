@@ -591,6 +591,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                     return null;
                 })
                 .Handle("select.title", _ => backToTitle())
+                .Handle("scores.show", _ => Shell.OpenScores() ? null : "no leaderboard here (off a song, or two players)")
                 .Handle("tone.choose", arguments => at(arguments, 0) is { } tone && at(arguments, 1) is { } drum and (1 or 2)
                     ? chooseTone(drum - 1, tone) : "tone.choose takes a tone and a drum (1 or 2)")
                 .Handle("options.step", arguments => arguments.Length > 0 && arguments[0].Kind == LumenHostValueKind.Text
@@ -606,6 +607,9 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 movie.Publish("player.tone", LumenHostValue.FromNumber(TaikoGuest.Tones[side]), side + 1);
             for (var side = 0; side < 2; side++)
                 publishOptions(movie, side);
+            // No songs yet: the screen says where they go.
+            movie.Publish("songs.total", LumenHostValue.FromNumber(Shell.SongCount));
+            movie.Publish("songs.folder", LumenHostValue.FromString(Shell.Arcade.TjaFolder ?? Shell.Options.TjaRoot));
         }
         if (_songRows is null)
         {

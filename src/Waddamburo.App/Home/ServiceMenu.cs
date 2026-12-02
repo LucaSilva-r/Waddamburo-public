@@ -82,6 +82,9 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     /// </summary>
     public Action<ArcadeSettings>? SwitchMode { get; init; }
 
+    /// <summary>Without Taiko Green: start the game again into its import (<see cref="Boot.ImportGreenArgument"/>).</summary>
+    public Action? ImportGreen { get; init; }
+
     /// <summary>A pad or button is waiting for its input (every key is that input then, Backspace too).</summary>
     public bool Listening => IsOpen && _listening;
 
@@ -95,7 +98,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     /// bake), the menu closing first.</remarks>
     public void Open(ArcadeSettings settings, int credits, Action<bool> drum, Action<ArcadeSettings> exit,
         Action<ArcadeSettings> apply, Action rehash, string defaultTja, Action<HomeMenuAction>? command = null,
-        bool canCalibrate = false, Action? openDevices = null)
+        bool canCalibrate = false, Action? openDevices = null, bool sidebar = false)
     {
         _canCalibrate = canCalibrate;
         // Read again each time: a device plugged in since shows (the output switches without a restart).
@@ -110,7 +113,8 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         Array.Clear(_hits);
         // Home: the menus' ka and don as the cursor moves and picks.
         _menu.Sound = _home ? drum : null;
-        _menu.Open(page(Page.Main), _home);
+        // A skin's menu may ask for every section at once (home only: the cabinet's menu is the cabinet's).
+        _menu.Open(sidebar && _home ? OverlayMenu.Flatten(page(Page.Main)) : page(Page.Main), _home);
         Console.WriteLine($"Service menu opened ({credits} credit(s) dropped).");
     }
 
@@ -216,6 +220,19 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             {
                 _menu.Close();
                 SwitchMode?.Invoke(_settings with { WaddamburoFrontend = !_settings.WaddamburoFrontend });
+            }),
+        ]));
+
+    private void confirmImport() => _menu.Push(new OverlayPage(
+        () => S("service.import_green"),
+        () =>
+        [
+            new(S("service.import_green.confirm"), Cyan: true),
+            new(S("service.no"), Gap: true, Enter: _menu.Pop),
+            new(S("service.yes"), Enter: () =>
+            {
+                _menu.Close();
+                ImportGreen?.Invoke();
             }),
         ]));
 
@@ -374,25 +391,25 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     {
         Page.Main =>
         [
-            .. _home ? (Row[])[] : [new(S("service.coin_options"), Enter: () => open(Page.Coin))],
-            new(S("service.game_options"), Enter: () => open(Page.Game)),
-            new(S("service.network_options"), Enter: () => open(Page.Network)),
+            .. _home ? (Row[])[] : [new(S("service.coin_options"), Enter: () => open(Page.Coin), Opens: () => this.page(Page.Coin))],
+            new(S("service.game_options"), Enter: () => open(Page.Game), Opens: () => this.page(Page.Game)),
+            new(S("service.network_options"), Enter: () => open(Page.Network), Opens: () => this.page(Page.Network)),
             // SOUND: the volumes, the sound settings and the drum's sound test on one page (I/O TEST is in DRUM CONTROLS).
-            new(upper(SoundSection), Enter: () => open(Page.Sound)),
+            new(upper(SoundSection), Enter: () => open(Page.Sound), Opens: () => this.page(Page.Sound)),
             // The rest of Waddamburo's settings, a page per section of the home settings.
             .. HomeMenu.Sections.Where(static section => section.Title != LanguageSection && section.Title != VolumeSection
                     && section.Title != SoundSection && section.Title != AdvancedAudioSection && section.Title != SongsSection && section.Title != GraphicsSection
                     && section.Title != HomeMenu.GreenSection)
-                .Select(section => new Row(upper(section.Title), Enter: () => open(Page.Section, section.Title))),
+                .Select(section => new Row(upper(section.Title), Enter: () => open(Page.Section, section.Title), Opens: () => this.page(Page.Section, section.Title))),
             // The skin's own settings: Taiko Green's on its frontend, else what the skin package declares.
-            .. !_settings.WaddamburoFrontend ? [new Row(upper(HomeMenu.GreenSection), Enter: () => open(Page.Section, HomeMenu.GreenSection))]
-                : Skin.Options.Count > 0 ? [new Row(upper(Skin.Name), Enter: () => open(Page.Skin))] : (Row[])[],
-            new(S("service.drum_controls"), Enter: () => open(Page.Drums)),
+            .. !_settings.WaddamburoFrontend ? [new Row(upper(HomeMenu.GreenSection), Enter: () => open(Page.Section, HomeMenu.GreenSection), Opens: () => this.page(Page.Section, HomeMenu.GreenSection))]
+                : Skin.Options.Count > 0 ? [new Row(upper(Skin.Name), Enter: () => open(Page.Skin), Opens: () => this.page(Page.Skin))] : (Row[])[],
+            new(S("service.drum_controls"), Enter: () => open(Page.Drums), Opens: () => this.page(Page.Drums)),
             // A phone's libraries are its folders (Custom Songs, Arcade, Wii, Wii U): no folders to pick here.
-            .. PlatformInfo.IsMobile ? (Row[])[] : [new(S("service.song_libraries"), Enter: () => open(Page.Libraries))],
+            .. PlatformInfo.IsMobile ? (Row[])[] : [new(S("service.song_libraries"), Enter: () => open(Page.Libraries), Opens: () => this.page(Page.Libraries))],
             .. _home && _openDevices is { } openDevices ? [new Row(S("sync.devices"), Enter: openDevices)] : (Row[])[],
-            .. _home ? (Row[])[] : [new(S("service.bookkeeping"), Enter: () => open(Page.Bookkeeping))],
-            new(S("service.others"), Enter: () => open(Page.Others), Cyan: true), // the language is there // the language is there
+            .. _home ? (Row[])[] : [new(S("service.bookkeeping"), Enter: () => open(Page.Bookkeeping), Opens: () => this.page(Page.Bookkeeping))],
+            new(S("service.others"), Enter: () => open(Page.Others), Opens: () => this.page(Page.Others), Cyan: true), // the language is there // the language is there
             new(S("service.exit"), Gap: true, Enter: close),
             .. _home ? (Row[])[] :
             [
@@ -506,7 +523,11 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             new(S("service.clock"), 400, () => DateTime.Now.ToString("yyyy/MM/dd ddd HH:mm:ss", CultureInfo.InvariantCulture).ToUpperInvariant(), 560, Cyan: true),
             .. shared(LanguageSection),
             // The frontend: Taiko Green's screens, or Waddamburo's own (frontends.md). Restarts the game.
-            .. SwitchMode is null ? (Row[])[] :
+            // Without Green: its import instead (the game starts again into it); Green's frontend once it is there.
+            .. ImportGreen is not null && !Boot.HasGreenData
+                ? [new Row(S("service.import_green"), 400, Enter: confirmImport, Colour: static () => OverlayMenu.Green, Hint: S("service.import_green.hint"))]
+                : (Row[])[],
+            .. SwitchMode is null || !Boot.HasGreenData ? (Row[])[] :
             [
                 new(S("service.frontend"), 400, () => $"{{{S(_settings.WaddamburoFrontend ? "service.frontend.waddamburo" : "service.frontend.green")}}}", 560,
                     Enter: confirmFrontend, Colour: static () => OverlayMenu.Green, Hint: S("service.frontend.hint")),
@@ -695,12 +716,14 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         _ => [],
     };
 
-    private static string upper(string text) => OverlayMenu.upper(text);
+    // ponytail: the cabinet's upper case is the built-in look's (OverlayMenu draws labels, values and titles upper
+    // case); the words stay as written for a skin's menu.
+    private static string upper(string text) => text;
 
-    // The menu's own words (Languages/*.json, service.*), in upper case as the cabinet shows them.
-    private static string S(string key) => upper(Strings.T(key));
+    // The menu's own words (Languages/*.json, service.*).
+    private static string S(string key) => Strings.T(key);
 
-    private static string S(string key, params object?[] values) => upper(Strings.T(key, values));
+    private static string S(string key, params object?[] values) => Strings.T(key, values);
 
     // The link as the last check found it: green online, yellow for what the cabinet can fix (its token), red when the
     // server can't be reached.
@@ -766,6 +789,9 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         Page.NijiiroInstalls => S("service.nijiiro_installs"),
         _ => "",
     };
+
+    /// <summary>The menu as it stands (what a skin's menu movie draws).</summary>
+    public OverlayMenu Menu => _menu;
 
     public void Dispose() => _menu.Dispose();
 }

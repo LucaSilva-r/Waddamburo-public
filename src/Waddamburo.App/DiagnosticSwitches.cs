@@ -16,6 +16,9 @@ internal static class DiagnosticSwitches
     /// <summary>WADDAMBURO_BOOT_FAIL: Boot fails at the named check (BootChecks), to see its error screen.</summary>
     public static string? BootFail => Environment.GetEnvironmentVariable("WADDAMBURO_BOOT_FAIL");
 
+    /// <summary>WADDAMBURO_NOTICE=text[|text...]: local notices at start, one per part (to see the toasts and the panel).</summary>
+    public static string? Notice => Environment.GetEnvironmentVariable("WADDAMBURO_NOTICE");
+
     /// <summary>WADDAMBURO_CRASH_AT: The game throws at this tick, to see its crash screen.</summary>
     public static string? CrashAt => Environment.GetEnvironmentVariable("WADDAMBURO_CRASH_AT");
 

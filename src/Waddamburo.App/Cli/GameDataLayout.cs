@@ -223,9 +223,11 @@ internal sealed record GameDataLayout(
         // A dump imported by the first start's setup (or one dropped next to a Katsu-Don USRDIR).
         if (HasGreen(ImportRoot))
             return ImportRoot;
+        // No Green anywhere: the folder an import will fill (made empty now), so the home (settings, scores) stays the
+        // same one after Settings › Import Taiko Green.
         return directory is not null && Directory.Exists(Path.Combine(directory, "data", "lumendata", "packed"))
             ? directory
-            : Directory.GetCurrentDirectory();
+            : Directory.CreateDirectory(ImportRoot).FullName;
     }
 
     /// <summary>The Green the first start's setup filled (started even when not whole: START ANYWAY).</summary>

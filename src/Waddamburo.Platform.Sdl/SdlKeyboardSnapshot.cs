@@ -93,6 +93,8 @@ public enum SdlKeyboardKey
     // Not keys: the card shortcuts' buttons (arcade), bound to whatever the player picks.
     CardP1 = 1003,
     CardP2 = 1004,
+    // Not a key: Shift+Escape, or a controller's Start and B together: the game's built-in settings, whatever the skin.
+    BuiltInMenu = 1005,
 }
 
 /// <summary>A media key of the keyboard (<see cref="SdlApplication.MediaKey"/>).</summary>

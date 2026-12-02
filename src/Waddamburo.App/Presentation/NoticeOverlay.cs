@@ -12,7 +12,7 @@ namespace Waddamburo.App.Presentation;
 /// with the background jobs on top. The <c>shown</c> callback hears of each notice once the player could
 /// have read it (personal ones are then marked read on the server).
 /// </summary>
-internal sealed class NoticeOverlay : IDisposable
+internal sealed class NoticeOverlay : IInputOverlay, IDisposable
 {
     private const float Stage = OverlayPainter.StageWidth, StageHeight = OverlayPainter.StageHeight;
     private const float PanelWidth = 420, CardWidth = 388, Gap = 10, Margin = 16;
@@ -46,17 +46,67 @@ internal sealed class NoticeOverlay : IDisposable
 
     public bool Open { get; private set; }
 
+    bool IInputOverlay.IsOpen => Open;
+
+    // The panel's cursor: -1 the "clear all" row, else a listed notice.
+    private int _selected = -1;
+
+    /// <summary>
+    /// The open panel takes the drum and keys: rims or arrows move, the centre (Enter) clears the notice under the
+    /// cursor (or all, on the row above them), Escape closes. F8 toggles it from anywhere (GameShell).
+    /// </summary>
+    public bool Tick(Waddamburo.Platform.Sdl.SdlKeyboardSnapshot keys, bool escape)
+    {
+        if (!Open)
+            return false;
+        if (escape)
+        {
+            Open = false;
+            return true;
+        }
+        bool hit(params int[] pads) => pads.Any(index => keys.IsDown(Waddamburo.Platform.Sdl.SdlInputBindings.Pads[index]));
+        var count = Math.Min(_notices.Current.Count, Listed);
+        if (hit(0, 4) || keys.IsDown(Waddamburo.Platform.Sdl.SdlKeyboardKey.Up) || keys.IsDown(Waddamburo.Platform.Sdl.SdlKeyboardKey.Left))
+            _selected = Math.Max(-1, _selected - 1);
+        if (hit(3, 7) || keys.IsDown(Waddamburo.Platform.Sdl.SdlKeyboardKey.Down) || keys.IsDown(Waddamburo.Platform.Sdl.SdlKeyboardKey.Right))
+            _selected = Math.Min(count - 1, _selected + 1);
+        if (hit(1, 2, 5, 6) || keys.IsDown(Waddamburo.Platform.Sdl.SdlKeyboardKey.Enter) || keys.IsDown(Waddamburo.Platform.Sdl.SdlKeyboardKey.Space))
+        {
+            if (_selected < 0)
+                foreach (var notice in _notices.Current.ToList())
+                    _notices.Dismiss(notice.Id);
+            else if (_selected < count)
+                _notices.Dismiss(_notices.Current[_selected].Id);
+            _selected = Math.Min(_selected, Math.Min(_notices.Current.Count, Listed) - 1);
+        }
+        return true;
+    }
+
+    // The panel lists the newest notices up to this many.
+    // ponytail: no scrolling; the movie and the built-in panel show what fits of these.
+    private const int Listed = 20;
+
+    IEnumerable<RenderQuad> IInputOverlay.Quads() => []; // drawn by Quads(onLane), over the indicators
+
     public void Toggle()
     {
         Open = !Open;
+        _selected = -1;
         if (Open)
             lock (_toasts)
                 _toasts.Clear(); // the sidebar lists them
     }
 
+    /// <summary>The skin's notices movie, while it works: it draws them instead (the built-in look once it fails).</summary>
+    public NoticeMovie? Movie { get; set; }
+
+    private NoticeMovie? movie => Movie is { Failed: false } working ? working : null;
+
     /// <summary><paramref name="onLane"/>: a song or the calibration is on screen; nothing is drawn and toasts wait.</summary>
     public IEnumerable<RenderQuad> Quads(bool onLane)
     {
+        if (Movie is not null)
+            Movie.Hidden = onLane;
         if (onLane)
             return [];
         var now = DateTimeOffset.UtcNow;
@@ -66,6 +116,14 @@ internal sealed class NoticeOverlay : IDisposable
             while (_arrived.TryDequeue(out _))
             {
             }
+            if (movie is { } panel)
+            {
+                var listed = _notices.Current.Take(Listed).ToList();
+                panel.Show(true, T("notices.title"), T("notices.close_hint", Waddamburo.App.Flow.GameActions.Name(Waddamburo.App.Flow.GameAction.Notices)),
+                    T("notices.empty"), [.. listed.Select(card)], [], [.. _jobs.Visible.Select(task)], _selected, T("notices.clear_all"));
+                report(listed);
+                return [];
+            }
             sidebar(quads);
             return quads;
         }
@@ -74,6 +132,14 @@ internal sealed class NoticeOverlay : IDisposable
             _toasts.RemoveAll(toast => now - toast.Since > ToastTime);
             while (_toasts.Count < MaxToasts && _arrived.TryDequeue(out var notice))
                 _toasts.Add((notice, now));
+            if (movie is { } toasts)
+            {
+                toasts.Show(false, T("notices.title"), "", T("notices.empty"), [],
+                    [.. _toasts.Select(toast => card(toast.Notice) with { Shown = shownFor(now - toast.Since) })],
+                    [.. _jobs.Visible.Where(static job => !job.Quiet).Select(task)], -1, "");
+                report(_toasts.Select(static toast => toast.Notice));
+                return [];
+            }
             var y = ToastTop;
             // Running jobs stay up as small cards above the toasts (a sync's progress, an upload).
             foreach (var job in _jobs.Visible.Where(static job => !job.Quiet))
@@ -83,8 +149,7 @@ internal sealed class NoticeOverlay : IDisposable
             }
             foreach (var (notice, since) in _toasts)
             {
-                var left = now - since;
-                var alpha = (float)Math.Clamp(Math.Min(left / Fade, (ToastTime - left) / Fade), 0, 1);
+                var alpha = shownFor(now - since);
                 // Slides in from the right edge.
                 var height = card(quads, notice, Stage - Margin - CardWidth + (1 - alpha) * 40, y, alpha);
                 y += height + Gap;
@@ -92,6 +157,29 @@ internal sealed class NoticeOverlay : IDisposable
             report(_toasts.Select(static toast => toast.Notice));
         }
         return quads;
+    }
+
+    // How far a toast up for `left` is shown: fading in, then out at the end.
+    private static float shownFor(TimeSpan left) => (float)Math.Clamp(Math.Min(left / Fade, (ToastTime - left) / Fade), 0, 1);
+
+    private NoticeMovie.Card card(Notice notice) => new(notice.Message, from(notice), notice.Severity.ToString().ToLowerInvariant());
+
+    private static NoticeMovie.Task task(JobBoard.Job job) => new(job.Failure is { } failure ? T("job.failed", job.Title, failure) : job.Title,
+        job.EndedAt is not null && job.Failure is null ? 1 : job.Fraction,
+        job.Failure is not null ? "failed" : job.EndedAt is not null ? "done" : "running");
+
+    // Who a notice is from and when.
+    private string from(Notice notice)
+    {
+        var source = notice.Source switch
+        {
+            NoticeSource.Personal when notice.Baid is { } baid && _playerName(baid) is { } name => T("notices.source.player", name),
+            NoticeSource.Local => T("notices.source.local"),
+            _ => T("notices.source.server"),
+        };
+        // ICU puts a narrow no-break space before AM/PM, which the game font lacks.
+        var at = notice.At.ToLocalTime().ToString("t", CultureInfo.CurrentCulture).Replace('\u202F', ' ');
+        return $"{source} · {at}";
     }
 
     private void sidebar(List<RenderQuad> quads)
@@ -112,11 +200,20 @@ internal sealed class NoticeOverlay : IDisposable
             quads.Add(_painter.Text(T("notices.empty"), x + Margin + CardWidth / 2, y + 20 + FontSize / 2f, CardWidth, FontSize, alpha: 0.6f));
             return;
         }
+        // The cursor: a bright frame behind what it is on (the "clear all" row, or a card).
+        var cursor = new RenderColor(0.95f, 0.76f, 0.31f, 1);
+        if (_selected < 0)
+            quads.Add(_painter.Rect(x + Margin - 2, y - 2, CardWidth + 4, 32, cursor));
+        quads.Add(_painter.Rect(x + Margin, y, CardWidth, 28, new RenderColor(0.13f, 0.13f, 0.16f, 1)));
+        quads.Add(_painter.Text(T("notices.clear_all"), x + Margin + CardWidth / 2, y + 14, CardWidth, 18));
+        y += 28 + Gap;
         var shown = new List<Notice>();
-        foreach (var notice in notices)
+        foreach (var (notice, index) in notices.Take(Listed).Select(static (notice, index) => (notice, index)))
         {
             if (y + cardHeight(notice) > StageHeight - Margin)
                 break; // ponytail: no scrolling; the oldest that do not fit are not drawn
+            if (index == _selected)
+                quads.Add(_painter.Rect(x + Margin - 2, y - 2, CardWidth + 4, cardHeight(notice) + 4, cursor));
             var height = card(quads, notice, x + Margin, y);
             shown.Add(notice);
             y += height + Gap;
@@ -168,15 +265,7 @@ internal sealed class NoticeOverlay : IDisposable
                 NoticeSeverity.Warning => (245, 180, 40),
                 _ => (90, 170, 255),
             }, outline: 0);
-            var source = notice.Source switch
-            {
-                NoticeSource.Personal when notice.Baid is { } baid && _playerName(baid) is { } name => T("notices.source.player", name),
-                NoticeSource.Local => T("notices.source.local"),
-                _ => T("notices.source.server"),
-            };
-            // ICU puts a narrow no-break space before AM/PM, which the game font lacks.
-            var at = notice.At.ToLocalTime().ToString("t", CultureInfo.CurrentCulture).Replace('\u202F', ' ');
-            canvas.Text($"{source} · {at}", 22, 16 + 9, CardWidth - 36, 16, anchorX: 0, tint: (170, 175, 190));
+            canvas.Text(from(notice), 22, 16 + 9, CardWidth - 36, 16, anchorX: 0, tint: (170, 175, 190));
             for (var line = 0; line < text.Count; line++)
                 canvas.Text(text[line], 22, 16 + 20 + line * LineHeight + LineHeight / 2f, CardWidth - 36, FontSize, anchorX: 0);
         }, alpha));

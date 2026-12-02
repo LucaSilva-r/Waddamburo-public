@@ -78,6 +78,8 @@ public sealed class CatalogMetadataCache(string databasePath)
     /// </summary>
     public void ForgetUnopenedInventories()
     {
+        if (!File.Exists(databasePath))
+            return; // no library opened it: nothing stored to forget
         try
         {
             using var connection = new SqliteConnection(new SqliteConnectionStringBuilder

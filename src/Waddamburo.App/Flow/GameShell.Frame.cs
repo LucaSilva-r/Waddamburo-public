@@ -225,15 +225,30 @@ internal sealed partial class GameShell
             quads.AddRange(players(scene, interpolation));
         }
         foreach (var overlay in _inputOverlays)
-            if (overlay != _search)
+            if (overlay != _search && overlay != _notices)
                 quads.AddRange(Fitted(overlay.Quads(), centred: true));
+        // The skin's leaderboard: a page over the frosted screen.
+        if (_scores.Skinned && _scores.Movie is { } scoreMovie)
+        {
+            frosted = quads.Count;
+            quads.AddRange(Unsqueezed(scoreMovie.Quads(interpolation)));
+        }
         quads.AddRange(indicatorQuads(true));
         if (LumenPlayer.Inspect && _inspected is { } inspected)
             quads.AddRange(inspectMarker(inspected));
         quads.AddRange(Fitted(pill()));
         if (_notices is not null)
             // A replay being watched shows its toasts (a report's answer, a sanction); a song being played holds them.
-            quads.AddRange(Fitted(_notices.Quads(Scenes.OnLane && !_gameplay.Demo && !(_gameplay.Reviewing && !_gameplay.Attempting))));
+        {
+            var onLane = Scenes.OnLane && !_gameplay.Demo && !(_gameplay.Reviewing && !_gameplay.Attempting);
+            // The open panel is a menu page too: the screen under it frosted (blurred and darkened).
+            if (_notices.Open && !onLane)
+                frosted = quads.Count;
+            quads.AddRange(Fitted(_notices.Quads(onLane)));
+            // The skin's notices movie places itself on the stage (its anchors), as the indicators do.
+            if (_notices.Movie is { } noticeMovie)
+                quads.AddRange(Unsqueezed(noticeMovie.Quads(interpolation)));
+        }
         // Song search is a menu page: everything under it frosted, as the settings are.
         if (_search.IsOpen)
         {

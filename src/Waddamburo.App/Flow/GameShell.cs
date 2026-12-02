@@ -165,6 +165,12 @@ internal sealed partial class GameShell : IDisposable
     public ChartHashes ChartHashes { get; }
 
     /// <summary>Hashes the whole library again (Settings > Song Libraries), then matches the dan courses again.</summary>
+    private static readonly LumenHostValue s_platform = LumenHostValue.FromString(PlatformInfo.IsSwitch ? "switch"
+        : OperatingSystem.IsAndroid() ? "android" : OperatingSystem.IsIOS() ? "ios" : "pc");
+
+    /// <summary>Songs in every library together (0: none yet).</summary>
+    public int SongCount => _libraries.Snapshot.Songs.Count;
+
     public void RehashLibrary() => ChartHashes.Rehash(_libraries.Snapshot.Songs.Values, Dan.Rematch);
 
     /// <summary>Events: TaikOnline's running event (Song Select's event folder).</summary>
@@ -590,6 +596,7 @@ internal sealed partial class GameShell : IDisposable
         {
             var movie = movies[m];
             movie.Publish("screen.name", screen);
+            movie.Publish("app.platform", s_platform);
             movie.Publish("screen.from", text(screenFrom));
             movie.Publish("seat.open", LumenHostValue.FromBoolean(Setup?.IsOpen == true));
             movie.Publish("stage.width", LumenHostValue.FromNumber(Waddamburo.Lumen.Rendering.LumenStage.Width));
@@ -1002,8 +1009,9 @@ internal sealed partial class GameShell : IDisposable
             _boot.Begin("I/O");
             if (ApplyControls(warn: true) is { Count: > 0 } controls)
                 _boot.Warn(controls.Count == 1 ? "Binding not understood" : $"{controls.Count} bindings not understood", controls);
-            _boot.Begin("DON-CHAN");
-            // Don-chan is Green's: Waddamburo's frontend has no mascot (no renderer, no model data read).
+            // Don-chan is Green's: Waddamburo's frontend has no mascot (no renderer, no model data read, no boot line).
+            if (Frontend.Mascot)
+                _boot.Begin("DON-CHAN");
             DonRenderer = options.DonRoot is null || !Frontend.Mascot ? null : Application.CreateDonRenderer(options.DonRoot);
             Don = DonRenderer is null ? null : new DonPresentationController(DonRenderer);
             GreenSkin.Don = Don;
@@ -1071,6 +1079,11 @@ internal sealed partial class GameShell : IDisposable
             {
                 LibraryProblems = _libraries.Problems,
                 SwitchMode = options.ArcadePath is { } modePath ? settings => _cabinet.SwitchMode(modePath, settings) : null,
+                ImportGreen = () =>
+                {
+                    RestartArguments = [Boot.ImportGreenArgument];
+                    RequestRestart();
+                },
             };
             _cabinet.Menu = _service;
             if (!Arcade.Home)
@@ -1218,7 +1231,7 @@ internal sealed partial class GameShell : IDisposable
             Match = new OnlineMatch(this);
             CustomUploadPrompt = new CustomUploadPrompt(this, options.ServiceFontPath ?? options.FontPath);
             DeviceTransfer = new DeviceTransfer(this, _libraries.SyncLibraries(dataRoot));
-            _inputOverlays = [_search, _scores, Room, CustomUploadPrompt];
+            _inputOverlays = [_search, _scores, Room, CustomUploadPrompt, .. _notices is null ? (IInputOverlay[])[] : [_notices]];
             Reload = new SongSelectReload(this);
             if (Environment.GetCommandLineArgs().FirstOrDefault(arg => arg.StartsWith("--attach=", StringComparison.Ordinal)) is { } attach
                 && int.TryParse(attach[9..], out var port))
@@ -1633,6 +1646,11 @@ internal sealed partial class GameShell : IDisposable
             _indicators = !Frontend.GameMovies ? new Frontends.WaddamburoIndicators(indicators)
                 : new SystemIndicators(indicators) { Coins = Coins, HideCoinType = () => HideArcadeHud, AiBattle = Credit.AiBattle };
             _home.LoadResume(_loader);
+            loadNoticeMovie();
+            loadSettingsMovie();
+            loadScoreMovie();
+            foreach (var (text, index) in (DiagnosticSwitches.Notice ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries).Select(static (text, index) => (text, index)))
+                Sync.Notices.AddLocal(text, (NoticeSeverity)(index % 3));
             _indicators.NetworkIcon = Sync.Health is { } health ? () => health.IconType : null;
             _indicatorTextures = SceneTextures.Upload(Application, _indicators.Scene);
             // Everything is up: the check screen goes, the first scene takes the window.
@@ -1923,6 +1941,50 @@ internal sealed partial class GameShell : IDisposable
         _libraries.Dispose();
         Sync.Dispose();
         _presence?.Dispose();
+    }
+
+    /// <summary>The skin's settings movie (Waddamburo's frontend, home), null without one.</summary>
+    public Presentation.SettingsMovie? SettingsMovie { get; private set; }
+
+    // The skin's settings movie: none, or one that does not load, leaves the built-in settings.
+    private void loadSettingsMovie()
+    {
+        if (!Arcade.Home || Frontend.GameMovies || Service is null || Presentation.SkinOverlayMovie.Load(_loader, "settings") is not { } scene)
+            return;
+        var textures = SceneTextures.Upload(Application, scene);
+        SettingsMovie = new Presentation.SettingsMovie(scene, snapshot => SceneTextures.Compose(snapshot, textures, "Settings", ResolveSurface).Quads)
+        {
+            OnFailed = () => Sync.Notices.AddLocal(Strings.T("notices.skin_settings_failed"), NoticeSeverity.Warning),
+        };
+    }
+
+    // The skin's leaderboard movie (Waddamburo's frontend, home): none, or one that does not load, leaves the built-in board.
+    private void loadScoreMovie()
+    {
+        if (!Arcade.Home || Frontend.GameMovies || Presentation.SkinOverlayMovie.Load(_loader, "scores") is not { } scene)
+            return;
+        var textures = SceneTextures.Upload(Application, scene);
+        _scores.Movie = new Presentation.ScoreMovie(scene, snapshot => SceneTextures.Compose(snapshot, textures, "Scores", ResolveSurface).Quads)
+        {
+            OnFailed = () => Sync.Notices.AddLocal(Strings.T("notices.skin_scores_failed"), NoticeSeverity.Warning),
+        };
+    }
+
+    /// <summary>Opens the leaderboard on the song under the cursor (the song select's crest); false when it can't.</summary>
+    public bool OpenScores() => _scores.Open();
+
+    // The skin's notices movie (Waddamburo's frontend): none, or one that does not load, leaves the built-in notices.
+    private void loadNoticeMovie()
+    {
+        if (_notices is null || Frontend.GameMovies)
+            return;
+        if (Presentation.SkinOverlayMovie.Load(_loader, "notices") is not { } scene)
+            return;
+        var textures = SceneTextures.Upload(Application, scene);
+        _notices.Movie = new Presentation.NoticeMovie(scene, snapshot => SceneTextures.Compose(snapshot, textures, "Notices", ResolveSurface).Quads)
+        {
+            OnFailed = () => Sync.Notices.AddLocal(Strings.T("notices.skin_failed"), NoticeSeverity.Warning),
+        };
     }
 }
 

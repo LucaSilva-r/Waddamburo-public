@@ -42,9 +42,9 @@ public static unsafe class Program
         App.Boot.AppHome = Path.Combine(library, "waddamburo");
         App.Boot.DeviceName = GameFolder.DeviceName;
         Platform.Sdl.ReleaseConsole.CrashFolder = Path.Combine(folder.Root, "Waddamburo", "logs");
-        // Null: the setup screen was closed without Green.
         if (folder.Resolve() is not { } game)
             return;
+        App.Boot.ImportGreen = folder.Import;
         App.Boot.TjaFolder = Path.Combine(folder.Root, GameFolder.CustomSongs);
         App.Boot.UserHome = Path.Combine(folder.Root, "Waddamburo");
         string[] args = [$"--game-data={game}"];

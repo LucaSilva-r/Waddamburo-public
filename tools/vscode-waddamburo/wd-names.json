@@ -506,6 +506,22 @@
       "sample": "false"
     },
     {
+      "name": "songs.total",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "How many songs every library holds together: 0 when there are none yet (no game data, nothing added), so the screen says how to add some.",
+      "sample": "0"
+    },
+    {
+      "name": "songs.folder",
+      "kind": "state",
+      "type": "text",
+      "scope": "select",
+      "description": "The folder the player's own songs go in (TJA charts, a folder per song), as this device names it.",
+      "sample": "Android/data/com.waddamburo/files/Custom Songs"
+    },
+    {
       "name": "rows.count",
       "kind": "state",
       "type": "number",
@@ -1298,6 +1314,14 @@
       "sample": "1280"
     },
     {
+      "name": "app.platform",
+      "kind": "state",
+      "type": "text",
+      "scope": "app",
+      "description": "The device: pc, android, ios or switch (what a screen's instructions talk about).",
+      "sample": "pc"
+    },
+    {
       "name": "screen.name",
       "kind": "state",
       "type": "text",
@@ -1730,6 +1754,14 @@
       "sample": "0"
     },
     {
+      "name": "options.step",
+      "kind": "request",
+      "type": "option: text (speed, doron, abekobe, random, shinuchi), step: number (1 next, -1 previous), drum: number (1 left, 2 right)",
+      "scope": "select",
+      "description": "One step of that drum's play option (the course picker's options menu): speed moves along the engine's speeds (1.0 to 4.0, stopping at the ends), random cycles off, a little, a lot, the others flip. player.speed, player.doron, player.abekobe, player.random and player.shinuchi follow (Wd.get(name, drum)); the player keeps them for the next songs.",
+      "sample": ""
+    },
+    {
       "name": "note.length",
       "kind": "state",
       "type": "number",
@@ -1856,6 +1888,518 @@
       "scope": "play",
       "description": "A dan course song's lead-in card just started (from 1), after song.title and song.subtitle were updated.",
       "sample": "2"
+    },
+    {
+      "name": "inbox.open",
+      "kind": "state",
+      "type": "bool",
+      "scope": "notices",
+      "description": "The notices panel is open (F8, or a tap on the notices button): it lists every notice and task; no toasts meanwhile.",
+      "sample": "false"
+    },
+    {
+      "name": "inbox.revision",
+      "kind": "state",
+      "type": "number",
+      "scope": "notices",
+      "description": "Grows each time what the notices show changes (a toast comes or goes, the panel opens, a task starts or ends). The movie answers it with inbox.drawn once it has drawn it.",
+      "sample": "12"
+    },
+    {
+      "name": "inbox.title",
+      "kind": "state",
+      "type": "text",
+      "scope": "notices",
+      "description": "The panel's heading, in the player's language.",
+      "sample": "Notifications"
+    },
+    {
+      "name": "inbox.hint",
+      "kind": "state",
+      "type": "text",
+      "scope": "notices",
+      "description": "How to close the panel, in the player's language.",
+      "sample": "F8 to close"
+    },
+    {
+      "name": "inbox.empty",
+      "kind": "state",
+      "type": "text",
+      "scope": "notices",
+      "description": "What the panel says when it has no notices, in the player's language.",
+      "sample": "Nothing new."
+    },
+    {
+      "name": "inbox.selected",
+      "kind": "state",
+      "type": "number",
+      "scope": "notices",
+      "description": "The panel's cursor: a listed notice's place, or -1 on the \"clear all\" row above them. The drum moves it; its centre clears what it is on.",
+      "sample": "0"
+    },
+    {
+      "name": "inbox.clearAll",
+      "kind": "state",
+      "type": "text",
+      "scope": "notices",
+      "description": "The \"clear all\" row's label, in the player's language.",
+      "sample": "Clear all"
+    },
+    {
+      "name": "inbox.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "notices",
+      "description": "Notices the panel lists, newest first: the length of the inbox lists. 0 while the panel is closed.",
+      "sample": "4"
+    },
+    {
+      "name": "inbox.text",
+      "kind": "list",
+      "type": "text",
+      "scope": "notices",
+      "description": "A listed notice's message.",
+      "sample": "Your score was uploaded."
+    },
+    {
+      "name": "inbox.from",
+      "kind": "list",
+      "type": "text",
+      "scope": "notices",
+      "description": "Who a listed notice is from and when (player, server or this game, then the time).",
+      "sample": "TaikOnline · 21:04"
+    },
+    {
+      "name": "inbox.severity",
+      "kind": "list",
+      "type": "text",
+      "scope": "notices",
+      "description": "A listed notice's weight: info, warning or critical.",
+      "sample": "info"
+    },
+    {
+      "name": "toast.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "notices",
+      "description": "Toasts showing (up to 3, newest last): the length of the toast lists. 0 while the panel is open or a song is played.",
+      "sample": "1"
+    },
+    {
+      "name": "toast.text",
+      "kind": "list",
+      "type": "text",
+      "scope": "notices",
+      "description": "A toast's message.",
+      "sample": "Your score was uploaded."
+    },
+    {
+      "name": "toast.from",
+      "kind": "list",
+      "type": "text",
+      "scope": "notices",
+      "description": "Who a toast is from and when.",
+      "sample": "TaikOnline · 21:04"
+    },
+    {
+      "name": "toast.severity",
+      "kind": "list",
+      "type": "text",
+      "scope": "notices",
+      "description": "A toast's weight: info, warning or critical.",
+      "sample": "warning"
+    },
+    {
+      "name": "toast.shown",
+      "kind": "list",
+      "type": "number",
+      "scope": "notices",
+      "description": "How far a toast is in or out, 0 (gone) to 1 (fully shown): it fades in when it comes and out before it goes (6 s).",
+      "sample": "1"
+    },
+    {
+      "name": "task.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "notices",
+      "description": "Background tasks to show (a sync, an upload): the length of the task lists. With the panel closed, only those that announce themselves.",
+      "sample": "1"
+    },
+    {
+      "name": "task.title",
+      "kind": "list",
+      "type": "text",
+      "scope": "notices",
+      "description": "A task's name (and its failure, once failed), in the player's language.",
+      "sample": "Hashing the library"
+    },
+    {
+      "name": "task.progress",
+      "kind": "list",
+      "type": "number",
+      "scope": "notices",
+      "description": "How far a task is, 0 to 1; no value while it can't say (the movie shows it busy).",
+      "sample": "0.4"
+    },
+    {
+      "name": "task.state",
+      "kind": "list",
+      "type": "text",
+      "scope": "notices",
+      "description": "running, done or failed.",
+      "sample": "running"
+    },
+    {
+      "name": "inbox.drawn",
+      "kind": "request",
+      "type": "revision: number",
+      "scope": "notices",
+      "description": "The movie has drawn what inbox.revision says. Unanswered for half a second, the game draws the notices itself until it restarts.",
+      "sample": "12"
+    },
+    {
+      "name": "page.revision",
+      "kind": "state",
+      "type": "number",
+      "scope": "menu",
+      "description": "Grows each time what the settings show changes (a page, the cursor, a value). The movie answers it with page.drawn once it has drawn it.",
+      "sample": "7"
+    },
+    {
+      "name": "page.depth",
+      "kind": "state",
+      "type": "number",
+      "scope": "menu",
+      "description": "Pages open: 1 the settings' first page, more for one opened from it (a binding, a confirmation); 0 while the settings are closed (the movie shows nothing).",
+      "sample": "1"
+    },
+    {
+      "name": "page.layout",
+      "kind": "state",
+      "type": "text",
+      "scope": "menu",
+      "description": "How the first page lists the settings: pages (a row per section, each opening its page) or sidebar (every section at once, each a header row then its settings; group.* lists them), as the movie asked with page.useLayout.",
+      "sample": "sidebar"
+    },
+    {
+      "name": "page.title",
+      "kind": "state",
+      "type": "text",
+      "scope": "menu",
+      "description": "The page's title, in the player's language.",
+      "sample": "Sound"
+    },
+    {
+      "name": "page.message",
+      "kind": "state",
+      "type": "text",
+      "scope": "menu",
+      "description": "A question's or an error's text (lines split by \\n); no value on a page of settings.",
+      "sample": "Restart the game now?"
+    },
+    {
+      "name": "page.centred",
+      "kind": "state",
+      "type": "bool",
+      "scope": "menu",
+      "description": "The page is a short choice (a confirmation, an error): its message and a few commands, best centred.",
+      "sample": "false"
+    },
+    {
+      "name": "item.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "menu",
+      "description": "The page's rows: the length of the item lists.",
+      "sample": "12"
+    },
+    {
+      "name": "item.label",
+      "kind": "list",
+      "type": "text",
+      "scope": "menu",
+      "description": "A row's label, in the player's language.",
+      "sample": "Master volume"
+    },
+    {
+      "name": "item.value",
+      "kind": "list",
+      "type": "text",
+      "scope": "menu",
+      "description": "A row's value as shown; no value on a row without one (a command, a header).",
+      "sample": "80%"
+    },
+    {
+      "name": "item.kind",
+      "kind": "list",
+      "type": "text",
+      "scope": "menu",
+      "description": "header (a section's title, sidebar layout), option (a value the drum changes once picked), command (does something or opens a page) or info (text only).",
+      "sample": "option"
+    },
+    {
+      "name": "item.changed",
+      "kind": "list",
+      "type": "bool",
+      "scope": "menu",
+      "description": "The row's value is not its default.",
+      "sample": "true"
+    },
+    {
+      "name": "item.alert",
+      "kind": "list",
+      "type": "bool",
+      "scope": "menu",
+      "description": "The row is something wrong (a library left out, a failed check).",
+      "sample": "false"
+    },
+    {
+      "name": "item.hint",
+      "kind": "list",
+      "type": "text",
+      "scope": "menu",
+      "description": "What the row does, in the player's language; empty when it says nothing more.",
+      "sample": "The volume of everything."
+    },
+    {
+      "name": "item.selected",
+      "kind": "state",
+      "type": "number",
+      "scope": "menu",
+      "description": "The cursor's row (its place among all the rows, headers included); -1 when no row can be picked.",
+      "sample": "3"
+    },
+    {
+      "name": "item.editing",
+      "kind": "state",
+      "type": "bool",
+      "scope": "menu",
+      "description": "The cursor's option is being changed (the rims step it; the centre sets it).",
+      "sample": "false"
+    },
+    {
+      "name": "group.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "menu",
+      "description": "Sidebar layout: the sections, the length of the group lists; 0 in the pages layout.",
+      "sample": "9"
+    },
+    {
+      "name": "group.label",
+      "kind": "list",
+      "type": "text",
+      "scope": "menu",
+      "description": "A section's title (its header row's label).",
+      "sample": "Sound"
+    },
+    {
+      "name": "group.item",
+      "kind": "list",
+      "type": "number",
+      "scope": "menu",
+      "description": "Where the section's header row is among the rows.",
+      "sample": "14"
+    },
+    {
+      "name": "page.drawn",
+      "kind": "request",
+      "type": "revision: number",
+      "scope": "menu",
+      "description": "The movie has drawn what page.revision says. Unanswered for half a second while the settings are open, the game shows its built-in settings until it restarts.",
+      "sample": "7"
+    },
+    {
+      "name": "page.useLayout",
+      "kind": "request",
+      "type": "layout: text",
+      "scope": "menu",
+      "description": "How the movie wants the settings listed, from their next opening: pages or sidebar. Without it, pages.",
+      "sample": "\"sidebar\""
+    },
+    {
+      "name": "board.revision",
+      "kind": "state",
+      "type": "number",
+      "scope": "board",
+      "description": "Grows each time what the leaderboard shows changes (it opens, the cursor moves, the plays arrive). The movie answers it with board.drawn once it has drawn it.",
+      "sample": "4"
+    },
+    {
+      "name": "board.title",
+      "kind": "state",
+      "type": "text",
+      "scope": "board",
+      "description": "The song's title.",
+      "sample": "千本桜"
+    },
+    {
+      "name": "board.list",
+      "kind": "state",
+      "type": "text",
+      "scope": "board",
+      "description": "Which plays are listed: leaderboard (each player's best), shinuchi (the 真打 leaderboard) or mine (the player's own plays, newest first).",
+      "sample": "leaderboard"
+    },
+    {
+      "name": "board.listName",
+      "kind": "state",
+      "type": "text",
+      "scope": "board",
+      "description": "That list's name, in the player's language.",
+      "sample": "Leaderboard"
+    },
+    {
+      "name": "board.keys",
+      "kind": "state",
+      "type": "text",
+      "scope": "board",
+      "description": "The keyboard's keys for the board, in the player's language.",
+      "sample": "Enter: watch · R: close"
+    },
+    {
+      "name": "board.close",
+      "kind": "state",
+      "type": "text",
+      "scope": "board",
+      "description": "The close row's label, in the player's language.",
+      "sample": "Close"
+    },
+    {
+      "name": "board.message",
+      "kind": "state",
+      "type": "text",
+      "scope": "board",
+      "description": "What shows in place of the plays (offline, loading, none yet, failed), in the player's language; no value over the plays.",
+      "sample": "Loading…"
+    },
+    {
+      "name": "board.selected",
+      "kind": "state",
+      "type": "number",
+      "scope": "board",
+      "description": "The drum's cursor: -3 the close row, -2 the list's kind (the centre steps it), -1 the difficulty (the centre steps it), else a listed play (the centre watches its replay).",
+      "sample": "0"
+    },
+    {
+      "name": "board.replays",
+      "kind": "state",
+      "type": "bool",
+      "scope": "board",
+      "description": "A play's replay can be watched (not in an AI battle).",
+      "sample": "true"
+    },
+    {
+      "name": "board.tab",
+      "kind": "state",
+      "type": "number",
+      "scope": "board",
+      "description": "The difficulty shown: its place in the board.tab lists.",
+      "sample": "3"
+    },
+    {
+      "name": "board.tabCount",
+      "kind": "state",
+      "type": "number",
+      "scope": "board",
+      "description": "The song's difficulties: the length of the board.tab lists.",
+      "sample": "4"
+    },
+    {
+      "name": "board.tabName",
+      "kind": "list",
+      "type": "text",
+      "scope": "board",
+      "description": "A difficulty's name.",
+      "sample": "Oni"
+    },
+    {
+      "name": "board.tabCourse",
+      "kind": "list",
+      "type": "text",
+      "scope": "board",
+      "description": "A difficulty's course: easy, normal, hard, oni or ura.",
+      "sample": "oni"
+    },
+    {
+      "name": "board.tabLevel",
+      "kind": "list",
+      "type": "number",
+      "scope": "board",
+      "description": "A difficulty's stars; no value when the chart has none.",
+      "sample": "8"
+    },
+    {
+      "name": "board.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "board",
+      "description": "Plays listed: the length of the play lists (board.rank to board.judges); 0 while board.message shows.",
+      "sample": "25"
+    },
+    {
+      "name": "board.rank",
+      "kind": "list",
+      "type": "number",
+      "scope": "board",
+      "description": "A play's rank on the leaderboard; no value among the own plays.",
+      "sample": "1"
+    },
+    {
+      "name": "board.name",
+      "kind": "list",
+      "type": "text",
+      "scope": "board",
+      "description": "A play's player (leaderboard), or the day it was played (own plays).",
+      "sample": "Don"
+    },
+    {
+      "name": "board.score",
+      "kind": "list",
+      "type": "number",
+      "scope": "board",
+      "description": "A play's score.",
+      "sample": "1002340"
+    },
+    {
+      "name": "board.crown",
+      "kind": "list",
+      "type": "text",
+      "scope": "board",
+      "description": "A play's crown: allGreat, fullCombo, clear or none; local for a play kept on this PC only (failed, or not uploaded yet).",
+      "sample": "fullCombo"
+    },
+    {
+      "name": "board.crownText",
+      "kind": "list",
+      "type": "text",
+      "scope": "board",
+      "description": "That crown's name, in the player's language; empty for none.",
+      "sample": "Full combo"
+    },
+    {
+      "name": "board.judges",
+      "kind": "list",
+      "type": "text",
+      "scope": "board",
+      "description": "A play's GOOD / OK / BAD counts, as text.",
+      "sample": "980 / 12 / 0"
+    },
+    {
+      "name": "board.drawn",
+      "kind": "request",
+      "type": "revision: number",
+      "scope": "board",
+      "description": "The movie has drawn what board.revision says. Unanswered for half a second while the board is open, the game draws its built-in board until it restarts.",
+      "sample": "4"
+    },
+    {
+      "name": "scores.show",
+      "kind": "request",
+      "type": "",
+      "scope": "select",
+      "description": "Opens the leaderboard of the song under the cursor (its plays online and on this PC). Refused off a song, with two players, or in duet and Waiwai.",
+      "sample": ""
     }
   ]
 }

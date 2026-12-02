@@ -134,25 +134,21 @@ public static class Boot
         s_startingUp = !consoleTool && a.ScreenshotPath is null && a.FrameLimit is null && a.TickLimit is null;
         // The update comes first, before anything that could fail (a release that can't start must still be replaced
         // by the next): the settings are read for it if they can be, and read again below to report what's wrong.
-        // A PC without Green (or with only another release, Katsu-Don's): the same import a phone has, a downloaded dump
-        // picked and taken apart into Green beside Waddamburo. Closing it ends the game.
-        // The Switch's launcher names its folder (/switch/taiko/USRDIR): the same setup, into that folder.
-        var setupInto = PlatformInfo.IsSwitch ? a.GameDataRoot : null;
-        if (s_startingUp && !PlatformInfo.IsMobile && (setupInto is not null || a.GameDataRoot is null && Boot.AppHome is null)
-            && (setupInto ?? GameDataLayout.DefaultRoot()) is var found
-            && (!Directory.Exists(Path.Combine(found, "data", "lumendata", "packed")) || !GameDataLayout.IsGreen(found)))
-        {
-            var into = setupInto ?? GameDataLayout.ImportRoot;
-            Directory.CreateDirectory(into);
-            if (!Sync.DesktopSetup.Run(into, pairing: PlatformInfo.IsSwitch))
-                return 0;
-            GameDataLayout.Chosen = into;
-        }
+        // No Green is no setup: the game starts on Waddamburo's own skin (its frontend, below) with no songs yet. Green is
+        // imported from the settings when the player wants its frontend or songs.
+        // The Switch's launcher names its folder (/switch/taiko/USRDIR): made when it is not there yet.
+        if (PlatformInfo.IsSwitch && a.GameDataRoot is not null)
+            Directory.CreateDirectory(a.GameDataRoot);
+        // Settings › Import Taiko Green: the game started again into the setup (a phone's own, else the PC's file picker,
+        // the Switch's pairing too), before the window; then on as usual, on the Green it filled when it did.
+        string? imported = null;
+        if (s_startingUp && a.Raw.Contains(ImportGreenArgument))
+            imported = ImportGreen is { } platform ? platform() : desktopImport(a);
         GameDataLayout? early = null;
         Waddamburo.Game.Flow.ArcadeSettings? earlyArcade = null;
         try
         {
-            early = GameDataLayout.Resolve(a.GameDataRoot ?? GameDataLayout.DefaultRoot(), a.FontPath);
+            early = GameDataLayout.Resolve(imported ?? a.GameDataRoot ?? GameDataLayout.DefaultRoot(), a.FontPath);
             earlyArcade = Waddamburo.Game.Flow.ArcadeSettings.LoadOrCreate(
                 Path.Combine(early.Shared, Waddamburo.Game.Flow.ArcadeSettings.FileName));
             Strings.Use(earlyArcade.Language);
@@ -165,7 +161,7 @@ public static class Boot
         {
             return 0;
         }
-        var layout = early ?? GameDataLayout.Resolve(a.GameDataRoot ?? GameDataLayout.DefaultRoot(), a.FontPath);
+        var layout = early ?? GameDataLayout.Resolve(imported ?? a.GameDataRoot ?? GameDataLayout.DefaultRoot(), a.FontPath);
         ReleaseConsole.CrashFolder = Path.Combine(layout.Shared, "logs");
         ReleaseConsole.LogToFile();
         Console.WriteLine($"Game data: {layout.Root}");
@@ -177,6 +173,13 @@ public static class Boot
         // Started by the Translation Studio: the game's own movies (Green's frontend), the ones being translated.
         else if (a.HasPrefix("--translation="))
             arcade = arcade with { WaddamburoFrontend = false, FreeMovies = false };
+        // Without Green's movies only Waddamburo's frontend can run (its skin is built in).
+        HasGreenData = Directory.Exists(layout.LumenRoot);
+        if (!HasGreenData && !arcade.WaddamburoFrontend)
+        {
+            Console.WriteLine("No Taiko Green data: Waddamburo's frontend.");
+            arcade = arcade with { WaddamburoFrontend = true };
+        }
         // The game's own font is Green's frontend's; Waddamburo's draws with the bundled one.
         layout = layout.ForFrontend(!Frontends.Frontend.For(arcade).GameMovies);
         Console.WriteLine($"Title font: {layout.FontPath}");
@@ -263,7 +266,10 @@ public static class Boot
             a.Play));
         if (GameShell.RestartRequested)
         {
-            RestartArguments = [.. a.Raw.Where(static argument => !argument.StartsWith("--benchmark", StringComparison.Ordinal)), .. GameShell.RestartArguments];
+            // Again on the same game data (an import may have filled another folder: a phone's Green/USRDIR).
+            RestartArguments = [.. a.Raw.Where(argument => !argument.StartsWith("--benchmark", StringComparison.Ordinal)
+                && argument != ImportGreenArgument && (imported is null || !argument.StartsWith("--game-data=", StringComparison.Ordinal))),
+                .. imported is null ? (string[])[] : [$"--game-data={imported}"], .. GameShell.RestartArguments];
             return RestartExitCode;
         }
         return exitCode; // 1 after the boot's error screen
@@ -271,6 +277,28 @@ public static class Boot
 
     // The diagnostic tools: the sound bank probe, Entry/Song Select from loose content, the scene and movie viewers, and
     // the synthetic window smoke.
+    /// <summary>Whether this start found Taiko Green's movies (without them: Waddamburo's frontend, and Settings offers
+    /// the import).</summary>
+    public static bool HasGreenData { get; private set; } = true;
+
+    /// <summary>The restart argument that opens Green's import before the game (<see cref="ImportGreen"/>).</summary>
+    public const string ImportGreenArgument = "--import-green";
+
+    /// <summary>A phone's Green import (its setup screen): the game data folder it filled, or null when closed.
+    /// Null on a PC and the Switch (the file picker's import, <see cref="Sync.DesktopSetup"/>).</summary>
+    public static Func<string?>? ImportGreen { get; set; }
+
+    private static string? desktopImport(BootArguments a)
+    {
+        // Into the folder the game runs on (named on the command line, the Switch launcher's; else the one beside it).
+        var into = Path.GetFullPath(a.GameDataRoot ?? GameDataLayout.DefaultRoot());
+        Directory.CreateDirectory(into);
+        if (!Sync.DesktopSetup.Run(into, pairing: PlatformInfo.IsSwitch))
+            return null;
+        GameDataLayout.Chosen = into;
+        return into;
+    }
+
     private static int runDiagnostic(BootArguments a)
     {
         // Diagnostic runs always show their output.

@@ -149,6 +149,23 @@ internal sealed class HomeControls : IDisposable
     /// <summary>The game under an overlay menu, frosted: dimmed to this so its text reads.</summary>
     public const float BackdropBrightness = 0.42f;
 
+    /// <summary>
+    /// The settings show the built-in look whatever the skin (Shift+Escape, or a controller's Start and B): the way back
+    /// when a skin's settings can't be used. Until they close.
+    /// </summary>
+    public bool BuiltInSettings { get; private set; }
+
+    /// <summary>The settings are open and the skin's movie draws them.</summary>
+    public bool SkinnedSettings => _settingsOverlay && !BuiltInSettings && _shell.SettingsMovie is { Failed: false };
+
+    /// <summary>
+    /// The menu the skin's settings movie draws now: the settings, or the pause menu's choices (its bake and
+    /// calibration pages too); null when the built-in look draws it (or nothing is open).
+    /// </summary>
+    public OverlayMenu? SkinnedMenu => _shell.SettingsMovie is not { Failed: false } || BuiltInSettings || _shell.DeviceTransfer.IsOpen ? null
+        : _settingsOverlay ? _shell.Service?.Menu
+        : overlayPage ? pause() : null;
+
     private void openSettings()
     {
         if (_shell.Service is not { } settings)
@@ -164,7 +181,8 @@ internal sealed class HomeControls : IDisposable
                 // ponytail: a restart rebuilds the screens after the player has finished choosing.
                 _shell.RequestRestart();
             }, applySettings, _shell.RehashLibrary, _shell.Options.TjaRoot, command,
-            canCalibrate: _menu.CalibrationOffered, openDevices: _shell.DeviceTransfer.Open);
+            canCalibrate: _menu.CalibrationOffered, openDevices: _shell.DeviceTransfer.Open,
+            sidebar: SkinnedSettings && _shell.SettingsMovie!.Sidebar);
 
         void command(HomeMenuAction action)
         {
@@ -261,7 +279,7 @@ internal sealed class HomeControls : IDisposable
     {
         FollowFocus();
         previewHidden();
-        return _restart.UpdateMenuAction() || resumeCountdown(escape) || calibrationDone() || openMenu(escape)
+        return _restart.UpdateMenuAction() || resumeCountdown(escape) || calibrationDone() || builtInSettings(keys) || openMenu(escape)
             || menuInput(keys, held, escape);
     }
 
@@ -326,10 +344,13 @@ internal sealed class HomeControls : IDisposable
                 : [])
             .Concat(_shell.Fitted(Enumerable.Empty<RenderQuad>()
             .Concat(_shell.DeviceTransfer.IsOpen ? _shell.DeviceTransfer.Quads()
+                : SkinnedMenu is not null ? []
                 : _settingsOverlay && _shell.Service is { } settings ? settings.Quads()
                 : pauseChoices ? pause().Quads() : [])
             .Concat(_overlay.Quads(_restart.Black,
                 _menu.IsOpen || active != FlowScenes.Calibration ? null : _calibration.Calibration)), centred: true))
+            // The skin's settings place themselves on the stage (their anchors).
+            .Concat(SkinnedMenu is not null ? _shell.Unsqueezed(_shell.SettingsMovie!.Quads(1)) : [])
             .ToList();
         // Nothing on top (most frames): keep the frame rather than copying all its quads.
         if (extra.Count == 0)
@@ -422,6 +443,22 @@ internal sealed class HomeControls : IDisposable
     // lost focus (under the rainbow) pauses once it can; once every note and long note is over (the song's
     // tail), leaving the window no longer pauses. A cabinet's song keeps Escape (it ends the song). A dan
     // course only pauses on Escape: its pause can't be resumed, which leaving the window shouldn't cost.
+    // Shift+Escape (a controller's Start and B): the built-in settings, opened (over the pause choices) or shown instead
+    // of the skin's.
+    private bool builtInSettings(SdlKeyboardSnapshot keys)
+    {
+        if (!home || !keys.IsDown(SdlKeyboardKey.BuiltInMenu) || _shell.Service is null)
+            return false;
+        BuiltInSettings = true;
+        if (_settingsOverlay)
+            return true;
+        if (!_menu.IsOpen && !openMenu(true))
+            return false;
+        if (_menu.IsOpen)
+            openSettings();
+        return true;
+    }
+
     private bool openMenu(bool escape)
     {
         // The effects workspace owns its own exit/unsaved prompt; Space still controls practice playback.
@@ -497,6 +534,7 @@ internal sealed class HomeControls : IDisposable
             if (!settings.IsOpen && _settingsOverlay)
             {
                 _settingsOverlay = false;
+                BuiltInSettings = false;
                 _menu.SettingsOverlayClosed();
                 if (_pause is not null) _pause.Selection = _menu.Selection;
             }

@@ -70,9 +70,9 @@ public sealed class WaddamburoActivity : SDLActivity
         });
         // Crash files from the first moment (the setup screen too) where the player can reach them; Boot keeps it.
         Waddamburo.Platform.Sdl.ReleaseConsole.CrashFolder = Path.Combine(_gameFolder!.Root, "Waddamburo", "logs");
-        // Null: the setup screen was closed without Green.
         if (_gameFolder!.Resolve() is not { } game)
             return;
+        Waddamburo.App.Boot.ImportGreen = _gameFolder.Import;
         Waddamburo.App.Boot.TjaFolder = Path.Combine(_gameFolder.Root, GameFolder.CustomSongs);
         // config.cfg (arcade mode and the rest), crash logs and screenshots: where a file manager or a PC reaches them.
         Waddamburo.App.Boot.UserHome = Path.Combine(_gameFolder.Root, "Waddamburo");

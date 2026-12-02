@@ -10,9 +10,11 @@ namespace Waddamburo.App.Home;
 /// An option has <paramref name="Step"/> (Enter edits it, then the arrows or rims change it, Enter sets it); a command
 /// has <paramref name="Enter"/>; a row with neither is information and isn't selectable.
 /// </summary>
+/// <remarks><paramref name="Opens"/>: the page <paramref name="Enter"/> opens, for a menu shown all at once by
+/// sections (<see cref="OverlayMenu.Flatten"/>); <paramref name="Header"/>: a section's title there.</remarks>
 internal sealed record OverlayRow(string Label, float X = 480, Func<string>? Value = null, float ValueX = 690,
     Action<int>? Step = null, Func<bool>? IsDefault = null, Action? Enter = null, bool Gap = false, bool Cyan = false,
-    string Hint = "", Func<RenderColor>? Colour = null)
+    string Hint = "", Func<RenderColor>? Colour = null, Func<OverlayPage>? Opens = null, bool Header = false)
 {
     public bool Selectable => Step is not null || Enter is not null;
 }
@@ -97,6 +99,50 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
                 _movedAt = _tick;
         }
     }
+
+    /// <summary>Pages open (1: the first page).</summary>
+    public int Depth => _pages.Count;
+
+    /// <summary>The selected row's place among all the page's rows (-1: none can be selected).</summary>
+    public int SelectedRow
+    {
+        get
+        {
+            if (Page is not { } page) return -1;
+            var rows = page.Rows();
+            var selectable = Enumerable.Range(0, rows.Length).Where(index => rows[index].Selectable).ToList();
+            return selectable.Count == 0 ? -1 : selectable[Math.Clamp(Selection, 0, selectable.Count - 1)];
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="root"/> all at once (a skin's sidebar layout, as osu!'s settings): each of its rows that opens a
+    /// page becomes a section, its title then that page's rows (but its EXIT); the root's other rows follow. Pages its
+    /// rows open further still open over it.
+    /// </summary>
+    public static OverlayPage Flatten(OverlayPage root) => root with
+    {
+        Rows = () =>
+        {
+            var rows = new List<OverlayRow>();
+            var rest = new List<OverlayRow>();
+            foreach (var row in root.Rows())
+            {
+                if (row.Opens is not { } opens)
+                {
+                    rest.Add(row);
+                    continue;
+                }
+                var section = opens();
+                rows.Add(new OverlayRow(row.Label, Gap: rows.Count > 0, Cyan: true, Header: true));
+                rows.AddRange(section.Rows().Where(static inner => !string.Equals(inner.Label, ExitLabel, StringComparison.OrdinalIgnoreCase)));
+            }
+            rows.AddRange(rest.Select((row, index) => index == 0 ? row with { Gap = true } : row));
+            return [.. rows];
+        },
+        Defaults = true,
+        Fixed = false,
+    };
 
     /// <summary>Opens on <paramref name="page"/> (any pages under it go).</summary>
     public void Open(OverlayPage page, bool home)
@@ -187,6 +233,25 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
             }
             return;
         }
+        // Every section at once (Flatten): left and right jump to the previous and next section's first row.
+        var jump = key(SdlKeyboardKey.Left) ? -1 : key(SdlKeyboardKey.Right) ? 1 : 0;
+        if (jump != 0 && rows.Any(static row => row.Header))
+        {
+            var at = selectable[selection];
+            var headers = Enumerable.Range(0, rows.Length).Where(index => rows[index].Header).ToArray();
+            var current = headers.LastOrDefault(index => index < at, -1);
+            var target = jump < 0
+                ? headers.LastOrDefault(index => index < current, headers.FirstOrDefault())
+                : headers.FirstOrDefault(index => index > at, -1);
+            var first = target < 0 ? -1 : Array.FindIndex(selectable, index => index > target);
+            if (first >= 0 && first != selection)
+            {
+                Sound?.Invoke(false);
+                Selection = first;
+                _movedAt = _tick;
+            }
+            return;
+        }
         var move = key(SdlKeyboardKey.Up) || leftRim || pulses.IsDown(SdlKeyboardKey.WheelUp) ? -1
             : key(SdlKeyboardKey.Down) || rightRim || pulses.IsDown(SdlKeyboardKey.WheelDown) ? 1 : 0;
         if (move != 0)
@@ -258,7 +323,7 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
         }
         else
         {
-            centred(quads, page.Title(), 60, White);
+            centred(quads, upper(page.Title()), 60, White);
             if (page.Defaults)
             {
                 var defaults = upper(Strings.T("service.default_in_green"));
@@ -316,13 +381,13 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
                 }
                 // EXIT rows are red (blinking white when selected); cyan rows are information or, as OTHERS, the language.
                 // ponytail: EXIT known by its label; a row flag if a page names its way out otherwise.
-                var exit = row.Label == ExitLabel;
+                var exit = string.Equals(row.Label, ExitLabel, StringComparison.OrdinalIgnoreCase);
                 var colour = index == selected && (Editing || red) ? (exit ? White : Red) : exit ? Red : row.Cyan ? Cyan : White;
                 // A line wider than the block (the sound test's note) is centred on its own.
-                if (values[index] is null && !row.Selectable && width(row.Label) > blockWidth)
-                    centred(quads, row.Label, y, colour);
+                if (values[index] is null && !row.Selectable && width(upper(row.Label)) > blockWidth)
+                    centred(quads, upper(row.Label), y, colour);
                 else
-                    text(quads, row.Label, row.X + shift, y, colour);
+                    text(quads, upper(row.Label), row.X + shift, y, colour);
                 if (values[index] is { } value)
                 {
                     var accent = row.Colour?.Invoke() ?? (row.Cyan ? Cyan : row.IsDefault is null ? Green : row.IsDefault() ? Green : Yellow);
@@ -331,7 +396,7 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
                     var x = valueX ?? row.ValueX;
                     // A plain information value (a count) is white; a setting's, a row's own colour (a folder left out) or a
                     // {braced} part takes the colour.
-                    foreach (var (part, coloured) in segments(value, whole: row.IsDefault is not null || row.Colour is not null))
+                    foreach (var (part, coloured) in segments(upper(value), whole: row.IsDefault is not null || row.Colour is not null))
                         x = text(quads, part, x, y, coloured ? accent : row.Cyan ? Cyan : White);
                 }
                 y += spacing;
@@ -339,7 +404,7 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
             // The selected row's hint, in up to two lines.
             if (selected >= 0 && rows[selected].Hint is { Length: > 0 } hint)
             {
-                var lines = wrapped(hint, Wrap);
+                var lines = wrapped(upper(hint), Wrap);
                 for (var line = 0; line < Math.Min(2, lines.Count); line++)
                     centred(quads, lines[line], 616 + line * 26, White); // a free line under the rows (the EXIT)
             }
@@ -358,10 +423,10 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
     {
         var left = rows.Min(static row => row.X);
         var valued = Enumerable.Range(0, rows.Length).Where(index => values[index] is not null).ToArray();
-        float? valueX = valued.Length == 0 ? null : valued.Max(index => rows[index].X + width(rows[index].Label)) + Half * 3;
-        var right = rows.Where(static row => row.Selectable).Select(static row => row.X + width(row.Label)).DefaultIfEmpty(left)
-            .Concat(valued.Select(index => valueX!.Value + width(values[index]!.Replace("{", "").Replace("}", ""))))
-            .Concat(valued.Select(index => rows[index].X + width(rows[index].Label))).Max();
+        float? valueX = valued.Length == 0 ? null : valued.Max(index => rows[index].X + width(upper(rows[index].Label))) + Half * 3;
+        var right = rows.Where(static row => row.Selectable).Select(static row => row.X + width(upper(row.Label))).DefaultIfEmpty(left)
+            .Concat(valued.Select(index => valueX!.Value + width(upper(values[index]!).Replace("{", "").Replace("}", ""))))
+            .Concat(valued.Select(index => rows[index].X + width(upper(rows[index].Label)))).Max();
         var shift = 640 - (left + right) / 2;
         return (shift, valueX + shift, right - left);
     }
