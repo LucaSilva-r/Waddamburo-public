@@ -269,6 +269,13 @@ title, so each stock title was matched against the community ESE/TJADB TJA libra
 and title translations, no chart or game data). The generator stays in the private lab
 repository (`tools/stock_subtitles/build.py`, 2026-09-28).
 
+The December 2026 additions supply missing titles for songs encountered by the stock
+catalog in Green and older arcade installations. They use published song names and
+credits where available, with project-authored romanizations or translations for
+other titles. The [Bandai Namco arcade song list](https://taiko.namco-ch.net/taiko/en/songlist/)
+and [Rhythm Festival song list](https://dondafulfestival-20th.taiko-ch.net/en/music/songlist.php)
+were consulted on 2026-12-02.
+
 Texture upscaling uses the Real-ESRGAN `realesr-animevideov3` model (BSD-3-Clause, copyright
 2021 Xintao Wang): the ncnn `.param`/`.bin` files from the v0.2.5.0 release archive
 `realesrgan-ncnn-vulkan-20220424-ubuntu.zip` are vendored unchanged in
