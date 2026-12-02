@@ -11,4 +11,24 @@ public static class PlatformInfo
     /// (Waddamburo.Switch, a RuntimeHostConfigurationOption).
     /// </summary>
     public static bool IsSwitch { get; } = AppContext.TryGetSwitch("Waddamburo.Switch", out var value) && value;
+
+    /// <summary>
+    /// The audio output's native burst in frames (Android: AudioManager's OUTPUT_FRAMES_PER_BUFFER), set by the
+    /// platform before audio opens; 0 unknown.
+    /// </summary>
+    public static int AudioBurstFrames { get; set; }
+
+    /// <summary>
+    /// Whether the system grants low-latency audio to a stream like the game's (Android: a probe track at start); null
+    /// unknown or not applicable.
+    /// </summary>
+    public static bool? LowLatencyAudio { get; set; }
+
+    /// <summary>
+    /// The requested audio period snapped to whole bursts. Android's mixer pulls whole bursts (and periods of several):
+    /// a period that doesn't divide them (256 against 240) leaves SDL's three-period ring short on some pulls, heard as
+    /// crackling with no underrun counted anywhere.
+    /// </summary>
+    public static int SnapAudioFrames(int requested, int burst) =>
+        burst <= 0 ? requested : Math.Max(1, (int)Math.Round((double)requested / burst)) * burst;
 }

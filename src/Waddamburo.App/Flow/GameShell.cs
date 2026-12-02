@@ -149,6 +149,7 @@ internal sealed partial class GameShell : IDisposable
     public MenuJukebox? Jukebox { get; }
     private readonly MprisPlayer? _mpris;
     private readonly AudioSpectrum? _spectrum;
+    private readonly byte[] _audioTextureBytes = new byte[AudioSpectrum.TextureWidth * AudioSpectrum.TextureHeight];
     private long _spectrumTick = -1;
     private readonly SongBackgroundService _songBackgrounds;
 
@@ -542,7 +543,15 @@ internal sealed partial class GameShell : IDisposable
         if (_spectrum is not null && Audio is not null && _spectrumTick != Tick)
         {
             _spectrumTick = Tick;
+            // Skin shader audio only while one draws; the tick it stops sends silence once (HighResolution clears it).
+            var feed = _spectrum.HighResolution || Application.SkinShadersDrawn;
+            _spectrum.HighResolution = Application.SkinShadersDrawn;
             _spectrum.Update(Audio.Mixer);
+            if (feed)
+            {
+                _spectrum.CopyAudioTextureR8(_audioTextureBytes);
+                Application.UpdateAudio(_audioTextureBytes, _spectrum.HighResolution ? _spectrum.Levels : default);
+            }
         }
         // Blurred song background for Entry and Song Select: keeps the previous backdrop during hover debounce so
         // switching songs crossfades smoothly, and clears when hovering a folder or leaving the menus.
@@ -1154,8 +1163,20 @@ internal sealed partial class GameShell : IDisposable
             // Its fonts and text styles, from the same folder.
             Waddamburo.Game.Scenes.SkinTheme.Load([MovieContent.PackageRoot, MovieContent.BundledRoot],
                 static problem => Console.Error.WriteLine($"Skin theme ignored: {problem}"));
+            // Its own settings (skin.json): their page in the settings, Wd.setting in its scripts.
+            var skinSettings = Waddamburo.Game.Scenes.SkinSettings.Load([MovieContent.PackageRoot, MovieContent.BundledRoot], skinHome,
+                static problem => Console.Error.WriteLine($"Skin settings ignored: {problem}"));
+            if (_service is not null) _service.Skin = skinSettings;
+            Waddamburo.Lumen.Runtime.LumenPlayer.SkinSetting = key => skinSettings.Get(key) switch
+            {
+                System.Text.Json.Nodes.JsonValue value when value.TryGetValue<bool>(out var flag) => LumenHostValue.FromBoolean(flag),
+                System.Text.Json.Nodes.JsonValue value when value.TryGetValue<double>(out var number) => LumenHostValue.FromNumber(number),
+                System.Text.Json.Nodes.JsonValue value when value.TryGetValue<string>(out var text) => LumenHostValue.FromString(text),
+                _ => LumenHostValue.Undefined,
+            };
             Waddamburo.Game.Scenes.SkinText.Current = Waddamburo.Game.Scenes.SkinText.Find([TranslationProject, MovieContent.PackageRoot, MovieContent.BundledRoot],
                 static problem => Console.Error.WriteLine($"Skin text styles ignored: {problem}"));
+            Application.SetSkinShaderRoots([MovieContent.PackageRoot ?? "", MovieContent.BundledRoot]);
             MovieContent.PreferBundled = () => Arcade.FreeMovies || !Frontend.GameMovies;
             // Waddamburo's frontend never shows a movie of the game's: a slot without one of ours shows a placeholder.
             MovieContent.PackagesOnly = () => !Frontend.GameMovies;

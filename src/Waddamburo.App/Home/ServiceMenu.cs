@@ -20,10 +20,13 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     private readonly OverlayMenu _menu = new(application, fontPath);
 
     // Section: one of the settings page's sections (its title in the page's section).
-    private enum Page { Main, Coin, Game, Sound, Io, Bookkeeping, Others, Section, Drums, Pads, Buttons, Controller, Touch, Libraries, Network, Releases, WiiReleases, NijiiroInstalls, Lyrics }
+    private enum Page { Main, Coin, Game, Sound, Io, Bookkeeping, Others, Section, Drums, Pads, Buttons, Controller, Touch, Libraries, Network, Releases, WiiReleases, NijiiroInstalls, Lyrics, Skin }
 
     /// <summary>The settings to preview the lyrics with while the LYRICS page is open, else null.</summary>
     public ArcadeSettings? LyricsPreview => _menu.IsOpen && _menu.Page?.Tag is Page.Lyrics ? _settings : null;
+
+    /// <summary>The active skin's own settings (skin.json), on their page when Waddamburo's frontend runs it.</summary>
+    public Waddamburo.Game.Scenes.SkinSettings Skin { get; set; } = Waddamburo.Game.Scenes.SkinSettings.None;
 
     /// <summary>The server check behind NETWORK OPTIONS (null: no server set).</summary>
     public Online.ServerHealth? Health { get; set; }
@@ -186,9 +189,9 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     // A page of this menu: its title and rows, the header where its values have defaults, the drum tests, and the main
     // page's Escape (home: the menu closes, as EXIT).
     private OverlayPage page(Page page, string section = "") => new(
-        () => page == Page.Section ? upper(section) : _home && page == Page.Main ? S("service.settings") : title(page),
+        () => page == Page.Section ? upper(section) : page == Page.Skin ? upper(Skin.Name) : _home && page == Page.Main ? S("service.settings") : title(page),
         () => rowsFor(page, section),
-        Defaults: page is Page.Controller or Page.Touch or Page.Coin or Page.Game or Page.Sound or Page.Others or Page.Section,
+        Defaults: page is Page.Skin or Page.Controller or Page.Touch or Page.Coin or Page.Game or Page.Sound or Page.Others or Page.Section,
         // I/O TEST tests the drum, so it doesn't move there; SOUND TEST is driven by it (each move a ka, each pick a don).
         DrumTest: page is Page.Io,
         Back: page == Page.Main ? close : null,
@@ -378,8 +381,12 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             new(upper(SoundSection), Enter: () => open(Page.Sound)),
             // The rest of Waddamburo's settings, a page per section of the home settings.
             .. HomeMenu.Sections.Where(static section => section.Title != LanguageSection && section.Title != VolumeSection
-                    && section.Title != SoundSection && section.Title != AdvancedAudioSection && section.Title != SongsSection && section.Title != GraphicsSection)
+                    && section.Title != SoundSection && section.Title != AdvancedAudioSection && section.Title != SongsSection && section.Title != GraphicsSection
+                    && section.Title != HomeMenu.GreenSection)
                 .Select(section => new Row(upper(section.Title), Enter: () => open(Page.Section, section.Title))),
+            // The skin's own settings: Taiko Green's on its frontend, else what the skin package declares.
+            .. !_settings.WaddamburoFrontend ? [new Row(upper(HomeMenu.GreenSection), Enter: () => open(Page.Section, HomeMenu.GreenSection))]
+                : Skin.Options.Count > 0 ? [new Row(upper(Skin.Name), Enter: () => open(Page.Skin))] : (Row[])[],
             new(S("service.drum_controls"), Enter: () => open(Page.Drums)),
             // A phone's libraries are its folders (Custom Songs, Arcade, Wii, Wii U): no folders to pick here.
             .. PlatformInfo.IsMobile ? (Row[])[] : [new(S("service.song_libraries"), Enter: () => open(Page.Libraries))],
@@ -419,8 +426,6 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
                 new(S("service.stages"), 400, () => S("service.stages.value", _settings.SongsPerSession), 800,
                     Step: step => set(s => s with { SongsPerSession = wrap(s.SongsPerSession, step, 1, 5) }),
                     IsDefault: () => _settings.SongsPerSession == Defaults.SongsPerSession),
-                new(S("service.timer_freeze"), 400, () => $"{{{S(_settings.TimerFreeze ? "service.on" : "service.off")}}}", 800,
-                    Step: _ => set(s => s with { TimerFreeze = !s.TimerFreeze }), IsDefault: () => _settings.TimerFreeze == Defaults.TimerFreeze),
             ],
             .. shared(SongsSection),
             .. _settings.WaddamburoFrontend ? HomeMenu.Installed.Where(skin => !skin.Compatible)
@@ -535,6 +540,10 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         Page.Section =>
         [
             .. shared(section), .. section == DisplaySection ? shared(GraphicsSection) : [],
+            // Green's timers (entry, Song Select, results): stopped, in home mode too.
+            .. section == HomeMenu.GreenSection
+                ? [new Row(S("service.timer_freeze"), 400, () => $"{{{S(_settings.TimerFreeze ? "service.on" : "service.off")}}}", 800,
+                    Step: _ => set(s => s with { TimerFreeze = !s.TimerFreeze }), IsDefault: () => _settings.TimerFreeze == Defaults.TimerFreeze)] : (Row[])[],
             // Home: the home menu's calibration and texture bake (they show on its own pages).
             .. _home && _canCalibrate && section == TimingSection
                 ? [new Row(upper(Strings.T("settings.calibrate")), 400, Gap: true, Enter: () => run(HomeMenuAction.Calibrate),
@@ -544,6 +553,13 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
                     Hint: Strings.T("settings.bake.hint")),
                     new Row(upper(Strings.T("settings.benchmark")), 400, Enter: () => run(HomeMenuAction.RunBenchmark),
                     Hint: Strings.T("settings.benchmark.hint"))] : (Row[])[],
+            new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
+        ],
+        Page.Skin =>
+        [
+            .. Skin.Options.Select(option => new Row(upper(option.Label), 400, () => $"{{{upper(option.Show(Skin.Get(option.Key)!))}}}", 800,
+                step => Skin.Set(option, option.Stepped(Skin.Get(option.Key)!, step)),
+                () => System.Text.Json.Nodes.JsonNode.DeepEquals(Skin.Get(option.Key), option.Default), Hint: option.Hint)),
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
         ],
         Page.Network =>

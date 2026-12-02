@@ -4,6 +4,7 @@ using Waddamburo.Game.Gameplay;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Game.Scores;
 using Waddamburo.Game.SongSelect;
+using Waddamburo.Lumen.Runtime;
 using Waddamburo.Platform.Sdl.Media;
 
 namespace Waddamburo.App.Flow.Gameplay;
@@ -168,6 +169,7 @@ internal sealed partial class GameplayFlow
             };
             Flow.screen.ShowNextSong(Flow.genreLabel(), Shell.Credit.SongInfo);
             Flow.showSongTitle(song);
+            Shell.Gameplay.Emit("dan.songStart", LumenHostValue.FromNumber(_song + 1));
         }
 
         public override void End(bool finished)

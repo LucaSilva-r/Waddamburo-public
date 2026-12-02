@@ -395,4 +395,62 @@ public sealed class ActionScriptTests
         player.Publish("play.score", LumenHostValue.FromNumber(1), 1);
         Assert.Equal(["undefined,undefined", "1,1"], reports);
     }
+
+    [Fact]
+    public void ClipShaderAndParamsFlowToRenderedQuads()
+    {
+        var (player, reports) = run("""
+            this.clip._shader = "pulse";
+            this.clip.setShaderParam(0, 1, 2, 3, 4);
+            this.clip.setShaderParam(1, 5, 6, 7, 8);
+            report(this.clip._shader);
+            stop();
+            """, beforeFirstFrame: static p => p.SetNativeFill("clip", new Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey("box")));
+        Assert.Equal(["pulse"], reports);
+        var snapshot = player.CreateRenderSnapshot();
+        Assert.NotEmpty(snapshot.Quads);
+        Assert.All(snapshot.Quads, static quad =>
+        {
+            Assert.Equal("pulse", quad.Shader?.Name);
+            Assert.Equal(new System.Numerics.Vector4(1, 2, 3, 4), quad.Shader?.Param0);
+            Assert.Equal(new System.Numerics.Vector4(5, 6, 7, 8), quad.Shader?.Param1);
+        });
+    }
+
+    [Fact]
+    public void PooledCallArgumentsNeverReachWhatAScriptKept()
+    {
+        // Math and host calls hand their argument arrays back for reuse; what a script kept (arguments, an array
+        // literal, a nested call's result) must not change when later calls of the same size reuse them.
+        var (_, reports) = run("""
+            function keep() { return arguments; }
+            var kept = keep(1, 2);
+            var list = [3, 4];
+            var low = Math.min(Math.max(5, 6), Math.min(7, 8));
+            for (var i = 0; i < 50; i++) Math.max(i, i + 1);
+            report(kept[0] + "," + kept[1] + "," + list[0] + "," + list[1] + "," + low + "," + Math.abs(-9));
+            stop();
+            """);
+        Assert.Equal(["1,2,3,4,6,9"], reports);
+    }
+
+    [Fact]
+    public void ShaderParamsSetBeforeTheShaderAreKeptAndClearingDrawsDefault()
+    {
+        var (player, reports) = run("""
+            this.clip.setShaderParam(0, 1, 2, 3, 4);
+            this.clip._shader = "pulse";
+            report(this.clip._shader);
+            stop();
+            """, beforeFirstFrame: static p => p.SetNativeFill("clip", new Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey("box")));
+        Assert.Equal(["pulse"], reports);
+        Assert.All(player.CreateRenderSnapshot().Quads,
+            static quad => Assert.Equal(new System.Numerics.Vector4(1, 2, 3, 4), quad.Shader?.Param0));
+        var (cleared, _) = run("""
+            this.clip._shader = "pulse";
+            this.clip._shader = "";
+            stop();
+            """, beforeFirstFrame: static p => p.SetNativeFill("clip", new Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey("box")));
+        Assert.All(cleared.CreateRenderSnapshot().Quads, static quad => Assert.Null(quad.Shader));
+    }
 }

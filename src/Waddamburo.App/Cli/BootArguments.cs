@@ -30,6 +30,9 @@ internal sealed record BootArguments(string[] Raw)
     /// <summary>--lint-skin[=folder]: a skin's problems printed, exit 1 when one is an error (CI).</summary>
     public string? LintSkinPath { get; init; }
 
+    /// <summary>--compile-shaders[=folder]: compiles every <c>shaders/*.slang</c> in a skin folder to bgfx <c>.bin</c> files.</summary>
+    public string? CompileShadersPath { get; init; }
+
     /// <summary>--json with --lint-skin: the problems as a JSON array (the VS Code extension reads it).</summary>
     public bool LintJson { get; init; }
 
@@ -106,6 +109,7 @@ internal sealed record BootArguments(string[] Raw)
             SkinPath = option(args, "--skin=") ?? (args.Contains("--skin") ? "" : null),
             TranslatePath = option(args, "--translate=") ?? (args.Contains("--translate") ? "" : null),
             LintSkinPath = option(args, "--lint-skin=") ?? (args.Contains("--lint-skin") ? "" : null),
+            CompileShadersPath = option(args, "--compile-shaders=") ?? (args.Contains("--compile-shaders") ? "" : null),
             LintJson = args.Contains("--json"),
             DumpWdPath = option(args, "--dump-wd=") ?? (args.Contains("--dump-wd") ? "" : null),
             Play = option(args, "--play=") is { } playChart
@@ -164,6 +168,7 @@ internal sealed record BootArguments(string[] Raw)
             || parsed.SkinPath is not null
             || parsed.TranslatePath is not null
             || parsed.LintSkinPath is not null
+            || parsed.CompileShadersPath is not null
             || parsed.DumpWdPath is not null
             || parsed.MovieName is not null
             || parsed.ScenePath is not null

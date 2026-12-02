@@ -27,6 +27,37 @@ internal static class Avm1ScratchPool
         return pool;
     }
 
+    // Call arguments. A popped call's array is rented here; it comes back only when the callee said it copied what it
+    // needed and kept nothing (MarkConsumed: host calls, Math's included, about 140 a song select tick). Any other callee
+    // (a script function, an array literal, a builtin that may store it) keeps the array, as if it were new.
+    [ThreadStatic] private static Dictionary<int, Stack<Avm1Value[]>>? s_arguments;
+    [ThreadStatic] private static Avm1Value[]? s_consumed;
+
+    public static Avm1Value[] RentArguments(int count)
+    {
+        var pools = s_arguments ??= [];
+        if (!pools.TryGetValue(count, out var pool))
+            pools[count] = pool = new();
+        return pool.TryPop(out var reused) ? reused : new Avm1Value[count];
+    }
+
+    /// <summary>The callee is done with these arguments and kept no reference to the list.</summary>
+    public static void MarkConsumed(IReadOnlyList<Avm1Value> arguments)
+    {
+        if (arguments is Avm1Value[] { Length: > 0 } array)
+            s_consumed = array;
+    }
+
+    /// <summary>After the call: the popped array back to the pool when its callee marked it consumed.</summary>
+    public static void ReleaseArguments(IReadOnlyList<Avm1Value> arguments)
+    {
+        if (arguments is not Avm1Value[] array || !ReferenceEquals(array, s_consumed))
+            return;
+        s_consumed = null;
+        Array.Clear(array); // keep nothing alive from the finished call
+        s_arguments![array.Length].Push(array);
+    }
+
     public static StackLease RentStack() => new((s_stacks ??= new()).TryPop(out var reused) ? reused : []);
 
     public readonly struct RegisterLease(Avm1Value[] registers) : IDisposable

@@ -20,6 +20,7 @@
   "audio.asio_driver_missing": "オーディオ: ASIOドライバ {0} がインストールされていません。最初のドライバを使います。",
   "audio.asio_outputs_missing": "オーディオ: ASIOドライバに出力 {0} がありません。1-2で再生します。",
   "audio.period_fallback": "オーディオ: デバイスが最小周期に追いつけないため、{0} フレーム（{1} ms）に変更しました。",
+  "audio.no_low_latency": "オーディオ: この端末は低遅延出力を許可しなかったため、音が約100 ms遅れます。多くはシステムのサウンドエフェクト（Dirac、Dolby、イコライザー）が原因です。オフにして再起動してください。",
   "audio.fallback_shared": "オーディオ: {0} 出力を開始できませんでした（{1}）。共有出力で再生します。",
   "audio.restored": "オーディオ: {0} 出力を開始できませんでした（{1}）。前のオーディオ設定に戻しました。",
   "audio.rate_restart": "オーディオ: 新しい出力のサンプルレートが異なるため、ゲームを再起動します。",
@@ -57,6 +58,7 @@
   "section.audio_advanced.hint": "出力方式、デバイス、バッファ。設定を閉じると反映するか確認します。",
   "section.display": "画面",
   "section.graphics": "グラフィック",
+  "section.green": "太鼓の達人 グリーンVer.",
   "section.developer": "開発者",
 
   "library.no_nijiiro": "ニジイロのデータがありません。",

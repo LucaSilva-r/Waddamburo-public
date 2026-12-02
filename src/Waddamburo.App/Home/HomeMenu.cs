@@ -154,6 +154,9 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
         var name => Skins.Select(static skin => skin.ToLowerInvariant()).ToList().IndexOf(name) is var index and >= 0 ? index + 2 : 0,
     };
 
+    /// <summary>The section of Taiko Green's own settings (its frontend's skin page, not the general settings).</summary>
+    public static readonly string GreenSection = T("section.green");
+
     private static readonly Row[] Rows_ =
     [
         new(T("section.language")),
@@ -162,21 +165,10 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
             static s => Math.Max(0, Array.IndexOf(Available, s.Language == "auto" ? Language : s.Language)),
             static (s, v) => s with { Language = Available[v] }, static (value, step) => value + Math.Sign(step), 0,
             static value => Name(Available[value]), Available.Length - 1, Hint: T("settings.language.hint"))),
-        // 0 follows the menus' language, then each language the translation project has text in.
-        new(Setting: new(T("settings.texture_language"),
-            static s => s.TextureLanguage == "auto" ? 0 : TextureLanguages.ToList().IndexOf(s.TextureLanguage) + 1,
-            static (s, v) => s with { TextureLanguage = v == 0 || v > TextureLanguages.Count ? "auto" : TextureLanguages[v - 1] },
-            static (value, step) => Math.Clamp(value + Math.Sign(step), 0, TextureLanguages.Count), 0,
-            static value => value == 0 || value > TextureLanguages.Count ? T("settings.texture_language.auto") : Name(TextureLanguages[value - 1]),
-            int.MaxValue, Hint: T("settings.texture_language.hint")), Shown: static _ => TextureLanguages.Count > 1),
         new(Setting: new(T("settings.title_language"), static s => s.EnglishTitles ? 0 : 1, static (s, v) => s with { EnglishTitles = v == 0 },
             static (value, _) => 1 - value, 0, static value => Name(value == 0 ? "en" : "ja"), 1, Hint: T("settings.title_language.hint"))),
         new(T("section.songs")),
-        new(Setting: toggle("settings.fast_song_scroll", static s => s.FastSongScroll, static (s, v) => s with { FastSongScroll = v })),
-        new(Setting: toggle("settings.show_oni", static s => s.ShowOni, static (s, v) => s with { ShowOni = v })),
-        new(Setting: toggle("settings.random_song_folder", static s => s.RandomSongFolder, static (s, v) => s with { RandomSongFolder = v })),
         new(Setting: toggle("settings.autoplay", static s => s.Autoplay, static (s, v) => s with { Autoplay = v })),
-        new(Setting: toggle("settings.arcade_hud", static s => s.ArcadeHud, static (s, v) => s with { ArcadeHud = v })),
         new(Setting: toggle("settings.mouse_controls", static s => s.MouseControls, static (s, v) => s with { MouseControls = v }),
             Shown: static _ => !PlatformInfo.IsMobile),
         new(Setting: toggle("settings.discord_presence", static s => s.DiscordPresence, static (s, v) => s with { DiscordPresence = v }),
@@ -193,16 +185,6 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
                     next += Math.Sign(step);
                 return next > Installed.Length ? value : Math.Max(0, next);
             }, 0, static v => v == 0 ? T("settings.skin.default") : Installed[v - 1].Name, int.MaxValue, Hint: T("settings.skin.hint"))),
-        new(Setting: new(T("settings.gameplay_skin"), skinIndex,
-            static (s, v) => s with { GameplaySkin = (v = Math.Min(v, Skins.Count + 1)) switch { 0 => "auto", 1 => "original", _ => Skins[v - 2] } },
-            static (value, step) => Math.Min(value + Math.Sign(step), Skins.Count + 1), 0,
-            static value => value switch
-            {
-                0 => T("settings.gameplay_skin.auto"),
-                1 => T("settings.gameplay_skin.original"),
-                _ => value - 2 < Skins.Count ? Skins[value - 2] : T("settings.gameplay_skin.auto"),
-            },
-            int.MaxValue, Hint: T("settings.gameplay_skin.hint"))),
         // Cache folder: this PC's user cache (the default; follows the user wherever the game is), the game
         // folder, or a path written in config.cfg (shown as custom, kept when chosen again).
         new(Setting: new(T("settings.cache_folder"),
@@ -224,9 +206,11 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
         new(Setting: volume("settings.drum_volume", static s => s.DrumVolume, static (s, v) => s with { DrumVolume = v }, null)),
         new(Setting: volume("settings.effects_volume", static s => s.EffectsVolume, static (s, v) => s with { EffectsVolume = v },
             AudioBus.MenuSound)),
-        new(Setting: volume("settings.voice_volume", static s => s.VoiceVolume, static (s, v) => s with { VoiceVolume = v }, AudioBus.Voice)),
+        new(Setting: volume("settings.voice_volume", static s => s.VoiceVolume, static (s, v) => s with { VoiceVolume = v }, AudioBus.Voice),
+            Shown: static s => Frontends.Frontend.For(s).Mascot), // Don-chan's voice
         new(Setting: volume("settings.menu_volume", static s => s.MenuVolume, static (s, v) => s with { MenuVolume = v }, AudioBus.Bgm)),
-        new(Setting: volume("settings.attract_volume", static s => s.AttractVolume, static (s, v) => s with { AttractVolume = v }, AudioBus.Bgm)),
+        new(Setting: volume("settings.attract_volume", static s => s.AttractVolume, static (s, v) => s with { AttractVolume = v }, AudioBus.Bgm),
+            Shown: static s => Frontends.Frontend.For(s).Attract),
         new(T("section.timing")),
         new(Setting: offset("settings.audio_offset", static s => s.AudioOffsetMs, static (s, v) => s with { AudioOffsetMs = v })),
         new(Setting: offset("settings.input_offset", static s => s.InputOffsetMs, static (s, v) => s with { InputOffsetMs = v })),
@@ -242,7 +226,6 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
             static (value, step) => value + 50 * Math.Sign(step), 0,
             static value => value == 0 ? T("settings.retry_hold.instant") : T("settings.retry_hold.value", value), 1000,
             Hint: T("settings.retry_hold.hint"))),
-        new(Setting: toggle("settings.hide_tutorials", static s => s.TutorialSeen, static (s, v) => s with { TutorialSeen = v })),
         new(Setting: toggle("settings.record_performance", static s => s.RecordPerformance, static (s, v) => s with { RecordPerformance = v }),
             Shown: static _ => !PlatformInfo.IsMobile),
         new(T("section.controls")),
@@ -375,6 +358,31 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
         new(Setting: new(T("settings.long_titles"), static s => s.SquashTitles ? 1 : 0, static (s, v) => s with { SquashTitles = v != 0 },
             static (value, _) => 1 - value, 0, static value => T(value != 0 ? "settings.long_titles.squash" : "settings.long_titles.shrink"), 1,
             Hint: T("settings.long_titles.hint"))),
+        // Taiko Green's own (its movies, song skins, tutorials, HUD): the TAIKO GREEN page of the settings, shown only
+        // on Green's frontend (frontends.md).
+        new(GreenSection),
+        new(Setting: toggle("settings.random_song_folder", static s => s.RandomSongFolder, static (s, v) => s with { RandomSongFolder = v })),
+        new(Setting: toggle("settings.arcade_hud", static s => s.ArcadeHud, static (s, v) => s with { ArcadeHud = v })),
+        // 0 follows the menus' language, then each language the translation project has text in.
+        new(Setting: new(T("settings.texture_language"),
+            static s => s.TextureLanguage == "auto" ? 0 : TextureLanguages.ToList().IndexOf(s.TextureLanguage) + 1,
+            static (s, v) => s with { TextureLanguage = v == 0 || v > TextureLanguages.Count ? "auto" : TextureLanguages[v - 1] },
+            static (value, step) => Math.Clamp(value + Math.Sign(step), 0, TextureLanguages.Count), 0,
+            static value => value == 0 || value > TextureLanguages.Count ? T("settings.texture_language.auto") : Name(TextureLanguages[value - 1]),
+            int.MaxValue, Hint: T("settings.texture_language.hint")), Shown: static _ => TextureLanguages.Count > 1),
+        new(Setting: toggle("settings.show_oni", static s => s.ShowOni, static (s, v) => s with { ShowOni = v })),
+        new(Setting: toggle("settings.fast_song_scroll", static s => s.FastSongScroll, static (s, v) => s with { FastSongScroll = v })),
+        new(Setting: new(T("settings.gameplay_skin"), skinIndex,
+            static (s, v) => s with { GameplaySkin = (v = Math.Min(v, Skins.Count + 1)) switch { 0 => "auto", 1 => "original", _ => Skins[v - 2] } },
+            static (value, step) => Math.Min(value + Math.Sign(step), Skins.Count + 1), 0,
+            static value => value switch
+            {
+                0 => T("settings.gameplay_skin.auto"),
+                1 => T("settings.gameplay_skin.original"),
+                _ => value - 2 < Skins.Count ? Skins[value - 2] : T("settings.gameplay_skin.auto"),
+            },
+            int.MaxValue, Hint: T("settings.gameplay_skin.hint"))),
+        new(Setting: toggle("settings.hide_tutorials", static s => s.TutorialSeen, static (s, v) => s with { TutorialSeen = v })),
         // Development builds only.
         .. BuildInfo.Dev ? (Row[])[
             new(T("section.developer")),

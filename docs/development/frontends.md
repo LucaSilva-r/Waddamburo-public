@@ -56,6 +56,31 @@ catalogue, saved beside the scores) and `TjaDanCourses` (the player's own `Dani`
   (`GameplaySceneComposition.IsGreenDecoration`), no song skins. Its roles and places are still the game's gameplay
   contract (Green's composition filtered) until our movies need their own.
 
+## Arcade rules: engine, frontend, skin (decided 2026-12-02, not built)
+
+Who decides what, once Waddamburo gets an arcade mode of its own:
+
+| Layer | Owns | Examples |
+| --- | --- | --- |
+| Engine (cabinet) | the arcade mechanics, set by the operator in the service menu | coins and credits, free play, songs per credit, timers running or frozen, the first-song-fail revival, no continues, bookkeeping |
+| Frontend | which features exist and the starting values of the engine's rules | Green: AI battle, Waiwai, the shop, the game's timer lengths and stage counts; a Waddamburo arcade its own |
+| Skin | presentation only: shows the engine's state, says what it can show | reads `credits.*`, `timer.*`; has an attract movie, a revival screen |
+
+- A rule never comes from the skin. A skin lacking a screen a rule needs gets the engine's placeholder, or the feature
+  is off and the service menu says why.
+- Green-only behaviour is a Green starting value or a Green feature, never a skin setting (Show Oni is Green's Song
+  Select; timer freeze is an engine rule both can use).
+- Timer freeze and Arcade HUD sit on the TAIKO GREEN settings page for now only because Waddamburo has no arcade; they
+  move to the cabinet pages when it does. The attract volume's check (`Frontend.Attract`) mixes the rule (attract when
+  idle) with the skin's ability (an attract movie).
+
+Not built yet on purpose (no Waddamburo arcade to shape it). When it starts:
+1. Gather Green's arcade values (timer lengths, stages, revival, continues, attract when idle) into one `ArcadeRules`.
+2. Each frontend gives its starting values (Green's = the game's); the service menu overrides them.
+3. Each frontend runs its own flow table over the same rules, as the flows already do.
+4. `skin.json` says which optional screens it provides (attract, revival, tutorial); the engine checks that against
+   the rules.
+
 ## Open
 
 - The resume countdown (`App/Home/ResumeCountdown`) is shared: Green's timer through its callbacks with Green's count

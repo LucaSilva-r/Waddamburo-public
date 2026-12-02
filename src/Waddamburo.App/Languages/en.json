@@ -20,6 +20,7 @@
   "audio.asio_driver_missing": "Audio: the ASIO driver {0} isn't installed, using the first one.",
   "audio.asio_outputs_missing": "Audio: the ASIO driver has no outputs {0}, playing on 1-2.",
   "audio.period_fallback": "Audio: the device couldn't keep up at its minimum period, now {0} frames ({1} ms).",
+  "audio.no_low_latency": "Audio: this phone refused low-latency output, so sound is about 100 ms late. A system sound effect (Dirac, Dolby, an equalizer) usually causes it; turn it off and restart.",
   "audio.fallback_shared": "Audio: {0} output didn't start ({1}). Playing on shared output.",
   "audio.restored": "Audio: {0} output didn't start ({1}). The previous audio settings are back.",
   "audio.rate_restart": "Audio: the new output runs at another sample rate, the game restarts.",
@@ -57,6 +58,7 @@
   "section.audio_advanced.hint": "The output mode, the device and its buffer. Leaving the settings asks to apply it.",
   "section.display": "Display",
   "section.graphics": "Graphics",
+  "section.green": "Taiko Green",
   "section.developer": "Developer",
 
   "library.no_nijiiro": "No Nijiiro data there.",

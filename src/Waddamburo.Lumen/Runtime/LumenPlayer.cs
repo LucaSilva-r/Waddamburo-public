@@ -1478,9 +1478,17 @@ public sealed partial class LumenPlayer : IAvm1Host
         if (parentContext is null)
             _action++;
         // One object per script call: the callbacks are this player's (IAvm1Host), the call's own state rides on the
-        // context (a closure and eleven delegates per call were most of a song select tick's garbage).
+        // context (a closure and eleven delegates per call were most of a song select tick's garbage). A function call's
+        // comes back to the pool when it ends with nothing holding it (Avm1ExecutionContext.Reusable).
+        if (_contextPool.TryPop(out var reused))
+        {
+            reused.Reuse(instance, thisValue, lexicalScope, timelineTarget, parentContext);
+            return reused;
+        }
         return new(this, instance, thisValue, lexicalScope, timelineTarget, parentContext);
     }
+
+    private readonly Stack<Avm1ExecutionContext> _contextPool = new();
 
     // The action now running (outermost executions counted), for DisplayInstance.Written.
     private int _action;
@@ -1844,6 +1852,23 @@ public sealed partial class LumenPlayer : IAvm1Host
         // clip.tween({_x: 360, _alpha: 0}, frames, "out", onDone) / clip.stopTweens() (LumenPlayer.Tweens.cs).
         if (target.Object is DisplayInstance tweened && name is "tween" or "stopTweens")
             return new Avm1Lookup(true, name == "tween" ? tween(tweened, arguments) : stopTweens(tweened));
+        if (target.Object is DisplayInstance shaded && name == "setShaderParam")
+        {
+            if (arguments.Count >= 2 && tryDisplayNumber(arguments[0], out var slotNum))
+            {
+                var slot = (int)slotNum;
+                var x = tryDisplayNumber(arguments[1], out var vx) ? (float)vx : 0f;
+                var y = arguments.Count > 2 && tryDisplayNumber(arguments[2], out var vy) ? (float)vy : 0f;
+                var z = arguments.Count > 3 && tryDisplayNumber(arguments[3], out var vz) ? (float)vz : 0f;
+                var w = arguments.Count > 4 && tryDisplayNumber(arguments[4], out var vw) ? (float)vw : 0f;
+                var vec = new System.Numerics.Vector4(x, y, z, w);
+                var current = shaded.Shader ?? new Rendering.LumenShader("", default, default);
+                // Scripts set the same values every frame: a new object only when one changes.
+                if (slot == 0 && current.Param0 != vec) shaded.Shader = current with { Param0 = vec };
+                else if (slot == 1 && current.Param1 != vec) shaded.Shader = current with { Param1 = vec };
+            }
+            return new Avm1Lookup(true, Avm1Value.Undefined);
+        }
         if (target.Object is DisplayInstance targetInstance && name is "play" or "stop")
         {
             if (ReferenceEquals(targetInstance, instance))
@@ -2131,13 +2156,29 @@ public sealed partial class LumenPlayer : IAvm1Host
         Avm1NativeFunction function,
         IReadOnlyList<Avm1Value> arguments)
     {
+        // Math: the numbers straight through (same conversions as the general path below, without its arrays).
+        if (!TraceHostCalls && (function.Unary is not null || function.Binary is not null))
+        {
+            double number(int index) => toHostNumber(toHostValue(arguments[index]));
+            var value = function.Unary is { } unary
+                ? arguments.Count < 1 ? double.NaN : unary(number(0))
+                : arguments.Count < 2 ? double.NaN : function.Binary!(number(0), number(1));
+            Avm1ScratchPool.MarkConsumed(arguments);
+            return new Avm1Lookup(true, value);
+        }
         try
         {
-            var builder = ImmutableArray.CreateBuilder<LumenHostValue>(arguments.Count);
-            for (var index = 0; index < arguments.Count; index++)
-                builder.Add(toHostValue(arguments[index]));
-            var converted = builder.MoveToImmutable();
+            // One array, wrapped as it is (no builder object); none at all without arguments.
+            var converted = ImmutableArray<LumenHostValue>.Empty;
+            if (arguments.Count > 0)
+            {
+                var values = new LumenHostValue[arguments.Count];
+                for (var index = 0; index < values.Length; index++)
+                    values[index] = toHostValue(arguments[index]);
+                converted = System.Runtime.InteropServices.ImmutableCollectionsMarshal.AsImmutableArray(values);
+            }
             var result = function.Callback(new LumenHostCall(converted));
+            Avm1ScratchPool.MarkConsumed(arguments); // copied into converted: the popped array can go back
             if (function.Host && LumenEdgeLog.Enabled)
                 edge("out", $"{function.Name}({describe(converted)}) -> {describe(result)}");
             if (TraceHostCalls)
@@ -2267,6 +2308,8 @@ public sealed partial class LumenPlayer : IAvm1Host
                 parentContext.PendingPlayback = nestedPlayback;
             // Its writes are in: nothing reaches the call's scope now unless a function defined in it kept it.
             Avm1LexicalScope.Return(scope);
+            if (context.Reusable)
+                _contextPool.Push(context);
             return new Avm1Lookup(true, returnValue);
         }
         finally
@@ -2414,6 +2457,7 @@ public sealed partial class LumenPlayer : IAvm1Host
                 "_yscale" => new Avm1Lookup(true, decompose(instance.Transform).ScaleY * 100d),
                 "_rotation" => new Avm1Lookup(true, decompose(instance.Transform).Rotation * 180d / Math.PI),
                 "_alpha" => new Avm1Lookup(true, instance.Color.Multiply.Alpha * 100d),
+                "_shader" => new Avm1Lookup(true, instance.Shader?.Name ?? ""),
                 "_currentframe" => new Avm1Lookup(true, (double)instance.Frame + 1),
                 "_totalframes" => new Avm1Lookup(true, (double)(_sprites.TryGetValue(instance.CharacterId, out var sprite)
                     ? sprite.Frames.Length : 1)),
@@ -2466,7 +2510,7 @@ public sealed partial class LumenPlayer : IAvm1Host
         }
         if (target is DisplayInstance instance)
         {
-            if (name is "_name" or "_visible" or "_x" or "_y" or "_xscale" or "_yscale" or "_rotation" or "_alpha")
+            if (name is "_name" or "_visible" or "_x" or "_y" or "_xscale" or "_yscale" or "_rotation" or "_alpha" or "_shader")
                 (instance.Written ??= new(StringComparer.Ordinal))[name] = (_action, value);
             switch (name)
             {
@@ -2523,6 +2567,11 @@ public sealed partial class LumenPlayer : IAvm1Host
                             Multiply = instance.Color.Multiply with { Alpha = (float)(alpha / 100d) },
                         };
                     }
+                    return;
+                case "_shader":
+                    var shaderName = value.Kind is Avm1Kind.Undefined or Avm1Kind.Null ? "" : toAvmString(value).Trim();
+                    if (shaderName != (instance.Shader?.Name ?? ""))
+                        instance.Shader = (instance.Shader ?? new Rendering.LumenShader("", default, default)) with { Name = shaderName };
                     return;
                 default:
                     instance.Variables[name] = value;
@@ -2714,21 +2763,15 @@ public sealed partial class LumenPlayer : IAvm1Host
         var math = new Avm1Object();
         math.Properties["random"] = new Avm1NativeFunction(
             "Math.random", _ => LumenHostValue.FromNumber(EdgeRandom.NextDouble()));
-        math.Properties["floor"] = new Avm1NativeFunction(
-            "Math.floor",
-            call => LumenHostValue.FromNumber(
-                call.Arguments.IsEmpty ? double.NaN : Math.Floor(toHostNumber(call.Arguments[0]))));
-        math.Properties["abs"] = new Avm1NativeFunction(
-            "Math.abs",
-            call => LumenHostValue.FromNumber(
-                call.Arguments.IsEmpty ? double.NaN : Math.Abs(toHostNumber(call.Arguments[0]))));
-        // The rest of the ActionScript 2 Math object (round is floor(x + 0.5), as in Flash).
+        // The ActionScript 2 Math object (round is floor(x + 0.5), as in Flash). Unary/Binary: invokeHost's fast path.
         void unary(string name, Func<double, double> function) => math.Properties[name] = new Avm1NativeFunction(
             $"Math.{name}", call => LumenHostValue.FromNumber(
-                call.Arguments.IsEmpty ? double.NaN : function(toHostNumber(call.Arguments[0]))));
+                call.Arguments.IsEmpty ? double.NaN : function(toHostNumber(call.Arguments[0])))) { Unary = function };
         void binary(string name, Func<double, double, double> function) => math.Properties[name] = new Avm1NativeFunction(
             $"Math.{name}", call => LumenHostValue.FromNumber(call.Arguments.Length < 2
-                ? double.NaN : function(toHostNumber(call.Arguments[0]), toHostNumber(call.Arguments[1]))));
+                ? double.NaN : function(toHostNumber(call.Arguments[0]), toHostNumber(call.Arguments[1])))) { Binary = function };
+        unary("floor", Math.Floor);
+        unary("abs", Math.Abs);
         unary("ceil", Math.Ceiling);
         unary("round", value => Math.Floor(value + 0.5));
         unary("sqrt", Math.Sqrt);
@@ -3022,16 +3065,27 @@ public sealed partial class LumenPlayer : IAvm1Host
         ImmutableArray<LumenRenderQuad>.Builder quads,
         byte maskDepth = 0)
     {
+        var start = quads.Count;
         // To an edge (stretch-right, stretch-left) at any width; keeping its margins (stretch) only on another one.
-        if (anchorOf(instance) is not { } stretched || !Rendering.LumenStage.Stretches(stretched)
-            || stretched == Rendering.LumenAnchor.Stretch && Rendering.LumenStage.Width == Rendering.LumenStage.BaseWidth)
+        if (anchorOf(instance) is { } stretched && Rendering.LumenStage.Stretches(stretched)
+            && !(stretched == Rendering.LumenAnchor.Stretch && Rendering.LumenStage.Width == Rendering.LumenStage.BaseWidth))
         {
             appendInstanceDrawn(instance, parentTransform, parentColor, parentBlend, interpolationFraction, quads, maskDepth);
-            return;
+            stretch(quads, start, stretched);
         }
-        var start = quads.Count;
-        appendInstanceDrawn(instance, parentTransform, parentColor, parentBlend, interpolationFraction, quads, maskDepth);
-        stretch(quads, start, stretched);
+        else
+        {
+            appendInstanceDrawn(instance, parentTransform, parentColor, parentBlend, interpolationFraction, quads, maskDepth);
+        }
+        if (instance.Shader is { Name.Length: > 0 } clipShader)
+        {
+            for (var index = start; index < quads.Count; index++)
+            {
+                var quad = quads[index];
+                if (quad.Shader is null && quad.MaskOperation == LumenRenderMaskOperation.Draw)
+                    quads[index] = quad with { Shader = clipShader };
+            }
+        }
     }
 
     private void stretch(ImmutableArray<LumenRenderQuad>.Builder quads, int start, Rendering.LumenAnchor kind)
@@ -3715,6 +3769,8 @@ public sealed partial class LumenPlayer : IAvm1Host
         public bool ScriptTransformed { get; set; }
 
         public ushort BlendMode { get; set; }
+
+        public Rendering.LumenShader? Shader { get; set; }
 
         public LumenMatrix Transform { get; set; } = LumenMatrix.Identity;
 

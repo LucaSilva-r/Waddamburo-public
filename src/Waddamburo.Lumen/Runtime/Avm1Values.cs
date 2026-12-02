@@ -199,6 +199,12 @@ internal sealed class Avm1NativeFunction(string name, LumenHostCallback callback
     public string Name { get; } = name;
 
     public LumenHostCallback Callback { get; } = callback;
+
+    /// <summary>A plain number function (Math's): called on the numbers directly, no host values or arrays.</summary>
+    public Func<double, double>? Unary { get; init; }
+
+    /// <summary>A plain two-number function (Math.min, max, pow, atan2), likewise.</summary>
+    public Func<double, double, double>? Binary { get; init; }
 }
 
 /// <summary>A host wrapper standing in for a script method (see LumenPlayer.TryWrapScriptMethod); gets the real this.</summary>

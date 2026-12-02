@@ -1848,6 +1848,14 @@
       "scope": "play",
       "description": "The song is over and its result is known.",
       "sample": "true, false"
+    },
+    {
+      "name": "dan.songStart",
+      "kind": "event",
+      "type": "song: number",
+      "scope": "play",
+      "description": "A dan course song's lead-in card just started (from 1), after song.title and song.subtitle were updated.",
+      "sample": "2"
     }
   ]
 }

@@ -258,6 +258,7 @@ public static class WdNames
         new("measure.passed", WdKind.Event, "measure: number", "play", "The song reached a bar line (play.measure's new value), once each going forward.", "13"),
         new("drum.hit", WdKind.Event, "side: text (left, right), part: text (don, ka), drum: number (1 left, 2 right)", "app", "A drum was struck, note or not, on any screen. A drum's own movie hears its drum; any other hears player 1's, or listens per drum (Wd.on(\"drum.hit\", fn, 2)) for a cursor per player.", "left, don, 1"),
         new("song.ended", WdKind.Event, "cleared: bool, fullCombo: bool", "play", "The song is over and its result is known.", "true, false"),
+        new("dan.songStart", WdKind.Event, "song: number", "play", "A dan course song's lead-in card just started (from 1), after song.title and song.subtitle were updated.", "2"),
     ];
 
     private static readonly ImmutableDictionary<string, WdName> ByName = All.ToImmutableDictionary(static name => name.Name, StringComparer.Ordinal);

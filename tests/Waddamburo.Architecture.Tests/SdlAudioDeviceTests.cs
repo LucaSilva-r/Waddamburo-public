@@ -57,3 +57,15 @@ public sealed class SdlAudioDeviceTests
         Assert.Throws<ObjectDisposedException>(() => device.Resume());
     }
 }
+
+public sealed class AudioBurstSnapTests
+{
+    [Theory]
+    [InlineData(256, 240, 240)] // the Redmi 8's crackle: 256 against a 240-frame burst
+    [InlineData(512, 240, 480)]
+    [InlineData(64, 240, 240)]  // never below one burst
+    [InlineData(256, 0, 256)]   // burst unknown (desktop): as asked
+    [InlineData(256, 192, 192)]
+    public void RequestedPeriodSnapsToWholeBursts(int requested, int burst, int expected) =>
+        Assert.Equal(expected, Waddamburo.Platform.Sdl.PlatformInfo.SnapAudioFrames(requested, burst));
+}

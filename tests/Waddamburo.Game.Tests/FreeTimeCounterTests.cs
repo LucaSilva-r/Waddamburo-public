@@ -485,12 +485,12 @@ public sealed class FreeTimeCounterTests
         advance(card, 2);
         foreach (var (index, title) in new[] { (0, "Senbonzakura"), (1, "Yoru ni Kakeru"), (2, "Kurenai") })
             card.PublishItem("dan.songTitle", index, LumenHostValue.FromString(title));
-        card.Publish("dan.song", n(2));
-        Assert.Equal("2曲目 · SONG 2 OF 3", card.ReadScriptValue("card.label.text"));
-        card.Publish("song.title", LumenHostValue.FromString("Yoru ni Kakeru")); // the title comes after the number
-        Assert.Equal("Yoru ni Kakeru", card.ReadScriptValue("card.title.text"));
-        Assert.Equal(180.0, card.ReadScriptValue("left")); // frames the card shows
-        advance(card, 181);
+        card.Emit("dan.songStart", n(2));
+        Assert.Equal("SONG 2 OF 3", card.ReadScriptValue("strip.label.text"));
+        card.Publish("song.title", LumenHostValue.FromString("Yoru ni Kakeru")); // the title updates if sent after
+        Assert.Equal("Yoru ni Kakeru", card.ReadScriptValue("strip.title.text"));
+        Assert.Equal(250.0, card.ReadScriptValue("left")); // frames the banner shows
+        advance(card, 251);
         Assert.Equal(0.0, card.ReadScriptValue("left"));
         Assert.Empty(card.Diagnostics);
     }
@@ -619,16 +619,13 @@ public sealed class FreeTimeCounterTests
         panel.PublishItem("dan.exam.type", 1, LumenHostValue.FromString("soul_gauge"));
         panel.PublishItem("dan.exam.target", 1, n(100));
         panel.Publish("dan.exam.count", n(2));
-        Assert.Equal("不可", panel.ReadScriptValue("rowHolder.row0.name.text"));
-        Assert.Equal("10 未満", panel.ReadScriptValue("rowHolder.row0.rule.text"));
-        Assert.Equal("/ 10", panel.ReadScriptValue("rowHolder.row0.unit.text"));
-        Assert.Equal("合格", panel.ReadScriptValue("rowHolder.row0.chipText.text")); // no BAD yet: under its allowance
+        Assert.Equal("BAD", panel.ReadScriptValue("rowHolder.row0.name.text"));
+        Assert.Equal("0", panel.ReadScriptValue("rowHolder.row0.value.text"));
+        Assert.Equal("< 10", panel.ReadScriptValue("rowHolder.row0.target.text"));
         panel.PublishItem("dan.exam.value", 1, n(64));
         panel.PublishItem("dan.exam.possible", 0, LumenHostValue.FromBoolean(false));
-        Assert.Equal("64", panel.ReadScriptValue("rowHolder.row1.value.text"));
-        Assert.Equal("%", panel.ReadScriptValue("rowHolder.row1.unit.text"));
-        Assert.Equal("100% 以上", panel.ReadScriptValue("rowHolder.row1.rule.text"));
-        Assert.Equal("不合格", panel.ReadScriptValue("rowHolder.row0.chipText.text"));
+        Assert.Equal("64%", panel.ReadScriptValue("rowHolder.row1.value.text"));
+        Assert.Equal("/ 100%", panel.ReadScriptValue("rowHolder.row1.target.text"));
         panel.Publish("dan.exam.count", n(1)); // the list shrank: the row goes
         advance(panel, 1);
         Assert.NotEqual("DisplayInstance", panel.ReadScriptValue("rowHolder.row1")?.GetType().Name);

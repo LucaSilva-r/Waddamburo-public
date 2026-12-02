@@ -191,11 +191,15 @@ internal static class SceneTextures
             // Only sharpen upward (within 5% or already sharper: keep it so toggling fullscreen does not re-rasterize).
             if (svg.PixelsPerUnit >= pixelsPerUnit * 0.95f || !_sharpening.Add(id))
                 continue;
-            var (bytes, units, wanted) = (svg.Svg, svg.Units, pixelsPerUnit);
-            _ = Task.Run(() => _sharpened.Enqueue((id, wanted,
-                SvgTextures.DecodeAt(bytes, LumenMovieContent.SvgPixels(units.Width, wanted), LumenMovieContent.SvgPixels(units.Height, wanted)))));
+            sharpen(id, svg.Svg, svg.Units, pixelsPerUnit);
         }
     }
+
+    // Its own method: a lambda in the loop above had its closure allocated on every pass over every SVG, every frame,
+    // started or not (a sixth of song select's garbage).
+    private static void sharpen(RenderTextureId id, byte[] bytes, (float Width, float Height) units, float wanted) =>
+        _ = Task.Run(() => _sharpened.Enqueue((id, wanted,
+            SvgTextures.DecodeAt(bytes, LumenMovieContent.SvgPixels(units.Width, wanted), LumenMovieContent.SvgPixels(units.Height, wanted)))));
 
     /// <summary>Textures really uploaded so far (a shared one costs nothing): per-frame upload limits count these.</summary>
     public static long Uploads { get; private set; }

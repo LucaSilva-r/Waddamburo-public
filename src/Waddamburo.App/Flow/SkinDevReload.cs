@@ -116,6 +116,34 @@ internal sealed class SkinDevReload(GameShell shell, string root, Action forgetK
         // A translation's text (strings/<lang>.json): read again, drawn when the screen shows again.
         if (changed.Any(static file => Path.GetFileName(Path.GetDirectoryName(file)) == TranslationStrings.Folder))
             shell.GreenSkin.TextureOverrides?.Strings.Reload();
+        // Custom skin shaders (shaders/*.slang): recompile and swap live without restarting the scene.
+        var changedShaders = changed.Where(static file => Path.GetExtension(file).Equals(".slang", StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (changedShaders.Length > 0)
+        {
+            var compiledDir = Path.Combine(root, "shaders", "compiled");
+            foreach (var shaderFile in changedShaders)
+            {
+                if (!File.Exists(shaderFile))
+                    continue;
+                var result = Waddamburo.Platform.Sdl.Shaders.SkinShaderCompiler.CompileFile(shaderFile, compiledDir);
+                if (result.Succeeded)
+                    Console.WriteLine($"Skin dev: compiled shader '{Path.GetFileNameWithoutExtension(shaderFile)}'.");
+                else
+                    Console.Error.WriteLine($"Skin dev: shader '{Path.GetFileNameWithoutExtension(shaderFile)}' failed:\n{result.Error}");
+            }
+            shell.Application.InvalidateSkinShaders();
+            if (changed.All(static file => Path.GetExtension(file).Equals(".slang", StringComparison.OrdinalIgnoreCase)
+                || file.Contains($"{Path.DirectorySeparatorChar}shaders{Path.DirectorySeparatorChar}compiled{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)))
+                return;
+        }
+        else if (changed.Any(static file => Path.GetExtension(file).Equals(".bin", StringComparison.OrdinalIgnoreCase)
+            && file.Contains($"{Path.DirectorySeparatorChar}shaders{Path.DirectorySeparatorChar}compiled{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)))
+        {
+            shell.Application.InvalidateSkinShaders();
+            // Only compiled shaders changed: nothing else to reload. Other files saved in the same poll still reload.
+            if (changed.All(static file => file.Contains($"{Path.DirectorySeparatorChar}shaders{Path.DirectorySeparatorChar}compiled{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)))
+                return;
+        }
         forgetKept();
         if (retexture is not null)
         {

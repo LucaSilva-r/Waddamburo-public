@@ -117,6 +117,18 @@ public sealed unsafe partial class SdlApplication : IDisposable
         }
     }
 
+    /// <summary>Sets the ordered skin directories searched for compiled custom fragment shaders.</summary>
+    public void SetSkinShaderRoots(IReadOnlyList<string> roots) => _renderer?.SetSkinShaderRoots(roots);
+
+    /// <summary>Clears cached custom skin shaders so updated compiled shaders reload on the next frame.</summary>
+    public void InvalidateSkinShaders() => _renderer?.InvalidateSkinShaders();
+
+    /// <summary>A skin shader drew in the last presented frame: only then is the <c>s_audio</c> texture worth feeding.</summary>
+    public bool SkinShadersDrawn => _renderer?.SkinShadersDrawn ?? false;
+
+    /// <summary>Feeds skin shaders the live audio: the 256×2 R8 <c>s_audio</c> texture and <c>u_skin_audio</c> levels.</summary>
+    public void UpdateAudio(ReadOnlySpan<byte> r8, System.Numerics.Vector4 levels) => _renderer?.UpdateAudio(r8, levels);
+
     /// <summary>Updates the desktop window's title on its creating thread.</summary>
     private int _inspectRequest; // 1 on, 2 off, 0 nothing asked
 

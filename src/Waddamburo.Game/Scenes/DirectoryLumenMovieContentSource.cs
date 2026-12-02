@@ -92,7 +92,7 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
         // The second drum's and Katsu-chan's gameplay parts: a package reads its own drum from the provider, so the
         // first drum's serves ("enso_system/katsu2p" + "gage_katsu_2p_easy" -> enso_system/don1p/gage_don_1p_easy).
         var folder = Path.GetDirectoryName(archiveId) ?? "";
-        if (!folder.StartsWith("enso_system", StringComparison.Ordinal))
+        if (!folder.StartsWith("enso_system", StringComparison.Ordinal) && !folder.Equals("enso_dojo", StringComparison.Ordinal))
             return null;
         var first = folder.Replace("base2p", "base1p").Replace("katsu1p", "don1p").Replace("katsu2p", "don1p").Replace("don2p", "don1p");
         directory = Path.Combine(root, first, Path.GetFileNameWithoutExtension(movieId).Replace("_katsu_", "_don_").Replace("_2p", "_1p"));

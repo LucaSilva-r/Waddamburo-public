@@ -373,6 +373,31 @@ public static class Boot
             Console.WriteLine($"{root}: {errors} error(s), {problems.Count - errors} warning(s).");
             return errors > 0 ? 1 : 0;
         }
+        if (a.CompileShadersPath is not null)
+        {
+            var root = string.IsNullOrWhiteSpace(a.CompileShadersPath)
+                ? Waddamburo.Editor.SkinStage.FindRoot()
+                : Path.GetFullPath(a.CompileShadersPath);
+            var results = Waddamburo.Platform.Sdl.Shaders.SkinShaderCompiler.CompileSkinDirectory(root);
+            if (results.Count == 0)
+            {
+                Console.WriteLine($"{root}: no shaders/*.slang files found.");
+                return 0;
+            }
+            var failed = 0;
+            foreach (var (name, compiled) in results)
+            {
+                if (compiled.Succeeded)
+                    Console.WriteLine($"Compiled shader '{name}' ({string.Join(", ", compiled.Binaries.Keys)}).");
+                else
+                {
+                    failed++;
+                    Console.Error.WriteLine($"Shader '{name}' failed:\n{compiled.Error}");
+                }
+            }
+            Console.WriteLine($"{root}: {results.Count - failed} compiled, {failed} failed.");
+            return failed > 0 ? 1 : 0;
+        }
         if (a.TranslatePath is not null)
         {
             MovieViewer.RunTranslation(a.TranslatePath, a.WindowSize.Width, a.WindowSize.Height, a.FrameLimit, a.TickLimit, a.ScreenshotPath, a.InputTimeline);

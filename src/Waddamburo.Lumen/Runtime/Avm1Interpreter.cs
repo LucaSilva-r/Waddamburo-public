@@ -321,6 +321,7 @@ internal static class Avm1Interpreter
                         || !tryPopArguments(stack, out var arguments))
                         return Avm1ExecutionStatus.StackUnderflow;
                     var call = context.CallFunction(toAvmString(functionName), arguments);
+                    Avm1ScratchPool.ReleaseArguments(arguments);
                     if (!tryPush(stack, call.Found ? call.Value : Avm1Value.Undefined, limits.MaxStackValues))
                         return Avm1ExecutionStatus.StackLimit;
                     break;
@@ -445,6 +446,7 @@ internal static class Avm1Interpreter
                         resolvedMethodName,
                         methodArguments,
                         instruction.Offset);
+                    Avm1ScratchPool.ReleaseArguments(methodArguments);
                     if (!tryPush(stack, methodCall.Found ? methodCall.Value : Avm1Value.Undefined, limits.MaxStackValues))
                         return Avm1ExecutionStatus.StackLimit;
                     break;
@@ -853,7 +855,12 @@ internal static class Avm1Interpreter
             return false;
         }
         var count = (int)countNumber;
-        var values = new Avm1Value[count];
+        if (count == 0)
+        {
+            arguments = []; // shared: no array for every argument-less call
+            return true;
+        }
+        var values = Avm1ScratchPool.RentArguments(count);
         for (var index = 0; index < count; index++)
         {
             if (!tryPop(stack, out values[index]))

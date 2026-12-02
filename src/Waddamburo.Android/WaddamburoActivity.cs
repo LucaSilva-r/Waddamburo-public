@@ -44,6 +44,17 @@ public sealed class WaddamburoActivity : SDLActivity
         foreach (var pair in (Intent?.GetStringExtra("env") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
             if (pair.Split('=', 2) is [var key, var value] && key.StartsWith("WADDAMBURO_", StringComparison.Ordinal))
                 System.Environment.SetEnvironmentVariable(key, value);
+        // The output's burst: audio_buffer_frames snaps to whole bursts (256 crackles on a 240-frame device).
+        if (GetSystemService(AudioService) is global::Android.Media.AudioManager audio
+            && int.TryParse(audio.GetProperty(global::Android.Media.AudioManager.PropertyOutputFramesPerBuffer), out var burst))
+            Waddamburo.Platform.Sdl.PlatformInfo.AudioBurstFrames = burst;
+        // Diagnostic WADDAMBURO_LOW_LATENCY=0|1 stands in for the probe (to see the warning on a phone that has the fast path).
+        Waddamburo.Platform.Sdl.PlatformInfo.LowLatencyAudio = System.Environment.GetEnvironmentVariable("WADDAMBURO_LOW_LATENCY") switch
+        {
+            "0" => false,
+            "1" => true,
+            _ => probeLowLatency(),
+        };
         Waddamburo.App.Boot.AppHome = Path.Combine(FilesDir!.AbsolutePath, "waddamburo");
         Waddamburo.App.Boot.DeviceName = GameFolder.DeviceName; // the setup's pairing and import report too
         Waddamburo.App.Boot.OpenGameFiles = () => RunOnUiThread(() =>
@@ -70,5 +81,33 @@ public sealed class WaddamburoActivity : SDLActivity
         do
             Waddamburo.App.Boot.StockFolders = _gameFolder.ReleaseFolders();
         while (Waddamburo.App.Boot.Run(args) == Waddamburo.App.Boot.RestartExitCode && (args = Waddamburo.App.Boot.RestartArguments) is not null);
+    }
+
+    // Would a stream like the game's (48 kHz float stereo, a game's) get the fast path? A silent track asks for low
+    // latency and reads back what it got: a system-wide effect (a ROM's Dirac, say) makes the system refuse every app
+    // without a word. Null when it can't tell.
+    private static bool? probeLowLatency()
+    {
+        if (!OperatingSystem.IsAndroidVersionAtLeast(26))
+            return null;
+        try
+        {
+            using var track = new global::Android.Media.AudioTrack.Builder()
+                .SetAudioAttributes(new global::Android.Media.AudioAttributes.Builder()
+                    .SetUsage(global::Android.Media.AudioUsageKind.Game)!.Build()!)!
+                .SetAudioFormat(new global::Android.Media.AudioFormat.Builder()
+                    .SetEncoding(global::Android.Media.Encoding.PcmFloat)!.SetSampleRate(48000)!
+                    .SetChannelMask(global::Android.Media.ChannelOut.Stereo)!.Build()!)!
+                .SetPerformanceMode(global::Android.Media.AudioTrackPerformanceMode.LowLatency)!
+                .SetTransferMode(global::Android.Media.AudioTrackMode.Stream)!
+                .Build();
+            var granted = track.PerformanceMode == global::Android.Media.AudioTrackPerformanceMode.LowLatency;
+            track.Release();
+            return granted;
+        }
+        catch (Exception exception) when (exception is Java.Lang.Exception or InvalidOperationException)
+        {
+            return null;
+        }
     }
 }
