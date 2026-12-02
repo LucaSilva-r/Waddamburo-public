@@ -28,6 +28,23 @@ public readonly record struct TaikoPlayOptions(bool Shinuchi, int SpeedIndex, bo
     /// <summary>No options (also the default value).</summary>
     public static TaikoPlayOptions None => default;
 
+    /// <summary>The option names a movie steps (Wd.request("options.step")): speed, doron, abekobe, random, shinuchi.</summary>
+    public static readonly string[] Names = ["speed", "doron", "abekobe", "random", "shinuchi"];
+
+    /// <summary>
+    /// One step of an option: speed moves along <see cref="Speeds"/> (stopping at its ends), random cycles off, きまぐれ,
+    /// でたらめ, the others flip. Null for a name not in <see cref="Names"/>.
+    /// </summary>
+    public TaikoPlayOptions? Step(string option, int step) => option switch
+    {
+        "speed" => this with { SpeedIndex = Math.Clamp(SpeedIndex + Math.Sign(step), 0, Speeds.Length - 1) },
+        "doron" => this with { Doron = !Doron },
+        "abekobe" => this with { Abekobe = !Abekobe },
+        "shinuchi" => this with { Shinuchi = !Shinuchi },
+        "random" => this with { Random = (TaikoRandom)(((int)Random + (step < 0 ? 2 : 1)) % 3) },
+        _ => null,
+    };
+
     /// <summary>The notes' scroll multiplier.</summary>
     public double ScrollSpeed => Speeds[Math.Clamp(SpeedIndex, 0, Speeds.Length - 1)];
 

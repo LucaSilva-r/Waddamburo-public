@@ -541,6 +541,28 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
 
     private LumenGameSceneInstance? _songScene;
 
+    // Our song select's options menu (Green's sets them on its course boards): one step of a drum's option.
+    private static string? stepOption(LumenPlayer movie, int side, string option, int step)
+    {
+        if (TaikoGuest.Options[side].Step(option, step) is not { } next)
+            return $"no option '{option}' (speed, doron, abekobe, random, shinuchi)";
+        TaikoGuest.Options[side] = next;
+        publishOptions(movie, side);
+        return null;
+    }
+
+    // player.speed and the others, as gameplay tells them (drum: the player's number; 0 a drum's own movie, a name board).
+    internal static void publishOptions(LumenPlayer movie, int side, int? drum = null)
+    {
+        var options = TaikoGuest.Options[side];
+        var to = drum ?? side + 1;
+        movie.Publish("player.speed", LumenHostValue.FromNumber(options.ScrollSpeed), to);
+        movie.Publish("player.doron", LumenHostValue.FromBoolean(options.Doron), to);
+        movie.Publish("player.abekobe", LumenHostValue.FromBoolean(options.Abekobe), to);
+        movie.Publish("player.random", LumenHostValue.FromNumber((int)options.Random), to);
+        movie.Publish("player.shinuchi", LumenHostValue.FromBoolean(options.Shinuchi), to);
+    }
+
     private void tellSongSelect(LumenPlayer movie, ISongSelectScreen host)
     {
         if (movie != _songMovie)
@@ -571,6 +593,9 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 .Handle("select.title", _ => backToTitle())
                 .Handle("tone.choose", arguments => at(arguments, 0) is { } tone && at(arguments, 1) is { } drum and (1 or 2)
                     ? chooseTone(drum - 1, tone) : "tone.choose takes a tone and a drum (1 or 2)")
+                .Handle("options.step", arguments => arguments.Length > 0 && arguments[0].Kind == LumenHostValueKind.Text
+                    && at(arguments, 1) is { } step && at(arguments, 2) is { } drum and (1 or 2)
+                    ? stepOption(movie, drum - 1, arguments[0].AsString(), step) : "options.step takes an option, a step and a drum (1 or 2)")
                 .Install(Shell.Active.Player.Layers.Select(static layer => layer.Player));
             // The drum sounds a player can choose, and each drum's choice.
             var tones = Shell.Sounds?.Set.Tones ?? [];
@@ -579,6 +604,8 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 movie.PublishItem("tone.name", index, LumenHostValue.FromString(tones[index]));
             for (var side = 0; side < 2; side++)
                 movie.Publish("player.tone", LumenHostValue.FromNumber(TaikoGuest.Tones[side]), side + 1);
+            for (var side = 0; side < 2; side++)
+                publishOptions(movie, side);
         }
         if (_songRows is null)
         {

@@ -666,6 +666,9 @@ internal sealed partial class GameShell : IDisposable
                 var waiting = card?.Player ?? Hosts.Entry?.Session?.Card?.DisplayName;
                 movie.Publish("player.name", side is { } own ? _playerNames[own] : cardBoard ? text(waiting) : LumenHostValue.Undefined);
                 movie.Publish("player.side", side is { } boardSide ? LumenHostValue.FromNumber(boardSide) : LumenHostValue.Undefined);
+                // The player's play options (they carry over from song to song): our board shows them as symbols.
+                if (side is { } optionSide)
+                    SongSelect.SongSelectFlow.publishOptions(movie, optionSide, 0);
                 // Our boards show the player's avatar in their "avatar" slot (Waddamburo's accounts; a guest has none).
                 if (side is { } player && joined.Contains(player) && _accountPicker?.AvatarFile(TaikoGuest.Profiles[player]) is { } avatar)
                 {
