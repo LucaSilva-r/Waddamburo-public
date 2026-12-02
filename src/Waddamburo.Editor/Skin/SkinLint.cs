@@ -43,6 +43,11 @@ public static class SkinLint
                 if (info?.Contract != Waddamburo.Lumen.Provider.WdNames.Contract)
                     found.Add(new(Level.Error, "skin.json", 0, 0, info is null ? "Missing or invalid skin manifest contract."
                         : $"Skin made for contract {info.Contract}, this Waddamburo is {Waddamburo.Lumen.Provider.WdNames.Contract}."));
+                SkinOption.Parse(node["settings"]);
+            }
+            catch (InvalidDataException error)
+            {
+                found.Add(new(Level.Error, "skin.json", 0, 0, $"The game ignores the skin's settings: {error.Message}"));
             }
             catch (Exception error) when (error is JsonException or InvalidOperationException)
             {

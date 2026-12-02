@@ -58,6 +58,7 @@
   "section.audio_advanced.hint": "The output mode, the device and its buffer. Leaving the settings asks to apply it.",
   "section.display": "Display",
   "section.graphics": "Graphics",
+  "section.green": "Taiko Green",
   "section.developer": "Developer",
 
   "library.no_nijiiro": "No Nijiiro data there.",

@@ -424,6 +424,14 @@ A player skin lives in `USRDIR/waddamburo/skins/<folder>/`. Missing packages com
 The default selection still checks the existing `USRDIR/waddamburo/movies/` overrides. A skin folder contains:
 
 - `skin.json`: `format`, `name`, `author`, `version`, `contract` (the engine contract it was made for). The engine checks the contract when selecting an installed skin or starting a development preview.
+- `skin.json` `"settings"` (optional): the skin's own options, a list of `{ "key", "label", "type", "default", "hint" }`
+  with `type` `toggle`, `choice` (`"choices": [...]`) or `number` (`"min"`, `"max"`, `"step"`, `"unit"`). They get a
+  page of their own in the settings (named after the skin, Waddamburo's frontend only); the player's values are kept in
+  `waddamburo/skin_settings/<skin folder>.json`, so an update of the skin keeps them. Scripts read one with
+  `Wd.setting("key")` (a bool, number or text; undefined for a key the skin does not declare). No listener: they only
+  change in the settings menu, so read them when a screen starts. Taiko Green's own settings (random song folder, arcade HUD, texture language, Show Oni,
+  fast song scroll, song skins, tutorials, timer freeze) are its frontend's page the same way (`HomeMenu.GreenSection`);
+  the attract and Don-chan voice volumes stay in Sound, shown when the frontend has an attract loop or a mascot.
 - `scenes.json` (`Game/Scenes/SkinScenes.cs`): Waddamburo's frontend's screens as data, which movies make each screen
   and where. `{"format": 1, "scenes": {"<screen>": {"layers": [{"movie": "entry/entry", "role": "player-entry",
   "x": 0, "y": 0, "side": 0}]}}}`. `movie` is the package folder under the skin; `role` is the host that drives it

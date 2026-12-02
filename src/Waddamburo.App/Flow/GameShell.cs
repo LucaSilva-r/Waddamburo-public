@@ -1163,6 +1163,17 @@ internal sealed partial class GameShell : IDisposable
             // Its fonts and text styles, from the same folder.
             Waddamburo.Game.Scenes.SkinTheme.Load([MovieContent.PackageRoot, MovieContent.BundledRoot],
                 static problem => Console.Error.WriteLine($"Skin theme ignored: {problem}"));
+            // Its own settings (skin.json): their page in the settings, Wd.setting in its scripts.
+            var skinSettings = Waddamburo.Game.Scenes.SkinSettings.Load([MovieContent.PackageRoot, MovieContent.BundledRoot], skinHome,
+                static problem => Console.Error.WriteLine($"Skin settings ignored: {problem}"));
+            if (_service is not null) _service.Skin = skinSettings;
+            Waddamburo.Lumen.Runtime.LumenPlayer.SkinSetting = key => skinSettings.Get(key) switch
+            {
+                System.Text.Json.Nodes.JsonValue value when value.TryGetValue<bool>(out var flag) => LumenHostValue.FromBoolean(flag),
+                System.Text.Json.Nodes.JsonValue value when value.TryGetValue<double>(out var number) => LumenHostValue.FromNumber(number),
+                System.Text.Json.Nodes.JsonValue value when value.TryGetValue<string>(out var text) => LumenHostValue.FromString(text),
+                _ => LumenHostValue.Undefined,
+            };
             Waddamburo.Game.Scenes.SkinText.Current = Waddamburo.Game.Scenes.SkinText.Find([TranslationProject, MovieContent.PackageRoot, MovieContent.BundledRoot],
                 static problem => Console.Error.WriteLine($"Skin text styles ignored: {problem}"));
             Application.SetSkinShaderRoots([MovieContent.PackageRoot ?? "", MovieContent.BundledRoot]);
