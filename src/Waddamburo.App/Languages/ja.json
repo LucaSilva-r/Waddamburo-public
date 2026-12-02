@@ -68,6 +68,9 @@
 
   "settings.language": "言語",
   "settings.language.hint": "ゲームのメニューとメッセージの言語。再起動後に反映されます。",
+  "settings.texture_language": "テクスチャの言語",
+  "settings.texture_language.hint": "翻訳したゲームのテクスチャの言語です。再起動後に反映されます。",
+  "settings.texture_language.auto": "メニューと同じ",
   "settings.title_language": "曲名",
   "settings.title_language.hint": "曲名とサブタイトルを英語（ある曲のみ）か日本語の原題で表示します。再起動後に反映されます。",
   "settings.fast_song_scroll": "高速曲スクロール",
