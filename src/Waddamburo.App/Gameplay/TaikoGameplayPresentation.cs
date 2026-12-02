@@ -886,9 +886,20 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                 if (danPanel is not null && !chart.Segments.IsEmpty
                     && time >= chart.Segments[danSong].Start + TaikoResultBanner.Time(chart.Segments[danSong].Source))
                     danPanel.EndSong(danProgress, danSong, danStart);
-                // A song's counts are what has built up by the time the next song's card starts.
-                while (danSongEnds.Count + 1 < chart.Segments.Length && time >= chart.Segments[danSongEnds.Count + 1].Start)
+                // A song's counts are what has built up once its last note's late window closes (well before the next song's notes).
+                while (danSongEnds.Count + 1 < chart.Segments.Length)
+                {
+                    var current = chart.Segments[danSongEnds.Count];
+                    var afterLastNote = current.Start + current.Source.Duration + TimeSpan.FromMilliseconds(200);
+                    var afterBanner = current.Start + TaikoResultBanner.Time(current.Source);
+                    var cutoff = afterBanner > afterLastNote ? afterBanner : afterLastNote;
+                    var nextStart = chart.Segments[danSongEnds.Count + 1].Start;
+                    if (cutoff > nextStart)
+                        cutoff = nextStart;
+                    if (time < cutoff)
+                        break;
                     danSongEnds.Add(danProgress);
+                }
                 DanTotal = danProgress;
                 DanFailed = danPanel?.Failed == true;
                 if (EndsAt is { } end)
