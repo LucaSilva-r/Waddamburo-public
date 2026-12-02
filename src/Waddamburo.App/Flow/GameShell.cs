@@ -1973,6 +1973,10 @@ internal sealed partial class GameShell : IDisposable
     /// <summary>Opens the leaderboard on the song under the cursor (the song select's crest); false when it can't.</summary>
     public bool OpenScores() => _scores.Open();
 
+    /// <summary>The leaderboard's song: our song select's cursor row (and its shown chart), else the host's song.</summary>
+    internal (SongSelectSong Song, int Chart)? ScoreCursor() => flowOf(Active.Id) is SongSelect.SongSelectFlow select && select.Cursor() is { } cursor
+        ? cursor : Hosts.SongSelect?.SongUnderCursor is { } song ? (song, -1) : null;
+
     // The skin's notices movie (Waddamburo's frontend): none, or one that does not load, leaves the built-in notices.
     private void loadNoticeMovie()
     {

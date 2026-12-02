@@ -1068,6 +1068,19 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
 
     // A drum's chart of the song under the cursor: the one picked from its list (select.chart), else its chart of the
     // course (select.course); a chart row's own.
+    /// <summary>
+    /// The song under the cursor as this screen shows it (the row selected, not the session's start song), and the
+    /// chart shown for it (its index in the song's charts; -1 when the song has no chart of the shown course).
+    /// </summary>
+    public (SongSelectSong Song, int Chart)? Cursor()
+    {
+        if (_songRows is not { } rows || Shell.Hosts.SongSelect?.Session is not { } session)
+            return null;
+        if (pickChart(rows, 0, _shownCourse) is { } picked && session.Catalog.TryGetSong(picked.Folder, picked.Song, out var song))
+            return (song, picked.Chart);
+        return rows.Selected?.Tag is SongTag tag && session.Catalog.TryGetSong(tag.Folder, tag.Song, out var only) ? (only, -1) : null;
+    }
+
     private ChartTag? pickChart(LibraryRows rows, int side, int course)
     {
         var selected = rows.Selected;

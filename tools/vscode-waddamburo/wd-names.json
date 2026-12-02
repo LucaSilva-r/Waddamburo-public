@@ -2386,6 +2386,46 @@
       "sample": "980 / 12 / 0"
     },
     {
+      "name": "board.speed",
+      "kind": "list",
+      "type": "number",
+      "scope": "board",
+      "description": "The note speed a play was played at (1 to 4).",
+      "sample": "1.5"
+    },
+    {
+      "name": "board.doron",
+      "kind": "list",
+      "type": "bool",
+      "scope": "board",
+      "description": "A play had ドロン on (notes hidden).",
+      "sample": "false"
+    },
+    {
+      "name": "board.abekobe",
+      "kind": "list",
+      "type": "bool",
+      "scope": "board",
+      "description": "A play had あべこべ on (don and ka swapped).",
+      "sample": "false"
+    },
+    {
+      "name": "board.random",
+      "kind": "list",
+      "type": "number",
+      "scope": "board",
+      "description": "A play's random: 0 off, 1 a little (きまぐれ), 2 a lot (でたらめ).",
+      "sample": "0"
+    },
+    {
+      "name": "board.shinuchi",
+      "kind": "list",
+      "type": "bool",
+      "scope": "board",
+      "description": "A play was scored 真打.",
+      "sample": "true"
+    },
+    {
       "name": "board.drawn",
       "kind": "request",
       "type": "revision: number",

@@ -120,8 +120,9 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
         // Replays are one player's: not in two-player, duet or Waiwai.
         if (!shell.Arcade.Home || shell.Credit.TwoPlayers || shell.Credit.Waiwai
             || shell.Active.Id != FlowScenes.SongSelect || shell.PlayRequests.Pending is not null
-            || shell.Hosts.SongSelect?.SongUnderCursor is not { } song)
+            || shell.ScoreCursor() is not { } cursor)
             return false;
+        var (song, shownChart) = cursor;
         _song = song;
         _charts = [.. song.Descriptor.Charts.Where(static chart => chart.Course is not null).OrderBy(static chart => chart.Course)];
         if (_charts.Length == 0)
@@ -130,7 +131,9 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
         _client = _profile?.Token is { } token ? shell.Sync.ClientFor(token) : null;
         var crowns = _profile is { } profile && shell.Sync.Scores is { } scores ? scores.Crowns(profile.Baid) : [];
         var played = Array.FindLastIndex(_charts, chart => crowns.ContainsKey(chart.Key.ToString()));
-        _chart = played >= 0 ? played : Math.Max(0, Array.FindIndex(_charts, static chart => chart.Course == TaikoCourse.Oni));
+        // The course the song select shows, else the highest with a crown, else Oni.
+        var shown = (uint)shownChart < (uint)song.Descriptor.Charts.Length ? Array.IndexOf(_charts, song.Descriptor.Charts[shownChart]) : -1;
+        _chart = shown >= 0 ? shown : played >= 0 ? played : Math.Max(0, Array.FindIndex(_charts, static chart => chart.Course == TaikoCourse.Oni));
         _lists.Clear();
         _localReplays.Clear();
         (_mine, _shinuchi, _selection, _watching, _error) = (_client is null, false, 0, null, null);
@@ -254,7 +257,7 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
                 _chart,
                 [.. Rows().Select(play => new ScoreMovie.Play(play.Rank, _mine ? when(play) : play.Name, play.Score,
                     play.LocalOnly ? "local" : play.Crown switch { 3 => "allGreat", 2 => "fullCombo", 1 => "clear", _ => "none" }, crownText(play),
-                    $"{play.Great} / {play.Good} / {play.Miss}"))],
+                    $"{play.Great} / {play.Good} / {play.Miss}", TaikoPlayOptions.FromBits(play.Options)))],
                 !shell.Credit.AiBattle));
         movie.Advance();
     }

@@ -1,3 +1,4 @@
+using Waddamburo.Game.Gameplay;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
@@ -15,7 +16,7 @@ internal sealed class ScoreMovie(LumenGameSceneInstance scene, Func<LumenRenderS
 {
     public sealed record Tab(string Name, string Course, int? Level);
 
-    public sealed record Play(int? Rank, string Name, long Score, string Crown, string CrownText, string Judges);
+    public sealed record Play(int? Rank, string Name, long Score, string Crown, string CrownText, string Judges, TaikoPlayOptions Options);
 
     public sealed record Board(string Title, string List, string ListName, string Keys, string Close, string? Message, int Selected,
         IReadOnlyList<Tab> Tabs, int Tab, IReadOnlyList<Play> Plays, bool Replays);
@@ -50,6 +51,11 @@ internal sealed class ScoreMovie(LumenGameSceneInstance scene, Func<LumenRenderS
             Player.PublishItem("board.crown", index, LumenHostValue.FromString(play.Crown));
             Player.PublishItem("board.crownText", index, LumenHostValue.FromString(play.CrownText));
             Player.PublishItem("board.judges", index, LumenHostValue.FromString(play.Judges));
+            Player.PublishItem("board.speed", index, LumenHostValue.FromNumber(play.Options.ScrollSpeed));
+            Player.PublishItem("board.doron", index, LumenHostValue.FromBoolean(play.Options.Doron));
+            Player.PublishItem("board.abekobe", index, LumenHostValue.FromBoolean(play.Options.Abekobe));
+            Player.PublishItem("board.random", index, LumenHostValue.FromNumber((int)play.Options.Random));
+            Player.PublishItem("board.shinuchi", index, LumenHostValue.FromBoolean(play.Options.Shinuchi));
         }
     }
 }

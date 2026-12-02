@@ -331,6 +331,11 @@ public static class WdNames
         new("board.crown", WdKind.List, "text", "board", "A play's crown: allGreat, fullCombo, clear or none; local for a play kept on this PC only (failed, or not uploaded yet).", "fullCombo"),
         new("board.crownText", WdKind.List, "text", "board", "That crown's name, in the player's language; empty for none.", "Full combo"),
         new("board.judges", WdKind.List, "text", "board", "A play's GOOD / OK / BAD counts, as text.", "980 / 12 / 0"),
+        new("board.speed", WdKind.List, "number", "board", "The note speed a play was played at (1 to 4).", "1.5"),
+        new("board.doron", WdKind.List, "bool", "board", "A play had ドロン on (notes hidden).", "false"),
+        new("board.abekobe", WdKind.List, "bool", "board", "A play had あべこべ on (don and ka swapped).", "false"),
+        new("board.random", WdKind.List, "number", "board", "A play's random: 0 off, 1 a little (きまぐれ), 2 a lot (でたらめ).", "0"),
+        new("board.shinuchi", WdKind.List, "bool", "board", "A play was scored 真打.", "true"),
         new("board.drawn", WdKind.Request, "revision: number", "board", "The movie has drawn what board.revision says. Unanswered for half a second while the board is open, the game draws its built-in board until it restarts.", "4"),
         new("scores.show", WdKind.Request, "", "select", "Opens the leaderboard of the song under the cursor (its plays online and on this PC). Refused off a song, with two players, or in duet and Waiwai.", ""),
     ];
