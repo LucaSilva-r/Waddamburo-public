@@ -13,6 +13,9 @@ public sealed partial class LumenPlayer
     /// <summary>Sprites that lay their children out, by character id (a package's "layout").</summary>
     public IReadOnlyDictionary<uint, MovieLayout>? Layouts { get; init; }
 
+    /// <summary>Layers sized by their row or fitted to the stage (a package's "grow", "shrink", "fit"), by sprite and depth.</summary>
+    public IReadOnlyDictionary<(uint Sprite, long Depth), MovieItem>? Items { get; init; }
+
     /// <summary>Layers shown only while a Wd state says so (a package's "show"), by their sprite and depth.</summary>
     public IReadOnlyDictionary<(uint Sprite, long Depth), MovieShow>? Shows { get; init; }
 
@@ -188,16 +191,19 @@ public sealed partial class LumenPlayer
                 continue;
             if (layout.Background is { } name && child.Name == name)
                 background ??= child;
-            else if (child is { Visible: true, HiddenByHost: false } && contentBox(child, layouts) is { Width: > 0, Height: > 0 } box)
+            else if (child is { Visible: true, HiddenByHost: false } && natural(child) && contentBox(child, layouts) is { Width: > 0, Height: > 0 } box)
                 _laidOut.Add((child, box.Left, box.Top, box.Width, box.Height));
         }
         if (_laidOut.Count == 0)
             return;
-        float along = layout.Gap * (_laidOut.Count - 1);
+        // A row's box may follow the stage; its children shrink or grow to it (flex), the gaps first.
+        var (boxX, boxWidth) = layout.Row ? rowBox(container, layout) : (layout.X, layout.Width);
+        var gap = layout.Row ? flex(container, boxWidth, layout) : layout.Gap;
+        float along = gap * (_laidOut.Count - 1);
         foreach (var item in _laidOut)
             along += layout.Row ? item.Width : item.Height;
-        var (boxAlong, boxAcross) = layout.Row ? (layout.Width, layout.Height) : (layout.Height, layout.Width);
-        var cursor = (layout.Row ? layout.X : layout.Y) + (boxAlong - along) * 0.5f * layout.Justify;
+        var (boxAlong, boxAcross) = layout.Row ? (boxWidth, layout.Height) : (layout.Height, layout.Width);
+        var cursor = (layout.Row ? boxX : layout.Y) + (boxAlong - along) * 0.5f * layout.Justify;
         float minX = float.PositiveInfinity, minY = float.PositiveInfinity, maxX = float.NegativeInfinity, maxY = float.NegativeInfinity;
         foreach (var (child, left, top, width, height) in _laidOut)
         {
@@ -209,10 +215,144 @@ public sealed partial class LumenPlayer
             minY = MathF.Min(minY, y);
             maxX = MathF.Max(maxX, x + width);
             maxY = MathF.Max(maxY, y + height);
-            cursor += itemAlong + layout.Gap;
+            cursor += itemAlong + gap;
         }
         if (background is not null && minX <= maxX)
             stretchBehind(background, layout, layouts, minX, minY, maxX, maxY);
+    }
+
+    // A layer's width rules ("grow", "shrink", "fit"), kept on the clip for the depth they were looked up at.
+    private MovieItem? itemOf(DisplayInstance instance)
+    {
+        if (Items is not { Count: > 0 } items)
+            return null;
+        if (instance.ItemDepth != instance.Depth)
+        {
+            instance.Item = instance.Parent is { } holder && items.TryGetValue((holder.CharacterId, instance.Depth - TimelineDepthBase), out var item) ? item : null;
+            instance.ItemDepth = instance.Depth;
+        }
+        return instance.Item;
+    }
+
+    // Before a row measures a child: the x scale it gave it last time taken back, unless something else (its timeline, a
+    // script) has set the child's transform since. Always true (a filter in the measuring loop).
+    private static bool natural(DisplayInstance child)
+    {
+        if (child.LayoutScaleX != 1 && child.Transform == child.LayoutApplied)
+            child.Transform = child.Transform with { M11 = child.Transform.M11 / child.LayoutScaleX, M12 = child.Transform.M12 / child.LayoutScaleX };
+        child.LayoutScaleX = 1;
+        return true;
+    }
+
+    // A row's box in its own units: as declared, a side that follows the stage ("stage") moved as far as that edge is
+    // from where it is on the 1280 stage, the width kept between minWidth and maxWidth (the following side holds).
+    private (float X, float Width) rowBox(DisplayInstance container, MovieLayout layout)
+    {
+        if (layout.Stage == 0 && layout.MinWidth <= layout.Width && layout.Width <= layout.MaxWidth)
+            return (layout.X, layout.Width);
+        // ponytail: an anchored ancestor's own shift is not taken off (a row inside a clip anchored to an edge).
+        var scale = SceneScale;
+        for (var at = container; at is not null; at = at.Parent)
+            scale *= MathF.Sqrt(at.Transform.M11 * at.Transform.M11 + at.Transform.M12 * at.Transform.M12);
+        if (!(scale > 0))
+            return (layout.X, layout.Width);
+        var shift = Rendering.LumenStage.Shift(SceneAnchor);
+        var left = layout.X + ((layout.Stage & MovieLayout.StageLeft) != 0 ? (-Rendering.LumenStage.Extra - shift) / scale : 0);
+        var right = layout.X + layout.Width + ((layout.Stage & MovieLayout.StageRight) != 0 ? (Rendering.LumenStage.Extra - shift) / scale : 0);
+        var width = Math.Clamp(right - left, layout.MinWidth, Math.Max(layout.MinWidth, layout.MaxWidth));
+        return layout.Stage switch
+        {
+            MovieLayout.StageRight => (right - width, width),
+            MovieLayout.StageLeft => (left, width),
+            _ => ((left + right - width) / 2, width),
+        };
+    }
+
+    // The children of a row narrowed or widened to its box, as flex-shrink and flex-grow: when they don't fit the gaps
+    // shrink first (to gapMin), then the children with "shrink" in proportion to it and their width (to their minWidth);
+    // when there is room, the children with "grow" take it in proportion (to their maxWidth). Returns the gap to use.
+    private float flex(DisplayInstance container, float boxWidth, MovieLayout layout)
+    {
+        var count = _laidOut.Count;
+        float along = layout.Gap * (count - 1);
+        foreach (var item in _laidOut)
+            along += item.Width;
+        var gap = layout.Gap;
+        var over = along - boxWidth;
+        if (over > 0 && count > 1 && layout.GapMin < gap)
+        {
+            gap = Math.Max(layout.GapMin, gap - over / (count - 1));
+            over -= (layout.Gap - gap) * (count - 1);
+        }
+        if (Math.Abs(over) < 0.01f || Items is not { Count: > 0 })
+            return gap;
+        Span<float> widths = stackalloc float[count];
+        Span<bool> frozen = stackalloc bool[count];
+        for (var index = 0; index < count; index++)
+            widths[index] = _laidOut[index].Width;
+        // Shared out in rounds: a child that reaches its bound takes no more, the rest goes round again.
+        for (var round = 0; round < count && Math.Abs(over) >= 0.01f; round++)
+        {
+            float total = 0;
+            for (var index = 0; index < count; index++)
+                if (!frozen[index] && itemOf(_laidOut[index].Child) is { } rule)
+                    total += over > 0 ? rule.Shrink * widths[index] : rule.Grow;
+            if (!(total > 0))
+                break;
+            var share = over;
+            for (var index = 0; index < count; index++)
+            {
+                if (frozen[index] || itemOf(_laidOut[index].Child) is not { } rule)
+                    continue;
+                var wanted = share > 0
+                    ? widths[index] - share * rule.Shrink * widths[index] / total
+                    : widths[index] - share * rule.Grow / total;
+                var bounded = Math.Clamp(wanted, rule.MinWidth, Math.Max(rule.MinWidth, rule.MaxWidth));
+                if (bounded != wanted)
+                    frozen[index] = true;
+                over -= widths[index] - bounded;
+                widths[index] = bounded;
+            }
+        }
+        for (var index = 0; index < count; index++)
+        {
+            var (child, left, top, width, height) = _laidOut[index];
+            if (width <= 0 || Math.Abs(widths[index] - width) < 0.01f)
+                continue;
+            // Narrowed or widened about its own origin: its content's left moves with the scale.
+            var factor = widths[index] / width;
+            var transform = child.Transform;
+            child.Transform = transform with { M11 = transform.M11 * factor, M12 = transform.M12 * factor };
+            child.LayoutScaleX = factor;
+            child.LayoutApplied = child.Transform;
+            _laidOut[index] = (child, transform.X + (left - transform.X) * factor, top, widths[index], height);
+        }
+        return gap;
+    }
+
+    // A clip fitted to the stage ("fit"): its span (in its parent's units) scaled evenly, never above 1 and not below
+    // minScale, so it fits between the stage's edges; about the span's middle, then moved in if it still crosses one.
+    private LumenMatrix fitted(LumenMatrix transform, LumenMatrix parent, MovieFit fit)
+    {
+        var (from, y) = parent.Transform(fit.From, fit.Y);
+        var (to, _) = parent.Transform(fit.To, fit.Y);
+        if (to < from)
+            (from, to) = (to, from);
+        if (!(to > from))
+            return transform;
+        // The stage's edges in this movie's units (before its scene place moves and scales it).
+        var shift = Rendering.LumenStage.Shift(SceneAnchor);
+        var scene = SceneScale > 0 ? SceneScale : 1;
+        var stageLeft = (-Rendering.LumenStage.Extra - shift - SceneX) / scene;
+        var stageRight = (Rendering.LumenStage.BaseWidth + Rendering.LumenStage.Extra - shift - SceneX) / scene;
+        var scale = Math.Clamp((stageRight - stageLeft) / (to - from), fit.MinScale, 1);
+        var middle = (from + to) / 2;
+        var (left, right) = (middle - (to - from) * scale / 2, middle + (to - from) * scale / 2);
+        var by = right - left > stageRight - stageLeft ? (stageLeft + stageRight) / 2 - middle
+            : left < stageLeft ? stageLeft - left : right > stageRight ? stageRight - right : 0;
+        if (scale == 1 && by == 0)
+            return transform;
+        return transform.Then(new LumenMatrix(scale, 0, 0, scale, (1 - scale) * middle + by, (1 - scale) * y));
     }
 
     // The background over what the others take up (as placed now), grown by the padding: scaled from its own size.

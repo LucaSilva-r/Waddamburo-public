@@ -383,7 +383,13 @@ game's arrangement, so parts of ours and the game's mix; our movies are authored
   room. A child's size is what it draws: a text field its text as laid out (`LumenTextSurface.Measure`, the native
   measure; its own box without one), a container its box. `background` names a child stretched behind the others
   (grown by `padding`), so a pill hugs its text. A script still moves the container; the layout owns its children's
-  places. ponytail: no wrapping rows, no grow/shrink of children, horizontal text only.
+  places. A row reacts to the stage's width (2026-12-03, [layout-plan.md](layout-plan.md)): `"stage": "left" |
+  "right" | "both"` moves that side of the box with its stage edge (keeping its 1280 margin), the width kept between
+  `minWidth` / `maxWidth` (the following side holds); when the children don't fit, the gaps shrink to `gapMin`, then
+  children with a layer `"shrink": n` (to their `minWidth`) by their x scale; with room, children with `"grow": n`
+  (to `maxWidth`). Any layer may `"fit": {"span": [x0, x1], "y": 360, "minScale": 0.5}`: drawn scaled evenly so the
+  span fits the stage (never above 1), moved in if it still crosses an edge. ponytail: no wrapping rows, horizontal
+  text only, an anchored ancestor's shift is not taken off a stage row's box.
 - Declared instead of scripted (2026-11-29, `LumenPlayer.Layout.cs`, `MovieShow`, `MovieOn`): a bound field's
   `"format"` (`{}` the value, `{,}` grouped, `{%}` percent, `{.1}` decimals: `"+{,}"`, `"{} combo"`) and `"empty"` (shown
   while the state has none); a layer's `"show"` (`"play.goGo"`, `"!play.goGo"`, `{"play.branch": ["expert", "master"]}`);

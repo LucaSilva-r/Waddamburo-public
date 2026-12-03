@@ -3151,6 +3151,9 @@ public sealed partial class LumenPlayer : IAvm1Host
         // A clip anchored to a stage edge (a package's "anchor"): it, and what it holds, moves with that edge.
         if (anchorOf(instance) is { } anchor)
             transform = Rendering.LumenStage.ClipAnchored(transform, anchor, SceneAnchor, SceneScale);
+        // A clip fitted to the stage ("fit"): scaled evenly about its span's middle, moved in if it still crosses an edge.
+        if (itemOf(instance)?.Fit is { } fit)
+            transform = fitted(transform, parentTransform, fit);
         var color = local.Color.Then(parentColor);
         var blend = instance.BlendMode switch
         {
@@ -3751,6 +3754,14 @@ public sealed partial class LumenPlayer : IAvm1Host
         public (float Left, float Top, float Right, float Bottom)? SliceDrawing { get; set; }
         public long AnchorDepth { get; set; } = long.MinValue;
         public Rendering.LumenAnchor? Anchor { get; set; }
+
+        /// <summary>Its width rules (a package's grow / shrink / fit) at <see cref="ItemDepth"/>.</summary>
+        public long ItemDepth { get; set; } = long.MinValue;
+        public Formats.Package.MovieItem? Item { get; set; }
+
+        /// <summary>The x scale its row last gave it and the transform that left it with (undone before measuring again).</summary>
+        public float LayoutScaleX { get; set; } = 1;
+        public LumenMatrix LayoutApplied { get; set; }
 
         /// <summary>What a script gets for clip.transform (made on first read).</summary>
         public ClipTransform? TransformView { get; set; }

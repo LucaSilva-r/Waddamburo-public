@@ -5,6 +5,7 @@ using Waddamburo.Lumen.Runtime;
 
 namespace Waddamburo.Lumen.Tests;
 
+[Collection(nameof(Waddamburo.Lumen.Rendering.LumenStage))]
 public sealed class LumenStageTests
 {
     // On a 21:9 stage (1680) the 1280 box sits 200 in from each side: a right-anchored layer keeps its distance to the

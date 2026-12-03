@@ -81,12 +81,12 @@ public sealed class FreeTimeCounterTests
         dan.RequestHandler = (_, _) => null;
         advance(dan, 200);
         Assert.Equal("六段", dan.ReadScriptValue("header.title.text"));
-        Assert.Equal("合格", dan.ReadScriptValue("panel.outcome.text"));
-        Assert.Equal("812,340", dan.ReadScriptValue("drum.score.text"));
-        Assert.Equal("9", dan.ReadScriptValue("panel.dan.x0.value.text"));
-        Assert.Equal("合格", dan.ReadScriptValue("panel.dan.x0.mark.text")); // under 25, not under 5
-        Assert.Equal("Senbonzakura", dan.ReadScriptValue("panel.dan.s0.title.text"));
-        Assert.Equal("300", dan.ReadScriptValue("panel.dan.s0.good.text"));
+        Assert.Equal("合格", dan.ReadScriptValue("block.panel.outcome.text"));
+        Assert.Equal("812,340", dan.ReadScriptValue("block.drum.score.text"));
+        Assert.Equal("9", dan.ReadScriptValue("block.panel.dan.x0.value.text"));
+        Assert.Equal("合格", dan.ReadScriptValue("block.panel.dan.x0.mark.text")); // under 25, not under 5
+        Assert.Equal("Senbonzakura", dan.ReadScriptValue("block.panel.dan.s0.title.text"));
+        Assert.Equal("300", dan.ReadScriptValue("block.panel.dan.s0.good.text"));
         Assert.Empty(dan.Diagnostics);
     }
 
@@ -416,10 +416,10 @@ public sealed class FreeTimeCounterTests
         var asked = 0;
         result.RequestHandler = (_, _) => { asked++; return null; };
         advance(result, 200);
-        Assert.Equal("Cleared", result.ReadScriptValue("panel.outcome.text"));
-        Assert.Equal("1,004,280", result.ReadScriptValue("drum.score.text")); // counted up by now
-        Assert.Equal("612", result.ReadScriptValue("panel.tv0.text"));
-        Assert.Equal("", result.ReadScriptValue("drum.delta.text")); // a guest: no best
+        Assert.Equal("Cleared", result.ReadScriptValue("block.panel.outcome.text"));
+        Assert.Equal("1,004,280", result.ReadScriptValue("block.drum.score.text")); // counted up by now
+        Assert.Equal("612", result.ReadScriptValue("block.panel.tv0.text"));
+        Assert.Equal("", result.ReadScriptValue("block.drum.delta.text")); // a guest: no best
         Assert.Equal("2P", result.ReadScriptValue("side.text"));
         Assert.Equal(0, asked);
         advance(result, 15 * 60); // nobody hit: the results go on by themselves, once
@@ -624,13 +624,13 @@ public sealed class FreeTimeCounterTests
         panel.PublishItem("dan.exam.type", 1, LumenHostValue.FromString("soul_gauge"));
         panel.PublishItem("dan.exam.target", 1, n(100));
         panel.Publish("dan.exam.count", n(2));
-        Assert.Equal("BAD", panel.ReadScriptValue("rowHolder.row0.name.text"));
-        Assert.Equal("0", panel.ReadScriptValue("rowHolder.row0.value.text"));
-        Assert.Equal("< 10", panel.ReadScriptValue("rowHolder.row0.target.text"));
+        Assert.Equal("BAD", panel.ReadScriptValue("rowHolder.row0.line.nameCol.name.text"));
+        Assert.Equal("0", panel.ReadScriptValue("rowHolder.row0.line.valueCol.value.text"));
+        Assert.Equal("< 10", panel.ReadScriptValue("rowHolder.row0.line.targetCol.target.text"));
         panel.PublishItem("dan.exam.value", 1, n(64));
         panel.PublishItem("dan.exam.possible", 0, LumenHostValue.FromBoolean(false));
-        Assert.Equal("64%", panel.ReadScriptValue("rowHolder.row1.value.text"));
-        Assert.Equal("/ 100%", panel.ReadScriptValue("rowHolder.row1.target.text"));
+        Assert.Equal("64%", panel.ReadScriptValue("rowHolder.row1.line.valueCol.value.text"));
+        Assert.Equal("/ 100%", panel.ReadScriptValue("rowHolder.row1.line.targetCol.target.text"));
         panel.Publish("dan.exam.count", n(1)); // the list shrank: the row goes
         advance(panel, 1);
         Assert.NotEqual("DisplayInstance", panel.ReadScriptValue("rowHolder.row1")?.GetType().Name);

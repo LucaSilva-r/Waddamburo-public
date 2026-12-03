@@ -34,6 +34,9 @@ public static class MoviePackage
         /// <summary>Layers shown only while a Wd state says so ("show"), by sprite and depth.</summary>
         public ImmutableArray<(uint Sprite, uint Depth, MovieShow Show)> Shows { get; init; } = [];
 
+        /// <summary>Layers sized by their row ("grow", "shrink", "minWidth", "maxWidth") or fitted to the stage ("fit").</summary>
+        public ImmutableArray<(uint Sprite, uint Depth, MovieItem Item)> Items { get; init; } = [];
+
         /// <summary>Layers drawn in a skin colour ("tint": a theme name, "#rrggbb", or a template "course.{play.course}").</summary>
         public ImmutableArray<(uint Sprite, uint Depth, string Tint)> Tints { get; init; } = [];
 
@@ -103,6 +106,7 @@ public static class MoviePackage
         private readonly List<(uint Sprite, uint Depth, string Anchor)> _anchors = [];
         private readonly List<(uint Shape, float Left, float Top, float Right, float Bottom)> _slices = [];
         private readonly List<(uint Sprite, MovieLayout Layout)> _layouts = [];
+        private readonly List<(uint Sprite, uint Depth, MovieItem Item)> _items = [];
         private readonly List<(uint Sprite, uint Depth, MovieShow Show)> _shows = [];
         private readonly List<(uint Sprite, ImmutableArray<MovieOn> On)> _ons = [];
         private readonly List<(uint Sprite, uint Depth, string Tint)> _tints = [];
@@ -224,7 +228,7 @@ public static class MoviePackage
                     BinaryPrimitives.WriteUInt32BigEndian(payload.AsSpan(index * 4), words[index]);
                 writeRecord(stream, tag, payload);
             }
-            return new Assembled(stream.ToArray(), [.. textures.Select(static texture => texture.File)]) { Anchors = [.. _anchors], Slices = [.. _slices], Layouts = [.. _layouts], Shows = [.. _shows], Ons = [.. _ons], Tints = [.. _tints] };
+            return new Assembled(stream.ToArray(), [.. textures.Select(static texture => texture.File)]) { Anchors = [.. _anchors], Slices = [.. _slices], Layouts = [.. _layouts], Items = [.. _items], Shows = [.. _shows], Ons = [.. _ons], Tints = [.. _tints] };
         }
 
         // One textured quad: "rect" [x, y, width, height] in the shape's own space, "uv" [left, top, right, bottom]
@@ -290,6 +294,9 @@ public static class MoviePackage
                     if (anchor != "center")
                         _anchors.Add((_characters[sprite.Name], depth, anchor));
                 }
+                // "grow" / "shrink" / "minWidth" / "maxWidth" in a row, "fit" anywhere: the layer's width reacts to the stage.
+                if (MovieItem.Read(layer, $"{FileName}: {where}") is { } item)
+                    _items.Add((_characters[sprite.Name], depth, item));
                 // "show": a Wd state the layer is shown by ("play.goGo", "!play.goGo", {"play.branch": ["expert", "master"]}).
                 if (layer.TryGetProperty("show", out var showValue))
                     _shows.Add((_characters[sprite.Name], depth, MovieShow.Read(showValue, $"{FileName}: {where} show")));
@@ -489,12 +496,21 @@ public static class MoviePackage
                     : throw new FormatException($"{FileName}: {where}: \"{name}\" is {string.Join(", ", allowed)}.");
             }
             var padding = value.TryGetProperty("padding", out var paddingValue) ? floats(paddingValue, 4, where + " padding") : [0f, 0f, 0f, 0f];
-            return new MovieLayout(word("direction", "column", "column", "row") == "row", box[0], box[1], box[2], box[3],
+            var row = word("direction", "column", "column", "row") == "row";
+            var stage = word("stage", "none", "none", "left", "right", "both");
+            if (stage != "none" && !row)
+                throw new FormatException($"{FileName}: {where}: \"stage\" is for rows (only widths change).");
+            var gap = (float)number(value, "gap", 0);
+            return new MovieLayout(row, box[0], box[1], box[2], box[3],
                 MovieLayout.Place(word("justify", "start", "start", "center", "end")), MovieLayout.Place(word("align", "start", "start", "center", "end")),
-                (float)number(value, "gap", 0))
+                gap)
             {
                 Background = value.TryGetProperty("background", out var background) ? background.GetString() : null,
                 Padding = (padding[0], padding[1], padding[2], padding[3]),
+                Stage = stage switch { "left" => MovieLayout.StageLeft, "right" => MovieLayout.StageRight, "both" => MovieLayout.StageLeft | MovieLayout.StageRight, _ => 0 },
+                MinWidth = (float)number(value, "minWidth", 0),
+                MaxWidth = (float)number(value, "maxWidth", float.PositiveInfinity),
+                GapMin = Math.Min(gap, (float)number(value, "gapMin", gap)),
             };
         }
 
@@ -570,8 +586,61 @@ public sealed record MovieLayout(bool Row, float X, float Y, float Width, float 
     public string? Background { get; init; }
     public (float Left, float Top, float Right, float Bottom) Padding { get; init; }
 
+    /// <summary>
+    /// Which sides of the box follow their stage edge (a row's "stage": left, right or both), keeping the margin they
+    /// have on the 1280 stage; the width then kept between <see cref="MinWidth"/> and <see cref="MaxWidth"/>.
+    /// </summary>
+    public int Stage { get; init; }
+    public const int StageLeft = 1, StageRight = 2;
+    public float MinWidth { get; init; }
+    public float MaxWidth { get; init; } = float.PositiveInfinity;
+
+    /// <summary>How far the gaps may shrink when the children don't fit ("gapMin"; <see cref="Gap"/>: not at all).</summary>
+    public float GapMin { get; init; }
+
     public static int Place(string word) => word switch { "center" => 1, "end" => 2, _ => 0 };
 }
+
+/// <summary>
+/// A layer's width rules. In a row (<see cref="MovieLayout"/>): narrowed by <see cref="Shrink"/> (to
+/// <see cref="MinWidth"/>) when the children don't fit, widened by <see cref="Grow"/> (to <see cref="MaxWidth"/>) when the
+/// box has room, as CSS's flex-shrink and flex-grow (by its x scale; a 9-sliced shape keeps its corners). Anywhere:
+/// <see cref="Fit"/>.
+/// </summary>
+public sealed record MovieItem(float Grow, float Shrink, float MinWidth, float MaxWidth, MovieFit? Fit)
+{
+    public static MovieItem? Read(JsonElement layer, string where)
+    {
+        float get(string name, float fallback)
+        {
+            if (!layer.TryGetProperty(name, out var value))
+                return fallback;
+            return value.ValueKind == JsonValueKind.Number && value.GetSingle() is var number && number >= 0
+                ? number : throw new FormatException($"{where}: \"{name}\" is a number from 0.");
+        }
+        MovieFit? fit = null;
+        if (layer.TryGetProperty("fit", out var fitValue))
+        {
+            if (fitValue.ValueKind != JsonValueKind.Object || !fitValue.TryGetProperty("span", out var span)
+                || span.ValueKind != JsonValueKind.Array || span.GetArrayLength() != 2)
+                throw new FormatException($"{where}: \"fit\" needs a \"span\": [from, to] (its parent's units, as made for 1280).");
+            var (from, to) = (span[0].GetSingle(), span[1].GetSingle());
+            var minScale = fitValue.TryGetProperty("minScale", out var min) ? min.GetSingle() : 0.5f;
+            if (!(to > from) || minScale is <= 0 or > 1)
+                throw new FormatException($"{where}: \"fit\": span from < to, minScale over 0 up to 1.");
+            fit = new MovieFit(from, to, fitValue.TryGetProperty("y", out var y) ? y.GetSingle() : 360, minScale);
+        }
+        var item = new MovieItem(get("grow", 0), get("shrink", 0), get("minWidth", 0), get("maxWidth", float.PositiveInfinity), fit);
+        return item is { Grow: 0, Shrink: 0, Fit: null } ? null : item;
+    }
+}
+
+/// <summary>
+/// A clip drawn scaled evenly (never above 1, not below <see cref="MinScale"/>) so its span <see cref="From"/> ..
+/// <see cref="To"/> (its parent's units, as made for 1280) fits on the stage: about the span's middle and <see cref="Y"/>,
+/// moved in if it would still cross an edge.
+/// </summary>
+public sealed record MovieFit(float From, float To, float Y, float MinScale);
 
 /// <summary>
 /// A Wd state a layer is shown by ("show"): truthy (a value that is not false, 0 or empty), or one of

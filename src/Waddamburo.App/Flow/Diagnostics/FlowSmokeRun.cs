@@ -59,7 +59,9 @@ internal sealed class FlowSmokeRun(GameShell shell, GameplayFlow gameplay, SongS
         _requested = true;
         if (mode == FlowSmokeMode.Dan)
         {
-            if (shell.Dan.Courses(shell.Dan.Series) is not [var course, ..])
+            // The chosen series, else the first that has a course (a library with custom dans only).
+            if (shell.Dan.AllSeries.Select(static series => series.Id).Prepend(shell.Dan.Series)
+                    .Select(series => shell.Dan.Courses(series)).FirstOrDefault(static courses => courses.Count > 0) is not [var course, ..])
             {
                 fail("no playable dan course");
                 return;
