@@ -520,6 +520,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     private sealed record ChartTag(int Folder, int Song, int Chart, int Course);
     // A library's folder (our tree lists every library, its genres inside).
     private sealed record LibraryTag(SongSourceKind Library);
+    private const int BackEvery = 10;
     // The library open last: the next Song Select opens it (when it starts on no song).
     private SongSourceKind? _openLibrary;
     private LumenPlayer? _songMovie;
@@ -756,8 +757,9 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     }
 
     // Our tree: the folders across libraries (search, favourites, history, the dojo) at the top, each library a folder
-    // of its genres (or osu! groups) when there are more than one. No back rows: opening another folder closes this
-    // one (LibraryRows.Single), and the back key closes it.
+    // of its genres (or osu! groups) when there are more than one. Inside a folder, a back row every BackEvery songs
+    // (drums close the folder without the trill), never first or last: opening another folder closes this one
+    // (LibraryRows.Single), and the back key closes it.
     private static List<LibraryNode> songTree(SongSelectCatalogView catalog)
     {
         var top = new List<LibraryNode>();
@@ -837,6 +839,8 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 Populate = chartCount == 0 ? null : list => populateCharts(entry, categoryIndex, songIndex, list),
             };
             children.Add(song);
+            if ((position + 1) % BackEvery == 0 && position + 1 < category.Songs.Length)
+                children.Add(new LibraryNode(LibraryNodeKind.Back, "Back"));
         }
     }
 

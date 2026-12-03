@@ -195,10 +195,12 @@ internal sealed partial class GameShell
     public void OpenMenu() => _menuAsked = true;
 
     // The drum's back gesture: a quick trill, BackHits alternating rim hits all within BackWindow ticks (0.3 s); a
-    // centre hit breaks it. Quick enough that wandering over the rims doesn't close things.
-    private const int BackHits = 5, BackWindow = 18;
+    // centre hit breaks it. Quick enough that wandering over the rims doesn't close things. Once it fires, the drum
+    // must rest BackRest ticks (0.5 s, no rim hit) before it can fire again: someone drumming on in Song Select steps
+    // back once, not all the way out to the entry.
+    private const int BackHits = 5, BackWindow = 18, BackRest = 30;
     private int _backHits, _backSide = -1;
-    private long _backStart = -100;
+    private long _backStart = -100, _backFired = -1, _backLastRim = -100;
 
     private bool drumBackGesture(SdlKeyboardSnapshot keys)
     {
@@ -206,6 +208,15 @@ internal sealed partial class GameShell
         bool down(params int[] pads) => pads.Any(index => keys.IsDown(SdlInputBindings.Pads[index]));
         if (down(1, 2, 5, 6))
             _backHits = 0;
+        var rim = down(0, 4, 3, 7);
+        if (_backFired >= 0)
+        {
+            if (rim)
+                _backLastRim = Tick;
+            if (Tick - _backLastRim <= BackRest)
+                return false;
+            _backFired = -1;
+        }
         var fired = false;
         // Both rims in one tick (a fast roll): the side not hit last first.
         foreach (var side in (int[])(_backSide == 0 ? [1, 0] : [0, 1]))
@@ -217,7 +228,7 @@ internal sealed partial class GameShell
             if (!goesOn)
                 _backStart = Tick;
             if (_backHits >= BackHits)
-                (fired, _backHits) = (true, 0);
+                (fired, _backHits, _backFired, _backLastRim) = (true, 0, Tick, Tick);
         }
         return fired;
     }
