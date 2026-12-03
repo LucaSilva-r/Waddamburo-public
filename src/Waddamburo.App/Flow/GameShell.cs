@@ -1226,7 +1226,7 @@ internal sealed partial class GameShell : IDisposable
             _home = new HomeControls(this, _gameplay, calibration, assetRoot);
             Editor = new EffectsEditorHost(this, _gameplay, () => _home.CloseForEffectsEditor());
             _search = new SongSearch(this, _libraries.Snapshot);
-            _scores = new ScoreListOverlay(this, Painter, new OptionIcons(Application, options.AssetRoot));
+            _scores = new ScoreListOverlay(this, Painter, new OptionIcons(Application, options.AssetRoot, () => Frontend.GameMovies));
             Room = new RoomOverlay(this, Painter);
             Match = new OnlineMatch(this);
             CustomUploadPrompt = new CustomUploadPrompt(this, options.ServiceFontPath ?? options.FontPath);
