@@ -609,6 +609,9 @@ public sealed class FreeTimeCounterTests
         Assert.Equal(2d, Convert.ToDouble(flights.ReadScriptValue("next"))); // the miss took no note
         advance(flights, 10);
         Assert.Equal("DisplayInstance", flights.ReadScriptValue("f0")?.GetType().Name); // in the air
+        var quads = flights.CreateRenderSnapshot().Quads;
+        Assert.Equal(2, quads.Count(static q => q.MultiplyColor.Alpha > 0)); // the two notes, each its own look
+        Assert.All(quads, static q => Assert.True(q.TopLeft.Y < 73)); // a top lane's notes curve up
         advance(flights, 30);
         Assert.NotEqual("DisplayInstance", flights.ReadScriptValue("f0")?.GetType().Name); // landed: the flight removed itself
         Assert.Empty(flights.Diagnostics);

@@ -31,7 +31,7 @@ internal sealed class WaddamburoSkin : ISkin
         public LumenSceneLayer? KadonCopy(LumenSceneLayer layer, LumenMovieContent content) => null;
 
         public INoteFlights Flights(IEnumerable<LumenSceneLayer> layers, IEnumerable<LumenSceneLayer>? kadonLayers, LumenSceneLayer sceneOwn) =>
-            new OwnFlights();
+            new OwnFlights(sceneOwn);
 
         public ILaneMovies LaneMovies(IReadOnlyDictionary<string, LumenSceneLayer> layers, string gaugeRole, Func<int> gaugeSegments,
             LumenSceneLayer? kusudama) => new LaneMovies();
@@ -45,12 +45,13 @@ internal sealed class WaddamburoSkin : ISkin
         public ILumenHostBinding? LongNoteHost() => null;
     }
 
-    // Our flight movie is a scene layer of its own: it hears play.hit and flies the notes itself.
-    private sealed class OwnFlights : INoteFlights
+    // Our flight movie is a scene layer of its own: it hears note.judged and roll.hit and flies the notes itself. The
+    // lane leaves it out of its layers and draws it from here, placed with the target.
+    private sealed class OwnFlights(LumenSceneLayer own) : INoteFlights
     {
-        public IEnumerable<LumenSceneLayer> ActiveLayers => [];
+        public IEnumerable<LumenSceneLayer> ActiveLayers => [own];
 
-        public bool Owns(LumenPlayer player) => false;
+        public bool Owns(LumenPlayer player) => player == own.Player;
 
         public void Trigger(TaikoNoteJudgement judgement)
         {
