@@ -136,7 +136,8 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
         _chart = shown >= 0 ? shown : played >= 0 ? played : Math.Max(0, Array.FindIndex(_charts, static chart => chart.Course == TaikoCourse.Oni));
         _lists.Clear();
         _localReplays.Clear();
-        (_mine, _shinuchi, _selection, _watching, _error) = (_client is null, false, 0, null, null);
+        // The cursor starts on the difficulty: an empty list has no play to be on.
+        (_mine, _shinuchi, _selection, _watching, _error) = (_client is null, false, ChartRow, null, null);
         IsOpen = true;
         return true;
     }

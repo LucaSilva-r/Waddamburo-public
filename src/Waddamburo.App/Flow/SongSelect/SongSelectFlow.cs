@@ -520,8 +520,6 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     private sealed record ChartTag(int Folder, int Song, int Chart, int Course);
     // A library's folder (our tree lists every library, its genres inside).
     private sealed record LibraryTag(SongSourceKind Library);
-    // A back row every this many songs (and at a folder's end): drums close the folder without the wiggle.
-    private const int BackEvery = 20;
     // The library open last: the next Song Select opens it (when it starts on no song).
     private SongSourceKind? _openLibrary;
     private LumenPlayer? _songMovie;
@@ -758,8 +756,8 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     }
 
     // Our tree: the folders across libraries (search, favourites, history, the dojo) at the top, each library a folder
-    // of its genres (or osu! groups) when there are more than one. Every folder ends with a back row, and has one
-    // every BackEvery songs.
+    // of its genres (or osu! groups) when there are more than one. No back rows: opening another folder closes this
+    // one (LibraryRows.Single), and the back key closes it.
     private static List<LibraryNode> songTree(SongSelectCatalogView catalog)
     {
         var top = new List<LibraryNode>();
@@ -788,12 +786,8 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             else
                 top.Add(folder);
         }
-        foreach (var library in libraries.Values)
-            library.Children.Add(backRow());
         return top;
     }
-
-    private static LibraryNode backRow() => new(LibraryNodeKind.Back, "Back");
 
     private static readonly TaikoCourse[] AllCourses = Enum.GetValues<TaikoCourse>();
 
@@ -818,7 +812,6 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
 
     private static void populateFolder(SongSelectCategory category, int categoryIndex, List<LibraryNode> children)
     {
-        var songs = 0;
         for (var position = 0; position < category.Songs.Length; position++)
         {
             var songIndex = position;
@@ -844,12 +837,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 Populate = chartCount == 0 ? null : list => populateCharts(entry, categoryIndex, songIndex, list),
             };
             children.Add(song);
-            songs++;
-            if (songs % BackEvery == 0)
-                children.Add(backRow());
         }
-        if (children.Count > 0 && children[^1].Kind != LibraryNodeKind.Back)
-            children.Add(backRow());
     }
 
     private static void populateCharts(SongSelectSong entry, int categoryIndex, int songIndex, List<LibraryNode> children)

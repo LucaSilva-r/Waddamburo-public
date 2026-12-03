@@ -44,6 +44,10 @@ public sealed class LibraryRowsTests
         Assert.Equal(["Namco", "Anime", "Pop", "b", "Osu"], rows.Rows.Select(static row => row.Node.Title));
         Assert.Null(rows.Open(4)); // Osu: Namco and Pop close
         Assert.Equal(["Namco", "Osu", "c"], rows.Rows.Select(static row => row.Node.Title));
+        Assert.Null(rows.Select(0)); // Namco, beside the open Osu
+        Assert.Equal(1, rows.OpenSibling());
+        Assert.Null(rows.Select(2));
+        Assert.Equal(-1, rows.OpenSibling()); // inside Osu: nothing open beside "c"
         Assert.Equal(1, rows.Depth);
     }
 

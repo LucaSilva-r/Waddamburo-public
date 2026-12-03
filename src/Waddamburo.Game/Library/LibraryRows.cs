@@ -154,6 +154,22 @@ public sealed class LibraryRows
         return null;
     }
 
+    /// <summary>
+    /// The open row beside the cursor's (same depth, same parent; with one folder open at a time, the one opening the
+    /// cursor's row closes): -1 when none is open, or it is the cursor's own.
+    /// </summary>
+    public int OpenSibling()
+    {
+        if ((uint)Cursor >= (uint)_rows.Count)
+            return -1;
+        var depth = _rows[Cursor].Depth;
+        var parent = Parent(Cursor);
+        for (var index = parent + 1; index < _rows.Count && (index == parent + 1 || _rows[index].Depth >= depth); index++)
+            if (index != Cursor && _rows[index].Depth == depth && _open.Contains(_rows[index].Node))
+                return index;
+        return -1;
+    }
+
     public string? Open(int index)
     {
         if ((uint)index >= (uint)_rows.Count)
@@ -273,6 +289,7 @@ public sealed class LibraryRows
         movie.Publish("selected.path", Path(Cursor) is { Length: > 0 } path ? LumenHostValue.FromString(path) : LumenHostValue.Undefined);
         movie.Publish("selected.parent", (uint)Cursor < (uint)_parents.Count && _parents[Cursor] >= 0
             ? LumenHostValue.FromNumber(_parents[Cursor]) : LumenHostValue.Undefined);
+        movie.Publish("selected.openSibling", OpenSibling() is >= 0 and var sibling ? LumenHostValue.FromNumber(sibling) : LumenHostValue.Undefined);
         var end = Math.Min(_rows.Count, _window.First + _window.Count);
         _stale.Clear();
         foreach (var index in _published)
