@@ -283,9 +283,7 @@ internal sealed partial class GameShell
         var inbox = !menu && !scores && _notices is { Open: true } && noticeMovie() is not null;
         // The search and the rooms are built-in menus that read the pointer themselves (OverlayMenu): no click is a don.
         Application.OverlayPointer = menu || scores || inbox || _search.IsOpen || Room.IsOpen;
-        Application.TakePointerEvents(ScriptedClicks.TryGetValue(Tick, out var click)
-            ? [new(LumenPointerKind.Move, click.X, click.Y), new(LumenPointerKind.Down, click.X, click.Y), new(LumenPointerKind.Up, click.X, click.Y)]
-            : []);
+        Application.TakePointerEvents(ScriptedClicks.TryGetValue(Tick, out var clicks) ? [.. clicks] : []);
         var overButton = menu ? SettingsMovie?.Scene.Player.PointerOverButton == true
             : scores ? _scores.Movie?.PointerOverButton == true
             : _search.Skinned ? _search.Movie?.PointerOverButton == true
@@ -379,18 +377,26 @@ internal sealed partial class GameShell
     }
 
     /// <summary>--click=X:Y@TICK[,X:Y@TICK...]: a click at a 1280-stage point at the tick (headless pointer tests).</summary>
-    private static readonly Dictionary<int, (float X, float Y)> ScriptedClicks = parseClicks(CommandLine("--click="));
+    private static readonly Dictionary<int, List<LumenPointerEvent>> ScriptedClicks = parseClicks(CommandLine("--click="));
 
-    private static Dictionary<int, (float X, float Y)> parseClicks(string? option)
+    // X:Y@TICK clicks there; X:Y@TICK:down, :move or :up is only that (a scripted drag).
+    private static Dictionary<int, List<LumenPointerEvent>> parseClicks(string? option)
     {
-        var clicks = new Dictionary<int, (float X, float Y)>();
+        var clicks = new Dictionary<int, List<LumenPointerEvent>>();
         foreach (var item in (option ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
         {
             var parts = item.Split('@', ':');
-            if (parts.Length != 3 || !float.TryParse(parts[0], System.Globalization.CultureInfo.InvariantCulture, out var x)
-                || !float.TryParse(parts[1], System.Globalization.CultureInfo.InvariantCulture, out var y) || !int.TryParse(parts[2], out var tick))
-                throw new ArgumentException($"Invalid click '{item}'; use --click=X:Y@TICK[,X:Y@TICK...].");
-            clicks[tick] = (x, y);
+            if (parts.Length is not (3 or 4) || !float.TryParse(parts[0], System.Globalization.CultureInfo.InvariantCulture, out var x)
+                || !float.TryParse(parts[1], System.Globalization.CultureInfo.InvariantCulture, out var y) || !int.TryParse(parts[2], out var tick)
+                || parts.Length == 4 && parts[3] is not ("down" or "move" or "up"))
+                throw new ArgumentException($"Invalid click '{item}'; use --click=X:Y@TICK[:down|move|up][,...].");
+            if (!clicks.TryGetValue(tick, out var events))
+                clicks[tick] = events = [];
+            events.Add(new(LumenPointerKind.Move, x, y));
+            if (parts.Length == 3 || parts[3] == "down")
+                events.Add(new(LumenPointerKind.Down, x, y));
+            if (parts.Length == 3 || parts[3] == "up")
+                events.Add(new(LumenPointerKind.Up, x, y));
         }
         return clicks;
     }
