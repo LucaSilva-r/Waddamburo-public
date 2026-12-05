@@ -13,7 +13,7 @@ namespace Waddamburo.App.Presentation;
 internal sealed class SearchMovie : SkinOverlayMovie
 {
     public sealed record Page(string Title, string FieldLabel, string Field, string CountLabel, string Count, string RecentLabel,
-        IReadOnlyList<string> History, string? ClearLabel, int Selected, IReadOnlyList<string> Legend, string Close);
+        IReadOnlyList<string> History, string? ClearLabel, int Selected, IReadOnlyList<string> Legend, string Close, string? Keyboard = null, float? KeyboardTop = null);
 
     public SearchMovie(LumenGameSceneInstance scene, Func<LumenRenderSnapshot, IEnumerable<RenderQuad>> compose)
         : base(scene, compose, "search", "search.revision", "search.drawn", "search")
@@ -23,6 +23,11 @@ internal sealed class SearchMovie : SkinOverlayMovie
             if (arguments is not [{ Kind: LumenHostValueKind.Number } row])
                 return "search.press takes a row (0 the field, 1 on the last searches, then clear)";
             Pressed?.Invoke((int)row.AsNumber());
+            return null;
+        });
+        Requests.Handle("search.keyboardToggle", _ =>
+        {
+            KeyboardToggled?.Invoke();
             return null;
         });
         Requests.Handle("search.close", _ =>
@@ -38,6 +43,8 @@ internal sealed class SearchMovie : SkinOverlayMovie
 
     public Action? Closed { get; set; }
 
+    public Action? KeyboardToggled { get; set; }
+
     public bool PointerOverButton => Scene.Player.PointerOverButton;
 
     public void SendPointer(IEnumerable<LumenPointerEvent> events)
@@ -48,7 +55,9 @@ internal sealed class SearchMovie : SkinOverlayMovie
 
     public void Show(Page page)
     {
-        Changed($"{page.Field}|{page.Count}|{page.Selected}|{string.Join('|', page.History)}|{page.RecentLabel}");
+        Changed($"{page.Field}|{page.Count}|{page.Selected}|{string.Join('|', page.History)}|{page.RecentLabel}|{page.Keyboard}|{page.KeyboardTop}");
+        Player.Publish("search.keyboardTop", page.KeyboardTop is { } top ? LumenHostValue.FromNumber(Math.Round(top)) : LumenHostValue.Undefined);
+        Player.Publish("search.keyboard", page.Keyboard is { } keyboard ? LumenHostValue.FromString(keyboard) : LumenHostValue.Undefined);
         Player.Publish("search.title", LumenHostValue.FromString(page.Title));
         Player.Publish("search.fieldLabel", LumenHostValue.FromString(page.FieldLabel));
         Player.Publish("search.field", LumenHostValue.FromString(page.Field));

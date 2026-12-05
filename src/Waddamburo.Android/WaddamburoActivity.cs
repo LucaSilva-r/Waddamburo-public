@@ -30,6 +30,25 @@ public sealed class WaddamburoActivity : SDLActivity
         Window?.AddFlags(WindowManagerFlags.KeepScreenOn);
         _gameFolder = new GameFolder(this);
         base.OnCreate(savedInstanceState);
+        // Where the screen keyboard starts (SDL does not say): the IME insets (Android 11+), else what the window
+        // still shows. As a share of the window's height, for the game's text fields (PlatformInfo.KeyboardTop).
+        if (Window?.DecorView is { } decor)
+            decor.ViewTreeObserver!.GlobalLayout += (_, _) =>
+            {
+                var height = decor.RootView?.Height ?? 0;
+                if (height <= 0)
+                    return;
+                int covered;
+                if (OperatingSystem.IsAndroidVersionAtLeast(30) && decor.RootWindowInsets is { } insets)
+                    covered = insets.GetInsets(WindowInsets.Type.Ime()).Bottom;
+                else
+                {
+                    var visible = new global::Android.Graphics.Rect();
+                    decor.GetWindowVisibleDisplayFrame(visible);
+                    covered = height - visible.Bottom;
+                }
+                Waddamburo.Platform.Sdl.PlatformInfo.KeyboardTop = covered > height * 0.15f ? 1 - covered / (float)height : null;
+            };
     }
 
     protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)

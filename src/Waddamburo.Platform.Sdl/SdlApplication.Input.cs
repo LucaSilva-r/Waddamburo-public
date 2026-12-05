@@ -193,6 +193,12 @@ public sealed unsafe partial class SdlApplication
 
     // The touch keyboard button: hides the screen keyboard (the list under it shows; typing stays on for a physical
     // keyboard's keys) or brings it back.
+    /// <summary>The phone's screen keyboard is up (it covers the screen's lower part).</summary>
+    public bool ScreenKeyboardShown => SDL_ScreenKeyboardShown(_window);
+
+    /// <summary>Hides the screen keyboard or brings it back (a skin's keyboard button).</summary>
+    public void ToggleScreenKeyboard() => toggleScreenKeyboard();
+
     private void toggleScreenKeyboard()
     {
         if (SDL_ScreenKeyboardShown(_window))

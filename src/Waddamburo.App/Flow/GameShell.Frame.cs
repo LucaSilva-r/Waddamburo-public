@@ -373,7 +373,7 @@ internal sealed partial class GameShell
         Application.TouchSearch = !skinButtons && !Application.OverlayOpen && Active.Id == FlowScenes.SongSelect;
         // As the notices key: not over a lane (the attract's demo excepted), nor while search takes the letters.
         Application.TouchNotices = !skinButtons && !Application.OverlayOpen && _notices is not null && (!Scenes.OnLane || _gameplay.Demo) && !_search.IsOpen;
-        Application.TouchKeyboard = PlatformInfo.IsMobile && _search.IsOpen;
+        Application.TouchKeyboard = PlatformInfo.IsMobile && _search.IsOpen && !_search.Skinned; // the skin's is in the field
         Application.TouchKeys = !skinButtons && (PlatformInfo.IsMobile || Application.TouchActive) ? touchKeys() : [];
         // A review's lane drags (not while practice plays live: the drum is played there).
         Application.TouchDragArea = _gameplay.Reviewing && !_gameplay.Attempting && !Application.OverlayOpen

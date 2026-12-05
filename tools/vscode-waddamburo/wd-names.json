@@ -2370,6 +2370,30 @@
       "sample": "\"stars>=8 oni=9\""
     },
     {
+      "name": "search.keyboard",
+      "kind": "state",
+      "type": "text",
+      "scope": "search",
+      "description": "A phone's screen keyboard: up (it covers the screen's lower part: keep the field and count at the top) or down; no value without one (a keyboard button only on a phone).",
+      "sample": "up"
+    },
+    {
+      "name": "search.keyboardTop",
+      "kind": "state",
+      "type": "number",
+      "scope": "search",
+      "description": "Where the screen keyboard starts, in stage units from the top (0-720); no value while none is up or the phone does not say.",
+      "sample": "250"
+    },
+    {
+      "name": "search.keyboardToggle",
+      "kind": "request",
+      "type": "",
+      "scope": "search",
+      "description": "Hides the screen keyboard or brings it back (the field's keyboard button).",
+      "sample": ""
+    },
+    {
       "name": "search.revision",
       "kind": "state",
       "type": "number",

@@ -18,6 +18,11 @@ public static class PlatformInfo
     /// </summary>
     public static int AudioBurstFrames { get; set; }
 
+    /// <summary>Where the screen keyboard starts, as a share of the window's height (0 top, 1 bottom); null while
+    /// none is up or the platform does not say (set by the Android app).</summary>
+    /// ponytail: written on Android's UI thread, read on the game's; an 8-byte value, a stale read is one frame late.
+    public static float? KeyboardTop { get; set; }
+
     /// <summary>
     /// Whether the system grants low-latency audio to a stream like the game's (Android: a probe track at start); null
     /// unknown or not applicable.

@@ -45,6 +45,7 @@ internal sealed class SongSearch(GameShell shell, SongCatalogSnapshot catalog) :
                 return;
             value.Pressed = row => _pressed = row;
             value.Closed = () => _closeAsked = true;
+            value.KeyboardToggled = shell.Application.ToggleScreenKeyboard;
         }
     }
 
@@ -78,7 +79,10 @@ internal sealed class SongSearch(GameShell shell, SongCatalogSnapshot catalog) :
             movie.Show(new SearchMovie.Page(Strings.T("search.title"), Strings.T("search.field"), field(), Strings.T("search.results"), count(),
                 Strings.T(_history.Count == 0 ? "search.no_recent" : "search.recent"), [.. _history.Select(shorten)],
                 _history.Count == 0 ? null : Strings.T("search.clear_history"), _menu.Selection,
-                [.. legend().Select(static line => line.Text)], Strings.T("touch.close")));
+                [.. legend().Select(static line => line.Text)], Strings.T("touch.close"),
+                PlatformInfo.IsMobile ? shell.Application.ScreenKeyboardShown ? "up" : "down" : null,
+                // ponytail: the window's height is the stage's 720 (no letterbox on a phone).
+                shell.Application.ScreenKeyboardShown && PlatformInfo.KeyboardTop is { } top ? top * 720 : null));
         movie.Advance();
     }
 
