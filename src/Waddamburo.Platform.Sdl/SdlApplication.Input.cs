@@ -287,7 +287,7 @@ public sealed unsafe partial class SdlApplication
         if (scripted is [.., var last])
             _mouseAt = (last.X, last.Y); // a scripted pointer stays where it clicked, as a mouse would
         if (_mouseAt is { } at && PointerInput)
-            _pointerEvents.Add(new(Waddamburo.Lumen.Runtime.LumenPointerKind.Move, at.X, at.Y));
+            move(at.X, at.Y);
         var taken = _pointerEvents.ToArray();
         _pointerEvents.Clear();
         return PointerEvents = taken;
@@ -296,7 +296,21 @@ public sealed unsafe partial class SdlApplication
     private void pointer(Waddamburo.Lumen.Runtime.LumenPointerKind kind, float windowX, float windowY, float wheel = 0)
     {
         var (x, y) = stagePixel(windowX, windowY);
-        _pointerEvents.Add(new(kind, x, y, wheel));
+        if (kind == Waddamburo.Lumen.Runtime.LumenPointerKind.Move)
+            move(x, y);
+        else
+            _pointerEvents.Add(new(kind, x, y, wheel));
+    }
+
+    // Moves in a row are one Move where the last went: each costs a movie a drawing pass (its pick), and a fast mouse
+    // sends a dozen a tick.
+    private void move(float x, float y)
+    {
+        var at = new Waddamburo.Lumen.Runtime.LumenPointerEvent(Waddamburo.Lumen.Runtime.LumenPointerKind.Move, x, y);
+        if (_pointerEvents is [.., { Kind: Waddamburo.Lumen.Runtime.LumenPointerKind.Move }])
+            _pointerEvents[^1] = at;
+        else
+            _pointerEvents.Add(at);
     }
 
     // A place in the window (0-1) on the 1280x720 stage everything is made on (unlike stagePoint, touch buttons'
