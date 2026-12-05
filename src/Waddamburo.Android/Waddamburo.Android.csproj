@@ -45,6 +45,14 @@
     <AndroidNativeLibrary Include="$(WaddamburoAndroidX64NativeDir)/*.so" Abi="x86_64"
                           Condition="'$(WaddamburoIncludeAndroidX64)' == 'true'" />
   </ItemGroup>
+  <!-- Waddamburo's skin (movies/) and the Starter skin: the app copies them out of its assets into its own storage
+       (WaddamburoActivity.extractContent), where the engine reads them as the bundled ones. -->
+  <ItemGroup>
+    <AndroidAsset Include="../../movies/**/*" Exclude="../../movies/.git;../../movies/.editor/**;../../movies/README.md;../../movies/LICENSE"
+                  LogicalName="content/movies/%(RecursiveDir)%(Filename)%(Extension)" />
+    <AndroidAsset Include="../../skins/starter/**/*" Exclude="../../skins/starter/.git;../../skins/starter/.editor/**"
+                  LogicalName="content/skins/starter/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
   <ItemGroup Condition="'$(WaddamburoAndroidNoticesDir)' != ''">
     <AndroidAsset Include="$(WaddamburoAndroidNoticesDir)/**/*"
                   LogicalName="licenses/%(RecursiveDir)%(Filename)%(Extension)" />

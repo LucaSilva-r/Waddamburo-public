@@ -15,6 +15,9 @@ public sealed class InstalledSkinsTests
             Assert.Equal((skin.FullName, false), InstalledSkins.Choose(home.FullName, skin.Name, null));
             Assert.Equal((skin.FullName, false), InstalledSkins.Choose(home.FullName, "missing", skin.FullName));
             Assert.True(InstalledSkins.Choose(home.FullName, "../my-skin", null).Rejected);
+            // Waddamburo's frontend with no choice: the bundled skin alone, never the home's movies folder.
+            Assert.Equal(((string?)null, false), InstalledSkins.Choose(home.FullName, "", null, embedded: true));
+            Assert.Equal((Path.Combine(home.FullName, "movies"), false), InstalledSkins.Choose(home.FullName, "", null));
             File.WriteAllText(Path.Combine(skin.FullName, "skin.json"), """{"contract":1}""");
             Assert.Equal((Path.Combine(home.FullName, "movies"), true), InstalledSkins.Choose(home.FullName, skin.Name, null));
         }

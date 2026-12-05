@@ -51,6 +51,38 @@ public sealed class WaddamburoActivity : SDLActivity
             };
     }
 
+    // The bundled skins (assets/content: movies/, skins/starter/) as files the engine reads, in the app's private storage;
+    // copied again only when the app was installed or updated since (its install time is the marker).
+    private string extractContent()
+    {
+        var target = Path.Combine(FilesDir!.AbsolutePath, "content");
+        var marker = Path.Combine(target, ".installed");
+        var installed = PackageManager!.GetPackageInfo(PackageName!, 0)!.LastUpdateTime.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (File.Exists(marker) && File.ReadAllText(marker) == installed)
+            return target;
+        if (Directory.Exists(target))
+            Directory.Delete(target, recursive: true);
+        copyAssets(Assets!, "content", target);
+        File.WriteAllText(marker, installed);
+        return target;
+    }
+
+    // An asset folder's files, recursively (a name that lists nothing is a file).
+    private static void copyAssets(global::Android.Content.Res.AssetManager assets, string from, string to)
+    {
+        var names = assets.List(from) ?? [];
+        if (names.Length == 0)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            using var input = assets.Open(from);
+            using var output = File.Create(to);
+            input.CopyTo(output);
+            return;
+        }
+        foreach (var name in names)
+            copyAssets(assets, from + "/" + name, Path.Combine(to, name));
+    }
+
     protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
     {
         base.OnActivityResult(requestCode, resultCode, data);
@@ -75,6 +107,7 @@ public sealed class WaddamburoActivity : SDLActivity
             _ => probeLowLatency(),
         };
         Waddamburo.App.Boot.AppHome = Path.Combine(FilesDir!.AbsolutePath, "waddamburo");
+        Waddamburo.Game.Scenes.InstalledSkins.ContentOverride = extractContent();
         Waddamburo.App.Boot.DeviceName = GameFolder.DeviceName; // the setup's pairing and import report too
         Waddamburo.App.Boot.OpenGameFiles = () => RunOnUiThread(() =>
         {
