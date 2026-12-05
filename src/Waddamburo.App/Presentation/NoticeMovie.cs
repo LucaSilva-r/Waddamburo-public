@@ -17,7 +17,7 @@ internal sealed class NoticeMovie : SkinOverlayMovie
         : base(scene, compose, "notices", "inbox.revision", "inbox.drawn", "notices")
     {
         Requests.Handle("inbox.press", arguments => arguments is [{ Kind: LumenHostValueKind.Text or LumenHostValueKind.Number } what]
-            ? Pressed?.Invoke(what) ?? "nothing takes the notices' presses"
+            ? Pressed is { } pressed ? pressed(what) : "nothing takes the notices' presses"
             : "inbox.press takes open, close, clear or a notice's index");
         Requests.Install([Player]);
     }

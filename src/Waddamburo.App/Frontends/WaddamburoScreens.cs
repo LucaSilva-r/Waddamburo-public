@@ -42,11 +42,11 @@ internal sealed class WaddamburoScreens : IScreenCompositions
     // A player's name board: bottom left for the left drum, bottom right for the right one (FlowScenes.BoardSide).
     // In the bottom bar (Song Select's), at its ends.
     private static SceneLayerDefinition board(int side) =>
-        movie("indicator", "player_name", LayerRoles.IndicatorPart, side == 1 ? 976 : 32, 674) with { Side = side, Ui = side == 1 ? (1248, 708) : (32, 708) };
+        movie("indicator", "player_name", LayerRoles.IndicatorPart, side == 1 ? 976 : 32, 674) with { Side = side, Ui = side == 1 ? (1280, 720) : (0, 720) };
 
     // The entry's name boards: top left, the left drum's first.
     private static SceneLayerDefinition topBoard(int side) =>
-        movie("indicator", "player_name", LayerRoles.IndicatorPart, side == 1 ? 316 : 32, 12) with { Anchor = Lumen.Rendering.LumenAnchor.Left, Side = side, Ui = (32, 12) };
+        movie("indicator", "player_name", LayerRoles.IndicatorPart, side == 1 ? 316 : 32, 12) with { Anchor = Lumen.Rendering.LumenAnchor.Left, Side = side, Ui = (0, 0) };
 
     private static SceneDefinition screen(SceneId id, params SceneLayerDefinition[] layers) => new(SceneDefinition.CurrentVersion, id, layers);
 

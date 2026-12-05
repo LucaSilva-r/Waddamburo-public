@@ -77,14 +77,14 @@ public static class TouchDrum
 
     /// <summary>What a touch at the stage point presses: 0-3 player 1's pads (left ka, left don, right don, right
     /// ka), <see cref="Back"/> Escape. Points outside the stage (letterbox bars) count from the nearest edge.</summary>
-    public static int Hit(float x, float y, float stageAspect = 16f / 9, bool search = false, bool notices = false)
+    public static int Hit(float x, float y, float stageAspect = 16f / 9, bool search = false, bool notices = false, bool back = true)
     {
         x = Math.Clamp(x, 0, 1);
         y = Math.Clamp(y, 0, 1);
         // In stage heights, so the drum is round on a 16:9 stage.
         var dx = (x - CenterX) * stageAspect;
         var dy = y - CenterY;
-        if (x * stageAspect < BackSize && y < BackSize)
+        if (back && x * stageAspect < BackSize && y < BackSize)
             return Back;
         if (notices && x * stageAspect < 2 * BackSize && y < BackSize)
             return Notices;

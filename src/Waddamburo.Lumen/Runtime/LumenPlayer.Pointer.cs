@@ -272,11 +272,19 @@ public sealed partial class LumenPlayer
     {
         if (float.IsNaN(_pointerX))
             return new Avm1Lookup(true, Avm1Value.Undefined);
+        var (localX, localY) = inverse(drawnTransform(instance), _pointerX, _pointerY);
+        return new Avm1Lookup(true, (double)(x ? localX : localY));
+    }
+
+    // Where a clip was last drawn for picking (its anchors and fit, its ancestors' too); else its timeline place.
+    private LumenMatrix drawnTransform(DisplayInstance instance)
+    {
+        if (_pickTransforms.TryGetValue(instance, out var drawn))
+            return drawn;
         var transform = LumenMatrix.Identity;
         for (var node = instance; node is not null; node = node.Parent)
             transform = transform.Then(node.Transform);
-        var (localX, localY) = inverse(transform, _pointerX, _pointerY);
-        return new Avm1Lookup(true, (double)(x ? localX : localY));
+        return transform;
     }
 
     private static (float X, float Y) inverse(LumenMatrix m, float x, float y)
@@ -294,9 +302,8 @@ public sealed partial class LumenPlayer
         if (arguments.Count == 0)
             return new Avm1Lookup(true, false);
         var quads = ImmutableArray.CreateBuilder<LumenRenderQuad>();
-        var transform = LumenMatrix.Identity;
-        for (var parent = clip.Parent; parent is not null; parent = parent.Parent)
-            transform = transform.Then(parent.Transform);
+        // Where its parent was drawn (anchors, fit): a grown panel is hit where it shows.
+        var transform = clip.Parent is { } holder ? drawnTransform(holder) : LumenMatrix.Identity;
         appendInstance(clip, transform, ColorState.Identity, LumenRenderBlend.Normal, 1, quads);
         var drawn = quads.Where(static quad => quad.MaskOperation == LumenRenderMaskOperation.Draw).ToArray();
         if (drawn.Length == 0)
@@ -309,9 +316,7 @@ public sealed partial class LumenPlayer
         {
             // The other clip's box against this one's.
             var otherQuads = ImmutableArray.CreateBuilder<LumenRenderQuad>();
-            var otherTransform = LumenMatrix.Identity;
-            for (var parent = other.Parent; parent is not null; parent = parent.Parent)
-                otherTransform = otherTransform.Then(parent.Transform);
+            var otherTransform = other.Parent is { } otherHolder ? drawnTransform(otherHolder) : LumenMatrix.Identity;
             appendInstance(other, otherTransform, ColorState.Identity, LumenRenderBlend.Normal, 1, otherQuads);
             var vertices = otherQuads.Where(static quad => quad.MaskOperation == LumenRenderMaskOperation.Draw)
                 .SelectMany(static q => new[] { q.TopLeft, q.TopRight, q.BottomRight, q.BottomLeft }).ToArray();

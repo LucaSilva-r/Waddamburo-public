@@ -49,6 +49,9 @@ public sealed unsafe partial class SdlApplication
     /// <summary>The notices button beside the back button answers touches (outside songs and menus).</summary>
     public bool TouchNotices { get; set; }
 
+    /// <summary>The touch back button (Escape) in the top-left corner; off where the skin has its own buttons.</summary>
+    public bool TouchBack { get; set; } = true;
+
     /// <summary>A text field is open (search): the keyboard button shows or hides the screen keyboard.</summary>
     public bool TouchKeyboard { get; set; }
 
@@ -653,7 +656,7 @@ public sealed unsafe partial class SdlApplication
             for (var index = 0; index < Math.Min(TouchKeys.Count, TouchDrum.MaxKeys); index++)
                 if (TouchKeys[index].Contains(stageX, stageY))
                     return TouchDrum.KeyBase + index;
-        return OverlayOpen ? TouchDrum.HitMenu(stageX, stageY, aspect, TouchKeyboard) : TouchDrum.Hit(stageX, stageY, aspect, TouchSearch, TouchNotices);
+        return OverlayOpen ? TouchDrum.HitMenu(stageX, stageY, aspect, TouchKeyboard) : TouchDrum.Hit(stageX, stageY, aspect, TouchSearch, TouchNotices, TouchBack);
     }
 
     // A place in the window (0-1) on the stage (0-1), and the stage's aspect.

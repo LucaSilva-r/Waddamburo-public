@@ -1322,6 +1322,14 @@
       "sample": "1280"
     },
     {
+      "name": "app.back",
+      "kind": "request",
+      "type": "",
+      "scope": "app",
+      "description": "Escape: the screen's back or pause menu (a skin's pause button; Waddamburo's screens have no touch back button).",
+      "sample": ""
+    },
+    {
       "name": "ui.scale",
       "kind": "state",
       "type": "number",

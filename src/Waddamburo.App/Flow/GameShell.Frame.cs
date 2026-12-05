@@ -366,11 +366,15 @@ internal sealed partial class GameShell
             || _playerSetup is { SignInOpen: true };
         Application.DrumMenuCommands = !HomeMenuOpen && _service is not { IsOpen: true }
             && (_search.IsOpen || _scores.IsOpen || Room.Typing || DeviceTransfer.Typing);
-        Application.TouchSearch = !Application.OverlayOpen && Active.Id == FlowScenes.SongSelect;
+        // Waddamburo's own screens draw their buttons (pause, search, notices, scores): the touch ones are Green's. Over a
+        // lane (the touch drum) and under a menu (it has no close button of its own) the back button stays.
+        var skinButtons = !Frontend.GameMovies && Application.PointerInput && !Application.OverlayOpen;
+        Application.TouchBack = !skinButtons;
+        Application.TouchSearch = !skinButtons && !Application.OverlayOpen && Active.Id == FlowScenes.SongSelect;
         // As the notices key: not over a lane (the attract's demo excepted), nor while search takes the letters.
-        Application.TouchNotices = !Application.OverlayOpen && _notices is not null && (!Scenes.OnLane || _gameplay.Demo) && !_search.IsOpen;
+        Application.TouchNotices = !skinButtons && !Application.OverlayOpen && _notices is not null && (!Scenes.OnLane || _gameplay.Demo) && !_search.IsOpen;
         Application.TouchKeyboard = PlatformInfo.IsMobile && _search.IsOpen;
-        Application.TouchKeys = PlatformInfo.IsMobile || Application.TouchActive ? touchKeys() : [];
+        Application.TouchKeys = !skinButtons && (PlatformInfo.IsMobile || Application.TouchActive) ? touchKeys() : [];
         // A review's lane drags (not while practice plays live: the drum is played there).
         Application.TouchDragArea = _gameplay.Reviewing && !_gameplay.Attempting && !Application.OverlayOpen
             ? new System.Drawing.RectangleF(0, 150f / 720, 1, 200f / 720) : null;
@@ -394,7 +398,8 @@ internal sealed partial class GameShell
                 top.Add(TouchDrumOverlay.SearchQuad(Painter, hits, now));
             if (!Application.OverlayOpen)
                 top.AddRange(TouchDrumOverlay.KeyQuads(Painter, Application.TouchKeys, hits, now));
-            top.Add(TouchDrumOverlay.BackQuad(Painter, hits, now));
+            if (Application.TouchBack)
+                top.Add(TouchDrumOverlay.BackQuad(Painter, hits, now));
             if (Application.TouchNotices)
                 top.Add(TouchDrumOverlay.NoticesQuad(Painter, hits, now));
         }

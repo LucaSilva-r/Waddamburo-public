@@ -1460,6 +1460,11 @@ internal sealed partial class GameShell : IDisposable
             sounds.Play(new SoundRequest(name.AsString(), drum, drum is { } side ? TaikoGuest.Tones[side] : 0));
             _skinSounds++;
             return null;
+        }).Handle("app.back", _ =>
+        {
+            // The skin's pause / back button: Escape, as the touch back button was.
+            Application.InjectPress(SdlKeyboardKey.Escape);
+            return null;
         });
         return sounds;
     }
