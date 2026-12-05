@@ -52,6 +52,10 @@ public sealed unsafe partial class SdlApplication
     /// <summary>The touch back button (Escape) in the top-left corner; off where the skin has its own buttons.</summary>
     public bool TouchBack { get; set; } = true;
 
+    /// <summary>Over a lane (the touch drum): whether the screen's skin has a button at this stage point (1280-stage
+    /// pixels). A finger landing on one is the pointer (a press of that button), not a drum hit.</summary>
+    public Func<float, float, bool>? TouchButtonAt { get; set; }
+
     /// <summary>A text field is open (search): the keyboard button shows or hides the screen keyboard.</summary>
     public bool TouchKeyboard { get; set; }
 

@@ -139,7 +139,8 @@ internal sealed partial class GameShell
         if (_playerSetup is not null && _playerSetup.Tick(ref keys))
             return;
         // Waddamburo's "who's playing?" takes the drums while it is up (each drum its own choice).
-        var pointerFree = Application.PointerInput && !Application.OverlayOpen;
+        // Over a lane the only pointer events are touches on the skin's own buttons (SdlApplication.TouchButtonAt).
+        var pointerFree = (Application.PointerInput || Scenes.OnLane && !Frontend.GameMovies) && !Application.OverlayOpen;
         if (Setup?.Tick(keys) == true)
             keys = SdlKeyboardSnapshot.Empty; // the pointer still reaches the entry: its seats ask for seat.press
         // Waddamburo's account picker takes the drums while it is up; the entry under it waits.

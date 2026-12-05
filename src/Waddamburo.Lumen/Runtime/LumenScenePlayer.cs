@@ -104,6 +104,25 @@ public sealed class LumenScenePlayer
         return blocked;
     }
 
+    /// <summary>A button of one of the movies is at the stage point (each movie's own drawing pass).</summary>
+    public bool ButtonAt(float x, float y)
+    {
+        for (var index = _layers.Length - 1; index >= 0; index--)
+        {
+            var placed = _layers[index].Placed;
+            var determinant = placed.M11 * placed.M22 - placed.M21 * placed.M12;
+            if (determinant == 0)
+                continue;
+            float dx = x - placed.X, dy = y - placed.Y;
+            if (_layers[index].Player.ButtonAt((placed.M22 * dx - placed.M21 * dy) / determinant, (placed.M11 * dy - placed.M12 * dx) / determinant))
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>One of the movies drew a button at its last pick.</summary>
+    public bool HasButtons => _layers.Any(static layer => layer.Player.HasButtons);
+
     /// <summary>The pointer is over a button clip of one of the movies.</summary>
     public bool PointerOverButton => _layers.Any(static layer => layer.Player.PointerOverButton);
 

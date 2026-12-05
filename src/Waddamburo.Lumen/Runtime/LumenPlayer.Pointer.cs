@@ -168,6 +168,12 @@ public sealed partial class LumenPlayer
     /// ponytail: a full drawing pass per pick (per tick while the mouse is over a movie with buttons); cache the
     /// ranges between ticks if it shows up in a profile.
     /// </summary>
+    /// <summary>A button of this movie is drawn at the point (one drawing pass): a lane's touch there is the skin's.</summary>
+    public bool ButtonAt(float x, float y) => pick(x, y) is not null;
+
+    /// <summary>The movie drew a button at its last pick (true until one ran).</summary>
+    public bool HasButtons => _hasButtons;
+
     private DisplayInstance? pick(float x, float y)
     {
         _pickQuads.Clear();

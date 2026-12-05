@@ -49,6 +49,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
     private Lane[] _lanes = [];
     private WaiwaiVoltage? _stage;
     private LumenSceneLayer[] _shared = []; // two players: drawn once, over both lanes
+    private LumenSceneLayer[] _decorations = []; // the skin's own gameplay layers (scenes.json): over everything
     // What the flow knows and the lanes do not (the song's title, the players' names): kept, and given to the lanes
     // each time they are built.
     private readonly Dictionary<(int? Lane, string Name), LumenHostValue> _provided = [];
@@ -152,6 +153,8 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         var layers = scene.Layers.Select((layer, index) => (layer.Definition, Layer: scene.Player.Layers[index],
             layer.Content)).ToArray();
         _stage = null;
+        // A skin's decorations (its pause button…) have no traced depth: on top of the rest, whatever the lanes.
+        _decorations = [.. layers.Where(static entry => entry.Definition.HostId == "decoration").Select(static entry => entry.Layer)];
         // ponytail: the first chart's (a dan course's first song); per-song lyrics in a dan when someone asks.
         (_lyrics, _drawnAt) = (charts.Count == 0 ? [] : charts[0].Lyrics, TimeSpan.MinValue);
         if (charts.Count == 1)
@@ -414,7 +417,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         // A background video goes over every lane's backdrops (they are drawn first, all of them: two lanes' backdrops
         // and lanes do not overlap) and under everything else.
         var backdrops = Video is null ? [] : backs.Where(layer => _lanes.Any(lane => lane.IsBackdrop(layer))).ToArray();
-        var layers = (backdrops.Length == 0 ? backs : backs.Except(backdrops)).Concat(parts.SelectMany(part => part.Front)).Concat(_shared);
+        var layers = (backdrops.Length == 0 ? backs : backs.Except(backdrops)).Concat(parts.SelectMany(part => part.Front)).Concat(_shared).Concat(_decorations);
         float beats(LumenPlayer player)
         {
             foreach (var lane in _lanes)

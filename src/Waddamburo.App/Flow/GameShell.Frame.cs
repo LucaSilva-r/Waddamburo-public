@@ -370,7 +370,16 @@ internal sealed partial class GameShell
         // are Green's. They stay over a lane (the touch drum) and under an overlay that does not take the pointer.
         updatePointerModes();
         var skinButtons = !Frontend.GameMovies && Application.PointerInput && (!Application.OverlayOpen || _skinOverlay);
-        Application.TouchBack = !skinButtons;
+        // Over a lane: the skin's own buttons (a pause button) take their touches, and Green's back button goes while it
+        // has any. ponytail: whether it has any is looked at once a second (a drawing pass), not every frame.
+        var lane = Scenes.OnLane && !Frontend.GameMovies && !Application.OverlayOpen;
+        Application.TouchButtonAt ??= (x, y) => Scenes.OnLane && !Frontend.GameMovies && Active.Player.ButtonAt(x, y);
+        if (lane && Tick - _laneButtonsTick >= 60)
+        {
+            _laneButtonsTick = Tick;
+            Active.Player.ButtonAt(-1e6f, -1e6f);
+        }
+        Application.TouchBack = !skinButtons && !(lane && Active.Player.HasButtons);
         Application.TouchSearch = !skinButtons && !Application.OverlayOpen && Active.Id == FlowScenes.SongSelect;
         // As the notices key: not over a lane (the attract's demo excepted), nor while search takes the letters.
         Application.TouchNotices = !skinButtons && !Application.OverlayOpen && _notices is not null && (!Scenes.OnLane || _gameplay.Demo) && !_search.IsOpen;
@@ -428,6 +437,8 @@ internal sealed partial class GameShell
     // The touch buttons for what a keyboard does here that the drum can't (each presses the key the scene already reads):
     // song select's scores list and its navigation, a replay's and practice's play controls (their lane drags: TouchDragArea).
     // None under an overlay.
+    private int _laneButtonsTick = -60;
+
     private TouchKey[] touchKeys()
     {
         if (Application.OverlayOpen)

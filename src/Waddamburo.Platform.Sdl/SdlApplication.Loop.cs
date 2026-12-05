@@ -398,8 +398,11 @@ public sealed unsafe partial class SdlApplication
                 {
                     TouchActive = true;
                     var code = touchCode(currentEvent.tfinger.x, currentEvent.tfinger.y);
-                    // A screen that takes the pointer: a touch off the buttons is the pointer (the first finger only).
-                    if (PointerInput && (OverlayOpen ? OverlayPointer && code is not (TouchDrum.Back or TouchDrum.Keyboard) : code < TouchDrum.Back))
+                    // A screen that takes the pointer: a touch off the buttons is the pointer (the first finger only). Over a
+                    // lane, a touch on one of the skin's buttons (its pause button) is the pointer too, not a drum hit.
+                    var skinButton = !PointerInput && !OverlayOpen && _pointerFinger is null && TouchButtonAt is { } buttonAt
+                        && stagePixel(currentEvent.tfinger.x, currentEvent.tfinger.y) is var (buttonX, buttonY) && buttonAt(buttonX, buttonY);
+                    if (skinButton || PointerInput && (OverlayOpen ? OverlayPointer && code is not (TouchDrum.Back or TouchDrum.Keyboard) : code < TouchDrum.Back))
                     {
                         if (_pointerFinger is null)
                         {

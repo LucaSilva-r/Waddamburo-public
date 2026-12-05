@@ -99,7 +99,7 @@ internal sealed class WaddamburoScreens : IScreenCompositions
             // With two players each lane has its own: "lane@1" the top one (else the one-player "lane"), "lane@2" the bottom
             // one (its movies are the 2P variants, placed by their 1P names); a lane left out keeps the layout's places.
             .Select(layer => placeOf(layer, twoPlayers) is { } place
-                ? new SceneLayerDefinition(layer.ArchiveId, layer.MovieId, place.Transform, layer.HostId, layer.AnchorId) { Anchor = place.Anchor } : layer)
+                ? new SceneLayerDefinition(layer.ArchiveId, layer.MovieId, place.Transform, layer.HostId, layer.AnchorId) { Anchor = place.Anchor, Ui = place.Ui } : layer)
             // On a wider stage gameplay stays where a 16:9 screen in the middle has it (the judge circle as far from that
             // screen's left as on Green's), its panel stretching to the left edge and its lane to the right one; on a narrower
             // one it keeps to the left edge. The song's title holds the right. A skin's place may say otherwise.
