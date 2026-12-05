@@ -2218,6 +2218,14 @@
       "sample": "7"
     },
     {
+      "name": "seat.press",
+      "kind": "request",
+      "type": "drum: number, part: text",
+      "scope": "entry",
+      "description": "The pointer on a drum's seat in who's playing?, as that drum's hit: left or right (a rim) or don (the centre).",
+      "sample": "1, \"don\""
+    },
+    {
       "name": "item.point",
       "kind": "request",
       "type": "item: number",

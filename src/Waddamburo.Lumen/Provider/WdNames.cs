@@ -308,6 +308,7 @@ public static class WdNames
         new("group.label", WdKind.List, "text", "menu", "A section's title (its header row's label).", "Sound"),
         new("group.item", WdKind.List, "number", "menu", "Where the section's header row is among the rows.", "14"),
         new("page.drawn", WdKind.Request, "revision: number", "menu", "The movie has drawn what page.revision says. Unanswered for half a second while the settings are open, the game shows its built-in settings until it restarts.", "7"),
+        new("seat.press", WdKind.Request, "drum: number, part: text", "entry", "The pointer on a drum's seat in who's playing?, as that drum's hit: left or right (a rim) or don (the centre).", "1, \"don\""),
         new("item.point", WdKind.Request, "item: number", "menu", "The pointer is over a row: it becomes the cursor's (nothing while a row is being edited).", "3"),
         new("item.press", WdKind.Request, "item: number", "menu", "A click or tap on a row: it becomes the cursor's and is pressed; an option steps to its next value.", "3"),
         new("page.useLayout", WdKind.Request, "layout: text", "menu", "How the movie wants the settings listed, from their next opening: pages or sidebar. Without it, pages.", "\"sidebar\""),

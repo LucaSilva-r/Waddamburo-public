@@ -117,7 +117,8 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
         if (!movies.SequenceEqual(_asking))
         {
             new WdRequests("entry").Handle("session.start", startMode).Handle("player.join", join)
-                .Handle("account.pick", arguments => Shell.AccountPicker is { } picker ? picker.Pick(arguments) : "this frontend has no account choice").Install(movies);
+                .Handle("account.pick", arguments => Shell.AccountPicker is { } picker ? picker.Pick(arguments) : "this frontend has no account choice")
+                .Handle("seat.press", arguments => Shell.Setup is { } setup ? setup.Press(arguments) : "this frontend has no player setup").Install(movies);
             _asking = movies;
         }
         tellOurs();

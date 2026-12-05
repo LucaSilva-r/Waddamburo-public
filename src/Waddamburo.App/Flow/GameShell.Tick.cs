@@ -141,7 +141,7 @@ internal sealed partial class GameShell
         // Waddamburo's "who's playing?" takes the drums while it is up (each drum its own choice).
         var pointerFree = Application.PointerInput && !Application.OverlayOpen;
         if (Setup?.Tick(keys) == true)
-            (keys, pointerFree) = (SdlKeyboardSnapshot.Empty, false);
+            keys = SdlKeyboardSnapshot.Empty; // the pointer still reaches the entry: its seats ask for seat.press
         // Waddamburo's account picker takes the drums while it is up; the entry under it waits.
         if (_accountPicker?.Tick(keys) == true)
             (keys, pointerFree) = (SdlKeyboardSnapshot.Empty, false);

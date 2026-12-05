@@ -211,6 +211,15 @@ internal sealed class PlayerSetupFlow : IDisposable
         tryStart();
     }
 
+    /// <summary>The pointer on a side's seat: a rim ("left", "right") or the centre ("don"), as the drum's hit.</summary>
+    public void Press(int side, string part)
+    {
+        if (!IsOpen || !InputEnabled)
+            return;
+        input(side, part == "left", part == "right", part == "don");
+        tryStart();
+    }
+
     public void Dispose()
     {
         cancelWork();

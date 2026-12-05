@@ -72,6 +72,20 @@ internal sealed class WaddamburoSetup : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// seat.press(drum, part): the pointer on a seat, as that drum's hit (part "left" or "right": a rim, "don": the
+    /// centre). Null when taken, else why not.
+    /// </summary>
+    public string? Press(IReadOnlyList<LumenHostValue> arguments)
+    {
+        if (arguments is not [{ Kind: LumenHostValueKind.Number } drum, { Kind: LumenHostValueKind.Text } part]
+            || drum.AsNumber() is not (1 or 2) || part.AsString() is not ("left" or "right" or "don"))
+            return "seat.press takes a drum (1 or 2) and left, right or don";
+        if (_flow.IsOpen)
+            _flow.Press((int)drum.AsNumber() - 1, part.AsString());
+        return null;
+    }
+
     /// <summary>Tells our entry movie each drum's choice (seat.*, per drum) and the chosen accounts' avatars.</summary>
     public void Feed(LumenPlayer movie)
     {

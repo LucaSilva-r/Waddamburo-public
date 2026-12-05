@@ -78,7 +78,9 @@ The wheel also still sends its `WheelUp`/`WheelDown` presses, so lists scroll as
 The settings and pause menus take the pointer too, in a song as well (`SdlApplication.OverlayPointer`):
 `OverlayMenu` hit-tests the rows it drew (hovering selects a row unless the page scrolls, a click presses
 it, an option steps to its next value), and the skin's settings movie asks for `item.point` /
-`item.press` from its own rows' handlers. The mouse's back side button is Escape. Over the other
+`item.press` from its own rows' handlers. The mouse's back side button is Escape. On the entry, the logo is DON; a face or mode beside the front one turns the dial to
+it and the front one enters; in who's playing? each seat's ‹ › and disc are its drum's rims and DON
+(`seat.press`), and the logo readies the 1P seat. Over the other
 overlays (search, scores, rooms, notices) the old controls remain for now: the menu buttons for touch
 and a click as a don. On Green's screens nothing changes until they have touch layouts of their own.
 
