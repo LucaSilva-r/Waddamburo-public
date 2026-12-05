@@ -364,7 +364,12 @@ public sealed partial class LumenPlayer
         var scene = SceneScale > 0 ? SceneScale : 1;
         var stageLeft = (-Rendering.LumenStage.Extra - shift - SceneX) / scene;
         var stageRight = (Rendering.LumenStage.BaseWidth + Rendering.LumenStage.Extra - shift - SceneX) / scene;
-        var room = (stageRight - stageLeft) / (to - from);
+        var room = fit.Pin switch
+        {
+            "left" => (stageRight - from) / (to - from),
+            "right" => (to - stageLeft) / (to - from),
+            _ => (stageRight - stageLeft) / (to - from),
+        };
         // A height too: grown no taller than the stage (ponytail: the movie's top is the stage's, as overlays are).
         float top = float.NaN, bottom = float.NaN, stageBottom = Rendering.LumenStage.Height / scene;
         if (!float.IsNaN(fit.Top))
@@ -372,9 +377,15 @@ public sealed partial class LumenPlayer
             (_, top) = parent.Transform(fit.From, fit.Top);
             (_, bottom) = parent.Transform(fit.From, fit.Bottom);
             if (bottom > top)
-                room = Math.Min(room, stageBottom / (bottom - top));
+                room = Math.Min(room, fit.Pin is null ? stageBottom / (bottom - top) : (stageBottom - y) / (bottom - y));
         }
         var scale = Math.Clamp(room, Math.Min(fit.MinScale, most), most);
+        if (fit.Pin is { } pin)
+        {
+            // Grown from its pinned end and its top: nothing moves in (the span already fits from there).
+            var pivot = pin == "left" ? from : to;
+            return scale == 1 ? transform : transform.Then(new LumenMatrix(scale, 0, 0, scale, (1 - scale) * pivot, (1 - scale) * y));
+        }
         var middle = (from + to) / 2;
         var (left, right) = (middle - (to - from) * scale / 2, middle + (to - from) * scale / 2);
         var by = right - left > stageRight - stageLeft ? (stageLeft + stageRight) / 2 - middle

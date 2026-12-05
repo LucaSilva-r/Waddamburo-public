@@ -107,7 +107,8 @@ internal sealed class SongSelectSetup(
             entries: tree ? null : Waddamburo.Skins.Green.Screens.SongSelectLimits.Entries,
             // AI battle too: its song select takes the custom folders (SongSelectGenrePatch), the other libraries' among them.
             links: linked.Where(library => library != memory.Library), favourites: Favourites?.Songs,
-            tutorial: HomeTutorialSeen?.Invoke() != true && !(Credit.AiBattle ? Credit.AiTutorialSeen : Credit.Waiwai ? Credit.WaiwaiTutorialSeen : Credit.TutorialSeen),
+            // ponytail: no How to Play in our tree (Waddamburo's frontend) until it has a tutorial of its own (user, 2026-12-05).
+            tutorial: !tree && HomeTutorialSeen?.Invoke() != true && !(Credit.AiBattle ? Credit.AiTutorialSeen : Credit.Waiwai ? Credit.WaiwaiTutorialSeen : Credit.TutorialSeen),
             browse: memory.OsuBrowse, search: memory.Search, // As on the game: no dan dojo for two players, or without an account (it works offline once its list is saved).
             danDojo: !Credit.AiBattle && Dan?.Available == true && !Credit.TwoPlayers && TaikoGuest.Profiles[Credit.PlayerSide] is not null
                 && InOnlineRoom?.Invoke() != true,

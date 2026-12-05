@@ -398,7 +398,11 @@ game's arrangement, so parts of ours and the game's mix; our movies are authored
   that point instead (its parent's units, moved with its anchor): layers sharing a point grow together, gaps included
   (a bar's left items about its bottom-left corner). `"shift": [dx, dy]` moves a layer by (ui.scale − 1) times it, out
   of the way of what grows (Drumhead's entry dial). A scenes.json layer's `"ui": [x, y]` grows the whole movie about
-  that stage point (the name boards: both about the first one's corner, so the second moves aside).
+  that stage point (the name boards: both about the first one's corner, so the second moves aside). `"pin": "left"`
+  (or `"right"`) with a span: it grows from that end and from `"y"` down, only as far as the stage's other edge (and
+  `"height"`'s bottom) allows (Drumhead's results panel, right of its ring). A text field's `_width` set by a script
+  is its box's, as Flash: a long name ends in "…" or wraps sooner, its letters keep their size. Left and right
+  anchors keep clear of a phone's notch (SDL's safe area); stretched backgrounds still fill it.
 - Declared instead of scripted (2026-11-29, `LumenPlayer.Layout.cs`, `MovieShow`, `MovieOn`): a bound field's
   `"format"` (`{}` the value, `{,}` grouped, `{%}` percent, `{.1}` decimals: `"+{,}"`, `"{} combo"`) and `"empty"` (shown
   while the state has none); a layer's `"show"` (`"play.goGo"`, `"!play.goGo"`, `{"play.branch": ["expert", "master"]}`);

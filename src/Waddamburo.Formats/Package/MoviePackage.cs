@@ -652,6 +652,9 @@ public sealed record MovieItem(float Grow, float Shrink, float MinWidth, float M
                 Bottom = height?.Item2 ?? float.NaN,
                 AboutX = about?.Item1 ?? float.NaN,
                 AboutY = about?.Item2 ?? float.NaN,
+                Pin = fitValue.TryGetProperty("pin", out var pinValue)
+                    ? pinValue.GetString() is "left" or "right" ? pinValue.GetString() : throw new FormatException($"{where}: \"fit\": \"pin\" is left or right.")
+                    : null,
                 ShiftX = shift?.Item1 ?? 0,
                 ShiftY = shift?.Item2 ?? 0,
             };
@@ -677,6 +680,9 @@ public sealed record MovieFit(float From, float To, float Y, float MinScale)
     public float Bottom { get; init; } = float.NaN;
     public float AboutX { get; init; } = float.NaN;
     public float AboutY { get; init; } = float.NaN;
+    /// <summary>"left" / "right": the span grows from that end (and from <see cref="Y"/> down), as far as the stage's
+    /// other edge (and, with a height, its bottom) allows; it is not moved in.</summary>
+    public string? Pin { get; init; }
     public float ShiftX { get; init; }
     public float ShiftY { get; init; }
 }
