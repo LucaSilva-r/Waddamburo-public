@@ -350,7 +350,8 @@ public sealed unsafe partial class SdlApplication
                         inspectScrolled(currentEvent.wheel.y);
                     else if (pointerScrolled is not null && !_capturing)
                         pointerScrolled(currentEvent.wheel.y);
-                    else if (_menuInput && MouseControls && !_capturing && currentEvent.wheel.y != 0)
+                    // Pointer screens hear the wheel as onMouseWheel (the movie decides what it turns), not as rim keys.
+                    else if (_menuInput && MouseControls && (!PointerInput || OverlayOpen) && !_capturing && currentEvent.wheel.y != 0)
                         for (var notch = 0; notch < Math.Max(1, (int)Math.Abs(currentEvent.wheel.y)); notch++)
                             pendingPresses.Add(new SdlKeyPress(currentEvent.wheel.y > 0 ? SdlKeyboardKey.WheelUp : SdlKeyboardKey.WheelDown,
                                 TimeSpan.FromTicks(checked((long)(currentEvent.wheel.timestamp / 100)))));
