@@ -276,19 +276,33 @@ internal sealed partial class GameShell
     private void takePointer()
     {
         var menu = _home.MenuOpen || CustomUploadPrompt.IsOpen;
-        Application.PointerInput = !Frontend.GameMovies && (!Scenes.OnLane || menu) && Active.Id != FlowScenes.Boot
-            && Active.Id != FlowScenes.Logo && Active.Id != FlowScenes.Title && Active.Id != FlowScenes.Caution && Active.Id != FlowScenes.Movie;
-        // A skinned overlay up takes it: the menus' movie, or the leaderboard's.
-        var scores = !menu && _scores.Skinned;
-        var inbox = !menu && !scores && _notices is { Open: true } && noticeMovie() is not null;
-        // The search and the rooms are built-in menus that read the pointer themselves (OverlayMenu): no click is a don.
-        Application.OverlayPointer = menu || scores || inbox || _search.IsOpen || Room.IsOpen;
+        var (scores, inbox) = updatePointerModes();
         Application.TakePointerEvents(ScriptedClicks.TryGetValue(Tick, out var clicks) ? [.. clicks] : []);
         var overButton = menu ? SettingsMovie?.Scene.Player.PointerOverButton == true
             : scores ? _scores.Movie?.PointerOverButton == true
             : _search.Skinned ? _search.Movie?.PointerOverButton == true
             : Active.Player.PointerOverButton || noticeMovie()?.PointerOverButton == true;
         Application.SetCursor(Application.PointerInput && !PlatformInfo.IsMobile, overButton);
+    }
+
+    // Who takes the pointer now (PointerInput: the screen; OverlayPointer: the open overlay), and whether the skin's
+    // leaderboard or notices panel is that overlay. Again when a frame is drawn: a menu opened since the tick shows no
+    // touch buttons of Green's for a frame.
+    private bool _skinOverlay;
+
+    private (bool Scores, bool Inbox) updatePointerModes()
+    {
+        var menu = _home.MenuOpen || CustomUploadPrompt.IsOpen;
+        Application.PointerInput = !Frontend.GameMovies && (!Scenes.OnLane || menu) && Active.Id != FlowScenes.Boot
+            && Active.Id != FlowScenes.Logo && Active.Id != FlowScenes.Title && Active.Id != FlowScenes.Caution && Active.Id != FlowScenes.Movie;
+        // A skinned overlay up takes it: the menus' movie, or the leaderboard's.
+        var scores = !menu && _scores.Skinned;
+        var inbox = !menu && !scores && _notices is { Open: true } && noticeMovie() is not null;
+        // The search and the rooms are menus that read the pointer themselves (OverlayMenu): no click is a don.
+        Application.OverlayPointer = menu || scores || inbox || _search.IsOpen || Room.IsOpen;
+        // The skin draws the open overlay, its close button too (built-in ones, the rooms, have none of their own).
+        _skinOverlay = menu && _home.SkinnedMenu is not null || scores || inbox || _search.Skinned;
+        return (scores, inbox);
     }
 
     // The notices' movie while it draws (not failed, not hidden on a lane).

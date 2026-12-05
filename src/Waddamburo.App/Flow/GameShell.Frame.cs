@@ -366,9 +366,10 @@ internal sealed partial class GameShell
             || _playerSetup is { SignInOpen: true };
         Application.DrumMenuCommands = !HomeMenuOpen && _service is not { IsOpen: true }
             && (_search.IsOpen || _scores.IsOpen || Room.Typing || DeviceTransfer.Typing);
-        // Waddamburo's own screens draw their buttons (pause, search, notices, scores): the touch ones are Green's. Over a
-        // lane (the touch drum) and under a menu (it has no close button of its own) the back button stays.
-        var skinButtons = !Frontend.GameMovies && Application.PointerInput && !Application.OverlayOpen;
+        // Waddamburo's own screens draw their buttons (pause, search, notices, scores, an overlay's close): the touch ones
+        // are Green's. They stay over a lane (the touch drum) and under an overlay that does not take the pointer.
+        updatePointerModes();
+        var skinButtons = !Frontend.GameMovies && Application.PointerInput && (!Application.OverlayOpen || _skinOverlay);
         Application.TouchBack = !skinButtons;
         Application.TouchSearch = !skinButtons && !Application.OverlayOpen && Active.Id == FlowScenes.SongSelect;
         // As the notices key: not over a lane (the attract's demo excepted), nor while search takes the letters.
@@ -386,7 +387,7 @@ internal sealed partial class GameShell
             var (hits, now) = (Application.TouchHits, SdlApplication.TicksNs);
             var attractOrBoot = _gameplay.Demo && Scenes.OnLane || Active.Id == FlowScenes.Boot || Active.Id == FlowScenes.Logo
                 || Active.Id == FlowScenes.Title || Active.Id == FlowScenes.Caution || Active.Id == FlowScenes.Movie;
-            if (Application.OverlayOpen && !Application.OverlayPointer && !TouchDrum.Editing)
+            if (Application.OverlayOpen && !Application.OverlayPointer && !skinButtons && !TouchDrum.Editing)
                 top.AddRange(TouchDrumOverlay.MenuQuads(Painter, hits, now));
             if (Application.TouchKeyboard)
                 top.Add(TouchDrumOverlay.KeyboardQuad(Painter, hits, now));
