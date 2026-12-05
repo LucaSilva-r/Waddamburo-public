@@ -262,6 +262,7 @@ public sealed partial class LumenPlayer
                 return new Avm1Lookup(true, false);
             var values = arguments.Skip(1).Select(toHostValue).ToArray();
             var refused = WdNames.Find(name)!.Kind != WdKind.Request ? $"{name} is not a request (Wd.get or Wd.on reads it)"
+                : name == "tween.cut" ? cutTween()
                 : WdNames.Find(name)!.Scope == "app" ? WdRequests.App is { } app ? app.Take(name, values) : "the engine takes no app requests here"
                 : RequestHandler is null ? "no screen takes requests from this movie"
                 : RequestHandler(name, values);

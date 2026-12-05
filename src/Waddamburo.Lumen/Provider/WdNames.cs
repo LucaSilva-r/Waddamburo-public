@@ -152,6 +152,7 @@ public static class WdNames
         new("result.cleared", WdKind.State, "bool", "result", "The play cleared the song.", "true"),
         new("result.fullCombo", WdKind.State, "bool", "result", "Cleared with no note missed.", "false"),
         new("result.continue", WdKind.Request, "", "result", "The results are done: go on (to the next song, the revival offer or the end of the credit, as the engine decides).", ""),
+        new("tween.cut", WdKind.Request, "", "app", "The movie draws this tick as its scripts leave it, with no tween from the last tick (the engine otherwise slides moves under 200 units between ticks): for a list laid out anew, its cards in other places.", ""),
         new("sound.play", WdKind.Request, "name: text, drum: number (optional: 1 left, 2 right)", "app", "Plays the skin's sound of that name (drum.don, ui.ka, banner.clear, a name of the skin's own, from its sounds/sounds.json): for that drum's side and tone when one is given, else centred. Played while handling a drum.hit, it replaces the engine's ui.don / ui.ka tick for that press.", "\"ui.don\", 1"),
         new("tone.count", WdKind.State, "number", "select", "How many drum sounds a player can choose from: the length of the tone.name list.", "6"),
         new("tone.name", WdKind.List, "text", "select", "A drum sound's name, for the selector.", "Taiko"),

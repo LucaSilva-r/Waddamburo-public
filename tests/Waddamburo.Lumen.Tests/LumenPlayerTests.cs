@@ -2258,6 +2258,24 @@ public sealed class LumenPlayerTests
     }
 
     [Fact]
+    public void OneMaskOverSeveralSiblingsIsPushedOnce()
+    {
+        // Each push and pop draws the mask's shape into the stencil: once per run of siblings, not once per sibling.
+        var movie = createMovie();
+        var sprite = movie.Sprites.Single();
+        var placement = sprite.Timeline.OfKind(LmbCommandKind.PlaceObject).First();
+        movie = movie with { Sprites = [sprite with { Timeline = [
+            LmbTimelineCommand.ShowFrame(0, 4, default),
+            placement with { Depth = 0, ClipDepth = 2 }, placement with { Depth = 1 }, placement with { Depth = 2 },
+            placement with { Depth = 3 },
+        ] }] };
+        var quads = new LumenPlayer(movie, 1280, 720).CreateRenderSnapshot().Quads;
+        Assert.Equal([LumenRenderMaskOperation.Push, LumenRenderMaskOperation.Draw, LumenRenderMaskOperation.Draw,
+            LumenRenderMaskOperation.Pop, LumenRenderMaskOperation.Draw], quads.Select(q => q.MaskOperation));
+        Assert.Equal(new byte[] { 0, 1, 1, 1, 0 }, quads.Select(q => q.MaskDepth));
+    }
+
+    [Fact]
     public void CrossingMasksAndNestedSpriteMasksComposeWithoutLeakingToOtherLayers()
     {
         var movie = createMovie();

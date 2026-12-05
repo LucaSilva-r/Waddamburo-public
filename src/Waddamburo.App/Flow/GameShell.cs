@@ -1175,7 +1175,7 @@ internal sealed partial class GameShell : IDisposable
             MovieContent.DecodeImage = GameMovieContent.DecodeImage;
             MovieContent.DecodeSized = GameMovieContent.DecodeSized;
             MovieContent.PixelsPerUnit = static () => GameMovieContent.PixelsPerUnit;
-            GameMovieContent.PixelsPerUnit = Math.Clamp(Application.GetPixelSize().Height / 720f, 1f, 3f);
+            GameMovieContent.PixelsPerUnit = GameMovieContent.PixelsPerUnitFor(Application.GetPixelSize().Height);
             MovieContent.BundledRoot = Waddamburo.Game.Scenes.InstalledSkins.Bundled;
             // Waddamburo's screens: the skin's scenes.json (the user's movies folder before the bundled one) over the built-in ones.
             Frontends.WaddamburoScreens.Instance.Skin = Waddamburo.Game.Scenes.SkinScenes.Find([MovieContent.PackageRoot, MovieContent.BundledRoot],

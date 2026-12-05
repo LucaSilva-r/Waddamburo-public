@@ -458,6 +458,20 @@ public sealed partial class LumenPlayer : IAvm1Host
         drainActions();
         advanceLoadedMovies(inputSnapshot);
         declared();
+        if (_tweenCut)
+        {
+            _tweenCut = false;
+            snapshotInstances(_root);
+        }
+    }
+
+    // Wd.request("tween.cut"): this tick draws as the scripts left it, no tween from the last (a list laid out anew).
+    private bool _tweenCut;
+
+    private string? cutTween()
+    {
+        _tweenCut = true;
+        return null;
     }
 
     private readonly List<DisplayInstance> _loadedClips = [];
@@ -3299,6 +3313,11 @@ public sealed partial class LumenPlayer : IAvm1Host
         var firstMask = masks.Entries.Count;
         var firstMaskQuad = masks.Quads.Count;
         var children = instance.Children.Values;
+        // The masks are pushed once for a run of siblings under the same masks, not once per child: each push and pop
+        // draws the mask's whole shape into the stencil (a 14-card list behind one mask drew it 28 times a frame, ~6 ms
+        // of GPU on an Adreno 505). Pushed holds the entries in force, popped when they change or the run ends.
+        var pushed = masks.Pushed;
+        var firstPushed = pushed.Count;
         // An index loop: drawing changes no children, and it allocates no enumerator.
         for (var childIndex = 0; childIndex < children.Count; childIndex++)
         {
@@ -3327,6 +3346,20 @@ public sealed partial class LumenPlayer : IAvm1Host
                 continue;
             }
             var active = masks.Entries.Count - firstMask;
+            if (!samePushed(masks, firstMask, firstPushed))
+            {
+                popMasks(masks, firstPushed, maskDepth, quads);
+                if (active > 0 && maskDepth + active <= byte.MaxValue)
+                {
+                    for (var index = 0; index < active; index++)
+                    {
+                        var entry = masks.Entries[firstMask + index];
+                        pushed.Add(entry);
+                        for (var quad = entry.Start; quad < entry.Start + entry.Count; quad++)
+                            quads.Add(masks.Quads[quad] with { MaskOperation = LumenRenderMaskOperation.Push, MaskDepth = (byte)(maskDepth + index) });
+                    }
+                }
+            }
             if (active == 0)
             {
                 appendInstance(child, transform, color, blend, childInterpolationFraction, quads, maskDepth);
@@ -3337,20 +3370,9 @@ public sealed partial class LumenPlayer : IAvm1Host
                 reportOnce("LUM_MASK_DEPTH_LIMIT", child.CharacterId, child.Frame, "Mask nesting exceeds the stencil limit.");
                 continue;
             }
-            for (var index = 0; index < active; index++)
-            {
-                var (_, start, count) = masks.Entries[firstMask + index];
-                for (var quad = start; quad < start + count; quad++)
-                    quads.Add(masks.Quads[quad] with { MaskOperation = LumenRenderMaskOperation.Push, MaskDepth = (byte)(maskDepth + index) });
-            }
             appendInstance(child, transform, color, blend, childInterpolationFraction, quads, (byte)(maskDepth + active));
-            for (var index = active - 1; index >= 0; index--)
-            {
-                var (_, start, count) = masks.Entries[firstMask + index];
-                for (var quad = start; quad < start + count; quad++)
-                    quads.Add(masks.Quads[quad] with { MaskOperation = LumenRenderMaskOperation.Pop, MaskDepth = (byte)(maskDepth + index + 1) });
-            }
         }
+        popMasks(masks, firstPushed, maskDepth, quads);
         masks.Entries.RemoveRange(firstMask, masks.Entries.Count - firstMask);
         masks.Quads.Count = firstMaskQuad;
     }
@@ -3361,6 +3383,31 @@ public sealed partial class LumenPlayer : IAvm1Host
     {
         public readonly List<(long End, int Start, int Count)> Entries = [];
         public readonly ImmutableArray<LumenRenderQuad>.Builder Quads = ImmutableArray.CreateBuilder<LumenRenderQuad>();
+        public readonly List<(long End, int Start, int Count)> Pushed = [];
+    }
+
+    // Whether the stencil holds exactly the masks in force now (this walk's part of Pushed against its part of Entries).
+    private static bool samePushed(MaskStack masks, int firstMask, int firstPushed)
+    {
+        var count = masks.Entries.Count - firstMask;
+        if (masks.Pushed.Count - firstPushed != count)
+            return false;
+        for (var index = 0; index < count; index++)
+            if (masks.Pushed[firstPushed + index] != masks.Entries[firstMask + index])
+                return false;
+        return true;
+    }
+
+    // Takes this walk's pushed masks back out of the stencil, innermost first.
+    private static void popMasks(MaskStack masks, int firstPushed, byte maskDepth, ImmutableArray<LumenRenderQuad>.Builder quads)
+    {
+        for (var index = masks.Pushed.Count - firstPushed - 1; index >= 0; index--)
+        {
+            var (_, start, count) = masks.Pushed[firstPushed + index];
+            for (var quad = start; quad < start + count; quad++)
+                quads.Add(masks.Quads[quad] with { MaskOperation = LumenRenderMaskOperation.Pop, MaskDepth = (byte)(maskDepth + index + 1) });
+        }
+        masks.Pushed.RemoveRange(firstPushed, masks.Pushed.Count - firstPushed);
     }
 
     private readonly List<MaskStack> _masks = [new()];
@@ -3374,6 +3421,7 @@ public sealed partial class LumenPlayer : IAvm1Host
         {
             level.Entries.Clear();
             level.Quads.Clear();
+            level.Pushed.Clear();
         }
     }
 

@@ -97,7 +97,9 @@ internal sealed class TextFieldTextures : IDisposable
         }
         // The sharpest the window has asked for so far: resizing across a step (720, 1440 pixels tall) back and forth would
         // draw every text again at each crossing (a hitch of tens of milliseconds on a busy screen).
-        _scale = Math.Max(_scale, Math.Clamp((application.GetPixelSize().Height + 719) / 720, 1, 3));
+        // Times the interface size: a field it enlarges shows its letters that much bigger.
+        _scale = Math.Max(_scale, Math.Clamp((int)MathF.Ceiling(application.GetPixelSize().Height
+            * Math.Max(1f, Waddamburo.Lumen.Rendering.LumenStage.UiScale) / 720f - 0.01f), 1, 3));
         var scale = _scale;
         if (_uploaded.TryGetValue((key, scale), out var kept))
         {

@@ -68,6 +68,13 @@ internal static class GameMovieContent
     /// </summary>
     public static float PixelsPerUnit { get; set; } = 2;
 
+    /// <summary>
+    /// The pixels a unit is drawn with for a window <paramref name="height"/> pixels tall: times the interface size, since
+    /// a clip the interface size enlarges shows its art that much bigger (at 1 a phone's 150% buttons were stretched).
+    /// </summary>
+    public static float PixelsPerUnitFor(int height) =>
+        Math.Clamp(height / 720f * Math.Max(1f, Waddamburo.Lumen.Rendering.LumenStage.UiScale), 1f, 3f);
+
     public static (int Width, int Height, byte[] Rgba)? DecodeImage(byte[] file) =>
         file is [0x89, (byte)'P', (byte)'N', (byte)'G', ..]
             ? Waddamburo.Platform.Sdl.Text.SdlPng.Decode(file) is { } image ? ((int)image.Width, (int)image.Height, image.Pixels) : null
