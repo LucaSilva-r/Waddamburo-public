@@ -614,7 +614,7 @@ static waddamburo_text_result render_title_row(
 
 uint32_t WADDAMBURO_TEXT_CALL waddamburo_text_get_abi_version(void)
 {
-    return WADDAMBURO_TEXT_ABI_VERSION_1_15;
+    return WADDAMBURO_TEXT_ABI_VERSION_1_16;
 }
 
 waddamburo_text_context *WADDAMBURO_TEXT_CALL waddamburo_text_context_create(
@@ -1442,7 +1442,7 @@ static waddamburo_text_result styled_prepare(
     if (t->count == 0U)
         return WADDAMBURO_TEXT_OK;
 
-    if (style->struct_size >= sizeof(*style) && style->font_run_count) {
+    if (style->struct_size >= offsetof(waddamburo_text_style, font_runs) + sizeof(style->font_runs) && style->font_run_count) {
         uint32_t r = 0;
         if (!style->font_runs) return set_error(error, WADDAMBURO_TEXT_ERROR_INVALID_ARGUMENT, 0, "Missing font runs.");
         for (uint32_t i = 0; i < t->count; ++i) {
@@ -1881,10 +1881,25 @@ waddamburo_text_result WADDAMBURO_TEXT_CALL waddamburo_text_context_render_style
         float angle = layer->gradient_angle * 0.017453292f, along_x = sinf(angle), along_y = cosf(angle);
         float from = layer->gradient_from, to = layer->gradient_to;
         int flat = layer->top_rgba == layer->bottom_rgba;
+        /* More than two colours (ABI 1.16): this layer's stops, t placed between them. */
+        float stop_at[16], stop_colour[16][4];
+        uint32_t stop_n = 0U;
+        if (style->struct_size >= offsetof(waddamburo_text_style, stops) + sizeof(style->stops) && style->stops != NULL)
+            for (uint32_t s = 0U; s < style->stop_count && stop_n < 16U; ++s)
+                if (style->stops[s].layer == l) {
+                    stop_at[stop_n] = style->stops[s].at;
+                    for (int k = 0; k < 4; ++k)
+                        stop_colour[stop_n][k] = styled_channel(style->stops[s].rgba, 24 - 8 * k);
+                    ++stop_n;
+                }
+        if (stop_n < 2U)
+            stop_n = 0U;
+        else
+            flat = 0;
         if (from == 0.0f && to == 0.0f)
             to = 1.0f;
         for (int k = 0; k < 4; ++k) {
-            top[k] = styled_channel(layer->top_rgba, 24 - 8 * k);
+            top[k] = stop_n ? stop_colour[0][k] : styled_channel(layer->top_rgba, 24 - 8 * k);
             bottom[k] = styled_channel(layer->bottom_rgba, 24 - 8 * k);
         }
         if (placed != NULL)
@@ -1932,6 +1947,17 @@ waddamburo_text_result WADDAMBURO_TEXT_CALL waddamburo_text_context_render_style
                     float u = u_row + u_step * (float)x;
                     float t = to > from ? (u - from) / (to - from) : (u < from ? 0.0f : 1.0f);
                     t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+                    if (stop_n) {
+                        /* The segment t is in (before the first stop: its colour; after the last: its colour). */
+                        uint32_t i = 0U;
+                        while (i + 1U < stop_n && stop_at[i + 1U] <= t)
+                            ++i;
+                        const float *a0 = stop_colour[i], *a1 = stop_colour[i + 1U < stop_n ? i + 1U : i];
+                        float span = i + 1U < stop_n ? stop_at[i + 1U] - stop_at[i] : 0.0f;
+                        float f = t <= stop_at[0] ? 0.0f : span > 0.0f ? (t - stop_at[i]) / span : 1.0f;
+                        for (int k = 0; k < 4; ++k)
+                            colour[k] = a0[k] + (a1[k] - a0[k]) * f;
+                    } else
                     for (int k = 0; k < 4; ++k)
                         colour[k] = top[k] + (bottom[k] - top[k]) * t;
                     /* Premultiplied, scaled to bytes. */

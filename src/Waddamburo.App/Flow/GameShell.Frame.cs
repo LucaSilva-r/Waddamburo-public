@@ -275,7 +275,7 @@ internal sealed partial class GameShell
     /// one (a menu) shrinks to fit a narrower stage and stays as it is on a wider one; one across the whole stage (a dim,
     /// a backdrop, a bar) spans the real one; a corner one moves out to its side's edge. And unsqueezed, as below.
     /// </summary>
-    public IEnumerable<RenderQuad> Fitted(IEnumerable<RenderQuad> quads, bool centred = false)
+    public IEnumerable<RenderQuad> Fitted(IEnumerable<RenderQuad> quads, bool centred = false, bool atTop = false)
     {
         quads = Unsqueezed(quads, centred);
         var extra = Waddamburo.Lumen.Rendering.LumenStage.Extra;
@@ -291,7 +291,7 @@ internal sealed partial class GameShell
             var across = low <= .001f && high >= .999f;
             RenderVertex v(RenderVertex vertex) => across
                 ? vertex with { X = vertex.X * width / Waddamburo.Lumen.Rendering.LumenStage.BaseWidth - edge }
-                : centred ? vertex with { X = .5f + (vertex.X - .5f) * shrink, Y = .5f + (vertex.Y - .5f) * shrink }
+                : centred ? vertex with { X = .5f + (vertex.X - .5f) * shrink, Y = atTop ? vertex.Y * shrink : .5f + (vertex.Y - .5f) * shrink }
                 : vertex with { X = vertex.X + (vertex.X >= .5f ? edge : -edge) };
             return quad with { TopLeft = v(quad.TopLeft), TopRight = v(quad.TopRight), BottomRight = v(quad.BottomRight), BottomLeft = v(quad.BottomLeft) };
         });
@@ -345,9 +345,9 @@ internal sealed partial class GameShell
             top.Add(Painter.Rect(380, bannerY, 520, 26, new RenderColor(0.45f, 0.32f, 0.05f, 0.85f)));
             top.Add(Painter.Text(Strings.T("song_select.no_music"), 640, bannerY + 13, 508, 22));
         }
-        top.AddRange(_performance.Quads());
-        // Banners and the like over the 1280 box: fitted to the stage (the touch controls below keep their places).
-        top = [.. Fitted(top, centred: true)];
+        // Banners over the 1280 box: fitted to the stage, kept at its top; the F5 HUD keeps to its corner
+        // (the touch controls below keep their places).
+        top = [.. Fitted(top, centred: true, atTop: true), .. Fitted(_performance.Quads())];
         // Settings > Game Options > Lyrics: a sample line over the menu, as the settings stand.
         if (_service?.LyricsPreview is { } lyricsLook)
             top.AddRange(LyricsOverlay.Quads(Painter, Strings.T("service.lyrics.sample"), lyricsLook));

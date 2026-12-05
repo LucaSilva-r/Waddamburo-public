@@ -11,7 +11,7 @@ int main(void)
     uint8_t pixel[4] = {0};
     waddamburo_text_layer layer = {0.0f, 0.0f, 0.0f, 0.0f, 0xffffffffU, 0xffffffffU, 0.0f, 0.0f, 0.0f, 0U, 0U};
     waddamburo_text_style style = {.struct_size = sizeof(style), .font_px = 24.0f, .layer_count = 1U, .layers = &layer};
-    CHECK(waddamburo_text_get_abi_version() == WADDAMBURO_TEXT_ABI_VERSION_1_15);
+    CHECK(waddamburo_text_get_abi_version() == WADDAMBURO_TEXT_ABI_VERSION_1_16);
     CHECK(waddamburo_text_context_create(NULL, &error) == NULL);
     CHECK(error.code == WADDAMBURO_TEXT_ERROR_INVALID_ARGUMENT);
     CHECK(waddamburo_text_render_vertical_rgba8(NULL, "title", 1U, 1U, pixel, 4U, &error) ==

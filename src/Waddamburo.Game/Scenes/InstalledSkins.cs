@@ -2,7 +2,7 @@ using Waddamburo.Lumen.Provider;
 
 namespace Waddamburo.Game.Scenes;
 
-public sealed record InstalledSkin(string Folder, SkinInfo? Info)
+public sealed record InstalledSkin(string Folder, SkinInfo? Info, string? Root = null)
 {
     public string Name => Info?.Name ?? Folder;
     public bool Compatible => Info?.Contract == WdNames.Contract;
@@ -24,6 +24,11 @@ public static class InstalledSkins
             .OrderBy(skin => skin.Name, StringComparer.OrdinalIgnoreCase).ToArray() : [];
     }
 
+    // The skins the settings offer: the player's, then the bundled Starter (a player folder of that name wins).
+    public static InstalledSkin[] Choices(string home) => [.. List(home),
+        .. Directory.Exists(Starter) && !Directory.Exists(Path.Combine(home, "skins", "starter"))
+            ? [new InstalledSkin("starter", SkinInfo.Read(Starter), Starter)] : (InstalledSkin[])[]];
+
     public static (string? Root, bool Rejected) Choose(string? home, string folder, string? development)
     {
         if (development is not null)
@@ -32,8 +37,8 @@ public static class InstalledSkins
         if (home is null) return (null, folder.Length > 0);
         var legacy = Path.Combine(home, "movies");
         if (folder.Length == 0) return (legacy, false);
-        if (List(home).Any(skin => skin.Folder == folder && skin.Compatible))
-            return (Path.Combine(home, "skins", folder), false);
+        if (Choices(home).FirstOrDefault(skin => skin.Folder == folder && skin.Compatible) is { } chosen)
+            return (chosen.Root ?? Path.Combine(home, "skins", folder), false);
         return (legacy, true);
     }
 }

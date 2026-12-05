@@ -388,33 +388,82 @@ public sealed partial class MovieInspectorSession
                 var blur = (float)(TextStyleJson.Number(layer["blur"]) ?? 0);
                 if (ImGui.DragFloat("Blur", ref blur, .1f, 0, 128, "%.1f"))
                     edit(() => { if (blur > 0) layer["blur"] = Math.Round(blur, 2); else layer.Remove("blur"); }, styleContinues());
-                var (top, bottom, gradient) = colours(layer["color"]);
-                if (ImGui.ColorEdit4(gradient ? "Top" : "Colour", ref top, ImGuiColorEditFlags.AlphaBar))
-                    edit(() => layer["color"] = gradient ? new JsonArray(hex(top), hex(bottom)) : hex(top), styleContinues());
-                if (_compositionOpen && _referencePixels is not null)
+                var (top, _, gradient) = colours(layer["color"]);
+                var stops = colourList(layer["color"]);
+                if (!gradient && ImGui.ColorEdit4("Colour", ref top, ImGuiColorEditFlags.AlphaBar))
+                    edit(() => layer["color"] = hex(top), styleContinues());
+                if (!gradient && _compositionOpen && _referencePixels is not null)
                 {
                     ImGui.SameLine();
                     colorPickButton("top", $"{id}:{index}:top", rgba =>
-                    {
-                        var picked = TextureTextComposition.FormatColor(rgba);
-                        edit(() => layer["color"] = gradient ? new JsonArray(picked, hex(bottom)) : picked, false);
-                    }, closePopup: layersOnly);
+                        edit(() => layer["color"] = TextureTextComposition.FormatColor(rgba), false), closePopup: layersOnly);
                 }
                 if (ImGui.Checkbox("Gradient", ref gradient))
-                    edit(() => layer["color"] = gradient ? new JsonArray(hex(top), hex(bottom)) : hex(top), false);
+                    edit(() => layer["color"] = gradient ? new JsonArray(hex(top), hex(top)) : hex(stops[0]), false);
                 if (gradient)
                 {
-                    if (ImGui.ColorEdit4("Bottom", ref bottom, ImGuiColorEditFlags.AlphaBar))
-                        edit(() => layer["color"] = new JsonArray(hex(top), hex(bottom)), styleContinues());
-                    if (_compositionOpen && _referencePixels is not null)
+                    // Its colours and where each sits (0..1 between from and to): "gradient.stops", left out while even.
+                    var placed = (layer["gradient"] as JsonObject)?["stops"] as JsonArray;
+                    var at = placed is not null && placed.Count == stops.Count
+                        ? placed.Select(static each => (float)(TextStyleJson.Number(each) ?? 0)).ToArray()
+                        : [.. Enumerable.Range(0, stops.Count).Select(i => (float)i / (stops.Count - 1))];
+                    void stopsSet(List<Vector4> colours, float[]? positions, bool continues) => edit(() =>
                     {
+                        layer["color"] = new JsonArray([.. colours.Select(static colour => (JsonNode)hex(colour))]);
+                        var made = layer["gradient"] as JsonObject ?? new JsonObject();
+                        var even = positions is null || positions.Select((p, i) => MathF.Abs(p - (float)i / (positions.Length - 1)) < 1e-4f).All(static same => same);
+                        if (even) made.Remove("stops"); else made["stops"] = new JsonArray([.. positions!.Select(static p => (JsonNode)Math.Round(p, 3))]);
+                        if (made.Count > 0) layer["gradient"] = made; else layer.Remove("gradient");
+                    }, continues);
+                    for (var stop = 0; stop < stops.Count; stop++)
+                    {
+                        ImGui.PushID(stop);
+                        var colour = stops[stop];
+                        var i = stop;
+                        ImGui.SetNextItemWidth(ImGui.CalcItemWidth() * .7f);
+                        if (ImGui.ColorEdit4(stop == 0 ? "##first" : "##stop", ref colour, ImGuiColorEditFlags.AlphaBar))
+                            stopsSet([.. stops.Select((c, k) => k == i ? colour : c)], at, styleContinues());
                         ImGui.SameLine();
-                        colorPickButton("bottom", $"{id}:{index}:bottom", rgba =>
+                        var position = at[stop];
+                        ImGui.SetNextItemWidth(ImGui.CalcItemWidth() * .3f - ImGui.GetStyle().ItemSpacing.X);
+                        if (ImGui.DragFloat("##at", ref position, .005f, stop == 0 ? 0 : at[stop - 1], stop == stops.Count - 1 ? 1 : at[stop + 1], "%.2f"))
+                            stopsSet(stops, [.. at.Select((p, k) => k == i ? Math.Clamp(position, k == 0 ? 0 : at[k - 1], k == at.Length - 1 ? 1 : at[k + 1]) : p)], styleContinues());
+                        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Where this colour sits, 0 to 1 between from and to.");
+                        if (_compositionOpen && _referencePixels is not null)
                         {
-                            var picked = TextureTextComposition.FormatColor(rgba);
-                            edit(() => layer["color"] = new JsonArray(hex(top), picked), false);
-                        }, closePopup: layersOnly);
+                            ImGui.SameLine();
+                            colorPickButton("stop", $"{id}:{index}:stop{stop}", rgba =>
+                            {
+                                var picked = colourList(TextureTextComposition.FormatColor(rgba))[0];
+                                stopsSet([.. stops.Select((c, k) => k == i ? picked : c)], at, false);
+                            }, closePopup: layersOnly);
+                        }
+                        ImGui.SameLine();
+                        ImGui.BeginDisabled(stops.Count <= 2);
+                        if (ImGui.SmallButton("x"))
+                            stopsSet([.. stops.Where((_, k) => k != i)], [.. at.Where((_, k) => k != i)], false);
+                        ImGui.EndDisabled();
+                        ImGui.SameLine();
+                        ImGui.BeginDisabled(stops.Count >= 16);
+                        // A new stop halfway to the next one (or the previous, after the last), in the colour there.
+                        if (ImGui.SmallButton("+"))
+                        {
+                            var other = stop + 1 < stops.Count ? stop + 1 : stop - 1;
+                            var middle = (at[stop] + at[other]) / 2;
+                            var mixed = Vector4.Lerp(stops[stop], stops[other], .5f);
+                            var where = Math.Max(stop, other);
+                            stopsSet([.. stops[..where], mixed, .. stops[where..]], [.. at[..where], middle, .. at[where..]], false);
+                        }
+                        ImGui.EndDisabled();
+                        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Add a colour after this one.");
+                        ImGui.PopID();
                     }
+                    if (placed is not null)
+                    {
+                        if (ImGui.SmallButton("Space evenly")) stopsSet(stops, null, false);
+                        ImGui.SameLine();
+                    }
+                    if (ImGui.SmallButton("Reverse")) stopsSet([.. Enumerable.Reverse(stops)], [.. at.Reverse().Select(static p => 1 - p)], false);
                     // Its direction and where it changes: { angle, from, to, over } (left out while all default).
                     var settingsOf = layer["gradient"] as JsonObject;
                     var angle = (float)(TextStyleJson.Number(settingsOf?["angle"]) ?? 0);
@@ -436,7 +485,7 @@ public sealed partial class MovieInspectorSession
                             if (from == 0) g.Remove("from"); else g["from"] = Math.Round(from, 3);
                             if (to == 1) g.Remove("to"); else g["to"] = Math.Round(to, 3);
                         }, styleContinues());
-                    if (ImGui.IsItemHovered()) ImGui.SetTooltip("Where the top colour ends and the bottom one begins, across the line (0 to 1).\nThe same for both: a hard edge.");
+                    if (ImGui.IsItemHovered()) ImGui.SetTooltip("Where the first colour ends and the last one begins, across the line (0 to 1).\nThe same for both: a hard edge.");
                     if (ImGui.Checkbox("Over the whole text (not each line)", ref overText))
                         gradientSet(g => { if (overText) g["over"] = "text"; else g.Remove("over"); }, false);
                 }
@@ -446,6 +495,11 @@ public sealed partial class MovieInspectorSession
         }
         ImGui.PopID();
     }
+
+    // A layer's colours: one, or a gradient's (2 or more).
+    private static List<Vector4> colourList(JsonNode? node) => node is JsonArray { Count: >= 2 } list
+        ? [.. list.Select(static each => colours(each).Top)]
+        : [colours(node).Top];
 
     private static (Vector4 Top, Vector4 Bottom, bool Gradient) colours(JsonNode? node)
     {
@@ -463,7 +517,7 @@ public sealed partial class MovieInspectorSession
         }
         return node switch
         {
-            JsonArray { Count: 2 } pair => (one((string?)pair[0]), one((string?)pair[1]), true),
+            JsonArray { Count: >= 2 } list => (one((string?)list[0]), one((string?)list[^1]), true),
             JsonValue value when value.TryGetValue<string>(out var text) => (one(text), one(text), false),
             _ => (Vector4.One, Vector4.One, false),
         };

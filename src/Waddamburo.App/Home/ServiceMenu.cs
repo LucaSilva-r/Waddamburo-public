@@ -445,8 +445,6 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
                     IsDefault: () => _settings.SongsPerSession == Defaults.SongsPerSession),
             ],
             .. shared(SongsSection),
-            .. _settings.WaddamburoFrontend ? HomeMenu.Installed.Where(skin => !skin.Compatible)
-                .Select(skin => new Row(Strings.T("settings.skin.other", skin.Name), 400, Colour: static () => new RenderColor(.55f, .55f, .55f, 1))) : [],
             new(S("service.lyrics"), 400, Enter: () => open(Page.Lyrics), Hint: S("service.lyrics.hint")),
             new(S("service.background_video"), 400, () => $"{{{S(_settings.BackgroundVideo switch
                 {
@@ -522,6 +520,8 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             ],
             new(S("service.clock"), 400, () => DateTime.Now.ToString("yyyy/MM/dd ddd HH:mm:ss", CultureInfo.InvariantCulture).ToUpperInvariant(), 560, Cyan: true),
             .. shared(LanguageSection),
+            .. _settings.WaddamburoFrontend ? HomeMenu.Installed.Where(skin => !skin.Compatible)
+                .Select(skin => new Row(Strings.T("settings.skin.other", skin.Name), 400, Colour: static () => new RenderColor(.55f, .55f, .55f, 1))) : [],
             // The frontend: Taiko Green's screens, or Waddamburo's own (frontends.md). Restarts the game.
             // Without Green: its import instead (the game starts again into it); Green's frontend once it is there.
             .. ImportGreen is not null && !Boot.HasGreenData

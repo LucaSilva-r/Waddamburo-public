@@ -14,7 +14,8 @@ namespace Waddamburo.Formats.Text;
 ///               { "grow": 9, "color": "#e01818" },
 ///               { "color": ["#ffffff", "#c8c8d0"], "gradient": { "angle": 20, "from": 0.3, "to": 0.7, "over": "line" } } ] }
 /// </code>
-/// Colours are "#rrggbb" or "#rrggbbaa", or [top, bottom] for a gradient over each line. "color" outside the layers
+/// Colours are "#rrggbb" or "#rrggbbaa", or [top, ..., bottom] (2 to 16) for a gradient over each line; its colours sit
+/// evenly between from and to, or where "gradient": { "stops": [0, 0.2, 1] } puts them (one per colour, 0..1 ascending). "color" outside the layers
 /// sets the front layer's (the fill). Settings merge: a field's own over its style's over the defaults.
 /// </summary>
 public static class TextStyleJson
@@ -50,8 +51,8 @@ public static class TextStyleJson
             throw new FormatException("A text style has 1 to 16 layers.");
         if (style["color"] is { } fill)
         {
-            var (top, bottom) = colours(fill, "color");
-            layers[^1] = layers[^1] with { Top = top, Bottom = bottom };
+            var (top, bottom, stops) = colours(fill, "color", null);
+            layers[^1] = layers[^1] with { Top = top, Bottom = bottom, Stops = stops };
         }
         var size = number(style, "size", 24);
         if (size is < 1 or > 512)
@@ -105,7 +106,8 @@ public static class TextStyleJson
             (x, y) = ((float)ox, (float)oy);
         else if (layer["offset"] is not null)
             throw new FormatException($"layers[{index}]: \"offset\" is [x, y].");
-        var (top, bottom) = layer["color"] is { } colour ? colours(colour, $"layers[{index}].color") : (0xffffffffu, 0xffffffffu);
+        var (top, bottom, stops) = layer["color"] is { } colour
+            ? colours(colour, $"layers[{index}].color", (layer["gradient"] as JsonObject)?["stops"]) : (0xffffffffu, 0xffffffffu, default);
         var grow = number(layer, "grow", 0);
         var blur = number(layer, "blur", 0);
         if (grow is < 0 or > 128 || blur is < 0 or > 128)
@@ -116,8 +118,8 @@ public static class TextStyleJson
         if (layer["gradient"] is JsonObject gradient)
         {
             foreach (var (key, _) in gradient)
-                if (key is not ("angle" or "from" or "to" or "over"))
-                    throw new FormatException($"layers[{index}].gradient: \"{key}\" is no gradient setting (angle, from, to, over).");
+                if (key is not ("angle" or "from" or "to" or "over" or "stops"))
+                    throw new FormatException($"layers[{index}].gradient: \"{key}\" is no gradient setting (angle, from, to, over, stops).");
             angle = number(gradient, "angle", 0);
             from = number(gradient, "from", 0);
             to = number(gradient, "to", 1);
@@ -139,15 +141,31 @@ public static class TextStyleJson
             JsonValue flag when flag.GetValueKind() is System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False => flag.GetValue<bool>(),
             _ => throw new FormatException($"layers[{index}]: \"wrap\" is true or false."),
         };
-        return new TextLayer(grow, x, y, blur, top, bottom, angle, from, to, overText, wrap);
+        return new TextLayer(grow, x, y, blur, top, bottom, angle, from, to, overText, wrap, stops);
     }
 
-    private static (uint Top, uint Bottom) colours(JsonNode node, string what) => node switch
+    // A colour, or [top, ..., bottom]: more than two colours (or placed "stops") give the stops, else none.
+    private static (uint Top, uint Bottom, ImmutableArray<GradientStop> Stops) colours(JsonNode node, string what, JsonNode? placed)
     {
-        JsonArray { Count: 2 } pair => (Colour(pair[0]!.GetValue<string>(), what), Colour(pair[1]!.GetValue<string>(), what)),
-        JsonValue value when value.TryGetValue<string>(out var text) => (Colour(text, what), Colour(text, what)),
-        _ => throw new FormatException($"\"{what}\" is a colour or [top, bottom]."),
-    };
+        if (node is JsonValue value && value.TryGetValue<string>(out var text))
+            return (Colour(text, what), Colour(text, what), default);
+        if (node is not JsonArray { Count: >= 2 and <= 16 } list)
+            throw new FormatException($"\"{what}\" is a colour or [top, ..., bottom] (2 to 16 colours).");
+        var rgba = list.Select(each => Colour(each?.GetValue<string>() ?? "", what)).ToArray();
+        if (placed is null && rgba.Length == 2)
+            return (rgba[0], rgba[1], default);
+        float[] at;
+        if (placed is null)
+            at = [.. Enumerable.Range(0, rgba.Length).Select(i => (float)i / (rgba.Length - 1))];
+        else if (placed is JsonArray positions && positions.Count == rgba.Length && positions.All(each => Number(each) is >= 0 and <= 1))
+            at = [.. positions.Select(each => (float)Number(each)!.Value)];
+        else
+            throw new FormatException($"\"{what}\": gradient \"stops\" are one number (0 to 1) per colour.");
+        for (var i = 1; i < at.Length; i++)
+            if (at[i] < at[i - 1])
+                throw new FormatException($"\"{what}\": gradient \"stops\" go up (0 to 1).");
+        return (rgba[0], rgba[^1], [.. at.Zip(rgba, static (a, c) => new GradientStop(a, c))]);
+    }
 
     private static float number(JsonObject node, string key, float otherwise) => node[key] is null ? otherwise
         : Number(node[key]) is { } number ? (float)number : throw new FormatException($"\"{key}\" is a number.");

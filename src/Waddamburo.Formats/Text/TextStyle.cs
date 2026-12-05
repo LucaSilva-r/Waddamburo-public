@@ -28,10 +28,15 @@ public enum TextFit
 /// black border, a red border and a white fill is four layers, back to front. With <see cref="Wrap"/> the shape grown is
 /// not the text but the layers in front of it as placed (a border around a fake-3D highlight follows the highlight).
 /// </summary>
+/// <summary>A gradient colour (0xRRGGBBAA) at <see cref="At"/> (0..1 between the layer's From and To).</summary>
+public readonly record struct GradientStop(float At, uint Rgba);
+
 public sealed record TextLayer(float Grow = 0, float OffsetX = 0, float OffsetY = 0, float Blur = 0,
     uint Top = 0xffffffff, uint Bottom = 0xffffffff, float Angle = 0, float From = 0, float To = 1, bool OverText = false,
-    bool Wrap = false)
+    bool Wrap = false, ImmutableArray<GradientStop> Stops = default)
 {
+    // Stops: a gradient of more than two colours (empty: Top to Bottom). Each stop's At is 0..1 between From and To,
+    // ascending; Top and Bottom are the first and last stop's colours.
     public static TextLayer Solid(uint rgba, float grow = 0) => new(grow, Top: rgba, Bottom: rgba);
 }
 

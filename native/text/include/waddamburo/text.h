@@ -27,6 +27,7 @@ extern "C" {
 #define WADDAMBURO_TEXT_ABI_VERSION_1_8 UINT32_C(0x00010008)
 #define WADDAMBURO_TEXT_ABI_VERSION_1_9 UINT32_C(0x00010009)
 #define WADDAMBURO_TEXT_ABI_VERSION_1_10 UINT32_C(0x0001000a)
+#define WADDAMBURO_TEXT_ABI_VERSION_1_16 UINT32_C(0x00010010)
 #define WADDAMBURO_TEXT_ABI_VERSION_1_15 UINT32_C(0x0001000f)
 #define WADDAMBURO_TEXT_ABI_VERSION_1_14 UINT32_C(0x0001000e)
 #define WADDAMBURO_TEXT_ABI_VERSION_1_13 UINT32_C(0x0001000d)
@@ -184,6 +185,14 @@ typedef struct waddamburo_text_layer {
     uint32_t wrap;
 } waddamburo_text_layer;
 
+/* A gradient colour (ABI 1.16): layer `layer`'s colour `rgba` at `at` (0..1 between the layer's gradient_from and
+ * gradient_to). A layer's stops are contiguous and ascending; with two or more, they replace top_rgba..bottom_rgba. */
+typedef struct waddamburo_text_stop {
+    uint32_t layer;
+    float at;
+    uint32_t rgba;
+} waddamburo_text_stop;
+
 #define WADDAMBURO_TEXT_GRADIENT_LINE UINT32_C(0)
 #define WADDAMBURO_TEXT_GRADIENT_TEXT UINT32_C(1)
 
@@ -230,6 +239,9 @@ typedef struct waddamburo_text_style {
     /* ABI 1.15: ordered font runs used by both hit testing and painting. */
     uint32_t font_run_count;
     const waddamburo_text_font_run *font_runs;
+    /* ABI 1.16: gradient stops of any layers (see waddamburo_text_stop). */
+    uint32_t stop_count;
+    const waddamburo_text_stop *stops;
 } waddamburo_text_style;
 
 /* What a styled text comes out as in its box (ABI 1.11), in the caller's (logical) units, without the layers' reach:

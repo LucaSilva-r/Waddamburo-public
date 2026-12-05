@@ -97,6 +97,23 @@ public sealed class StyledTextTests
         Assert.All(Enumerable.Range(0, 300).Select(x => at(edge, x, 40)).Where(static p => p.A == 255), static p => Assert.True(p.B > 240 && p.R < 15));
     }
 
+    // More than two colours: text.json's [a, b, c] with "stops", drawn red, then green in the middle, then blue.
+    [Fact]
+    public void GradientsTakeAnyNumberOfStops()
+    {
+        var style = TextStyleJson.Parse(System.Text.Json.Nodes.JsonNode.Parse("""
+            { "font": "plain", "size": 60, "align": "center", "layers": [ { "color": ["#ff0000", "#00ff00", "#0000ff"],
+              "gradient": { "angle": 90, "stops": [0, 0.5, 1] } } ] }
+            """)!.AsObject());
+        Assert.Equal(3, style.Layers[0].Stops.Length);
+        var across = NativeVerticalTextRasterizer.RenderStyled(Font, "ーーーー", style, 1, 300, 80);
+        var inked = Enumerable.Range(0, 300).Select(x => at(across, x, 40)).Where(static p => p.A == 255).ToArray();
+        var middle = inked[inked.Length / 2];
+        Assert.True(inked[0].R > 200 && inked[0].G < 60, $"left {inked[0]}");
+        Assert.True(middle.G > 200 && middle.R < 60 && middle.B < 60, $"middle {middle}");
+        Assert.True(inked[^1].B > 200 && inked[^1].G < 60, $"right {inked[^1]}");
+    }
+
     // A border wrapping the layers in front follows an offset highlight: from above, every column meets black first.
     [Fact]
     public void AWrappingBorderFollowsOffsetLayers()

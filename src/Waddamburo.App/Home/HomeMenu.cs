@@ -167,14 +167,7 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
             static value => Name(Available[value]), Available.Length - 1, Hint: T("settings.language.hint"))),
         new(Setting: new(T("settings.title_language"), static s => s.EnglishTitles ? 0 : 1, static (s, v) => s with { EnglishTitles = v == 0 },
             static (value, _) => 1 - value, 0, static value => Name(value == 0 ? "en" : "ja"), 1, Hint: T("settings.title_language.hint"))),
-        new(T("section.songs")),
-        new(Setting: toggle("settings.autoplay", static s => s.Autoplay, static (s, v) => s with { Autoplay = v })),
-        new(Setting: toggle("settings.mouse_controls", static s => s.MouseControls, static (s, v) => s with { MouseControls = v }),
-            Shown: static _ => !PlatformInfo.IsMobile),
-        new(Setting: toggle("settings.discord_presence", static s => s.DiscordPresence, static (s, v) => s with { DiscordPresence = v }),
-            Shown: static _ => !PlatformInfo.IsMobile),
-        new(Setting: toggle("settings.upload_custom_songs", static s => s.UploadCustomSongs, static (s, v) => s with { UploadCustomSongs = v })),
-        new(Setting: toggle("settings.upload_banner", static s => s.UploadBanner, static (s, v) => s with { UploadBanner = v })),
+        // The skin: in the Language section, which the settings show in OTHERS (beside the frontend switch).
         new(Shown: static s => s.WaddamburoFrontend, Setting: new(T("settings.skin"),
             static s => Array.FindIndex(Installed, skin => skin.Folder == s.SkinFolder) + 1,
             static (s, v) => s with { SkinFolder = v == 0 ? "" : Installed[v - 1].Folder },
@@ -185,6 +178,14 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
                     next += Math.Sign(step);
                 return next > Installed.Length ? value : Math.Max(0, next);
             }, 0, static v => v == 0 ? T("settings.skin.default") : Installed[v - 1].Name, int.MaxValue, Hint: T("settings.skin.hint"))),
+        new(T("section.songs")),
+        new(Setting: toggle("settings.autoplay", static s => s.Autoplay, static (s, v) => s with { Autoplay = v })),
+        new(Setting: toggle("settings.mouse_controls", static s => s.MouseControls, static (s, v) => s with { MouseControls = v }),
+            Shown: static _ => !PlatformInfo.IsMobile),
+        new(Setting: toggle("settings.discord_presence", static s => s.DiscordPresence, static (s, v) => s with { DiscordPresence = v }),
+            Shown: static _ => !PlatformInfo.IsMobile),
+        new(Setting: toggle("settings.upload_custom_songs", static s => s.UploadCustomSongs, static (s, v) => s with { UploadCustomSongs = v })),
+        new(Setting: toggle("settings.upload_banner", static s => s.UploadBanner, static (s, v) => s with { UploadBanner = v })),
         // Cache folder: this PC's user cache (the default; follows the user wherever the game is), the game
         // folder, or a path written in config.cfg (shown as custom, kept when chosen again).
         new(Setting: new(T("settings.cache_folder"),

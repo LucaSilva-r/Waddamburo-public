@@ -99,7 +99,7 @@ public sealed class CompositionText
                 uint.TryParse(hex.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var rgba))
             {
                 if (hex.Length == 7) rgba = rgba << 8 | 255;
-                look = look with { Layers = look.Layers.SetItem(look.Layers.Length - 1, look.Layers[^1] with { Top = rgba, Bottom = rgba }) };
+                look = look with { Layers = look.Layers.SetItem(look.Layers.Length - 1, look.Layers[^1] with { Top = rgba, Bottom = rgba, Stops = default }) };
             }
             else if (assignment is ["style" or "look", var name])
             {
@@ -113,7 +113,7 @@ public sealed class CompositionText
                 var fill = named.Layers[^1];
                 look = look with { Slant = named.Slant, Layers = look.Layers.SetItem(look.Layers.Length - 1,
                     look.Layers[^1] with { Top = fill.Top, Bottom = fill.Bottom, Angle = fill.Angle,
-                        From = fill.From, To = fill.To, OverText = fill.OverText }) };
+                        From = fill.From, To = fill.To, OverText = fill.OverText, Stops = fill.Stops }) };
             }
         }
         return look;

@@ -150,6 +150,16 @@ internal static class SceneTextures
     private static float _wanted;
     private static long _wantedSince;
 
+    /// <summary>Forgets every texture: a restart boots again in this process on a new renderer, whose ids start over.</summary>
+    public static void Reset()
+    {
+        _byHash.Clear();
+        _held.Clear();
+        _svgs.Clear();
+        _sharpened.Clear();
+        _sharpening.Clear();
+    }
+
     private const int MaxConcurrentSharpen = 2, MaxSharpenUploadsPerFrame = 2;
 
     /// <summary>

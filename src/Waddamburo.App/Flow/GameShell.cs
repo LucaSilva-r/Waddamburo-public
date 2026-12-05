@@ -850,6 +850,7 @@ internal sealed partial class GameShell : IDisposable
         // Mobile starts a new shell in the same process after an explicit restart.
         RestartRequested = false;
         RestartArguments = [];
+        Presentation.SceneTextures.Reset();
         GameShell? shell = null;
         try
         {
@@ -1161,7 +1162,7 @@ internal sealed partial class GameShell : IDisposable
                 overrides.Strings.Language = CommandLine("--translation-language=") is { Length: > 0 } language ? language
                     : Arcade.TextureLanguage is "auto" or "" ? Strings.Language : Arcade.TextureLanguage;
             }
-            HomeMenu.Installed = skinHome is null || Frontend.GameMovies ? [] : InstalledSkins.List(skinHome);
+            HomeMenu.Installed = skinHome is null || Frontend.GameMovies ? [] : InstalledSkins.Choices(skinHome);
             if (chosen.Rejected)
             {
                 var message = Strings.T("settings.skin.rejected", SkinDevReload.Folder ?? Arcade.SkinFolder);

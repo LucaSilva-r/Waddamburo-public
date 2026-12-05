@@ -10,6 +10,7 @@ internal sealed partial class CaptionField
     private CompositionText _visibleCaption = new("", false, _ => false);
     private int _selectionFrom, _selectionTo, _captionCursor;
     private Vector4 _selectionColour = new(1, .82f, .2f, 1);
+    private string _styleSearch = "";
 
     private readonly CaptionInput _captionInput = new();
 
@@ -188,8 +189,24 @@ internal sealed partial class CaptionField
         ImGui.EndDisabled();
         if (ImGui.BeginPopup("Style gallery"))
         {
-            foreach (var name in styles.Keys)
-                if (ImGui.Selectable(name, name == current)) format("look=" + name);
+            if (ImGui.IsWindowAppearing()) { _styleSearch = ""; ImGui.SetKeyboardFocusHere(); }
+            ImGui.SetNextItemWidth(260);
+            var enter = ImGui.InputTextWithHint("##style search", "Search styles", ref _styleSearch, 64, ImGuiInputTextFlags.EnterReturnsTrue);
+            var shown = styles.Keys.Where(name => name.Contains(_styleSearch, StringComparison.OrdinalIgnoreCase)).ToList();
+            // At most ~16 rows tall; the rest scrolls.
+            var rows = Math.Clamp(shown.Count, 1, 16);
+            if (ImGui.BeginChild("##styles", new Vector2(260, rows * ImGui.GetTextLineHeightWithSpacing() + ImGui.GetStyle().WindowPadding.Y * 2)))
+            {
+                foreach (var name in shown)
+                {
+                    if (ImGui.Selectable(name, name == current)) { format("look=" + name); ImGui.CloseCurrentPopup(); }
+                    if (name == current && ImGui.IsWindowAppearing()) ImGui.SetScrollHereY();
+                }
+                if (shown.Count == 0) ImGui.TextDisabled("No style matches.");
+            }
+            ImGui.EndChild();
+            // Enter takes the only (or first) match.
+            if (enter && shown.Count > 0) { format("look=" + shown[0]); ImGui.CloseCurrentPopup(); }
             ImGui.EndPopup();
         }
         if (tileCount == 0 || styles.Count == 0) ImGui.Dummy(new Vector2(1, 23));

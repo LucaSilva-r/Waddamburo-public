@@ -336,6 +336,15 @@ public static unsafe partial class NativeVerticalTextRasterizer
             nativeStyle.UseLayoutReach = layoutReach.HasValue ? 1u : 0u;
             nativeStyle.LayoutReach = layoutReach.GetValueOrDefault();
             nativeStyle.PaintLayer = paintLayer;
+            // Gradient stops (ABI 1.16; an older library draws top to bottom): 16 layers x 16 stops at most.
+            var stops = stackalloc NativeTextStop[256];
+            uint stopCount = 0;
+            for (var l = 0; l < Math.Min(style.Layers.Length, 16); l++)
+                if (!style.Layers[l].Stops.IsDefaultOrEmpty)
+                    foreach (var stop in style.Layers[l].Stops.AsSpan()[..Math.Min(style.Layers[l].Stops.Length, 16)])
+                        stops[stopCount++] = new NativeTextStop { Layer = (uint)l, At = stop.At, Rgba = stop.Rgba };
+            nativeStyle.StopCount = stopCount;
+            nativeStyle.Stops = stopCount > 0 ? stops : null;
             lock (_sync)
             fixed (NativeFontRun* metrics = fontRuns(fonts))
             {
@@ -482,6 +491,16 @@ public static unsafe partial class NativeVerticalTextRasterizer
         public float LayoutReach;
         public uint PaintLayer, FontRunCount;
         public NativeFontRun* FontRuns;
+        public uint StopCount;
+        public NativeTextStop* Stops;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeTextStop
+    {
+        public uint Layer;
+        public float At;
+        public uint Rgba;
     }
 
     [StructLayout(LayoutKind.Sequential)]
