@@ -185,6 +185,8 @@ public sealed partial record ArcadeSettings
             [("off", TimingIndicator.Off), ("good_bad", TimingIndicator.GoodBad), ("always", TimingIndicator.Always)]),
         choice("pad_menus", static s => s.PadMenusAsDrum, static (s, v) => s with { PadMenusAsDrum = v },
             [("gamepad", false), ("drum", true)]),
+        choice("first_controller", static s => s.FirstControllerP2, static (s, v) => s with { FirstControllerP2 = v },
+            [("1p", false), ("2p", true)]),
         new("language", static (s, value, _) => s with { Language = value.Length > 0 ? value.ToLowerInvariant() : SystemLanguage },
             static s => s.Language),
         choice("title_language", static s => s.EnglishTitles, static (s, v) => s with { EnglishTitles = v },

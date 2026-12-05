@@ -73,6 +73,7 @@ internal sealed class PlayerSetupController : IDisposable
         }
         else if (_signIn.IsOpen)
             _signIn.Close();
+        _flow.ArrowsRight = shell.Arcade.FirstControllerP2;
         _flow.Tick(open ? keys : SdlKeyboardSnapshot.Empty);
         if (open && _flow.IsOpen && shell.Active.Id == FlowScenes.Entry && shell.Loaded.Entry is { SetupMode: true } entry)
         {
