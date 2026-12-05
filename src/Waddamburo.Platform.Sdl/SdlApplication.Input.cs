@@ -284,6 +284,8 @@ public sealed unsafe partial class SdlApplication
         params Waddamburo.Lumen.Runtime.LumenPointerEvent[] scripted)
     {
         _pointerEvents.AddRange(scripted);
+        if (scripted is [.., var last])
+            _mouseAt = (last.X, last.Y); // a scripted pointer stays where it clicked, as a mouse would
         if (_mouseAt is { } at && PointerInput)
             _pointerEvents.Add(new(Waddamburo.Lumen.Runtime.LumenPointerKind.Move, at.X, at.Y));
         var taken = _pointerEvents.ToArray();
