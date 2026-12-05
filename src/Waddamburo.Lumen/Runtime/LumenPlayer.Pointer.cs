@@ -43,8 +43,11 @@ public sealed partial class LumenPlayer
     // Whether the last pick found any button clip: a movie without any is not drawn again each tick for hover.
     private bool _hasButtons = true;
 
-    /// <summary>The pointer is over a button clip (the host shows a hand cursor).</summary>
-    public bool PointerOverButton => _hovered is { Removed: false } || _pressed is { Removed: false };
+    /// <summary>
+    /// The pointer is over a button clip (the host shows a hand cursor). A hovered clip the movie has since replaced
+    /// still counts: the next pointer event picks its replacement (else the cursor flickers on every redraw).
+    /// </summary>
+    public bool PointerOverButton => _hovered is not null || _pressed is not null;
 
     /// <summary>
     /// One pointer event, in movie coordinates. <paramref name="blocked"/>: a movie above took the point, so no clip here
@@ -169,6 +172,7 @@ public sealed partial class LumenPlayer
     {
         _pickQuads.Clear();
         _pickRanges.Clear();
+        _pickTransforms.Clear();
         _pickBuilder = _pickQuads;
         try
         {
@@ -204,6 +208,16 @@ public sealed partial class LumenPlayer
                     break;
             }
         }
+        // A button with a hitArea clip (Flash's MovieClip.hitArea) is hit where that clip's shape is, drawn or not,
+        // instead of where its own quads are; the hit counts at the button's topmost quad.
+        foreach (var (clip, start, end) in _pickRanges)
+        {
+            if (readMember(clip, "hitArea") is not { Found: true, Value.Object: DisplayInstance area } || area.Removed)
+                continue;
+            for (var index = start; index < end; index++)
+                hits[index] = false;
+            hits[end - 1] = shapeContains(area, x, y);
+        }
         for (var index = hits.Length - 1; index >= 0; index--)
         {
             if (!hits[index])
@@ -217,6 +231,31 @@ public sealed partial class LumenPlayer
                 return owner;
         }
         return null;
+    }
+
+    // Each clip's place on the last pick's drawing pass (a hitArea is drawn under its parent's).
+    private readonly Dictionary<DisplayInstance, LumenMatrix> _pickTransforms = new(ReferenceEqualityComparer.Instance);
+
+    // Whether a clip's shape holds a movie point, drawn even while hidden or transparent (a hitArea usually is).
+    private bool shapeContains(DisplayInstance clip, float x, float y)
+    {
+        if (clip.Parent is not { } parent || !_pickTransforms.TryGetValue(parent, out var transform))
+            return false;
+        var visible = clip.Visible;
+        clip.Visible = true;
+        var quads = ImmutableArray.CreateBuilder<LumenRenderQuad>();
+        try
+        {
+            appendInstance(clip, transform, ColorState.Identity, LumenRenderBlend.Normal, 1, quads);
+        }
+        finally
+        {
+            clip.Visible = visible;
+        }
+        foreach (var quad in quads)
+            if (quad.MaskOperation == LumenRenderMaskOperation.Draw && contains(quad, x, y))
+                return true;
+        return false;
     }
 
     private static bool contains(in LumenRenderQuad quad, float x, float y)

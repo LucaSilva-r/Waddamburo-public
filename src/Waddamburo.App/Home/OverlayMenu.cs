@@ -190,7 +190,7 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
             _queuedPress = null;
             if (ReferenceEquals(queued.Page, page))
             {
-                Activate(queued.Row);
+                Activate(queued.Row, queued.Step);
                 return;
             }
         }
@@ -348,17 +348,19 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
         Selection = index;
     }
 
-    private (OverlayPage Page, int Row)? _queuedPress;
+    private (OverlayPage Page, int Row, int Step)? _queuedPress;
 
     /// <summary><see cref="Activate"/> at the menu's next <see cref="Tick"/> (its owner reads what the row did there).</summary>
-    public void QueuePress(int row)
+    public void QueuePress(int row, int step = 1)
     {
         if (Page is { } page)
-            _queuedPress = (page, row);
+            _queuedPress = (page, row, step);
     }
 
-    /// <summary>A click or tap on a row: it is selected and pressed, an option steps to its next value.</summary>
-    public void Activate(int row)
+    /// <summary>
+    /// A click or tap on a row: it is selected and pressed; an option steps by <paramref name="step"/> (0: only selected).
+    /// </summary>
+    public void Activate(int row, int step = 1)
     {
         if (Page is not { } page)
             return;
@@ -366,12 +368,20 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
         if (index < 0)
             return;
         var target = page.Rows()[row];
-        Editing = false;
+        // An arrow clicked on the option being edited keeps it in editing.
+        Editing = Editing && index == Selection && target.Step is not null && step != 0;
+        if (target.Step is not null && step == 0)
+        {
+            if (index != Selection)
+                Sound?.Invoke(false);
+            Selection = index;
+            return;
+        }
         Selection = index;
         Sound?.Invoke(true);
         _movedAt = _tick;
         if (target.Step is not null)
-            target.Step(1);
+            target.Step(step);
         else
             target.Enter?.Invoke();
     }

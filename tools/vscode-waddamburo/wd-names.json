@@ -2236,10 +2236,10 @@
     {
       "name": "item.press",
       "kind": "request",
-      "type": "item: number",
+      "type": "item: number, step?: number",
       "scope": "menu",
-      "description": "A click or tap on a row: it becomes the cursor's and is pressed; an option steps to its next value.",
-      "sample": "3"
+      "description": "A click or tap on a row: it becomes the cursor's and is pressed. An option steps by step (-1, 1; 0 only selects it), without one to its next value.",
+      "sample": "3, -1"
     },
     {
       "name": "page.useLayout",

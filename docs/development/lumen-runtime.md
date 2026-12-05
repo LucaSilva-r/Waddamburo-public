@@ -85,7 +85,9 @@ quads topmost first, inside their masks; transparent quads (alpha 0) do not coun
 skins fade things out rather than remove them. `Mouse.addListener` objects hear `onMouseDown`,
 `onMouseUp`, `onMouseMove` and `onMouseWheel(delta, target)` whatever is under the pointer. Clips read
 `_xmouse`/`_ymouse` in their own coordinates, and `hitTest(x, y[, shapeFlag])` / `hitTest(clip)` work
-as in Flash (bounding boxes unless `shapeFlag`).
+as in Flash (bounding boxes unless `shapeFlag`). A button's `hitArea` clip replaces its own quads for picking and counts even
+hidden or transparent (a row's whole box, not only its words). Text fields read `textWidth`/`textHeight`, the
+laid-out text's size in the field's units (to place something next to right-aligned text).
 
 `LumenRuntimeLimits` supplies positive per-player ceilings for instructions per
 action, operand-stack values, queued frame actions, registers, and call depth.

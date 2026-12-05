@@ -74,6 +74,31 @@ public sealed class ActionScriptTests
     }
 
     [Fact]
+    public void AHitAreaClipTakesTheButtonsPlaceEvenHidden()
+    {
+        var (player, reports) = run("""
+            var area = _root.attachMovie("Clip", "area", 5);
+            area._x = 100;
+            area._visible = false;
+            clip.hitArea = area;
+            clip.onRelease = function() { report("release", area._visible); };
+            stop();
+            """, beforeFirstFrame: movie =>
+            {
+                movie.SetNativeFill("clip", new Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey("fill"));
+                movie.SetNativeFill("area", new Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey("fill"));
+            });
+        void click(float x, float y)
+        {
+            player.SendPointer(new(LumenPointerKind.Down, x, y));
+            player.SendPointer(new(LumenPointerKind.Up, x, y));
+        }
+        click(5, 5);   // the button's own shape no longer counts
+        click(105, 5); // its hidden hitArea does
+        Assert.Equal(["release,false"], reports);
+    }
+
+    [Fact]
     public void HitTestChecksPointsAndClips()
     {
         var (_, reports) = run("""

@@ -401,6 +401,15 @@ public sealed partial class LumenPlayer
         return minX > maxX ? null : (minX, minY, maxX - minX, maxY - minY);
     }
 
+    // TextField.textWidth / textHeight: the laid-out text's size in the field's units (0 empty, undefined: not a field).
+    private Avm1Lookup textMeasure(DisplayInstance instance, bool width)
+    {
+        resolveDrawing(instance);
+        if (instance.TextDrawing is not { } field)
+            return new Avm1Lookup(false, Avm1Value.Undefined);
+        return new Avm1Lookup(true, textBox(instance, field) is { } box ? (double)(width ? box.Width : box.Height) : 0d);
+    }
+
     // A text field's text as the renderer lays it out in its box (LumenTextSurface.Measure; the whole box without one).
     private (float Left, float Top, float Width, float Height)? textBox(DisplayInstance instance, LmbTextDefinition field)
     {

@@ -25,7 +25,9 @@ internal sealed class SettingsMovie : SkinOverlayMovie
         });
         // The pointer: a row under it (item.point) is selected, a click on one (item.press) presses it.
         Requests.Handle("item.point", arguments => row(arguments, static (menu, index) => menu.PointAt(index)));
-        Requests.Handle("item.press", arguments => row(arguments, static (menu, index) => menu.QueuePress(index)));
+        Requests.Handle("item.press", arguments => arguments is [{ Kind: LumenHostValueKind.Number } index, { Kind: LumenHostValueKind.Number } step]
+            ? row([index], (menu, at) => menu.QueuePress(at, Math.Sign((int)step.AsNumber())))
+            : row(arguments, static (menu, index) => menu.QueuePress(index)));
         Requests.Install([Player]);
     }
 

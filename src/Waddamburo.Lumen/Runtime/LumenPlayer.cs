@@ -2463,6 +2463,8 @@ public sealed partial class LumenPlayer : IAvm1Host
                 "_alpha" => new Avm1Lookup(true, instance.Color.Multiply.Alpha * 100d),
                 "_shader" => new Avm1Lookup(true, instance.Shader?.Name ?? ""),
                 "_xmouse" => mouseCoordinate(instance, x: true),
+                "textWidth" => textMeasure(instance, width: true),
+                "textHeight" => textMeasure(instance, width: false),
                 "_ymouse" => mouseCoordinate(instance, x: false),
                 "_currentframe" => new Avm1Lookup(true, (double)instance.Frame + 1),
                 "_totalframes" => new Avm1Lookup(true, (double)(_sprites.TryGetValue(instance.CharacterId, out var sprite)
@@ -3163,6 +3165,8 @@ public sealed partial class LumenPlayer : IAvm1Host
         // A clip fitted to the stage ("fit"): scaled evenly about its span's middle, moved in if it still crosses an edge.
         if (itemOf(instance)?.Fit is { } fit)
             transform = fitted(transform, parentTransform, fit);
+        if (_pickBuilder is not null && ReferenceEquals(quads, _pickBuilder))
+            _pickTransforms[instance] = transform;
         var color = local.Color.Then(parentColor);
         var blend = instance.BlendMode switch
         {

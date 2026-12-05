@@ -310,7 +310,7 @@ public static class WdNames
         new("page.drawn", WdKind.Request, "revision: number", "menu", "The movie has drawn what page.revision says. Unanswered for half a second while the settings are open, the game shows its built-in settings until it restarts.", "7"),
         new("seat.press", WdKind.Request, "drum: number, part: text", "entry", "The pointer on a drum's seat in who's playing?, as that drum's hit: left or right (a rim) or don (the centre).", "1, \"don\""),
         new("item.point", WdKind.Request, "item: number", "menu", "The pointer is over a row: it becomes the cursor's (nothing while a row is being edited).", "3"),
-        new("item.press", WdKind.Request, "item: number", "menu", "A click or tap on a row: it becomes the cursor's and is pressed; an option steps to its next value.", "3"),
+        new("item.press", WdKind.Request, "item: number, step?: number", "menu", "A click or tap on a row: it becomes the cursor's and is pressed. An option steps by step (-1, 1; 0 only selects it), without one to its next value.", "3, -1"),
         new("page.useLayout", WdKind.Request, "layout: text", "menu", "How the movie wants the settings listed, from their next opening: pages or sidebar. Without it, pages.", "\"sidebar\""),
         // The leaderboard (scope board, indicator/scores): the song select's board of a song's plays. The engine keeps
         // the board, its cursor and the input; the movie only draws it, and says so (board.drawn), else the built-in look takes over.
