@@ -149,6 +149,9 @@ public sealed unsafe partial class SdlApplication
     // Once a frame: title textures asked for it per quad.
     private (int Width, int Height)? _pixelSize;
 
+    /// <summary>Pixels per point on the window's display (1 on a plain desktop, ~2.75 on a phone); 1 when unknown.</summary>
+    public float DisplayScale => SDL_GetWindowDisplayScale(_window) is var scale && scale > 0 ? scale : 1;
+
     public (int Width, int Height) GetPixelSize()
     {
         ensureOwnerThread();

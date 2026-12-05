@@ -635,6 +635,10 @@ public sealed partial record ArcadeSettings
     /// <summary>Exclusive fullscreen's refresh rate in Hz; 0 = the highest at its resolution.</summary>
     public int RefreshRate { get; init; }
 
+    /// <summary>The interface size in percent (Waddamburo's frontend, ui.scale): 0 = from the window's size in points
+    /// (bigger on a phone), else 100-200.</summary>
+    public int UiSize { get; init; }
+
     /// <summary>Percent of the screen the game fills (100 = no letterbox).</summary>
     public int LetterboxSize { get; init; } = 100;
 

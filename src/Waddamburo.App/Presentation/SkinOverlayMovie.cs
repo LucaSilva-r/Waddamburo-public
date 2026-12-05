@@ -83,6 +83,8 @@ internal abstract class SkinOverlayMovie
     {
         if (Failed)
             return;
+        // The interface size (app scope): an overlay that lays out rows by script fits fewer when it grows.
+        Player.Publish("ui.scale", LumenHostValue.FromNumber(Math.Round(Waddamburo.Lumen.Rendering.LumenStage.UiScale, 3)));
         Player.Advance();
         // ponytail: the diagnostics are copied out, so they are read twice a second, not every tick.
         if (++_ticks % 30 == 0 && Player.Diagnostics.FirstOrDefault(static diagnostic => Broken.Contains(diagnostic.Code)) is { } broken)

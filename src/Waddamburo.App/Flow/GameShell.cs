@@ -600,6 +600,7 @@ internal sealed partial class GameShell : IDisposable
             movie.Publish("screen.from", text(screenFrom));
             movie.Publish("seat.open", LumenHostValue.FromBoolean(Setup?.IsOpen == true));
             movie.Publish("stage.width", LumenHostValue.FromNumber(Waddamburo.Lumen.Rendering.LumenStage.Width));
+            movie.Publish("ui.scale", LumenHostValue.FromNumber(Math.Round(Waddamburo.Lumen.Rendering.LumenStage.UiScale, 3)));
             movie.Publish("music.beat", beat is { } now ? LumenHostValue.FromNumber(now.Beat) : LumenHostValue.Undefined);
             movie.Publish("music.bpm", beat is { } tempo ? LumenHostValue.FromNumber(tempo.Bpm) : LumenHostValue.Undefined);
             movie.Publish("music.title", text(song?.Title));
@@ -1875,6 +1876,10 @@ internal sealed partial class GameShell : IDisposable
     // number to compare when optimizing.
     private long _framesBuilt, _frameBuildTicks, _firstFrameAt;
 
+    // The interface size the window asks for: the 720-line stage drawn at least ~0.83 points a line (600 points tall),
+    // so a phone (~390 points tall in landscape) gets ~1.5; a desktop window, 1.
+    private static float autoUiScale(float heightInPoints) => Math.Clamp(600 / heightInPoints, 1, 2);
+
     private RenderFrame countFrame(double interpolation)
     {
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -1885,6 +1890,8 @@ internal sealed partial class GameShell : IDisposable
         var (pixelWidth, pixelHeight) = Application.GetPixelSize();
         Waddamburo.Lumen.Rendering.LumenStage.Width = Frontend.GameMovies || Application.Squeeze43 || pixelHeight <= 0
             ? Waddamburo.Lumen.Rendering.LumenStage.BaseWidth : Waddamburo.Lumen.Rendering.LumenStage.Fit((double)pixelWidth / pixelHeight);
+        Waddamburo.Lumen.Rendering.LumenStage.UiScale = Frontend.GameMovies || pixelHeight <= 0 ? 1
+            : Arcade.UiSize >= 100 ? Arcade.UiSize / 100f : autoUiScale(pixelHeight / Application.DisplayScale);
         var frame = widen(onTop(createFrame(interpolation)));
         _frameBuildTicks += System.Diagnostics.Stopwatch.GetTimestamp() - start;
         _framesBuilt++;

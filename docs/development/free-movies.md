@@ -390,6 +390,11 @@ game's arrangement, so parts of ours and the game's mix; our movies are authored
   (to `maxWidth`). Any layer may `"fit": {"span": [x0, x1], "y": 360, "minScale": 0.5}`: drawn scaled evenly so the
   span fits the stage (never above 1), moved in if it still crosses an edge. ponytail: no wrapping rows, horizontal
   text only, an anchored ancestor's shift is not taken off a stage row's box.
+- Interface size (2026-12-05): `ui.scale` (1 to 2; Settings › Display › Interface Size, Auto = from the window's
+  height in points, about 1.5 on a phone). A layer's `"fit": {"ui": true}` draws it that much bigger about its own
+  origin (a left-aligned text grows from its left edge, a right-aligned one from its right); with a `"span"` it grows
+  as far as the span still fits (and `"height": [top, bottom]` the stage's 720). Rows are scripted: their heights and
+  the words' places times `ui.scale` (Drumhead's settings). Overlay movies get `ui.scale` too.
 - Declared instead of scripted (2026-11-29, `LumenPlayer.Layout.cs`, `MovieShow`, `MovieOn`): a bound field's
   `"format"` (`{}` the value, `{,}` grouped, `{%}` percent, `{.1}` decimals: `"+{,}"`, `"{} combo"`) and `"empty"` (shown
   while the state has none); a layer's `"show"` (`"play.goGo"`, `"!play.goGo"`, `{"play.branch": ["expert", "master"]}`);

@@ -334,6 +334,11 @@ public sealed partial class LumenPlayer
     // minScale, so it fits between the stage's edges; about the span's middle, then moved in if it still crosses one.
     private LumenMatrix fitted(LumenMatrix transform, LumenMatrix parent, MovieFit fit)
     {
+        var most = fit.Ui ? Math.Max(1, Rendering.LumenStage.UiScale) : 1;
+        // No span: the interface size about the clip's own origin.
+        if (float.IsNaN(fit.From))
+            return most == 1 ? transform
+                : transform.Then(new LumenMatrix(most, 0, 0, most, (1 - most) * transform.X, (1 - most) * transform.Y));
         var (from, y) = parent.Transform(fit.From, fit.Y);
         var (to, _) = parent.Transform(fit.To, fit.Y);
         if (to < from)
@@ -345,14 +350,31 @@ public sealed partial class LumenPlayer
         var scene = SceneScale > 0 ? SceneScale : 1;
         var stageLeft = (-Rendering.LumenStage.Extra - shift - SceneX) / scene;
         var stageRight = (Rendering.LumenStage.BaseWidth + Rendering.LumenStage.Extra - shift - SceneX) / scene;
-        var scale = Math.Clamp((stageRight - stageLeft) / (to - from), fit.MinScale, 1);
+        var room = (stageRight - stageLeft) / (to - from);
+        // A height too: grown no taller than the stage (ponytail: the movie's top is the stage's, as overlays are).
+        float top = float.NaN, bottom = float.NaN, stageBottom = Rendering.LumenStage.Height / scene;
+        if (!float.IsNaN(fit.Top))
+        {
+            (_, top) = parent.Transform(fit.From, fit.Top);
+            (_, bottom) = parent.Transform(fit.From, fit.Bottom);
+            if (bottom > top)
+                room = Math.Min(room, stageBottom / (bottom - top));
+        }
+        var scale = Math.Clamp(room, Math.Min(fit.MinScale, most), most);
         var middle = (from + to) / 2;
         var (left, right) = (middle - (to - from) * scale / 2, middle + (to - from) * scale / 2);
         var by = right - left > stageRight - stageLeft ? (stageLeft + stageRight) / 2 - middle
             : left < stageLeft ? stageLeft - left : right > stageRight ? stageRight - right : 0;
-        if (scale == 1 && by == 0)
+        // Kept on the stage up and down too (grown about y).
+        var byY = 0f;
+        if (bottom > top)
+        {
+            var (high, low) = (y + (top - y) * scale, y + (bottom - y) * scale);
+            byY = low - high > stageBottom ? stageBottom / 2 - (high + low) / 2 : high < 0 ? -high : low > stageBottom ? stageBottom - low : 0;
+        }
+        if (scale == 1 && by == 0 && byY == 0)
             return transform;
-        return transform.Then(new LumenMatrix(scale, 0, 0, scale, (1 - scale) * middle + by, (1 - scale) * y));
+        return transform.Then(new LumenMatrix(scale, 0, 0, scale, (1 - scale) * middle + by, (1 - scale) * y + byY));
     }
 
     // The background over what the others take up (as placed now), grown by the padding: scaled from its own size.

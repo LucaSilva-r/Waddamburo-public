@@ -134,6 +134,7 @@ public sealed partial record ArcadeSettings
                 ? s with { FullscreenWidth = width, FullscreenHeight = height } : s,
             static s => s.FullscreenWidth == 0 ? "native" : $"{format(s.FullscreenWidth)}x{format(s.FullscreenHeight)}"),
         number("refresh_rate", static s => s.RefreshRate, static (s, v) => s with { RefreshRate = v }, 0, 1000),
+        number("ui_size", static s => s.UiSize, static (s, v) => s with { UiSize = v is > 0 and < 100 ? 100 : v }, 0, 200),
         number("letterbox_size", static s => s.LetterboxSize, static (s, v) => s with { LetterboxSize = v }, 20, 100),
         number("letterbox_x", static s => s.LetterboxX, static (s, v) => s with { LetterboxX = v }, 0, 100),
         number("letterbox_y", static s => s.LetterboxY, static (s, v) => s with { LetterboxY = v }, 0, 100),

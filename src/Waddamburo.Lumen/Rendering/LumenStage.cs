@@ -41,6 +41,10 @@ public static class LumenStage
     // centred); 8:1 is only a sanity bound. Narrower than 4:3 (a portrait window) is letterboxed.
     public const float BaseWidth = 1280, Height = 720, MinWidth = 960, MaxWidth = 5760;
 
+    /// <summary>How much bigger the interface draws (Wd ui.scale, from 1): the layers that "fit" with "ui" grow by it as
+    /// far as they fit. Set by the game from the window's size in points and the player's setting.</summary>
+    public static float UiScale { get; set; } = 1;
+
     /// <summary>The stage's width now (set each frame by the game from its window).</summary>
     public static float Width { get; set; } = BaseWidth;
 

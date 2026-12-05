@@ -105,6 +105,31 @@ public sealed class StageLayoutTests
         Assert.Equal((600f, 100f), at(movie, "row/c"));
     });
 
+    // ui.scale 1.5 on the 1680 stage: the 1200 wide block grows only as far as it fits (1.4), about its middle.
+    [Fact]
+    public void AUiFitGrowsAsFarAsItFits() => onStage(1680, () =>
+    {
+        var before = LumenStage.UiScale;
+        try
+        {
+            LumenStage.UiScale = 1.5f;
+            var assembled = MoviePackage.Assemble(Row.Replace("\"minScale\": 0.5", "\"minScale\": 0.5, \"ui\": true"), _ => "");
+            var read = LmbSemanticReader.Read(LmbFile.Parse(assembled.Lmb), validationContext: new LmbSemanticValidationContext(1));
+            var movie = new LumenPlayer(read.Value, 1280, 720)
+            {
+                Items = assembled.Items.ToDictionary(static each => (each.Sprite, (long)each.Depth), static each => each.Item),
+            };
+            movie.Advance();
+            var (from, to) = drawn(movie);
+            Assert.Equal(-200f, from, 2);
+            Assert.Equal(1480f, to, 2);
+        }
+        finally
+        {
+            LumenStage.UiScale = before;
+        }
+    });
+
     [Fact]
     public void AStageSideIsForRowsOnly() =>
         Assert.Throws<FormatException>(() => MoviePackage.Assemble(Row.Replace("\"direction\": \"row\", ", ""), _ => ""));

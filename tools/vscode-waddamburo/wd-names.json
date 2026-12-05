@@ -1322,6 +1322,14 @@
       "sample": "1280"
     },
     {
+      "name": "ui.scale",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "How much bigger the interface draws, 1 to 2: from the window's size in points (about 1.5 on a phone) or the player's Interface Size. A layer's \"fit\" with \"ui\": true grows by it on its own; a movie that places things by script reads it.",
+      "sample": "1.5"
+    },
+    {
       "name": "app.platform",
       "kind": "state",
       "type": "text",
