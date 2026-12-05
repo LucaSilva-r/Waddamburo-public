@@ -149,6 +149,19 @@ public sealed unsafe partial class SdlApplication
     // Once a frame: title textures asked for it per quad.
     private (int Width, int Height)? _pixelSize;
 
+    /// <summary>The window's unsafe left and right margins (a notch, rounded corners) as fractions of its width.</summary>
+    public (float Left, float Right) SafeSides
+    {
+        get
+        {
+            int width, height;
+            SDL_Rect safe;
+            if (!SDL_GetWindowSize(_window, &width, &height) || width <= 0 || !SDL_GetWindowSafeArea(_window, &safe))
+                return (0, 0);
+            return (Math.Max(0, safe.x) / (float)width, Math.Max(0, width - safe.x - safe.w) / (float)width);
+        }
+    }
+
     /// <summary>Pixels per point on the window's display (1 on a plain desktop, ~2.75 on a phone); 1 when unknown.</summary>
     public float DisplayScale => SDL_GetWindowDisplayScale(_window) is var scale && scale > 0 ? scale : 1;
 

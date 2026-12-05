@@ -1904,6 +1904,10 @@ internal sealed partial class GameShell : IDisposable
         var (pixelWidth, pixelHeight) = Application.GetPixelSize();
         Waddamburo.Lumen.Rendering.LumenStage.Width = Frontend.GameMovies || Application.Squeeze43 || pixelHeight <= 0
             ? Waddamburo.Lumen.Rendering.LumenStage.BaseWidth : Waddamburo.Lumen.Rendering.LumenStage.Fit((double)pixelWidth / pixelHeight);
+        // A phone's notch: what holds the left or right edge keeps clear of it (Waddamburo's frontend).
+        var (safeLeft, safeRight) = Frontend.GameMovies ? (0f, 0f) : Application.SafeSides;
+        Waddamburo.Lumen.Rendering.LumenStage.SafeLeft = safeLeft * Waddamburo.Lumen.Rendering.LumenStage.Width;
+        Waddamburo.Lumen.Rendering.LumenStage.SafeRight = safeRight * Waddamburo.Lumen.Rendering.LumenStage.Width;
         Waddamburo.Lumen.Rendering.LumenStage.UiScale = Frontend.GameMovies || pixelHeight <= 0 ? 1
             : Arcade.UiSize >= 100 ? Arcade.UiSize / 100f : autoUiScale(pixelHeight / Application.DisplayScale);
         var frame = widen(onTop(createFrame(interpolation)));

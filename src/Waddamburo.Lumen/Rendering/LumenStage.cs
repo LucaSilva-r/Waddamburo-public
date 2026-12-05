@@ -48,6 +48,12 @@ public static class LumenStage
     /// <summary>The stage's width now (set each frame by the game from its window).</summary>
     public static float Width { get; set; } = BaseWidth;
 
+    /// <summary>The screen's unsafe margins on the left and right (a phone's notch or rounded corners), stage units:
+    /// what is anchored to that edge keeps clear of it; stretched backgrounds still fill it. Set each frame by the game.</summary>
+    public static float SafeLeft { get; set; }
+
+    public static float SafeRight { get; set; }
+
     /// <summary>How far the stage reaches past the 1280 box on each side (negative: it is narrower).</summary>
     public static float Extra => (Width - BaseWidth) / 2;
 
@@ -59,7 +65,7 @@ public static class LumenStage
     {
         if (anchor == LumenAnchor.LeftWhenNarrow)
             anchor = Width < BaseWidth ? LumenAnchor.Left : LumenAnchor.Center;
-        if (anchor is LumenAnchor.Center or LumenAnchor.StretchLeft or LumenAnchor.StretchRight || Width == BaseWidth)
+        if (anchor is LumenAnchor.Center or LumenAnchor.StretchLeft or LumenAnchor.StretchRight || Width == BaseWidth && SafeLeft == 0 && SafeRight == 0)
             return transform;
         if (anchor == LumenAnchor.Cover)
         {
@@ -74,15 +80,15 @@ public static class LumenStage
             var scale = Width / BaseWidth;
             return transform with { M11 = transform.M11 * scale, M21 = transform.M21 * scale, X = BaseWidth / 2 + (transform.X - BaseWidth / 2) * scale };
         }
-        return transform with { X = transform.X + (anchor == LumenAnchor.Left ? -Extra : Extra) };
+        return transform with { X = transform.X + Shift(anchor) };
     }
 
     /// <summary>How far a movie anchored so is moved sideways (left, right; none else).</summary>
     public static float Shift(LumenAnchor anchor) => anchor switch
     {
-        LumenAnchor.Left => -Extra,
-        LumenAnchor.Right => Extra,
-        LumenAnchor.LeftWhenNarrow when Width < BaseWidth => -Extra,
+        LumenAnchor.Left => -Extra + SafeLeft,
+        LumenAnchor.Right => Extra - SafeRight,
+        LumenAnchor.LeftWhenNarrow when Width < BaseWidth => -Extra + SafeLeft,
         _ => 0,
     };
 
@@ -95,7 +101,7 @@ public static class LumenStage
     {
         if (clip == LumenAnchor.LeftWhenNarrow)
             clip = Width < BaseWidth ? LumenAnchor.Left : LumenAnchor.Center;
-        if (Width == BaseWidth || clip is LumenAnchor.Center or LumenAnchor.Stretch or LumenAnchor.StretchLeft or LumenAnchor.StretchRight)
+        if (Width == BaseWidth && SafeLeft == 0 && SafeRight == 0 || clip is LumenAnchor.Center or LumenAnchor.Stretch or LumenAnchor.StretchLeft or LumenAnchor.StretchRight)
             return transform;
         // In the movie's own units: a movie drawn at 0.9 moves its clips 1/0.9 as far for the same distance on the stage.
         var shift = Shift(movie) / movieScale;

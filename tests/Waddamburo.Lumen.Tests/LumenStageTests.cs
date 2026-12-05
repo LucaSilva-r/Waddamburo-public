@@ -72,6 +72,25 @@ public sealed class LumenStageTests
         Assert.Throws<FormatException>(() => MoviePackage.Assemble(movie.Replace("\"right\"", "\"top\""), _ => ""));
     }
 
+    // A text field's _width is its box's (Flash): a script narrows a name's box, the letters keep their size.
+    [Fact]
+    public void ATextFieldsWidthIsItsBox()
+    {
+        const string movie = """
+            { "format": 1, "root": "main",
+              "texts": { "box": { "rect": [0, 0, 100, 10], "text": "x" } },
+              "sprites": {
+                "main": { "frames": 1, "layers": [ { "character": "box", "name": "field", "keys": [ { "frame": 0 } ] } ],
+                          "scripts": { "0": "main.as" } } } }
+            """;
+        var assembled = MoviePackage.Assemble(movie, _ => "this.field._width = 40;");
+        var read = LmbSemanticReader.Read(LmbFile.Parse(assembled.Lmb), validationContext: new LmbSemanticValidationContext(0));
+        var player = new LumenPlayer(read.Value, 1280, 720);
+        player.Advance();
+        var quad = Assert.Single(player.CreateRenderSnapshot().Quads);
+        Assert.Equal(40f, quad.TopRight.X - quad.TopLeft.X, 2);
+    }
+
     private static LumenPlayer package(string layers, string shapes)
     {
         var movie = $$"""

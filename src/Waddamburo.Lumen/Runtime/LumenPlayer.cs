@@ -2542,6 +2542,14 @@ public sealed partial class LumenPlayer : IAvm1Host
                         instance.Transform = instance.Transform with { Y = (float)y };
                     }
                     return;
+                case "_width" when textField(instance):
+                    // A text field's _width is its box's (as Flash): the text lays out again in it, at its size.
+                    if (tryDisplayNumber(value, out var boxWidth) && boxWidth > 0)
+                    {
+                        instance.BoxWidth = (float)boxWidth;
+                        instance.TextKeyText = null;
+                    }
+                    return;
                 case "_xscale":
                     if (tryDisplayNumber(value, out var scaleX))
                     {
@@ -3615,7 +3623,8 @@ public sealed partial class LumenPlayer : IAvm1Host
         var text = shownText(instance, own);
         if (text is not { Length: > 0 })
             return;
-        var box = _movie.Bounds[(int)field.BoundsIndex];
+        var bounds = _movie.Bounds[(int)field.BoundsIndex];
+        var box = fieldBox(instance, bounds.Left, bounds.Top, bounds.Right, bounds.Bottom, own.Align);
         // The key changes only with the text (the rest is the field's): an instance keeps the last one it made.
         if (!ReferenceEquals(instance.TextKeyText, text) && instance.TextKeyText != text)
         {
@@ -3633,6 +3642,22 @@ public sealed partial class LumenPlayer : IAvm1Host
         quads.Add(new LumenRenderQuad(0, corner(box.Left - margin, box.Top - margin, 0, 0), corner(box.Right + margin, box.Top - margin, 1, 0),
             corner(box.Right + margin, box.Bottom + margin, 1, 1), corner(box.Left - margin, box.Bottom + margin, 0, 1), color.Multiply, color.Add, blend,
             NativeSurface: key, MaskDepth: maskDepth));
+    }
+
+    // A text field's box: its package's, or as wide as a script set its _width (Flash: the box changes, not the letters),
+    // kept to the side its text is aligned to.
+    private static (float Left, float Top, float Right, float Bottom) fieldBox(DisplayInstance instance, float left, float top,
+        float right, float bottom, char align)
+    {
+        if (instance.BoxWidth is not { } width)
+            return (left, top, right, bottom);
+        var middle = (left + right) / 2;
+        return align switch
+        {
+            'r' => (right - width, top, right, bottom),
+            'c' => (middle - width / 2, top, middle + width / 2, bottom),
+            _ => (left, top, left + width, bottom),
+        };
     }
 
     private static LumenRenderVertex transformNativeVertex(
@@ -3783,6 +3808,9 @@ public sealed partial class LumenPlayer : IAvm1Host
         /// <summary>A text field's last surface key and the text it was made for.</summary>
         public LumenNativeSurfaceKey TextKey { get; set; }
         public string? TextKeyText { get; set; }
+
+        /// <summary>A text field's box width set by a script (_width); null: its package's.</summary>
+        public float? BoxWidth { get; set; }
 
         /// <summary>A text field's text as laid out (LumenPlayer.textBox), for the key it was measured with.</summary>
         public LumenNativeSurfaceKey MeasuredKey { get; set; }

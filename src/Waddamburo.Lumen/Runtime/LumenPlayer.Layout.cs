@@ -447,6 +447,12 @@ public sealed partial class LumenPlayer
     }
 
     // A text field's text as the renderer lays it out in its box (LumenTextSurface.Measure; the whole box without one).
+    private bool textField(DisplayInstance instance)
+    {
+        resolveDrawing(instance);
+        return instance.TextDrawing is not null;
+    }
+
     private (float Left, float Top, float Width, float Height)? textBox(DisplayInstance instance, LmbTextDefinition field)
     {
         if (field.BoundsIndex >= _movie.Bounds.Length)
@@ -456,7 +462,8 @@ public sealed partial class LumenPlayer
         var text = shownText(instance, own);
         if (text is not { Length: > 0 })
             return null;
-        var box = _movie.Bounds[(int)field.BoundsIndex];
+        var bounds = _movie.Bounds[(int)field.BoundsIndex];
+        var box = fieldBox(instance, bounds.Left, bounds.Top, bounds.Right, bounds.Bottom, own.Align);
         var key = LumenTextSurface.Key(text, box.Right - box.Left, box.Bottom - box.Top, field.FontSize, own.Align, own.Colour, own.Settings);
         if (instance.MeasuredKey != key)
         {
