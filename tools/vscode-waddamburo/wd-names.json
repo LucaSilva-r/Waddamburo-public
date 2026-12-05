@@ -698,6 +698,14 @@
       "sample": "4"
     },
     {
+      "name": "selected.openSibling",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "The open folder beside the cursor's row (same level): opening the cursor's row closes it, so a movie can close it first to show that; no value when there is none.",
+      "sample": "7"
+    },
+    {
       "name": "scores.count",
       "kind": "state",
       "type": "number",
@@ -742,7 +750,7 @@
       "kind": "state",
       "type": "number",
       "scope": "select",
-      "description": "How deep the deepest row shown is (row.depth): 0 with no folder open. Our song select draws each depth on its own ring and moves the drum left as it grows.",
+      "description": "How deep the deepest row shown is (row.depth): 0 with no folder open.",
       "sample": "2"
     },
     {
@@ -2208,6 +2216,22 @@
       "scope": "menu",
       "description": "The movie has drawn what page.revision says. Unanswered for half a second while the settings are open, the game shows its built-in settings until it restarts.",
       "sample": "7"
+    },
+    {
+      "name": "item.point",
+      "kind": "request",
+      "type": "item: number",
+      "scope": "menu",
+      "description": "The pointer is over a row: it becomes the cursor's (nothing while a row is being edited).",
+      "sample": "3"
+    },
+    {
+      "name": "item.press",
+      "kind": "request",
+      "type": "item: number",
+      "scope": "menu",
+      "description": "A click or tap on a row: it becomes the cursor's and is pressed; an option steps to its next value.",
+      "sample": "3"
     },
     {
       "name": "page.useLayout",

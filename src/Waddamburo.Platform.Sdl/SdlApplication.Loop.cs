@@ -308,12 +308,16 @@ public sealed unsafe partial class SdlApplication
                 }
                 else if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_TEXT_INPUT)
                     _typed.Append(currentEvent.text.GetText());
+                // The mouse's back button (the side button) is Escape where the screen takes the pointer: back, or the menu.
+                else if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN && currentEvent.button.button == SDL_BUTTON_X1
+                    && PointerInput && !_capturing && currentEvent.button.which != SDL_TOUCH_MOUSEID)
+                    pendingPresses.Add(new SdlKeyPress(SdlKeyboardKey.Escape, TimeSpan.FromTicks(checked((long)(currentEvent.button.timestamp / 100)))));
                 else if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN
                     && currentEvent.button.button == SDL_BUTTON_LEFT)
                 {
                     // In menus a left click is a don (player 1's left don key: decide everywhere menus are).
                     // Not the click that brings the window up: some systems send it before the focus, others just after.
-                    if (_menuInput && MouseControls && (!PointerInput || OverlayOpen) && !_capturing && !_inspecting && windowFocused && currentEvent.button.timestamp > _focusedAt + FocusClickGraceNs)
+                    if (_menuInput && MouseControls && (!PointerInput || OverlayOpen && !OverlayPointer) && !_capturing && !_inspecting && windowFocused && currentEvent.button.timestamp > _focusedAt + FocusClickGraceNs)
                         pendingPresses.Add(new SdlKeyPress(SdlInputBindings.Pads[ClickPad],
                             TimeSpan.FromTicks(checked((long)(currentEvent.button.timestamp / 100)))));
                     if (pointerClicked is null)
@@ -394,7 +398,7 @@ public sealed unsafe partial class SdlApplication
                     TouchActive = true;
                     var code = touchCode(currentEvent.tfinger.x, currentEvent.tfinger.y);
                     // A screen that takes the pointer: a touch off the buttons is the pointer (the first finger only).
-                    if (PointerInput && !OverlayOpen && code < TouchDrum.Back)
+                    if (PointerInput && (OverlayOpen ? OverlayPointer && code is not (TouchDrum.Back or TouchDrum.Keyboard) : code < TouchDrum.Back))
                     {
                         if (_pointerFinger is null)
                         {

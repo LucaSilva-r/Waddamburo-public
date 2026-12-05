@@ -75,7 +75,11 @@ The mouse's left button, its position, and the wheel become pointer events, and 
 hand over a button. The first finger down is the pointer; touches on the back, search and notices
 buttons and on a scene's touch keys still press those buttons. The touch drum appears only in a song.
 The wheel also still sends its `WheelUp`/`WheelDown` presses, so lists scroll as before.
-Over an overlay (settings, pause, search), the old controls remain for now: the menu buttons for touch
+The settings and pause menus take the pointer too, in a song as well (`SdlApplication.OverlayPointer`):
+`OverlayMenu` hit-tests the rows it drew (hovering selects a row unless the page scrolls, a click presses
+it, an option steps to its next value), and the skin's settings movie asks for `item.point` /
+`item.press` from its own rows' handlers. The mouse's back side button is Escape. Over the other
+overlays (search, scores, rooms, notices) the old controls remain for now: the menu buttons for touch
 and a click as a don. On Green's screens nothing changes until they have touch layouts of their own.
 
 `--click=X:Y@TICK[,X:Y@TICK...]` clicks at a point of the 1280x720 stage at a tick (headless tests).

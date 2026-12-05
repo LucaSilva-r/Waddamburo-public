@@ -185,6 +185,17 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
         _tick++;
         if (Page is not { } page)
             return;
+        if (_queuedPress is { } queued)
+        {
+            _queuedPress = null;
+            if (ReferenceEquals(queued.Page, page))
+            {
+                Activate(queued.Row);
+                return;
+            }
+        }
+        if (application.PointerInput && pointer(page))
+            return;
         SdlKeyboardKey[] arrows = [SdlKeyboardKey.Up, SdlKeyboardKey.Down, SdlKeyboardKey.Left, SdlKeyboardKey.Right];
         if (_repeatKey is { } repeating && held.IsDown(repeating))
             _repeatTicks++;
@@ -271,6 +282,100 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
             row.Enter!();
     }
 
+    // Where each row was last drawn (1280-stage y, the whole width), for the pointer; a page that scrolls around the
+    // selection is not selected by hovering (its rows would move under the pointer).
+    private readonly List<(int Row, float Top, float Bottom)> _rowBoxes = [];
+    private int _boxesTick = -1000;
+    private bool _boxesScroll;
+    private int _pressedRow = -1;
+
+    // The pointer over the drawn page (the skin's settings movie calls PointAt and Activate itself): hovering a row
+    // selects it, a click on it presses it. True when it pressed one.
+    // ponytail: rows found by the 1280-stage y alone; a page Fitted narrower (a 4:3 stage) is a little off.
+    private bool pointer(OverlayPage page)
+    {
+        if (_tick - _boxesTick > 2)
+            return false;
+        foreach (var input in application.PointerEvents)
+        {
+            var row = -1;
+            foreach (var (index, top, bottom) in _rowBoxes)
+                if (input.Y >= top && input.Y < bottom)
+                    row = index;
+            switch (input.Kind)
+            {
+                case Waddamburo.Lumen.Runtime.LumenPointerKind.Move when !_boxesScroll && row >= 0:
+                    PointAt(row);
+                    break;
+                case Waddamburo.Lumen.Runtime.LumenPointerKind.Down:
+                    _pressedRow = row;
+                    break;
+                case Waddamburo.Lumen.Runtime.LumenPointerKind.Up:
+                    var pressed = _pressedRow;
+                    _pressedRow = -1;
+                    if (row >= 0 && row == pressed && ReferenceEquals(Page, page))
+                    {
+                        Activate(row);
+                        return true;
+                    }
+                    break;
+            }
+        }
+        return false;
+    }
+
+    // The row's place among the selectable ones (-1: not selectable).
+    private static int selectableIndex(OverlayRow[] rows, int row)
+    {
+        if (row < 0 || row >= rows.Length || !rows[row].Selectable)
+            return -1;
+        var index = 0;
+        for (var each = 0; each < row; each++)
+            if (rows[each].Selectable)
+                index++;
+        return index;
+    }
+
+    /// <summary>The pointer is over a row: it is selected (with the rim's sound), unless a row is being edited.</summary>
+    public void PointAt(int row)
+    {
+        if (Page is not { } page || Editing)
+            return;
+        var index = selectableIndex(page.Rows(), row);
+        if (index < 0 || index == Selection)
+            return;
+        Sound?.Invoke(false);
+        Selection = index;
+    }
+
+    private (OverlayPage Page, int Row)? _queuedPress;
+
+    /// <summary><see cref="Activate"/> at the menu's next <see cref="Tick"/> (its owner reads what the row did there).</summary>
+    public void QueuePress(int row)
+    {
+        if (Page is { } page)
+            _queuedPress = (page, row);
+    }
+
+    /// <summary>A click or tap on a row: it is selected and pressed, an option steps to its next value.</summary>
+    public void Activate(int row)
+    {
+        if (Page is not { } page)
+            return;
+        var index = selectableIndex(page.Rows(), row);
+        if (index < 0)
+            return;
+        var target = page.Rows()[row];
+        Editing = false;
+        Selection = index;
+        Sound?.Invoke(true);
+        _movedAt = _tick;
+        if (target.Step is not null)
+            target.Step(1);
+        else
+            target.Enter?.Invoke();
+    }
+
     public RenderFrame Frame() => new(RenderColor.Black, Quads(), 1280d / 720d);
 
     /// <summary>The page drawn (home: over the game, which the renderer frosts, or a dark veil where it can't).</summary>
@@ -294,6 +399,8 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
                 new RenderColor(0, 0, 0, dark), RenderColor.Transparent));
         }
         var red = (_tick - _movedAt) % BlinkTicks < BlinkTicks / 2;
+        _rowBoxes.Clear();
+        (_boxesTick, _boxesScroll) = (_tick, false);
         var rows = page.Rows();
         var selectable = Enumerable.Range(0, rows.Length).Where(index => rows[index].Selectable).ToList();
         var selected = selectable.Count == 0 ? -1 : selectable[Math.Clamp(Selection, 0, selectable.Count - 1)];
@@ -315,7 +422,11 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
             var visible = Math.Max(1, (int)((600 - top) / Gap) + 1);
             var first = Math.Clamp(selected - visible / 2, 0, Math.Max(0, rows.Length - visible));
             for (var index = first; index < Math.Min(rows.Length, first + visible); index++)
+            {
                 centred(quads, upper(rows[index].Label), top + (index - first) * Gap, index == selected && red ? Red : White);
+                _rowBoxes.Add((index, top + (index - first) * Gap - Gap * 0.7f, top + (index - first) * Gap + Gap * 0.3f));
+            }
+            _boxesScroll = rows.Length > visible;
             if (first > 0)
                 centred(quads, "▲", top - Gap * 0.6f, White);
             if (first + visible < rows.Length)
@@ -338,6 +449,7 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
             // of rows around the selection with arrows at its ends (#49).
             var scroll = 0f;
             var scrolling = spacing < FontSize * 1.2f;
+            _boxesScroll = scrolling;
             if (scrolling)
             {
                 spacing = FontSize * 1.2f;
@@ -379,6 +491,7 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
                     y += spacing;
                     continue;
                 }
+                _rowBoxes.Add((index, y - spacing * 0.75f, y + spacing * 0.25f));
                 // EXIT rows are red (blinking white when selected); cyan rows are information or, as OTHERS, the language.
                 // ponytail: EXIT known by its label; a row flag if a page names its way out otherwise.
                 var exit = string.Equals(row.Label, ExitLabel, StringComparison.OrdinalIgnoreCase);

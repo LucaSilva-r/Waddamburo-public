@@ -30,6 +30,7 @@ internal sealed partial class GameShell
 
     private void tick(SdlKeyboardSnapshot keyboard)
     {
+        takePointer();
         advanceSkinOverlays();
         if (!s_tickStats)
         {
@@ -88,16 +89,6 @@ internal sealed partial class GameShell
         var scene = flowOf(Active.Id);
         // A reviewed play takes the mouse wheel (seeking) like a menu does.
         Application.MenuInput = !Scenes.OnLane || _home.MenuOpen || _gameplay.Reviewing && !_gameplay.Attempting;
-        // Our frontend's screens take the pointer (mouse and touch) off the lane: the touch drum is for songs only.
-        // ponytail: Green's screens keep the old mouse (a click is a don) and the touch drum until they get touch layouts.
-        // The boot and the attract stay as they were: any touch or click there goes on to the entry.
-        Application.PointerInput = !Frontend.GameMovies && !Scenes.OnLane && Active.Id != FlowScenes.Boot && Active.Id != FlowScenes.Logo
-            && Active.Id != FlowScenes.Title && Active.Id != FlowScenes.Caution && Active.Id != FlowScenes.Movie;
-        var pointerEvents = Application.TakePointerEvents();
-        if (ScriptedClicks.TryGetValue(Tick, out var click))
-            pointerEvents = [.. pointerEvents, new(LumenPointerKind.Move, click.X, click.Y), new(LumenPointerKind.Down, click.X, click.Y),
-                new(LumenPointerKind.Up, click.X, click.Y)];
-        Application.SetCursor(Application.PointerInput && !PlatformInfo.IsMobile, Active.Player.PointerOverButton);
         var held = keys;
         var pulses = _input.Pulses(keys);
         keys = scene.MapKeys(pulses);
@@ -160,9 +151,8 @@ internal sealed partial class GameShell
             menuDrumHits(keys);
         publishAppState(scene);
         // The pointer's events reach the movies before their tick, as Flash's do between frames.
-        // ponytail: the screen's movies only; the skin's overlays (settings, pause) still take the menu buttons and clicks.
         if (pointerFree)
-            foreach (var pointerEvent in pointerEvents)
+            foreach (var pointerEvent in Application.PointerEvents)
                 Active.Player.SendPointer(pointerEvent);
         advance(scene, keys);
         var switching = Coordinator.Flow.State == GameFlowState.TransitionPending;
@@ -278,6 +268,23 @@ internal sealed partial class GameShell
         return true;
     }
 
+    // This tick's pointer events (SdlApplication.PointerEvents) and who takes them. Our frontend's screens take the
+    // pointer (mouse and touch) off the lane, and the settings and pause menus on it: the touch drum is for songs only.
+    // ponytail: Green's screens keep the old mouse (a click is a don) and the touch drum until they get touch layouts.
+    // The boot and the attract stay as they were: any touch or click there goes on to the entry.
+    private void takePointer()
+    {
+        var menu = _home.MenuOpen || CustomUploadPrompt.IsOpen;
+        Application.PointerInput = !Frontend.GameMovies && (!Scenes.OnLane || menu) && Active.Id != FlowScenes.Boot
+            && Active.Id != FlowScenes.Logo && Active.Id != FlowScenes.Title && Active.Id != FlowScenes.Caution && Active.Id != FlowScenes.Movie;
+        Application.OverlayPointer = menu;
+        Application.TakePointerEvents(ScriptedClicks.TryGetValue(Tick, out var click)
+            ? [new(LumenPointerKind.Move, click.X, click.Y), new(LumenPointerKind.Down, click.X, click.Y), new(LumenPointerKind.Up, click.X, click.Y)]
+            : []);
+        var overButton = menu ? SettingsMovie?.Scene.Player.PointerOverButton == true : Active.Player.PointerOverButton;
+        Application.SetCursor(Application.PointerInput && !PlatformInfo.IsMobile, overButton);
+    }
+
     // The skin's overlay movies (notices, settings) every tick, whoever takes the input: a menu holds the scene, not them.
     private void advanceSkinOverlays()
     {
@@ -286,7 +293,12 @@ internal sealed partial class GameShell
         if (SettingsMovie is { } settingsMovie)
         {
             if (_home.SkinnedMenu is { } menu)
+            {
                 settingsMovie.Show(menu);
+                if (Application.OverlayPointer)
+                    foreach (var pointerEvent in Application.PointerEvents)
+                        settingsMovie.Scene.Player.SendPointer(pointerEvent);
+            }
             else
                 settingsMovie.Hidden = true;
             settingsMovie.Advance();

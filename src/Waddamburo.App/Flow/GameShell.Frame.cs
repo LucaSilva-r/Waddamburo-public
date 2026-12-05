@@ -381,7 +381,7 @@ internal sealed partial class GameShell
             var (hits, now) = (Application.TouchHits, SdlApplication.TicksNs);
             var attractOrBoot = _gameplay.Demo && Scenes.OnLane || Active.Id == FlowScenes.Boot || Active.Id == FlowScenes.Logo
                 || Active.Id == FlowScenes.Title || Active.Id == FlowScenes.Caution || Active.Id == FlowScenes.Movie;
-            if (Application.OverlayOpen && !TouchDrum.Editing)
+            if (Application.OverlayOpen && !Application.OverlayPointer && !TouchDrum.Editing)
                 top.AddRange(TouchDrumOverlay.MenuQuads(Painter, hits, now));
             if (Application.TouchKeyboard)
                 top.Add(TouchDrumOverlay.KeyboardQuad(Painter, hits, now));

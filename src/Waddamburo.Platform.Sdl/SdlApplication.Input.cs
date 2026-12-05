@@ -266,6 +266,13 @@ public sealed unsafe partial class SdlApplication
     /// </summary>
     public bool PointerInput { get; set; }
 
+    /// <summary>The open overlay takes the pointer (a settings or pause menu): touches and clicks go to it, not to the
+    /// menu buttons or a don (set by the host each tick).</summary>
+    public bool OverlayPointer { get; set; }
+
+    /// <summary>This tick's pointer events (the last <see cref="TakePointerEvents"/>), for whatever takes them.</summary>
+    public IReadOnlyList<Waddamburo.Lumen.Runtime.LumenPointerEvent> PointerEvents { get; private set; } = [];
+
     private readonly List<Waddamburo.Lumen.Runtime.LumenPointerEvent> _pointerEvents = [];
     // The finger acting as the pointer (the first one down), and where the mouse is (stage, null: not over the window).
     private SDL_FingerID? _pointerFinger;
@@ -273,13 +280,15 @@ public sealed unsafe partial class SdlApplication
 
     /// <summary>The pointer events since the last call, in 1280-stage coordinates; then, while the mouse is over the
     /// window, a Move where it is (clips moving under a still pointer roll over).</summary>
-    public IReadOnlyList<Waddamburo.Lumen.Runtime.LumenPointerEvent> TakePointerEvents()
+    public IReadOnlyList<Waddamburo.Lumen.Runtime.LumenPointerEvent> TakePointerEvents(
+        params Waddamburo.Lumen.Runtime.LumenPointerEvent[] scripted)
     {
+        _pointerEvents.AddRange(scripted);
         if (_mouseAt is { } at && PointerInput)
             _pointerEvents.Add(new(Waddamburo.Lumen.Runtime.LumenPointerKind.Move, at.X, at.Y));
         var taken = _pointerEvents.ToArray();
         _pointerEvents.Clear();
-        return taken;
+        return PointerEvents = taken;
     }
 
     private void pointer(Waddamburo.Lumen.Runtime.LumenPointerKind kind, float windowX, float windowY, float wheel = 0)

@@ -23,7 +23,21 @@ internal sealed class SettingsMovie : SkinOverlayMovie
             Sidebar = layout.AsString() == "sidebar";
             return null;
         });
+        // The pointer: a row under it (item.point) is selected, a click on one (item.press) presses it.
+        Requests.Handle("item.point", arguments => row(arguments, static (menu, index) => menu.PointAt(index)));
+        Requests.Handle("item.press", arguments => row(arguments, static (menu, index) => menu.QueuePress(index)));
         Requests.Install([Player]);
+    }
+
+    private OverlayMenu? _menu;
+
+    private string? row(IReadOnlyList<LumenHostValue> arguments, Action<OverlayMenu, int> action)
+    {
+        if (arguments is not [{ Kind: LumenHostValueKind.Number } index])
+            return "takes an item index";
+        if (_menu is { IsOpen: true } menu)
+            action(menu, (int)index.AsNumber());
+        return null;
     }
 
     /// <summary>The movie asked for every section at once (from the next opening).</summary>
@@ -32,6 +46,7 @@ internal sealed class SettingsMovie : SkinOverlayMovie
     /// <summary>The menu as it stands; closed, the movie shows nothing (page.depth 0).</summary>
     public void Show(OverlayMenu menu)
     {
+        _menu = menu;
         Hidden = !menu.IsOpen;
         if (menu.Page is not { } page)
         {
