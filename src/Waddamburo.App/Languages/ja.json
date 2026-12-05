@@ -298,6 +298,7 @@
 
   "notices.title": "お知らせ",
   "notices.close_hint": "{0}で閉じる",
+  "notices.close_hint_touch": "外側をタップで閉じる",
   "notices.empty": "新しいお知らせはありません。",
   "notices.clear_all": "すべて消す",
   "notices.skin_failed": "スキンのお知らせ表示が動かなくなりました。再起動まで標準の表示を使います。",

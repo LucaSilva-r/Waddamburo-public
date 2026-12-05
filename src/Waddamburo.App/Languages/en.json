@@ -298,6 +298,7 @@
 
   "notices.title": "Notices",
   "notices.close_hint": "{0} to close",
+  "notices.close_hint_touch": "Tap outside to close",
   "notices.empty": "Nothing new.",
   "notices.clear_all": "Clear all",
   "notices.skin_failed": "The skin's notifications stopped working: the built-in ones are shown until the game restarts.",

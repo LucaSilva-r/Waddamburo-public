@@ -1322,6 +1322,22 @@
       "sample": "1280"
     },
     {
+      "name": "notices.open",
+      "kind": "request",
+      "type": "",
+      "scope": "app",
+      "description": "Opens (or closes) the notices panel: a skin's bell button, as E.",
+      "sample": ""
+    },
+    {
+      "name": "notices.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "How many notices are in the inbox (a bell's badge).",
+      "sample": "2"
+    },
+    {
       "name": "app.back",
       "kind": "request",
       "type": "",

@@ -587,6 +587,7 @@ internal sealed partial class GameShell : IDisposable
         var backgroundSlot = _songBackgrounds.ActiveSlot is { } bgSlot
             ? LumenHostValue.FromNumber(bgSlot) : LumenHostValue.Undefined;
         var fftCount = LumenHostValue.FromNumber(AudioSpectrum.BandCount);
+        var noticeCount = LumenHostValue.FromNumber(Sync.Notices.Current.Count);
         var energy = LumenHostValue.FromNumber(_spectrum is not null ? Math.Round(_spectrum.Energy, 3) : 0);
         var bass = LumenHostValue.FromNumber(_spectrum is not null ? Math.Round(_spectrum.Bass, 3) : 0);
         for (var side = 0; side < 2; side++)
@@ -601,6 +602,7 @@ internal sealed partial class GameShell : IDisposable
             movie.Publish("seat.open", LumenHostValue.FromBoolean(Setup?.IsOpen == true));
             movie.Publish("stage.width", LumenHostValue.FromNumber(Waddamburo.Lumen.Rendering.LumenStage.Width));
             movie.Publish("ui.scale", LumenHostValue.FromNumber(Math.Round(Waddamburo.Lumen.Rendering.LumenStage.UiScale, 3)));
+            movie.Publish("notices.count", noticeCount);
             movie.Publish("music.beat", beat is { } now ? LumenHostValue.FromNumber(now.Beat) : LumenHostValue.Undefined);
             movie.Publish("music.bpm", beat is { } tempo ? LumenHostValue.FromNumber(tempo.Bpm) : LumenHostValue.Undefined);
             movie.Publish("music.title", text(song?.Title));
@@ -1459,6 +1461,13 @@ internal sealed partial class GameShell : IDisposable
                 ? (int)arguments[1].AsNumber() - 1 : null;
             sounds.Play(new SoundRequest(name.AsString(), drum, drum is { } side ? TaikoGuest.Tones[side] : 0));
             _skinSounds++;
+            return null;
+        }).Handle("notices.open", _ =>
+        {
+            // The skin's bell: the notices panel opens (or closes), as E / F8.
+            if (_notices is null)
+                return "no notices here";
+            _notices.Toggle();
             return null;
         }).Handle("app.back", _ =>
         {

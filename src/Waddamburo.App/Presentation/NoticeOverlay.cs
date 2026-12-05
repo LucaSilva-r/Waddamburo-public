@@ -159,7 +159,8 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
             if (movie is { } panel)
             {
                 var listed = _notices.Current.Take(Listed).ToList();
-                panel.Show(true, T("notices.title"), T("notices.close_hint", Waddamburo.App.Flow.GameActions.Name(Waddamburo.App.Flow.GameAction.Notices)),
+                panel.Show(true, T("notices.title"), Waddamburo.Platform.Sdl.PlatformInfo.IsMobile ? T("notices.close_hint_touch")
+                    : T("notices.close_hint", Waddamburo.App.Flow.GameActions.Name(Waddamburo.App.Flow.GameAction.Notices)),
                     T("notices.empty"), [.. listed.Select(card)], [], [.. _jobs.Visible.Select(task)], _selected, T("notices.clear_all"));
                 report(listed);
                 return [];
