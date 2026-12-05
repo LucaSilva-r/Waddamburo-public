@@ -2,6 +2,7 @@ using Waddamburo.Game.Scenes;
 using System.Diagnostics;
 using Waddamburo.Game.Flow;
 using Waddamburo.Platform.Sdl;
+using Waddamburo.Lumen.Runtime;
 
 namespace Waddamburo.App.Flow;
 
@@ -87,6 +88,16 @@ internal sealed partial class GameShell
         var scene = flowOf(Active.Id);
         // A reviewed play takes the mouse wheel (seeking) like a menu does.
         Application.MenuInput = !Scenes.OnLane || _home.MenuOpen || _gameplay.Reviewing && !_gameplay.Attempting;
+        // Our frontend's screens take the pointer (mouse and touch) off the lane: the touch drum is for songs only.
+        // ponytail: Green's screens keep the old mouse (a click is a don) and the touch drum until they get touch layouts.
+        // The boot and the attract stay as they were: any touch or click there goes on to the entry.
+        Application.PointerInput = !Frontend.GameMovies && !Scenes.OnLane && Active.Id != FlowScenes.Boot && Active.Id != FlowScenes.Logo
+            && Active.Id != FlowScenes.Title && Active.Id != FlowScenes.Caution && Active.Id != FlowScenes.Movie;
+        var pointerEvents = Application.TakePointerEvents();
+        if (ScriptedClicks.TryGetValue(Tick, out var click))
+            pointerEvents = [.. pointerEvents, new(LumenPointerKind.Move, click.X, click.Y), new(LumenPointerKind.Down, click.X, click.Y),
+                new(LumenPointerKind.Up, click.X, click.Y)];
+        Application.SetCursor(Application.PointerInput && !PlatformInfo.IsMobile, Active.Player.PointerOverButton);
         var held = keys;
         var pulses = _input.Pulses(keys);
         keys = scene.MapKeys(pulses);
@@ -137,16 +148,22 @@ internal sealed partial class GameShell
         if (_playerSetup is not null && _playerSetup.Tick(ref keys))
             return;
         // Waddamburo's "who's playing?" takes the drums while it is up (each drum its own choice).
+        var pointerFree = Application.PointerInput && !Application.OverlayOpen;
         if (Setup?.Tick(keys) == true)
-            keys = SdlKeyboardSnapshot.Empty;
+            (keys, pointerFree) = (SdlKeyboardSnapshot.Empty, false);
         // Waddamburo's account picker takes the drums while it is up; the entry under it waits.
         if (_accountPicker?.Tick(keys) == true)
-            keys = SdlKeyboardSnapshot.Empty;
+            (keys, pointerFree) = (SdlKeyboardSnapshot.Empty, false);
         if (_home.QuickRestart(held))
             return;
         if (!Scenes.OnLane)
             menuDrumHits(keys);
         publishAppState(scene);
+        // The pointer's events reach the movies before their tick, as Flash's do between frames.
+        // ponytail: the screen's movies only; the skin's overlays (settings, pause) still take the menu buttons and clicks.
+        if (pointerFree)
+            foreach (var pointerEvent in pointerEvents)
+                Active.Player.SendPointer(pointerEvent);
         advance(scene, keys);
         var switching = Coordinator.Flow.State == GameFlowState.TransitionPending;
         if (_home.HoldsResults(held, switching))
@@ -328,5 +345,22 @@ internal sealed partial class GameShell
         Scenes.Show(FlowScenes.Logo);
         Audio?.Mixer.StopAll(); // anything the switch started
         Console.WriteLine($"Service menu: game reset at tick {Tick}.");
+    }
+
+    /// <summary>--click=X:Y@TICK[,X:Y@TICK...]: a click at a 1280-stage point at the tick (headless pointer tests).</summary>
+    private static readonly Dictionary<int, (float X, float Y)> ScriptedClicks = parseClicks(CommandLine("--click="));
+
+    private static Dictionary<int, (float X, float Y)> parseClicks(string? option)
+    {
+        var clicks = new Dictionary<int, (float X, float Y)>();
+        foreach (var item in (option ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = item.Split('@', ':');
+            if (parts.Length != 3 || !float.TryParse(parts[0], System.Globalization.CultureInfo.InvariantCulture, out var x)
+                || !float.TryParse(parts[1], System.Globalization.CultureInfo.InvariantCulture, out var y) || !int.TryParse(parts[2], out var tick))
+                throw new ArgumentException($"Invalid click '{item}'; use --click=X:Y@TICK[,X:Y@TICK...].");
+            clicks[tick] = (x, y);
+        }
+        return clicks;
     }
 }

@@ -63,6 +63,33 @@ public sealed class LumenScenePlayer
         _layers = _layers.SetItem(index, layer);
     }
 
+    /// <summary>
+    /// A pointer event in stage coordinates (the 1280-wide stage): each movie gets it in its own, topmost first; the
+    /// first with a button clip under the point takes it, the movies below see nothing there. True when one did.
+    /// </summary>
+    public bool SendPointer(LumenPointerEvent input, bool blocked = false)
+    {
+        for (var index = _layers.Length - 1; index >= 0; index--)
+        {
+            var layer = _layers[index];
+            var placed = Rendering.LumenStage.Anchored(layer.Transform, layer.Anchor);
+            var determinant = placed.M11 * placed.M22 - placed.M21 * placed.M12;
+            if (determinant == 0)
+                continue;
+            float dx = input.X - placed.X, dy = input.Y - placed.Y;
+            var local = input with
+            {
+                X = (placed.M22 * dx - placed.M21 * dy) / determinant,
+                Y = (placed.M11 * dy - placed.M12 * dx) / determinant,
+            };
+            blocked |= layer.Player.SendPointer(local, blocked);
+        }
+        return blocked;
+    }
+
+    /// <summary>The pointer is over a button clip of one of the movies.</summary>
+    public bool PointerOverButton => _layers.Any(static layer => layer.Player.PointerOverButton);
+
     public void Advance()
     {
         foreach (var layer in _layers)

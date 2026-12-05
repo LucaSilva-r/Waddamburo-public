@@ -387,7 +387,7 @@ internal sealed partial class GameShell
                 top.Add(TouchDrumOverlay.KeyboardQuad(Painter, hits, now));
             // Not under an overlay: its touches go to the menu buttons, the drum would only cover the page.
             // Not drawn over the boot and the attract (its demo play too): a touch anywhere there goes to the entry.
-            else if (!Application.OverlayOpen && !attractOrBoot && (Arcade.TouchDrum == TouchDrumMode.On || Arcade.TouchDrum == TouchDrumMode.Auto && Application.TouchActive))
+            else if (!Application.OverlayOpen && !attractOrBoot && !Application.PointerInput && (Arcade.TouchDrum == TouchDrumMode.On || Arcade.TouchDrum == TouchDrumMode.Auto && Application.TouchActive))
                 top.AddRange(TouchDrumOverlay.Quads(Painter, hits, now));
             if (Application.TouchSearch)
                 top.Add(TouchDrumOverlay.SearchQuad(Painter, hits, now));

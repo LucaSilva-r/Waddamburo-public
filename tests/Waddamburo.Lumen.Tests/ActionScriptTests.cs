@@ -45,6 +45,45 @@ public sealed class ActionScriptTests
     }
 
     [Fact]
+    public void PointerEventsReachTheButtonClipUnderIt()
+    {
+        var (player, reports) = run("""
+            clip.onRollOver = function() { report("over", this._xmouse); };
+            clip.onRollOut = function() { report("out"); };
+            clip.onPress = function() { report("press"); };
+            clip.onRelease = function() { report("release"); };
+            clip.onReleaseOutside = function() { report("outside"); };
+            var wheel = new Object();
+            wheel.onMouseWheel = function(delta, target) { report("wheel", delta, target == clip); };
+            Mouse.addListener(wheel);
+            stop();
+            """, beforeFirstFrame: movie => movie.SetNativeFill("clip", new Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey("fill")));
+        void send(LumenPointerKind kind, float x, float y, float wheel = 0) => player.SendPointer(new(kind, x, y, wheel));
+        send(LumenPointerKind.Move, 50, 50);
+        send(LumenPointerKind.Move, 4, 5);
+        send(LumenPointerKind.Down, 4, 5);
+        send(LumenPointerKind.Move, 50, 50); // dragged off: released outside, then it rolls out
+        send(LumenPointerKind.Up, 50, 50);
+        send(LumenPointerKind.Down, 5, 5);   // a tap: over, press, release
+        send(LumenPointerKind.Up, 5, 5);
+        send(LumenPointerKind.Wheel, 5, 5, 1);
+        Assert.True(player.PointerOverButton);
+        send(LumenPointerKind.Leave, 5, 5);
+        Assert.Equal(["over,4", "press", "outside", "out", "over,5", "press", "release", "wheel,1,true", "out"], reports);
+        Assert.False(player.PointerOverButton);
+    }
+
+    [Fact]
+    public void HitTestChecksPointsAndClips()
+    {
+        var (_, reports) = run("""
+            report(clip.hitTest(5, 5, true), clip.hitTest(50, 5), clip.hitTest(clip));
+            stop();
+            """, beforeFirstFrame: movie => movie.SetNativeFill("clip", new Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey("fill")));
+        Assert.Equal(["true,false,true"], reports);
+    }
+
+    [Fact]
     public void ArtPreviewSkipsScriptsButAdvancesTimelines()
     {
         var assembled = MoviePackage.Assemble(Movie.Replace("CLASSES", ""), _ => "this.clip._visible = false; stop();");

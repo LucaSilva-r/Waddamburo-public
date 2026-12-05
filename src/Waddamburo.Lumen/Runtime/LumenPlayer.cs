@@ -1660,6 +1660,10 @@ public sealed partial class LumenPlayer : IAvm1Host
         // parameter makes C# allocate the closure on every call, and this runs for every script call.
         if (ReferenceEquals(target.Object, _externalInterface) && name == "addCallback")
             return addCallback(context, instance, arguments);
+        if (mouseMethod(target, name, arguments) is { } mouseCall)
+            return mouseCall;
+        if (target.Object is DisplayInstance hitClip && name == "hitTest")
+            return hitTest(hitClip, arguments);
         if (name == "toString" && target.Kind is not Avm1Kind.Object)
             return new Avm1Lookup(true, toAvmString(target));
         if (target.String is { } text && name == "charAt")
@@ -2458,6 +2462,8 @@ public sealed partial class LumenPlayer : IAvm1Host
                 "_rotation" => new Avm1Lookup(true, decompose(instance.Transform).Rotation * 180d / Math.PI),
                 "_alpha" => new Avm1Lookup(true, instance.Color.Multiply.Alpha * 100d),
                 "_shader" => new Avm1Lookup(true, instance.Shader?.Name ?? ""),
+                "_xmouse" => mouseCoordinate(instance, x: true),
+                "_ymouse" => mouseCoordinate(instance, x: false),
                 "_currentframe" => new Avm1Lookup(true, (double)instance.Frame + 1),
                 "_totalframes" => new Avm1Lookup(true, (double)(_sprites.TryGetValue(instance.CharacterId, out var sprite)
                     ? sprite.Frames.Length : 1)),
@@ -2756,6 +2762,7 @@ public sealed partial class LumenPlayer : IAvm1Host
                     && _inputSnapshot.IsDown((int)code));
             });
         _globals["Key"] = key;
+        _globals["Mouse"] = _mouse;
     }
 
     private void installMathObject()
@@ -3086,6 +3093,8 @@ public sealed partial class LumenPlayer : IAvm1Host
                     quads[index] = quad with { Shader = clipShader };
             }
         }
+        if (_pickBuilder is not null)
+            pickRange(instance, quads, start);
     }
 
     private void stretch(ImmutableArray<LumenRenderQuad>.Builder quads, int start, Rendering.LumenAnchor kind)

@@ -74,6 +74,19 @@ cannot remain accidentally latched. Strings also expose `charCodeAt`, allowing
 authored polling code to derive the numeric codes it queries. SDL event mapping and
 game-level player controls remain outside the renderer-independent runtime.
 
+The pointer follows Flash's ActionScript 2 mouse model (`LumenPlayer.Pointer.cs`). The host sends
+`SendPointer(LumenPointerEvent)` (Move, Down, Up, Wheel, Leave, in movie coordinates) before the tick;
+`LumenScenePlayer.SendPointer` takes stage coordinates, maps them into each layer, and lets the topmost
+movie with a button clip under the point take it. A clip with any of `onPress`, `onRelease`,
+`onReleaseOutside`, `onRollOver`, `onRollOut`, `onDragOver` or `onDragOut` is a button: it takes the
+pointer for itself and everything in it (`enabled = false` turns it off), and clips without handlers
+never block it. The clip under the point is found by drawing the movie as it stands and testing its
+quads topmost first, inside their masks; transparent quads (alpha 0) do not count, unlike Flash, as
+skins fade things out rather than remove them. `Mouse.addListener` objects hear `onMouseDown`,
+`onMouseUp`, `onMouseMove` and `onMouseWheel(delta, target)` whatever is under the pointer. Clips read
+`_xmouse`/`_ymouse` in their own coordinates, and `hitTest(x, y[, shapeFlag])` / `hitTest(clip)` work
+as in Flash (bounding boxes unless `shapeFlag`).
+
 `LumenRuntimeLimits` supplies positive per-player ceilings for instructions per
 action, operand-stack values, queued frame actions, registers, and call depth.
 Instruction/stack/register exhaustion emits `LUM_ACTION_LIMIT`; excess queued work

@@ -85,7 +85,7 @@ public sealed unsafe partial class SdlApplication : IDisposable
                 throw sdlFailure("create the window");
             setIcon(_window);
             // The game is played with drums and keys: no pointer over the window (F4 inspect shows it).
-            if (showCursor) SDL_ShowCursor(); else SDL_HideCursor();
+            if (_cursorShown = showCursor) SDL_ShowCursor(); else SDL_HideCursor();
 
             int pixelWidth, pixelHeight;
             if (!SDL_GetWindowSizeInPixels(_window, &pixelWidth, &pixelHeight))

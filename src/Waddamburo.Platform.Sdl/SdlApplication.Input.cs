@@ -259,6 +259,113 @@ public sealed unsafe partial class SdlApplication
     public void InjectPress(SdlKeyboardKey key) => _injected.Enqueue(key);
 
 
+    /// <summary>
+    /// The screen takes the pointer (set by the host each tick): left clicks, the wheel and touches off the drum's
+    /// buttons become <see cref="TakePointerEvents"/> instead of a don, and the cursor shows. False: the old menu
+    /// mouse (a click is a don) and the touch drum.
+    /// </summary>
+    public bool PointerInput { get; set; }
+
+    private readonly List<Waddamburo.Lumen.Runtime.LumenPointerEvent> _pointerEvents = [];
+    // The finger acting as the pointer (the first one down), and where the mouse is (stage, null: not over the window).
+    private SDL_FingerID? _pointerFinger;
+    private (float X, float Y)? _mouseAt;
+
+    /// <summary>The pointer events since the last call, in 1280-stage coordinates; then, while the mouse is over the
+    /// window, a Move where it is (clips moving under a still pointer roll over).</summary>
+    public IReadOnlyList<Waddamburo.Lumen.Runtime.LumenPointerEvent> TakePointerEvents()
+    {
+        if (_mouseAt is { } at && PointerInput)
+            _pointerEvents.Add(new(Waddamburo.Lumen.Runtime.LumenPointerKind.Move, at.X, at.Y));
+        var taken = _pointerEvents.ToArray();
+        _pointerEvents.Clear();
+        return taken;
+    }
+
+    private void pointer(Waddamburo.Lumen.Runtime.LumenPointerKind kind, float windowX, float windowY, float wheel = 0)
+    {
+        var (x, y) = stagePixel(windowX, windowY);
+        _pointerEvents.Add(new(kind, x, y, wheel));
+    }
+
+    // A place in the window (0-1) on the 1280x720 stage everything is made on (unlike stagePoint, touch buttons'
+    // side shifts are not undone).
+    private (float X, float Y) stagePixel(float x, float y)
+    {
+        int width, height;
+        var stage = _renderer!.StageViewport;
+        if (!SDL_GetWindowSizeInPixels(_window, &width, &height) || stage.Width <= 0 || stage.Height <= 0)
+            return (x * Waddamburo.Lumen.Rendering.LumenStage.BaseWidth, y * 720);
+        return (Waddamburo.Lumen.Rendering.LumenStage.FromStage((x * width - stage.X) / stage.Width),
+            (y * height - stage.Y) / stage.Height * 720);
+    }
+
+    private bool _inspecting; // F4: a click inspects, it does not decide
+
+    // A mouse event (not one SDL made from a touch) for the pointer.
+    private void mouseEvent(in SDL_Event e, bool focused)
+    {
+        var type = (SDL_EventType)e.type;
+        if (type is SDL_EventType.SDL_EVENT_WINDOW_MOUSE_LEAVE or SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST)
+        {
+            if (_mouseAt is { } last && PointerInput)
+                _pointerEvents.Add(new(Waddamburo.Lumen.Runtime.LumenPointerKind.Leave, last.X, last.Y));
+            _mouseAt = null;
+            return;
+        }
+        int width, height;
+        if (e.motion.which == SDL_TOUCH_MOUSEID || !SDL_GetWindowSize(_window, &width, &height) || width <= 0 || height <= 0)
+            return;
+        var (x, y) = type switch
+        {
+            SDL_EventType.SDL_EVENT_MOUSE_MOTION => (e.motion.x, e.motion.y),
+            SDL_EventType.SDL_EVENT_MOUSE_WHEEL => (e.wheel.mouse_x, e.wheel.mouse_y),
+            _ => (e.button.x, e.button.y),
+        };
+        _mouseAt = stagePixel(x / width, y / height);
+        if (!PointerInput || _inspecting || _capturing)
+            return;
+        switch (type)
+        {
+            case SDL_EventType.SDL_EVENT_MOUSE_MOTION:
+                pointer(Waddamburo.Lumen.Runtime.LumenPointerKind.Move, x / width, y / height);
+                break;
+            // Not the click that brings the window up: some systems send it before the focus, others just after.
+            case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN when e.button.button == SDL_BUTTON_LEFT && focused
+                && e.button.timestamp > _focusedAt + FocusClickGraceNs:
+                pointer(Waddamburo.Lumen.Runtime.LumenPointerKind.Down, x / width, y / height);
+                break;
+            case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP when e.button.button == SDL_BUTTON_LEFT:
+                pointer(Waddamburo.Lumen.Runtime.LumenPointerKind.Up, x / width, y / height);
+                break;
+            case SDL_EventType.SDL_EVENT_MOUSE_WHEEL when e.wheel.y != 0:
+                pointer(Waddamburo.Lumen.Runtime.LumenPointerKind.Wheel, x / width, y / height, e.wheel.y);
+                break;
+        }
+    }
+
+    private bool _cursorShown, _cursorHand;
+    private SDL_Cursor* _handCursor, _arrowCursor;
+
+    /// <summary>Shows the cursor (a hand over a button) or hides it; inspect mode (F4) keeps it shown.</summary>
+    public void SetCursor(bool shown, bool hand)
+    {
+        if (shown != _cursorShown)
+        {
+            _cursorShown = shown;
+            if (shown) SDL_ShowCursor();
+            else if (!_inspecting) SDL_HideCursor();
+        }
+        if (hand == _cursorHand)
+            return;
+        _cursorHand = hand;
+        if (hand && _handCursor is null)
+            _handCursor = SDL_CreateSystemCursor(SDL_SystemCursor.SDL_SYSTEM_CURSOR_POINTER);
+        if (!hand && _arrowCursor is null)
+            _arrowCursor = SDL_CreateSystemCursor(SDL_SystemCursor.SDL_SYSTEM_CURSOR_DEFAULT);
+        SDL_SetCursor(hand ? _handCursor : _arrowCursor);
+    }
+
     /// <summary>The game is in a menu, not on a gameplay lane (set by the host each tick).</summary>
     public bool MenuInput
     {
