@@ -394,7 +394,11 @@ game's arrangement, so parts of ours and the game's mix; our movies are authored
   height in points, about 1.5 on a phone). A layer's `"fit": {"ui": true}` draws it that much bigger about its own
   origin (a left-aligned text grows from its left edge, a right-aligned one from its right); with a `"span"` it grows
   as far as the span still fits (and `"height": [top, bottom]` the stage's 720). Rows are scripted: their heights and
-  the words' places times `ui.scale` (Drumhead's settings). Overlay movies get `ui.scale` too.
+  the words' places times `ui.scale` (Drumhead's settings). Overlay movies get `ui.scale` too. `"about": [x, y]` grows it about
+  that point instead (its parent's units, moved with its anchor): layers sharing a point grow together, gaps included
+  (a bar's left items about its bottom-left corner). `"shift": [dx, dy]` moves a layer by (ui.scale − 1) times it, out
+  of the way of what grows (Drumhead's entry dial). A scenes.json layer's `"ui": [x, y]` grows the whole movie about
+  that stage point (the name boards: both about the first one's corner, so the second moves aside).
 - Declared instead of scripted (2026-11-29, `LumenPlayer.Layout.cs`, `MovieShow`, `MovieOn`): a bound field's
   `"format"` (`{}` the value, `{,}` grouped, `{%}` percent, `{.1}` decimals: `"+{,}"`, `"{} combo"`) and `"empty"` (shown
   while the state has none); a layer's `"show"` (`"play.goGo"`, `"!play.goGo"`, `{"play.branch": ["expert", "master"]}`);

@@ -631,8 +631,17 @@ public sealed record MovieItem(float Grow, float Shrink, float MinWidth, float M
                     : throw new FormatException($"{where}: \"fit\": \"{name}\" is [from, to], from < to (its parent's units, as made for 1280x720).");
             var span = pair(fitValue, "span", where);
             var height = pair(fitValue, "height", where);
-            if (span is null && !ui)
-                throw new FormatException($"{where}: \"fit\" needs a \"span\": [from, to] (its parent's units, as made for 1280), or \"ui\": true.");
+            (float, float)? pairOf(string name) => !fitValue.TryGetProperty(name, out var value) ? null
+                : value.ValueKind == JsonValueKind.Array && value.GetArrayLength() == 2
+                    ? (value[0].GetSingle(), value[1].GetSingle())
+                    : throw new FormatException($"{where}: \"fit\": \"{name}\" is [x, y] (its parent's units, as made for 1280x720).");
+            var shift = pairOf("shift");
+            (float, float)? about = !fitValue.TryGetProperty("about", out var aboutValue) ? null
+                : aboutValue.ValueKind == JsonValueKind.Array && aboutValue.GetArrayLength() == 2
+                    ? (aboutValue[0].GetSingle(), aboutValue[1].GetSingle())
+                    : throw new FormatException($"{where}: \"fit\": \"about\" is [x, y] (its parent's units, as made for 1280x720).");
+            if (span is null && !ui && shift is null)
+                throw new FormatException($"{where}: \"fit\" needs a \"span\": [from, to] (its parent's units, as made for 1280), \"ui\": true or a \"shift\".");
             var minScale = fitValue.TryGetProperty("minScale", out var min) ? min.GetSingle() : 0.5f;
             if (minScale is <= 0 or > 1)
                 throw new FormatException($"{where}: \"fit\": minScale over 0 up to 1.");
@@ -641,6 +650,10 @@ public sealed record MovieItem(float Grow, float Shrink, float MinWidth, float M
                 Ui = ui,
                 Top = height?.Item1 ?? float.NaN,
                 Bottom = height?.Item2 ?? float.NaN,
+                AboutX = about?.Item1 ?? float.NaN,
+                AboutY = about?.Item2 ?? float.NaN,
+                ShiftX = shift?.Item1 ?? 0,
+                ShiftY = shift?.Item2 ?? 0,
             };
         }
         var item = new MovieItem(get("grow", 0), get("shrink", 0), get("minWidth", 0), get("maxWidth", float.PositiveInfinity), fit);
@@ -652,13 +665,20 @@ public sealed record MovieItem(float Grow, float Shrink, float MinWidth, float M
 /// A clip drawn scaled evenly (never above 1, not below <see cref="MinScale"/>) so its span <see cref="From"/> ..
 /// <see cref="To"/> (its parent's units, as made for 1280) fits on the stage: about the span's middle and <see cref="Y"/>,
 /// moved in if it would still cross an edge. <see cref="Ui"/>: it grows with the interface size (ui.scale) as far as
-/// the span (and <see cref="Top"/> .. <see cref="Bottom"/>, when given) still fits; without a span, about its origin.
+/// the span (and <see cref="Top"/> .. <see cref="Bottom"/>, when given) still fits; without a span, about its origin,
+/// or about <see cref="AboutX"/>, <see cref="AboutY"/> (its parent's units; moved with the clip's anchor) so a group of
+/// layers grows together, the gaps between them too. <see cref="ShiftX"/>, <see cref="ShiftY"/>: moved by (ui.scale - 1)
+/// times them, to make room for what grows (with or without <see cref="Ui"/>).
 /// </summary>
 public sealed record MovieFit(float From, float To, float Y, float MinScale)
 {
     public bool Ui { get; init; }
     public float Top { get; init; } = float.NaN;
     public float Bottom { get; init; } = float.NaN;
+    public float AboutX { get; init; } = float.NaN;
+    public float AboutY { get; init; } = float.NaN;
+    public float ShiftX { get; init; }
+    public float ShiftY { get; init; }
 }
 
 /// <summary>

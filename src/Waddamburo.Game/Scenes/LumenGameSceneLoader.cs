@@ -199,7 +199,7 @@ public sealed class LumenGameSceneLoader : IGameSceneLoader
                 host.Initialize?.Invoke(player);
                 var textureCount = checked((uint)content.Textures.Length);
                 loaded.Add(new LoadedLumenLayer(layer, content, textureOffset, textureCount));
-                players.Add(new LumenSceneLayer(player, layer.Transform, textureOffset, textureCount) { Anchor = layer.Anchor });
+                players.Add(new LumenSceneLayer(player, layer.Transform, textureOffset, textureCount) { Anchor = layer.Anchor, Ui = layer.Ui });
                 textureOffset = checked(textureOffset + textureCount);
             }
 

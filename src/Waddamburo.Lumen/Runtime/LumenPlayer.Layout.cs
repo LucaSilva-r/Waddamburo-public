@@ -332,13 +332,27 @@ public sealed partial class LumenPlayer
 
     // A clip fitted to the stage ("fit"): its span (in its parent's units) scaled evenly, never above 1 and not below
     // minScale, so it fits between the stage's edges; about the span's middle, then moved in if it still crosses one.
-    private LumenMatrix fitted(LumenMatrix transform, LumenMatrix parent, MovieFit fit)
+    private LumenMatrix fitted(LumenMatrix transform, LumenMatrix parent, MovieFit fit, float anchoredX = 0, float anchoredY = 0)
     {
-        var most = fit.Ui ? Math.Max(1, Rendering.LumenStage.UiScale) : 1;
-        // No span: the interface size about the clip's own origin.
+        var grown = Math.Max(1, Rendering.LumenStage.UiScale);
+        // "shift": out of the way of what grows, by (ui.scale - 1) times it (in the parent's units).
+        if ((fit.ShiftX != 0 || fit.ShiftY != 0) && grown > 1)
+        {
+            var (dx, dy) = (fit.ShiftX * (grown - 1), fit.ShiftY * (grown - 1));
+            var (shiftX, shiftY) = (parent.M11 * dx + parent.M21 * dy, parent.M12 * dx + parent.M22 * dy);
+            transform = transform with { X = transform.X + shiftX, Y = transform.Y + shiftY };
+        }
+        var most = fit.Ui ? grown : 1;
+        // No span: the interface size about the clip's own origin, or the given point (moved as its anchor moved it).
         if (float.IsNaN(fit.From))
-            return most == 1 ? transform
-                : transform.Then(new LumenMatrix(most, 0, 0, most, (1 - most) * transform.X, (1 - most) * transform.Y));
+        {
+            if (most == 1 || !fit.Ui)
+                return transform;
+            var (pivotX, pivotY) = float.IsNaN(fit.AboutX) ? (transform.X, transform.Y) : parent.Transform(fit.AboutX, fit.AboutY);
+            if (!float.IsNaN(fit.AboutX))
+                (pivotX, pivotY) = (pivotX + anchoredX, pivotY + anchoredY);
+            return transform.Then(new LumenMatrix(most, 0, 0, most, (1 - most) * pivotX, (1 - most) * pivotY));
+        }
         var (from, y) = parent.Transform(fit.From, fit.Y);
         var (to, _) = parent.Transform(fit.To, fit.Y);
         if (to < from)

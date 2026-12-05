@@ -57,6 +57,9 @@ public sealed class SkinScenes
     public sealed record Layer(string Movie, string Role, float X, float Y, int? Side, float ScaleX = 1, float ScaleY = 1, float Rotation = 0,
         Waddamburo.Lumen.Rendering.LumenAnchor Anchor = Waddamburo.Lumen.Rendering.LumenAnchor.Center)
     {
+        /// <summary><c>"ui": [x, y]</c>: the movie grows with the interface size about that stage point.</summary>
+        public (float X, float Y)? Ui { get; init; }
+
         /// <summary>Where the layer's movie goes on the stage.</summary>
         public LumenMatrix Transform
         {
@@ -81,7 +84,7 @@ public sealed class SkinScenes
         {
             var cut = Movie.LastIndexOf('/');
             var name = Movie[(cut + 1)..];
-            return new($"{Movie[..cut]}/packeddata.ddp", $"{name}/{name}.lm", Transform, Role) { Anchor = Anchor, Side = Side };
+            return new($"{Movie[..cut]}/packeddata.ddp", $"{name}/{name}.lm", Transform, Role) { Anchor = Anchor, Side = Side, Ui = Ui };
         }
     }
 
@@ -228,6 +231,11 @@ public sealed class SkinScenes
         {
             throw new InvalidDataException($"{where}: {error.Message}");
         }
-        return new(movie, place is null ? text("role") : "place", number("x"), number("y"), side, scaleX, scaleY, number("rotation"), anchor);
+        (float, float)? ui = null;
+        if (layer.TryGetProperty("ui", out var uiValue))
+            ui = uiValue.ValueKind == JsonValueKind.Array && uiValue.GetArrayLength() == 2
+                ? (uiValue[0].GetSingle(), uiValue[1].GetSingle())
+                : throw new InvalidDataException($"{where}: \"ui\" is [x, y]: the stage point the movie grows about with the interface size.");
+        return new(movie, place is null ? text("role") : "place", number("x"), number("y"), side, scaleX, scaleY, number("rotation"), anchor) { Ui = ui };
     }
 }

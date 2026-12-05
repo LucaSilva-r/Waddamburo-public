@@ -3159,12 +3159,13 @@ public sealed partial class LumenPlayer : IAvm1Host
             ? 1 : interpolationFraction;
         var local = interpolate(instance, interpolationFraction);
         var transform = local.Transform.Then(parentTransform);
+        var unanchored = transform;
         // A clip anchored to a stage edge (a package's "anchor"): it, and what it holds, moves with that edge.
         if (anchorOf(instance) is { } anchor)
             transform = Rendering.LumenStage.ClipAnchored(transform, anchor, SceneAnchor, SceneScale);
         // A clip fitted to the stage ("fit"): scaled evenly about its span's middle, moved in if it still crosses an edge.
         if (itemOf(instance)?.Fit is { } fit)
-            transform = fitted(transform, parentTransform, fit);
+            transform = fitted(transform, parentTransform, fit, transform.X - unanchored.X, transform.Y - unanchored.Y);
         if (_pickBuilder is not null && ReferenceEquals(quads, _pickBuilder))
             _pickTransforms[instance] = transform;
         var color = local.Color.Then(parentColor);

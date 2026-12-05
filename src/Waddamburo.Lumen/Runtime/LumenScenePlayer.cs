@@ -14,6 +14,23 @@ public sealed record LumenSceneLayer(
 
     /// <summary>Where it holds on a stage wider or narrower than 1280 (LumenStage).</summary>
     public Rendering.LumenAnchor Anchor { get; init; }
+
+    /// <summary>A scene's <c>"ui": [x, y]</c>: the whole movie grows with the interface size (ui.scale) about that stage
+    /// point (as made for 1280, moved with its anchor). Layers sharing the point grow apart together.</summary>
+    public (float X, float Y)? Ui { get; init; }
+
+    /// <summary>Where the movie goes on the stage now: its anchor, then its interface size.</summary>
+    public LumenMatrix Placed
+    {
+        get
+        {
+            var placed = Rendering.LumenStage.Anchored(Transform, Anchor);
+            if (Ui is not { } about || Rendering.LumenStage.UiScale is var scale && scale <= 1)
+                return placed;
+            var (x, y) = (about.X + placed.X - Transform.X, about.Y + placed.Y - Transform.Y);
+            return placed.Then(new LumenMatrix(scale, 0, 0, scale, (1 - scale) * x, (1 - scale) * y));
+        }
+    }
 }
 
 /// <summary>
@@ -72,7 +89,7 @@ public sealed class LumenScenePlayer
         for (var index = _layers.Length - 1; index >= 0; index--)
         {
             var layer = _layers[index];
-            var placed = Rendering.LumenStage.Anchored(layer.Transform, layer.Anchor);
+            var placed = layer.Placed;
             var determinant = placed.M11 * placed.M22 - placed.M21 * placed.M12;
             if (determinant == 0)
                 continue;
@@ -116,7 +133,7 @@ public sealed class LumenScenePlayer
         {
             // Each player appends to the scene's builder (no snapshot of its own), then its quads are placed in it.
             var start = quads.Count;
-            var placed = Rendering.LumenStage.Anchored(layer.Transform, layer.Anchor);
+            var placed = layer.Placed;
             layer.Player.SceneAnchor = layer.Anchor; // its clips' anchors hold the stage's edges, not the movie's
             var scaleX = MathF.Sqrt(layer.Transform.M11 * layer.Transform.M11 + layer.Transform.M12 * layer.Transform.M12);
             layer.Player.SceneScale = scaleX > 0 ? scaleX : 1;
