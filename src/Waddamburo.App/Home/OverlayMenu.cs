@@ -49,11 +49,14 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
 {
     public static readonly RenderColor White = new(1, 1, 1, 1), Red = new(0.92f, 0.05f, 0.05f, 1),
         Green = new(0.1f, 0.92f, 0.1f, 1), Yellow = new(0.95f, 0.92f, 0.1f, 1), Cyan = new(0.05f, 0.85f, 0.9f, 1);
-    // Stage units (1280x720): the cabinet's 1080p layout at two thirds; a phone's small screen gets it a quarter larger
-    // (wrapped lines take fewer characters to stay on the screen).
-    private static readonly float Zoom = PlatformInfo.IsMobile ? 1.25f : 1;
-    private static readonly float FontSize = 20 * Zoom, Half = 10.6f * Zoom, RowSpacing = 30 * Zoom;
-    private static readonly int Wrap = (int)(100 / Zoom);
+    // Stage units (1280x720): the cabinet's 1080p layout at two thirds, larger with the interface size (ui.scale; a
+    // phone's small screen gets at least a quarter more): wrapped lines take fewer characters to stay on the screen.
+    private static float Zoom => Math.Max(PlatformInfo.IsMobile ? 1.25f : 1, Waddamburo.Lumen.Rendering.LumenStage.UiScale);
+    private static float FontSize => 20 * Zoom;
+    private static float Half => 10.6f * Zoom;
+    private static float RowSpacing => 30 * Zoom;
+    private static int Wrap => (int)(100 / Zoom);
+    private float _zoom = 1;
     private const float FirstRow = 150;
     // The cursor's cycle in ticks (measured on the cabinet: 36 frames at 60 Hz), red for the first half.
     private const int BlinkTicks = 36;
@@ -396,8 +399,9 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
             return quads;
         var (pixelWidth, pixelHeight) = application.GetPixelSize();
         var viewport = RenderViewport.AspectFit((uint)Math.Max(pixelWidth, 1), (uint)Math.Max(pixelHeight, 1), 1280d / 720d);
-        if (viewport.Height / 720f != _scale)
-            releaseGlyphs(); // the window was resized: rasterize again at the new size
+        if (viewport.Height / 720f != _scale || Zoom != _zoom)
+            releaseGlyphs(); // the window was resized or the interface size changed: rasterize again at the new size
+        _zoom = Zoom;
         (_scaleX, _scale) = (viewport.Width / 1280f, viewport.Height / 720f);
         // Home: the game behind is frosted and darkened a little (an error alone over it, darker, for its message to
         // read); where the renderer can't frost it, a dark veil.

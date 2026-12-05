@@ -1,4 +1,6 @@
 using System.Runtime.CompilerServices;
+using Foundation;
+using UIKit;
 using System.Runtime.InteropServices;
 using static SDL.SDL3;
 
@@ -47,6 +49,16 @@ public static unsafe class Program
         App.Boot.ImportGreen = folder.Import;
         App.Boot.TjaFolder = Path.Combine(folder.Root, GameFolder.CustomSongs);
         App.Boot.UserHome = Path.Combine(folder.Root, "Waddamburo");
+        // Where the screen keyboard starts (SDL does not say): its frame with each show, move and hide, as a share of the
+        // screen's height, for the game's text fields (PlatformInfo.KeyboardTop; the Android app does the same).
+        NSNotificationCenter.DefaultCenter.AddObserver(UIKeyboard.WillChangeFrameNotification, notification =>
+        {
+            // A docked keyboard ends at the screen's bottom: the screen is as tall as its top plus its height.
+            var frame = UIKeyboard.FrameEndFromNotification(notification);
+            var (top, height) = ((double)frame.Y, (double)frame.Height);
+            Platform.Sdl.PlatformInfo.KeyboardTop = height > 1 && top > 0 ? (float)(top / (top + height)) : null;
+        });
+        NSNotificationCenter.DefaultCenter.AddObserver(UIKeyboard.WillHideNotification, _ => Platform.Sdl.PlatformInfo.KeyboardTop = null);
         string[] args = [$"--game-data={game}"];
         // Read again on a restart: a release imported since joins.
         do
