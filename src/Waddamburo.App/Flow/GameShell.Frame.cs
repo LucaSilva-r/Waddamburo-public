@@ -253,7 +253,8 @@ internal sealed partial class GameShell
         if (_search.IsOpen)
         {
             frosted = quads.Count;
-            quads.AddRange(Fitted(_search.Quads(), centred: true));
+            quads.AddRange(_search.Skinned && _search.Movie is { } searchMovie
+                ? Unsqueezed(searchMovie.Quads(interpolation)) : Fitted(_search.Quads(), centred: true));
         }
         // Sign in's overlay as well: a menu page over the frosted entry.
         if (_playerSetup is { SignInOpen: true })

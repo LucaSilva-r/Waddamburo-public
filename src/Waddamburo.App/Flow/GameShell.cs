@@ -1649,6 +1649,7 @@ internal sealed partial class GameShell : IDisposable
             loadNoticeMovie();
             loadSettingsMovie();
             loadScoreMovie();
+            loadSearchMovie();
             foreach (var (text, index) in (DiagnosticSwitches.Notice ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries).Select(static (text, index) => (text, index)))
                 Sync.Notices.AddLocal(text, (NoticeSeverity)(index % 3));
             _indicators.NetworkIcon = Sync.Health is { } health ? () => health.IconType : null;
@@ -1967,6 +1968,21 @@ internal sealed partial class GameShell : IDisposable
         _scores.Movie = new Presentation.ScoreMovie(scene, snapshot => SceneTextures.Compose(snapshot, textures, "Scores", ResolveSurface).Quads)
         {
             OnFailed = () => Sync.Notices.AddLocal(Strings.T("notices.skin_scores_failed"), NoticeSeverity.Warning),
+        };
+    }
+
+    /// <summary>Opens the song search (the song select's search button); false when it can't.</summary>
+    public bool OpenSearch() => _search.OpenByPointer();
+
+    // The skin's search movie (Waddamburo's frontend): none, or one that does not load, leaves the built-in search.
+    private void loadSearchMovie()
+    {
+        if (Frontend.GameMovies || Presentation.SkinOverlayMovie.Load(_loader, "search") is not { } scene)
+            return;
+        var textures = SceneTextures.Upload(Application, scene);
+        _search.Movie = new Presentation.SearchMovie(scene, snapshot => SceneTextures.Compose(snapshot, textures, "Search", ResolveSurface).Quads)
+        {
+            OnFailed = () => Sync.Notices.AddLocal(Strings.T("notices.skin_search_failed"), NoticeSeverity.Warning),
         };
     }
 

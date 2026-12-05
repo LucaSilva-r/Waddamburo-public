@@ -2226,6 +2226,166 @@
       "sample": "1, \"don\""
     },
     {
+      "name": "inbox.press",
+      "kind": "request",
+      "type": "what: text or number",
+      "scope": "notices",
+      "description": "The pointer on the notices: open (a toast: the inbox opens), close, clear (dismisses them all) or a notice's index in the open inbox (dismisses it).",
+      "sample": "\"open\""
+    },
+    {
+      "name": "search.title",
+      "kind": "state",
+      "type": "text",
+      "scope": "search",
+      "description": "The song search's heading.",
+      "sample": "\"SONG SEARCH\""
+    },
+    {
+      "name": "search.fieldLabel",
+      "kind": "state",
+      "type": "text",
+      "scope": "search",
+      "description": "The field's label.",
+      "sample": "\"SEARCH\""
+    },
+    {
+      "name": "search.field",
+      "kind": "state",
+      "type": "text",
+      "scope": "search",
+      "description": "What is typed, with its (blinking) cursor.",
+      "sample": "\"lemon|\""
+    },
+    {
+      "name": "search.countLabel",
+      "kind": "state",
+      "type": "text",
+      "scope": "search",
+      "description": "The results' label.",
+      "sample": "\"SONGS\""
+    },
+    {
+      "name": "search.count",
+      "kind": "state",
+      "type": "text",
+      "scope": "search",
+      "description": "How many songs match (or type to search, searching).",
+      "sample": "\"12 songs\""
+    },
+    {
+      "name": "search.recentLabel",
+      "kind": "state",
+      "type": "text",
+      "scope": "search",
+      "description": "The last searches' heading (or that there are none).",
+      "sample": "\"RECENT SEARCHES\""
+    },
+    {
+      "name": "search.historyCount",
+      "kind": "state",
+      "type": "number",
+      "scope": "search",
+      "description": "How many last searches search.history lists.",
+      "sample": "3"
+    },
+    {
+      "name": "search.history",
+      "kind": "list",
+      "type": "text",
+      "scope": "search",
+      "description": "A last search, newest first.",
+      "sample": "\"lemon\""
+    },
+    {
+      "name": "search.clearLabel",
+      "kind": "state",
+      "type": "text",
+      "scope": "search",
+      "description": "The clear-history row's label; no value without history.",
+      "sample": "\"CLEAR HISTORY\""
+    },
+    {
+      "name": "search.selected",
+      "kind": "state",
+      "type": "number",
+      "scope": "search",
+      "description": "The cursor: 0 the field, 1 on the last searches, after them clear.",
+      "sample": "0"
+    },
+    {
+      "name": "search.closeLabel",
+      "kind": "state",
+      "type": "text",
+      "scope": "search",
+      "description": "The close button's label.",
+      "sample": "\"Close\""
+    },
+    {
+      "name": "search.legendCount",
+      "kind": "state",
+      "type": "number",
+      "scope": "search",
+      "description": "How many lines search.legend has.",
+      "sample": "3"
+    },
+    {
+      "name": "search.legend",
+      "kind": "list",
+      "type": "text",
+      "scope": "search",
+      "description": "The keys and filters, a line each.",
+      "sample": "\"stars>=8 oni=9\""
+    },
+    {
+      "name": "search.revision",
+      "kind": "state",
+      "type": "number",
+      "scope": "search",
+      "description": "Bumped when what shows changed: draw, then answer search.drawn.",
+      "sample": "4"
+    },
+    {
+      "name": "search.drawn",
+      "kind": "request",
+      "type": "revision: number",
+      "scope": "search",
+      "description": "The revision drawn (unanswered for half a second, the built-in search shows).",
+      "sample": "4"
+    },
+    {
+      "name": "search.press",
+      "kind": "request",
+      "type": "row: number",
+      "scope": "search",
+      "description": "The pointer on a row: 0 the field (opens the results), 1 on a last search (searched again), after them clear.",
+      "sample": "1"
+    },
+    {
+      "name": "search.close",
+      "kind": "request",
+      "type": "",
+      "scope": "search",
+      "description": "Closes the search (the pointer's close).",
+      "sample": ""
+    },
+    {
+      "name": "search.open",
+      "kind": "request",
+      "type": "",
+      "scope": "select",
+      "description": "Opens the song search (the pointer's search button), as Tab does.",
+      "sample": ""
+    },
+    {
+      "name": "board.press",
+      "kind": "request",
+      "type": "part: text, index?: number",
+      "scope": "board",
+      "description": "The pointer on the leaderboard: close, kind (the next list), tab (a difficulty, by index), play (by index: selects it, again watches its replay) or move (the cursor by a step, as the wheel).",
+      "sample": "\"play\", 2"
+    },
+    {
       "name": "item.point",
       "kind": "request",
       "type": "item: number",

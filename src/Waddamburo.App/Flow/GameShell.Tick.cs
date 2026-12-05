@@ -151,9 +151,10 @@ internal sealed partial class GameShell
             menuDrumHits(keys);
         publishAppState(scene);
         // The pointer's events reach the movies before their tick, as Flash's do between frames.
+        // The notices' toasts sit over the scene: one under the pointer takes it from the scene.
         if (pointerFree)
             foreach (var pointerEvent in Application.PointerEvents)
-                Active.Player.SendPointer(pointerEvent);
+                Active.Player.SendPointer(pointerEvent, noticeMovie() is { } toasts && toasts.SendPointer(pointerEvent));
         advance(scene, keys);
         var switching = Coordinator.Flow.State == GameFlowState.TransitionPending;
         if (_home.HoldsResults(held, switching))
@@ -277,19 +278,37 @@ internal sealed partial class GameShell
         var menu = _home.MenuOpen || CustomUploadPrompt.IsOpen;
         Application.PointerInput = !Frontend.GameMovies && (!Scenes.OnLane || menu) && Active.Id != FlowScenes.Boot
             && Active.Id != FlowScenes.Logo && Active.Id != FlowScenes.Title && Active.Id != FlowScenes.Caution && Active.Id != FlowScenes.Movie;
-        Application.OverlayPointer = menu;
+        // A skinned overlay up takes it: the menus' movie, or the leaderboard's.
+        var scores = !menu && _scores.Skinned;
+        var inbox = !menu && !scores && _notices is { Open: true } && noticeMovie() is not null;
+        // The search and the rooms are built-in menus that read the pointer themselves (OverlayMenu): no click is a don.
+        Application.OverlayPointer = menu || scores || inbox || _search.IsOpen || Room.IsOpen;
         Application.TakePointerEvents(ScriptedClicks.TryGetValue(Tick, out var click)
             ? [new(LumenPointerKind.Move, click.X, click.Y), new(LumenPointerKind.Down, click.X, click.Y), new(LumenPointerKind.Up, click.X, click.Y)]
             : []);
-        var overButton = menu ? SettingsMovie?.Scene.Player.PointerOverButton == true : Active.Player.PointerOverButton;
+        var overButton = menu ? SettingsMovie?.Scene.Player.PointerOverButton == true
+            : scores ? _scores.Movie?.PointerOverButton == true
+            : _search.Skinned ? _search.Movie?.PointerOverButton == true
+            : Active.Player.PointerOverButton || noticeMovie()?.PointerOverButton == true;
         Application.SetCursor(Application.PointerInput && !PlatformInfo.IsMobile, overButton);
     }
+
+    // The notices' movie while it draws (not failed, not hidden on a lane).
+    private Presentation.NoticeMovie? noticeMovie() => _notices?.Movie is { Failed: false, Hidden: false } movie ? movie : null;
 
     // The skin's overlay movies (notices, settings) every tick, whoever takes the input: a menu holds the scene, not them.
     private void advanceSkinOverlays()
     {
         _notices?.Movie?.Advance();
+        if (Application.OverlayPointer && !_home.MenuOpen && !CustomUploadPrompt.IsOpen && _scores.Skinned)
+            _scores.Movie?.SendPointer(Application.PointerEvents);
+        else if (Application.OverlayPointer && _notices is { Open: true } && noticeMovie() is { } inbox)
+            foreach (var pointerEvent in Application.PointerEvents)
+                inbox.SendPointer(pointerEvent);
         _scores.Feed();
+        if (Application.OverlayPointer && !_home.MenuOpen && _search.Skinned)
+            _search.Movie?.SendPointer(Application.PointerEvents);
+        _search.Feed();
         if (SettingsMovie is { } settingsMovie)
         {
             if (_home.SkinnedMenu is { } menu)

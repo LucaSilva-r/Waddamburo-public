@@ -57,6 +57,31 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
             IsOpen = false;
             return true;
         }
+        // The pointer: the part pressed is selected and pressed (a play: selected, then watched on a second press).
+        var pointerCentre = false;
+        if (_pressed is { } pressed)
+        {
+            _pressed = null;
+            switch (pressed.Part)
+            {
+                case "close":
+                    IsOpen = false;
+                    return true;
+                case "kind":
+                    (_selection, pointerCentre) = (KindRow, true);
+                    break;
+                case "tab" when pressed.Index >= 0 && pressed.Index < _charts.Length:
+                    (_selection, _chart) = (ChartRow, pressed.Index);
+                    break;
+                case "play" when pressed.Index >= 0 && pressed.Index < Rows().Count:
+                    pointerCentre = _selection == pressed.Index;
+                    _selection = pressed.Index;
+                    break;
+                case "move":
+                    _selection = Math.Clamp(_selection + Math.Sign(pressed.Index), CloseRow, Math.Max(0, Rows().Count - 1));
+                    break;
+            }
+        }
         if (keys.IsDown(SdlKeyboardKey.Left) || keys.IsDown(SdlKeyboardKey.Right))
             stepChart(keys.IsDown(SdlKeyboardKey.Right) ? 1 : -1, wrap: false);
         if (GameActions.Down(keys, GameAction.Leaderboard))
@@ -76,7 +101,7 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
             _selection = Math.Max(CloseRow, _selection - 1);
         if (keys.IsDown(SdlKeyboardKey.Down) || hit(3, 7))
             _selection = Math.Min(Math.Max(0, rows.Count - 1), _selection + 1);
-        var centre = hit(1, 2, 5, 6);
+        var centre = hit(1, 2, 5, 6) || pointerCentre;
         if (centre && _selection == CloseRow)
         {
             IsOpen = false;
@@ -220,7 +245,19 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
     }
 
     /// <summary>The skin's leaderboard movie, while it works: it draws the board instead (the built-in look once it fails).</summary>
-    public ScoreMovie? Movie { get; set; }
+    public ScoreMovie? Movie
+    {
+        get => _movie;
+        set
+        {
+            _movie = value;
+            if (value is not null)
+                value.Pressed = (part, index) => _pressed = (part, index);
+        }
+    }
+
+    private ScoreMovie? _movie;
+    private (string Part, int Index)? _pressed; // the pointer's press, for the next tick
 
     /// <summary>The skin's movie draws the open board now.</summary>
     public bool Skinned => IsOpen && _song is not null && Movie is { Failed: false };

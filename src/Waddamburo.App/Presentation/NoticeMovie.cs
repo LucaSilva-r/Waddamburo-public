@@ -11,9 +11,25 @@ namespace Waddamburo.App.Presentation;
 /// The skin's notices movie (indicator/notices): <see cref="NoticeOverlay"/> decides what shows, this publishes it
 /// (scope notices) and the movie draws it, answering each inbox.revision with inbox.drawn.
 /// </summary>
-internal sealed class NoticeMovie(LumenGameSceneInstance scene, Func<LumenRenderSnapshot, IEnumerable<RenderQuad>> compose)
-    : SkinOverlayMovie(scene, compose, "notices", "inbox.revision", "inbox.drawn", "notices")
+internal sealed class NoticeMovie : SkinOverlayMovie
 {
+    public NoticeMovie(LumenGameSceneInstance scene, Func<LumenRenderSnapshot, IEnumerable<RenderQuad>> compose)
+        : base(scene, compose, "notices", "inbox.revision", "inbox.drawn", "notices")
+    {
+        Requests.Handle("inbox.press", arguments => arguments is [{ Kind: LumenHostValueKind.Text or LumenHostValueKind.Number } what]
+            ? Pressed?.Invoke(what) ?? "nothing takes the notices' presses"
+            : "inbox.press takes open, close, clear or a notice's index");
+        Requests.Install([Player]);
+    }
+
+    /// <summary>inbox.press(what) from the pointer: null when taken, else why not.</summary>
+    public Func<LumenHostValue, string?>? Pressed { get; set; }
+
+    /// <summary>One pointer event; true when one of the movie's buttons (a toast, the open inbox) is under it.</summary>
+    public bool SendPointer(Waddamburo.Lumen.Runtime.LumenPointerEvent input, bool blocked = false) => Scene.Player.SendPointer(input, blocked);
+
+    public bool PointerOverButton => Scene.Player.PointerOverButton;
+
     private LumenPlayer player => Player;
 
     public sealed record Card(string Text, string From, string Severity, double Shown = 1);

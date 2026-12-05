@@ -300,6 +300,7 @@
   "notices.skin_failed": "The skin's notifications stopped working: the built-in ones are shown until the game restarts.",
   "notices.skin_settings_failed": "The skin's settings stopped working: the built-in ones are shown until the game restarts. Shift+Escape (Start+B on a controller) always opens them.",
   "notices.skin_scores_failed": "The skin's leaderboard stopped working: the built-in one is shown until the game restarts.",
+  "notices.skin_search_failed": "The skin's song search stopped working: the built-in one is shown until the game restarts.",
   "notices.source.server": "TaikOnline",
   "notices.source.local": "This PC",
   "notices.medals_paid": "+{0} Don Medals {1} ({2} to spend in the reward shop).",

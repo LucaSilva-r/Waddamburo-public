@@ -11,9 +11,33 @@ namespace Waddamburo.App.Presentation;
 /// its cursor and the input; this publishes what it shows (scope board) and the movie draws it, answering each
 /// board.revision with board.drawn.
 /// </summary>
-internal sealed class ScoreMovie(LumenGameSceneInstance scene, Func<LumenRenderSnapshot, IEnumerable<RenderQuad>> compose)
-    : SkinOverlayMovie(scene, compose, "board", "board.revision", "board.drawn", "leaderboard")
+internal sealed class ScoreMovie : SkinOverlayMovie
 {
+    /// <summary>board.press(part[, index]) from the pointer: the board's input takes it at its next tick.</summary>
+    public Action<string, int>? Pressed { get; set; }
+
+    public ScoreMovie(LumenGameSceneInstance scene, Func<LumenRenderSnapshot, IEnumerable<RenderQuad>> compose)
+        : base(scene, compose, "board", "board.revision", "board.drawn", "leaderboard")
+    {
+        Requests.Handle("board.press", arguments =>
+        {
+            if (arguments is not [{ Kind: LumenHostValueKind.Text } part, ..] || part.AsString() is not ("close" or "kind" or "tab" or "play" or "move"))
+                return "board.press takes close, kind, tab, play or move (and an index or step)";
+            Pressed?.Invoke(part.AsString(), arguments is [_, { Kind: LumenHostValueKind.Number } index] ? (int)index.AsNumber() : 0);
+            return null;
+        });
+        Requests.Install([Player]);
+    }
+
+    /// <summary>The pointer is over one of the board's buttons.</summary>
+    public bool PointerOverButton => Scene.Player.PointerOverButton;
+
+    public void SendPointer(IEnumerable<LumenPointerEvent> events)
+    {
+        foreach (var input in events)
+            Scene.Player.SendPointer(input);
+    }
+
     public sealed record Tab(string Name, string Course, int? Level);
 
     public sealed record Play(int? Rank, string Name, long Score, string Crown, string CrownText, string Judges, TaikoPlayOptions Options);

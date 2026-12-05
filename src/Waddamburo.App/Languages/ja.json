@@ -300,6 +300,7 @@
   "notices.skin_failed": "スキンのお知らせ表示が動かなくなりました。再起動まで標準の表示を使います。",
   "notices.skin_settings_failed": "スキンの設定画面が動かなくなりました。再起動まで標準の設定画面を使います。Shift+Escape（コントローラーはStart+B）でいつでも開けます。",
   "notices.skin_scores_failed": "スキンのランキング画面が動かなくなりました。再起動まで標準のランキング画面を使います。",
+  "notices.skin_search_failed": "スキンの曲検索画面が動かなくなりました。再起動まで標準の検索画面を使います。",
   "notices.source.server": "TaikOnline",
   "notices.source.local": "このPC",
   "notices.medals_paid": "どんメダル +{0} {1}（ごほうびショップで使えるメダル：{2}）",

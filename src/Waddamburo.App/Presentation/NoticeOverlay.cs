@@ -98,7 +98,47 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
     }
 
     /// <summary>The skin's notices movie, while it works: it draws them instead (the built-in look once it fails).</summary>
-    public NoticeMovie? Movie { get; set; }
+    public NoticeMovie? Movie
+    {
+        get => _movie;
+        set
+        {
+            _movie = value;
+            if (value is not null)
+                value.Pressed = press;
+        }
+    }
+
+    private NoticeMovie? _movie;
+
+    // The pointer: a toast opens the inbox; in it a notice is dismissed, "clear" dismisses them all, "close" closes it.
+    private string? press(Waddamburo.Lumen.Runtime.LumenHostValue what)
+    {
+        if (what.Kind == Waddamburo.Lumen.Runtime.LumenHostValueKind.Number)
+        {
+            var count = Math.Min(_notices.Current.Count, Listed);
+            var index = (int)what.AsNumber();
+            if (!Open || index < 0 || index >= count)
+                return "no such notice";
+            _notices.Dismiss(_notices.Current[index].Id);
+            _selected = Math.Min(_selected, Math.Min(_notices.Current.Count, Listed) - 1);
+            return null;
+        }
+        switch (what.AsString())
+        {
+            case "open" when !Open:
+            case "close" when Open:
+                Toggle();
+                return null;
+            case "clear" when Open:
+                foreach (var notice in _notices.Current.ToList())
+                    _notices.Dismiss(notice.Id);
+                _selected = -1;
+                return null;
+            default:
+                return "inbox.press takes open (closed), close or clear (open) or a notice's index";
+        }
+    }
 
     private NoticeMovie? movie => Movie is { Failed: false } working ? working : null;
 
