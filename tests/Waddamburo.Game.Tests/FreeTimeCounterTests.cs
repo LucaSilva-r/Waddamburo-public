@@ -293,22 +293,19 @@ public sealed class FreeTimeCounterTests
     }
 
     [Fact]
-    public void StarterBreadcrumbIncludesTheOpenFolderBeforeTheCursorMoves()
+    public void StarterBreadcrumbShowsThePathOrTheLibrary()
     {
         var player = load("../skins/starter/song_select/song_select");
-        static LumenHostValue text(string value) => LumenHostValue.FromString(value);
         player.RequestHandler = (_, _) => null;
         player.Publish("rows.count", n(1));
         player.Publish("selected.row", n(0));
-        player.Publish("selected.path", text("Original"));
-        player.PublishItem("row.kind", 0, text("folder"));
-        player.PublishItem("row.title", 0, text("Anime"));
-        player.PublishItem("row.folder", 0, text("Anime"));
+        player.PublishItem("row.kind", 0, LumenHostValue.FromString("folder"));
+        player.PublishItem("row.title", 0, LumenHostValue.FromString("Anime"));
         advance(player, 2);
-        Assert.Equal("Original", player.ReadScriptValue("pathLabel.text"));
-        player.PublishItem("row.opened", 0, LumenHostValue.FromBoolean(true));
+        Assert.Equal("Library", player.ReadScriptValue("page.path.text"));
+        player.Publish("selected.path", LumenHostValue.FromString("Original › Anime"));
         advance(player, 1);
-        Assert.Equal("Original › Anime", player.ReadScriptValue("pathLabel.text"));
+        Assert.Equal("Original › Anime", player.ReadScriptValue("page.path.text"));
         Assert.Empty(player.Diagnostics);
     }
 
@@ -324,7 +321,8 @@ public sealed class FreeTimeCounterTests
         player.PublishItem("row.kind", 0, LumenHostValue.FromString("song"));
         player.PublishItem("row.title", 0, LumenHostValue.FromString("Test song"));
         advance(player, 2);
-        Assert.Equal("▶ Test song", player.ReadScriptValue("row0.text"));
+        Assert.Equal("Test song", player.ReadScriptValue("page.list.c0.title.text"));
+        // DON: pick a course; KA: the next chart; DON: that one, which starts the song (the only drum).
         var right = LumenHostValue.FromString("right");
         player.EmitFor(1, "drum.hit", right, LumenHostValue.FromString("don"));
         player.EmitFor(1, "drum.hit", right, LumenHostValue.FromString("ka"));
@@ -332,6 +330,7 @@ public sealed class FreeTimeCounterTests
         Assert.Contains("rows.window", requests);
         Assert.Contains("select.chart", requests);
         Assert.Equal("song.start", requests[^1]);
+        Assert.Empty(player.Diagnostics);
     }
 
     [Fact]

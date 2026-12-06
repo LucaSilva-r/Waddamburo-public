@@ -144,6 +144,13 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             for (var index = 0; index < _lanes.Length; index++)
                 if (lane is null || lane == index)
                     _lanes[index].Publish(name, value);
+        // Which lane each is (the skins arrange a lane's insides by it): here, so every way into a song tells it (the
+        // benchmark and calibration start the lanes without GameplayFlow).
+        for (var index = 0; index < _lanes.Length; index++)
+        {
+            _lanes[index].Publish("play.lane", LumenHostValue.FromNumber(index));
+            _lanes[index].Publish("play.lanes", LumenHostValue.FromNumber(_lanes.Length));
+        }
     }
 
     private void start(IReadOnlyList<PlayableChart> charts, LumenGameSceneInstance scene,

@@ -230,8 +230,6 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         for (var lane = 0; lane < _play.Charts.Length; lane++)
         {
             Shell.Gameplay.Publish("player.tone", LumenHostValue.FromNumber(Shell.Sounds?.Gameplay.Tones.ElementAtOrDefault(lane) ?? 0), lane);
-            Shell.Gameplay.Publish("play.lane", LumenHostValue.FromNumber(lane), lane);
-            Shell.Gameplay.Publish("play.lanes", LumenHostValue.FromNumber(_play.Charts.Length), lane);
             // ponytail: the パパママ support option is not in the engine; the name is there for a skin to read already.
             Shell.Gameplay.Publish("player.support", LumenHostValue.FromBoolean(false), lane);
             Shell.Gameplay.Publish("player.autoplay", LumenHostValue.FromBoolean(request.Review is null
