@@ -1824,6 +1824,9 @@ internal sealed partial class GameShell : IDisposable
     {
         if (Reload.Busy || Coordinator.Flow.State != GameFlowState.Active)
             return "the screen is already changing";
+        // Single player only (Song Select drops its Dan folder for two the same way).
+        if (Hosts.Entry?.Session.JoinedCount > 1 || Credit.TwoPlayers)
+            return "the dan dojo is one player only";
         Players.ChooseMode(aiBattle: false);
         Dan.Series = Arcade.DanSeries;
         Catalog.Replace(Screens.DaniSelect(Credit.PlayerSide));
