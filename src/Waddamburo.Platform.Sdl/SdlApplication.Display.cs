@@ -92,6 +92,7 @@ public sealed unsafe partial class SdlApplication
         if (!SDL_SetWindowFullscreenMode(_window, exclusive ? &mode : null))
             Console.Error.WriteLine($"Fullscreen mode not applied: {SDL_GetError()}");
         SDL_SetWindowFullscreen(_window, display.Fullscreen || PlatformInfo.IsMobile);
+        _pixelSize = null;
     }
 
     /// <summary>What the game renders with and on, for a performance report.</summary>

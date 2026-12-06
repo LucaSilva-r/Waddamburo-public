@@ -59,6 +59,11 @@ public sealed unsafe partial class SdlApplication
         SDL_Event currentEvent;
         while (SDL_PollEvent(&currentEvent))
         {
+            if (currentEvent.type is (uint)SDL_EventType.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED
+                or (uint)SDL_EventType.SDL_EVENT_WINDOW_RESIZED or (uint)SDL_EventType.SDL_EVENT_WINDOW_DISPLAY_CHANGED
+                or (uint)SDL_EventType.SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED or (uint)SDL_EventType.SDL_EVENT_WINDOW_ENTER_FULLSCREEN
+                or (uint)SDL_EventType.SDL_EVENT_WINDOW_LEAVE_FULLSCREEN)
+                _pixelSize = null;
             if (currentEvent.type is (uint)SDL_EventType.SDL_EVENT_QUIT or (uint)SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED)
                 open = false;
             else if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_KEY_DOWN && currentEvent.key.key == SDL_Keycode.SDLK_ESCAPE)
@@ -194,6 +199,7 @@ public sealed unsafe partial class SdlApplication
             else if (!_cursorShown) SDL_HideCursor();
         }
         _quitRequested = false;
+        _pixelSize = null; // re-query on loop entry in case fullscreen/HiDPI negotiated during boot
         while (running && !_quitRequested && (frameLimit is null || renderedFrames < frameLimit))
         {
             if (Interlocked.Exchange(ref s_surfaceReady, 0) == 1)
