@@ -1,5 +1,6 @@
 using Waddamburo.Catalog;
 using Waddamburo.App.Presentation;
+using Waddamburo.Game.Flow;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Platform.Sdl;
 using Waddamburo.Platform.Sdl.Rendering;
@@ -36,23 +37,56 @@ internal class OnlineFrontend(GameShell shell)
     /// </summary>
     public virtual void Alone()
     {
-        if (Shell.Active.Id == FlowScenes.SongSelect && Shell.PlayRequests.Pending is null)
+        // Mid-song the song ends for this player too (AfterAbandon: back to the lobby).
+        if (Shell.Active.Id == FlowScenes.Gameplay)
+        {
+            // The room may be gone already (the host left: OnlineLobby.watchRoom), the lobby comes back all the same.
+            _alone = true;
+            Shell.GameplayFlow.Abandon();
+            _alone = false;
+        }
+        else if (Shell.Active.Id == FlowScenes.SongSelect && Shell.PlayRequests.Pending is null)
             LeaveSongSelect();
+    }
+
+    /// <summary>Where a song left early goes: the lobby while in a room, else Song Select.</summary>
+    public virtual SceneId AfterAbandon => _alone || Shell.Lobby.Session is not null ? FlowScenes.Online : FlowScenes.SongSelect;
+
+    private bool _alone;
+
+    /// <summary>
+    /// Song Select's pick went to the other player, whose course is still to come: true when the wait is the lobby's (the
+    /// screen goes there, the pick kept pending), false to wait under the rainbow.
+    /// </summary>
+    public virtual bool WaitsInLobby()
+    {
+        if (!Shell.Match.WaitingForTheirCourse)
+            return false;
+        if (!Shell.Reload.Busy && Shell.Active.Id == FlowScenes.SongSelect)
+            Shell.Reload.Start(static () => { }, FlowScenes.Online, Shell.Screens.Fade);
+        return true;
+    }
+
+    /// <summary>The chooser took their pick back: the lobby's course page goes by itself (OnlineMatch.TheirSong).</summary>
+    public virtual void TheirPickTakenBack()
+    {
     }
 
     private LobbyTyping? _typing;
 
     /// <summary>The overlay that takes the keyboard for online play: on the lobby screen only its prompt (the movie draws it).</summary>
-    public virtual IInputOverlay Overlay => _typing ??= new LobbyTyping(Shell.Lobby);
+    public virtual IInputOverlay Overlay => _typing ??= new LobbyTyping(Shell.Lobby, Shell);
 
     // The lobby's prompt takes the keyboard while it's up; the skin's movie draws it (lobby.field).
-    private sealed class LobbyTyping(OnlineLobby lobby) : IInputOverlay
+    private sealed class LobbyTyping(OnlineLobby lobby, GameShell shell) : IInputOverlay
     {
-        public bool IsOpen => lobby.Typing;
+        // Only on the lobby: a prompt left up off it (one opened by a late answer) took every key and drum from the
+        // next screen, the mouse still working.
+        public bool IsOpen => lobby.Typing && shell.Active.Id == FlowScenes.Online;
 
         public bool Tick(SdlKeyboardSnapshot keys, bool escape)
         {
-            if (!lobby.Typing)
+            if (!IsOpen)
                 return false;
             lobby.Type(keys, escape);
             return true;
@@ -83,10 +117,20 @@ internal sealed class GreenOnlineFrontend(GameShell shell) : OnlineFrontend(shel
 
     public override string? LeaveSongSelect() => "leave the online room first";
 
-    // Song Select lays itself out again without the partner (RoomOverlay).
+    // Song Select lays itself out again without the partner (RoomOverlay); a song ends there.
     public override void Alone()
     {
+        if (Shell.Active.Id == FlowScenes.Gameplay)
+            Shell.GameplayFlow.Abandon();
     }
+
+    public override SceneId AfterAbandon => FlowScenes.SongSelect;
+
+    // Song Select lists everything again.
+    public override void TheirPickTakenBack() => Shell.Reload.Start(() => Shell.SelectMemory.ShowOnlineSong(null));
+
+    // The chooser waits under the rainbow (Escape gives up).
+    public override bool WaitsInLobby() => false;
 
     /// <summary>The lobby over Song Select, its Online spine and the room's banner.</summary>
     public override IInputOverlay Overlay => Shell.Room;

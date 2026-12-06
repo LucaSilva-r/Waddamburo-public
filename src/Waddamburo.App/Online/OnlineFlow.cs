@@ -2,6 +2,7 @@ using Waddamburo.Game.Flow;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Lumen.Provider;
 using Waddamburo.Lumen.Runtime;
+using Waddamburo.Game.Gameplay;
 
 namespace Waddamburo.App.Online;
 
@@ -59,6 +60,9 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
             lobby.Answer(false);
         else if (lobby.Browsing && !lobby.InRoom)
             lobby.Browse(false);
+        // A pick waiting for the other's course: back takes it back (the room stays).
+        else if (Shell.Match.WaitingForTheirCourse)
+            Shell.Match.Cancel();
         else if (lobby.InRoom)
             Shell.Room.Leave();
         else
@@ -105,8 +109,15 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
         .Handle("room.leave", _ => lobby.InRoom ? run(Shell.Room.Leave) : "not in a room")
         .Handle("lobby.back", _ => back())
         .Handle("lobby.chooseSong", _ => chooseSong())
+        .Handle("pick.cancel", _ => Shell.Match.WaitingForTheirCourse ? run(Shell.Match.Cancel) : "no pick of this player's is waiting")
+        .Handle("options.step", arguments => arguments is [{ Kind: LumenHostValueKind.Text } option, { Kind: LumenHostValueKind.Number } step, ..]
+            && TaikoGuest.Options[side()].Step(option.AsString(), (int)step.AsNumber()) is { } next
+            ? run(() => TaikoGuest.Options[side()] = next) : "options.step takes an option (speed, doron, abekobe, random, shinuchi) and a step")
         .Handle("pick.play", arguments => arguments is [{ Kind: LumenHostValueKind.Number } index]
             ? Shell.Match.PlayTheirs((int)index.AsNumber()) : "pick.play takes a chart's index");
+
+    // The side this player plays on (one player online).
+    private int side() => Shell.Players.JoinedSides.Count > 0 ? Shell.Players.JoinedSides.Min : 0;
 
     private static string? run(Action action)
     {
@@ -226,6 +237,12 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
         movie.Publish("partner.link", text(!linked ? null : session!.Link.State == PeerLinkState.Relayed ? "relayed" : "direct"));
         movie.Publish("partner.ping", linked && session!.Link.RoundTrip is { } trip ? LumenHostValue.FromNumber(Math.Round(trip.TotalMilliseconds)) : LumenHostValue.Undefined);
         movie.Publish("match.turn", text(!linked ? null : Shell.Match.MyTurn ? "mine" : "theirs"));
+        // This player's pick waiting for the other's course; then the play options, as Song Select tells them.
+        var mine = linked ? Shell.Match.MyPick : null;
+        movie.Publish("match.waiting", flag(linked && Shell.Match.WaitingForTheirCourse));
+        movie.Publish("match.song", text(mine?.Song?.Descriptor.Title.Primary));
+        movie.Publish("match.course", text(mine?.Course.ToString().ToLowerInvariant()));
+        Flow.SongSelect.SongSelectFlow.publishOptions(movie, side(), 0);
         // Their song, picked: this player's course for it.
         var song = Shell.Match.TheirSong?.Descriptor;
         movie.Publish("pick.title", text(song is null ? null : song.Title.English ?? song.Title.Primary));

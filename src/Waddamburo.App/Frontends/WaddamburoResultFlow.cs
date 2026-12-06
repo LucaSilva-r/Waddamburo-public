@@ -1,6 +1,7 @@
 using Waddamburo.Game.Flow;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Lumen.Provider;
+using Waddamburo.Lumen.Runtime;
 
 namespace Waddamburo.App.Frontends;
 
@@ -13,6 +14,9 @@ internal sealed class WaddamburoResultFlow(GameShell shell, GameplayFlow gamepla
 {
     // Our results music starts once the results are up.
     private const int MusicDelayTicks = 60;
+
+    // Online the results go on by themselves after this long: neither player waits on the other.
+    private const int RoomResultTicks = 20 * 60;
     private long _startTick;
     private bool _continued;
 
@@ -67,6 +71,12 @@ internal sealed class WaddamburoResultFlow(GameShell shell, GameplayFlow gamepla
             Shell.Sounds?.StartScreenMusic("music.result");
         if (Shell.Scenes.FinishFade())
             return;
+        var left = inRoom ? Math.Max(0, RoomResultTicks - (Shell.Tick - _startTick)) : (long?)null;
+        foreach (var layer in Shell.Active.Player.Layers)
+            if (layer.Player.UsesProvider)
+                layer.Player.Publish("result.timeLeft", left is { } ticks ? LumenHostValue.FromNumber(Math.Ceiling(ticks / 60.0)) : LumenHostValue.Undefined);
+        if (left == 0)
+            _continued = true;
         if (input.Escape || _continued)
             Shell.Scenes.FadeTo(Shell.Dan.Result is not null ? FlowScenes.DaniSelect : inRoom ? FlowScenes.Online : FlowScenes.SongSelect);
     }

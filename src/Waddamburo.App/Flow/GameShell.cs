@@ -341,6 +341,8 @@ internal sealed partial class GameShell : IDisposable
     private readonly NativeArt _art;
     private readonly AttractFlow _attract;
     private readonly GameplayFlow _gameplay;
+
+    public GameplayFlow GameplayFlow => _gameplay;
     private readonly HomeControls _home;
     private readonly SongSearch _search;
     private readonly ScoreListOverlay _scores;

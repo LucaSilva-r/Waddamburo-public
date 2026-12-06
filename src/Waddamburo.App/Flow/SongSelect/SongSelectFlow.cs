@@ -266,8 +266,8 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             if (Waddamburo.Platform.Sdl.SdlApplication.SetClipboard(string.Join('\n', lines)))
                 Shell.Sync.Notices.AddLocal(Strings.T("song_select.hashes_copied", hashed.Descriptor.Title.Primary), lifetime: TimeSpan.FromSeconds(6));
         }
-        // Online, a guest only plays the host's song.
-        if (Shell.PlayRequests.Pending is { } request && Shell.Match.Accept(request))
+        // Online, a guest only plays the host's song; a chooser's pick may wait for the other's course in the lobby.
+        if (Shell.PlayRequests.Pending is { } request && Shell.Match.Accept(request) && !Shell.OnlineMode.WaitsInLobby())
             coverForGameplay(request);
     }
 
@@ -303,7 +303,8 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     /// </summary>
     public void CoverPending()
     {
-        if (Shell.PlayRequests.Pending is { } request && Shell.Match.Accept(request))
+        // The chooser's own pick stays in the lobby until the other player's course comes.
+        if (Shell.PlayRequests.Pending is { } request && Shell.Match.Accept(request) && !Shell.Match.WaitingForTheirCourse)
             coverForGameplay(request);
     }
 

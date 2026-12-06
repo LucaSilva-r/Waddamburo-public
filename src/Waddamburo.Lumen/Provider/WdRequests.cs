@@ -22,7 +22,8 @@ public sealed class WdRequests(string screen)
     /// </summary>
     public WdRequests Handle(string name, Func<LumenHostValue[], string?> handler)
     {
-        if (WdNames.Find(name) is not { Kind: WdKind.Request } known || known.Scope != screen)
+        // A request several screens take lists them: "select online".
+        if (WdNames.Find(name) is not { Kind: WdKind.Request } known || !known.Scope.Split(' ').Contains(screen))
             throw new ArgumentException($"'{name}' is not a request of {screen} (WdNames).", nameof(name));
         _handlers[name] = handler;
         return this;

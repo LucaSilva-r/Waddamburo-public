@@ -323,6 +323,12 @@ internal sealed class OnlineMatch(GameShell shell)
     /// <summary>The chooser is under the rainbow waiting for the other's pick (Escape gives up: <see cref="Cancel"/>).</summary>
     public bool WaitingForPartner => _mine is not null && !InSong && MyTurn;
 
+    /// <summary>The chooser picked and the other player's course hasn't come yet (the lobby shows the wait).</summary>
+    public bool WaitingForTheirCourse => WaitingForPartner && _theirs is null;
+
+    /// <summary>This player's own pick while it waits for the other's (the song and course), else null.</summary>
+    public (SongSelectSong? Song, TaikoCourse Course)? MyPick => _mine is { } mine && !InSong ? (shell.FindSong(mine.Song), mine.Course) : null;
+
     /// <summary>The chooser stops waiting: back to Song Select, still in the room, and the other's song goes too.</summary>
     public void Cancel()
     {
@@ -456,7 +462,7 @@ internal sealed class OnlineMatch(GameShell shell)
                 if (_mine is not null)
                     shell.SongSelectFlow.CancelCover();
                 reset();
-                shell.Reload.Start(() => shell.SelectMemory.ShowOnlineSong(null));
+                shell.OnlineMode.TheirPickTakenBack();
                 break;
             case "ready":
                 _theirReady = true;

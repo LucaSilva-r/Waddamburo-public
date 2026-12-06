@@ -1805,8 +1805,8 @@
       "name": "options.step",
       "kind": "request",
       "type": "option: text (speed, doron, abekobe, random, shinuchi), step: number (1 next, -1 previous), drum: number (1 left, 2 right)",
-      "scope": "select",
-      "description": "One step of that drum's play option (the course picker's options menu): speed moves along the engine's speeds (1.0 to 4.0, stopping at the ends), random cycles off, a little, a lot, the others flip. player.speed, player.doron, player.abekobe, player.random and player.shinuchi follow (Wd.get(name, drum)); the player keeps them for the next songs.",
+      "scope": "select online",
+      "description": "One step of that drum's play option (the course picker's options menu; online, the lobby's course page: the drum is ignored, the player's own options change): speed moves along the engine's speeds (1.0 to 4.0, stopping at the ends), random cycles off, a little, a lot, the others flip. player.speed, player.doron, player.abekobe, player.random and player.shinuchi follow (Wd.get(name, drum)); the player keeps them for the next songs.",
       "sample": ""
     },
     {
@@ -2728,6 +2728,46 @@
       "scope": "online",
       "description": "The other player's account picture fills them/avatar.",
       "sample": "true"
+    },
+    {
+      "name": "match.waiting",
+      "kind": "state",
+      "type": "bool",
+      "scope": "online",
+      "description": "This player picked a song and waits for the other player's course (pick.cancel takes the pick back).",
+      "sample": "true"
+    },
+    {
+      "name": "match.song",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The title of this player's own pick while it waits (match.waiting).",
+      "sample": "Senbonzakura"
+    },
+    {
+      "name": "match.course",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The course of this player's own pick while it waits: easy, normal, hard, oni or ura.",
+      "sample": "oni"
+    },
+    {
+      "name": "pick.cancel",
+      "kind": "request",
+      "type": "",
+      "scope": "online",
+      "description": "Takes this player's waiting pick back (match.waiting): both players are back to choosing.",
+      "sample": ""
+    },
+    {
+      "name": "result.timeLeft",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "Seconds until the results go on by themselves (online, so neither player waits on the other); none when they wait for the player.",
+      "sample": "12"
     },
     {
       "name": "lobby.connection",

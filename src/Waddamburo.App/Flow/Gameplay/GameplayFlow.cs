@@ -937,7 +937,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
             ?? Shell.Screens.Results);
         if (!finished) _play.Charts = [];
         _play.Lanes.Stop();
-        Shell.Scenes.Show(finished ? FlowScenes.Result : FlowScenes.SongSelect);
+        Shell.Scenes.Show(finished ? FlowScenes.Result : Shell.OnlineMode.AfterAbandon);
         Console.WriteLine($"Gameplay ended at tick {Shell.Tick}; showing {Shell.Active.Id}.");
     }
 
