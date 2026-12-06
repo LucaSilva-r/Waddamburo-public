@@ -1918,7 +1918,7 @@
       "kind": "event",
       "type": "side: text (left, right), part: text (don, ka), drum: number (1 left, 2 right)",
       "scope": "app",
-      "description": "A drum was struck, note or not, on any screen. A drum's own movie hears its drum; any other hears player 1's, or listens per drum (Wd.on(\"drum.hit\", fn, 2)) for a cursor per player.",
+      "description": "A drum was struck, note or not, on any screen. A drum's own movie hears its drum; any other hears player 1's, or listens per drum (Wd.on(\"drum.hit\", fn, 2)) for a cursor per player. A screen's movie that the engine publishes its own values to (entry, Song Select, the lobby) counts as a drum's own: listen per drum there.",
       "sample": "left, don, 1"
     },
     {
@@ -2706,11 +2706,43 @@
       "sample": "true"
     },
     {
+      "name": "lobby.name",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "This player's name as the other player sees it. Their account picture fills a slot named avatar inside a clip named me; the other player's, inside a clip named them (no picture: the slot stays empty).",
+      "sample": "Don"
+    },
+    {
+      "name": "lobby.avatar",
+      "kind": "state",
+      "type": "bool",
+      "scope": "online",
+      "description": "This player's account picture fills me/avatar (a movie hides its stand-in, an initial, while true).",
+      "sample": "true"
+    },
+    {
+      "name": "partner.avatar",
+      "kind": "state",
+      "type": "bool",
+      "scope": "online",
+      "description": "The other player's account picture fills them/avatar.",
+      "sample": "true"
+    },
+    {
+      "name": "lobby.connection",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "How online songs connect: direct (straight between the two games: fastest, the other player can see this player's IP address) or relay (through the server only: no address shared, a little more delay). Set with lobby.connect.",
+      "sample": "direct"
+    },
+    {
       "name": "lobby.page",
       "kind": "state",
       "type": "text",
       "scope": "online",
-      "description": "What the lobby shows: warning (the first time: playing online shows your IP address; lobby.answer), share (may your own song go to the other player; lobby.answer), home (quick play, host, rooms, join by code), rooms (the public rooms), prompt (typing a room's name, password or code), searching (quick play looking for someone) or room.",
+      "description": "What the lobby shows: warning (the first time: how online play connects; lobby.connect picks direct or relay, lobby.answer false goes back), share (may your own song go to the other player; lobby.answer), home (quick play, host, rooms, join by code), rooms (the public rooms), prompt (typing a room's name, password or code), searching (quick play looking for someone) or room.",
       "sample": "home"
     },
     {
@@ -2984,6 +3016,14 @@
       "scope": "online",
       "description": "Plays this chart of the other player's song: the rainbow, then both lanes once they are ready too.",
       "sample": "3"
+    },
+    {
+      "name": "lobby.connect",
+      "kind": "request",
+      "type": "how: text (direct, relay)",
+      "scope": "online",
+      "description": "How online songs connect (lobby.connection), kept in config.cfg; on the warning page it also answers the warning. A room already open keeps its connection.",
+      "sample": "\"relay\""
     },
     {
       "name": "lobby.answer",

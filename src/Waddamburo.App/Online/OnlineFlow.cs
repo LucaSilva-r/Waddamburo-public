@@ -74,9 +74,24 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
         return null;
     }
 
+    // True when the picture is there (downloaded), else the slot is emptied.
+    private bool avatar(Waddamburo.Lumen.Runtime.LumenPlayer movie, string slot, Waddamburo.Game.Scores.ScoreProfile? profile)
+    {
+        if (Shell.AvatarOf(profile) is { } picture)
+        {
+            movie.SetNativeFill(slot, picture);
+            return true;
+        }
+        movie.RemoveNativeFill(slot);
+        return false;
+    }
+
     private WdRequests requests() => new WdRequests("online")
         .Handle("lobby.answer", arguments => arguments is [{ Kind: LumenHostValueKind.Boolean } yes]
             ? answer(yes.AsBoolean()) : "lobby.answer takes true or false")
+        .Handle("lobby.connect", arguments => arguments is [{ Kind: LumenHostValueKind.Text } how] && how.AsString() is "direct" or "relay"
+            ? lobby.Share is not null ? "the share question is up (lobby.answer)" : run(() => lobby.Connect(how.AsString() == "direct"))
+            : "lobby.connect takes direct or relay")
         .Handle("lobby.quickPlay", _ => outOfRoom() ?? run(lobby.QuickPlay))
         .Handle("room.host", _ => outOfRoom() ?? run(lobby.Host))
         .Handle("room.joinCode", _ => outOfRoom() ?? run(lobby.JoinByCode))
@@ -167,6 +182,7 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
         var page = lobby.Page;
         movie.Publish("lobby.page", text(page.ToString().ToLowerInvariant()));
         movie.Publish("lobby.status", text(lobby.Status()));
+        movie.Publish("lobby.connection", text(lobby.RelayOnly ? "relay" : "direct"));
         var (line, hint) = lobby.PromptText();
         movie.Publish("lobby.prompt", text(lobby.Typing ? lobby.Prompt switch
         {
@@ -199,6 +215,11 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
         var linked = lobby.PartnerConnected;
         var partner = linked ? session!.Partner : null;
         movie.Publish("partner.joined", flag(linked));
+        var me = lobby.Me;
+        movie.Publish("lobby.name", text(me.DisplayName));
+        // The two players' account pictures: clips named me and them hold an "avatar" slot each.
+        movie.Publish("lobby.avatar", flag(avatar(movie, "me/avatar", me)));
+        movie.Publish("partner.avatar", flag(avatar(movie, "them/avatar", partner)));
         movie.Publish("partner.name", text(partner?.DisplayName));
         movie.Publish("partner.title", text(partner?.Title is { Length: > 0 } title ? title : null));
         movie.Publish("partner.dan", partner is { DisplayDanRank: > 0 and var dan } ? LumenHostValue.FromNumber(dan) : LumenHostValue.Undefined);

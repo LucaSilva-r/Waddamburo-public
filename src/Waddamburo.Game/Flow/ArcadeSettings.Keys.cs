@@ -96,6 +96,7 @@ public sealed partial record ArcadeSettings
                 ("all", ControllerVibration.EveryHit)],
             [("false", ControllerVibration.Off), ("true", ControllerVibration.BigNotes)]),
         flag("online_warning_accepted", static s => s.OnlineWarningAccepted, static (s, v) => s with { OnlineWarningAccepted = v }),
+        flag("online_relay_only", static s => s.OnlineRelayOnly, static (s, v) => s with { OnlineRelayOnly = v }),
         flag("share_warning_accepted", static s => s.ShareWarningAccepted, static (s, v) => s with { ShareWarningAccepted = v }),
         // ponytail: '#' starts a comment, so a folder path cannot contain one.
         optional("tja_folder", static s => s.TjaFolder, static (s, v) => s with { TjaFolder = v }),

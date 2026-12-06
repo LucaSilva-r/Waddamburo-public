@@ -119,7 +119,10 @@ public sealed class OnlineSession(HttpClient http, bool insecure = false) : IAsy
     /// <summary>Offer this player's own network's addresses even to strangers (testing two games on one machine).</summary>
     public bool ShareLanWithStrangers { get; init; }
 
-    /// <summary>Connect through the relay alone, never directly (testing the relay on one machine).</summary>
+    /// <summary>
+    /// Connect through the relay alone, never directly: this game gathers and sends none of its addresses and tries none of
+    /// the other player's, so neither learns the other's IP address (privacy; also testing the relay on one machine).
+    /// </summary>
     public bool RelayOnly { get; init; }
 
     /// <summary>The other player in the room, as their name board and Don-chan show them (null: nobody yet, or they left).</summary>
@@ -346,7 +349,9 @@ public sealed class OnlineSession(HttpClient http, bool insecure = false) : IAsy
         _keepingAlive = Task.Run(() => keepAliveAsync(room.Code, _stop.Token), CancellationToken.None);
         var (servers, relay) = await retryAsync(() => _rooms.IceServersAsync(room.Code, cancellationToken), cancellationToken).ConfigureAwait(false);
         Link.Relay = relay?.Address;
-        _candidates = await Link.GatherAsync(servers, cancellationToken).ConfigureAwait(false);
+        if (RelayOnly && relay is null)
+            throw new InvalidOperationException("The server has no relay, and this game connects through the relay only.");
+        _candidates = RelayOnly ? [] : await Link.GatherAsync(servers, cancellationToken).ConfigureAwait(false);
         if (await retryAsync(() => _notices.RealtimeAsync(cancellationToken), cancellationToken).ConfigureAwait(false) is not { } url)
             throw new InvalidOperationException("The server has no realtime connection.");
         var realtime = new RealtimeConnection(url, insecure)

@@ -92,8 +92,15 @@ internal sealed class AccountPicker(SdlApplication application, string fontPath,
     }
 
     /// <summary>The avatar picture of <paramref name="profile"/> on disk, once it has been loaded; null for none (a guest).</summary>
-    public string? AvatarFile(ScoreProfile? profile) =>
-        profile?.Avatar is { } url && _avatarFiles.TryGetValue(url, out var file) ? file : null;
+    public string? AvatarFile(ScoreProfile? profile)
+    {
+        if (profile?.Avatar is not { } url)
+            return null;
+        if (_avatarFiles.TryGetValue(url, out var file))
+            return file;
+        load(url); // another player's (the online partner's): fetched once, cached in the avatars folder
+        return null;
+    }
 
     /// <summary>account.pick(i): account i plays on the left drum (-1: a guest). Null when taken, else why not.</summary>
     public string? Pick(LumenHostValue[] arguments)

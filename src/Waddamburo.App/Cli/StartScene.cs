@@ -25,6 +25,7 @@ internal enum StartScene
     AiRemind,
     WaiwaiTutorial,
     AiTutorial,
+    Online,
 }
 
 internal static class StartSceneParser
@@ -52,7 +53,8 @@ internal static class StartSceneParser
         "ai-remind" => StartScene.AiRemind,
         "waiwai-tutorial" => StartScene.WaiwaiTutorial,
         "ai-tutorial" => StartScene.AiTutorial,
+        "online" => StartScene.Online,
         _ => throw new ArgumentException(
-            "--start-scene must be boot, attract, entry, song-select, ai-song-select, dani-select, result-fail, result-almost, dani-result-fail, dani-result-clear, dani-gameover, reward-gameover, result-clear, retry, gameover, waiwai-result, or ai-remind."),
+            "--start-scene must be boot, attract, entry, song-select, ai-song-select, dani-select, result-fail, result-almost, dani-result-fail, dani-result-clear, dani-gameover, reward-gameover, result-clear, retry, gameover, waiwai-result, ai-remind, or online."),
     };
 }

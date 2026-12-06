@@ -362,7 +362,7 @@ internal sealed partial class GameShell
         if (!TouchDrum.Editing)
             TouchDrum.Dons = [Arcade.TouchDonLeft, Arcade.TouchDonRight];
         // Player setup is played with the drum itself (rims choose, the face picks): not an overlay here.
-        Application.OverlayOpen = HomeMenuOpen || _service is { IsOpen: true } || _inputOverlays.Any(static overlay => overlay.IsOpen)
+        Application.OverlayOpen = HomeMenuOpen || _service is { IsOpen: true } || _inputOverlays.Any(static overlay => overlay.IsOpen && overlay.TakesPointer)
             || _playerSetup is { SignInOpen: true };
         Application.DrumMenuCommands = !HomeMenuOpen && _service is not { IsOpen: true }
             && (_search.IsOpen || _scores.IsOpen || Room.Typing || DeviceTransfer.Typing);

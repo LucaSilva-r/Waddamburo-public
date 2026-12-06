@@ -316,6 +316,9 @@ public sealed partial record ArcadeSettings
         # online_warning_accepted: the player agreed, the first time they opened the online lobby, that playing
         # online shows their IP address to the other player. false = the lobby asks again.
         online_warning_accepted = false
+        # online_relay_only: online songs go through the server's relay only, never straight between the two games, so
+        # neither player sees the other's IP address (a little more delay). Chosen with the warning, or on the online menu.
+        online_relay_only = false
 
         """,
         """
@@ -761,6 +764,9 @@ public sealed partial record ArcadeSettings
 
     /// <summary>The player accepted that playing online shows their IP address to the other player.</summary>
     public bool OnlineWarningAccepted { get; init; }
+
+    /// <summary>Online songs go through the server's relay only: this game's addresses are never shared with the other player.</summary>
+    public bool OnlineRelayOnly { get; init; }
 
     /// <summary>The player confirmed they're authorized to share their custom songs' charts and audio with other players.</summary>
     public bool ShareWarningAccepted { get; init; }

@@ -17,7 +17,7 @@ namespace Waddamburo.App.Online;
 /// </summary>
 internal sealed class RoomOverlay(GameShell shell, OverlayPainter painter) : IInputOverlay, IDisposable
 {
-    private enum Action { QuickPlay, Host, Rooms, Code, Join, Back, ChooseSong, Choice, Visibility, Password, Leave, Accept, Refuse }
+    private enum Action { QuickPlay, Host, Rooms, Code, Join, Back, ChooseSong, Choice, Visibility, Password, Leave, Accept, Refuse, Direct, Relay }
 
     private sealed record Row(string Text, Action Action, ListedRoom? Room = null);
 
@@ -189,13 +189,15 @@ internal sealed class RoomOverlay(GameShell shell, OverlayPainter painter) : IIn
     private List<Row> rows()
     {
         if (lobby.Warning)
-            return lobby.Share is null ? [new(T("online.accept"), Action.Accept), new(T("online.refuse"), Action.Refuse)]
+            return lobby.Share is null ? [new(T("online.connect_direct"), Action.Direct), new(T("online.connect_relay"), Action.Relay), new(T("online.refuse"), Action.Refuse)]
                 : [new(T("online.share_accept"), Action.Accept), new(T("online.share_refuse"), Action.Refuse)];
         if (lobby.Current is not { } session)
         {
             if (!lobby.Browsing)
                 return [new(T("online.quick_play"), Action.QuickPlay), new(T("online.host"), Action.Host), new(T("online.rooms"), Action.Rooms),
-                    new(T("online.join_code"), Action.Code), new(T("menu.back"), Action.Back)];
+                    new(T("online.join_code"), Action.Code),
+                    lobby.RelayOnly ? new(T("online.connection_relay"), Action.Direct) : new(T("online.connection_direct"), Action.Relay),
+                    new(T("menu.back"), Action.Back)];
             List<Row> rooms = [.. lobby.Rooms.Select(room => new Row(room.HasPassword ? $"{room.Name} ({T("online.locked")})" : room.Name, Action.Join, room))];
             rooms.Add(new(T("menu.back"), Action.Back));
             return rooms;
@@ -265,6 +267,9 @@ internal sealed class RoomOverlay(GameShell shell, OverlayPainter painter) : IIn
                 break;
             case Action.Accept:
                 lobby.Answer(true);
+                break;
+            case Action.Direct or Action.Relay:
+                lobby.Connect(row.Action == Action.Direct);
                 break;
             case Action.Back or Action.ChooseSong or Action.Refuse:
                 ClosePanel();

@@ -110,19 +110,25 @@ internal sealed class OnlineMatch(GameShell shell)
     /// <summary>What the picker's Song Select cursor is on, as the other player's lobby shows it (live).</summary>
     internal sealed record Browse(string Kind, string Title, string? Subtitle, string? Levels, string? Path);
 
-    private static readonly TimeSpan PreviewEvery = TimeSpan.FromMilliseconds(150);
+    // The cursor goes to the other player once it has rested this long (not while it scrolls).
+    private static readonly TimeSpan PreviewSettle = TimeSpan.FromMilliseconds(250);
     private Browse? _previewSent, _previewDue;
-    private long _previewSentAt;
+    private long _previewDueSince;
+    private (object? Rows, int Cursor) _browsed = (null, -1);
 
     /// <summary>The other player's Song Select cursor while they pick; null when they aren't browsing.</summary>
     public Browse? TheirBrowse { get; private set; }
 
     /// <summary>
-    /// This player's Song Select cursor, each tick while it shows (null off Song Select): goes to the other player when it
-    /// changes, at most every <see cref="PreviewEvery"/> (the latest one always arrives).
+    /// This player's Song Select cursor, each tick while it shows (null off Song Select): goes to the other player once it
+    /// has settled for <see cref="PreviewSettle"/>.
     /// </summary>
     public void Browsing(Waddamburo.Game.Library.LibraryRows? rows)
     {
+        // The same cursor as last tick: nothing to work out again.
+        if (rows is not null && _browsed == (rows, rows.Cursor) && _previewDue is not null && MyTurn && _mine is null)
+            return;
+        _browsed = (rows, rows?.Cursor ?? -1);
         Browse? now = null;
         if (rows?.Selected is { } node && connected() is not null && MyTurn && _mine is null)
             now = new Browse(node.Kind switch
@@ -132,17 +138,24 @@ internal sealed class OnlineMatch(GameShell shell)
                 _ => "folder",
             }, clip(node.Title)!, clip(node.Subtitle ?? node.Artist), node.Levels is { } levels ? Waddamburo.Game.Library.LibraryRows.Levels(levels) : null,
                 clip(rows.Path(rows.Cursor)));
+        due(now);
+    }
+
+    private void due(Browse? now)
+    {
+        if (now == _previewDue)
+            return;
         _previewDue = now;
+        _previewDueSince = System.Diagnostics.Stopwatch.GetTimestamp();
     }
 
     private static string? clip(string? text) => text is { Length: > 200 } ? text[..200] : text;
 
     private void sendPreview(OnlineSession session)
     {
-        if (_previewDue == _previewSent || System.Diagnostics.Stopwatch.GetElapsedTime(_previewSentAt) < PreviewEvery)
+        if (_previewDue == _previewSent || System.Diagnostics.Stopwatch.GetElapsedTime(_previewDueSince) < PreviewSettle)
             return;
         var browse = _previewSent = _previewDue;
-        _previewSentAt = System.Diagnostics.Stopwatch.GetTimestamp();
         session.Messages.Send(writer =>
         {
             writer.WriteString("kind", "preview");
@@ -176,7 +189,10 @@ internal sealed class OnlineMatch(GameShell shell)
         turns(session);
         // Off Song Select (back in the lobby, under the rainbow) this player isn't browsing: their preview goes.
         if (shell.Active.Id != Waddamburo.Game.Scenes.FlowScenes.SongSelect)
-            _previewDue = null;
+        {
+            due(null);
+            _browsed = (null, -1);
+        }
         sendPreview(session);
         session.Pump();
         while (session.Messages.TryTake(out var message))
@@ -390,7 +406,7 @@ internal sealed class OnlineMatch(GameShell shell)
     {
         (_mine, _theirs, _theirReady, _go, InSong, _partnerMissing, _readySince, _goAt) = (null, null, false, false, false, false, 0, 0);
         (_chooserSong, _awaiting, _packing, _unpacking, _sending) = (null, null, null, null, false);
-        (TheirBrowse, _previewSent, _previewDue) = (null, null, null);
+        (TheirBrowse, _previewSent, _previewDue, _browsed) = (null, null, null, (null, -1));
         shell.Room.Session?.Transfer.Cancel();
         shell.SelectMemory.ShowOnlineSong(null);
     }

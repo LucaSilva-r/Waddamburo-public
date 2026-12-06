@@ -143,6 +143,9 @@ internal sealed class OnlineLobby(GameShell shell) : IDisposable
     }
 
     // This player as the other game sees them (local rooms): their profile, else a guest named by WADDAMBURO_NAME or the process.
+    /// <summary>This player as the other one sees them (their profile, or a named guest).</summary>
+    public ScoreProfile Me => self();
+
     private ScoreProfile self()
     {
         var side = shell.Players.JoinedSides.Count > 0 ? shell.Players.JoinedSides.Min : 0;
@@ -199,6 +202,21 @@ internal sealed class OnlineLobby(GameShell shell) : IDisposable
         }
     }
 
+    /// <summary>Online songs go through the relay only (no IP address shared); the next room uses it.</summary>
+    public bool RelayOnly => shell.Arcade.OnlineRelayOnly;
+
+    /// <summary>
+    /// How online songs connect (kept in config.cfg): <paramref name="direct"/> straight between the games, else through the
+    /// relay only. Answering the warning with it accepts the warning; a room already open keeps its connection.
+    /// </summary>
+    public void Connect(bool direct)
+    {
+        var accept = Warning && Share is null;
+        if (accept)
+            Warning = false;
+        save(shell.Arcade with { OnlineRelayOnly = !direct, OnlineWarningAccepted = shell.Arcade.OnlineWarningAccepted || accept });
+    }
+
     /// <summary>
     /// The other player lacks the host's custom song: the first time, the host confirms they may share it (kept in
     /// config.cfg); after that it goes at once. <paramref name="answer"/> says whether it may be sent. Returns whether the
@@ -242,9 +260,9 @@ internal sealed class OnlineLobby(GameShell shell) : IDisposable
     /// <summary>The prompt's line (what's typed, with its cursor) and hint.</summary>
     public (string Line, string Hint) PromptText() => Prompt switch
     {
-        LobbyPrompt.RoomName => (T("online.type_name", _field.Shown(typing: true)), T("online.name_hint")),
-        LobbyPrompt.NewPassword => (T("online.type_password", _field.Shown(typing: true, new string('*', _field.Text.Length))), T("online.password_hint")),
-        LobbyPrompt.JoinPassword => (T("online.type_password", _field.Shown(typing: true, new string('*', _field.Text.Length))), T("online.type_hint")),
+        LobbyPrompt.RoomName => (T("online.type_name", _field.Shown(typing: true, blink: false)), T("online.name_hint")),
+        LobbyPrompt.NewPassword => (T("online.type_password", _field.Shown(typing: true, new string('*', _field.Text.Length), blink: false)), T("online.password_hint")),
+        LobbyPrompt.JoinPassword => (T("online.type_password", _field.Shown(typing: true, new string('*', _field.Text.Length), blink: false)), T("online.type_hint")),
         LobbyPrompt.Code => (T("online.type_code", _field.Text.PadRight(CodeLength, '_')), T("online.type_hint")),
         _ => ("", ""),
     };
@@ -356,7 +374,7 @@ internal sealed class OnlineLobby(GameShell shell) : IDisposable
         return new OnlineSession(ScoreClient.CreateHttp(server()!, insecure, token()), insecure)
         {
             ShareLanWithStrangers = DiagnosticSwitches.OnlineLan,
-            RelayOnly = DiagnosticSwitches.OnlineRelayOnly,
+            RelayOnly = DiagnosticSwitches.OnlineRelayOnly || shell.Arcade.OnlineRelayOnly,
         };
     }
 

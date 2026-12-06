@@ -1616,6 +1616,7 @@ internal sealed partial class GameShell : IDisposable
             StartScene.RewardShop or StartScene.RewardShop2P => FlowScenes.RewardShop,
             StartScene.WaiwaiTutorial => FlowScenes.WaiwaiTutorial,
             StartScene.AiTutorial => FlowScenes.AiTutorial,
+            StartScene.Online => FlowScenes.Online,
             _ => throw new ArgumentOutOfRangeException(nameof(Options.StartScene)),
         };
         if (Options.StartScene == StartScene.DaniGameOver)

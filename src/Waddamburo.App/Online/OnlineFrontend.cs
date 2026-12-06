@@ -59,6 +59,9 @@ internal class OnlineFrontend(GameShell shell)
         }
 
         public IEnumerable<RenderQuad> Quads() => [];
+
+        // The skin's modal is on screen: its OK and Cancel take clicks and touches.
+        public bool TakesPointer => false;
     }
 }
 
