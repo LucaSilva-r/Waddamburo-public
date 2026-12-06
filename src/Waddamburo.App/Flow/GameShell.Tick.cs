@@ -77,6 +77,7 @@ internal sealed partial class GameShell
             return;
         var presses = _input.Take(keys);
         _presence.Report();
+        Lobby.Tick(Room.IsOpen || Active.Id == FlowScenes.Online);
         Match.Tick();
         // F1 (back to the attract loop) is a home shortcut; a cabinet only gets there through its movies.
         if (backToAttract(Arcade.Home && presses.Attract))
@@ -111,6 +112,8 @@ internal sealed partial class GameShell
                 select.Back();
             else if (scene is EntryFlow entry)
                 entry.Back();
+            else if (scene is OnlineFlow online)
+                online.Back();
         }
         escape |= _menuAsked;
         _menuAsked = false;

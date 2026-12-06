@@ -161,9 +161,113 @@ public sealed class OnlineSession(HttpClient http, bool insecure = false) : IAsy
         return true;
     }
 
+    /// <summary>The loopback port a local room's host listens on (<see cref="LocalAsync"/>).</summary>
+    public const int LocalSignalPort = 47613;
+
+    private bool _local;
+
+    /// <summary>
+    /// A room on this machine alone, for development: no server, no account. The first game listens on loopback
+    /// <see cref="LocalSignalPort"/> and hosts; the next one joins it. The two swap their link offer and profile over
+    /// that TCP connection (a JSON line each), then the link is the usual one, over loopback. One guest per room.
+    /// </summary>
+    public async Task<bool> LocalAsync(Waddamburo.Game.Scores.ScoreProfile self, bool host, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(self);
+        _local = true;
+        IsHost = host;
+        Link.Received += received;
+        _ = await Link.GatherAsync([], cancellationToken).ConfigureAwait(false);
+        // Loopback addresses don't survive PeerCandidate.Parse: the port goes on its own (swapAsync).
+        var offer = new PeerOffer(Link.LocalToken.ToArray(), []);
+        if (host)
+        {
+            var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, LocalSignalPort);
+            try
+            {
+                listener.Start(1);
+            }
+            catch (System.Net.Sockets.SocketException)
+            {
+                listener.Dispose();
+                log($"a local room is already open on port {LocalSignalPort}.");
+                return false;
+            }
+            Room = new OnlineRoom("LOCAL", "") { Name = "Local room", IsHost = true };
+            log($"local room open on 127.0.0.1:{LocalSignalPort}, waiting for a guest.");
+            _keepingAlive = Task.Run(async () =>
+            {
+                try
+                {
+                    using var client = await listener.AcceptTcpClientAsync(_stop.Token).ConfigureAwait(false);
+                    await swapAsync(client, self, offer, _stop.Token).ConfigureAwait(false);
+                }
+                catch (Exception exception) when (exception is OperationCanceledException or IOException or System.Net.Sockets.SocketException)
+                {
+                    // Left before anyone came, or the guest went mid-handshake.
+                }
+                finally
+                {
+                    listener.Dispose();
+                }
+            }, CancellationToken.None);
+            return true;
+        }
+        using var guest = new System.Net.Sockets.TcpClient();
+        try
+        {
+            await guest.ConnectAsync(System.Net.IPAddress.Loopback, LocalSignalPort, cancellationToken).ConfigureAwait(false);
+        }
+        catch (System.Net.Sockets.SocketException)
+        {
+            log($"no local room on port {LocalSignalPort}.");
+            return false;
+        }
+        Room = new OnlineRoom("LOCAL", "") { Name = "Local room" };
+        await swapAsync(guest, self, offer, cancellationToken).ConfigureAwait(false);
+        return Partner is not null;
+    }
+
+    // One JSON line each way: this side's offer and profile, then the other's; then the link connects.
+    private async Task swapAsync(System.Net.Sockets.TcpClient client, Waddamburo.Game.Scores.ScoreProfile self, PeerOffer offer,
+        CancellationToken cancellationToken)
+    {
+        var stream = client.GetStream();
+        using var buffer = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            writer.WritePropertyName("offer");
+            writer.WriteStartObject();
+            offer.Write(writer);
+            writer.WriteEndObject();
+            writer.WriteNumber("port", Link.LocalPort);
+            writer.WritePropertyName("profile");
+            JsonSerializer.Serialize(writer, self with { Token = null }, ScoreJson.Default.ScoreProfile);
+            writer.WriteEndObject();
+        }
+        buffer.WriteByte((byte)'\n');
+        await stream.WriteAsync(buffer.ToArray(), cancellationToken).ConfigureAwait(false);
+        using var reader = new StreamReader(stream, leaveOpen: true);
+        if (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is not { Length: <= 16384 } line)
+            return;
+        using var document = JsonDocument.Parse(line);
+        if (!document.RootElement.TryGetProperty("offer", out var offerData) || PeerOffer.Parse(offerData) is not { } theirs
+            || !document.RootElement.TryGetProperty("profile", out var profileData)
+            || profileData.Deserialize(ScoreJson.Default.ScoreProfile) is not { } partner
+            || !document.RootElement.TryGetProperty("port", out var portData) || !portData.TryGetInt32(out var port) || port is <= 0 or > 65535)
+            return;
+        Partner = partner with { Token = null };
+        log($"{Partner.DisplayName} is in the local room; connecting.");
+        // Loopback only: the link goes to this machine, whatever else they say.
+        Link.Connect(theirs.Token, [new PeerCandidate(PeerCandidateKind.Host, new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, port))]);
+    }
+
     /// <summary>The host changes the room: what's null stays as it is; an empty password removes it.</summary>
     public async Task UpdateAsync(string? name = null, bool? isPublic = null, string? password = null, CancellationToken cancellationToken = default)
     {
+        if (_local)
+            return;
         if (Room is { } room)
             Room = await _rooms.UpdateAsync(room.Code, name, isPublic, password, cancellationToken).ConfigureAwait(false);
     }
@@ -172,7 +276,8 @@ public sealed class OnlineSession(HttpClient http, bool insecure = false) : IAsy
     public void PartnerLeft()
     {
         (Partner, _partnerId) = (null, null);
-        if (!IsHost)
+        // A local room takes one guest: it ends with them.
+        if (!IsHost || _local)
             RoomGone = true;
         log("the other player left the room.");
     }
@@ -197,7 +302,7 @@ public sealed class OnlineSession(HttpClient http, bool insecure = false) : IAsy
         _stop.Dispose();
         if (_realtime is { } realtime)
             await realtime.DisposeAsync().ConfigureAwait(false);
-        if (Room is { } room)
+        if (Room is { } room && !_local)
         {
             log($"leaving room {room.Code}.");
             try

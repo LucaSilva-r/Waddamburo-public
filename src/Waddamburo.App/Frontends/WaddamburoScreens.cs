@@ -60,7 +60,11 @@ internal sealed class WaddamburoScreens : IScreenCompositions
         .. gameplayAndResults,
         skin("tutorial", screen(FlowScenes.Tutorial, movie("tutorial", "tutorial", "tutorial"))),
         DaniSelect(0),
+        Online,
     ];
+
+    /// <summary>The online lobby (online play as a mode): the lobby movie and the player's board, top left as on the entry.</summary>
+    public SceneDefinition Online => skin("online", screen(FlowScenes.Online, movie("online", "lobby", "online-lobby"), topBoard(0)));
 
     // ponytail: one Song Select; Waddamburo's frontend has no Waiwai or AI battle one.
     public SceneDefinition SongSelect(IReadOnlyList<int> sides, bool waiwai = false, bool aiBattle = false) =>

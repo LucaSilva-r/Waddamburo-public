@@ -121,6 +121,8 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         Presence = null;
         dropPrepared();
         _mode.Exit();
+        // Left any way (not only by its end): the play is over, so the next pick isn't refused as "already pending".
+        Shell.PlayRequests.ClearActive();
     }
 
     /// <summary>A real play is on (not the attract demo or a watched replay), for the website's status.</summary>

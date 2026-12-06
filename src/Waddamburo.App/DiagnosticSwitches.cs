@@ -58,6 +58,9 @@ internal static class DiagnosticSwitches
     /// <summary>WADDAMBURO_ONLINE_LAN: 1: LAN addresses offered to strangers too.</summary>
     public static bool OnlineLan => Environment.GetEnvironmentVariable("WADDAMBURO_ONLINE_LAN") == "1";
 
+    /// <summary>WADDAMBURO_ONLINE_LOCAL: 1: online play between games on this machine, no server or account (eng/online-local.sh).</summary>
+    public static bool OnlineLocal => Environment.GetEnvironmentVariable("WADDAMBURO_ONLINE_LOCAL") == "1";
+
     /// <summary>WADDAMBURO_ONLINE_RELAY_ONLY: 1: online play through the server's relay only, no direct link.</summary>
     public static bool OnlineRelayOnly => Environment.GetEnvironmentVariable("WADDAMBURO_ONLINE_RELAY_ONLY") == "1";
 

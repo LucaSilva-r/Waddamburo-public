@@ -292,7 +292,19 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     public void CancelCover()
     {
         AbandonCover();
-        Shell.Scenes.Show(FlowScenes.SongSelect);
+        // The online lobby (a guest's course pick) stays as it is under the rainbow.
+        if (Shell.Active.Id != FlowScenes.Online)
+            Shell.Scenes.Show(FlowScenes.SongSelect);
+    }
+
+    /// <summary>
+    /// Another screen's pending play (the online lobby's course pick): the same rainbow, the wait for the other player and
+    /// the song as a pick on Song Select. Each tick while that screen is up.
+    /// </summary>
+    public void CoverPending()
+    {
+        if (Shell.PlayRequests.Pending is { } request && Shell.Match.Accept(request))
+            coverForGameplay(request);
     }
 
     /// <summary>
@@ -440,7 +452,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     private string? backToTitle()
     {
         if (Shell.Room.Session is not null)
-            return "leave the online room first";
+            return Shell.OnlineMode.LeaveSongSelect();
         Shell.GoToAttract();
         return null;
     }
@@ -633,6 +645,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         finishRegroup(movie, host.Session);
         var shown = _songRows!; // a regroup swaps the rows
         shown.Publish(movie);
+        Shell.Match.Browsing(shown);
         publishScores(movie, host.Session, shown);
         movie.Publish("select.timeLeft", host.Session.TimeLeft is { } left ? LumenHostValue.FromNumber(left) : LumenHostValue.Undefined);
     }

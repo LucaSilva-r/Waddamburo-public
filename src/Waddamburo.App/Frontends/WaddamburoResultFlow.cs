@@ -18,6 +18,9 @@ internal sealed class WaddamburoResultFlow(GameShell shell, GameplayFlow gamepla
 
     public override ScreenKind ScreenFor(SceneId scene) => ScreenKind.Result;
 
+    // Online as a mode: a song together ends back in the lobby.
+    private bool inRoom => Shell.Lobby.Session is not null;
+
     public override void Enter(SceneId scene)
     {
         _startTick = Shell.Tick;
@@ -31,6 +34,8 @@ internal sealed class WaddamburoResultFlow(GameShell shell, GameplayFlow gamepla
         }).Install(movies);
         if (Shell.Dan.Result is not null)
             Shell.Scenes.Prefetch(Shell.Screens.DaniSelect(Shell.Credit.PlayerSide));
+        else if (inRoom)
+            Shell.Scenes.Prefetch(Frontends.WaddamburoScreens.Instance.Online);
         else
             Shell.Scenes.Prefetch(Shell.Screens.SongSelect(Shell.Players.SongSelectSides));
     }
@@ -63,7 +68,7 @@ internal sealed class WaddamburoResultFlow(GameShell shell, GameplayFlow gamepla
         if (Shell.Scenes.FinishFade())
             return;
         if (input.Escape || _continued)
-            Shell.Scenes.FadeTo(Shell.Dan.Result is not null ? FlowScenes.DaniSelect : FlowScenes.SongSelect);
+            Shell.Scenes.FadeTo(Shell.Dan.Result is not null ? FlowScenes.DaniSelect : inRoom ? FlowScenes.Online : FlowScenes.SongSelect);
     }
 
     public override void Exit(SceneId scene)

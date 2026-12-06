@@ -33,6 +33,7 @@ public sealed class SkinScenes
         ["song-select"] = (FlowScenes.SongSelect, ["song-select"]),
         ["tutorial"] = (FlowScenes.Tutorial, ["tutorial"]),
         ["dani-select"] = (FlowScenes.DaniSelect, ["dani-select"]),
+        ["online"] = (FlowScenes.Online, ["online-lobby"]),
         ["gameplay"] = (FlowScenes.Gameplay, []),
         ["result"] = (FlowScenes.Result, ["result"]),
         ["dani-result"] = (FlowScenes.Result, ["dani-result"]),

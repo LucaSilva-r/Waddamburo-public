@@ -2,6 +2,7 @@ using System.Text.Json;
 using Waddamburo.Catalog;
 using Waddamburo.Game.Gameplay;
 using Waddamburo.Game.Scores;
+using Waddamburo.Game.SongSelect;
 using static Waddamburo.App.Strings;
 
 namespace Waddamburo.App.Online;
@@ -106,6 +107,64 @@ internal sealed class OnlineMatch(GameShell shell)
         : _mine is null && _theirs is null ? T("online.host_choosing", name(session))
         : null;
 
+    /// <summary>What the picker's Song Select cursor is on, as the other player's lobby shows it (live).</summary>
+    internal sealed record Browse(string Kind, string Title, string? Subtitle, string? Levels, string? Path);
+
+    private static readonly TimeSpan PreviewEvery = TimeSpan.FromMilliseconds(150);
+    private Browse? _previewSent, _previewDue;
+    private long _previewSentAt;
+
+    /// <summary>The other player's Song Select cursor while they pick; null when they aren't browsing.</summary>
+    public Browse? TheirBrowse { get; private set; }
+
+    /// <summary>
+    /// This player's Song Select cursor, each tick while it shows (null off Song Select): goes to the other player when it
+    /// changes, at most every <see cref="PreviewEvery"/> (the latest one always arrives).
+    /// </summary>
+    public void Browsing(Waddamburo.Game.Library.LibraryRows? rows)
+    {
+        Browse? now = null;
+        if (rows?.Selected is { } node && connected() is not null && MyTurn && _mine is null)
+            now = new Browse(node.Kind switch
+            {
+                Waddamburo.Game.Library.LibraryNodeKind.Song => "song",
+                Waddamburo.Game.Library.LibraryNodeKind.Course => "course",
+                _ => "folder",
+            }, clip(node.Title)!, clip(node.Subtitle ?? node.Artist), node.Levels is { } levels ? Waddamburo.Game.Library.LibraryRows.Levels(levels) : null,
+                clip(rows.Path(rows.Cursor)));
+        _previewDue = now;
+    }
+
+    private static string? clip(string? text) => text is { Length: > 200 } ? text[..200] : text;
+
+    private void sendPreview(OnlineSession session)
+    {
+        if (_previewDue == _previewSent || System.Diagnostics.Stopwatch.GetElapsedTime(_previewSentAt) < PreviewEvery)
+            return;
+        var browse = _previewSent = _previewDue;
+        _previewSentAt = System.Diagnostics.Stopwatch.GetTimestamp();
+        session.Messages.Send(writer =>
+        {
+            writer.WriteString("kind", "preview");
+            if (browse is null)
+                return;
+            writer.WriteString("node", browse.Kind);
+            writer.WriteString("title", browse.Title);
+            if (browse.Subtitle is { } subtitle) writer.WriteString("subtitle", subtitle);
+            if (browse.Levels is { } levels) writer.WriteString("levels", levels);
+            if (browse.Path is { } path) writer.WriteString("path", path);
+        });
+    }
+
+    // Their cursor: text only, each field capped (they could send anything).
+    private static Browse? browse(JsonElement message)
+    {
+        string? field(string name) => message.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? clip(value.GetString()) : null;
+        var kind = field("node") is "song" or "course" ? field("node")! : "folder";
+        return field("title") is { } title ? new Browse(kind, title, field("subtitle"), field("levels"), field("path")) : null;
+    }
+
     /// <summary>Each tick: sends what's due, and takes the other player's messages.</summary>
     public void Tick()
     {
@@ -115,6 +174,10 @@ internal sealed class OnlineMatch(GameShell shell)
             return;
         }
         turns(session);
+        // Off Song Select (back in the lobby, under the rainbow) this player isn't browsing: their preview goes.
+        if (shell.Active.Id != Waddamburo.Game.Scenes.FlowScenes.SongSelect)
+            _previewDue = null;
+        sendPreview(session);
         session.Pump();
         while (session.Messages.TryTake(out var message))
             handle(session, message);
@@ -214,6 +277,33 @@ internal sealed class OnlineMatch(GameShell shell)
         return play;
     }
 
+    /// <summary>The other player's song, picked and here, waiting for this player's course (null otherwise).</summary>
+    public SongSelectSong? TheirSong => !MyTurn && _mine is null && !InSong && _theirs is { } theirs && connected() is not null
+        ? shell.FindSong(theirs.Song) : null;
+
+    /// <summary>The course the other player picked for their song.</summary>
+    public TaikoCourse? TheirCourse => TheirSong is null ? null : _theirs?.Course;
+
+    /// <summary>
+    /// This player's chart (by its index in <see cref="TheirSong"/>'s charts) of the other player's song: it plays as a pick
+    /// on Song Select would (the rainbow, then both lanes). Null when it does, else why not.
+    /// </summary>
+    public string? PlayTheirs(int chart)
+    {
+        if (TheirSong?.Descriptor is not { } song)
+            return "no song of the other player's is waiting";
+        if ((uint)chart >= (uint)song.Charts.Length || song.Charts[chart].Course is not { } course)
+            return "no such chart";
+        if (shell.PlayRequests.Pending is not null)
+            return "a song is already starting";
+        var side = shell.Players.JoinedSides.Count > 0 ? shell.Players.JoinedSides.Min : 0;
+        var picked = song.Charts[chart];
+        var request = new PlayRequest(shell.SongCatalog.Revision, song.Key, song.AudioAsset,
+            [new PlayerChartRequest(side == 1 ? LocalPlayerSlot.PlayerTwo : LocalPlayerSlot.PlayerOne, picked.Key, picked.ChartAsset, course)
+                { Options = TaikoGuest.Options[side] }]);
+        return shell.PlayRequests.TryRequestPlay(request) ? null : "a song is already starting";
+    }
+
     /// <summary>The chooser is under the rainbow waiting for the other's pick (Escape gives up: <see cref="Cancel"/>).</summary>
     public bool WaitingForPartner => _mine is not null && !InSong && MyTurn;
 
@@ -300,6 +390,7 @@ internal sealed class OnlineMatch(GameShell shell)
     {
         (_mine, _theirs, _theirReady, _go, InSong, _partnerMissing, _readySince, _goAt) = (null, null, false, false, false, false, 0, 0);
         (_chooserSong, _awaiting, _packing, _unpacking, _sending) = (null, null, null, null, false);
+        (TheirBrowse, _previewSent, _previewDue) = (null, null, null);
         shell.Room.Session?.Transfer.Cancel();
         shell.SelectMemory.ShowOnlineSong(null);
     }
@@ -311,6 +402,7 @@ internal sealed class OnlineMatch(GameShell shell)
         switch (RoomMessages.KindOf(message))
         {
             case "pick" when pick(message) is { } theirs:
+                TheirBrowse = null;
                 if (MyTurn || _mine is not null)
                     _theirs = theirs;
                 else if (local(session, theirs) is { } playable)
@@ -359,6 +451,9 @@ internal sealed class OnlineMatch(GameShell shell)
             // They left the room: gone now rather than once the server or the link notices.
             case "bye":
                 session.PartnerLeft();
+                break;
+            case "preview":
+                TheirBrowse = MyTurn ? null : browse(message);
                 break;
             case "go":
                 _go = true;
@@ -429,13 +524,8 @@ internal sealed class OnlineMatch(GameShell shell)
 
     private static int percent(double? progress) => (int)Math.Floor((progress ?? 0) * 100);
 
-    // The host's song: the guest's Song Select opens on it.
-    private void comeToSong(SongKey song)
-    {
-        // Song Select shows only that song, to pick a course on; the lobby makes way.
-        shell.Room.ClosePanel();
-        shell.Reload.Start(() => shell.SelectMemory.ShowOnlineSong(song));
-    }
+    // The chooser's song is here: the frontend shows it for this player's course (TheirSong).
+    private void comeToSong(SongKey song) => shell.OnlineMode.TheirSongArrived(song);
 
     // The chosen song for both: the lanes in drum order, this player's on their own drum's side.
     private PlayRequest? together(PlayRequest request, Pick theirs, int seed)

@@ -287,6 +287,7 @@ that uses it). A switch is on with `1` unless its line says otherwise.
 | `WADDAMBURO_NO_GENRE_PATCH` | 1: Song Select's movie runs without the genre patch. | Game |
 | `WADDAMBURO_ONLINE_ECHO` | Online play alone: your own hits come back as the partner's lane, this many ms later. | App |
 | `WADDAMBURO_ONLINE_LAN` | 1: LAN addresses offered to strangers too. | App |
+| `WADDAMBURO_ONLINE_LOCAL` | 1: online play between games on this machine, no server or account (eng/online-local.sh). | App |
 | `WADDAMBURO_ONLINE_RELAY_ONLY` | 1: online play through the server's relay only, no direct link. | App |
 | `WADDAMBURO_ONLINE_SERVER` | The online rooms' server instead of the settings' one. | App |
 | `WADDAMBURO_ONLINE_TOKEN` | The online rooms' login token instead of the player's. | App |

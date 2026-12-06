@@ -1002,6 +1002,14 @@
       "sample": ""
     },
     {
+      "name": "tween.cut",
+      "kind": "request",
+      "type": "",
+      "scope": "app",
+      "description": "The movie draws this tick as its scripts leave it, with no tween from the last tick (the engine otherwise slides moves under 200 units between ticks): for a list laid out anew, its cards in other places.",
+      "sample": ""
+    },
+    {
       "name": "sound.play",
       "kind": "request",
       "type": "name: text, drum: number (optional: 1 left, 2 right)",
@@ -2687,6 +2695,390 @@
       "type": "",
       "scope": "select",
       "description": "Opens the leaderboard of the song under the cursor (its plays online and on this PC). Refused off a song, with two players, or in duet and Waiwai.",
+      "sample": ""
+    },
+    {
+      "name": "lobby.available",
+      "kind": "state",
+      "type": "bool",
+      "scope": "entry",
+      "description": "Online play can start (session.start \"online\"): one player in, with a TaikOnline account, and a server. False greys the mode.",
+      "sample": "true"
+    },
+    {
+      "name": "lobby.page",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "What the lobby shows: warning (the first time: playing online shows your IP address; lobby.answer), share (may your own song go to the other player; lobby.answer), home (quick play, host, rooms, join by code), rooms (the public rooms), prompt (typing a room's name, password or code), searching (quick play looking for someone) or room.",
+      "sample": "home"
+    },
+    {
+      "name": "lobby.status",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "One line on how things stand, in the player's language: a hint out of a room, else the room's state (connecting, waiting for a guest, receiving a song 40%...).",
+      "sample": "Connected (32 ms)"
+    },
+    {
+      "name": "lobby.prompt",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "What the prompt types: name (a new room's), password or code (a room's, 6 letters and digits); no value while none is up.",
+      "sample": "code"
+    },
+    {
+      "name": "lobby.field",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The prompt's line as typed, with its label and (blinking) cursor; the engine does the typing. No value while no prompt is up.",
+      "sample": "Room code: AB12__"
+    },
+    {
+      "name": "lobby.fieldHint",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "What the prompt's keys do, in the player's language.",
+      "sample": "Enter: OK · Esc: cancel"
+    },
+    {
+      "name": "room.name",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The room's name (quick play's in the player's language); no value out of a room.",
+      "sample": "Don's room"
+    },
+    {
+      "name": "room.code",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The room's code, to give out: only to its host, never for quick play.",
+      "sample": "AB12CD"
+    },
+    {
+      "name": "room.isHost",
+      "kind": "state",
+      "type": "bool",
+      "scope": "online",
+      "description": "This player opened the room; no value out of a room.",
+      "sample": "true"
+    },
+    {
+      "name": "room.isQuick",
+      "kind": "state",
+      "type": "bool",
+      "scope": "online",
+      "description": "The room is quick play's (turns, no settings).",
+      "sample": "false"
+    },
+    {
+      "name": "room.public",
+      "kind": "state",
+      "type": "bool",
+      "scope": "online",
+      "description": "The room is listed in the public rooms.",
+      "sample": "true"
+    },
+    {
+      "name": "room.locked",
+      "kind": "state",
+      "type": "bool",
+      "scope": "online",
+      "description": "The room has a password.",
+      "sample": "false"
+    },
+    {
+      "name": "room.choice",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "Who picks the songs: host, guest or turns.",
+      "sample": "turns"
+    },
+    {
+      "name": "rooms.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "online",
+      "description": "How many public rooms are listed (while lobby.page is rooms): the length of rooms.*.",
+      "sample": "3"
+    },
+    {
+      "name": "rooms.name",
+      "kind": "list",
+      "type": "text",
+      "scope": "online",
+      "description": "A public room's name.",
+      "sample": "Don's room"
+    },
+    {
+      "name": "rooms.locked",
+      "kind": "list",
+      "type": "bool",
+      "scope": "online",
+      "description": "A public room has a password (room.join opens the prompt).",
+      "sample": "false"
+    },
+    {
+      "name": "partner.joined",
+      "kind": "state",
+      "type": "bool",
+      "scope": "online",
+      "description": "The other player is in the room and linked.",
+      "sample": "true"
+    },
+    {
+      "name": "partner.name",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The other player's name; no value without one.",
+      "sample": "Katsu"
+    },
+    {
+      "name": "partner.title",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The other player's name board title; no value for none.",
+      "sample": "Drum master"
+    },
+    {
+      "name": "partner.dan",
+      "kind": "state",
+      "type": "number",
+      "scope": "online",
+      "description": "The other player's dan nameplate, 1 (Beginner) to 25 (Tatsujin); no value for none.",
+      "sample": "16"
+    },
+    {
+      "name": "partner.link",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "How the two games talk: direct or relayed (through the server, slower).",
+      "sample": "direct"
+    },
+    {
+      "name": "partner.ping",
+      "kind": "state",
+      "type": "number",
+      "scope": "online",
+      "description": "The round trip to the other player, in milliseconds.",
+      "sample": "32"
+    },
+    {
+      "name": "match.turn",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "Who picks the next song: mine or theirs; no value until the other player is linked.",
+      "sample": "mine"
+    },
+    {
+      "name": "preview.kind",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "What the other player's Song Select cursor is on while they pick: song, course or folder; no value while they aren't browsing.",
+      "sample": "song"
+    },
+    {
+      "name": "preview.title",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The title of what the other player's cursor is on (live while they pick).",
+      "sample": "Senbonzakura"
+    },
+    {
+      "name": "preview.subtitle",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "Its subtitle or artist; no value for none.",
+      "sample": "Kurousa-P"
+    },
+    {
+      "name": "preview.levels",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "A song's stars for easy, normal, hard, oni, ura, comma separated, empty where it has no such course (as row.levels).",
+      "sample": "3,5,6,7,"
+    },
+    {
+      "name": "preview.path",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The folders their cursor is in, joined with \" › \"; no value at the top.",
+      "sample": "Original › J-POP"
+    },
+    {
+      "name": "pick.title",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The other player's picked song, here and waiting for this player's course (pick.play); no value otherwise.",
+      "sample": "Senbonzakura"
+    },
+    {
+      "name": "pick.subtitle",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "Its subtitle; no value for none.",
+      "sample": "Kurousa-P feat. Hatsune Miku"
+    },
+    {
+      "name": "pick.course",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The course the other player picked: easy, normal, hard, oni or ura.",
+      "sample": "oni"
+    },
+    {
+      "name": "pick.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "online",
+      "description": "How many charts the picked song has: the length of the pick.chart* lists; 0 while none is waiting.",
+      "sample": "4"
+    },
+    {
+      "name": "pick.chartName",
+      "kind": "list",
+      "type": "text",
+      "scope": "online",
+      "description": "A chart's name: its course (Oni) or its difficulty (an osu! chart's).",
+      "sample": "Oni"
+    },
+    {
+      "name": "pick.chartCourse",
+      "kind": "list",
+      "type": "text",
+      "scope": "online",
+      "description": "A chart's course: easy, normal, hard, oni or ura; no value for a chart without one.",
+      "sample": "oni"
+    },
+    {
+      "name": "pick.chartStars",
+      "kind": "list",
+      "type": "number",
+      "scope": "online",
+      "description": "A chart's stars.",
+      "sample": "8"
+    },
+    {
+      "name": "pick.play",
+      "kind": "request",
+      "type": "chart: number",
+      "scope": "online",
+      "description": "Plays this chart of the other player's song: the rainbow, then both lanes once they are ready too.",
+      "sample": "3"
+    },
+    {
+      "name": "lobby.answer",
+      "kind": "request",
+      "type": "yes: bool",
+      "scope": "online",
+      "description": "Answers the warning (false: back to the entry) or the share question.",
+      "sample": "true"
+    },
+    {
+      "name": "lobby.quickPlay",
+      "kind": "request",
+      "type": "",
+      "scope": "online",
+      "description": "Quick play: joins someone waiting, or waits for the next one.",
+      "sample": ""
+    },
+    {
+      "name": "room.host",
+      "kind": "request",
+      "type": "",
+      "scope": "online",
+      "description": "Opens a room of this player's: the prompt asks its name first.",
+      "sample": ""
+    },
+    {
+      "name": "room.joinCode",
+      "kind": "request",
+      "type": "",
+      "scope": "online",
+      "description": "Joins a room by its code: the prompt asks it.",
+      "sample": ""
+    },
+    {
+      "name": "rooms.show",
+      "kind": "request",
+      "type": "on: bool (optional, true)",
+      "scope": "online",
+      "description": "The public rooms' page (refreshed every few seconds), or back from it.",
+      "sample": "true"
+    },
+    {
+      "name": "room.join",
+      "kind": "request",
+      "type": "index: number",
+      "scope": "online",
+      "description": "Joins a listed public room (a locked one asks its password).",
+      "sample": "0"
+    },
+    {
+      "name": "lobby.submit",
+      "kind": "request",
+      "type": "",
+      "scope": "online",
+      "description": "The prompt's OK (Enter also does it; a code only once whole).",
+      "sample": ""
+    },
+    {
+      "name": "lobby.cancel",
+      "kind": "request",
+      "type": "",
+      "scope": "online",
+      "description": "Closes the prompt (Escape also does it).",
+      "sample": ""
+    },
+    {
+      "name": "room.set",
+      "kind": "request",
+      "type": "key: text, value",
+      "scope": "online",
+      "description": "The host changes the room (not quick play): (\"choice\", host|guest|turns), (\"public\", bool), (\"password\") opens the prompt (empty: none).",
+      "sample": "\"choice\", \"turns\""
+    },
+    {
+      "name": "room.leave",
+      "kind": "request",
+      "type": "",
+      "scope": "online",
+      "description": "Leaves the room (a host's closes) or stops searching.",
+      "sample": ""
+    },
+    {
+      "name": "lobby.back",
+      "kind": "request",
+      "type": "",
+      "scope": "online",
+      "description": "A step back: the prompt, the share question, the rooms page, the room, then to the entry (as the back button).",
+      "sample": ""
+    },
+    {
+      "name": "lobby.chooseSong",
+      "kind": "request",
+      "type": "",
+      "scope": "online",
+      "description": "This player's turn (match.turn mine): to Song Select to pick the song.",
       "sample": ""
     }
   ]

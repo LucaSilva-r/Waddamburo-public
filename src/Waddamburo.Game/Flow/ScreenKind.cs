@@ -15,4 +15,5 @@ public enum ScreenKind
     Result,
     Retry,
     GameOver,
+    Online, // the online lobby (Waddamburo's frontend)
 }

@@ -361,6 +361,12 @@ internal sealed partial class GameShell : IDisposable
 
     /// <summary>The online lobby, and the room it holds.</summary>
     public RoomOverlay Room { get; private set; } = null!;
+
+    /// <summary>The online lobby's state and actions (Green draws it with <see cref="Room"/>, our skins on their lobby screen).</summary>
+    public OnlineLobby Lobby { get; private set; } = null!;
+
+    /// <summary>How this frontend fits online play (the lobby screen, or Green's Song Select).</summary>
+    public OnlineFrontend OnlineMode { get; private set; } = null!;
     public OverlayPainter Painter { get; }
 
     /// <summary>Song Select's quick reload (library, grouping, order, search).</summary>
@@ -1231,11 +1237,14 @@ internal sealed partial class GameShell : IDisposable
             Editor = new EffectsEditorHost(this, _gameplay, () => _home.CloseForEffectsEditor());
             _search = new SongSearch(this, _libraries.Snapshot);
             _scores = new ScoreListOverlay(this, Painter, new OptionIcons(Application, options.AssetRoot, () => Frontend.GameMovies));
+            Lobby = new OnlineLobby(this);
             Room = new RoomOverlay(this, Painter);
+            OnlineMode = Frontend.GameMovies ? new GreenOnlineFrontend(this) : new OnlineFrontend(this);
+            Lobby.Alone += OnlineMode.Alone;
             Match = new OnlineMatch(this);
             CustomUploadPrompt = new CustomUploadPrompt(this, options.ServiceFontPath ?? options.FontPath);
             DeviceTransfer = new DeviceTransfer(this, _libraries.SyncLibraries(dataRoot));
-            _inputOverlays = [_search, _scores, Room, CustomUploadPrompt, .. _notices is null ? (IInputOverlay[])[] : [_notices]];
+            _inputOverlays = [_search, _scores, OnlineMode.Overlay, CustomUploadPrompt, .. _notices is null ? (IInputOverlay[])[] : [_notices]];
             Reload = new SongSelectReload(this);
             if (Environment.GetCommandLineArgs().FirstOrDefault(arg => arg.StartsWith("--attach=", StringComparison.Ordinal)) is { } attach
                 && int.TryParse(attach[9..], out var port))
@@ -1492,6 +1501,7 @@ internal sealed partial class GameShell : IDisposable
         [FlowScenes.Calibration] = calibration,
         [FlowScenes.Benchmark] = benchmark,
         [FlowScenes.Result] = new Frontends.WaddamburoResultFlow(this, gameplay),
+        [FlowScenes.Online] = new OnlineFlow(this),
     };
 
     // Which flow runs each scene.
@@ -1831,6 +1841,23 @@ internal sealed partial class GameShell : IDisposable
         Dan.Series = Arcade.DanSeries;
         Catalog.Replace(Screens.DaniSelect(Credit.PlayerSide));
         Reload.Start(static () => { }, FlowScenes.DaniSelect, Screens.DanCover);
+        return null;
+    }
+
+    /// <summary>
+    /// Online play from the entry (its session.start "online"): the lobby screen opens under the fade. Null when it starts,
+    /// else why not.
+    /// </summary>
+    public string? StartOnline()
+    {
+        if (!OnlineMode.LobbyScreen)
+            return "this frontend's online play is in Song Select";
+        if (Reload.Busy || Coordinator.Flow.State != GameFlowState.Active)
+            return "the screen is already changing";
+        if (!Lobby.Available)
+            return "online needs one player with a TaikOnline account and a server";
+        Players.ChooseMode(aiBattle: false);
+        Reload.Start(static () => { }, FlowScenes.Online, Screens.Fade);
         return null;
     }
 
