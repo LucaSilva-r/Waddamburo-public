@@ -1977,7 +1977,7 @@ internal sealed partial class GameShell : IDisposable
     // The skin's settings movie: none, or one that does not load, leaves the built-in settings.
     private void loadSettingsMovie()
     {
-        if (!Arcade.Home || Frontend.GameMovies || Service is null || Presentation.SkinOverlayMovie.Load(_loader, "settings") is not { } scene)
+        if (!Arcade.Home || Frontend.GameMovies || Service is null || Presentation.SkinOverlayMovie.Load(_loader, MovieContent, "settings") is not { } scene)
             return;
         var textures = SceneTextures.Upload(Application, scene);
         SettingsMovie = new Presentation.SettingsMovie(scene, snapshot => SceneTextures.Compose(snapshot, textures, "Settings", ResolveSurface).Quads)
@@ -1989,7 +1989,7 @@ internal sealed partial class GameShell : IDisposable
     // The skin's leaderboard movie (Waddamburo's frontend, home): none, or one that does not load, leaves the built-in board.
     private void loadScoreMovie()
     {
-        if (!Arcade.Home || Frontend.GameMovies || Presentation.SkinOverlayMovie.Load(_loader, "scores") is not { } scene)
+        if (!Arcade.Home || Frontend.GameMovies || Presentation.SkinOverlayMovie.Load(_loader, MovieContent, "scores") is not { } scene)
             return;
         var textures = SceneTextures.Upload(Application, scene);
         _scores.Movie = new Presentation.ScoreMovie(scene, snapshot => SceneTextures.Compose(snapshot, textures, "Scores", ResolveSurface).Quads)
@@ -2004,7 +2004,7 @@ internal sealed partial class GameShell : IDisposable
     // The skin's search movie (Waddamburo's frontend): none, or one that does not load, leaves the built-in search.
     private void loadSearchMovie()
     {
-        if (Frontend.GameMovies || Presentation.SkinOverlayMovie.Load(_loader, "search") is not { } scene)
+        if (Frontend.GameMovies || Presentation.SkinOverlayMovie.Load(_loader, MovieContent, "search") is not { } scene)
             return;
         var textures = SceneTextures.Upload(Application, scene);
         _search.Movie = new Presentation.SearchMovie(scene, snapshot => SceneTextures.Compose(snapshot, textures, "Search", ResolveSurface).Quads)
@@ -2025,7 +2025,7 @@ internal sealed partial class GameShell : IDisposable
     {
         if (_notices is null || Frontend.GameMovies)
             return;
-        if (Presentation.SkinOverlayMovie.Load(_loader, "notices") is not { } scene)
+        if (Presentation.SkinOverlayMovie.Load(_loader, MovieContent, "notices") is not { } scene)
             return;
         var textures = SceneTextures.Upload(Application, scene);
         _notices.Movie = new Presentation.NoticeMovie(scene, snapshot => SceneTextures.Compose(snapshot, textures, "Notices", ResolveSurface).Quads)

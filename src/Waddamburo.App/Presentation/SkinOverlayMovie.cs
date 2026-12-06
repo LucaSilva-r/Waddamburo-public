@@ -108,9 +108,16 @@ internal abstract class SkinOverlayMovie
     public IEnumerable<RenderQuad> Quads(float interpolation) => Failed || Hidden ? []
         : _compose(new LumenScenePlayer(1280, 720, [Scene.Player.Layers[0]]).CreateRenderSnapshot(interpolation));
 
-    /// <summary>Loads indicator/<paramref name="name"/>, or null (none in the skin, or one that does not load).</summary>
-    public static LumenGameSceneInstance? Load(LumenGameSceneLoader loader, string name)
+    /// <summary>
+    /// Loads indicator/<paramref name="name"/>, or null (none in the skin, or one that does not load). Only the skin
+    /// itself counts: a skin without one gets the engine's built-in look, not the bundled skin's movie.
+    /// </summary>
+    public static LumenGameSceneInstance? Load(LumenGameSceneLoader loader, DirectoryLumenMovieContentSource content, string name)
     {
+        // The skin played: its folder, or the bundled one alone (PackageRoot null).
+        if ((content.PackageRoot ?? content.BundledRoot) is not { } skin
+            || DirectoryLumenMovieContentSource.PackageFolder(skin, "indicator/packeddata.ddp", $"{name}/{name}.lm") is null)
+            return null;
         try
         {
             return (LumenGameSceneInstance)loader.LoadAsync(Definition(name), CancellationToken.None).AsTask().GetAwaiter().GetResult();

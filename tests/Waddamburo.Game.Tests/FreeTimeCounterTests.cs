@@ -127,10 +127,9 @@ public sealed class FreeTimeCounterTests
         foreach (var bundled in Directory.EnumerateFiles(Path.Combine(directory, "movies"), "movie.json", SearchOption.AllDirectories))
         {
             var relative = Path.GetRelativePath(Path.Combine(directory, "movies"), bundled);
-            // A skin may leave the engine's overlays out (the notices, the settings): the built-in ones show then.
-            if (relative.StartsWith(Path.Combine("indicator", "notices"), StringComparison.Ordinal)
-                || relative.StartsWith(Path.Combine("indicator", "settings"), StringComparison.Ordinal)
-                || relative.StartsWith(Path.Combine("indicator", "scores"), StringComparison.Ordinal))
+            // A skin may leave the engine's overlays out: the built-in ones show then.
+            if (new[] { "notices", "settings", "scores", "search" }.Any(overlay =>
+                    relative.StartsWith(Path.Combine("indicator", overlay), StringComparison.Ordinal)))
                 continue;
             Assert.True(File.Exists(Path.Combine(root, relative)), $"{skin} is missing {relative}");
         }
