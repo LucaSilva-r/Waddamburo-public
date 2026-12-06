@@ -40,14 +40,12 @@ internal sealed class SongSelectMemory(SongCatalogSnapshot catalog, Func<ArcadeS
     /// <summary>The Wii and Wii U libraries list one folder per disc instead of the genres.</summary>
     public bool WiiByGame { get; private set; }
 
-    /// <summary>The next Song Select opens on this song (an online host's pick), in its own library.</summary>
-    public void FocusSong(SongKey song)
+    /// <summary>The next Song Select opens in the song's own library, on it in <paramref name="folder"/> (null: library only).</summary>
+    public void FocusSong(SongKey song, CategoryKey? folder)
     {
-        if (catalog.Categories.FirstOrDefault(category => category.Songs.Contains(song)) is not { } category)
-            return;
-        if (Libraries().Contains(category.Key.Source))
-            _library = category.Key.Source;
-        _focus = (category.Key, song);
+        if (Libraries().Contains(song.Source))
+            _library = song.Source;
+        _focus = folder is null ? null : (folder, song);
         (_browseLeft, _searchShown) = (null, false);
     }
     private (CategoryKey Category, SongKey Song)? _focus;

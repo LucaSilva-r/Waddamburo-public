@@ -36,7 +36,7 @@ internal sealed class MenuJukebox(SongPreviewController previews, Func<IEnumerab
         }
     }
 
-    // Every song with audio, once, with the first folder listing it.
+    // Every song Song Select can list with audio, once, with the first folder listing it.
     private List<(SongSelectSong Song, string Category)> songs() => [.. categories()
         .SelectMany(static category => category.Songs.Select(song => (Song: song, Category: category.Name)))
         .Where(static entry => entry.Song.Descriptor.AudioAsset is not null)

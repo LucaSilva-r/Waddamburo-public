@@ -93,6 +93,42 @@ internal sealed class SongSelectSetup(
         };
     }
 
+    /// <summary>
+    /// The menu's music player's songs: every library's folders as Song Select lists them (the Wii discs, the locks),
+    /// the osu! libraries ungrouped (<see cref="FocusSong"/> switches to that when the grouping hides the song).
+    /// </summary>
+    public IEnumerable<SongSelectCategory> ListedFolders()
+    {
+        var tree = LibraryTree?.Invoke() == true;
+        return new SongSelectCatalogView(catalog.Without(lockedSongs()), browse: Memory.OsuBrowse with { Group = SongGroupMode.All },
+                byGame: Memory.WiiByGame, everyLibrary: true,
+                folderLimit: tree ? null : Waddamburo.Skins.Green.Screens.SongSelectLimits.MaxFolderSongs,
+                entries: tree ? null : Waddamburo.Skins.Green.Screens.SongSelectLimits.Entries)
+            .Categories.Where(static category => category.Library is not null);
+    }
+
+    /// <summary>
+    /// The next Song Select opens on this song, in its own library. An osu! song the grouping leaves out (a collection
+    /// grouping, the song in none) switches that library to ungrouped (All Songs) so it is listed.
+    /// </summary>
+    public void FocusSong(SongKey song)
+    {
+        if (!catalog.Songs.ContainsKey(song))
+            return;
+        Memory.FocusSong(song, null);
+        var folder = folderOf(CreateView(), song);
+        if (folder is null && song.Source.IsOsu() && Memory.OsuBrowse.Group != SongGroupMode.All)
+        {
+            Memory.OsuBrowse = Memory.OsuBrowse with { Group = SongGroupMode.All };
+            folder = folderOf(CreateView(), song);
+        }
+        if (folder is not null)
+            Memory.FocusSong(song, folder);
+    }
+
+    private static CategoryKey? folderOf(SongSelectCatalogView view, SongKey song) => view.Categories
+        .FirstOrDefault(category => category.Library is not null && category.Songs.Any(entry => entry.Descriptor.Key == song))?.Key;
+
     /// <summary>What Song Select lists now (the credit's mode, the libraries, the grouping, the folders offered).</summary>
     public SongSelectCatalogView CreateView()
     {

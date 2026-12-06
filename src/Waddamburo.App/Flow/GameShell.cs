@@ -1058,7 +1058,7 @@ internal sealed partial class GameShell : IDisposable
                     Beats = new MusicBeats(song => FindSong(song)?.Descriptor.Charts.FirstOrDefault() is { } chart
                         ? Assets.LoadChartAsync(chart.Key, chart.ChartAsset).AsTask().GetAwaiter().GetResult() : null),
                 };
-            Jukebox = Previews is null ? null : new MenuJukebox(Previews, () => SongCatalog.Categories);
+            Jukebox = Previews is null ? null : new MenuJukebox(Previews, () => Select.ListedFolders());
             _mpris = Jukebox is null ? null : MprisPlayer.Start(Jukebox, jukeboxTitle);
             _boot.Begin("SOUND DATA");
             Sounds = Audio is null ? null : createSounds(Audio, options.SoundRoot, options.ArcadePath);

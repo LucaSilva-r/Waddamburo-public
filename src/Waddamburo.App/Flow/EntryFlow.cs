@@ -56,7 +56,7 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
         if (Shell.Jukebox is { Active: true } jukebox)
         {
             if (jukebox.Song is { } song)
-                Shell.Select.Memory.FocusSong(song.Descriptor.Key);
+                Shell.Select.FocusSong(song.Descriptor.Key);
             jukebox.Stop(keepPlaying: !jukebox.Paused);
         }
         return null;
