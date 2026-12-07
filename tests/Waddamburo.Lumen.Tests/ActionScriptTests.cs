@@ -338,6 +338,21 @@ public sealed class ActionScriptTests
     }
 
     [Fact]
+    public void ChangesCountsWhatThePublishedValuesChanged()
+    {
+        var (player, reports) = run("this.onEnterFrame = function() { report(Wd.changes()); }; stop();");
+        player.Advance();
+        player.Publish("play.score", LumenHostValue.FromNumber(100));
+        player.Advance();
+        player.Publish("play.score", LumenHostValue.FromNumber(100)); // the same value: no change
+        player.Publish("music.energy", LumenHostValue.FromNumber(0.5)); // music.* changes every frame: not counted
+        player.Advance();
+        player.PublishItem("row.title", 3, LumenHostValue.FromString("Song"));
+        player.Advance();
+        Assert.Equal(["0", "1", "1", "2"], reports);
+    }
+
+    [Fact]
     public void ATweenMovesAClipThenCallsBack()
     {
         var (player, reports) = run("""

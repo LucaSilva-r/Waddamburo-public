@@ -54,7 +54,7 @@ internal sealed class TextFieldTextures : IDisposable
             var (style, font) = SkinText.Current.Resolve(LumenTextSurface.Settings(settings), size, align, rgb);
             try
             {
-                var laid = NativeVerticalTextRasterizer.MeasureStyled(font is not null && File.Exists(font) ? font : fontPath, text, style, 1, w, h);
+                var laid = NativeVerticalTextRasterizer.MeasureStyled(font is not null && fontExists(font) ? font : fontPath, text, style, 1, w, h);
                 found = style.Vertical ? (0, 0, width, height)
                     : ((width - laid.Width) * 0.5f * (int)style.Align, (height - laid.Height) * 0.5f * (int)style.VerticalAlign, laid.Width, laid.Height);
             }
@@ -86,6 +86,7 @@ internal sealed class TextFieldTextures : IDisposable
     private int _version = SkinText.Version;
     private bool _failed;
     private int _scale = 1;
+    private byte[]? _scratch;
 
     public RenderTextureId? Resolve(LumenNativeSurfaceKey key)
     {
@@ -121,7 +122,9 @@ internal sealed class TextFieldTextures : IDisposable
         RgbaTextSurface surface;
         try
         {
-            surface = NativeVerticalTextRasterizer.RenderStyled(font is not null && File.Exists(font) ? font : fontPath, text, style, scale, w, h);
+            // Into one buffer kept for all (the upload copies it): a title's ~150 KB would otherwise be a large object each.
+            surface = NativeVerticalTextRasterizer.RenderStyled(font is not null && fontExists(font) ? font : fontPath, text, style, scale, w, h,
+                buffer: _scratch ??= new byte[1 << 20]);
         }
         catch (Exception error) when (error is InvalidOperationException or FileNotFoundException or DllNotFoundException or EntryPointNotFoundException)
         {
@@ -131,7 +134,7 @@ internal sealed class TextFieldTextures : IDisposable
             return null;
         }
         // The renderer's output is premultiplied; textures are straight alpha.
-        var pixels = surface.Pixels;
+        var pixels = surface.Pixels.AsSpan(0, checked((int)(surface.Width * surface.Height * 4)));
         for (var i = 0; i < pixels.Length; i += 4)
             if (pixels[i + 3] is > 0 and < 255 and var alpha)
                 for (var c = 0; c < 3; c++)
@@ -156,4 +159,10 @@ internal sealed class TextFieldTextures : IDisposable
             application.ReleaseTexture(texture);
         _uploaded.Clear();
     }
+
+    // A stat on the Switch's SD card costs milliseconds: each font path is checked once.
+    // ponytail: a font added while the game runs is seen after a restart.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> s_fontExists = new();
+
+    private static bool fontExists(string path) => s_fontExists.GetOrAdd(path, File.Exists);
 }

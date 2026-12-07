@@ -142,9 +142,6 @@ internal sealed class SongPreviewController : ISongPreviewController, IDisposabl
                 return;
             if (request is not null && !_resolver.Resolves(request.Audio))
                 throw new ArgumentException("The preview asset belongs to another catalog provider.", nameof(request));
-            // Its beat map loads while the preview waits out its debounce and opens its audio.
-            if (request is not null)
-                Beats?.Want(request.Song);
             if (request is null
                 && _current is { Request: null } background
                 && (background.Handle is not { } handle || _audio.Mixer.IsPlaying(handle)))
@@ -169,6 +166,10 @@ internal sealed class SongPreviewController : ISongPreviewController, IDisposabl
         {
             if (operation.Delay > TimeSpan.Zero)
                 await Task.Delay(operation.Delay, operation.Cancellation.Token).ConfigureAwait(false);
+            // Its beat map (a whole chart parsed) loads while the preview opens its audio: after the debounce, so a cursor
+            // scrolling past loads none.
+            if (operation.Request is { } wanted)
+                Beats?.Want(wanted.Song);
 
             if (operation.Request is null)
             {

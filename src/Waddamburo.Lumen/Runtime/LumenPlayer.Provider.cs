@@ -12,6 +12,8 @@ namespace Waddamburo.Lumen.Runtime;
 //                          every place that has a value, then whenever one changes (undefined: it is gone). A
 //                          list's length is a state of its own (dan.exam.count), so a movie holds only what it shows.
 //   ...(name, ..., player) the same for one drum's player by number, 1 the left drum, 2 the right
+//   Wd.changes()           a count of the changes to the values published to this movie (music.* left out: they change
+//                          every frame): the same number twice, nothing the engine tells it changed in between
 //   Wd.setting(key)        the player's value of one of the skin's own settings (skin.json "settings"); undefined
 //                          when the skin declares no such setting
 // Without a player a movie gets its own drum's: a part made once serves either drum and never learns its number. A
@@ -76,6 +78,15 @@ public sealed partial class LumenPlayer
     /// Sets a state's value for this movie; its listeners hear of a change. Undefined withdraws it.
     /// <paramref name="drum"/>: 0 for the drum this movie belongs to, or the player's number (1 left, 2 right).
     /// </summary>
+    // Wd.changes(): a screen that redraws only when something changed asks it each frame (one call, not every value).
+    private int _changes;
+
+    private void countChange(string name)
+    {
+        if (!name.StartsWith("music.", StringComparison.Ordinal))
+            _changes++;
+    }
+
     public void Publish(string name, LumenHostValue value, int drum = 0)
     {
         if (WdNames.Find(name) is not { Kind: WdKind.State } entry)
@@ -86,6 +97,7 @@ public sealed partial class LumenPlayer
             return;
         if (value.Kind == LumenHostValueKind.Undefined) _provided.Remove((name, -1, drum));
         else _provided[(name, -1, drum)] = value;
+        countChange(name);
         ProviderTap?.Invoke(new(WdKind.State, name, drum, 0, [value]));
         if (hasListeners(name, drum))
             tell(name, drum, [fromHostValue(value)]);
@@ -105,6 +117,7 @@ public sealed partial class LumenPlayer
             return;
         if (value.Kind == LumenHostValueKind.Undefined) _provided.Remove(key);
         else _provided[key] = value;
+        countChange(name);
         ProviderTap?.Invoke(new(WdKind.List, name, drum, index, [value]));
         if (hasListeners(name, drum))
             tell(name, drum, [(double)index, fromHostValue(value)]);
@@ -235,6 +248,11 @@ public sealed partial class LumenPlayer
             return new Avm1Lookup(true, Avm1Value.Undefined);
         });
         // Wd.setting("key"): the skin's own setting (no listener: they change only in the settings menu).
+        wd.Properties["changes"] = new Avm1MethodWrapper((_, arguments) =>
+        {
+            Avm1ScratchPool.MarkConsumed(arguments);
+            return new Avm1Lookup(true, (double)_changes);
+        });
         wd.Properties["setting"] = new Avm1MethodWrapper((_, arguments) => new Avm1Lookup(true,
             arguments.Count > 0 && arguments[0].String is { } key && SkinSetting?.Invoke(key) is { } value ? fromHostValue(value) : Avm1Value.Undefined));
         // Wd.format(value, "+{,}"): the value as a bound field's "format" shows it (LumenFormat).

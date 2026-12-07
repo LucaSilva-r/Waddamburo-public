@@ -82,6 +82,9 @@ Movies **pull**; the engine does not push to movies it knows by name.
    The length is its own state (`dan.exam.count`); a removed place is told as undefined, so a movie follows adds and
    removals from the same listeners. Engine side `PublishItem(name, index, value)`.
 5. `Wd.has(name)`: whether a name has a value (e.g. a mode's extras).
+6. `Wd.changes()`: a count of the changes to the values published to the movie (`music.*` left out: they change every
+   frame). A screen that redraws only when something changed compares it with last frame's instead of reading every
+   value it shows.
 
 ```actionscript
 Wd.on("play.combo", function(combo) { self.number.text = combo > 9 ? "" + combo : ""; });

@@ -9,8 +9,8 @@ namespace Waddamburo.Lumen.Runtime;
 internal static class Avm1ScratchPool
 {
     // One pool per register count (each script's register file is sized to what it references).
-    [ThreadStatic] private static Dictionary<int, Stack<Avm1Value[]>>? s_registers;
-    [ThreadStatic] private static Stack<List<Avm1Value>>? s_stacks;
+    [ThreadStatic] private static Stack<Avm1Value[]>?[]? s_registers; // by count: a register file holds at most 256
+    [ThreadStatic] private static Stack<Avm1Stack>? s_stacks;
 
     public static RegisterLease RentRegisters(int count)
     {
@@ -21,10 +21,8 @@ internal static class Avm1ScratchPool
 
     private static Stack<Avm1Value[]> pool(int count)
     {
-        var pools = s_registers ??= [];
-        if (!pools.TryGetValue(count, out var pool))
-            pools[count] = pool = new();
-        return pool;
+        var pools = s_registers ??= new Stack<Avm1Value[]>?[257];
+        return pools[count] ??= new();
     }
 
     // Call arguments. A popped call's array is rented here; it comes back only when the callee said it copied what it
@@ -58,7 +56,7 @@ internal static class Avm1ScratchPool
         s_arguments![array.Length].Push(array);
     }
 
-    public static StackLease RentStack() => new((s_stacks ??= new()).TryPop(out var reused) ? reused : []);
+    public static StackLease RentStack() => new((s_stacks ??= new()).TryPop(out var reused) ? reused : new Avm1Stack());
 
     public readonly struct RegisterLease(Avm1Value[] registers) : IDisposable
     {
@@ -71,14 +69,54 @@ internal static class Avm1ScratchPool
         }
     }
 
-    public readonly struct StackLease(List<Avm1Value> stack) : IDisposable
+    public readonly struct StackLease(Avm1Stack stack) : IDisposable
     {
-        public List<Avm1Value> Stack { get; } = stack;
+        public Avm1Stack Stack { get; } = stack;
 
         public void Dispose()
         {
             Stack.Clear();
             (s_stacks ??= new()).Push(Stack);
         }
+    }
+}
+
+/// <summary>
+/// The operand stack: an array and a count. A pop only moves the count (no slot cleared: each clear of a value holding a
+/// reference is a GC write barrier, tens of nanoseconds on the Switch); the lease clears the used part once at the end.
+/// </summary>
+internal sealed class Avm1Stack
+{
+    private Avm1Value[] _items = new Avm1Value[32];
+    private int _high; // the highest count reached since the last clear: what Clear has to wipe
+
+    public int Count;
+
+    public Avm1Value this[int index]
+    {
+        get => _items[index];
+        set => _items[index] = value;
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    public void Add(Avm1Value value)
+    {
+        if (Count == _items.Length)
+            Array.Resize(ref _items, _items.Length * 2);
+        _items[Count++] = value;
+        if (Count > _high)
+            _high = Count;
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    public Avm1Value Pop() => _items[--Count];
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    public Avm1Value Peek() => _items[Count - 1];
+
+    public void Clear()
+    {
+        Array.Clear(_items, 0, _high);
+        Count = _high = 0;
     }
 }

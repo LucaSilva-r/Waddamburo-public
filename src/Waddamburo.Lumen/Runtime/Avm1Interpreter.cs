@@ -155,7 +155,7 @@ internal static class Avm1Interpreter
             else
                 context.DefineLocal(getString(strings, parameter.NameStringIndex), value);
         }
-        return tryExecute(
+        var status = tryExecute(
             function.Body,
             strings,
             initialPlaying,
@@ -164,6 +164,11 @@ internal static class Avm1Interpreter
             registers,
             out resultingPlaying,
             out returnValue);
+        // Without an `arguments` object the values were only copied into registers and locals: the popped array can go
+        // back to the pool (marked last, after the body's own calls released theirs).
+        if (argumentArray is null)
+            Avm1ScratchPool.MarkConsumed(arguments);
+        return status;
     }
 
     // The index of the instruction at pc, or -1.
@@ -184,6 +189,38 @@ internal static class Avm1Interpreter
         return -1;
     }
 
+    // Math.cos(x), Math.min(a, b) and the like: a plain object's own native function of one or two numbers, called with
+    // numbers, computed from the stack (no host call, no argument array). The general path gives the same result: it
+    // converts numbers as they are. Anything else (other arguments, a member written in this action) goes that way.
+    private static readonly bool s_hostTrace = DiagnosticSwitches.HostTrace; // traced calls take the host's path
+
+    private static bool tryNumberCall(Avm1Stack stack, Avm1ExecutionContext context)
+    {
+        var count = stack.Count;
+        if (count < 4 || s_hostTrace || context.HasTransientMembers
+            || stack[count - 1].String is not { } name
+            || stack[count - 2].Object is not Avm1Object target || target.GetType() != typeof(Avm1Object)
+            || stack[count - 3] is not { Kind: Avm1Kind.Number } argumentCount
+            || !target.Properties.TryGetValue(name, out var member) || member.Object is not Avm1NativeFunction native)
+            return false;
+        double result;
+        if (argumentCount.Number == 1 && native.Unary is { } unary && stack[count - 4].Kind == Avm1Kind.Number)
+        {
+            result = unary(stack[count - 4].Number);
+            stack.Count -= 4;
+        }
+        else if (argumentCount.Number == 2 && native.Binary is { } binary && count >= 5
+            && stack[count - 4].Kind == Avm1Kind.Number && stack[count - 5].Kind == Avm1Kind.Number)
+        {
+            result = binary(stack[count - 4].Number, stack[count - 5].Number);
+            stack.Count -= 5;
+        }
+        else
+            return false;
+        stack.Add(val(result));
+        return true;
+    }
+
     private static Avm1ExecutionStatus tryExecute(
         Avm1CodeBlock code,
         ImmutableArray<LmbString> strings,
@@ -196,8 +233,11 @@ internal static class Avm1Interpreter
     {
         resultingPlaying = initialPlaying;
         returnValue = Avm1Value.Undefined;
-        if (!isSupported(code))
+        var codeFacts = facts(code);
+        if (!codeFacts.Supported)
             return Avm1ExecutionStatus.Unsupported;
+        var targets = codeFacts.Targets;
+        var pushTable = codeFacts.Pushes ??= pushes(code, strings);
 
         // The instructions are in offset order: the next one is usually the following entry, a jump binary-searches
         // (a dictionary built per call cost more than the script itself).
@@ -220,10 +260,11 @@ internal static class Avm1Interpreter
                 if (index < 0)
                     return Avm1ExecutionStatus.InvalidControlFlow;
             }
-            var instruction = instructions[index];
+            ref readonly var instruction = ref instructions.ItemRef(index);
 
             var next = checked(pc + instruction.Length);
             context.InstructionOffset = pc;
+            Avm1Value left, right;
             switch (instruction.Opcode)
             {
                 case 0x00: // End
@@ -238,34 +279,41 @@ internal static class Avm1Interpreter
                     context.PendingPlayback = false;
                     break;
                 case 0x0A: // Add
-                    if (!tryBinary(stack, (left, right) => val(toNumber(left) + toNumber(right))))
+                    if (!tryPop2(stack, out left, out right))
                         return Avm1ExecutionStatus.StackUnderflow;
+                    stack.Add(val(toNumber(left) + toNumber(right)));
                     break;
                 case 0x0B: // Subtract
-                    if (!tryBinary(stack, (left, right) => val(toNumber(left) - toNumber(right))))
+                    if (!tryPop2(stack, out left, out right))
                         return Avm1ExecutionStatus.StackUnderflow;
+                    stack.Add(val(toNumber(left) - toNumber(right)));
                     break;
                 case 0x0C: // Multiply
-                    if (!tryBinary(stack, (left, right) => val(toNumber(left) * toNumber(right))))
+                    if (!tryPop2(stack, out left, out right))
                         return Avm1ExecutionStatus.StackUnderflow;
+                    stack.Add(val(toNumber(left) * toNumber(right)));
                     break;
                 case 0x0D: // Divide
-                    if (!tryBinary(stack, (left, right) => val(toNumber(left) / toNumber(right))))
+                    if (!tryPop2(stack, out left, out right))
                         return Avm1ExecutionStatus.StackUnderflow;
+                    stack.Add(val(toNumber(left) / toNumber(right)));
                     break;
                 case 0x3F: // Modulo
-                    if (!tryBinary(stack, (left, right) => val(toNumber(left) % toNumber(right))))
+                    if (!tryPop2(stack, out left, out right))
                         return Avm1ExecutionStatus.StackUnderflow;
+                    stack.Add(val(toNumber(left) % toNumber(right)));
                     break;
                 case 0x0E: // Equals
                 case 0x49: // Equals2
-                    if (!tryBinary(stack, (left, right) => val(looseEquals(left, right))))
+                    if (!tryPop2(stack, out left, out right))
                         return Avm1ExecutionStatus.StackUnderflow;
+                    stack.Add(val(looseEquals(left, right)));
                     break;
                 case 0x0F: // Less
                 case 0x48: // Less2
-                    if (!tryBinary(stack, (left, right) => val(lessThan(left, right))))
+                    if (!tryPop2(stack, out left, out right))
                         return Avm1ExecutionStatus.StackUnderflow;
+                    stack.Add(val(lessThan(left, right)));
                     break;
                 case 0x12: // Not
                     if (!tryPop(stack, out var condition))
@@ -279,14 +327,6 @@ internal static class Avm1Interpreter
                     // Empty discard is harmless; value-consuming operations stay strict.
                     _ = tryPop(stack, out _);
                     break;
-                case 0x26: // Trace: authored debug output; the value is discarded
-                    if (!tryPop(stack, out _))
-                        return Avm1ExecutionStatus.StackUnderflow;
-                    break;
-                case 0x18: // ToInteger (truncate toward zero)
-                    if (!tryUnary(stack, value => val(Math.Truncate(toNumber(value)))))
-                        return Avm1ExecutionStatus.StackUnderflow;
-                    break;
                 case 0x1C: // GetVariable
                     if (!tryPop(stack, out var variableName))
                         return Avm1ExecutionStatus.StackUnderflow;
@@ -298,23 +338,6 @@ internal static class Avm1Interpreter
                     if (!tryPop(stack, out var variableValue) || !tryPop(stack, out variableName))
                         return Avm1ExecutionStatus.StackUnderflow;
                     context.SetVariable(toAvmString(variableName), variableValue);
-                    break;
-                case 0x24: // CloneSprite
-                    if (!tryPop(stack, out var cloneDepth)
-                        || !tryPop(stack, out var cloneName)
-                        || !tryPop(stack, out var cloneSource))
-                        return Avm1ExecutionStatus.StackUnderflow;
-                    var depthNumber = toNumber(cloneDepth);
-                    if (!double.IsFinite(depthNumber)
-                        || depthNumber < 0
-                        || depthNumber > int.MaxValue)
-                        break;
-                    context.CloneSprite(cloneSource, toAvmString(cloneName), (int)depthNumber);
-                    break;
-                case 0x25: // RemoveSprite
-                    if (!tryPop(stack, out var removeTarget))
-                        return Avm1ExecutionStatus.StackUnderflow;
-                    context.RemoveSprite(removeTarget);
                     break;
                 case 0x3D: // CallFunction
                     if (!tryPop(stack, out var functionName)
@@ -330,90 +353,23 @@ internal static class Avm1Interpreter
                         return Avm1ExecutionStatus.StackUnderflow;
                     resultingPlaying = playing;
                     return Avm1ExecutionStatus.Success;
-                case 0x3C: // DefineLocal
-                    if (!tryPop(stack, out var localValue) || !tryPop(stack, out var localName))
-                        return Avm1ExecutionStatus.StackUnderflow;
-                    context.DefineLocal(toAvmString(localName), localValue);
-                    break;
-                case 0x40: // NewObject
-                    if (!tryPop(stack, out var constructorName)
-                        || !tryPopArguments(stack, out var constructorArguments))
-                        return Avm1ExecutionStatus.StackUnderflow;
-                    var constructed = context.ConstructObject(toAvmString(constructorName), constructorArguments);
-                    if (!tryPush(
-                        stack,
-                        constructed.Found ? constructed.Value : Avm1Value.Undefined,
-                        limits.MaxStackValues))
-                        return Avm1ExecutionStatus.StackLimit;
-                    break;
-                case 0x53: // NewMethod
-                    if (!tryPop(stack, out var methodConstructorName)
-                        || !tryPop(stack, out var constructorOwner)
-                        || !tryPopArguments(stack, out var methodConstructorArguments))
-                        return Avm1ExecutionStatus.StackUnderflow;
-                    var methodObject = context.ConstructMethod(constructorOwner,
-                        toAvmString(methodConstructorName), methodConstructorArguments);
-                    if (!tryPush(stack, methodObject.Found ? methodObject.Value : Avm1Value.Undefined,
-                        limits.MaxStackValues))
-                        return Avm1ExecutionStatus.StackLimit;
-                    break;
-                case 0x41: // DefineLocal2
-                    if (!tryPop(stack, out localName))
-                        return Avm1ExecutionStatus.StackUnderflow;
-                    context.DefineLocal(toAvmString(localName), Avm1Value.Undefined);
-                    break;
-                case 0x42: // InitArray
-                    if (!tryPopArguments(stack, out var arrayValues))
-                        return Avm1ExecutionStatus.StackUnderflow;
-                    if (!tryPush(stack, new Avm1ArrayObject(arrayValues), limits.MaxStackValues))
-                        return Avm1ExecutionStatus.StackLimit;
-                    break;
-                case 0x43: // InitObject: the count, then each property's value above its name
-                    if (!tryPop(stack, out var initCountValue))
-                        return Avm1ExecutionStatus.StackUnderflow;
-                    var initCount = toNumber(initCountValue);
-                    if (!double.IsFinite(initCount) || initCount < 0 || initCount * 2 > stack.Count)
-                        return Avm1ExecutionStatus.StackUnderflow;
-                    var initialized = new Avm1Object();
-                    for (var initIndex = 0; initIndex < (int)initCount; initIndex++)
-                    {
-                        if (!tryPop(stack, out var initialValue) || !tryPop(stack, out var initialName))
-                            return Avm1ExecutionStatus.StackUnderflow;
-                        initialized.Properties[toAvmString(initialName)] = initialValue;
-                    }
-                    if (!tryPush(stack, initialized, limits.MaxStackValues))
-                        return Avm1ExecutionStatus.StackLimit;
-                    break;
                 case 0x4C: // PushDuplicate
                     if (!tryPeek(stack, out var duplicate))
                         return Avm1ExecutionStatus.StackUnderflow;
                     if (!tryPush(stack, duplicate, limits.MaxStackValues))
                         return Avm1ExecutionStatus.StackLimit;
                     break;
-                case 0x4D: // StackSwap
-                    if (stack.Count < 2)
-                        return Avm1ExecutionStatus.StackUnderflow;
-                    (stack[^1], stack[^2]) = (stack[^2], stack[^1]);
-                    break;
-                case 0x22: // GetProperty (Flash 4): target path, property index
-                    if (!tryPop(stack, out var propertyIndex) || !tryPop(stack, out var propertyTarget))
-                        return Avm1ExecutionStatus.StackUnderflow;
-                    var property = propertyName(toNumber(propertyIndex)) is { } getName
-                        ? context.GetMember(resolveTarget(context, propertyTarget), getName) : default;
-                    if (!tryPush(stack, property.Found ? property.Value : Avm1Value.Undefined, limits.MaxStackValues))
-                        return Avm1ExecutionStatus.StackLimit;
-                    break;
-                case 0x23: // SetProperty (Flash 4): target path, property index, value
-                    if (!tryPop(stack, out var propertyValue)
-                        || !tryPop(stack, out propertyIndex)
-                        || !tryPop(stack, out propertyTarget))
-                        return Avm1ExecutionStatus.StackUnderflow;
-                    if (propertyName(toNumber(propertyIndex)) is { } setName)
-                        context.SetMember(resolveTarget(context, propertyTarget), setName, propertyValue);
-                    break;
                 case 0x4E: // GetMember
                     if (!tryPop(stack, out var memberName) || !tryPop(stack, out var memberTarget))
                         return Avm1ExecutionStatus.StackUnderflow;
+                    // A plain object's own property (q.s): read where the host would find it first. Plain objects are
+                    // never in the transient tables (those hold clips made in this action).
+                    if (memberTarget.Object is Avm1Object plainRead && plainRead.GetType() == typeof(Avm1Object)
+                        && memberName.String is { } plainReadName && plainRead.Properties.TryGetValue(plainReadName, out var own))
+                    {
+                        stack.Add(own);
+                        break;
+                    }
                     var member = context.GetMember(memberTarget, toAvmString(memberName));
                     if (!tryPush(stack, member.Found ? member.Value : Avm1Value.Undefined, limits.MaxStackValues))
                         return Avm1ExecutionStatus.StackLimit;
@@ -423,17 +379,20 @@ internal static class Avm1Interpreter
                         || !tryPop(stack, out memberName)
                         || !tryPop(stack, out memberTarget))
                         return Avm1ExecutionStatus.StackUnderflow;
+                    // A plain object's property (q.s = ...), stored as the host stores it (__proto__ and functions, which
+                    // learn their owner, take its path).
+                    if (memberTarget.Object is Avm1Object plainWrite && plainWrite.GetType() == typeof(Avm1Object)
+                        && memberName.String is { } plainWriteName && plainWriteName != "__proto__"
+                        && memberValue.Object is not Avm1FunctionValue)
+                    {
+                        plainWrite.Properties[plainWriteName] = memberValue;
+                        break;
+                    }
                     context.SetMember(memberTarget, toAvmString(memberName), memberValue);
                     break;
-                case 0x3A: // Delete
-                    if (!tryPop(stack, out memberName) || !tryPop(stack, out memberTarget))
-                        return Avm1ExecutionStatus.StackUnderflow;
-                    // ponytail: the member stays, undefined: nothing here enumerates members after a delete.
-                    context.SetMember(memberTarget, toAvmString(memberName), Avm1Value.Undefined);
-                    if (!tryPush(stack, true, limits.MaxStackValues))
-                        return Avm1ExecutionStatus.StackLimit;
-                    break;
                 case 0x52: // CallMethod
+                    if (tryNumberCall(stack, context))
+                        break;
                     if (!tryPop(stack, out var methodName)
                         || !tryPop(stack, out var methodTarget)
                         || !tryPopArguments(stack, out var methodArguments))
@@ -450,62 +409,43 @@ internal static class Avm1Interpreter
                     if (!tryPush(stack, methodCall.Found ? methodCall.Value : Avm1Value.Undefined, limits.MaxStackValues))
                         return Avm1ExecutionStatus.StackLimit;
                     break;
-                case 0x60: // BitAnd
-                    if (!tryBinary(stack, (left, right) => val((double)(toInt32(left) & toInt32(right)))))
-                        return Avm1ExecutionStatus.StackUnderflow;
-                    break;
-                case 0x61: // BitOr
-                    if (!tryBinary(stack, (left, right) => val((double)(toInt32(left) | toInt32(right)))))
-                        return Avm1ExecutionStatus.StackUnderflow;
-                    break;
-                case 0x62: // BitXor
-                    if (!tryBinary(stack, (left, right) => val((double)(toInt32(left) ^ toInt32(right)))))
-                        return Avm1ExecutionStatus.StackUnderflow;
-                    break;
-                case 0x63: // BitLShift
-                    if (!tryBinary(stack, (left, right) => val((double)(toInt32(left) << (toInt32(right) & 0x1f)))))
-                        return Avm1ExecutionStatus.StackUnderflow;
-                    break;
-                case 0x64: // BitRShift
-                    if (!tryBinary(stack, (left, right) => val((double)(toInt32(left) >> (toInt32(right) & 0x1f)))))
-                        return Avm1ExecutionStatus.StackUnderflow;
-                    break;
-                case 0x65: // BitURShift
-                    if (!tryBinary(stack, (left, right) => val((double)((uint)toInt32(left) >> (toInt32(right) & 0x1f)))))
-                        return Avm1ExecutionStatus.StackUnderflow;
-                    break;
                 case 0x47: // Add2
-                    if (!tryBinary(stack, add2))
+                    if (!tryPop2(stack, out left, out right))
                         return Avm1ExecutionStatus.StackUnderflow;
-                    break;
-                case 0x4A: // ToNumber
-                    if (!tryUnary(stack, value => val(toNumber(value))))
-                        return Avm1ExecutionStatus.StackUnderflow;
-                    break;
-                case 0x4B: // ToString
-                    if (!tryUnary(stack, static value => toAvmString(value)))
-                        return Avm1ExecutionStatus.StackUnderflow;
+                    stack.Add(add2(left, right));
                     break;
                 case 0x50: // Increment
-                    if (!tryUnary(stack, value => val(toNumber(value) + 1)))
+                    if (!tryPop(stack, out left))
                         return Avm1ExecutionStatus.StackUnderflow;
+                    stack.Add(val(toNumber(left) + 1));
                     break;
                 case 0x51: // Decrement
-                    if (!tryUnary(stack, value => val(toNumber(value) - 1)))
+                    if (!tryPop(stack, out left))
                         return Avm1ExecutionStatus.StackUnderflow;
+                    stack.Add(val(toNumber(left) - 1));
                     break;
                 case 0x66: // StrictEquals
-                    if (!tryBinary(stack, (left, right) => val(strictEquals(left, right))))
+                    if (!tryPop2(stack, out left, out right))
                         return Avm1ExecutionStatus.StackUnderflow;
+                    stack.Add(val(strictEquals(left, right)));
                     break;
                 case 0x67: // Greater
-                    if (!tryBinary(stack, (left, right) => val(lessThan(right, left))))
+                    if (!tryPop2(stack, out left, out right))
                         return Avm1ExecutionStatus.StackUnderflow;
+                    stack.Add(val(lessThan(right, left)));
                     break;
                 case 0x96: // Push
-                    var pushStatus = pushValues(stack, (Avm1PushOperand)instruction.Operand!, strings, registers, limits.MaxStackValues);
-                    if (pushStatus != Avm1ExecutionStatus.Success)
-                        return pushStatus;
+                    foreach (var item in pushTable[index]!)
+                    {
+                        if (stack.Count >= limits.MaxStackValues)
+                            return Avm1ExecutionStatus.StackLimit;
+                        if (item.Register == -1)
+                            stack.Add(item.Value);
+                        else if ((uint)item.Register < (uint)registers.Length)
+                            stack.Add(registers[item.Register]);
+                        else
+                            return Avm1ExecutionStatus.RegisterLimit;
+                    }
                     break;
                 case 0x87: // StoreRegister
                     if (!tryPeek(stack, out var registerValue))
@@ -515,72 +455,257 @@ internal static class Avm1Interpreter
                         return Avm1ExecutionStatus.RegisterLimit;
                     registers[register] = registerValue;
                     break;
-                case 0x8C: // GoToLabel
-                    var labelOperand = (Avm1StringIndexOperand)instruction.Operand!;
-                    context.GotoLabel(getString(strings, labelOperand.StringIndex));
-                    break;
-                case 0x81: // GotoFrame uses a zero-based embedded frame index.
-                    context.GotoFrame((double)((Avm1FrameOperand)instruction.Operand!).Frame + 1, playing, 0);
-                    break;
-                case 0x83: // Only explicit host commands; never open asset-provided URLs.
-                    var command = (Avm1GetUrlOperand)instruction.Operand!;
-                    context.SendHostCommand(command.Url[10..], command.Target);
-                    break;
-                case 0x9F: // GotoFrame2 (stack-based frame or label)
-                    if (!tryPop(stack, out var frameValue))
-                        return Avm1ExecutionStatus.StackUnderflow;
-                    var frameOperand = (Avm1GotoFrame2Operand)instruction.Operand!;
-                    context.GotoFrame(frameValue, (frameOperand.Flags & 1) != 0, frameOperand.SceneBias ?? 0);
-                    break;
-                case 0x69: // Extends
-                    if (!tryPop(stack, out var superClass) || !tryPop(stack, out var subClass))
-                        return Avm1ExecutionStatus.StackUnderflow;
-                    var superPrototype = context.GetMember(superClass, "prototype");
-                    if (subClass.Object is Avm1Object
-                        && superPrototype.Found
-                        && superPrototype.Value.Object is Avm1Object parentPrototype)
-                    {
-                        var prototype = new Avm1Object { Prototype = parentPrototype };
-                        prototype.Properties["__constructor__"] = superClass;
-                        context.SetMember(subClass, "prototype", prototype);
-                    }
-                    break;
-                case 0x8E: // DefineFunction2
-                case 0x9B: // DefineFunction
-                    var definition = (Avm1FunctionOperand)instruction.Operand!;
-                    if (context.LexicalScope is { } closing)
-                        closing.Captured = true;
-                    var function = new Avm1FunctionValue(
-                        definition,
-                        instruction.Body!,
-                        instruction.Opcode == 0x8E)
-                    {
-                        CapturedScope = context.LexicalScope,
-                        DefinitionTarget = context.TimelineTarget,
-                    };
-                    var definedName = getString(strings, definition.NameStringIndex);
-                    if (definedName.Length == 0)
-                    {
-                        if (!tryPush(stack, function, limits.MaxStackValues))
-                            return Avm1ExecutionStatus.StackLimit;
-                    }
-                    else
-                        context.SetVariable(definedName, function);
-                    break;
                 case 0x99: // Jump
                     next = ((Avm1BranchOperand)instruction.Operand!).Target;
+                    if (targets[index] >= 0)
+                    {
+                        pc = next;
+                        index = targets[index];
+                        continue;
+                    }
                     break;
                 case 0x9D: // If
                     if (!tryPop(stack, out var branchCondition))
                         return Avm1ExecutionStatus.StackUnderflow;
                     if (toBoolean(branchCondition))
+                    {
                         next = ((Avm1BranchOperand)instruction.Operand!).Target;
+                        if (targets[index] >= 0)
+                        {
+                            pc = next;
+                            index = targets[index];
+                            continue;
+                        }
+                    }
+                    break;
+                default:
+                    var coldStatus = executeCold(in instruction, stack, context, strings, limits, playing);
+                    if (coldStatus != Avm1ExecutionStatus.Success)
+                        return coldStatus;
                     break;
             }
             pc = next;
             index++;
         }
         return Avm1ExecutionStatus.InstructionLimit;
+    }
+
+    // The instructions scripts use rarely, out of the loop: its frame stays small (a call zeroes it, and every case's
+    // locals in one method made it about a kilobyte).
+    private static Avm1ExecutionStatus executeCold(
+        in Avm1Instruction instruction,
+        Avm1Stack stack,
+        Avm1ExecutionContext context,
+        ImmutableArray<LmbString> strings,
+        LumenRuntimeLimits limits,
+        bool playing)
+    {
+        Avm1Value left, right;
+        switch (instruction.Opcode)
+        {
+            case 0x26: // Trace: authored debug output; the value is discarded
+                if (!tryPop(stack, out _))
+                    return Avm1ExecutionStatus.StackUnderflow;
+                break;
+            case 0x18: // ToInteger (truncate toward zero)
+                if (!tryPop(stack, out left))
+                    return Avm1ExecutionStatus.StackUnderflow;
+                stack.Add(val(Math.Truncate(toNumber(left))));
+                break;
+            case 0x24: // CloneSprite
+                if (!tryPop(stack, out var cloneDepth)
+                    || !tryPop(stack, out var cloneName)
+                    || !tryPop(stack, out var cloneSource))
+                    return Avm1ExecutionStatus.StackUnderflow;
+                var depthNumber = toNumber(cloneDepth);
+                if (!double.IsFinite(depthNumber)
+                    || depthNumber < 0
+                    || depthNumber > int.MaxValue)
+                    break;
+                context.CloneSprite(cloneSource, toAvmString(cloneName), (int)depthNumber);
+                break;
+            case 0x25: // RemoveSprite
+                if (!tryPop(stack, out var removeTarget))
+                    return Avm1ExecutionStatus.StackUnderflow;
+                context.RemoveSprite(removeTarget);
+                break;
+            case 0x3C: // DefineLocal
+                if (!tryPop(stack, out var localValue) || !tryPop(stack, out var localName))
+                    return Avm1ExecutionStatus.StackUnderflow;
+                context.DefineLocal(toAvmString(localName), localValue);
+                break;
+            case 0x40: // NewObject
+                if (!tryPop(stack, out var constructorName)
+                    || !tryPopArguments(stack, out var constructorArguments))
+                    return Avm1ExecutionStatus.StackUnderflow;
+                var constructed = context.ConstructObject(toAvmString(constructorName), constructorArguments);
+                if (!tryPush(
+                    stack,
+                    constructed.Found ? constructed.Value : Avm1Value.Undefined,
+                    limits.MaxStackValues))
+                    return Avm1ExecutionStatus.StackLimit;
+                break;
+            case 0x53: // NewMethod
+                if (!tryPop(stack, out var methodConstructorName)
+                    || !tryPop(stack, out var constructorOwner)
+                    || !tryPopArguments(stack, out var methodConstructorArguments))
+                    return Avm1ExecutionStatus.StackUnderflow;
+                var methodObject = context.ConstructMethod(constructorOwner,
+                    toAvmString(methodConstructorName), methodConstructorArguments);
+                if (!tryPush(stack, methodObject.Found ? methodObject.Value : Avm1Value.Undefined,
+                    limits.MaxStackValues))
+                    return Avm1ExecutionStatus.StackLimit;
+                break;
+            case 0x41: // DefineLocal2
+                if (!tryPop(stack, out localName))
+                    return Avm1ExecutionStatus.StackUnderflow;
+                context.DefineLocal(toAvmString(localName), Avm1Value.Undefined);
+                break;
+            case 0x42: // InitArray
+                if (!tryPopArguments(stack, out var arrayValues))
+                    return Avm1ExecutionStatus.StackUnderflow;
+                if (!tryPush(stack, new Avm1ArrayObject(arrayValues), limits.MaxStackValues))
+                    return Avm1ExecutionStatus.StackLimit;
+                break;
+            case 0x43: // InitObject: the count, then each property's value above its name
+                if (!tryPop(stack, out var initCountValue))
+                    return Avm1ExecutionStatus.StackUnderflow;
+                var initCount = toNumber(initCountValue);
+                if (!double.IsFinite(initCount) || initCount < 0 || initCount * 2 > stack.Count)
+                    return Avm1ExecutionStatus.StackUnderflow;
+                var initialized = new Avm1Object();
+                for (var initIndex = 0; initIndex < (int)initCount; initIndex++)
+                {
+                    if (!tryPop(stack, out var initialValue) || !tryPop(stack, out var initialName))
+                        return Avm1ExecutionStatus.StackUnderflow;
+                    initialized.Properties[toAvmString(initialName)] = initialValue;
+                }
+                if (!tryPush(stack, initialized, limits.MaxStackValues))
+                    return Avm1ExecutionStatus.StackLimit;
+                break;
+            case 0x4D: // StackSwap
+                if (stack.Count < 2)
+                    return Avm1ExecutionStatus.StackUnderflow;
+                (stack[stack.Count - 1], stack[stack.Count - 2]) = (stack[stack.Count - 2], stack[stack.Count - 1]);
+                break;
+            case 0x22: // GetProperty (Flash 4): target path, property index
+                if (!tryPop(stack, out var propertyIndex) || !tryPop(stack, out var propertyTarget))
+                    return Avm1ExecutionStatus.StackUnderflow;
+                var property = propertyName(toNumber(propertyIndex)) is { } getName
+                    ? context.GetMember(resolveTarget(context, propertyTarget), getName) : default;
+                if (!tryPush(stack, property.Found ? property.Value : Avm1Value.Undefined, limits.MaxStackValues))
+                    return Avm1ExecutionStatus.StackLimit;
+                break;
+            case 0x23: // SetProperty (Flash 4): target path, property index, value
+                if (!tryPop(stack, out var propertyValue)
+                    || !tryPop(stack, out propertyIndex)
+                    || !tryPop(stack, out propertyTarget))
+                    return Avm1ExecutionStatus.StackUnderflow;
+                if (propertyName(toNumber(propertyIndex)) is { } setName)
+                    context.SetMember(resolveTarget(context, propertyTarget), setName, propertyValue);
+                break;
+            case 0x3A: // Delete
+                if (!tryPop(stack, out var memberName) || !tryPop(stack, out var memberTarget))
+                    return Avm1ExecutionStatus.StackUnderflow;
+                // ponytail: the member stays, undefined: nothing here enumerates members after a delete.
+                context.SetMember(memberTarget, toAvmString(memberName), Avm1Value.Undefined);
+                if (!tryPush(stack, true, limits.MaxStackValues))
+                    return Avm1ExecutionStatus.StackLimit;
+                break;
+            case 0x60: // BitAnd
+                if (!tryPop2(stack, out left, out right))
+                    return Avm1ExecutionStatus.StackUnderflow;
+                stack.Add(val((double)(toInt32(left) & toInt32(right))));
+                break;
+            case 0x61: // BitOr
+                if (!tryPop2(stack, out left, out right))
+                    return Avm1ExecutionStatus.StackUnderflow;
+                stack.Add(val((double)(toInt32(left) | toInt32(right))));
+                break;
+            case 0x62: // BitXor
+                if (!tryPop2(stack, out left, out right))
+                    return Avm1ExecutionStatus.StackUnderflow;
+                stack.Add(val((double)(toInt32(left) ^ toInt32(right))));
+                break;
+            case 0x63: // BitLShift
+                if (!tryPop2(stack, out left, out right))
+                    return Avm1ExecutionStatus.StackUnderflow;
+                stack.Add(val((double)(toInt32(left) << (toInt32(right) & 0x1f))));
+                break;
+            case 0x64: // BitRShift
+                if (!tryPop2(stack, out left, out right))
+                    return Avm1ExecutionStatus.StackUnderflow;
+                stack.Add(val((double)(toInt32(left) >> (toInt32(right) & 0x1f))));
+                break;
+            case 0x65: // BitURShift
+                if (!tryPop2(stack, out left, out right))
+                    return Avm1ExecutionStatus.StackUnderflow;
+                stack.Add(val((double)((uint)toInt32(left) >> (toInt32(right) & 0x1f))));
+                break;
+            case 0x4A: // ToNumber
+                if (!tryPop(stack, out left))
+                    return Avm1ExecutionStatus.StackUnderflow;
+                stack.Add(val(toNumber(left)));
+                break;
+            case 0x4B: // ToString
+                if (!tryPop(stack, out left))
+                    return Avm1ExecutionStatus.StackUnderflow;
+                stack.Add(toAvmString(left));
+                break;
+            case 0x8C: // GoToLabel
+                var labelOperand = (Avm1StringIndexOperand)instruction.Operand!;
+                context.GotoLabel(getString(strings, labelOperand.StringIndex));
+                break;
+            case 0x81: // GotoFrame uses a zero-based embedded frame index.
+                context.GotoFrame((double)((Avm1FrameOperand)instruction.Operand!).Frame + 1, playing, 0);
+                break;
+            case 0x83: // Only explicit host commands; never open asset-provided URLs.
+                var command = (Avm1GetUrlOperand)instruction.Operand!;
+                context.SendHostCommand(command.Url[10..], command.Target);
+                break;
+            case 0x9F: // GotoFrame2 (stack-based frame or label)
+                if (!tryPop(stack, out var frameValue))
+                    return Avm1ExecutionStatus.StackUnderflow;
+                var frameOperand = (Avm1GotoFrame2Operand)instruction.Operand!;
+                context.GotoFrame(frameValue, (frameOperand.Flags & 1) != 0, frameOperand.SceneBias ?? 0);
+                break;
+            case 0x69: // Extends
+                if (!tryPop(stack, out var superClass) || !tryPop(stack, out var subClass))
+                    return Avm1ExecutionStatus.StackUnderflow;
+                var superPrototype = context.GetMember(superClass, "prototype");
+                if (subClass.Object is Avm1Object
+                    && superPrototype.Found
+                    && superPrototype.Value.Object is Avm1Object parentPrototype)
+                {
+                    var prototype = new Avm1Object { Prototype = parentPrototype };
+                    prototype.Properties["__constructor__"] = superClass;
+                    context.SetMember(subClass, "prototype", prototype);
+                }
+                break;
+            case 0x8E: // DefineFunction2
+            case 0x9B: // DefineFunction
+                var definition = (Avm1FunctionOperand)instruction.Operand!;
+                if (context.LexicalScope is { } closing)
+                    closing.Captured = true;
+                var function = new Avm1FunctionValue(
+                    definition,
+                    instruction.Body!,
+                    instruction.Opcode == 0x8E)
+                {
+                    CapturedScope = context.LexicalScope,
+                    DefinitionTarget = context.TimelineTarget,
+                };
+                var definedName = getString(strings, definition.NameStringIndex);
+                if (definedName.Length == 0)
+                {
+                    if (!tryPush(stack, function, limits.MaxStackValues))
+                        return Avm1ExecutionStatus.StackLimit;
+                }
+                else
+                    context.SetVariable(definedName, function);
+                break;
+        }
+        return Avm1ExecutionStatus.Success;
     }
 
     private static bool trySeedRegister(Avm1Value[] registers, ref int nextRegister, Avm1Value value)
@@ -591,15 +716,50 @@ internal static class Avm1Interpreter
         return true;
     }
 
-    private static bool isSupported(Avm1CodeBlock code) => facts(code).Supported;
 
     // What every execution of a code block would otherwise work out again: whether it runs, and the registers it
     // can reference (StoreRegister, register pushes), so the register file is that small.
-    private sealed record CodeFacts(bool Supported, int Registers);
+    // Targets: for each instruction, the index of its branch target (Jump, If), or -1 when it has none or it lies outside.
+    private sealed record CodeFacts(bool Supported, int Registers, int[] Targets)
+    {
+        // Each Push's values, made once (the block's movie has one string table): a constant is its value, a register
+        // read its register (Register >= 0), an invalid one Register -2. Null for other instructions.
+        public PushItem[]?[]? Pushes;
+    }
 
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Avm1CodeBlock, CodeFacts> s_facts = [];
+    private readonly record struct PushItem(Avm1Value Value, int Register);
 
-    private static CodeFacts facts(Avm1CodeBlock code) => s_facts.GetValue(code, static code =>
+    private static PushItem[]?[] pushes(Avm1CodeBlock code, ImmutableArray<LmbString> strings)
+    {
+        var all = new PushItem[]?[code.Instructions.Length];
+        for (var index = 0; index < all.Length; index++)
+        {
+            if (code.Instructions[index].Operand is not Avm1PushOperand push)
+                continue;
+            var items = new PushItem[push.Values.Length];
+            for (var item = 0; item < items.Length; item++)
+            {
+                var value = push.Values[item];
+                items[item] = value.Type switch
+                {
+                    0 or 8 or 9 when value.StringIndex < strings.Length => new(strings[value.StringIndex].Value, -1),
+                    1 or 6 or 7 => new(value.Number, -1),
+                    2 => new(Avm1Value.Null, -1),
+                    3 => new(Avm1Value.Undefined, -1),
+                    5 => new(value.Boolean, -1),
+                    4 => new(default, value.Register),
+                    _ => new(default, -2),
+                };
+            }
+            all[index] = items;
+        }
+        return all;
+    }
+
+    private static CodeFacts facts(Avm1CodeBlock code) =>
+        code.RuntimeCache as CodeFacts ?? (CodeFacts)(code.RuntimeCache = makeFacts(code));
+
+    private static CodeFacts makeFacts(Avm1CodeBlock code)
     {
         var registers = 0;
         foreach (var instruction in code.Instructions)
@@ -611,10 +771,15 @@ internal static class Avm1Interpreter
                     if (value.Type == 4)
                         registers = Math.Max(registers, value.Register + 1);
         }
+        var targets = new int[code.Instructions.Length];
+        for (var index = 0; index < targets.Length; index++)
+            targets[index] = code.Instructions[index].Operand is Avm1BranchOperand branch
+                ? findInstruction(code.Instructions, branch.Target) : -1;
         return new CodeFacts(
             code.Instructions.Any(instruction => instruction.Opcode == 0x00) && code.Instructions.All(isSupportedInstruction),
-            registers);
-    });
+            registers,
+            targets);
+    }
 
     private static bool isSupportedInstruction(Avm1Instruction instruction) =>
         instruction.Opcode switch
@@ -634,46 +799,8 @@ internal static class Avm1Interpreter
             _ => false,
         };
 
-    private static Avm1ExecutionStatus pushValues(
-        List<Avm1Value> stack,
-        Avm1PushOperand push,
-        ImmutableArray<LmbString> strings,
-        Avm1Value[] registers,
-        int maxStackValues)
-    {
-        foreach (var value in push.Values)
-        {
-            Avm1Value pushed;
-            switch (value.Type)
-            {
-                case 0 or 8 or 9 when value.StringIndex < strings.Length:
-                    pushed = strings[value.StringIndex].Value;
-                    break;
-                case 1 or 6 or 7:
-                    pushed = value.Number;
-                    break;
-                case 2:
-                    pushed = Avm1Value.Null;
-                    break;
-                case 3:
-                    pushed = Avm1Value.Undefined;
-                    break;
-                case 5:
-                    pushed = value.Boolean;
-                    break;
-                case 4 when value.Register < registers.Length:
-                    pushed = registers[value.Register];
-                    break;
-                default:
-                    return Avm1ExecutionStatus.RegisterLimit;
-            }
-            if (!tryPush(stack, pushed, maxStackValues))
-                return Avm1ExecutionStatus.StackLimit;
-        }
-        return Avm1ExecutionStatus.Success;
-    }
-
-    private static bool tryPush(List<Avm1Value> stack, Avm1Value value, int maxStackValues)
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static bool tryPush(Avm1Stack stack, Avm1Value value, int maxStackValues)
     {
         if (stack.Count >= maxStackValues)
             return false;
@@ -681,6 +808,7 @@ internal static class Avm1Interpreter
         return true;
     }
 
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     private static bool toBoolean(Avm1Value value) => value.Kind switch
     {
         Avm1Kind.Undefined or Avm1Kind.Null => false,
@@ -730,6 +858,7 @@ internal static class Avm1Interpreter
     private static bool numericEquals(double left, double right) =>
         !double.IsNaN(left) && !double.IsNaN(right) && left == right;
 
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     internal static double toNumber(Avm1Value value) => value.Kind switch
     {
         Avm1Kind.Null => 0,
@@ -771,14 +900,6 @@ internal static class Avm1Interpreter
             ? s_wholeTexts[(int)number]
         : number.ToString("G15", CultureInfo.InvariantCulture);
 
-    private static bool tryUnary(List<Avm1Value> stack, Func<Avm1Value, Avm1Value> operation)
-    {
-        if (!tryPop(stack, out var value))
-            return false;
-        stack.Add(operation(value));
-        return true;
-    }
-
     private static string getString(ImmutableArray<LmbString> strings, ushort index) =>
         index < strings.Length ? strings[index].Value : "";
 
@@ -801,46 +922,54 @@ internal static class Avm1Interpreter
 
     internal static object Box(bool value) => value ? BoxedTrue : BoxedFalse;
 
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     private static Avm1Value val(double value) => value;
 
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     private static Avm1Value val(bool value) => value;
 
     internal static object Box(double value) =>
         value >= -256 && value < 1024 && value == Math.Floor(value) && !(value == 0 && double.IsNegative(value))
             ? BoxedWholes[(int)value + 256] : value;
 
-    private static bool tryBinary(List<Avm1Value> stack, Func<Avm1Value, Avm1Value, Avm1Value> operation)
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static bool tryPop2(Avm1Stack stack, out Avm1Value left, out Avm1Value right)
     {
-        if (!tryPop(stack, out var right) || !tryPop(stack, out var left))
+        if (stack.Count < 2)
+        {
+            left = right = default;
             return false;
-        stack.Add(operation(left, right));
+        }
+        right = stack.Pop();
+        left = stack.Pop();
         return true;
     }
 
-    private static bool tryPop(List<Avm1Value> stack, out Avm1Value value)
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static bool tryPop(Avm1Stack stack, out Avm1Value value)
     {
         if (stack.Count == 0)
         {
             value = default;
             return false;
         }
-        value = stack[^1];
-        stack.RemoveAt(stack.Count - 1);
+        value = stack.Pop();
         return true;
     }
 
-    private static bool tryPeek(List<Avm1Value> stack, out Avm1Value value)
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static bool tryPeek(Avm1Stack stack, out Avm1Value value)
     {
         if (stack.Count == 0)
         {
             value = default;
             return false;
         }
-        value = stack[^1];
+        value = stack.Peek();
         return true;
     }
 
-    private static bool tryPopArguments(List<Avm1Value> stack, out IReadOnlyList<Avm1Value> arguments)
+    private static bool tryPopArguments(Avm1Stack stack, out IReadOnlyList<Avm1Value> arguments)
     {
         if (!tryPop(stack, out var countValue))
         {

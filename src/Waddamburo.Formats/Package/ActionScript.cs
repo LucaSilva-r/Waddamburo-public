@@ -26,8 +26,9 @@ public sealed class ActionScriptException(string file, int line, int column, str
 /// <c>switch</c>, the usual operators; type annotations are read and ignored. <c>for..in</c>, <c>try</c>,
 /// <c>throw</c>, <c>with</c>, <c>typeof</c> and <c>instanceof</c> have no opcode in the interpreter yet and are
 /// reported as errors.
-/// ponytail: no optimisation at all (locals by name, one push per value); registers and merged pushes if
-/// a script ever shows up in a profile.
+/// A function that makes no functions inside it keeps its parameters and locals in registers (DefineFunction2), as
+/// Flash's compilers do: a name lookup through the scope chain per use was most of a menu's frame on slow CPUs.
+/// ponytail: one push per value; merged pushes if a profile ever shows them.
 /// </summary>
 public static class ActionScript
 {
@@ -677,7 +678,7 @@ public static class ActionScript
             EqualsLoose = 0x49, ToNumber = 0x4A, Duplicate = 0x4C, GetMember = 0x4E, SetMember = 0x4F, Increment = 0x50,
             Decrement = 0x51, CallMethod = 0x52, NewMethod = 0x53, BitAnd = 0x60, BitOr = 0x61, BitXor = 0x62, ShiftLeft = 0x63,
             ShiftRight = 0x64, ShiftRightUnsigned = 0x65, StrictEquals = 0x66, Greater = 0x67, Extends = 0x69,
-            DefineFunction2 = 0x8E, PushValues = 0x96, JumpAlways = 0x99, JumpIf = 0x9D;
+            DefineFunction2 = 0x8E, PushValues = 0x96, JumpAlways = 0x99, JumpIf = 0x9D, StoreRegister = 0x87;
 
         // The code of one function body (or the script): branches are patched when it is finished.
         private sealed class Code
@@ -689,6 +690,11 @@ public static class ActionScript
             public Stack<(int Break, int Continue)> Exits { get; } = new();
             public int Switches, Calls;
             public bool IsFunction;
+            // Locals in registers (a function without nested functions), else null: locals by name.
+            public Dictionary<string, byte>? Registers;
+            public int NextRegister = 1;
+            // The last PushValues while nothing follows it yet (more values join it), else -1.
+            public int OpenPush = -1;
             // Names this code pushes (any text counts, so a string "this" keeps it: never wrong, at worst no saving).
             public bool UsesThis, UsesArguments, UsesSuper;
         }
@@ -727,13 +733,29 @@ public static class ActionScript
 
         private void op(byte code) => Now.Bytes.Add(code);
 
+        // Values pushed one after another share one PushValues (one instruction for the interpreter to run).
         private void push(byte type, ReadOnlySpan<byte> value)
         {
-            Now.Bytes.Add(PushValues);
-            Now.Bytes.Add((byte)(value.Length + 1));
-            Now.Bytes.Add(0);
-            Now.Bytes.Add(type);
-            Now.Bytes.AddRange(value);
+            var bytes = Now.Bytes;
+            if (Now.OpenPush >= 0 && Now.OpenPush < bytes.Count)
+            {
+                var length = bytes[Now.OpenPush + 1] | bytes[Now.OpenPush + 2] << 8;
+                if (Now.OpenPush + 3 + length == bytes.Count && length + 1 + value.Length <= ushort.MaxValue)
+                {
+                    length += 1 + value.Length;
+                    bytes[Now.OpenPush + 1] = (byte)length;
+                    bytes[Now.OpenPush + 2] = (byte)(length >> 8);
+                    bytes.Add(type);
+                    bytes.AddRange(value);
+                    return;
+                }
+            }
+            Now.OpenPush = bytes.Count;
+            bytes.Add(PushValues);
+            bytes.Add((byte)(value.Length + 1));
+            bytes.Add(0);
+            bytes.Add(type);
+            bytes.AddRange(value);
         }
 
         private void pushText(string value)
@@ -773,13 +795,117 @@ public static class ActionScript
                 push((byte)(name == "null" ? 2 : 3), []);
         }
 
+        private byte? register(string name) => Now.Registers is { } registers && registers.TryGetValue(name, out var r) ? r : null;
+
+        private void pushRegister(byte register) => push(4, [register]);
+
+        // The value on the stack into the register, popped.
+        private void storeRegister(byte register)
+        {
+            Now.Bytes.AddRange([StoreRegister, 1, 0, register]);
+            op(Pop);
+        }
+
+        // A hidden local (switch value, called value): a fresh register, or a local by name.
+        private void defineHidden(string name, Node value)
+        {
+            if (Now.Registers is { } registers && (registers.ContainsKey(name) || Now.NextRegister < MaxRegisters))
+            {
+                if (!registers.ContainsKey(name))
+                    registers[name] = (byte)Now.NextRegister++;
+                expression(value);
+                storeRegister(registers[name]);
+                return;
+            }
+            pushText(name);
+            expression(value);
+            op(DefineLocal);
+        }
+
+        private void readHidden(string name)
+        {
+            if (register(name) is { } r)
+                pushRegister(r);
+            else
+            {
+                pushText(name);
+                op(GetVariable);
+            }
+        }
+
+        // Registers a function may use (the interpreter refuses a count of its 256 or more).
+        private const int MaxRegisters = 250;
+
+        // Whether a function body makes a function (or class): its locals must then stay names, the inner one may read them.
+        private static bool makesFunctions(Node? node) => node switch
+        {
+            null or Number or Text or Constant or Name or Jump => false,
+            Function or Class => true,
+            Member member => makesFunctions(member.Target) || makesFunctions(member.Key),
+            Call call => makesFunctions(call.Callee) || call.Arguments.Any(makesFunctions),
+            Unary unary => makesFunctions(unary.Operand),
+            Step step => makesFunctions(step.Target),
+            Binary binary => makesFunctions(binary.Left) || makesFunctions(binary.Right),
+            Conditional conditional => makesFunctions(conditional.Test) || makesFunctions(conditional.Then) || makesFunctions(conditional.Else),
+            Assign assign => makesFunctions(assign.Target) || makesFunctions(assign.Value),
+            ArrayOf array => array.Items.Any(makesFunctions),
+            ObjectOf value => value.Items.Any(static item => makesFunctions(item.Value)),
+            Sequence sequence => sequence.Items.Any(makesFunctions),
+            Var variables => variables.Items.Any(static item => makesFunctions(item.Value)),
+            Evaluate evaluate => makesFunctions(evaluate.Expression),
+            If branch => makesFunctions(branch.Test) || makesFunctions(branch.Then) || makesFunctions(branch.Else),
+            Loop loop => makesFunctions(loop.Before) || makesFunctions(loop.Test) || makesFunctions(loop.After) || makesFunctions(loop.Body),
+            Return result => makesFunctions(result.Value),
+            Block block => block.Body.Any(makesFunctions),
+            Switch choice => makesFunctions(choice.Value) || choice.Cases.Any(static each => makesFunctions(each.Test) || each.Body.Any(makesFunctions)),
+            _ => true,
+        };
+
+        // Names called directly (f(...), new f) anywhere in a node.
+        private static IEnumerable<string> calledNames(Node? node)
+        {
+            var found = new List<string>();
+            void walk(Node? each)
+            {
+                switch (each)
+                {
+                    case null: return;
+                    case Call call:
+                        if (call.Callee is Name callee) found.Add(callee.Value);
+                        walk(call.Callee); call.Arguments.ForEach(walk); return;
+                    case Member member: walk(member.Target); walk(member.Key); return;
+                    case Unary unary: walk(unary.Operand); return;
+                    case Step step: walk(step.Target); return;
+                    case Binary binary: walk(binary.Left); walk(binary.Right); return;
+                    case Conditional conditional: walk(conditional.Test); walk(conditional.Then); walk(conditional.Else); return;
+                    case Assign assign: walk(assign.Target); walk(assign.Value); return;
+                    case ArrayOf array: array.Items.ForEach(walk); return;
+                    case ObjectOf value: value.Items.ForEach(item => walk(item.Value)); return;
+                    case Sequence sequence: sequence.Items.ForEach(walk); return;
+                    case Var variables: variables.Items.ForEach(item => walk(item.Value)); return;
+                    case Evaluate evaluate: walk(evaluate.Expression); return;
+                    case If branch: walk(branch.Test); walk(branch.Then); walk(branch.Else); return;
+                    case Loop loop: walk(loop.Before); walk(loop.Test); walk(loop.After); walk(loop.Body); return;
+                    case Return result: walk(result.Value); return;
+                    case Block block: block.Body.ForEach(walk); return;
+                    case Switch choice: walk(choice.Value); choice.Cases.ForEach(c => { walk(c.Test); c.Body.ForEach(walk); }); return;
+                }
+            }
+            walk(node);
+            return found;
+        }
+
         private int label()
         {
             Now.Labels.Add(-1);
             return Now.Labels.Count - 1;
         }
 
-        private void mark(int label) => Now.Labels[label] = Now.Bytes.Count;
+        private void mark(int label)
+        {
+            Now.Labels[label] = Now.Bytes.Count;
+            Now.OpenPush = -1;
+        }
 
         private void jump(byte code, int label, Node from)
         {
@@ -878,6 +1004,15 @@ public static class ActionScript
                 case Var variables:
                     foreach (var (name, value) in variables.Items)
                     {
+                        if (register(name) is { } r)
+                        {
+                            if (value is not null) // var x; leaves the register as it is (undefined until set)
+                            {
+                                expression(value);
+                                storeRegister(r);
+                            }
+                            continue;
+                        }
                         pushText(name);
                         if (value is null)
                             op(DefineLocal2);
@@ -957,17 +1092,14 @@ public static class ActionScript
                     {
                         // The value is kept in a hidden local for the tests.
                         var hidden = $"$switch{Now.Switches++}";
-                        pushText(hidden);
-                        expression(choice.Value);
-                        op(DefineLocal);
+                        defineHidden(hidden, choice.Value);
                         var end = label();
                         var labels = choice.Cases.Select(_ => label()).ToArray();
                         for (var index = 0; index < choice.Cases.Count; index++)
                         {
                             if (choice.Cases[index].Test is not { } test)
                                 continue;
-                            pushText(hidden);
-                            op(GetVariable);
+                            readHidden(hidden);
                             expression(test);
                             op(StrictEquals);
                             jump(JumpIf, labels[index], test);
@@ -1047,6 +1179,24 @@ public static class ActionScript
             var code = new Code { IsFunction = true };
             foreach (var parameter in function.Parameters)
                 code.Locals.Add(parameter);
+            if (!function.Body.Any(makesFunctions))
+            {
+                var names = new HashSet<string>(function.Parameters, StringComparer.Ordinal);
+                foreach (var each in function.Body)
+                    locals(each, names);
+                // this/arguments/super stay names (the interpreter defines them as locals when the body names them), and
+                // so does a local that is called (CallFunction finds a function by name, with the clip as this).
+                names.ExceptWith(["this", "arguments", "super"]);
+                foreach (var each in function.Body)
+                    names.ExceptWith(calledNames(each));
+                if (names.Count < MaxRegisters - 8)
+                {
+                    code.Registers = new(StringComparer.Ordinal);
+                    foreach (var name in function.Parameters.Concat(names))
+                        if (!code.Registers.ContainsKey(name) && name is not ("this" or "arguments" or "super"))
+                            code.Registers[name] = (byte)code.NextRegister++;
+                }
+            }
             _codes.Push(code);
             body(function.Body);
             var bytes = finish(function.At);
@@ -1058,8 +1208,12 @@ public static class ActionScript
             BinaryPrimitives.WriteUInt16LittleEndian(header, intern(function.Name ?? ""));
             BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(2), (ushort)function.Parameters.Count);
             BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(5), (ushort)flags);
+            header[4] = (byte)(code.Registers is null ? 0 : code.NextRegister);
             for (var index = 0; index < function.Parameters.Count; index++)
+            {
+                header[7 + index * 3] = code.Registers is { } registers && registers.TryGetValue(function.Parameters[index], out var r) ? r : (byte)0;
                 BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(8 + index * 3), intern(function.Parameters[index]));
+            }
             BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(header.Length - 2), (ushort)bytes.Length);
             Now.Bytes.Add(DefineFunction2);
             Now.Bytes.Add((byte)header.Length);
@@ -1100,6 +1254,11 @@ public static class ActionScript
         {
             if (target is Name name && resolve(name) is Name plain)
             {
+                if (register(plain.Value) is { } r)
+                {
+                    pushRegister(r);
+                    return;
+                }
                 pushText(plain.Value);
                 op(GetVariable);
                 return;
@@ -1115,6 +1274,24 @@ public static class ActionScript
         private void store(Node target, string operation, Node? value, byte? stepOperation = null)
         {
             var resolved = target is Name name ? resolve(name) : target;
+            if (resolved is Name local && register(local.Value) is { } r)
+            {
+                if (stepOperation is { } stepped)
+                {
+                    pushRegister(r);
+                    op(stepped);
+                }
+                else if (operation == "=")
+                    expression(value!);
+                else
+                {
+                    pushRegister(r);
+                    expression(value!);
+                    op(binaryOperation(operation[..^1]));
+                }
+                storeRegister(r);
+                return;
+            }
             if (resolved is Name variable)
                 pushText(variable.Value);
             else

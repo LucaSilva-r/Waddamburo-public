@@ -1670,6 +1670,19 @@ public sealed partial class LumenPlayer : IAvm1Host
     Avm1Lookup IAvm1Host.CallMethod(Avm1ExecutionContext context, Avm1Value target, string name, IReadOnlyList<Avm1Value> arguments, int instructionOffset)
     {
         var instance = (DisplayInstance)context.Owner;
+        // A plain object's method (Math.cos, Wd.get, a script's own objects): none of the special cases below is about
+        // one (they are clips, arrays, strings, the mouse, loaders, super, ExternalInterface, Object.registerClass).
+        if (target.Object is { } plain && plain.GetType() == typeof(Avm1Object) && name.Length != 0
+            && !ReferenceEquals(plain, _externalInterface) && name != "registerClass")
+        {
+            var method = context.GetMember(target, name);
+            if (method.Found && method.Value.Object is Avm1NativeFunction plainNative)
+                return invokeHost(instance, plainNative, arguments);
+            if (method.Found && method.Value.Object is Avm1FunctionValue plainFunction)
+                return invokeFunction(instance, plainFunction, target, arguments, context);
+            if (method.Found && method.Value.Object is Avm1MethodWrapper plainWrapper)
+                return plainWrapper.Invoke(target, arguments);
+        }
         // Branches whose lambdas would capture this method's parameters live in methods of their own: a captured
         // parameter makes C# allocate the closure on every call, and this runs for every script call.
         if (ReferenceEquals(target.Object, _externalInterface) && name == "addCallback")

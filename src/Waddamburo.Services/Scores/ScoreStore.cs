@@ -938,25 +938,49 @@ public sealed class ScoreStore : IDisposable
     /// The player's best score (normal scoring: no true-score plays) and best crown on a chart, by key: local plays and
     /// the server's bests (as <see cref="Crowns"/>); null when never played.
     /// </summary>
+    // Every best of a player, loaded in one query and kept until the database changes: song select asks on every
+    // cursor move, and each query on the Switch's SD card costs milliseconds of the frame.
+    private readonly Dictionary<long, Dictionary<string, (long Score, TaikoCrown Crown)>> _bests = [];
+    private long _bestsChanges = -1;
+
     public (long Score, TaikoCrown Crown)? Best(long baid, string chartKey)
     {
         lock (_connection)
         {
-            using var command = _connection.CreateCommand();
-            command.CommandText = """
-                SELECT MAX(score), MAX(crown) FROM (
-                    SELECT score, cleared + (cleared AND miss = 0) + (cleared AND miss = 0 AND good = 0) AS crown FROM plays
-                        WHERE baid = $baid AND chart_key = $key AND (options & 2) = 0
-                    UNION ALL
-                    SELECT bests.score, bests.crown FROM remote_bests bests
-                    JOIN chart_hashes hashes ON hashes.sha256 = bests.sha256 WHERE bests.baid = $baid AND hashes.chart_key = $key
-                )
-                """;
-            command.Parameters.AddWithValue("$baid", baid);
-            command.Parameters.AddWithValue("$key", chartKey);
-            using var reader = command.ExecuteReader();
-            return reader.Read() && !reader.IsDBNull(0) ? (reader.GetInt64(0), (TaikoCrown)reader.GetInt32(1)) : null;
+            using (var changes = _connection.CreateCommand())
+            {
+                changes.CommandText = "SELECT total_changes()"; // this connection's writes so far: no file access
+                var now = (long)changes.ExecuteScalar()!;
+                if (now != _bestsChanges)
+                {
+                    _bests.Clear();
+                    _bestsChanges = now;
+                }
+            }
+            if (!_bests.TryGetValue(baid, out var bests))
+                _bests[baid] = bests = queryBests(baid);
+            return bests.TryGetValue(chartKey, out var best) ? best : null;
         }
+    }
+
+    private Dictionary<string, (long Score, TaikoCrown Crown)> queryBests(long baid)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = """
+            SELECT chart_key, MAX(score), MAX(crown) FROM (
+                SELECT chart_key, score, cleared + (cleared AND miss = 0) + (cleared AND miss = 0 AND good = 0) AS crown FROM plays
+                    WHERE baid = $baid AND (options & 2) = 0
+                UNION ALL
+                SELECT hashes.chart_key, bests.score, bests.crown FROM remote_bests bests
+                JOIN chart_hashes hashes ON hashes.sha256 = bests.sha256 WHERE bests.baid = $baid
+            ) GROUP BY chart_key
+            """;
+        command.Parameters.AddWithValue("$baid", baid);
+        using var reader = command.ExecuteReader();
+        var bests = new Dictionary<string, (long Score, TaikoCrown Crown)>(StringComparer.Ordinal);
+        while (reader.Read())
+            bests[reader.GetString(0)] = (reader.GetInt64(1), (TaikoCrown)reader.GetInt32(2));
+        return bests;
     }
 
     /// <summary>The chart keys already hashed (as strings).</summary>

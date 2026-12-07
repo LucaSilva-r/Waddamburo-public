@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Waddamburo.Platform.Sdl.Timing;
 
 public readonly record struct FixedStepUpdate(int ExecutedTicks, int DroppedTicks);
@@ -6,9 +8,12 @@ public readonly record struct FixedStepUpdate(int ExecutedTicks, int DroppedTick
 public sealed class FixedStepAccumulator
 {
     private double _accumulatedTicks;
+    private readonly Func<long> _timestamp;
 
-    public FixedStepAccumulator(double ticksPerSecond = 60, int maximumCatchUpTicks = 5)
+    /// <param name="timestamp">Stopwatch-frequency clock that times the ticks (tests pass their own).</param>
+    public FixedStepAccumulator(double ticksPerSecond = 60, int maximumCatchUpTicks = 5, Func<long>? timestamp = null)
     {
+        _timestamp = timestamp ?? Stopwatch.GetTimestamp;
         if (!double.IsFinite(ticksPerSecond) || ticksPerSecond <= 0)
             throw new ArgumentOutOfRangeException(nameof(ticksPerSecond));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumCatchUpTicks);
@@ -34,13 +39,29 @@ public sealed class FixedStepAccumulator
             return default;
 
         var relevantPending = Math.Min(pending, remainingTickLimit);
-        var executed = Math.Min(relevantPending, MaximumCatchUpTicks);
+        var allowed = Math.Min(relevantPending, MaximumCatchUpTicks);
+        // Another tick runs only while this frame's ticks, that one included (its cost taken as the last one's), fit in
+        // a tick's worth of real time. When ticks are expensive (a slow CPU, the Switch's song select at 13 ms a tick),
+        // running the backlog makes every frame longer and the next backlog bigger (two ticks a frame: 37 ms frames;
+        // five: 10 fps). Dropping it keeps one tick a frame and the game a little slow instead. Cheap ticks (well under
+        // a millisecond on a PC) still catch up after a hitch. Not under a tick limit (headless runs stay deterministic).
+        var budget = remainingTickLimit == int.MaxValue ? (long)(Stopwatch.Frequency / TicksPerSecond) : long.MaxValue;
+        var start = _timestamp();
+        var executed = 0;
+        var last = start;
+        while (executed < allowed)
+        {
+            tick();
+            executed++;
+            var now = _timestamp();
+            if (budget != long.MaxValue && now - start + (now - last) > budget)
+                break;
+            last = now;
+        }
         var dropped = remainingTickLimit < pending
             ? 0
             : pending - executed;
         _accumulatedTicks -= executed + dropped;
-        for (var index = 0; index < executed; index++)
-            tick();
         return new FixedStepUpdate(executed, dropped);
     }
 }

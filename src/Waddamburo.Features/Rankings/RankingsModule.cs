@@ -14,6 +14,7 @@ namespace Waddamburo.Features.Rankings;
 public sealed class RankingsModule(Func<ScoreClient?> client, ChartHashes hashes) : IDisposable
 {
     private static readonly TimeSpan Fresh = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(250);
     // Each chart's board and when it was fetched (null board: the server has none for it).
     private readonly ConcurrentDictionary<ChartKey, (DateTime At, IReadOnlyList<RankingEntry>? Top)> _charts = new();
     private CancellationTokenSource? _current;
@@ -33,6 +34,8 @@ public sealed class RankingsModule(Func<ScoreClient?> client, ChartHashes hashes
         {
             try
             {
+                // A cursor scrolling past reads no chart and asks nothing (the preview waits as long).
+                await Task.Delay(Settle, work.Token).ConfigureAwait(false);
                 var hashed = new List<(ChartKey Chart, string Hash)>();
                 foreach (var chart in stale)
                     if (await hashes.HashAsync(chart, work.Token).ConfigureAwait(false) is { } hash)

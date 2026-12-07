@@ -1655,6 +1655,9 @@ internal sealed partial class GameShell : IDisposable
             }
         }
         if (Options.StartScene == StartScene.WaiwaiTutorial) Credit.Waiwai = true;
+        // Song Select straight away skips the entry, where player 1 joins: joined here, its drum drives the screen.
+        if (Options.StartScene is StartScene.SongSelect && Players.JoinedSides.Count == 0)
+            Players.Join(0);
         if (Options.StartScene is StartScene.AiSongSelect or StartScene.AiTutorial)
             Players.ChooseMode(aiBattle: true);
         _boot?.Begin("SYSTEM SETUP");
@@ -1769,9 +1772,20 @@ internal sealed partial class GameShell : IDisposable
     public ReceivedSongs ReceivedSongs { get; } = new();
 
     /// <summary>A song by its key: one of the libraries', else one received this session; null when neither has it.</summary>
-    public SongSelectSong? FindSong(SongKey song) =>
-        SongCatalog.Categories.SelectMany(static category => category.Songs).FirstOrDefault(entry => entry.Descriptor.Key == song)
-        ?? (ReceivedSongs.Find(song) is { } received ? SongSelectCatalogView.CreateSong(received) : null);
+    public SongSelectSong? FindSong(SongKey song)
+    {
+        // The menus ask for the playing song every frame: a walk of the whole library each time (~1 ms on the Switch).
+        // The last answer holds while the catalog's categories are the same array (they are replaced when they change).
+        var categories = SongCatalog.Categories;
+        if (_foundSong is { } last && last.Key == song && last.Categories.Equals(categories))
+            return last.Song;
+        var found = categories.SelectMany(static category => category.Songs).FirstOrDefault(entry => entry.Descriptor.Key == song);
+        if (found is not null)
+            _foundSong = (song, categories, found);
+        return found ?? (ReceivedSongs.Find(song) is { } received ? SongSelectCatalogView.CreateSong(received) : null);
+    }
+
+    private (SongKey Key, System.Collections.Immutable.ImmutableArray<SongSelectCategory> Categories, SongSelectSong Song)? _foundSong;
 
 
     /// <summary>The system indicators (panels, coins, network), once loaded.</summary>

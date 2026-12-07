@@ -74,6 +74,9 @@ public sealed class LibraryRows
     private readonly List<int> _stale = [];
     private LumenPlayer? _lastMovie;
     private bool _dirty = true;
+    // The rows' own values changed (rebuilt, crowns or medals hooked up, forgotten): every shown row is told again.
+    // Otherwise (the cursor or window moved) only rows new to the window are.
+    private bool _rowsStale = true;
 
     public LibraryRows(IEnumerable<LibraryNode> top, bool single = false)
     {
@@ -233,7 +236,7 @@ public sealed class LibraryRows
         }
         Cursor = selected is null ? 0 : Math.Max(0, _rows.FindIndex(row => row.Node == selected));
         Depth = rows.Count == 0 ? 0 : rows.Max(static row => row.Item2);
-        _dirty = true;
+        _dirty = _rowsStale = true;
     }
 
     /// <summary>
@@ -246,7 +249,7 @@ public sealed class LibraryRows
         set
         {
             field = value;
-            _dirty = true;
+            _dirty = _rowsStale = true;
         }
     }
 
@@ -257,7 +260,7 @@ public sealed class LibraryRows
         set
         {
             field = value;
-            _dirty = true;
+            _dirty = _rowsStale = true;
         }
     }
 
@@ -277,8 +280,9 @@ public sealed class LibraryRows
         ArgumentNullException.ThrowIfNull(movie);
         if (!_dirty && ReferenceEquals(movie, _lastMovie))
             return;
+        var all = _rowsStale || !ReferenceEquals(movie, _lastMovie);
         _lastMovie = movie;
-        _dirty = false;
+        _dirty = _rowsStale = false;
         movie.Publish("rows.count", LumenHostValue.FromNumber(_rows.Count));
         movie.Publish("rows.depth", LumenHostValue.FromNumber(Depth));
         movie.Publish("selected.row", LumenHostValue.FromNumber(Cursor));
@@ -302,6 +306,8 @@ public sealed class LibraryRows
         }
         for (var index = _window.First; index < end; index++)
         {
+            if (!all && _published.Contains(index))
+                continue;
             var (node, depth) = _rows[index];
             static LumenHostValue text(string? value) => value is null ? LumenHostValue.Undefined : LumenHostValue.FromString(value);
             movie.PublishItem("row.kind", index, LumenHostValue.FromString(kindName(node.Kind)));
@@ -367,7 +373,7 @@ public sealed class LibraryRows
             foreach (var name in Names)
                 movie.PublishItem(name, index, LumenHostValue.Undefined);
         _published.Clear();
-        _dirty = true;
+        _dirty = _rowsStale = true;
     }
 
     private static readonly string[] Names = ["row.kind", "row.depth", "row.opened", "row.title", "row.subtitle", "row.count",

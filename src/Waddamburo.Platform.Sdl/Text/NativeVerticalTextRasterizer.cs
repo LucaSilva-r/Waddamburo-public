@@ -121,7 +121,8 @@ public static unsafe partial class NativeVerticalTextRasterizer
     /// <see cref="Waddamburo.Formats.Text.TextStyle"/>, whose font is <paramref name="fontPath"/>. Premultiplied RGBA8.
     /// </summary>
     public static RgbaTextSurface RenderStyled(string fontPath, string text, Waddamburo.Formats.Text.TextStyle style, float scale,
-        uint width, uint height, uint paintStart = 0, uint paintEnd = 0, float? layoutReach = null, uint paintLayer = 0, TextFontRun[]? fonts = null)
+        uint width, uint height, uint paintStart = 0, uint paintEnd = 0, float? layoutReach = null, uint paintLayer = 0, TextFontRun[]? fonts = null,
+        byte[]? buffer = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fontPath);
         ArgumentOutOfRangeException.ThrowIfZero(width);
@@ -133,7 +134,7 @@ public static unsafe partial class NativeVerticalTextRasterizer
             chain(fontPath),
             static path => new Lazy<NativeFontContext>(
                 () => new NativeFontContext(path),
-                LazyThreadSafetyMode.ExecutionAndPublication)).Value.RenderStyled(text, style, scale, width, height, paintStart, paintEnd, layoutReach, paintLayer, fonts);
+                LazyThreadSafetyMode.ExecutionAndPublication)).Value.RenderStyled(text, style, scale, width, height, paintStart, paintEnd, layoutReach, paintLayer, fonts, buffer);
     }
 
     /// <summary>
@@ -325,9 +326,13 @@ public static unsafe partial class NativeVerticalTextRasterizer
             return new RgbaTextSurface(width, height, pixels);
         }
 
-        public RgbaTextSurface RenderStyled(string text, Waddamburo.Formats.Text.TextStyle style, float scale, uint width, uint height, uint paintStart, uint paintEnd, float? layoutReach, uint paintLayer, TextFontRun[]? fonts)
+        // buffer: drawn into when big enough (cleared first; the surface's Pixels then run past width x height x 4).
+        public RgbaTextSurface RenderStyled(string text, Waddamburo.Formats.Text.TextStyle style, float scale, uint width, uint height, uint paintStart, uint paintEnd, float? layoutReach, uint paintLayer, TextFontRun[]? fonts, byte[]? buffer = null)
         {
-            var pixels = new byte[checked((int)((ulong)width * height * 4))];
+            var length = checked((int)((ulong)width * height * 4));
+            var pixels = buffer is not null && buffer.Length >= length ? buffer : new byte[length];
+            if (pixels == buffer)
+                Array.Clear(pixels, 0, length);
             var error = new NativeTextError { StructSize = (uint)Unsafe.SizeOf<NativeTextError>() };
             var native = stackalloc NativeTextLayer[16];
             var nativeStyle = marshal(style, native);
@@ -353,7 +358,7 @@ public static unsafe partial class NativeVerticalTextRasterizer
                 fixed (byte* destination = pixels)
                 {
                     var result = RenderStyledWithContext(_handle.DangerousGetHandle(), text, &nativeStyle, scale, width, height,
-                        destination, (ulong)pixels.Length, &error);
+                        destination, (ulong)length, &error);
                     if (result != 0)
                         throw new InvalidOperationException(error.Message.Length == 0
                             ? $"Styled text rasterization failed with code {result}."

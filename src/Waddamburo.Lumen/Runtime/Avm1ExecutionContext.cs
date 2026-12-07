@@ -53,6 +53,9 @@ internal sealed class Avm1ExecutionContext
     private Dictionary<DisplayKey, object?>? _transientChildren;
     private bool _transientInChain;
 
+    /// <summary>Some context of the call chain holds members written in this action (GetMember checks them first).</summary>
+    internal bool HasTransientMembers => _transientInChain;
+
     public Avm1Lookup GetVariable(string name) => host.ReadVariable(this, name);
 
     public void SetVariable(string name, Avm1Value value)
