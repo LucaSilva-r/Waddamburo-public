@@ -479,35 +479,35 @@
    "layers": [
     {
      "character": "segOn",
+     "name": "on",
      "keys": [
       {
        "frame": 0,
        "y": 4
       }
-     ],
-     "name": "on"
+     ]
     },
     {
      "character": "segLabel",
+     "name": "label",
      "keys": [
       {
        "frame": 0,
        "x": 14,
        "y": 20
       }
-     ],
-     "name": "label"
+     ]
     },
     {
      "character": "px",
+     "name": "hit",
      "keys": [
       {
        "frame": 0,
        "scaleX": 1,
        "scaleY": 10
       }
-     ],
-     "name": "hit"
+     ]
     }
    ],
    "export": "seg"
@@ -517,6 +517,7 @@
    "layers": [
     {
      "character": "glow",
+     "name": "tick",
      "keys": [
       {
        "frame": 0,
@@ -525,70 +526,69 @@
        "scaleX": 3.908333333333333,
        "scaleY": 1.5
       }
-     ],
-     "name": "tick"
+     ]
     },
     {
      "character": "inkBox",
+     "name": "drop",
      "keys": [
       {
        "frame": 0,
        "y": 6,
        "scaleX": 3.6166666666666667
       }
-     ],
-     "name": "drop"
+     ]
     },
     {
      "character": "tabFill",
+     "name": "fill",
      "keys": [
       {
        "frame": 0,
        "scaleX": 3.6166666666666667
       }
-     ],
-     "name": "fill"
+     ]
     },
     {
      "character": "tabRim",
+     "name": "rim",
      "keys": [
       {
        "frame": 0,
        "scaleX": 3.6166666666666667
       }
-     ],
-     "name": "rim"
+     ]
     },
     {
      "character": "tabName",
+     "name": "label",
      "keys": [
       {
        "frame": 0,
        "y": 26
       }
-     ],
-     "name": "label"
+     ]
     },
     {
      "character": "tabStar",
+     "name": "star",
      "keys": [
       {
        "frame": 0,
        "y": 26
       }
-     ],
-     "name": "star"
+     ]
     },
     {
      "character": "px",
+     "name": "hit",
      "keys": [
       {
        "frame": 0,
        "scaleX": 43.4,
        "scaleY": 13.0
       }
-     ],
-     "name": "hit"
+     ]
     }
    ],
    "export": "course"
@@ -598,24 +598,24 @@
    "layers": [
     {
      "character": "inkPill",
+     "name": "box",
      "keys": [
       {
        "frame": 0,
        "y": -13,
        "scaleY": 0.65
       }
-     ],
-     "name": "box"
+     ]
     },
     {
      "character": "optLabel",
+     "name": "label",
      "keys": [
       {
        "frame": 0,
        "x": 7
       }
-     ],
-     "name": "label"
+     ]
     }
    ],
    "export": "opt"
@@ -625,141 +625,141 @@
    "layers": [
     {
      "character": "row",
+     "name": "line",
      "keys": [
       {
        "frame": 0,
        "scaleX": 18.916666666666668
       }
-     ],
-     "name": "line"
+     ]
     },
     {
      "character": "rowSel",
+     "name": "tick",
      "keys": [
       {
        "frame": 0,
        "scaleX": 18.916666666666668
       }
-     ],
-     "name": "tick"
+     ]
     },
     {
      "character": "medal",
+     "name": "medal",
      "keys": [
       {
        "frame": 0,
        "x": 32,
        "y": 23
       }
-     ],
-     "name": "medal"
+     ]
     },
     {
      "character": "rank",
+     "name": "rank",
      "keys": [
       {
        "frame": 0,
        "x": 32,
        "y": 23
       }
-     ],
-     "name": "rank"
+     ]
     },
     {
      "character": "who",
+     "name": "who",
      "keys": [
       {
        "frame": 0,
        "x": 64,
        "y": 23
       }
-     ],
-     "name": "who"
+     ]
     },
     {
      "character": "holder",
+     "name": "mods",
      "keys": [
       {
        "frame": 0,
        "x": 472,
        "y": 23
       }
-     ],
-     "name": "mods"
+     ]
     },
     {
      "character": "score",
+     "name": "score",
      "keys": [
       {
        "frame": 0,
        "x": 626,
        "y": 23
       }
-     ],
-     "name": "score"
+     ]
     },
     {
      "character": "crownShape",
+     "name": "crown",
      "keys": [
       {
        "frame": 0,
        "x": 660,
        "y": 23
       }
-     ],
-     "name": "crown"
+     ]
     },
     {
      "character": "crownText",
+     "name": "crownText",
      "keys": [
       {
        "frame": 0,
        "x": 660,
        "y": 23
       }
-     ],
-     "name": "crownText"
+     ]
     },
     {
      "character": "count",
+     "name": "good",
      "keys": [
       {
        "frame": 0,
        "y": 23
       }
-     ],
-     "name": "good"
+     ]
     },
     {
      "character": "count",
+     "name": "ok",
      "keys": [
       {
        "frame": 0,
        "y": 23
       }
-     ],
-     "name": "ok"
+     ]
     },
     {
      "character": "count",
+     "name": "bad",
      "keys": [
       {
        "frame": 0,
        "y": 23
       }
-     ],
-     "name": "bad"
+     ]
     },
     {
      "character": "px",
+     "name": "hit",
      "keys": [
       {
        "frame": 0,
        "scaleX": 227.0,
        "scaleY": 11.5
       }
-     ],
-     "name": "hit"
+     ]
     }
    ],
    "export": "play"
@@ -769,36 +769,36 @@
    "layers": [
     {
      "character": "pillShape",
+     "name": "box",
      "keys": [
       {
        "frame": 0,
        "scaleX": 2.9583333333333335,
        "scaleY": 1.1153846153846154
       }
-     ],
-     "name": "box"
+     ]
     },
     {
      "character": "closeDot",
+     "name": "dot",
      "keys": [
       {
        "frame": 0,
        "x": 30,
        "y": 27
       }
-     ],
-     "name": "dot"
+     ]
     },
     {
      "character": "closeLabel",
+     "name": "label",
      "keys": [
       {
        "frame": 0,
        "x": 55,
        "y": 27
       }
-     ],
-     "name": "label"
+     ]
     }
    ],
    "export": "closeButton"
@@ -812,17 +812,28 @@
    "layers": [
     {
      "character": "px",
+     "name": "veil",
+     "anchor": "stretch",
      "keys": [
       {
        "frame": 0,
        "scaleX": 320,
        "scaleY": 180
       }
-     ],
-     "name": "veil"
+     ]
     },
     {
      "character": "board",
+     "name": "box",
+     "fit": {
+      "span": [
+       150,
+       1130
+      ],
+      "minScale": 0.7,
+      "ui": true,
+      "y": 0
+     },
      "keys": [
       {
        "frame": 0,
@@ -831,11 +842,20 @@
        "scaleX": 15.3125,
        "scaleY": 8.444444444444445
       }
-     ],
-     "name": "box"
+     ]
     },
     {
      "character": "tabRed",
+     "name": "tabBox",
+     "fit": {
+      "span": [
+       150,
+       1130
+      ],
+      "minScale": 0.7,
+      "ui": true,
+      "y": 0
+     },
      "keys": [
       {
        "frame": 0,
@@ -843,22 +863,40 @@
        "y": 22,
        "scaleX": 3.75
       }
-     ],
-     "name": "tabBox"
+     ]
     },
     {
      "character": "heading",
+     "name": "heading",
+     "fit": {
+      "span": [
+       150,
+       1130
+      ],
+      "minScale": 0.7,
+      "ui": true,
+      "y": 0
+     },
      "keys": [
       {
        "frame": 0,
        "x": 232,
        "y": 54
       }
-     ],
-     "name": "heading"
+     ]
     },
     {
      "character": "glow",
+     "name": "closeTick",
+     "fit": {
+      "span": [
+       150,
+       1130
+      ],
+      "minScale": 0.7,
+      "ui": true,
+      "y": 0
+     },
      "keys": [
       {
        "frame": 0,
@@ -867,116 +905,201 @@
        "scaleX": 3.2083333333333335,
        "scaleY": 1.375
       }
-     ],
-     "name": "closeTick"
+     ]
     },
     {
      "character": "closeButton",
+     "name": "close",
+     "fit": {
+      "span": [
+       150,
+       1130
+      ],
+      "minScale": 0.7,
+      "ui": true,
+      "y": 0
+     },
      "keys": [
       {
        "frame": 0,
        "x": 960,
        "y": 28
       }
-     ],
-     "name": "close"
+     ]
     },
     {
      "character": "title",
+     "name": "title",
+     "fit": {
+      "span": [
+       150,
+       1130
+      ],
+      "minScale": 0.7,
+      "ui": true,
+      "y": 0
+     },
      "keys": [
       {
        "frame": 0,
        "x": 456,
        "y": 68
       }
-     ],
-     "name": "title"
+     ]
     },
     {
      "character": "glow",
+     "name": "kindTick",
+     "fit": {
+      "span": [
+       150,
+       1130
+      ],
+      "minScale": 0.7,
+      "ui": true,
+      "y": 0
+     },
      "keys": [
       {
        "frame": 0,
        "y": 42,
        "scaleY": 1.0833333333333333
       }
-     ],
-     "name": "kindTick"
+     ]
     },
     {
      "character": "inkPill",
+     "name": "kindBack",
+     "fit": {
+      "span": [
+       150,
+       1130
+      ],
+      "minScale": 0.7,
+      "ui": true,
+      "y": 0
+     },
      "keys": [
       {
        "frame": 0,
        "y": 48,
        "scaleY": 1.0
       }
-     ],
-     "name": "kindBack"
+     ]
     },
     {
      "character": "holder",
+     "name": "kinds",
+     "fit": {
+      "span": [
+       150,
+       1130
+      ],
+      "minScale": 0.7,
+      "ui": true,
+      "y": 0
+     },
      "keys": [
       {
        "frame": 0,
        "y": 48
       }
-     ],
-     "name": "kinds"
+     ]
     },
     {
      "character": "holder",
+     "name": "tabs",
+     "fit": {
+      "span": [
+       150,
+       1130
+      ],
+      "minScale": 0.7,
+      "ui": true,
+      "y": 0
+     },
      "keys": [
       {
        "frame": 0,
        "x": 186,
        "y": 114
       }
-     ],
-     "name": "tabs"
+     ]
     },
     {
      "character": "holder",
+     "name": "list",
+     "fit": {
+      "span": [
+       150,
+       1130
+      ],
+      "minScale": 0.7,
+      "ui": true,
+      "y": 0
+     },
      "keys": [
       {
        "frame": 0,
        "x": 186,
        "y": 178
       }
-     ],
-     "name": "list"
+     ]
     },
     {
      "character": "message",
+     "name": "message",
+     "fit": {
+      "span": [
+       150,
+       1130
+      ],
+      "minScale": 0.7,
+      "ui": true,
+      "y": 0
+     },
      "keys": [
       {
        "frame": 0,
        "x": 186,
        "y": 380
       }
-     ],
-     "name": "message"
+     ]
     },
     {
      "character": "inkPill",
+     "name": "keysBox",
+     "fit": {
+      "ui": true,
+      "about": [
+       640,
+       720
+      ]
+     },
      "keys": [
       {
        "frame": 0,
        "y": 666,
        "scaleY": 1.1
       }
-     ],
-     "name": "keysBox"
+     ]
     },
     {
      "character": "keys",
+     "name": "keys",
+     "fit": {
+      "ui": true,
+      "about": [
+       640,
+       720
+      ]
+     },
      "keys": [
       {
        "frame": 0,
        "y": 688
       }
-     ],
-     "name": "keys"
+     ]
     }
    ],
    "scripts": {

@@ -53,8 +53,8 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
     // phone's small screen gets at least a quarter more): wrapped lines take fewer characters to stay on the screen.
     private static float Zoom => Math.Max(PlatformInfo.IsMobile ? 1.25f : 1, Scale);
 
-    /// <summary>The interface size (Settings, or the phone's auto size) for these menus: Green's frontend too, whose own
-    /// movies stay at 1 (LumenStage.UiScale).</summary>
+    /// <summary>The interface size (Settings, or the phone's auto size) for these menus: Green's frontend too (its own
+    /// movies have no "fit" ui layers, so LumenStage.UiScale grows only its overlay movies).</summary>
     public static float Scale { get; set; } = 1;
     private static float FontSize => 20 * Zoom;
     private static float Half => 10.6f * Zoom;

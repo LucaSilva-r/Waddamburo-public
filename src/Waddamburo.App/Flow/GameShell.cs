@@ -1966,7 +1966,10 @@ internal sealed partial class GameShell : IDisposable
 
     // The interface size the window asks for: the 720-line stage drawn at least ~0.83 points a line (600 points tall),
     // so a phone (~390 points tall in landscape) gets ~1.5; a desktop window, 1.
-    private static float autoUiScale(float heightInPoints) => Math.Clamp(600 / heightInPoints, 1, 2);
+    private static float autoUiScale(float heightInPoints) => Math.Clamp(600 / heightInPoints, 1, MaxUiScale);
+
+    // Past 150% the menus stop making sense (too little fits), so the interface size stops there.
+    private const float MaxUiScale = 1.5f;
 
     private RenderFrame countFrame(double interpolation)
     {
@@ -1983,8 +1986,8 @@ internal sealed partial class GameShell : IDisposable
         Waddamburo.Lumen.Rendering.LumenStage.SafeLeft = safeLeft * Waddamburo.Lumen.Rendering.LumenStage.Width;
         Waddamburo.Lumen.Rendering.LumenStage.SafeRight = safeRight * Waddamburo.Lumen.Rendering.LumenStage.Width;
         Waddamburo.App.Home.OverlayMenu.Scale = pixelHeight <= 0 ? 1
-            : Arcade.UiSize >= 100 ? Arcade.UiSize / 100f : autoUiScale(pixelHeight / Application.DisplayScale);
-        Waddamburo.Lumen.Rendering.LumenStage.UiScale = Frontend.GameMovies ? 1 : Waddamburo.App.Home.OverlayMenu.Scale;
+            : Arcade.UiSize >= 100 ? Math.Min(Arcade.UiSize / 100f, MaxUiScale) : autoUiScale(pixelHeight / Application.DisplayScale);
+        Waddamburo.Lumen.Rendering.LumenStage.UiScale = Waddamburo.App.Home.OverlayMenu.Scale; // only skin layers ("fit" ui) grow: Green's own movies have none
         var frame = widen(onTop(createFrame(interpolation)));
         _frameBuildTicks += System.Diagnostics.Stopwatch.GetTimestamp() - start;
         _framesBuilt++;
@@ -2051,7 +2054,7 @@ internal sealed partial class GameShell : IDisposable
     // The skin's settings movie: none, or one that does not load, leaves the built-in settings.
     private void loadSettingsMovie()
     {
-        if (!Arcade.Home || Frontend.GameMovies || Service is null || Presentation.SkinOverlayMovie.Load(_loader, MovieContent, "settings") is not { } scene)
+        if (!Arcade.Home || Service is null || Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "settings") is not { } scene)
             return;
         var textures = SceneTextures.Upload(Application, scene);
         SettingsMovie = new Presentation.SettingsMovie(scene, snapshot => SceneTextures.Compose(snapshot, textures, "Settings", ResolveSurface).Quads)
@@ -2078,7 +2081,7 @@ internal sealed partial class GameShell : IDisposable
     // The skin's search movie (Waddamburo's frontend): none, or one that does not load, leaves the built-in search.
     private void loadSearchMovie()
     {
-        if (Frontend.GameMovies || Presentation.SkinOverlayMovie.Load(_loader, MovieContent, "search") is not { } scene)
+        if (Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "search") is not { } scene)
             return;
         var textures = SceneTextures.Upload(Application, scene);
         _search.Movie = new Presentation.SearchMovie(scene, snapshot => SceneTextures.Compose(snapshot, textures, "Search", ResolveSurface).Quads)

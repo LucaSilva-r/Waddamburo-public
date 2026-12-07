@@ -23,6 +23,12 @@ internal static class DiagnosticSwitches
     /// <summary>WADDAMBURO_SCORES_OPEN=1: the leaderboard opens as soon as the cursor is on a song (to see it headless).</summary>
     public static bool ScoresOpen { get; set; } = Environment.GetEnvironmentVariable("WADDAMBURO_SCORES_OPEN") == "1";
 
+    /// <summary>WADDAMBURO_MENU_OPEN=1: the settings menu opens at start (to see it headless).</summary>
+    public static bool MenuOpen { get; set; } = Environment.GetEnvironmentVariable("WADDAMBURO_MENU_OPEN") == "1";
+
+    /// <summary>WADDAMBURO_SEARCH_OPEN=1: the song search opens as soon as it can (to see it headless).</summary>
+    public static bool SearchOpen { get; set; } = Environment.GetEnvironmentVariable("WADDAMBURO_SEARCH_OPEN") == "1";
+
     public static bool NoticeOpen => Environment.GetEnvironmentVariable("WADDAMBURO_NOTICE_OPEN") == "1";
 
     /// <summary>WADDAMBURO_CRASH_AT: The game throws at this tick, to see its crash screen.</summary>

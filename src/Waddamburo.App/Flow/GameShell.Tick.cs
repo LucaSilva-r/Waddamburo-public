@@ -40,6 +40,10 @@ internal sealed partial class GameShell
         takePointer();
         if (DiagnosticSwitches.ScoresOpen && Tick % 30 == 0 && OpenScores())
             DiagnosticSwitches.ScoresOpen = false;
+        if (DiagnosticSwitches.SearchOpen && Tick % 30 == 0 && Tick > 0 && OpenSearch())
+            DiagnosticSwitches.SearchOpen = false;
+        if (DiagnosticSwitches.MenuOpen && Tick == 120)
+            OpenMenu();
         advanceSkinOverlays();
         if (!s_tickStats)
         {

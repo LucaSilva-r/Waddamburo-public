@@ -333,16 +333,17 @@
    "layers": [
     {
      "character": "cardCream",
+     "name": "box",
      "keys": [
       {
        "frame": 0,
        "scaleX": 8.333333333333334
       }
-     ],
-     "name": "box"
+     ]
     },
     {
      "character": "discBack",
+     "name": "ring",
      "keys": [
       {
        "frame": 0,
@@ -351,11 +352,11 @@
        "scaleX": 1.1,
        "scaleY": 1.1
       }
-     ],
-     "name": "ring"
+     ]
     },
     {
      "character": "discFill",
+     "name": "dot",
      "keys": [
       {
        "frame": 0,
@@ -364,41 +365,40 @@
        "scaleX": 1.1,
        "scaleY": 1.1
       }
-     ],
-     "name": "dot"
+     ]
     },
     {
      "character": "glyph",
+     "name": "glyph",
      "keys": [
       {
        "frame": 0,
        "x": 39,
        "y": 40
       }
-     ],
-     "name": "glyph"
+     ]
     },
     {
      "character": "from",
+     "name": "from",
      "keys": [
       {
        "frame": 0,
        "x": 73,
        "y": 17
       }
-     ],
-     "name": "from"
+     ]
     },
     {
      "character": "toastText",
+     "name": "message",
      "keys": [
       {
        "frame": 0,
        "x": 73,
        "y": 38
       }
-     ],
-     "name": "message"
+     ]
     }
    ],
    "export": "toast"
@@ -408,17 +408,18 @@
    "layers": [
     {
      "character": "cardCream",
+     "name": "box",
      "keys": [
       {
        "frame": 0,
        "scaleX": 8.333333333333334,
        "scaleY": 1.4615384615384615
       }
-     ],
-     "name": "box"
+     ]
     },
     {
      "character": "taskTitle",
+     "name": "title",
      "keys": [
       {
        "frame": 0,
@@ -426,11 +427,11 @@
        "y": 14,
        "scaleX": 0.9432989690721649
       }
-     ],
-     "name": "title"
+     ]
     },
     {
      "character": "track",
+     "name": "track",
      "keys": [
       {
        "frame": 0,
@@ -438,11 +439,11 @@
        "y": 40,
        "scaleX": 7.625
       }
-     ],
-     "name": "track"
+     ]
     },
     {
      "character": "px",
+     "name": "fill",
      "keys": [
       {
        "frame": 0,
@@ -451,8 +452,7 @@
        "scaleX": 0,
        "scaleY": 3
       }
-     ],
-     "name": "fill"
+     ]
     }
    ],
    "export": "pill"
@@ -462,26 +462,27 @@
    "layers": [
     {
      "character": "taskTitle",
+     "name": "title",
      "keys": [
       {
        "frame": 0
       }
-     ],
-     "name": "title"
+     ]
     },
     {
      "character": "track",
+     "name": "track",
      "keys": [
       {
        "frame": 0,
        "y": 26,
        "scaleX": 8.083333333333334
       }
-     ],
-     "name": "track"
+     ]
     },
     {
      "character": "px",
+     "name": "fill",
      "keys": [
       {
        "frame": 0,
@@ -490,8 +491,7 @@
        "scaleX": 0,
        "scaleY": 3
       }
-     ],
-     "name": "fill"
+     ]
     }
    ],
    "export": "task"
@@ -501,6 +501,7 @@
    "layers": [
     {
      "character": "glow",
+     "name": "tick",
      "keys": [
       {
        "frame": 0,
@@ -509,39 +510,38 @@
        "scaleX": 8.25,
        "scaleY": 1.1666666666666667
       }
-     ],
-     "name": "tick"
+     ]
     },
     {
      "character": "cap",
+     "name": "top",
      "keys": [
       {
        "frame": 0,
        "scaleX": 8.083333333333334,
        "scaleY": 0.9230769230769231
       }
-     ],
-     "name": "top"
+     ]
     },
     {
      "character": "clearLabel",
+     "name": "label",
      "keys": [
       {
        "frame": 0
       }
-     ],
-     "name": "label"
+     ]
     },
     {
      "character": "px",
+     "name": "hit",
      "keys": [
       {
        "frame": 0,
        "scaleX": 97.0,
        "scaleY": 11.0
       }
-     ],
-     "name": "hit"
+     ]
     }
    ],
    "export": "clearRow"
@@ -551,6 +551,7 @@
    "layers": [
     {
      "character": "glow",
+     "name": "tick",
      "keys": [
       {
        "frame": 0,
@@ -558,21 +559,21 @@
        "y": -4,
        "scaleX": 8.25
       }
-     ],
-     "name": "tick"
+     ]
     },
     {
      "character": "card",
+     "name": "line",
      "keys": [
       {
        "frame": 0,
        "scaleX": 8.083333333333334
       }
-     ],
-     "name": "line"
+     ]
     },
     {
      "character": "discBack",
+     "name": "ring",
      "keys": [
       {
        "frame": 0,
@@ -581,11 +582,11 @@
        "scaleX": 1.0,
        "scaleY": 1.0
       }
-     ],
-     "name": "ring"
+     ]
     },
     {
      "character": "discFill",
+     "name": "dot",
      "keys": [
       {
        "frame": 0,
@@ -594,51 +595,50 @@
        "scaleX": 1.0,
        "scaleY": 1.0
       }
-     ],
-     "name": "dot"
+     ]
     },
     {
      "character": "glyph",
+     "name": "glyph",
      "keys": [
       {
        "frame": 0,
        "x": 36,
        "y": 36
       }
-     ],
-     "name": "glyph"
+     ]
     },
     {
      "character": "from",
+     "name": "from",
      "keys": [
       {
        "frame": 0,
        "x": 68,
        "y": 16
       }
-     ],
-     "name": "from"
+     ]
     },
     {
      "character": "message",
+     "name": "message",
      "keys": [
       {
        "frame": 0,
        "x": 68,
        "y": 38
       }
-     ],
-     "name": "message"
+     ]
     },
     {
      "character": "px",
+     "name": "hit",
      "keys": [
       {
        "frame": 0,
        "scaleX": 97.0
       }
-     ],
-     "name": "hit"
+     ]
     }
    ],
    "export": "entry"
@@ -648,35 +648,35 @@
    "layers": [
     {
      "character": "pillShape",
+     "name": "box",
      "keys": [
       {
        "frame": 0,
        "scaleX": 2.5208333333333335
       }
-     ],
-     "name": "box"
+     ]
     },
     {
      "character": "closeDot",
+     "name": "dot",
      "keys": [
       {
        "frame": 0,
        "x": 26,
        "y": 24
       }
-     ],
-     "name": "dot"
+     ]
     },
     {
      "character": "closeLabel",
+     "name": "label",
      "keys": [
       {
        "frame": 0,
        "x": 47,
        "y": 24
       }
-     ],
-     "name": "label"
+     ]
     }
    ],
    "export": "closeButton"
@@ -690,28 +690,39 @@
    "layers": [
     {
      "character": "px",
+     "name": "dim",
+     "anchor": "stretch",
      "keys": [
       {
        "frame": 0,
        "scaleX": 320,
        "scaleY": 180
       }
-     ],
-     "name": "dim"
+     ]
     },
     {
      "character": "px",
+     "name": "away",
+     "anchor": "stretch",
      "keys": [
       {
        "frame": 0,
        "scaleX": 320,
        "scaleY": 180
       }
-     ],
-     "name": "away"
+     ]
     },
     {
      "character": "px",
+     "name": "panel",
+     "anchor": "right",
+     "fit": {
+      "ui": true,
+      "about": [
+       1280,
+       0
+      ]
+     },
      "keys": [
       {
        "frame": 0,
@@ -719,11 +730,19 @@
        "scaleX": 110,
        "scaleY": 180
       }
-     ],
-     "name": "panel"
+     ]
     },
     {
      "character": "px",
+     "name": "edge",
+     "anchor": "right",
+     "fit": {
+      "ui": true,
+      "about": [
+       1280,
+       0
+      ]
+     },
      "keys": [
       {
        "frame": 0,
@@ -731,11 +750,19 @@
        "scaleX": 1.5,
        "scaleY": 180
       }
-     ],
-     "name": "edge"
+     ]
     },
     {
      "character": "px",
+     "name": "rim",
+     "anchor": "right",
+     "fit": {
+      "ui": true,
+      "about": [
+       1280,
+       0
+      ]
+     },
      "keys": [
       {
        "frame": 0,
@@ -743,11 +770,19 @@
        "scaleX": 1.25,
        "scaleY": 180
       }
-     ],
-     "name": "rim"
+     ]
     },
     {
      "character": "tab",
+     "name": "tabBox",
+     "anchor": "right",
+     "fit": {
+      "ui": true,
+      "about": [
+       1280,
+       0
+      ]
+     },
      "keys": [
       {
        "frame": 0,
@@ -756,74 +791,121 @@
        "scaleX": 2.8125,
        "scaleY": 1.1379310344827587
       }
-     ],
-     "name": "tabBox"
+     ]
     },
     {
      "character": "heading",
+     "name": "heading",
+     "anchor": "right",
+     "fit": {
+      "ui": true,
+      "about": [
+       1280,
+       0
+      ]
+     },
      "keys": [
       {
        "frame": 0,
        "x": 898,
        "y": 47
       }
-     ],
-     "name": "heading"
+     ]
     },
     {
      "character": "closeButton",
+     "name": "close",
+     "anchor": "right",
+     "fit": {
+      "ui": true,
+      "about": [
+       1280,
+       0
+      ]
+     },
      "keys": [
       {
        "frame": 0,
        "x": 1141,
        "y": 22
       }
-     ],
-     "name": "close"
+     ]
     },
     {
      "character": "holder",
+     "name": "list",
+     "anchor": "right",
+     "fit": {
+      "ui": true,
+      "about": [
+       1280,
+       0
+      ]
+     },
      "keys": [
       {
        "frame": 0,
        "x": 872,
        "y": 92
       }
-     ],
-     "name": "list"
+     ]
     },
     {
      "character": "holder",
+     "name": "toasts",
+     "anchor": "right",
+     "fit": {
+      "ui": true,
+      "about": [
+       1280,
+       0
+      ]
+     },
      "keys": [
       {
        "frame": 0,
        "x": 864,
        "y": 16
       }
-     ],
-     "name": "toasts"
+     ]
     },
     {
      "character": "empty",
+     "name": "empty",
+     "anchor": "right",
+     "fit": {
+      "ui": true,
+      "about": [
+       1280,
+       0
+      ]
+     },
      "keys": [
       {
        "frame": 0,
        "x": 872,
        "y": 140
       }
-     ],
-     "name": "empty"
+     ]
     },
     {
      "character": "hint",
+     "name": "hint",
+     "anchor": "right",
+     "fit": {
+      "ui": true,
+      "about": [
+       1280,
+       720
+      ]
+     },
      "keys": [
       {
        "frame": 0,
        "x": 872,
        "y": 690
       }
-     ],
-     "name": "hint"
+     ]
     }
    ],
    "scripts": {
