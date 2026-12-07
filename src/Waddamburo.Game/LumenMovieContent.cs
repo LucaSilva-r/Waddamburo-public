@@ -157,6 +157,7 @@ public sealed class LumenMovieContent
             Shows = assembled.Shows.ToDictionary(static each => (each.Sprite, (long)each.Depth), static each => each.Show),
             Ons = assembled.Ons.ToDictionary(static each => each.Sprite, static each => each.On),
             Tints = assembled.Tints.ToDictionary(static each => (each.Sprite, (long)each.Depth), static each => each.Tint),
+            Wheels = assembled.Wheels.ToDictionary(static each => (each.Sprite, (long)each.Depth), static each => each.Wheel),
         };
     }
 
@@ -261,7 +262,7 @@ public sealed class LumenMovieContent
         Func<string, LumenLoadedMovie?>? movieLoader = null,
         Action<LumenPlayer>? beforeFirstFrame = null) =>
         new(Definition, stageWidth, stageHeight, hostBinding: hostBinding, movieLoader: movieLoader, beforeFirstFrame: beforeFirstFrame) { Name = Name, StandIn = IsStandIn, ClipAnchors = ClipAnchors, ShapeSlices = ShapeSlices, Layouts = Layouts, Items = Items,
-            Shows = Shows, Ons = Ons, Tints = Tints };
+            Shows = Shows, Ons = Ons, Tints = Tints, Wheels = Wheels };
 
     /// <summary>A package's clips anchored to a stage edge (by sprite id and depth; MoviePackage.Assembled.Anchors).</summary>
     public IReadOnlyDictionary<(uint Sprite, long Depth), Lumen.Rendering.LumenAnchor>? ClipAnchors { get; private init; }
@@ -282,6 +283,7 @@ public sealed class LumenMovieContent
     public IReadOnlyDictionary<(uint Sprite, long Depth), Waddamburo.Formats.Package.MovieShow>? Shows { get; private init; }
     public IReadOnlyDictionary<uint, System.Collections.Immutable.ImmutableArray<Waddamburo.Formats.Package.MovieOn>>? Ons { get; private init; }
     public IReadOnlyDictionary<(uint Sprite, long Depth), string>? Tints { get; private init; }
+    public IReadOnlyDictionary<(uint Sprite, long Depth), Waddamburo.Formats.Package.MovieWheel>? Wheels { get; private init; }
 
     /// <summary>Made by <see cref="Empty"/>: its players accept any callback.</summary>
     public bool IsStandIn { get; private init; }

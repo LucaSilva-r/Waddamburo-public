@@ -40,6 +40,9 @@ public static class MoviePackage
         /// <summary>Layers drawn in a skin colour ("tint": a theme name, "#rrggbb", or a template "course.{play.course}").</summary>
         public ImmutableArray<(uint Sprite, uint Depth, string Tint)> Tints { get; init; } = [];
 
+        /// <summary>Layers whose children move along a path ("wheel": a list or a carousel run by the engine).</summary>
+        public ImmutableArray<(uint Sprite, uint Depth, MovieWheel Wheel)> Wheels { get; init; } = [];
+
         /// <summary>Sprites that jump to a label when a Wd state changes or an event comes ("on"), by character id.</summary>
         public ImmutableArray<(uint Sprite, ImmutableArray<MovieOn> On)> Ons { get; init; } = [];
     }
@@ -110,6 +113,7 @@ public static class MoviePackage
         private readonly List<(uint Sprite, uint Depth, MovieShow Show)> _shows = [];
         private readonly List<(uint Sprite, ImmutableArray<MovieOn> On)> _ons = [];
         private readonly List<(uint Sprite, uint Depth, string Tint)> _tints = [];
+        private readonly List<(uint Sprite, uint Depth, MovieWheel Wheel)> _wheels = [];
         private readonly List<string> _strings = [""]; // Index 0 is "no name".
         private readonly List<(float A, float B, float C, float D, float X, float Y)> _matrices = [];
         private readonly List<(short R, short G, short B, short A)> _colours = [];
@@ -228,7 +232,7 @@ public static class MoviePackage
                     BinaryPrimitives.WriteUInt32BigEndian(payload.AsSpan(index * 4), words[index]);
                 writeRecord(stream, tag, payload);
             }
-            return new Assembled(stream.ToArray(), [.. textures.Select(static texture => texture.File)]) { Anchors = [.. _anchors], Slices = [.. _slices], Layouts = [.. _layouts], Items = [.. _items], Shows = [.. _shows], Ons = [.. _ons], Tints = [.. _tints] };
+            return new Assembled(stream.ToArray(), [.. textures.Select(static texture => texture.File)]) { Anchors = [.. _anchors], Slices = [.. _slices], Layouts = [.. _layouts], Items = [.. _items], Shows = [.. _shows], Ons = [.. _ons], Tints = [.. _tints], Wheels = [.. _wheels] };
         }
 
         // One textured quad: "rect" [x, y, width, height] in the shape's own space, "uv" [left, top, right, bottom]
@@ -304,6 +308,9 @@ public static class MoviePackage
                 if (layer.TryGetProperty("tint", out var tintValue))
                     _tints.Add((_characters[sprite.Name], depth, tintValue.ValueKind == JsonValueKind.String && tintValue.GetString() is { Length: > 0 } tint
                         ? tint : throw new FormatException($"{FileName}: {where}: \"tint\" is a colour's name, \"#rrggbb\" or \"set.{{Wd name}}\".")));
+                // "wheel": its children (made by script) move along a path, eased by the engine (MovieWheel).
+                if (layer.TryGetProperty("wheel", out var wheelValue))
+                    _wheels.Add((_characters[sprite.Name], depth, MovieWheel.Read(wheelValue, $"{FileName}: {where} wheel")));
                 var name = layer.TryGetProperty("name", out var nameValue) ? text(nameValue.GetString() ?? "") : 0;
                 var blend = (layer.TryGetProperty("blend", out var blendValue) ? blendValue.GetString() : "normal") switch
                 {
@@ -607,6 +614,47 @@ public sealed record MovieLayout(bool Row, float X, float Y, float Width, float 
 /// box has room, as CSS's flex-shrink and flex-grow (by its x scale; a 9-sliced shape keeps its corners). Anywhere:
 /// <see cref="Fit"/>.
 /// </summary>
+/// <summary>
+/// A layer whose children the engine moves along a path (a list, a carousel, a wheel): a script gives each child a
+/// place along the path once (<c>clip.wheelTo(s, alpha)</c>), and every tick the engine eases it there, puts it on the
+/// path (x, y, turned along an arc when <see cref="Rotate"/>), scales it and fades it. <see cref="Path"/> "arc": about
+/// <see cref="CenterX"/>/<see cref="CenterY"/> at <see cref="Radius"/>, s = 0 to the right (angle s / <see cref="Spacing"/>);
+/// "line": from that point along (<see cref="DirectionX"/>, <see cref="DirectionY"/>). <see cref="Ease"/>, <see cref="Fade"/>
+/// and <see cref="Out"/>: the share of the distance left after a tick (place, alpha, the offset off the path).
+/// <see cref="Focus"/> above 0: a child within that distance of s = 0 is told how near (its <c>onFocus(f)</c>, 1 at 0).
+/// </summary>
+public sealed record MovieWheel(bool Arc, float CenterX, float CenterY, float Radius, float Spacing, float DirectionX, float DirectionY,
+    bool Rotate, float Scale, float Ease, float Fade, float Out, float Focus)
+{
+    public static MovieWheel Default { get; } = new(true, 0, 0, 400, 400, 0, 1, true, 1, 0.8f, 0.8f, 0.84f, 0);
+
+    public static MovieWheel Read(JsonElement value, string where)
+    {
+        if (value.ValueKind != JsonValueKind.Object)
+            throw new FormatException($"{where}: \"wheel\" is an object: {{\"path\": \"arc\", \"center\": [x, y], \"radius\": 400}}.");
+        float get(string name, float fallback, float min = float.NegativeInfinity, float max = float.PositiveInfinity)
+        {
+            if (!value.TryGetProperty(name, out var found))
+                return fallback;
+            return found.ValueKind == JsonValueKind.Number && found.GetSingle() is var number && number >= min && number <= max
+                ? number : throw new FormatException($"{where}: \"{name}\" is a number from {min} to {max}.");
+        }
+        (float, float) pair(string name, (float, float) fallback) => !value.TryGetProperty(name, out var found) ? fallback
+            : found.ValueKind == JsonValueKind.Array && found.GetArrayLength() == 2 ? (found[0].GetSingle(), found[1].GetSingle())
+            : throw new FormatException($"{where}: \"{name}\" is [x, y].");
+        var path = value.TryGetProperty("path", out var pathValue) ? pathValue.GetString() : "arc";
+        if (path is not ("arc" or "line"))
+            throw new FormatException($"{where}: \"path\" is arc or line.");
+        var arc = path == "arc";
+        var (x, y) = pair(arc ? "center" : "origin", (0, 0));
+        var (dx, dy) = pair("direction", (0, 1));
+        var radius = get("radius", 400, 1);
+        return new MovieWheel(arc, x, y, radius, get("spacing", radius, 1), dx, dy,
+            value.TryGetProperty("rotate", out var rotate) ? rotate.ValueKind == JsonValueKind.True : arc,
+            get("scale", 1, 0), get("ease", 0.8f, 0, 1), get("fade", 0.8f, 0, 1), get("out", 0.84f, 0, 1), get("focus", 0, 0));
+    }
+}
+
 public sealed record MovieItem(float Grow, float Shrink, float MinWidth, float MaxWidth, MovieFit? Fit)
 {
     public static MovieItem? Read(JsonElement layer, string where)

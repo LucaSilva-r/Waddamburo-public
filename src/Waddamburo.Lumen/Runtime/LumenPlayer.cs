@@ -1902,6 +1902,9 @@ public sealed partial class LumenPlayer : IAvm1Host
             return new Avm1Lookup(true, duplicate);
         }
         // clip.tween({_x: 360, _alpha: 0}, frames, "out", onDone) / clip.stopTweens() (LumenPlayer.Tweens.cs).
+        if (target.Object is DisplayInstance wheeled && name.StartsWith("wheel", StringComparison.Ordinal)
+            && wheelCall(wheeled, name, arguments) is { } wheelResult)
+            return new Avm1Lookup(true, wheelResult);
         if (target.Object is DisplayInstance tweened && name is "tween" or "stopTweens")
             return new Avm1Lookup(true, name == "tween" ? tween(tweened, arguments) : stopTweens(tweened));
         if (target.Object is DisplayInstance shaded && name == "setShaderParam")
@@ -3912,6 +3915,9 @@ public sealed partial class LumenPlayer : IAvm1Host
         public (float Left, float Top, float Width, float Height) Measured { get; set; }
 
         public bool ScriptTransformed { get; set; }
+
+        public Wheel? Wheel { get; set; }     // a container whose children run on a path (LumenPlayer.Wheel.cs)
+        public WheelSpot? Spot { get; set; }  // a child's place on its container's path
 
         public ushort BlendMode { get; set; }
 

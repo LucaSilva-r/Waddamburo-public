@@ -419,6 +419,17 @@ game's arrangement, so parts of ours and the game's mix; our movies are authored
 - Tweens: `clip.tween({_x: 360, _alpha: 0}, frames, "out", onDone)` (`linear`, `in`, `out`, `inOut`; cubic) moves
   `_x _y _xscale _yscale _rotation _alpha _width _height` from where they are, a step a tick after the scripts; a new
   tween of a property replaces the one under way; `clip.stopTweens()`. ponytail: no delay (chain with onDone).
+- Wheels (lists, carousels; `LumenPlayer.Wheel.cs`): a layer's `"wheel": {"path": "arc", "center": [x, y], "radius":
+  480, "spacing": 480, "rotate": true, "scale": 1, "ease": 0.8, "fade": 0.8, "out": 0.84, "focus": 50}` (or `"path":
+  "line"`, `"origin"`, `"direction": [0, 1]`) runs its children (clips a script attaches) along a path in the engine,
+  so a scrolling list costs no script per frame. A script gives a child its place when something changes:
+  `child.wheelTo(s, alpha[, ease])` (s along the path from the centre, 0 = right of an arc's centre; angle s /
+  spacing), `child.wheelSet(s, alpha, out)` jumps there (out: off the path, eased back to 0), `child.wheelAt()` is
+  where it is now. Each tick the engine eases s, alpha and out (`ease`, `fade`, `out`: the share left after a tick),
+  places, turns and scales the child. Calls back: `onFocus(f)` when its nearness to s = 0 changes (1 at 0, 0 past
+  `focus`), `onGone()` once it has faded to 0 (it is hidden: free to reuse). `container.wheel({x, y, radius, spacing,
+  scale, ease, fade, out, focus})` changes the path while running (a wheel that grows in). Drumhead's song wheel
+  uses it (0.75 → 0.23 ms a tick while stepping through songs).
 - A 9-sliced shape (`slice`) keeps its corners when the shape itself is scaled (as Flash's scale9Grid), not only when a
   stretch anchor widens it.
 - Text rules (field or text.json style): `"fit": "ellipsis"` (one line, cut with "…"; shrinks to `minSize` first if

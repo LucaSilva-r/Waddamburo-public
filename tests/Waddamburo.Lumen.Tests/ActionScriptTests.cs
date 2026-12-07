@@ -353,6 +353,31 @@ public sealed class ActionScriptTests
     }
 
     [Fact]
+    public void AWheelEasesItsChildrenAlongThePathAndTellsWhenOneIsGone()
+    {
+        var (player, reports) = run("""
+            var clip = this.clip;
+            this.wheel({x: 100, y: 50, radius: 200, spacing: 200, ease: 0.5, fade: 0.5, out: 0.5});
+            clip.wheelSet(0, 1, 40);
+            clip.onGone = function() { report("gone", this._visible); };
+            var tick = 0;
+            this.onEnterFrame = function() {
+                tick++;
+                report(Math.round(clip._x), Math.round(clip._y), Math.round(clip._alpha));
+                if (tick == 2) clip.wheelTo(200 * Math.PI / 2, 0); // a quarter turn: straight below the centre
+            };
+            stop();
+            """);
+        for (var tick = 0; tick < 12; tick++)
+            player.Advance();
+        // Set on the rim with 40 out, which halves each tick; then halfway to the quarter turn each tick, fading out.
+        Assert.Equal("320,50,100", reports[0]);
+        Assert.Equal("310,50,100", reports[1]);
+        Assert.Contains("gone,false", reports);
+        Assert.Equal("100,250,0", reports[^1]);
+    }
+
+    [Fact]
     public void TheProfilerNamesFunctionsByWhatCalledThem()
     {
         var (player, _) = run("this.onEnterFrame = function() { this.work(); }; this.work = function() { var t = 0; for (var i = 0; i < 50; i++) t += i; }; stop();");

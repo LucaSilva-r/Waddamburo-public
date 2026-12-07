@@ -31,6 +31,15 @@ public sealed partial class LumenPlayer
     private void declared()
     {
         stepTweens();
+        // The profiler shows these as the engine's share of the movie's tick.
+        var timedWheels = LumenScriptProfiler.Enabled && LumenScriptProfiler.EnterFunction("(engine: wheels)");
+        try { stepWheels(); } finally { if (timedWheels) LumenScriptProfiler.Exit(); }
+        var timedDeclared = LumenScriptProfiler.Enabled && LumenScriptProfiler.EnterFunction("(engine: show, tint, layout)");
+        try { declaredRest(); } finally { if (timedDeclared) LumenScriptProfiler.Exit(); }
+    }
+
+    private void declaredRest()
+    {
         if (Layouts is not { Count: > 0 } && Shows is not { Count: > 0 } && Ons is not { Count: > 0 } && Tints is not { Count: > 0 })
             return;
         _onClips.RemoveAll(static clip => clip.Removed);
