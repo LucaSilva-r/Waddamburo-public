@@ -80,7 +80,7 @@ internal static class GreenOverrideRenderer
             var area = box.ContentArea;
             Waddamburo.Formats.Text.TextFontRun[]? fonts = null;
             float layoutReach = box.LayoutReach(style);
-            void paint(string text, Waddamburo.Formats.Text.TextStyle look, uint start, uint end, uint paintLayer = 0)
+            void paint(string text, Waddamburo.Formats.Text.TextStyle look, uint start, uint end, uint paintLayer = 0, bool recolour = false)
             {
                 // Reserve the full outline/style reach inside ContentArea so outlines never spill out or get clipped
                 // at the box/texture edge, plus a small outer margin for negative glyph sidebearings.
@@ -95,7 +95,9 @@ internal static class GreenOverrideRenderer
                 using var bitmap = new SKBitmap(new SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Premul));
                 Marshal.Copy(layer, 0, bitmap.GetPixels(), layer.Length);
                 using var image = SKImage.FromBitmap(bitmap);
-                canvas.DrawImage(image, SKRect.Create(area.X - extra, area.Y - extra, logicalW, logicalH), new SKSamplingOptions(SKFilterMode.Linear));
+                // recolour: over a pass of the whole text, only its colour changes (its coverage is the whole text's).
+                using var blend = new SKPaint { BlendMode = recolour ? SKBlendMode.SrcATop : SKBlendMode.SrcOver };
+                canvas.DrawImage(image, SKRect.Create(area.X - extra, area.Y - extra, logicalW, logicalH), new SKSamplingOptions(SKFilterMode.Linear), blend);
             }
             if (box.RichText)
             {
@@ -105,8 +107,21 @@ internal static class GreenOverrideRenderer
                 if (runs.Count == 1)
                     paint(text, runs[0].Look, 0, 0);
                 else
-                    foreach (var pass in CompositionMarkup.PaintLayers(runs))
-                        paint(text, pass.Run.Look, pass.Run.Start, pass.Run.End, pass.Layer);
+                {
+                    var passes = CompositionMarkup.PaintLayers(runs).ToList();
+                    var sameDepth = runs.All(run => run.Look.Layers.Length == runs[0].Look.Layers.Length);
+                    var whole = 0u;
+                    for (var index = 0; index < passes.Count; index++)
+                    {
+                        var (run, layer) = passes[index];
+                        // Runs of one layer meeting inside a word: two partial edges composited over each other leave
+                        // the layer below showing through the seam. The layer over the whole text first closes it.
+                        if (sameDepth && (index == 0 || passes[index - 1].Layer != layer)
+                            && index + 1 < passes.Count && passes[index + 1].Layer == layer)
+                            paint(text, runs[0].Look, 0, 0, whole = layer);
+                        paint(text, run.Look, run.Start, run.End, layer, recolour: whole == layer);
+                    }
+                }
             }
             else paint(box.Text, style, 0, 0);
         }
