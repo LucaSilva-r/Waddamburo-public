@@ -467,7 +467,7 @@ public sealed class LumenMovieEditor
         _bounds.Add(new LmbBounds(vertices.Min(static vertex => vertex.X), vertices.Min(static vertex => vertex.Y),
             vertices.Max(static vertex => vertex.X), vertices.Max(static vertex => vertex.Y)));
         var align = settings["align"]?.GetValue<string>() ?? "left";
-        var size = settings["size"]?.GetValue<float>() ?? 24;
+        var size = settings["size"] is { } given ? float.Parse(given.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture) : 24;
         var id = _nextCharacter++;
         var html = AddString($"<p align=\"{align}\"><font color=\"#000000\"></font></p><!--wd {settings.ToJsonString()}-->");
         var words = new uint[16];
