@@ -82,6 +82,34 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
         return true;
     }
 
+    // Where the built-in panel last drew its rows (1280-stage y): -1 "clear all", else a notice's index.
+    private readonly List<(int Index, float Top, float Bottom)> _boxes = [];
+
+    /// <summary>The built-in panel's pointer (the skin's movie takes it otherwise): a tap on a notice dismisses it, on
+    /// "clear all" all of them, beside the panel closes it.</summary>
+    public void Pointer(IReadOnlyList<Waddamburo.Lumen.Runtime.LumenPointerEvent> events)
+    {
+        if (!Open || movie is not null)
+            return;
+        foreach (var input in events)
+        {
+            if (input.Kind != Waddamburo.Lumen.Runtime.LumenPointerKind.Up)
+                continue;
+            // The panel keeps to the right edge of a wider stage.
+            if (input.X < Stage - PanelWidth + Waddamburo.Lumen.Rendering.LumenStage.Extra)
+            {
+                press(Waddamburo.Lumen.Runtime.LumenHostValue.FromString("close"));
+                return;
+            }
+            foreach (var (index, top, bottom) in _boxes)
+                if (input.Y >= top && input.Y < bottom)
+                {
+                    press(index < 0 ? Waddamburo.Lumen.Runtime.LumenHostValue.FromString("clear") : Waddamburo.Lumen.Runtime.LumenHostValue.FromNumber(index));
+                    return;
+                }
+        }
+    }
+
     // The panel lists the newest notices up to this many.
     // ponytail: no scrolling; the movie and the built-in panel show what fits of these.
     private const int Listed = 20;
@@ -236,6 +264,7 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
             y = jobBar(quads, job, x + Margin, y, CardWidth) + Gap * 0.5f;
 
         var notices = _notices.Current;
+        _boxes.Clear();
         if (notices.Count == 0)
         {
             quads.Add(_painter.Text(T("notices.empty"), x + Margin + CardWidth / 2, y + 20 + FontSize / 2f, CardWidth, FontSize, alpha: 0.6f));
@@ -246,6 +275,7 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
         if (_selected < 0)
             quads.Add(_painter.Rect(x + Margin - 2, y - 2, CardWidth + 4, 32, cursor));
         quads.Add(_painter.Rect(x + Margin, y, CardWidth, 28, new RenderColor(0.13f, 0.13f, 0.16f, 1)));
+        _boxes.Add((-1, y, y + 28));
         quads.Add(_painter.Text(T("notices.clear_all"), x + Margin + CardWidth / 2, y + 14, CardWidth, 18));
         y += 28 + Gap;
         var shown = new List<Notice>();
@@ -256,6 +286,7 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
             if (index == _selected)
                 quads.Add(_painter.Rect(x + Margin - 2, y - 2, CardWidth + 4, cardHeight(notice) + 4, cursor));
             var height = card(quads, notice, x + Margin, y);
+            _boxes.Add((index, y, y + height));
             shown.Add(notice);
             y += height + Gap;
         }

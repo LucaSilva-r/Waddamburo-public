@@ -51,7 +51,11 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
         Green = new(0.1f, 0.92f, 0.1f, 1), Yellow = new(0.95f, 0.92f, 0.1f, 1), Cyan = new(0.05f, 0.85f, 0.9f, 1);
     // Stage units (1280x720): the cabinet's 1080p layout at two thirds, larger with the interface size (ui.scale; a
     // phone's small screen gets at least a quarter more): wrapped lines take fewer characters to stay on the screen.
-    private static float Zoom => Math.Max(PlatformInfo.IsMobile ? 1.25f : 1, Waddamburo.Lumen.Rendering.LumenStage.UiScale);
+    private static float Zoom => Math.Max(PlatformInfo.IsMobile ? 1.25f : 1, Scale);
+
+    /// <summary>The interface size (Settings, or the phone's auto size) for these menus: Green's frontend too, whose own
+    /// movies stay at 1 (LumenStage.UiScale).</summary>
+    public static float Scale { get; set; } = 1;
     private static float FontSize => 20 * Zoom;
     private static float Half => 10.6f * Zoom;
     private static float RowSpacing => 30 * Zoom;
@@ -301,6 +305,9 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
     // by one, and the release presses nothing.
     private float _rowHeight = 30, _dragY;
     private bool _down, _dragged;
+    // Where the last Move was: the app repeats a still pointer's Move each tick, which must not select its row again
+    // (the keys moved the selection away from it).
+    private (float X, float Y) _movedTo = (float.NaN, float.NaN);
 
     // The pointer over the drawn page (the skin's settings movie calls PointAt and Activate itself): hovering a row
     // selects it, a click on it presses it. True when it pressed one.
@@ -309,8 +316,15 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
     {
         if (_tick - _boxesTick > 2)
             return false;
-        foreach (var input in application.PointerEvents)
+        var events = application.PointerEvents;
+        for (var each = 0; each < events.Count; each++)
         {
+            var input = events[each];
+            var still = input.Kind == Waddamburo.Lumen.Runtime.LumenPointerKind.Move && (input.X, input.Y) == _movedTo;
+            if (input.Kind == Waddamburo.Lumen.Runtime.LumenPointerKind.Move)
+                _movedTo = (input.X, input.Y);
+            if (still)
+                continue;
             var (row, valueX) = (-1, float.NaN);
             foreach (var (index, top, bottom, at) in _rowBoxes)
                 if (input.Y >= top && input.Y < bottom)
@@ -328,7 +342,8 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
                     (Selection, _dragY, _dragged) = (moved, _dragY + steps * _rowHeight, true);
                     break;
                 case Waddamburo.Lumen.Runtime.LumenPointerKind.Move when !_down && !_boxesScroll && row >= 0:
-                    PointAt(row);
+                    // A tap (a move, then its press at once): the press picks the row, no rim sound before its don.
+                    PointAt(row, sound: each + 1 >= events.Count || events[each + 1].Kind != Waddamburo.Lumen.Runtime.LumenPointerKind.Down);
                     break;
                 case Waddamburo.Lumen.Runtime.LumenPointerKind.Down:
                     (_pressedRow, _down, _dragY, _dragged) = (row, true, input.Y, false);
@@ -361,14 +376,15 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
     }
 
     /// <summary>The pointer is over a row: it is selected (with the rim's sound), unless a row is being edited.</summary>
-    public void PointAt(int row)
+    public void PointAt(int row, bool sound = true)
     {
         if (Page is not { } page || Editing)
             return;
         var index = selectableIndex(page.Rows(), row);
         if (index < 0 || index == Selection)
             return;
-        Sound?.Invoke(false);
+        if (sound)
+            Sound?.Invoke(false);
         Selection = index;
     }
 

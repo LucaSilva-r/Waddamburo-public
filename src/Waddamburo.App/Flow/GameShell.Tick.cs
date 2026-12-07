@@ -304,13 +304,19 @@ internal sealed partial class GameShell
     private (bool Scores, bool Inbox) updatePointerModes()
     {
         var menu = _home.MenuOpen || CustomUploadPrompt.IsOpen;
-        Application.PointerInput = !Frontend.GameMovies && (!Scenes.OnLane || menu) && Active.Id != FlowScenes.Boot
+        // Our own menus (settings, service, search, rooms) take it wherever they open, over Green's screens too, which
+        // otherwise keep the old mouse; the startup screens don't (any touch goes on to the entry).
+        var builtIn = menu || _service is { IsOpen: true } || _search.IsOpen || Room.IsOpen || _scores.IsOpen || _notices is { Open: true }
+            || _playerSetup is { SignInOpen: true };
+        Application.PointerInput = builtIn || !Frontend.GameMovies && !Scenes.OnLane && Active.Id != FlowScenes.Boot
             && Active.Id != FlowScenes.Logo && Active.Id != FlowScenes.Title && Active.Id != FlowScenes.Caution && Active.Id != FlowScenes.Movie;
         // A skinned overlay up takes it: the menus' movie, or the leaderboard's.
         var scores = !menu && _scores.Skinned;
         var inbox = !menu && !scores && _notices is { Open: true } && noticeMovie() is not null;
-        // The search and the rooms are menus that read the pointer themselves (OverlayMenu): no click is a don.
-        Application.OverlayPointer = menu || scores || inbox || _search.IsOpen || Room.IsOpen;
+        // The search and the rooms are menus that read the pointer themselves (OverlayMenu), the built-in leaderboard and
+        // notices too: no click is a don.
+        Application.OverlayPointer = menu || _scores.IsOpen || _notices is { Open: true } || _search.IsOpen || Room.IsOpen || _service is { IsOpen: true }
+            || _playerSetup is { SignInOpen: true };
         // The skin draws the open overlay, its close button too (built-in ones, the rooms, have none of their own).
         _skinOverlay = menu && _home.SkinnedMenu is not null || scores || inbox || _search.Skinned;
         return (scores, inbox);
@@ -328,6 +334,12 @@ internal sealed partial class GameShell
         else if (Application.OverlayPointer && _notices is { Open: true } && noticeMovie() is { } inbox)
             foreach (var pointerEvent in Application.PointerEvents)
                 inbox.SendPointer(pointerEvent);
+        else if (Application.OverlayPointer && !_home.MenuOpen && !CustomUploadPrompt.IsOpen)
+        {
+            // The built-in looks (no skin movie, or a failed one).
+            _scores.Pointer(Application.PointerEvents);
+            _notices?.Pointer(Application.PointerEvents);
+        }
         _scores.Feed();
         if (Application.OverlayPointer && !_home.MenuOpen && _search.Skinned)
             _search.Movie?.SendPointer(Application.PointerEvents);

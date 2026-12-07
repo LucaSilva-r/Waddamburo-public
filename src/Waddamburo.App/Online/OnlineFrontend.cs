@@ -32,8 +32,8 @@ internal class OnlineFrontend(GameShell shell)
     }
 
     /// <summary>
-    /// The other player went: a player picking on Song Select goes back to the lobby. A pick already made plays alone
-    /// (the rainbow is up; OnlineMatch.Together), and a song under way goes on.
+    /// The other player went: a player picking on Song Select goes back to the lobby, and so does one whose pick is made
+    /// (waiting for theirs, or the song loading under the rainbow): there is nobody to play it with. A song under way ends.
     /// </summary>
     public virtual void Alone()
     {
@@ -44,6 +44,12 @@ internal class OnlineFrontend(GameShell shell)
             _alone = true;
             Shell.GameplayFlow.Abandon();
             _alone = false;
+        }
+        else if (Shell.Match.MyPick is not null || Shell.Match.InSong)
+        {
+            Shell.Match.Cancel();
+            Shell.PlayRequests.CancelPending();
+            LeaveSongSelect();
         }
         else if (Shell.Active.Id == FlowScenes.SongSelect && Shell.PlayRequests.Pending is null)
             LeaveSongSelect();
@@ -122,6 +128,12 @@ internal sealed class GreenOnlineFrontend(GameShell shell) : OnlineFrontend(shel
     {
         if (Shell.Active.Id == FlowScenes.Gameplay)
             Shell.GameplayFlow.Abandon();
+        else if (Shell.Match.MyPick is not null || Shell.Match.InSong)
+        {
+            // A pick made is dropped (nobody to play it with): back on Song Select.
+            Shell.Match.Cancel();
+            Shell.PlayRequests.CancelPending();
+        }
     }
 
     public override SceneId AfterAbandon => FlowScenes.SongSelect;

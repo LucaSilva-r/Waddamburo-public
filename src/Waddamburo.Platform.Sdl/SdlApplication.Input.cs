@@ -60,7 +60,7 @@ public sealed unsafe partial class SdlApplication
     public bool TouchKeyboard { get; set; }
 
     /// <summary>An overlay that takes the controls is open (settings, pause, search, scores, an online room): touches
-    /// press its buttons (<see cref="TouchDrum.HitMenu"/>), not the drum, and a controller's B closes it.
+    /// go to its rows (the back button aside, <see cref="TouchDrum.HitMenu"/>), not the drum, and a controller's B closes it.
     /// </summary>
     public bool OverlayOpen { get; set; }
 
@@ -559,9 +559,6 @@ public sealed unsafe partial class SdlApplication
         ? input.Code switch
         {
             TouchDrum.Back => SdlKeyboardKey.Escape,
-            TouchDrum.Up => SdlKeyboardKey.Up,
-            TouchDrum.Down => SdlKeyboardKey.Down,
-            TouchDrum.Ok => SdlKeyboardKey.Enter,
             TouchDrum.Search => SdlKeyboardKey.Tab,
             TouchDrum.Notices => SdlKeyboardKey.E,
             >= TouchDrum.KeyBase => input.Code - TouchDrum.KeyBase < TouchKeys.Count ? TouchKeys[input.Code - TouchDrum.KeyBase].Key : null,
@@ -678,8 +675,8 @@ public sealed unsafe partial class SdlApplication
             return (x, y, 16f / 9);
         // A stage wider or narrower than 1280 (LumenStage): the point on the 1280 stage everything is made on.
         var stageX = (x * width - stage.X) / stage.Width;
-        if (Waddamburo.Lumen.Rendering.LumenStage.Width != Waddamburo.Lumen.Rendering.LumenStage.BaseWidth)
-            // Touch buttons keep to their nearest side (LumenStage.SideShift): a touch is taken back to where they were made.
+        if (Waddamburo.Lumen.Rendering.LumenStage.Width != Waddamburo.Lumen.Rendering.LumenStage.BaseWidth || Waddamburo.Lumen.Rendering.LumenStage.SidesShift)
+            // Touch buttons keep to their nearest side (and inside the safe area) (LumenStage.SideShift): a touch is taken back to where they were made.
             return (Waddamburo.Lumen.Rendering.LumenStage.FromSides(Waddamburo.Lumen.Rendering.LumenStage.FromStage(stageX) / Waddamburo.Lumen.Rendering.LumenStage.BaseWidth),
                 (y * height - stage.Y) / stage.Height, 16f / 9);
         return (stageX, (y * height - stage.Y) / stage.Height, (float)stage.Width / stage.Height);

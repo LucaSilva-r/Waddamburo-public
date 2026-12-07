@@ -369,7 +369,10 @@ internal sealed partial class GameShell
         // Waddamburo's own screens draw their buttons (pause, search, notices, scores, an overlay's close): the touch ones
         // are Green's. They stay over a lane (the touch drum) and under an overlay that does not take the pointer.
         updatePointerModes();
-        var skinButtons = !Frontend.GameMovies && Application.PointerInput && (!Application.OverlayOpen || _skinOverlay);
+        // The startup screens (boot to title) of a skin: a touch anywhere goes on to the entry, no buttons of ours either.
+        var startup = Active.Id == FlowScenes.Boot || Active.Id == FlowScenes.Logo || Active.Id == FlowScenes.Title
+            || Active.Id == FlowScenes.Caution || Active.Id == FlowScenes.Movie;
+        var skinButtons = !Frontend.GameMovies && (Application.PointerInput && (!Application.OverlayOpen || _skinOverlay) || startup && !Application.OverlayOpen);
         // Over a lane: the skin's own buttons (a pause button) take their touches, and Green's back button goes while it
         // has any. ponytail: whether it has any is looked at once a second (a drawing pass), not every frame.
         var lane = Scenes.OnLane && !Frontend.GameMovies && !Application.OverlayOpen;
@@ -394,10 +397,7 @@ internal sealed partial class GameShell
         if (PlatformInfo.IsMobile || Application.TouchActive)
         {
             var (hits, now) = (Application.TouchHits, SdlApplication.TicksNs);
-            var attractOrBoot = _gameplay.Demo && Scenes.OnLane || Active.Id == FlowScenes.Boot || Active.Id == FlowScenes.Logo
-                || Active.Id == FlowScenes.Title || Active.Id == FlowScenes.Caution || Active.Id == FlowScenes.Movie;
-            if (Application.OverlayOpen && !Application.OverlayPointer && !skinButtons && !TouchDrum.Editing)
-                top.AddRange(TouchDrumOverlay.MenuQuads(Painter, hits, now));
+            var attractOrBoot = _gameplay.Demo && Scenes.OnLane || startup;
             if (Application.TouchKeyboard)
                 top.Add(TouchDrumOverlay.KeyboardQuad(Painter, hits, now));
             // Not under an overlay: its touches go to the menu buttons, the drum would only cover the page.
@@ -413,7 +413,7 @@ internal sealed partial class GameShell
             if (Application.TouchNotices)
                 top.Add(TouchDrumOverlay.NoticesQuad(Painter, hits, now));
         }
-        if (Waddamburo.Lumen.Rendering.LumenStage.Extra != 0)
+        if (Waddamburo.Lumen.Rendering.LumenStage.SidesShift)
             for (var index = touchFrom; index < top.Count; index++)
             {
                 var quad = top[index];

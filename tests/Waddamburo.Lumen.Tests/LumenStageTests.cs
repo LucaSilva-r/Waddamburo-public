@@ -30,6 +30,12 @@ public sealed class LumenStageTests
             // A touch button at the left (made at 0.05) is drawn 200 further left; a touch there finds it again.
             Assert.Equal(.05f, LumenStage.FromSides(.05f + LumenStage.SideShift(.05f)), 4);
             Assert.Equal(.5f, LumenStage.FromSides(.5f)); // the drum, in the middle, stays
+            // A notch on the left: the left button keeps out of it (40 in), the right one is as before; touches find both.
+            LumenStage.SafeLeft = 40;
+            Assert.Equal((-160f / 1280, 200f / 1280), (LumenStage.SideShift(.05f), LumenStage.SideShift(.95f)));
+            Assert.Equal(.05f, LumenStage.FromSides(.05f + LumenStage.SideShift(.05f)), 4);
+            Assert.Equal(.95f, LumenStage.FromSides(.95f + LumenStage.SideShift(.95f)), 4);
+            LumenStage.SafeLeft = 0;
             LumenStage.Width = LumenStage.Fit(4d / 3);
             Assert.Equal((960f, 1040f), (LumenStage.Width, LumenStage.Anchored(at, LumenAnchor.Right).X)); // the right edge at 1120: 80 in
             Assert.Equal(2560, LumenStage.Fit(32d / 9)); // any wider screen is filled
@@ -37,6 +43,7 @@ public sealed class LumenStageTests
         }
         finally
         {
+            LumenStage.SafeLeft = 0;
             LumenStage.Width = before;
         }
     }

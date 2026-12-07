@@ -132,13 +132,21 @@ public static class LumenStage
 
     /// <summary>
     /// How far a thing centred at <paramref name="centre"/> (a fraction of the 1280 stage) moves to keep to its nearest
-    /// side (touch buttons): the left third left, the right third right, the middle stays. A fraction of 1280.
+    /// side (touch buttons), inside the safe area (a notch, rounded corners): the left third left, the right third right,
+    /// the middle stays. A fraction of 1280.
     /// </summary>
-    public static float SideShift(float centre) => centre < .4f ? -Extra / BaseWidth : centre > .6f ? Extra / BaseWidth : 0;
+    public static float SideShift(float centre) => centre < .4f ? Shift(LumenAnchor.Left) / BaseWidth
+        : centre > .6f ? Shift(LumenAnchor.Right) / BaseWidth : 0;
+
+    /// <summary>Whether <see cref="SideShift"/> moves anything.</summary>
+    public static bool SidesShift => Extra != 0 || SafeLeft != 0 || SafeRight != 0;
 
     /// <summary>A touch (a fraction of the 1280 stage) back to where a side-kept thing was made (<see cref="SideShift"/>).</summary>
-    public static float FromSides(float x) =>
-        x + Extra / BaseWidth < .4f ? x + Extra / BaseWidth : x - Extra / BaseWidth > .6f ? x - Extra / BaseWidth : x;
+    public static float FromSides(float x)
+    {
+        var (left, right) = (Shift(LumenAnchor.Left) / BaseWidth, Shift(LumenAnchor.Right) / BaseWidth);
+        return x - left < .4f ? x - left : x - right > .6f ? x - right : x;
+    }
 
     /// <summary>A point of the 1280 stage on the real one, as a fraction of its width.</summary>
     public static float ToStage(float baseX) => (baseX + Extra) / Width;

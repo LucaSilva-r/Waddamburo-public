@@ -130,6 +130,51 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
     // The cursor's rows above the plays.
     private const int CloseRow = -3, KindRow = -2, ChartRow = -1; // the skin's order, top down
 
+    private float? _dragFrom;
+    private bool _dragged;
+
+    /// <summary>The built-in look's pointer (the skin's movie takes it otherwise): a tap presses the part under it as the
+    /// movie's would; a drag over the plays moves the cursor a row per row dragged, and its release presses nothing.</summary>
+    public void Pointer(IReadOnlyList<Waddamburo.Lumen.Runtime.LumenPointerEvent> events)
+    {
+        if (!IsOpen || _song is null || Skinned)
+            return;
+        foreach (var input in events)
+            switch (input.Kind)
+            {
+                case Waddamburo.Lumen.Runtime.LumenPointerKind.Down:
+                    (_dragFrom, _dragged) = (input.Y, false);
+                    break;
+                case Waddamburo.Lumen.Runtime.LumenPointerKind.Move when _dragFrom is { } from && (int)((input.Y - from) / RowHeight) is var steps and not 0:
+                    _selection = Math.Clamp(Math.Max(0, _selection) - steps, 0, Math.Max(0, Rows().Count - 1));
+                    (_dragFrom, _dragged) = (from + steps * RowHeight, true);
+                    break;
+                case Waddamburo.Lumen.Runtime.LumenPointerKind.Up:
+                    if (!_dragged && _dragFrom is not null && partAt(input.X, input.Y) is { } part)
+                        _pressed = part;
+                    _dragFrom = null;
+                    break;
+            }
+    }
+
+    // What the built-in look draws at a point (Quads' places): outside the panel closes it.
+    private (string Part, int Index)? partAt(float x, float y)
+    {
+        if (x < Left || x >= Left + Width || y < Top || y >= Top + Height)
+            return ("close", 0);
+        if (x >= Left + Width - 150 && y < Top + 56)
+            return ("close", 0);
+        if (y >= Top + 60 && y < Top + 100 && x < Left + 460)
+            return ("kind", 0);
+        if (y >= Top + 102 && y < Top + 146 && _charts.Length > 0)
+            return ("tab", Math.Clamp((int)((x - Left - 30) / ((Width - 60) / _charts.Length)), 0, _charts.Length - 1));
+        var listTop = Top + 150;
+        var rows = Rows();
+        var first = Math.Clamp(_selection - VisibleRows / 2, 0, Math.Max(0, rows.Count - VisibleRows));
+        var index = first + (int)Math.Floor((y - listTop) / RowHeight);
+        return y >= listTop && index < Math.Min(rows.Count, first + VisibleRows) && message() is null ? ("play", index) : null;
+    }
+
     private void stepChart(int step, bool wrap)
     {
         _chart = wrap ? (_chart + step + _charts.Length) % _charts.Length : Math.Clamp(_chart + step, 0, _charts.Length - 1);

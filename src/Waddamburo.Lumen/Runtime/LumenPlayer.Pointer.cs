@@ -78,7 +78,7 @@ public sealed partial class LumenPlayer
             }
         }
         else
-            hover(target);
+            hover(target, quiet: input.Kind == LumenPointerKind.Move && !moved);
         switch (input.Kind)
         {
             case LumenPointerKind.Move when moved:
@@ -113,15 +113,26 @@ public sealed partial class LumenPlayer
         return target is not null;
     }
 
-    private void hover(DisplayInstance? target)
+    // Hovered without onRollOver yet: it came under a still pointer (a list scrolled by the keys), which is not the
+    // player pointing at it. Rolled over once the pointer really moves.
+    private bool _hoveredQuietly;
+
+    private void hover(DisplayInstance? target, bool quiet = false)
     {
         if (target == _hovered)
+        {
+            if (_hoveredQuietly && !quiet && target is not null)
+            {
+                _hoveredQuietly = false;
+                clipEvent(target, "onRollOver");
+            }
             return;
-        var left = _hovered;
-        _hovered = target;
-        if (left is not null)
+        }
+        var (left, leftQuietly) = (_hovered, _hoveredQuietly);
+        (_hovered, _hoveredQuietly) = (target, quiet && target is not null);
+        if (left is not null && !leftQuietly)
             clipEvent(left, "onRollOut");
-        if (target is not null)
+        if (target is not null && !quiet)
             clipEvent(target, "onRollOver");
     }
 

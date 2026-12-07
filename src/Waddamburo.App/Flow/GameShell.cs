@@ -1959,8 +1959,9 @@ internal sealed partial class GameShell : IDisposable
         var (safeLeft, safeRight) = Frontend.GameMovies ? (0f, 0f) : Application.SafeSides;
         Waddamburo.Lumen.Rendering.LumenStage.SafeLeft = safeLeft * Waddamburo.Lumen.Rendering.LumenStage.Width;
         Waddamburo.Lumen.Rendering.LumenStage.SafeRight = safeRight * Waddamburo.Lumen.Rendering.LumenStage.Width;
-        Waddamburo.Lumen.Rendering.LumenStage.UiScale = Frontend.GameMovies || pixelHeight <= 0 ? 1
+        Waddamburo.App.Home.OverlayMenu.Scale = pixelHeight <= 0 ? 1
             : Arcade.UiSize >= 100 ? Arcade.UiSize / 100f : autoUiScale(pixelHeight / Application.DisplayScale);
+        Waddamburo.Lumen.Rendering.LumenStage.UiScale = Frontend.GameMovies ? 1 : Waddamburo.App.Home.OverlayMenu.Scale;
         var frame = widen(onTop(createFrame(interpolation)));
         _frameBuildTicks += System.Diagnostics.Stopwatch.GetTimestamp() - start;
         _framesBuilt++;

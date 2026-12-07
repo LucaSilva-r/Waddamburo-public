@@ -74,6 +74,24 @@ public sealed class ActionScriptTests
     }
 
     [Fact]
+    public void AButtonMovedUnderAStillPointerRollsOverOnlyOnceThePointerMoves()
+    {
+        var (player, reports) = run("""
+            clip.onRollOver = function() { report("over"); };
+            clip.onRollOut = function() { report("out"); };
+            this.onEnterFrame = function() { clip._x = 40; }; // the keys scrolled a list: the button comes under the pointer
+            stop();
+            """, beforeFirstFrame: movie => movie.SetNativeFill("clip", new Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey("fill")));
+        player.SendPointer(new(LumenPointerKind.Move, 45, 5));
+        player.Advance();
+        player.SendPointer(new(LumenPointerKind.Move, 45, 5));   // the app's repeat of a still pointer
+        Assert.Empty(reports);
+        Assert.True(player.PointerOverButton);                     // the hand cursor still shows
+        player.SendPointer(new(LumenPointerKind.Move, 46, 5));   // the player points at it
+        Assert.Equal(["over"], reports);
+    }
+
+    [Fact]
     public void AHitAreaClipTakesTheButtonsPlaceEvenHidden()
     {
         var (player, reports) = run("""

@@ -106,14 +106,14 @@ public static class TouchDrum
     /// <summary>The <see cref="Hit"/> code of the back button (Escape).</summary>
     public const int Back = 4;
 
-    /// <summary>The menus' touch buttons' codes (<see cref="HitMenu"/>): the Up and Down arrows and Enter.</summary>
-    public const int Up = 5, Down = 6, Ok = 7, Search = 8, Keyboard = 9, Notices = 10;
+    /// <summary>The other buttons' codes (5-7 were the menus' old up/OK/down column: menus take taps now).</summary>
+    public const int Search = 8, Keyboard = 9, Notices = 10;
 
     /// <summary>The first code of the scene's own touch keys (<see cref="TouchKey"/>): KeyBase + its index.</summary>
     public const int KeyBase = 11, MaxKeys = 12, Codes = KeyBase + MaxKeys;
 
-    /// <summary>The screen keyboard's show/hide button while a text field is open (search), above the menu buttons: the
-    /// keyboard covers the screen's lower half.</summary>
+    /// <summary>The screen keyboard's show/hide button while a text field is open (search), top right: the keyboard covers
+    /// the screen's lower half.</summary>
     public static readonly (float X, float Y, float Width, float Height) KeyboardButton =
         (1110 / 1280f, 75 / 720f, 150 / 1280f, 120 / 720f);
 
@@ -122,17 +122,8 @@ public static class TouchDrum
     /// <summary>Song select's search button (Tab): a square in the top-right corner, in stage heights from that corner.</summary>
     public const float SearchSize = BackSize;
 
-    /// <summary>The menus' touch buttons (stage coordinates, 0-1), a column at the right edge, while a settings or pause
-    /// menu is open: the drum would cover its rows.</summary>
-    public static readonly (int Code, float X, float Y, float Width, float Height)[] MenuButtons =
-    [
-        (Up, 1110 / 1280f, 210 / 720f, 150 / 1280f, 120 / 720f),
-        (Ok, 1110 / 1280f, 345 / 720f, 150 / 1280f, 120 / 720f),
-        (Down, 1110 / 1280f, 480 / 720f, 150 / 1280f, 120 / 720f),
-    ];
-
-    /// <summary>What a touch at the stage point presses while a menu is open: <see cref="Back"/>, a
-    /// <see cref="MenuButtons"/> code, or -1 (nothing).</summary>
+    /// <summary>What a touch at the stage point presses while a menu is open: <see cref="Back"/>, the keyboard button, or
+    /// -1 (nothing: the menu's own rows take it).</summary>
     public static int HitMenu(float x, float y, float stageAspect = 16f / 9, bool keyboard = false)
     {
         if (x * stageAspect < BackSize && y < BackSize)
@@ -140,9 +131,6 @@ public static class TouchDrum
         var (kx, ky, kw, kh) = KeyboardButton;
         if (keyboard && x >= kx && x < kx + kw && y >= ky && y < ky + kh)
             return Keyboard;
-        foreach (var (code, left, top, width, height) in MenuButtons)
-            if (x >= left && x < left + width && y >= top && y < top + height)
-                return code;
         return -1;
     }
 }

@@ -37,27 +37,7 @@ internal static class TouchDrumOverlay
         }
     }
 
-    /// <summary>The menu's buttons (<see cref="TouchDrum.MenuButtons"/>: up, OK, down) and the back button.</summary>
-    public static IEnumerable<RenderQuad> MenuQuads(OverlayPainter painter, ulong[] hits, ulong now)
-    {
-        foreach (var (code, x, y, width, height) in TouchDrum.MenuButtons)
-        {
-            float w = width * StageWidth, h = height * StageHeight;
-            yield return painter.Canvas(("touch-menu", code), x * StageWidth, y * StageHeight, w, h, canvas =>
-            {
-                canvas.RoundedRect(0, 0, w, h, 16, (40, 40, 40), 3, (230, 230, 230));
-                (byte, byte, byte) ink = (240, 240, 240);
-                if (code == TouchDrum.Ok)
-                    canvas.Text("OK", w / 2, h / 2, w * .6f, h * .5f);
-                else if (code == TouchDrum.Up)
-                    canvas.Triangle((w / 2, h * .25f), (w * .25f, h * .72f), (w * .75f, h * .72f), ink);
-                else
-                    canvas.Triangle((w / 2, h * .75f), (w * .25f, h * .28f), (w * .75f, h * .28f), ink);
-            }, .6f + .4f * flash(hits[code], now));
-        }
-    }
-
-    /// <summary>The scene's own touch buttons (<see cref="TouchKey"/>): the menu buttons' look; "&lt;", "&gt;", "^" and
+    /// <summary>The scene's own touch buttons (<see cref="TouchKey"/>): rounded buttons; "&lt;", "&gt;", "^" and
     /// "v" are drawn as arrows, any other label as text.</summary>
     public static IEnumerable<RenderQuad> KeyQuads(OverlayPainter painter, IReadOnlyList<TouchKey> keys, ulong[] hits, ulong now)
     {
