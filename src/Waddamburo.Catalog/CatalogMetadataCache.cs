@@ -10,6 +10,10 @@ namespace Waddamburo.Catalog;
 /// <summary>Disposable, local metadata acceleration. Source files remain authoritative.</summary>
 public sealed class CatalogMetadataCache(string databasePath)
 {
+    /// <summary>Walk the installations now instead of trusting their last inventory (files were just written into them,
+    /// e.g. by a sync, and the start must see them).</summary>
+    public bool WalkInstallations { get; init; }
+
     /// <summary>A source tree is a game installation: links are followed and unreadable folders passed over, as
     /// plain file probes would. Otherwise links are left out and an unreadable folder fails the scan (user libraries).
     /// <paramref name="within"/> keeps the inventory to those folders and files below the root (the rest of an
@@ -18,7 +22,7 @@ public sealed class CatalogMetadataCache(string databasePath)
         IReadOnlyList<string>? within = null, CancellationToken cancellationToken = default)
     {
         _ = _preloaded.Value;
-        var scope = new CatalogMetadataScope(this, databasePath, root, parserVersion, sourceTree, within, cancellationToken);
+        var scope = new CatalogMetadataScope(this, databasePath, root, parserVersion, sourceTree, within, cancellationToken, WalkInstallations);
         lock (_opened) _opened.Add(scope.InventoryKey);
         return scope;
     }
@@ -149,7 +153,7 @@ public sealed class CatalogMetadataScope : IDisposable
     public int Hits { get; private set; }
     public int Misses { get; private set; }
 
-    internal CatalogMetadataScope(CatalogMetadataCache owner, string database, string root, string version, bool sourceTree, IReadOnlyList<string>? within, CancellationToken cancellation)
+    internal CatalogMetadataScope(CatalogMetadataCache owner, string database, string root, string version, bool sourceTree, IReadOnlyList<string>? within, CancellationToken cancellation, bool walkNow = false)
     {
         _cancellation = cancellation;
         _owner = owner;
@@ -181,7 +185,7 @@ public sealed class CatalogMetadataScope : IDisposable
                 // walking a dozen releases); Dispose walks it again in the background. User libraries are walked
                 // now: their files are edited in place, and the edit must show on the next start.
                 // ponytail: a changed installation shows its changes one start late; swap the catalog live if that bites.
-                if (sourceTree)
+                if (sourceTree && !walkNow)
                 {
                     command.CommandText = "SELECT path,size,modified FROM file_inventory_v2 WHERE scope=$scope";
                     command.Parameters.AddWithValue("$scope", _inventory);

@@ -79,6 +79,16 @@ public sealed partial class CatalogMetadataCacheTests : IDisposable
     }
 
     [Fact]
+    public void AStartAfterASyncWalksTheInstallationsAgain()
+    {
+        using (new CatalogMetadataCache(Database).Open(Root, "v1", sourceTree: true)) { } // walked, inventory stored
+        var added = Path.Combine(Root, "synced.txt");
+        File.WriteAllText(added, "new");
+        using var scope = new CatalogMetadataCache(Database) { WalkInstallations = true }.Open(Root, "v1", sourceTree: true);
+        Assert.True(scope.Exists(added));
+    }
+
+    [Fact]
     public async Task APausedCheckWaitsUntilResumed()
     {
         var cache = new CatalogMetadataCache(Database);

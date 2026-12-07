@@ -368,7 +368,7 @@ internal sealed class DeviceTransfer : IDisposable
 
     private OverlayPage progressPage() => new(() => T("sync.title"), () =>
         [
-            .. _finished && _changed ? [new OverlayRow(T("service.import.restart"), Enter: _shell.RequestRestart)] : Array.Empty<OverlayRow>(),
+            .. _finished && _changed ? [new OverlayRow(T("service.import.restart"), Enter: () => { ReceivedLibraries.Changed = true; _shell.RequestRestart(); })] : Array.Empty<OverlayRow>(),
             .. _finished ? [new OverlayRow(T("service.ok"), Enter: _menu.Pop)]
                 : new[] { new OverlayRow(T("sync.background"), Enter: _menu.Pop), new OverlayRow(T("transfer.cancel"), Enter: () => _syncing?.Cancel()) },
         ], Centred: true, Body: () =>

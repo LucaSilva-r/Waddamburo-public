@@ -161,6 +161,8 @@ internal sealed class SongLibraries : IDisposable
             // ponytail: a fixed minute after the scan; signal the end of the boot instead if a slow disk still collides.
             RevalidateAfter = Task.Delay(TimeSpan.FromMinutes(1)),
             Building = building,
+            // A sync wrote into them since the last start (its Restart is in this process): their new files show now.
+            WalkInstallations = Interlocked.Exchange(ref Sync.ReceivedLibraries.Changed, false),
         };
         List<(string, string)> problems = [];
         if (arcade.Home && arcade.TjaFolder is not null && !Directory.Exists(tja))
