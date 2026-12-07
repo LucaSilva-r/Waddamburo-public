@@ -1158,11 +1158,6 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
     // The board order follows the scene's: this game's players, then the partner (GreenScenes.SongSelectScene).
     private int[] shownWith(int? partner) => partner is { } other && !_sides.Contains(other) ? [.. _sides, other] : _sides;
 
-    /// <summary>The list's cursor is on the Online spine (so a hit there opens the lobby before the movie decides it).</summary>
-    public bool OnlineSpineUnderCursor => _player is { } player && _session.CourseSelectSong is null
-        && _session.Catalog.Categories.ToList().FindIndex(static category => category.Control == SongBrowseControl.Online) is var online and >= 0
-        && player.CallScriptNumber("_global.container", "GetCurrentMusicInfo", "genreIndex") is { } cursor && (int)cursor == online;
-
     private (int Category, int Song)? _centre; // the song the centre board's titles show
     private bool _favouritesChanged;
 

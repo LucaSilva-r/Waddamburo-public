@@ -84,7 +84,7 @@ public sealed record SongSelectCategory(
 public sealed record SongSearchResults(string Query, IReadOnlyList<SongKey> Songs);
 
 /// <summary>The host-drawn look of a built-in folder (a library or the search results).</summary>
-public enum FolderArtStyle { Original, Osu, Nijiiro, Tja, Search, Online, OsuStable }
+public enum FolderArtStyle { Original, Osu, Nijiiro, Tja, Search, OsuStable }
 
 /// <summary>A drawn part of a built-in folder: its open-folder emblem, or its front's pattern.</summary>
 public enum FolderArtPart { Box, Pattern }
@@ -96,7 +96,7 @@ public enum FolderArtPart { Box, Pattern }
 public sealed record FolderArt(FolderArtStyle Style, string Name, string Lines);
 
 /// <summary>A spine that cycles the library's folder grouping or song order (decides at once).</summary>
-public enum SongBrowseControl { Group, Sort, Online }
+public enum SongBrowseControl { Group, Sort }
 
 /// <summary>Source-neutral, revision-pinned data consumed by the authored Song Select host.</summary>
 public sealed class SongSelectCatalogView
@@ -160,7 +160,7 @@ public sealed class SongSelectCatalogView
     /// <paramref name="search"/> lists a search's songs (any library) in a folder before the others.
     /// <paramref name="browse"/> (the osu!lazer library only) groups its songs into folders and sorts
     /// them, with a Group and a Sort spine after the folders to change either.
-    /// <paramref name="online"/> adds an Online spine (it opens the online lobby); <paramref name="onlySong"/> lists that song alone.
+    /// <paramref name="onlySong"/> lists that song alone.
     /// <paramref name="eventFolder"/> lists the running event's stock songs in a folder of its name (none listed: no folder).
     /// <paramref name="byGame"/> (the Wii and Wii U libraries) lists one folder per disc instead of the genres; a Group spine switches.
     /// </summary>
@@ -168,7 +168,7 @@ public sealed class SongSelectCatalogView
         bool modeSwitch = false, SongSourceKind? library = null, IEnumerable<SongSourceKind>? links = null,
         IEnumerable<SongKey>? favourites = null, bool tutorial = false, SongBrowse? browse = null,
         SongSearchResults? search = null, bool danDojo = false,
-        IReadOnlyList<(string Id, string Name)>? danSeries = null, bool online = false, SongKey? onlySong = null,
+        IReadOnlyList<(string Id, string Name)>? danSeries = null, SongKey? onlySong = null,
         Func<SongKey, SongDescriptor?>? received = null, bool courseStar = false, IReadOnlyList<string>? recentCharts = null, Random? random = null, bool rollFolder = false,
         SongSelectEvent? eventFolder = null, bool byGame = false, bool everyLibrary = false, int? folderLimit = null,
         Func<SongDescriptor, IEnumerable<SongDescriptor>>? entries = null)
@@ -329,15 +329,6 @@ public sealed class SongSelectCatalogView
             categories = categories.Append(new SongSelectCategory(new CategoryKey(SongSourceKind.Stock, "mode-switch"),
                 mode == SongSelectMode.Waiwai ? "To Normal" : "To Waiwai", ModeSwitchLabel,
                 SongCategoryPresentation.FolderEnd, boardStyle(""), []));
-        if (online)
-            // Drawn like a library's folder, with the two-player mode folder's picture.
-            categories = categories.Append(new SongSelectCategory(new CategoryKey(SongSourceKind.Stock, "online"), OnlineName,
-                FeatureLabel, SongCategoryPresentation.AlwaysVisible | SongCategoryPresentation.FolderEnd, boardStyle(""), [],
-                Control: SongBrowseControl.Online)
-            {
-                Tint = (40, 130, 230),
-                Art = new FolderArt(FolderArtStyle.Online, OnlineName, Japanese ? "オンラインで\nいっしょに\nあそぼう!!" : "Play\ntogether\nonline!!"),
-            });
         Categories = [.. categories];
         // An online guest picks a course on the host's song: it alone, in a folder of its own.
         if (onlySong is not null && (Categories.SelectMany(static category => category.Songs)
@@ -560,11 +551,9 @@ public sealed class SongSelectCatalogView
         return songs(found.Length);
     }
 
-    /// <summary>The root folders (libraries, Online) in Japanese; the app sets it from the language setting.</summary>
+    /// <summary>The root folders (libraries) in Japanese; the app sets it from the language setting.</summary>
     // ponytail: a static flag, set once at start like the app's Strings; the Game layer has no string table.
     public static bool Japanese { get; set; }
-
-    private static string OnlineName => Japanese ? "オンライン" : "Online";
 
     public static string LibraryName(SongSourceKind library) => library switch
     {

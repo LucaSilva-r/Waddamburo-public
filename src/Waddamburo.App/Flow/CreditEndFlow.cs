@@ -214,7 +214,8 @@ internal sealed class CreditEndFlow(GameShell shell, GameplayFlow gameplay) : Fl
                 Shell.Scenes.FadeTo(Shell.Hosts.CreditNext switch
                 {
                     TaikoCreditNext.Revival => FlowScenes.Retry,
-                    TaikoCreditNext.NextSong => FlowScenes.SongSelect,
+                    // A song together ends back in the room's lobby.
+                    TaikoCreditNext.NextSong => Shell.Lobby.Session is not null ? FlowScenes.Online : FlowScenes.SongSelect,
                     // An AI battle credit says goodbye with the player's rank and progress first (traced remind).
                     _ when Shell.AiBattle.Outcome is not null && !Shell.Arcade.Home => FlowScenes.AiRemind,
                     _ => gameOver(),

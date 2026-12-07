@@ -21,13 +21,12 @@ internal static class FolderArtPainter
     /// <summary>The folder front's pattern (any size: drawn over the open front, revealed as it opens).</summary>
     public static RgbaTextSurface Pattern(FolderArt art) => image(art.Style switch
     {
-        FolderArtStyle.Online => FolderArtStyle.Original,
         FolderArtStyle.OsuStable => FolderArtStyle.Osu, // one osu! pattern; only the logo differs
         _ => art.Style,
     }, "pattern");
 
     /// <summary>The open folder's emblem (any size: drawn into the 192x360 mascot slot).</summary>
-    public static RgbaTextSurface Box(FolderArt art) => image(art.Style is FolderArtStyle.Nijiiro or FolderArtStyle.Online ? FolderArtStyle.Original : art.Style, "box");
+    public static RgbaTextSurface Box(FolderArt art) => image(art.Style is FolderArtStyle.Nijiiro ? FolderArtStyle.Original : art.Style, "box");
 
     /// <summary>
     /// A game texture's cached upscale as RGBA (width, height, pixels), or null (none cached, or upscaling off): the
@@ -38,9 +37,6 @@ internal static class FolderArtPainter
 
     /// <summary>Waiwai's Normal-mode mascot (its mode-switch folder's 192x360 picture), read from the user's game data; null without it.</summary>
     public static RgbaTextSurface? NormalModeBox(string assetRoot) => modeSwitchBox(assetRoot, "waiwai_song_select");
-
-    /// <summary>The normal Song Select's two-player mode folder picture (Don and Katsu together), for the Online folder; null without it.</summary>
-    public static RgbaTextSurface? TwoPlayerModeBox(string assetRoot) => modeSwitchBox(assetRoot, "song_select");
 
     private static RgbaTextSurface? modeSwitchBox(string assetRoot, string movieName)
     {

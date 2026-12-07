@@ -1302,7 +1302,7 @@ internal sealed partial class GameShell : IDisposable
             var songSelect = SongSelectFlow = new SongSelectFlow(this, _gameplay, calibration);
             _scenes = !Frontend.Attract
                 ? waddamburoFlows(entry, songSelect, _gameplay, calibration, benchmarkSong)
-                : flowTable(_attract, entry, songSelect, _gameplay, calibration, benchmarkSong, ending);
+                : flowTable(_attract, entry, songSelect, _gameplay, calibration, benchmarkSong, ending, new OnlineFlow(this));
             if (options.FlowSmoke != FlowSmokeMode.Off)
             {
                 Random = new Random(20261118); // the same demo songs and scene parts every run
@@ -1371,7 +1371,6 @@ internal sealed partial class GameShell : IDisposable
             Dan = Dan,
             // Art this Green lacks: the folder's name is drawn instead (a missing art's fill would be unresolvable).
             Event = () => Events.Current is { Art: { } art } running && !_art.HasFeatureBoard(art) ? running with { Art = null } : Events.Current,
-            OnlineAvailable = () => Room.Available,
             InOnlineRoom = () => Room.Session is not null,
             Received = ReceivedSongs.Find,
             RandomSongFolder = () => Arcade.RandomSongFolder,
@@ -1433,6 +1432,8 @@ internal sealed partial class GameShell : IDisposable
             // A card given to the drum, or the account chosen for it in the home player setup.
             PlayerLook = side => TaikoGuest.Profiles[side]?.Look,
             ServerOnline = () => Sync.Health?.State == Waddamburo.App.Online.LinkState.Online,
+            OnlineAvailable = () => Lobby.Available,
+            StartOnline = () => StartOnline() is not { } refused || refusedOnline(refused),
             // Home boards show the account's public name (or Guest), drawn by the entry overlay.
             PlayerName = side => Arcade.Home ? TaikoGuest.Profiles[side]?.DisplayName ?? Strings.T("setup.guest") : TaikoGuest.Profiles[side]?.DisplayName,
             LayerLoading = host =>
@@ -1532,7 +1533,7 @@ internal sealed partial class GameShell : IDisposable
 
     // Which flow runs each scene.
     private static Dictionary<SceneId, FlowScene> flowTable(AttractFlow attract, EntryFlow entry, SongSelectFlow songSelect,
-        GameplayFlow gameplay, CalibrationFlow calibration, BenchmarkFlow benchmark, CreditEndFlow ending) => new()
+        GameplayFlow gameplay, CalibrationFlow calibration, BenchmarkFlow benchmark, CreditEndFlow ending, OnlineFlow online) => new()
     {
         [FlowScenes.Boot] = attract,
         [FlowScenes.Logo] = attract,
@@ -1553,6 +1554,7 @@ internal sealed partial class GameShell : IDisposable
         [FlowScenes.GameOver] = ending,
         [FlowScenes.AiRemind] = ending,
         [FlowScenes.RewardShop] = ending,
+        [FlowScenes.Online] = online,
     };
 
     public string? FindJingle(string fileName)
@@ -1893,8 +1895,6 @@ internal sealed partial class GameShell : IDisposable
     /// </summary>
     public string? StartOnline()
     {
-        if (!OnlineMode.LobbyScreen)
-            return "this frontend's online play is in Song Select";
         if (Reload.Busy || Coordinator.Flow.State != GameFlowState.Active)
             return "the screen is already changing";
         if (!Lobby.Available)
@@ -1902,6 +1902,12 @@ internal sealed partial class GameShell : IDisposable
         Players.ChooseMode(aiBattle: false);
         Reload.Start(static () => { }, FlowScenes.Online, Screens.Fade);
         return null;
+    }
+
+    private static bool refusedOnline(string why)
+    {
+        Console.WriteLine($"Online: {why}.");
+        return false;
     }
 
     /// <summary>Back to the title from the menu: an open player setup closes.</summary>

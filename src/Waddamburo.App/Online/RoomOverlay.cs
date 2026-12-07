@@ -10,9 +10,9 @@ using static Waddamburo.App.Strings;
 namespace Waddamburo.App.Online;
 
 /// <summary>
-/// Green's look of the online lobby (<see cref="OnlineLobby"/>): the home menu's buttons over Song Select, then the room's
-/// own page. Song Select's own Don-chans and name boards stay in view at the sides, both players'. A hit on the Online
-/// spine opens it before the movie decides that spine. Closed, a banner says how the room is doing. Rims, Up/Down or the
+/// Green's glue for a room (<see cref="OnlineLobby"/>; the lobby itself is its own screen, <see cref="OnlineFlow"/>): the
+/// partner's Don-chan and name board on Song Select, and over it, in the home menu's look, the room's page while the other
+/// player picks or the share question is asked. Closed, a banner says how the room is doing. Rims, Up/Down or the
 /// mouse wheel (as in the Settings menu) move, a centre hit or Enter picks, Escape closes.
 /// </summary>
 internal sealed class RoomOverlay(GameShell shell, OverlayPainter painter) : IInputOverlay, IDisposable
@@ -89,34 +89,9 @@ internal sealed class RoomOverlay(GameShell shell, OverlayPainter painter) : IIn
     /// <summary>Whether this player can play online: alone at home, with an account, and a server to meet on.</summary>
     public bool Available => lobby.Available;
 
-    /// <summary>
-    /// The Online spine was decided after all (the movie took the hit): the lobby opens, and Song Select reloads on that
-    /// spine once it goes (see listDanDojo; not under it, where the rainbow would cover the lobby).
-    /// </summary>
-    public void OpenLobby()
-    {
-        open();
-        _relayout = true;
-        shell.SelectMemory.ReturnToOnline();
-    }
-
-    private void open()
-    {
-        _panel = true;
-        lobby.Arm();
-        _shownPage = null;
-        decide();
-    }
-
     private void decide() => shell.Sounds?.Menu(don: true);
 
     private void step() => shell.Sounds?.Menu(don: false);
-
-    private static bool decidePressed(SdlKeyboardSnapshot keys)
-    {
-        var pads = SdlInputBindings.Pads;
-        return new[] { SdlKeyboardKey.Enter, pads[1], pads[2], pads[5], pads[6] }.Any(keys.IsDown);
-    }
 
     /// <summary>The panel goes (the room stays): the host's song is coming, or the player goes to choose one.</summary>
     public void ClosePanel()
@@ -136,16 +111,9 @@ internal sealed class RoomOverlay(GameShell shell, OverlayPainter painter) : IIn
         if (!IsOpen)
         {
             // The host under the rainbow, the guest not picking: Escape stops waiting.
-            if (escape && shell.Match.WaitingForPartner)
-            {
-                shell.Match.Cancel();
-                return true;
-            }
-            // A hit on the Online spine: the lobby, without the movie ever deciding the spine.
-            if (shell.Active.Id != FlowScenes.SongSelect || shell.Reload.Busy || shell.Hosts.SongSelect?.OnlineSpineUnderCursor != true
-                || !decidePressed(keys))
+            if (!escape || !shell.Match.WaitingForPartner)
                 return false;
-            open();
+            shell.Match.Cancel();
             return true;
         }
         if (lobby.Typing)

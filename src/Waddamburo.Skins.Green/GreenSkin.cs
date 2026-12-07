@@ -55,6 +55,8 @@ public sealed class GreenSkin : ISkin
         }
         // Right-ka presses on a song with Oni and Ura switch to Ura (see SongSelectHostBinding's course restrictions).
         Patching.SongSelectCoursePatch.Apply(content);
+        // The mode select's Online board.
+        Patching.EntryOnlinePatch.Apply(content);
         // The layout check comes first: upscales change the texture sizes it matches by.
         var patching = SongSelectGenrePatch.AppliesTo(content);
         applyUpscales();

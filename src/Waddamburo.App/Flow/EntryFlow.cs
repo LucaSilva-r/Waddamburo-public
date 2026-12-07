@@ -157,7 +157,7 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
         for (var side = 0; side < 2; side++)
             movie.Publish("player.joined", LumenHostValue.FromBoolean(host.Session.IsJoined(side)), side + 1);
         movie.Publish("entry.timeLeft", host.Session.TimeLeft is { } left ? LumenHostValue.FromNumber(left) : LumenHostValue.Undefined);
-        movie.Publish("lobby.available", LumenHostValue.FromBoolean(Shell.Lobby.Available && Shell.OnlineMode.LobbyScreen));
+        movie.Publish("lobby.available", LumenHostValue.FromBoolean(Shell.Lobby.Available));
         movie.Publish("entry.setup", LumenHostValue.FromBoolean(host.Session.SetupMode || Shell.Setup?.IsOpen == true));
         Shell.Setup?.Feed(movie);
     }

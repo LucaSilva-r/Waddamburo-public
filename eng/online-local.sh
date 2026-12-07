@@ -8,6 +8,7 @@
 # --homes only makes the two scratch folders (<out>/home/Host and Guest) and stops: VS Code's "Online local" launch
 # runs both games under the debugger itself.
 #
+# FRONTEND=green tests the Green frontend (default waddamburo).
 # usage: eng/online-local.sh [--homes] <game-root> [out, default /tmp/waddamburo-online] [game args...]
 set -u
 homes_only=0
@@ -30,7 +31,7 @@ home() { # name volume -> the folder
     local cfg="$home/waddamburo/config.cfg"
     # A new home starts with the real game's osu! choice (asked once, not at every launch); then only our keys change.
     [ -f "$cfg" ] || grep -E '^(osu_libraries_asked|osu_folder|osu_stable_folder) =' "$root/waddamburo/config.cfg" > "$cfg" 2>/dev/null
-    set_key mode home "$cfg"; set_key frontend waddamburo "$cfg"; set_key dev_no_focus_pause true "$cfg"
+    set_key mode home "$cfg"; set_key frontend "${FRONTEND:-waddamburo}" "$cfg"; set_key dev_no_focus_pause true "$cfg"
     set_key master_volume "$2" "$cfg"
     echo "$home"
 }

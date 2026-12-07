@@ -239,6 +239,12 @@ public sealed class GreenScreenHosts(
     /// <summary>Whether TaikOnline answers (checked from boot on): the entry's mode select then offers the reward shop.</summary>
     public Func<bool>? ServerOnline { get; init; }
 
+    /// <summary>Whether online play can start (the entry's Online board).</summary>
+    public Func<bool>? OnlineAvailable { get; init; }
+
+    /// <summary>Starts online play; true when it starts.</summary>
+    public Func<bool>? StartOnline { get; init; }
+
     /// <summary>Whether Green's AI battle movies are installed (the entry's mode select offers it only then).</summary>
 
 
@@ -313,6 +319,8 @@ public sealed class GreenScreenHosts(
                 // data. Fixed for the scene: an answer that changes rebuilds the boards (the shop popped in late).
                 ShopAvailable = ServerOnline?.Invoke() == true ? static () => true : static () => false,
                 AiBattleAvailable = ai.Installed,
+                OnlineAvailable = OnlineAvailable,
+                StartOnline = StartOnline,
             };
             _entryPrevious = Credit.EntryRejoined is null ? 0 : 1; // SCENE_ATTRACT / SCENE_SONGSELECT
             Credit.EntryRejoined = null;
@@ -369,6 +377,7 @@ public sealed class GreenScreenHosts(
             "reward-shop-visit" => rewardShopVisitHost(),
             "attract" => attractHost(),
             "boot" => new LumenLayerHost(null, bootCredits),
+            "online-lobby" => new LumenLayerHost(null), // provider-driven (OnlineFlow publishes online.*)
             _ => throw new KeyNotFoundException($"No Lumen host is configured for '{layer.HostId}'."),
         };
     }

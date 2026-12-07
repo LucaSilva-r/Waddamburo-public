@@ -233,12 +233,6 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         }
         if (switchLibrary() || calibrate())
             return;
-        // The Online spine: the lobby opens over Song Select.
-        if (Shell.Hosts.SongSelect?.Session.BrowseRequested == SongBrowseControl.Online)
-        {
-            Shell.Room.OpenLobby();
-            return;
-        }
         // A choice in a Group or Sort folder (osu! and Wii libraries): applied, saved, Song Select reloading on that folder.
         if (Shell.Hosts.SongSelect?.Session.BrowsePicked is (var control, var value))
         {

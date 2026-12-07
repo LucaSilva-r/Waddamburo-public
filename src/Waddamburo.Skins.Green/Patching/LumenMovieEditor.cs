@@ -16,6 +16,8 @@ public sealed class LumenMovieEditor
     private readonly List<LmbColorTransform> _colors;
     private readonly List<LmbMatrix> _matrices;
     private readonly List<LumenTextureContent> _textures;
+    private readonly List<LmbBounds> _bounds;
+    private readonly List<LmbTextDefinition> _texts;
     private readonly Dictionary<uint, LmbShapeDefinition> _shapes;
     private readonly Dictionary<uint, LmbSpriteDefinition> _sprites;
     private readonly List<uint> _spriteOrder;
@@ -30,6 +32,8 @@ public sealed class LumenMovieEditor
         _colors = [.. movie.ColorTransforms];
         _matrices = [.. movie.Matrices];
         _textures = [.. content.Textures];
+        _bounds = [.. movie.Bounds];
+        _texts = [.. movie.Texts];
         _shapes = movie.Shapes.ToDictionary(static shape => shape.CharacterId);
         _sprites = movie.Sprites.ToDictionary(static sprite => sprite.CharacterId);
         _spriteOrder = [.. movie.Sprites.Select(static sprite => sprite.CharacterId)];
@@ -168,6 +172,8 @@ public sealed class LumenMovieEditor
         if (_shapes.TryGetValue(character, out var shape))
         {
             var rules = shape.Geometry.Select(geometry => rule(geometry.TextureIndex)).ToArray();
+            if (rules.OfType<TextureRule.Text>().FirstOrDefault() is { } text)
+                return done[character] = (addText(shape, text.Settings), null, null);
             if (rules.OfType<TextureRule.Recolour>().FirstOrDefault() is { } recolour)
                 return done[character] = (layered(shape, rules, recolour), null, null);
             var tint = rules.OfType<TextureRule.Tint>().FirstOrDefault();
@@ -421,6 +427,55 @@ public sealed class LumenMovieEditor
         };
     }
 
+    /// <summary>
+    /// Places a copy of every placement named <paramref name="source"/> under <paramref name="name"/>, one depth above
+    /// its sprite's deepest; false when no sprite places <paramref name="source"/>.
+    /// </summary>
+    public bool AddPlacementCopy(string source, string name)
+    {
+        var from = AddString(source);
+        var copyName = AddString(name);
+        foreach (var id in _spriteOrder)
+        {
+            var sprite = _sprites[id];
+            if (!sprite.Timeline.Any(command => command is { Kind: LmbCommandKind.PlaceObject } place && place.NameStringIndex == from))
+                continue;
+            var depth = (ushort)(sprite.Timeline.OfKind(LmbCommandKind.PlaceObject).Max(static place => place.Depth) + 1);
+            var timeline = new List<LmbTimelineCommand>(sprite.Timeline.Length + 4);
+            var header = -1;
+            foreach (var command in sprite.Timeline)
+            {
+                if (command.Kind is LmbCommandKind.ShowFrame or LmbCommandKind.FrameKey)
+                    header = timeline.Count;
+                timeline.Add(command);
+                if (command is not { Kind: LmbCommandKind.PlaceObject } place || place.NameStringIndex != from)
+                    continue;
+                timeline.Add(place with { NameStringIndex = copyName, Depth = depth });
+                if (header >= 0)
+                    timeline[header] = timeline[header] with { DeclaredCommandCount = timeline[header].DeclaredCommandCount + 1 };
+            }
+            _sprites[id] = sprite with { Timeline = [.. timeline] };
+            return true;
+        }
+        return false;
+    }
+
+    // A text field over shape's box (as a package's field: its settings in the HTML's wd comment, LumenTextSurface).
+    private uint addText(LmbShapeDefinition shape, System.Text.Json.Nodes.JsonObject settings)
+    {
+        var vertices = shape.Geometry.SelectMany(static geometry => geometry.Vertices).ToArray();
+        _bounds.Add(new LmbBounds(vertices.Min(static vertex => vertex.X), vertices.Min(static vertex => vertex.Y),
+            vertices.Max(static vertex => vertex.X), vertices.Max(static vertex => vertex.Y)));
+        var align = settings["align"]?.GetValue<string>() ?? "left";
+        var size = settings["size"]?.GetValue<float>() ?? 24;
+        var id = _nextCharacter++;
+        var html = AddString($"<p align=\"{align}\"><font color=\"#000000\"></font></p><!--wd {settings.ToJsonString()}-->");
+        var words = new uint[16];
+        (words[0], words[2], words[5], words[11]) = (id, html, (uint)(_bounds.Count - 1), BitConverter.SingleToUInt32Bits(size));
+        _texts.Add(new LmbTextDefinition(id, html, words[5], size, [.. words], new LmbRecordInfo(-1, LmbTags.DefineText, 0, 0)));
+        return id;
+    }
+
     public void Commit()
     {
         var movie = _content.Definition with
@@ -428,6 +483,8 @@ public sealed class LumenMovieEditor
             Strings = [.. _strings],
             ColorTransforms = [.. _colors],
             Matrices = [.. _matrices],
+            Bounds = [.. _bounds],
+            Texts = [.. _texts],
             Shapes = [.. _shapes.Values.OrderBy(static shape => shape.CharacterId)],
             Sprites = [.. _spriteOrder.Select(id => _sprites[id])],
         };
@@ -457,6 +514,12 @@ public abstract record TextureRule
     /// against texture <paramref name="Reference"/>'s colour).
     /// </summary>
     public sealed record Recolour(uint ColorIndex, uint Reference) : TextureRule;
+
+    /// <summary>
+    /// Its shape becomes a text field over the shape's box with <paramref name="Settings"/> (a package field's: "text",
+    /// "style" and any text setting), drawn by the skin's text renderer.
+    /// </summary>
+    public sealed record Text(System.Text.Json.Nodes.JsonObject Settings) : TextureRule;
 
     /// <summary>Its geometries are not drawn.</summary>
     public sealed record Hide : TextureRule;

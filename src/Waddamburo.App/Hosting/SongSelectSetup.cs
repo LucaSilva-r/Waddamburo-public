@@ -29,12 +29,8 @@ internal sealed class SongSelectSetup(
     /// <summary>Home: the tutorial was watched once (kept in config.cfg); song select no longer offers it.</summary>
     public Func<bool>? HomeTutorialSeen { get; init; }
 
-    /// <summary>Whether Song Select offers the Online folder.</summary>
-    public Func<bool>? OnlineAvailable { get; init; }
-
     /// <summary>
-    /// Our skin's song select: every library in one tree (no library folders that reload), no by-difficulty folder and
-    /// no Online folder.
+    /// Our skin's song select: every library in one tree (no library folders that reload) and no by-difficulty folder.
     /// </summary>
     public Func<bool>? LibraryTree { get; init; }
 
@@ -149,7 +145,7 @@ internal sealed class SongSelectSetup(
             danDojo: !tree && !Credit.AiBattle && Dan?.Available == true && !Credit.TwoPlayers && TaikoGuest.Profiles[Credit.PlayerSide] is not null
                 && InOnlineRoom?.Invoke() != true,
             danSeries: arcade.Home ? Dan?.AllSeries : null,
-            online: !tree && !Credit.Waiwai && !Credit.AiBattle && !Credit.TwoPlayers && OnlineAvailable?.Invoke() == true, onlySong: memory.OnlineSong, received: Received,
+            onlySong: memory.OnlineSong, received: Received,
             courseStar: !tree && memory.OnlineSong is null, rollFolder: RandomSongFolder?.Invoke() == true,
             eventFolder: memory.OnlineSong is null ? Event?.Invoke() : null, byGame: memory.WiiByGame,
             recentCharts: Credit.TwoPlayers || memory.OnlineSong is not null ? null : RecentCharts?.Invoke(Credit.PlayerSide));

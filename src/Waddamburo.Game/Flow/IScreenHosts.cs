@@ -120,9 +120,6 @@ public interface ISongSelectScreen
     /// <summary>The song the player is on (null: a folder or nothing).</summary>
     SongSelectSong? SongUnderCursor { get; }
 
-    /// <summary>The cursor is on the online room's spine.</summary>
-    bool OnlineSpineUnderCursor { get; }
-
     /// <summary>AI battle: the intermediate chart picked, in steps below the normal one.</summary>
     int SupportLevel { get; }
 

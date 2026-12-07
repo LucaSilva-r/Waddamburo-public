@@ -60,8 +60,6 @@ internal sealed class SongSelectMemory(SongCatalogSnapshot catalog, Func<ArcadeS
             (_browseLeft, _searchShown) = (null, false);
     }
 
-    /// <summary>The next Song Select starts on the Online spine (the lobby closed over it).</summary>
-    public void ReturnToOnline() => _browseLeft = SongBrowseControl.Online;
 
     /// <summary>The last search's results, listed first in Song Select (null: no search folder).</summary>
     public SongSearchResults? Search

@@ -16,9 +16,6 @@ internal class OnlineFrontend(GameShell shell)
 {
     protected GameShell Shell { get; } = shell;
 
-    /// <summary>The lobby is a screen of its own, opened from the entry (session.start "online").</summary>
-    public virtual bool LobbyScreen => true;
-
     /// <summary>The chooser's song arrived and this player has it: the lobby shows it (OnlineMatch.TheirSong) for their course.</summary>
     public virtual void TheirSongArrived(SongKey song)
     {
@@ -106,44 +103,11 @@ internal class OnlineFrontend(GameShell shell)
 }
 
 /// <summary>
-/// Green's frontend: the game's Song Select has the Online spine with <see cref="RoomOverlay"/> over it, and the chooser's
-/// song opens on Song Select, listed alone, for the course (the game's movies can't be told otherwise).
-/// ponytail: goes once Green has lobby movies of its own (they would read the same names as ours).
+/// Green's frontend: online play works as on Waddamburo's (the lobby screen, the host choosing on Song Select, the other
+/// player's course in the lobby), entered from the entry's Online board (EntryOnlinePatch). Its <see cref="RoomOverlay"/>
+/// shows the partner's Don-chan and name board on the game's screens.
 /// </summary>
 internal sealed class GreenOnlineFrontend(GameShell shell) : OnlineFrontend(shell)
 {
-    public override bool LobbyScreen => false;
-
-    public override void TheirSongArrived(SongKey song)
-    {
-        // Song Select shows only that song, to pick a course on; the lobby makes way.
-        Shell.Room.ClosePanel();
-        Shell.Reload.Start(() => Shell.SelectMemory.ShowOnlineSong(song));
-    }
-
-    public override string? LeaveSongSelect() => "leave the online room first";
-
-    // Song Select lays itself out again without the partner (RoomOverlay); a song ends there.
-    public override void Alone()
-    {
-        if (Shell.Active.Id == FlowScenes.Gameplay)
-            Shell.GameplayFlow.Abandon();
-        else if (Shell.Match.MyPick is not null || Shell.Match.InSong)
-        {
-            // A pick made is dropped (nobody to play it with): back on Song Select.
-            Shell.Match.Cancel();
-            Shell.PlayRequests.CancelPending();
-        }
-    }
-
-    public override SceneId AfterAbandon => FlowScenes.SongSelect;
-
-    // Song Select lists everything again.
-    public override void TheirPickTakenBack() => Shell.Reload.Start(() => Shell.SelectMemory.ShowOnlineSong(null));
-
-    // The chooser waits under the rainbow (Escape gives up).
-    public override bool WaitsInLobby() => false;
-
-    /// <summary>The lobby over Song Select, its Online spine and the room's banner.</summary>
     public override IInputOverlay Overlay => Shell.Room;
 }

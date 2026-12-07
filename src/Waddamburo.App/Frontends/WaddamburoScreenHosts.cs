@@ -173,8 +173,6 @@ internal sealed class WaddamburoScreenHosts(CreditState credit, Func<bool, SongS
         public SongSelectSong? SongUnderCursor => session.CourseSelectSong
             ?? (session.Catalog.TryGetSong(session.StartCategory, session.StartSong, out var song) ? song : null);
 
-        public bool OnlineSpineUnderCursor => false;
-
         public int SupportLevel => 0;
 
         public int[] ShownSupportCounts => [0, 0, 0, 0];
