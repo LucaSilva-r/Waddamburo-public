@@ -77,7 +77,8 @@ public static class TouchDrum
 
     /// <summary>What a touch at the stage point presses: 0-3 player 1's pads (left ka, left don, right don, right
     /// ka), <see cref="Back"/> Escape. Points outside the stage (letterbox bars) count from the nearest edge.</summary>
-    public static int Hit(float x, float y, float stageAspect = 16f / 9, bool search = false, bool notices = false, bool back = true)
+    public static int Hit(float x, float y, float stageAspect = 16f / 9, bool search = false, bool notices = false, bool back = true,
+        bool favourite = false)
     {
         x = Math.Clamp(x, 0, 1);
         y = Math.Clamp(y, 0, 1);
@@ -90,6 +91,9 @@ public static class TouchDrum
             return Notices;
         if (search && (1 - x) * stageAspect < SearchSize && y < SearchSize)
             return Search;
+        // The favourite button: under the search button.
+        if (favourite && (1 - x) * stageAspect < SearchSize && y >= SearchSize && y < 2 * SearchSize)
+            return Favourite;
         var left = x < CenterX;
         if (Split)
         {
@@ -106,8 +110,8 @@ public static class TouchDrum
     /// <summary>The <see cref="Hit"/> code of the back button (Escape).</summary>
     public const int Back = 4;
 
-    /// <summary>The other buttons' codes (5-7 were the menus' old up/OK/down column: menus take taps now).</summary>
-    public const int Search = 8, Keyboard = 9, Notices = 10;
+    /// <summary>The other buttons' codes (6-7 were the menus' old OK/down column: menus take taps now).</summary>
+    public const int Favourite = 5, Search = 8, Keyboard = 9, Notices = 10;
 
     /// <summary>The first code of the scene's own touch keys (<see cref="TouchKey"/>): KeyBase + its index.</summary>
     public const int KeyBase = 11, MaxKeys = 12, Codes = KeyBase + MaxKeys;

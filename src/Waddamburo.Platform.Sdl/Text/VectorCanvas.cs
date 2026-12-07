@@ -59,6 +59,33 @@ public sealed class VectorCanvas(int width, int height, int scale, string fontPa
             }
     }
 
+    /// <summary>A polyline (stage units) <paramref name="width"/> wide with round caps and joins: an icon's line.</summary>
+    public void Stroke(IReadOnlyList<(float X, float Y)> points, float width, (byte R, byte G, byte B) colour)
+    {
+        float s = Scale, half = width * s / 2;
+        float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
+        foreach (var (x, y) in points)
+            (minX, minY, maxX, maxY) = (Math.Min(minX, x * s), Math.Min(minY, y * s), Math.Max(maxX, x * s), Math.Max(maxY, y * s));
+        int x0 = Math.Max(0, (int)(minX - half) - 1), x1 = Math.Min(PixelWidth, (int)(maxX + half) + 2);
+        int y0 = Math.Max(0, (int)(minY - half) - 1), y1 = Math.Min(PixelHeight, (int)(maxY + half) + 2);
+        for (var py = y0; py < y1; py++)
+            for (var px = x0; px < x1; px++)
+            {
+                float fx = px + 0.5f, fy = py + 0.5f, nearest = float.MaxValue;
+                for (var index = 0; index + 1 < points.Count || index == 0 && points.Count == 1; index++)
+                {
+                    // Distance to the segment (a point when there is one).
+                    var (ax, ay) = (points[index].X * s, points[index].Y * s);
+                    var (bx, by) = points.Count == 1 ? (ax, ay) : (points[index + 1].X * s, points[index + 1].Y * s);
+                    float dx = bx - ax, dy = by - ay, length = dx * dx + dy * dy;
+                    var t = length == 0 ? 0 : Math.Clamp(((fx - ax) * dx + (fy - ay) * dy) / length, 0, 1);
+                    float ex = fx - ax - t * dx, ey = fy - ay - t * dy;
+                    nearest = Math.Min(nearest, ex * ex + ey * ey);
+                }
+                Blend(px, py, colour, Coverage(MathF.Sqrt(nearest) - half));
+            }
+    }
+
     /// <summary>A ring (an outline only), e.g. the picker's selection.</summary>
     public void Ring(float x, float y, float w, float h, float radius, float thickness, (byte R, byte G, byte B) colour)
     {

@@ -19,6 +19,9 @@ public static class InstalledSkins
     public static string Bundled => Path.Combine(ContentDirectory, "movies");
     public static string Starter => Path.Combine(ContentDirectory, "skins", "starter");
 
+    /// <summary>The Green frontend's own overlay movies (indicator/scores, notices…), drawn over Green's movies.</summary>
+    public static string GreenOverlays => Path.Combine(ContentDirectory, "skins", "green");
+
     public static InstalledSkin[] List(string home)
     {
         var root = Path.Combine(home, "skins");

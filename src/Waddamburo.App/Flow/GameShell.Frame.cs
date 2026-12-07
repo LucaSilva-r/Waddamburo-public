@@ -384,6 +384,7 @@ internal sealed partial class GameShell
         }
         Application.TouchBack = !skinButtons && !(lane && Active.Player.HasButtons);
         Application.TouchSearch = !skinButtons && !Application.OverlayOpen && Active.Id == FlowScenes.SongSelect;
+        Application.TouchFavourite = Application.TouchSearch && Arcade.Home; // favourites are home only
         // As the notices key: not over a lane (the attract's demo excepted), nor while search takes the letters.
         Application.TouchNotices = !skinButtons && !Application.OverlayOpen && _notices is not null && (!Scenes.OnLane || _gameplay.Demo) && !_search.IsOpen;
         Application.TouchKeyboard = PlatformInfo.IsMobile && _search.IsOpen && !_search.Skinned; // the skin's is in the field
@@ -406,6 +407,8 @@ internal sealed partial class GameShell
                 top.AddRange(TouchDrumOverlay.Quads(Painter, hits, now));
             if (Application.TouchSearch)
                 top.Add(TouchDrumOverlay.SearchQuad(Painter, hits, now));
+            if (Application.TouchFavourite)
+                top.Add(TouchDrumOverlay.FavouriteQuad(Painter, hits, now));
             if (!Application.OverlayOpen)
                 top.AddRange(TouchDrumOverlay.KeyQuads(Painter, Application.TouchKeys, hits, now));
             if (Application.TouchBack)

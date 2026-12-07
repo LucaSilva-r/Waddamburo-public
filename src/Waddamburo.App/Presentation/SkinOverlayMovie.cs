@@ -84,7 +84,7 @@ internal abstract class SkinOverlayMovie
         if (Failed)
             return;
         // The interface size (app scope): an overlay that lays out rows by script fits fewer when it grows.
-        Player.Publish("ui.scale", LumenHostValue.FromNumber(Math.Round(Waddamburo.Lumen.Rendering.LumenStage.UiScale, 3)));
+        Player.Publish("ui.scale", LumenHostValue.FromNumber(Math.Round(Home.OverlayMenu.Scale, 3))); // Green's too
         Player.Publish("stage.width", LumenHostValue.FromNumber(Waddamburo.Lumen.Rendering.LumenStage.Width));
         Player.Advance();
         // ponytail: the diagnostics are copied out, so they are read twice a second, not every tick.
@@ -95,7 +95,9 @@ internal abstract class SkinOverlayMovie
         }
         if (Hidden || _answered >= _revision || ++_waited <= Patience)
             return;
-        fail($"it did not draw revision {_revision}");
+        // What its script said, if anything: the likely reason.
+        var said = string.Join("; ", Player.Diagnostics.Take(3).Select(static diagnostic => diagnostic.Message));
+        fail($"it did not draw revision {_revision}{(said.Length > 0 ? $" ({said})" : "")}");
     }
 
     private void fail(string why)

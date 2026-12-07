@@ -19,6 +19,12 @@ internal static class DiagnosticSwitches
     /// <summary>WADDAMBURO_NOTICE=text[|text...]: local notices at start, one per part (to see the toasts and the panel).</summary>
     public static string? Notice => Environment.GetEnvironmentVariable("WADDAMBURO_NOTICE");
 
+    /// <summary>WADDAMBURO_NOTICE_OPEN=1: the notices panel is open at start (to see it headless).</summary>
+    /// <summary>WADDAMBURO_SCORES_OPEN=1: the leaderboard opens as soon as the cursor is on a song (to see it headless).</summary>
+    public static bool ScoresOpen { get; set; } = Environment.GetEnvironmentVariable("WADDAMBURO_SCORES_OPEN") == "1";
+
+    public static bool NoticeOpen => Environment.GetEnvironmentVariable("WADDAMBURO_NOTICE_OPEN") == "1";
+
     /// <summary>WADDAMBURO_CRASH_AT: The game throws at this tick, to see its crash screen.</summary>
     public static string? CrashAt => Environment.GetEnvironmentVariable("WADDAMBURO_CRASH_AT");
 

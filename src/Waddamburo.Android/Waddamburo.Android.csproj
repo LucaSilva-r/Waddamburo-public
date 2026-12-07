@@ -52,6 +52,7 @@
                   LogicalName="content/movies/%(RecursiveDir)%(Filename)%(Extension)" />
     <AndroidAsset Include="../../skins/starter/**/*" Exclude="../../skins/starter/.git;../../skins/starter/.editor/**"
                   LogicalName="content/skins/starter/%(RecursiveDir)%(Filename)%(Extension)" />
+    <AndroidAsset Include="../../skins/green/**/*" LogicalName="content/skins/green/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup Condition="'$(WaddamburoAndroidNoticesDir)' != ''">
     <AndroidAsset Include="$(WaddamburoAndroidNoticesDir)/**/*"

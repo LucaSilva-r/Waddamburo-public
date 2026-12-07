@@ -38,6 +38,8 @@ internal sealed partial class GameShell
                 (_performance.Visible ? _performance.Scripts : Waddamburo.Lumen.Runtime.LumenScriptProfiler.Take(10)).Select(static each =>
                     $"{each.Name} {(each.Movie ? each.AverageMs : each.SelfMs):F3} (peak {each.WorstMs:F2}, {each.Calls:F1} calls)")));
         takePointer();
+        if (DiagnosticSwitches.ScoresOpen && Tick % 30 == 0 && OpenScores())
+            DiagnosticSwitches.ScoresOpen = false;
         advanceSkinOverlays();
         if (!s_tickStats)
         {

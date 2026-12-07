@@ -67,6 +67,11 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
                 case "close":
                     IsOpen = false;
                     return true;
+                // A list's own button (1 leaderboard, 2 真打, 3 own plays; offline, the own plays only); 0 the next list.
+                case "kind" when pressed.Index is >= 1 and <= 3:
+                    _selection = KindRow;
+                    (_mine, _shinuchi) = _client is null || pressed.Index == 3 ? (true, false) : (false, pressed.Index == 2);
+                    break;
                 case "kind":
                     (_selection, pointerCentre) = (KindRow, true);
                     break;

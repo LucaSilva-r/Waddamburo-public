@@ -337,6 +337,11 @@ internal sealed partial class GameShell : IDisposable
     private readonly SongLibraries _libraries;
     private readonly LumenGameSceneLoader _loader;
 
+    // Where the overlays' movies (leaderboard, notices…) load from: the skin's, or on Green's frontend the Green look's
+    // own (skins/green), since Green's data has none.
+    private readonly LumenGameSceneLoader _overlayLoader;
+    private readonly DirectoryLumenMovieContentSource _overlayContent;
+
     // The game's own art and text in the movies' native fills.
     private readonly NativeArt _art;
     private readonly AttractFlow _attract;
@@ -1205,7 +1210,9 @@ internal sealed partial class GameShell : IDisposable
                 System.Text.Json.Nodes.JsonValue value when value.TryGetValue<string>(out var text) => LumenHostValue.FromString(text),
                 _ => LumenHostValue.Undefined,
             };
-            Waddamburo.Game.Scenes.SkinText.Current = Waddamburo.Game.Scenes.SkinText.Find([TranslationProject, MovieContent.PackageRoot, MovieContent.BundledRoot],
+            // Green's frontend: its overlays' fonts too (skins/green/text.json, names of their own).
+            Waddamburo.Game.Scenes.SkinText.Current = Waddamburo.Game.Scenes.SkinText.Find([TranslationProject, MovieContent.PackageRoot, MovieContent.BundledRoot,
+                    Frontend.GameMovies ? Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays : null],
                 static problem => Console.Error.WriteLine($"Skin text styles ignored: {problem}"));
             Application.SetSkinShaderRoots([MovieContent.PackageRoot ?? "", MovieContent.BundledRoot]);
             MovieContent.PreferBundled = () => Arcade.FreeMovies || !Frontend.GameMovies;
@@ -1216,6 +1223,20 @@ internal sealed partial class GameShell : IDisposable
             MovieContent.Reuse = _presenter.Reuse;
             ApplyDisplay();
             _loader = new LumenGameSceneLoader(MovieContent, Hosts);
+            if (Frontend.GameMovies)
+            {
+                _overlayContent = new DirectoryLumenMovieContentSource(Path.Combine(Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays, "none"))
+                {
+                    PackageRoot = Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays,
+                    DecodeImage = GameMovieContent.DecodeImage,
+                    DecodeSized = GameMovieContent.DecodeSized,
+                    PixelsPerUnit = static () => GameMovieContent.PixelsPerUnit,
+                    PackagesOnly = static () => true,
+                };
+                _overlayLoader = new LumenGameSceneLoader(_overlayContent, Hosts);
+            }
+            else
+                (_overlayContent, _overlayLoader) = (MovieContent, _loader);
             Coordinator = new GameFlowCoordinator(Catalog, _loader, flow);
             Overlay = new IntermissionOverlay(Application, _loader, Skin);
             // The intermissions are loaded once, up front: the rainbow must never stall a song's start.
@@ -1688,6 +1709,8 @@ internal sealed partial class GameShell : IDisposable
             loadSearchMovie();
             foreach (var (text, index) in (DiagnosticSwitches.Notice ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries).Select(static (text, index) => (text, index)))
                 Sync.Notices.AddLocal(text, (NoticeSeverity)(index % 3));
+            if (DiagnosticSwitches.NoticeOpen)
+                _notices?.Toggle();
             _indicators.NetworkIcon = Sync.Health is { } health ? () => health.IconType : null;
             _indicatorTextures = SceneTextures.Upload(Application, _indicators.Scene);
             // Everything is up: the check screen goes, the first scene takes the window.
@@ -2040,7 +2063,7 @@ internal sealed partial class GameShell : IDisposable
     // The skin's leaderboard movie (Waddamburo's frontend, home): none, or one that does not load, leaves the built-in board.
     private void loadScoreMovie()
     {
-        if (!Arcade.Home || Frontend.GameMovies || Presentation.SkinOverlayMovie.Load(_loader, MovieContent, "scores") is not { } scene)
+        if (!Arcade.Home || Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "scores") is not { } scene)
             return;
         var textures = SceneTextures.Upload(Application, scene);
         _scores.Movie = new Presentation.ScoreMovie(scene, snapshot => SceneTextures.Compose(snapshot, textures, "Scores", ResolveSurface).Quads)
@@ -2074,9 +2097,7 @@ internal sealed partial class GameShell : IDisposable
     // The skin's notices movie (Waddamburo's frontend): none, or one that does not load, leaves the built-in notices.
     private void loadNoticeMovie()
     {
-        if (_notices is null || Frontend.GameMovies)
-            return;
-        if (Presentation.SkinOverlayMovie.Load(_loader, MovieContent, "notices") is not { } scene)
+        if (_notices is null || Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "notices") is not { } scene)
             return;
         var textures = SceneTextures.Upload(Application, scene);
         _notices.Movie = new Presentation.NoticeMovie(scene, snapshot => SceneTextures.Compose(snapshot, textures, "Notices", ResolveSurface).Quads)

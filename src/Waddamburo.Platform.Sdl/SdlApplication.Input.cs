@@ -49,6 +49,9 @@ public sealed unsafe partial class SdlApplication
     /// <summary>The notices button beside the back button answers touches (outside songs and menus).</summary>
     public bool TouchNotices { get; set; }
 
+    /// <summary>Song Select (home): the favourite button under the search button marks the song under the cursor.</summary>
+    public bool TouchFavourite { get; set; }
+
     /// <summary>The touch back button (Escape) in the top-left corner; off where the skin has its own buttons.</summary>
     public bool TouchBack { get; set; } = true;
 
@@ -560,6 +563,7 @@ public sealed unsafe partial class SdlApplication
         {
             TouchDrum.Back => SdlKeyboardKey.Escape,
             TouchDrum.Search => SdlKeyboardKey.Tab,
+            TouchDrum.Favourite => SdlKeyboardKey.P, // ponytail: GameAction.Favourite's default key, as Search presses Tab
             TouchDrum.Notices => SdlKeyboardKey.E,
             >= TouchDrum.KeyBase => input.Code - TouchDrum.KeyBase < TouchKeys.Count ? TouchKeys[input.Code - TouchDrum.KeyBase].Key : null,
             _ => SdlInputBindings.Pads[input.Code],
@@ -663,7 +667,7 @@ public sealed unsafe partial class SdlApplication
             for (var index = 0; index < Math.Min(TouchKeys.Count, TouchDrum.MaxKeys); index++)
                 if (TouchKeys[index].Contains(stageX, stageY))
                     return TouchDrum.KeyBase + index;
-        return OverlayOpen ? TouchDrum.HitMenu(stageX, stageY, aspect, TouchKeyboard) : TouchDrum.Hit(stageX, stageY, aspect, TouchSearch, TouchNotices, TouchBack);
+        return OverlayOpen ? TouchDrum.HitMenu(stageX, stageY, aspect, TouchKeyboard) : TouchDrum.Hit(stageX, stageY, aspect, TouchSearch, TouchNotices, TouchBack, TouchFavourite);
     }
 
     // A place in the window (0-1) on the stage (0-1), and the stage's aspect.
