@@ -81,8 +81,11 @@ internal sealed class TextFieldTextures : IDisposable
                 ? reach + 1 : 0;
         return known;
     }
-    private readonly Dictionary<(LumenNativeSurfaceKey, int), (RenderTextureId Texture, long Used)> _uploaded = [];
-    private long _uses;
+    private readonly Dictionary<(LumenNativeSurfaceKey, int), (RenderTextureId Texture, long Used, uint Width, uint Height)> _uploaded = [];
+    // A held text not drawn for this long is off screen: when the cache is full its texture takes a new text of its size
+    // in place (a field's box gives its size, so a list's titles all match). Making and freeing a GPU texture per new
+    // title cost the Switch ~3 ms a frame while scrolling (its driver maps a buffer each time).
+    private const long ReuseAfterMs = 250;
     private int _version = SkinText.Version;
     private bool _failed;
     private int _scale = 1;
@@ -104,18 +107,12 @@ internal sealed class TextFieldTextures : IDisposable
         var scale = _scale;
         if (_uploaded.TryGetValue((key, scale), out var kept))
         {
-            _uploaded[(key, scale)] = kept with { Used = ++_uses };
+            _uploaded[(key, scale)] = kept with { Used = Environment.TickCount64 };
             return kept.Texture;
         }
         // Only a text not drawn yet is parsed (every field asks every frame).
         if (!LumenTextSurface.TryParse(key, out var text, out var width, out var height, out var size, out var align, out var rgb, out var settings))
             return null;
-        if (_uploaded.Count >= Kept)
-        {
-            var oldest = _uploaded.MinBy(static pair => pair.Value.Used);
-            application.ReleaseTexture(oldest.Value.Texture);
-            _uploaded.Remove(oldest.Key);
-        }
         var grown = settings != 0 ? margin(settings) * 2 : 0;
         uint w = (uint)Math.Max(1, (int)MathF.Ceiling(width + grown)) * (uint)scale, h = (uint)Math.Max(1, (int)MathF.Ceiling(height + grown)) * (uint)scale;
         var (style, font) = SkinText.Current.Resolve(LumenTextSurface.Settings(settings), size, align, rgb);
@@ -139,8 +136,31 @@ internal sealed class TextFieldTextures : IDisposable
             if (pixels[i + 3] is > 0 and < 255 and var alpha)
                 for (var c = 0; c < 3; c++)
                     pixels[i + c] = (byte)Math.Min(255, pixels[i + c] * 255 / alpha);
-        var texture = application.UploadRgba8(surface.Width, surface.Height, pixels);
-        _uploaded[(key, scale)] = (texture, ++_uses);
+        var now = Environment.TickCount64;
+        RenderTextureId texture;
+        if (_uploaded.Count >= Kept)
+        {
+            var (sw, sh) = (surface.Width, surface.Height);
+            KeyValuePair<(LumenNativeSurfaceKey, int), (RenderTextureId Texture, long Used, uint Width, uint Height)>? same = null;
+            foreach (var pair in _uploaded)
+                if (pair.Value.Width == sw && pair.Value.Height == sh && now - pair.Value.Used >= ReuseAfterMs
+                    && (same is null || pair.Value.Used < same.Value.Value.Used))
+                    same = pair;
+            if (same is { } found)
+            {
+                var (sameKey, (sameTexture, _, _, _)) = found;
+                _uploaded.Remove(sameKey);
+                texture = sameTexture;
+                application.UpdateRgba8(texture, sw, sh, pixels);
+                _uploaded[(key, scale)] = (texture, now, sw, sh);
+                return texture;
+            }
+            var oldest = _uploaded.MinBy(static pair => pair.Value.Used);
+            application.ReleaseTexture(oldest.Value.Texture);
+            _uploaded.Remove(oldest.Key);
+        }
+        texture = application.UploadRgba8(surface.Width, surface.Height, pixels);
+        _uploaded[(key, scale)] = (texture, now, surface.Width, surface.Height);
         return texture;
     }
 
@@ -155,7 +175,7 @@ internal sealed class TextFieldTextures : IDisposable
 
     private void release()
     {
-        foreach (var (texture, _) in _uploaded.Values)
+        foreach (var (texture, _, _, _) in _uploaded.Values)
             application.ReleaseTexture(texture);
         _uploaded.Clear();
     }

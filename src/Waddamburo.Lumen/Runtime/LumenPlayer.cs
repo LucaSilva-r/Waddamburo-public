@@ -1426,8 +1426,12 @@ public sealed partial class LumenPlayer : IAvm1Host
         {
             if (instance.Removed)
                 continue;
-            var handler = readMember(instance, "onEnterFrame");
-            if (handler.Found && handler.Value.Object is Avm1FunctionValue function)
+            // Its own handler or its class's (as readMember finds them, without the child names, built-in properties and
+            // the rest it tries first: every clip asked every tick). ponytail: a child clip named onEnterFrame no longer
+            // hides the clip's handler.
+            var handler = instance.Variables.TryGetValue("onEnterFrame", out var own) ? own
+                : instance.ScriptPrototype?.GetProperty("onEnterFrame") is { Found: true } inherited ? inherited.Value : default;
+            if (handler.Object is Avm1FunctionValue function)
             {
                 function.ProfileName ??= "onEnterFrame";
                 invokeFunction(instance, function, instance, []);
@@ -1704,6 +1708,10 @@ public sealed partial class LumenPlayer : IAvm1Host
             if (method.Found && method.Value.Object is Avm1MethodWrapper plainWrapper)
                 return plainWrapper.Invoke(target, arguments);
         }
+        // A wheel's clips (LumenPlayer.Wheel.cs): asked for every spoke on every step of a scrolling list.
+        if (target.Object is DisplayInstance wheeled && name.StartsWith("wheel", StringComparison.Ordinal)
+            && wheelCall(wheeled, name, arguments) is { } wheelResult)
+            return new Avm1Lookup(true, wheelResult);
         // Branches whose lambdas would capture this method's parameters live in methods of their own: a captured
         // parameter makes C# allocate the closure on every call, and this runs for every script call.
         if (ReferenceEquals(target.Object, _externalInterface) && name == "addCallback")
@@ -1902,9 +1910,6 @@ public sealed partial class LumenPlayer : IAvm1Host
             return new Avm1Lookup(true, duplicate);
         }
         // clip.tween({_x: 360, _alpha: 0}, frames, "out", onDone) / clip.stopTweens() (LumenPlayer.Tweens.cs).
-        if (target.Object is DisplayInstance wheeled && name.StartsWith("wheel", StringComparison.Ordinal)
-            && wheelCall(wheeled, name, arguments) is { } wheelResult)
-            return new Avm1Lookup(true, wheelResult);
         if (target.Object is DisplayInstance tweened && name is "tween" or "stopTweens")
             return new Avm1Lookup(true, name == "tween" ? tween(tweened, arguments) : stopTweens(tweened));
         if (target.Object is DisplayInstance shaded && name == "setShaderParam")
@@ -2126,6 +2131,8 @@ public sealed partial class LumenPlayer : IAvm1Host
         if (parent.Children.TryGetValue(child.Depth, out var replaced) && !ReferenceEquals(replaced, child))
             replaced.Removed = true;
         parent.Children[child.Depth] = child;
+        for (var holder = parent; holder is { ScriptChildren: false }; holder = holder.Parent)
+            holder.ScriptChildren = true;
     }
 
     private static void scheduleRemoval(Avm1ExecutionContext context, DisplayInstance instance)
@@ -3918,6 +3925,7 @@ public sealed partial class LumenPlayer : IAvm1Host
 
         public Wheel? Wheel { get; set; }     // a container whose children run on a path (LumenPlayer.Wheel.cs)
         public WheelSpot? Spot { get; set; }  // a child's place on its container's path
+        public bool ScriptChildren { get; set; } // a script put clips in it or in one of its children (LumenPlayer.Layout.cs)
 
         public ushort BlendMode { get; set; }
 

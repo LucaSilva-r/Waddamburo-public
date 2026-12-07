@@ -52,20 +52,45 @@ public sealed partial class LumenPlayer
 
     private bool _jumped;
 
+    // The walk visits only clips that can hold something declared: sprites with a show, tint, "on" or layout of their own
+    // (_declaring), those whose timeline places one (_reaching), and clips a script has put children in (their kinds are
+    // not on the timeline). A song wheel's ~30 spokes of ~20 parts each were walked every tick, for nothing.
+    private HashSet<uint>? _declaring, _reaching;
+
+    private void findReach()
+    {
+        _declaring = [.. (Shows?.Keys.Select(static key => key.Sprite) ?? []), .. (Tints?.Keys.Select(static key => key.Sprite) ?? []),
+            .. (Ons?.Keys ?? []), .. (Layouts?.Keys ?? [])];
+        _reaching = [.. _declaring];
+        for (var changed = true; changed;)
+        {
+            changed = false;
+            foreach (var sprite in _movie.Sprites)
+                if (!_reaching.Contains(sprite.CharacterId)
+                    && sprite.Timeline.Any(command => command.Kind == LmbCommandKind.PlaceObject && _reaching.Contains(command.CharacterId)))
+                    changed = _reaching.Add(sprite.CharacterId);
+        }
+    }
+
     // Children first: a container inside another is sized by its own box, which does not depend on its children.
     private void declared(DisplayInstance instance, IReadOnlyDictionary<uint, MovieLayout> layouts)
     {
+        if (_reaching is null)
+            findReach();
+        var own = _declaring!.Contains(instance.CharacterId);
         var children = instance.Children.Values;
         for (var index = 0; index < children.Count; index++)
         {
             if (children[index] is not { Removed: false } child)
                 continue;
-            if (Shows is { Count: > 0 } shows && shows.TryGetValue((instance.CharacterId, child.Depth - TimelineDepthBase), out var show))
+            if (own && Shows is { Count: > 0 } shows && shows.TryGetValue((instance.CharacterId, child.Depth - TimelineDepthBase), out var show))
                 child.Visible = shown(show);
-            if (Tints is { Count: > 0 } tints && tints.TryGetValue((instance.CharacterId, child.Depth - TimelineDepthBase), out var tint)
+            if (own && Tints is { Count: > 0 } tints && tints.TryGetValue((instance.CharacterId, child.Depth - TimelineDepthBase), out var tint)
                 && LumenTheme.Find(filled(tint)) is { } rgb)
                 child.Color = child.Color with { Multiply = new((rgb >> 16 & 0xff) / 255f, (rgb >> 8 & 0xff) / 255f, (rgb & 0xff) / 255f, child.Color.Multiply.Alpha) };
-            if (child.Children.Count > 0)
+            // Hidden or transparent: nothing of it is drawn; it is laid out the tick a script (or a show) brings it back.
+            if (child.Children.Count > 0 && child.Visible && child.Color.Multiply.Alpha > 0
+                && (child.ScriptChildren || _reaching!.Contains(child.CharacterId)))
                 declared(child, layouts);
         }
         if (Ons is { Count: > 0 } ons && ons.TryGetValue(instance.CharacterId, out var rules))

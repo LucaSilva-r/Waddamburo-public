@@ -13,10 +13,24 @@
  * faces before it lack (a title's rare symbols, Chinese or Hangul). */
 #define WADDAMBURO_TEXT_MAX_FACES 4U
 
+/* Glyph advances the styled layout has measured, by scalar and pixel size: laying a text out (again for each size
+ * tried while fitting) loaded and hinted every glyph only to read its advance, most of a title's cost on a Switch. */
+#define WADDAMBURO_TEXT_ADVANCES 4096U
+
+typedef struct {
+    uint32_t scalar; /* 0: empty */
+    FT_UInt size;
+    FT_UInt index;
+    FT_Face face;
+    float advance;
+} advance_entry;
+
 struct waddamburo_text_context {
     FT_Library library;
     FT_Face faces[WADDAMBURO_TEXT_MAX_FACES];
     uint32_t face_count;
+    FT_UInt size; /* the pixel size the faces are set to (size_faces) */
+    advance_entry *advances;
 };
 
 /* The first face that has the scalar; the font's own (its missing-glyph box) when none has it. */
@@ -31,6 +45,7 @@ static FT_Face face_for(const waddamburo_text_context *context, uint32_t scalar)
 
 static FT_Error size_faces(waddamburo_text_context *context, FT_UInt pixels)
 {
+    context->size = pixels;
     for (uint32_t i = 0U; i < context->face_count; ++i) {
         FT_Error ft_error = FT_Set_Pixel_Sizes(context->faces[i], 0U, pixels);
         if (ft_error != 0)
@@ -658,6 +673,7 @@ waddamburo_text_context *WADDAMBURO_TEXT_CALL waddamburo_text_context_create(
         set_error(error, WADDAMBURO_TEXT_ERROR_FONT, ft_error, "FreeType could not initialize the text context.");
         return NULL;
     }
+    context->advances = (advance_entry *)calloc(WADDAMBURO_TEXT_ADVANCES, sizeof(advance_entry)); /* NULL: no cache */
     set_error(error, WADDAMBURO_TEXT_OK, 0, "");
     return context;
 }
@@ -670,6 +686,7 @@ void WADDAMBURO_TEXT_CALL waddamburo_text_context_destroy(waddamburo_text_contex
         FT_Done_Face(context->faces[i]);
     if (context->library != NULL)
         FT_Done_FreeType(context->library);
+    free(context->advances);
     free(context);
 }
 
@@ -1116,11 +1133,30 @@ static uint32_t styled_layout(
             previous_face = NULL;
             continue;
         }
-        *ft_error = load_char(font, glyphs[i].scalar, FT_LOAD_DEFAULT | FT_LOAD_TARGET_NORMAL, &face);
-        if (*ft_error != 0)
-            return 0U;
-        glyphs[i].advance = (float)face->glyph->advance.x / 64.0f;
-        index = FT_Get_Char_Index(face, glyphs[i].scalar);
+        {
+            uint32_t scalar = glyphs[i].scalar;
+            advance_entry *entry = NULL;
+            if (font->advances != NULL && scalar != 0U)
+                entry = &font->advances[(scalar * 2654435761U ^ size * 40503U) & (WADDAMBURO_TEXT_ADVANCES - 1U)];
+            if (entry != NULL && entry->scalar == scalar && entry->size == size) {
+                face = entry->face;
+                index = entry->index;
+                glyphs[i].advance = entry->advance;
+            } else {
+                *ft_error = load_char(font, scalar, FT_LOAD_DEFAULT | FT_LOAD_TARGET_NORMAL, &face);
+                if (*ft_error != 0)
+                    return 0U;
+                glyphs[i].advance = (float)face->glyph->advance.x / 64.0f;
+                index = FT_Get_Char_Index(face, scalar);
+                if (entry != NULL) {
+                    entry->scalar = scalar;
+                    entry->size = size;
+                    entry->index = index;
+                    entry->face = face;
+                    entry->advance = glyphs[i].advance;
+                }
+            }
+        }
         if (!vertical && previous_face == face && FT_HAS_KERNING(face)) {
             FT_Vector delta;
             if (FT_Get_Kerning(face, previous_index, index, FT_KERNING_DEFAULT, &delta) == 0)

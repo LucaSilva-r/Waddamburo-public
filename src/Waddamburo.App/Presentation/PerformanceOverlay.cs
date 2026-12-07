@@ -24,6 +24,9 @@ internal sealed class PerformanceOverlay : IDisposable
     private const int ScriptRows = 12, ScriptWidth = 296, ScriptHeight = 34 + ScriptRows * 12;
     private const double SwitchFactor = 12;
     private IReadOnlyList<LumenScriptProfiler.Entry> _scripts = [];
+
+    /// <summary>The script costs last shown (the shell logs them while the overlay takes the profiler's windows).</summary>
+    public IReadOnlyList<LumenScriptProfiler.Entry> Scripts => _scripts;
     private RenderQuad[] _quads = [];
     private bool _hovered;
     private bool _dirty = true;

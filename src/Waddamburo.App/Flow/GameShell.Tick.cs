@@ -31,10 +31,11 @@ internal sealed partial class GameShell
     private void tick(SdlKeyboardSnapshot keyboard)
     {
         Waddamburo.Lumen.Runtime.LumenScriptProfiler.EndTick();
-        // Without the overlay (headless, a Switch log) the script costs go to the log every 10 s.
-        if (Waddamburo.Lumen.Runtime.LumenScriptProfiler.Enabled && !_performance.Visible && Tick % 600 == 0 && Tick > 0)
+        // The script costs go to the log every 10 s (headless runs, a Switch log): without the overlay its own window,
+        // with it the half-second the overlay shows last.
+        if (Waddamburo.Lumen.Runtime.LumenScriptProfiler.Enabled && Tick % 600 == 0 && Tick > 0)
             Console.WriteLine("Script costs (ms a tick, own time for functions): " + string.Join(", ",
-                Waddamburo.Lumen.Runtime.LumenScriptProfiler.Take(10).Select(static each =>
+                (_performance.Visible ? _performance.Scripts : Waddamburo.Lumen.Runtime.LumenScriptProfiler.Take(10)).Select(static each =>
                     $"{each.Name} {(each.Movie ? each.AverageMs : each.SelfMs):F3} (peak {each.WorstMs:F2}, {each.Calls:F1} calls)")));
         takePointer();
         advanceSkinOverlays();
