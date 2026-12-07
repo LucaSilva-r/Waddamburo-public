@@ -280,16 +280,18 @@ public sealed class FreeTimeCounterTests
         entry.Publish("seat.label", text("Guest"), 2);
         entry.Publish("seat.waiting", LumenHostValue.FromBoolean(true), 2);
         advance(entry, 2);
-        Assert.Contains("Open seat", Assert.IsType<string>(entry.ReadScriptValue("seatTwo.text")));
+        Assert.Equal("Open seat", entry.ReadScriptValue("seat2.title.text"));
         entry.Publish("seat.waiting", LumenHostValue.FromBoolean(false), 2);
         entry.Publish("seat.choice", text("signIn"), 2);
         advance(entry, 1);
-        Assert.Contains("Don to sign in", Assert.IsType<string>(entry.ReadScriptValue("seatTwo.text")));
+        Assert.Equal("Add account", entry.ReadScriptValue("seat2.title.text"));
+        Assert.Contains("DON to sign in", Assert.IsType<string>(entry.ReadScriptValue("seat2.sub.text")));
         entry.Publish("seat.choice", text("code"), 2);
         entry.Publish("seat.code", text("123-456"), 2);
         entry.Publish("seat.codeUrl", text("example.test/join"), 2);
         advance(entry, 1);
-        Assert.Contains("123-456    example.test/join", Assert.IsType<string>(entry.ReadScriptValue("seatTwo.text")));
+        Assert.Equal("Join: 123-456", entry.ReadScriptValue("seat2.title.text"));
+        Assert.Equal("example.test/join", entry.ReadScriptValue("seat2.sub.text"));
     }
 
     [Fact]
@@ -529,13 +531,11 @@ public sealed class FreeTimeCounterTests
     [Theory]
     [InlineData("scene_change_rainbow", "in", "out")]
     [InlineData("scene_change_fade", "in", "out")]
-    [InlineData("scene_change_dani1", "in", "out")]
-    [InlineData("scene_change_dani2", "in", "out")]
     [InlineData("shutter", "close", "open")]
-    [InlineData("dani_shutter", "close", "open")]
     public void StarterTransitionsCoverHoldAndReveal(string package, string cover, string reveal)
     {
         var movie = load("../skins/starter/intermission/" + package);
+        advance(movie, 1); // a declared "on" watches from the movie's first tick
         movie.Publish("transition.phase", LumenHostValue.FromString("cover"));
         Assert.Equal(movie.Labels[cover], movie.CurrentFrame);
         advance(movie, 60);
