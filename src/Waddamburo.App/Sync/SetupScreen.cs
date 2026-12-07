@@ -26,6 +26,9 @@ public static class SetupScreen
         string? shot = null, DeviceImport? import = null, Func<bool>? preparing = null, Action? shown = null)
     {
         var frames = 0;
+        // Its pages are long text, laid out for the menus' own size (a phone's quarter larger): the interface size a game
+        // that restarted into the import left behind (~1.5 on a phone) pushes the choices off the screen.
+        Waddamburo.Lumen.Rendering.LumenStage.UiScale = 1;
         var fonts = Cli.BundledFonts.Extract(Path.Combine(Boot.AppHome ?? Path.GetTempPath(), "fonts"));
         using var application = new SdlApplication(Hosting.SelfUpdate.WindowTitle, 1280, 720) { OverlayOpen = true };
         // A controller's buttons as the game's defaults bind them (no settings yet): A, the drum's centre, confirms.
