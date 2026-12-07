@@ -1,12 +1,10 @@
-using System.Runtime.InteropServices;
-using SkiaSharp;
-using Svg.Skia;
+using Waddamburo.Platform.Sdl.Rendering;
 
 namespace Waddamburo.App.Presentation;
 
 /// <summary>
 /// SVG textures of movie packages (docs/development/free-movies.md): drawn once, when the package loads,
-/// at the document's own size times the package's texture scale.
+/// at the document's own size times the package's texture scale. lunasvg on every platform (<see cref="SvgRaster"/>).
 /// </summary>
 internal static class SvgTextures
 {
@@ -20,47 +18,22 @@ internal static class SvgTextures
     {
         if (width <= 0 || height <= 0 || width > MaxSide || height > MaxSide)
             throw new InvalidDataException($"An SVG texture of {width} x {height} is too large ({MaxSide} at most).");
-        using var document = new SKSvg();
-        using var stream = new MemoryStream(svg);
-        if (document.Load(stream) is not { } picture || picture.CullRect.Width <= 0 || picture.CullRect.Height <= 0)
+        if (!SvgRaster.Size(svg, out var documentWidth, out var documentHeight))
             return null;
-        var ownWidth = (int)MathF.Ceiling(picture.CullRect.Width);
-        var ownHeight = (int)MathF.Ceiling(picture.CullRect.Height);
+        var ownWidth = (int)MathF.Ceiling(documentWidth);
+        var ownHeight = (int)MathF.Ceiling(documentHeight);
         if (ownWidth > MaxSide || ownHeight > MaxSide)
             throw new InvalidDataException($"An SVG texture of {ownWidth} x {ownHeight} is too large ({MaxSide} at most).");
         if (ownWidth == width && ownHeight == height)
-            return rasterize(picture, width, height);
+            return (width, height, SvgRaster.Render(svg, width, height));
         // Probe at a small size first when the document's own size is small; large drawings rasterize straight at target.
         if (ownWidth <= 256 && ownHeight <= 256)
         {
-            var own = rasterize(picture, ownWidth, ownHeight);
-            if (flat(own.Rgba))
-                return own;
+            var own = SvgRaster.Render(svg, ownWidth, ownHeight);
+            if (flat(own))
+                return (ownWidth, ownHeight, own);
         }
-        return rasterize(picture, width, height);
-    }
-
-    // Draw directly into a pinned managed byte[] so Skia never allocates large native SKBitmap buffers
-    // (which fragment glibc per-thread malloc arenas on Linux) and we avoid a redundant bitmap.Bytes copy.
-    private static (int Width, int Height, byte[] Rgba) rasterize(SKPicture picture, int width, int height)
-    {
-        var rgba = new byte[checked(width * height * 4)];
-        var pin = GCHandle.Alloc(rgba, GCHandleType.Pinned);
-        try
-        {
-            var info = new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
-            using var surface = SKSurface.Create(info, pin.AddrOfPinnedObject(), width * 4);
-            var canvas = surface.Canvas;
-            canvas.Clear(SKColors.Transparent);
-            canvas.Scale(width / picture.CullRect.Width, height / picture.CullRect.Height);
-            canvas.Translate(-picture.CullRect.Left, -picture.CullRect.Top);
-            canvas.DrawPicture(picture);
-        }
-        finally
-        {
-            pin.Free();
-        }
-        return (width, height, rgba);
+        return (width, height, SvgRaster.Render(svg, width, height));
     }
 
     private static bool flat(byte[] rgba)
@@ -75,14 +48,12 @@ internal static class SvgTextures
     /// <summary>The drawing as straight RGBA rows; null when the bytes are not an SVG with a size.</summary>
     public static (int Width, int Height, byte[] Rgba)? Decode(byte[] svg, float scale = 1)
     {
-        using var document = new SKSvg();
-        using var stream = new MemoryStream(svg);
-        if (document.Load(stream) is not { } picture || picture.CullRect.Width <= 0 || picture.CullRect.Height <= 0)
+        if (!SvgRaster.Size(svg, out var documentWidth, out var documentHeight))
             return null;
-        var width = (int)MathF.Ceiling(picture.CullRect.Width * scale);
-        var height = (int)MathF.Ceiling(picture.CullRect.Height * scale);
+        var width = (int)MathF.Ceiling(documentWidth * scale);
+        var height = (int)MathF.Ceiling(documentHeight * scale);
         if (width > MaxSide || height > MaxSide)
             throw new InvalidDataException($"An SVG texture of {width} x {height} is too large ({MaxSide} at most).");
-        return rasterize(picture, width, height);
+        return (width, height, SvgRaster.Render(svg, width, height));
     }
 }

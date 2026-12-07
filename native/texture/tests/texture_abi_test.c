@@ -18,7 +18,7 @@ int main(void)
         rgba[i * 4 + 2] = 128;
         rgba[i * 4 + 3] = (uint8_t)(i < 16 ? 255 : 128);
     }
-    CHECK(waddamburo_texture_get_abi_version() == WADDAMBURO_TEXTURE_ABI_VERSION_1_0);
+    CHECK(waddamburo_texture_get_abi_version() == WADDAMBURO_TEXTURE_ABI_VERSION_1_1);
     CHECK(waddamburo_texture_encode_bc7(rgba, 6, 4, 16, blocks) == WADDAMBURO_TEXTURE_ERROR_INVALID_ARGUMENT);
     CHECK(waddamburo_texture_encode_bc7(NULL, 8, 4, 16, blocks) == WADDAMBURO_TEXTURE_ERROR_INVALID_ARGUMENT);
     CHECK(waddamburo_texture_encode_bc7(rgba, 8, 4, 16, blocks) == WADDAMBURO_TEXTURE_OK);

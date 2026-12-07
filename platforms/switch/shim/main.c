@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <dirent.h>
+#include <limits.h>
 int lx_dotnet_main(int argc, char **argv); // the app: the NativeAOT exe bootstrapper (its main, renamed by scripts/link.sh)
 int g_profile; // sdmc:/switch/taiko/profile exists: the sampling profiler and the present-pacing lines run
 void shim_init(void);
@@ -42,6 +44,44 @@ static void log_stop(void) {
     log_flush();
 }
 
+// The bundled skins (scripts/link.sh puts them in the NRO's RomFS) to sdmc:/switch/taiko/content, which Boot.cs reads
+// on the Switch. Only when .installed differs: a new build replaces the whole folder (Drumhead and Starter included;
+// the player's own skins live elsewhere). Marker written last, so an interrupted copy runs again.
+#define CONTENT "sdmc:/switch/taiko/content"
+static char g_copy_buf[1 << 18];
+static bool copy_tree(const char *from, const char *to) {
+    DIR *d = opendir(from); if (!d) return false;
+    mkdir(to, 0777);
+    bool ok = true; struct dirent *e; char a[PATH_MAX], b[PATH_MAX]; struct stat st;
+    while (ok && (e = readdir(d))) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..") || !strcmp(e->d_name, ".installed")) continue;
+        snprintf(a, sizeof a, "%s/%s", from, e->d_name); snprintf(b, sizeof b, "%s/%s", to, e->d_name);
+        if (stat(a, &st)) { ok = false; break; }
+        if (S_ISDIR(st.st_mode)) { ok = copy_tree(a, b); continue; }
+        FILE *in = fopen(a, "rb"), *out = in ? fopen(b, "wb") : NULL; size_t n;
+        if (!out) ok = false;
+        else while ((n = fread(g_copy_buf, 1, sizeof g_copy_buf, in)) > 0) if (fwrite(g_copy_buf, 1, n, out) != n) { ok = false; break; }
+        if (out && fclose(out)) ok = false;
+        if (in) fclose(in);
+    }
+    closedir(d); return ok;
+}
+static void read_marker(const char *path, char *b, size_t n) { b[0] = 0; FILE *f = fopen(path, "r"); if (f) { b[fread(b, 1, n - 1, f)] = 0; fclose(f); } }
+static void extract_content(void) {
+    if (R_FAILED(romfsInit())) { fprintf(stderr, "[content] no RomFS\n"); return; }
+    char want[64], have[64];
+    read_marker("romfs:/content/.installed", want, sizeof want); read_marker(CONTENT "/.installed", have, sizeof have);
+    if (want[0] && strcmp(want, have)) {
+        fprintf(stderr, "[content] extracting skins (%s)\n", want);
+        printf("Installing skins...\n"); consoleUpdate(NULL);
+        fsdevDeleteDirectoryRecursively(CONTENT);
+        mkdir("sdmc:/switch/taiko", 0777);
+        if (copy_tree("romfs:/content", CONTENT)) { FILE *f = fopen(CONTENT "/.installed", "w"); if (f) { fputs(want, f); fclose(f); } }
+        else fprintf(stderr, "[content] extraction failed\n");
+    }
+    romfsExit();
+}
+
 int main(int argc, char **argv) {
     extern const char *g_nro_path; g_nro_path = argc > 0 ? argv[0] : NULL; // forwarder.c: the NRO a forwarder starts
     mkdir("sdmc:/switch/waddamburo", 0777); // .NET ignores a HOME folder that does not exist
@@ -62,6 +102,7 @@ int main(int argc, char **argv) {
     fprintf(stderr, "main: start\n");
     { u32 n = 0, b = 0; Result r = apmGetPerformanceConfiguration(ApmPerformanceMode_Normal, &n), r2 = apmGetPerformanceConfiguration(ApmPerformanceMode_Boost, &b);
       fprintf(stderr, "[apm] mode %d (0 handheld, 1 docked), configurations %x (rc %x) %x (rc %x)\n", appletGetPerformanceMode(), n, r, b, r2); }
+    extract_content();
     shim_init();
     fprintf(stderr, "main: shim ok\n");
     // The sampling profiler pauses every thread each millisecond: only on request (an empty file named profile beside USRDIR).

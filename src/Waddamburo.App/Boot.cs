@@ -49,7 +49,24 @@ public static class Boot
         s_startingUp = false;
         // The Switch: HTTPS through the console's own TLS (.NET's needs OpenSSL).
         if (Waddamburo.Platform.Sdl.PlatformInfo.IsSwitch)
+        {
             Waddamburo.Services.Online.SwitchTls.Wrap = Waddamburo.Platform.Sdl.Net.SwitchSystemTls.Wrap;
+            // The bundled skins: the shim (platforms/switch/shim/main.c) extracts them from the NRO's RomFS.
+            if (Directory.Exists("/switch/taiko/content"))
+                Waddamburo.Game.Scenes.InstalledSkins.ContentOverride = "/switch/taiko/content";
+            // Extra command-line arguments (the launcher passes only the game folder): a headless run on the console,
+            // e.g. "--start-scene=song-select --ticks=1200 --press=K@300". NAME=value words set environment variables.
+            if (File.Exists("/switch/taiko/args"))
+            {
+                var extra = new List<string>();
+                foreach (var word in File.ReadAllText("/switch/taiko/args").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+                    if (!word.StartsWith('-') && word.IndexOf('=') is > 0 and var equals)
+                        Environment.SetEnvironmentVariable(word[..equals], word[(equals + 1)..]);
+                    else
+                        extra.Add(word);
+                args = [.. args, .. extra];
+            }
+        }
         try
         {
             // TaikOnline's scorer: stdin to stdout, before anything that touches the console, updates or game data.

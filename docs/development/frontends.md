@@ -88,5 +88,5 @@ Not built yet on purpose (no Waddamburo arcade to shape it). When it starts:
 - Waddamburo's art: every slot has a package of ours now, most with placeholder looks (boxes, plain text). Real art
   waits for the Lumen editor to be finished, so packages can be drawn rather than hand-written.
 - Waiwai, revival and tutorials stay Green's (Waddamburo has none of them yet).
-- Android builds (JDK 21) with Svg.Skia's natives in the APK (arm64, x86_64), not yet run on a phone; the iOS lock
+- Android builds (JDK 21) with SkiaSharp's natives in the APK (arm64, x86_64), not yet run on a phone; the iOS lock
   file is stale (needs the iOS workload, on the Mac).
