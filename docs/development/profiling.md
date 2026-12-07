@@ -30,6 +30,16 @@ second: fps, 1% low, p50/p99/max frame time, longest update and render, ticks, p
 (share of all cores), process RSS and managed heap, system RAM used/total, GC collections and pause.
 
 
+## What a skin's scripts cost
+
+With `--skin-dev` (the skin editor's preview game too) or `WADDAMBURO_SCRIPT_PROFILE=1`, the F5 overlay grows a
+SCRIPTS panel (`LumenScriptProfiler`): each busy movie's time per tick (its scripts, timeline and engine work), then
+the functions costing the most of their own time, each named by what first called it (`layout`, `onEnterFrame`).
+SWITCH is that time ×12 (NativeAOT on the Switch runs the interpreter about 12 times slower): green under 4 ms, yellow
+under 8, red above; PEAK is the worst tick, ×12, red past a 60 fps frame (16 ms). Averages refresh every half-second.
+With the overlay hidden (headless runs, a Switch log) the same table goes to the log every 10 s as `Script costs`.
+Timing every call costs about 10% on a call-heavy skin, so it is off otherwise.
+
 Build the app in Release mode, then launch a real session with a user-owned data
 directory. Let a person navigate Song Select and play a song; long scripted
 `--press` sequences do not represent normal use.

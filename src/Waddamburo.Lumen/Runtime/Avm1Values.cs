@@ -180,6 +180,9 @@ internal sealed class Avm1FunctionValue : Avm1Object
 
     public Avm1FunctionOperand Definition { get; }
 
+    /// <summary>The name the profiler shows: the one it was first called by (LumenScriptProfiler).</summary>
+    public string? ProfileName { get; set; }
+
     public Avm1CodeBlock Body { get; }
 
     public bool IsFunction2 { get; }

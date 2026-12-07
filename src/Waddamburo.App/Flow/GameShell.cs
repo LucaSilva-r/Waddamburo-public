@@ -1078,6 +1078,9 @@ internal sealed partial class GameShell : IDisposable
                 Online = () => Room?.Session?.Link is { State: Waddamburo.Services.Online.PeerLinkState.Direct or Waddamburo.Services.Online.PeerLinkState.Relayed } link
                     ? (link.State == Waddamburo.Services.Online.PeerLinkState.Relayed, link.RoundTrip) : null,
             };
+            // A skin's author sees what its scripts cost (F5); WADDAMBURO_SCRIPT_PROFILE=1 for any run (a Switch build).
+            if (SkinDevReload.Folder is not null || Environment.GetEnvironmentVariable("WADDAMBURO_SCRIPT_PROFILE") == "1")
+                Waddamburo.Lumen.Runtime.LumenScriptProfiler.Enable();
             // ponytail: phones have no F5 yet; development builds start with the performance overlay on there.
             if (PlatformInfo.IsMobile && BuildInfo.Dev)
                 _performance.Toggle();

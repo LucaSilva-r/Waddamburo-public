@@ -445,6 +445,18 @@ public sealed partial class LumenPlayer : IAvm1Host
     public void Advance(LumenInputSnapshot inputSnapshot)
     {
         ArgumentNullException.ThrowIfNull(inputSnapshot);
+        if (!LumenScriptProfiler.Enabled)
+        {
+            advance(inputSnapshot);
+            return;
+        }
+        var timed = LumenScriptProfiler.EnterMovie(Name);
+        try { advance(inputSnapshot); }
+        finally { if (timed) LumenScriptProfiler.Exit(); }
+    }
+
+    private void advance(LumenInputSnapshot inputSnapshot)
+    {
         _inputSnapshot = inputSnapshot;
         flushEdges();
         _tick++;
@@ -1416,7 +1428,10 @@ public sealed partial class LumenPlayer : IAvm1Host
                 continue;
             var handler = readMember(instance, "onEnterFrame");
             if (handler.Found && handler.Value.Object is Avm1FunctionValue function)
+            {
+                function.ProfileName ??= "onEnterFrame";
                 invokeFunction(instance, function, instance, []);
+            }
         }
     }
 
@@ -1545,7 +1560,10 @@ public sealed partial class LumenPlayer : IAvm1Host
         var instance = (DisplayInstance)context.Owner;
         var candidate = context.GetVariable(name);
         if (candidate.Found && candidate.Value.Object is Avm1FunctionValue function)
+        {
+            function.ProfileName ??= name;
             return invokeFunction(instance, function, instance, arguments, context);
+        }
         if (candidate.Found && candidate.Value.Object is Avm1MethodWrapper wrapper)
             return wrapper.Invoke(instance, arguments);
         if (candidate.Found && candidate.Value.Object is Avm1NativeFunction nativeFunction)
@@ -1679,7 +1697,10 @@ public sealed partial class LumenPlayer : IAvm1Host
             if (method.Found && method.Value.Object is Avm1NativeFunction plainNative)
                 return invokeHost(instance, plainNative, arguments);
             if (method.Found && method.Value.Object is Avm1FunctionValue plainFunction)
+            {
+                plainFunction.ProfileName ??= name;
                 return invokeFunction(instance, plainFunction, target, arguments, context);
+            }
             if (method.Found && method.Value.Object is Avm1MethodWrapper plainWrapper)
                 return plainWrapper.Invoke(target, arguments);
         }
@@ -1948,7 +1969,10 @@ public sealed partial class LumenPlayer : IAvm1Host
                 : new Avm1Lookup(target.Object is Avm1FunctionValue, target)
             : context.GetMember(target, name);
         if (candidate.Found && candidate.Value.Object is Avm1FunctionValue function)
+        {
+            if (name.Length > 0) function.ProfileName ??= name;
             return invokeFunction(instance, function, receiver, arguments, context);
+        }
         if (candidate.Found && candidate.Value.Object is Avm1MethodWrapper wrapper)
             return wrapper.Invoke(receiver, arguments);
         if (candidate.Found && candidate.Value.Object is Avm1NativeFunction nativeFunction)
@@ -2280,6 +2304,11 @@ public sealed partial class LumenPlayer : IAvm1Host
             return default;
         }
         _callDepth++;
+        // Profiling: a call from the engine (no tick running) counts to its movie too.
+        var timedMovie = LumenScriptProfiler.Enabled && !LumenScriptProfiler.Inside && LumenScriptProfiler.EnterMovie(Name);
+        var timed = LumenScriptProfiler.Enabled
+            && LumenScriptProfiler.EnterFunction(function.ProfileName ??= function.Definition.NameStringIndex is var nameIndex
+                && nameIndex < _movie.Strings.Length && _movie.Strings[nameIndex].Value is { Length: > 0 } defined ? defined : "(anonymous)");
         try
         {
             var startingFrame = timelineTarget.Frame;
@@ -2346,6 +2375,8 @@ public sealed partial class LumenPlayer : IAvm1Host
         finally
         {
             _callDepth--;
+            if (timed) LumenScriptProfiler.Exit();
+            if (timedMovie) LumenScriptProfiler.Exit();
         }
     }
 

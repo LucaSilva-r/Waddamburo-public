@@ -353,6 +353,22 @@ public sealed class ActionScriptTests
     }
 
     [Fact]
+    public void TheProfilerNamesFunctionsByWhatCalledThem()
+    {
+        var (player, _) = run("this.onEnterFrame = function() { this.work(); }; this.work = function() { var t = 0; for (var i = 0; i < 50; i++) t += i; }; stop();");
+        LumenScriptProfiler.Enable(); // ponytail: stays on for the rest of the test run (only timing changes)
+        LumenScriptProfiler.Take(10);
+        for (var tick = 0; tick < 3; tick++)
+        {
+            player.Advance();
+            LumenScriptProfiler.EndTick();
+        }
+        var names = LumenScriptProfiler.Take(10).Select(static each => each.Name).ToList();
+        Assert.Contains("onEnterFrame", names);
+        Assert.Contains("work", names);
+    }
+
+    [Fact]
     public void ATweenMovesAClipThenCallsBack()
     {
         var (player, reports) = run("""

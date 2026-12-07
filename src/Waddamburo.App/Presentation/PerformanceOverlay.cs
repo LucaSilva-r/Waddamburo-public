@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Waddamburo.Lumen.Runtime;
 using Waddamburo.Platform.Sdl;
 using Waddamburo.Platform.Sdl.Media;
 using Waddamburo.Platform.Sdl.Rendering;
@@ -17,6 +18,12 @@ internal sealed class PerformanceOverlay : IDisposable
     private RenderTextureId? _glyphs;
     private RenderTextureId? _compactBackground;
     private RenderTextureId? _expandedBackground;
+    private RenderTextureId? _scriptBackground;
+    // Script costs (LumenScriptProfiler, --skin-dev): per tick here, and times Switch for the handheld (NativeAOT on its
+    // A57 cores runs the interpreter about 12 times slower than a desktop).
+    private const int ScriptRows = 12, ScriptWidth = 296, ScriptHeight = 34 + ScriptRows * 12;
+    private const double SwitchFactor = 12;
+    private IReadOnlyList<LumenScriptProfiler.Entry> _scripts = [];
     private RenderQuad[] _quads = [];
     private bool _hovered;
     private bool _dirty = true;
@@ -48,6 +55,8 @@ internal sealed class PerformanceOverlay : IDisposable
                 makeBackground(CompactWidth, CompactHeight, expanded: false));
             _expandedBackground = _application.UploadRgba8(ExpandedWidth, ExpandedHeight,
                 makeBackground(ExpandedWidth, ExpandedHeight, expanded: true));
+            _scriptBackground = _application.UploadRgba8(ScriptWidth, ScriptHeight,
+                makeBackground(ScriptWidth, ScriptHeight, expanded: false));
         }
         _audio()?.SetPerformanceMonitoring(Visible);
         _sampleStart = 0;
@@ -101,6 +110,8 @@ internal sealed class PerformanceOverlay : IDisposable
         _audioWorkMs = blocks == 0 ? 0 : (audioEnd.WorkTicks - _audioStart.WorkTicks)
             * 1000d / Stopwatch.Frequency / blocks;
         _audioStart = audioEnd;
+        if (LumenScriptProfiler.Enabled)
+            _scripts = LumenScriptProfiler.Take(ScriptRows);
         _sampleStart = now;
         _frames = _ticks = 0;
         _inputMs = _updateMs = _drawMs = 0;
@@ -119,6 +130,7 @@ internal sealed class PerformanceOverlay : IDisposable
         if (_glyphs is { } glyphs) _application.ReleaseTexture(glyphs);
         if (_compactBackground is { } compact) _application.ReleaseTexture(compact);
         if (_expandedBackground is { } expanded) _application.ReleaseTexture(expanded);
+        if (_scriptBackground is { } scripts) _application.ReleaseTexture(scripts);
     }
 
     private void rebuild()
@@ -153,8 +165,33 @@ internal sealed class PerformanceOverlay : IDisposable
             row(quads, left, top + 126, "UPDATE", _updateRate, "/S", _updateWorkMs, rgb(255, 209, 125));
             row(quads, left, top + 149, "DRAW", _fps, "FPS", _drawWorkMs, rgb(133, 229, 130));
         }
+        if (LumenScriptProfiler.Enabled)
+            scripts(quads, ScreenWidth - Margin - ScriptWidth, top + height + 6);
         _quads = [.. quads];
         _dirty = false;
+    }
+
+    // Movies (all their scripts and timeline per tick), then the functions costing the most of their own time.
+    private void scripts(List<RenderQuad> quads, int left, int top)
+    {
+        quads.Add(rect(_scriptBackground!.Value, left, top, ScriptWidth, ScriptHeight, RenderColor.White));
+        write(quads, "SCRIPTS", left + 12, top + 9, 1, rgb(242, 244, 250));
+        write(quads, "MS", left + 170, top + 9, 1, rgb(142, 148, 161));
+        write(quads, "SWITCH", left + 206, top + 9, 1, rgb(142, 148, 161));
+        write(quads, "PEAK", left + 254, top + 9, 1, rgb(142, 148, 161));
+        var y = top + 26;
+        foreach (var entry in _scripts.Take(ScriptRows))
+        {
+            var ms = entry.Movie ? entry.AverageMs : entry.SelfMs;
+            var nx = ms * SwitchFactor;
+            var color = nx >= 8 ? rgb(255, 105, 105) : nx >= 4 ? rgb(255, 206, 91) : rgb(133, 229, 130);
+            var name = entry.Movie ? entry.Name : "  " + entry.Name;
+            write(quads, name.Length > 26 ? name[..26] : name, left + 12, y, 1, entry.Movie ? rgb(140, 200, 255) : rgb(236, 237, 242));
+            write(quads, $"{ms:F2}", left + 170, y, 1, rgb(180, 185, 196));
+            write(quads, $"{nx:F1}", left + 212, y, 1, color);
+            write(quads, $"{entry.WorstMs * SwitchFactor:F0}", left + 260, y, 1, entry.WorstMs * SwitchFactor >= 16 ? rgb(255, 105, 105) : rgb(180, 185, 196));
+            y += 12;
+        }
     }
 
     private void row(List<RenderQuad> quads, int left, int y, string name, double rate, string unit,
