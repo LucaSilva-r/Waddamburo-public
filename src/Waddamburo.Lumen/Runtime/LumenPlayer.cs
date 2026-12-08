@@ -133,6 +133,9 @@ public sealed partial class LumenPlayer : IAvm1Host
     /// player's texture namespace. Null (the default): loadClip is reported and ignored. Only the
     /// movies' standalone developer branch (no Lumen object) loads movies this way.
     /// </summary>
+    /// <summary>Base texture index added to this movie's own shapes (0 for scene-offset layers).</summary>
+    public uint BaseTextureOffset { get; init; }
+
     public Func<string, LumenLoadedMovie?>? MovieLoader { get; set; }
 
     /// <summary>Authored host notifications. No browser, process, or network action is performed.</summary>
@@ -491,7 +494,7 @@ public sealed partial class LumenPlayer : IAvm1Host
 
     private void advanceLoadedMovies(LumenInputSnapshot inputSnapshot)
     {
-        _loadedClips.RemoveAll(static clip => clip.Removed);
+        _loadedClips.RemoveAll(static clip => clip.Removed || clip.LoadedMovie is null);
         foreach (var clip in _loadedClips.ToArray())
             clip.LoadedMovie!.Player.Advance(inputSnapshot);
         // Flash calls onLoadInit once the loaded movie's first frame has run.
@@ -818,6 +821,63 @@ public sealed partial class LumenPlayer : IAvm1Host
             return false;
         instance.HiddenByHost = hidden;
         return true;
+    }
+
+    /// <summary>Mounts or clears a nested movie player on a named clip slot (for host-driven LoadMovie).</summary>
+    public bool SetInstanceLoadedMovie(string instancePath, LumenLoadedMovie? movie)
+        => SetInstanceLoadedMovie(instancePath, movie, out _);
+
+    /// <summary>Mounts or clears a nested movie player on a named clip slot and outputs its canonical slash-separated path.</summary>
+    public bool SetInstanceLoadedMovie(string instancePath, LumenLoadedMovie? movie, out string canonicalPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(instancePath);
+        if (hostFind(instancePath, "loadedMovie") is not { } instance)
+        {
+            canonicalPath = "";
+            return false;
+        }
+        instance.LoadedMovie = movie;
+        if (movie is not null)
+        {
+            if (!_loadedClips.Contains(instance))
+                _loadedClips.Add(instance);
+        }
+        else
+        {
+            _loadedClips.Remove(instance);
+        }
+        var segments = new List<string>();
+        for (var cur = instance; cur is not null && !ReferenceEquals(cur, _root); cur = cur.Parent)
+            if (cur.Name.Length > 0)
+                segments.Add(cur.Name);
+        segments.Reverse();
+        canonicalPath = string.Join('/', segments);
+        return true;
+    }
+
+    /// <summary>Sets the <c>text</c> variable on a named dynamic text field instance (or its first descendant text field).</summary>
+    public bool SetInstanceText(string instancePath, string text)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(instancePath);
+        ArgumentNullException.ThrowIfNull(text);
+        if (hostFind(instancePath, "text") is not { } instance)
+            return false;
+        var target = findTextTarget(instance);
+        if (target is null)
+            return false;
+        target.Variables["text"] = text;
+        return true;
+    }
+
+    private DisplayInstance? findTextTarget(DisplayInstance root)
+    {
+        resolveDrawing(root);
+        if (root.TextDrawing is not null)
+            return root;
+        foreach (var child in root.Children.Values)
+            if (findTextTarget(child) is { } found)
+                return found;
+        return null;
     }
 
     /// <summary>
@@ -3283,13 +3343,19 @@ public sealed partial class LumenPlayer : IAvm1Host
         {
             foreach (var geometry in shape.Geometry)
             {
-                if (geometry.Vertices.Length != 4)
+                var hasIndices = !geometry.Indices.IsDefaultOrEmpty && geometry.Indices.Length >= 3;
+                if (!hasIndices && geometry.Vertices.Length != 4)
                 {
                     reportOnce("LUM_NON_QUAD_GEOMETRY", instance.CharacterId, instance.Frame, "Only four-vertex shape geometry is renderable.");
                     continue;
                 }
                 if ((geometry.Flags >> 16) == 0)
                 {
+                    if (geometry.Vertices.Length != 4)
+                    {
+                        reportOnce("LUM_NON_QUAD_GEOMETRY", instance.CharacterId, instance.Frame, "Only four-vertex native shape geometry is renderable.");
+                        continue;
+                    }
                     var slot = instance.Name.Length > 0 ? instance.Name : instance.Parent?.Name ?? "";
                     if (scopedFill(instance, slot) is { } nativeFill || _nativeFills.TryGetValue(slot, out nativeFill))
                     {
@@ -3322,13 +3388,31 @@ public sealed partial class LumenPlayer : IAvm1Host
                     continue;
                 }
 
-                if (instance.SliceDrawing is { } slice)
+                if (instance.SliceDrawing is { } slice && geometry.Vertices.Length == 4)
                 {
                     appendSliced(geometry, slice, instance.Transform, transform, color, blend, maskDepth, quads);
                     continue;
                 }
+                if (hasIndices)
+                {
+                    var source = Inspect ? describe(instance, $"texture {geometry.TextureIndex}") : null;
+                    for (var i = 0; i + 2 < geometry.Indices.Length; i += 3)
+                    {
+                        var v0 = transformVertex(geometry.Vertices[geometry.Indices[i]], transform);
+                        var v1 = transformVertex(geometry.Vertices[geometry.Indices[i + 1]], transform);
+                        var v2 = transformVertex(geometry.Vertices[geometry.Indices[i + 2]], transform);
+                        quads.Add(new LumenRenderQuad(
+                            checked(BaseTextureOffset + geometry.TextureIndex),
+                            v0, v1, v2, v2,
+                            color.Multiply,
+                            color.Add,
+                            blend, MaskDepth: maskDepth,
+                            Source: source));
+                    }
+                    continue;
+                }
                 quads.Add(new LumenRenderQuad(
-                    geometry.TextureIndex,
+                    checked(BaseTextureOffset + geometry.TextureIndex),
                     transformVertex(geometry.Vertices[0], transform),
                     transformVertex(geometry.Vertices[1], transform),
                     transformVertex(geometry.Vertices[2], transform),
@@ -3363,7 +3447,7 @@ public sealed partial class LumenPlayer : IAvm1Host
                     MultiplyColor = new LumenRenderColor(quad.MultiplyColor.Red * color.Multiply.Red,
                         quad.MultiplyColor.Green * color.Multiply.Green, quad.MultiplyColor.Blue * color.Multiply.Blue,
                         quad.MultiplyColor.Alpha * color.Multiply.Alpha),
-                    MaskDepth = maskDepth,
+                    MaskDepth = checked((byte)(maskDepth + quad.MaskDepth)),
                 };
             }
         }
@@ -3772,7 +3856,7 @@ public sealed partial class LumenPlayer : IAvm1Host
             return new LumenRenderVertex(position.X, position.Y, u, v);
         }
         // A styled field's borders and shadow reach out of its box.
-        var margin = own.Settings != 0 ? LumenTextSurface.Margin?.Invoke(own.Settings) ?? 0 : 0;
+        var margin = LumenTextSurface.Margin?.Invoke(own.Settings) ?? 0;
         quads.Add(new LumenRenderQuad(0, corner(box.Left - margin, box.Top - margin, 0, 0), corner(box.Right + margin, box.Top - margin, 1, 0),
             corner(box.Right + margin, box.Bottom + margin, 1, 1), corner(box.Left - margin, box.Bottom + margin, 0, 1), color.Multiply, color.Add, blend,
             NativeSurface: key, MaskDepth: maskDepth));

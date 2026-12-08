@@ -461,6 +461,14 @@ public static class Boot
                 a.ScreenshotPath, a.Callbacks, a.InputTimeline);
             return 0;
         }
+        if (a.NulmPath is not null)
+        {
+            if (a.ArchivePath is not null || a.MovieName is not null)
+                throw new ArgumentException("--nulm cannot be combined with --archive/--movie.");
+            MovieViewer.RunNulm(a.NulmPath, a.WindowSize.Width, a.WindowSize.Height, a.SeekFrame, a.FrameLimit, a.TickLimit,
+                a.ScreenshotPath, a.Callbacks, a.InputTimeline);
+            return 0;
+        }
         if (a.ArchivePath is not null || a.MovieName is not null)
         {
             if (a.AudioPath is not null || a.JinglePath is not null)

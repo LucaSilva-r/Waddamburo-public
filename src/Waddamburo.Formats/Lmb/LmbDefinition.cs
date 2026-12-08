@@ -11,6 +11,7 @@ public static class LmbTags
     public const uint DoAction = 0x000C;
     public const uint DefineShape = 0xF022;
     public const uint ShapeGeometry = 0xF023;
+    public const uint ShapeGeometryMesh = 0xF024;
     public const uint DefineText = 0x0025;
     public const uint DefineSprite = 0x0027;
     public const uint FrameLabel = 0x002B;
@@ -73,6 +74,10 @@ public sealed record LmbMovieProperties(ImmutableArray<uint> Words, LmbRecordInf
     public uint? RootCharacterId => Words.Length > 3 ? Words[3] : null;
 
     public float? FrameRate => Words.Length > 7 ? BitConverter.UInt32BitsToSingle(Words[7]) : null;
+
+    public float? StageWidth => Words.Length > 8 && BitConverter.UInt32BitsToSingle(Words[8]) is var width && float.IsFinite(width) && width > 0 ? width : null;
+
+    public float? StageHeight => Words.Length > 9 && BitConverter.UInt32BitsToSingle(Words[9]) is var height && float.IsFinite(height) && height > 0 ? height : null;
 }
 
 public readonly record struct LmbVertex(float X, float Y, float U, float V);
@@ -84,6 +89,9 @@ public sealed record LmbShapeGeometry(
     LmbRecordInfo RawRecord)
 {
     public EvidenceStatus Evidence { get; init; } = EvidenceStatus.Candidate;
+
+    /// <summary>Triangle vertex indices for indexed mesh geometry (0xF024); empty for fixed 4-vertex quads (0xF023).</summary>
+    public ImmutableArray<ushort> Indices { get; init; } = ImmutableArray<ushort>.Empty;
 }
 
 public sealed record LmbShapeDefinition(

@@ -33,10 +33,11 @@ public static class LmbSemanticReader
         LmbMovieProperties? properties = null;
         ShapeBuilder? currentShape = null;
         SpriteBuilder? currentSprite = null;
+        var le = file.IsLittleEndian;
 
         foreach (var record in file.Records)
         {
-            if (record.Tag != LmbTags.ShapeGeometry)
+            if (record.Tag is not (LmbTags.ShapeGeometry or LmbTags.ShapeGeometryMesh))
                 currentShape = null;
 
             switch (record.Tag)
@@ -52,51 +53,52 @@ public static class LmbSemanticReader
                             EvidenceStatus.Candidate,
                             "Movie properties appear more than once; the last record is retained."));
                     }
-                    properties = new LmbMovieProperties(readWords(record, 0), record.Info);
+                    properties = new LmbMovieProperties(readWords(record, 0, le), record.Info);
                     break;
                 case LmbTags.StringPool:
                     reportDuplicatePool(record, diagnostics);
-                    readStrings(record, parserLimits, strings);
+                    readStrings(record, parserLimits, strings, le);
                     break;
                 case LmbTags.ColorTransformPool:
                     reportDuplicatePool(record, diagnostics);
-                    readColorTransforms(record, parserLimits, colors);
+                    readColorTransforms(record, parserLimits, colors, le);
                     break;
                 case LmbTags.MatrixPool:
                     reportDuplicatePool(record, diagnostics);
-                    readMatrices(record, parserLimits, matrices);
+                    readMatrices(record, parserLimits, matrices, le);
                     break;
                 case LmbTags.TranslationPool:
                     reportDuplicatePool(record, diagnostics);
-                    readTranslations(record, parserLimits, translations);
+                    readTranslations(record, parserLimits, translations, le);
                     break;
                 case LmbTags.BoundsPool:
                     reportDuplicatePool(record, diagnostics);
-                    readBounds(record, parserLimits, bounds);
+                    readBounds(record, parserLimits, bounds, le);
                     break;
                 case LmbTags.TextureBoundsPool:
                     reportDuplicatePool(record, diagnostics);
-                    readTextureBounds(record, parserLimits, textureBounds);
+                    readTextureBounds(record, parserLimits, textureBounds, le);
                     break;
                 case LmbTags.ActionPool:
                     reportDuplicatePool(record, diagnostics);
-                    readActions(record, parserLimits, actions);
+                    readActions(record, parserLimits, actions, le);
                     break;
                 case LmbTags.DefineShape:
                     {
                         currentSprite = null;
-                        var words = readWords(record, 4);
+                        var words = readWords(record, 4, le);
+                        var countIndex = words.Length >= 5 ? 4 : 3;
                         currentShape = new ShapeBuilder(
                             words[0],
-                            words[3],
-                            words[1..3],
+                            words[countIndex],
+                            words[1..countIndex],
                             record);
                         shapes.Add(currentShape);
                         break;
                     }
                 case LmbTags.ShapeGeometry:
                     {
-                        var words = readWords(record, 18);
+                        var words = readWords(record, 18, le);
                         if (currentShape is null)
                         {
                             reportOrphan(record, "LMB_ORPHAN_GEOMETRY", "Shape geometry does not follow a shape definition.", diagnostics);
@@ -120,15 +122,26 @@ public static class LmbSemanticReader
                             record.Info));
                         break;
                     }
+                case LmbTags.ShapeGeometryMesh:
+                    {
+                        if (currentShape is null)
+                        {
+                            reportOrphan(record, "LMB_ORPHAN_GEOMETRY", "Shape geometry does not follow a shape definition.", diagnostics);
+                            uninterpreted.Add(record);
+                            break;
+                        }
+                        currentShape.Geometry.Add(readShapeGeometryMesh(record, parserLimits, le));
+                        break;
+                    }
                 case LmbTags.DefineText:
                     {
-                        var words = readWords(record, 16);
+                        var words = readWords(record, 16, le);
                         texts.Add(new LmbTextDefinition(words[0], words[2], words[5], toSingle(words[11]), words, record.Info));
                         break;
                     }
                 case LmbTags.DefineSprite:
                     {
-                        var words = readWords(record, 7);
+                        var words = readWords(record, 7, le);
                         currentSprite = new SpriteBuilder(
                             words[0],
                             words[3],
@@ -142,7 +155,7 @@ public static class LmbSemanticReader
                     }
                 case LmbTags.ShowFrame:
                     {
-                        var words = readWords(record, 2);
+                        var words = readWords(record, 2, le);
                         addTimelineCommand(
                             currentSprite,
                             LmbTimelineCommand.ShowFrame(words[0], words[1], record.Info),
@@ -153,7 +166,7 @@ public static class LmbSemanticReader
                     }
                 case LmbTags.FrameKey:
                     {
-                        var words = readWords(record, 2);
+                        var words = readWords(record, 2, le);
                         addTimelineCommand(
                             currentSprite,
                             LmbTimelineCommand.FrameKey(words[0], words[1], record.Info),
@@ -164,7 +177,7 @@ public static class LmbSemanticReader
                     }
                 case LmbTags.FrameLabel:
                     {
-                        var words = readWords(record, 3);
+                        var words = readWords(record, 3, le);
                         addTimelineCommand(
                             currentSprite,
                             LmbTimelineCommand.FrameLabel(words[0], words[1], words[2], record.Info),
@@ -175,22 +188,23 @@ public static class LmbSemanticReader
                     }
                 case LmbTags.PlaceObject:
                     {
-                        var words = readWords(record, 12);
+                        var words = readWords(record, 12, le);
+                        var span = record.Payload.Span;
                         addTimelineCommand(
                             currentSprite,
                             LmbTimelineCommand.PlaceObject(
                                 words[0],
                                 words[1],
                                 words[3],
-                                high(words[4]),
-                                low(words[4]),
-                                high(words[5]),
-                                high(words[6]),
+                                readUInt16(span, 16, le),
+                                readUInt16(span, 18, le),
+                                readUInt16(span, 20, le),
+                                readUInt16(span, 24, le),
                                 high(words[7]),
                                 low(words[7]),
                                 words[8],
                                 words[9],
-                                record.Info) with { ClipDepth = low(words[5]) },
+                                record.Info) with { ClipDepth = readUInt16(span, 22, le) },
                             record,
                             diagnostics,
                             uninterpreted);
@@ -198,10 +212,11 @@ public static class LmbSemanticReader
                     }
                 case LmbTags.RemoveObject:
                     {
-                        var words = readWords(record, 2);
+                        var words = readWords(record, 2, le);
+                        var packedDepth = le ? (words[1] << 16) | (words[1] >> 16) : words[1];
                         addTimelineCommand(
                             currentSprite,
-                            LmbTimelineCommand.RemoveObject(words[0], words[1], record.Info),
+                            LmbTimelineCommand.RemoveObject(words[0], packedDepth, record.Info),
                             record,
                             diagnostics,
                             uninterpreted);
@@ -209,7 +224,7 @@ public static class LmbSemanticReader
                     }
                 case LmbTags.DoAction:
                     {
-                        var words = readWords(record, 2);
+                        var words = readWords(record, 2, le);
                         addTimelineCommand(
                             currentSprite,
                             LmbTimelineCommand.DoAction(words[0], words[1], record.Info),
@@ -247,16 +262,17 @@ public static class LmbSemanticReader
     private static void readStrings(
         LmbRecord record,
         ParserLimits limits,
-        ImmutableArray<LmbString>.Builder destination)
+        ImmutableArray<LmbString>.Builder destination,
+        bool isLittleEndian)
     {
         var span = record.Payload.Span;
-        var count = readCount(record, limits.MaxStringCount);
+        var count = readCount(record, limits.MaxStringCount, isLittleEndian);
         var cursor = 4;
         long totalBytes = 0;
         for (var index = 0; index < count; index++)
         {
             requireBytes(record, cursor, 4, "string length");
-            var byteLength = BinaryPrimitives.ReadUInt32BigEndian(span.Slice(cursor, 4));
+            var byteLength = readUInt32(span, cursor, isLittleEndian);
             cursor += 4;
             if (byteLength > limits.MaxStringBytes)
                 throw new FormatLimitException(nameof(ParserLimits.MaxStringBytes), byteLength, limits.MaxStringBytes, record.PayloadOffset + cursor);
@@ -286,16 +302,17 @@ public static class LmbSemanticReader
     private static void readActions(
         LmbRecord record,
         ParserLimits limits,
-        ImmutableArray<LmbAction>.Builder destination)
+        ImmutableArray<LmbAction>.Builder destination,
+        bool isLittleEndian)
     {
         var span = record.Payload.Span;
-        var count = readCount(record, limits.MaxRecordCount);
+        var count = readCount(record, limits.MaxRecordCount, isLittleEndian);
         var cursor = 4;
         long totalBytes = 0;
         for (var index = 0; index < count; index++)
         {
             requireBytes(record, cursor, 4, "action length");
-            var byteLength = BinaryPrimitives.ReadUInt32BigEndian(span.Slice(cursor, 4));
+            var byteLength = readUInt32(span, cursor, isLittleEndian);
             cursor += 4;
             if (byteLength > limits.MaxActionBytes)
                 throw new FormatLimitException(nameof(ParserLimits.MaxActionBytes), byteLength, limits.MaxActionBytes, record.PayloadOffset + cursor);
@@ -319,25 +336,77 @@ public static class LmbSemanticReader
         requireExactEnd(record, cursor);
     }
 
+    private static LmbShapeGeometry readShapeGeometryMesh(LmbRecord record, ParserLimits limits, bool isLittleEndian)
+    {
+        requireBytes(record, 0, 12, "shape mesh header");
+        var span = record.Payload.Span;
+        var textureIndex = readUInt32(span, 0, isLittleEndian);
+        var flags = readUInt16(span, 4, isLittleEndian);
+        var vertexCount = readUInt16(span, 6, isLittleEndian);
+        var indexCount = readUInt32(span, 8, isLittleEndian);
+        if (indexCount > limits.MaxRecordCount)
+            throw new FormatLimitException(nameof(ParserLimits.MaxRecordCount), indexCount, limits.MaxRecordCount, record.PayloadOffset + 8);
+        var vertexBytes = checked((long)vertexCount * 16);
+        var indexBytes = align4(checked((int)indexCount * 2));
+        var expectedBytes = checked(12L + vertexBytes + indexBytes);
+        if (expectedBytes > limits.MaxAllocationBytes)
+            throw new FormatLimitException(nameof(ParserLimits.MaxAllocationBytes), expectedBytes, limits.MaxAllocationBytes, record.PayloadOffset);
+        if (record.Payload.Length != expectedBytes)
+            throw new FormatReadException("LMB shape mesh size does not match its vertex and index counts", record.PayloadOffset, expectedBytes, record.Payload.Length);
+
+        var vertices = ImmutableArray.CreateBuilder<LmbVertex>(vertexCount);
+        var cursor = 12;
+        for (var i = 0; i < vertexCount; i++)
+        {
+            vertices.Add(new LmbVertex(
+                toSingle(readUInt32(span, cursor, isLittleEndian)),
+                toSingle(readUInt32(span, cursor + 4, isLittleEndian)),
+                toSingle(readUInt32(span, cursor + 8, isLittleEndian)),
+                toSingle(readUInt32(span, cursor + 12, isLittleEndian))));
+            cursor += 16;
+        }
+        var indices = ImmutableArray.CreateBuilder<ushort>(checked((int)indexCount));
+        for (var i = 0; i < indexCount; i++)
+        {
+            var vertexIndex = readUInt16(span, cursor, isLittleEndian);
+            if (vertexIndex >= vertexCount)
+                throw new FormatReadException($"LMB shape mesh index {vertexIndex} is out of range for {vertexCount} vertices", record.PayloadOffset + cursor, 2, 2);
+            indices.Add(vertexIndex);
+            cursor += 2;
+        }
+        return new LmbShapeGeometry(vertices.MoveToImmutable(), textureIndex, (uint)flags << 16, record.Info)
+        {
+            Indices = indices.MoveToImmutable(),
+        };
+    }
+
     private static void readColorTransforms(
         LmbRecord record,
         ParserLimits limits,
-        ImmutableArray<LmbColorTransform>.Builder destination)
+        ImmutableArray<LmbColorTransform>.Builder destination,
+        bool isLittleEndian)
     {
-        var words = readCountedWords(record, 2, limits);
-        for (var index = 0; index < words.Length; index += 2)
+        var count = readCount(record, limits.MaxRecordCount, isLittleEndian);
+        var requiredBytes = checked(4L + ((long)count * 8));
+        if (requiredBytes > limits.MaxAllocationBytes)
+            throw new FormatLimitException(nameof(ParserLimits.MaxAllocationBytes), requiredBytes, limits.MaxAllocationBytes, record.PayloadOffset);
+        if (record.Payload.Length != requiredBytes)
+            throw new FormatReadException("LMB pool size does not match its count", record.PayloadOffset, requiredBytes, record.PayloadLength);
+        var span = record.Payload.Span;
+        for (var index = 0; index < count; index++)
         {
+            var offset = 4 + (index * 8);
             destination.Add(new LmbColorTransform(
-                unchecked((short)high(words[index])),
-                unchecked((short)low(words[index])),
-                unchecked((short)high(words[index + 1])),
-                unchecked((short)low(words[index + 1]))));
+                readInt16(span, offset, isLittleEndian),
+                readInt16(span, offset + 2, isLittleEndian),
+                readInt16(span, offset + 4, isLittleEndian),
+                readInt16(span, offset + 6, isLittleEndian)));
         }
     }
 
-    private static void readMatrices(LmbRecord record, ParserLimits limits, ImmutableArray<LmbMatrix>.Builder destination)
+    private static void readMatrices(LmbRecord record, ParserLimits limits, ImmutableArray<LmbMatrix>.Builder destination, bool isLittleEndian)
     {
-        var words = readCountedWords(record, 6, limits);
+        var words = readCountedWords(record, 6, limits, isLittleEndian);
         for (var index = 0; index < words.Length; index += 6)
         {
             destination.Add(new LmbMatrix(
@@ -350,56 +419,71 @@ public static class LmbSemanticReader
         }
     }
 
-    private static void readTranslations(LmbRecord record, ParserLimits limits, ImmutableArray<LmbTranslation>.Builder destination)
+    private static void readTranslations(LmbRecord record, ParserLimits limits, ImmutableArray<LmbTranslation>.Builder destination, bool isLittleEndian)
     {
-        var words = readCountedWords(record, 2, limits);
+        var words = readCountedWords(record, 2, limits, isLittleEndian);
         for (var index = 0; index < words.Length; index += 2)
             destination.Add(new LmbTranslation(toSingle(words[index]), toSingle(words[index + 1])));
     }
 
-    private static void readBounds(LmbRecord record, ParserLimits limits, ImmutableArray<LmbBounds>.Builder destination)
+    private static void readBounds(LmbRecord record, ParserLimits limits, ImmutableArray<LmbBounds>.Builder destination, bool isLittleEndian)
     {
-        var words = readCountedWords(record, 4, limits);
+        var words = readCountedWords(record, 4, limits, isLittleEndian);
         for (var index = 0; index < words.Length; index += 4)
             destination.Add(new LmbBounds(toSingle(words[index]), toSingle(words[index + 1]), toSingle(words[index + 2]), toSingle(words[index + 3])));
     }
 
-    private static void readTextureBounds(LmbRecord record, ParserLimits limits, ImmutableArray<LmbTextureBounds>.Builder destination)
+    private static void readTextureBounds(LmbRecord record, ParserLimits limits, ImmutableArray<LmbTextureBounds>.Builder destination, bool isLittleEndian)
     {
-        var words = readCountedWords(record, 4, limits);
+        var words = readCountedWords(record, 4, limits, isLittleEndian);
         for (var index = 0; index < words.Length; index += 4)
             destination.Add(new LmbTextureBounds(toSingle(words[index]), toSingle(words[index + 1]), toSingle(words[index + 2]), toSingle(words[index + 3])));
     }
 
-    private static ImmutableArray<uint> readCountedWords(LmbRecord record, int stride, ParserLimits limits)
+    private static ImmutableArray<uint> readCountedWords(LmbRecord record, int stride, ParserLimits limits, bool isLittleEndian)
     {
-        var count = readCount(record, limits.MaxRecordCount);
+        var count = readCount(record, limits.MaxRecordCount, isLittleEndian);
         var requiredWords = checked(1L + ((long)count * stride));
         if (requiredWords > limits.MaxAllocationBytes / sizeof(uint))
             throw new FormatLimitException(nameof(ParserLimits.MaxAllocationBytes), requiredWords * sizeof(uint), limits.MaxAllocationBytes, record.PayloadOffset);
         if (record.WordCount != requiredWords)
             throw new FormatReadException("LMB pool size does not match its count", record.PayloadOffset, requiredWords * 4, record.PayloadLength);
-        return readWords(record, 1)[1..];
+        return readWords(record, 1, isLittleEndian)[1..];
     }
 
-    private static int readCount(LmbRecord record, int maximum)
+    private static int readCount(LmbRecord record, int maximum, bool isLittleEndian)
     {
         requireBytes(record, 0, 4, "pool count");
-        var count = BinaryPrimitives.ReadUInt32BigEndian(record.Payload.Span[..4]);
+        var count = readUInt32(record.Payload.Span, 0, isLittleEndian);
         if (count > maximum)
             throw new FormatLimitException("LmbPoolCount", count, maximum, record.PayloadOffset);
         return checked((int)count);
     }
 
-    private static ImmutableArray<uint> readWords(LmbRecord record, int minimumCount)
+    private static ImmutableArray<uint> readWords(LmbRecord record, int minimumCount, bool isLittleEndian)
     {
         if (record.WordCount < minimumCount)
             throw new FormatReadException("LMB semantic record is too short", record.PayloadOffset, minimumCount * 4L, record.PayloadLength);
         var words = ImmutableArray.CreateBuilder<uint>(checked((int)record.WordCount));
         for (var offset = 0; offset < record.Payload.Length; offset += 4)
-            words.Add(BinaryPrimitives.ReadUInt32BigEndian(record.Payload.Span.Slice(offset, 4)));
+            words.Add(readUInt32(record.Payload.Span, offset, isLittleEndian));
         return words.MoveToImmutable();
     }
+
+    private static uint readUInt32(ReadOnlySpan<byte> span, int offset, bool isLittleEndian) =>
+        isLittleEndian
+            ? BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(offset, 4))
+            : BinaryPrimitives.ReadUInt32BigEndian(span.Slice(offset, 4));
+
+    private static ushort readUInt16(ReadOnlySpan<byte> span, int offset, bool isLittleEndian) =>
+        isLittleEndian
+            ? BinaryPrimitives.ReadUInt16LittleEndian(span.Slice(offset, 2))
+            : BinaryPrimitives.ReadUInt16BigEndian(span.Slice(offset, 2));
+
+    private static short readInt16(ReadOnlySpan<byte> span, int offset, bool isLittleEndian) =>
+        isLittleEndian
+            ? BinaryPrimitives.ReadInt16LittleEndian(span.Slice(offset, 2))
+            : BinaryPrimitives.ReadInt16BigEndian(span.Slice(offset, 2));
 
     private static void addTimelineCommand(
         SpriteBuilder? sprite,

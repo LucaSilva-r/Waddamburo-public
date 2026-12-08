@@ -21,6 +21,15 @@ internal sealed record BootArguments(string[] Raw)
     /// <summary>--package=: a movie.json package in the viewer.</summary>
     public string? PackagePath { get; init; }
 
+    /// <summary>--nulm=: a loose x64 Lumen movie (*.nulm + companion *.nutexb) in the viewer.</summary>
+    public string? NulmPath { get; init; }
+
+    /// <summary>--nijiiro=: run the Nijiiro skin adapter against a Data/x64 (or Data/x64/lumen) folder.</summary>
+    public string? NijiiroRoot { get; init; }
+
+    /// <summary>--config=: optional path to a config.cfg file (used by --nijiiro for nijiiro_*_key).</summary>
+    public string? ConfigPath { get; init; }
+
     /// <summary>--skin[=folder]: the movie editor on a whole skin (its home page); bare: the skin found from here.</summary>
     public string? SkinPath { get; init; }
 
@@ -106,6 +115,9 @@ internal sealed record BootArguments(string[] Raw)
             ArchivePath = option(args, "--archive="),
             MovieName = option(args, "--movie="),
             PackagePath = option(args, "--package="),
+            NulmPath = option(args, "--nulm="),
+            NijiiroRoot = option(args, "--nijiiro="),
+            ConfigPath = option(args, "--config="),
             SkinPath = option(args, "--skin=") ?? (args.Contains("--skin") ? "" : null),
             TranslatePath = option(args, "--translate=") ?? (args.Contains("--translate") ? "" : null),
             LintSkinPath = option(args, "--lint-skin=") ?? (args.Contains("--lint-skin") ? "" : null),
@@ -165,6 +177,8 @@ internal sealed record BootArguments(string[] Raw)
         var hasDiagnosticContent = parsed.EntrySongSelect
             || parsed.ArchivePath is not null
             || parsed.PackagePath is not null
+            || parsed.NulmPath is not null
+            || parsed.NijiiroRoot is not null
             || parsed.SkinPath is not null
             || parsed.TranslatePath is not null
             || parsed.LintSkinPath is not null

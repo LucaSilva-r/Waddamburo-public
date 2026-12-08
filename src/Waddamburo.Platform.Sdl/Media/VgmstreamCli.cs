@@ -69,7 +69,9 @@ public static class VgmstreamCli
         if (!source.Exists)
             return null;
         var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-            $"{source.FullName}|{source.Length}|{source.LastWriteTimeUtc.Ticks}|{sourceStreamIndex}")))[..32];
+            sourceStreamIndex == 0
+                ? $"{source.FullName}|{source.Length}|{source.LastWriteTimeUtc.Ticks}|0"
+                : $"{source.FullName}|{source.Length}|{source.LastWriteTimeUtc.Ticks}|s{sourceStreamIndex + 1}")))[..32];
         // Decoded once per bank: kept across restarts (the temp folder may be wiped on boot).
         // ponytail: never pruned (Opus keeps it small); cap it if the folder still grows too much.
         // Loop points are dropped with the WAV: the banks decoded this way are songs, played once.
@@ -101,8 +103,9 @@ public static class VgmstreamCli
             start.ArgumentList.Add(argument);
         if (sourceStreamIndex != 0)
         {
+            // vgmstream-cli -s is 1-based (1 = first subsong), whereas sourceStreamIndex is 0-based.
             start.ArgumentList.Add("-s");
-            start.ArgumentList.Add(sourceStreamIndex.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            start.ArgumentList.Add((sourceStreamIndex + 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
         start.ArgumentList.Add(source.FullName);
         try

@@ -72,6 +72,135 @@ public sealed class LumenMovieContent
     }
 
     /// <summary>
+    /// A loose x64 Lumen movie (<c>*.nulm</c>) with its companion <c>*.nutexb</c> texture array (if present).
+    /// </summary>
+    public static LumenMovieContent LoadNulm(string nulmPath, ParserLimits? limits = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(nulmPath);
+        var parserLimits = limits ?? ParserLimits.Default;
+        var fullPath = Path.GetFullPath(nulmPath);
+        var nulmLength = new FileInfo(fullPath).Length;
+        if (nulmLength > parserLimits.MaxFileBytes)
+            throw new FormatLimitException(nameof(ParserLimits.MaxFileBytes), nulmLength, parserLimits.MaxFileBytes, 0);
+        var nulmBytes = File.ReadAllBytes(fullPath);
+
+        var textures = ImmutableArray.CreateBuilder<LumenTextureContent>();
+        var nutexbPath = Path.ChangeExtension(fullPath, ".nutexb");
+        if (File.Exists(nutexbPath))
+        {
+            var nutexbLength = new FileInfo(nutexbPath).Length;
+            if (nutexbLength > parserLimits.MaxFileBytes)
+                throw new FormatLimitException(nameof(ParserLimits.MaxFileBytes), nutexbLength, parserLimits.MaxFileBytes, 0);
+            var nutexb = NutexbFile.Parse(File.ReadAllBytes(nutexbPath), parserLimits);
+            foreach (var layer in nutexb.Layers)
+            {
+                textures.Add(new LumenTextureContent(layer.Index, layer.Width, layer.Height, [])
+                {
+                    Bc7 = layer.Data,
+                    Upscalable = false,
+                });
+            }
+        }
+
+        var file = LmbFile.Parse(nulmBytes, parserLimits);
+        var semantic = LmbSemanticReader.Read(
+            file,
+            parserLimits,
+            new LmbSemanticValidationContext(textures.Count));
+        var texArray = textures.ToImmutable();
+        var definition = insetNulmAtlasUvs(semantic.Value with { RawFile = null, UninterpretedRecords = [] }, texArray);
+        return new LumenMovieContent(
+            Path.GetFileNameWithoutExtension(fullPath),
+            definition,
+            texArray,
+            semantic.Diagnostics);
+    }
+
+    // Nijiiro .nutexb atlases surround each sub-sprite with a transparent-black gutter, while .nulm UVs sit on exact
+    // integer texel edges (e.g. 4.0 / 2048.0). Insetting sub-rect UVs inward by 0.5 texel keeps bilinear filtering on
+    // texel centers and eliminates 1 px dark seams between 9-slice / mirrored board pieces.
+    private static LmbMovieDefinition insetNulmAtlasUvs(LmbMovieDefinition definition, ImmutableArray<LumenTextureContent> textures)
+    {
+        if (textures.IsEmpty || definition.Shapes.IsEmpty)
+            return definition;
+
+        var shapes = ImmutableArray.CreateBuilder<LmbShapeDefinition>(definition.Shapes.Length);
+        var anyChanged = false;
+        foreach (var shape in definition.Shapes)
+        {
+            if (shape.Geometry.IsEmpty)
+            {
+                shapes.Add(shape);
+                continue;
+            }
+            var geometries = ImmutableArray.CreateBuilder<LmbShapeGeometry>(shape.Geometry.Length);
+            var shapeChanged = false;
+            foreach (var geom in shape.Geometry)
+            {
+                if (geom.Vertices.Length < 3 || geom.TextureIndex >= (uint)textures.Length)
+                {
+                    geometries.Add(geom);
+                    continue;
+                }
+                var tex = textures[(int)geom.TextureIndex];
+                if (tex.Width <= 0 || tex.Height <= 0)
+                {
+                    geometries.Add(geom);
+                    continue;
+                }
+                float minU = float.PositiveInfinity, maxU = float.NegativeInfinity;
+                float minV = float.PositiveInfinity, maxV = float.NegativeInfinity;
+                foreach (var v in geom.Vertices)
+                {
+                    if (v.U < minU) minU = v.U;
+                    if (v.U > maxU) maxU = v.U;
+                    if (v.V < minV) minV = v.V;
+                    if (v.V > maxV) maxV = v.V;
+                }
+                // Skip tiling/wrapping UVs outside [0, 1].
+                if (minU < 0f || maxU > 1f || minV < 0f || maxV > 1f)
+                {
+                    geometries.Add(geom);
+                    continue;
+                }
+                var halfU = 0.5f / tex.Width;
+                var halfV = 0.5f / tex.Height;
+                var insetU = (maxU - minU) > halfU * 2.01f;
+                var insetV = (maxV - minV) > halfV * 2.01f;
+                if (!insetU && !insetV)
+                {
+                    geometries.Add(geom);
+                    continue;
+                }
+                var epsU = halfU * 0.25f;
+                var epsV = halfV * 0.25f;
+                var verts = ImmutableArray.CreateBuilder<LmbVertex>(geom.Vertices.Length);
+                foreach (var v in geom.Vertices)
+                {
+                    var u = v.U;
+                    var tv = v.V;
+                    if (insetU)
+                    {
+                        if (MathF.Abs(u - minU) <= epsU) u += halfU;
+                        else if (MathF.Abs(u - maxU) <= epsU) u -= halfU;
+                    }
+                    if (insetV)
+                    {
+                        if (MathF.Abs(tv - minV) <= epsV) tv += halfV;
+                        else if (MathF.Abs(tv - maxV) <= epsV) tv -= halfV;
+                    }
+                    verts.Add(v with { U = u, V = tv });
+                }
+                geometries.Add(geom with { Vertices = verts.MoveToImmutable() });
+                shapeChanged = true;
+                anyChanged = true;
+            }
+            shapes.Add(shapeChanged ? shape with { Geometry = geometries.MoveToImmutable() } : shape);
+        }
+        return anyChanged ? definition with { Shapes = shapes.MoveToImmutable() } : definition;
+    }
+
+    /// <summary>
     /// A movie package (a folder with movie.json and its PNG textures; docs/development/free-movies.md),
     /// loaded into the same content an archive movie gives.
     /// </summary>

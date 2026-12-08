@@ -20,6 +20,12 @@ internal static class MovieViewer
         run(LumenMovieContent.LoadPackage(directory, Presentation.GameMovieContent.DecodeImage, scriptErrors: []), windowWidth, windowHeight, seekFrame,
             frameLimit, tickLimit, screenshotPath, callbackInvocations, inputTimeline, directory);
 
+    /// <summary>The viewer on a loose x64 Lumen movie (*.nulm + companion *.nutexb).</summary>
+    public static int RunNulm(string nulmPath, int windowWidth, int windowHeight, int? seekFrame, int? frameLimit,
+        int? tickLimit, string? screenshotPath, ImmutableArray<CallbackInvocation> callbackInvocations, SdlKeyboardTimeline inputTimeline) =>
+        run(LumenMovieContent.LoadNulm(nulmPath), windowWidth, windowHeight, seekFrame,
+            frameLimit, tickLimit, screenshotPath, callbackInvocations, inputTimeline);
+
     /// <summary>
     /// The movie editor on a whole skin: its home page (screens, components), the scene view, and any package opened
     /// from them. <paramref name="root"/> empty: the nearest movies/ folder with a skin.json, up from here (a checkout's
@@ -141,6 +147,13 @@ internal static class MovieViewer
         }
         RenderTextureId upload(LumenTextureContent texture)
         {
+            if (!texture.Bc7.IsEmpty)
+            {
+                if (application.SupportsBc7 && texture.Width % 4 == 0 && texture.Height % 4 == 0)
+                    return application.UploadBlocks(TextureBlockFormat.Bc7, checked((uint)texture.Width), checked((uint)texture.Height), texture.Bc7.Span);
+                var decodedRgba = Bc7.Decode(texture.Bc7.Span, texture.Width, texture.Height);
+                return application.UploadRgba8(checked((uint)texture.Width), checked((uint)texture.Height), decodedRgba);
+            }
             var pixels = System.Runtime.InteropServices.ImmutableCollectionsMarshal.AsArray(texture.Rgba8)!;
             return uploaded.TryGetValue(pixels, out var id) ? id
                 : uploaded[pixels] = application.UploadRgba8(checked((uint)texture.Width), checked((uint)texture.Height), pixels);
@@ -159,7 +172,10 @@ internal static class MovieViewer
                 foreach (var (entry, index) in list.Select(static (entry, index) => (entry, index)))
                     named[entry.Key] = ((nint)ids[index].Value, loadedContent.Textures[index].Width, loadedContent.Textures[index].Height);
         }
-        var player = content.CreatePlayer(hostBinding: ViewerHostBinding.Instance);
+        var player = content.CreatePlayer(
+            stageWidth: content.Definition.Properties?.StageWidth ?? 1280,
+            stageHeight: content.Definition.Properties?.StageHeight ?? 720,
+            hostBinding: ViewerHostBinding.Instance);
         // Diagnostic: WADDAMBURO_FILL_PLACEHOLDERS=don1p,don2p draws those native fills as solid boxes (red, blue, green,
         // ...), 360 px square, so movies that hold host-drawn art (the Dons) show where it goes.
         var placeholders = new Dictionary<LumenNativeSurfaceKey, RenderTextureId>();
@@ -265,10 +281,12 @@ internal static class MovieViewer
         {
             var spriteName = shownSpriteId is null ? shownSprite : document?.Assets().FirstOrDefault(asset => asset.Id == shownSpriteId)?.Name;
             var id = spriteName is null ? null : document?.CharacterId(spriteName);
-            var preview = new LumenPlayer(movie.Definition, 1280, 720, rootCharacterId: id,
+            var stageW = movie.Definition.Properties?.StageWidth ?? 1280;
+            var stageH = movie.Definition.Properties?.StageHeight ?? 720;
+            var preview = new LumenPlayer(movie.Definition, stageW, stageH, rootCharacterId: id,
                 hostBinding: ViewerHostBinding.Instance, scriptsEnabled: scriptsEnabled) { Name = movie.Name };
             if (id is not null)
-                preview.SetInstanceOffset("", 640, 360);
+                preview.SetInstanceOffset("", stageW / 2, stageH / 2);
             // In a skin: the data the package's part gets in the game's screens (Song Select's list...), as the previews do.
             exampleTick = null;
             if (skinStage is not null && package is not null && skinScenes is not null)
@@ -450,13 +468,16 @@ internal static class MovieViewer
             inspector.OpenMovie = (path, movie) =>
             {
                 bool isNut = Path.GetExtension(path).Equals(".nut", StringComparison.OrdinalIgnoreCase);
-                if (movie is null && !isNut && !Path.GetFileName(path).Equals(Waddamburo.Formats.Package.MoviePackage.FileName, StringComparison.OrdinalIgnoreCase))
+                bool isNulm = Path.GetExtension(path).Equals(".nulm", StringComparison.OrdinalIgnoreCase);
+                if (movie is null && !isNut && !isNulm && !Path.GetFileName(path).Equals(Waddamburo.Formats.Package.MoviePackage.FileName, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("Choose the movie.json file of a movie package.");
-                var nextPackage = movie is null && !isNut ? Path.GetDirectoryName(Path.GetFullPath(path))! : null;
+                var nextPackage = movie is null && !isNut && !isNulm ? Path.GetDirectoryName(Path.GetFullPath(path))! : null;
                 var errors = new List<Waddamburo.Formats.Package.ActionScriptException>();
                 LumenMovieContent next;
                 if (nextPackage is not null)
                     next = LumenMovieContent.LoadPackage(nextPackage, decodeOnce, scriptErrors: errors);
+                else if (isNulm)
+                    next = LumenMovieContent.LoadNulm(path);
                 else if (isNut)
                 {
                     if (new FileInfo(path).Length > ParserLimits.Default.MaxFileBytes)

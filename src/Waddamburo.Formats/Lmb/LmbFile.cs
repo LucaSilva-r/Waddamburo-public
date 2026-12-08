@@ -14,10 +14,12 @@ public sealed class LmbFile
 
     private LmbFile(
         int fileLength,
+        bool isLittleEndian,
         ImmutableArray<byte> headerBytes,
         ImmutableArray<LmbRecord> records)
     {
         FileLength = fileLength;
+        IsLittleEndian = isLittleEndian;
         HeaderBytes = headerBytes;
         Records = records;
         _recordsByTag = records
@@ -26,6 +28,8 @@ public sealed class LmbFile
     }
 
     public int FileLength { get; }
+
+    public bool IsLittleEndian { get; }
 
     public ImmutableArray<byte> HeaderBytes { get; }
 
@@ -47,6 +51,7 @@ public sealed class LmbFile
         if (!data.Span[..4].SequenceEqual("LMB\0"u8))
             throw new FormatReadException("Invalid LMB magic", 0, 4, 4);
 
+        var isLittleEndian = detectLittleEndian(data.Span);
         var records = ImmutableArray.CreateBuilder<LmbRecord>();
         var tagOccurrences = new Dictionary<uint, int>();
         long offset = HeaderLength;
@@ -63,8 +68,12 @@ public sealed class LmbFile
 
             requireSpan(data, offset, 8, "LMB record header");
             var headerOffset = checked((int)offset);
-            var tag = BinaryPrimitives.ReadUInt32BigEndian(data.Span.Slice(headerOffset, 4));
-            var wordCount = BinaryPrimitives.ReadUInt32BigEndian(data.Span.Slice(headerOffset + 4, 4));
+            var tag = isLittleEndian
+                ? BinaryPrimitives.ReadUInt32LittleEndian(data.Span.Slice(headerOffset, 4))
+                : BinaryPrimitives.ReadUInt32BigEndian(data.Span.Slice(headerOffset, 4));
+            var wordCount = isLittleEndian
+                ? BinaryPrimitives.ReadUInt32LittleEndian(data.Span.Slice(headerOffset + 4, 4))
+                : BinaryPrimitives.ReadUInt32BigEndian(data.Span.Slice(headerOffset + 4, 4));
             var payloadLength = checked((long)wordCount * 4);
             var payloadOffset = checked(offset + 8);
             requireSpan(data, payloadOffset, payloadLength, $"LMB record 0x{tag:X8} payload");
@@ -85,8 +94,25 @@ public sealed class LmbFile
 
         return new LmbFile(
             data.Length,
+            isLittleEndian,
             ImmutableArray.CreateRange(data.Span[..HeaderLength].ToArray()),
             records.ToImmutable());
+    }
+
+    private static bool detectLittleEndian(ReadOnlySpan<byte> data)
+    {
+        if (BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(4, 4)) == 0x10)
+            return true;
+        if (BinaryPrimitives.ReadUInt32BigEndian(data.Slice(4, 4)) == 0x10)
+            return false;
+        if (data.Length >= HeaderLength + 4)
+        {
+            var beTag = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(HeaderLength, 4));
+            var leTag = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(HeaderLength, 4));
+            if (beTag > 0xFFFF && leTag <= 0xFFFF)
+                return true;
+        }
+        return false;
     }
 
     public ImmutableArray<LmbRecord> GetRecords(uint tag) =>

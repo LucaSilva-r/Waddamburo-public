@@ -151,6 +151,16 @@ public sealed class AudioClip
         return new AudioClip(Format, samples, LoopRegion) { Pan = Pan };
     }
 
+    /// <summary>The clip with an explicit loop region (used when a cached transcoded file drops container loop markers).</summary>
+    public AudioClip WithLoopRegion(AudioLoopRegion? loopRegion)
+    {
+        if (loopRegion == LoopRegion)
+            return this;
+        if (loopRegion is { } r && (r.StartFrame < 0 || r.EndFrame <= r.StartFrame || r.EndFrame > FrameCount))
+            return this;
+        return new AudioClip(Format, _samples, loopRegion) { Pan = Pan };
+    }
+
     /// <summary>
     /// The clip panned to <paramref name="degrees"/> (-90 left, 0 centre, 90 right), constant power with the centre
     /// unchanged: the channels fold to mono, hard left plays it +3 dB on the left only. Stereo output only.
