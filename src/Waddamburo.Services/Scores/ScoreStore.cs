@@ -922,6 +922,10 @@ public sealed class ScoreStore : IDisposable
             SELECT chart_key, MAX(crown) FROM (
                 SELECT chart_key, cleared + (cleared AND miss = 0) + (cleared AND miss = 0 AND good = 0) AS crown FROM plays WHERE baid = $baid
                 UNION ALL
+                -- A play counts for every library's copy of its chart (the same content: Green's and Nijiiro's).
+                SELECT hashes.chart_key, cleared + (cleared AND miss = 0) + (cleared AND miss = 0 AND good = 0) FROM plays
+                JOIN chart_hashes hashes ON hashes.sha256 = plays.chart_sha256 WHERE plays.baid = $baid
+                UNION ALL
                 SELECT hashes.chart_key, bests.crown FROM remote_bests bests
                 JOIN chart_hashes hashes ON hashes.sha256 = bests.sha256 WHERE bests.baid = $baid
             ) GROUP BY chart_key
@@ -970,6 +974,9 @@ public sealed class ScoreStore : IDisposable
             SELECT chart_key, MAX(score), MAX(crown) FROM (
                 SELECT chart_key, score, cleared + (cleared AND miss = 0) + (cleared AND miss = 0 AND good = 0) AS crown FROM plays
                     WHERE baid = $baid AND (options & 2) = 0
+                UNION ALL
+                SELECT hashes.chart_key, score, cleared + (cleared AND miss = 0) + (cleared AND miss = 0 AND good = 0) FROM plays
+                JOIN chart_hashes hashes ON hashes.sha256 = plays.chart_sha256 WHERE plays.baid = $baid AND (plays.options & 2) = 0
                 UNION ALL
                 SELECT hashes.chart_key, bests.score, bests.crown FROM remote_bests bests
                 JOIN chart_hashes hashes ON hashes.sha256 = bests.sha256 WHERE bests.baid = $baid

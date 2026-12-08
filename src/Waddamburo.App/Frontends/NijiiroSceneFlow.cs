@@ -19,8 +19,9 @@ namespace Waddamburo.App.Frontends;
 /// (<see cref="NijiiroLuaScreen"/>) over the empty scene the shell shows. A song picked in its Song Select starts the
 /// engine's gameplay; the engine's results come back to its results scene.
 /// </summary>
-internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelect) : FlowScene(shell)
+internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelect) : FlowScene(shell), INijiiroPlayerData
 {
+    private Dictionary<string, SongDescriptor>? _songs;
     private Installation? _installation;
     private NijiiroLuaScreen? _screen;
     private bool _leaving;
@@ -40,6 +41,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     public override void Enter(SceneId scene)
     {
         _leaving = false;
+        _songs = null; // the libraries may have changed
         _waitingSince = null;
         _enteredAt = Shell.Tick;
         var nijiiro = _installation ??= open();
@@ -52,7 +54,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         try
         {
             _screen = new NijiiroLuaScreen(id, script, nijiiro.Source, nijiiro.Builder, nijiiro.Audio, nijiiro.Catalog,
-                id == NijiiroScreenId.Result ? result() : null);
+                id == NijiiroScreenId.Result ? result() : null, players: this);
         }
         catch (Exception exception) when (exception is Lumen.Lua.LuaException or IOException or InvalidDataException)
         {
@@ -153,6 +155,29 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     {
         _leaving = true;
         Shell.Scenes.Show(next);
+    }
+
+    public bool HasAccount(int side) => TaikoGuest.Profiles.ElementAtOrDefault(side) is not null;
+
+    public string? Name(int side) => (uint)side < 2 ? TaikoGuest.Name(side) : null;
+
+    public string? Title(int side) => (uint)side < 2 ? TaikoGuest.Title(side) : null;
+
+    public IEnumerable<(long Score, int Crown)> Bests(int side, int course) =>
+        [.. songs().Keys.Select(song => Best(side, song, course)).OfType<(long Score, int Crown)>()];
+
+    private Dictionary<string, SongDescriptor> songs() => _songs ??= Shell.SongCatalog.Categories
+        .SelectMany(static category => category.Songs)
+        .Select(static entry => entry.Descriptor)
+        .Where(static descriptor => descriptor.Key.Source == SongSourceKind.Nijiiro)
+        .DistinctBy(static descriptor => descriptor.Key.StableId)
+        .ToDictionary(static descriptor => descriptor.Key.StableId);
+
+    public (long Score, int Crown)? Best(int side, string songId, int course)
+    {
+        if (!songs().TryGetValue(songId, out var song) || song.Charts.FirstOrDefault(chart => chart.Course == (TaikoCourse)course) is not { } chart)
+            return null;
+        return Shell.Best(side, chart.Key.ToString()) is { } best ? (best.Score, (int)best.Crown) : null;
     }
 
     /// <summary>The picked song in the engine's libraries (Nijiiro's), played by the left drum's player.</summary>

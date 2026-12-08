@@ -19,6 +19,11 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
     private readonly NijiiroMovieBuilder _builder;
     private readonly INijiiroSoundSink? _sound;
     private readonly NijiiroCatalogData _catalog;
+    private readonly INijiiroPlayerData? _players;
+    private readonly Dictionary<int, string> _songIds = [];
+
+    /// <summary>The genre folders' ids by musicinfo genre number.</summary>
+    private static readonly string[] Genres = ["pops", "anime", "kids", "vocaloid", "game", "namco", "variety", "classic"];
     private readonly string _scriptRoot;
     private readonly LuaState _lua = new();
     private readonly List<LumenPlayer> _movies = [];
@@ -39,12 +44,16 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         NijiiroMovieBuilder builder,
         INijiiroSoundSink? sound = null,
         NijiiroCatalogData? catalog = null,
-        NijiiroEnsoResult? ensoResult = null)
+        NijiiroEnsoResult? ensoResult = null,
+        INijiiroPlayerData? players = null)
     {
+        _players = players;
         Id = id;
         _builder = builder;
         _sound = sound;
         _catalog = catalog ?? NijiiroCatalogData.Empty;
+        foreach (var song in _catalog.Songs)
+            _songIds.TryAdd(song.UniqueId, song.Id);
         _scriptRoot = Path.Combine(source.DataRoot, "script");
         _lua.Print = message => Console.WriteLine($"[Lua] {message}");
         _lua.ModuleLoader = name =>
@@ -53,6 +62,16 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             return File.Exists(path) ? File.ReadAllBytes(path) : null;
         };
         _entryPlayers = [makePlayData(), makePlayData()];
+        // The entry seats its players itself; the screens after it start with them seated (1P, and 2P on an account).
+        // ponytail: 2P only when it has an account; a guest 2P is not known here.
+        if (id is not (NijiiroScreenId.Title or NijiiroScreenId.Entry))
+            for (var side = 0; side < 2; side++)
+                if (side == 0 || _players?.HasAccount(side) == true)
+                {
+                    _entryPlayers[side]["user_type"] = 1; // UserType.kCoin
+                    _entryPlayers[side]["is_use_credit"] = true;
+                    seatAccount(side);
+                }
 
         installHostApi();
         if (id == NijiiroScreenId.Result)
@@ -160,10 +179,10 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
                     AwaitingNextScene = true;
                     return;
                 }
-                // CloseGenreFolder zeroes selectedSongNum and the game gives it back when a folder opens; SongSelectAll
-                // prints this just before OpenGenreFolder. ponytail: read from the debug print, always every song.
+                // The game gives a folder its songs when it opens (CloseGenreFolder zeroes selectedSongNum); SongSelectAll
+                // prints this just before OpenGenreFolder. ponytail: read from the debug print.
                 if (text.StartsWith("OpenGenreFolder---", StringComparison.Ordinal))
-                    _lua.Globals["selectedSongNum"] = _lua.Globals["tbl_songUniqueId"].Table?.Length ?? 0;
+                    fillFolder(_lua.Globals["genreIdStr"].ToString());
                 Console.WriteLine($"[Lua] {text}");
             })),
             ("TraceString", fn("TraceString", c => Console.WriteLine($"[Lua] {c[0]}"))));
@@ -180,7 +199,8 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         g["SongGenre"] = genre;
         g["EnsoLevelType"] = enumeration("kEasy", "kNormal", "kHard", "kMania", "kUra");
         g["UseRandomFunction"] = enumeration("kNo", "kYes");
-        g["DaniClearRank"] = enumeration("kNone", "kRedClear", "kGoldClear", "kRedFullCombo", "kGoldFullCombo", "kRedAllGood", "kGoldAllGood");
+        g["DaniClearRank"] = enumeration("kNoPlay", "kRedClear", "kGoldClear", "kRedFullCombo", "kGoldFullCombo", "kRedAllGood", "kGoldAllGood");
+        g["DaniClearRank"].Table!["kNone"] = 0;
         g["BanapassCardType"] = enumeration("kCard", "kPhone");
         g["CrownType"] = enumeration("kNone", "kSilver", "kGold", "kPerfect");
         g["IconDispStatus"] = enumeration("kNone");
@@ -284,6 +304,16 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             ("speed", 0), ("dron", 0), ("reverse", 0), ("randomlv", 0),
             ("ensoSkip", 0), ("noteDrawAdjust", 0), ("voiceSkip", 0), ("neiro", 0));
         var ensoSettingFn = fn("GetEnsoModeSetting", c => c.Return(ensoSetting()));
+        // (player, song unique id, course), all from 0: the player's best there.
+        var recordInfo = fn("GetEnsoRecordInfo", c =>
+        {
+            var best = _songIds.TryGetValue((int)c.OptNumber(1, 0), out var songId)
+                ? _players?.Best((int)c.OptNumber(0, 0), songId, (int)c.OptNumber(2, 0)) : null;
+            var (score, crown) = best ?? (0, 0);
+            if (traceCalls) Console.WriteLine($"[lua-call] record {c.OptNumber(0, 0)} {songId} {c.OptNumber(2, 0)} -> {best}");
+            c.Return(table(("crown", crown), ("scoreRank", scoreRank(score)),
+                ("hiScore", table(("userdata_status", best is null ? 0 : 1), ("score", score)))));
+        });
         LuaTable player(LuaCall c) => _entryPlayers[(int)c.OptNumber(0, 0) is 1 ? 1 : 0];
         int entered() => _entryPlayers.Count(p => p["user_type"].Number != 0);
 
@@ -298,15 +328,17 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
                 var p = player(c);
                 if (p["user_type"].Number != 0) { c.Return(false); return; }
                 p["user_type"] = c[1].IsNil ? 1 : c[1];
+                seatAccount((int)c.OptNumber(0, 0) is 1 ? 1 : 0);
                 p["is_use_credit"] = true;
                 c.Return(true);
             })),
             ("GetUserClothes", fn("GetUserClothes", c => c.Return(table(
                 ("head", 0), ("body", 0), ("face", 0), ("puchi", 0), ("kigurumi", 0),
                 ("faceColor", 0), ("bodyColor", 0), ("legsColor", 0))))),
-            ("GetEnsoRecordInfo", fn("GetEnsoRecordInfo", c => c.Return(table(
-                ("crown", 0), ("scoreRank", 0),
-                ("hiScore", table(("userdata_status", 0), ("score", 0))))))),
+            ("GetEnsoRecordInfo", recordInfo),
+            ("GetEnsoRecordInfoOriginal", recordInfo),
+            // The accounts' data is here already (the game loads a card's from the server).
+            ("GetUserDataStatus", constant(1)), // UserDataStatus.kAvailable
             ("GetEntryUserCount", fn("GetEntryUserCount", c => c.Return(entered()))),
             ("GetCardEntryUserCount", constant(0)),
             ("GetEntryPlayData", fn("GetEntryPlayData", c => c.Return(player(c)))),
@@ -333,6 +365,29 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             ("GetSongSelectOption", constant(0)));
     }
 
+    /// <summary>An account's player is a card player: the scripts show its crowns (for disp_crown_level's course).</summary>
+    private void seatAccount(int side)
+    {
+        if (_players?.HasAccount(side) != true)
+            return;
+        var p = _entryPlayers[side];
+        p["user_type"] = 2; // UserType.kCard
+        var records = p["user_data"].Table!["totalRecordInfo"].Table!;
+        const int oni = 3; // EnsoLevelType.kMania
+        records["disp_crown_flag"] = true;
+        records["disp_crown_level"] = oni;
+        // Totals by CrownType and ScoreRank (+1: Lua lists), for that course.
+        var crowns = new int[4];
+        var ranks = new int[8];
+        foreach (var (score, crown) in _players.Bests(side, oni))
+        {
+            crowns[Math.Clamp(crown, 0, 3)]++;
+            ranks[scoreRank(score)]++;
+        }
+        records["crown_num"] = list([.. crowns.Select(static n => (LuaValue)n)]);
+        records["scorerank_num"] = list([.. ranks.Select(static n => (LuaValue)n)]);
+    }
+
     private static LuaTable makePlayData()
     {
         var tokenData = new LuaTable { MissingIndex = (_, _) => table(("id", 0), ("point", 0)) };
@@ -343,7 +398,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             ("user_data", table(
                 ("title", ""), ("title_base_id", 0), ("tournament_entry_no", ""),
                 ("disp_info", dispInfo()),
-                ("daniRecordInfo", table(("now_dani", 0), ("normal_rank", new LuaTable()))),
+                ("daniRecordInfo", table(("now_dani", 0), ("normal_rank", new LuaTable { MissingIndex = static (_, _) => 0 }))),
                 ("tokenData", tokenData),
                 ("challengeCompe", table(
                     ("challenge", new LuaTable()), ("challenge_size", 0),
@@ -361,7 +416,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         g["DefaultTokenSeason"] = enumeration("kSpring", "kSummer", "kAutumn", "kWinter");
         g["globalIsTournamentMode"] = false;
         g["playSongCount"] = 1;
-        string[] genres = ["pops", "anime", "kids", "vocaloid", "game", "namco", "variety", "classic"];
+        var genres = Genres;
         g["tbl_genreName"] = list([.. genres.Select(static n => (LuaValue)n)]);
         foreach (var name in new[] { "tbl_is_lock_", "tbl_is_urafumen_lock_", "tbl_closeDispType", "daniMusicList", "needTokenList" })
             g[name] = new LuaTable();
@@ -374,7 +429,9 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             g[$"select_sort_data_{side}_star"] = 1;
             g[$"select_sort_data_{side}_level"] = 1;
             g[$"select_sort_data_{side}_priority"] = 1;
-            g[$"select_sort_data_{side}_crown_num"] = 0;
+            // The sort folder's crowns per CrownType (+1) and its song count, for the player board.
+            // ponytail: zeros; counting the sort folder's star/level selection is not done.
+            g[$"select_sort_data_{side}_crown_num"] = list(0, 0, 0, 0);
             g[$"select_sort_data_{side}_crown_max"] = 0;
         }
         foreach (var name in new[] { "saveCurrentLevel", "saveCurrentPriority", "saveCurrentStar", "saveLastSelectPlayer" })
@@ -422,11 +479,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
     private void installResultGlobals(NijiiroEnsoResult r)
     {
         var crown = !r.Cleared ? 0 : r.Miss == 0 ? (r.Good == 0 ? 3 : 2) : 1;
-        var rank = r.Score switch
-        {
-            >= 1_000_000 => 7, >= 900_000 => 6, >= 800_000 => 5, >= 700_000 => 4,
-            >= 600_000 => 3, >= 500_000 => 2, >= 400_000 => 1, _ => 0,
-        };
+        var rank = scoreRank(r.Score);
         var g = _lua.Globals;
         g["g_entryType"] = 0;
         g["g_isFadefinish"] = true;
@@ -460,7 +513,9 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             foreach (var name in new[] { "g_rewardTokenNeedPoint", "g_rewardType", "g_rewardUniqueId", "g_rewardValue", "g_rewardNameKey",
                          "g_rewardMessage", "g_rewardNoticeType", "g_rewardNoticeNameKey", "g_rewardNoticeTokenNeedPoint" })
                 g[name + side] = new LuaTable();
-        foreach (var name in new[] { "g_hiscore", "g_getRewardNum", "g_optionSpeed", "g_optionDron", "g_optionReverse", "g_optionRandomlv",
+        // ponytail: the engine's best, which may already hold this play (then no new-record effect).
+        g["g_hiscore"] = list(_players?.Best(0, r.SongId, r.CourseIndex)?.Score ?? 0, 0);
+        foreach (var name in new[] { "g_getRewardNum", "g_optionSpeed", "g_optionDron", "g_optionReverse", "g_optionRandomlv",
                      "g_optionNoteDrawAdjust", "g_resultMessageRate", "g_resultPuchiCharaID" })
             g[name] = list(0, 0);
         foreach (var name in new[] { "g_rewardTokenId1p", "g_rewardTokenId2p", "g_qrcodeWindowGuideTextList", "g_qrcodeWindowTitleTextList",
@@ -591,6 +646,31 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
     }
 
     /// <summary>SetText(text) / SetText(field, text) / SetText(child, field, text): the last argument is the text.</summary>
+    /// <summary>
+    /// tbl_songUniqueId and selectedSongNum for the folder being opened: its genre's songs (genre = the folder's
+    /// position in the genre list), or every song for the sort folders.
+    /// </summary>
+    private void fillFolder(string genreId)
+    {
+        var genre = Array.IndexOf(Genres, genreId);
+        var songs = new LuaTable();
+        foreach (var song in _catalog.Songs)
+            if (genre < 0 || song.GenreNo == genre)
+                songs[songs.Length + 1] = song.UniqueId;
+        _lua.Globals["tbl_songUniqueId"] = songs;
+        _lua.Globals["selectedSongNum"] = songs.Length;
+    }
+
+    /// <summary>The name plates' keys the game fills itself: user_name_p1/p2 and user_title_p1/p2.</summary>
+    private string? playerText(string key) => key switch
+    {
+        "user_name_p1" => _players?.Name(0) ?? "",
+        "user_name_p2" => _players?.Name(1) ?? "",
+        "user_title_p1" => _players?.Title(0) ?? "",
+        "user_title_p2" => _players?.Title(1) ?? "",
+        _ => null,
+    };
+
     private void setText(LuaCall c, bool wordlist)
     {
         var (player, path) = clip(c.Table(0));
@@ -601,7 +681,8 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         var text = arg3 ?? arg2 ?? arg1;
         if (wordlist && text.Length > 0)
         {
-            if (_catalog.Wordlist.TryGetValue(text, out var localized)) text = localized;
+            if (playerText(text) is { } own) text = own;
+            else if (_catalog.Wordlist.TryGetValue(text, out var localized)) text = localized;
             else if (text.StartsWith("song_sub_", StringComparison.Ordinal) || text.StartsWith("song_detail_", StringComparison.Ordinal)) text = "";
         }
         if (arg3 is not null && arg2 is not null)
@@ -684,6 +765,13 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
     }
 
     /// <summary>Names numbered from 0 in order.</summary>
+    /// <summary>ScoreRank's value for a score (kIkiWhite from 500 000, up a rank each 100 000 to kKiwami at 1 000 000).</summary>
+    private static int scoreRank(long score) => score switch
+    {
+        >= 1_000_000 => 7, >= 950_000 => 6, >= 900_000 => 5, >= 800_000 => 4,
+        >= 700_000 => 3, >= 600_000 => 2, >= 500_000 => 1, _ => 0,
+    };
+
     private static LuaTable enumeration(params string[] names)
     {
         var t = new LuaTable();

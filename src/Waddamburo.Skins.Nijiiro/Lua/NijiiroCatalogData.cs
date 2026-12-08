@@ -42,3 +42,24 @@ public sealed record NijiiroEnsoResult(
     int RollHits,
     int GaugeSegments,
     bool Cleared);
+
+/// <summary>
+/// The players the host has seated (side 0 = 1P, 1 = 2P): what Nijiiro's name plates and record lookups show.
+/// </summary>
+public interface INijiiroPlayerData
+{
+    /// <summary>The side plays on an account (scores and crowns): the scripts treat it as a card player.</summary>
+    bool HasAccount(int side);
+
+    /// <summary>The side's display name, or null for none (a guest).</summary>
+    string? Name(int side);
+
+    /// <summary>The side's title (shougou), or null for none.</summary>
+    string? Title(int side);
+
+    /// <summary>The side's bests on every song's course (the player board's crown and rank totals).</summary>
+    IEnumerable<(long Score, int Crown)> Bests(int side, int course);
+
+    /// <summary>The side's best on a song's course (0 = easy .. 4 = ura): score and crown (0 none .. 3 perfect).</summary>
+    (long Score, int Crown)? Best(int side, string songId, int course);
+}
