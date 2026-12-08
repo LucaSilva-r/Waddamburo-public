@@ -68,11 +68,21 @@ internal sealed class SongLibraries : IDisposable
                     libraries.Add(Sync.SyncLibrary.Of("green", "Green", ("data", stock.Root)) with { OpenCatalog = () => new StockCatalogProvider(stock.Root) });
                     break;
                 case StockCatalogProvider stock when own(stock.Root):
+                    var sfoFolder = Path.GetFullPath(Path.Combine(stock.Root, "..", ".."));
                     libraries.Add(Sync.SyncLibrary.Of("stock", Cli.GameDataLayout.ReleaseOf(stock.Root).Name ?? Path.GetFileName(Path.GetDirectoryName(stock.Root)) ?? "Arcade",
-                        ("data", stock.Root)) with { OpenCatalog = () => new StockCatalogProvider(stock.Root) });
+                        ("data", stock.Root)) with
+                    {
+                        Parts = File.Exists(Path.Combine(sfoFolder, "PARAM.SFO")) ? [("data", stock.Root), ("meta", sfoFolder)] : [("data", stock.Root)],
+                        OpenCatalog = () => new StockCatalogProvider(stock.Root),
+                    });
                     break;
                 case WiiCatalogProvider wii when own(wii.Root):
-                    libraries.Add(Sync.SyncLibrary.Of("wii", wii.Release, ("files", wii.Root)) with { OpenCatalog = () => new WiiCatalogProvider(wii.Root) });
+                    var sys = Path.Combine(Path.GetDirectoryName(wii.Root) ?? wii.Root, "sys");
+                    libraries.Add(Sync.SyncLibrary.Of("wii", wii.Release, ("files", wii.Root)) with
+                    {
+                        Parts = Directory.Exists(sys) ? [("files", wii.Root), ("sys", sys)] : [("files", wii.Root)],
+                        OpenCatalog = () => new WiiCatalogProvider(wii.Root),
+                    });
                     break;
                 case WiiUCatalogProvider wiiU when own(wiiU.Folders.Content):
                     // Title folders (content's parent) side by side: the receiver's provider finds the update and DLC there.

@@ -47,11 +47,19 @@ public sealed record SyncLibrary(string Id, string Kind, string Name, IReadOnlyL
                 // The sender's per-user config can point outside its installation. The receiver always uses osu/Songs.
                 ? StableDatabases.Select(name => new FileInfo(Path.Combine(part.Folder, name)))
                     .Where(static file => file.Exists).Select(file => describe(part, file))
-                : new DirectoryInfo(part.Folder).EnumerateFiles("*", new EnumerationOptions
-                    { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 })
-                    .Select(file => describe(part, file))
-                    .Where(file => !file.Path.EndsWith(".part", StringComparison.Ordinal)
-                        && !SongSyncStaging.IsInternal(file.Path[(part.Part.Length + 1)..])));
+                : part.Part == "sys" && Kind == "wii"
+                    // Only boot.bin (the 4-byte disc id that tells the Wii releases apart), not main.dol and the rest.
+                    ? new[] { new FileInfo(Path.Combine(part.Folder, "boot.bin")) }
+                        .Where(static file => file.Exists).Select(file => describe(part, file))
+                    : part.Part == "meta" && Kind == "stock"
+                        // Only PARAM.SFO (identifies the arcade release so synced installs sort newest-first).
+                        ? new[] { new FileInfo(Path.Combine(part.Folder, "PARAM.SFO")) }
+                            .Where(static file => file.Exists).Select(file => describe(part, file))
+                        : new DirectoryInfo(part.Folder).EnumerateFiles("*", new EnumerationOptions
+                            { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 })
+                            .Select(file => describe(part, file))
+                            .Where(file => !file.Path.EndsWith(".part", StringComparison.Ordinal)
+                                && !SongSyncStaging.IsInternal(file.Path[(part.Part.Length + 1)..])));
 
     private static (string Path, long Size, long Time, string Full) describe((string Part, string Folder) part, FileInfo file) =>
         (part.Part + "/" + Path.GetRelativePath(part.Folder, file.FullName).Replace('\\', '/'), file.Length,

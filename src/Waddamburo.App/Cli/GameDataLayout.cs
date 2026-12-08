@@ -332,8 +332,9 @@ internal sealed record GameDataLayout(
     /// </summary>
     public static (int Order, string? Name) ReleaseOf(string dataRoot)
     {
-        var sfo = Path.Combine(dataRoot, "..", "..", "PARAM.SFO");
-        return File.Exists(sfo) ? ReleaseOfSfo(File.ReadAllBytes(sfo)) : (-1, null);
+        var sfo = new[] { Path.Combine(dataRoot, "..", "..", "PARAM.SFO"), Path.Combine(dataRoot, "..", "meta", "PARAM.SFO") }
+            .FirstOrDefault(File.Exists);
+        return sfo is not null ? ReleaseOfSfo(File.ReadAllBytes(sfo)) : (-1, null);
     }
 
     /// <summary>The release a PARAM.SFO's contents name (see <see cref="ReleaseOf"/>); Green is the last one.</summary>
