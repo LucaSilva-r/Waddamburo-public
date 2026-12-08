@@ -65,6 +65,29 @@ public sealed class StageLayoutTests
         }
     }
 
+    // The row inside a clip anchored left: the clip already moved it to the left edge, so its right side still ends as
+    // far from the stage's right edge as at 1280 (drawn 660 from the middle), not moved left a second time.
+    [Fact]
+    public void ARowInsideAClipAnchoredLeftFollowsTheStageOnce() => onStage(1600, () =>
+    {
+        const string Placed = """{ "character": "row", "name": "row", "keys": [ { "frame": 0, "x": 640 } ] }""";
+        var json = Row.Replace(Placed, """{ "character": "holder", "name": "holder", "anchor": "left", "keys": [ { "frame": 0 } ] }""")
+            .Replace("\"main\": {", "\"holder\": { \"frames\": 1, \"layers\": [ " + Placed + " ] },\n\"main\": {");
+        Assert.NotEqual(Row, json);
+        var assembled = MoviePackage.Assemble(json, _ => "");
+        var read = LmbSemanticReader.Read(LmbFile.Parse(assembled.Lmb), validationContext: new LmbSemanticValidationContext(1));
+        var movie = new LumenPlayer(read.Value, 1280, 720)
+        {
+            Layouts = assembled.Layouts.ToDictionary(static each => each.Sprite, static each => each.Layout),
+            Items = assembled.Items.ToDictionary(static each => (each.Sprite, (long)each.Depth), static each => each.Item),
+            ClipAnchors = assembled.Anchors.ToDictionary(static each => (each.Sprite, (long)each.Depth), static each => LumenStage.Parse(each.Anchor)),
+        };
+        movie.Advance();
+        // Bounds are before the holder's anchor moves it 160 left: 820 here is drawn at 660 (it was 660, drawn at 500).
+        var (x, width) = at(movie, "holder/row/c");
+        Assert.Equal(820f, x + width, 1);
+    });
+
     [Fact]
     public void At16By9TheRowIsAsMadeAndTheBlockUnscaled() => onStage(1280, () =>
     {

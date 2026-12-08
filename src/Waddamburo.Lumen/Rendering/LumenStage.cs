@@ -97,6 +97,14 @@ public static class LumenStage
     /// to the stage's edges whatever the movie's anchor (a left clip in a right-anchored movie still holds the left edge).
     /// Stretch is not a transform: the player maps the clip's drawing (<see cref="StretchSpan"/>).
     /// </summary>
+    /// <summary>The shift a clip anchored this way gets, on the stage (null: it is not moved, as centre and stretches).</summary>
+    public static float? ClipShift(LumenAnchor clip)
+    {
+        if (clip == LumenAnchor.LeftWhenNarrow)
+            clip = Width < BaseWidth ? LumenAnchor.Left : LumenAnchor.Center;
+        return clip is LumenAnchor.Left or LumenAnchor.Right ? Shift(clip) : null;
+    }
+
     public static LumenMatrix ClipAnchored(LumenMatrix transform, LumenAnchor clip, LumenAnchor movie, float movieScale = 1)
     {
         if (clip == LumenAnchor.LeftWhenNarrow)

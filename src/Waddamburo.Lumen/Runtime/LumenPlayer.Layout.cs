@@ -284,13 +284,19 @@ public sealed partial class LumenPlayer
     {
         if (layout.Stage == 0 && layout.MinWidth <= layout.Width && layout.Width <= layout.MaxWidth)
             return (layout.X, layout.Width);
-        // ponytail: an anchored ancestor's own shift is not taken off (a row inside a clip anchored to an edge).
+        // The stage's shift for this row: the movie's, and each anchored clip it is in moves it to that clip's edge (as
+        // LumenStage.ClipAnchored draws it), so a row inside a clip anchored left is not moved left a second time.
         var scale = SceneScale;
+        var movieShift = Rendering.LumenStage.Shift(SceneAnchor);
+        var shift = movieShift;
         for (var at = container; at is not null; at = at.Parent)
+        {
             scale *= MathF.Sqrt(at.Transform.M11 * at.Transform.M11 + at.Transform.M12 * at.Transform.M12);
+            if (anchorOf(at) is { } anchor)
+                shift += Rendering.LumenStage.ClipShift(anchor) is { } clipShift ? clipShift - movieShift : 0;
+        }
         if (!(scale > 0))
             return (layout.X, layout.Width);
-        var shift = Rendering.LumenStage.Shift(SceneAnchor);
         var left = layout.X + ((layout.Stage & MovieLayout.StageLeft) != 0 ? (-Rendering.LumenStage.Extra - shift) / scale : 0);
         var right = layout.X + layout.Width + ((layout.Stage & MovieLayout.StageRight) != 0 ? (Rendering.LumenStage.Extra - shift) / scale : 0);
         var width = Math.Clamp(right - left, layout.MinWidth, Math.Max(layout.MinWidth, layout.MaxWidth));
