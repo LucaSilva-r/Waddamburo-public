@@ -439,12 +439,15 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
                             _ => bgfx.StateFlags.None,
                         };
                         // Blended decals (face disc, costume prints) are tested against the opaque body so the
-                        // ones on its far side stay hidden, but do not write depth.
+                        // ones on its far side stay hidden, but do not write depth. Alpha-tested blended parts (a
+                        // costume's hair, hat prints) are solid where they pass the test and do: without it the face
+                        // disc drawn after Marisa's fringe showed through it (Discord).
                         var state = (ulong)(bgfx.StateFlags.WriteRgb | bgfx.StateFlags.WriteA | cull
                             | (overlay ? bgfx.StateFlags.DepthTestAlways : bgfx.StateFlags.DepthTestLequal));
                         state |= blended
                             ? BgfxSupport.BlendSeparate(bgfx.StateFlags.BlendSrcAlpha, bgfx.StateFlags.BlendInvSrcAlpha,
                                 bgfx.StateFlags.BlendOne, bgfx.StateFlags.BlendInvSrcAlpha)
+                                | (material.AlphaFunction != 0 ? (ulong)bgfx.StateFlags.WriteZ : 0)
                             : (ulong)bgfx.StateFlags.WriteZ;
                         bgfx.set_state(state, 0);
                         var texture = kind == 2
