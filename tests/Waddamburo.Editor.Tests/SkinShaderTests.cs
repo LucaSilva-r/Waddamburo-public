@@ -47,7 +47,7 @@ public sealed class SkinShaderTests
         Assert.Equal(expectedTailBytes, bin.Length - (pos + payload.Length));
     }
 
-    [Fact]
+    [SlangFact]
     public void SlangCompilerBuildsAllCrossPlatformTargets()
     {
         var slangc = SkinShaderCompiler.FindSlangc();
@@ -79,7 +79,7 @@ public sealed class SkinShaderTests
         Assert.Contains("[[user(locn2)]]", metal, StringComparison.Ordinal);
     }
 
-    [Fact]
+    [SlangFact]
     public void SlangCompilerReportsSyntaxErrorsCleanly()
     {
         var slangc = SkinShaderCompiler.FindSlangc();
@@ -90,7 +90,7 @@ public sealed class SkinShaderTests
         Assert.False(string.IsNullOrWhiteSpace(result.Error));
     }
 
-    [Fact]
+    [SlangFact]
     public void SkinLintFlagsUncompiledShadersAndClearsAfterCompile()
     {
         var root = Directory.CreateTempSubdirectory("waddamburo-shader-lint").FullName;
@@ -127,7 +127,7 @@ public sealed class SkinShaderTests
         return Encoding.UTF8.GetString(bin, pos + 4, size);
     }
 
-    [Fact]
+    [SlangFact]
     public void SlangCompilerBindsLiveAudioTextureAcrossBackends()
     {
         var slangc = SkinShaderCompiler.FindSlangc();
@@ -184,5 +184,15 @@ public sealed class SkinShaderTests
         spectrum.CopyAudioTextureR8(r8);
         Assert.All(r8.AsSpan(0, width).ToArray(), static value => Assert.Equal(0, value));
         Assert.All(r8.AsSpan(width, width).ToArray(), static value => Assert.Equal(128, value));
+    }
+}
+
+/// <summary>A test that compiles shaders: skipped where slangc is not installed (CI; it is optional for players too).</summary>
+public sealed class SlangFactAttribute : FactAttribute
+{
+    public SlangFactAttribute()
+    {
+        if (string.IsNullOrEmpty(SkinShaderCompiler.FindSlangc()))
+            Skip = "slangc is not installed (out/tools/slang/bin or PATH).";
     }
 }

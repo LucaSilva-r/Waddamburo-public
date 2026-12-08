@@ -29,12 +29,13 @@
                       LogicalName="Waddamburo.Upscale.%(Filename)%(Extension)" />
   </ItemGroup>
 
-  <!-- Waddamburo's own movies (movies/<archive>/<movie>: docs/development/free-movies.md), beside the executable. -->
+  <!-- Waddamburo's own movies (movies/<archive>/<movie>: docs/development/free-movies.md), beside the executable.
+       No dot files or folders (.git, .github, .editor): a macOS bundle's signature refuses them. -->
   <ItemGroup>
-    <Content Include="../../movies/**/*" Exclude="../../movies/.git;../../movies/.editor/**;../../movies/README.md;../../movies/LICENSE" LinkBase="movies" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="../../skins/starter/**/*" Exclude="../../skins/starter/.git;../../skins/starter/.editor/**" LinkBase="skins/starter" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../movies/**/*" Exclude="../../movies/.*;../../movies/.*/**;../../movies/README.md;../../movies/LICENSE" LinkBase="movies" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../skins/starter/**/*" Exclude="../../skins/starter/.*;../../skins/starter/.*/**" LinkBase="skins/starter" CopyToOutputDirectory="PreserveNewest" />
     <!-- The Green frontend's own overlays (leaderboard, notices…) in Green's look: not a skin to choose. -->
-    <Content Include="../../skins/green/**/*" LinkBase="skins/green" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../skins/green/**/*" Exclude="../../skins/green/.*;../../skins/green/.*/**" LinkBase="skins/green" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- Bundled fonts (SIL OFL 1.1; BundledFonts.cs, THIRD_PARTY_NOTICES.md), gzipped. -->
