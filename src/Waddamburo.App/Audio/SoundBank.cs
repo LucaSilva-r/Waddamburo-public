@@ -47,9 +47,11 @@ internal sealed class SoundBank : ISoundPlayer
 
     private static AudioPlaybackHandle? handle(SoundHandle? value) => value is { } some ? new AudioPlaybackHandle(some.Value) : null;
 
-    private void play(SoundSource source, AudioBus bus, bool loop, bool trace)
+    private void play(SoundSource source, AudioBus bus, bool loop, bool trace, long request = 0)
     {
         var key = source.Key;
+        if (request == 0)
+            request = ++_requests;
         // Never decoded inside a frame: a first use decodes on the thread pool and plays at a later Pump (a frame
         // or so late), as decoding a cue took 4-28 ms on a low-end PC and showed as the note lane jumping.
         if (!_clips.ContainsKey(key))
@@ -57,7 +59,7 @@ internal sealed class SoundBank : ISoundPlayer
             if (!_reportedFailures.Contains(key))
             {
                 decodeAhead(source);
-                _deferred.Add((key, bus, () => play(source, bus, loop, trace)));
+                _deferred.Add((key, bus, request, () => play(source, bus, loop, trace, request)));
             }
             return;
         }
@@ -67,7 +69,12 @@ internal sealed class SoundBank : ISoundPlayer
             if (bus == AudioBus.Voice)
             {
                 if (clip.Pan == 0)
-                    stopVoicePlaying(); // not the voices still decoding: they were asked for after this one
+                {
+                    stopVoicePlaying();
+                    // Nor may a voice asked for before this one start once it has decoded: Don's long mode explanation,
+                    // still decoding when the mode was picked, replaced the pick's voice, and the switch waited it out (Discord).
+                    _deferred.RemoveAll(entry => entry.Bus == AudioBus.Voice && entry.Request < request);
+                }
                 else
                     stopVoiceSide(Math.Sign(clip.Pan));
                 _latestVoice = clip;
@@ -110,7 +117,8 @@ internal sealed class SoundBank : ISoundPlayer
     }
 
     private readonly Dictionary<(string Path, int Stream, string Variant), Task<AudioClip>> _decoding = [];
-    private readonly List<((string Path, int Stream, string Variant) Key, AudioBus Bus, Action Play)> _deferred = [];
+    private readonly List<((string Path, int Stream, string Variant) Key, AudioBus Bus, long Request, Action Play)> _deferred = [];
+    private long _requests;
 
     private void decodeAhead(SoundSource source)
     {
@@ -133,14 +141,12 @@ internal sealed class SoundBank : ISoundPlayer
             else if (task.Exception?.InnerException is { } exception)
                 reportUnavailable(key, $"{Path.GetFileName(key.Path)}#{key.Stream}", exception);
         }
-        for (var index = 0; index < _deferred.Count;)
-        {
-            var (key, _, play) = _deferred[index];
-            if (_decoding.ContainsKey(key)) { index++; continue; }
-            _deferred.RemoveAt(index);
-            if (_clips.ContainsKey(key))
-                play();
-        }
+        // In the order asked for; a play may drop older waiting voices, so the ready ones leave the list first.
+        var ready = _deferred.FindAll(entry => !_decoding.ContainsKey(entry.Key));
+        _deferred.RemoveAll(entry => !_decoding.ContainsKey(entry.Key));
+        foreach (var entry in ready)
+            if (_clips.ContainsKey(entry.Key))
+                entry.Play();
     }
 
     /// <summary>A sound decoded (for mixing it into a stream); null when it is unavailable.</summary>
