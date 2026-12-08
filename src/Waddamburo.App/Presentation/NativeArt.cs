@@ -32,6 +32,9 @@ internal sealed class NativeArt(SdlApplication application, string fontPath, str
     private SeasonArt seasonArt => _seasonArt ??= new SeasonArt(_nut);
     private WaiwaiResultTextures waiwaiResults => _waiwaiResults ??= new WaiwaiResultTextures(_nut);
 
+    /// <summary>How many costumes Green has in a set (0 kigurumi, 1 head, 2 body).</summary>
+    public int CostumeCount(int type) => costumeIcons.Count(type);
+
     /// <summary>The boot's music credit pages (the copyright NUT's).</summary>
     public int CopyrightPages => copyright.Pages;
 

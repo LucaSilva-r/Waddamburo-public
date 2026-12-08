@@ -15,6 +15,35 @@ public static class PixelArt
     // screen-wide 1280 strip gets x3, a 4K screen's own scale.
     private const int MaxFactor = 4, MaxSide = 4096;
 
+    // Single textures of other movies, by index and size (checked in the viewer): the entry's dress-up menu icons (Don,
+    // hangers, hat and shirt, kigurumi, question mark), AI-upscaled into blobs (reported by the user).
+    private static readonly (string Movie, (int Index, int Width, int Height)[] Textures)[] Single =
+    [
+        ("entry.lm", [(322, 96, 96), (323, 80, 80), (324, 80, 80), (325, 80, 80), (326, 80, 80), (344, 80, 80), (345, 80, 80)]),
+    ];
+
+    /// <summary>
+    /// A movie's pixel-art textures (<see cref="Single"/>) enlarged by whole pixels and kept from the upscaler; the
+    /// rest of the movie as it is. <paramref name="made"/> hears each new one.
+    /// </summary>
+    public static void EnlargeSingle(Waddamburo.Game.LumenMovieContent content, Action<byte[]> made)
+    {
+        foreach (var (movie, textures) in Single)
+        {
+            if (content.Name != movie && !content.Name.EndsWith("/" + movie, StringComparison.Ordinal))
+                continue;
+            content.ReplaceTextures((texture, index) =>
+            {
+                if (!textures.Contains((index, texture.Width, texture.Height)))
+                    return texture;
+                var (width, height, enlarged) = Enlarge(texture.Width, texture.Height, texture.Pixels());
+                made(enlarged);
+                return new Waddamburo.Game.LumenTextureContent(texture.Index, width, height,
+                    System.Runtime.InteropServices.ImmutableCollectionsMarshal.AsImmutableArray(enlarged)) { Upscalable = false };
+            });
+        }
+    }
+
     /// <summary>Whether a Lumen archive (e.g. "enso_mario/packeddata.ddp") is pixel art.</summary>
     public static bool IsArchive(string archiveId) =>
         Archives.Any(name => archiveId.Replace('\\', '/').Split('/')[0].Equals(name, StringComparison.OrdinalIgnoreCase));

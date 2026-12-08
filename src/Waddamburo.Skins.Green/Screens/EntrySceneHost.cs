@@ -154,6 +154,12 @@ public sealed class EntrySceneHost : IEntryScreen
     /// <summary>The look of the player about to join a drum (a card or the home account); null: a guest.</summary>
     public Func<int, DonLook?>? PlayerLook { get; init; }
 
+    /// <summary>
+    /// The costumes a profile player may pick: (side, set 0 kigurumi / 1 head / 2 body) → ids, or null for a guest (the
+    /// traced guest lists).
+    /// </summary>
+    public Func<int, int, IReadOnlyList<int>?>? OwnedCostumes { get; init; }
+
     /// <summary>The dialog's Don (slot 2) and the players' costume-loaded Dons.</summary>
     public IDonPresentationController? Don { get; init; }
 
@@ -716,15 +722,16 @@ public sealed class EntrySceneHost : IEntryScreen
     /// when a card is given to a drum (EntryData, before the movie dresses its Don) and at the join
     /// (traced session13-card).
     /// </summary>
-    private static void assignCostumes(LumenPlayer entry, int player, DonLook? look)
+    private void assignCostumes(LumenPlayer entry, int player, DonLook? look)
     {
         var p = number(player);
         // ponytail: traced guest costume set and lists. A profile player's slots are their costume sets
         // (TaikOnline presets, the worn one first; ponytail: confirm by trace whether the game's slot 0 is
         // the current outfit), else their current look in slot 0, which the movie then puts on (traced:
         // slot 0 head 5 body 6 acce 5, then ChangeDivideCostume(0, 5, 6, 0) and ChangeAccessory(0, 5, 0)).
-        // Owned lists are not served yet: the guest lists plus what the slots wear. The sets keep no face
-        // paint (the worn one is used); acce is the puchi chara.
+        // A profile player's lists are what their account owns (OwnedCostumes, a real card's are as long: traced 28
+        // kigurumi), a guest's the traced ones; both plus what the slots wear. The sets keep no face paint (the worn
+        // one is used); acce is the puchi chara.
         (int Whole, int Head, int Body, int Puchi) wornLook = look?.Costume is [var wornWhole, var wornHead, var wornBody, ..]
             ? (wornWhole, wornHead, wornBody, look.Puchi) : (0, 0, 0, 0);
         var paint = look?.Costume is [_, _, _, var wornPaint, ..] ? wornPaint : 0;
@@ -734,9 +741,10 @@ public sealed class EntrySceneHost : IEntryScreen
             : look is not null ? [wornLook, (0, 21, 20, 0), (0, 10, 2, 0)]
             : [(0, 22, 21, 0), (0, 21, 20, 0), (0, 10, 2, 0)];
         call(entry, "ReleaseCostume", p);
-        foreach (var id in new[] { 0, 4, 7, 14, wornLook.Whole }.Concat(slots.Select(static s => s.Whole)).Distinct()) call(entry, "AssignCostume", p, number(id));
-        foreach (var id in new[] { 0, 10, 21, 22, wornLook.Head }.Concat(slots.Select(static s => s.Head)).Distinct()) call(entry, "AssignCosHead", p, number(id));
-        foreach (var id in new[] { 0, 2, 20, 21, wornLook.Body }.Concat(slots.Select(static s => s.Body)).Distinct()) call(entry, "AssignCosBody", p, number(id));
+        IEnumerable<int> owned(int set, int[] guest) => look is not null && OwnedCostumes?.Invoke(player, set) is { } ids ? ids : guest;
+        foreach (var id in owned(0, [0, 4, 7, 14]).Append(wornLook.Whole).Concat(slots.Select(static s => s.Whole)).Distinct()) call(entry, "AssignCostume", p, number(id));
+        foreach (var id in owned(1, [0, 10, 21, 22]).Append(wornLook.Head).Concat(slots.Select(static s => s.Head)).Distinct()) call(entry, "AssignCosHead", p, number(id));
+        foreach (var id in owned(2, [0, 2, 20, 21]).Append(wornLook.Body).Concat(slots.Select(static s => s.Body)).Distinct()) call(entry, "AssignCosBody", p, number(id));
         for (var slot = 0; slot < slots.Length; slot++)
         {
             call(entry, "AssignSlotCostume", p, number(slot), number(slots[slot].Whole));

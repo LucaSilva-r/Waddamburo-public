@@ -201,6 +201,12 @@ public sealed class GreenScreenHosts(
     /// <summary>The name of an account chosen for a drum before the entry (its board shows it at the join).</summary>
     public Func<int, string?>? PlayerName { get; init; }
 
+    /// <summary>
+    /// The costumes a profile player may pick: (side, set 0 kigurumi / 1 head / 2 body) → ids, or null for a guest (the
+    /// traced guest lists).
+    /// </summary>
+    public Func<int, int, IReadOnlyList<int>?>? OwnedCostumes { get; init; }
+
     /// <summary>The look of the player about to join a drum (see EntrySceneHost.PlayerLook).</summary>
     public Func<int, DonLook?>? PlayerLook { get; init; }
 
@@ -312,6 +318,7 @@ public sealed class GreenScreenHosts(
                 Don = don,
                 ReturnToAttract = () => ReturnToAttract?.Invoke(),
                 PlayerLook = side => PlayerLook?.Invoke(side),
+                OwnedCostumes = (side, set) => OwnedCostumes?.Invoke(side, set),
                 PlayerName = side => PlayerName?.Invoke(side),
                 CardDialog = open => CardDialog?.Invoke(open),
                 PreJoined = Credit.EntryRejoined,

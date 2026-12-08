@@ -38,6 +38,9 @@ public static class LumenRenderFrameAdapter
         append(snapshot, resolveTexture, resolveNativeSurface, into.Add);
     }
 
+    /// <summary>Native surfaces that are pixel art: drawn with nearest sampling, as bilinear rounds their corners.</summary>
+    public static Func<LumenNativeSurfaceKey, bool>? NearestSurfaces { get; set; }
+
     private static void append(LumenRenderSnapshot snapshot, Func<uint, RenderTextureId> resolveTexture,
         Func<LumenNativeSurfaceKey, RenderTextureId?>? resolveNativeSurface, Action<RenderQuad> add)
     {
@@ -67,7 +70,8 @@ public static class LumenRenderFrameAdapter
                 convert(quad.MultiplyColor),
                 convert(quad.AddColor),
                 convert(quad.Blend),
-                quad.UseNearestSampling ? RenderSampling.Nearest : RenderSampling.Linear,
+                quad.UseNearestSampling || quad.NativeSurface is { } pixelArt && NearestSurfaces?.Invoke(pixelArt) == true
+                    ? RenderSampling.Nearest : RenderSampling.Linear,
                 quad.MaskOperation switch
                 {
                     LumenRenderMaskOperation.Draw => RenderMaskOperation.Draw,

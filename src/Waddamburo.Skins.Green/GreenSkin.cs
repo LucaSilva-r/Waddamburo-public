@@ -69,6 +69,7 @@ public sealed class GreenSkin : ISkin
         Patching.EntryOnlinePatch.Apply(content);
         // The layout check comes first: upscales change the texture sizes it matches by.
         var patching = SongSelectGenrePatch.AppliesTo(content);
+        PixelArt.EnlargeSingle(content, made); // before the upscales, which then leave them be
         applyUpscales();
         if (!patching)
             return;

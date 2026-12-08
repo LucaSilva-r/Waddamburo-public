@@ -1102,6 +1102,8 @@ internal sealed partial class GameShell : IDisposable
             _songBackgrounds = new SongBackgroundService(Application, Assets);
             _pill = new PairingPill(Application, options.FontPath);
             _art = new NativeArt(Application, options.FontPath, dataRoot);
+            // Costume icons are pixel art: bilinear drawing rounded their corners (reported by the user).
+            Waddamburo.Platform.Sdl.Rendering.LumenRenderFrameAdapter.NearestSurfaces = Waddamburo.Skins.Green.Art.CostumeIconTextures.IsIcon;
             AiBattle.Levels = Waddamburo.Game.Gameplay.GhostTuning.Load(dataRoot);
             AiBattle.Ranks = Waddamburo.Game.Gameplay.AiBattleRanks.Load(dataRoot);
             var support = Waddamburo.Game.Gameplay.SupportInfo.Load(dataRoot);
@@ -1459,6 +1461,14 @@ internal sealed partial class GameShell : IDisposable
             },
             // A card given to the drum, or the account chosen for it in the home player setup.
             PlayerLook = side => TaikoGuest.Profiles[side]?.Look,
+            // An account owns every costume but what "Only what I earned" still locks.
+            OwnedCostumes = (side, set) => TaikoGuest.Profiles[side] is not { } profile ? null
+                : Enumerable.Range(0, _art.CostumeCount(set)).Except(set switch
+                {
+                    0 => profile.Locked?.Kigurumi ?? [],
+                    1 => profile.Locked?.Head ?? [],
+                    _ => profile.Locked?.Body ?? [],
+                }).ToArray(),
             ServerOnline = () => Sync.Health?.State == Waddamburo.App.Online.LinkState.Online,
             OnlineAvailable = () => Lobby.Available,
             StartOnline = () => StartOnline() is not { } refused || refusedOnline(refused),

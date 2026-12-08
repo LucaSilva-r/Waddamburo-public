@@ -24,8 +24,20 @@ public sealed class CostumeIconTextures(SdlApplication application, NutData nutD
 
     public static LumenNativeSurfaceKey Key(int type, int id) => new($"costume-icon:{type}:{id}");
 
+    /// <summary>Whether a surface is a costume icon (sets 0-2, pixel art; not the name plates).</summary>
+    public static bool IsIcon(LumenNativeSurfaceKey key) =>
+        key.Value.StartsWith("costume-icon:", StringComparison.Ordinal) && key.Value.Length > 14 && key.Value[13] is '0' or '1' or '2' && key.Value[14] == ':';
+
     /// <summary>The name plate of the same entry (sets 3-5).</summary>
     public static LumenNativeSurfaceKey NameKey(int type, int id) => Key(type + 3, id);
+
+    /// <summary>
+    /// How many costumes set <paramref name="type"/> (0 kigurumi, 1 head, 2 body) can show: an icon and a name plate each
+    /// (Green has a body icon without its plate; an unresolved plate crashed the entry).
+    /// </summary>
+    public int Count(int type) => Math.Min(count(type), count(type + 3));
+
+    private int count(int set) => _folders.Sum(folder => nutData.Textures($"S11100-1/appendable/{folder}/{SetNames[set]}/{SetNames[set]}.nut").Length);
 
     public RenderTextureId? Resolve(LumenNativeSurfaceKey key)
     {
