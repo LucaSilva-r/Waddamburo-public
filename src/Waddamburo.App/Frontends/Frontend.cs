@@ -14,8 +14,9 @@ namespace Waddamburo.App.Frontends;
 /// <param name="Waiwai">Two players play Waiwai (else side by side).</param>
 /// <param name="AiBattle">AI battle is offered.</param>
 /// <param name="Rewards">Don Medals, the reward shop and "New rewards".</param>
+/// <param name="ScriptedScreens">Boot, entry, Song Select and results are Nijiiro's Lua scenes (NijiiroSceneFlow).</param>
 internal sealed record Frontend(string Name, bool GameMovies, bool GameSounds, bool Mascot, bool Attract, bool Waiwai, bool AiBattle,
-    bool Rewards)
+    bool Rewards, bool ScriptedScreens = false)
 {
     public static Frontend Green { get; } = new("green", GameMovies: true, GameSounds: true, Mascot: true, Attract: true, Waiwai: true,
         AiBattle: true, Rewards: true);
@@ -24,5 +25,9 @@ internal sealed record Frontend(string Name, bool GameMovies, bool GameSounds, b
     public static Frontend Waddamburo { get; } = new("waddamburo", GameMovies: false, GameSounds: false, Mascot: false, Attract: false,
         Waiwai: false, AiBattle: false, Rewards: false);
 
-    public static Frontend For(ArcadeSettings settings) => settings.WaddamburoFrontend ? Waddamburo : Green;
+    // Waddamburo's, with Nijiiro's own screens around the engine's gameplay.
+    public static Frontend Nijiiro { get; } = Waddamburo with { Name = "nijiiro", ScriptedScreens = true };
+
+    public static Frontend For(ArcadeSettings settings) => !settings.WaddamburoFrontend ? Green
+        : settings.NijiiroFrontend ? Nijiiro : Waddamburo;
 }

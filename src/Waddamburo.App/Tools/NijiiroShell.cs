@@ -1,8 +1,6 @@
-using System.Text.Json.Nodes;
 using Waddamburo.App.Cli;
 using Waddamburo.Game.Flow;
 using Waddamburo.Game.Gameplay;
-using Waddamburo.Game.Scenes;
 using Waddamburo.Platform.Sdl;
 using Waddamburo.Platform.Sdl.Rendering;
 using Waddamburo.Providers.Stock;
@@ -65,7 +63,10 @@ internal static class NijiiroShell
             };
         }
 
-        INijiiroScreen screen = createScreen(NijiiroScreenId.Title);
+        // Diagnostic: WADDAMBURO_NIJIIRO_START=result opens on the results with made-up numbers.
+        INijiiroScreen screen = Environment.GetEnvironmentVariable("WADDAMBURO_NIJIIRO_START") == "result"
+            ? createScreen(NijiiroScreenId.Result, ensoResult: new NijiiroEnsoResult("10jiku", 2, 905_080, 593, 0, 0, 593, 68, 50, true))
+            : createScreen(NijiiroScreenId.Title);
         var tick = 0;
 
         RenderFrame createFrame(double interpolationFraction) =>

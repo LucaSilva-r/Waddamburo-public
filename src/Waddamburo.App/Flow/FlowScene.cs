@@ -2,6 +2,7 @@ using Waddamburo.Game.Flow;
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.Platform.Sdl;
+using Waddamburo.Platform.Sdl.Rendering;
 
 namespace Waddamburo.App.Flow;
 
@@ -60,6 +61,9 @@ internal abstract class FlowScene(GameShell shell)
     public virtual void UpdateFrame(SdlKeyboardSnapshot keys)
     {
     }
+
+    /// <summary>The texture table <see cref="CreateSnapshot"/>'s quads index: the loaded scene's, unless the flow draws its own movies.</summary>
+    public virtual RenderTextureId[] Textures(RenderTextureId[] scene) => scene;
 
     public virtual LumenRenderSnapshot CreateSnapshot(float interpolation) =>
         Shell.Active.Player.CreateRenderSnapshot(interpolation, buffer: Shell.SceneQuads);

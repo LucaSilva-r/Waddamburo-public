@@ -673,6 +673,12 @@ public sealed partial record ArcadeSettings
     /// </summary>
     public bool WaddamburoFrontend { get; init; }
 
+    /// <summary>
+    /// frontend = nijiiro: Waddamburo's frontend (<see cref="WaddamburoFrontend"/> is set too) with Nijiiro's own
+    /// title, entry, Song Select and results: its Lua scene scripts and movies from the first <see cref="NijiiroFolder"/>.
+    /// </summary>
+    public bool NijiiroFrontend { get; init; }
+
     /// <summary>Home mode (a PC): free play, endless songs, no countdowns. False: arcade (the cabinet rules).</summary>
     /// <remarks>ponytail: Waddamburo's frontend is home only; a cabinet runs Green's. Setting it sets <see cref="HomeMode"/>.</remarks>
     public bool Home { get => HomeMode || WaddamburoFrontend; init => HomeMode = value; }

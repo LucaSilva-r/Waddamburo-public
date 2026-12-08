@@ -77,6 +77,9 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
 
     public NijiiroScreenId? PendingTransition { get; private set; }
 
+    /// <summary>The results are done (their WaitNextScene): the game decides when to leave.</summary>
+    public bool AwaitingNextScene { get; private set; }
+
     public NijiiroSongSelection? SelectedSong { get; private set; }
 
     // ponytail: one keyboard player; the codes are ours (see Input in installHostApi).
@@ -103,6 +106,10 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             Scene.Advance(input);
             callGlobal("Init");
         }
+        // The game's own scene fade is over by the time the results tick (Fadein waits for it).
+        // ponytail: always true; the shell's fade isn't reported to the script.
+        if (Id == NijiiroScreenId.Result)
+            _lua.Globals["g_isFadefinish"] = true;
         callGlobal("Proc");
         _triggeredInputs.Clear();
         if (_lumenPlaying)
@@ -142,7 +149,23 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             ("Play", fn("Play", _ => _lumenPlaying = true)));
 
         g["Debug"] = stub("Debug", LuaValue.Nil,
-            ("PrintString", fn("PrintString", c => Console.WriteLine($"[Lua] {c[0]}"))),
+            ("PrintString", fn("PrintString", c =>
+            {
+                var text = c[0].ToString();
+                // ResultMain's WaitNextScene says only this, each tick: its effects are over and the game may go on.
+                // ponytail: read from the debug print; the game's own signal is not known.
+                if (text == "wait next scene")
+                {
+                    if (!AwaitingNextScene) Console.WriteLine("[Lua] wait next scene");
+                    AwaitingNextScene = true;
+                    return;
+                }
+                // CloseGenreFolder zeroes selectedSongNum and the game gives it back when a folder opens; SongSelectAll
+                // prints this just before OpenGenreFolder. ponytail: read from the debug print, always every song.
+                if (text.StartsWith("OpenGenreFolder---", StringComparison.Ordinal))
+                    _lua.Globals["selectedSongNum"] = _lua.Globals["tbl_songUniqueId"].Table?.Length ?? 0;
+                Console.WriteLine($"[Lua] {text}");
+            })),
             ("TraceString", fn("TraceString", c => Console.WriteLine($"[Lua] {c[0]}"))));
         g["FadeFlag"] = false;
 
@@ -335,6 +358,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
     {
         g["is_joinPlayer"] = list(true, false);
         g["globalSeasonId"] = 4;
+        g["DefaultTokenSeason"] = enumeration("kSpring", "kSummer", "kAutumn", "kWinter");
         g["globalIsTournamentMode"] = false;
         g["playSongCount"] = 1;
         string[] genres = ["pops", "anime", "kids", "vocaloid", "game", "namco", "variety", "classic"];
@@ -360,6 +384,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
 
         string[] voices = ["focus_pops_loop", "focus_anime_loop", "focus_kids_loop", "focus_vocaloid_loop",
             "focus_gamemusic_loop", "focus_namcooriginal_loop", "focus_variety_loop", "focus_classic_loop"];
+        var order = new LuaTable();
         g["GenreFolderInfo"] = table(("create", fn("create", c =>
         {
             var key = c[0].IsNil ? "pops" : c[0].ToString();
@@ -371,7 +396,6 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         })));
 
         var songs = new Dictionary<int, NijiiroSongEntry>();
-        var order = new LuaTable();
         foreach (var song in _catalog.Songs)
         {
             songs.TryAdd(song.UniqueId, song);
@@ -424,6 +448,18 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         g["g_resultDispOffDonKatsu"] = list(false, false);
         g["g_resultCharaStringId"] = list("", "");
         g["g_resultStandCharaFlaFile"] = list("", "");
+        g["g_eventTokenId"] = 0;
+        g["g_isValidEvent"] = false;
+        g["g_isFinishAllEffect"] = false;
+        g["g_isFinishGameOver"] = false;
+        g["g_isDefaultTokenComplete"] = list(false, false);
+        g["g_isEventTokenComplete"] = list(false, false);
+        foreach (var name in new[] { "g_noticeRewardNum", "g_currentNormalToken", "g_addNormalToken", "g_currentEventToken", "g_addEventToken" })
+            g[name] = list(0, 0);
+        foreach (var side in new[] { "1p", "2p" })
+            foreach (var name in new[] { "g_rewardTokenNeedPoint", "g_rewardType", "g_rewardUniqueId", "g_rewardValue", "g_rewardNameKey",
+                         "g_rewardMessage", "g_rewardNoticeType", "g_rewardNoticeNameKey", "g_rewardNoticeTokenNeedPoint" })
+                g[name + side] = new LuaTable();
         foreach (var name in new[] { "g_hiscore", "g_getRewardNum", "g_optionSpeed", "g_optionDron", "g_optionReverse", "g_optionRandomlv",
                      "g_optionNoteDrawAdjust", "g_resultMessageRate", "g_resultPuchiCharaID" })
             g[name] = list(0, 0);
@@ -622,7 +658,14 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
 
     // ---- helpers ---------------------------------------------------------------------------------
 
-    private static LuaHostFunction fn(string name, LuaHostCallback callback) => new(name, callback);
+    // Diagnostic: WADDAMBURO_LUA_TRACE=1 prints every host call the scripts make.
+    private static readonly bool traceCalls = Environment.GetEnvironmentVariable("WADDAMBURO_LUA_TRACE") == "1";
+
+    private static LuaHostFunction fn(string name, LuaHostCallback callback) => new(name, !traceCalls ? callback : c =>
+    {
+        Console.WriteLine($"[lua-call] {name}");
+        callback(c);
+    });
 
     private static LuaHostFunction constant(LuaValue value) => new("constant", c => c.Return(value));
 

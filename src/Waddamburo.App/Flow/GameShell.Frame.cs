@@ -196,7 +196,7 @@ internal sealed partial class GameShell
         // The scene's quads go straight into the reused frame list (no frame of their own).
         var quads = _frameQuads;
         quads.Clear();
-        SceneTextures.ComposeInto(scene, quads, _presenter.Textures, "Scene", ResolveSurface);
+        SceneTextures.ComposeInto(scene, quads, flowOf(Active.Id).Textures(_presenter.Textures), "Scene", ResolveSurface);
         IEnumerable<RenderQuad> indicatorQuads(bool overIntermission) => _indicators is null ? []
             : Unsqueezed(SceneTextures.Compose(_indicators.CreateSnapshot(overIntermission, interpolation), _indicatorTextures,
                 "Indicator", ResolveSurface).Quads);

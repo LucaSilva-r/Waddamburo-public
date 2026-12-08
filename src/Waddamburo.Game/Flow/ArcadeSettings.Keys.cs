@@ -217,8 +217,10 @@ public sealed partial record ArcadeSettings
         new("console", static (s, value, line) => s with { ShowConsole = boolean(value, line) }, null, Saved.Never),
         new("auto_update", static (s, value, line) => s with { AutoUpdate = boolean(value, line) }, null, Saved.Never),
         new("free_movies", static (s, value, line) => s with { FreeMovies = boolean(value, line) }, null, Saved.Never),
-        choice("frontend", static s => s.WaddamburoFrontend, static (s, v) => s with { WaddamburoFrontend = v },
-            [("green", false), ("waddamburo", true)], saved: Saved.Mode),
+        // Nijiiro's is Waddamburo's with Nijiiro's scripted screens; switching to Green clears both.
+        choice("frontend", static s => (s.WaddamburoFrontend, s.WaddamburoFrontend && s.NijiiroFrontend),
+            static (s, v) => s with { WaddamburoFrontend = v.Item1, NijiiroFrontend = v.Item2 },
+            [("green", (false, false)), ("waddamburo", (true, false)), ("nijiiro", (true, true))], saved: Saved.Mode),
         new("renderer", static (s, value, line) => s with
         {
             Renderer = value.ToLowerInvariant() switch

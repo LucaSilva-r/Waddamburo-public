@@ -1,0 +1,215 @@
+using Waddamburo.Catalog;
+using Waddamburo.Game.Flow;
+using Waddamburo.Game.Gameplay;
+using Waddamburo.Game.Scenes;
+using Waddamburo.Lumen.Rendering;
+using Waddamburo.Lumen.Runtime;
+using Waddamburo.App.Tools;
+using Waddamburo.Platform.Sdl;
+using Waddamburo.Platform.Sdl.Rendering;
+using Waddamburo.Providers.Stock;
+using Waddamburo.Skins.Nijiiro;
+using Waddamburo.Skins.Nijiiro.Lua;
+using Waddamburo.Skins.Nijiiro.Screens;
+
+namespace Waddamburo.App.Frontends;
+
+/// <summary>
+/// Nijiiro's frontend's boot (its title), entry, Song Select and results: each runs Nijiiro's own Lua scene
+/// (<see cref="NijiiroLuaScreen"/>) over the empty scene the shell shows. A song picked in its Song Select starts the
+/// engine's gameplay; the engine's results come back to its results scene.
+/// </summary>
+internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelect) : FlowScene(shell)
+{
+    private Installation? _installation;
+    private NijiiroLuaScreen? _screen;
+    private bool _leaving;
+    private int? _waitingSince;
+    private int _enteredAt;
+    private string? _lastSong;
+
+    private sealed record Installation(NijiiroMovieSource Source, NijiiroTexturePool Textures, NijiiroMovieBuilder Builder,
+        NijiiroAudioPlayer Audio, NijiiroCatalogData Catalog);
+
+    public override ScreenKind ScreenFor(SceneId scene) =>
+        scene == FlowScenes.Boot ? ScreenKind.Title
+        : scene == FlowScenes.Entry ? ScreenKind.Entry
+        : scene == FlowScenes.Result ? ScreenKind.Result
+        : ScreenKind.Select;
+
+    public override void Enter(SceneId scene)
+    {
+        _leaving = false;
+        _waitingSince = null;
+        _enteredAt = Shell.Tick;
+        var nijiiro = _installation ??= open();
+        if (nijiiro is null)
+            return;
+        var (id, script) = scene == FlowScenes.Boot ? (NijiiroScreenId.Title, "attract/title")
+            : scene == FlowScenes.Entry ? (NijiiroScreenId.Entry, "entry/entry")
+            : scene == FlowScenes.Result ? (NijiiroScreenId.Result, "result/Result")
+            : (NijiiroScreenId.SongSelect, "song_select/song_select");
+        try
+        {
+            _screen = new NijiiroLuaScreen(id, script, nijiiro.Source, nijiiro.Builder, nijiiro.Audio, nijiiro.Catalog,
+                id == NijiiroScreenId.Result ? result() : null);
+        }
+        catch (Exception exception) when (exception is Lumen.Lua.LuaException or IOException or InvalidDataException)
+        {
+            Console.Error.WriteLine($"Nijiiro: {script}: {exception.Message}");
+            _screen = null;
+        }
+    }
+
+    public override void Exit(SceneId scene)
+    {
+        _installation?.Audio.StopAll();
+        _screen = null;
+    }
+
+    public override void Advance(LumenInputSnapshot input)
+    {
+        base.Advance(input);
+        _installation?.Audio.Pump();
+        _screen?.Advance(input);
+    }
+
+    public override void Tick(FlowInput input)
+    {
+        if (Shell.Scenes.FinishFade())
+            return;
+        // Gameplay's shutter stays over the results until their first frames are drawn (as WaddamburoResultFlow).
+        if (Shell.Active.Id == FlowScenes.Result && Shell.Overlay.IsShown && !Shell.Scenes.FadePending && Shell.Tick - _enteredAt >= 2)
+            Shell.Overlay.Clear();
+        // A pick: the engine's rainbow covers Nijiiro's Song Select and opens on gameplay (as from our Song Select).
+        if (Shell.PlayRequests.Pending is not null)
+        {
+            songSelect.CoverPending();
+            return;
+        }
+        if (_leaving)
+            return;
+        // Every bound drum or controller input reads as its pad's key (SdlInputBindings.Pads: 1P D F J K, 2P Z X C V); the
+        // shell adds the pads to the arrows and Enter. ponytail: one player for Nijiiro's Input (left, right, OK, cancel).
+        // The keys down this tick are the ones pressed since the last (live presses reach the tick as pulses, not Presses).
+        var decided = false;
+        foreach (var key in input.Keys.PressedKeys)
+        {
+            NijiiroInputAction? action = key switch
+            {
+                SdlKeyboardKey.Left or SdlKeyboardKey.D or SdlKeyboardKey.Z => NijiiroInputAction.Left,
+                SdlKeyboardKey.Right or SdlKeyboardKey.K or SdlKeyboardKey.V => NijiiroInputAction.Right,
+                SdlKeyboardKey.Enter or SdlKeyboardKey.Space or SdlKeyboardKey.F or SdlKeyboardKey.J or SdlKeyboardKey.X
+                    or SdlKeyboardKey.C => NijiiroInputAction.Confirm,
+                SdlKeyboardKey.Backspace => NijiiroInputAction.Cancel,
+                _ => null,
+            };
+            if (action is { } pressed)
+                _screen?.HandleInput(pressed);
+            decided |= action == NijiiroInputAction.Confirm;
+        }
+
+        var at = Shell.Active.Id;
+        // The title waits for a drum (Nijiiro's title script never ends by itself).
+        if (at == FlowScenes.Boot)
+        {
+            if (decided || input.Skip)
+                leave(Shell.Home());
+            return;
+        }
+        // Nijiiro's results end in WaitNextScene and wait for the game: a decide there, or 10 s (hits before it skip
+        // the script's effects). ponytail: fixed time; the game's own rule for leaving the results is not known.
+        if (at == FlowScenes.Result && _screen is { AwaitingNextScene: true })
+        {
+            _waitingSince ??= Shell.Tick;
+            if (decided || Shell.Tick - _waitingSince > 10 * 60)
+            {
+                _waitingSince = null;
+                leave(FlowScenes.SongSelect);
+            }
+            return;
+        }
+        if (_screen?.PendingTransition is not { } next)
+            return;
+        if (next == NijiiroScreenId.Enso && _screen.SelectedSong is { } picked)
+        {
+            if (start(picked)) _leaving = true;
+            return;
+        }
+        leave(next switch
+        {
+            NijiiroScreenId.Title => FlowScenes.Boot,
+            NijiiroScreenId.Entry => FlowScenes.Entry,
+            _ => FlowScenes.SongSelect,
+        });
+    }
+
+    public override RenderTextureId[] Textures(RenderTextureId[] scene) => _screen is null ? scene : _installation!.Textures.All;
+
+    public override LumenRenderSnapshot CreateSnapshot(float interpolation) =>
+        _screen?.Scene.CreateRenderSnapshot(interpolation) ?? base.CreateSnapshot(interpolation);
+
+    private void leave(SceneId next)
+    {
+        _leaving = true;
+        Shell.Scenes.Show(next);
+    }
+
+    /// <summary>The picked song in the engine's libraries (Nijiiro's), played by the left drum's player.</summary>
+    private bool start(NijiiroSongSelection picked)
+    {
+        var song = Shell.SongCatalog.Categories.SelectMany(static category => category.Songs)
+            .Select(static entry => entry.Descriptor)
+            .FirstOrDefault(descriptor => descriptor.Key.Source == SongSourceKind.Nijiiro && descriptor.Key.StableId == picked.SongId);
+        var course = (TaikoCourse)picked.CourseIndex;
+        if (song?.Charts.FirstOrDefault(chart => chart.Course == course) is not { } chart)
+        {
+            Console.Error.WriteLine($"Nijiiro: '{picked.SongId}' ({course}) is not in the song libraries (nijiiro_folder and its keys?).");
+            return false;
+        }
+        _lastSong = picked.SongId;
+        return Shell.PlayRequests.TryRequestPlay(new PlayRequest(Shell.SongCatalog.Revision, song.Key, song.AudioAsset,
+            [new PlayerChartRequest(LocalPlayerSlot.PlayerOne, chart.Key, chart.ChartAsset, course) { Options = TaikoGuest.Options[0] }]));
+    }
+
+    private NijiiroEnsoResult? result()
+    {
+        if (Shell.PlayResults() is not [var play, ..])
+            return null;
+        return new NijiiroEnsoResult(_lastSong ?? "", (int)play.Course, (int)play.Score, play.Great, play.Good, play.Miss, play.MaxCombo,
+            play.Rolls, play.GaugeSegments, play.Cleared);
+    }
+
+    /// <summary>The first nijiiro_folder's movies, scripts, sounds and (with the keys) its word list and songs.</summary>
+    private Installation? open()
+    {
+        var folders = ArcadeSettings.Folders(Shell.Arcade.NijiiroFolder);
+        var folder = folders.Count > 0 ? folders[0] : null;
+        var data = folder is null ? null
+            : new[] { folder, Path.Combine(folder, "Data", "x64") }.FirstOrDefault(candidate => Directory.Exists(Path.Combine(candidate, "lumen")));
+        if (data is null)
+        {
+            Console.Error.WriteLine("Nijiiro's frontend needs nijiiro_folder (a Nijiiro installation's Data/x64) in config.cfg.");
+            return null;
+        }
+        var source = new NijiiroMovieSource(data);
+        var textures = new NijiiroTexturePool(Shell.Application);
+        var catalog = NijiiroCatalogData.Empty;
+        var provider = new NijiiroCatalogProvider(data, keys: NijiiroKeys.Parse(Shell.Arcade.NijiiroDatatableKey, Shell.Arcade.NijiiroFumenKey));
+        try
+        {
+            catalog = new NijiiroCatalogData(provider.ReadWordlist(),
+                [.. provider.ReadMusicEntries().Select(static e => new NijiiroSongEntry(e.UniqueId, e.Id, e.GenreNo, e.Stars, e.Branches,
+                    e.IsPapaMama, e.SongBankName))]);
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or System.Security.Cryptography.CryptographicException)
+        {
+            Console.Error.WriteLine($"Nijiiro: no word list or songs ({exception.Message}); check nijiiro_datatable_key.");
+        }
+        Console.WriteLine($"Nijiiro: {catalog.Songs.Count} songs by genre: " + string.Join(", ",
+            catalog.Songs.GroupBy(static song => song.GenreNo).OrderBy(static g => g.Key).Select(static g => $"{g.Key}={g.Count()}")));
+        return new Installation(source, textures, new NijiiroMovieBuilder(source, textures), new NijiiroAudioPlayer(data,
+            // ponytail: its own device, deaf to the mixer's volumes; muted (master_volume = 0) it opens none.
+            headless: Shell.Arcade.MasterVolume == 0), catalog);
+    }
+}

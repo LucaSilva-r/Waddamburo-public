@@ -79,8 +79,12 @@ public sealed class NijiiroTexturePool(SdlApplication application)
             _textures.Add(upload(texture));
         var entry = (offset, checked((uint)content.Textures.Length));
         _offsets[movieKey] = entry;
+        All = [.. _textures];
         return entry;
     }
+
+    /// <summary>Every uploaded texture, by index (the movies' quads index it).</summary>
+    public RenderTextureId[] All { get; private set; } = [];
 
     public RenderTextureId Resolve(uint index) =>
         index < _textures.Count

@@ -276,7 +276,8 @@ internal sealed partial class GameShell : IDisposable
     public SceneCatalog Catalog { get; }
 
     /// <summary>The frontend's screens: Green's traced compositions, or Waddamburo's own movies only.</summary>
-    public IScreenCompositions Screens => Frontend.GameMovies ? Waddamburo.Skins.Green.GreenScreens.Instance : Frontends.WaddamburoScreens.Instance;
+    public IScreenCompositions Screens => Frontend.GameMovies ? Waddamburo.Skins.Green.GreenScreens.Instance
+        : Frontend.ScriptedScreens ? Frontends.NijiiroScreens.Instance : Frontends.WaddamburoScreens.Instance;
     public IScreenHosts Hosts { get; }
 
     /// <summary>Song Select's score windows from the server (null offline).</summary>
@@ -1189,9 +1190,12 @@ internal sealed partial class GameShell : IDisposable
                 _accountPicker = new Frontends.AccountPicker(Application, options.FontPath, Options.Accounts,
                     Path.Combine(Path.GetDirectoryName(options.ScoresPath) ?? ".", "avatars"),
                     Online.UpdateGate.Server(Arcade) is { } avatarServer ? Waddamburo.Services.Scores.ScoreClient.CreateHttp(avatarServer, Arcade.ServerInsecure) : null);
-            if (!Frontend.Attract && Arcade.Home && Options.Accounts is { } waddamburoBook)
+            // Nijiiro's entry seats its players itself: no setup of ours takes the drums there.
+            // ponytail: the players stay the accounts the picker chose; phase 2 feeds them to its PlayDataManager.
+            var ownEntry = Frontend.ScriptedScreens;
+            if (!ownEntry && !Frontend.Attract && Arcade.Home && Options.Accounts is { } waddamburoBook)
                 Setup = new Frontends.WaddamburoSetup(this, waddamburoBook, options.ScoresPath);
-            else if (Arcade.Home && Options.Accounts is { } setupBook)
+            else if (!ownEntry && Arcade.Home && Options.Accounts is { } setupBook)
                 _playerSetup = new PlayerSetupController(this, setupBook, options.FontPath, options.ServiceFontPath ?? options.FontPath, options.ScoresPath);
             // The settings file sits in USRDIR/waddamburo, the caches under it unless cache_folder moves them.
             var cacheRoot = options.ArcadePath is { } settings
@@ -1330,7 +1334,8 @@ internal sealed partial class GameShell : IDisposable
             var entry = new EntryFlow(this);
             var ending = new CreditEndFlow(this, _gameplay);
             var songSelect = SongSelectFlow = new SongSelectFlow(this, _gameplay, calibration);
-            _scenes = !Frontend.Attract
+            _scenes = Frontend.ScriptedScreens ? nijiiroFlows(songSelect, _gameplay, calibration, benchmarkSong)
+                : !Frontend.Attract
                 ? waddamburoFlows(entry, songSelect, _gameplay, calibration, benchmarkSong)
                 : flowTable(_attract, entry, songSelect, _gameplay, calibration, benchmarkSong, ending, new OnlineFlow(this));
             if (options.FlowSmoke != FlowSmokeMode.Off)
@@ -1568,6 +1573,24 @@ internal sealed partial class GameShell : IDisposable
         [FlowScenes.Result] = new Frontends.WaddamburoResultFlow(this, gameplay),
         [FlowScenes.Online] = new OnlineFlow(this),
     };
+
+    // Nijiiro's frontend: its Lua scenes around the engine's gameplay (Song Select's flow starts the songs it picks).
+    private Dictionary<SceneId, FlowScene> nijiiroFlows(SongSelectFlow songSelect, GameplayFlow gameplay, CalibrationFlow calibration,
+        BenchmarkFlow benchmark)
+    {
+        var scenes = new Frontends.NijiiroSceneFlow(this, songSelect);
+        return new()
+        {
+            [FlowScenes.Boot] = scenes,
+            [FlowScenes.Entry] = scenes,
+            [FlowScenes.SongSelect] = scenes,
+            [FlowScenes.Result] = scenes,
+            [FlowScenes.Gameplay] = gameplay,
+            [FlowScenes.Calibration] = calibration,
+            [FlowScenes.Benchmark] = benchmark,
+            [FlowScenes.Online] = new OnlineFlow(this),
+        };
+    }
 
     // Which flow runs each scene.
     private static Dictionary<SceneId, FlowScene> flowTable(AttractFlow attract, EntryFlow entry, SongSelectFlow songSelect,

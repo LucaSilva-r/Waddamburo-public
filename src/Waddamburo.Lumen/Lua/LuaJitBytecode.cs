@@ -57,7 +57,8 @@ internal static class LuaJitBytecode
         if (!stripped)
         {
             var nameLength = (int)r.Uleb();
-            chunkName = Encoding.UTF8.GetString(r.Bytes(nameLength)).TrimStart('@', '=');
+            var embedded = Encoding.UTF8.GetString(r.Bytes(nameLength)).TrimStart('@', '=');
+            if (embedded.Length > 0) chunkName = embedded;
         }
 
         var protos = new Stack<LuaProto>();
