@@ -48,6 +48,8 @@ State:
 | `lobby.page` | text | `warning` (first time: IP shown), `share` (may your song go to them), `home`, `rooms` (public list), `prompt` (typing), `searching` (quick play), `room` |
 | `lobby.status` | text | the banner line, in the player's language (connecting, waiting for a guest, receiving 40%…) |
 | `lobby.field` / `lobby.fieldHint` | text | the text prompt (room name, password, code) as typed, with its cursor; the engine types (as `search.field`) |
+| `lobby.typed`, `lobby.prompt` | text | the prompt's text alone (a password as stars), for a skin's own field; which prompt: `name`, `password`, `code` |
+| `lobby.name`, `lobby.title`, `lobby.dan` | | this player's card |
 | `room.name`, `room.code` | text | the room; code only to its host |
 | `room.isHost`, `room.isQuick`, `room.public`, `room.locked` | bool | |
 | `room.choice` | text | `host`, `guest`, `turns` |

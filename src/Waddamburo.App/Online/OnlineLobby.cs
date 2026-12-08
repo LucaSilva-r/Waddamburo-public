@@ -63,6 +63,10 @@ internal sealed class OnlineLobby(GameShell shell) : IDisposable
     /// <summary>The player is typing: the keyboard's letters and Backspace aren't shortcuts now.</summary>
     public bool Typing => Prompt != LobbyPrompt.None;
 
+    /// <summary>What the prompt holds so far, a password as stars (null without a prompt): a skin draws its own field.</summary>
+    public string? Typed => !Typing ? null : Prompt is LobbyPrompt.NewPassword or LobbyPrompt.JoinPassword
+        ? new string('*', _field.Text.Length) : _field.Text;
+
     public IReadOnlyList<ListedRoom> Rooms => _rooms;
 
     public bool QuickPlaying => _quickPlay;

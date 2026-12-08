@@ -299,7 +299,9 @@ internal sealed partial class GameShell
             : scores ? _scores.Movie?.PointerOverButton == true
             : _search.Skinned ? _search.Movie?.PointerOverButton == true
             : Active.Player.PointerOverButton || noticeMovie()?.PointerOverButton == true;
-        Application.SetCursor(Application.PointerInput && !PlatformInfo.IsMobile, overButton);
+        // Green at home shows the cursor off the lane too (the old mouse still plays there); the arcade cabinet hides it.
+        var shown = Application.PointerInput || Frontend.GameMovies && Arcade.Home && !Scenes.OnLane;
+        Application.SetCursor(shown && !PlatformInfo.IsMobile, overButton);
     }
 
     // Who takes the pointer now (PointerInput: the screen; OverlayPointer: the open overlay), and whether the skin's
@@ -314,7 +316,9 @@ internal sealed partial class GameShell
         // otherwise keep the old mouse; the startup screens don't (any touch goes on to the entry).
         var builtIn = menu || _service is { IsOpen: true } || _search.IsOpen || Room.IsOpen || _scores.IsOpen || _notices is { Open: true }
             || _playerSetup is { SignInOpen: true };
-        Application.PointerInput = builtIn || !Frontend.GameMovies && !Scenes.OnLane && Active.Id != FlowScenes.Boot
+        // Green's own movies (the online lobby) have buttons: clicks go to them, not to the old mouse's don.
+        Application.PointerInput = builtIn || Frontend.GameMovies && Active.Id == FlowScenes.Online
+            || !Frontend.GameMovies && !Scenes.OnLane && Active.Id != FlowScenes.Boot
             && Active.Id != FlowScenes.Logo && Active.Id != FlowScenes.Title && Active.Id != FlowScenes.Caution && Active.Id != FlowScenes.Movie;
         // A skinned overlay up takes it: the menus' movie, or the leaderboard's.
         var scores = !menu && _scores.Skinned;

@@ -74,6 +74,11 @@ internal sealed class RoomOverlay(GameShell shell, OverlayPainter painter) : IIn
 
     public bool IsOpen => _panel || lobby.Typing;
 
+    // On the lobby screen its movie draws the prompt (lobby.typed): this only types, and its OK and Cancel take clicks.
+    private bool movieDraws => !_panel && shell.Active.Id == FlowScenes.Online;
+
+    public bool TakesPointer => !movieDraws;
+
     /// <summary>The lobby shades Song Select (the shell draws its players again over <see cref="Shade"/>).</summary>
     public bool ShadesScene => _panel;
 
@@ -140,7 +145,7 @@ internal sealed class RoomOverlay(GameShell shell, OverlayPainter painter) : IIn
     public IEnumerable<RenderQuad> Quads()
     {
         var quads = new List<RenderQuad>();
-        if (IsOpen)
+        if (IsOpen && !movieDraws)
             quads.AddRange(menu().Quads());
         else if (lobby.Banner() is { } text && (shell.Active.Id == FlowScenes.SongSelect || shell.Match.HoldsReveal && shell.Active.Id == FlowScenes.Gameplay))
         {
@@ -296,6 +301,9 @@ internal sealed class RoomOverlay(GameShell shell, OverlayPainter painter) : IIn
     private void listDanDojo()
     {
         var inRoom = Session is not null;
+        // Off Song Select (the lobby, a song): the next Song Select is built for the room as it is then, no relayout.
+        if (shell.Active.Id != FlowScenes.SongSelect && !_relayout)
+            _roomListed = inRoom;
         if (shell.Reload.Busy)
         {
             (_roomListed, _relayout, _partnerLeft) = (inRoom, false, false);

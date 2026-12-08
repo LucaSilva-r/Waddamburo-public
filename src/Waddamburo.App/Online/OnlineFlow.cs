@@ -203,6 +203,7 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
         } : null));
         movie.Publish("lobby.field", text(lobby.Typing ? line : null));
         movie.Publish("lobby.fieldHint", text(lobby.Typing ? hint : null));
+        movie.Publish("lobby.typed", text(lobby.Typed));
 
         var session = lobby.Current;
         var room = session?.Room;
@@ -228,6 +229,8 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
         movie.Publish("partner.joined", flag(linked));
         var me = lobby.Me;
         movie.Publish("lobby.name", text(me.DisplayName));
+        movie.Publish("lobby.title", text(me.Title is { Length: > 0 } myTitle ? myTitle : null));
+        movie.Publish("lobby.dan", me is { DisplayDanRank: > 0 and var myDan } ? LumenHostValue.FromNumber(myDan) : LumenHostValue.Undefined);
         // The two players' account pictures: clips named me and them hold an "avatar" slot each.
         movie.Publish("lobby.avatar", flag(avatar(movie, "me/avatar", me)));
         movie.Publish("partner.avatar", flag(avatar(movie, "them/avatar", partner)));

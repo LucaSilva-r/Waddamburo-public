@@ -94,8 +94,7 @@ public static class GreenScenes
             indicatorPart("over_msg"),
         ]),
         SongSelectScene([0]),
-        // The online lobby (the entry's Online board): Waddamburo's lobby movie, found through the bundled skin.
-        // ponytail: Drumhead's look until Green has its own lobby movie.
+        // The online lobby (the entry's Online board): Green's own lobby movie (skins/green/online/lobby).
         new SceneDefinition(SceneDefinition.CurrentVersion, Online, [
             new SceneLayerDefinition("online/packeddata.ddp", "lobby/lobby.lm", LumenMatrix.Identity, "online-lobby"),
         ]),

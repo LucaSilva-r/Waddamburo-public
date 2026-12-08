@@ -54,6 +54,12 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
     /// </summary>
     public string? BundledRoot { get; set; }
 
+    /// <summary>
+    /// The frontend's own packages (Green's look, skins/green): a movie the game data lacks plays from here before the
+    /// bundled skin's (Green's online lobby rather than Drumhead's).
+    /// </summary>
+    public string? FrontendRoot { get; set; }
+
     /// <summary>Whether a bundled package replaces a movie the game data has (the free_movies setting, read live).</summary>
     public Func<bool>? PreferBundled { get; set; }
 
@@ -75,7 +81,7 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
     {
         if (DecodeImage is null)
             return null;
-        string?[] roots = archiveMissing ? [BundledRoot] : [PackageRoot, PreferBundled?.Invoke() == true ? BundledRoot : null];
+        string?[] roots = archiveMissing ? [FrontendRoot, BundledRoot] : [PackageRoot, PreferBundled?.Invoke() == true ? BundledRoot : null];
         foreach (var root in roots)
             if (root is not null && PackageFolder(root, archiveId, movieId) is { } directory)
                 return directory;
