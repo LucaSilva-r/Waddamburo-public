@@ -93,7 +93,11 @@ public sealed class SkinText
         {
             if (name == GameFont || file?.GetValueKind() != JsonValueKind.String)
                 throw new InvalidDataException($"Font \"{name}\": a file name, and not called \"{GameFont}\" (the engine's own).");
-            fonts[name] = Path.GetFullPath(Path.Combine(root, file.GetValue<string>()));
+            var path = Path.GetFullPath(Path.Combine(root, file.GetValue<string>()));
+            // A skin is something people download: its fonts stay inside its folder.
+            if (!path.StartsWith(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                throw new InvalidDataException($"Font \"{name}\" names a file outside the skin's folder: {file.GetValue<string>()}");
+            fonts[name] = path;
         }
         var styles = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
         foreach (var (name, style) in node["styles"] as JsonObject ?? [])
