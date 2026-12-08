@@ -1,10 +1,10 @@
-using Waddamburo.App.Scenes;
 using Waddamburo.Catalog;
 using Waddamburo.Game.Dan;
 using Waddamburo.Game.Gameplay;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Game.Scores;
 using Waddamburo.Game.SongSelect;
+using Waddamburo.Lumen.Runtime;
 using Waddamburo.Platform.Sdl.Media;
 
 namespace Waddamburo.App.Flow.Gameplay;
@@ -27,9 +27,6 @@ internal sealed partial class GameplayFlow
         // Traced session31: between's nextsong starts 61 ticks after the rainbow's out (163861 -> 164878 ms); the card
         // started with the reveal, so its doors closed (and their Close sound played) under the rainbow. Reported on Discord.
         private const int CardDelayTicks = 61;
-
-        // song_info's genreArray: TaikoSongInfo.Genre's labels.
-        private static readonly string[] GenreLabels = ["jpop", "anime", "vocaloid", "doyo", "variety", "classic", "game", "namco"];
 
         private int _song;
         private TimeSpan _hold;
@@ -70,7 +67,7 @@ internal sealed partial class GameplayFlow
             return false;
         }
 
-        public override string RevealLabel => RainbowTransitionComposition.PlainRevealLabel;
+        public override bool RevealTitle => false;
 
         public override void BeforeTick()
         {
@@ -103,16 +100,10 @@ internal sealed partial class GameplayFlow
 
         public override TimeSpan? EndsAt => _endsAt;
 
-        public override SceneDefinition? Shutter => FlowScenes.DanShutter;
+        public override SceneDefinition? Shutter => Shell.Screens.DanShutter;
 
         // Traced sessions 30 and 31, as the course's shutter closes.
-        public override void ShutterClosing()
-        {
-            if (Shell.Sounds is not { } sounds)
-                return;
-            sounds.Frontend.PlayCue("VO_RESULT", 19);
-            sounds.Frontend.PlayCue("SE_GAME", 15);
-        }
+        public override void ShutterClosing() => Shell.Sounds?.Play("dan.finished");
 
         public override AudioStreamTransport? OpenAudio(PlayRequest request)
         {
@@ -162,38 +153,28 @@ internal sealed partial class GameplayFlow
 
         public override void SongStarts() => ShowSong();
 
-        // Traced session30, at each song's start: between's clip nextsong goes to "start" (its sounds are its own),
-        // with the song's title, and song_info shows the song's title, genre and number.
+        // At each song's start: the between-songs card (GameDanCard), and song_info's title, genre and number.
         private void ShowSong()
         {
             var song = songs[_song];
             var card = Shell.Titles.GetTransitionTitle(song);
             _ = Shell.Titles.Resolve(card);
-            if (Flow.sceneLayer("between") is { } between)
-            {
-                between.SetNativeFill("next_song_name", card);
-                if (!between.TryGotoLabel("nextsong", "start"))
-                    Console.Error.WriteLine("between has no nextsong clip to start.");
-            }
+            Flow.screen.ShowCourseCard(card);
             // Each song's own genre, as the select screen shows it (the genre Song Select had set stayed for the whole
             // course; reported on Discord).
             Shell.Credit.SongInfo = Shell.Credit.SongInfo with
             {
-                Genre = Shell.Hosts.Dan?.Genre(song.Descriptor) ?? Shell.Credit.SongInfo.Genre,
+                Genre = Shell.Dan.Genre(song.Descriptor),
                 Stage = _song + 1,
             };
-            // song_info asks LumenSongInfo only as the song starts (main.genre.gotoAndStop(genreArray[GetGenrNumber()]),
-            // main.stage.gotoAndStop(GetPlayCount())), so a course's next songs set its clips the same way here.
-            if (Flow.sceneLayer("song_info") is { } info
-                && !(info.TryGotoLabel("main/genre", GenreLabels[Math.Clamp(Shell.Credit.SongInfo.Genre, 0, GenreLabels.Length - 1)], play: false)
-                    && info.TryGotoFrame("main/stage", Shell.Credit.SongInfo.StageFrame - 1, play: false)))
-                Console.Error.WriteLine("song_info has no main.genre / main.stage clip to set.");
+            Flow.screen.ShowNextSong(Flow.genreLabel(), Shell.Credit.SongInfo);
             Flow.showSongTitle(song);
+            Shell.Gameplay.Emit("dan.songStart", LumenHostValue.FromNumber(_song + 1));
         }
 
         public override void End(bool finished)
         {
-            Shell.Credit.DanResult = finished ? result() : null;
+            Shell.Dan.Result = finished ? result() : null;
             Flow.CourseSongs = finished ? songs : [];
             dropNextAudio();
         }
@@ -203,7 +184,7 @@ internal sealed partial class GameplayFlow
             var total = Shell.Gameplay.DanTotal;
             var counts = Shell.Gameplay.DanSongs(course.Songs.Count);
             return new DanCourseResult(plan, [.. course.Songs.Select((song, index) => new DanSongResult(
-                    Shell.Hosts.Dan?.Genre(songs[index].Descriptor) ?? 0, (int)song.Course, song.Chart.Level ?? 0, counts[index]))],
+                    Shell.Dan.Genre(songs[index].Descriptor), (int)song.Course, song.Chart.Level ?? 0, counts[index]))],
                 _song + 1, total, Shell.Gameplay.DanFailed ? 0 : DanCourseResult.LevelOf(plan, total, Shell.Gameplay.DanSongEnds))
                 { SongEnds = [.. Shell.Gameplay.DanSongEnds] };
         }
@@ -212,25 +193,17 @@ internal sealed partial class GameplayFlow
         public override void Save(PlayRequest played)
         {
             // Failed runs aren't kept, here or on the server.
-            if (Shell.Credit.DanResult is not { } result || result.Level == 0 || Shell.Autoplay || Shell.DevAutoplay
-                || Shell.Sync.Scores is not { } scores || TaikoGuest.Profiles[(int)played.Players[0].Player] is not { } profile)
+            if (Shell.Dan.Result is not { } result || result.Level == 0 || Shell.Autoplay || Shell.DevAutoplay
+                || Shell.Sync.Scores is null || TaikoGuest.Profiles[(int)played.Players[0].Player] is not { } profile)
                 return;
             var replays = course.Split(Shell.Gameplay.Replays[0]);
-            try
+            Shell.Dan.Keep(new DanPlayRecord(Guid.NewGuid(), profile.Baid, result,
+                [.. course.Authored.Select(static song => (string?)ChartHash.Compute(song.Chart, song.Course))], DateTimeOffset.UtcNow,
+                [.. replays.Select(static replay => replay.Encode())])
             {
-                scores.SaveDan(new DanPlayRecord(Guid.NewGuid(), profile.Baid, result,
-                    [.. course.Authored.Select(static song => (string?)ChartHash.Compute(song.Chart, song.Course))], DateTimeOffset.UtcNow,
-                    [.. replays.Select(static replay => replay.Encode())])
-                {
-                    AudioOffsetMs = (int)Play.AudioOffset.TotalMilliseconds,
-                    InputOffsetMs = (int)Play.InputOffset.TotalMilliseconds,
-                });
-            }
-            catch (Exception exception) when (exception is Microsoft.Data.Sqlite.SqliteException or IOException)
-            {
-                // A lost score must not end the credit.
-                Console.Error.WriteLine($"Error SCORE_SAVE: {exception.Message}");
-            }
+                AudioOffsetMs = (int)Play.AudioOffset.TotalMilliseconds,
+                InputOffsetMs = (int)Play.InputOffset.TotalMilliseconds,
+            });
             var encoded = replays.Select(static replay => replay.Encode()).ToList();
             _ = Task.Run(() => checkScore(result, course, encoded));
             Shell.Sync.Upload(profile);
@@ -256,9 +229,9 @@ internal sealed partial class GameplayFlow
             }
         }
 
-        public override SceneDefinition? Results => Shell.Credit.DanResult is not null ? FlowScenes.DaniResults : null;
+        public override SceneDefinition? Results => Shell.Dan.Result is not null ? Shell.Screens.DaniResults : null;
 
         // A course starts over from its first song, also from its results.
-        public override void Restarting() => Shell.Credit.DanResult = null;
+        public override void Restarting() => Shell.Dan.Result = null;
     }
 }

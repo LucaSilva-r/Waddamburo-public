@@ -29,6 +29,7 @@ public sealed unsafe class ImGuiLayer : IDisposable
             io.NativePtr->IniFilename = null; // No imgui.ini in a song or game directory.
             io.BackendFlags |= ImGuiBackendFlags.RendererHasVtxOffset;
             io.ConfigFlags |= ImGuiConfigFlags.NavEnableKeyboard;
+            io.ConfigWindowsMoveFromTitleBarOnly = true; // a drag on a canvas never moves its window
             ImGui.StyleColorsDark();
             using (var resource = typeof(ImGuiLayer).Assembly.GetManifestResourceStream("Waddamburo.EditorFont.gz")!)
             using (var gzip = new GZipStream(resource, CompressionMode.Decompress))
@@ -41,6 +42,14 @@ public sealed unsafe class ImGuiLayer : IDisposable
                 // The atlas owns this allocation until the context is destroyed.
                 var density = Math.Clamp(pixelDensity, 1, 4);
                 io.Fonts.AddFontFromMemoryTTF(memory, bytes.Length, 15 * density);
+                // Names in a movie are often Japanese: its glyphs come from a second font, merged in, when the host has one.
+                if (JapaneseFontPath is { } japanese && File.Exists(japanese))
+                {
+                    ImFontConfigPtr merge = ImGuiNative.ImFontConfig_ImFontConfig();
+                    merge.MergeMode = true;
+                    io.Fonts.AddFontFromFileTTF(japanese, 15 * density, merge, io.Fonts.GetGlyphRangesJapanese());
+                    merge.Destroy();
+                }
                 io.FontGlobalScale = 1 / density;
             }
             io.Fonts.GetTexDataAsRGBA32(out nint pixels, out int width, out int height);
@@ -56,9 +65,15 @@ public sealed unsafe class ImGuiLayer : IDisposable
         }
     }
 
+    /// <summary>A TrueType font with Japanese glyphs, for the layers attached after it is set (null: Latin only).</summary>
+    public static string? JapaneseFontPath { get; set; }
+
     /// <summary>Host shortcuts which should reach the UI even when its windows are unfocused.</summary>
     public Func<ImGuiKey, bool>? CaptureKey { get; set; }
     public bool CaptureControlShortcuts { get; set; }
+
+    /// <summary>A file dragged from the desktop was dropped on the window (its path).</summary>
+    public Action<string>? FileDropped { get; set; }
 
     internal void BeginFrame(float deltaSeconds, Vector2 windowSize, Vector2 pixelSize)
     {
@@ -70,7 +85,17 @@ public sealed unsafe class ImGuiLayer : IDisposable
         io.DeltaTime = Math.Clamp(deltaSeconds, .000001f, .25f);
         ImGui.NewFrame();
         _inFrame = true;
-        _draw();
+        try { _draw(); }
+        catch (Exception error)
+        {
+            // Preserve the managed cause before native frame recovery can assert about unclosed panels.
+            Console.Error.WriteLine($"Editor draw failed: {error}");
+            var assertOnRecovery = io.ConfigErrorRecoveryEnableAssert;
+            io.ConfigErrorRecoveryEnableAssert = false;
+            try { ImGui.EndFrame(); }
+            finally { _inFrame = false; io.ConfigErrorRecoveryEnableAssert = assertOnRecovery; }
+            throw;
+        }
     }
 
     internal ImDrawDataPtr EndFrame()
@@ -90,6 +115,10 @@ public sealed unsafe class ImGuiLayer : IDisposable
         var io = ImGui.GetIO();
         switch ((SDL_EventType)e.type)
         {
+            case SDL_EventType.SDL_EVENT_DROP_FILE:
+                if (System.Runtime.InteropServices.Marshal.PtrToStringUTF8((nint)e.drop.data) is { Length: > 0 } dropped)
+                    FileDropped?.Invoke(dropped);
+                return true;
             case SDL_EventType.SDL_EVENT_MOUSE_MOTION:
                 io.AddMousePosEvent(e.motion.x, e.motion.y);
                 return io.WantCaptureMouse;

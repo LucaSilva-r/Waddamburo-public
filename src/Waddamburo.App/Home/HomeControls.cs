@@ -1,10 +1,10 @@
 using Waddamburo.Platform.Sdl.Media;
 using Waddamburo.App.Presentation;
-using Waddamburo.App.Scenes;
 using Waddamburo.Game.Flow;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Platform.Sdl;
 using Waddamburo.Platform.Sdl.Rendering;
+using Waddamburo.Skins.Green.Sound;
 
 namespace Waddamburo.App.Home;
 
@@ -30,6 +30,7 @@ internal sealed class HomeControls : IDisposable
     /// <summary>The menu's artwork, for other panels drawn the same way.</summary>
     private ResumeCountdown? _resume;
     private RenderTextureId[] _resumeTextures = [];
+    private readonly CountdownCues _resumeCues = new(); // Green's tick sounds; silent on ours (no Green sounds)
     private readonly string _assetRoot;
     private bool _focused = true;
     private bool _focusBlip;
@@ -41,7 +42,7 @@ internal sealed class HomeControls : IDisposable
         _calibration = calibration;
         _shell = shell;
         _gameplay = gameplay;
-        _audio = new MenuAudio(shell.Audio, shell.Sounds);
+        _audio = new MenuAudio(shell.Audio, shell.Sounds, muted => shell.Hosts.MuteAttract(muted));
         _audio.Apply(shell.Arcade);
         _menu = new HomeMenu(() => shell.Arcade, settings =>
         {
@@ -50,17 +51,17 @@ internal sealed class HomeControls : IDisposable
             shell.ApplyDisplay();
             shell.ApplyControls();
             shell.ApplyRecording();
-        }, save, don => shell.Sounds?.Bank.Play("SE_COM", don ? 0 : 3, AudioBus.DrumHit, trace: false));
-        HomeMenu.DisplayModes = shell.Headless ? [] : shell.Application.FullscreenModes();
-        HomeMenu.AudioDevices = shell.Headless ? [] : SdlAudioDevice.PlaybackDeviceNames();
+        }, save, don => shell.Sounds?.Menu(don));
+        SettingsCatalog.DisplayModes = shell.Headless ? [] : shell.Application.FullscreenModes();
+        SettingsCatalog.AudioDevices = shell.Headless ? [] : SdlAudioDevice.PlaybackDeviceNames();
         if (OperatingSystem.IsLinux())
-            HomeMenu.AlsaDevices = AlsaOutput.PlaybackDevices();
-        HomeMenu.AsioDrivers = OperatingSystem.IsWindows() ? AsioOutput.DriverNames() : [];
+            SettingsCatalog.AlsaDevices = AlsaOutput.PlaybackDevices();
+        SettingsCatalog.AsioDrivers = OperatingSystem.IsWindows() ? AsioOutput.DriverNames() : [];
         HomeMenu.RunningAudio = () => shell.AudioOutput.Running.AudioOutputSettings;
         HomeMenu.LayoutNames = () => PlayerLayouts.Names(gameplay.LayoutFolder);
         HomeMenu.ActiveLayout = () => gameplay.ActiveLayout;
         HomeMenu.TwoPlayerLayouts = () => gameplay.TwoPlayerLayouts;
-        HomeMenu.Skins = shell.Skins.Names;
+        SettingsCatalog.Skins = shell.Skins.Names;
         _assetRoot = assetRoot;
         _restart = new QuickRestart(gameplay.Restart, () => TimeSpan.FromMilliseconds(shell.Arcade.RetryHoldMs));
         _overlay = new HomePauseOverlay(shell.Painter);
@@ -106,7 +107,7 @@ internal sealed class HomeControls : IDisposable
     {
         _pause ??= new OverlayMenu(_shell.Application, _shell.Options.ServiceFontPath ?? _shell.Options.FontPath)
         {
-            Sound = don => _shell.Sounds?.Bank.Play("SE_COM", don ? 0 : 3, AudioBus.DrumHit, trace: false),
+            Sound = don => _shell.Sounds?.Menu(don),
         };
         _pausePage ??= new OverlayPage(() => _menu.Title,
             () => [.. _menu.Rows.Select((label, index) => new OverlayRow(label, Enter: () => _picked = _menu.Pick(index)))],
@@ -148,15 +149,40 @@ internal sealed class HomeControls : IDisposable
     /// <summary>The game under an overlay menu, frosted: dimmed to this so its text reads.</summary>
     public const float BackdropBrightness = 0.42f;
 
+    /// <summary>
+    /// The settings show the built-in look whatever the skin (Shift+Escape, or a controller's Start and B): the way back
+    /// when a skin's settings can't be used. Until they close.
+    /// </summary>
+    public bool BuiltInSettings { get; private set; }
+
+    /// <summary>The settings are open and the skin's movie draws them.</summary>
+    public bool SkinnedSettings => _settingsOverlay && !BuiltInSettings && _shell.SettingsMovie is { Failed: false };
+
+    /// <summary>
+    /// The menu the skin's settings movie draws now: the settings, or the pause menu's choices (its bake and
+    /// calibration pages too); null when the built-in look draws it (or nothing is open).
+    /// </summary>
+    public OverlayMenu? SkinnedMenu => _shell.SettingsMovie is not { Failed: false } || BuiltInSettings || _shell.DeviceTransfer.IsOpen ? null
+        : _settingsOverlay ? _shell.Service?.Menu
+        : overlayPage ? pause() : null;
+
     private void openSettings()
     {
         if (_shell.Service is not { } settings)
             return;
         _settingsOverlay = true;
         settings.Health = _shell.Sync.Health;
-        settings.Open(_shell.Arcade, 0, don => _shell.Sounds?.Bank.Play("SE_COM", don ? 0 : 3, AudioBus.DrumHit, trace: false),
-            _ => { }, applySettings, _shell.RehashLibrary, _shell.Options.TjaRoot, command,
-            canCalibrate: _menu.CalibrationOffered, openDevices: _shell.DeviceTransfer.Open);
+        var originalSkin = _shell.Arcade.SkinFolder;
+        settings.Open(_shell.Arcade, 0, don => _shell.Sounds?.Menu(don),
+            selected =>
+            {
+                if (selected.SkinFolder == originalSkin) return;
+                save();
+                // ponytail: a restart rebuilds the screens after the player has finished choosing.
+                _shell.RequestRestart();
+            }, applySettings, _shell.RehashLibrary, _shell.Options.TjaRoot, command,
+            canCalibrate: _menu.CalibrationOffered, openDevices: _shell.DeviceTransfer.Open,
+            sidebar: SkinnedSettings && _shell.SettingsMovie!.Sidebar);
 
         void command(HomeMenuAction action)
         {
@@ -177,7 +203,7 @@ internal sealed class HomeControls : IDisposable
                     break;
                 case HomeMenuAction.BakeTextures when _shell.Upscale is { } upscale:
                     _menu.ShowBake(_shell.Bake is { Running: true } running ? running
-                        : _shell.Bake = TextureBake.Start(upscale, _assetRoot));
+                        : _shell.Bake = TextureBake.Start(_shell.Skin, upscale, _assetRoot));
                     break;
                 default:
                     _menu.SettingsOverlayClosed();
@@ -253,7 +279,7 @@ internal sealed class HomeControls : IDisposable
     {
         FollowFocus();
         previewHidden();
-        return _restart.UpdateMenuAction() || resumeCountdown(escape) || calibrationDone() || openMenu(escape)
+        return _restart.UpdateMenuAction() || resumeCountdown(escape) || calibrationDone() || builtInSettings(keys) || openMenu(escape)
             || menuInput(keys, held, escape);
     }
 
@@ -314,14 +340,17 @@ internal sealed class HomeControls : IDisposable
         // The resume countdown is the layout's "timer" element, drawn on the stage (squeezed with it on a 4:3 screen).
         var extra = (_resume is { Running: true } countdown
                 ? SceneTextures.Compose(countdown.CreateSnapshot(1, layer => _shell.Gameplay.PlaceOverlay(layer, "timer")),
-                    _resumeTextures, "Resume", _shell.Titles.Resolve).Quads
+                    _resumeTextures, "Resume", _shell.ResolveSurface).Quads
                 : [])
-            .Concat(_shell.Unsqueezed(Enumerable.Empty<RenderQuad>()
+            .Concat(_shell.Fitted(Enumerable.Empty<RenderQuad>()
             .Concat(_shell.DeviceTransfer.IsOpen ? _shell.DeviceTransfer.Quads()
+                : SkinnedMenu is not null ? []
                 : _settingsOverlay && _shell.Service is { } settings ? settings.Quads()
                 : pauseChoices ? pause().Quads() : [])
             .Concat(_overlay.Quads(_restart.Black,
                 _menu.IsOpen || active != FlowScenes.Calibration ? null : _calibration.Calibration)), centred: true))
+            // The skin's settings place themselves on the stage (their anchors).
+            .Concat(SkinnedMenu is not null ? _shell.Unsqueezed(_shell.SettingsMovie!.Quads(1)) : [])
             .ToList();
         // Nothing on top (most frames): keep the frame rather than copying all its quads.
         if (extra.Count == 0)
@@ -386,7 +415,7 @@ internal sealed class HomeControls : IDisposable
         if (_resume is not { } countdown || !show && !_timerPreview) return;
         if (!show) { _timerPreview = false; countdown.Cancel(); return; }
         if (!_timerPreview || !countdown.Running) { _timerPreview = true; countdown.Start(); }
-        countdown.Advance(static (_, _) => { });
+        countdown.Advance(static _ => { });
     }
 
     // Resume's countdown: the song stays held until it ends; Escape or leaving the window pauses again.
@@ -400,7 +429,11 @@ internal sealed class HomeControls : IDisposable
             _menu.Open(gameplay: true, replayable: _gameplay.CanInstantReplay, reviewing: _gameplay.Reviewing, reportable: _gameplay.CanReport, noResume: _gameplay.InCourse,
                 inRoom: _shell.Match.InSong, layout: _gameplay.CanEditLayout);
         }
-        else if (countdown.Advance((bank, cue) => _shell.Sounds?.Bank.Play(bank, cue, trace: false)))
+        else if (countdown.Advance(seconds =>
+                 {
+                     foreach (var (bank, cue) in _resumeCues.Advance(seconds))
+                         _shell.GreenSounds?.Green.Play(bank, cue, trace: false);
+                 }))
             resumeSong();
         return true;
     }
@@ -410,13 +443,30 @@ internal sealed class HomeControls : IDisposable
     // lost focus (under the rainbow) pauses once it can; once every note and long note is over (the song's
     // tail), leaving the window no longer pauses. A cabinet's song keeps Escape (it ends the song). A dan
     // course only pauses on Escape: its pause can't be resumed, which leaving the window shouldn't cost.
+    // Shift+Escape (a controller's Start and B): the built-in settings, opened (over the pause choices) or shown instead
+    // of the skin's.
+    private bool builtInSettings(SdlKeyboardSnapshot keys)
+    {
+        if (!home || !keys.IsDown(SdlKeyboardKey.BuiltInMenu) || _shell.Service is null)
+            return false;
+        BuiltInSettings = true;
+        if (_settingsOverlay)
+            return true;
+        if (!_menu.IsOpen && !openMenu(true))
+            return false;
+        if (_menu.IsOpen)
+            openSettings();
+        return true;
+    }
+
     private bool openMenu(bool escape)
     {
         // The effects workspace owns its own exit/unsaved prompt; Space still controls practice playback.
         if (_shell.Editor.IsOpen) return false;
         // Online, the song goes on whatever this player does: leaving the window doesn't stop it.
         var online = _shell.Match.InSong && active == FlowScenes.Gameplay;
-        var focusPause = !(BuildInfo.Dev && _shell.Arcade.DevNoFocusPause); // a developer option
+        // A developer option; and never while the skin editor runs beside the game (it has the focus).
+        var focusPause = !(BuildInfo.Dev && _shell.Arcade.DevNoFocusPause) && !_shell.SkinEditing;
         var unfocused = !_focused || _focusBlip;
         _focusBlip = false;
         if (_menu.IsOpen || !(escape || home && !online && unfocused && focusPause && active == FlowScenes.Gameplay && !_gameplay.ChartOver && !_gameplay.InCourse))
@@ -458,7 +508,7 @@ internal sealed class HomeControls : IDisposable
         _pauseInterpolation = _lastInterpolation;
         _menu.Open(gameplay: false, attract: AttractScenes.Contains(active), songSelect: active == FlowScenes.SongSelect,
             inRoom: active == FlowScenes.SongSelect && _shell.Room.Session is not null, quit: home,
-            rewards: active == FlowScenes.SongSelect && _shell.PendingRewardsSide() is not null);
+            rewards: active == FlowScenes.SongSelect && _shell.Frontend.Rewards && _shell.Rewards.PendingSide(_shell.Players.JoinedSides) is not null);
         // The attract goes on muted under the menu; the entry's and Song Select's music hold.
         if (AttractScenes.Contains(active))
             _audio.MuteAttract(true);
@@ -484,6 +534,7 @@ internal sealed class HomeControls : IDisposable
             if (!settings.IsOpen && _settingsOverlay)
             {
                 _settingsOverlay = false;
+                BuiltInSettings = false;
                 _menu.SettingsOverlayClosed();
                 if (_pause is not null) _pause.Selection = _menu.Selection;
             }
@@ -504,6 +555,8 @@ internal sealed class HomeControls : IDisposable
             case HomeMenuAction.Resume when active == FlowScenes.Gameplay && !_shell.Match.InSong && _resume is { } resume && !_gameplay.Reviewing
                 && !_gameplay.Demo:
                 resume.Start();
+                _resumeCues.Reset();
+                _resumeCues.Advance(ResumeCountdown.Seconds);
                 break;
             case HomeMenuAction.Resume:
                 resumeSong();
@@ -570,7 +623,7 @@ internal sealed class HomeControls : IDisposable
             // A bake already running is shown again rather than started twice.
             case HomeMenuAction.BakeTextures when _shell.Upscale is { } upscale:
                 _menu.Bake = _shell.Bake is { Running: true } running ? running
-                    : _shell.Bake = TextureBake.Start(upscale, _assetRoot);
+                    : _shell.Bake = TextureBake.Start(_shell.Skin, upscale, _assetRoot);
                 break;
         }
         return true;

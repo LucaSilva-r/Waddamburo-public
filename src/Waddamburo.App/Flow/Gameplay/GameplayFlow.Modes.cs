@@ -1,7 +1,7 @@
-using Waddamburo.App.Scenes;
 using Waddamburo.Catalog;
 using Waddamburo.Game.Scores;
 using Waddamburo.Game.Gameplay;
+using Waddamburo.Game.Flow;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Platform.Sdl;
 using Waddamburo.Platform.Sdl.Media;
@@ -44,7 +44,7 @@ internal sealed partial class GameplayFlow
         /// </summary>
         public virtual bool RealPlay => true;
 
-        public virtual IndicatorScene Indicators => IndicatorScene.Gameplay;
+        public virtual ScreenKind Screen => ScreenKind.Play;
 
         /// <summary>What song_info's corner says (null: the play's own: autoplay, replay, nothing).</summary>
         public virtual string? ModeLabel => null;
@@ -124,7 +124,8 @@ internal sealed partial class GameplayFlow
         /// <summary>The rainbow opens on the play: false when its first song waits (a course's card), true when it starts now.</summary>
         public virtual bool Reveal() => true;
 
-        public virtual string RevealLabel => RainbowTransitionComposition.RevealLabel;
+        /// <summary>The rainbow opens with the song's title (a course's cards show theirs).</summary>
+        public virtual bool RevealTitle => true;
 
         /// <summary>Each tick once revealed, before the play's own checks (a course's card ends, its next song starts).</summary>
         public virtual void BeforeTick()
@@ -138,7 +139,7 @@ internal sealed partial class GameplayFlow
         public virtual TimeSpan? EndsAt => null;
 
         /// <summary>The shutter that closes on the play (null: none).</summary>
-        public virtual SceneDefinition? Shutter => FlowScenes.Shutter;
+        public virtual SceneDefinition? Shutter => Shell.Screens.Shutter;
 
         /// <summary>The shutter starts closing.</summary>
         public virtual void ShutterClosing()

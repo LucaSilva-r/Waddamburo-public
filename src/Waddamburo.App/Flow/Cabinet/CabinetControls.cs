@@ -1,8 +1,7 @@
 using Waddamburo.App.Home;
-using Waddamburo.App.Scenes;
+using Waddamburo.Game.Scenes;
 using Waddamburo.Game.Flow;
 using Waddamburo.Platform.Sdl;
-using Waddamburo.Platform.Sdl.Media;
 
 namespace Waddamburo.App.Flow.Cabinet;
 
@@ -17,8 +16,8 @@ namespace Waddamburo.App.Flow.Cabinet;
 /// <param name="applyHome">Applies settings to the menus' own state (the home controls) as the menu closes.</param>
 internal sealed class CabinetControls(GameShell shell, InputLatches input, Action resetGame, Action<ArcadeSettings> applyHome)
 {
-    // Coin and service credit sounds still to play, in order (SoundBank.CoinCue / ServiceCue).
-    private readonly Queue<int> _queuedCoinSounds = new();
+    // Coin and service credit sounds still to play, in order (true: a service credit's).
+    private readonly Queue<bool> _queuedCoinSounds = new();
     private bool _escapeHeld;
 
     /// <summary>The service menu (set once the shell has made it; null without one).</summary>
@@ -42,9 +41,10 @@ internal sealed class CabinetControls(GameShell shell, InputLatches input, Actio
             _queuedCoinSounds.Clear();
             service.Health = shell.Sync.Health;
             shell.Book.Save();
+            var initialSkin = shell.Arcade.SkinFolder;
             service.Open(shell.Arcade, credits,
-                don => shell.Sounds?.Bank.Play("SE_COM", don ? 0 : 3, AudioBus.DrumHit, trace: false),
-                leave,
+                don => shell.Sounds?.Menu(don),
+                settings => leave(settings, initialSkin),
                 settings =>
                 {
                     shell.Arcade = settings;
@@ -79,7 +79,7 @@ internal sealed class CabinetControls(GameShell shell, InputLatches input, Actio
 
     // The service menu's EXIT: its settings are saved and take effect, and the attract loop starts from the logo.
     // Those read only at start (languages, song folders, the audio device, the cache) restart the game.
-    private void leave(ArcadeSettings settings)
+    private void leave(ArcadeSettings settings, string initialSkin)
     {
         var before = shell.Arcade;
         if (shell.Options.ArcadePath is { } path)
@@ -92,7 +92,7 @@ internal sealed class CabinetControls(GameShell shell, InputLatches input, Actio
                 Console.Error.WriteLine($"Error SETTINGS_SAVE: {exception.Message}");
             }
         shell.Book.Save();
-        if (settings.Language != before.Language || settings.EnglishTitles != before.EnglishTitles
+        if (settings.SkinFolder != initialSkin || settings.Language != before.Language || settings.EnglishTitles != before.EnglishTitles
             || settings.TjaFolder != before.TjaFolder || settings.OsuFolder != before.OsuFolder || settings.OsuStableFolder != before.OsuStableFolder
             || settings.NijiiroFolder != before.NijiiroFolder || settings.StockFolders != before.StockFolders
             || settings.CacheFolder != before.CacheFolder)
@@ -110,7 +110,7 @@ internal sealed class CabinetControls(GameShell shell, InputLatches input, Actio
         }
         shell.Coins = settings.FreePlay ? null : new CoinBank(settings);
         shell.Hosts.Coins = shell.Coins;
-        if (shell.Indicators is { } indicators)
+        if (shell.Indicators is Waddamburo.Skins.Green.Screens.SystemIndicators indicators)
         {
             indicators.Coins = shell.Coins;
             indicators.CoinsChanged();
@@ -130,7 +130,7 @@ internal sealed class CabinetControls(GameShell shell, InputLatches input, Actio
             for (var press = 0; press < switches.Services; press++)
             {
                 coins.ServiceCredit();
-                _queuedCoinSounds.Enqueue(SoundBank.ServiceCue);
+                _queuedCoinSounds.Enqueue(true);
             }
             Console.WriteLine($"Service credit at tick {shell.Tick}: {coins.Credits} credit(s).");
             creditsChanged();
@@ -140,19 +140,19 @@ internal sealed class CabinetControls(GameShell shell, InputLatches input, Actio
             for (var coin = 0; coin < switches.Coins; coin++)
                 coins.InsertCoin();
             for (var coin = 0; coin < switches.Coins; coin++)
-                _queuedCoinSounds.Enqueue(SoundBank.CoinCue);
+                _queuedCoinSounds.Enqueue(false);
             shell.Book.CoinCount += switches.Coins;
             Console.WriteLine($"Coin credited at tick {shell.Tick}: {coins.Credits} credit(s).");
             creditsChanged();
         }
-        if (_queuedCoinSounds.Count > 0 && shell.Sounds?.Bank.IsCoinPlaying != true)
-            shell.Sounds?.Bank.PlayCoin(_queuedCoinSounds.Dequeue());
+        if (_queuedCoinSounds.Count > 0 && shell.Sounds?.IsCoinPlaying != true)
+            shell.Sounds?.PlayCoin(service: _queuedCoinSounds.Dequeue());
     }
 
     private void creditsChanged()
     {
         shell.Indicators?.CoinsChanged();
         if (shell.Active.Id == FlowScenes.Entry)
-            shell.Loaded.Entry?.CoinsChanged();
+            shell.Hosts.EntryCoinsChanged();
     }
 }

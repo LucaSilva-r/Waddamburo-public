@@ -17,8 +17,7 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
         if (!Path.IsPathFullyQualified(assetRoot))
             throw new ArgumentException("Asset root must be an absolute path.", nameof(assetRoot));
         _assetRoot = Path.GetFullPath(assetRoot);
-        if (!Directory.Exists(_assetRoot))
-            throw new DirectoryNotFoundException($"Asset root does not exist: {_assetRoot}");
+        // The folder need not exist: every movie is then a package, or reported missing by name when asked for.
         _limits = limits ?? ParserLimits.Default;
     }
 
@@ -31,6 +30,85 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
 
     /// <summary>Called with every movie a scene loads (archive, movie); any thread.</summary>
     public Action<string, string>? Loaded { get; set; }
+
+    /// <summary>
+    /// Where movie packages are looked up before the archives (docs/development/free-movies.md):
+    /// <c>&lt;root&gt;/&lt;archive folder&gt;/&lt;movie&gt;/movie.json</c> replaces that archive's movie. Needs
+    /// <see cref="DecodeImage"/>. Null (the default): archives only.
+    /// </summary>
+    public string? PackageRoot { get; set; }
+
+    /// <summary>Decodes a package's PNG textures (see <see cref="LumenMovieContent.LoadPackage"/>).</summary>
+    public Func<byte[], (int Width, int Height, byte[] Rgba)?>? DecodeImage { get; set; }
+
+    /// <summary>Decodes a package's texture for the size its shapes show it at, in pixels (an SVG drawn for it).</summary>
+    public Func<byte[], int, int, (int Width, int Height, byte[] Rgba)?>? DecodeSized { get; set; }
+
+    /// <summary>Pixels a movie unit takes on screen now (read at each load).</summary>
+    public Func<float>? PixelsPerUnit { get; set; }
+
+    /// <summary>
+    /// The movie packages that come with the engine (same layout as <see cref="PackageRoot"/>). One is played when
+    /// <see cref="PreferBundled"/> says so, and always when the game data has no such movie, so the engine runs
+    /// on whatever part of the game data is there, down to none. The user's own packages come first.
+    /// </summary>
+    public string? BundledRoot { get; set; }
+
+    /// <summary>
+    /// The frontend's own packages (Green's look, skins/green): a movie the game data lacks plays from here before the
+    /// bundled skin's (Green's online lobby rather than Drumhead's).
+    /// </summary>
+    public string? FrontendRoot { get; set; }
+
+    /// <summary>Whether a bundled package replaces a movie the game data has (the free_movies setting, read live).</summary>
+    public Func<bool>? PreferBundled { get; set; }
+
+    /// <summary>
+    /// Without any game movies (no asset root folder): a movie that has no package either is shown empty instead
+    /// of failing its scene, so the game runs on the engine's own movies as far as they go. Each is named once.
+    /// </summary>
+    public bool EmptyWhenMissing => !Directory.Exists(_assetRoot);
+
+    /// <summary>
+    /// Packages only, never the game's archives (Waddamburo's own frontend, read live): a movie without a package is a
+    /// labelled <see cref="LumenMovieContent.Placeholder"/>. Each is named once.
+    /// </summary>
+    public Func<bool>? PackagesOnly { get; set; }
+
+    private readonly ConcurrentDictionary<string, bool> _reportedMissing = new(StringComparer.Ordinal);
+
+    private string? packageDirectory(string archiveId, string movieId, bool archiveMissing = false)
+    {
+        if (DecodeImage is null)
+            return null;
+        string?[] roots = archiveMissing ? [FrontendRoot, BundledRoot] : [PackageRoot, PreferBundled?.Invoke() == true ? BundledRoot : null];
+        foreach (var root in roots)
+            if (root is not null && PackageFolder(root, archiveId, movieId) is { } directory)
+                return directory;
+        return null;
+    }
+
+    /// <summary>The package folder under a skin root that plays this archive movie, or null when the skin has none.</summary>
+    public static string? PackageFolder(string root, string archiveId, string movieId)
+    {
+        // "indicator/packeddata.ddp" + "time_counter/time_counter.lm" -> <root>/indicator/time_counter.
+        var directory = Path.Combine(root, Path.GetDirectoryName(archiveId) ?? "", Path.GetFileNameWithoutExtension(movieId));
+        if (File.Exists(Path.Combine(directory, Formats.Package.MoviePackage.FileName)))
+            return directory;
+        // The second drum's and Katsu-chan's gameplay parts: a package reads its own drum from the provider, so the
+        // first drum's serves ("enso_system/katsu2p" + "gage_katsu_2p_easy" -> enso_system/don1p/gage_don_1p_easy).
+        var folder = Path.GetDirectoryName(archiveId) ?? "";
+        if (!folder.StartsWith("enso_system", StringComparison.Ordinal) && !folder.Equals("enso_dojo", StringComparison.Ordinal))
+            return null;
+        var first = folder.Replace("base2p", "base1p").Replace("katsu1p", "don1p").Replace("katsu2p", "don1p").Replace("don2p", "don1p");
+        directory = Path.Combine(root, first, Path.GetFileNameWithoutExtension(movieId).Replace("_katsu_", "_don_").Replace("_2p", "_1p"));
+        return File.Exists(Path.Combine(directory, Formats.Package.MoviePackage.FileName)) ? directory : null;
+    }
+
+    /// <summary>Whether a movie can be loaded: from a package, or from its archive in the game data.</summary>
+    public bool Has(string archiveId, string movieId) =>
+        packageDirectory(archiveId, movieId) is not null || packageDirectory(archiveId, movieId, archiveMissing: true) is not null
+        || File.Exists(Path.GetFullPath(archiveId, _assetRoot));
 
     /// <summary>Called with each movie once decoded (archive, movie), before any upload, on the decoding thread.</summary>
     public Action<string, LumenMovieContent>? Decoded { get; set; }
@@ -52,7 +130,16 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
     public void Prefetch(IEnumerable<(string ArchiveId, string MovieId)> movies)
     {
         var fresh = new ConcurrentDictionary<(string ArchiveId, string MovieId), Task<LumenMovieContent>>();
-        foreach (var archive in movies.Distinct().GroupBy(static movie => movie.ArchiveId))
+        var archives = new List<(string ArchiveId, string MovieId)>();
+        // Packages: their SVGs drawn on a worker (at the pixel density of now), so the switch to them does not stall.
+        var pixelsPerUnit = PixelsPerUnit?.Invoke() ?? 2;
+        foreach (var movie in movies.Distinct())
+            if (packageDirectory(movie.ArchiveId, movie.MovieId) is { } package)
+                fresh[movie] = Task.Run(() => LumenMovieContent.LoadPackage(package, DecodeImage!, _limits,
+                    decodeSized: DecodeSized, pixelsPerUnit: pixelsPerUnit));
+            else if (PackagesOnly?.Invoke() != true) // packages only: no archive to open ahead
+                archives.Add(movie);
+        foreach (var archive in archives.GroupBy(static movie => movie.ArchiveId))
         {
             var opened = Task.Run(() => DdpArchive.Open(File.ReadAllBytes(resolveArchivePath(archive.Key)), _limits));
             foreach (var movie in archive)
@@ -71,6 +158,18 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
     /// </summary>
     public Task<LumenMovieContent> Decode(string archiveId, string movieId)
     {
+        // A skin's package plays this movie: that is what to have ready, not the archive's.
+        if (packageDirectory(archiveId, movieId) is { } package)
+        {
+            var pixelsPerUnit = PixelsPerUnit?.Invoke() ?? 2;
+            return Task.Run(() => LumenMovieContent.LoadPackage(package, DecodeImage!, _limits,
+                decodeSized: DecodeSized, pixelsPerUnit: pixelsPerUnit));
+        }
+        if (PackagesOnly?.Invoke() == true)
+        {
+            var slot = $"{Path.GetDirectoryName(archiveId)}/{Path.GetFileNameWithoutExtension(movieId)}";
+            return Task.FromResult(LumenMovieContent.Placeholder(movieId, slot));
+        }
         if (_warmArchive is not { } last || last.ArchiveId != archiveId)
             _warmArchive = last = (archiveId, Task.Run(() => DdpArchive.Open(File.ReadAllBytes(resolveArchivePath(archiveId)), _limits)));
         return last.Archive.ContinueWith(task => decoded(archiveId,
@@ -117,6 +216,37 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
             ArgumentException.ThrowIfNullOrWhiteSpace(archiveId);
             ArgumentException.ThrowIfNullOrWhiteSpace(movieId);
             cancellationToken.ThrowIfCancellationRequested();
+            // A package is the user's or our own work: no patches, no upscaling, no archive needed. The copy the screen
+            // before kept (its textures on the GPU already) when there is one: decoding its SVGs again stalls the switch.
+            // ponytail: a kept copy is drawn at the pixel density it was decoded at; forget kept copies when that changes.
+            if (owner.packageDirectory(archiveId, movieId) is { } package)
+            {
+                if (owner._prefetched.TryRemove((archiveId, movieId), out var drawn))
+                {
+                    try
+                    {
+                        // The prefetch may have read the archive's movie instead (another frontend asked for it).
+                        if (await drawn.WaitAsync(cancellationToken).ConfigureAwait(false) is { } fresh && fresh.PackageDirectory == package)
+                            return fresh;
+                    }
+                    catch (Exception) when (drawn.IsFaulted)
+                    {
+                        // A failed prefetch loads normally below, reporting its own error.
+                    }
+                }
+                // Only a kept copy of this same package: the key may also have held the archive's movie (another frontend).
+                if (owner.Reuse?.Invoke(archiveId, movieId) is { } same && same.PackageDirectory == package)
+                    return same;
+                return LumenMovieContent.LoadPackage(package, owner.DecodeImage!, owner._limits,
+                    decodeSized: owner.DecodeSized, pixelsPerUnit: owner.PixelsPerUnit?.Invoke() ?? 2);
+            }
+            if (owner.PackagesOnly?.Invoke() == true)
+            {
+                var slot = $"{Path.GetDirectoryName(archiveId)}/{Path.GetFileNameWithoutExtension(movieId)}";
+                if (owner._reportedMissing.TryAdd(movieId, true))
+                    Console.WriteLine($"Movie '{slot}': no package of ours yet, shown as a placeholder.");
+                return LumenMovieContent.Placeholder(movieId, slot);
+            }
             owner.Loaded?.Invoke(archiveId, movieId);
             if (owner._prefetched.TryRemove((archiveId, movieId), out var ready))
             {
@@ -131,7 +261,18 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
             }
             if (owner.Reuse?.Invoke(archiveId, movieId) is { } kept)
                 return kept;
-            var archivePath = owner.resolveArchivePath(archiveId);
+            // No such archive in the game data: the engine's own movie, when it has one.
+            if (!File.Exists(Path.GetFullPath(archiveId, owner._assetRoot))
+                && owner.packageDirectory(archiveId, movieId, archiveMissing: true) is { } bundled)
+                return LumenMovieContent.LoadPackage(bundled, owner.DecodeImage!, owner._limits,
+                    decodeSized: owner.DecodeSized, pixelsPerUnit: owner.PixelsPerUnit?.Invoke() ?? 2);
+            if (owner.EmptyWhenMissing)
+            {
+                if (owner._reportedMissing.TryAdd(movieId, true))
+                    Console.WriteLine($"Movie '{movieId}' ({Path.GetDirectoryName(archiveId)}): no free version yet, shown empty.");
+                return LumenMovieContent.Empty(movieId);
+            }
+            var archivePath = owner.resolveArchivePath(archiveId, movieId);
             var length = new FileInfo(archivePath).Length;
             if (length > owner._limits.MaxFileBytes)
                 throw new InvalidDataException($"Archive '{archiveId}' exceeds the configured {owner._limits.MaxFileBytes}-byte limit.");
@@ -163,7 +304,7 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
         public void Dispose() => _archives.Clear();
     }
 
-    private string resolveArchivePath(string archiveId)
+    private string resolveArchivePath(string archiveId, string? movieId = null)
     {
         if (Path.IsPathFullyQualified(archiveId))
             throw new InvalidDataException($"Archive ID must be relative: {archiveId}");
@@ -172,7 +313,8 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
         if (relative == ".." || relative.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             throw new InvalidDataException($"Archive ID escapes the asset root: {archiveId}");
         if (!File.Exists(candidate))
-            throw new FileNotFoundException($"Archive was not found: {archiveId}", candidate);
+            throw new FileNotFoundException(movieId is null ? $"Archive was not found: {archiveId}"
+                : $"Movie '{movieId}' is missing: no archive '{archiveId}' in the game data and no movie package for it.", candidate);
         return candidate;
     }
 }

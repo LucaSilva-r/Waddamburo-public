@@ -66,6 +66,30 @@ Drum Pad Bindings > Set Up All Pads lets you tap the four zones in that order.
 In the menus a mouse wheel notch is a press of its own (`WheelUp`/`WheelDown`): a row in the Escape
 menu, a board in Song Select with fast scrolling on.
 
+## Pointer (mouse and touch)
+
+On the Waddamburo frontend, every screen off the lane takes the pointer (`SdlApplication.PointerInput`,
+set in `GameShell.Tick`), except the boot screens and the attract, where any click or touch still
+goes on to the entry. The movies receive the pointer as Flash button events (see `lumen-runtime.md`).
+The mouse's left button, its position, and the wheel become pointer events, and the cursor shows as a
+hand over a button. The first finger down is the pointer; touches on the back, search and notices
+buttons and on a scene's touch keys still press those buttons. The touch drum appears only in a song.
+The wheel also still sends its `WheelUp`/`WheelDown` presses, so lists scroll as before.
+The settings and pause menus take the pointer too, in a song as well (`SdlApplication.OverlayPointer`):
+`OverlayMenu` hit-tests the rows it drew (hovering selects a row unless the page scrolls, a click presses
+it, an option steps to its next value), and the skin's settings movie asks for `item.point` /
+`item.press` from its own rows' handlers. The mouse's back side button is Escape. The leaderboard (`board.press`) and the notices (`inbox.press`; a toast or task
+pill opens the inbox, a press beside it closes it) are skin movies with their own buttons; the song search is the skin's
+`indicator/search` movie (scope search: `search.press`, `search.close`; the built-in page when the skin has none or
+it stops answering), opened by Tab or Song Select's search button (`search.open`); the online rooms are a built-in
+menu whose rows take clicks as the settings' do. On the entry, the logo is DON; a face or mode beside the front one turns the dial to
+it and the front one enters; in who's playing? each seat's ‹ › and disc are its drum's rims and DON
+(`seat.press`), and the logo readies the 1P seat. Over the other
+overlays (search, scores, rooms, notices) the old controls remain for now: the menu buttons for touch
+and a click as a don. On Green's screens nothing changes until they have touch layouts of their own.
+
+`--click=X:Y@TICK[,X:Y@TICK...]` clicks at a point of the 1280x720 stage at a tick (headless tests).
+
 ## Song Select fast scrolling
 
 `fast_song_scroll` (Settings: Fast Song Scrolling, on by default) changes how the list in Song

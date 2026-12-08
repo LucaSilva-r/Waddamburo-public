@@ -191,7 +191,7 @@ one line per part as it loads (`_` blinking, then OK or NG), the song library sc
 A part that throws stops the game on an error screen (its number and name, the message, the crash log's path)
 until the window is closed or Escape pressed; the exit code is then 1. `WADDAMBURO_BOOT_FAIL=<check>` (e.g.
 `MOVIES`, `SONG LIBRARY`) fails that check on purpose, to see the screen. The same screen (`Flow/CrashScreen.cs`)
-takes the window when the game crashes while it runs (code 99-1; `WADDAMBURO_CRASH_AT=<tick>` crashes on purpose),
+takes the window when the game crashes while it runs (code 99-1; `WADDAMBURO_CRASH_AT=<tick>` crashes on purpose; `--no-crash-screen` ends the game at once instead, exit code 1, for runs nobody watches),
 and opens a window of its own for an error before the game's (00-1: the game folder, its settings), drawn with the
 bundled font from the user's app data. Scripted runs (a screenshot, a tick or frame limit) fail as before instead.
 
@@ -287,6 +287,7 @@ that uses it). A switch is on with `1` unless its line says otherwise.
 | `WADDAMBURO_NO_GENRE_PATCH` | 1: Song Select's movie runs without the genre patch. | Game |
 | `WADDAMBURO_ONLINE_ECHO` | Online play alone: your own hits come back as the partner's lane, this many ms later. | App |
 | `WADDAMBURO_ONLINE_LAN` | 1: LAN addresses offered to strangers too. | App |
+| `WADDAMBURO_ONLINE_LOCAL` | 1: online play between games on this machine, no server or account (eng/online-local.sh). | App |
 | `WADDAMBURO_ONLINE_RELAY_ONLY` | 1: online play through the server's relay only, no direct link. | App |
 | `WADDAMBURO_ONLINE_SERVER` | The online rooms' server instead of the settings' one. | App |
 | `WADDAMBURO_ONLINE_TOKEN` | The online rooms' login token instead of the player's. | App |
@@ -328,3 +329,21 @@ The SDL window and bgfx rendering lifecycle is documented in
 [docs/development/rendering.md](rendering.md).
 For memory, frame time and audio-buffer measurements, see
 [docs/development/profiling.md](profiling.md).
+
+## Playing one chart directly (`--play`)
+
+```sh
+dotnet run --project src/Waddamburo.App -- /path/to/USRDIR --no-crash-screen \
+  --play="/path/to/Note Kind Check.tja" [--play-course=oni] [--play-players=2] \
+  --screenshot=/tmp/play.bmp
+```
+
+The bot plays a TJA chart on the gameplay screen straight after start-up, with no menus, then the game quits
+(`Waddamburo.App/Flow/BenchmarkFlow`, the benchmark's song with another chart). Headless (`--screenshot`) the
+song's time follows ticks and, while it plays, each loop runs exactly one tick as fast as the CPU allows (vsync
+off): an 86 s chart takes about 12 s, and two runs give the same edge log (`WADDAMBURO_EDGE_LOG`), ticks
+included. That makes it the check for gameplay movie changes: record the log before and after and `cmp` them. Don-chan's motion and camera requests are in the same log (source `don`, tick -1). On a real install a
+load-time dropped tick can shift the indicator movies at start-up: compare each movie's lines without the tick column
+(`cut -f2-`, stable-sorted by movie).
+The screenshot is only taken with `--ticks`. In a window the song plays at normal speed. A data directory with
+no game files plays on the engine's own movies.

@@ -1,6 +1,6 @@
 using System.Globalization;
 using Waddamburo.App.Presentation;
-using Waddamburo.App.Scenes;
+using Waddamburo.Game.Scenes;
 using Waddamburo.Catalog;
 using Waddamburo.Game.Gameplay;
 using Waddamburo.Game.Scores;
@@ -57,28 +57,68 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
             IsOpen = false;
             return true;
         }
-        if (keys.IsDown(SdlKeyboardKey.Left) || keys.IsDown(SdlKeyboardKey.Right))
+        // The pointer: the part pressed is selected and pressed (a play: selected, then watched on a second press).
+        var pointerCentre = false;
+        if (_pressed is { } pressed)
         {
-            _chart = Math.Clamp(_chart + (keys.IsDown(SdlKeyboardKey.Right) ? 1 : -1), 0, _charts.Length - 1);
-            _selection = 0;
+            _pressed = null;
+            switch (pressed.Part)
+            {
+                case "close":
+                    IsOpen = false;
+                    return true;
+                // A list's own button (1 leaderboard, 2 真打, 3 own plays; offline, the own plays only); 0 the next list.
+                case "kind" when pressed.Index is >= 1 and <= 3:
+                    _selection = KindRow;
+                    (_mine, _shinuchi) = _client is null || pressed.Index == 3 ? (true, false) : (false, pressed.Index == 2);
+                    break;
+                case "kind":
+                    (_selection, pointerCentre) = (KindRow, true);
+                    break;
+                case "tab" when pressed.Index >= 0 && pressed.Index < _charts.Length:
+                    (_selection, _chart) = (ChartRow, pressed.Index);
+                    break;
+                case "play" when pressed.Index >= 0 && pressed.Index < Rows().Count:
+                    pointerCentre = _selection == pressed.Index;
+                    _selection = pressed.Index;
+                    break;
+                case "move":
+                    _selection = Math.Clamp(_selection + Math.Sign(pressed.Index), CloseRow, Math.Max(0, Rows().Count - 1));
+                    break;
+            }
         }
+        if (keys.IsDown(SdlKeyboardKey.Left) || keys.IsDown(SdlKeyboardKey.Right))
+            stepChart(keys.IsDown(SdlKeyboardKey.Right) ? 1 : -1, wrap: false);
         if (GameActions.Down(keys, GameAction.Leaderboard))
         {
             _mine = !_mine;
-            _selection = 0;
+            _selection = Math.Min(_selection, 0);
         }
         if (GameActions.Down(keys, GameAction.ShinuchiBoard) && !_mine)
         {
             _shinuchi = !_shinuchi;
-            _selection = 0;
+            _selection = Math.Min(_selection, 0);
         }
         var rows = Rows();
-        if (keys.IsDown(SdlKeyboardKey.Up))
-            _selection = Math.Max(0, _selection - 1);
-        if (keys.IsDown(SdlKeyboardKey.Down))
+        // The drum: the rims move over the close row, the difficulty, the list's kind and the plays; the centre acts.
+        bool hit(params int[] pads) => pads.Any(index => keys.IsDown(SdlInputBindings.Pads[index]));
+        if (keys.IsDown(SdlKeyboardKey.Up) || hit(0, 4))
+            _selection = Math.Max(CloseRow, _selection - 1);
+        if (keys.IsDown(SdlKeyboardKey.Down) || hit(3, 7))
             _selection = Math.Min(Math.Max(0, rows.Count - 1), _selection + 1);
+        var centre = hit(1, 2, 5, 6) || pointerCentre;
+        if (centre && _selection == CloseRow)
+        {
+            IsOpen = false;
+            return true;
+        }
+        if (centre && _selection == ChartRow)
+            stepChart(1, wrap: true);
+        if (centre && _selection == KindRow)
+            // Leaderboard, 真打 leaderboard, own plays (offline: the own plays only).
+            (_mine, _shinuchi) = _client is null ? (true, false) : _mine ? (false, false) : _shinuchi ? (true, false) : (false, true);
         // AI battle: the leaderboard only (its gameplay is AI-don's two lanes, a replay is one player's).
-        if (GameActions.Down(keys, GameAction.Confirm) && _selection < rows.Count && !shell.Credit.AiBattle)
+        if ((GameActions.Down(keys, GameAction.Confirm) || centre) && _selection >= 0 && _selection < rows.Count && !shell.Credit.AiBattle)
         {
             var play = rows[_selection];
             TaikoReplay? local;
@@ -92,14 +132,72 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
         return true;
     }
 
+    // The cursor's rows above the plays.
+    private const int CloseRow = -3, KindRow = -2, ChartRow = -1; // the skin's order, top down
+
+    private float? _dragFrom;
+    private bool _dragged;
+
+    /// <summary>The built-in look's pointer (the skin's movie takes it otherwise): a tap presses the part under it as the
+    /// movie's would; a drag over the plays moves the cursor a row per row dragged, and its release presses nothing.</summary>
+    public void Pointer(IReadOnlyList<Waddamburo.Lumen.Runtime.LumenPointerEvent> events)
+    {
+        if (!IsOpen || _song is null || Skinned)
+            return;
+        foreach (var input in events)
+            switch (input.Kind)
+            {
+                case Waddamburo.Lumen.Runtime.LumenPointerKind.Down:
+                    (_dragFrom, _dragged) = (input.Y, false);
+                    break;
+                case Waddamburo.Lumen.Runtime.LumenPointerKind.Move when _dragFrom is { } from && (int)((input.Y - from) / RowHeight) is var steps and not 0:
+                    _selection = Math.Clamp(Math.Max(0, _selection) - steps, 0, Math.Max(0, Rows().Count - 1));
+                    (_dragFrom, _dragged) = (from + steps * RowHeight, true);
+                    break;
+                case Waddamburo.Lumen.Runtime.LumenPointerKind.Up:
+                    if (!_dragged && _dragFrom is not null && partAt(input.X, input.Y) is { } part)
+                        _pressed = part;
+                    _dragFrom = null;
+                    break;
+            }
+    }
+
+    // What the built-in look draws at a point (Quads' places): outside the panel closes it.
+    private (string Part, int Index)? partAt(float x, float y)
+    {
+        if (x < Left || x >= Left + Width || y < Top || y >= Top + Height)
+            return ("close", 0);
+        if (x >= Left + Width - 150 && y < Top + 56)
+            return ("close", 0);
+        if (y >= Top + 60 && y < Top + 100 && x < Left + 460)
+            return ("kind", 0);
+        if (y >= Top + 102 && y < Top + 146 && _charts.Length > 0)
+            return ("tab", Math.Clamp((int)((x - Left - 30) / ((Width - 60) / _charts.Length)), 0, _charts.Length - 1));
+        var listTop = Top + 150;
+        var rows = Rows();
+        var first = Math.Clamp(_selection - VisibleRows / 2, 0, Math.Max(0, rows.Count - VisibleRows));
+        var index = first + (int)Math.Floor((y - listTop) / RowHeight);
+        return y >= listTop && index < Math.Min(rows.Count, first + VisibleRows) && message() is null ? ("play", index) : null;
+    }
+
+    private void stepChart(int step, bool wrap)
+    {
+        _chart = wrap ? (_chart + step + _charts.Length) % _charts.Length : Math.Clamp(_chart + step, 0, _charts.Length - 1);
+        _selection = Math.Min(_selection, 0);
+    }
+
+    /// <summary>Opens the board on the song under the cursor (the song select's leaderboard crest); false when it can't.</summary>
+    public bool Open() => !IsOpen && open();
+
     // R on a song: its playable difficulties, starting on the highest the player has a crown on (else Oni).
     private bool open()
     {
         // Replays are one player's: not in two-player, duet or Waiwai.
         if (!shell.Arcade.Home || shell.Credit.TwoPlayers || shell.Credit.Waiwai
             || shell.Active.Id != FlowScenes.SongSelect || shell.PlayRequests.Pending is not null
-            || shell.Loaded.SongSelect?.SongUnderCursor is not { } song)
+            || shell.ScoreCursor() is not { } cursor)
             return false;
+        var (song, shownChart) = cursor;
         _song = song;
         _charts = [.. song.Descriptor.Charts.Where(static chart => chart.Course is not null).OrderBy(static chart => chart.Course)];
         if (_charts.Length == 0)
@@ -108,10 +206,13 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
         _client = _profile?.Token is { } token ? shell.Sync.ClientFor(token) : null;
         var crowns = _profile is { } profile && shell.Sync.Scores is { } scores ? scores.Crowns(profile.Baid) : [];
         var played = Array.FindLastIndex(_charts, chart => crowns.ContainsKey(chart.Key.ToString()));
-        _chart = played >= 0 ? played : Math.Max(0, Array.FindIndex(_charts, static chart => chart.Course == TaikoCourse.Oni));
+        // The course the song select shows, else the highest with a crown, else Oni.
+        var shown = (uint)shownChart < (uint)song.Descriptor.Charts.Length ? Array.IndexOf(_charts, song.Descriptor.Charts[shownChart]) : -1;
+        _chart = shown >= 0 ? shown : played >= 0 ? played : Math.Max(0, Array.FindIndex(_charts, static chart => chart.Course == TaikoCourse.Oni));
         _lists.Clear();
         _localReplays.Clear();
-        (_mine, _shinuchi, _selection, _watching, _error) = (_client is null, false, 0, null, null);
+        // The cursor starts on the difficulty: an empty list has no play to be on.
+        (_mine, _shinuchi, _selection, _watching, _error) = (_client is null, false, ChartRow, null, null);
         IsOpen = true;
         return true;
     }
@@ -171,7 +272,7 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
         }
         var replay = download.Result;
         var chart = _charts[_chart];
-        var request = new PlayRequest(shell.Loaded.SongSelect!.CatalogRevision, _song!.Descriptor.Key, _song.Descriptor.AudioAsset,
+        var request = new PlayRequest(shell.Hosts.SongSelect!.CatalogRevision, _song!.Descriptor.Key, _song.Descriptor.AudioAsset,
             [new PlayerChartRequest(shell.Credit.PlayerSide == 1 ? LocalPlayerSlot.PlayerTwo : LocalPlayerSlot.PlayerOne,
                 chart.Key, chart.ChartAsset, chart.Course!.Value) { Options = TaikoPlayOptions.FromBits(replay.Play.Options) }])
         {
@@ -181,29 +282,97 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
                 PlayId = replay.Play.LocalOnly ? null : replay.Play.PlayId, // not on the server: nothing to report
             },
         };
-        shell.Loaded.SongSelect!.KeepOptions(); // your options, for when Song Select comes back
+        shell.Hosts.SongSelect!.KeepOptions(); // your options, for when Song Select comes back
         if (!shell.PlayRequests.TryRequestPlay(request))
         {
             _error = T("score_list.replay_failed", "busy");
             return;
         }
         // Back from the replay, Song Select opens on this song again (as after a play).
-        shell.Loaded.SongSelect!.RememberCurrentSong();
+        shell.Hosts.SongSelect!.RememberCurrentSong();
         Console.WriteLine($"Watching {replay.Play.Name}'s {replay.Play.Score} on {chart.Key}.");
         IsOpen = false;
     }
 
+    /// <summary>The skin's leaderboard movie, while it works: it draws the board instead (the built-in look once it fails).</summary>
+    public ScoreMovie? Movie
+    {
+        get => _movie;
+        set
+        {
+            _movie = value;
+            if (value is not null)
+                value.Pressed = (part, index) => _pressed = (part, index);
+        }
+    }
+
+    private ScoreMovie? _movie;
+    private (string Part, int Index)? _pressed; // the pointer's press, for the next tick
+
+    /// <summary>The skin's movie draws the open board now.</summary>
+    public bool Skinned => IsOpen && _song is not null && Movie is { Failed: false };
+
+    private string title() => (shell.Arcade.EnglishTitles ? _song!.Descriptor.Title.English : _song!.Descriptor.Title.Japanese) ?? _song.Descriptor.Title.Primary;
+
+    private string listName() => T(_mine ? "score_list.mine" : _shinuchi ? "score_list.leaderboard_shinuchi" : "score_list.leaderboard");
+
+    private string keysHint() => shell.Credit.AiBattle ? T("score_list.keys_no_replay", GameActions.Name(GameAction.Scores))
+        : T("score_list.keys", GameActions.Name(GameAction.Confirm), GameActions.Name(GameAction.Scores));
+
+    // What the board says in place of its plays (offline, loading, empty, failed), or null over the plays.
+    private string? message() => list() is null ? T("score_list.offline")
+        : _watching is not null ? T("score_list.loading_replay")
+        : _error ?? (list() switch
+        {
+            { IsCompletedSuccessfully: true, Result.Count: 0 } => T("score_list.empty"),
+            { IsCompletedSuccessfully: true } => null,
+            { IsCompleted: true } failed => T("score_list.failed", failed.Exception?.GetBaseException().Message ?? ""),
+            _ => T("score_list.loading"),
+        });
+
+    private static readonly string[] CourseIds = ["easy", "normal", "hard", "oni", "ura"];
+
+    /// <summary>One tick of the skin's movie: what the board shows, published (hidden while it is closed).</summary>
+    public void Feed()
+    {
+        if (Movie is not { } movie)
+            return;
+        movie.Hidden = !IsOpen || _song is null;
+        if (!movie.Hidden)
+            movie.Show(new ScoreMovie.Board(title(), _mine ? "mine" : _shinuchi ? "shinuchi" : "leaderboard", listName(), keysHint(),
+                T("touch.close"), message(), _selection,
+                [.. _charts.Select(static chart => new ScoreMovie.Tab(CourseNames[(int)chart.Course!.Value], CourseIds[(int)chart.Course!.Value], chart.Level))],
+                _chart,
+                [.. Rows().Select(play => new ScoreMovie.Play(play.Rank, _mine ? when(play) : play.Name, play.Score,
+                    play.LocalOnly ? "local" : play.Crown switch { 3 => "allGreat", 2 => "fullCombo", 1 => "clear", _ => "none" }, crownText(play),
+                    $"{play.Great} / {play.Good} / {play.Miss}", TaikoPlayOptions.FromBits(play.Options)))],
+                !shell.Credit.AiBattle));
+        movie.Advance();
+    }
+
+    private static string when(ScoreRow play) => play.PlayedAt?.ToLocalTime().ToString("d", CultureInfo.CurrentCulture) ?? "";
+
+    private static string crownText(ScoreRow play) => play.LocalOnly ? T("score_list.local_only")
+        : play.Crown switch { 3 => T("score_list.crown.all_great"), 2 => T("score_list.crown.full_combo"), 1 => T("score_list.crown.clear"), _ => "" };
+
     public IEnumerable<RenderQuad> Quads()
     {
-        if (!IsOpen || _song is null)
+        if (!IsOpen || _song is null || Skinned)
             return [];
         List<RenderQuad> quads =
         [
             painter.Rect(0, 0, OverlayPainter.StageWidth, OverlayPainter.StageHeight, new RenderColor(0, 0, 0, 0.55f)),
             .. painter.Panel(Left, Top, Width, Height, (30, 31, 38), (90, 92, 104), radius: 16),
-            painter.Text((shell.Arcade.EnglishTitles ? _song.Descriptor.Title.English : _song.Descriptor.Title.Japanese)
-                ?? _song.Descriptor.Title.Primary, Left + 30, Top + 34, Width - 60, 36, anchor: 0),
+            painter.Text(title(), Left + 30, Top + 34, Width - 260, 36, anchor: 0),
         ];
+        // The drum's rows above the plays: close, the difficulty, the list's kind.
+        if (_selection == CloseRow)
+            quads.Add(painter.Rect(Left + Width - 150, Top + 18, 120, 34, new RenderColor(1, 1, 1, 0.14f)));
+        quads.Add(painter.Text(T("touch.close"), Left + Width - 90, Top + 35, 110, 24));
+        if (_selection == ChartRow)
+            quads.Add(painter.Rect(Left + 26, Top + 102, Width - 52, 42, new RenderColor(1, 1, 1, 0.1f)));
+        if (_selection == KindRow)
+            quads.Add(painter.Rect(Left + 26, Top + 64, 420, 32, new RenderColor(1, 1, 1, 0.14f)));
         // Difficulties, then leaderboard / own plays.
         var tabWidth = (Width - 60) / _charts.Length;
         for (var index = 0; index < _charts.Length; index++)
@@ -212,26 +381,17 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
             var x = Left + 30 + index * tabWidth;
             var name = $"{CourseNames[(int)chart.Course!.Value]}{(chart.Level is { } level ? $" ★{level}" : "")}";
             if (index == _chart)
-                quads.Add(painter.Rect(x + 4, Top + 64, tabWidth - 8, 34, new RenderColor(1, 0.75f, 0.2f, 0.9f)));
-            quads.Add(painter.Text(name, x + tabWidth / 2, Top + 81, tabWidth - 16, 26));
+                quads.Add(painter.Rect(x + 4, Top + 106, tabWidth - 8, 34, new RenderColor(1, 0.75f, 0.2f, 0.9f)));
+            quads.Add(painter.Text(name, x + tabWidth / 2, Top + 123, tabWidth - 16, 26));
         }
-        quads.Add(painter.Text(T(_mine ? "score_list.mine" : _shinuchi ? "score_list.leaderboard_shinuchi" : "score_list.leaderboard"),
-            Left + 30, Top + 122, 400, 26, anchor: 0,
+        quads.Add(painter.Text(listName(), Left + 30, Top + 80, 400, 26, anchor: 0,
             tint: (255, 205, 80)));
-        quads.Add(painter.Text(T("score_list.switch", GameActions.Name(GameAction.Leaderboard), GameActions.Name(GameAction.ShinuchiBoard)), Left + Width - 30, Top + 122, 420, 22, anchor: 1, tint: (170, 175, 190)));
+        quads.Add(painter.Text(T("score_list.switch", GameActions.Name(GameAction.Leaderboard), GameActions.Name(GameAction.ShinuchiBoard)), Left + Width - 30, Top + 80, 420, 22, anchor: 1, tint: (170, 175, 190)));
 
         var listTop = Top + 150;
-        string? message = list() is null ? T("score_list.offline")
-            : _watching is not null ? T("score_list.loading_replay")
-            : _error ?? (list() switch
-            {
-                { IsCompletedSuccessfully: true, Result.Count: 0 } => T("score_list.empty"),
-                { IsCompletedSuccessfully: true } => null,
-                { IsCompleted: true } failed => T("score_list.failed", failed.Exception?.GetBaseException().Message ?? ""),
-                _ => T("score_list.loading"),
-            });
-        if (message is not null)
-            quads.Add(painter.Text(message, Left + Width / 2, listTop + 120, Width - 80, 30));
+        var shown = message();
+        if (shown is not null)
+            quads.Add(painter.Text(shown, Left + Width / 2, listTop + 120, Width - 80, 30));
         else
         {
             var rows = Rows();
@@ -244,8 +404,7 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
                 quads.AddRange(row(rows[index], y + (RowHeight - 4) / 2));
             }
         }
-        quads.Add(painter.Text(shell.Credit.AiBattle ? T("score_list.keys_no_replay", GameActions.Name(GameAction.Scores))
-            : T("score_list.keys", GameActions.Name(GameAction.Confirm), GameActions.Name(GameAction.Scores)), Left + Width / 2, Top + Height - 26, Width - 60, 22, tint: (170, 175, 190)));
+        quads.Add(painter.Text(keysHint(), Left + Width / 2, Top + Height - 26, Width - 60, 22, tint: (170, 175, 190)));
         return quads;
     }
 
@@ -254,12 +413,10 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
 
     private IEnumerable<RenderQuad> row(ScoreRow play, float centreY)
     {
-        var crown = play.LocalOnly ? T("score_list.local_only")
-            : play.Crown switch { 3 => T("score_list.crown.all_great"), 2 => T("score_list.crown.full_combo"), 1 => T("score_list.crown.clear"), _ => "" };
+        var crown = crownText(play);
         (byte, byte, byte)? text = play.LocalOnly ? LocalTint : null;
-        var when = play.PlayedAt?.ToLocalTime().ToString("d", CultureInfo.CurrentCulture) ?? "";
         yield return painter.Text(play.Rank is { } rank ? $"#{rank}" : "", Left + 40, centreY, 70, 26, anchor: 0, tint: (170, 175, 190));
-        yield return painter.Text(_mine ? when : play.Name, Left + 115, centreY, 300, 26, anchor: 0, tint: text);
+        yield return painter.Text(_mine ? when(play) : play.Name, Left + 115, centreY, 300, 26, anchor: 0, tint: text);
         // The play's options as the lane's icons, right-aligned before the score.
         var x = Left + 414f;
         foreach (var icon in optionIcons.Of(TaikoPlayOptions.FromBits(play.Options)).Reverse())

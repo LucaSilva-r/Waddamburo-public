@@ -10,7 +10,7 @@ internal enum MenuVolumeScope { Song, Menus, Attract }
 /// The home menu's sound: the player's volume settings on the mixer, the menus' music held while the menu is open,
 /// and the attract muted under it.
 /// </summary>
-internal sealed class MenuAudio(AudioEngine? audio, GameSounds? sounds)
+internal sealed class MenuAudio(AudioEngine? audio, GameSounds? sounds, Action<bool> muteSkinAttract)
 {
     private bool _menuMusicHeld;
     private ArcadeSettings? _settings;
@@ -31,7 +31,7 @@ internal sealed class MenuAudio(AudioEngine? audio, GameSounds? sounds)
         _settings = settings;
         if (audio?.Mixer is not { } mixer) return;
         static float level(int percent) => percent * percent / 10000f;
-        mixer.MasterVolume = level(settings.MasterVolume);
+        mixer.MasterVolume = Environment.GetCommandLineArgs().Contains("--skin-muted") ? 0 : level(settings.MasterVolume);
         // The menu volume scales everything in the menus but the drums: the player's own hits (and the tone board's
         // previews) keep the drum volume alone. The attract volume scales it all, the demo play's drums included.
         var scope = _scope switch
@@ -66,7 +66,8 @@ internal sealed class MenuAudio(AudioEngine? audio, GameSounds? sounds)
     public void MuteAttract(bool muted)
     {
         if (sounds is not null)
-            sounds.Gameplay.Muted = sounds.Attract.Muted = muted;
+            sounds.Gameplay.Muted = muted;
+        muteSkinAttract(muted);
         if (audio is null) return;
         foreach (var bus in (AudioBus[])[AudioBus.Bgm, AudioBus.Preview, AudioBus.Voice])
             audio.Mixer.SetBusMuted(bus, muted);

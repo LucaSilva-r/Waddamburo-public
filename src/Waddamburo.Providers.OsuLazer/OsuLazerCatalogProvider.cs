@@ -139,26 +139,29 @@ public sealed class OsuLazerCatalogProvider : ISongCatalogProvider, ICatalogAsse
                         $"Beatmap set {set.Id} does not resolve its audio file '{group.Key}'.", provider));
                     continue;
                 }
-                var entries = OsuCourseLayout.Deal(group, static beatmap => beatmap.DifficultyName, static beatmap => beatmap.StarRating);
-                for (var index = 0; index < entries.Count; index++)
+                // One song per set and audio, its taiko difficulties in star order, every one an Oni chart (osu! charts
+                // are judged as Oni; a song select with one chart a course deals them out itself).
+                var entry = group.OrderBy(static beatmap => beatmap.StarRating)
+                    .ThenBy(static beatmap => beatmap.DifficultyName, StringComparer.OrdinalIgnoreCase).ToArray();
                 {
-                    var entry = entries[index];
-                    var first = entry.Values.First();
-                    // ponytail: keyed by set, audio and entry number; adding a chart in lazer can reshuffle
-                    // entries (and their scores). Key by the lowest chart's hash if that matters.
-                    var songKey = new SongKey(source, $"{set.Id:N}:{audioHash[..8]}:{index}");
-                    var charts = entry.Select(pair => new SongChartDescriptor(
-                        new ChartKey(songKey, pair.Value.FileHash),
-                        pair.Value.DifficultyName.Length == 0 ? "Taiko" : pair.Value.DifficultyName,
-                        new CatalogAssetKey(provider, $"chart:{pair.Value.FileHash}:{OsuCourseLayout.Level(pair.Value.StarRating)}"),
-                        pair.Key,
-                        OsuCourseLayout.Level(pair.Value.StarRating))
+                    var first = entry[0];
+                    var songKey = new SongKey(source, $"{set.Id:N}:{audioHash[..8]}");
+                    var charts = entry.Select(beatmap => new SongChartDescriptor(
+                        new ChartKey(songKey, beatmap.FileHash),
+                        beatmap.DifficultyName.Length == 0 ? "Taiko" : beatmap.DifficultyName,
+                        new CatalogAssetKey(provider, $"chart:{beatmap.FileHash}:{OsuCourseLayout.Level(beatmap.StarRating)}"),
+                        TaikoCourse.Oni,
+                        OsuCourseLayout.Level(beatmap.StarRating))
                     {
-                        OnlineId = pair.Value.OnlineId > 0 ? pair.Value.OnlineId : null,
-                    }).ToArray();
+                        OnlineId = beatmap.OnlineId > 0 ? beatmap.OnlineId : null,
+                    }).DistinctBy(static chart => chart.Key).ToArray();
                     var artist = orEnglish(first.ArtistUnicode, first.Artist);
-                    // A set dealt into several entries names each entry's charts so they can be told apart.
-                    var subtitle = entries.Count == 1 ? artist : $"{artist} [{string.Join(" / ", entry.Values.Select(static b => b.DifficultyName))}]";
+                    var subtitle = artist;
+                    var bgAsset = entry
+                        .Select(static beatmap => beatmap.BackgroundFilename.Replace('\\', '/'))
+                        .Where(static name => name.Length > 0)
+                        .Select(name => files.TryGetValue(name, out var hash) && isHash(hash) ? new CatalogAssetKey(provider, $"file:{hash}") : null)
+                        .FirstOrDefault(static asset => asset is not null);
                     songs.Add(new SongDescriptor(
                         songKey,
                         new SongTitle(orEnglish(first.TitleUnicode, first.Title, "?"),
@@ -169,13 +172,14 @@ public sealed class OsuLazerCatalogProvider : ISongCatalogProvider, ICatalogAsse
                         first.PreviewTime > 0 ? TimeSpan.FromMilliseconds(first.PreviewTime) : null,
                         subtitle)
                     {
+                        BackgroundAsset = bgAsset,
                         Creator = nullIfBlank(first.Creator),
                         OnlineSetId = set.OnlineId > 0 ? set.OnlineId : null,
                         DateAdded = set.DateAdded,
                         Bpm = first.Bpm > 0 ? first.Bpm : null,
-                        Length = entry.Values.Max(static beatmap => beatmap.Length) is { } length && length > TimeSpan.Zero ? length : null,
+                        Length = entry.Max(static beatmap => beatmap.Length) is { } length && length > TimeSpan.Zero ? length : null,
                     });
-                    foreach (var beatmap in entry.Values.Where(static beatmap => beatmap.Md5Hash.Length != 0))
+                    foreach (var beatmap in entry.Where(static beatmap => beatmap.Md5Hash.Length != 0))
                         songByMd5.TryAdd(beatmap.Md5Hash, songKey);
                 }
             }

@@ -19,6 +19,9 @@ public sealed class DanCourseTimeline
     // Longer than the widest window a note can still score in (125.125 ms).
     private static readonly TimeSpan LastHit = TimeSpan.FromMilliseconds(130);
 
+    // Some ticks for the song's end banner judgement to reach the flow before the next song starts.
+    private static readonly TimeSpan JudgedMargin = TimeSpan.FromMilliseconds(250);
+
     private DanCourseTimeline(PlayableChart merged, IReadOnlyList<DanTimelineSong> songs) => (Chart, Songs) = (merged, songs);
 
     public PlayableChart Chart { get; }
@@ -48,8 +51,13 @@ public sealed class DanCourseTimeline
         {
             var chart = Played(authored);
             var leadIn = new GameplayTimeline(chart.AuthoredOffset, CardLeadIn).LeadIn;
-            songs.Add(new DanTimelineSong(at, at + leadIn, at + leadIn + chart.Duration, chart, course));
-            at += leadIn + chart.Duration;
+            // A chart may end on its last note, but a song is judged at its end banner (per-song requirements, its
+            // counts): the next card waits for that, or the course failed there went on into the next song (Discord).
+            var length = TaikoResultBanner.Time(chart) + JudgedMargin;
+            if (length < chart.Duration)
+                length = chart.Duration;
+            songs.Add(new DanTimelineSong(at, at + leadIn, at + leadIn + length, chart, course));
+            at += leadIn + length;
         }
         // Control points must start at time zero: the first song's first ones also cover its card.
         var first = songs[0].Chart;

@@ -1,6 +1,5 @@
 using Waddamburo.App.Home;
 using Waddamburo.Platform.Sdl;
-using Waddamburo.Platform.Sdl.Media;
 using Waddamburo.Platform.Sdl.Rendering;
 
 namespace Waddamburo.App.Sync;
@@ -369,7 +368,7 @@ internal sealed class DeviceTransfer : IDisposable
 
     private OverlayPage progressPage() => new(() => T("sync.title"), () =>
         [
-            .. _finished && _changed ? [new OverlayRow(T("service.import.restart"), Enter: _shell.RequestRestart)] : Array.Empty<OverlayRow>(),
+            .. _finished && _changed ? [new OverlayRow(T("service.import.restart"), Enter: () => { ReceivedLibraries.Changed = true; _shell.RequestRestart(); })] : Array.Empty<OverlayRow>(),
             .. _finished ? [new OverlayRow(T("service.ok"), Enter: _menu.Pop)]
                 : new[] { new OverlayRow(T("sync.background"), Enter: _menu.Pop), new OverlayRow(T("transfer.cancel"), Enter: () => _syncing?.Cancel()) },
         ], Centred: true, Body: () =>
@@ -561,7 +560,7 @@ internal sealed class DeviceTransfer : IDisposable
         _shell.Application.StopTextInput();
     }
 
-    private void sound(bool don) => _shell.Sounds?.Bank.Play("SE_COM", don ? 0 : 3, AudioBus.DrumHit, trace: false);
+    private void sound(bool don) => _shell.Sounds?.Menu(don);
 
     public List<RenderQuad> Quads() => _menu.Quads();
 }

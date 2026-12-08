@@ -1,3 +1,4 @@
+using Waddamburo.Game.Gameplay;
 using Waddamburo.Platform.Sdl;
 
 namespace Waddamburo.App.Gameplay;
@@ -11,7 +12,7 @@ internal sealed class LaneDrivers
 {
     public GameplayAutoplay? Autoplay { get; set; }
     public AiDrummer? AiBot { get; set; }
-    public AiBattlePresentation? Battle { get; set; }
+    public AiBattleProgress? Battle { get; set; }
     public OnlineEcho? Echo { get; set; }
 
     /// <summary>

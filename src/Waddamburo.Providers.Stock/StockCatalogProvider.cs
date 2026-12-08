@@ -267,6 +267,8 @@ public sealed partial class StockCatalogProvider : ISongCatalogProvider, ICatalo
     /// Subtitles and English titles the stock data lacks (the game bakes them into title images):
     /// matched once from the ESE TJA library by musicid, identical on every Green install.
     /// </summary>
+    public static IReadOnlyDictionary<string, (string? Subtitle, string? EnglishTitle, string? EnglishSubtitle)> ReadStockMetadata() => StockMetadata.Value;
+
     internal static readonly Lazy<Dictionary<string, (string? Subtitle, string? EnglishTitle, string? EnglishSubtitle)>> StockMetadata = new(() =>
     {
         using var stream = typeof(StockCatalogProvider).Assembly.GetManifestResourceStream("Waddamburo.Providers.Stock.StockMetadata.tsv")

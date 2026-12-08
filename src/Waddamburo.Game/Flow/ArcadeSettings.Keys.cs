@@ -96,6 +96,7 @@ public sealed partial record ArcadeSettings
                 ("all", ControllerVibration.EveryHit)],
             [("false", ControllerVibration.Off), ("true", ControllerVibration.BigNotes)]),
         flag("online_warning_accepted", static s => s.OnlineWarningAccepted, static (s, v) => s with { OnlineWarningAccepted = v }),
+        flag("online_relay_only", static s => s.OnlineRelayOnly, static (s, v) => s with { OnlineRelayOnly = v }),
         flag("share_warning_accepted", static s => s.ShareWarningAccepted, static (s, v) => s with { ShareWarningAccepted = v }),
         // ponytail: '#' starts a comment, so a folder path cannot contain one.
         optional("tja_folder", static s => s.TjaFolder, static (s, v) => s with { TjaFolder = v }),
@@ -134,6 +135,7 @@ public sealed partial record ArcadeSettings
                 ? s with { FullscreenWidth = width, FullscreenHeight = height } : s,
             static s => s.FullscreenWidth == 0 ? "native" : $"{format(s.FullscreenWidth)}x{format(s.FullscreenHeight)}"),
         number("refresh_rate", static s => s.RefreshRate, static (s, v) => s with { RefreshRate = v }, 0, 1000),
+        number("ui_size", static s => s.UiSize, static (s, v) => s with { UiSize = v is > 0 and < 100 ? 100 : Math.Min(v, 150) }, 0, 200),
         number("letterbox_size", static s => s.LetterboxSize, static (s, v) => s with { LetterboxSize = v }, 20, 100),
         number("letterbox_x", static s => s.LetterboxX, static (s, v) => s with { LetterboxX = v }, 0, 100),
         number("letterbox_y", static s => s.LetterboxY, static (s, v) => s with { LetterboxY = v }, 0, 100),
@@ -163,6 +165,9 @@ public sealed partial record ArcadeSettings
         flag("upload_custom_songs", static s => s.UploadCustomSongs, static (s, v) => s with { UploadCustomSongs = v }),
         flag("upload_banner", static s => s.UploadBanner, static (s, v) => s with { UploadBanner = v }),
         flag("discord_presence", static s => s.DiscordPresence, static (s, v) => s with { DiscordPresence = v }),
+        flag("notifications", static s => s.Notifications, static (s, v) => s with { Notifications = v }),
+        flag("green_mouse_buttons", static s => s.GreenMouseButtons, static (s, v) => s with { GreenMouseButtons = v }),
+        new("skin", static (s, value, _) => s with { SkinFolder = value }, static s => s.SkinFolder),
         new("gameplay_skin", static (s, value, _) => s with { GameplaySkin = value.Length > 0 ? value : "auto" }, static s => s.GameplaySkin),
         optional("card_1p", static s => s.Card1P, static (s, v) => s with { Card1P = v }),
         optional("card_2p", static s => s.Card2P, static (s, v) => s with { Card2P = v }),
@@ -189,6 +194,8 @@ public sealed partial record ArcadeSettings
             [("1p", false), ("2p", true)]),
         new("language", static (s, value, _) => s with { Language = value.Length > 0 ? value.ToLowerInvariant() : SystemLanguage },
             static s => s.Language),
+        new("texture_language", static (s, value, _) => s with { TextureLanguage = value.Length > 0 ? value.ToLowerInvariant() : "auto" },
+            static s => s.TextureLanguage),
         choice("title_language", static s => s.EnglishTitles, static (s, v) => s with { EnglishTitles = v },
             [("english", true), ("japanese", false)]),
 
@@ -199,7 +206,7 @@ public sealed partial record ArcadeSettings
         atLeast("credits_2p", static s => s.CreditsTwoPlayers, static (s, v) => s with { CreditsTwoPlayers = v }, 1, Saved.Cabinet),
         atLeast("songs_per_session", static s => s.SongsPerSession, static (s, v) => s with { SongsPerSession = v }, 1, Saved.Cabinet),
 
-        choice("mode", static s => s.Home, static (s, v) => s with { Home = v }, [("home", true), ("arcade", false)], saved: Saved.Mode),
+        choice("mode", static s => s.HomeMode, static (s, v) => s with { HomeMode = v }, [("home", true), ("arcade", false)], saved: Saved.Mode),
 
         // The file's own: never saved by the game.
         new("server", static (s, value, line) => s with { Server = value.Length == 0 ? null : server(value, line) }, null, Saved.Never),
@@ -209,6 +216,9 @@ public sealed partial record ArcadeSettings
         new("dan_series", static (s, value, _) => s with { DanSeries = value }, null, Saved.Never),
         new("console", static (s, value, line) => s with { ShowConsole = boolean(value, line) }, null, Saved.Never),
         new("auto_update", static (s, value, line) => s with { AutoUpdate = boolean(value, line) }, null, Saved.Never),
+        new("free_movies", static (s, value, line) => s with { FreeMovies = boolean(value, line) }, null, Saved.Never),
+        choice("frontend", static s => s.WaddamburoFrontend, static (s, v) => s with { WaddamburoFrontend = v },
+            [("green", false), ("waddamburo", true)], saved: Saved.Mode),
         new("renderer", static (s, value, line) => s with
         {
             Renderer = value.ToLowerInvariant() switch

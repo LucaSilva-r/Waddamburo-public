@@ -1,5 +1,3 @@
-using Waddamburo.App.Presentation;
-using Waddamburo.App.Scenes;
 using Waddamburo.Catalog;
 using Waddamburo.Editor;
 using Waddamburo.Game.Dan;
@@ -63,14 +61,14 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         _side = side;
     }
 
-    public override IndicatorScene IndicatorsFor(SceneId scene) => _mode.Indicators;
+    public override ScreenKind ScreenFor(SceneId scene) => _mode.Screen;
 
     /// <summary>
     /// A demo play's lane for <paramref name="song"/> (its skin, the parts picked by <paramref name="random"/>): prefetched
     /// ahead, then shown. Safe on a worker thread.
     /// </summary>
     public SceneDefinition DemoScene(SongSelectSong song, string category, Random random) =>
-        GameplaySceneComposition.Create(FlowScenes.Gameplay, random, Shell.EnsoLayout,
+        Shell.Screens.Gameplay(FlowScenes.Gameplay, random, Shell.EnsoLayout,
             Shell.Skins.Resolve(song.Descriptor, category, Shell.Arcade.GameplaySkin), 0, twoPlayers: false);
 
     /// <summary>Starts a demo play of <paramref name="song"/> (its Normal chart) on <paramref name="scene"/>; false when it cannot load.</summary>
@@ -123,6 +121,8 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         Presence = null;
         dropPrepared();
         _mode.Exit();
+        // Left any way (not only by its end): the play is over, so the next pick isn't refused as "already pending".
+        Shell.PlayRequests.ClearActive();
     }
 
     /// <summary>A real play is on (not the attract demo or a watched replay), for the website's status.</summary>
@@ -216,7 +216,8 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         // Reviews show it too: seeking back rebuilds the lanes, which takes a shown banner down.
         Shell.Gameplay.EndBanner = _mode.EndBanner;
         // A course saves apart, whole (saveCourse).
-        _play.Voided = request.Review is not null || !_mode.RealPlay || _mode.SeveralSongs || Shell.DevAutoplay;
+        // A play while the skin editor runs is voided too: movies may change under it, nothing is saved or sent.
+        _play.Voided = request.Review is not null || !_mode.RealPlay || _mode.SeveralSongs || Shell.DevAutoplay || Shell.SkinEditing;
         if (_play.Review is not null && request.Review?.Player is { } watched)
             Shell.Players.WatchAs(_side, watched);
         _play.Lanes.Autoplay = (Shell.Autoplay || _mode.AutoplayInterval is not null || Shell.DevAutoplay) && _play.Review is null
@@ -227,6 +228,23 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         // A 4:3 layout (camera.aspect below 1): the stage drawn squeezed into a 4:3 picture.
         Shell.Application.Squeeze43 = !Shell.Headless && !Shell.Credit.AiBattle && _play.Charts.Length > 0 && fourThree(_play.Charts[0].Effects);
         Shell.Gameplay.Start(_play.Charts, active, [.. players.Select(player => player.Course)], _side, _mode.Composition, _play.Review?.Timelines);
+        // The provider's player.*, per lane: the drum's tone, account (or Guest), how it plays.
+        for (var lane = 0; lane < _play.Charts.Length; lane++)
+        {
+            Shell.Gameplay.Publish("player.tone", LumenHostValue.FromNumber(Shell.Sounds?.Gameplay.Tones.ElementAtOrDefault(lane) ?? 0), lane);
+            // ponytail: the パパママ support option is not in the engine; the name is there for a skin to read already.
+            Shell.Gameplay.Publish("player.support", LumenHostValue.FromBoolean(false), lane);
+            Shell.Gameplay.Publish("player.autoplay", LumenHostValue.FromBoolean(request.Review is null
+                && (Shell.Autoplay || _mode.AutoplayInterval is not null || Shell.DevAutoplay || _mode is BattlePlay && lane == 1)), lane);
+            Shell.Gameplay.Publish("player.replay", LumenHostValue.FromBoolean(request.Review is not null), lane);
+            Shell.Gameplay.Publish("play.level", lane < players.Length && _song?.Level(players[lane].Course) is { } stars
+                ? LumenHostValue.FromNumber(stars) : LumenHostValue.Undefined, lane);
+            Shell.Gameplay.Publish("player.name", LumenHostValue.FromString(
+                TaikoGuest.Profiles[_play.Charts.Length == 2 ? lane : _side]?.DisplayName ?? Strings.T("setup.guest")), lane);
+            // The name board's account picture, as on the menus' boards.
+            if (Shell.AvatarOf(_play.Charts.Length == 2 ? lane : _side) is { } avatar)
+                Shell.Gameplay.Fill("avatar", avatar, lane);
+        }
         var hitOffsets = _play.HitOffsets; // this play's, also for a judgement reported after the next one began
         if (_play.Review is null && _play.Charts.Length > 0)
             Shell.Gameplay.OnJudged(0, judgement =>
@@ -260,8 +278,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
     private void showMode(string? text)
     {
         _play.SongInfoMode = text is not null;
-        if (songInfoPlayer() is { } info)
-            ModeLabel.Show(info, modeLabel(text));
+        screen.ShowMode(modeLabel(text));
     }
 
     /// <summary>A replay (one player's, not Waiwai) can turn into practice: P in it.</summary>
@@ -628,10 +645,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         _frameTime = null; // one frame's: a frame without UpdateFrame reads the clock itself
         if (NoteStepTrace && !_play.Paused && revealed)
             traceNoteStep(time);
-        if (songInfoPlayer() is { } info)
-            TaikoSongInfoPresentation.UpdateVisibility(info,
-                showStage: !Shell.HideArcadeHud || _mode.SeveralSongs || _play.SongInfoMode,
-                showInfo: _play.Lanes.Battle?.ResultShownAt is null);
+        screen.UpdateVisibility(showStage, showInfo: _play.Lanes.Battle?.ResultShownAt is null);
         showVideo(time);
         return Shell.Gameplay.CreateSnapshot(time, _play.Paused ? _play.PauseInterpolation
             : Shell.Editor.FreezeAnimations && Shell.Editor.IsOpen ? 1 : interpolation);
@@ -721,7 +735,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
             return;
         var overlay = Shell.Overlay;
         // Online: both games open the rainbow together, once both could.
-        if (overlay.Player is { } rainbow && Rainbow.ShouldStartReveal(Shell.Tick) && musicReady && Shell.Match.MayReveal())
+        if (overlay.Player is not null && Rainbow.ShouldStartReveal(Shell.Tick) && musicReady && Shell.Match.MayReveal())
         {
             var request = Shell.PlayRequests.Active
                 ?? throw new InvalidOperationException("Covered gameplay has no active play request.");
@@ -732,7 +746,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
                 _play.Clock.Restart();
                 _mode.SongStarts();
             }
-            rainbow.GotoLabel(_mode.RevealLabel, play: true);
+            overlay.Reveal(title: _mode.RevealTitle);
             Rainbow.StartReveal();
             Console.WriteLine($"Rainbow reveal and gameplay started at tick {Shell.Tick}.");
             return;
@@ -804,11 +818,9 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
             _play.ShutterClosing = false;
         }
         // Close registers on the shutter's first frame; retry until it exists.
-        if (_play.ShutterStartTick >= 0 && !_play.ShutterClosing && overlay.Player is { } shutter)
-            // Close(side): the shutter takes the player's colour (traced Close(1) for the right drum's
-            // player, Close(2) for two players).
-            _play.ShutterClosing = shutter.TryInvokeCallback("Close",
-                [LumenHostValue.FromNumber(Shell.Credit.TwoPlayers ? 2 : Shell.Credit.PlayerSide)]);
+        if (_play.ShutterStartTick >= 0 && !_play.ShutterClosing && overlay.Player is not null)
+            // The shutter takes the player's colour (traced Close(1) for the right drum's player, Close(2) for two).
+            _play.ShutterClosing = overlay.Cover(side: Shell.Credit.TwoPlayers ? 2 : Shell.Credit.PlayerSide);
         // ponytail: 70 ticks = traced Close -> results load (1.17 s); the close itself takes ~1 s.
         // (AI battle: no shutter; its delay already ends at the results.)
         if (input.Escape && !Shell.Arcade.Home || _play.ShutterStartTick >= 0 && (Shell.Tick - _play.ShutterStartTick >= 70 || _mode.ResultsCutIn))
@@ -836,24 +848,36 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         (_play.StartTick, _play.PausedTicks) = (Shell.Tick, 0);
     }
 
-    // A movie of the active scene by name (song_info, between); null when the scene has none.
-    private LumenPlayer? sceneLayer(string movie)
-    {
-        var index = Shell.Active.Layers.ToList().FindIndex(entry => Path.GetFileNameWithoutExtension(entry.Definition.MovieId) == movie);
-        return index < 0 ? null : Shell.Active.Player.Layers[index].Player;
-    }
+    // The stage number shows in arcade, in a dan course and in the song-info mode; not at home.
+    private bool showStage => !Shell.HideArcadeHud || _mode.SeveralSongs || _play.SongInfoMode;
 
-    // Both movies share the song_name, main/genre and main/stage slots.
-    private LumenPlayer? songInfoPlayer() => sceneLayer("song_info") ?? sceneLayer("ai_song_info");
+    private string genreLabel() => GenreLabels[Math.Clamp(Shell.Credit.SongInfo.Genre, 0, GenreLabels.Length - 1)];
+
+    // song_info's genreArray: TaikoSongInfo.Genre's labels.
+    private static readonly string[] GenreLabels = ["jpop", "anime", "vocaloid", "doyo", "variety", "classic", "game", "namco"];
+
+    // The gameplay screen's movies outside the lanes (the skin's).
+    private IGameplayScreen screen => Shell.Hosts.Gameplay(Shell.Active);
 
     // song_info's 720x64 title slot: fixed height, right-aligned, squeezed to fit.
     private void showSongTitle(SongSelectSong song)
     {
-        if (songInfoPlayer() is not { } info)
-            return;
-        var title = Shell.Titles.GetGameplayTitle(song);
-        _ = Shell.Titles.Resolve(title);
-        TaikoSongInfoPresentation.SetTitle(info, title);
+        Shell.Gameplay.Publish("song.title", LumenHostValue.FromString(song.Descriptor.Title.English ?? song.Descriptor.Title.Primary));
+        Shell.Gameplay.Publish("song.subtitle", song.Descriptor.Subtitle is { Length: > 0 } subtitle
+            ? LumenHostValue.FromString(subtitle) : LumenHostValue.Undefined);
+        Shell.Gameplay.Publish("song.artist", song.Descriptor.Artist is { Length: > 0 } artist
+            ? LumenHostValue.FromString(artist) : LumenHostValue.Undefined);
+        Shell.Gameplay.Publish("song.genre", LumenHostValue.FromString(genreLabel()));
+        var source = song.Descriptor.Key.Source.ToString();
+        Shell.Gameplay.Publish("song.source", LumenHostValue.FromString(char.ToLowerInvariant(source[0]) + source[1..]));
+        Shell.Gameplay.Publish("song.stage", showStage ? LumenHostValue.FromNumber(Shell.Credit.SongInfo.Stage) : LumenHostValue.Undefined);
+        Shell.Gameplay.Publish("song.finalStage", LumenHostValue.FromBoolean(Shell.Credit.SongInfo.Final));
+        screen.ShowTitle(() =>
+        {
+            var title = Shell.Titles.GetGameplayTitle(song);
+            _ = Shell.Titles.Resolve(title);
+            return title;
+        });
     }
 
     // A finished song shows its results (the shutter stays over them until their first frames are
@@ -875,15 +899,15 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         ResetRainbow();
         Shell.ReportDiagnostics();
         Shell.Gameplay.ReportDiagnostics();
-        Shell.Credit.DanResult = null;
+        Shell.Dan.Result = null;
         CourseSongs = [];
         _mode.End(finished);
-        var dan = Shell.Credit.DanResult is not null;
+        var dan = Shell.Dan.Result is not null;
         // eng/flow-smoke.sh compares these lines between builds.
         if (finished)
             Console.WriteLine("Play results: " + string.Join(" | ", Shell.Gameplay.Results.Select(static result =>
                     $"{result.Course} {result.Score} {result.Great}/{result.Good}/{result.Miss} combo {result.MaxCombo} rolls {result.Rolls} gauge {result.GaugeSegments}{(result.Cleared ? " clear" : "")}"))
-                + (Shell.Credit.DanResult is { } danShown ? $" | dan level {danShown.Level}" : "")
+                + (Shell.Dan.Result is { } danShown ? $" | dan level {danShown.Level}" : "")
                 + (_play.Lanes.Battle?.Outcome is { } battle ? $" | AI {battle.SectionsWon}/{battle.Sections.Count}" : ""));
         Shell.Gameplay.Stop();
         Shell.Gameplay.Dan = null;
@@ -893,8 +917,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         // Results show the last saved play's bests and rankings otherwise.
         Array.Clear(Shell.Credit.Bests);
         Array.Clear(Shell.Credit.Placements);
-        Shell.Credit.AiNumbers = null;
-        Shell.Credit.AiSectionBest = null;
+        Shell.AiBattle.Forget();
         if (finished && Shell.PlayRequests.Active is { } played)
         {
             saveScore(played, remoteLane);
@@ -909,12 +932,12 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
             _play.Lanes.Stop();
             return;
         }
-        Shell.Credit.AiOutcome = _play.Lanes.Battle?.Outcome;
+        Shell.AiBattle.Outcome = _play.Lanes.Battle?.Outcome;
         Shell.Catalog.Replace(_mode.Results
-            ?? FlowScenes.Results);
+            ?? Shell.Screens.Results);
         if (!finished) _play.Charts = [];
         _play.Lanes.Stop();
-        Shell.Scenes.Show(finished ? FlowScenes.Result : FlowScenes.SongSelect);
+        Shell.Scenes.Show(finished ? FlowScenes.Result : Shell.OnlineMode.AfterAbandon);
         Console.WriteLine($"Gameplay ended at tick {Shell.Tick}; showing {Shell.Active.Id}.");
     }
 
@@ -951,13 +974,13 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
                 // Online players only (the guest's baid is never uploaded), from the board song select fetched.
                 // ponytail: 真打 plays get no rank-in on the results (song select fetched the normal board only).
                 if (cleared && lane < Shell.Credit.Placements.Length && profile.Baid != ScoreProfile.LocalGuestBaid && _song is not null && !shinuchi
-                    && Shell.Hosts.Rankings?.For(_song) is { } boards && (int)player.Course < boards.Length)
+                    && Shell.Rankings is { } rankings && rankings.TryGet(player.Chart, out var board))
                 {
-                    var top = boards[(int)player.Course] ?? []; // fetched, nobody on it yet
+                    var top = board ?? []; // fetched, nobody on it yet
                     var placement = Shell.Credit.Placements[lane] = RankingBoard.Place(top, profile.Baid, profile.DisplayName,
                         (int)Shell.Gameplay.Results[lane].Score);
                     if (placement.RankIn >= 0)
-                        Shell.Hosts.Rankings.Record(_song, (int)player.Course, placement.Top);
+                        rankings.Record(player.Chart, placement.Top);
                 }
                 var battle = _mode.Battle(lane, profile, scores, sha, cleared, played, player);
                 Shell.RememberUploadChart(player.Chart, player.ChartAsset);

@@ -88,6 +88,10 @@ public readonly record struct RenderQuad(
     // Above 0: drawn through a luma key with this curve (fs_luma: brightness is opacity; background videos).
     float LumaKey = 0)
 {
+    /// <summary>Optional skin fragment shader (name + params) bound for this quad; one reference, shared with its clip.</summary>
+    // ponytail: the Lumen type in a renderer quad; a renderer-own type if a non-Lumen source ever sets shaders.
+    public Waddamburo.Lumen.Rendering.LumenShader? Shader { get; init; }
+
     public static RenderQuad FromRectangles(
         RenderTextureId texture,
         RenderRectangle destination,

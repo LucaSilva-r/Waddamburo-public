@@ -11,6 +11,11 @@ public enum AudioProblem
     AsioOutputsMissing,
     /// <summary>The exclusive device couldn't keep up at its minimum period: its default plays (detail: frames, ms).</summary>
     ExclusivePeriodFallback,
+    /// <summary>
+    /// Android gave no low-latency (fast) path: every sound runs ~100 ms later. Usually a system-wide sound effect
+    /// (a ROM's Dirac, Dolby, an equalizer) the fast mixer can't run alongside.
+    /// </summary>
+    NoLowLatency,
 }
 
 /// <summary>The outputs' problems, raised on whatever thread found them (the audio thread too).</summary>

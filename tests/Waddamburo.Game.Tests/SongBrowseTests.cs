@@ -39,12 +39,15 @@ public sealed class SongBrowseTests
     }
 
     [Fact]
-    public void BigFoldersSplitIntoNumberedPartsUnderTheCountLabelsLimit()
+    public void BigFoldersStayWholeAndSplitOnlyForASongSelectWithALimit()
     {
-        var songs = Enumerable.Range(0, SongBrowse.MaxFolderSongs + 5).Select(index => song($"s{index:0000}")).ToArray();
+        var songs = Enumerable.Range(0, 12).Select(index => song($"s{index:0000}")).ToArray();
         var folders = new SongBrowse(SongGroupMode.All).Folders(songs, [], Now);
-        Assert.Equal(["All Songs 1/2", "All Songs 2/2"], folders.Select(static folder => folder.Name));
-        Assert.Equal(SongBrowse.MaxFolderSongs, folders[0].Songs.Count);
+        Assert.Equal(12, Assert.Single(folders).Songs.Count);
+        var split = SongSelectCatalogView.SplitFolders(folders, 10);
+        Assert.Equal(["All Songs 1/2", "All Songs 2/2"], split.Select(static folder => folder.Name));
+        Assert.Equal(10, split[0].Songs.Count);
+        Assert.Same(folders, SongSelectCatalogView.SplitFolders(folders, null));
     }
 
     [Fact]

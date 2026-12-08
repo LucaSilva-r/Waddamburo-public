@@ -46,4 +46,13 @@
     <ProjectReference Include="../Waddamburo.App/Waddamburo.App.csproj" AdditionalProperties="WaddamburoNativeDir=$(WaddamburoIosNativeDir)" />
   </ItemGroup>
 
+  <!-- Waddamburo's skin (movies/) and the Starter skin, inside the app bundle: the engine looks for them beside the
+       executable (InstalledSkins.ContentDirectory), which is the bundle. Content of a referenced project is not bundled. -->
+  <ItemGroup>
+    <BundleResource Include="../../movies/**/*" Exclude="../../movies/.git;../../movies/.editor/**;../../movies/README.md;../../movies/LICENSE"
+                    Link="movies/%(RecursiveDir)%(Filename)%(Extension)" />
+    <BundleResource Include="../../skins/starter/**/*" Exclude="../../skins/starter/.git;../../skins/starter/.editor/**"
+                    Link="skins/starter/%(RecursiveDir)%(Filename)%(Extension)" />
+    <BundleResource Include="../../skins/green/**/*" Link="skins/green/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

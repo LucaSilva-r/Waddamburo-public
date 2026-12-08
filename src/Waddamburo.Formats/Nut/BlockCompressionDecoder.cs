@@ -20,13 +20,22 @@ public static class BlockCompressionDecoder
         ParserLimits? limits = null) =>
         decode(blocks, width, height, 16, true, limits ?? ParserLimits.Default);
 
+    /// <summary>DXT3: 8 bytes of 4-bit alpha (pixel order, low nibble first), then a BC1 colour block (four colours).</summary>
+    public static byte[] DecodeBc2(
+        ReadOnlySpan<byte> blocks,
+        int width,
+        int height,
+        ParserLimits? limits = null) =>
+        decode(blocks, width, height, 16, true, limits ?? ParserLimits.Default, nibbleAlpha: true);
+
     private static byte[] decode(
         ReadOnlySpan<byte> blocks,
         int width,
         int height,
         int blockLength,
         bool hasExplicitAlpha,
-        ParserLimits limits)
+        ParserLimits limits,
+        bool nibbleAlpha = false)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
@@ -97,7 +106,7 @@ public static class BlockCompressionDecoder
                 }
 
                 ulong alphaBits = 0;
-                if (hasExplicitAlpha)
+                if (hasExplicitAlpha && !nibbleAlpha)
                 {
                     buildAlphaPalette(block, alphas);
                     for (var byteIndex = 0; byteIndex < 6; byteIndex++)
@@ -113,7 +122,9 @@ public static class BlockCompressionDecoder
                         continue;
 
                     var colour = colours[(int)(colourBits >> (2 * pixel)) & 3];
-                    var alpha = hasExplicitAlpha
+                    var alpha = nibbleAlpha
+                        ? (byte)(((block[pixel / 2] >> (4 * (pixel & 1))) & 15) * 17)
+                        : hasExplicitAlpha
                         ? alphas[(int)(alphaBits >> (3 * pixel)) & 7]
                         : colour.A;
                     var destination = (y * width + x) * 4;

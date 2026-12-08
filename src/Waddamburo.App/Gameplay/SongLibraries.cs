@@ -151,6 +151,7 @@ internal sealed class SongLibraries : IDisposable
     {
         var tja = arcade.TjaFolder ?? defaultTjaFolder;
         var cacheFolder = Path.GetDirectoryName(VgmstreamCli.CacheDirectory)!;
+        Directory.CreateDirectory(cacheFolder); // a first start's cache folder (the catalog cache opens a file in it)
         // v1's rowid tables were read with a seek per row; v2 starts clean (the cache is disposable).
         try { File.Delete(Path.Combine(cacheFolder, "catalog-metadata.db")); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
@@ -160,6 +161,8 @@ internal sealed class SongLibraries : IDisposable
             // ponytail: a fixed minute after the scan; signal the end of the boot instead if a slow disk still collides.
             RevalidateAfter = Task.Delay(TimeSpan.FromMinutes(1)),
             Building = building,
+            // A sync wrote into them since the last start (its Restart is in this process): their new files show now.
+            WalkInstallations = Interlocked.Exchange(ref Sync.ReceivedLibraries.Changed, false),
         };
         List<(string, string)> problems = [];
         if (arcade.Home && arcade.TjaFolder is not null && !Directory.Exists(tja))
@@ -199,7 +202,8 @@ internal sealed class SongLibraries : IDisposable
             Console.WriteLine(status.Succeeded
                 ? $"Catalog provider {status.Provider}: {status.SongCount} songs in {status.CategoryCount} categories."
                 : $"Catalog provider {status.Provider} failed.");
-        if (snapshot.Categories.IsEmpty)
+        // Home mode starts without songs (no game data, nothing added yet): Song Select says how to add some.
+        if (snapshot.Categories.IsEmpty && !arcade.Home)
         {
             libraries.Dispose();
             throw new EmptyCatalogException(snapshot.Diagnostics.FirstOrDefault(static diagnostic => diagnostic.Severity == CatalogDiagnosticSeverity.Error)?.Message

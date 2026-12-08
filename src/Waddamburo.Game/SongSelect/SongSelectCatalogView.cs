@@ -72,6 +72,10 @@ public sealed record SongSelectCategory(
     /// <summary>The open folder's description lines ('\n'); null takes <see cref="Art"/>'s lines.</summary>
     public string? Description { get; init; }
 
+    /// <summary>The library this folder belongs to (its genres, groups and Group/Sort folders); null for the folders
+    /// across libraries (search, favourites, history, the dojo...).</summary>
+    public SongSourceKind? Library { get; init; }
+
     /// <summary>Green's own feature folder art (see <see cref="SongSelectEvent.Art"/>): the folder is one of the movie's feature folders.</summary>
     public string? FeatureArt { get; init; }
 }
@@ -80,7 +84,7 @@ public sealed record SongSelectCategory(
 public sealed record SongSearchResults(string Query, IReadOnlyList<SongKey> Songs);
 
 /// <summary>The host-drawn look of a built-in folder (a library or the search results).</summary>
-public enum FolderArtStyle { Original, Osu, Nijiiro, Tja, Search, Online, OsuStable }
+public enum FolderArtStyle { Original, Osu, Nijiiro, Tja, Search, OsuStable }
 
 /// <summary>A drawn part of a built-in folder: its open-folder emblem, or its front's pattern.</summary>
 public enum FolderArtPart { Box, Pattern }
@@ -92,7 +96,7 @@ public enum FolderArtPart { Box, Pattern }
 public sealed record FolderArt(FolderArtStyle Style, string Name, string Lines);
 
 /// <summary>A spine that cycles the library's folder grouping or song order (decides at once).</summary>
-public enum SongBrowseControl { Group, Sort, Online }
+public enum SongBrowseControl { Group, Sort }
 
 /// <summary>Source-neutral, revision-pinned data consumed by the authored Song Select host.</summary>
 public sealed class SongSelectCatalogView
@@ -156,7 +160,7 @@ public sealed class SongSelectCatalogView
     /// <paramref name="search"/> lists a search's songs (any library) in a folder before the others.
     /// <paramref name="browse"/> (the osu!lazer library only) groups its songs into folders and sorts
     /// them, with a Group and a Sort spine after the folders to change either.
-    /// <paramref name="online"/> adds an Online spine (it opens the online lobby); <paramref name="onlySong"/> lists that song alone.
+    /// <paramref name="onlySong"/> lists that song alone.
     /// <paramref name="eventFolder"/> lists the running event's stock songs in a folder of its name (none listed: no folder).
     /// <paramref name="byGame"/> (the Wii and Wii U libraries) lists one folder per disc instead of the genres; a Group spine switches.
     /// </summary>
@@ -164,11 +168,13 @@ public sealed class SongSelectCatalogView
         bool modeSwitch = false, SongSourceKind? library = null, IEnumerable<SongSourceKind>? links = null,
         IEnumerable<SongKey>? favourites = null, bool tutorial = false, SongBrowse? browse = null,
         SongSearchResults? search = null, bool danDojo = false,
-        IReadOnlyList<(string Id, string Name)>? danSeries = null, bool online = false, SongKey? onlySong = null,
+        IReadOnlyList<(string Id, string Name)>? danSeries = null, SongKey? onlySong = null,
         Func<SongKey, SongDescriptor?>? received = null, bool courseStar = false, IReadOnlyList<string>? recentCharts = null, Random? random = null, bool rollFolder = false,
-        SongSelectEvent? eventFolder = null, bool byGame = false)
+        SongSelectEvent? eventFolder = null, bool byGame = false, bool everyLibrary = false, int? folderLimit = null,
+        Func<SongDescriptor, IEnumerable<SongDescriptor>>? entries = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        _entries = entries;
         Revision = snapshot.Revision;
         Mode = mode;
         _snapshot = snapshot;
@@ -183,20 +189,25 @@ public sealed class SongSelectCatalogView
             new SongSelectCategory(new CategoryKey(SongSourceKind.Stock, "tutorial"), "How to Play", TutorialLabel,
                 SongCategoryPresentation.AlwaysVisible | SongCategoryPresentation.FolderEnd, boardStyle(""), []),
         };
-        var listed = library is { } osu && osu.IsOsu() && browse is not null
-            ? browsed(snapshot, browse, osu)
+        // everyLibrary (our skin's one tree): each library listed as if it were the one shown (its osu! grouping, its
+        // Wii discs), one after another.
+        SongSourceKind?[] sources = everyLibrary && library is null
+            ? [.. snapshot.Categories.Select(static category => (SongSourceKind?)category.Key.Source).Distinct()]
+            : [library];
+        var listed = sources.SelectMany(source => source is { } osu && osu.IsOsu() && browse is not null
+            ? browsed(snapshot, browse, osu, folderLimit)
             : snapshot.Categories
-                .Where(category => library is null || category.Key.Source == library)
+                .Where(category => source is null || category.Key.Source == source)
                 // The Wii libraries' per-disc folders (WiiLibraryProvider), listed instead of the genres when grouped by game.
-                .Where(category => category.Key.StableId.StartsWith("release:", StringComparison.Ordinal) == (byGame && wii(library)))
+                .Where(category => category.Key.StableId.StartsWith("release:", StringComparison.Ordinal) == (byGame && wii(source)))
                 .Select(category => (category.Key, category.Name, Songs: category.Songs.Select(key => snapshot.Songs[key]),
-                    Descriptor: (SongCategoryDescriptor?)category));
+                    Descriptor: (SongCategoryDescriptor?)category)));
         var searchFolder = search is null ? [] : new[]
         {
             new SongSelectCategory(SearchKey, $"Search: {search.Query}", FeatureLabel, SongCategoryPresentation.AlwaysVisible,
                 boardStyle(""), [.. search.Songs.Where(snapshot.Songs.ContainsKey).Select(key => snapshot.Songs[key])
                     .Where(song => mode == SongSelectMode.Normal || song.WaiwaiComposition is not null)
-                    .Select(CreateSong)])
+                    .SelectMany(entriesOf)])
             {
                 Tint = (255, 200, 40),
                 Art = new FolderArt(FolderArtStyle.Search, $"Search: {search.Query}",
@@ -216,9 +227,10 @@ public sealed class SongSelectCatalogView
                     category.Descriptor?.OutlineColour is { } outline ? new SongBoardTextureStyle(outline) : boardStyle(label == FeatureLabel ? category.Name : label),
                     [.. category.Songs
                         .Where(song => mode == SongSelectMode.Normal || song.WaiwaiComposition is not null)
-                        .Select(CreateSong)])
+                        .SelectMany(entriesOf)])
                 {
-                    Tint = library is { } tinted && tinted.IsOsu() && browse is not null ? LibraryTint(tinted)
+                    Library = category.Key.Source,
+                    Tint = category.Key.Source is var tinted && tinted.IsOsu() && browse is not null && sources.Contains(tinted) ? LibraryTint(tinted)
                         : category.Descriptor?.Colour is { } rgb ? ((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb) : null,
                     Outline = category.Descriptor?.OutlineColour,
                     Images = (category.Descriptor?.SpineImage, category.Descriptor?.HeaderImage, category.Descriptor?.BoxImage),
@@ -293,15 +305,15 @@ public sealed class SongSelectCatalogView
                     danSeries is { Count: > 0 } ? SongCategoryPresentation.AlwaysVisible : SongCategoryPresentation.FolderEnd,
                     boardStyle(""), [.. (danSeries ?? []).Select(static series => danSeriesSong(series.Id, series.Name))]),
             } : [])
-            .Concat(library is { } browsing && browsing.IsOsu() && browse is not null ? new[]
+            .Concat(sources.OfType<SongSourceKind>().Where(static source => source.IsOsu()).SelectMany(browsing => browse is null ? [] : new[]
             {
                 control(browsing, SongBrowseControl.Group, $"Group: {SongBrowse.Name(browse.Group)}",
                     Enum.GetValues<SongGroupMode>().Select(static group => (group.ToString(), SongBrowse.Name(group)))),
                 control(browsing, SongBrowseControl.Sort, $"Sort: {SongBrowse.Name(browse.Sort)}",
                     Enum.GetValues<SongSortMode>().Select(static sort => (sort.ToString(), SongBrowse.Name(sort)))),
-            } : [])
-            .Concat(wii(library) ? new[] { control(library!.Value, SongBrowseControl.Group, $"Group: {(byGame ? "Game" : "Genre")}",
-                [("Genre", "Genre"), ("Game", "Game")]) } : [])
+            }))
+            .Concat(sources.Where(wii).Select(source => control(source!.Value, SongBrowseControl.Group, $"Group: {(byGame ? "Game" : "Genre")}",
+                [("Genre", "Genre"), ("Game", "Game")])))
             .Concat((links ?? []).Select(link => new SongSelectCategory(new CategoryKey(link, "library"),
                 LibraryName(link), FeatureLabel, SongCategoryPresentation.AlwaysVisible | SongCategoryPresentation.FolderEnd,
                 boardStyle(""), [], link)
@@ -317,15 +329,6 @@ public sealed class SongSelectCatalogView
             categories = categories.Append(new SongSelectCategory(new CategoryKey(SongSourceKind.Stock, "mode-switch"),
                 mode == SongSelectMode.Waiwai ? "To Normal" : "To Waiwai", ModeSwitchLabel,
                 SongCategoryPresentation.FolderEnd, boardStyle(""), []));
-        if (online)
-            // Drawn like a library's folder, with the two-player mode folder's picture.
-            categories = categories.Append(new SongSelectCategory(new CategoryKey(SongSourceKind.Stock, "online"), OnlineName,
-                FeatureLabel, SongCategoryPresentation.AlwaysVisible | SongCategoryPresentation.FolderEnd, boardStyle(""), [],
-                Control: SongBrowseControl.Online)
-            {
-                Tint = (40, 130, 230),
-                Art = new FolderArt(FolderArtStyle.Online, OnlineName, Japanese ? "オンラインで\nいっしょに\nあそぼう!!" : "Play\ntogether\nonline!!"),
-            });
         Categories = [.. categories];
         // An online guest picks a course on the host's song: it alone, in a folder of its own.
         if (onlySong is not null && (Categories.SelectMany(static category => category.Songs)
@@ -353,7 +356,7 @@ public sealed class SongSelectCatalogView
     // An osu! library's folders (lazer or stable) by the browse's grouping; its collections come from the provider's
     // collection categories. A grouping with no folder (no collections) lists every song.
     private static IEnumerable<(CategoryKey Key, string Name, IEnumerable<SongDescriptor> Songs, SongCategoryDescriptor? Descriptor)> browsed(
-        SongCatalogSnapshot snapshot, SongBrowse browse, SongSourceKind library)
+        SongCatalogSnapshot snapshot, SongBrowse browse, SongSourceKind library, int? folderLimit)
     {
         var songs = snapshot.Songs.Values.Where(song => song.Key.Source == library).ToArray();
         var collections = snapshot.Categories
@@ -363,8 +366,28 @@ public sealed class SongSelectCatalogView
         var folders = browse.Folders(songs, collections, DateTimeOffset.UtcNow);
         if (folders.Count == 0)
             folders = (browse with { Group = SongGroupMode.All }).Folders(songs, [], DateTimeOffset.UtcNow);
-        return folders.Select(folder => (new CategoryKey(library, $"{browse.Group}:{folder.Name}"),
+        return SplitFolders(folders, folderLimit).Select(folder => (new CategoryKey(library, $"{browse.Group}:{folder.Name}"),
             folder.Name, folder.Songs.AsEnumerable(), (SongCategoryDescriptor?)null));
+    }
+
+    /// <summary>
+    /// Folders cut into numbered parts of at most <paramref name="limit"/> songs ("A 1/2", "A 2/2"), for a song select
+    /// that cannot list more in one (null: as they are).
+    /// </summary>
+    public static IReadOnlyList<(string Name, IReadOnlyList<SongDescriptor> Songs)> SplitFolders(
+        IReadOnlyList<(string Name, IReadOnlyList<SongDescriptor> Songs)> folders, int? limit)
+    {
+        if (limit is not { } most || folders.All(folder => folder.Songs.Count <= most))
+            return folders;
+        var split = new List<(string, IReadOnlyList<SongDescriptor>)>();
+        foreach (var (name, songs) in folders)
+        {
+            var parts = (songs.Count + most - 1) / most;
+            for (var part = 0; part < parts; part++)
+                split.Add((parts == 1 ? name : $"{name} {part + 1}/{parts}",
+                    [.. songs.Skip(part * most).Take(most)]));
+        }
+        return split;
     }
 
     /// <summary>
@@ -399,7 +422,7 @@ public sealed class SongSelectCatalogView
         IEnumerable<(string Value, string Title)> options) =>
         new(new CategoryKey(library, $"control:{control}"), name, FeatureLabel,
             SongCategoryPresentation.AlwaysVisible | SongCategoryPresentation.HideSongCount, boardStyle(""),
-            [.. options.Select(option => optionSong(control, option.Value, option.Title))], Control: control);
+            [.. options.Select(option => optionSong(control, option.Value, option.Title))], Control: control) { Library = library };
 
     private const string BrowseOptionPrefix = "browse-option:";
 
@@ -487,7 +510,7 @@ public sealed class SongSelectCatalogView
         .Where(key => (_library is null || key.Source == _library) && _snapshot.Songs.ContainsKey(key))
         .Select(key => _snapshot.Songs[key])
         .Where(song => Mode == SongSelectMode.Normal || song.WaiwaiComposition is not null)
-        .Select(CreateSong)];
+        .SelectMany(entriesOf)];
 
     /// <summary>Index of the folder that switches to <paramref name="library"/>, or -1.</summary>
     public int LinkCategory(SongSourceKind library) => Categories.ToList().FindIndex(category => category.Link == library);
@@ -528,11 +551,9 @@ public sealed class SongSelectCatalogView
         return songs(found.Length);
     }
 
-    /// <summary>The root folders (libraries, Online) in Japanese; the app sets it from the language setting.</summary>
+    /// <summary>The root folders (libraries) in Japanese; the app sets it from the language setting.</summary>
     // ponytail: a static flag, set once at start like the app's Strings; the Game layer has no string table.
     public static bool Japanese { get; set; }
-
-    private static string OnlineName => Japanese ? "オンライン" : "Online";
 
     public static string LibraryName(SongSourceKind library) => library switch
     {
@@ -586,6 +607,12 @@ public sealed class SongSelectCatalogView
     }
 
     /// <summary>A song as Song Select lists it: its courses and their levels.</summary>
+    // How a song is listed: as itself, or as the entries a song select with one chart a course deals it into (Green's).
+    private readonly Func<SongDescriptor, IEnumerable<SongDescriptor>>? _entries;
+
+    private IEnumerable<SongSelectSong> entriesOf(SongDescriptor descriptor) =>
+        (_entries?.Invoke(descriptor) ?? [descriptor]).Select(CreateSong);
+
     public static SongSelectSong CreateSong(SongDescriptor descriptor)
     {
         var bits = SongCourseBits.None;

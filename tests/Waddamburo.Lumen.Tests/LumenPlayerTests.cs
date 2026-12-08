@@ -923,7 +923,7 @@ public sealed class LumenPlayerTests
     }
 
     [Fact]
-    public void FailedMemberActionDoesNotCommitStagedVisibility()
+    public void AFailedActionKeepsWhatItAlreadyWrote()
     {
         var player = new LumenPlayer(createMovie(placementNameStringIndex: 31, actionBytecode: [
             0x96, 0x03, 0x00, 0x09, 0x1F, 0x00,
@@ -936,7 +936,8 @@ public sealed class LumenPlayerTests
 
         player.Advance();
 
-        Assert.Single(player.CreateRenderSnapshot().Quads);
+        // clip._visible = false ran before the Not on an empty stack failed the action: as in Flash, it stays.
+        Assert.Empty(player.CreateRenderSnapshot().Quads);
         Assert.Contains(player.Diagnostics, diagnostic => diagnostic.Code == "LUM_ACTION_DEFERRED");
     }
 
@@ -1803,6 +1804,9 @@ public sealed class LumenPlayerTests
     [Fact]
     public void ExternalInterfaceCallbacksAreRegisteredAndInvokedSynchronously()
     {
+        // The edge log records the same session (other test classes may write to it too: only this movie's lines count).
+        var edges = new StringWriter();
+        LumenEdgeLog.Writer = edges;
         var player = new LumenPlayer(createMovie(actionBytecode: [
             0x8E, 0x0C, 0x00,
                 0x10, 0x00,
@@ -1832,6 +1836,7 @@ public sealed class LumenPlayerTests
             0x00,
         ]), 1280, 720);
 
+        player.Name = "probe";
         Assert.Empty(player.CallbackNames);
         player.Advance();
 
@@ -1846,6 +1851,17 @@ public sealed class LumenPlayerTests
             [LumenHostValue.FromBoolean(false)]));
         Assert.Empty(player.CreateRenderSnapshot().Quads);
         Assert.False(player.TryInvokeCallback("Missing", []));
+        Assert.False(player.TryGotoLabel("nowhere", "label"));
+        LumenEdgeLog.Writer = null;
+        Assert.Equal(
+            [
+                "1\tprobe\texport\tSetVisible(middle)",
+                "1\tprobe\tin\tSetVisible(false) -> undefined",
+                "1\tprobe\tin\tMissing() -> (no such callback)",
+                "1\tprobe\tgoto\tnowhere 'label' -> (missing)",
+            ],
+            edges.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(static line => line.Contains("\tprobe\t", StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -2239,6 +2255,24 @@ public sealed class LumenPlayerTests
                 LumenRenderMaskOperation.Pop, LumenRenderMaskOperation.Draw], snapshot.Quads.Select(q => q.MaskOperation));
             Assert.Equal(new byte[] { 0, 1, 1, 0 }, snapshot.Quads.Select(q => q.MaskDepth));
         }
+    }
+
+    [Fact]
+    public void OneMaskOverSeveralSiblingsIsPushedOnce()
+    {
+        // Each push and pop draws the mask's shape into the stencil: once per run of siblings, not once per sibling.
+        var movie = createMovie();
+        var sprite = movie.Sprites.Single();
+        var placement = sprite.Timeline.OfKind(LmbCommandKind.PlaceObject).First();
+        movie = movie with { Sprites = [sprite with { Timeline = [
+            LmbTimelineCommand.ShowFrame(0, 4, default),
+            placement with { Depth = 0, ClipDepth = 2 }, placement with { Depth = 1 }, placement with { Depth = 2 },
+            placement with { Depth = 3 },
+        ] }] };
+        var quads = new LumenPlayer(movie, 1280, 720).CreateRenderSnapshot().Quads;
+        Assert.Equal([LumenRenderMaskOperation.Push, LumenRenderMaskOperation.Draw, LumenRenderMaskOperation.Draw,
+            LumenRenderMaskOperation.Pop, LumenRenderMaskOperation.Draw], quads.Select(q => q.MaskOperation));
+        Assert.Equal(new byte[] { 0, 1, 1, 1, 0 }, quads.Select(q => q.MaskDepth));
     }
 
     [Fact]

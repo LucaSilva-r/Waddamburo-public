@@ -54,6 +54,9 @@ public sealed unsafe partial class SdlApplication : IDisposable
             SDL_SetAppMetadata("Waddamburo", null, "waddamburo");
             // Fingers are the touch drum's: a tap must not also arrive as a mouse click (a don in menus).
             SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+            // A desktop acting as a phone: the mouse is a finger (taps the touch buttons and the drum).
+            if (PlatformInfo.Emulated)
+                SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "1");
             // Landscape only (either way up): SDL otherwise lets a resizable window follow the phone into portrait.
             if (PlatformInfo.IsMobile)
                 SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
@@ -85,7 +88,7 @@ public sealed unsafe partial class SdlApplication : IDisposable
                 throw sdlFailure("create the window");
             setIcon(_window);
             // The game is played with drums and keys: no pointer over the window (F4 inspect shows it).
-            if (showCursor) SDL_ShowCursor(); else SDL_HideCursor();
+            if (_cursorShown = showCursor) SDL_ShowCursor(); else SDL_HideCursor();
 
             int pixelWidth, pixelHeight;
             if (!SDL_GetWindowSizeInPixels(_window, &pixelWidth, &pixelHeight))
@@ -115,6 +118,40 @@ public sealed unsafe partial class SdlApplication : IDisposable
         {
             return true; // unknown: leave the controller to Steam
         }
+    }
+
+    /// <summary>Sets the ordered skin directories searched for compiled custom fragment shaders.</summary>
+    public void SetSkinShaderRoots(IReadOnlyList<string> roots) => _renderer?.SetSkinShaderRoots(roots);
+
+    /// <summary>Clears cached custom skin shaders so updated compiled shaders reload on the next frame.</summary>
+    public void InvalidateSkinShaders() => _renderer?.InvalidateSkinShaders();
+
+    /// <summary>A skin shader drew in the last presented frame: only then is the <c>s_audio</c> texture worth feeding.</summary>
+    public bool SkinShadersDrawn => _renderer?.SkinShadersDrawn ?? false;
+
+    /// <summary>Feeds skin shaders the live audio: the 256×2 R8 <c>s_audio</c> texture and <c>u_skin_audio</c> levels.</summary>
+    public void UpdateAudio(ReadOnlySpan<byte> r8, System.Numerics.Vector4 levels) => _renderer?.UpdateAudio(r8, levels);
+
+    /// <summary>Updates the desktop window's title on its creating thread.</summary>
+    private int _inspectRequest; // 1 on, 2 off, 0 nothing asked
+
+    /// <summary>Turns the inspect mode (F4) on or off at the next frame; from any thread.</summary>
+    public void SetInspect(bool on) => Volatile.Write(ref _inspectRequest, on ? 1 : 2);
+
+    /// <summary>Brings the window to the front (the desktop may only flash it instead).</summary>
+    public void RaiseWindow()
+    {
+        ensureOwnerThread();
+        if (!_disposed) SDL_RaiseWindow(_window);
+    }
+
+    public void SetWindowTitle(string title)
+    {
+        ensureOwnerThread();
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentException.ThrowIfNullOrWhiteSpace(title);
+        if (!SDL_SetWindowTitle(_window, title))
+            throw sdlFailure("set the window title");
     }
 
     // Windows takes the icon from the .exe; Linux windows have none of their own (desktops showed a letter). Not on

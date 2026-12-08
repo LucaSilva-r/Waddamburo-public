@@ -1,4 +1,4 @@
-using Waddamburo.App.Presentation;
+using Waddamburo.Skins.Green.Art;
 
 namespace Waddamburo.App.Tests;
 

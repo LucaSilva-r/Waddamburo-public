@@ -1,3 +1,4 @@
+using Waddamburo.Catalog;
 using Waddamburo.Game.SongSelect;
 using Waddamburo.Platform.Sdl.Media;
 
@@ -24,6 +25,58 @@ internal sealed class SongPreviewController : ISongPreviewController, IDisposabl
     private bool _disposed;
     // A song was chosen: what plays goes on and nothing replaces it, until Silence (or Song Select's music again).
     private bool _held;
+    // The preview playing now: its song, where in its audio it started, and when (null: none, or Song Select's music).
+    private (SongKey Song, TimeSpan From, long Since)? _playing;
+
+    /// <summary>
+    /// What plays after a preview reaches its song's end (the main menu's music player picks the next song); null: the
+    /// preview starts again from its preview point.
+    /// </summary>
+    public Func<SongPreviewRequest?>? Next { get; set; }
+
+    /// <summary>The preview is paused (the menu's music player); a new preview or Silence plays again.</summary>
+    public bool Paused { get; private set; }
+
+    /// <summary>Pauses or resumes the preview playing now (nothing playing: nothing happens).</summary>
+    public void TogglePause()
+    {
+        lock (_gate)
+        {
+            if (_current?.Handle is not { } handle || _playing is not { } playing)
+                return;
+            Paused = !Paused;
+            _audio.Mixer.SetStreamPaused(handle, Paused);
+            // Paused: the position stands still (From holds it, Since is reset on resume).
+            _playing = Paused
+                ? (playing.Song, playing.From + System.Diagnostics.Stopwatch.GetElapsedTime(playing.Since), 0)
+                : (playing.Song, playing.From, System.Diagnostics.Stopwatch.GetTimestamp());
+        }
+    }
+
+    /// <summary>Loads the beat map of each song previewed (null: none).</summary>
+    public MusicBeats? Beats { get; init; }
+
+    /// <summary>The song currently playing or waiting out its hover debounce; null when silent or on background music.</summary>
+    public SongKey? RequestedSong
+    {
+        get
+        {
+            lock (_gate)
+                return _current?.Request?.Song;
+        }
+    }
+
+    /// <summary>
+    /// The song previewing now and how far into its audio it is (counted from when its stream started: close enough to
+    /// draw by, not to judge by); null when no preview plays.
+    /// </summary>
+    public (SongKey Song, TimeSpan Position)? NowPlaying()
+    {
+        lock (_gate)
+            return _playing is { } playing
+                ? (playing.Song, playing.From + (Paused ? TimeSpan.Zero : System.Diagnostics.Stopwatch.GetElapsedTime(playing.Since)))
+                : null;
+    }
 
     public SongPreviewController(
         AudioEngine audio,
@@ -61,6 +114,7 @@ internal sealed class SongPreviewController : ISongPreviewController, IDisposabl
         lock (_gate)
         {
             _held = false;
+            Paused = false;
             stopCurrent();
         }
     }
@@ -83,6 +137,9 @@ internal sealed class SongPreviewController : ISongPreviewController, IDisposabl
             // Held (a song chosen): the music under the rainbow stays as it is; only a looping preview starts again.
             if (_held && (request is null || _current is not null))
                 return;
+            // The song playing now under the cursor again (the menu's music came along to Song Select): it plays on.
+            if (request is not null && !Paused && _playing?.Song == request.Song && _current is not null)
+                return;
             if (request is not null && !_resolver.Resolves(request.Audio))
                 throw new ArgumentException("The preview asset belongs to another catalog provider.", nameof(request));
             if (request is null
@@ -93,6 +150,7 @@ internal sealed class SongPreviewController : ISongPreviewController, IDisposabl
             }
 
             stopCurrent();
+            Paused = false;
             operation = new Operation(request, delay);
             _current = operation;
             operation.Task = Task.Run(() => startAsync(operation));
@@ -108,6 +166,10 @@ internal sealed class SongPreviewController : ISongPreviewController, IDisposabl
         {
             if (operation.Delay > TimeSpan.Zero)
                 await Task.Delay(operation.Delay, operation.Cancellation.Token).ConfigureAwait(false);
+            // Its beat map (a whole chart parsed) loads while the preview opens its audio: after the debounce, so a cursor
+            // scrolling past loads none.
+            if (operation.Request is { } wanted)
+                Beats?.Want(wanted.Song);
 
             if (operation.Request is null)
             {
@@ -150,6 +212,7 @@ internal sealed class SongPreviewController : ISongPreviewController, IDisposabl
                         return;
                     _audio.Mixer.SetBusVolume(AudioBus.Preview, 0f);
                     operation.Handle = _audio.Mixer.PlayStream(source, AudioBus.Preview, volume);
+                    _playing = (operation.Request.Song, operation.Request.Start, System.Diagnostics.Stopwatch.GetTimestamp());
                     _audio.Mixer.FadeBusVolume(AudioBus.Preview, 1f, PreviewFadeIn);
                     source = null;
                 }
@@ -166,6 +229,17 @@ internal sealed class SongPreviewController : ISongPreviewController, IDisposabl
             var ended = operation.Request is not null && finish(operation);
             again = ended && playing.Elapsed >= TimeSpan.FromSeconds(1);
             restoreBackground = ended && !again;
+            if (ended && Next is { } next)
+            {
+                (again, restoreBackground) = (false, false);
+                try
+                {
+                    replace(next(), TimeSpan.Zero);
+                }
+                catch (ObjectDisposedException)
+                {
+                }
+            }
         }
         catch (OperationCanceledException) when (operation.Cancellation.IsCancellationRequested)
         {
@@ -213,6 +287,7 @@ internal sealed class SongPreviewController : ISongPreviewController, IDisposabl
 
     private void stopCurrent()
     {
+        _playing = null;
         var current = _current;
         _current = null;
         if (current is null)

@@ -75,6 +75,8 @@ public sealed partial record ArcadeSettings
         console = false
         # Check for a new Waddamburo release at start, install it and restart into it.
         auto_update = true
+        # Play Waddamburo's own movies in place of the game's wherever one exists (work in progress).
+        free_movies = false
 
         """,
         """
@@ -314,6 +316,9 @@ public sealed partial record ArcadeSettings
         # online_warning_accepted: the player agreed, the first time they opened the online lobby, that playing
         # online shows their IP address to the other player. false = the lobby asks again.
         online_warning_accepted = false
+        # online_relay_only: online songs go through the server's relay only, never straight between the two games, so
+        # neither player sees the other's IP address (a little more delay). Chosen with the warning, or on the online menu.
+        online_relay_only = false
 
         """,
         """
@@ -517,6 +522,8 @@ public sealed partial record ArcadeSettings
     /// The gameplay skin for every song: "auto" (each song's own theme), "original" (the regular gameplay) or
     /// a skin's name (an enso_ archive, as SCENEPRESET names them).
     /// </summary>
+    public string SkinFolder { get; init; } = "";
+
     public string GameplaySkin { get; init; } = "auto";
 
     /// <summary>In the menus the mouse wheel is the rims (replays: it seeks) and a left click a don.</summary>
@@ -537,6 +544,12 @@ public sealed partial record ArcadeSettings
 
     /// <summary>Discord shows what the player is doing (home mode, while Discord runs).</summary>
     public bool DiscordPresence { get; init; } = true;
+
+    /// <summary>Home: notices pop up as toasts and running jobs (a score submitting) show; off, they wait in the inbox.</summary>
+    public bool Notifications { get; init; } = true;
+
+    /// <summary>Home, Taiko Green on a desktop: the touch buttons (back, notices, search, Scores) show for the mouse.</summary>
+    public bool GreenMouseButtons { get; init; } = true;
 
     /// <summary>Upload new custom (TJA and osu!) plays; plays made while disabled stay local permanently.</summary>
     public bool UploadCustomSongs { get; init; } = true;
@@ -631,6 +644,10 @@ public sealed partial record ArcadeSettings
     /// <summary>Exclusive fullscreen's refresh rate in Hz; 0 = the highest at its resolution.</summary>
     public int RefreshRate { get; init; }
 
+    /// <summary>The interface size in percent (Waddamburo's frontend, ui.scale): 0 = from the window's size in points
+    /// (bigger on a phone), else 100-200.</summary>
+    public int UiSize { get; init; }
+
     /// <summary>Percent of the screen the game fills (100 = no letterbox).</summary>
     public int LetterboxSize { get; init; } = 100;
 
@@ -643,8 +660,25 @@ public sealed partial record ArcadeSettings
 
     public bool AutoUpdate { get; init; } = true;
 
+    /// <summary>
+    /// free_movies: play Waddamburo's own movies in place of the game's wherever one exists
+    /// (docs/development/free-movies.md). Off: the game's movies, ours only where the game data has none.
+    /// </summary>
+    public bool FreeMovies { get; init; }
+
+    /// <summary>
+    /// frontend = waddamburo: Waddamburo's own frontend instead of Taiko Green's (docs/development/frontends.md): our
+    /// movies always, home rules, no attract loop (boot, then the entry), and only the features it offers (no AI battle,
+    /// Waiwai or reward shop).
+    /// </summary>
+    public bool WaddamburoFrontend { get; init; }
+
     /// <summary>Home mode (a PC): free play, endless songs, no countdowns. False: arcade (the cabinet rules).</summary>
-    public bool Home { get; init; }
+    /// <remarks>ponytail: Waddamburo's frontend is home only; a cabinet runs Green's. Setting it sets <see cref="HomeMode"/>.</remarks>
+    public bool Home { get => HomeMode || WaddamburoFrontend; init => HomeMode = value; }
+
+    /// <summary>The mode config.cfg asks for (<see cref="Home"/> is what the game runs, Waddamburo's frontend being home).</summary>
+    public bool HomeMode { get; init; }
 
     public bool FreePlay { get; init; } = true;
 
@@ -653,6 +687,9 @@ public sealed partial record ArcadeSettings
 
     /// <summary>The menus' language code ("en", "ja"); "auto" follows the system's at each start.</summary>
     public string Language { get; init; } = SystemLanguage;
+
+    /// <summary>The language of translated textures (a translation project's strings/&lt;code&gt;.json); "auto": the menus'.</summary>
+    public string TextureLanguage { get; init; } = "auto";
 
     /// <summary>"ja" on a Japanese system, else "en": the languages Waddamburo and the song titles both have.</summary>
     public static string SystemLanguage => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ja" ? "ja" : "en";
@@ -733,6 +770,9 @@ public sealed partial record ArcadeSettings
 
     /// <summary>The player accepted that playing online shows their IP address to the other player.</summary>
     public bool OnlineWarningAccepted { get; init; }
+
+    /// <summary>Online songs go through the server's relay only: this game's addresses are never shared with the other player.</summary>
+    public bool OnlineRelayOnly { get; init; }
 
     /// <summary>The player confirmed they're authorized to share their custom songs' charts and audio with other players.</summary>
     public bool ShareWarningAccepted { get; init; }

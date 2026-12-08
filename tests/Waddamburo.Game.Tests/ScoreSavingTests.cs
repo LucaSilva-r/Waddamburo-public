@@ -512,10 +512,8 @@ public sealed class ScoreSavingTests
         var profile = JsonSerializer.Deserialize<ScoreProfile>("""
             {"baid":24,"name":"x","look":{"costume":[32,0,0,0,0],"face":"#b3dbff","body":"#dd1400","limb":"#b9b9b9"}}
             """, ScoreClient.Json)!;
-        Assert.Equal(Waddamburo.Game.Don.DonCostume.FromWhole(32), profile.Look!.ToCostume());
+        Assert.Equal([32, 0, 0, 0, 0], profile.Look!.Costume);
         Assert.Equal((0xB3DBFFu, 0xDD1400u, 0xB9B9B9u), profile.Look.Colors);
-        Assert.Equal(new Waddamburo.Game.Don.DonCostume(null, 5, 6, 7),
-            (profile.Look with { Costume = [0, 5, 6, 7, 0] }).ToCostume());
         Assert.Equal(0, profile.Look.DanRank);
         using var pushed = JsonDocument.Parse("""
             {"baid":24,"name":"x","look":{"costume":[36,0,0,0,0],"face":"#b3dbff","body":"#dd1400","limb":"#b9b9b9","dan_rank":12}}
@@ -572,6 +570,45 @@ public sealed class ScoreSavingTests
             }
             using var updated = new ScoreStore(path);
             Assert.True(Assert.Single(updated.PendingPlays(42, 50)).Cleared);
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void OsuPlaysSavedUnderASetEntryKeepTheirBestUnderTheSetsKey()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"waddamburo-scores-{Guid.NewGuid():N}.db");
+        try
+        {
+            var set = $"{Guid.NewGuid():N}:0123abcd";
+            var entry = new ChartKey(new SongKey(SongSourceKind.OsuLazer, set + ":1"), "hash"); // the old key: set, audio, entry
+            int version;
+            using (var store = new ScoreStore(path))
+            {
+                var osu = chart(source: SongSourceKind.OsuLazer);
+                store.Save(new PlayRecord(Guid.NewGuid(), 42, "sha", entry, "normal",
+                    new TaikoPlayResult(TaikoCourse.Oni, 777_000, 3, 0, 0, 3, 50, 50, true), DateTimeOffset.UtcNow, new TaikoReplay().Encode()),
+                    ChartUpload.From(osu, TaikoCourse.Oni, null));
+            }
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path}"))
+            {
+                connection.Open();
+                using var read = connection.CreateCommand();
+                read.CommandText = "PRAGMA user_version";
+                version = Convert.ToInt32(read.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
+                using var back = connection.CreateCommand();
+                back.CommandText = $"PRAGMA user_version = {version - 1}"; // before the osu! key step: it runs again
+                back.ExecuteNonQuery();
+            }
+            using var updated = new ScoreStore(path);
+            var key = new ChartKey(new SongKey(SongSourceKind.OsuLazer, set), "hash");
+            Assert.Equal(777_000, updated.Best(42, key.ToString())?.Score);
+            Assert.Null(updated.Best(42, entry.ToString()));
         }
         finally
         {

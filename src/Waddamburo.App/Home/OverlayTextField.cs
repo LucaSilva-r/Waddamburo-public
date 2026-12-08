@@ -82,10 +82,10 @@ internal sealed class OverlayTextField(int maxLength = int.MaxValue, Func<char, 
     }
 
     /// <summary>The text for an overlay row (its braces would colour it), with the blinking cursor while typed in.</summary>
-    public string Shown(bool typing, string? masked = null)
+    public string Shown(bool typing, string? masked = null, bool blink = true)
     {
         var text = (masked ?? Text).Replace('{', '(').Replace('}', ')');
-        return typing ? text[..Caret] + (_blink % 36 < 24 ? "|" : " ") + text[Caret..] : text;
+        return typing ? text[..Caret] + (!blink || _blink % 36 < 24 ? "|" : " ") + text[Caret..] : text;
     }
 
     private void insert(string typed)

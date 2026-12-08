@@ -1,4 +1,4 @@
-using Waddamburo.App.Scenes;
+using Waddamburo.Game.Scenes;
 
 namespace Waddamburo.App.Flow.SongSelect;
 
@@ -33,10 +33,11 @@ internal sealed class SongSelectReload(GameShell shell)
         _change = change;
         _next = next;
         // The movies decode and upload on worker threads while the rainbow covers (the reload's cost).
-        _scene = FlowScenes.SongSelectScene(shell.Players.SongSelectSides, shell.Credit.Waiwai, shell.Credit.AiBattle);
+        _scene = shell.Screens.SongSelect(shell.Players.SongSelectSides, shell.Credit.Waiwai, shell.Credit.AiBattle);
         if (next is null)
             shell.Scenes.Prefetch(_scene);
-        shell.Overlay.Show(cover ?? FlowScenes.Rainbow).GotoLabel(RainbowTransitionComposition.PlainCoverLabel, play: true);
+        shell.Overlay.Show(cover ?? shell.Screens.Rainbow);
+        shell.Overlay.Cover();
         // The rainbow hurries here; another cover plays as authored.
         shell.Overlay.Speed = cover is null ? Speed : 1;
         _stage = Stage.Covering;
@@ -64,19 +65,19 @@ internal sealed class SongSelectReload(GameShell shell)
             _change?.Invoke();
             _change = null;
             shell.Scenes.Show(next);
-            shell.Overlay.Player?.GotoLabel(RainbowTransitionComposition.PlainRevealLabel, play: true);
+            shell.Overlay.Reveal();
             _stage = Stage.Revealing;
             return true;
         }
         if (_stage == Stage.Covering)
         {
-            if (shell.Loaded.SongSelect is { } leaving)
+            if (shell.Hosts.SongSelect is { } leaving)
                 leaving.Reloading = true;
             _change?.Invoke();
             _change = null;
             shell.Catalog.Replace(_scene!);
             shell.Scenes.Show(FlowScenes.SongSelect);
-            shell.Overlay.Player?.GotoLabel(RainbowTransitionComposition.PlainRevealLabel, play: true);
+            shell.Overlay.Reveal();
             _stage = Stage.Revealing;
             return true;
         }

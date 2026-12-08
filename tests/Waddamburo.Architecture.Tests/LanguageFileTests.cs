@@ -24,7 +24,10 @@ public sealed partial class LanguageFileTests
     public void EveryKeyTheCodeUsesIsInEnglish()
     {
         var english = keys("en.json");
-        Assert.DoesNotContain(referenced(english), key => !english.Contains(key));
+        // Skin-facing Wd names share the shape ("search.revision"): the ones WdNames declares are not language keys.
+        var wdNames = KeyLiteral().Matches(File.ReadAllText(Path.Combine(FindRoot(), "src", "Waddamburo.Lumen", "Provider", "WdNames.cs")))
+            .Select(static match => match.Groups[1].Value).ToHashSet();
+        Assert.DoesNotContain(referenced(english), key => !english.Contains(key) && !wdNames.Contains(key));
     }
 
     [Fact]

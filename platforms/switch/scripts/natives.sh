@@ -71,8 +71,14 @@ if [ $WHAT = waddamburo -o $WHAT = all ]; then
   aarch64-none-elf-ar rcs $P/lib/libwaddamburo_text.a $O/text.o
   aarch64-none-elf-g++ $CF -std=c++17 -w -O3 -I$N/texture/third_party/bc7enc -c $N/texture/third_party/bc7enc/bc7enc.cpp -o $O/bc7enc.o
   aarch64-none-elf-g++ $CF -std=c++17 -w -O3 -I$N/texture/third_party/bc7enc -c $N/texture/third_party/bc7enc/bc7decomp.cpp -o $O/bc7decomp.o
-  aarch64-none-elf-g++ $CF -std=c++17 -DWADDAMBURO_TEXTURE_BUILDING_LIBRARY=1 -I$N/texture/include -I$N/texture/third_party/bc7enc \
-    -c $N/texture/src/texture.cpp -o $O/texture.o
-  aarch64-none-elf-ar rcs $P/lib/libwaddamburo_texture.a $O/texture.o $O/bc7enc.o $O/bc7decomp.o
+  # lunasvg + plutovg (SVG textures), as native/texture/CMakeLists.txt builds them
+  L=$N/texture/third_party/lunasvg LDEF="-DLUNASVG_BUILD -DLUNASVG_BUILD_STATIC -DPLUTOVG_BUILD -DPLUTOVG_BUILD_STATIC -DLUNASVG_DISABLE_LOAD_SYSTEM_FONTS -DPLUTOVG_DISABLE_FONT_FACE_CACHE_LOAD"
+  LOBJ=()
+  for f in $L/source/*.cpp; do aarch64-none-elf-g++ $CF -std=c++17 -w -O2 $LDEF -I$L/include -I$L/source -I$L/plutovg/include -c $f -o $O/lunasvg-$(basename $f).o; LOBJ+=($O/lunasvg-$(basename $f).o); done
+  for f in $L/plutovg/source/*.c; do aarch64-none-elf-gcc $CF -std=gnu11 -w -O2 $LDEF -I$L/plutovg/include -c $f -o $O/plutovg-$(basename $f).o; LOBJ+=($O/plutovg-$(basename $f).o); done
+  aarch64-none-elf-g++ $CF -std=c++17 -DWADDAMBURO_TEXTURE_BUILDING_LIBRARY=1 -DLUNASVG_BUILD_STATIC -I$N/texture/include -I$N/texture/third_party/bc7enc \
+    -I$L/include -c $N/texture/src/texture.cpp -o $O/texture.o
+  rm -f $P/lib/libwaddamburo_texture.a
+  aarch64-none-elf-ar rcs $P/lib/libwaddamburo_texture.a $O/texture.o $O/bc7enc.o $O/bc7decomp.o "${LOBJ[@]}"
   ls -la $P/lib/libwaddamburo_*.a
 fi

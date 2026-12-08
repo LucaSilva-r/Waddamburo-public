@@ -52,9 +52,13 @@ inheritance, return, and playback opcodes needed by the Entry initialization pat
 `DefineFunction` and `DefineFunction2` create inert function values with validated
 out-of-line bodies. Invocations seed bounded registers from parameters and observed
 preload flags; recursive calls are depth-limited. The entire code block is
-preflighted, and playback/member changes are committed only after successful
-termination, so unsupported opcodes and stack underflow defer the whole record
-without partial writes.
+preflighted, so a block with an unsupported opcode never runs. Variable, local and
+member writes apply as they execute, as in Flash: an action that fails at run time
+(stack underflow, the instruction budget) keeps what it already did, its writes and
+also what waits for its end (the clips it created are placed, its host commands sent;
+left out, a script would hold clips that never reach the stage). Only its playback
+change is dropped. The budget (`LumenRuntimeLimits.MaxInstructionsPerAction`, 100,000
+per execution) is against runaway loops: a menu's enter-frame layout passes 10,000.
 
 Authored function returns propagate through nested calls rather than collapsing to
 `undefined`. Primitive strings expose `length`, `charAt`, and `toString`.
@@ -70,6 +74,21 @@ cannot remain accidentally latched. Strings also expose `charCodeAt`, allowing
 authored polling code to derive the numeric codes it queries. SDL event mapping and
 game-level player controls remain outside the renderer-independent runtime.
 
+The pointer follows Flash's ActionScript 2 mouse model (`LumenPlayer.Pointer.cs`). The host sends
+`SendPointer(LumenPointerEvent)` (Move, Down, Up, Wheel, Leave, in movie coordinates) before the tick;
+`LumenScenePlayer.SendPointer` takes stage coordinates, maps them into each layer, and lets the topmost
+movie with a button clip under the point take it. A clip with any of `onPress`, `onRelease`,
+`onReleaseOutside`, `onRollOver`, `onRollOut`, `onDragOver` or `onDragOut` is a button: it takes the
+pointer for itself and everything in it (`enabled = false` turns it off), and clips without handlers
+never block it. The clip under the point is found by drawing the movie as it stands and testing its
+quads topmost first, inside their masks; transparent quads (alpha 0) do not count, unlike Flash, as
+skins fade things out rather than remove them. `Mouse.addListener` objects hear `onMouseDown`,
+`onMouseUp`, `onMouseMove` and `onMouseWheel(delta, target)` whatever is under the pointer. Clips read
+`_xmouse`/`_ymouse` in their own coordinates, and `hitTest(x, y[, shapeFlag])` / `hitTest(clip)` work
+as in Flash (bounding boxes unless `shapeFlag`). A button's `hitArea` clip replaces its own quads for picking and counts even
+hidden or transparent (a row's whole box, not only its words). Text fields read `textWidth`/`textHeight`, the
+laid-out text's size in the field's units (to place something next to right-aligned text).
+
 `LumenRuntimeLimits` supplies positive per-player ceilings for instructions per
 action, operand-stack values, queued frame actions, registers, and call depth.
 Instruction/stack/register exhaustion emits `LUM_ACTION_LIMIT`; excess queued work
@@ -80,12 +99,13 @@ of enter-frame candidates collected during one dispatch. Actions queued by an
 authored timeline jump drain in subsequent bounded batches during the same phase.
 Tick-wide instruction budgets remain outside this slice.
 
-Each action also receives bounded registers and a transactional variable/member
-context. Named child clips, `this`, `_root`, `_parent`, and `_global` resolve without
-exposing mutable display instances publicly. `_visible`, `_x`, `_y`, `_alpha`, and
-`_currentframe` bridge to private clip state. Writes commit only when the action
-finishes successfully, while later instructions and nested calls can read pending
-instance/global member writes through the same transaction. Unregistered function calls consume the authored arguments,
+Each action also receives bounded registers and a context for what waits for it to end
+(clips it creates, host commands, playback). Named child clips, `this`, `_root`, `_parent`,
+and `_global` resolve without exposing mutable display instances publicly. `_visible`,
+`_x`, `_y`, `_alpha`, and `_currentframe` bridge to private clip state. Variable and member
+writes apply at once (until November 2026 they were buffered until the action succeeded;
+every read then probed the buffers up the call chain, a third of a script's time).
+Unregistered function calls consume the authored arguments,
 return `undefined`, and emit `LUM_AVM_CALL_UNRESOLVED`, allowing optional host calls
 to remain observable without aborting otherwise valid initialization.
 
@@ -160,8 +180,8 @@ CPU textures for the platform adapter. The diagnostic app's
 exercise the measured Entry request against user-supplied archives; its relative
 movie IDs and route live in the app composition, not in Lumen runtime behavior.
 
-Standard AVM1 `CloneSprite` and `RemoveSprite` participate in the same action
-transaction as variable and member writes. A clone copies the source display state,
+Standard AVM1 `CloneSprite` and `RemoveSprite` wait for the action to end, as the clips it
+creates do. A clone copies the source display state,
 script variables, prototype/class binding, and child hierarchy into its authored
 dynamic depth; replacement and removal become visible only when the action commits.
 Timeline placements occupy Flash's negative internal depth band while script-created

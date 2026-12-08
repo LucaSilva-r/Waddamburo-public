@@ -474,6 +474,10 @@ public static class ReceivedLibraries
     /// <summary>Where Green's files go on this device (its own Green folder), null when it can't take them (a desktop).</summary>
     public static string? GreenFolder { get; set; }
 
+    /// <summary>A sync changed files since the libraries were read: the next read walks the installations again
+    /// (their stored inventory would miss the new files).</summary>
+    public static bool Changed;
+
     public static void RecoverGreen()
     {
         if (GreenFolder is { } folder)

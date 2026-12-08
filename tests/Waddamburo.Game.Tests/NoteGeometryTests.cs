@@ -36,6 +36,23 @@ public sealed class NoteGeometryTests
     }
 
     [Fact]
+    public void AScaledLaneKeepsANoteWholeAsItEntersTheStage()
+    {
+        // A skin's place scales the lane to 0.9 about the target: the stage's right edge is 400 + 880 / 0.9 = 1378 out on
+        // the level lane. A note at 1420 there is 1318 on the stage: its left part already shows, so it must be drawn, opaque.
+        var scaled = new NoteGeometry(chart(), HitX, HitY, new ChartModValues(ChartEffects.None.Mods), laneScale: 0.9f);
+        var early = Note - TimeSpan.FromSeconds(1020 / 474.0);
+
+        var placed = scaled.Place(Note, early, null, hitNote: true);
+        Assert.NotNull(placed);
+        Assert.Equal(1, placed.Value.Alpha);
+        var (from, _) = scaled.Window(Note, null);
+        Assert.True(from <= early);
+        // As authored (scale 1) the same note is past the drawn range.
+        Assert.Null(geometry(chart()).Place(Note, Note - TimeSpan.FromSeconds(1100 / 474.0), null, hitNote: true));
+    }
+
+    [Fact]
     public void ComplexScrollAndATargetMoveBendThePath()
     {
         var moved = geometry(chart(new ChartScrollPoint(TimeSpan.Zero, 1) { Imaginary = 1 },

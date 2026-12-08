@@ -69,6 +69,9 @@ public static class OsuLazerRealmReader
             {
                 var metadata = beatmap.DynamicApi.Get<IRealmObjectBase>("Metadata");
                 var author = metadata.DynamicApi.Get<IRealmObjectBase?>("Author");
+                var backgroundFile = metadata.ObjectSchema?.TryFindProperty("BackgroundFile", out _) == true
+                    ? metadata.DynamicApi.Get<string>("BackgroundFile") ?? ""
+                    : "";
                 return new OsuLazerBeatmap(
                     beatmap.DynamicApi.Get<Guid>("ID"),
                     beatmap.DynamicApi.Get<string>("DifficultyName") ?? "",
@@ -88,6 +91,7 @@ public static class OsuLazerRealmReader
                     Bpm = beatmap.DynamicApi.Get<double>("BPM"),
                     OnlineId = beatmap.DynamicApi.Get<int>("OnlineID"),
                     Length = TimeSpan.FromMilliseconds(beatmap.DynamicApi.Get<double>("Length")),
+                    BackgroundFilename = backgroundFile,
                 };
             })
             .ToArray();
@@ -154,6 +158,9 @@ public sealed record OsuLazerBeatmap(
 
     /// <summary>The beatmap's id on osu.ppy.sh; zero or negative when it was never submitted.</summary>
     public int OnlineId { get; init; }
+
+    /// <summary>The beatmap's background image filename within its set, when one is set.</summary>
+    public string BackgroundFilename { get; init; } = "";
 }
 
 public sealed class OsuLazerRealmReadException : Exception

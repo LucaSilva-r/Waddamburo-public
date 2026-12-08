@@ -14,16 +14,35 @@ if(NOT MSVC)
   target_compile_options(waddamburo_bc7enc PRIVATE -w -O3)
 endif()
 
-add_library(waddamburo_texture SHARED src/texture.cpp $<TARGET_OBJECTS:waddamburo_bc7enc>)
+# SVG textures of skins: lunasvg + its bundled plutovg (MIT, vendored unchanged in third_party/lunasvg), static inside
+# this library on every platform (one SVG renderer everywhere). No system or file fonts: the skins draw no SVG text.
+file(GLOB waddamburo_lunasvg_sources CONFIGURE_DEPENDS third_party/lunasvg/source/*.cpp third_party/lunasvg/plutovg/source/*.c)
+add_library(waddamburo_lunasvg OBJECT ${waddamburo_lunasvg_sources})
+set_target_properties(waddamburo_lunasvg PROPERTIES
+  POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+target_compile_features(waddamburo_lunasvg PRIVATE cxx_std_17)
+target_include_directories(waddamburo_lunasvg PUBLIC third_party/lunasvg/include
+  PRIVATE third_party/lunasvg/source third_party/lunasvg/plutovg/include)
+target_compile_definitions(waddamburo_lunasvg PUBLIC LUNASVG_BUILD_STATIC
+  PRIVATE LUNASVG_BUILD PLUTOVG_BUILD PLUTOVG_BUILD_STATIC LUNASVG_DISABLE_LOAD_SYSTEM_FONTS PLUTOVG_DISABLE_FONT_FACE_CACHE_LOAD)
+if(NOT MSVC)
+  target_compile_options(waddamburo_lunasvg PRIVATE -w -O2)
+endif()
+
+add_library(waddamburo_texture SHARED src/texture.cpp $<TARGET_OBJECTS:waddamburo_bc7enc> $<TARGET_OBJECTS:waddamburo_lunasvg>)
 add_library(Waddamburo::Texture ALIAS waddamburo_texture)
 waddamburo_configure_native_target(waddamburo_texture)
+if(UNIX)
+  target_link_libraries(waddamburo_texture PRIVATE m)
+endif()
 if(MINGW)
   set_target_properties(waddamburo_texture PROPERTIES PREFIX "")
   target_link_options(waddamburo_texture PRIVATE -static)
 endif()
 target_compile_definitions(waddamburo_texture PRIVATE WADDAMBURO_TEXTURE_BUILDING_LIBRARY=1)
 target_include_directories(waddamburo_texture PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
-target_include_directories(waddamburo_texture SYSTEM PRIVATE third_party/bc7enc)
+target_include_directories(waddamburo_texture SYSTEM PRIVATE third_party/bc7enc third_party/lunasvg/include)
+target_compile_definitions(waddamburo_texture PRIVATE LUNASVG_BUILD_STATIC)
 set_target_properties(waddamburo_texture PROPERTIES
   C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN true)
 

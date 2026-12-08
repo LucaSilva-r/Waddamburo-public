@@ -13,35 +13,98 @@ internal sealed class Avm1Undefined
 
 internal sealed class Avm1LexicalScope(Avm1LexicalScope? parent = null)
 {
-    private static int s_nextId;
-    private readonly Dictionary<string, object?> _values = new(StringComparer.Ordinal);
+    // A function call's locals: a handful, so a flat list searched in order beats a dictionary (made per call and grown
+    // by resizing as its locals were defined, a large share of a script's garbage). Names are mostly the movie's own
+    // interned strings, so the reference check usually settles a comparison.
+    private string[] _names = s_empty;
+    private Avm1Value[] _values = s_noValues;
+    private int _count;
+    private static readonly string[] s_empty = [];
+    private static readonly Avm1Value[] s_noValues = [];
 
-    public Avm1LexicalScope? Parent { get; } = parent;
+    public Avm1LexicalScope? Parent { get; private set; } = parent;
 
-    /// <summary>A cheap hash for the pending-write keys: a scope is made per function call and hashed at once, and an
-    /// object's first identity hash takes the runtime's slow path.</summary>
-    public int Id { get; } = Interlocked.Increment(ref s_nextId);
+    /// <summary>A function defined in this scope keeps it (a closure): it must outlive its call.</summary>
+    public bool Captured { get; set; }
 
-    public bool ContainsOwn(string name) => _values.ContainsKey(name);
+    // A call's scope that no closure kept goes back here when its call has committed.
+    [ThreadStatic] private static Stack<Avm1LexicalScope>? s_free;
 
-    public bool TryGetOwn(string name, out object? value) => _values.TryGetValue(name, out value);
-
-    public bool TryGet(string name, out object? value)
+    public static Avm1LexicalScope Rent(Avm1LexicalScope? parent)
     {
-        if (_values.TryGetValue(name, out value))
+        if ((s_free ??= new()).TryPop(out var scope))
+        {
+            scope.Parent = parent;
+            return scope;
+        }
+        return new Avm1LexicalScope(parent);
+    }
+
+    public static void Return(Avm1LexicalScope scope)
+    {
+        if (scope.Captured || s_free!.Count >= 256)
+            return;
+        Array.Clear(scope._values, 0, scope._count); // keep nothing alive from the finished call
+        Array.Clear(scope._names, 0, scope._count);
+        scope._count = 0;
+        scope.Parent = null;
+        s_free.Push(scope);
+    }
+
+    public bool ContainsOwn(string name) => indexOf(name) >= 0;
+
+    public bool TryGetOwn(string name, out Avm1Value value)
+    {
+        var at = indexOf(name);
+        value = at >= 0 ? _values[at] : default;
+        return at >= 0;
+    }
+
+    public bool TryGet(string name, out Avm1Value value)
+    {
+        if (TryGetOwn(name, out value))
             return true;
         if (Parent is not null)
             return Parent.TryGet(name, out value);
-        value = null;
+        value = default;
         return false;
     }
 
-    public void Define(string name, object? value) => _values[name] = value;
+    public void Define(string name, Avm1Value value)
+    {
+        var at = indexOf(name);
+        if (at >= 0)
+        {
+            _values[at] = value;
+            return;
+        }
+        if (_count == _names.Length)
+        {
+            var size = Math.Max(8, _count * 2);
+            Array.Resize(ref _names, size);
+            Array.Resize(ref _values, size);
+        }
+        _names[_count] = name;
+        _values[_count++] = value;
+    }
+
+    private int indexOf(string name)
+    {
+        for (var index = 0; index < _count; index++)
+            if (ReferenceEquals(_names[index], name))
+                return index;
+        for (var index = 0; index < _count; index++)
+            if (string.Equals(_names[index], name, StringComparison.Ordinal))
+                return index;
+        return -1;
+    }
 }
 
-internal class Avm1Object
+internal class Avm1Object(int capacity = 0) : IAvm1Identity
 {
-    public Dictionary<string, object?> Properties { get; } = new(StringComparer.Ordinal);
+    public int AvmId { get; } = Avm1Ids.Next();
+
+    public Dictionary<string, Avm1Value> Properties { get; } = new(capacity, StringComparer.Ordinal);
 
     public Avm1Object? Prototype { get; set; }
 
@@ -53,11 +116,11 @@ internal class Avm1Object
     }
 }
 
-internal sealed class Avm1ArrayObject(IReadOnlyList<object?> values) : Avm1Object
+internal sealed class Avm1ArrayObject(IReadOnlyList<Avm1Value> values) : Avm1Object
 {
-    private readonly List<object?> _values = [.. values];
+    private readonly List<Avm1Value> _values = [.. values];
 
-    public IReadOnlyList<object?> Values => _values;
+    public IReadOnlyList<Avm1Value> Values => _values;
 
     public Avm1Lookup GetIndexedProperty(string name)
     {
@@ -69,15 +132,12 @@ internal sealed class Avm1ArrayObject(IReadOnlyList<object?> values) : Avm1Objec
             : default;
     }
 
-    public bool TrySetIndexedProperty(string name, object? value, int maximumLength)
+    public bool TrySetIndexedProperty(string name, Avm1Value value, int maximumLength)
     {
         if (name == "length")
         {
-            var requested = value switch
-            {
-                double number when double.IsFinite(number) && number == Math.Truncate(number) => number,
-                _ => -1,
-            };
+            var requested = value.TryGetNumber(out var number) && double.IsFinite(number) && number == Math.Truncate(number)
+                ? number : -1;
             if (requested < 0 || requested > maximumLength)
                 return false;
             resize(checked((int)requested));
@@ -102,7 +162,7 @@ internal sealed class Avm1ArrayObject(IReadOnlyList<object?> values) : Avm1Objec
             _values.RemoveRange(length, _values.Count - length);
         else
             while (_values.Count < length)
-                _values.Add(Avm1Undefined.Instance);
+                _values.Add(Avm1Value.Undefined);
     }
 }
 
@@ -114,11 +174,14 @@ internal sealed class Avm1FunctionValue : Avm1Object
         Body = body;
         IsFunction2 = isFunction2;
         var prototype = new Avm1Object();
-        prototype.Properties["constructor"] = this;
+        prototype.Properties["constructor"] = Avm1Value.Of(this);
         Properties["prototype"] = prototype;
     }
 
     public Avm1FunctionOperand Definition { get; }
+
+    /// <summary>The name the profiler shows: the one it was first called by (LumenScriptProfiler).</summary>
+    public string? ProfileName { get; set; }
 
     public Avm1CodeBlock Body { get; }
 
@@ -131,17 +194,26 @@ internal sealed class Avm1FunctionValue : Avm1Object
     public object? DefinitionTarget { get; set; }
 }
 
-internal sealed class Avm1NativeFunction(string name, LumenHostCallback callback) : Avm1Object
+internal sealed class Avm1NativeFunction(string name, LumenHostCallback callback, bool host = false) : Avm1Object
 {
+    /// <summary>Registered by the game's host binding (not a built-in of the Flash library).</summary>
+    public bool Host { get; } = host;
+
     public string Name { get; } = name;
 
     public LumenHostCallback Callback { get; } = callback;
+
+    /// <summary>A plain number function (Math's): called on the numbers directly, no host values or arrays.</summary>
+    public Func<double, double>? Unary { get; init; }
+
+    /// <summary>A plain two-number function (Math.min, max, pow, atan2), likewise.</summary>
+    public Func<double, double, double>? Binary { get; init; }
 }
 
 /// <summary>A host wrapper standing in for a script method (see LumenPlayer.TryWrapScriptMethod); gets the real this.</summary>
-internal sealed class Avm1MethodWrapper(Func<object?, IReadOnlyList<object?>, Avm1Lookup> invoke) : Avm1Object
+internal sealed class Avm1MethodWrapper(Func<Avm1Value, IReadOnlyList<Avm1Value>, Avm1Lookup> invoke) : Avm1Object
 {
-    public Avm1Lookup Invoke(object? thisValue, IReadOnlyList<object?> arguments) => invoke(thisValue, arguments);
+    public Avm1Lookup Invoke(Avm1Value thisValue, IReadOnlyList<Avm1Value> arguments) => invoke(thisValue, arguments);
 }
 
-internal sealed record Avm1SuperValue(object? ThisValue, Avm1Object? Level);
+internal sealed record Avm1SuperValue(Avm1Value ThisValue, Avm1Object? Level);

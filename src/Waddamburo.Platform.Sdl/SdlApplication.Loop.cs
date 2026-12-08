@@ -20,6 +20,22 @@ public sealed unsafe partial class SdlApplication
 
     /// <summary>Ends the running loop after the current frame; callable from any thread.</summary>
     public void RequestQuit() => _quitRequested = true;
+    /// <summary>Optional close guard. False keeps the window open for an unsaved-changes dialog.</summary>
+    public Func<bool>? ConfirmClose { get; set; }
+
+    /// <summary>
+    /// Each loop runs exactly one tick, however long it took, with vsync off: headless runs as fast as they can, and
+    /// the same every time.
+    /// </summary>
+    public bool OneTickPerFrame
+    {
+        get;
+        set
+        {
+            field = value;
+            if (value) BgfxSupport.SetVsync(false); // ponytail: stays off after; only headless runs use it
+        }
+    }
 
     /// <summary>Hears the next presented frame once (the screenshot button), then clears itself.</summary>
     public Action<RenderCapture>? CaptureNextFrame { get; set; }
@@ -43,6 +59,11 @@ public sealed unsafe partial class SdlApplication
         SDL_Event currentEvent;
         while (SDL_PollEvent(&currentEvent))
         {
+            if (currentEvent.type is (uint)SDL_EventType.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED
+                or (uint)SDL_EventType.SDL_EVENT_WINDOW_RESIZED or (uint)SDL_EventType.SDL_EVENT_WINDOW_DISPLAY_CHANGED
+                or (uint)SDL_EventType.SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED or (uint)SDL_EventType.SDL_EVENT_WINDOW_ENTER_FULLSCREEN
+                or (uint)SDL_EventType.SDL_EVENT_WINDOW_LEAVE_FULLSCREEN)
+                _pixelSize = null;
             if (currentEvent.type is (uint)SDL_EventType.SDL_EVENT_QUIT or (uint)SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED)
                 open = false;
             else if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_KEY_DOWN && currentEvent.key.key == SDL_Keycode.SDLK_ESCAPE)
@@ -128,7 +149,8 @@ public sealed unsafe partial class SdlApplication
         Action? toggleInspect = null,
         Action<SdlFrameMetrics>? performanceSample = null,
         Action? pointerReleased = null,
-        Action<float>? pointerScrolled = null)
+        Action<float>? pointerScrolled = null,
+        Action<float>? inspectScrolled = null)
     {
         ensureOwnerThread();
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -168,8 +190,16 @@ public sealed unsafe partial class SdlApplication
             ? new FrameProfile() : null;
         var previousProfileEligible = false;
         var windowFocused = true;
-        var inspecting = false; // F4: a click inspects, it does not decide
+        void flipInspect()
+        {
+            toggleInspect!();
+            _inspecting = !_inspecting;
+            // The pointer shows while inspecting, whatever it did before; after, it is as the host set it (SetCursor).
+            if (_inspecting) SDL_ShowCursor();
+            else if (!_cursorShown) SDL_HideCursor();
+        }
         _quitRequested = false;
+        _pixelSize = null; // re-query on loop entry in case fullscreen/HiDPI negotiated during boot
         while (running && !_quitRequested && (frameLimit is null || renderedFrames < frameLimit))
         {
             if (Interlocked.Exchange(ref s_surfaceReady, 0) == 1)
@@ -178,11 +208,18 @@ public sealed unsafe partial class SdlApplication
                 _renderer!.SurfaceLost();
                 _pixelSize = null; // Android: the surface came back, perhaps at another size
             }
+            // Inspect mode asked for from elsewhere (SetInspect: the Translation Studio's pick, a pick made).
+            if (Interlocked.Exchange(ref _inspectRequest, 0) is var request and not 0 && toggleInspect is not null && (request == 1) != _inspecting)
+            {
+                flipInspect();
+                if (_inspecting) SDL_RaiseWindow(_window); // asked from another window: this one comes up to be clicked
+            }
             while (_injected.TryDequeue(out var injected))
                 pendingPresses.Add(new SdlKeyPress(injected, TimeSpan.FromTicks(checked((long)(SDL_GetTicksNS() / 100)))));
             var performanceActive = performanceVisible?.Invoke() == true;
             var inputStart = performanceActive ? Stopwatch.GetTimestamp() : 0;
             SDL_Event currentEvent;
+            int clickWidth, clickHeight;
             while (SDL_PollEvent(&currentEvent))
             {
                 // The window's pixel size is asked again only when it changes (a per-frame query was a window-system
@@ -200,6 +237,20 @@ public sealed unsafe partial class SdlApplication
                         SDL_SetWindowFullscreen(_window, (SDL_GetWindowFlags(_window) & SDL_WindowFlags.SDL_WINDOW_FULLSCREEN) == 0);
                     continue;
                 }
+                // The keyboard's media keys (the menu's music player), whatever has the keyboard.
+                if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_KEY_DOWN && MediaKey is { } media
+                    && currentEvent.key.key switch
+                    {
+                        SDL_Keycode.SDLK_MEDIA_PLAY_PAUSE or SDL_Keycode.SDLK_MEDIA_PLAY or SDL_Keycode.SDLK_MEDIA_PAUSE => SdlMediaKey.PlayPause,
+                        SDL_Keycode.SDLK_MEDIA_NEXT_TRACK => SdlMediaKey.Next,
+                        SDL_Keycode.SDLK_MEDIA_PREVIOUS_TRACK => SdlMediaKey.Previous,
+                        _ => (SdlMediaKey?)null,
+                    } is { } mediaKey)
+                {
+                    if (!currentEvent.key.repeat)
+                        media(mediaKey);
+                    continue;
+                }
                 if (_renderer!.ImGuiLayer?.ProcessEvent(currentEvent) == true)
                 {
                     // A key pressed before UI capture must still be released in game state.
@@ -207,10 +258,36 @@ public sealed unsafe partial class SdlApplication
                         inputUp(new SdlInput(SdlInputKind.Key, (int)currentEvent.key.scancode));
                     continue;
                 }
+                // A desktop's click on a touch button (not the drum's pads): pressed as a finger would, before anything else sees it.
+                if (MouseTouchButtons && !PlatformInfo.Emulated && currentEvent.type == (uint)SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN
+                    && currentEvent.button.button == SDL_BUTTON_LEFT && currentEvent.button.which != SDL_TOUCH_MOUSEID && !_capturing
+                    && SDL_GetWindowSize(_window, &clickWidth, &clickHeight) && clickWidth > 0 && clickHeight > 0
+                    && touchCode(currentEvent.button.x / clickWidth, currentEvent.button.y / clickHeight) is var clicked
+                    && clicked >= TouchDrum.Back && clicked != TouchDrum.Keyboard)
+                {
+                    _mouseButton = new SdlInput(SdlInputKind.Touch, clicked, 0);
+                    TouchHits[clicked] = currentEvent.button.timestamp;
+                    press(_mouseButton.Value, currentEvent.button.timestamp);
+                    continue;
+                }
+                if (_mouseButton is { } heldButton && currentEvent.type == (uint)SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP
+                    && currentEvent.button.button == SDL_BUTTON_LEFT)
+                {
+                    _mouseButton = null;
+                    inputUp(heldButton);
+                    continue;
+                }
+                // The pointer (PointerInput): where the mouse is, its left button and wheel (the fingers' own come below).
+                if (currentEvent.type is (uint)SDL_EventType.SDL_EVENT_MOUSE_MOTION or (uint)SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN
+                    or (uint)SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP or (uint)SDL_EventType.SDL_EVENT_MOUSE_WHEEL
+                    or (uint)SDL_EventType.SDL_EVENT_WINDOW_MOUSE_LEAVE or (uint)SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST)
+                    // A desktop acting as a phone: its mouse arrives as a finger (below), its wheel still scrolls.
+                    if (!PlatformInfo.Emulated || currentEvent.type == (uint)SDL_EventType.SDL_EVENT_MOUSE_WHEEL)
+                        mouseEvent(currentEvent, windowFocused);
                 if (currentEvent.type is (uint)SDL_EventType.SDL_EVENT_QUIT
                     or (uint)SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED)
                 {
-                    running = false;
+                    if (ConfirmClose?.Invoke() != false) running = false;
                 }
                 else if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST)
                 {
@@ -259,12 +336,16 @@ public sealed unsafe partial class SdlApplication
                 }
                 else if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_TEXT_INPUT)
                     _typed.Append(currentEvent.text.GetText());
+                // The mouse's back button (the side button) is Escape where the screen takes the pointer: back, or the menu.
+                else if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN && currentEvent.button.button == SDL_BUTTON_X1
+                    && PointerInput && !_capturing && currentEvent.button.which != SDL_TOUCH_MOUSEID)
+                    pendingPresses.Add(new SdlKeyPress(SdlKeyboardKey.Escape, TimeSpan.FromTicks(checked((long)(currentEvent.button.timestamp / 100)))));
                 else if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN
                     && currentEvent.button.button == SDL_BUTTON_LEFT)
                 {
                     // In menus a left click is a don (player 1's left don key: decide everywhere menus are).
                     // Not the click that brings the window up: some systems send it before the focus, others just after.
-                    if (_menuInput && MouseControls && !_capturing && !inspecting && windowFocused && currentEvent.button.timestamp > _focusedAt + FocusClickGraceNs)
+                    if (_menuInput && MouseControls && (!PointerInput || OverlayOpen && !OverlayPointer) && !_capturing && !_inspecting && windowFocused && currentEvent.button.timestamp > _focusedAt + FocusClickGraceNs)
                         pendingPresses.Add(new SdlKeyPress(SdlInputBindings.Pads[ClickPad],
                             TimeSpan.FromTicks(checked((long)(currentEvent.button.timestamp / 100)))));
                     if (pointerClicked is null)
@@ -283,23 +364,22 @@ public sealed unsafe partial class SdlApplication
                     pointerReleased();
                 }
                 else if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_KEY_DOWN
-                    && currentEvent.key.key == SDL_Keycode.SDLK_F4 && toggleInspect is not null && !bound(currentEvent.key.scancode))
+                    && currentEvent.key.key is SDL_Keycode.SDLK_F4 or SDL_Keycode.SDLK_F7 && toggleInspect is not null && !bound(currentEvent.key.scancode))
                 {
-                    // F4: inspect mode (a left click lists what is drawn under the pointer).
+                    // F4 or F7 (F4 is often a card button): inspect mode (a left click lists what is drawn under the pointer).
                     if (!currentEvent.key.repeat)
-                    {
-                        toggleInspect();
-                        inspecting = !inspecting;
-                        _ = SDL_CursorVisible() ? SDL_HideCursor() : SDL_ShowCursor();
-                    }
+                        flipInspect();
                 }
                 else if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_MOUSE_WHEEL)
                 {
                     // Tools receive precise wheel deltas; game menus translate each notch into a key press.
                     // ponytail: the menus read one press per key and tick, so a flick faster than 60 notches a second loses some.
-                    if (pointerScrolled is not null && !_capturing)
+                    if (_inspecting && inspectScrolled is not null)
+                        inspectScrolled(currentEvent.wheel.y);
+                    else if (pointerScrolled is not null && !_capturing)
                         pointerScrolled(currentEvent.wheel.y);
-                    else if (_menuInput && MouseControls && !_capturing && currentEvent.wheel.y != 0)
+                    // Pointer screens hear the wheel as onMouseWheel (the movie decides what it turns), not as rim keys.
+                    else if (_menuInput && MouseControls && (!PointerInput || OverlayOpen) && !_capturing && currentEvent.wheel.y != 0)
                         for (var notch = 0; notch < Math.Max(1, (int)Math.Abs(currentEvent.wheel.y)); notch++)
                             pendingPresses.Add(new SdlKeyPress(currentEvent.wheel.y > 0 ? SdlKeyboardKey.WheelUp : SdlKeyboardKey.WheelDown,
                                 TimeSpan.FromTicks(checked((long)(currentEvent.wheel.timestamp / 100)))));
@@ -333,6 +413,8 @@ public sealed unsafe partial class SdlApplication
                 else if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_FINGER_MOTION)
                 {
                     editTouchDrum((ulong)currentEvent.tfinger.fingerID, currentEvent.tfinger.x, currentEvent.tfinger.y, false, false);
+                    if (currentEvent.tfinger.fingerID == _pointerFinger)
+                        pointer(Waddamburo.Lumen.Runtime.LumenPointerKind.Move, currentEvent.tfinger.x, currentEvent.tfinger.y);
                     if (_dragFingers.TryGetValue(currentEvent.tfinger.fingerID, out var last))
                     {
                         var x = stagePoint(currentEvent.tfinger.x, currentEvent.tfinger.y).X;
@@ -344,6 +426,20 @@ public sealed unsafe partial class SdlApplication
                 {
                     TouchActive = true;
                     var code = touchCode(currentEvent.tfinger.x, currentEvent.tfinger.y);
+                    // A screen that takes the pointer: a touch off the buttons is the pointer (the first finger only). Over a
+                    // lane, a touch on one of the skin's buttons (its pause button) is the pointer too, not a drum hit.
+                    var skinButton = !PointerInput && !OverlayOpen && _pointerFinger is null && TouchButtonAt is { } buttonAt
+                        && stagePixel(currentEvent.tfinger.x, currentEvent.tfinger.y) is var (buttonX, buttonY) && buttonAt(buttonX, buttonY);
+                    if (skinButton || PointerInput && (OverlayOpen ? OverlayPointer && code is not (TouchDrum.Back or TouchDrum.Keyboard) : code < TouchDrum.Back))
+                    {
+                        if (_pointerFinger is null)
+                        {
+                            _pointerFinger = currentEvent.tfinger.fingerID;
+                            pointer(Waddamburo.Lumen.Runtime.LumenPointerKind.Move, currentEvent.tfinger.x, currentEvent.tfinger.y);
+                            pointer(Waddamburo.Lumen.Runtime.LumenPointerKind.Down, currentEvent.tfinger.x, currentEvent.tfinger.y);
+                        }
+                        continue;
+                    }
                     // The drum's pads only (the buttons over the area still answer).
                     if (code < TouchDrum.Back && !OverlayOpen && TouchDragArea is { } area
                         && stagePoint(currentEvent.tfinger.x, currentEvent.tfinger.y) is var (dragX, dragY, _) && area.Contains(dragX, dragY))
@@ -371,6 +467,12 @@ public sealed unsafe partial class SdlApplication
                 else if (currentEvent.type is (uint)SDL_EventType.SDL_EVENT_FINGER_UP or (uint)SDL_EventType.SDL_EVENT_FINGER_CANCELED)
                 {
                     TouchDrum.Release((ulong)currentEvent.tfinger.fingerID);
+                    if (currentEvent.tfinger.fingerID == _pointerFinger)
+                    {
+                        _pointerFinger = null;
+                        pointer(Waddamburo.Lumen.Runtime.LumenPointerKind.Up, currentEvent.tfinger.x, currentEvent.tfinger.y);
+                        pointer(Waddamburo.Lumen.Runtime.LumenPointerKind.Leave, currentEvent.tfinger.x, currentEvent.tfinger.y);
+                    }
                     _dragFingers.Remove(currentEvent.tfinger.fingerID);
                     if (_fingers.Remove(currentEvent.tfinger.fingerID, out var input))
                         inputUp(input);
@@ -465,7 +567,8 @@ public sealed unsafe partial class SdlApplication
 
             var profileEligibleAtStart = frameProfile is not null && windowFocused && (profileFrame?.Invoke() ?? true);
             var timestamp = Stopwatch.GetTimestamp();
-            var elapsed = Stopwatch.GetElapsedTime(previousTimestamp, timestamp);
+            var elapsed = OneTickPerFrame ? TimeSpan.FromSeconds(1 / clock.TicksPerSecond)
+                : Stopwatch.GetElapsedTime(previousTimestamp, timestamp);
             // Event pumping, frame pacing and the hitch log itself: what no other part of the frame line covers.
             var betweenFrames = previousFrameEnd == 0 ? TimeSpan.Zero : Stopwatch.GetElapsedTime(previousFrameEnd, timestamp);
             previousTimestamp = timestamp;

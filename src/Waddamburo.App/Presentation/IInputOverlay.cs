@@ -15,4 +15,7 @@ internal interface IInputOverlay
     bool Tick(SdlKeyboardSnapshot keys, bool escape);
 
     IEnumerable<RenderQuad> Quads();
+
+    /// <summary>While open, the pointer is the overlay's (the scene gets none). False for one the scene's movie draws.</summary>
+    bool TakesPointer => true;
 }

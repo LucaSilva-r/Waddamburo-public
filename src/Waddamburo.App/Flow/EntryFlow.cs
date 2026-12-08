@@ -1,5 +1,6 @@
-using Waddamburo.App.Scenes;
+using Waddamburo.Game.Scenes;
 using Waddamburo.Game.Flow;
+using Waddamburo.Lumen.Provider;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.Platform.Sdl.Media;
 
@@ -14,13 +15,13 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
     private readonly string? _jingle = shell.Options.JinglePath ?? shell.FindJingle("JINGLE_ENTRY.nub");
     private AudioPlaybackHandle? _bgm;
 
-    public override IndicatorScene IndicatorsFor(SceneId scene) => IndicatorScene.Entry;
+    public override ScreenKind ScreenFor(SceneId scene) => ScreenKind.Entry;
 
     public override void Enter(SceneId scene)
     {
         // Song Select comes next: its ~1,400 textures decode and upload in the background meanwhile
         // (loading it at the switch froze the game ~0.7 s). Its movies are the same for either side.
-        Shell.Scenes.Prefetch(FlowScenes.SongSelectScene([0]));
+        Shell.Scenes.Prefetch(Shell.Screens.SongSelect([0]));
         if (_jingle is null || Shell.Audio is not { } audio)
             return;
         // --play-jingle plays it once (a sync check); the scene itself loops it.
@@ -29,15 +30,135 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
 
     public override void Exit(SceneId scene)
     {
+        if (Shell.Jukebox is { Active: true } jukebox)
+            jukebox.Stop(keepPlaying: false);
         if (_bgm is { } bgm)
             Shell.Audio?.Mixer.Stop(bgm, TimeSpan.FromMilliseconds(20));
         _bgm = null;
     }
 
+    private LumenPlayer[] _asking = [];
+
+    // The entry's requests (WdNames scope entry), for our entry movie; the game's decides through SetNextScene.
+    private string? startMode(LumenHostValue[] arguments) => arguments is [{ Kind: LumenHostValueKind.Text } mode]
+        ? mode.AsString() switch
+        {
+            "dan" => Shell.StartDanDojo(),
+            "online" => Shell.StartOnline(),
+            "normal" => Shell.Coordinator.Flow.TryRequestTransition(new LumenSceneRequest(1, 0, 0)) ? playOn() : "the entry is not the active screen",
+            var other => $"there is no mode '{other}' (normal, dan, online)",
+        }
+        : "session.start takes the mode's name";
+
+    // Play: the menu's song comes along to Song Select, playing, the cursor on it.
+    private string? playOn()
+    {
+        if (Shell.Jukebox is { Active: true } jukebox)
+        {
+            if (jukebox.Song is { } song)
+                Shell.Select.FocusSong(song.Descriptor.Key);
+            jukebox.Stop(keepPlaying: !jukebox.Paused);
+        }
+        return null;
+    }
+
+    // Our entry movie (it reads the provider): set up once the screen is ready, as the game's asks with InitInfo.
+    private LumenPlayer? _ours;
+    private LumenGameSceneInstance? _oursScene;
+    private bool _ready;
+    private const int EntrySeconds = 50; // the game's entry asks StartTimer(50)
+
+    /// <summary>The back button on Entry: our movie hears entry.back and steps back out of its mode dial.</summary>
+    public bool Back()
+    {
+        if (_ours is not { } movie || !ReferenceEquals(_oursScene, Shell.Active))
+            return false;
+        movie.Emit("entry.back");
+        return true;
+    }
+
+    // player.join(drum): what the game's entry does inside EntryCoin, and on its first join.
+    private string? join(LumenHostValue[] arguments)
+    {
+        if (arguments is not [{ Kind: LumenHostValueKind.Number } drum] || drum.AsNumber() is not (1 or 2))
+            return "player.join takes the drum's number, 1 or 2";
+        if (Shell.Hosts.Entry?.Session is not { } session || !_ready)
+            return "the entry is not ready yet";
+        // Waddamburo at home: a second drum chooses who plays too (an account, a code, Sign in) before it joins.
+        var side = (int)drum.AsNumber() - 1;
+        if (Shell.Setup is { IsOpen: false } setup && session.JoinedCount > 0 && !session.IsJoined(side))
+        {
+            setup.Rejoin(side, toSongs: false);
+            return null;
+        }
+        return join(session, side);
+    }
+
+    internal static string? join(EntrySession session, int side)
+    {
+        if (session.IsJoined(side))
+            return "that drum is already in";
+        var first = session.JoinedCount == 0;
+        if (!session.TryJoin(side))
+            return "that drum cannot join now (credits, or the setup has the drums)";
+        // A card paired from the website waits for a drum: the one that joins takes it.
+        session.ClaimCard(side);
+        if (first)
+        {
+            session.StartCountdown(EntrySeconds);
+            session.ResumeCountdown();
+        }
+        return null;
+    }
+
     public override void Advance(LumenInputSnapshot input)
     {
+        // Each showing of the entry has its own movies: they ask this screen.
+        var movies = Shell.Active.Player.Layers.Select(static layer => layer.Player).ToArray();
+        if (!movies.SequenceEqual(_asking))
+        {
+            new WdRequests("entry").Handle("session.start", startMode).Handle("player.join", join)
+                .Handle("account.pick", arguments => Shell.AccountPicker is { } picker ? picker.Pick(arguments) : "this frontend has no account choice")
+                .Handle("seat.press", arguments => Shell.Setup is { } setup ? setup.Press(arguments) : "this frontend has no player setup").Install(movies);
+            _asking = movies;
+        }
+        tellOurs();
+        if (Shell.AccountPicker is { } picker && Shell.Hosts.Entry is { Movie: { UsesProvider: true } entryMovie })
+            picker.Feed(entryMovie, Shell.Titles.GetImage);
         Shell.Active.Player.Advance(input);
-        Shell.Loaded.Entry?.Advance();
+        Shell.Hosts.Poll(FlowScenes.Entry);
         Shell.DonRenderer?.Advance();
+    }
+
+    private void tellOurs()
+    {
+        if (Shell.Hosts.Entry is not { Movie: { UsesProvider: true } movie } host)
+            return;
+        if (movie != _ours)
+            (_ours, _oursScene, _ready) = (movie, Shell.Active, false);
+        if (!_ready && host.PollReady())
+        {
+            _ready = true;
+            host.InitInfo();
+            // Our menu plays the libraries' songs (the music player) instead of the entry's jingle.
+            if (Shell.Jukebox is { Active: false } jukebox && Shell.Options.JinglePath is null)
+            {
+                if (_bgm is { } bgm)
+                    Shell.Audio?.Mixer.Stop(bgm, TimeSpan.FromMilliseconds(20));
+                _bgm = null;
+                jukebox.Start();
+            }
+            // The drum that brought the players here joins at once (the attract's trigger: 0 the left drum, 1 the
+            // right, 2 both; 3 a coin and 4 none join nobody).
+            var trigger = Shell.Credit.EntryTrigger;
+            if (trigger is 0 or 2) join(host.Session, 0);
+            if (trigger is 1 or 2) join(host.Session, 1);
+        }
+        for (var side = 0; side < 2; side++)
+            movie.Publish("player.joined", LumenHostValue.FromBoolean(host.Session.IsJoined(side)), side + 1);
+        movie.Publish("entry.timeLeft", host.Session.TimeLeft is { } left ? LumenHostValue.FromNumber(left) : LumenHostValue.Undefined);
+        movie.Publish("lobby.available", LumenHostValue.FromBoolean(Shell.Lobby.Available));
+        movie.Publish("entry.setup", LumenHostValue.FromBoolean(host.Session.SetupMode || Shell.Setup?.IsOpen == true));
+        Shell.Setup?.Feed(movie);
     }
 }

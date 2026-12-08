@@ -31,6 +31,11 @@
         "resolved": "2.2.0",
         "contentHash": "fK/76UmpC0FXBlGDFVPLJHQlDLYnGC+XY3eoDgCgbtrhi0vzbXDQ3n/IYHhqSKqXQfGw/u04A1drWs7rFVkRjw=="
       },
+      "SkiaSharp.NativeAssets.Android": {
+        "type": "Transitive",
+        "resolved": "4.152.0",
+        "contentHash": "tnu0Y+ySAfgHdByvvm80xsGFD91XbCdA8pA8Ev+NeMTNJjeb94fGSLYNgkjEcOHhIBNvqtUM7vb0BGpNlU5GTw=="
+      },
       "SQLitePCLRaw.bundle_e_sqlite3": {
         "type": "Transitive",
         "resolved": "2.1.12",
@@ -63,14 +68,19 @@
         "dependencies": {
           "QRCoder": "[1.6.0, )",
           "SharpCompress": "[0.50.4, )",
+          "SkiaSharp": "[4.152.0, )",
+          "SkiaSharp.NativeAssets.Linux.NoDependencies": "[4.152.0, )",
+          "Tmds.DBus.Protocol": "[0.21.3, )",
           "Waddamburo.Catalog": "[0.0.0-dev, )",
           "Waddamburo.Editor": "[0.0.0-dev, )",
+          "Waddamburo.Features": "[0.0.0-dev, )",
           "Waddamburo.Game": "[0.0.0-dev, )",
           "Waddamburo.Platform.Sdl": "[0.0.0-dev, )",
           "Waddamburo.Providers.OsuLazer": "[0.0.0-dev, )",
           "Waddamburo.Providers.Stock": "[0.0.0-dev, )",
           "Waddamburo.Providers.Tja": "[0.0.0-dev, )",
           "Waddamburo.Services": "[0.0.0-dev, )",
+          "Waddamburo.Skins.Green": "[0.0.0-dev, )",
           "Waddamburo.Upscale": "[0.0.0-dev, )"
         }
       },
@@ -87,6 +97,13 @@
           "Waddamburo.Game": "[0.0.0-dev, )",
           "Waddamburo.Lumen": "[0.0.0-dev, )",
           "Waddamburo.Platform.Sdl": "[0.0.0-dev, )"
+        }
+      },
+      "waddamburo.features": {
+        "type": "Project",
+        "dependencies": {
+          "Waddamburo.Game": "[0.0.0-dev, )",
+          "Waddamburo.Services": "[0.0.0-dev, )"
         }
       },
       "waddamburo.formats": {
@@ -141,6 +158,14 @@
           "Waddamburo.Game": "[0.0.0-dev, )"
         }
       },
+      "waddamburo.skins.green": {
+        "type": "Project",
+        "dependencies": {
+          "Waddamburo.Features": "[0.0.0-dev, )",
+          "Waddamburo.Game": "[0.0.0-dev, )",
+          "Waddamburo.Platform.Sdl": "[0.0.0-dev, )"
+        }
+      },
       "waddamburo.upscale": {
         "type": "Project"
       },
@@ -189,9 +214,35 @@
         "requested": "[0.50.4, )",
         "resolved": "0.50.4",
         "contentHash": "/hxjUR7DEX6mky8/LQXyrnrKioOL6D6veAID1EZpro+q4s02x5dHEYBV3qjEN6lDYYilDoQQ76BcmQj+lRx51w=="
+      },
+      "SkiaSharp": {
+        "type": "CentralTransitive",
+        "requested": "[4.152.0, )",
+        "resolved": "4.152.0",
+        "contentHash": "TfYpxUV/Ihe5WyGeddJROZA2RhfGaSEKKNDHhREUVCVihtTlcavHQEi29Q0Mtn37AYXAf7EbC+StVPmWk63tkQ==",
+        "dependencies": {
+          "SkiaSharp.NativeAssets.Android": "4.152.0"
+        }
+      },
+      "SkiaSharp.NativeAssets.Linux.NoDependencies": {
+        "type": "CentralTransitive",
+        "requested": "[4.152.0, )",
+        "resolved": "4.152.0",
+        "contentHash": "QKTenuh6rbHzX8kJSwPnB2DkLVayNMqsLXfC9P1BQEA4UviA2wOTIUQoeNtRzYHw+Uf6tn4zmdrEH6IuyJQUPg=="
+      },
+      "Tmds.DBus.Protocol": {
+        "type": "CentralTransitive",
+        "requested": "[0.21.3, )",
+        "resolved": "0.21.3",
+        "contentHash": "hDwB8WsQoyALQKqIbwzS68UKdlnafDm4T/DkO/JrA/YIneP/rKv96SxYPVXeh3FP4i/SXfShrYftKLtciJAIlw=="
       }
     },
     "net10.0-android36.0/android-arm64": {
+      "SkiaSharp.NativeAssets.Android": {
+        "type": "Transitive",
+        "resolved": "4.152.0",
+        "contentHash": "tnu0Y+ySAfgHdByvvm80xsGFD91XbCdA8pA8Ev+NeMTNJjeb94fGSLYNgkjEcOHhIBNvqtUM7vb0BGpNlU5GTw=="
+      },
       "ImGui.NET": {
         "type": "CentralTransitive",
         "requested": "[1.91.6.1, )",
@@ -214,9 +265,20 @@
           "MongoDB.Bson": "2.21.0",
           "Remotion.Linq": "2.2.0"
         }
+      },
+      "SkiaSharp.NativeAssets.Linux.NoDependencies": {
+        "type": "CentralTransitive",
+        "requested": "[4.152.0, )",
+        "resolved": "4.152.0",
+        "contentHash": "QKTenuh6rbHzX8kJSwPnB2DkLVayNMqsLXfC9P1BQEA4UviA2wOTIUQoeNtRzYHw+Uf6tn4zmdrEH6IuyJQUPg=="
       }
     },
     "net10.0-android36.0/android-x64": {
+      "SkiaSharp.NativeAssets.Android": {
+        "type": "Transitive",
+        "resolved": "4.152.0",
+        "contentHash": "tnu0Y+ySAfgHdByvvm80xsGFD91XbCdA8pA8Ev+NeMTNJjeb94fGSLYNgkjEcOHhIBNvqtUM7vb0BGpNlU5GTw=="
+      },
       "ImGui.NET": {
         "type": "CentralTransitive",
         "requested": "[1.91.6.1, )",
@@ -239,6 +301,12 @@
           "MongoDB.Bson": "2.21.0",
           "Remotion.Linq": "2.2.0"
         }
+      },
+      "SkiaSharp.NativeAssets.Linux.NoDependencies": {
+        "type": "CentralTransitive",
+        "requested": "[4.152.0, )",
+        "resolved": "4.152.0",
+        "contentHash": "QKTenuh6rbHzX8kJSwPnB2DkLVayNMqsLXfC9P1BQEA4UviA2wOTIUQoeNtRzYHw+Uf6tn4zmdrEH6IuyJQUPg=="
       }
     }
   }

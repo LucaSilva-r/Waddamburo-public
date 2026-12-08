@@ -71,6 +71,180 @@ public sealed class LumenMovieContent
             semantic.Diagnostics);
     }
 
+    /// <summary>
+    /// A movie package (a folder with movie.json and its PNG textures; docs/development/free-movies.md),
+    /// loaded into the same content an archive movie gives.
+    /// </summary>
+    /// <param name="directory">The package folder; its name is the movie's.</param>
+    /// <param name="decodeImage">Decodes a PNG file's bytes to straight RGBA rows; null when it cannot.</param>
+    /// <param name="limits">Parser limits (the defaults when null).</param>
+    /// <param name="scriptErrors">Given: scripts with errors are left out and reported here (see MoviePackage.Assemble).</param>
+    /// <param name="movieJson">Optional working JSON for an unsaved editor preview.</param>
+    /// <param name="readFile">Optional working asset reader; receives validated package-relative paths.</param>
+    /// <param name="decodeSized">
+    /// Given: an SVG texture is drawn for the size its shapes show it at (decodeSized(file, width, height), in pixels:
+    /// the shape's units times <paramref name="pixelsPerUnit"/>), one texture per size it is shown at (there are no
+    /// mipmaps: one drawing shown much smaller than it was drawn aliases). Null: every texture at its own size.
+    /// </param>
+    public static LumenMovieContent LoadPackage(string directory,
+        Func<byte[], (int Width, int Height, byte[] Rgba)?> decodeImage, ParserLimits? limits = null,
+        ICollection<Formats.Package.ActionScriptException>? scriptErrors = null, string? movieJson = null,
+        Func<string, byte[]>? readFile = null,
+        Func<byte[], int, int, (int Width, int Height, byte[] Rgba)?>? decodeSized = null, float pixelsPerUnit = 2)
+    {
+        ArgumentNullException.ThrowIfNull(directory);
+        ArgumentNullException.ThrowIfNull(decodeImage);
+        var parserLimits = limits ?? ParserLimits.Default;
+        var root = Path.GetFullPath(directory);
+        var json = movieJson ?? File.ReadAllText(Path.Combine(root, Formats.Package.MoviePackage.FileName));
+        var shownAt = new Dictionary<string, (float Width, float Height)>(StringComparer.Ordinal);
+        if (decodeSized is not null)
+            json = sizeSvgTextures(json, shownAt);
+        var assembled = Formats.Package.MoviePackage.Assemble(json, readScript, scriptErrors);
+        string readScript(string file)
+        {
+            using var stream = new MemoryStream(read(file));
+            using var reader = new StreamReader(stream, System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            return reader.ReadToEnd();
+        }
+        byte[] read(string file)
+        {
+            var path = inside(file);
+            if (readFile is null && new FileInfo(path).Length > parserLimits.MaxFileBytes)
+                throw new InvalidDataException($"Movie package '{root}': file is too large: {file}");
+            var bytes = readFile is null ? File.ReadAllBytes(path) : readFile(file);
+            if (bytes.LongLength > parserLimits.MaxFileBytes)
+                throw new InvalidDataException($"Movie package '{root}': file is too large: {file}");
+            return bytes;
+        }
+        // A shared package is untrusted: its files stay inside its folder.
+        string inside(string file)
+        {
+            var path = Path.GetFullPath(file, root);
+            return path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal) ? path
+                : throw new InvalidDataException($"Movie package '{root}': a file path leaves the package: {file}");
+        }
+        var textures = ImmutableArray.CreateBuilder<LumenTextureContent>(assembled.TextureFiles.Length);
+        var textureNames = decodeSized is null ? [] : textureNamesOf(json);
+        foreach (var file in assembled.TextureFiles)
+        {
+            var bytes = read(file);
+            var sized = decodeSized is not null && file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)
+                && textures.Count < textureNames.Length && shownAt.TryGetValue(textureNames[textures.Count], out var shown)
+                ? shown : ((float Width, float Height)?)null;
+            var image = (sized is { } units
+                    ? decodeSized!(bytes, SvgPixels(units.Width, pixelsPerUnit), SvgPixels(units.Height, pixelsPerUnit))
+                    : null)
+                ?? decodeImage(bytes)
+                ?? throw new InvalidDataException($"Movie package '{root}': texture is not a readable PNG: {file}");
+            // A package's art is drawn for this engine (an SVG at twice its shown size): the upscaler bends its lines.
+            textures.Add(new LumenTextureContent(textures.Count, image.Width, image.Height,
+                ImmutableCollectionsMarshal.AsImmutableArray(image.Rgba))
+            {
+                Upscalable = false, Svg = sized is null ? null : bytes, ShownUnits = sized ?? default,
+            });
+        }
+        var semantic = LmbSemanticReader.Read(LmbFile.Parse(assembled.Lmb, parserLimits), parserLimits,
+            new LmbSemanticValidationContext(textures.Count));
+        var name = Path.GetFileName(root);
+        return new LumenMovieContent($"{name}/{name}.lm", semantic.Value with { RawFile = null, UninterpretedRecords = [] }, textures.MoveToImmutable(), semantic.Diagnostics)
+        {
+            PackageDirectory = directory,
+            ClipAnchors = assembled.Anchors.ToDictionary(static each => (each.Sprite, (long)each.Depth), static each => Lumen.Rendering.LumenStage.Parse(each.Anchor)),
+            ShapeSlices = assembled.Slices.ToDictionary(static each => each.Shape, static each => (each.Left, each.Top, each.Right, each.Bottom)),
+            Layouts = assembled.Layouts.ToDictionary(static each => each.Sprite, static each => each.Layout),
+            Items = assembled.Items.ToDictionary(static each => (each.Sprite, (long)each.Depth), static each => each.Item),
+            Shows = assembled.Shows.ToDictionary(static each => (each.Sprite, (long)each.Depth), static each => each.Show),
+            Ons = assembled.Ons.ToDictionary(static each => each.Sprite, static each => each.On),
+            Tints = assembled.Tints.ToDictionary(static each => (each.Sprite, (long)each.Depth), static each => each.Tint),
+            Wheels = assembled.Wheels.ToDictionary(static each => (each.Sprite, (long)each.Depth), static each => each.Wheel),
+        };
+    }
+
+    /// <summary>A movie that shows nothing and answers nothing: the stand-in for one that exists nowhere.</summary>
+    public static LumenMovieContent Empty(string name)
+    {
+        var assembled = Formats.Package.MoviePackage.Assemble("""{ "format": 1, "root": "main", "sprites": { "main": { "frames": 1 } } }""");
+        var semantic = LmbSemanticReader.Read(LmbFile.Parse(assembled.Lmb), validationContext: new LmbSemanticValidationContext(0));
+        return new LumenMovieContent(name, semantic.Value, [], semantic.Diagnostics) { IsStandIn = true };
+    }
+
+    /// <summary>
+    /// A movie of ours that does not exist yet, on a frontend that never shows the game's: a small yellow label naming the
+    /// slot, so it is plain what is missing. Takes every call like <see cref="Empty"/>.
+    /// </summary>
+    // An SVG drawn for its size is at most this many pixels a side (a stage-wide ring at 3 pixels a unit is not).
+    private const int MaxSvgSide = 2048;
+
+    /// <summary>The pixels an SVG shown <paramref name="units"/> long is drawn with, at this many pixels a unit.</summary>
+    public static int SvgPixels(float units, float pixelsPerUnit) => (int)Math.Clamp(MathF.Ceiling(units * pixelsPerUnit), 1, MaxSvgSide);
+
+    // movie.json with each SVG texture shown at more than one size split into one texture per size ("dot@26x26"),
+    // the shapes pointed at theirs; shownAt gets each SVG texture's size in units (a shape's rect).
+    private static string sizeSvgTextures(string json, Dictionary<string, (float Width, float Height)> shownAt)
+    {
+        var root = System.Text.Json.Nodes.JsonNode.Parse(json, documentOptions: new() { CommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true });
+        if (root?["textures"] is not System.Text.Json.Nodes.JsonObject textures || root["shapes"] is not System.Text.Json.Nodes.JsonObject shapes)
+            return json;
+        var uses = new Dictionary<string, List<(System.Text.Json.Nodes.JsonObject Shape, float Width, float Height)>>(StringComparer.Ordinal);
+        foreach (var (_, node) in shapes)
+            if (node is System.Text.Json.Nodes.JsonObject shape && shape["texture"]?.GetValueKind() == System.Text.Json.JsonValueKind.String
+                && shape["rect"] is System.Text.Json.Nodes.JsonArray { Count: 4 } rect
+                && textures[shape["texture"]!.GetValue<string>()]?.GetValueKind() == System.Text.Json.JsonValueKind.String
+                && textures[shape["texture"]!.GetValue<string>()]!.GetValue<string>().EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+            {
+                var name = shape["texture"]!.GetValue<string>();
+                (uses.TryGetValue(name, out var list) ? list : uses[name] = []).Add((shape, MathF.Abs(rect[2]!.GetValue<float>()), MathF.Abs(rect[3]!.GetValue<float>())));
+            }
+        foreach (var (name, list) in uses)
+        {
+            var sizes = list.Select(static use => (use.Width, use.Height)).Distinct().ToArray();
+            shownAt[name] = sizes[0];
+            foreach (var size in sizes.Skip(1))
+            {
+                var sized = FormattableString.Invariant($"{name}@{size.Width}x{size.Height}");
+                textures[sized] = textures[name]!.DeepClone();
+                shownAt[sized] = size;
+                foreach (var use in list.Where(use => (use.Width, use.Height) == size))
+                    use.Shape["texture"] = sized;
+            }
+        }
+        return root.ToJsonString();
+    }
+
+    // The texture names of movie.json in texture-index order (the assembler's).
+    private static string[] textureNamesOf(string json) =>
+        System.Text.Json.Nodes.JsonNode.Parse(json, documentOptions: new() { CommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true })
+            ?["textures"] is System.Text.Json.Nodes.JsonObject textures ? [.. textures.Select(static entry => entry.Key)] : [];
+
+    public static LumenMovieContent Placeholder(string name, string label)
+    {
+        var assembled = Formats.Package.MoviePackage.Assemble("""
+            { "format": 2, "root": "main",
+              "texts": { "label": { "rect": [0, 0, 600, 24], "size": 18, "align": "left", "color": "#ffd23c" } },
+              "sprites": { "main": { "frames": 1,
+                "layers": [{ "character": "label", "name": "label", "keys": [{ "frame": 0, "x": 8, "y": 8 }] }],
+                "scripts": { "0": "label.as" } } } }
+            """, _ => $"label.text = \"missing: {label.Replace("\\", "/").Replace("\"", "'")}\";\nstop();");
+        var semantic = LmbSemanticReader.Read(LmbFile.Parse(assembled.Lmb), validationContext: new LmbSemanticValidationContext(0));
+        return new LumenMovieContent(name, semantic.Value, [], semantic.Diagnostics) { IsStandIn = true };
+    }
+
+    /// <summary>Wraps a standalone NUT texture pack so the movie editor can inspect and override its textures.</summary>
+    public static LumenMovieContent FromNutPack(string name, NutFile nut)
+    {
+        ArgumentNullException.ThrowIfNull(nut);
+        var assembled = Formats.Package.MoviePackage.Assemble("""
+            { "format": 2, "root": "main",
+              "sprites": { "main": { "frames": 1, "layers": [] } } }
+            """, _ => "");
+        var semantic = LmbSemanticReader.Read(LmbFile.Parse(assembled.Lmb), validationContext: new LmbSemanticValidationContext(0));
+        var textures = ImmutableArray.CreateBuilder<LumenTextureContent>(nut.Textures.Length);
+        for (int i = 0; i < nut.Textures.Length; i++)
+            textures.Add(LumenTextureContent.FromNut(i, nut.Textures[i], false));
+        return new LumenMovieContent(name, semantic.Value, textures.MoveToImmutable(), semantic.Diagnostics) { IsStandIn = true };
+    }
+
     /// <summary>Whether the movie has semantic errors (it would not load), without decoding its textures.</summary>
     public static bool HasErrors(DdpMovieView movie, ParserLimits? limits = null)
     {
@@ -85,8 +259,34 @@ public sealed class LumenMovieContent
         float stageWidth = 1280,
         float stageHeight = 720,
         ILumenHostBinding? hostBinding = null,
-        Func<string, LumenLoadedMovie?>? movieLoader = null) =>
-        new(Definition, stageWidth, stageHeight, hostBinding: hostBinding, movieLoader: movieLoader);
+        Func<string, LumenLoadedMovie?>? movieLoader = null,
+        Action<LumenPlayer>? beforeFirstFrame = null) =>
+        new(Definition, stageWidth, stageHeight, hostBinding: hostBinding, movieLoader: movieLoader, beforeFirstFrame: beforeFirstFrame) { Name = Name, StandIn = IsStandIn, ClipAnchors = ClipAnchors, ShapeSlices = ShapeSlices, Layouts = Layouts, Items = Items,
+            Shows = Shows, Ons = Ons, Tints = Tints, Wheels = Wheels };
+
+    /// <summary>A package's clips anchored to a stage edge (by sprite id and depth; MoviePackage.Assembled.Anchors).</summary>
+    public IReadOnlyDictionary<(uint Sprite, long Depth), Lumen.Rendering.LumenAnchor>? ClipAnchors { get; private init; }
+
+    /// <summary>The package folder this movie was read from; null for an archive's movie.</summary>
+    public string? PackageDirectory { get; private init; }
+
+    /// <summary>A package's 9-sliced shapes (by character id; MoviePackage.Assembled.Slices).</summary>
+    public IReadOnlyDictionary<uint, (float Left, float Top, float Right, float Bottom)>? ShapeSlices { get; private init; }
+
+    /// <summary>A package's layers sized by their row or fitted to the stage (MoviePackage.Assembled.Items).</summary>
+    public IReadOnlyDictionary<(uint Sprite, long Depth), Waddamburo.Formats.Package.MovieItem>? Items { get; private init; }
+
+    /// <summary>A package's sprites that lay their children out (MoviePackage.Assembled.Layouts).</summary>
+    public IReadOnlyDictionary<uint, Waddamburo.Formats.Package.MovieLayout>? Layouts { get; private init; }
+
+    /// <summary>A package's layers shown by a Wd state, and sprites that jump on one (MoviePackage.Assembled.Shows, Ons).</summary>
+    public IReadOnlyDictionary<(uint Sprite, long Depth), Waddamburo.Formats.Package.MovieShow>? Shows { get; private init; }
+    public IReadOnlyDictionary<uint, System.Collections.Immutable.ImmutableArray<Waddamburo.Formats.Package.MovieOn>>? Ons { get; private init; }
+    public IReadOnlyDictionary<(uint Sprite, long Depth), string>? Tints { get; private init; }
+    public IReadOnlyDictionary<(uint Sprite, long Depth), Waddamburo.Formats.Package.MovieWheel>? Wheels { get; private init; }
+
+    /// <summary>Made by <see cref="Empty"/>: its players accept any callback.</summary>
+    public bool IsStandIn { get; private init; }
 
     /// <summary>Replaces textures before upload (upscaled copies; UVs are normalised, so any size fits).</summary>
     public void ReplaceTextures(Func<LumenTextureContent, int, LumenTextureContent> replace)
@@ -154,7 +354,7 @@ public sealed class LumenMovieContent
 
     // ponytail: own 2x64-bit multiply-rotate hash (no hashing package referenced); not for hostile input, fine for
     // telling ~11k game textures apart.
-    private static UInt128 Hash(LumenTextureContent texture)
+    public static UInt128 Hash(LumenTextureContent texture)
     {
         var kind = !texture.Bc7.IsEmpty ? 1UL : !texture.Blocks.IsEmpty ? 2UL + (ulong)texture.BlockFormat : 8UL;
         var data = kind == 1 ? texture.Bc7.Span : kind == 8 ? texture.Rgba8.AsSpan() : texture.Blocks.Span;
@@ -187,6 +387,17 @@ public sealed record LumenTextureContent(
     /// the cache); empty when the texture is RGBA.
     /// </summary>
     public ReadOnlyMemory<byte> Bc7 { get; init; }
+
+    /// <summary>False for a package's own art (drawn sharp for this engine): never queued for upscaling.</summary>
+    public bool Upscalable { get; init; } = true;
+
+    /// <summary>
+    /// A package SVG drawn for the size its shapes show it at: the drawing, and that size in units. The host draws it
+    /// again when the screen's pixels per unit change (a resized window); null for any other texture.
+    /// </summary>
+    public byte[]? Svg { get; init; }
+
+    public (float Width, float Height) ShownUnits { get; init; }
 
     /// <summary>
     /// The texture's own BC1/BC3 blocks, kept in place of <see cref="Rgba8"/> (a slice of its archive's buffer: hold

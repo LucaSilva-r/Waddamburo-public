@@ -1,8 +1,5 @@
 using Waddamburo.Catalog;
-using Waddamburo.Formats.Lmb;
-using Waddamburo.Game.Don;
 using Waddamburo.Game.Gameplay;
-using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
 
 namespace Waddamburo.Game.Tests;
@@ -17,13 +14,15 @@ public sealed class TaikoLongNotePresentationTests
         var calls = new List<(string, double)>();
         var chart = chartFor(PlayableLongNoteKind.Balloon, 2);
         var session = sessionFor(chart);
-        var layer = movie(calls);
-        var don = new DonController();
+        var layer = TestMovies.RecordingMovie(calls);
+        var don = new Character();
         var completed = new List<(PlayableLongNoteKind Kind, bool Succeeded)>();
         var started = new List<PlayableLongNoteKind>();
         var presentation = new TaikoLongNotePresentation(chart, session, _ => layer, layer, layer,
-            don: don, onBalloonCompleted: (kind, succeeded) => completed.Add((kind, succeeded)),
+            onBalloonCompleted: (kind, succeeded) => completed.Add((kind, succeeded)),
             onNoteStarted: started.Add);
+        presentation.Character = don;
+        var told = listen(presentation);
         Assert.False(presentation.BalloonVisible);
         // The balloon waits on the target until the first don opens it, already counting that hit.
         presentation.Update(TimeSpan.FromSeconds(1));
@@ -33,23 +32,23 @@ public sealed class TaikoLongNotePresentationTests
         session.SubmitInput(TaikoInputAction.LeftDon, TimeSpan.FromSeconds(1.2));
         Assert.True(presentation.BalloonVisible);
         Assert.False(presentation.IsHeld(0, TimeSpan.FromSeconds(1.2)));
-        Assert.Equal("don_balloon_nobeat", don.Motions[^1].Loop);
+        Assert.Equal("opened Balloon", don.Told[^1]);
         if (pop) session.SubmitInput(TaikoInputAction.RightDon, TimeSpan.FromSeconds(1.3));
         session.AdvanceTo(TimeSpan.FromSeconds(3));
         presentation.Update(TimeSpan.FromSeconds(3));
         presentation.Update(TimeSpan.FromSeconds(4));
-        Assert.Equal(new (string, double)[] { ("Reset", double.NaN), ("SetGekiRendaCount", 0),
-            ("SetGekiRendaCount", 1), ("GekiRendaEnd", pop ? 0 : 1) }, calls);
+        Assert.Equal(["start Balloon 2", "count 1", $"end Balloon {pop}", "none"], told);
+        Assert.Empty(calls); // the overlay's calls are the gameplay adapter's
         Assert.Empty(layer.Player.Diagnostics);
         Assert.True(presentation.BalloonVisible);
-        Assert.Equal(pop ? "don_balloon_success" : "don_balloon_failure", don.Motions[^1].OneShot);
+        Assert.Equal($"closed Balloon {pop}", don.Told[^1]);
         Assert.Equal([(PlayableLongNoteKind.Balloon, pop)], completed);
         presentation.AdvanceAnimations();
         Assert.False(presentation.BalloonVisible);
-        Assert.Equal(pop ? "don_balloon_success" : "don_balloon_failure", don.Motions[^1].OneShot);
-        var motionCount = don.Motions.Count;
+        Assert.Equal($"closed Balloon {pop}", don.Told[^1]);
+        var motionCount = don.Told.Count;
         presentation.AdvanceAnimations();
-        Assert.Equal(motionCount, don.Motions.Count);
+        Assert.Equal(motionCount, don.Told.Count);
         Assert.Single(completed);
         Assert.Equal([PlayableLongNoteKind.Balloon], started);
     }
@@ -60,58 +59,61 @@ public sealed class TaikoLongNotePresentationTests
         var calls = new List<(string, double)>();
         var chart = chartFor(PlayableLongNoteKind.Kusudama, 1);
         var session = sessionFor(chart);
-        var layer = movie(calls);
+        var layer = TestMovies.RecordingMovie(calls);
         var completed = new List<(PlayableLongNoteKind Kind, bool Succeeded)>();
         var started = new List<PlayableLongNoteKind>();
         var presentation = new TaikoLongNotePresentation(chart, session, _ => layer, layer, layer,
             kusudama: layer, onBalloonCompleted: (kind, succeeded) => completed.Add((kind, succeeded)),
             onNoteStarted: started.Add);
+        var told = listen(presentation);
         presentation.Update(TimeSpan.FromSeconds(1));
         session.SubmitInput(TaikoInputAction.LeftDon, TimeSpan.FromSeconds(1.1));
         presentation.Update(TimeSpan.FromSeconds(3));
         Assert.Equal([(PlayableLongNoteKind.Kusudama, true)], completed);
-        Assert.Contains(("EndResult", 0d), calls);
+        Assert.Contains("end Kusudama True", told);
         Assert.Equal([PlayableLongNoteKind.Kusudama], started);
     }
 
     [Fact]
-    public void RollsHaveIndependentWidthsAndCountersReceiveEachHitOnce()
+    public void RollsHaveIndependentWidthsAndTellEachHitOnce()
     {
         var calls = new List<(string, double)>();
         var chart = chartFor(PlayableLongNoteKind.Roll);
         var session = sessionFor(chart);
-        var layer = movie(calls);
+        var layer = TestMovies.RecordingMovie(calls);
         var started = new List<PlayableLongNoteKind>();
-        var presentation = new TaikoLongNotePresentation(chart, session, _ => movie(calls), layer, layer,
-            onNoteStarted: started.Add);
+        var presentation = new TaikoLongNotePresentation(chart, session, _ => TestMovies.RecordingMovie(calls), layer, layer,
+            onNoteStarted: started.Add, movies: new Told(calls));
+        var told = listen(presentation);
         var noteLayer = Assert.Single(presentation.NoteLayers(TimeSpan.Zero, (time, _, _) => (400 + (float)time.TotalSeconds * 100, 250f), (400, 250))).Layer;
         Assert.NotSame(layer.Player, noteLayer.Player);
-        Assert.Contains(("SetWidth", 100d), calls);
+        Assert.Contains(("sized", 100d), calls);
+        Assert.Equal(100d, noteLayer.Player.Provided("note.length").AsNumber());
         presentation.Update(TimeSpan.FromSeconds(1));
         session.SubmitInput(TaikoInputAction.LeftDon, TimeSpan.FromSeconds(1.1));
         session.SubmitInput(TaikoInputAction.RightKa, TimeSpan.FromSeconds(1.2));
         presentation.AdvanceAnimations();
         session.AdvanceTo(TimeSpan.FromSeconds(3));
         presentation.Update(TimeSpan.FromSeconds(3));
-        Assert.Equal([1d, 2d], calls.Where(c => c.Item1 == "SetRendaCount").Select(c => c.Item2));
-        Assert.Equal(2, calls.Count(c => c.Item1 == "HitAction"));
-        Assert.Single(calls, c => c.Item1 == "RendaEnd");
-        Assert.Contains(calls, c => c.Item1 == "OnUpdate");
+        Assert.Equal(["count 1", "count 2", "none"], told);
+        Assert.Equal(2, calls.Count(c => c.Item1 == "struck"));
+        Assert.Contains(calls, c => c.Item1 == "stepped");
         Assert.Equal([PlayableLongNoteKind.Roll], started);
     }
 
     [Fact]
-    public void UnhitRollNeverShowsItsCounter()
+    public void UnhitRollNeverCountsAHit()
     {
         var calls = new List<(string, double)>();
         var chart = chartFor(PlayableLongNoteKind.Roll);
         var session = sessionFor(chart);
-        var layer = movie(calls);
-        var presentation = new TaikoLongNotePresentation(chart, session, _ => movie(calls), layer, layer);
+        var layer = TestMovies.RecordingMovie(calls);
+        var presentation = new TaikoLongNotePresentation(chart, session, _ => TestMovies.RecordingMovie(calls), layer, layer);
+        var told = listen(presentation);
         presentation.Update(TimeSpan.FromSeconds(1));
         session.AdvanceTo(TimeSpan.FromSeconds(3));
         presentation.Update(TimeSpan.FromSeconds(3));
-        Assert.DoesNotContain(calls, c => c.Item1 is "SetRendaCount" or "RendaEnd");
+        Assert.DoesNotContain(told, line => line.StartsWith("count", StringComparison.Ordinal) && line != "count 0");
     }
 
     [Theory]
@@ -121,16 +123,27 @@ public sealed class TaikoLongNotePresentationTests
     {
         var calls = new List<(string, double)>();
         var chart = chartFor(kind);
-        var layer = movie(calls);
-        var presentation = new TaikoLongNotePresentation(chart, sessionFor(chart), _ => movie(calls), layer, layer);
+        var layer = TestMovies.RecordingMovie(calls);
+        var presentation = new TaikoLongNotePresentation(chart, sessionFor(chart), _ => TestMovies.RecordingMovie(calls), layer, layer,
+            movies: new Told(calls));
 
         (float, float) position(TimeSpan noteTime, TimeSpan _, ChartBranch? __) => (400 + (float)(noteTime - TimeSpan.FromSeconds(6.1)).TotalSeconds * 100, 250);
         var visible = Assert.Single(presentation.NoteLayers(TimeSpan.FromSeconds(6.1), position, (400, 250)));
         Assert.Equal(-110, visible.Layer.Transform.X);
-        Assert.Equal(100, calls.Last(call => call.Item1 == "SetWidth").Item2);
+        Assert.Equal(100, calls.Last(call => call.Item1 == "sized").Item2);
 
         (float, float) offscreen(TimeSpan noteTime, TimeSpan _, ChartBranch? __) => (400 + (float)(noteTime - TimeSpan.FromSeconds(7.1)).TotalSeconds * 100, 250);
         Assert.Empty(presentation.NoteLayers(TimeSpan.FromSeconds(7.1), offscreen, (400, 250)));
+    }
+
+    /// <summary>What the long notes' movies are told beyond the provider, as (call, length).</summary>
+    private sealed class Told(List<(string, double)> calls) : ITaikoLongNoteMovies
+    {
+        public void Shown(LumenPlayer note) => calls.Add(("shown", double.NaN));
+        public void Sized(LumenPlayer note, float length) => calls.Add(("sized", length));
+        public void Stepped(LumenPlayer note) => calls.Add(("stepped", double.NaN));
+        public void Struck(LumenPlayer note) => calls.Add(("struck", double.NaN));
+        public bool Breaking(LumenPlayer kusudama) => false;
     }
 
     private static PlayableChart chartFor(PlayableLongNoteKind kind, int quota = 0) => new(
@@ -138,56 +151,24 @@ public sealed class TaikoLongNotePresentationTests
         [new(TimeSpan.Zero, 120, 4, 4)], [new(TimeSpan.Zero, 1)], [new(TimeSpan.Zero, false)], [],
         [new(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), kind, quota)]);
 
+    // What the presentation tells: starts and ends of balloons and kusudama, and the count under way at each change.
+    private static List<string> listen(TaikoLongNotePresentation presentation)
+    {
+        var told = new List<string>();
+        presentation.Started += (kind, hits, _) => told.Add($"start {kind} {hits}");
+        presentation.Ended += (kind, popped) => told.Add($"end {kind} {popped}");
+        presentation.Changed += () => told.Add(presentation.Active is { } active ? $"count {active.Count}" : "none");
+        return told;
+    }
+
     private static TaikoJudgementSession sessionFor(PlayableChart chart) => new(chart,
         new(TimeSpan.FromMilliseconds(35), TimeSpan.FromMilliseconds(80), TimeSpan.FromMilliseconds(95)));
 
-    // Original synthetic callback movie: each exported callback forwards its name/argument to a recording host.
-    private static LumenSceneLayer movie(List<(string, double)> calls)
+    private sealed class Character : ITaikoLongNoteCharacter
     {
-        var names = new[] { "level01", "n", "Record", "flash", "external", "ExternalInterface", "addCallback",
-            "Reset", "SetGekiRendaCount", "GekiRendaEnd", "SetRendaCount", "RendaEnd", "SetWidth", "HitAction", "OnUpdate",
-            "AddNorma", "SetGogoTime", "SetCount", "EndResult", "SetPlayerNum", "SetWaiWai" };
-        var code = new List<Avm1Instruction>();
-        var offset = 0;
-        Avm1Instruction op(byte opcode, Avm1Operand? operand = null, Avm1CodeBlock? body = null) =>
-            new(opcode, offset++, 1, operand, null, body);
-        Avm1Instruction push(params Avm1PushValue[] values) => op(0x96, new Avm1PushOperand([.. values]));
-        Avm1PushValue str(int index) => Avm1PushValue.FromString(8, (ushort)index);
-        for (var index = 7; index < names.Length; index++)
-        {
-            var body = new Avm1CodeBlock(0, 6, [push(str(1)), op(0x1C),
-                push(str(index), Avm1PushValue.FromInteger(2), str(2)), op(0x3D), op(0x17), op(0)]);
-            body = body with { Instructions = [.. body.Instructions.Select((instruction, i) => instruction with { Offset = i })] };
-            code.Add(op(0x9B, new Avm1FunctionOperand((ushort)index, 0, 0, [new(null, 1)], 6), body));
-            code.Add(push(str(index))); code.Add(op(0x1C));
-            code.Add(push(Avm1PushValue.Null, str(index), Avm1PushValue.FromInteger(3), str(3)));
-            code.Add(op(0x1C)); code.Add(push(str(4))); code.Add(op(0x4E));
-            code.Add(push(str(5))); code.Add(op(0x4E)); code.Add(push(str(6))); code.Add(op(0x52)); code.Add(op(0x17));
-        }
-        code.Add(op(0x07)); code.Add(op(0));
-        var action = new LmbAction(0, [], 0) { Code = new(0, code.Count, [.. code.Select((instruction, i) => instruction with { Offset = i })]) };
-        var sprite = new LmbSpriteDefinition(1, 1, 1, 1, 0, [], [LmbTimelineCommand.FrameLabel(0, 0, 0, default),
-            LmbTimelineCommand.ShowFrame(0, 1, default), LmbTimelineCommand.DoAction(0, 0, default)], default);
-        var movie = new LmbMovieDefinition(null!, null, [.. names.Select((name, index) => new LmbString(index, name, 0))],
-            [], [], [], [], [], [action], [], [sprite], []);
-        return new(new LumenPlayer(movie, 1280, 720, rootCharacterId: 1, hostBinding: new Recorder(calls)), LumenMatrix.Identity, 0, 0);
-    }
-
-    private sealed class DonController : IDonPresentationController
-    {
-        public List<DonMotionRequest> Motions { get; } = [];
-        public void Reset(DonPresentationLayout layout) { }
-        public LumenNativeSurfaceKey GetSurface(int playerIndex) => new($"synthetic:{playerIndex}");
-        public void SetMotion(DonMotionRequest request) => Motions.Add(request);
-    }
-
-    private sealed class Recorder(List<(string, double)> calls) : ILumenHostBinding
-    {
-        public void Install(LumenHostContext context) => context.RegisterFunction("Record", call =>
-        {
-            calls.Add((call.Arguments[0].AsString(), call.Arguments[1].Kind == LumenHostValueKind.Number
-                ? call.Arguments[1].AsNumber() : double.NaN));
-            return LumenHostValue.Undefined;
-        });
+        public List<string> Told { get; } = [];
+        public void Opened(PlayableLongNoteKind overlay) => Told.Add($"opened {overlay}");
+        public void Pumped(PlayableLongNote note) => Told.Add("pumped");
+        public void Closed(PlayableLongNote note, bool popped) => Told.Add($"closed {note.Kind} {popped}");
     }
 }

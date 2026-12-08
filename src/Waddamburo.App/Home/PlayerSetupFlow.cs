@@ -17,7 +17,7 @@ internal sealed record SetupChoice(SetupChoiceKind Kind, string Label, long Baid
     bool IsDefault = false)
 {
     /// <summary>The Don-chan look on the stand (an account's or a visitor's; null: the default Don).</summary>
-    public Waddamburo.Game.Don.DonLook? Look { get; init; }
+    public Waddamburo.Game.Scores.DonLook? Look { get; init; }
 
     /// <summary>The account's or visitor's profile (its title goes on the stand's name board); null: none.</summary>
     public ScoreProfile? Profile { get; init; }
@@ -32,6 +32,9 @@ internal sealed record SetupColumn(SetupChoice Choice, bool Ready, string? Code,
 {
     /// <summary>Where the code is entered, with the code filled in, for the QR code on the stand.</summary>
     public string? QrUrl { get; init; }
+
+    /// <summary>Nobody at this drum yet: not the starter's, never hit (its choice is only what a hit would pick).</summary>
+    public bool Waiting { get; init; }
 }
 
 /// <summary>
@@ -83,6 +86,9 @@ internal sealed class PlayerSetupFlow : IDisposable
 
     public bool IsOpen { get; private set; }
 
+    /// <summary>The drum whose code (Join with code, Sign in) is under way; -1 for none.</summary>
+    public int WorkSide => _workSide;
+
     /// <summary>A Sign in waiting for the website's approval (the sign-in overlay shows it); null otherwise.</summary>
     public PendingSignIn? SignIn { get; private set; }
 
@@ -102,7 +108,13 @@ internal sealed class PlayerSetupFlow : IDisposable
     /// Opens with the drum that started on the default account (or Guest); the other drum waits on Join
     /// with code (Guest offline) and plays only if it locks something in before the start.
     /// </summary>
-    public void Open(int starter)
+    public void Open(int starter) => Open(starter, touched: true);
+
+    /// <summary>
+    /// As <see cref="Open(int)"/>; <paramref name="touched"/> false: the starter's column only shows the default account,
+    /// it plays only once its drum chooses (Waddamburo opens the setup before any drum is hit).
+    /// </summary>
+    public void Open(int starter, bool touched)
     {
         IsOpen = true;
         InputEnabled = false;
@@ -112,7 +124,8 @@ internal sealed class PlayerSetupFlow : IDisposable
             select(_sides[starter], SetupChoiceKind.Account, first.Baid);
         else
             select(_sides[starter], SetupChoiceKind.Guest);
-        _sides[starter].Touched = true;
+        _sides[starter].Touched = touched;
+        _starter = starter;
         loadAvatars();
     }
 
@@ -120,6 +133,7 @@ internal sealed class PlayerSetupFlow : IDisposable
     public void Reopen(IReadOnlyList<ScoreProfile?> profiles, IReadOnlyCollection<int> joined)
     {
         IsOpen = true;
+        _starter = -1;
         InputEnabled = false;
         foreach (var side in _sides)
             reset(side, idleChoice);
@@ -159,6 +173,8 @@ internal sealed class PlayerSetupFlow : IDisposable
     /// <summary>What each column shows now.</summary>
     public SetupColumn[] Columns() => [column(0), column(1)];
 
+    private int _starter = -1; // the drum Open started on (its column shows its default account before any hit)
+
     /// <summary>Per tick while open, with that tick's key presses.</summary>
     public void Tick(SdlKeyboardSnapshot keys)
     {
@@ -192,6 +208,15 @@ internal sealed class PlayerSetupFlow : IDisposable
             else if (keys.IsDown(SdlKeyboardKey.Delete))
                 _book.Remove(highlighted.Baid);
         }
+        tryStart();
+    }
+
+    /// <summary>The pointer on a side's seat: a rim ("left", "right") or the centre ("don"), as the drum's hit.</summary>
+    public void Press(int side, string part)
+    {
+        if (!IsOpen || !InputEnabled)
+            return;
+        input(side, part == "left", part == "right", part == "don");
         tryStart();
     }
 
@@ -323,11 +348,18 @@ internal sealed class PlayerSetupFlow : IDisposable
         int? seconds = side.Code is null ? null
             : Math.Max(0, (int)Math.Ceiling((side.CodeDeadline - DateTime.UtcNow).TotalSeconds));
         var message = !side.Ready && sameAccount() ? Strings.T("setup.already_chosen") : side.Message;
-        return new SetupColumn(current(index), side.Ready, side.Code, seconds, message) { QrUrl = side.Code is null ? null : side.QrUrl };
+        return new SetupColumn(current(index), side.Ready, side.Code, seconds, message)
+        {
+            QrUrl = side.Code is null ? null : side.QrUrl,
+            Waiting = index != _starter && !side.Touched && !side.Ready,
+        };
     }
 
-    // A drum nobody picked for yet: Join with code (Guest when there is no server).
-    private SetupChoiceKind idleChoice => _server is null ? SetupChoiceKind.Guest : SetupChoiceKind.Friend;
+    /// <summary>A drum nobody picked for yet starts on Guest, not Join with code (Waddamburo's: a DON there just plays).</summary>
+    public bool IdleOnGuest { get; set; }
+
+    // A drum nobody picked for yet: Join with code (Guest when there is no server, or IdleOnGuest).
+    private SetupChoiceKind idleChoice => _server is null || IdleOnGuest ? SetupChoiceKind.Guest : SetupChoiceKind.Friend;
 
     private static void reset(Side side, SetupChoiceKind choice)
     {

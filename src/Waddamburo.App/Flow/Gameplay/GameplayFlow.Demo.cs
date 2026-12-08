@@ -1,4 +1,5 @@
-using Waddamburo.App.Scenes;
+using Waddamburo.Game.Flow;
+using Waddamburo.Game.Scenes;
 using Waddamburo.Platform.Sdl;
 
 namespace Waddamburo.App.Flow.Gameplay;
@@ -18,7 +19,7 @@ internal sealed partial class GameplayFlow
 
         public override bool RealPlay => false;
 
-        public override IndicatorScene Indicators => IndicatorScene.Demo;
+        public override ScreenKind Screen => ScreenKind.Demo;
 
         public override string? ModeLabel => Strings.T("mode.demo");
 

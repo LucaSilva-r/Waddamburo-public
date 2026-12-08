@@ -8,7 +8,18 @@ namespace Waddamburo.Formats.Lmb;
 public sealed record Avm1CodeBlock(
     int Offset,
     int Length,
-    ImmutableArray<Avm1Instruction> Instructions);
+    ImmutableArray<Avm1Instruction> Instructions)
+{
+    /// <summary>What a runtime works out once about this block (Lumen's interpreter: its facts); kept here, not in a
+    /// table keyed by the block, because a lookup per call was a tenth of a call's cost.</summary>
+    public object? RuntimeCache { get; set; }
+
+    // Equality as the record's own, without the cache.
+    public bool Equals(Avm1CodeBlock? other) =>
+        other is not null && Offset == other.Offset && Length == other.Length && Instructions.Equals(other.Instructions);
+
+    public override int GetHashCode() => HashCode.Combine(Offset, Length, Instructions);
+}
 
 /// <summary>A value, kept in its block's array (no object an instruction: kept movies hold ~240k).</summary>
 public readonly record struct Avm1Instruction(

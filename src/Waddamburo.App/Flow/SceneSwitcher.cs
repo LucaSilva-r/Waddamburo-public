@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Waddamburo.App.Presentation;
-using Waddamburo.App.Scenes;
 using Waddamburo.Game.Flow;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Platform.Sdl;
@@ -67,6 +66,7 @@ internal sealed class SceneSwitcher(
         Active = shell.Coordinator.ActiveScene as LumenGameSceneInstance
             ?? throw new InvalidOperationException("The active scene is not a Lumen scene instance.");
         PerformanceRecorder.Scene = Active.Id.ToString();
+        shell.Application.SetWindowTitle($"{Waddamburo.App.Hosting.SelfUpdate.WindowTitle} — {Active.Id}");
         presenter.Activate(Active);
         flowOf(Active.Id).Enter(Active.Id);
         // Every screen there is room for (the texture budget decides); with upscaled textures only the next screens
@@ -80,12 +80,14 @@ internal sealed class SceneSwitcher(
     {
         if (_fadeTarget is not null) return;
         // Results -> revival opens on the revival's own shutter.
-        if (scene == FlowScenes.Retry)
+        // and a screen of our skin that opens from this one's last picture (scenes.json opensFrom) is a cut.
+        if (scene == FlowScenes.Retry || shell.SkinOpensItself(scene))
         {
             Show(scene);
             return;
         }
-        shell.Overlay.Show(FlowScenes.Fade).GotoLabel("in", play: true);
+        shell.Overlay.Show(shell.Screens.Fade);
+        shell.Overlay.Cover();
         _fadeTarget = scene;
         _fadeStartTick = shell.Tick;
     }
@@ -139,7 +141,8 @@ internal sealed class SceneSwitcher(
         var loaded = Stopwatch.GetTimestamp();
         Activate();
         var collect = Stopwatch.GetTimestamp();
-        tidyMemory();
+        var liveCut = !OnLane && !PlatformInfo.IsSwitch && !shell.Overlay.IsShown && shell.SkinOpensItself(Active.Id, from);
+        tidyMemory(liveCut);
         shell.Application.DiscardElapsed();
         // Always: the log says where the game is (a report never has to guess the scene or mode).
         Console.WriteLine($"Scene: {from} -> {shell.DescribeScene()} at tick {shell.Tick}.");
@@ -178,11 +181,24 @@ internal sealed class SceneSwitcher(
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
     }
 
-    private void tidyMemory()
+    private long _afterCollect;
+
+    private void tidyMemory(bool liveCut)
     {
         System.Runtime.GCSettings.LatencyMode = OnLane
             ? System.Runtime.GCLatencyMode.SustainedLowLatency
             : System.Runtime.GCLatencyMode.Interactive;
+        // On an uncovered desktop live cut (scenes.json opensFrom, e.g. entry <-> song-select), skip the ~100 ms
+        // blocking compacting Gen2+LOH GC unless managed memory has grown significantly since the last collection.
+        // Gameplay starts (under the rainbow), fades, and Switch still collect in full every switch.
+        if (liveCut)
+        {
+            var info = GC.GetGCMemoryInfo();
+            var grown = GC.GetTotalMemory(false) - _afterCollect;
+            var loh = info.GenerationInfo[3].SizeAfterBytes;
+            if (grown < 128L * 1024 * 1024 && loh < 128L * 1024 * 1024)
+                return;
+        }
         // Every switch, a song's start included (under the standing rainbow), cleans up in full, whatever it costs: the
         // screens ahead load in the background, and their garbage otherwise came due inside the next screen or song (a
         // Switch: 100-500 ms collections, the heap growing 650 -> 1000 MiB a session). Pausing in a switch is fine; the
@@ -190,6 +206,7 @@ internal sealed class SceneSwitcher(
         var started = Stopwatch.GetTimestamp();
         shell.Audio?.FillAhead(_collectCover);
         collect();
+        _afterCollect = GC.GetTotalMemory(false);
         cover(Stopwatch.GetElapsedTime(started));
     }
 }

@@ -21,7 +21,7 @@ public static class OsuStableReader
     {
         var songs = songsFolder ?? SongsFolder(installFolder);
         var files = new Dictionary<string, string>(StringComparer.Ordinal);
-        var beatmaps = new List<(string Folder, OsuLazerBeatmap Beatmap, string AudioPath)>();
+        var beatmaps = new List<(string Folder, OsuLazerBeatmap Beatmap, string AudioPath, string? BackgroundPath)>();
         var dateAdded = new Dictionary<string, DateTimeOffset>(StringComparer.OrdinalIgnoreCase);
         var setOnlineId = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         using (var reader = new BinaryReader(File.OpenRead(Path.Combine(installFolder, "osu!.db")), Encoding.UTF8))
@@ -40,8 +40,16 @@ public static class OsuStableReader
                 var osuPath = Path.Combine(songs, entry.Folder, entry.OsuFile);
                 if (!File.Exists(osuPath))
                     continue;
-                var osuHash = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(osuPath)));
+                var osuBytes = File.ReadAllBytes(osuPath);
+                var osuHash = Convert.ToHexStringLower(SHA256.HashData(osuBytes));
                 files[osuHash] = osuPath;
+                var backgroundName = OsuTaikoChartReader.Background(Encoding.UTF8.GetString(osuBytes));
+                var backgroundPath = backgroundName is not null ? Path.Combine(songs, entry.Folder, backgroundName) : null;
+                if (backgroundPath is not null && !File.Exists(backgroundPath))
+                {
+                    backgroundName = null;
+                    backgroundPath = null;
+                }
                 var audioPath = Path.Combine(songs, entry.Folder, entry.Audio);
                 beatmaps.Add((entry.Folder, new OsuLazerBeatmap(guid(entry.Folder + "/" + entry.OsuFile), entry.Difficulty, "taiko",
                     entry.Title, entry.TitleUnicode, entry.Artist, entry.ArtistUnicode, entry.Creator, entry.Audio, entry.PreviewTime,
@@ -50,7 +58,8 @@ public static class OsuStableReader
                     Bpm = entry.Bpm,
                     Length = TimeSpan.FromMilliseconds(Math.Max(0, entry.TotalTime)),
                     OnlineId = entry.BeatmapId,
-                }, audioPath));
+                    BackgroundFilename = backgroundName ?? "",
+                }, audioPath, backgroundPath));
                 var modified = entry.Modified is > 0 and < 3155378975999999999 // DateTime.MaxValue.Ticks
                     ? new DateTimeOffset(entry.Modified, TimeSpan.Zero) : (DateTimeOffset?)null;
                 if (modified is { } date && (!dateAdded.TryGetValue(entry.Folder, out var seen) || date < seen))
@@ -61,12 +70,19 @@ public static class OsuStableReader
         }
         var sets = beatmaps.GroupBy(static map => map.Folder, StringComparer.OrdinalIgnoreCase).Select(group =>
         {
-            var setFiles = group.Select(map =>
+            var setFiles = new List<OsuLazerFile>();
+            foreach (var map in group)
             {
                 var audioHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(map.AudioPath.ToUpperInvariant())));
                 files[audioHash] = map.AudioPath;
-                return new OsuLazerFile(map.Beatmap.AudioFilename, audioHash);
-            }).ToArray();
+                setFiles.Add(new OsuLazerFile(map.Beatmap.AudioFilename, audioHash));
+                if (map.BackgroundPath is { } bgPath && map.Beatmap.BackgroundFilename.Length > 0)
+                {
+                    var bgHash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(bgPath.ToUpperInvariant())));
+                    files[bgHash] = bgPath;
+                    setFiles.Add(new OsuLazerFile(map.Beatmap.BackgroundFilename, bgHash));
+                }
+            }
             return new OsuLazerBeatmapSet(guid(group.Key), false, setFiles, [.. group.Select(static map => map.Beatmap)])
             {
                 DateAdded = dateAdded.TryGetValue(group.Key, out var date) ? date : null,

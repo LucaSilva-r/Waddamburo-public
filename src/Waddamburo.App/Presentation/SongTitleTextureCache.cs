@@ -25,7 +25,6 @@ internal sealed class SongTitleTextureCache : ISongBoardTextureService, IDisposa
     private readonly bool _english;
     private readonly Func<bool> _squash;
     private readonly Lazy<RgbaTextSurface?> _normalModeBox;
-    private readonly Lazy<RgbaTextSurface?> _twoPlayerModeBox;
 
     /// <remarks><paramref name="squash"/>: Song-select titles too long for their column: squashed vertically at full
     /// width (the arcade's way) instead of shrunk; read live.</remarks>
@@ -33,7 +32,6 @@ internal sealed class SongTitleTextureCache : ISongBoardTextureService, IDisposa
         Func<bool>? squash = null, string? assetRoot = null)
     {
         _normalModeBox = new(() => assetRoot is null ? null : FolderArtPainter.NormalModeBox(assetRoot));
-        _twoPlayerModeBox = new(() => assetRoot is null ? null : FolderArtPainter.TwoPlayerModeBox(assetRoot));
         _squash = squash ?? (static () => false);
         _english = english;
         _application = application ?? throw new ArgumentNullException(nameof(application));
@@ -269,7 +267,7 @@ internal sealed class SongTitleTextureCache : ISongBoardTextureService, IDisposa
         if (request.Art is { } art)
             return request.Part == FolderArtPart.Box
                 ? (art.Style is FolderArtStyle.Original or FolderArtStyle.Nijiiro ? _normalModeBox.Value
-                    : art.Style == FolderArtStyle.Online ? _twoPlayerModeBox.Value : null) ?? FolderArtPainter.Box(art)
+                    : null) ?? FolderArtPainter.Box(art)
                 : FolderArtPainter.Pattern(art);
         if (request.Kind != TitleTextureKind.Banner)
             return supersampled(rasterScale, scale => NativeVerticalTextRasterizer.RenderSongTitle(

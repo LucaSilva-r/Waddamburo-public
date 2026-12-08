@@ -1222,6 +1222,18 @@ int lx_chdir(const char *p) { return chdir(p); }
 int lx_chmod(const char *p, unsigned m) { return 0; }
 int lx_fchmod(int fd, unsigned m) { return 0; }
 int lx_mkdir(const char *p, unsigned m) { sc_drop(fs_path(p)); return mkdir(p, m); }
+// Directory.CreateTempSubdirectory: the template's trailing XXXXXX from randomGet.
+char *lx_mkdtemp(char *t) {
+    size_t n = strlen(t); if (n < 6 || strcmp(t + n - 6, "XXXXXX")) { errno = EINVAL; return NULL; }
+    for (int tries = 0; tries < 100; tries++) {
+        u8 r[6]; randomGet(r, 6);
+        for (int i = 0; i < 6; i++) t[n - 6 + i] = "abcdefghijklmnopqrstuvwxyz0123456789"[r[i] % 36];
+        if (lx_mkdir(t, 0700) == 0) return t;
+        if (errno != EEXIST) return NULL;
+    }
+    return NULL;
+}
+void lx_syslog(int priority, const char *format, ...) {} // ponytail: no system log; .NET only writes it for crashes, stderr has them
 // libnx reports a folder that is not empty as EIO; .NET's recursive delete first tries rmdir and only empties the
 // folder on ENOTEMPTY.
 int lx_rmdir(const char *p) {

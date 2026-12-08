@@ -84,6 +84,7 @@ public enum SdlKeyboardKey
     F2 = 113,
     F3 = 114,
     F5 = 116,
+    F7 = 118,
     F8 = 119,
     F12 = 123,
     // Not keys: a notch of the mouse wheel, as a press (menus only).
@@ -92,4 +93,14 @@ public enum SdlKeyboardKey
     // Not keys: the card shortcuts' buttons (arcade), bound to whatever the player picks.
     CardP1 = 1003,
     CardP2 = 1004,
+    // Not a key: Shift+Escape, or a controller's Start and B together: the game's built-in settings, whatever the skin.
+    BuiltInMenu = 1005,
+}
+
+/// <summary>A media key of the keyboard (<see cref="SdlApplication.MediaKey"/>).</summary>
+public enum SdlMediaKey
+{
+    PlayPause,
+    Next,
+    Previous,
 }

@@ -1,10 +1,9 @@
 using Waddamburo.App.Home;
 using Waddamburo.App.Presentation;
-using Waddamburo.App.Scenes;
+using Waddamburo.Game.Scenes;
 using Waddamburo.Catalog;
 using Waddamburo.Game.SongSelect;
 using Waddamburo.Platform.Sdl;
-using Waddamburo.Platform.Sdl.Media;
 using Waddamburo.Platform.Sdl.Rendering;
 
 namespace Waddamburo.App.Flow.SongSelect;
@@ -35,6 +34,58 @@ internal sealed class SongSearch(GameShell shell, SongCatalogSnapshot catalog) :
 
     public bool IsOpen { get; private set; }
 
+    /// <summary>The skin's search movie (indicator/search), null without one: it draws the open search.</summary>
+    public SearchMovie? Movie
+    {
+        get => _movie;
+        set
+        {
+            _movie = value;
+            if (value is null)
+                return;
+            value.Pressed = row => _pressed = row;
+            value.Closed = () => _closeAsked = true;
+            value.KeyboardToggled = shell.Application.ToggleScreenKeyboard;
+        }
+    }
+
+    private SearchMovie? _movie;
+    private int? _pressed;  // the pointer's row, for the next tick
+    private bool _closeAsked;
+
+    /// <summary>The skin's movie draws the open search now.</summary>
+    public bool Skinned => IsOpen && Movie is { Failed: false };
+
+    /// <summary>The pointer's search button (Song Select): opens it where Tab would; false when it can't now.</summary>
+    public bool OpenByPointer()
+    {
+        if (IsOpen || !canOpen)
+            return false;
+        open();
+        return true;
+    }
+
+    private bool canOpen => shell.Active.Id == FlowScenes.SongSelect
+        && shell.Coordinator.Flow.State == Waddamburo.Game.Flow.GameFlowState.Active
+        && shell.Hosts.SongSelect is not null && shell.PlayRequests.Pending is null;
+
+    /// <summary>Publishes the open search to the skin's movie and advances it (every tick).</summary>
+    public void Feed()
+    {
+        if (Movie is not { } movie)
+            return;
+        movie.Hidden = !IsOpen;
+        if (IsOpen)
+            movie.Show(new SearchMovie.Page(Strings.T("search.title"), Strings.T("search.field"), field(), Strings.T("search.results"), count(),
+                Strings.T(_history.Count == 0 ? "search.no_recent" : "search.recent"), [.. _history.Select(shorten)],
+                _history.Count == 0 ? null : Strings.T("search.clear_history"), _menu.Selection,
+                [.. legend().Select(static line => line.Text)], Strings.T("touch.close"),
+                PlatformInfo.IsMobile ? shell.Application.ScreenKeyboardShown ? "up" : "down" : null,
+                // ponytail: the window's height is the stage's 720 (no letterbox on a phone).
+                shell.Application.ScreenKeyboardShown && PlatformInfo.KeyboardTop is { } top ? top * 720 : null));
+        movie.Advance();
+    }
+
     // The last searches, beside the settings file (memory only without one).
     private string? historyPath => shell.Options.ArcadePath is { } settings
         ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settings))!, "search_history.txt") : null;
@@ -45,18 +96,32 @@ internal sealed class SongSearch(GameShell shell, SongCatalogSnapshot catalog) :
         if (!IsOpen)
         {
             // Not during a scene switch (entry -> Song Select): the reload's restart needs an active scene.
-            if (!GameActions.Down(keys, GameAction.Search) || shell.Active.Id != FlowScenes.SongSelect
-                || shell.Coordinator.Flow.State != Waddamburo.Game.Flow.GameFlowState.Active
-                || shell.Loaded.SongSelect is null || shell.PlayRequests.Pending is not null)
+            if (!GameActions.Down(keys, GameAction.Search) || !canOpen)
                 return false;
             open();
             return true;
         }
         _menu.Tick(SdlKeyboardSnapshot.Empty, SdlKeyboardSnapshot.Empty, false); // the selection's blink only
-        if (escape || GameActions.Down(keys, GameAction.Search))
+        if (escape || GameActions.Down(keys, GameAction.Search) || _closeAsked)
         {
             Close();
             return true;
+        }
+        // The skin's pointer: the field shows the results, a past search is searched again, past them Clear.
+        if (_pressed is { } pressed)
+        {
+            _pressed = null;
+            if (pressed == 0)
+                _openWhenDone = true;
+            else if (pressed <= _history.Count)
+            {
+                _menu.Selection = pressed;
+                _field.Set(_history[pressed - 1]);
+                search(_field.Text);
+                _openWhenDone = true;
+            }
+            else if (pressed == _history.Count + 1 && _history.Count > 0)
+                clearHistory();
         }
         if (_field.Edit(shell.Application.TakeTypedText(), keys))
         {
@@ -88,10 +153,10 @@ internal sealed class SongSearch(GameShell shell, SongCatalogSnapshot catalog) :
     private void open()
     {
         IsOpen = true;
-        (_query, _openWhenDone) = ("", false);
+        (_query, _openWhenDone, _pressed, _closeAsked) = ("", false, null, false);
         _field.Set("");
         _result = new("", []);
-        _crowns = shell.Hosts.Crowns?.Invoke(shell.Credit.PlayerSide);
+        _crowns = shell.Crowns(shell.Credit.PlayerSide);
         _history = loadHistory();
         _page ??= new(static () => Strings.T("search.title"), rows, Footer: legend);
         _menu.Open(_page, home: true);
@@ -103,11 +168,17 @@ internal sealed class SongSearch(GameShell shell, SongCatalogSnapshot catalog) :
     // (with any) Clear history (#44).
     private OverlayRow[] rows() =>
     [
-        new(OverlayMenu.upper(Strings.T("search.field")), 400, field, 560, Enter: static () => { }),
+        // A click (the pointer): the field shows the results, a past search is searched again, Clear clears.
+        new(OverlayMenu.upper(Strings.T("search.field")), 400, field, 560, Enter: () => _openWhenDone = true),
         new(OverlayMenu.upper(Strings.T("search.results")), 400, count, 560, Cyan: true),
         new(OverlayMenu.upper(Strings.T(_history.Count == 0 ? "search.no_recent" : "search.recent")), 400, Gap: true, Cyan: true),
-        .. _history.Select(entry => new OverlayRow(shorten(entry), 430, Enter: static () => { })),
-        .. _history.Count == 0 ? (OverlayRow[])[] : [new(OverlayMenu.upper(Strings.T("search.clear_history")), 400, Gap: true, Enter: static () => { })],
+        .. _history.Select(entry => new OverlayRow(shorten(entry), 430, Enter: () =>
+        {
+            _field.Set(entry);
+            search(_field.Text);
+            _openWhenDone = true;
+        })),
+        .. _history.Count == 0 ? (OverlayRow[])[] : [new(OverlayMenu.upper(Strings.T("search.clear_history")), 400, Gap: true, Enter: clearHistory)],
     ];
 
     private bool onClear => _history.Count > 0 && _menu.Selection == _history.Count + 1;
@@ -201,7 +272,7 @@ internal sealed class SongSearch(GameShell shell, SongCatalogSnapshot catalog) :
         }
     }
 
-    private void sound(bool don) => shell.Sounds?.Bank.Play("SE_COM", don ? 0 : 3, AudioBus.DrumHit, trace: false);
+    private void sound(bool don) => shell.Sounds?.Menu(don);
 
     private sealed record SearchResult(string Query, SongKey[] Songs);
 
@@ -215,6 +286,8 @@ internal sealed class SongSearch(GameShell shell, SongCatalogSnapshot catalog) :
         var crowns = _crowns;
         // Waiwai's folder lists only songs it has a composition for (SongSelectCatalogView): the count says the same.
         var waiwai = shell.Credit.Waiwai;
+        // Green's song select lists up to 999 songs a folder; ours all of them.
+        var most = shell.Frontend.GameMovies ? Waddamburo.Skins.Green.Screens.SongSelectLimits.MaxFolderSongs : int.MaxValue;
         _ = Task.Run(() =>
         {
             try
@@ -225,7 +298,7 @@ internal sealed class SongSearch(GameShell shell, SongCatalogSnapshot catalog) :
                         return (!waiwai || song.WaiwaiComposition is not null) && SongBrowse.Matches(song, query, crowns is null ? null : chart => crowns.GetValueOrDefault(chart.Key.ToString()));
                     })
                     .OrderBy(static song => song.Title.English ?? song.Title.Primary, StringComparer.OrdinalIgnoreCase)
-                    .Take(SongBrowse.MaxFolderSongs)
+                    .Take(most)
                     .Select(static song => song.Key).ToArray();
                 if (!stale())
                     _result = new(query, songs);
@@ -244,7 +317,7 @@ internal sealed class SongSearch(GameShell shell, SongCatalogSnapshot catalog) :
         shell.Application.StopTextInput();
     }
 
-    public IEnumerable<RenderQuad> Quads() => IsOpen ? _menu.Quads() : [];
+    public IEnumerable<RenderQuad> Quads() => IsOpen && !Skinned ? _menu.Quads() : [];
 
     public void Dispose() => _menu.Dispose();
 }

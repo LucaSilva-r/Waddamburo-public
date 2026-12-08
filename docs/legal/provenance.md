@@ -168,6 +168,11 @@ all read from the user's Green movies. No tja2fumen source is copied or translat
 at a route change is `fukidashi_level_1p.lm`'s own `level_up`/`level_down` labels; when it plays was observed
 in a play session.
 
+`src/Waddamburo.Skins.Green/` is the host side of the user-supplied game's own movies: the
+callbacks and data they are driven with (screen bindings), the in-memory movie patches, and the gameplay
+adapter that turns the engine's published state into those movies' calls. It is original project code,
+written from traced sessions and the user's asset files; the engine assemblies do not reference it.
+
 `src/Waddamburo.Catalog/PlayableChart.cs` and the playable-chart conversion in
 `src/Waddamburo.Providers.Tja/` are original Waddamburo implementations. Their
 separation of absolute-time hit objects from timing, scroll, and effect control
@@ -308,8 +313,35 @@ The editor's asynchronous open/save picker is original Platform.Sdl code against
 Filter buffers live until SDL's callback completes. No upstream dialog implementation is copied;
 the existing SDL binding/native dependency and notices are unchanged.
 
+Inter Regular 4.0, copyright The Inter Project Authors, SIL Open Font License 1.1. Source: https://github.com/rsms/inter/releases/download/v4.0/Inter-4.0.zip (`extras/ttf/Inter-Regular.ttf`), gzip-compressed without font modifications into `src/Waddamburo.App/Resources/fonts/Inter-Regular.ttf.gz` for the editor UI. License: `eng/packaging/licenses/Inter.txt`.
+
+The caption ribbon adds eight unmodified formatting and alignment icons from the Lucide 0.468.0 release. Their source and hashes are listed in THIRD_PARTY_NOTICES.md.
+
+The movie editor also uses twenty-two Lucide SVG icons (asset kinds, transport, tools, eye; seventeen added 2026-11-12 from the same revision), vendored unchanged from the official
+repository at revision `03eae6069edfc373673bd05d723491f05ba936e3`
+(<https://github.com/lucide-icons/lucide/tree/03eae6069edfc373673bd05d723491f05ba936e3/icons>, accessed 2026-11-11),
+in `src/Waddamburo.Editor/Resources/Lucide/`. The subset is listed with its exact file hashes in THIRD_PARTY_NOTICES.md; the hashes and ISC/Feather MIT attribution are in
+THIRD_PARTY_NOTICES.md, with the complete upstream license at
+`eng/packaging/licenses/Lucide.txt`. At runtime the editor changes currentColor to
+white for tinting and rasterizes at 64 pixels through the existing SVG renderer.
+No icon library, font, or additional dependency is introduced. Asset IDs, folder
+metadata, context menus, and reference updates are original project code.
+
 The arcade update package reader (`src/Waddamburo.Formats/Packages/ArcadePackage.cs`) is independently implemented
 from the publicly described algorithm in [RPCS3 issue 7482](https://github.com/RPCS3/rpcs3/issues/7482) (credited
 there to SSL and zecoxao): the payload is XORed with SHA-1 of a header-derived seed and the block index. Entry layout
 was checked on user-supplied update files. No code is copied; no key is embedded (the seed comes from each package's
 header). The Green import's file list comes from the user's game manifests (`eng/green-data-list.py`).
+
+## Starter skin
+
+Starter adapts movie timelines and ActionScript callbacks from the MIT-licensed Waddamburo Drumhead skin, copyright 2026 Luca Silva. The source revision is [a9b3c34](https://github.com/LucaSilva-r/waddamburo-skin/tree/a9b3c342867e73c868e02623d49d8069063dcd60). The adapted packages cover attract, tutorial, Dan, gameplay effects, retry, shop and indicators. Starter supplies their SVG artwork and synthesised PCM cues.
+
+Kosugi Maru Regular is distributed unmodified under Apache License 2.0, copyright 2010 The Kosugi Maru Project Authors. [Font source](https://github.com/google/fonts/tree/2fe1e8c6b137fb13041a7cfca6fdcd8a910ea4dc/apache/kosugimaru). The font and license ship in `skins/starter/fonts/`.
+
+### Skin shaders and Shader Slang toolchain
+
+- Destination: `native/slang/CMakeLists.txt`, `src/Waddamburo.Platform.Sdl/Shaders/`
+- Upstream dependency: [Shader Slang](https://github.com/shader-slang/slang) release `v2026.23` (`slangc` and `libslang-compiler`, desktop builds only).
+- License: `Apache-2.0 WITH LLVM-exception` (recorded in `THIRD_PARTY_NOTICES.md`).
+- Implementation: The C# bgfx shader binary packer (`BgfxShaderBinWriter`) and Slang compilation wrapper (`SkinShaderCompiler`) are independently implemented against bgfx's `FSH` version 12 container format.

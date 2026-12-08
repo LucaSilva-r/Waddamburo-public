@@ -10,9 +10,11 @@ namespace Waddamburo.App.Home;
 /// An option has <paramref name="Step"/> (Enter edits it, then the arrows or rims change it, Enter sets it); a command
 /// has <paramref name="Enter"/>; a row with neither is information and isn't selectable.
 /// </summary>
+/// <remarks><paramref name="Opens"/>: the page <paramref name="Enter"/> opens, for a menu shown all at once by
+/// sections (<see cref="OverlayMenu.Flatten"/>); <paramref name="Header"/>: a section's title there.</remarks>
 internal sealed record OverlayRow(string Label, float X = 480, Func<string>? Value = null, float ValueX = 690,
     Action<int>? Step = null, Func<bool>? IsDefault = null, Action? Enter = null, bool Gap = false, bool Cyan = false,
-    string Hint = "", Func<RenderColor>? Colour = null)
+    string Hint = "", Func<RenderColor>? Colour = null, Func<OverlayPage>? Opens = null, bool Header = false)
 {
     public bool Selectable => Step is not null || Enter is not null;
 }
@@ -47,12 +49,24 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
 {
     public static readonly RenderColor White = new(1, 1, 1, 1), Red = new(0.92f, 0.05f, 0.05f, 1),
         Green = new(0.1f, 0.92f, 0.1f, 1), Yellow = new(0.95f, 0.92f, 0.1f, 1), Cyan = new(0.05f, 0.85f, 0.9f, 1);
-    // Stage units (1280x720): the cabinet's 1080p layout at two thirds; a phone's small screen gets it a quarter larger
-    // (wrapped lines take fewer characters to stay on the screen).
-    private static readonly float Zoom = PlatformInfo.IsMobile ? 1.25f : 1;
-    private static readonly float FontSize = 20 * Zoom, Half = 10.6f * Zoom, RowSpacing = 30 * Zoom;
-    private static readonly int Wrap = (int)(100 / Zoom);
-    private const float FirstRow = 150;
+    // Stage units (1280x720): the cabinet's 1080p layout at two thirds, larger with the interface size (ui.scale; a
+    // phone's small screen gets at least a quarter more): wrapped lines take fewer characters to stay on the screen.
+    private static float Zoom => Math.Max(PlatformInfo.IsMobile ? 1.25f : 1, Scale);
+
+    /// <summary>The interface size (Settings, or the phone's auto size) for these menus: Green's frontend too (its own
+    /// movies have no "fit" ui layers, so LumenStage.UiScale grows only its overlay movies).</summary>
+    public static float Scale { get; set; } = 1;
+    private static float FontSize => 20 * Zoom;
+    private static float Half => 10.6f * Zoom;
+    private static float RowSpacing => 30 * Zoom;
+    private static int Wrap => (int)(100 / Zoom);
+    // Vertical layout from the font size (the 1280-stage y at 100%: title 60, defaults 90, rows from 150, hint lines
+    // 26 apart over the legend at 690), so a larger interface size spreads it out instead of overlapping.
+    private static float LineHeight => FontSize * 1.3f;
+    private const float Title = 60, LegendY = 690;
+    private static float DefaultsY => Title + FontSize * 1.5f;
+    private static float FirstRow => Title + FontSize * 4.5f;
+    private float _zoom = 1;
     // The cursor's cycle in ticks (measured on the cabinet: 36 frames at 60 Hz), red for the first half.
     private const int BlinkTicks = 36;
 
@@ -98,6 +112,50 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
         }
     }
 
+    /// <summary>Pages open (1: the first page).</summary>
+    public int Depth => _pages.Count;
+
+    /// <summary>The selected row's place among all the page's rows (-1: none can be selected).</summary>
+    public int SelectedRow
+    {
+        get
+        {
+            if (Page is not { } page) return -1;
+            var rows = page.Rows();
+            var selectable = Enumerable.Range(0, rows.Length).Where(index => rows[index].Selectable).ToList();
+            return selectable.Count == 0 ? -1 : selectable[Math.Clamp(Selection, 0, selectable.Count - 1)];
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="root"/> all at once (a skin's sidebar layout, as osu!'s settings): each of its rows that opens a
+    /// page becomes a section, its title then that page's rows (but its EXIT); the root's other rows follow. Pages its
+    /// rows open further still open over it.
+    /// </summary>
+    public static OverlayPage Flatten(OverlayPage root) => root with
+    {
+        Rows = () =>
+        {
+            var rows = new List<OverlayRow>();
+            var rest = new List<OverlayRow>();
+            foreach (var row in root.Rows())
+            {
+                if (row.Opens is not { } opens)
+                {
+                    rest.Add(row);
+                    continue;
+                }
+                var section = opens();
+                rows.Add(new OverlayRow(row.Label, Gap: rows.Count > 0, Cyan: true, Header: true));
+                rows.AddRange(section.Rows().Where(static inner => !string.Equals(inner.Label, ExitLabel, StringComparison.OrdinalIgnoreCase)));
+            }
+            rows.AddRange(rest.Select((row, index) => index == 0 ? row with { Gap = true } : row));
+            return [.. rows];
+        },
+        Defaults = true,
+        Fixed = false,
+    };
+
     /// <summary>Opens on <paramref name="page"/> (any pages under it go).</summary>
     public void Open(OverlayPage page, bool home)
     {
@@ -138,6 +196,17 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
     {
         _tick++;
         if (Page is not { } page)
+            return;
+        if (_queuedPress is { } queued)
+        {
+            _queuedPress = null;
+            if (ReferenceEquals(queued.Page, page))
+            {
+                Activate(queued.Row, queued.Step);
+                return;
+            }
+        }
+        if (application.PointerInput && pointer(page))
             return;
         SdlKeyboardKey[] arrows = [SdlKeyboardKey.Up, SdlKeyboardKey.Down, SdlKeyboardKey.Left, SdlKeyboardKey.Right];
         if (_repeatKey is { } repeating && held.IsDown(repeating))
@@ -187,6 +256,25 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
             }
             return;
         }
+        // Every section at once (Flatten): left and right jump to the previous and next section's first row.
+        var jump = key(SdlKeyboardKey.Left) ? -1 : key(SdlKeyboardKey.Right) ? 1 : 0;
+        if (jump != 0 && rows.Any(static row => row.Header))
+        {
+            var at = selectable[selection];
+            var headers = Enumerable.Range(0, rows.Length).Where(index => rows[index].Header).ToArray();
+            var current = headers.LastOrDefault(index => index < at, -1);
+            var target = jump < 0
+                ? headers.LastOrDefault(index => index < current, headers.FirstOrDefault())
+                : headers.FirstOrDefault(index => index > at, -1);
+            var first = target < 0 ? -1 : Array.FindIndex(selectable, index => index > target);
+            if (first >= 0 && first != selection)
+            {
+                Sound?.Invoke(false);
+                Selection = first;
+                _movedAt = _tick;
+            }
+            return;
+        }
         var move = key(SdlKeyboardKey.Up) || leftRim || pulses.IsDown(SdlKeyboardKey.WheelUp) ? -1
             : key(SdlKeyboardKey.Down) || rightRim || pulses.IsDown(SdlKeyboardKey.WheelDown) ? 1 : 0;
         if (move != 0)
@@ -206,6 +294,138 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
             row.Enter!();
     }
 
+    // Where each row was last drawn (1280-stage y, the whole width), for the pointer; a page that scrolls around the
+    // selection is not selected by hovering (its rows would move under the pointer).
+    // ValueX: where an option's value starts (NaN: none); a press just left of it (its ◀) steps it down.
+    private readonly List<(int Row, float Top, float Bottom, float ValueX)> _rowBoxes = [];
+    private int _boxesTick = -1000;
+    private bool _boxesScroll;
+    private int _pressedRow = -1;
+    // A press held on a page that scrolls drags it: a row's height dragged moves the selection (which the window follows)
+    // by one, and the release presses nothing.
+    private float _rowHeight = 30, _dragY;
+    private bool _down, _dragged;
+    // Where the last Move was: the app repeats a still pointer's Move each tick, which must not select its row again
+    // (the keys moved the selection away from it).
+    private (float X, float Y) _movedTo = (float.NaN, float.NaN);
+
+    // The pointer over the drawn page (the skin's settings movie calls PointAt and Activate itself): hovering a row
+    // selects it, a click on it presses it. True when it pressed one.
+    // ponytail: rows found by the 1280-stage y alone; a page Fitted narrower (a 4:3 stage) is a little off.
+    private bool pointer(OverlayPage page)
+    {
+        if (_tick - _boxesTick > 2)
+            return false;
+        var events = application.PointerEvents;
+        for (var each = 0; each < events.Count; each++)
+        {
+            var input = events[each];
+            var still = input.Kind == Waddamburo.Lumen.Runtime.LumenPointerKind.Move && (input.X, input.Y) == _movedTo;
+            if (input.Kind == Waddamburo.Lumen.Runtime.LumenPointerKind.Move)
+                _movedTo = (input.X, input.Y);
+            if (still)
+                continue;
+            var (row, valueX) = (-1, float.NaN);
+            foreach (var (index, top, bottom, at) in _rowBoxes)
+                if (input.Y >= top && input.Y < bottom)
+                    (row, valueX) = (index, at);
+            switch (input.Kind)
+            {
+                case Waddamburo.Lumen.Runtime.LumenPointerKind.Move when _down && _boxesScroll && !Editing:
+                    var steps = (int)((input.Y - _dragY) / _rowHeight);
+                    if (steps == 0)
+                        break;
+                    var count = page.Rows().Count(static each => each.Selectable);
+                    var moved = Math.Clamp(Selection - steps, 0, Math.Max(0, count - 1));
+                    if (moved != Selection)
+                        Sound?.Invoke(false);
+                    (Selection, _dragY, _dragged) = (moved, _dragY + steps * _rowHeight, true);
+                    break;
+                case Waddamburo.Lumen.Runtime.LumenPointerKind.Move when !_down && !_boxesScroll && row >= 0:
+                    // A tap (a move, then its press at once): the press picks the row, no rim sound before its don.
+                    PointAt(row, sound: each + 1 >= events.Count || events[each + 1].Kind != Waddamburo.Lumen.Runtime.LumenPointerKind.Down);
+                    break;
+                case Waddamburo.Lumen.Runtime.LumenPointerKind.Down:
+                    (_pressedRow, _down, _dragY, _dragged) = (row, true, input.Y, false);
+                    break;
+                case Waddamburo.Lumen.Runtime.LumenPointerKind.Up:
+                    var (pressed, dragged) = (_pressedRow, _dragged);
+                    (_pressedRow, _down, _dragged) = (-1, false, false);
+                    if (!dragged && row >= 0 && row == pressed && ReferenceEquals(Page, page))
+                    {
+                        // An option: its ◀ (the gap left of the value) steps down, anywhere else on the row up.
+                        Activate(row, !float.IsNaN(valueX) && input.X < valueX && input.X >= valueX - Half * 3 ? -1 : 1);
+                        return true;
+                    }
+                    break;
+            }
+        }
+        return false;
+    }
+
+    // The row's place among the selectable ones (-1: not selectable).
+    private static int selectableIndex(OverlayRow[] rows, int row)
+    {
+        if (row < 0 || row >= rows.Length || !rows[row].Selectable)
+            return -1;
+        var index = 0;
+        for (var each = 0; each < row; each++)
+            if (rows[each].Selectable)
+                index++;
+        return index;
+    }
+
+    /// <summary>The pointer is over a row: it is selected (with the rim's sound), unless a row is being edited.</summary>
+    public void PointAt(int row, bool sound = true)
+    {
+        if (Page is not { } page || Editing)
+            return;
+        var index = selectableIndex(page.Rows(), row);
+        if (index < 0 || index == Selection)
+            return;
+        if (sound)
+            Sound?.Invoke(false);
+        Selection = index;
+    }
+
+    private (OverlayPage Page, int Row, int Step)? _queuedPress;
+
+    /// <summary><see cref="Activate"/> at the menu's next <see cref="Tick"/> (its owner reads what the row did there).</summary>
+    public void QueuePress(int row, int step = 1)
+    {
+        if (Page is { } page)
+            _queuedPress = (page, row, step);
+    }
+
+    /// <summary>
+    /// A click or tap on a row: it is selected and pressed; an option steps by <paramref name="step"/> (0: only selected).
+    /// </summary>
+    public void Activate(int row, int step = 1)
+    {
+        if (Page is not { } page)
+            return;
+        var index = selectableIndex(page.Rows(), row);
+        if (index < 0)
+            return;
+        var target = page.Rows()[row];
+        // An arrow clicked on the option being edited keeps it in editing.
+        Editing = Editing && index == Selection && target.Step is not null && step != 0;
+        if (target.Step is not null && step == 0)
+        {
+            if (index != Selection)
+                Sound?.Invoke(false);
+            Selection = index;
+            return;
+        }
+        Selection = index;
+        Sound?.Invoke(true);
+        _movedAt = _tick;
+        if (target.Step is not null)
+            target.Step(step);
+        else
+            target.Enter?.Invoke();
+    }
+
     public RenderFrame Frame() => new(RenderColor.Black, Quads(), 1280d / 720d);
 
     /// <summary>The page drawn (home: over the game, which the renderer frosts, or a dark veil where it can't).</summary>
@@ -216,8 +436,9 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
             return quads;
         var (pixelWidth, pixelHeight) = application.GetPixelSize();
         var viewport = RenderViewport.AspectFit((uint)Math.Max(pixelWidth, 1), (uint)Math.Max(pixelHeight, 1), 1280d / 720d);
-        if (viewport.Height / 720f != _scale)
-            releaseGlyphs(); // the window was resized: rasterize again at the new size
+        if (viewport.Height / 720f != _scale || Zoom != _zoom)
+            releaseGlyphs(); // the window was resized or the interface size changed: rasterize again at the new size
+        _zoom = Zoom;
         (_scaleX, _scale) = (viewport.Width / 1280f, viewport.Height / 720f);
         // Home: the game behind is frosted and darkened a little (an error alone over it, darker, for its message to
         // read); where the renderer can't frost it, a dark veil.
@@ -229,6 +450,8 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
                 new RenderColor(0, 0, 0, dark), RenderColor.Transparent));
         }
         var red = (_tick - _movedAt) % BlinkTicks < BlinkTicks / 2;
+        _rowBoxes.Clear();
+        (_boxesTick, _boxesScroll) = (_tick, false);
         var rows = page.Rows();
         var selectable = Enumerable.Range(0, rows.Length).Where(index => rows[index].Selectable).ToList();
         var selected = selectable.Count == 0 ? -1 : selectable[Math.Clamp(Selection, 0, selectable.Count - 1)];
@@ -243,14 +466,20 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
                     : [];
             var titleY = lines.Count > 2 ? 120 : 200f;
             centred(quads, upper(page.Title()), titleY, White);
+            var lineGap = FontSize * 1.4f;
             for (var line = 0; line < lines.Count; line++)
-                centred(quads, lines[line].Text, titleY + 50 + line * 28, lines[line].Colour);
-            var top = lines.Count == 0 ? 290f : titleY + 50 + lines.Count * 28 + 40;
-            const float Gap = 40;
-            var visible = Math.Max(1, (int)((600 - top) / Gap) + 1);
+                centred(quads, lines[line].Text, titleY + FontSize * 2.5f + line * lineGap, lines[line].Colour);
+            var top = lines.Count == 0 ? 290f : titleY + FontSize * 2.5f + lines.Count * lineGap + FontSize * 2;
+            var Gap = FontSize * 2;
+            _rowHeight = Gap;
+            var visible = Math.Max(1, (int)((LegendY - FontSize * 4.5f - top) / Gap) + 1);
             var first = Math.Clamp(selected - visible / 2, 0, Math.Max(0, rows.Length - visible));
             for (var index = first; index < Math.Min(rows.Length, first + visible); index++)
+            {
                 centred(quads, upper(rows[index].Label), top + (index - first) * Gap, index == selected && red ? Red : White);
+                _rowBoxes.Add((index, top + (index - first) * Gap - Gap * 0.7f, top + (index - first) * Gap + Gap * 0.3f, float.NaN));
+            }
+            _boxesScroll = rows.Length > visible;
             if (first > 0)
                 centred(quads, "▲", top - Gap * 0.6f, White);
             if (first + visible < rows.Length)
@@ -258,21 +487,26 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
         }
         else
         {
-            centred(quads, page.Title(), 60, White);
+            centred(quads, upper(page.Title()), Title, White);
             if (page.Defaults)
             {
                 var defaults = upper(Strings.T("service.default_in_green"));
                 var x = 640 - (width(defaults) + Half * 2) / 2;
-                text(quads, "]", text(quads, defaults, text(quads, "[", x, 90, White), 90, Green), 90, White);
+                text(quads, "]", text(quads, defaults, text(quads, "[", x, DefaultsY, White), DefaultsY, Green), DefaultsY, White);
             }
             // A long page (the main menu) closes its rows up to stay above the hint lines and the footer.
             var slots = rows.Length + rows.Skip(1).Count(static row => row.Gap);
-            var bottom = rows.Any(static row => row.Hint.Length > 0) ? 560 : 610;
+            // The hint's two lines sit over the legend; the rows end a ▼ and a little above them.
+            var hintY = LegendY - LineHeight * 2.85f;
+            var bottom = rows.Any(static row => row.Hint.Length > 0) ? hintY - FontSize * 2.8f : LegendY - FontSize * 4;
             var spacing = Math.Min(RowSpacing, (bottom - FirstRow) / (float)Math.Max(1, slots - 1));
             // Past what the text can close up to (sooner with a phone's larger text), the page scrolls instead, a window
             // of rows around the selection with arrows at its ends (#49).
             var scroll = 0f;
             var scrolling = spacing < FontSize * 1.2f;
+            _boxesScroll = scrolling;
+            if (scrolling)
+                _rowHeight = FontSize * 1.2f;
             if (scrolling)
             {
                 spacing = FontSize * 1.2f;
@@ -314,41 +548,52 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
                     y += spacing;
                     continue;
                 }
+                var valueAt = float.NaN;
                 // EXIT rows are red (blinking white when selected); cyan rows are information or, as OTHERS, the language.
                 // ponytail: EXIT known by its label; a row flag if a page names its way out otherwise.
-                var exit = row.Label == ExitLabel;
+                var exit = string.Equals(row.Label, ExitLabel, StringComparison.OrdinalIgnoreCase);
                 var colour = index == selected && (Editing || red) ? (exit ? White : Red) : exit ? Red : row.Cyan ? Cyan : White;
                 // A line wider than the block (the sound test's note) is centred on its own.
-                if (values[index] is null && !row.Selectable && width(row.Label) > blockWidth)
-                    centred(quads, row.Label, y, colour);
+                if (values[index] is null && !row.Selectable && width(upper(row.Label)) > blockWidth)
+                    centred(quads, upper(row.Label), y, colour);
                 else
-                    text(quads, row.Label, row.X + shift, y, colour);
+                    text(quads, upper(row.Label), row.X + shift, y, colour);
                 if (values[index] is { } value)
                 {
                     var accent = row.Colour?.Invoke() ?? (row.Cyan ? Cyan : row.IsDefault is null ? Green : row.IsDefault() ? Green : Yellow);
                     if (index == selected && Editing && !red)
                         accent = Red;
                     var x = valueX ?? row.ValueX;
+                    // With a pointer, an option shows ◀ ▶ to press (the keys and drum change it without them).
+                    var arrows = application.PointerInput && row.Step is not null;
+                    if (arrows)
+                    {
+                        valueAt = x;
+                        text(quads, "◀", x - Half * 2, y, accent);
+                    }
                     // A plain information value (a count) is white; a setting's, a row's own colour (a folder left out) or a
                     // {braced} part takes the colour.
-                    foreach (var (part, coloured) in segments(value, whole: row.IsDefault is not null || row.Colour is not null))
+                    foreach (var (part, coloured) in segments(upper(value), whole: row.IsDefault is not null || row.Colour is not null))
                         x = text(quads, part, x, y, coloured ? accent : row.Cyan ? Cyan : White);
+                    if (arrows)
+                        text(quads, "▶", x + Half, y, accent);
                 }
+                _rowBoxes.Add((index, y - spacing * 0.75f, y + spacing * 0.25f, valueAt));
                 y += spacing;
             }
             // The selected row's hint, in up to two lines.
             if (selected >= 0 && rows[selected].Hint is { Length: > 0 } hint)
             {
-                var lines = wrapped(hint, Wrap);
+                var lines = wrapped(upper(hint), Wrap);
                 for (var line = 0; line < Math.Min(2, lines.Count); line++)
-                    centred(quads, lines[line], 616 + line * 26, White); // a free line under the rows (the EXIT)
+                    centred(quads, lines[line], hintY + line * LineHeight, White);
             }
         }
         if (page.Footer?.Invoke() is { } footerLines)
             for (var line = 0; line < footerLines.Length; line++)
-                centred(quads, footerLines[line].Text, 690 - (footerLines.Length - 1 - line) * 30, footerLines[line].Colour);
+                centred(quads, footerLines[line].Text, LegendY - (footerLines.Length - 1 - line) * LineHeight * 1.15f, footerLines[line].Colour);
         else if (page.Legend)
-            centred(quads, footer(page), 690, White); // under the hint's two lines
+            centred(quads, footer(page), LegendY, White); // under the hint's two lines
         return quads;
     }
 
@@ -358,10 +603,10 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
     {
         var left = rows.Min(static row => row.X);
         var valued = Enumerable.Range(0, rows.Length).Where(index => values[index] is not null).ToArray();
-        float? valueX = valued.Length == 0 ? null : valued.Max(index => rows[index].X + width(rows[index].Label)) + Half * 3;
-        var right = rows.Where(static row => row.Selectable).Select(static row => row.X + width(row.Label)).DefaultIfEmpty(left)
-            .Concat(valued.Select(index => valueX!.Value + width(values[index]!.Replace("{", "").Replace("}", ""))))
-            .Concat(valued.Select(index => rows[index].X + width(rows[index].Label))).Max();
+        float? valueX = valued.Length == 0 ? null : valued.Max(index => rows[index].X + width(upper(rows[index].Label))) + Half * 3;
+        var right = rows.Where(static row => row.Selectable).Select(static row => row.X + width(upper(row.Label))).DefaultIfEmpty(left)
+            .Concat(valued.Select(index => valueX!.Value + width(upper(values[index]!).Replace("{", "").Replace("}", ""))))
+            .Concat(valued.Select(index => rows[index].X + width(upper(rows[index].Label)))).Max();
         var shift = 640 - (left + right) / 2;
         return (shift, valueX + shift, right - left);
     }

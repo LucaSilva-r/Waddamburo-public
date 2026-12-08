@@ -62,6 +62,16 @@ internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenM
         Console.WriteLine($"Prefetching {scene.Id} ({missing.Length} of {scene.Layers.Length} movies).");
     }
 
+    /// <summary>Drops every kept copy (their files changed: the next load reads them again).</summary>
+    public void ForgetKept()
+    {
+        foreach (var kept in _kept.Values.ToArray())
+            unkeep(kept.Textures);
+        _kept.Clear();
+        dropWarming();
+        movies.Prefetch([]); // and movies decoded ahead from the old files
+    }
+
     private void dropStale()
     {
         var now = upscaling?.Invoke() == true;
@@ -336,6 +346,9 @@ internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenM
 
     // No longer kept: what nothing else holds goes now.
     private void unkeep(RenderTextureId[] textures) => SceneTextures.Release(application, textures);
+
+    /// <summary>A movie swapped into the shown scene (<see cref="LumenGameSceneInstance.Swap"/>): its textures after the scene's.</summary>
+    public void AddSceneTextures(LumenMovieContent content) => _textures = [.. _textures, .. SceneTextures.Upload(application, content)];
 
     /// <summary>The new scene's textures: its prefetched uploads where there are any, the rest now.</summary>
     public void Activate(LumenGameSceneInstance scene)

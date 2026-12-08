@@ -1,4 +1,5 @@
 using Waddamburo.Lumen.Rendering;
+using Waddamburo.Skins.Green.Art;
 using Waddamburo.Platform.Sdl;
 using Waddamburo.Platform.Sdl.Rendering;
 
@@ -12,7 +13,7 @@ namespace Waddamburo.App.Presentation;
 /// </summary>
 internal sealed class NativeArt(SdlApplication application, string fontPath, string dataRoot) : IDisposable
 {
-    private readonly NutData _nut = new(application, dataRoot);
+    private readonly NutData _nut = new(texture => SceneTextures.UploadOne(application, texture), dataRoot);
     private readonly TextFieldTextures _textFields = new(application, fontPath);
     private readonly NameTextTextures _nameTexts = new(application, fontPath);
     private ToneArt? _tones;

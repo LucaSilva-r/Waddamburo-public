@@ -92,7 +92,183 @@ public sealed class SongSelectSession
         _playRequests = playRequests ?? throw new ArgumentNullException(nameof(playRequests));
     }
 
-    public SongSelectCatalogView Catalog { get; }
+    /// <summary>What is listed; replaced in place when our skin's tree is regrouped (an osu! Group or Sort choice).</summary>
+    public SongSelectCatalogView Catalog { get; set; }
+
+    // --- The screen's state, whatever movie shows it ---
+
+    /// <summary>The folder the cursor starts on.</summary>
+    public int StartCategory { get; init; }
+
+    /// <summary>The song the cursor starts on inside <see cref="StartCategory"/> (-1: on the folder).</summary>
+    public int StartSong { get; init; } = -1;
+
+    /// <summary>Song Select picks the song for the player, as when the time runs out (the online guest, on the host's song).</summary>
+    public bool ForcePick { get; init; }
+
+    /// <summary>The countdown (the movie starts it; home or the countdown off: it holds its full time).</summary>
+    public SongSelectTimer Timer { get; } = new();
+
+    /// <summary>False: the countdown is off (home, the cabinet setting): it holds its full time.</summary>
+    public bool Counting { get; init; } = true;
+
+    /// <summary>The countdown was started (seconds).</summary>
+    public event Action<double>? CountdownStarted;
+
+    public event Action? CountdownStopped;
+
+    public void StartCountdown(double seconds)
+    {
+        Timer.Start(seconds);
+        if (!Counting)
+            Timer.Stop();
+        CountdownStarted?.Invoke(seconds);
+    }
+
+    public void StopCountdown()
+    {
+        Timer.Stop();
+        RecordPick();
+        CountdownStopped?.Invoke();
+    }
+
+    // A song was picked: the timer's value now counts for the titles that ask where it stopped.
+    private bool _picked;
+
+    /// <summary>
+    /// Where the pick stops the timer (Green's 668899 titles), as the timer shows it; it still ticks once after the pick
+    /// (players aimed a second above), so the timer's stop (StopCountdown, or leaving) records it again.
+    /// </summary>
+    public void RecordPick(bool picked = false)
+    {
+        _picked |= picked;
+        if (_picked)
+            TaikoGuest.SelectSeconds = Counting ? (int)Math.Ceiling(Timer.Remaining.TotalSeconds) : null;
+    }
+
+    /// <summary>Seconds left on the countdown; null while none runs (home, or the countdown off).</summary>
+    public int? TimeLeft => Counting && Timer.IsRunning ? (int)Math.Ceiling(Timer.Remaining.TotalSeconds) : null;
+
+    /// <summary>The list's cursor settled on a folder (its voice plays).</summary>
+    public event Action<int>? FolderCursorMoved;
+
+    public void MoveFolderCursor(int category) => FolderCursorMoved?.Invoke(category);
+
+    /// <summary>
+    /// The by-difficulty panel's 前回 board: each playing drum's course (Ura counts as Oni) and its ★. Courses are
+    /// catalog courses (<see cref="TaikoCourse"/>), -1 for a drum that does not play.
+    /// </summary>
+    public void RecordLastCourses(int category, int song, int playerOneCourse, int playerTwoCourse)
+    {
+        Catalog.TryGetSong(category, song, out var played);
+        for (var side = 0; side < 2; side++)
+        {
+            var course = side == 0 ? playerOneCourse : playerTwoCourse;
+            if (course < 0)
+                continue;
+            TaikoGuest.LastCourse[side] = Math.Min(course, (int)TaikoCourse.Oni);
+            // Oni picked where it showed at once (a song missing a course: no right-ka presses, no isMania) stays
+            // shown, or the next song's cursor starts on its hidden slot.
+            if (course == (int)TaikoCourse.Oni)
+                TaikoGuest.Mania[side] = true;
+            if (played is not null && course <= (int)TaikoCourse.Oni && SongSelectCatalogView.CourseStar(played, course) is { } stars)
+                TaikoGuest.LastCourseStar[side] = (course, stars);
+        }
+    }
+
+    /// <summary>The folder open in the list (-1: none).</summary>
+    public int OpenFolder { get; private set; } = -1;
+
+    /// <summary>The song whose courses are being chosen (folder and song index); null in the list.</summary>
+    public (int Category, int Song)? CourseSelect { get; private set; }
+
+    /// <summary>The song whose courses are being chosen; null in the list.</summary>
+    public SongSelectSong? CourseSelectSong { get; private set; }
+
+    /// <summary>Backing out of the courses: they are closing, the list does not take steps yet.</summary>
+    public bool LeavingCourseSelect { get; set; }
+
+    /// <summary>The players decided the mode-switch folder (to the other song select).</summary>
+    public bool ModeSwitchRequested { get; private set; }
+
+    /// <summary>The players decided the how-to-play folder (the tutorial).</summary>
+    public bool TutorialRequested { get; private set; }
+
+    /// <summary>The players decided the dan dojo (its folder, or a series in it).</summary>
+    public bool DanRequested { get; private set; }
+
+    /// <summary>The series decided in the dan dojo folder; null: the folder itself (a cabinet's).</summary>
+    public string? DanSeriesPicked { get; private set; }
+
+    /// <summary>The players decided a library folder: Song Select reloads with that library.</summary>
+    public SongSourceKind? LibraryRequested { get; private set; }
+
+    /// <summary>The players decided a Group or Sort spine: Song Select reloads with the next grouping or order.</summary>
+    public SongBrowseControl? BrowseRequested { get; private set; }
+
+    /// <summary>A Group or Sort folder's choice was decided (its value: the mode's name, or Genre/Game for the Wii libraries).</summary>
+    public (SongBrowseControl Control, string Value)? BrowsePicked { get; private set; }
+
+    /// <summary>The folder and song of the last course decided (to come back to it).</summary>
+    public (CategoryKey Category, SongKey Song)? Picked { get; private set; }
+
+    /// <summary>Forgets the last course decided (a new credit starts on the default song).</summary>
+    public void ForgetPicked() => Picked = null;
+
+    /// <summary>Remembers a song as picked, so Song Select comes back to it.</summary>
+    public void Remember(int category, int song)
+    {
+        if (Catalog.TryGetSong(category, song, out var picked))
+            Picked = (Catalog.HomeOf(category, picked.Descriptor.Key), picked.Descriptor.Key);
+    }
+
+    public void Open(int folder) => OpenFolder = folder;
+
+    /// <summary>Closes the open folder; the folder that was open.</summary>
+    public int Close()
+    {
+        var closed = OpenFolder;
+        OpenFolder = -1;
+        return closed;
+    }
+
+    /// <summary>The courses of a song open (a dan series spine: the dojo is requested, back comes here).</summary>
+    public void BeginCourses(int category, int song)
+    {
+        CourseSelect = (category, song);
+        if (Catalog.TryGetSong(category, song, out var picked) && SongSelectCatalogView.DanSeriesOf(picked.Descriptor.Key) is { } series)
+        {
+            DanSeriesPicked = series;
+            DanRequested = true;
+            Picked = (Catalog.Categories[category].Key, picked.Descriptor.Key);
+        }
+        else if (picked is not null && SongSelectCatalogView.BrowseOptionOf(picked.Descriptor.Key) is { } option)
+            BrowsePicked = option;
+        CourseSelectSong = Catalog.TryGetSong(category, song, out var open) ? open : null;
+        LeavingCourseSelect = false;
+    }
+
+    public void LeaveCourses()
+    {
+        CourseSelectSong = null;
+        LeavingCourseSelect = false;
+    }
+
+    /// <summary>A folder that is a choice by itself was decided: the mode switch, the tutorial, the dojo, a library, a browse spine.</summary>
+    public void Choose(int category)
+    {
+        if (category == Catalog.ModeSwitchCategory)
+            ModeSwitchRequested = true;
+        else if (category == Catalog.TutorialCategory)
+            TutorialRequested = true;
+        else if (category == Catalog.DanCategory)
+            DanRequested = true;
+        else if ((uint)category < (uint)Catalog.Categories.Length)
+        {
+            LibraryRequested = Catalog.Categories[category].Link;
+            BrowseRequested = Catalog.Categories[category].Control;
+        }
+    }
 
     public SongSelection? Selection { get; private set; }
 
@@ -145,8 +321,23 @@ public sealed class SongSelectSession
         // Either side may play alone; -1 = that drum has no player.
         if (playerOneCourse < 0 && playerTwoCourse < 0)
             throw new ArgumentOutOfRangeException(nameof(playerOneCourse), "Song Select selected no player's course.");
-        var playerOne = chart(selected, playerOneCourse, required: false);
-        var playerTwo = chart(selected, playerTwoCourse, required: false);
+        return SelectCharts(category, song, chart(selected, playerOneCourse, required: false),
+            chart(selected, playerTwoCourse, required: false), options);
+    }
+
+    /// <summary>
+    /// Plays these charts of the song (each drum's; null: that drum has no player): a song select that picks charts, not
+    /// courses (an osu! set's many Oni charts).
+    /// </summary>
+    public SongSelection SelectCharts(int category, int song, SongChartDescriptor? playerOne, SongChartDescriptor? playerTwo,
+        IReadOnlyList<Gameplay.TaikoPlayOptions>? options = null)
+    {
+        if (!Catalog.TryGetSong(category, song, out var selected))
+            throw new ArgumentOutOfRangeException(nameof(song));
+        if (playerOne is null && playerTwo is null)
+            throw new ArgumentException("Song Select selected no player's chart.", nameof(playerOne));
+        if (new[] { playerOne, playerTwo }.OfType<SongChartDescriptor>().Any(chart => !selected.Descriptor.Charts.Contains(chart)))
+            throw new ArgumentException($"A chart is not one of song '{selected.Descriptor.Key}'.", nameof(playerOne));
         var selection = new SongSelection(
             Catalog.Revision,
             selected.Descriptor.Key,
@@ -169,6 +360,7 @@ public sealed class SongSelectSession
 
         // The preview plays on, unchanged, under the rainbow; the host silences it as the song's title appears (#17).
         _previews.Hold();
+        Picked = (Catalog.HomeOf(category, selection.Song), selection.Song);
         return Selection = selection;
     }
 
@@ -194,5 +386,5 @@ public sealed class SongSelectSession
         duet && !chart.DuetChartAssets.IsEmpty
             ? chart.DuetChartAssets[player == LocalPlayerSlot.PlayerOne ? 0 : 1]
             : chart.ChartAsset,
-        chart.Course ?? throw new InvalidOperationException($"Chart '{chart.Key}' has no Taiko course."));
+        ChartHash.PlayedCourse(chart.Key, chart.Course ?? throw new InvalidOperationException($"Chart '{chart.Key}' has no Taiko course.")));
 }

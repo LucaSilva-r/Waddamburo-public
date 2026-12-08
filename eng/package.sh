@@ -149,7 +149,7 @@ for target in $targets; do
         # the App project checks it enters the same self-extracting bundle as SDL/bgfx.
         publish $rid "$root/out/build/native/$rid/windows-package/stage/Release/bin" "$out/$rid" \
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
-            -p:EnableCompressionInSingleFile=true
+            -p:IncludeAllContentForSelfExtract=true -p:EnableCompressionInSingleFile=true
         cp "$out/$rid/Waddamburo.App.exe" "$out/$exe"
         win_notices=$out/windows-notices-$rid
         rm -rf "$win_notices"

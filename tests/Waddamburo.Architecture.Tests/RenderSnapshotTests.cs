@@ -280,6 +280,45 @@ public sealed class RenderSnapshotTests
     }
 
     [Fact]
+    public void FixedStepAccumulatorDropsTheBacklogWhenTicksCostMoreThanTheirPeriod()
+    {
+        long now = 0;
+        var tickCost = System.Diagnostics.Stopwatch.Frequency / 50; // 20 ms, over the 16.7 ms period
+        var clock = new FixedStepAccumulator(timestamp: () => now);
+        var ticks = 0;
+
+        var update = clock.AddElapsed(TimeSpan.FromMilliseconds(100), () => { ticks++; now += tickCost; });
+
+        Assert.Equal(new FixedStepUpdate(1, 5), update);
+        Assert.Equal(1, ticks);
+    }
+
+    [Fact]
+    public void FixedStepAccumulatorRunsOneTickWhenASecondWouldNotFitTheFrame()
+    {
+        long now = 0;
+        var tickCost = System.Diagnostics.Stopwatch.Frequency * 13 / 1000; // 13 ms: one fits a 16.7 ms frame, two do not
+        var clock = new FixedStepAccumulator(timestamp: () => now);
+        var ticks = 0;
+
+        var update = clock.AddElapsed(TimeSpan.FromMilliseconds(40), () => { ticks++; now += tickCost; });
+
+        Assert.Equal(new FixedStepUpdate(1, 1), update);
+    }
+
+    [Fact]
+    public void FixedStepAccumulatorStillCatchesUpWithCheapTicks()
+    {
+        long now = 0;
+        var tickCost = System.Diagnostics.Stopwatch.Frequency / 2000; // 0.5 ms
+        var clock = new FixedStepAccumulator(timestamp: () => now);
+
+        var update = clock.AddElapsed(TimeSpan.FromMilliseconds(70), () => now += tickCost);
+
+        Assert.Equal(new FixedStepUpdate(4, 0), update);
+    }
+
+    [Fact]
     public void FixedStepAccumulatorStopsAtExactRequestedTickWithoutDroppingRemainder()
     {
         var clock = new FixedStepAccumulator();

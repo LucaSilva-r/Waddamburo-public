@@ -34,8 +34,7 @@ internal sealed class GameFolder(string root)
     private static string VerifiedMarker => Path.Combine(App.Boot.AppHome!, "green-verified");
 
     /// <summary>
-    /// Creates the folders and returns the game data folder; until it holds Green, the setup screen says how to send it
-    /// (from a PC over Wi-Fi, or the Files app). Null: the player closed the setup screen.
+    /// Creates the folders and returns the game data folder (Green's, empty until imported: the game runs without it).
     /// </summary>
     public string? Resolve()
     {
@@ -57,6 +56,17 @@ internal sealed class GameFolder(string root)
         if (GreenData.Missing(green) is [])
             return verified(green);
 
+        // No Green: the game starts on Waddamburo's own skin; Settings › Import Taiko Green runs Import.
+        return Directory.CreateDirectory(gameRoot(green)).FullName;
+    }
+
+    /// <summary>
+    /// Settings › Import Taiko Green (the game started again into it): the setup screen says how to send Green (from a
+    /// PC over Wi-Fi, or the Files app). The game data folder, or null when it was closed.
+    /// </summary>
+    public string? Import()
+    {
+        var green = Path.Combine(Root, Green);
         using var setup = new GreenSetup(DeviceName);
         var status = new GreenSetupProgress(0, 0, GreenData.FileCount, false);
         using var stop = new CancellationTokenSource();

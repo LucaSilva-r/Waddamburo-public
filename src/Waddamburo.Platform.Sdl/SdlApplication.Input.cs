@@ -33,6 +33,12 @@ public sealed unsafe partial class SdlApplication
     /// (always at first on a phone).</summary>
     public bool TouchActive { get; private set; } = PlatformInfo.IsMobile;
 
+    /// <summary>The touch buttons (back, notices, search, a scene's keys) show on a desktop too: the mouse clicks them.</summary>
+    public bool MouseTouchButtons { get; set; }
+
+    // The touch button the mouse holds down (released with the mouse button).
+    private SdlInput? _mouseButton;
+
     /// <summary>When each <see cref="TouchDrum.Hit"/> code was last touched (SDL nanoseconds), for the drum's flash.</summary>
     public ulong[] TouchHits { get; } = new ulong[TouchDrum.Codes];
 
@@ -49,11 +55,21 @@ public sealed unsafe partial class SdlApplication
     /// <summary>The notices button beside the back button answers touches (outside songs and menus).</summary>
     public bool TouchNotices { get; set; }
 
+    /// <summary>Song Select (home): the favourite button under the search button marks the song under the cursor.</summary>
+    public bool TouchFavourite { get; set; }
+
+    /// <summary>The touch back button (Escape) in the top-left corner; off where the skin has its own buttons.</summary>
+    public bool TouchBack { get; set; } = true;
+
+    /// <summary>Over a lane (the touch drum): whether the screen's skin has a button at this stage point (1280-stage
+    /// pixels). A finger landing on one is the pointer (a press of that button), not a drum hit.</summary>
+    public Func<float, float, bool>? TouchButtonAt { get; set; }
+
     /// <summary>A text field is open (search): the keyboard button shows or hides the screen keyboard.</summary>
     public bool TouchKeyboard { get; set; }
 
     /// <summary>An overlay that takes the controls is open (settings, pause, search, scores, an online room): touches
-    /// press its buttons (<see cref="TouchDrum.HitMenu"/>), not the drum, and a controller's B closes it.
+    /// go to its rows (the back button aside, <see cref="TouchDrum.HitMenu"/>), not the drum, and a controller's B closes it.
     /// </summary>
     public bool OverlayOpen { get; set; }
 
@@ -140,6 +156,12 @@ public sealed unsafe partial class SdlApplication
     public bool PadsAsGamepad { get; set; } = true;
 
     /// <summary>
+    /// On screens with a Back action (the free movie skins), a gamepad's east button (B / Circle) presses Backspace
+    /// outside overlays too, while drum controls in menus are off. False (Green): east only closes overlays.
+    /// </summary>
+    public bool BackInMenus { get; set; }
+
+    /// <summary>
     /// The first two controllers connected trade numbers (a lone controller is controller 2: player 2's bindings,
     /// rumble and capture). In menus controller 2 is then the gamepad and controller 1 player 1's drum.
     /// </summary>
@@ -184,6 +206,12 @@ public sealed unsafe partial class SdlApplication
 
     // The touch keyboard button: hides the screen keyboard (the list under it shows; typing stays on for a physical
     // keyboard's keys) or brings it back.
+    /// <summary>The phone's screen keyboard is up (it covers the screen's lower part).</summary>
+    public bool ScreenKeyboardShown => SDL_ScreenKeyboardShown(_window);
+
+    /// <summary>Hides the screen keyboard or brings it back (a skin's keyboard button).</summary>
+    public void ToggleScreenKeyboard() => toggleScreenKeyboard();
+
     private void toggleScreenKeyboard()
     {
         if (SDL_ScreenKeyboardShown(_window))
@@ -237,6 +265,9 @@ public sealed unsafe partial class SdlApplication
         return text;
     }
 
+    /// <summary>Run on the keyboard's media keys (play/pause, next, previous); null: they do nothing.</summary>
+    public Action<SdlMediaKey>? MediaKey { get; set; }
+
     /// <summary>Menus turn mouse wheel notches and left clicks (a don) into presses (false: the mouse is ignored there).</summary>
     public bool MouseControls { get; set; } = true;
 
@@ -249,6 +280,138 @@ public sealed unsafe partial class SdlApplication
     /// <summary>A key press as if typed (the benchmark's scripted scrolling); delivered with the next frame's input.</summary>
     public void InjectPress(SdlKeyboardKey key) => _injected.Enqueue(key);
 
+
+    /// <summary>
+    /// The screen takes the pointer (set by the host each tick): left clicks, the wheel and touches off the drum's
+    /// buttons become <see cref="TakePointerEvents"/> instead of a don, and the cursor shows. False: the old menu
+    /// mouse (a click is a don) and the touch drum.
+    /// </summary>
+    public bool PointerInput { get; set; }
+
+    /// <summary>The open overlay takes the pointer (a settings or pause menu): touches and clicks go to it, not to the
+    /// menu buttons or a don (set by the host each tick).</summary>
+    public bool OverlayPointer { get; set; }
+
+    /// <summary>This tick's pointer events (the last <see cref="TakePointerEvents"/>), for whatever takes them.</summary>
+    public IReadOnlyList<Waddamburo.Lumen.Runtime.LumenPointerEvent> PointerEvents { get; private set; } = [];
+
+    private readonly List<Waddamburo.Lumen.Runtime.LumenPointerEvent> _pointerEvents = [];
+    // The finger acting as the pointer (the first one down), and where the mouse is (stage, null: not over the window).
+    private SDL_FingerID? _pointerFinger;
+    private (float X, float Y)? _mouseAt;
+
+    /// <summary>The pointer events since the last call, in 1280-stage coordinates; then, while the mouse is over the
+    /// window, a Move where it is (clips moving under a still pointer roll over).</summary>
+    public IReadOnlyList<Waddamburo.Lumen.Runtime.LumenPointerEvent> TakePointerEvents(
+        params Waddamburo.Lumen.Runtime.LumenPointerEvent[] scripted)
+    {
+        _pointerEvents.AddRange(scripted);
+        if (scripted is [.., var last])
+            _mouseAt = (last.X, last.Y); // a scripted pointer stays where it clicked, as a mouse would
+        if (_mouseAt is { } at && PointerInput)
+            move(at.X, at.Y);
+        var taken = _pointerEvents.ToArray();
+        _pointerEvents.Clear();
+        return PointerEvents = taken;
+    }
+
+    private void pointer(Waddamburo.Lumen.Runtime.LumenPointerKind kind, float windowX, float windowY, float wheel = 0)
+    {
+        var (x, y) = stagePixel(windowX, windowY);
+        if (kind == Waddamburo.Lumen.Runtime.LumenPointerKind.Move)
+            move(x, y);
+        else
+            _pointerEvents.Add(new(kind, x, y, wheel));
+    }
+
+    // Moves in a row are one Move where the last went: each costs a movie a drawing pass (its pick), and a fast mouse
+    // sends a dozen a tick.
+    private void move(float x, float y)
+    {
+        var at = new Waddamburo.Lumen.Runtime.LumenPointerEvent(Waddamburo.Lumen.Runtime.LumenPointerKind.Move, x, y);
+        if (_pointerEvents is [.., { Kind: Waddamburo.Lumen.Runtime.LumenPointerKind.Move }])
+            _pointerEvents[^1] = at;
+        else
+            _pointerEvents.Add(at);
+    }
+
+    // A place in the window (0-1) on the 1280x720 stage everything is made on (unlike stagePoint, touch buttons'
+    // side shifts are not undone).
+    private (float X, float Y) stagePixel(float x, float y)
+    {
+        int width, height;
+        var stage = _renderer!.StageViewport;
+        if (!SDL_GetWindowSizeInPixels(_window, &width, &height) || stage.Width <= 0 || stage.Height <= 0)
+            return (x * Waddamburo.Lumen.Rendering.LumenStage.BaseWidth, y * 720);
+        return (Waddamburo.Lumen.Rendering.LumenStage.FromStage((x * width - stage.X) / stage.Width),
+            (y * height - stage.Y) / stage.Height * 720);
+    }
+
+    private bool _inspecting; // F4: a click inspects, it does not decide
+
+    // A mouse event (not one SDL made from a touch) for the pointer.
+    private void mouseEvent(in SDL_Event e, bool focused)
+    {
+        var type = (SDL_EventType)e.type;
+        if (type is SDL_EventType.SDL_EVENT_WINDOW_MOUSE_LEAVE or SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST)
+        {
+            if (_mouseAt is { } last && PointerInput)
+                _pointerEvents.Add(new(Waddamburo.Lumen.Runtime.LumenPointerKind.Leave, last.X, last.Y));
+            _mouseAt = null;
+            return;
+        }
+        int width, height;
+        if (e.motion.which == SDL_TOUCH_MOUSEID || !SDL_GetWindowSize(_window, &width, &height) || width <= 0 || height <= 0)
+            return;
+        var (x, y) = type switch
+        {
+            SDL_EventType.SDL_EVENT_MOUSE_MOTION => (e.motion.x, e.motion.y),
+            SDL_EventType.SDL_EVENT_MOUSE_WHEEL => (e.wheel.mouse_x, e.wheel.mouse_y),
+            _ => (e.button.x, e.button.y),
+        };
+        _mouseAt = stagePixel(x / width, y / height);
+        if (!PointerInput || _inspecting || _capturing)
+            return;
+        switch (type)
+        {
+            case SDL_EventType.SDL_EVENT_MOUSE_MOTION:
+                pointer(Waddamburo.Lumen.Runtime.LumenPointerKind.Move, x / width, y / height);
+                break;
+            // Not the click that brings the window up: some systems send it before the focus, others just after.
+            case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN when e.button.button == SDL_BUTTON_LEFT && focused
+                && e.button.timestamp > _focusedAt + FocusClickGraceNs:
+                pointer(Waddamburo.Lumen.Runtime.LumenPointerKind.Down, x / width, y / height);
+                break;
+            case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP when e.button.button == SDL_BUTTON_LEFT:
+                pointer(Waddamburo.Lumen.Runtime.LumenPointerKind.Up, x / width, y / height);
+                break;
+            case SDL_EventType.SDL_EVENT_MOUSE_WHEEL when e.wheel.y != 0:
+                pointer(Waddamburo.Lumen.Runtime.LumenPointerKind.Wheel, x / width, y / height, e.wheel.y);
+                break;
+        }
+    }
+
+    private bool _cursorShown, _cursorHand;
+    private SDL_Cursor* _handCursor, _arrowCursor;
+
+    /// <summary>Shows the cursor (a hand over a button) or hides it; inspect mode (F4) keeps it shown.</summary>
+    public void SetCursor(bool shown, bool hand)
+    {
+        if (shown != _cursorShown)
+        {
+            _cursorShown = shown;
+            if (shown) SDL_ShowCursor();
+            else if (!_inspecting) SDL_HideCursor();
+        }
+        if (hand == _cursorHand)
+            return;
+        _cursorHand = hand;
+        if (hand && _handCursor is null)
+            _handCursor = SDL_CreateSystemCursor(SDL_SystemCursor.SDL_SYSTEM_CURSOR_POINTER);
+        if (!hand && _arrowCursor is null)
+            _arrowCursor = SDL_CreateSystemCursor(SDL_SystemCursor.SDL_SYSTEM_CURSOR_DEFAULT);
+        SDL_SetCursor(hand ? _handCursor : _arrowCursor);
+    }
 
     /// <summary>The game is in a menu, not on a gameplay lane (set by the host each tick).</summary>
     public bool MenuInput
@@ -314,13 +477,13 @@ public sealed unsafe partial class SdlApplication
         if (input.Kind is not (SdlInputKind.PadButton or SdlInputKind.PadTrigger))
             return null;
         var button = (SDL_GamepadButton)input.Code;
-        // Start opens the menu; B goes back out of an overlay only (on a game screen Escape opens the settings, which B
-        // did by surprise).
+        // Start opens the menu; B goes back out of an overlay, or presses Back on free movie screens (on Green,
+        // Escape/Backspace opens the settings, which B would do by surprise).
         if (input.Kind == SdlInputKind.PadButton && (button == SDL_GamepadButton.SDL_GAMEPAD_BUTTON_START
             || button == SDL_GamepadButton.SDL_GAMEPAD_BUTTON_EAST && OverlayOpen))
             return SdlKeyboardKey.Escape;
         if (input.Kind == SdlInputKind.PadButton && button == SDL_GamepadButton.SDL_GAMEPAD_BUTTON_EAST)
-            return null;
+            return BackInMenus ? SdlKeyboardKey.Backspace : null;
         // Swapped (SwapFirstControllers): controller 1 is player 1's drum, controller 2 the gamepad.
         if (input.Device == (_swapFirstControllers ? 1 : 2))
         {
@@ -405,10 +568,8 @@ public sealed unsafe partial class SdlApplication
         ? input.Code switch
         {
             TouchDrum.Back => SdlKeyboardKey.Escape,
-            TouchDrum.Up => SdlKeyboardKey.Up,
-            TouchDrum.Down => SdlKeyboardKey.Down,
-            TouchDrum.Ok => SdlKeyboardKey.Enter,
             TouchDrum.Search => SdlKeyboardKey.Tab,
+            TouchDrum.Favourite => SdlKeyboardKey.P, // ponytail: GameAction.Favourite's default key, as Search presses Tab
             TouchDrum.Notices => SdlKeyboardKey.E,
             >= TouchDrum.KeyBase => input.Code - TouchDrum.KeyBase < TouchKeys.Count ? TouchKeys[input.Code - TouchDrum.KeyBase].Key : null,
             _ => SdlInputBindings.Pads[input.Code],
@@ -480,10 +641,22 @@ public sealed unsafe partial class SdlApplication
         // A MIDI drum sends hits, not holds.
         if (input.Kind != SdlInputKind.Midi && !_heldInputs.Add(input))
             return null;
+        // The way back to the built-in settings when a skin's menu fails: Shift+Escape, or Start with B (either first).
+        if (builtInMenuChord(input))
+            return SdlKeyboardKey.BuiltInMenu;
         var pressed = translate(input);
         if (pressed is { } held && input.Kind != SdlInputKind.Midi)
             _pressedKeys.Add(held);
         return pressed;
+    }
+
+    private bool builtInMenuChord(SdlInput input)
+    {
+        const int start = (int)SDL_GamepadButton.SDL_GAMEPAD_BUTTON_START, back = (int)SDL_GamepadButton.SDL_GAMEPAD_BUTTON_EAST;
+        if (input.Kind == SdlInputKind.PadButton && input.Code is start or back)
+            return _heldInputs.Contains(input with { Code = input.Code == start ? back : start });
+        return input.Kind == SdlInputKind.Key && mapKey(keycode(input)) == SdlKeyboardKey.Escape
+            && _heldInputs.Any(held => held.Kind == SdlInputKind.Key && mapKey(keycode(held)) == SdlKeyboardKey.Shift);
     }
 
     private void inputUp(SdlInput input)
@@ -500,7 +673,7 @@ public sealed unsafe partial class SdlApplication
             for (var index = 0; index < Math.Min(TouchKeys.Count, TouchDrum.MaxKeys); index++)
                 if (TouchKeys[index].Contains(stageX, stageY))
                     return TouchDrum.KeyBase + index;
-        return OverlayOpen ? TouchDrum.HitMenu(stageX, stageY, aspect, TouchKeyboard) : TouchDrum.Hit(stageX, stageY, aspect, TouchSearch, TouchNotices);
+        return OverlayOpen ? TouchDrum.HitMenu(stageX, stageY, aspect, TouchKeyboard, TouchBack) : TouchDrum.Hit(stageX, stageY, aspect, TouchSearch, TouchNotices, TouchBack, TouchFavourite);
     }
 
     // A place in the window (0-1) on the stage (0-1), and the stage's aspect.
@@ -510,7 +683,13 @@ public sealed unsafe partial class SdlApplication
         var stage = _renderer!.StageViewport;
         if (!SDL_GetWindowSizeInPixels(_window, &width, &height) || stage.Width <= 0 || stage.Height <= 0)
             return (x, y, 16f / 9);
-        return ((x * width - stage.X) / stage.Width, (y * height - stage.Y) / stage.Height, (float)stage.Width / stage.Height);
+        // A stage wider or narrower than 1280 (LumenStage): the point on the 1280 stage everything is made on.
+        var stageX = (x * width - stage.X) / stage.Width;
+        if (Waddamburo.Lumen.Rendering.LumenStage.Width != Waddamburo.Lumen.Rendering.LumenStage.BaseWidth || Waddamburo.Lumen.Rendering.LumenStage.SidesShift)
+            // Touch buttons keep to their nearest side (and inside the safe area) (LumenStage.SideShift): a touch is taken back to where they were made.
+            return (Waddamburo.Lumen.Rendering.LumenStage.FromSides(Waddamburo.Lumen.Rendering.LumenStage.FromStage(stageX) / Waddamburo.Lumen.Rendering.LumenStage.BaseWidth),
+                (y * height - stage.Y) / stage.Height, 16f / 9);
+        return (stageX, (y * height - stage.Y) / stage.Height, (float)stage.Width / stage.Height);
     }
 
     // Editing the split touch drum: a finger (or the mouse, finger MouseFinger) went down, moved or came up. The back
@@ -562,6 +741,7 @@ public sealed unsafe partial class SdlApplication
         SDL_Keycode.SDLK_F2 => SdlKeyboardKey.F2,
         SDL_Keycode.SDLK_F3 => SdlKeyboardKey.F3,
         SDL_Keycode.SDLK_F5 => SdlKeyboardKey.F5,
+        SDL_Keycode.SDLK_F7 => SdlKeyboardKey.F7,
         SDL_Keycode.SDLK_F8 => SdlKeyboardKey.F8,
         SDL_Keycode.SDLK_F12 => SdlKeyboardKey.F12,
         SDL_Keycode.SDLK_LEFT => SdlKeyboardKey.Left,

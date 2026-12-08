@@ -1,5 +1,6 @@
 using Waddamburo.Platform.Sdl;
 using Waddamburo.Platform.Sdl.Rendering;
+using Waddamburo.Platform.Sdl.Text;
 
 namespace Waddamburo.App.Presentation;
 
@@ -37,108 +38,139 @@ internal static class TouchDrumOverlay
         }
     }
 
-    /// <summary>The menu's buttons (<see cref="TouchDrum.MenuButtons"/>: up, OK, down) and the back button.</summary>
-    public static IEnumerable<RenderQuad> MenuQuads(OverlayPainter painter, ulong[] hits, ulong now)
+    // The buttons in the Taiko look (Green's art): a black outline, a white inner rim, a chunky drop under it; a press
+    // sinks the button and brightens it. Icons are white lines outlined in black, drawn in a 40-unit box.
+    private static readonly (byte, byte, byte) Ink = (26, 26, 26), White = (255, 255, 255), Red = (239, 61, 43),
+        Blue = (76, 182, 198), Yellow = (255, 210, 26), Pink = (255, 111, 165), Purple = (164, 111, 214), Cap = (43, 43, 43);
+    private const float Drop = 5, Rim = 4;
+
+    private static (byte, byte, byte) lighter((byte R, byte G, byte B) colour, float by) =>
+        ((byte)(colour.R + (255 - colour.R) * by), (byte)(colour.G + (255 - colour.G) * by), (byte)(colour.B + (255 - colour.B) * by));
+
+    // A round button size wide at (x, y); icon draws in the 40-unit box through `at` (a point there to canvas units).
+    private static RenderQuad round(OverlayPainter painter, string kind, float x, float y, float size, (byte, byte, byte) fill,
+        float pressed, Action<VectorCanvas, Func<float, float, (float X, float Y)>, float> icon)
     {
-        foreach (var (code, x, y, width, height) in TouchDrum.MenuButtons)
+        var step = MathF.Round(pressed * 4) / 4; // a few drawings per button, not one per frame of the press
+        return painter.Canvas(("touch-round", kind, size, step), x, y, size, size + Drop, canvas =>
         {
-            float w = width * StageWidth, h = height * StageHeight;
-            yield return painter.Canvas(("touch-menu", code), x * StageWidth, y * StageHeight, w, h, canvas =>
-            {
-                canvas.RoundedRect(0, 0, w, h, 16, (40, 40, 40), 3, (230, 230, 230));
-                (byte, byte, byte) ink = (240, 240, 240);
-                if (code == TouchDrum.Ok)
-                    canvas.Text("OK", w / 2, h / 2, w * .6f, h * .5f);
-                else if (code == TouchDrum.Up)
-                    canvas.Triangle((w / 2, h * .25f), (w * .25f, h * .72f), (w * .75f, h * .72f), ink);
-                else
-                    canvas.Triangle((w / 2, h * .75f), (w * .25f, h * .28f), (w * .75f, h * .28f), ink);
-            }, .6f + .4f * flash(hits[code], now));
-        }
+            float sink = step * (Drop - 1), unit = size / 78f;
+            canvas.RoundedRect(0, Drop, size, size, size / 2, Ink, 0);
+            canvas.RoundedRect(0, sink, size, size, size / 2, lighter(fill, .2f * step), 5 * unit, Ink);
+            canvas.Ring(5 * unit, sink + 5 * unit, size - 10 * unit, size - 10 * unit, (size - 10 * unit) / 2, Rim * unit, White);
+            icon(canvas, (px, py) => (size / 2 + (px - 20) * unit, sink + size / 2 + (py - 20) * unit), unit);
+        });
     }
 
-    /// <summary>The scene's own touch buttons (<see cref="TouchKey"/>): the menu buttons' look; "&lt;", "&gt;", "^" and
-    /// "v" are drawn as arrows, any other label as text.</summary>
+    // An icon line: black under, white over.
+    private static void line(VectorCanvas canvas, Func<float, float, (float X, float Y)> at, float unit, params (float X, float Y)[] points)
+    {
+        var mapped = points.Select(point => at(point.X, point.Y)).ToArray();
+        canvas.Stroke(mapped, 10 * unit, Ink);
+        canvas.Stroke(mapped, 4.5f * unit, White);
+    }
+
+    // A filled icon part (a disc or rounded box in the 40-unit box): black grown by `edge`, or white.
+    private static void blob(VectorCanvas canvas, Func<float, float, (float X, float Y)> at, float unit, float x, float y, float w, float h,
+        float radius, bool outline)
+    {
+        var edge = outline ? 3 : 0;
+        var (left, top) = at(x - edge, y - edge);
+        canvas.RoundedRect(left, top, (w + 2 * edge) * unit, (h + 2 * edge) * unit, (radius + edge) * unit, outline ? Ink : White, 0);
+    }
+
+    // The corner buttons' size: their touch square less a margin.
+    private static float cornerSize => TouchDrum.BackSize * StageHeight - 14;
+
+    /// <summary>The scene's own touch buttons (<see cref="TouchKey"/>): dark keycaps; "&lt;", "&gt;", "^" and "v" are
+    /// drawn as arrows, any other label as text.</summary>
     public static IEnumerable<RenderQuad> KeyQuads(OverlayPainter painter, IReadOnlyList<TouchKey> keys, ulong[] hits, ulong now)
     {
         for (var index = 0; index < Math.Min(keys.Count, TouchDrum.MaxKeys); index++)
         {
             var key = keys[index];
-            float w = key.Width * StageWidth, h = key.Height * StageHeight;
-            yield return painter.Canvas(("touch-key", key.Label, w, h), key.X * StageWidth, key.Y * StageHeight, w, h, canvas =>
+            float w = key.Width * StageWidth, h = key.Height * StageHeight - Drop;
+            var step = MathF.Round(flash(hits[TouchDrum.KeyBase + index], now) * 4) / 4;
+            yield return painter.Canvas(("touch-key", key.Label, w, h, step), key.X * StageWidth, key.Y * StageHeight, w, h + Drop, canvas =>
             {
-                canvas.RoundedRect(0, 0, w, h, 14, (40, 40, 40), 3, (230, 230, 230));
-                (byte, byte, byte) ink = (240, 240, 240);
-                float cx = w / 2, cy = h / 2, a = Math.Min(w, h) * .28f;
+                var sink = step * (Drop - 1);
+                canvas.RoundedRect(0, Drop, w, h, 16, Ink, 0);
+                canvas.RoundedRect(0, sink, w, h, 16, lighter(Cap, .25f * step), 5, Ink);
+                canvas.Ring(5, sink + 5, w - 10, h - 10, 11, 3, White);
+                float cx = w / 2, cy = sink + h / 2, a = Math.Min(w, h) * .24f;
                 switch (key.Label)
                 {
-                    case "<": canvas.Triangle((cx - a, cy), (cx + a * .8f, cy - a), (cx + a * .8f, cy + a), ink); break;
-                    case ">": canvas.Triangle((cx + a, cy), (cx - a * .8f, cy - a), (cx - a * .8f, cy + a), ink); break;
-                    case "^": canvas.Triangle((cx, cy - a), (cx - a, cy + a * .8f), (cx + a, cy + a * .8f), ink); break;
-                    case "v": canvas.Triangle((cx, cy + a), (cx - a, cy - a * .8f), (cx + a, cy - a * .8f), ink); break;
-                    default: canvas.Text(key.Label, cx, cy, w * .85f, h * .42f); break;
+                    case "<": canvas.Triangle((cx - a, cy), (cx + a * .8f, cy - a), (cx + a * .8f, cy + a), White); break;
+                    case ">": canvas.Triangle((cx + a, cy), (cx - a * .8f, cy - a), (cx - a * .8f, cy + a), White); break;
+                    case "^": canvas.Triangle((cx, cy - a), (cx - a, cy + a * .8f), (cx + a, cy + a * .8f), White); break;
+                    case "v": canvas.Triangle((cx, cy + a), (cx - a, cy - a * .8f), (cx + a, cy - a * .8f), White); break;
+                    default: canvas.Text(key.Label, cx, cy, w * .8f, h * .42f); break;
                 }
-            }, .6f + .4f * flash(hits[TouchDrum.KeyBase + index], now));
+            });
         }
     }
 
-    /// <summary>The screen keyboard's show/hide button (<see cref="TouchDrum.KeyboardButton"/>): a keyboard of keys.</summary>
+    /// <summary>The screen keyboard's show/hide button (<see cref="TouchDrum.KeyboardButton"/>): a violet button with keys.</summary>
     public static RenderQuad KeyboardQuad(OverlayPainter painter, ulong[] hits, ulong now)
     {
         var (x, y, width, height) = TouchDrum.KeyboardButton;
-        float w = width * StageWidth, h = height * StageHeight;
-        return painter.Canvas("touch-keyboard", x * StageWidth, y * StageHeight, w, h, canvas =>
-        {
-            canvas.RoundedRect(0, 0, w, h, 16, (40, 40, 40), 3, (230, 230, 230));
-            // Three rows of keys, the space bar under them.
-            float key = w * .11f, gap = w * .04f, left = w * .17f, top = h * .26f;
-            for (var row = 0; row < 3; row++)
-                for (var column = 0; column < 5; column++)
-                    canvas.RoundedRect(left + column * (key + gap), top + row * (key + gap), key, key, 2, (240, 240, 240), 0);
-            canvas.RoundedRect(left + key + gap, top + 3 * (key + gap), 3 * key + 2 * gap, key * .8f, 2, (240, 240, 240), 0);
-        }, .6f + .4f * flash(hits[TouchDrum.Keyboard], now));
+        var size = Math.Min(width * StageWidth, height * StageHeight) - 14;
+        return round(painter, "keyboard", x * StageWidth + (width * StageWidth - size) / 2, y * StageHeight + 4, size, Purple,
+            flash(hits[TouchDrum.Keyboard], now), (canvas, at, unit) =>
+            {
+                foreach (var outline in new[] { true, false })
+                {
+                    for (var row = 0; row < 2; row++)
+                        for (var column = 0; column < 4; column++)
+                            blob(canvas, at, unit, 9 + column * 6.2f, 12 + row * 6.2f, 3.6f, 3.6f, 1, outline);
+                    blob(canvas, at, unit, 12, 25, 16, 3.6f, 1.5f, outline);
+                }
+            });
     }
 
-    /// <summary>Song select's search button (Tab): a rounded square with a magnifier, in the top-right corner.</summary>
-    public static RenderQuad SearchQuad(OverlayPainter painter, ulong[] hits, ulong now)
-    {
-        var size = TouchDrum.SearchSize * StageHeight - 16;
-        return painter.Canvas("touch-search", StageWidth - 8 - size, 8, size, size, canvas =>
+    /// <summary>Song select's search button (Tab): a yellow button with a magnifier, in the top-right corner.</summary>
+    public static RenderQuad SearchQuad(OverlayPainter painter, ulong[] hits, ulong now, float? x = null) =>
+        round(painter, "search", x ?? StageWidth - 8 - cornerSize, 6, cornerSize, Yellow, flash(hits[TouchDrum.Search], now), (canvas, at, unit) =>
         {
-            canvas.RoundedRect(0, 0, size, size, 12, (40, 40, 40), 3, (230, 230, 230));
-            // The lens (a ring) and its handle (a thin diagonal bar of two triangles).
-            canvas.Ring(size * .2f, size * .2f, size * .42f, size * .42f, size * .21f, 5, (240, 240, 240));
-            (float X, float Y) a = (size * .58f, size * .62f), b = (size * .62f, size * .58f), c = (size * .82f, size * .78f), d = (size * .78f, size * .82f);
-            canvas.Triangle(a, b, c, (240, 240, 240));
-            canvas.Triangle(a, c, d, (240, 240, 240));
-        }, .6f + .4f * flash(hits[TouchDrum.Search], now));
-    }
+            var (x, y) = at(17 - 14, 17 - 14);
+            canvas.Ring(x, y, 28 * unit, 28 * unit, 14 * unit, 10 * unit, Ink);
+            canvas.Stroke([at(24, 24), at(31, 31)], 11 * unit, Ink);
+            (x, y) = at(17 - 11.25f, 17 - 11.25f);
+            canvas.Ring(x, y, 22.5f * unit, 22.5f * unit, 11.25f * unit, 4.5f * unit, White);
+            canvas.Stroke([at(24, 24), at(31, 31)], 5 * unit, White);
+        });
 
-    /// <summary>The notices button (E): a rounded square with a bell, beside the back button.</summary>
-    public static RenderQuad NoticesQuad(OverlayPainter painter, ulong[] hits, ulong now)
-    {
-        var size = TouchDrum.BackSize * StageHeight - 16;
-        return painter.Canvas("touch-notices", TouchDrum.BackSize * StageHeight + 8, 8, size, size, canvas =>
-        {
-            (byte, byte, byte) ink = (240, 240, 240);
-            canvas.RoundedRect(0, 0, size, size, 12, (40, 40, 40), 3, (230, 230, 230));
-            // The bell: a dome, its flared rim, the clapper under it.
-            canvas.RoundedRect(size * .3f, size * .22f, size * .4f, size * .46f, size * .2f, ink, 0);
-            canvas.RoundedRect(size * .22f, size * .6f, size * .56f, size * .1f, size * .05f, ink, 0);
-            canvas.RoundedRect(size * .44f, size * .72f, size * .12f, size * .1f, size * .05f, ink, 0);
-        }, .6f + .4f * flash(hits[TouchDrum.Notices], now));
-    }
+    /// <summary>The favourite button (P): a pink button with a heart, under the search button.
+    /// ponytail: always the same heart; whether the song is a favourite shows in the notice the press brings.</summary>
+    public static RenderQuad FavouriteQuad(OverlayPainter painter, ulong[] hits, ulong now, float? x = null) =>
+        round(painter, "favourite", x ?? StageWidth - 8 - cornerSize, x is null ? TouchDrum.SearchSize * StageHeight + 6 : 6, cornerSize, Pink,
+            flash(hits[TouchDrum.Favourite], now), (canvas, at, unit) =>
+            {
+                foreach (var outline in new[] { true, false })
+                {
+                    var grow = outline ? 3.2f : 0;
+                    blob(canvas, at, unit, 8, 9.5f, 13, 13, 6.5f, outline);
+                    blob(canvas, at, unit, 19, 9.5f, 13, 13, 6.5f, outline);
+                    canvas.Triangle(at(8.2f - grow, 18.5f), at(31.8f + grow, 18.5f), at(20, 31 + grow * 1.3f), outline ? Ink : White);
+                }
+            });
 
-    /// <summary>The back button (Escape): a rounded square with a left arrow, in the top-left corner.</summary>
-    public static RenderQuad BackQuad(OverlayPainter painter, ulong[] hits, ulong now)
-    {
-        var size = TouchDrum.BackSize * StageHeight - 16;
-        return painter.Canvas("touch-back", 8, 8, size, size, canvas =>
+    /// <summary>The notices button (E): a blue button with a bell, beside the back button.</summary>
+    public static RenderQuad NoticesQuad(OverlayPainter painter, ulong[] hits, ulong now, float? x = null) =>
+        round(painter, "notices", x ?? TouchDrum.BackSize * StageHeight + 6, 6, cornerSize, Blue, flash(hits[TouchDrum.Notices], now), (canvas, at, unit) =>
         {
-            canvas.RoundedRect(0, 0, size, size, 12, (40, 40, 40), 3, (230, 230, 230));
-            canvas.Triangle((size * .28f, size / 2), (size * .62f, size * .26f), (size * .62f, size * .74f), (240, 240, 240));
-        }, .6f + .4f * flash(hits[TouchDrum.Back], now));
-    }
+            foreach (var outline in new[] { true, false })
+            {
+                blob(canvas, at, unit, 13, 9, 14, 19, 7, outline); // the dome
+                blob(canvas, at, unit, 9, 24, 22, 4.5f, 2.25f, outline); // its rim
+                blob(canvas, at, unit, 17.5f, 29, 5, 5, 2.5f, outline); // the clapper
+            }
+        });
+
+    /// <summary>The back button (Escape): a red button with a left chevron, in the top-left corner.</summary>
+    public static RenderQuad BackQuad(OverlayPainter painter, ulong[] hits, ulong now, float? x = null) =>
+        round(painter, "back", x ?? 8, 6, cornerSize, Red, flash(hits[TouchDrum.Back], now),
+            (canvas, at, unit) => line(canvas, at, unit, (24, 9), (13, 20), (24, 31)));
 
     /// <summary>The split circles being edited: each with its resize knob, and how to use it.</summary>
     public static IEnumerable<RenderQuad> EditorQuads(OverlayPainter painter, ulong[] hits, ulong now, string hint) =>

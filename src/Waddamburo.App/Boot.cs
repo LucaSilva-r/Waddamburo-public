@@ -49,7 +49,24 @@ public static class Boot
         s_startingUp = false;
         // The Switch: HTTPS through the console's own TLS (.NET's needs OpenSSL).
         if (Waddamburo.Platform.Sdl.PlatformInfo.IsSwitch)
+        {
             Waddamburo.Services.Online.SwitchTls.Wrap = Waddamburo.Platform.Sdl.Net.SwitchSystemTls.Wrap;
+            // The bundled skins: the shim (platforms/switch/shim/main.c) extracts them from the NRO's RomFS.
+            if (Directory.Exists("/switch/taiko/content"))
+                Waddamburo.Game.Scenes.InstalledSkins.ContentOverride = "/switch/taiko/content";
+            // Extra command-line arguments (the launcher passes only the game folder): a headless run on the console,
+            // e.g. "--start-scene=song-select --ticks=1200 --press=K@300". NAME=value words set environment variables.
+            if (File.Exists("/switch/taiko/args"))
+            {
+                var extra = new List<string>();
+                foreach (var word in File.ReadAllText("/switch/taiko/args").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+                    if (!word.StartsWith('-') && word.IndexOf('=') is > 0 and var equals)
+                        Environment.SetEnvironmentVariable(word[..equals], word[(equals + 1)..]);
+                    else
+                        extra.Add(word);
+                args = [.. args, .. extra];
+            }
+        }
         try
         {
             // TaikOnline's scorer: stdin to stdout, before anything that touches the console, updates or game data.
@@ -57,9 +74,24 @@ public static class Boot
                 return Rescore.RunCourses(Console.OpenStandardInput(), Console.OpenStandardOutput());
             if (args is ["--rescore"])
                 return Rescore.Run(Console.OpenStandardInput(), Console.OpenStandardOutput());
+            // A skin's MCP server (an assistant working on the skin): stdin/stdout are its protocol.
+            if (args is [var mcp] && (mcp == "--mcp" || mcp.StartsWith("--mcp=", StringComparison.Ordinal)))
+                return SkinMcp.Run(mcp == "--mcp" ? "" : mcp["--mcp=".Length..]);
+            if (args is ["--export-translation", var usrdir, var skin, var tar]
+                || args is ["--export-translation", var usrdir2, var skin2, var tar2, "--with-song-titles"])
+            {
+                bool withTitles = args.Length == 5;
+                string u = withTitles ? args[1] : args[1], s = withTitles ? args[2] : args[2], t = withTitles ? args[3] : args[3];
+                var fonts = BundledFonts.Extract(Path.Combine(Path.GetTempPath(), "waddamburo-export-fonts"));
+                Waddamburo.Game.Scenes.SkinText.Current = Waddamburo.Game.Scenes.SkinText.Find(
+                    [s, Waddamburo.Game.Scenes.InstalledSkins.Bundled], Console.Error.WriteLine);
+                Console.WriteLine(Presentation.TranslationPack.Export(u, Path.Combine(s, "texture-overrides"), fonts.Title, t, includeSongTitles: withTitles));
+                return 0;
+            }
             ReleaseConsole.Begin();
             if (SelfUpdate.HandOff(ref args))
                 return 0;
+            CrashScreen.Off = args.Contains("--no-crash-screen", StringComparer.Ordinal);
             // --import-green GREEN SOURCE...: the phone setup's import, on a PC (testing, or a dump downloaded there).
             if (args is ["--import-green", var green, .. var sources] && sources.Length > 0)
             {
@@ -119,25 +151,21 @@ public static class Boot
         s_startingUp = !consoleTool && a.ScreenshotPath is null && a.FrameLimit is null && a.TickLimit is null;
         // The update comes first, before anything that could fail (a release that can't start must still be replaced
         // by the next): the settings are read for it if they can be, and read again below to report what's wrong.
-        // A PC without Green (or with only another release, Katsu-Don's): the same import a phone has, a downloaded dump
-        // picked and taken apart into Green beside Waddamburo. Closing it ends the game.
-        // The Switch's launcher names its folder (/switch/taiko/USRDIR): the same setup, into that folder.
-        var setupInto = PlatformInfo.IsSwitch ? a.GameDataRoot : null;
-        if (s_startingUp && !PlatformInfo.IsMobile && (setupInto is not null || a.GameDataRoot is null && Boot.AppHome is null)
-            && (setupInto ?? GameDataLayout.DefaultRoot()) is var found
-            && (!Directory.Exists(Path.Combine(found, "data", "lumendata", "packed")) || !GameDataLayout.IsGreen(found)))
-        {
-            var into = setupInto ?? GameDataLayout.ImportRoot;
-            Directory.CreateDirectory(into);
-            if (!Sync.DesktopSetup.Run(into, pairing: PlatformInfo.IsSwitch))
-                return 0;
-            GameDataLayout.Chosen = into;
-        }
+        // No Green is no setup: the game starts on Waddamburo's own skin (its frontend, below) with no songs yet. Green is
+        // imported from the settings when the player wants its frontend or songs.
+        // The Switch's launcher names its folder (/switch/taiko/USRDIR): made when it is not there yet.
+        if (PlatformInfo.IsSwitch && a.GameDataRoot is not null)
+            Directory.CreateDirectory(a.GameDataRoot);
+        // Settings › Import Taiko Green: the game started again into the setup (a phone's own, else the PC's file picker,
+        // the Switch's pairing too), before the window; then on as usual, on the Green it filled when it did.
+        string? imported = null;
+        if (s_startingUp && a.Raw.Contains(ImportGreenArgument))
+            imported = ImportGreen is { } platform ? platform() : desktopImport(a);
         GameDataLayout? early = null;
         Waddamburo.Game.Flow.ArcadeSettings? earlyArcade = null;
         try
         {
-            early = GameDataLayout.Resolve(a.GameDataRoot ?? GameDataLayout.DefaultRoot(), a.FontPath);
+            early = GameDataLayout.Resolve(imported ?? a.GameDataRoot ?? GameDataLayout.DefaultRoot(), a.FontPath);
             earlyArcade = Waddamburo.Game.Flow.ArcadeSettings.LoadOrCreate(
                 Path.Combine(early.Shared, Waddamburo.Game.Flow.ArcadeSettings.FileName));
             Strings.Use(earlyArcade.Language);
@@ -145,20 +173,34 @@ public static class Boot
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
         }
-        if (s_startingUp && (earlyArcade?.AutoUpdate ?? true)
+        if (s_startingUp && !a.HasPrefix("--attach=") && (earlyArcade?.AutoUpdate ?? true)
             && SelfUpdate.UpdateNow(a.Raw, a.WindowSize.Width, a.WindowSize.Height, earlyArcade?.Fullscreen ?? false))
         {
             return 0;
         }
-        var layout = early ?? GameDataLayout.Resolve(a.GameDataRoot ?? GameDataLayout.DefaultRoot(), a.FontPath);
+        var layout = early ?? GameDataLayout.Resolve(imported ?? a.GameDataRoot ?? GameDataLayout.DefaultRoot(), a.FontPath);
         ReleaseConsole.CrashFolder = Path.Combine(layout.Shared, "logs");
         ReleaseConsole.LogToFile();
         Console.WriteLine($"Game data: {layout.Root}");
-        Console.WriteLine($"Title font: {layout.FontPath}");
-        Waddamburo.Platform.Sdl.Text.NativeVerticalTextRasterizer.FallbackFonts = layout.FallbackFonts;
         // Cabinet settings (free play, credits, songs per session) beside the game data.
         var arcadePath = Path.Combine(layout.Shared, Waddamburo.Game.Flow.ArcadeSettings.FileName);
         var arcade = earlyArcade ?? Waddamburo.Game.Flow.ArcadeSettings.LoadOrCreate(arcadePath);
+        if (a.HasPrefix("--attach="))
+            arcade = arcade with { WaddamburoFrontend = true, Fullscreen = false };
+        // Started by the Translation Studio: the game's own movies (Green's frontend), the ones being translated.
+        else if (a.HasPrefix("--translation="))
+            arcade = arcade with { WaddamburoFrontend = false, FreeMovies = false };
+        // Without Green's movies only Waddamburo's frontend can run (its skin is built in).
+        HasGreenData = Directory.Exists(layout.LumenRoot);
+        if (!HasGreenData && !arcade.WaddamburoFrontend)
+        {
+            Console.WriteLine("No Taiko Green data: Waddamburo's frontend.");
+            arcade = arcade with { WaddamburoFrontend = true };
+        }
+        // The game's own font is Green's frontend's; Waddamburo's draws with the bundled one.
+        layout = layout.ForFrontend(!Frontends.Frontend.For(arcade).GameMovies);
+        Console.WriteLine($"Title font: {layout.FontPath}");
+        Waddamburo.Platform.Sdl.Text.NativeVerticalTextRasterizer.FallbackFonts = layout.FallbackFonts;
         // The cache defaults to this PC's user cache (a game on a USB stick must not decode onto it).
         layout.MoveGameCacheTo(layout.Cache(arcade.CacheFolder));
         Console.WriteLine($"Cache: {layout.Cache(arcade.CacheFolder)}");
@@ -237,10 +279,14 @@ public static class Boot
             a.RecordPerformance,
             a.Benchmark,
             a.FlowSmoke,
-            a.FlowSmokeSong));
+            a.FlowSmokeSong,
+            a.Play));
         if (GameShell.RestartRequested)
         {
-            RestartArguments = [.. a.Raw.Where(static argument => !argument.StartsWith("--benchmark", StringComparison.Ordinal)), .. GameShell.RestartArguments];
+            // Again on the same game data (an import may have filled another folder: a phone's Green/USRDIR).
+            RestartArguments = [.. a.Raw.Where(argument => !argument.StartsWith("--benchmark", StringComparison.Ordinal)
+                && argument != ImportGreenArgument && (imported is null || !argument.StartsWith("--game-data=", StringComparison.Ordinal))),
+                .. imported is null ? (string[])[] : [$"--game-data={imported}"], .. GameShell.RestartArguments];
             return RestartExitCode;
         }
         return exitCode; // 1 after the boot's error screen
@@ -248,6 +294,28 @@ public static class Boot
 
     // The diagnostic tools: the sound bank probe, Entry/Song Select from loose content, the scene and movie viewers, and
     // the synthetic window smoke.
+    /// <summary>Whether this start found Taiko Green's movies (without them: Waddamburo's frontend, and Settings offers
+    /// the import).</summary>
+    public static bool HasGreenData { get; private set; } = true;
+
+    /// <summary>The restart argument that opens Green's import before the game (<see cref="ImportGreen"/>).</summary>
+    public const string ImportGreenArgument = "--import-green";
+
+    /// <summary>A phone's Green import (its setup screen): the game data folder it filled, or null when closed.
+    /// Null on a PC and the Switch (the file picker's import, <see cref="Sync.DesktopSetup"/>).</summary>
+    public static Func<string?>? ImportGreen { get; set; }
+
+    private static string? desktopImport(BootArguments a)
+    {
+        // Into the folder the game runs on (named on the command line, the Switch launcher's; else the one beside it).
+        var into = Path.GetFullPath(a.GameDataRoot ?? GameDataLayout.DefaultRoot());
+        Directory.CreateDirectory(into);
+        if (!Sync.DesktopSetup.Run(into, pairing: PlatformInfo.IsSwitch))
+            return null;
+        GameDataLayout.Chosen = into;
+        return into;
+    }
+
     private static int runDiagnostic(BootArguments a)
     {
         // Diagnostic runs always show their output.
@@ -321,6 +389,76 @@ public static class Boot
                 a.TickLimit,
                 a.ScreenshotPath,
                 a.InputTimeline);
+            return 0;
+        }
+        if (a.DumpWdPath is not null)
+        {
+            var json = Waddamburo.Editor.WdDump.Json();
+            if (a.DumpWdPath.Length == 0) Console.WriteLine(json);
+            else File.WriteAllText(a.DumpWdPath, json);
+            return 0;
+        }
+        if (a.LintSkinPath is not null)
+        {
+            var root = Path.GetFullPath(a.LintSkinPath.Length == 0 ? Waddamburo.Editor.SkinStage.FindRoot() : a.LintSkinPath);
+            var problems = Waddamburo.Editor.SkinLint.Check(root);
+            if (a.LintJson)
+            {
+                Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(problems.Select(static problem => new
+                {
+                    level = problem.Level.ToString().ToLowerInvariant(), file = problem.File, line = problem.Line,
+                    column = problem.Column, text = problem.Text,
+                })));
+                return problems.Any(static problem => problem.Level == Waddamburo.Editor.SkinLint.Level.Error) ? 1 : 0;
+            }
+            foreach (var problem in problems)
+                Console.WriteLine($"{problem.File}{(problem.Line > 0 ? $":{problem.Line}:{problem.Column}" : "")}: "
+                    + $"{problem.Level.ToString().ToLowerInvariant()}: {problem.Text}");
+            var errors = problems.Count(static problem => problem.Level == Waddamburo.Editor.SkinLint.Level.Error);
+            Console.WriteLine($"{root}: {errors} error(s), {problems.Count - errors} warning(s).");
+            return errors > 0 ? 1 : 0;
+        }
+        if (a.CompileShadersPath is not null)
+        {
+            var root = string.IsNullOrWhiteSpace(a.CompileShadersPath)
+                ? Waddamburo.Editor.SkinStage.FindRoot()
+                : Path.GetFullPath(a.CompileShadersPath);
+            var results = Waddamburo.Platform.Sdl.Shaders.SkinShaderCompiler.CompileSkinDirectory(root);
+            if (results.Count == 0)
+            {
+                Console.WriteLine($"{root}: no shaders/*.slang files found.");
+                return 0;
+            }
+            var failed = 0;
+            foreach (var (name, compiled) in results)
+            {
+                if (compiled.Succeeded)
+                    Console.WriteLine($"Compiled shader '{name}' ({string.Join(", ", compiled.Binaries.Keys)}).");
+                else
+                {
+                    failed++;
+                    Console.Error.WriteLine($"Shader '{name}' failed:\n{compiled.Error}");
+                }
+            }
+            Console.WriteLine($"{root}: {results.Count - failed} compiled, {failed} failed.");
+            return failed > 0 ? 1 : 0;
+        }
+        if (a.TranslatePath is not null)
+        {
+            MovieViewer.RunTranslation(a.TranslatePath, a.WindowSize.Width, a.WindowSize.Height, a.FrameLimit, a.TickLimit, a.ScreenshotPath, a.InputTimeline);
+            return 0;
+        }
+        if (a.SkinPath is not null)
+        {
+            MovieViewer.RunSkin(a.SkinPath, a.WindowSize.Width, a.WindowSize.Height, a.FrameLimit, a.TickLimit, a.ScreenshotPath, a.InputTimeline);
+            return 0;
+        }
+        if (a.PackagePath is not null)
+        {
+            if (a.ArchivePath is not null || a.MovieName is not null)
+                throw new ArgumentException("--package cannot be combined with --archive/--movie.");
+            MovieViewer.RunPackage(a.PackagePath, a.WindowSize.Width, a.WindowSize.Height, a.SeekFrame, a.FrameLimit, a.TickLimit,
+                a.ScreenshotPath, a.Callbacks, a.InputTimeline);
             return 0;
         }
         if (a.ArchivePath is not null || a.MovieName is not null)

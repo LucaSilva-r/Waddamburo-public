@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Waddamburo.App.Scenes;
 using Waddamburo.Catalog;
 using Waddamburo.Game.Flow;
 using Waddamburo.Game.Gameplay;
@@ -36,12 +35,17 @@ internal sealed class BenchmarkFlow(GameShell shell) : FlowScene(shell)
     /// <summary>Both lanes play it (two Don-chans, two lanes' movies): set before <see cref="Scene"/>.</summary>
     public bool TwoPlayers { get; set; }
 
+    /// <summary>--play: this chart and course instead of the stress chart.</summary>
+    public DirectPlay? Play { get; set; }
+
+    private long _startTick;
+
     /// <summary>Chart time it stops at, when shorter than the chart.</summary>
     public TimeSpan Limit { get; set; } = TimeSpan.MaxValue;
 
     /// <summary>The lane's scene: the regular gameplay's parts, picked the same way every run.</summary>
     public SceneDefinition Scene() =>
-        GameplaySceneComposition.Create(FlowScenes.Benchmark, new Random(1), Shell.EnsoLayout, null, 0, twoPlayers: TwoPlayers);
+        Shell.Screens.Gameplay(FlowScenes.Benchmark, new Random(1), Shell.EnsoLayout, null, 0, twoPlayers: TwoPlayers);
 
     /// <summary>The stress chart, as the TJA reader reads it.</summary>
     public static PlayableChart Chart()
@@ -54,20 +58,27 @@ internal sealed class BenchmarkFlow(GameShell shell) : FlowScene(shell)
             new ChartKey(new SongKey(SongSourceKind.Tja, "waddamburo-benchmark"), "oni"), TaikoCourse.Oni);
     }
 
-    public override IndicatorScene IndicatorsFor(SceneId scene) => IndicatorScene.Gameplay;
+    public override ScreenKind ScreenFor(SceneId scene) => ScreenKind.Play;
 
     public override void Enter(SceneId scene)
     {
         Done = false;
         // One player and two report apart (the shell named the scene just before).
         PerformanceRecorder.Scene = TwoPlayers ? "benchmark-2p" : "benchmark-1p";
-        _chart = Chart();
+        // ponytail: TJA only, which is what the test charts are; a fumen would need the stock reader.
+        _chart = Play is { } play ? TjaCatalogProvider.ReadChart(File.ReadAllBytes(play.Chart),
+            new ChartKey(new SongKey(SongSourceKind.Tja, play.Chart), play.Course.ToString().ToLowerInvariant()), play.Course) : Chart();
         _timeline = new GameplayTimeline(_chart.AuthoredOffset, Beat * 8);
         PlayableChart[] charts = TwoPlayers ? [_chart, _chart] : [_chart];
-        Shell.Gameplay.Start(charts, Shell.Active, [.. charts.Select(static _ => TaikoCourse.Oni)]);
+        var course = Play?.Course ?? TaikoCourse.Oni;
+        Shell.Gameplay.Start(charts, Shell.Active, [.. charts.Select(_ => course)]);
+        _startTick = Shell.Tick;
+        // Only the song runs flat out: boot and loading wait on real time, and ticks raced through them would differ.
+        Shell.Application.OneTickPerFrame = Play is not null && Shell.Headless;
         _bot = new GameplayAutoplay(charts, 0);
         _clock.Restart();
-        if (Shell.Audio is { } audio)
+        // --play headless keeps time by ticks: no click to follow.
+        if (Shell.Audio is { } audio && !(Play is not null && Shell.Headless))
         {
             var clicks = new ClickTrack(audio.Mixer.Format, Beat, ClickTrack.Tone(audio.Mixer.Format, 2000), ClickTrack.Tone(audio.Mixer.Format, 1000));
             _transport = audio.PlayTransport(new ScheduledAudioSource(clicks, TimeSpan.Zero, TimeSpan.Zero), AudioBus.Metronome);
@@ -81,10 +92,12 @@ internal sealed class BenchmarkFlow(GameShell shell) : FlowScene(shell)
             Shell.Audio?.Mixer.Stop(transport.Handle);
         _transport = null;
         Shell.Gameplay.Stop();
+        Shell.Application.OneTickPerFrame = false;
     }
 
+    // Headless: by ticks, so a run repeats exactly.
     private TimeSpan chartTime() => _timeline!.ChartTime(_transport is { } transport && Shell.Audio is { } audio
-        ? audio.GetPosition(transport) : _clock.Elapsed);
+        ? audio.GetPosition(transport) : Shell.Headless ? TimeSpan.FromSeconds((Shell.Tick - _startTick) / 60d) : _clock.Elapsed);
 
     public override void Advance(LumenInputSnapshot input)
     {

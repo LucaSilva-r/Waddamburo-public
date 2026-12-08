@@ -16,6 +16,21 @@ internal static class DiagnosticSwitches
     /// <summary>WADDAMBURO_BOOT_FAIL: Boot fails at the named check (BootChecks), to see its error screen.</summary>
     public static string? BootFail => Environment.GetEnvironmentVariable("WADDAMBURO_BOOT_FAIL");
 
+    /// <summary>WADDAMBURO_NOTICE=text[|text...]: local notices at start, one per part (to see the toasts and the panel).</summary>
+    public static string? Notice => Environment.GetEnvironmentVariable("WADDAMBURO_NOTICE");
+
+    /// <summary>WADDAMBURO_NOTICE_OPEN=1: the notices panel is open at start (to see it headless).</summary>
+    /// <summary>WADDAMBURO_SCORES_OPEN=1: the leaderboard opens as soon as the cursor is on a song (to see it headless).</summary>
+    public static bool ScoresOpen { get; set; } = Environment.GetEnvironmentVariable("WADDAMBURO_SCORES_OPEN") == "1";
+
+    /// <summary>WADDAMBURO_MENU_OPEN=1: the settings menu opens at start (to see it headless).</summary>
+    public static bool MenuOpen { get; set; } = Environment.GetEnvironmentVariable("WADDAMBURO_MENU_OPEN") == "1";
+
+    /// <summary>WADDAMBURO_SEARCH_OPEN=1: the song search opens as soon as it can (to see it headless).</summary>
+    public static bool SearchOpen { get; set; } = Environment.GetEnvironmentVariable("WADDAMBURO_SEARCH_OPEN") == "1";
+
+    public static bool NoticeOpen => Environment.GetEnvironmentVariable("WADDAMBURO_NOTICE_OPEN") == "1";
+
     /// <summary>WADDAMBURO_CRASH_AT: The game throws at this tick, to see its crash screen.</summary>
     public static string? CrashAt => Environment.GetEnvironmentVariable("WADDAMBURO_CRASH_AT");
 
@@ -54,6 +69,9 @@ internal static class DiagnosticSwitches
 
     /// <summary>WADDAMBURO_ONLINE_LAN: 1: LAN addresses offered to strangers too.</summary>
     public static bool OnlineLan => Environment.GetEnvironmentVariable("WADDAMBURO_ONLINE_LAN") == "1";
+
+    /// <summary>WADDAMBURO_ONLINE_LOCAL: 1: online play between games on this machine, no server or account (eng/online-local.sh).</summary>
+    public static bool OnlineLocal => Environment.GetEnvironmentVariable("WADDAMBURO_ONLINE_LOCAL") == "1";
 
     /// <summary>WADDAMBURO_ONLINE_RELAY_ONLY: 1: online play through the server's relay only, no direct link.</summary>
     public static bool OnlineRelayOnly => Environment.GetEnvironmentVariable("WADDAMBURO_ONLINE_RELAY_ONLY") == "1";

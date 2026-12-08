@@ -183,6 +183,14 @@ SDL_WindowFlags SDL_GetWindowFlags(SDL_Window *w) { return SDL_WINDOW_FULLSCREEN
 bool SDL_SetWindowFullscreen(SDL_Window *w, bool f) { return true; }
 bool SDL_SetWindowFullscreenMode(SDL_Window *w, const SDL_DisplayMode *m) { return true; }
 bool SDL_SetWindowIcon(SDL_Window *w, SDL_Surface *s) { return true; }
+bool SDL_RaiseWindow(SDL_Window *w) { return true; }
+bool SDL_SetWindowTitle(SDL_Window *w, const char *t) { return true; }
+float SDL_GetWindowDisplayScale(SDL_Window *w) { return 1.0f; }
+bool SDL_GetWindowSafeArea(SDL_Window *w, SDL_Rect *r) { if (r) *r = (SDL_Rect){ 0, 0, g_window.w, g_window.h }; return true; }
+// No pointer on the console: one shared dummy cursor, never drawn.
+static char g_cursor;
+SDL_Cursor *SDL_CreateSystemCursor(SDL_SystemCursor id) { return (SDL_Cursor *)&g_cursor; }
+bool SDL_SetCursor(SDL_Cursor *c) { return true; }
 SDL_PropertiesID SDL_GetWindowProperties(SDL_Window *w) { return 1; }
 void *SDL_GetPointerProperty(SDL_PropertiesID p, const char *n, void *d) { return d; }
 Sint64 SDL_GetNumberProperty(SDL_PropertiesID p, const char *n, Sint64 d) {

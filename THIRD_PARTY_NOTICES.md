@@ -16,11 +16,13 @@ The test project and the osu!lazer library provider also restore:
 | coverlet.collector | 6.0.4 | MIT | Optional test coverage collection only |
 | QRCoder | 1.6.0; <https://www.nuget.org/packages/QRCoder/1.6.0>; upstream commit `bd980577640c47f8bb881cf24c8443415a579d36`; copyright 2013-2018 Raffael Herrmann | MIT | Builds the QR codes the home player setup shows for signing in and joining with a code; no dependencies on .NET 6+. License text: `eng/packaging/licenses/QRCoder.txt` |
 | SharpCompress | 0.50.4; <https://www.nuget.org/packages/SharpCompress/0.50.4>; upstream commit `c083c6efd843a844b0c8f7878787360e815be781`; copyright (c) 2014 Adam Hathcock | MIT | Reads the zip, 7z, rar and tar archives a player imports Green from on a phone. License text: `eng/packaging/licenses/SharpCompress.txt` |
+| Tmds.DBus.Protocol | 0.21.3; <https://www.nuget.org/packages/Tmds.DBus.Protocol/0.21.3>; upstream commit `8cb04f66c330b64244e996ff68f685f27f7381a0`; copyright (c) 2017 Tom Deseyn | MIT | Shows the main menu's music player to the Linux desktop (MPRIS over D-Bus), so the media keys reach it. License text: `eng/packaging/licenses/Tmds.DBus.Protocol.txt` |
 | Mochiy Pop P One | `MochiyPopPOne-Regular.ttf` from <https://github.com/google/fonts/tree/63082b6587710953689e74734d9af6ea1ca649b8/ofl/mochiypoppone> (SHA-256 `0031243aa1290c63c7551f8cdf06b1631a5c72033d12b2b7c595e60660007252`); copyright 2020 The Mochiypop Project Authors | SIL Open Font License 1.1 | Unmodified, gzipped and embedded in the executable (`src/Waddamburo.App/Resources/fonts/`); the title and UI font when the user supplies none. License text: `eng/packaging/licenses/MochiyPopPOne.txt` |
 | Noto Sans CJK JP Black | `NotoSansCJKjp-Black.otf` from <https://github.com/notofonts/noto-cjk/tree/165c01b46ea533872e002e0785ff17e44f6d97d8/Sans/OTF/Japanese> (SHA-256 `cd66686594a861a42fe752990a406fcedafb51b3a91d6639f30f8948f7a10b4d`); copyright 2014-2021 Adobe, with Reserved Font Name 'Source' | SIL Open Font License 1.1 | Modified: subset with fontTools `pyftsubset` to the characters Mochiy Pop P One lacks (hinting removed), keeping its name (no Reserved Font Name), gzipped and embedded; the fallback that draws characters the title font lacks. License text: `eng/packaging/licenses/NotoSansCJK.txt` |
 | Jua | `Jua-Regular.ttf` from <https://github.com/google/fonts/tree/cbe7e8d481ca94724c15fd4ed93694f2ccf500a7/ofl/jua> (SHA-256 `769677aef240bfc3b9965f2b50748075bff885e6c6992fc591a3fb268279f898`); copyright 2018 The Jua Project Authors | SIL Open Font License 1.1 | Modified: subset with fontTools `pyftsubset` 4.68.0 to Hangul (U+1100-11FF, U+3130-318F, U+A960-A97F, U+AC00-D7AF, U+D7B0-D7FF; hinting removed), unitsPerEm lowered from 1000 to 890 and outlines moved down 30 units (its Hangul drawn as tall as the title font's kanji, centred on the same line), keeping its name (no Reserved Font Name), gzipped and embedded; draws Korean behind the title font, before the Noto fallback. License text: `eng/packaging/licenses/Jua.txt` |
 | Kosugi Maru | `KosugiMaru-Regular.ttf` from <https://github.com/google/fonts/tree/2fe1e8c6b137fb13041a7cfca6fdcd8a910ea4dc/apache/kosugimaru> (SHA-256 `4b8d0022c8dadd090ef67cd1f71f130714767af7806cba2eb4ebe4b0271c1d68`); copyright 2010 The Kosugi Maru Project Authors | Apache License 2.0 | Unmodified, gzipped and embedded in the executable (`src/Waddamburo.App/Resources/fonts/`); the arcade service menu's font and the effects editor's antialiased UI font (the same resource is embedded by Platform.Sdl). License text: `eng/packaging/licenses/KosugiMaru.txt` |
 | M PLUS Rounded 1c | `MPLUSRounded1c-Regular.ttf` from <https://github.com/google/fonts/tree/84efd8ad78c3710ad14bd909e3bc407151885628/ofl/mplusrounded1c> (SHA-256 `b75708b53e45b06d17d470aeeca5b766e3d1b3999f03f13ec4eb863ca846c14c`); copyright 2016 The Rounded M+ Project Authors | SIL Open Font License 1.1 | Modified: subset with fontTools `pyftsubset` to Latin-1 Supplement, Latin Extended-A/B, combining marks and Latin Extended Additional (hinting removed), keeping its name (no Reserved Font Name), gzipped and embedded; draws the accented Latin letters Kosugi Maru lacks in the menus. License text: `eng/packaging/licenses/MPLUSRounded1c.txt` |
+| M PLUS Rounded 1c Black | `MPLUSRounded1c-Black.ttf` from <https://github.com/google/fonts/tree/main/ofl/mplusrounded1c> (SHA-256 `eedef669badebcf3b736253ea3d563e2a0ed97b82d39f0bded428d31f40dbf94`); copyright 2016 The Rounded M+ Project Authors | SIL Open Font License 1.1 | Unmodified, in `skins/green/fonts/` beside its license (`OFL.txt`); the Green frontend's overlay menus and notices. |
 | ppy.SDL3-CS | 2026.722.0; <https://www.nuget.org/packages/ppy.SDL3-CS/2026.722.0>; upstream commit `7f836c9f21dad8ee68e70432e5b7d38ceae47eaa`; copyright 2024 ppy Pty Ltd | MIT | Generated C# bindings loaded by the SDL platform adapter |
 | SDL | bundled native revision `SDL-3.5.0-a8591d9`; <https://github.com/libsdl-org/SDL/tree/a8591d9>; copyright 1997-2026 Sam Lantinga | Zlib | Platform-native shared library bundled by SDL3-CS and loaded dynamically; distributions must retain SDL's copyright and Zlib license text |
 | ImGui.NET | 1.91.6.1; <https://www.nuget.org/packages/ImGui.NET/1.91.6.1>; upstream commit `8e26803be78b344fd68834817905405b3cdffb94`; copyright 2017 Eric Mellino and ImGui.NET contributors | MIT | Managed bindings and bundled native cimgui runtime, referenced by `Waddamburo.Platform.Sdl`; Linux x64 and Windows x64 libraries ship through NuGet runtime assets. License in `eng/packaging/licenses/ImGui.NET.txt`. |
@@ -38,10 +40,13 @@ The test project and the osu!lazer library provider also restore:
 | TaikoRecomp / TaikoZucchini title-layout profiles | TaikoRecomp `src/taiko_title_render.c` at `1dc686003e705194b0187c0cb19e84276504645d`; TaikoZucchini `core/title_render.c` at `f3273008d24682f42e089bcf407508390abbc7d7`; copyright 2026 Luca Silva | MIT | Typography constants and Unicode-layout sets adapted into the independently written optional FreeType title rasterizer; no upstream source file or font is packaged. The root `LICENSE` contains the applicable MIT notice. |
 | Real-ESRGAN realesr-animevideov3 model | ncnn weights `realesr-animevideov3-x3.param` (SHA-256 `d1a5755008791d09b57e3425fc9dd0bd26b00fdf79c606210bc0e693f8230881`) and `.bin` (SHA-256 `548a36f9c3f4ab8da56cd3b13badf23968bee207b396dad14d04b830e5f2ab2d`) from `realesrgan-ncnn-vulkan-20220424-ubuntu.zip`, <https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0>; copyright 2021 Xintao Wang | BSD-3-Clause | Model weights vendored unchanged in `src/Waddamburo.App/Upscale/` and shipped in the `upscale` folder next to the executable; run by the independently written CPU inference `Presentation/CompactUpscaler.cs` to upscale the user's game textures locally. The BSD-3-Clause text sits beside them as `Real-ESRGAN.LICENSE.txt` and must accompany release notices. |
 | bc7enc / bc7decomp | `bc7enc.cpp` (SHA-256 `b90444a091530a13c61fa6375583fcc9bc9ca47e474fd71f818876de68c1b581`), `bc7enc.h` (`f40f4a956ed6a8845b7909e83831de09512424408b32ca29551bf49aee2fecf6`), `bc7decomp.cpp` (`cfbe156926ebd96443b4407a9da1b5b7a424fdf989fedca3cf2fd0515e0c368a`), `bc7decomp.h` (`cbba8778640e0021f55ca686b6bc19e6960032539084c70af698922b05c5b242`) from <https://github.com/richgel999/bc7enc_rdo> at `b9438627eef73a1157e84201b6fa6eb2ffd6d9f0`; copyright 2020-2021 Richard Geldreich, Jr. | MIT (or public domain, at the user's choice) | Vendored unchanged in `native/texture/third_party/bc7enc/` with its `LICENSE`, compiled into `waddamburo_texture` to encode the upscaled-texture cache as BC7 and decode it for renderers without BC7. The license text must accompany release notices. |
+| lunasvg and plutovg | lunasvg 3.5.0 <https://github.com/sammycage/lunasvg> with the plutovg it bundles; copyright 2020-2025 Samuel Ugochukwu; plutovg's rasterizer and stroker derive from FreeType (FreeType License, `plutovg/source/FTL.TXT`) | MIT; FreeType License for the FreeType-derived files | Vendored unchanged in `native/texture/third_party/lunasvg/`, compiled into `waddamburo_texture` (static on the Switch): draws the SVG textures of skins on every platform. License texts: `eng/packaging/licenses/lunasvg.txt`, `plutovg.txt`, `plutovg-FTL.txt` |
 | Microsoft.Data.Sqlite | 10.0.12; <https://www.nuget.org/packages/Microsoft.Data.Sqlite/10.0.12>; copyright .NET Foundation | MIT | Local score database (`Waddamburo.Game/Scores`) and disposable song metadata cache (`Waddamburo.Catalog`) |
 | libopus | 1.5.2; <https://downloads.xiph.org/releases/opus/opus-1.5.2.tar.gz>; SHA-256 `65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1`; copyright Xiph.Org Foundation, Skype Limited, Octasic, Jean-Marc Valin, Timothy B. Terriberry, CSIRO, Gregory Maxwell, Mark Borgerding, Erik de Castro Lopo, Mozilla, Amazon | BSD-3-Clause; license text installed as `opus/COPYING` | Statically linked into the bundled FFmpeg `avcodec`; encodes the decoded-audio cache (vgmstream-cli output) as Opus |
 | SQLitePCLRaw (bundle_e_sqlite3, core, provider, lib) | 2.1.12; transitive from `Microsoft.Data.Sqlite`; <https://github.com/ericsink/SQLitePCL.raw>; copyright Zumero, LLC | Apache-2.0 | Managed SQLite bindings and the bundled native `e_sqlite3` library, loaded dynamically; retain the Apache-2.0 text |
 | SQLite | bundled in `SQLitePCLRaw.lib.e_sqlite3` 2.1.12; <https://sqlite.org/copyright.html> | Public domain | Native database engine |
+| SkiaSharp | 4.152.0 (`SkiaSharp`, `SkiaSharp.NativeAssets.Win32`, `SkiaSharp.NativeAssets.Linux.NoDependencies`, and `SkiaSharp.NativeAssets.macOS` restored but not shipped); <https://www.nuget.org/packages/SkiaSharp/4.152.0>; upstream commit `b40fe16da7ae`; copyright Microsoft Corporation | MIT | Managed bindings and the platform-native `libSkiaSharp` (Linux x64 without fontconfig, Windows x64), loaded dynamically; used for image work: blurred song backgrounds and texture scaling (`SongBackgroundService`, `TranslationPack`, `GreenOverrideRenderer`). License text: `eng/packaging/licenses/SkiaSharp.txt` |
+| Skia and the libraries built into libSkiaSharp | bundled in SkiaSharp 4.152.0; <https://skia.org>; copyright Google LLC and the authors listed in the notices (among them FreeType, HarfBuzz, libjpeg-turbo, libpng, libwebp, zlib, expat, ANGLE) | BSD-3-Clause for Skia; each bundled library under its own permissive license | Native graphics library inside `libSkiaSharp`. The complete notices Microsoft ships with the packages must accompany releases: `eng/packaging/licenses/SkiaSharp-HarfBuzzSharp-THIRD-PARTY-NOTICES.txt` |
 | osu!lazer score storage reference | upstream commit `48c4800e3ae4ee752452cdff83bd3787ccf3105f`; <https://github.com/ppy/osu>; copyright ppy Pty Ltd | MIT | Architectural reference for keeping every play with its replay and a scoring version for rescoring (`osu.Game/Scoring/ScoreInfo.cs`, `osu.Game/Database/RealmAccess.cs` schema versioning, `osu.Game/Screens/Play/SubmittingPlayer.cs`); no osu! source is packaged or copied. |
 
 `src/Waddamburo.Providers.OsuLazer/packages.lock.json` records the exact full
@@ -68,10 +73,6 @@ binary documentation must credit the Independent JPEG Group. Waddamburo applies 
 changes to those files. The installed upstream `LICENSE.md` records their exact
 terms and must accompany release notices.
 
-`Directory.Packages.props` also reserves reviewed version pins for future product
-dependencies—SkiaSharp 4.152.0 and Microsoft.Data.Sqlite 10.0.12—but no project
-references them yet. Their full native/transitive notices must be added when the
-references are introduced.
 
 Candidate runtime dependencies include SkiaSharp, SQLite, the tja2fumen converter, and offline
 shader tools. A component must not be
@@ -89,3 +90,59 @@ exact dependency versions. Release packages must include those authoritative tex
 Waddamburo never builds or ships G.719 code. Running a user-supplied
 vgmstream-cli is the user's own use of that program, not a representation that it
 grants any particular patent, copyright, or redistribution rights.
+
+Inter Regular 4.0, copyright The Inter Project Authors, SIL Open Font License 1.1. Source: https://github.com/rsms/inter/releases/download/v4.0/Inter-4.0.zip (`extras/ttf/Inter-Regular.ttf`), gzip-compressed without font modifications into `src/Waddamburo.App/Resources/fonts/Inter-Regular.ttf.gz` for the editor UI. License: `eng/packaging/licenses/Inter.txt`.
+
+## Lucide editor icons
+
+The movie editor embeds these SVGs (`circle`, `clapperboard`, `eye-off`, `eye`, `file-code`, `folder`, `image`, `maximize`, `move`, `pause`, `play`, `plus`, `rotate-cw`, `scaling`, `search`, `shapes`, `skip-back`, `skip-forward`, `square-dashed-mouse-pointer`, `step-back`, `step-forward`, `type`) from [Lucide](https://github.com/lucide-icons/lucide/tree/03eae6069edfc373673bd05d723491f05ba936e3/icons), revision `03eae6069edfc373673bd05d723491f05ba936e3`. Copyright (c) 2026 Lucide Icons and Contributors, ISC License; inherited Feather icons also carry the MIT notice, copyright (c) 2013-present Cole Bemis. The complete upstream license is shipped as `eng/packaging/licenses/Lucide.txt`.
+
+Original SVGs are stored unchanged in `src/Waddamburo.Editor/Resources/Lucide/`. SHA-256:
+
+| File | SHA-256 |
+| --- | --- |
+| `circle.svg` | `3a991bd47beaf9874fba6fdf87bbba442970a89b5e6aa391558bc8b0a00a0513` |
+| `clapperboard.svg` | `e4d78946cda7812f13c431c68b6d4d0077a92217c7f468667a203f237e247d7e` |
+| `eye-off.svg` | `774bcd975c5de781a4ee778c76e5591bcdeb409955f7054847e7e6003da0a520` |
+| `eye.svg` | `5bf90197dd7629cad64a2e48d1186a71559deb6121207d10e3dc5b19ebaffdcf` |
+| `file-code.svg` | `8ac619671f53653a483c2d5e2e6afe6d009c3198918cf76632e2cb4abf0d6721` |
+| `folder.svg` | `f0d92b94b797a8ab7d4c4ae33c3236c47f64068351b4e14bdb5014ee42898a39` |
+| `image.svg` | `619c9db58c879dce6250376ba67d9c9102ca6dbb3b1efb9294c9f180e22273a5` |
+| `maximize.svg` | `1f790856b0de805ab62e871609f1990b89d227d472022e57a11fde015aad4826` |
+| `move.svg` | `915074a1292f72d59165339b8b93f8d440c8d55b7116b52fca240b9ded5af74d` |
+| `pause.svg` | `f122ec4ea7f5693a0b1baafa9c708b53980dc87b4aacb297c6e6f71c1a4c115c` |
+| `play.svg` | `d7c34786135922a92b6896f6c2384ceeb0346afbf6041dc79982011411409833` |
+| `plus.svg` | `7f6af73bf1ff6c4bca3f18351c8d1bdec6749c0c2530c4de5da85d520c21df17` |
+| `rotate-cw.svg` | `ddcfe6d87240475946935e77411cd4d15a06f3d28a9b921bafed224ebe953668` |
+| `scaling.svg` | `587b5758bfbf2df54bc4701819a58fc63278682760bfb05213f093840ff1cfd5` |
+| `search.svg` | `283d371c2e433817bb9c0c8310caa6c77fa4177c0f4f1168d9c83b97af7389dc` |
+| `shapes.svg` | `480e2301a977f7f2fc7133c330f48d8318b5fd3761b27a9c582997eb5aa47f1f` |
+| `skip-back.svg` | `901579624a7d28036a39b3b8bd9e6da0e8cf771a79c67836d8a52b3e2287c031` |
+| `skip-forward.svg` | `f6bdc4b8d453332bafcf1366a48d5ece4bd4f15eced97c85c3676bd22c5cadf9` |
+| `square-dashed-mouse-pointer.svg` | `d8d8e5f243104d42d3a4b8e8928255a6da24c53cf2370d36676cd97cd6997ef9` |
+| `step-back.svg` | `aaeb883bd737e64a3c46651d2a9610bfe78d658415fa56bdfcc6f026303aaaf7` |
+| `step-forward.svg` | `9253ad46e005b2b4a011e9bbeb66aadab56306e4b3674e7da3008af2274a0bb7` |
+| `type.svg` | `82c514732330f9c36c0f1f7fd1034634fa6ad21ba2016ffa76cf5d9608c3d6b1` |
+
+The ribbon also embeds the following unmodified icons from [Lucide 0.468.0](https://github.com/lucide-icons/lucide/tree/0.468.0/icons) under the same license.
+
+| File | SHA-256 |
+| --- | --- |
+| `bold.svg` | `79217276da6c19176d70060a93c792b2b30aae18a95fb0690c263a71851aed96` |
+| `italic.svg` | `dcce4f9719febb8b04b030133c1d4ad82f68d13932ac806fbee620422000ac83` |
+| `baseline.svg` | `9c440837ca30e011f684665ff3d0154b1d71fe401b9ff5bbc9d4d88f224f835a` |
+| `remove-formatting.svg` | `aa3e6103e5ed9b6a8323867c600b4af8c415680feb73cddf578337d3e756fe91` |
+| `align-left.svg` | `0023fac7527cb21f84b2e25737a5839507430099d74af054eb198f5d836a860e` |
+| `align-center.svg` | `8f0c548d9e7a2dd20bdc826101d3a45366f8b3d26ddd08561a3d87d718a7857c` |
+| `align-right.svg` | `fd9e93099fb853767b97c41c8ff54615fb02068320245f65aa36b19468506f74` |
+| `palette.svg` | `fbe81d6b4e00ee35dfc9100ddeaaee72e2e1aeb4acb16568b768c316588d104d` |
+
+## Starter skin
+
+Starter adapts movie timelines and ActionScript callbacks from the MIT-licensed Waddamburo Drumhead skin, copyright 2026 Luca Silva. The source revision is [a9b3c34](https://github.com/LucaSilva-r/waddamburo-skin/tree/a9b3c342867e73c868e02623d49d8069063dcd60). The adapted packages cover attract, tutorial, Dan, gameplay effects, retry, shop and indicators. Starter supplies their SVG artwork and synthesised PCM cues.
+
+Kosugi Maru Regular is distributed unmodified under Apache License 2.0, copyright 2010 The Kosugi Maru Project Authors. [Font source](https://github.com/google/fonts/tree/2fe1e8c6b137fb13041a7cfca6fdcd8a910ea4dc/apache/kosugimaru). The font and license ship in `skins/starter/fonts/`.
+
+## Shader Slang
+
+Desktop builds optionally stage the prebuilt [Shader Slang](https://github.com/shader-slang/slang) compiler (`slangc` and `libslang-compiler`, release `v2026.23`) for compiling skin fragment shaders to bgfx shader binaries. Licensed under the Apache License 2.0 with LLVM Exception (`Apache-2.0 WITH LLVM-exception`).

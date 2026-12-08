@@ -11,6 +11,26 @@ public sealed record LumenSceneLayer(
 {
     /// <summary>The whole movie's opacity on the stage (a host fade, e.g. a modchart's), over its own.</summary>
     public float Alpha { get; init; } = 1;
+
+    /// <summary>Where it holds on a stage wider or narrower than 1280 (LumenStage).</summary>
+    public Rendering.LumenAnchor Anchor { get; init; }
+
+    /// <summary>A scene's <c>"ui": [x, y]</c>: the whole movie grows with the interface size (ui.scale) about that stage
+    /// point (as made for 1280, moved with its anchor). Layers sharing the point grow apart together.</summary>
+    public (float X, float Y)? Ui { get; init; }
+
+    /// <summary>Where the movie goes on the stage now: its anchor, then its interface size.</summary>
+    public LumenMatrix Placed
+    {
+        get
+        {
+            var placed = Rendering.LumenStage.Anchored(Transform, Anchor);
+            if (Ui is not { } about || Rendering.LumenStage.UiScale is var scale && scale <= 1)
+                return placed;
+            var (x, y) = (about.X + placed.X - Transform.X, about.Y + placed.Y - Transform.Y);
+            return placed.Then(new LumenMatrix(scale, 0, 0, scale, (1 - scale) * x, (1 - scale) * y));
+        }
+    }
 }
 
 /// <summary>
@@ -19,7 +39,7 @@ public sealed record LumenSceneLayer(
 /// </summary>
 public sealed class LumenScenePlayer
 {
-    private readonly ImmutableArray<LumenSceneLayer> _layers;
+    private ImmutableArray<LumenSceneLayer> _layers;
 
     public LumenScenePlayer(
         float stageWidth,
@@ -51,6 +71,61 @@ public sealed class LumenScenePlayer
 
     public ImmutableArray<LumenSceneLayer> Layers => _layers;
 
+    /// <summary>Puts another movie in a layer's place (a skin's package saved while its screen is up).</summary>
+    public void ReplaceLayer(int index, LumenSceneLayer layer)
+    {
+        ArgumentNullException.ThrowIfNull(layer);
+        if (layer.Player.StageWidth != StageWidth || layer.Player.StageHeight != StageHeight)
+            throw new ArgumentException("The player must use the scene's logical stage size.", nameof(layer));
+        _layers = _layers.SetItem(index, layer);
+    }
+
+    /// <summary>
+    /// A pointer event in stage coordinates (the 1280-wide stage): each movie gets it in its own, topmost first; the
+    /// first with a button clip under the point takes it, the movies below see nothing there. True when one did.
+    /// </summary>
+    public bool SendPointer(LumenPointerEvent input, bool blocked = false)
+    {
+        for (var index = _layers.Length - 1; index >= 0; index--)
+        {
+            var layer = _layers[index];
+            var placed = layer.Placed;
+            var determinant = placed.M11 * placed.M22 - placed.M21 * placed.M12;
+            if (determinant == 0)
+                continue;
+            float dx = input.X - placed.X, dy = input.Y - placed.Y;
+            var local = input with
+            {
+                X = (placed.M22 * dx - placed.M21 * dy) / determinant,
+                Y = (placed.M11 * dy - placed.M12 * dx) / determinant,
+            };
+            blocked |= layer.Player.SendPointer(local, blocked);
+        }
+        return blocked;
+    }
+
+    /// <summary>A button of one of the movies is at the stage point (each movie's own drawing pass).</summary>
+    public bool ButtonAt(float x, float y)
+    {
+        for (var index = _layers.Length - 1; index >= 0; index--)
+        {
+            var placed = _layers[index].Placed;
+            var determinant = placed.M11 * placed.M22 - placed.M21 * placed.M12;
+            if (determinant == 0)
+                continue;
+            float dx = x - placed.X, dy = y - placed.Y;
+            if (_layers[index].Player.ButtonAt((placed.M22 * dx - placed.M21 * dy) / determinant, (placed.M11 * dy - placed.M12 * dx) / determinant))
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>One of the movies drew a button at its last pick.</summary>
+    public bool HasButtons => _layers.Any(static layer => layer.Player.HasButtons);
+
+    /// <summary>The pointer is over a button clip of one of the movies.</summary>
+    public bool PointerOverButton => _layers.Any(static layer => layer.Player.PointerOverButton);
+
     public void Advance()
     {
         foreach (var layer in _layers)
@@ -77,7 +152,25 @@ public sealed class LumenScenePlayer
         {
             // Each player appends to the scene's builder (no snapshot of its own), then its quads are placed in it.
             var start = quads.Count;
+            var placed = layer.Placed;
+            layer.Player.SceneAnchor = layer.Anchor; // its clips' anchors hold the stage's edges, not the movie's
+            var scaleX = MathF.Sqrt(layer.Transform.M11 * layer.Transform.M11 + layer.Transform.M12 * layer.Transform.M12);
+            layer.Player.SceneScale = scaleX > 0 ? scaleX : 1;
+            layer.Player.SceneX = layer.Transform.X;
             layer.Player.AppendRenderQuads(playerInterpolation?.Invoke(layer.Player) ?? interpolationFraction, quads);
+            // A layer that moves, fades and offsets nothing (the screen's own movie, mostly) keeps its quads as made: a
+            // quad holds references, so writing one back is a barriered copy of its ~150 bytes.
+            if (placed == LumenMatrix.Identity && layer.Alpha == 1 && layer.TextureOffset == 0)
+            {
+                for (var index = start; index < quads.Count; index++)
+                {
+                    ref readonly var made = ref quads.ItemRef(index);
+                    if (made.NativeSurface is null && made.TextureIndex >= layer.TextureCount)
+                        throw new InvalidOperationException(
+                            $"Child snapshot texture {made.TextureIndex} exceeds its {layer.TextureCount}-texture namespace.");
+                }
+                continue;
+            }
             for (var index = start; index < quads.Count; index++)
             {
                 var quad = quads[index];
@@ -93,10 +186,10 @@ public sealed class LumenScenePlayer
                     TextureIndex = quad.NativeSurface is null
                         ? checked(layer.TextureOffset + quad.TextureIndex)
                         : 0,
-                    TopLeft = transform(quad.TopLeft, layer.Transform),
-                    TopRight = transform(quad.TopRight, layer.Transform),
-                    BottomRight = transform(quad.BottomRight, layer.Transform),
-                    BottomLeft = transform(quad.BottomLeft, layer.Transform),
+                    TopLeft = transform(quad.TopLeft, placed),
+                    TopRight = transform(quad.TopRight, placed),
+                    BottomRight = transform(quad.BottomRight, placed),
+                    BottomLeft = transform(quad.BottomLeft, placed),
                 };
             }
         }

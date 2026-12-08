@@ -25,23 +25,28 @@ public sealed class TaikoLumenPresentation
     private readonly LumenSceneLayer? _branchBar;
     private readonly HashSet<TimeSpan> _checkBars;
     private ChartBranch _shownBranch;
-    private readonly LumenPlayer? _branchBubble;
     private readonly LumenSceneLayer _target;
     private readonly LumenPlayer _feedback;
     private readonly LumenPlayer _board;
     private readonly float _hitX;
     private readonly float _hitY;
     private readonly float _hitRadius;
-    private int _combo;
+    private readonly LumenMatrix? _laneFrame;
+
+    // Notes go where the lane goes: in its frame, and with its stage edge (LumenStage anchors).
+    private LumenSceneLayer inLane(LumenSceneLayer layer) => (_laneFrame is { } frame ? layer with { Transform = layer.Transform.Then(frame) } : layer)
+        with { Anchor = _laneAnchor };
+    private Waddamburo.Lumen.Rendering.LumenAnchor _laneAnchor;
     private readonly TaikoGoGoPresentation _gogo;
-    private readonly TaikoHitFlights? _flights;
+    private readonly Func<IEnumerable<LumenSceneLayer>>? _flights; // the hit flights drawn now
+    private readonly Func<LumenPlayer, bool> _flies; // a flight movie: placed with the target
     private readonly TaikoLongNotePresentation? _longNotes;
 
     public TaikoLumenPresentation(PlayableChart chart, ITaikoJudgementSource judgement,
         IEnumerable<LumenSceneLayer> background, IEnumerable<LumenSceneLayer> foreground,
         IReadOnlyDictionary<PlayableNoteKind, LumenSceneLayer> notes,
         LumenSceneLayer bar, LumenSceneLayer target, LumenPlayer feedback, LumenPlayer board,
-        TaikoHitFlights? flights = null, TaikoLongNotePresentation? longNotes = null, int? flightsAt = null,
+        Func<IEnumerable<LumenSceneLayer>>? flights = null, TaikoLongNotePresentation? longNotes = null, int? flightsAt = null,
         IReadOnlyDictionary<PlayableNoteKind, LumenSceneLayer>? handNotes = null,
         IReadOnlyDictionary<PlayableNoteKind, LumenSceneLayer>? synchroNotes = null,
         LumenSceneLayer? rareNote = null,
@@ -50,10 +55,12 @@ public sealed class TaikoLumenPresentation
         IReadOnlyDictionary<string, LumenSceneLayer>? noteTexts = null,
         LumenSceneLayer? branchBar = null,
         LumenPlayer? branchBubble = null,
-        IReadOnlyDictionary<LumenPlayer, string>? roles = null)
+        IReadOnlyDictionary<LumenPlayer, string>? roles = null,
+        Func<LumenPlayer, bool>? flies = null)
     {
+        _flies = flies ?? (static _ => false);
         _branchBar = branchBar;
-        _branchBubble = branchBubble;
+        _ = branchBubble; // the game's bubble is jumped by its adapter (BranchChanged)
         _checkBars = [.. chart.Branching?.Checks.Select(static check => check.Start) ?? []];
         _noteTexts = noteTexts;
         _noteLabels = TaikoNoteText.Labels(chart);
@@ -78,7 +85,6 @@ public sealed class TaikoLumenPresentation
         _longNotes = longNotes;
         _gogo = new TaikoGoGoPresentation(now => chart.IsGoGoAt(now, judgement.BranchAt(now)), active =>
         {
-            callback(_target.Player, "SetGogo", LumenHostValue.FromBoolean(active));
             GoGoChanged?.Invoke(active);
         });
         // Lanes built again on the same movie (practice retries, replay jumps): the target back in its place first.
@@ -88,8 +94,15 @@ public sealed class TaikoLumenPresentation
             throw new InvalidDataException("Gameplay lane is missing rendered target geometry.");
         (_hitX, _hitY) = target.Transform.Transform(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2);
         _hitRadius = _hitY - target.Transform.Transform(bounds.X + bounds.Width / 2, bounds.Y).Y;
+        // A turned or resized lane (a skin's place): the notes, bar lines and their labels travel along it, sized with it,
+        // about the hit target; they are worked out on a level lane, then put in its frame.
+        var lane = target.Transform;
+        _laneAnchor = target.Anchor;
+        _laneFrame = lane is { M11: 1, M12: 0, M21: 0, M22: 1 } ? null
+            : new LumenMatrix(lane.M11, lane.M12, lane.M21, lane.M22,
+                _hitX - (lane.M11 * _hitX + lane.M21 * _hitY), _hitY - (lane.M12 * _hitX + lane.M22 * _hitY));
         _mods = new ChartModValues(chart.Effects.Mods);
-        _geometry = new NoteGeometry(chart, _hitX, _hitY, _mods);
+        _geometry = new NoteGeometry(chart, _hitX, _hitY, _mods, MathF.Sqrt(lane.M11 * lane.M11 + lane.M12 * lane.M12));
         _layout = new ChartModValues(chart.Effects.Layout);
         _stage = new StageEffects(_mods, _geometry, targetMoves: !chart.Effects.JudgeMoves.IsEmpty, _layout);
         StageEffects.Prime(_background.Concat(_foreground));
@@ -101,9 +114,6 @@ public sealed class TaikoLumenPresentation
             && withRole(static role => role == "gage_fire_1p") is { } fire)
             StageEffects.SharePivot(gauge, fire);
         judgement.Judged += onJudged;
-        callback(_board, "SetComboCount", LumenHostValue.FromNumber(0));
-        // Traced: SetBranchAvailable(false) for every chart without 譜面分岐; true shows the normal route's lane.
-        callback(_target.Player, "SetBranchAvailable", LumenHostValue.FromBoolean(chart.Branching is not null));
     }
 
     /// <summary>Replaces drawing effects without rebuilding judgement, movie players, or the live attempt.</summary>
@@ -112,7 +122,7 @@ public sealed class TaikoLumenPresentation
         ArgumentNullException.ThrowIfNull(effects);
         var chart = _chart with { Effects = effects };
         var mods = new ChartModValues(effects.Mods);
-        var geometry = new NoteGeometry(chart, _hitX, _hitY, mods);
+        var geometry = new NoteGeometry(chart, _hitX, _hitY, mods, _geometry.LaneScale);
         _layout = new ChartModValues(effects.Layout);
         var stage = new StageEffects(mods, geometry, targetMoves: !effects.JudgeMoves.IsEmpty, _layout);
         _chart = chart;
@@ -126,26 +136,15 @@ public sealed class TaikoLumenPresentation
         offsetTarget(0, 0);
     }
 
-    /// <summary>Shows a combo count at once (a reviewed play's restored state).</summary>
-    public void SetCombo(int combo)
-    {
-        if (_combo == combo)
-            return;
-        _combo = combo;
-        callback(_board, "SetComboCount", LumenHostValue.FromNumber(combo));
-    }
+    /// <summary>The drum was struck (whether or not a note was there).</summary>
+    public event Action<TaikoInputAction>? DrumHit;
 
-    public void Hit(TaikoInputAction action)
-    {
-        var don = action is TaikoInputAction.LeftDon or TaikoInputAction.RightDon;
-        var left = action is TaikoInputAction.LeftDon or TaikoInputAction.LeftKa;
-        if (!_target.Player.TryGotoLabel("effect", don ? "don_s" : "katsu_s"))
-            throw new InvalidDataException("Gameplay lane has no drum feedback state.");
-        callback(_board, "SetTaikoHit", LumenHostValue.FromString(
-            (left ? "left_" : "right_") + (don ? "don" : "katsu")));
-    }
+    public void Hit(TaikoInputAction action) => DrumHit?.Invoke(action);
 
     public event Action<bool>? GoGoChanged;
+
+    /// <summary>The route the lane shows changed (a branching chart only).</summary>
+    public event Action<ChartBranch>? BranchChanged;
 
     /// <summary>The ドロン option: notes are not drawn, only the text under them.</summary>
     public bool Doron { get; set; }
@@ -196,9 +195,8 @@ public sealed class TaikoLumenPresentation
         // and Don-chan's bubble says which way it went (traced: same tick; the movie stops itself after).
         if (_judgement.Branch != _shownBranch)
         {
-            _branchBubble?.GotoLabel(_judgement.Branch > _shownBranch ? "level_up" : "level_down", play: true);
             _shownBranch = _judgement.Branch;
-            callback(_target.Player, "SetBranch", LumenHostValue.FromNumber((int)_shownBranch));
+            BranchChanged?.Invoke(_shownBranch);
         }
     }
 
@@ -246,9 +244,6 @@ public sealed class TaikoLumenPresentation
     /// <summary>Stops drawing note <paramref name="index"/>, with no judgement shown.</summary>
     public void RemoveNote(int index) => _removed.Add(index);
 
-    /// <summary>The target's hit ring (a GOOD's), alone: no judgement, combo or score.</summary>
-    public void FlashTarget() => _target.Player.TryGotoLabel("hit_effect", "hit_ryo");
-
     // Movies the host draws over the lane that a layout still places (the resume countdown, "timer"), by target.
     private readonly Dictionary<string, LumenSceneLayer> _overlays = new(StringComparer.Ordinal);
 
@@ -259,14 +254,9 @@ public sealed class TaikoLumenPresentation
     public LumenSceneLayer PlaceOverlay(LumenSceneLayer layer, string target, TimeSpan time) =>
         _stage.IsActive ? _stage.Place(layer, target, false, time) : layer;
 
-    /// <summary>The layout editor's "Show hidden": the 100-combo announcement pops up again whenever it is gone.</summary>
-    public void ShowCombo()
-    {
-        foreach (var (player, role) in _roles ?? new Dictionary<LumenPlayer, string>())
-            if (StageEffects.TargetOf(role) == "combo"
-                && !player.CreateRenderSnapshot().Quads.Any(static quad => quad.MultiplyColor.Alpha > 0))
-                player.TryInvokeCallback("SetComboBonus", [LumenHostValue.FromNumber(100)]);
-    }
+    /// <summary>A movie placed as the combo announcement draws nothing now (the layout editor shows it again).</summary>
+    public bool ComboHidden => (_roles ?? new Dictionary<LumenPlayer, string>()).Any(static pair => StageEffects.TargetOf(pair.Value) == "combo"
+        && !pair.Key.CreateRenderSnapshot().Quads.Any(static quad => quad.MultiplyColor.Alpha > 0));
 
     /// <summary>The camera as the last <see cref="CreateLayers"/> placed the lane (<see cref="StageEffects.Camera"/>).</summary>
     public (LumenMatrix Matrix, float Red, float Green, float Blue)? Camera { get; private set; }
@@ -295,7 +285,8 @@ public sealed class TaikoLumenPresentation
         var notes = new List<(TimeSpan Start, LumenSceneLayer Layer)>();
         if (_longNotes is not null)
             notes.AddRange(_longNotes.NoteLayers(time,
-                (noteTime, controlTime, route) => _geometry.Point(noteTime, time, controlTime, route), _geometry.Origin(time), bodies: !Doron));
+                (noteTime, controlTime, route) => _geometry.Point(noteTime, time, controlTime, route), _geometry.Origin(time), bodies: !Doron, right: _geometry.DrawnRight)
+                .Select(note => (note.Start, inLane(note.Layer))));
         var hitNotes = new List<LumenSceneLayer>(1);
         var texts = new List<LumenSceneLayer>();
         var noteWindows = _noteWindows ??= [.. _chart.HitObjects.Select(note => _geometry.Window(note.StartTime, note.Branch, NoteGeometry.ScrollTime(note)))];
@@ -340,7 +331,7 @@ public sealed class TaikoLumenPresentation
         // flights sit at their template's depth.
         var front = new List<LumenSceneLayer>(_foreground.Take(_flightsAt));
         if (_flights is not null)
-            front.AddRange(_flights.ActiveLayers);
+            front.AddRange(_flights());
         front.AddRange(_foreground.Skip(_flightsAt));
         if (!_stage.IsActive)
             return (layers, front);
@@ -368,7 +359,7 @@ public sealed class TaikoLumenPresentation
             : _scenePlayers.Contains(layer.Player) ? StageEffects.TargetOf(_roles?.GetValueOrDefault(layer.Player))
             : "playfield";
 
-    private bool followsTarget(LumenSceneLayer layer) => layer.Player == _feedback || _flights?.Owns(layer.Player) == true
+    private bool followsTarget(LumenSceneLayer layer) => layer.Player == _feedback || _flies(layer.Player)
             || _longNotes?.TargetOverlays.Contains(layer.Player) == true;
 
     private void addAt(List<LumenSceneLayer> layers, LumenSceneLayer template,
@@ -376,7 +367,7 @@ public sealed class TaikoLumenPresentation
         TimeSpan? controlTime = null)
     {
         if (_geometry.Place(noteTime, time, route, yOffset, hitNote, barLine, controlTime) is { } placed)
-            layers.Add(template with { Transform = placed.Transform, Alpha = placed.Alpha });
+            layers.Add(inLane(template with { Transform = placed.Transform, Alpha = placed.Alpha }));
     }
 
     // 太鼓の達人Wii's giant note: the big note's art scaled up, rolling (turned by the distance it travelled over its
@@ -397,53 +388,18 @@ public sealed class TaikoLumenPresentation
     private (ChartBarLine Bar, TimeSpan From, TimeSpan Until)[] barTimes(ImmutableArray<ChartBarLine> bars) =>
         [.. bars.Select(bar => _geometry.BarWindow(bar.Time) is var window ? (bar, window.From, window.Until) : default)];
 
-    /// <summary>The combo shown is set from outside (<see cref="SetCombo"/>), not counted from the judgements shown (an online partner's lane).</summary>
-    public bool ExternalCombo { get; set; }
+    /// <summary>
+    /// A note this lane shows judged by a hit (not one that passed unhit, nor a big note's second half): the lane's
+    /// hit flash and judgement word. From the stream the lane draws, which for an online partner's lane is their
+    /// live play (note.judged follows the lane's own count).
+    /// </summary>
+    public event Action<TaikoNoteJudgement>? Shown;
 
     private void onJudged(TaikoNoteJudgement result)
     {
-        _flights?.Trigger(result);
-        if (result.StrongHitCompleted || result.Placeholder)
+        if (result.StrongHitCompleted || result.Placeholder || result.TimedOut)
             return;
-        if (!ExternalCombo)
-        {
-            _combo = result.Result == TaikoHitResult.Miss ? 0 : _combo + 1;
-            callback(_board, "SetComboCount", LumenHostValue.FromNumber(_combo));
-        }
-        if (result.TimedOut)
-            return;
-        var label = result.Result switch
-        {
-            TaikoHitResult.Great => "ryo",
-            TaikoHitResult.Good => "ka",
-            _ => "huka",
-        };
-        if (!_target.Player.TryGotoLabel("hit_effect", (result.HitObject.IsStrong ? "hit_dai_" : "hit_") + label)
-            || !_feedback.TryGotoLabel("", "hit_" + label
-                + (result.HitObject.IsStrong && result.Result != TaikoHitResult.Miss ? "_big" : "")))
-            throw new InvalidDataException("Gameplay movie is missing a judgement state.");
-        // Traced (session6/12/27): a press that judges a note turns the lane's don_s/katsu_s into the brighter
-        // don_hit/katsu_hit in the same tick. ponytail: bads keep the plain flash (none traced); don_b/katsu_b unseen.
-        if (result.Result is TaikoHitResult.Great or TaikoHitResult.Good)
-            lightHit(result);
-    }
-
-    private string? _hitLight;
-
-    private void lightHit(TaikoNoteJudgement result)
-    {
-        _hitLight = result.HitObject.Kind is PlayableNoteKind.Ka or PlayableNoteKind.BigKa ? "katsu_hit" : "don_hit";
-        _target.Player.TryGotoLabel("effect", _hitLight);
-    }
-
-    /// <summary>
-    /// A big note's other hand (absorbed, no judgement): its press flash gives way to the hit light again, so a
-    /// two-hand hit stays lit as a hit.
-    /// </summary>
-    public void KeepHitLight()
-    {
-        if (_hitLight is { } label)
-            _target.Player.TryGotoLabel("effect", label);
+        Shown?.Invoke(result);
     }
 
     // The chart's effects (ChartEffects): note placement, and the scene's movies under modcharts and target moves.
@@ -456,10 +412,4 @@ public sealed class TaikoLumenPresentation
 
     /// <summary>Called each <see cref="Update"/> with Don-chan's model turn (yaw, pitch, roll in degrees).</summary>
     public Action<double, double, double>? DonTurn { get; set; }
-
-    private static void callback(LumenPlayer player, string name, LumenHostValue value)
-    {
-        if (!player.TryInvokeCallback(name, [value]))
-            throw new InvalidDataException($"Gameplay movie is missing callback '{name}'.");
-    }
 }

@@ -11,11 +11,12 @@ namespace Waddamburo.Lumen.Runtime;
 /// render snapshots, and executes the bounded AVM subset used by initialized
 /// timelines.
 /// </summary>
-public sealed class LumenPlayer : IAvm1Host
+public sealed partial class LumenPlayer : IAvm1Host
 {
     private const float TranslationCutThreshold = 200f;
     private const float ColorCutThreshold = 0.3f;
-    private const long TimelineDepthBase = -16384;
+    /// <summary>A clip placed by a timeline at depth d sits at this plus d (script-made clips use depths of their own).</summary>
+    public const long TimelineDepthBase = -16384;
 
     private readonly LmbMovieDefinition _movie;
     private readonly LumenRuntimeLimits _limits;
@@ -32,7 +33,9 @@ public sealed class LumenPlayer : IAvm1Host
     private bool _constructing;
     // Clips a goto creates on the frames it passes through (their scripts are not queued there).
     private List<DisplayInstance>? _gotoBorn;
-    private readonly Dictionary<string, object?> _globals = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Avm1Value> _globals = new(StringComparer.Ordinal);
+    // The globals table as a script sees it (_global), made once.
+    private Avm1Value GlobalsValue => Avm1Value.Wrap(_globals);
     private readonly Dictionary<string, Avm1FunctionValue> _classes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, CallbackRegistration> _callbacks = new(StringComparer.Ordinal);
     private readonly Dictionary<string, NativeFillBinding> _nativeFills = new(StringComparer.Ordinal);
@@ -45,6 +48,8 @@ public sealed class LumenPlayer : IAvm1Host
     private int _callDepth;
     private Avm1ExecutionContext? _activeContext;
 
+    private readonly bool _scriptsEnabled;
+
     public LumenPlayer(
         LmbMovieDefinition movie,
         float stageWidth,
@@ -52,10 +57,13 @@ public sealed class LumenPlayer : IAvm1Host
         uint? rootCharacterId = null,
         LumenRuntimeLimits? limits = null,
         ILumenHostBinding? hostBinding = null,
-        Func<string, LumenLoadedMovie?>? movieLoader = null)
+        Func<string, LumenLoadedMovie?>? movieLoader = null,
+        bool scriptsEnabled = true,
+        Action<LumenPlayer>? beforeFirstFrame = null)
     {
         ArgumentNullException.ThrowIfNull(movie);
         MovieLoader = movieLoader;
+        _scriptsEnabled = scriptsEnabled;
         if (!float.IsFinite(stageWidth) || stageWidth <= 0)
             throw new ArgumentOutOfRangeException(nameof(stageWidth));
         if (!float.IsFinite(stageHeight) || stageHeight <= 0)
@@ -76,12 +84,13 @@ public sealed class LumenPlayer : IAvm1Host
             throw new ArgumentException($"Root character {rootId} is not a defined sprite.", nameof(rootCharacterId));
 
         _root = new DisplayInstance(rootId, hierarchyDepth: 0, parent: null) { Name = "_level0" };
-        _globals["_global"] = _globals;
-        _globals["_root"] = _root;
+        _globals["_global"] = GlobalsValue;
+        _globals["_root"] = Avm1Value.Of(_root);
         _globals["Object"] = createBuiltinConstructor();
         _globals["MovieClip"] = createBuiltinConstructor();
         _globals["Array"] = createBuiltinConstructor();
-        _globals["MovieClipLoader"] = new MovieClipLoaderConstructor();
+        _globals["MovieClipLoader"] = Avm1Value.Of(new MovieClipLoaderConstructor());
+        _globals["Date"] = Avm1Value.Of(new DateConstructor());
         installKeyObject();
         installMathObject();
         installExternalInterface();
@@ -103,10 +112,17 @@ public sealed class LumenPlayer : IAvm1Host
             return LumenHostValue.FromNumber(digits.Length == 0 || radix is not (10 or 16) ? double.NaN
                 : sign * (double)Convert.ToInt64(digits, radix));
         });
+        _globals["Wd"] = createProvider();
+        // A movie whose scripts name the provider is one of ours from the start, before its first frame has run (the
+        // engine may drive a fresh note movie in the same tick). None of the game's 701 movies has the string.
+        UsesProvider = movie.Strings.Any(static text => text.Value == "Wd");
         hostBinding?.Install(new LumenHostContext(_globals, _externalInterface, findNumericVariableName));
+        // What the engine already knows (Publish) is there when the first frame's scripts read it.
+        beforeFirstFrame?.Invoke(this);
         bootstrapPackageClasses();
         enterFrame(_root, 0, queueActions: true);
         drainActions();
+        declared();
     }
 
     public float StageWidth { get; }
@@ -153,6 +169,7 @@ public sealed class LumenPlayer : IAvm1Host
     public void SetNativeFill(string instanceName, LumenNativeSurfaceKey surface)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(instanceName);
+        used(true, "fill", instanceName);
         if (_nativeFills.TryAdd(instanceName, new NativeFillBinding(surface, null)))
             _scopedFills += instanceName.Contains('/') ? 1 : 0;
         else
@@ -171,6 +188,7 @@ public sealed class LumenPlayer : IAvm1Host
         {
             throw new ArgumentOutOfRangeException(nameof(placement));
         }
+        used(true, "fill", instanceName);
         _nativeFills[instanceName] = new NativeFillBinding(surface, placement);
     }
 
@@ -180,8 +198,90 @@ public sealed class LumenPlayer : IAvm1Host
     /// </summary>
     public static bool Inspect { get; set; }
 
+    /// <summary>This player stands in for a movie that exists nowhere: empty, and it accepts any callback.</summary>
+    public bool StandIn { get; init; }
+
+    /// <summary>Clips anchored to a stage edge, by their holder's character id and their depth (a package's "anchor").</summary>
+    public IReadOnlyDictionary<(uint Sprite, long Depth), Rendering.LumenAnchor>? ClipAnchors { get; init; }
+
+    /// <summary>9-sliced shapes by character id: insets from each side, in the shape's units (a package's "slice").</summary>
+    public IReadOnlyDictionary<uint, (float Left, float Top, float Right, float Bottom)>? ShapeSlices { get; init; }
+
+    /// <summary>Where the scene holds this movie (its layer's anchor): its clips' anchors are kept to the stage's edges.</summary>
+    public Rendering.LumenAnchor SceneAnchor { get; set; }
+
+    /// <summary>How wide the scene draws this movie (its layer's horizontal scale): its clips' anchors are in stage units.</summary>
+    public float SceneScale { get; set; } = 1;
+
+    /// <summary>Where the scene draws this movie's origin across (its layer's place, before its anchor).</summary>
+    public float SceneX { get; set; }
+
     /// <summary>The movie this player runs (for <see cref="Inspect"/>).</summary>
-    public string? Name { get; set; }
+    public string? Name
+    {
+        get;
+        set
+        {
+            field = value;
+            flushEdges();
+        }
+    }
+
+    private long _tick;
+    // Crossings made before the host named the movie (its first frame runs in the constructor).
+    private List<(long Tick, string Kind, string Text)>? _unnamedEdges;
+    private Dictionary<string, string>? _edgeResults;
+
+    private void edge(string kind, string text)
+    {
+        if (!LumenEdgeLog.Enabled)
+            return;
+        if (Name is null && _tick == 0)
+            (_unnamedEdges ??= []).Add((_tick, kind, text));
+        else
+            LumenEdgeLog.Write(_tick, Name ?? "movie", kind, text);
+    }
+
+    private void flushEdges()
+    {
+        if (_unnamedEdges is not { } pending)
+            return;
+        _unnamedEdges = null;
+        foreach (var (tick, kind, text) in pending)
+            LumenEdgeLog.Write(tick, Name ?? "movie", kind, text);
+    }
+
+    // Something the host addresses inside the movie by name: written when its result changes only.
+    // (The name is put together here, so nothing is built while recording is off.)
+    private T used<T>(T result, string operation, string name, string? member = null)
+    {
+        if (!LumenEdgeLog.Enabled)
+            return result;
+        var what = member is null ? $"{operation} {name}" : $"{operation} {name}{member}";
+        var text = result switch
+        {
+            null => "null",
+            LumenHostValue value => describe(value),
+            DisplayInstance => "clip",
+            Avm1Object or Dictionary<string, Avm1Value> => "object",
+            _ => Convert.ToString(result, CultureInfo.InvariantCulture) ?? "",
+        };
+        if (!(_edgeResults ??= new(StringComparer.Ordinal)).TryGetValue(what, out var last) || last != text)
+        {
+            _edgeResults[what] = text;
+            edge("use", $"{what} -> {text}");
+        }
+        return result;
+    }
+
+    private DisplayInstance? hostFind(string path, string what)
+    {
+        var instance = findInstance(path);
+        used(instance is not null, what, path);
+        return instance;
+    }
+
+    private static string describe(IEnumerable<LumenHostValue> arguments) => string.Join(", ", arguments.Select(describe));
 
     // "movie: texture 259 — character 694 in 696 'icon' frame 3 < 744 < root".
     private string describe(DisplayInstance instance, string what)
@@ -243,8 +343,15 @@ public sealed class LumenPlayer : IAvm1Host
         result = LumenHostValue.Undefined;
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(arguments);
+        // A stand-in for a movie that does not exist takes every call and answers undefined.
+        if (StandIn && !_callbacks.ContainsKey(name))
+            return true;
         if (!_callbacks.TryGetValue(name, out var callback))
+        {
+            if (LumenEdgeLog.Enabled)
+                edge("in", $"{name}({describe(arguments)}) -> (no such callback)");
             return false;
+        }
         var converted = arguments.Select(fromHostValue).ToArray();
         var call = invokeFunction(
             callback.Instance,
@@ -255,6 +362,8 @@ public sealed class LumenPlayer : IAvm1Host
         if (!call.Found)
             return false;
         result = toHostValue(call.Value);
+        if (LumenEdgeLog.Enabled)
+            edge("in", $"{name}({describe(arguments)}) -> {describe(result)}");
         drainActions();
         return true;
     }
@@ -269,16 +378,18 @@ public sealed class LumenPlayer : IAvm1Host
         ArgumentException.ThrowIfNullOrWhiteSpace(method);
         ArgumentNullException.ThrowIfNull(arguments);
         // A script object, or a clip (a class registered on it gives its methods through its prototype).
-        var target = ReadScriptValue(targetPath);
+        var target = readScriptValue(targetPath);
         var function = target switch
         {
-            Avm1Object script => script.GetProperty(method).Value,
-            DisplayInstance clip => clip.ScriptPrototype?.GetProperty(method).Value,
+            Avm1Object script => script.GetProperty(method).Value.Object,
+            DisplayInstance clip => clip.ScriptPrototype?.GetProperty(method).Value.Object,
             _ => null,
         };
+        if (LumenEdgeLog.Enabled)
+            edge("call", $"{targetPath}.{method}({describe(arguments)}){(function is Avm1FunctionValue ? "" : " -> (missing)")}");
         if (target is null || function is not Avm1FunctionValue callable)
             return false;
-        var invoked = invokeFunction(_root, callable, target, arguments.Select(fromHostValue).ToArray(), _activeContext).Found;
+        var invoked = invokeFunction(_root, callable, Avm1Value.Of(target), arguments.Select(fromHostValue).ToArray(), _activeContext).Found;
         if (invoked)
             drainActions();
         return invoked;
@@ -296,9 +407,10 @@ public sealed class LumenPlayer : IAvm1Host
         ArgumentNullException.ThrowIfNull(targetPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(method);
         ArgumentNullException.ThrowIfNull(host);
-        if (ReadScriptValue(targetPath) is not Avm1Object target
-            || target.GetProperty(method).Value is not Avm1FunctionValue original)
-            return false;
+        if (readScriptValue(targetPath) is not Avm1Object target
+            || target.GetProperty(method).Value.Object is not Avm1FunctionValue original)
+            return used(false, "wrap", targetPath, "." + method);
+        used(true, "wrap", targetPath, "." + method);
         target.Properties[method] = new Avm1MethodWrapper((self, arguments) => new Avm1Lookup(true, fromHostValue(host(
             new LumenHostCall([.. arguments.Select(toHostValue)]),
             () => toHostValue(invokeFunction(_root, original, self, arguments, _activeContext).Value)))));
@@ -314,13 +426,14 @@ public sealed class LumenPlayer : IAvm1Host
     {
         ArgumentNullException.ThrowIfNull(targetPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(method);
-        if (ReadScriptValue(targetPath) is not Avm1Object target
-            || target.GetProperty(method).Value is not Avm1FunctionValue function)
-            return null;
-        var result = invokeFunction(_root, function, target, [.. arguments.Select(static argument => (object?)argument)], _activeContext).Value;
+        var what = LumenEdgeLog.Enabled ? $".{method}({string.Join(", ", arguments)}){(member is null ? "" : "." + member)}" : "";
+        if (readScriptValue(targetPath) is not Avm1Object target
+            || target.GetProperty(method).Value.Object is not Avm1FunctionValue function)
+            return used((double?)null, "call", targetPath, what);
+        var result = invokeFunction(_root, function, target, [.. arguments.Select(static argument => (Avm1Value)argument)], _activeContext).Value;
         if (member is not null)
-            result = result is Avm1Object returned ? returned.GetProperty(member).Value : null;
-        return result is double number ? number : null;
+            result = result.Object is Avm1Object returned ? returned.GetProperty(member).Value : Avm1Value.Undefined;
+        return used(result.TryGetNumber(out var number) ? number : (double?)null, "call", targetPath, what);
     }
 
     public void Advance()
@@ -332,7 +445,21 @@ public sealed class LumenPlayer : IAvm1Host
     public void Advance(LumenInputSnapshot inputSnapshot)
     {
         ArgumentNullException.ThrowIfNull(inputSnapshot);
+        if (!LumenScriptProfiler.Enabled)
+        {
+            advance(inputSnapshot);
+            return;
+        }
+        var timed = LumenScriptProfiler.EnterMovie(Name);
+        try { advance(inputSnapshot); }
+        finally { if (timed) LumenScriptProfiler.Exit(); }
+    }
+
+    private void advance(LumenInputSnapshot inputSnapshot)
+    {
         _inputSnapshot = inputSnapshot;
+        flushEdges();
+        _tick++;
         // A clip run ahead for this tick already recorded where the tick's motion starts.
         if (!_tickSnapshotTaken)
             snapshotInstances(_root);
@@ -342,6 +469,21 @@ public sealed class LumenPlayer : IAvm1Host
         dispatchEnterFrameHandlers();
         drainActions();
         advanceLoadedMovies(inputSnapshot);
+        declared();
+        if (_tweenCut)
+        {
+            _tweenCut = false;
+            snapshotInstances(_root);
+        }
+    }
+
+    // Wd.request("tween.cut"): this tick draws as the scripts left it, no tween from the last (a list laid out anew).
+    private bool _tweenCut;
+
+    private string? cutTween()
+    {
+        _tweenCut = true;
+        return null;
     }
 
     private readonly List<DisplayInstance> _loadedClips = [];
@@ -356,24 +498,26 @@ public sealed class LumenPlayer : IAvm1Host
         var pending = _pendingLoadInits.ToArray();
         _pendingLoadInits.Clear();
         foreach (var (listener, target) in pending)
-            if (listener.GetProperty("onLoadInit").Value is Avm1FunctionValue onLoadInit)
-                invokeFunction(_root, onLoadInit, listener, [target], _activeContext);
+            if (listener.GetProperty("onLoadInit").Value.Object is Avm1FunctionValue onLoadInit)
+                invokeFunction(_root, onLoadInit, listener, [Avm1Value.Of(target)], _activeContext);
         if (pending.Length != 0)
             drainActions();
     }
 
     /// <summary>A method called on a clip holding a loaded movie: its root function or callback.</summary>
-    private static Avm1Lookup callLoadedMovie(LumenPlayer child, string name, IReadOnlyList<object?> arguments)
+    private static Avm1Lookup callLoadedMovie(LumenPlayer child, string name, IReadOnlyList<Avm1Value> arguments)
     {
         var converted = arguments.Select(toHostValue).ToArray();
-        if (child._root.Variables.GetValueOrDefault(name) is Avm1FunctionValue function)
+        if (child._root.Variables.GetValueOrDefault(name).Object is Avm1FunctionValue function)
         {
+            if (LumenEdgeLog.Enabled)
+                child.edge("in", $"{name}({describe(converted)}) (root function, from the loading movie)");
             var result = child.invokeFunction(child._root, function, child._root,
                 [.. converted.Select(fromHostValue)], child._activeContext);
             child.drainActions();
             return new Avm1Lookup(true, fromHostValue(toHostValue(result.Value)));
         }
-        return new Avm1Lookup(child.TryInvokeCallback(name, converted), Avm1Undefined.Instance);
+        return new Avm1Lookup(child.TryInvokeCallback(name, converted), Avm1Value.Undefined);
     }
 
     public void Seek(int frame)
@@ -387,6 +531,8 @@ public sealed class LumenPlayer : IAvm1Host
 
     public void GotoFrame(int frame, bool play)
     {
+        if (LumenEdgeLog.Enabled)
+            edge("root", $"GotoFrame({frame}, {play})");
         var timeline = _sprites[_root.CharacterId];
         if ((uint)frame >= (uint)timeline.Frames.Length)
             throw new ArgumentOutOfRangeException(nameof(frame));
@@ -399,10 +545,17 @@ public sealed class LumenPlayer : IAvm1Host
 
     public void GotoLabel(string label, bool play)
     {
+        if (LumenEdgeLog.Enabled)
+            edge("root", $"GotoLabel({label}, {play})");
         ArgumentException.ThrowIfNullOrWhiteSpace(label);
         var timeline = _sprites[_root.CharacterId];
         if (!timeline.Labels.TryGetValue(label, out var frame))
+        {
+            // A stand-in (a movie with no free version yet) has no labels: the engine's seeks are no-ops on it.
+            if (StandIn)
+                return;
             throw new KeyNotFoundException($"Label '{label}' is not defined on root character {_root.CharacterId}.");
+        }
         GotoFrame(frame, play);
     }
 
@@ -415,10 +568,19 @@ public sealed class LumenPlayer : IAvm1Host
     {
         ArgumentNullException.ThrowIfNull(instancePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(label);
+        // A stand-in takes every seek, like every call (see TryInvokeCallback).
+        if (StandIn)
+            return true;
         var instance = findInstance(instancePath);
         if (instance is null || !_sprites.TryGetValue(instance.CharacterId, out var timeline)
             || !timeline.Labels.TryGetValue(label, out var frame))
+        {
+            if (LumenEdgeLog.Enabled)
+                edge("goto", $"{instancePath} '{label}' -> (missing)");
             return false;
+        }
+        if (LumenEdgeLog.Enabled)
+            edge("goto", $"{instancePath} '{label}'{(play ? "" : " stop")}");
         jumpInstance(instance, frame, play);
         drainActions();
         resetInterpolation(instance);
@@ -429,7 +591,7 @@ public sealed class LumenPlayer : IAvm1Host
     public bool TryGotoFrame(string instancePath, int frame, bool play = true)
     {
         ArgumentNullException.ThrowIfNull(instancePath);
-        var instance = findInstance(instancePath);
+        var instance = hostFind(instancePath, "frame");
         if (instance is null || !_sprites.TryGetValue(instance.CharacterId, out var timeline)
             || frame < 0 || frame >= timeline.Frames.Length)
             return false;
@@ -443,7 +605,7 @@ public sealed class LumenPlayer : IAvm1Host
     public (int Frame, bool Playing)? InstanceFrame(string instancePath)
     {
         ArgumentNullException.ThrowIfNull(instancePath);
-        return findInstance(instancePath) is { } instance ? (instance.Frame, instance.Playing) : null;
+        return hostFind(instancePath, "frame") is { } instance ? (instance.Frame, instance.Playing) : null;
     }
 
     /// <summary>
@@ -466,7 +628,7 @@ public sealed class LumenPlayer : IAvm1Host
         ArgumentNullException.ThrowIfNull(instancePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(label);
         frame = 0;
-        return findInstance(instancePath) is { } instance && _sprites.TryGetValue(instance.CharacterId, out var timeline)
+        return hostFind(instancePath, "label") is { } instance && _sprites.TryGetValue(instance.CharacterId, out var timeline)
             && timeline.Labels.TryGetValue(label, out frame);
     }
 
@@ -481,7 +643,7 @@ public sealed class LumenPlayer : IAvm1Host
     public bool TryFastForward(string instancePath, int frame)
     {
         ArgumentNullException.ThrowIfNull(instancePath);
-        var instance = findInstance(instancePath);
+        var instance = hostFind(instancePath, "frame");
         if (instance is null || !instance.Playing || !_sprites.TryGetValue(instance.CharacterId, out var timeline)
             || frame <= instance.Frame || frame >= timeline.Frames.Length)
             return false;
@@ -507,7 +669,7 @@ public sealed class LumenPlayer : IAvm1Host
         ArgumentNullException.ThrowIfNull(instancePath);
         if (!float.IsFinite(alpha) || alpha is < 0 or > 1)
             throw new ArgumentOutOfRangeException(nameof(alpha));
-        var instance = findInstance(instancePath);
+        var instance = hostFind(instancePath, "alpha");
         if (instance is null)
             return false;
         instance.Color = instance.Color with
@@ -529,7 +691,7 @@ public sealed class LumenPlayer : IAvm1Host
     public bool SetInstanceOffset(string instancePath, float x, float y)
     {
         ArgumentNullException.ThrowIfNull(instancePath);
-        if (findInstance(instancePath) is not { } instance)
+        if (hostFind(instancePath, "offset") is not { } instance)
             return false;
         var old = _hostOffsets.GetValueOrDefault(instance);
         if (old == (x, y))
@@ -555,7 +717,9 @@ public sealed class LumenPlayer : IAvm1Host
         return null;
     }
 
-    public object? ReadScriptValue(string path)
+    public object? ReadScriptValue(string path) => used(readScriptValue(path), "read", path);
+
+    private object? readScriptValue(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
         // Hosts read the same paths every tick: split once.
@@ -563,16 +727,16 @@ public sealed class LumenPlayer : IAvm1Host
             _scriptPaths[path] = parts = path.Split('.');
         // "_global.x" starts at the script globals, anything else at the root timeline.
         var global = parts[0] == "_global";
-        object? value = global ? _globals.GetValueOrDefault("_global") : _root;
+        object? value = global ? _globals.GetValueOrDefault("_global").Object : _root;
         for (var index = global ? 1 : 0; index < parts.Length; index++)
         {
             var part = parts[index];
             value = value switch
             {
-                DisplayInstance instance => instance.Variables.GetValueOrDefault(part) ?? childNamed(instance, part),
-                Avm1ArrayObject array => array.GetIndexedProperty(part).Value,
-                Avm1Object script => script.Properties.GetValueOrDefault(part),
-                Dictionary<string, object?> globals => globals.GetValueOrDefault(part),
+                DisplayInstance instance => instance.Variables.TryGetValue(part, out var own) && !own.IsNull ? own.Boxed : childNamed(instance, part),
+                Avm1ArrayObject array => array.GetIndexedProperty(part) is { Found: true } element ? element.Value.Boxed : null,
+                Avm1Object script => script.Properties.TryGetValue(part, out var property) ? property.Boxed : null,
+                Dictionary<string, Avm1Value> globals => globals.TryGetValue(part, out var fromGlobals) ? fromGlobals.Boxed : null,
                 _ => null,
             };
             if (value is null) return null;
@@ -593,18 +757,20 @@ public sealed class LumenPlayer : IAvm1Host
         if (split <= 0)
             return false;
         var name = path[(split + 1)..];
-        switch (ReadScriptValue(path[..split]))
+        used(value, "write", path);
+        var written = Avm1Value.Of(value);
+        switch (readScriptValue(path[..split]))
         {
             case DisplayInstance instance:
-                instance.Variables[name] = value;
+                instance.Variables[name] = written;
                 return true;
             case Avm1ArrayObject array:
-                return array.TrySetIndexedProperty(name, value, _limits.MaxStackValues);
+                return array.TrySetIndexedProperty(name, written, _limits.MaxStackValues);
             case Avm1Object script:
-                script.Properties[name] = value;
+                script.Properties[name] = written;
                 return true;
-            case Dictionary<string, object?> globals:
-                globals[name] = value;
+            case Dictionary<string, Avm1Value> globals:
+                globals[name] = written;
                 return true;
             default:
                 return false;
@@ -615,7 +781,7 @@ public sealed class LumenPlayer : IAvm1Host
     public bool IsInstancePlaying(string instancePath)
     {
         ArgumentNullException.ThrowIfNull(instancePath);
-        return findInstance(instancePath)?.Playing == true;
+        return hostFind(instancePath, "playing")?.Playing == true;
     }
 
     /// <summary>Diagnostic dump of the display list (name, character, frame/label, playing, visible).</summary>
@@ -648,7 +814,7 @@ public sealed class LumenPlayer : IAvm1Host
     public bool SetInstanceHidden(string instancePath, bool hidden)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(instancePath);
-        if (findInstance(instancePath) is not { } instance)
+        if (hostFind(instancePath, "hidden") is not { } instance)
             return false;
         instance.HiddenByHost = hidden;
         return true;
@@ -699,7 +865,7 @@ public sealed class LumenPlayer : IAvm1Host
     public bool TryGetInstanceTransform(string instancePath, out LumenMatrix transform)
     {
         transform = LumenMatrix.Identity;
-        if (findInstance(instancePath) is not { } instance)
+        if (hostFind(instancePath, "transform") is not { } instance)
             return false;
         for (var node = instance; node is not null; node = node.Parent)
             transform = transform.Then(node.Transform);
@@ -709,7 +875,7 @@ public sealed class LumenPlayer : IAvm1Host
     /// <summary>Returns the rendered bounds of a named clip in movie coordinates.</summary>
     public bool TryGetInstanceBounds(string instancePath, out LumenNativeSurfacePlacement bounds)
     {
-        var instance = findInstance(instancePath);
+        var instance = hostFind(instancePath, "bounds");
         bounds = default;
         if (instance is null)
             return false;
@@ -773,6 +939,7 @@ public sealed class LumenPlayer : IAvm1Host
     public bool TryWriteClipMember(string clipPath, string member, double value)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(clipPath);
+        used(value, "write", clipPath, ":" + member);
         if (findInstance(clipPath) is not { } instance)
             return false;
         instance.Variables[member] = value;
@@ -782,7 +949,8 @@ public sealed class LumenPlayer : IAvm1Host
     public LumenHostValue ReadClipMember(string clipPath, string member)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(clipPath);
-        return findInstance(clipPath)?.Variables.GetValueOrDefault(member) is { } value ? toHostValue(value) : LumenHostValue.Undefined;
+        return used(findInstance(clipPath)?.Variables.GetValueOrDefault(member) is { } value ? toHostValue(value) : LumenHostValue.Undefined,
+            "read", clipPath, LumenEdgeLog.Enabled ? ":" + member : null);
     }
 
     private void bootstrapPackageClasses()
@@ -827,7 +995,7 @@ public sealed class LumenPlayer : IAvm1Host
                      .Order(StringComparer.Ordinal))
         {
             var candidate = _activeContext.GetVariable(name);
-            if (candidate.Found && candidate.Value is double number && number == value)
+            if (candidate.Found && candidate.Value.TryGetNumber(out var number) && number == value)
                 return name;
         }
         return null;
@@ -1066,7 +1234,7 @@ public sealed class LumenPlayer : IAvm1Host
     // Prototypes are available immediately, so a parent's constructor can still find child methods.
     private void queueConstruction(DisplayInstance instance, Avm1FunctionValue function)
     {
-        instance.ScriptPrototype = function.GetProperty("prototype").Value as Avm1Object;
+        instance.ScriptPrototype = function.GetProperty("prototype").Value.Object as Avm1Object;
         _pendingConstructions.Add((instance, function));
     }
 
@@ -1258,9 +1426,16 @@ public sealed class LumenPlayer : IAvm1Host
         {
             if (instance.Removed)
                 continue;
-            var handler = readMember(instance, "onEnterFrame");
-            if (handler.Found && handler.Value is Avm1FunctionValue function)
+            // Its own handler or its class's (as readMember finds them, without the child names, built-in properties and
+            // the rest it tries first: every clip asked every tick). ponytail: a child clip named onEnterFrame no longer
+            // hides the clip's handler.
+            var handler = instance.Variables.TryGetValue("onEnterFrame", out var own) ? own
+                : instance.ScriptPrototype?.GetProperty("onEnterFrame") is { Found: true } inherited ? inherited.Value : default;
+            if (handler.Object is Avm1FunctionValue function)
+            {
+                function.ProfileName ??= "onEnterFrame";
                 invokeFunction(instance, function, instance, []);
+            }
         }
     }
 
@@ -1284,6 +1459,7 @@ public sealed class LumenPlayer : IAvm1Host
         Avm1CodeBlock code,
         bool captureTimelineTarget = true)
     {
+        if (!_scriptsEnabled) return Avm1ExecutionStatus.Success;
         var startingFrame = instance.Frame;
         var startingPlaying = instance.Playing;
         var parentContext = _activeContext;
@@ -1310,11 +1486,15 @@ public sealed class LumenPlayer : IAvm1Host
                     instance.Playing = requestedPlayback;
                 else if (instance.Frame == startingFrame && instance.Playing == startingPlaying)
                     instance.Playing = playing;
-                context.Commit();
             }
-            else if (status == Avm1ExecutionStatus.StackUnderflow)
+            // A failed action keeps what it did (its clips placed, its host commands sent), all but its playback.
+            context.Commit();
+            if (status == Avm1ExecutionStatus.StackUnderflow)
                 reportOnce("LUM_AVM_STACK_UNDERFLOW", instance.CharacterId, instance.Frame,
                     $"AVM stack underflow at action offset 0x{context.InstructionOffset:X}.");
+            if (status == Avm1ExecutionStatus.Hung && !LumenScriptWatchdog.Caught)
+                LumenScriptWatchdog.Catch(Name, $"a frame script of {clipPath(instance)}"
+                    + (_callDepth > 0 ? " > " + string.Join(" > ", _calls.Take(_callDepth).Select(functionName)) : ""));
             return status;
         }
         finally
@@ -1327,11 +1507,27 @@ public sealed class LumenPlayer : IAvm1Host
         DisplayInstance instance,
         Avm1ExecutionContext? parentContext,
         Avm1LexicalScope? lexicalScope,
-        object? thisValue,
-        object? timelineTarget) =>
+        Avm1Value thisValue,
+        object? timelineTarget)
+    {
+        // An outermost execution is a new action: what scripts wrote to clips' own properties before reads back as stored.
+        if (parentContext is null)
+            _action++;
         // One object per script call: the callbacks are this player's (IAvm1Host), the call's own state rides on the
-        // context (a closure and eleven delegates per call were most of a song select tick's garbage).
-        new(this, instance, thisValue, lexicalScope, timelineTarget, parentContext);
+        // context (a closure and eleven delegates per call were most of a song select tick's garbage). A function call's
+        // comes back to the pool when it ends with nothing holding it (Avm1ExecutionContext.Reusable).
+        if (_contextPool.TryPop(out var reused))
+        {
+            reused.Reuse(instance, thisValue, lexicalScope, timelineTarget, parentContext);
+            return reused;
+        }
+        return new(this, instance, thisValue, lexicalScope, timelineTarget, parentContext);
+    }
+
+    private readonly Stack<Avm1ExecutionContext> _contextPool = new();
+
+    // The action now running (outermost executions counted), for DisplayInstance.Written.
+    private int _action;
 
     Avm1Lookup IAvm1Host.ReadVariable(Avm1ExecutionContext context, string name)
     {
@@ -1344,49 +1540,43 @@ public sealed class LumenPlayer : IAvm1Host
         if (name == "_parent")
             return new Avm1Lookup(instance.Parent is not null, instance.Parent);
         if (name == "_global")
-            return new Avm1Lookup(true, _globals);
+            return new Avm1Lookup(true, GlobalsValue);
         var lexical = context.GetLexicalVariable(name);
         if (lexical.Found)
             return lexical;
         var instanceMember = context.GetMember(instance, name);
         return instanceMember.Found
             ? instanceMember
-            : context.GetMember(_globals, name);
+            : context.GetMember(GlobalsValue, name);
     }
 
-    void IAvm1Host.WriteVariable(Avm1ExecutionContext context, string name, object? value)
+    void IAvm1Host.WriteVariable(Avm1ExecutionContext context, string name, Avm1Value value)
     {
         var instance = (DisplayInstance)context.Owner;
         instance.Variables[name] = value;
     }
 
-    Avm1Lookup IAvm1Host.ReadMember(Avm1ExecutionContext context, object? target, string name)
-    {
-        var parentContext = context.TransactionParent;
-        return parentContext?.GetMember(target, name) ?? readMember(target, name);
-    }
+    // The context has already looked in the transient tables of its call chain.
+    Avm1Lookup IAvm1Host.ReadMember(Avm1ExecutionContext context, Avm1Value target, string name) => readMember(target, name);
 
-    void IAvm1Host.WriteMember(Avm1ExecutionContext context, object? target, string name, object? value)
-    {
-        var parentContext = context.TransactionParent;
-        if (parentContext is null)
-            writeMember(target, name, value);
-        else
-            parentContext.SetMember(target, name, value);
-    }
+    void IAvm1Host.WriteMember(Avm1ExecutionContext context, Avm1Value target, string name, Avm1Value value) =>
+        writeMember(target, name, value);
 
-    Avm1Lookup IAvm1Host.CallFunction(Avm1ExecutionContext context, string name, IReadOnlyList<object?> arguments)
+    Avm1Lookup IAvm1Host.CallFunction(Avm1ExecutionContext context, string name, IReadOnlyList<Avm1Value> arguments)
     {
         var instance = (DisplayInstance)context.Owner;
         var candidate = context.GetVariable(name);
-        if (candidate.Found && candidate.Value is Avm1FunctionValue function)
+        if (candidate.Found && candidate.Value.Object is Avm1FunctionValue function)
+        {
+            function.ProfileName ??= name;
             return invokeFunction(instance, function, instance, arguments, context);
-        if (candidate.Found && candidate.Value is Avm1MethodWrapper wrapper)
+        }
+        if (candidate.Found && candidate.Value.Object is Avm1MethodWrapper wrapper)
             return wrapper.Invoke(instance, arguments);
-        if (candidate.Found && candidate.Value is Avm1NativeFunction nativeFunction)
+        if (candidate.Found && candidate.Value.Object is Avm1NativeFunction nativeFunction)
             return invokeHost(instance, nativeFunction, arguments);
         if (name == "ASSetPropFlags")
-            return new Avm1Lookup(true, Avm1Undefined.Instance);
+            return new Avm1Lookup(true, Avm1Value.Undefined);
         // Boolean(x) as a conversion function (attract title polls its stream this way).
         if (name == "Boolean")
             return new Avm1Lookup(true, arguments.Count > 0 && toBoolean(arguments[0]));
@@ -1398,21 +1588,26 @@ public sealed class LumenPlayer : IAvm1Host
         return default;
     }
 
-    private Avm1Lookup addCallback(Avm1ExecutionContext context, DisplayInstance instance, IReadOnlyList<object?> arguments)
+    private Avm1Lookup addCallback(Avm1ExecutionContext context, DisplayInstance instance, IReadOnlyList<Avm1Value> arguments)
     {
         if (arguments.Count >= 3
-            && arguments[0] is string callbackName
-            && arguments[2] is Avm1FunctionValue callbackFunction)
+            && arguments[0].String is { } callbackName
+            && arguments[2].Object is Avm1FunctionValue callbackFunction)
         {
             var thisObject = arguments[1];
-            context.OnCommit(() => _callbacks[callbackName] = new CallbackRegistration(instance, thisObject, callbackFunction));
+            context.OnCommit(() =>
+            {
+                _callbacks[callbackName] = new CallbackRegistration(instance, thisObject, callbackFunction);
+                if (LumenEdgeLog.Enabled)
+                    edge("export", $"{callbackName}({string.Join(", ", Callbacks.First(each => each.Name == callbackName).Parameters)})");
+            });
             return new Avm1Lookup(true, true);
         }
         return new Avm1Lookup(true, false);
     }
 
     // Array.pop, shift, join and reverse.
-    private static Avm1Lookup listMethod(Avm1ExecutionContext context, Avm1ArrayObject listArray, string name, IReadOnlyList<object?> arguments)
+    private static Avm1Lookup listMethod(Avm1ExecutionContext context, Avm1ArrayObject listArray, string name, IReadOnlyList<Avm1Value> arguments)
     {
         var lengthLookup = context.GetMember(listArray, "length");
         var length = lengthLookup.Found ? toNumber(lengthLookup.Value) : 0;
@@ -1420,9 +1615,9 @@ public sealed class LumenPlayer : IAvm1Host
         string key(int index) => index.ToString(System.Globalization.CultureInfo.InvariantCulture);
         if (name == "join")
         {
-            var separator = arguments.Count > 0 && arguments[0] is not Avm1Undefined ? toAvmString(arguments[0]) : ",";
+            var separator = arguments.Count > 0 && !arguments[0].IsUndefined ? toAvmString(arguments[0]) : ",";
             return new Avm1Lookup(true, string.Join(separator, Enumerable.Range(0, count).Select(index =>
-                context.GetMember(listArray, key(index)) is { Found: true, Value: not (null or Avm1Undefined) } item
+                context.GetMember(listArray, key(index)) is { Found: true, Value.IsNullish: false } item
                     ? toAvmString(item.Value) : "")));
         }
         // In place, and the array itself (reward_shop's reward list).
@@ -1434,8 +1629,8 @@ public sealed class LumenPlayer : IAvm1Host
             return new Avm1Lookup(true, listArray);
         }
         if (count == 0)
-            return new Avm1Lookup(true, Avm1Undefined.Instance);
-        object? removed;
+            return new Avm1Lookup(true, Avm1Value.Undefined);
+        Avm1Value removed;
         if (name == "pop")
             removed = context.GetMember(listArray, key(count - 1)).Value;
         else
@@ -1445,33 +1640,108 @@ public sealed class LumenPlayer : IAvm1Host
                 context.SetMember(listArray, key(index - 1), context.GetMember(listArray, key(index)).Value);
         }
         context.SetMember(listArray, "length", (double)(count - 1));
-        return new Avm1Lookup(true, removed ?? Avm1Undefined.Instance);
+        return new Avm1Lookup(true, removed);
     }
 
-    Avm1Lookup IAvm1Host.CallMethod(Avm1ExecutionContext context, object? target, string name, IReadOnlyList<object?> arguments, int instructionOffset)
+    // Flash 8's String methods (AS2 semantics: a negative start counts from the end where Flash does, NaN is 0).
+    private static Avm1Value stringMethod(string text, string name, IReadOnlyList<Avm1Value> arguments)
+    {
+        bool given(int index) => arguments.Count > index && !arguments[index].IsNullish;
+        int number(int index, int otherwise)
+        {
+            if (!given(index)) return otherwise;
+            var value = toNumber(arguments[index]);
+            return double.IsNaN(value) ? 0 : (int)Math.Clamp(Math.Truncate(value), int.MinValue / 2, int.MaxValue / 2);
+        }
+        int fromEnd(int value) => value < 0 ? Math.Max(0, text.Length + value) : Math.Min(value, text.Length);
+        switch (name)
+        {
+            case "substr":
+            {
+                var start = fromEnd(number(0, 0));
+                var length = Math.Clamp(number(1, text.Length - start), 0, text.Length - start);
+                return text.Substring(start, length);
+            }
+            case "substring":
+            {
+                var (from, to) = (Math.Clamp(number(0, 0), 0, text.Length), Math.Clamp(number(1, text.Length), 0, text.Length));
+                return from <= to ? text[from..to] : text[to..from];
+            }
+            case "slice":
+            {
+                var (from, to) = (fromEnd(number(0, 0)), fromEnd(number(1, text.Length)));
+                return from < to ? text[from..to] : string.Empty;
+            }
+            case "indexOf":
+            {
+                var wanted = toAvmString(given(0) ? arguments[0] : Avm1Value.Undefined);
+                var from = Math.Clamp(number(1, 0), 0, text.Length);
+                return (double)text.IndexOf(wanted, from, StringComparison.Ordinal);
+            }
+            case "lastIndexOf":
+            {
+                var wanted = toAvmString(given(0) ? arguments[0] : Avm1Value.Undefined);
+                var from = Math.Clamp(number(1, text.Length), 0, text.Length);
+                var limit = Math.Min(text.Length, from + wanted.Length);
+                return (double)text[..limit].LastIndexOf(wanted, StringComparison.Ordinal);
+            }
+            case "toUpperCase":
+                return text.ToUpperInvariant();
+            default:
+                return text.ToLowerInvariant();
+        }
+    }
+
+    Avm1Lookup IAvm1Host.CallMethod(Avm1ExecutionContext context, Avm1Value target, string name, IReadOnlyList<Avm1Value> arguments, int instructionOffset)
     {
         var instance = (DisplayInstance)context.Owner;
+        // A plain object's method (Math.cos, Wd.get, a script's own objects): none of the special cases below is about
+        // one (they are clips, arrays, strings, the mouse, loaders, super, ExternalInterface, Object.registerClass).
+        if (target.Object is { } plain && plain.GetType() == typeof(Avm1Object) && name.Length != 0
+            && !ReferenceEquals(plain, _externalInterface) && name != "registerClass")
+        {
+            var method = context.GetMember(target, name);
+            if (method.Found && method.Value.Object is Avm1NativeFunction plainNative)
+                return invokeHost(instance, plainNative, arguments);
+            if (method.Found && method.Value.Object is Avm1FunctionValue plainFunction)
+            {
+                plainFunction.ProfileName ??= name;
+                return invokeFunction(instance, plainFunction, target, arguments, context);
+            }
+            if (method.Found && method.Value.Object is Avm1MethodWrapper plainWrapper)
+                return plainWrapper.Invoke(target, arguments);
+        }
+        // A wheel's clips (LumenPlayer.Wheel.cs): asked for every spoke on every step of a scrolling list.
+        if (target.Object is DisplayInstance wheeled && name.StartsWith("wheel", StringComparison.Ordinal)
+            && wheelCall(wheeled, name, arguments) is { } wheelResult)
+            return new Avm1Lookup(true, wheelResult);
         // Branches whose lambdas would capture this method's parameters live in methods of their own: a captured
         // parameter makes C# allocate the closure on every call, and this runs for every script call.
-        if (ReferenceEquals(target, _externalInterface) && name == "addCallback")
+        if (ReferenceEquals(target.Object, _externalInterface) && name == "addCallback")
             return addCallback(context, instance, arguments);
-        if (name == "toString" && target is null or bool or double or string or Avm1Undefined)
+        if (mouseMethod(target, name, arguments) is { } mouseCall)
+            return mouseCall;
+        if (target.Object is DisplayInstance hitClip && name == "hitTest")
+            return hitTest(hitClip, arguments);
+        if (name == "toString" && target.Kind is not Avm1Kind.Object)
             return new Avm1Lookup(true, toAvmString(target));
-        if (target is string text && name == "charAt")
+        if (target.String is { } text && name == "charAt")
         {
             var index = arguments.Count > 0 ? (int)toNumber(arguments[0]) : 0;
             return new Avm1Lookup(
                 true,
                 (uint)index < (uint)text.Length ? text[index].ToString() : string.Empty);
         }
-        if (target is string codeText && name == "charCodeAt")
+        if (target.String is { } stringTarget && name is "substr" or "substring" or "slice" or "indexOf" or "lastIndexOf" or "toUpperCase" or "toLowerCase")
+            return new Avm1Lookup(true, stringMethod(stringTarget, name, arguments));
+        if (target.String is { } codeText && name == "charCodeAt")
         {
             var index = arguments.Count > 0 ? (int)toNumber(arguments[0]) : 0;
             return new Avm1Lookup(
                 true,
                 (uint)index < (uint)codeText.Length ? (double)codeText[index] : double.NaN);
         }
-        if (target is Avm1ArrayObject array && name == "push")
+        if (target.Object is Avm1ArrayObject array && name == "push")
         {
             var lengthLookup = context.GetMember(array, "length");
             var length = lengthLookup.Found ? toNumber(lengthLookup.Value) : 0;
@@ -1490,17 +1760,19 @@ public sealed class LumenPlayer : IAvm1Host
             context.SetMember(array, "length", newLength);
             return new Avm1Lookup(true, newLength);
         }
-        if (target is Avm1ArrayObject listArray && name is "pop" or "shift" or "join" or "reverse")
+        if (target.Object is Avm1ArrayObject listArray && name is "pop" or "shift" or "join" or "reverse")
             return listMethod(context, listArray, name, arguments);
-        if (target is MovieClipLoaderObject loader && name == "addListener"
-            && arguments.Count > 0 && arguments[0] is Avm1Object listener)
+        if (target.Object is MovieClipLoaderObject loader && name == "addListener"
+            && arguments.Count > 0 && arguments[0].Object is Avm1Object listener)
         {
             loader.Listeners.Add(listener);
             return new Avm1Lookup(true, true);
         }
-        if (target is MovieClipLoaderObject clipLoader && name == "loadClip" && arguments.Count >= 2
-            && arguments[0] is string url && arguments[1] is DisplayInstance loadTarget)
+        if (target.Object is MovieClipLoaderObject clipLoader && name == "loadClip" && arguments.Count >= 2
+            && arguments[0].String is { } url && arguments[1].Object is DisplayInstance loadTarget)
         {
+            if (LumenEdgeLog.Enabled)
+                edge("load", url);
             if (MovieLoader?.Invoke(url) is not { } loaded)
             {
                 reportOnce("LUM_AVM_LOADCLIP_UNRESOLVED", instance.CharacterId, instance.Frame,
@@ -1513,42 +1785,42 @@ public sealed class LumenPlayer : IAvm1Host
                 _pendingLoadInits.Add((each, loadTarget));
             return new Avm1Lookup(true, true);
         }
-        if (target is DisplayInstance { LoadedMovie: { } loadedMovie } && name.Length != 0
-            && context.GetMember(target, name).Value is not (Avm1FunctionValue or Avm1NativeFunction or Avm1MethodWrapper))
+        if (target.Object is DisplayInstance { LoadedMovie: { } loadedMovie } && name.Length != 0
+            && context.GetMember(target, name).Value.Object is not (Avm1FunctionValue or Avm1NativeFunction or Avm1MethodWrapper))
         {
             var forwarded = callLoadedMovie(loadedMovie.Player, name, arguments);
             if (forwarded.Found)
                 return forwarded;
         }
-        if (target is DisplayInstance depthTarget && name == "getNextHighestDepth")
+        if (target.Object is DisplayInstance depthTarget && name == "getNextHighestDepth")
         {
             var nextDepth = context.GetNextHighestDepth(depthTarget, depthTarget.Children.Keys);
             return new Avm1Lookup(true, (double)nextDepth);
         }
-        if (target is DisplayInstance depthInstance && name == "getDepth")
+        if (target.Object is DisplayInstance depthInstance && name == "getDepth")
             return new Avm1Lookup(true, (double)depthInstance.Depth);
-        if (target is DisplayInstance swapInstance
+        if (target.Object is DisplayInstance swapInstance
             && name == "swapDepths"
             && arguments.Count > 0)
         {
-            var destination = arguments[0] is DisplayInstance other
+            var destination = arguments[0].Object is DisplayInstance other
                 ? other.Depth
                 : tryAvmDepth(arguments[0], out var numericDepth)
                     ? numericDepth
                     : long.MinValue;
             if (destination != long.MinValue)
                 swapDepth(swapInstance, destination);
-            return new Avm1Lookup(true, Avm1Undefined.Instance);
+            return new Avm1Lookup(true, Avm1Value.Undefined);
         }
-        if (target is DisplayInstance removeInstance && name == "removeMovieClip")
+        if (target.Object is DisplayInstance removeInstance && name == "removeMovieClip")
         {
             scheduleRemoval(context, removeInstance);
-            return new Avm1Lookup(true, Avm1Undefined.Instance);
+            return new Avm1Lookup(true, Avm1Value.Undefined);
         }
-        if (target is DisplayInstance emptyParent
+        if (target.Object is DisplayInstance emptyParent
             && name == "createEmptyMovieClip"
             && arguments.Count >= 2
-            && arguments[0] is string emptyName
+            && arguments[0].String is { } emptyName
             && tryAvmDepth(arguments[1], out var emptyDepth))
         {
             var empty = new DisplayInstance(uint.MaxValue, emptyParent.HierarchyDepth + 1, emptyParent)
@@ -1562,11 +1834,11 @@ public sealed class LumenPlayer : IAvm1Host
             context.OnCommit(() => placeScriptChild(emptyAt, empty));
             return new Avm1Lookup(true, empty);
         }
-        if (target is DisplayInstance attachTarget
+        if (target.Object is DisplayInstance attachTarget
             && name == "attachMovie"
             && arguments.Count >= 3
-            && arguments[0] is string linkageName
-            && arguments[1] is string instanceName
+            && arguments[0].String is { } linkageName
+            && arguments[1].String is { } instanceName
             && tryAvmDepth(arguments[2], out var attachDepth))
         {
             var linkage = linkageName;
@@ -1580,7 +1852,7 @@ public sealed class LumenPlayer : IAvm1Host
                     instance.CharacterId,
                     instance.Frame,
                     $"MovieClip.attachMovie could not resolve exported symbol '{linkageName}'.");
-                return new Avm1Lookup(true, Avm1Undefined.Instance);
+                return new Avm1Lookup(true, Avm1Value.Undefined);
             }
 
             var attached = new DisplayInstance(
@@ -1591,7 +1863,7 @@ public sealed class LumenPlayer : IAvm1Host
                 Name = instanceName,
                 Depth = attachDepth,
             };
-            if (arguments.Count >= 4 && arguments[3] is Avm1Object initialValues)
+            if (arguments.Count >= 4 && arguments[3].Object is Avm1Object initialValues)
             {
                 foreach (var (propertyName, propertyValue) in initialValues.Properties)
                     writeMember(attached, propertyName, propertyValue);
@@ -1610,11 +1882,11 @@ public sealed class LumenPlayer : IAvm1Host
         // place: Green's sliders sit there (the template is authored at y -90, then SetAndStart moves the copy up 90;
         // with Flash's copied transform they end a row too high, under the title; checked against Green in
         // TaikoRecomp, session-rewards-7).
-        if (target is DisplayInstance original
+        if (target.Object is DisplayInstance original
             && name == "duplicateMovieClip"
             && original.Parent is { } duplicateParent
             && arguments.Count >= 2
-            && arguments[0] is string duplicateName
+            && arguments[0].String is { } duplicateName
             && tryAvmDepth(arguments[1], out var duplicateDepth))
         {
             var duplicate = new DisplayInstance(original.CharacterId, original.HierarchyDepth, duplicateParent)
@@ -1626,7 +1898,7 @@ public sealed class LumenPlayer : IAvm1Host
                 Visible = original.Visible,
                 ScriptTransformed = true,
             };
-            if (arguments.Count >= 3 && arguments[2] is Avm1Object duplicateValues)
+            if (arguments.Count >= 3 && arguments[2].Object is Avm1Object duplicateValues)
             {
                 foreach (var (propertyName, propertyValue) in duplicateValues.Properties)
                     writeMember(duplicate, propertyName, propertyValue);
@@ -1640,14 +1912,34 @@ public sealed class LumenPlayer : IAvm1Host
             context.OnCommit(() => placeScriptChild(duplicateAt, duplicate));
             return new Avm1Lookup(true, duplicate);
         }
-        if (target is DisplayInstance targetInstance && name is "play" or "stop")
+        // clip.tween({_x: 360, _alpha: 0}, frames, "out", onDone) / clip.stopTweens() (LumenPlayer.Tweens.cs).
+        if (target.Object is DisplayInstance tweened && name is "tween" or "stopTweens")
+            return new Avm1Lookup(true, name == "tween" ? tween(tweened, arguments) : stopTweens(tweened));
+        if (target.Object is DisplayInstance shaded && name == "setShaderParam")
+        {
+            if (arguments.Count >= 2 && tryDisplayNumber(arguments[0], out var slotNum))
+            {
+                var slot = (int)slotNum;
+                var x = tryDisplayNumber(arguments[1], out var vx) ? (float)vx : 0f;
+                var y = arguments.Count > 2 && tryDisplayNumber(arguments[2], out var vy) ? (float)vy : 0f;
+                var z = arguments.Count > 3 && tryDisplayNumber(arguments[3], out var vz) ? (float)vz : 0f;
+                var w = arguments.Count > 4 && tryDisplayNumber(arguments[4], out var vw) ? (float)vw : 0f;
+                var vec = new System.Numerics.Vector4(x, y, z, w);
+                var current = shaded.Shader ?? new Rendering.LumenShader("", default, default);
+                // Scripts set the same values every frame: a new object only when one changes.
+                if (slot == 0 && current.Param0 != vec) shaded.Shader = current with { Param0 = vec };
+                else if (slot == 1 && current.Param1 != vec) shaded.Shader = current with { Param1 = vec };
+            }
+            return new Avm1Lookup(true, Avm1Value.Undefined);
+        }
+        if (target.Object is DisplayInstance targetInstance && name is "play" or "stop")
         {
             if (ReferenceEquals(targetInstance, instance))
                 context.PendingPlayback = name == "play";
             targetInstance.Playing = name == "play";
-            return new Avm1Lookup(true, Avm1Undefined.Instance);
+            return new Avm1Lookup(true, Avm1Value.Undefined);
         }
-        if (target is DisplayInstance jumpTarget
+        if (target.Object is DisplayInstance jumpTarget
             && name is "gotoAndPlay" or "gotoAndStop"
             && arguments.Count > 0)
         {
@@ -1667,34 +1959,37 @@ public sealed class LumenPlayer : IAvm1Host
                     + $"instance '{jumpTarget.Name}' could not resolve target '{toAvmString(arguments[0])}'; "
                     + $"available labels: {string.Join(", ", _sprites[jumpTarget.CharacterId].Labels.Keys.Order(StringComparer.Ordinal))}.",
                     jumpTarget.Name, format: false);
-            return new Avm1Lookup(true, Avm1Undefined.Instance);
+            return new Avm1Lookup(true, Avm1Value.Undefined);
         }
-        if (name.Length == 0 && target is Avm1Object)
-            return new Avm1Lookup(true, Avm1Undefined.Instance);
+        if (name.Length == 0 && target.Object is Avm1Object)
+            return new Avm1Lookup(true, Avm1Value.Undefined);
         if (name == "registerClass"
-            && ReferenceEquals(target, _globals["Object"])
+            && ReferenceEquals(target.Object, _globals["Object"].Object)
             && arguments.Count >= 2
-            && arguments[0] is string exportName
-            && arguments[1] is Avm1FunctionValue registeredClass)
+            && arguments[0].String is { } exportName
+            && arguments[1].Object is Avm1FunctionValue registeredClass)
         {
             var (classExport, classFunction) = (exportName, registeredClass);
             context.OnCommit(() => registerClass(classExport, classFunction));
             return new Avm1Lookup(true, true);
         }
-        var receiver = target is Avm1SuperValue super ? super.ThisValue : target;
+        var receiver = target.Object is Avm1SuperValue super ? super.ThisValue : target;
         var candidate = name.Length == 0
-            ? target is Avm1SuperValue superTarget
+            ? target.Object is Avm1SuperValue superTarget
                 ? superTarget.Level?.GetProperty("__constructor__") ?? default
-                : new Avm1Lookup(target is Avm1FunctionValue, target)
+                : new Avm1Lookup(target.Object is Avm1FunctionValue, target)
             : context.GetMember(target, name);
-        if (candidate.Found && candidate.Value is Avm1FunctionValue function)
+        if (candidate.Found && candidate.Value.Object is Avm1FunctionValue function)
+        {
+            if (name.Length > 0) function.ProfileName ??= name;
             return invokeFunction(instance, function, receiver, arguments, context);
-        if (candidate.Found && candidate.Value is Avm1MethodWrapper wrapper)
+        }
+        if (candidate.Found && candidate.Value.Object is Avm1MethodWrapper wrapper)
             return wrapper.Invoke(receiver, arguments);
-        if (candidate.Found && candidate.Value is Avm1NativeFunction nativeFunction)
+        if (candidate.Found && candidate.Value.Object is Avm1NativeFunction nativeFunction)
             return invokeHost(instance, nativeFunction, arguments);
-        if (target is Avm1SuperValue && name.Length == 0)
-            return new Avm1Lookup(true, Avm1Undefined.Instance);
+        if (target.Object is Avm1SuperValue && name.Length == 0)
+            return new Avm1Lookup(true, Avm1Value.Undefined);
         reportOnce(
             "LUM_AVM_METHOD_UNRESOLVED",
             instance.CharacterId,
@@ -1703,7 +1998,7 @@ public sealed class LumenPlayer : IAvm1Host
         return default;
     }
 
-    Avm1Lookup IAvm1Host.ConstructObject(Avm1ExecutionContext context, string name, IReadOnlyList<object?> arguments)
+    Avm1Lookup IAvm1Host.ConstructObject(Avm1ExecutionContext context, string name, IReadOnlyList<Avm1Value> arguments)
     {
         var instance = (DisplayInstance)context.Owner;
         var candidate = context.GetVariable(name);
@@ -1717,21 +2012,22 @@ public sealed class LumenPlayer : IAvm1Host
                 && requestedLength == Math.Truncate(requestedLength)
                 && requestedLength <= _limits.MaxStackValues)
             {
-                value = new Avm1ArrayObject(
-                    Enumerable.Repeat<object?>(Avm1Undefined.Instance, (int)requestedLength).ToArray());
+                value = new Avm1ArrayObject(new Avm1Value[(int)requestedLength]); // all undefined
             }
             else
                 value = new Avm1ArrayObject(arguments);
         }
-        else if (candidate.Value is MovieClipLoaderConstructor)
+        else if (candidate.Value.Object is MovieClipLoaderConstructor)
             return new Avm1Lookup(true, new MovieClipLoaderObject());
+        else if (candidate.Value.Object is DateConstructor)
+            return new Avm1Lookup(true, createDate(arguments));
         else
             value = new Avm1Object();
         value.Properties["__constructor__"] = name;
         value.Properties["__arguments__"] = new Avm1ArrayObject(arguments);
-        if (candidate.Found && candidate.Value is Avm1FunctionValue constructor)
+        if (candidate.Found && candidate.Value.Object is Avm1FunctionValue constructor)
         {
-            value.Prototype = constructor.GetProperty("prototype").Value as Avm1Object;
+            value.Prototype = constructor.GetProperty("prototype").Value.Object as Avm1Object;
             if (!invokeFunction(instance, constructor, value, arguments, context).Found)
                 return default;
         }
@@ -1752,9 +2048,9 @@ public sealed class LumenPlayer : IAvm1Host
                 $"Timeline action could not resolve label '{label}'.");
     }
 
-    Avm1Lookup IAvm1Host.CloneSprite(Avm1ExecutionContext context, object? source, string name, int depth)
+    Avm1Lookup IAvm1Host.CloneSprite(Avm1ExecutionContext context, Avm1Value source, string name, int depth)
     {
-        if (source is not DisplayInstance sourceInstance
+        if (source.Object is not DisplayInstance sourceInstance
             || sourceInstance.Parent is not DisplayInstance parent
             || depth < 0)
             return default;
@@ -1772,19 +2068,19 @@ public sealed class LumenPlayer : IAvm1Host
         return new Avm1Lookup(true, clone);
     }
 
-    void IAvm1Host.RemoveSprite(Avm1ExecutionContext context, object? target)
+    void IAvm1Host.RemoveSprite(Avm1ExecutionContext context, Avm1Value target)
     {
-        if (target is not DisplayInstance targetInstance
+        if (target.Object is not DisplayInstance targetInstance
             || targetInstance.Parent is null)
             return;
         scheduleRemoval(context, targetInstance);
     }
 
-    void IAvm1Host.GotoFrame(Avm1ExecutionContext context, object? value, bool play, int bias)
+    void IAvm1Host.GotoFrame(Avm1ExecutionContext context, Avm1Value value, bool play, int bias)
     {
         var instance = (DisplayInstance)context.Owner;
         var target = instance;
-        if (value is string pathAndFrame && pathAndFrame.LastIndexOf(':') is var separator && separator >= 0)
+        if (value.String is { } pathAndFrame && pathAndFrame.LastIndexOf(':') is var separator && separator >= 0)
         {
             var path = pathAndFrame[..separator];
             target = path.StartsWith('/') ? _root : instance;
@@ -1809,22 +2105,24 @@ public sealed class LumenPlayer : IAvm1Host
 
     void IAvm1Host.HostCommand(Avm1ExecutionContext context, string command, string argument)
     {
+        if (LumenEdgeLog.Enabled)
+            edge("command", $"{command} {argument}");
         HostCommand?.Invoke(command, argument);
     }
 
-    Avm1Lookup IAvm1Host.ConstructMethod(Avm1ExecutionContext context, object? target, string name, IReadOnlyList<object?> arguments)
+    Avm1Lookup IAvm1Host.ConstructMethod(Avm1ExecutionContext context, Avm1Value target, string name, IReadOnlyList<Avm1Value> arguments)
     {
         var instance = (DisplayInstance)context.Owner;
         var candidate = string.IsNullOrEmpty(name) ? new Avm1Lookup(true, target) : context.GetMember(target, name);
-        if (candidate.Value is ColorTransformConstructor)
+        if (candidate.Value.Object is ColorTransformConstructor)
             return new Avm1Lookup(true, createColorTransform(arguments));
-        if (candidate.Value is not Avm1FunctionValue constructor)
+        if (candidate.Value.Object is not Avm1FunctionValue constructor)
         {
             reportOnce("LUM_AVM_CONSTRUCTOR_UNRESOLVED", instance.CharacterId, instance.Frame,
                 $"AVM constructor '{name}' is not registered.");
             return default;
         }
-        var value = new Avm1Object { Prototype = constructor.GetProperty("prototype").Value as Avm1Object };
+        var value = new Avm1Object { Prototype = constructor.GetProperty("prototype").Value.Object as Avm1Object };
         value.Properties["__constructor__"] = constructor;
         return invokeFunction(instance, constructor, value, arguments, context).Found
             ? new Avm1Lookup(true, value) : default;
@@ -1836,6 +2134,8 @@ public sealed class LumenPlayer : IAvm1Host
         if (parent.Children.TryGetValue(child.Depth, out var replaced) && !ReferenceEquals(replaced, child))
             replaced.Removed = true;
         parent.Children[child.Depth] = child;
+        for (var holder = parent; holder is { ScriptChildren: false }; holder = holder.Parent)
+            holder.ScriptChildren = true;
     }
 
     private static void scheduleRemoval(Avm1ExecutionContext context, DisplayInstance instance)
@@ -1844,7 +2144,7 @@ public sealed class LumenPlayer : IAvm1Host
             return;
         context.SetTransientChild(parent, instance.Depth, null);
         if (instance.Name is { Length: > 0 } name)
-            context.SetTransientMember(parent, name, Avm1Undefined.Instance);
+            context.SetTransientMember(parent, name, Avm1Value.Undefined);
         context.OnCommit(() =>
         {
             if (parent.Children.TryGetValue(instance.Depth, out var current)
@@ -1922,12 +2222,33 @@ public sealed class LumenPlayer : IAvm1Host
     private Avm1Lookup invokeHost(
         DisplayInstance instance,
         Avm1NativeFunction function,
-        IReadOnlyList<object?> arguments)
+        IReadOnlyList<Avm1Value> arguments)
     {
+        // Math: the numbers straight through (same conversions as the general path below, without its arrays).
+        if (!TraceHostCalls && (function.Unary is not null || function.Binary is not null))
+        {
+            double number(int index) => toHostNumber(toHostValue(arguments[index]));
+            var value = function.Unary is { } unary
+                ? arguments.Count < 1 ? double.NaN : unary(number(0))
+                : arguments.Count < 2 ? double.NaN : function.Binary!(number(0), number(1));
+            Avm1ScratchPool.MarkConsumed(arguments);
+            return new Avm1Lookup(true, value);
+        }
         try
         {
-            var converted = arguments.Select(toHostValue).ToImmutableArray();
+            // One array, wrapped as it is (no builder object); none at all without arguments.
+            var converted = ImmutableArray<LumenHostValue>.Empty;
+            if (arguments.Count > 0)
+            {
+                var values = new LumenHostValue[arguments.Count];
+                for (var index = 0; index < values.Length; index++)
+                    values[index] = toHostValue(arguments[index]);
+                converted = System.Runtime.InteropServices.ImmutableCollectionsMarshal.AsImmutableArray(values);
+            }
             var result = function.Callback(new LumenHostCall(converted));
+            Avm1ScratchPool.MarkConsumed(arguments); // copied into converted: the popped array can go back
+            if (function.Host && LumenEdgeLog.Enabled)
+                edge("out", $"{function.Name}({describe(converted)}) -> {describe(result)}");
             if (TraceHostCalls)
                 Console.Error.WriteLine($"[host] {function.Name}({string.Join(", ", converted.Select(describe))}) -> {describe(result)}");
             return new Avm1Lookup(true, fromHostValue(result));
@@ -1941,32 +2262,32 @@ public sealed class LumenPlayer : IAvm1Host
                 instance.CharacterId,
                 instance.Frame,
                 $"Host call '{function.Name}' failed with {exception.GetType().Name}: {exception.Message} Undefined was returned.");
-            return new Avm1Lookup(true, Avm1Undefined.Instance);
+            return new Avm1Lookup(true, Avm1Value.Undefined);
         }
     }
 
-    private static LumenHostValue toHostValue(object? value) => value switch
+    private static LumenHostValue toHostValue(Avm1Value value) => value.Kind switch
     {
-        null => LumenHostValue.Null,
-        Avm1Undefined => LumenHostValue.Undefined,
-        bool boolean => LumenHostValue.FromBoolean(boolean),
-        double number => LumenHostValue.FromNumber(number),
-        string text => LumenHostValue.FromString(text),
-        Avm1Object script => LumenHostValue.FromObject(script.Properties
-            .Where(static field => field.Value is null or bool or double or string)
+        Avm1Kind.Null => LumenHostValue.Null,
+        Avm1Kind.Undefined => LumenHostValue.Undefined,
+        Avm1Kind.Boolean => LumenHostValue.FromBoolean(value.Boolean),
+        Avm1Kind.Number => LumenHostValue.FromNumber(value.Number),
+        Avm1Kind.String => LumenHostValue.FromString(value.String!),
+        _ when value.Object is Avm1Object script => LumenHostValue.FromObject(script.Properties
+            .Where(static field => field.Value.Kind is Avm1Kind.Null or Avm1Kind.Boolean or Avm1Kind.Number or Avm1Kind.String)
             .ToDictionary(static field => field.Key, static field => toHostValue(field.Value), StringComparer.Ordinal)),
         _ => LumenHostValue.Undefined,
     };
 
-    private static object? fromHostValue(LumenHostValue value) => value.Kind switch
+    private static Avm1Value fromHostValue(LumenHostValue value) => value.Kind switch
     {
-        LumenHostValueKind.Undefined => Avm1Undefined.Instance,
-        LumenHostValueKind.Null => null,
+        LumenHostValueKind.Undefined => Avm1Value.Undefined,
+        LumenHostValueKind.Null => Avm1Value.Null,
         LumenHostValueKind.Boolean => value.AsBoolean(),
         LumenHostValueKind.Number => value.AsNumber(),
         LumenHostValueKind.Text => value.AsString(),
         LumenHostValueKind.Fields => hostFields(value),
-        _ => Avm1Undefined.Instance,
+        _ => Avm1Value.Undefined,
     };
 
     private static Avm1Object hostFields(LumenHostValue value)
@@ -1979,10 +2300,11 @@ public sealed class LumenPlayer : IAvm1Host
     private Avm1Lookup invokeFunction(
         DisplayInstance timelineTarget,
         Avm1FunctionValue function,
-        object? thisValue,
-        IReadOnlyList<object?> arguments,
+        Avm1Value thisValue,
+        IReadOnlyList<Avm1Value> arguments,
         Avm1ExecutionContext? parentContext = null)
     {
+        if (!_scriptsEnabled) return default;
         if (function.DefinitionTarget is DisplayInstance definitionTarget)
             timelineTarget = definitionTarget;
         if (_callDepth >= _limits.MaxCallDepth)
@@ -1994,22 +2316,27 @@ public sealed class LumenPlayer : IAvm1Host
                 $"AVM call depth limit {_limits.MaxCallDepth} was reached.");
             return default;
         }
+        _calls[_callDepth] = function;
         _callDepth++;
+        // Profiling: a call from the engine (no tick running) counts to its movie too.
+        var timedMovie = LumenScriptProfiler.Enabled && !LumenScriptProfiler.Inside && LumenScriptProfiler.EnterMovie(Name);
+        var timed = LumenScriptProfiler.Enabled && LumenScriptProfiler.EnterFunction(functionName(function));
         try
         {
             var startingFrame = timelineTarget.Frame;
             var startingPlaying = timelineTarget.Playing;
+            var scope = Avm1LexicalScope.Rent(function.CapturedScope);
             var context = createExecutionContext(
                 timelineTarget,
                 parentContext,
-                new Avm1LexicalScope(function.CapturedScope),
+                scope,
                 thisValue,
                 timelineTarget);
             var previousContext = _activeContext;
             _activeContext = context;
             Avm1ExecutionStatus status;
             bool playing;
-            object? returnValue;
+            Avm1Value returnValue;
             try
             {
                 status = Avm1Interpreter.TryExecuteFunction(
@@ -2027,6 +2354,9 @@ public sealed class LumenPlayer : IAvm1Host
             {
                 _activeContext = previousContext;
             }
+            // The first call the spent budget refused: the calls under way are what locked (the watchdog names them).
+            if (status == Avm1ExecutionStatus.Hung && !LumenScriptWatchdog.Caught)
+                LumenScriptWatchdog.Catch(Name, string.Join(" > ", _calls.Take(_callDepth).Select(functionName)));
             if (status != Avm1ExecutionStatus.Success)
             {
                 var unsupported = status == Avm1ExecutionStatus.Unsupported
@@ -2038,6 +2368,9 @@ public sealed class LumenPlayer : IAvm1Host
                     timelineTarget.Frame,
                     $"AVM function body requires unsupported semantics or failed with {status}"
                     + (unsupported.Length == 0 ? "." : $": {unsupported}."));
+                // It keeps what it did, as its writes already are: the clips it created are placed, its host commands
+                // sent (left out, a script holds clips that never reach the stage). Its playback change is not made.
+                context.Commit();
                 return default;
             }
             if (context.PendingPlayback is { } requestedPlayback)
@@ -2048,13 +2381,38 @@ public sealed class LumenPlayer : IAvm1Host
             if (context.PendingPlayback is { } nestedPlayback
                 && parentContext is not null && ReferenceEquals(parentContext.TimelineTarget, timelineTarget))
                 parentContext.PendingPlayback = nestedPlayback;
+            // Its writes are in: nothing reaches the call's scope now unless a function defined in it kept it.
+            Avm1LexicalScope.Return(scope);
+            if (context.Reusable)
+                _contextPool.Push(context);
             return new Avm1Lookup(true, returnValue);
         }
         finally
         {
             _callDepth--;
+            if (timed) LumenScriptProfiler.Exit();
+            if (timedMovie) LumenScriptProfiler.Exit();
         }
     }
+
+    // The functions being called, outermost first (_callDepth of them), for the watchdog's report.
+    private Avm1FunctionValue[] _calls => _callChain ??= new Avm1FunctionValue[_limits.MaxCallDepth + 1];
+    private Avm1FunctionValue[]? _callChain;
+
+    // "_root" or "_root.list.row3": the clip by its instance names.
+    private static string clipPath(DisplayInstance instance)
+    {
+        var names = new List<string>();
+        for (var node = instance; node.Parent is not null; node = node.Parent)
+            names.Add(node.Name.Length == 0 ? $"#{node.CharacterId}" : node.Name);
+        names.Add("_root");
+        names.Reverse();
+        return string.Join(".", names);
+    }
+
+    private string functionName(Avm1FunctionValue function) =>
+        function.ProfileName ??= function.Definition.NameStringIndex is var nameIndex
+            && nameIndex < _movie.Strings.Length && _movie.Strings[nameIndex].Value is { Length: > 0 } defined ? defined : "(anonymous)";
 
     private void registerClass(string exportName, Avm1FunctionValue function)
     {
@@ -2076,21 +2434,21 @@ public sealed class LumenPlayer : IAvm1Host
 
     private void constructInstance(DisplayInstance instance, Avm1FunctionValue function)
     {
-        instance.ScriptPrototype = function.GetProperty("prototype").Value as Avm1Object;
+        instance.ScriptPrototype = function.GetProperty("prototype").Value.Object as Avm1Object;
         var result = invokeFunction(instance, function, instance, []);
         if (result.Found)
         {
             instance.ConstructedClass = function;
             var onLoad = readMember(instance, "onLoad");
-            if (onLoad.Found && onLoad.Value is Avm1FunctionValue onLoadFunction)
+            if (onLoad.Found && onLoad.Value.Object is Avm1FunctionValue onLoadFunction)
                 _ = invokeFunction(instance, onLoadFunction, instance, []);
         }
     }
 
-    private bool tryResolveTimelineFrame(DisplayInstance instance, object? value, out int frame)
+    private bool tryResolveTimelineFrame(DisplayInstance instance, Avm1Value value, out int frame)
     {
         var timeline = _sprites[instance.CharacterId];
-        if (value is string label && timeline.Labels.TryGetValue(label, out frame))
+        if (value.String is { } label && timeline.Labels.TryGetValue(label, out frame))
             return true;
         var authoredFrame = toNumber(value);
         if (double.IsFinite(authoredFrame)
@@ -2155,8 +2513,9 @@ public sealed class LumenPlayer : IAvm1Host
         instance.Playing = play;
     }
 
-    private Avm1Lookup readMember(object? target, string name)
+    private Avm1Lookup readMember(Avm1Value targetValue, string name)
     {
+        var target = targetValue.Reference;
         if (target is ClipTransform transform && name == "colorTransform")
             return new Avm1Lookup(true, createColorTransform([
                 (double)transform.Instance.Color.Multiply.Red, (double)transform.Instance.Color.Multiply.Green,
@@ -2170,18 +2529,20 @@ public sealed class LumenPlayer : IAvm1Host
         }
         if (target is DisplayInstance instance)
         {
-            // Every member read on a clip checks its children first: an index loop, no closure or enumerator.
-            var children = instance.Children.Values;
-            for (var index = 0; index < children.Count; index++)
-                if (children[index] is { Removed: false } child && child.Name == name)
-                    return new Avm1Lookup(true, child);
+            // Every member read on a clip checks its children first.
+            if (instance.ChildNamed(name) is { } child)
+                return new Avm1Lookup(true, child);
             if (instance.Variables.TryGetValue(name, out var value))
                 return new Avm1Lookup(true, value);
             if (instance.ScriptPrototype?.GetProperty(name) is { Found: true } inherited)
                 return inherited;
+            // A property this action wrote reads back as written (not as the clip stores it: float, decomposed matrix).
+            if (instance.Written is { } written && written.TryGetValue(name, out var mine) && mine.Action == _action)
+                return new Avm1Lookup(true, mine.Value);
             return name switch
             {
-                "transform" => new Avm1Lookup(true, new ClipTransform(instance)),
+                // One per clip: scripts read clip.transform each time they tint it.
+                "transform" => new Avm1Lookup(true, instance.TransformView ??= new ClipTransform(instance)),
                 "_parent" => new Avm1Lookup(instance.Parent is not null, instance.Parent),
                 "_root" => new Avm1Lookup(true, rootOf(instance)),
                 "_name" => new Avm1Lookup(true, instance.Name),
@@ -2192,6 +2553,11 @@ public sealed class LumenPlayer : IAvm1Host
                 "_yscale" => new Avm1Lookup(true, decompose(instance.Transform).ScaleY * 100d),
                 "_rotation" => new Avm1Lookup(true, decompose(instance.Transform).Rotation * 180d / Math.PI),
                 "_alpha" => new Avm1Lookup(true, instance.Color.Multiply.Alpha * 100d),
+                "_shader" => new Avm1Lookup(true, instance.Shader?.Name ?? ""),
+                "_xmouse" => mouseCoordinate(instance, x: true),
+                "textWidth" => textMeasure(instance, width: true),
+                "textHeight" => textMeasure(instance, width: false),
+                "_ymouse" => mouseCoordinate(instance, x: false),
                 "_currentframe" => new Avm1Lookup(true, (double)instance.Frame + 1),
                 "_totalframes" => new Avm1Lookup(true, (double)(_sprites.TryGetValue(instance.CharacterId, out var sprite)
                     ? sprite.Frames.Length : 1)),
@@ -2213,7 +2579,7 @@ public sealed class LumenPlayer : IAvm1Host
             return name == "__proto__"
                 ? new Avm1Lookup(avmObject.Prototype is not null, avmObject.Prototype)
                 : avmObject.GetProperty(name);
-        if (target is Dictionary<string, object?> dictionary && dictionary.TryGetValue(name, out var member))
+        if (target is Dictionary<string, Avm1Value> dictionary && dictionary.TryGetValue(name, out var member))
             return new Avm1Lookup(true, member);
         return default;
     }
@@ -2225,9 +2591,10 @@ public sealed class LumenPlayer : IAvm1Host
         return instance;
     }
 
-    private void writeMember(object? target, string name, object? value)
+    private void writeMember(Avm1Value targetValue, string name, Avm1Value value)
     {
-        if (target is ClipTransform transform && name == "colorTransform" && value is Avm1Object color)
+        var target = targetValue.Reference;
+        if (target is ClipTransform transform && name == "colorTransform" && value.Object is Avm1Object color)
         {
             float channel(string property, double fallback, double divisor = 1)
             {
@@ -2243,6 +2610,8 @@ public sealed class LumenPlayer : IAvm1Host
         }
         if (target is DisplayInstance instance)
         {
+            if (name is "_name" or "_visible" or "_x" or "_y" or "_xscale" or "_yscale" or "_rotation" or "_alpha" or "_shader")
+                (instance.Written ??= new(StringComparer.Ordinal))[name] = (_action, value);
             switch (name)
             {
                 case "_name":
@@ -2263,6 +2632,14 @@ public sealed class LumenPlayer : IAvm1Host
                     {
                         instance.ScriptTransformed = true;
                         instance.Transform = instance.Transform with { Y = (float)y };
+                    }
+                    return;
+                case "_width" when textField(instance):
+                    // A text field's _width is its box's (as Flash): the text lays out again in it, at its size.
+                    if (tryDisplayNumber(value, out var boxWidth) && boxWidth > 0)
+                    {
+                        instance.BoxWidth = (float)boxWidth;
+                        instance.TextKeyText = null;
                     }
                     return;
                 case "_xscale":
@@ -2299,6 +2676,11 @@ public sealed class LumenPlayer : IAvm1Host
                         };
                     }
                     return;
+                case "_shader":
+                    var shaderName = value.Kind is Avm1Kind.Undefined or Avm1Kind.Null ? "" : toAvmString(value).Trim();
+                    if (shaderName != (instance.Shader?.Name ?? ""))
+                        instance.Shader = (instance.Shader ?? new Rendering.LumenShader("", default, default)) with { Name = shaderName };
+                    return;
                 default:
                     instance.Variables[name] = value;
                     return;
@@ -2312,23 +2694,23 @@ public sealed class LumenPlayer : IAvm1Host
         }
         if (target is Avm1Object avmObject)
         {
-            if (name == "__proto__" && value is Avm1Object prototype)
+            if (name == "__proto__" && value.Object is Avm1Object prototype)
                 avmObject.Prototype = prototype;
             else
             {
                 avmObject.Properties[name] = value;
-                if (value is Avm1FunctionValue function)
+                if (value.Object is Avm1FunctionValue function)
                     function.OwnerPrototype = avmObject;
             }
             return;
         }
-        if (target is Dictionary<string, object?> dictionary)
+        if (target is Dictionary<string, Avm1Value> dictionary)
             dictionary[name] = value;
     }
 
-    private static bool tryDisplayNumber(object? value, out double number)
+    private static bool tryDisplayNumber(Avm1Value value, out double number)
     {
-        if (value is null or Avm1Undefined)
+        if (value.IsNullish)
         {
             number = 0;
             return false;
@@ -2362,9 +2744,33 @@ public sealed class LumenPlayer : IAvm1Host
         return constructor;
     }
 
-    private sealed record ClipTransform(DisplayInstance Instance);
-    private sealed class ColorTransformConstructor;
-    private sealed class MovieClipLoaderConstructor;
+    // While recording, every run draws the same numbers so two runs of a session compare line by line.
+    private static readonly Random EdgeRandom = LumenEdgeLog.Enabled ? new Random(1) : Random.Shared;
+
+    // One per clip (DisplayInstance.TransformView), so it is known by identity: the clip's number hashes it.
+    private sealed class ClipTransform(DisplayInstance instance) : IAvm1Identity
+    {
+        public DisplayInstance Instance { get; } = instance;
+
+        public int AvmId => Instance.AvmId;
+
+        public static implicit operator Avm1Value(ClipTransform value) => Avm1Value.Wrap(value);
+    }
+
+    private sealed class ColorTransformConstructor
+    {
+        public static implicit operator Avm1Value(ColorTransformConstructor value) => Avm1Value.Wrap(value);
+    }
+
+    private sealed class MovieClipLoaderConstructor
+    {
+        public static implicit operator Avm1Value(MovieClipLoaderConstructor value) => Avm1Value.Wrap(value);
+    }
+
+    private sealed class DateConstructor
+    {
+        public static implicit operator Avm1Value(DateConstructor value) => Avm1Value.Wrap(value);
+    }
     private sealed class MovieClipLoaderObject : Avm1Object
     {
         public List<Avm1Object> Listeners { get; } = [];
@@ -2373,13 +2779,56 @@ public sealed class LumenPlayer : IAvm1Host
         ["redMultiplier", "greenMultiplier", "blueMultiplier", "alphaMultiplier",
          "redOffset", "greenOffset", "blueOffset", "alphaOffset"];
 
-    private static Avm1Object createColorTransform(IReadOnlyList<object?> arguments)
+    private static Avm1Object createColorTransform(IReadOnlyList<Avm1Value> arguments)
     {
-        var value = new Avm1Object();
+        var value = new Avm1Object(ColorTransformProperties.Length);
         for (var index = 0; index < ColorTransformProperties.Length; index++)
             value.Properties[ColorTransformProperties[index]] = index < arguments.Count
                 ? toNumber(arguments[index]) : index < 4 ? 1d : 0d;
         return value;
+    }
+
+    /// <summary>
+    /// ActionScript 2's Date, the getters only, in local time: new Date() is now, new Date(ms) that many milliseconds
+    /// after 1970 (UTC), new Date(year, month[, day, hours, minutes, seconds, ms]) that local time (month 0 to 11).
+    /// ponytail: no setters, UTC getters or parse; add them when a movie needs them.
+    /// </summary>
+    private static Avm1Object createDate(IReadOnlyList<Avm1Value> arguments)
+    {
+        DateTime time;
+        try
+        {
+            time = arguments.Count switch
+            {
+                0 => DateTime.Now,
+                1 => DateTimeOffset.FromUnixTimeMilliseconds((long)toNumber(arguments[0])).LocalDateTime,
+                _ => new DateTime((int)toNumber(arguments[0]), 1, 1, 0, 0, 0, DateTimeKind.Local)
+                    .AddMonths((int)toNumber(arguments[1]))
+                    .AddDays((arguments.Count > 2 ? toNumber(arguments[2]) : 1) - 1)
+                    .AddHours(arguments.Count > 3 ? toNumber(arguments[3]) : 0)
+                    .AddMinutes(arguments.Count > 4 ? toNumber(arguments[4]) : 0)
+                    .AddSeconds(arguments.Count > 5 ? toNumber(arguments[5]) : 0)
+                    .AddMilliseconds(arguments.Count > 6 ? toNumber(arguments[6]) : 0),
+            };
+        }
+        catch (ArgumentException)
+        {
+            time = DateTime.MinValue; // out of range or not a number: Flash gives an invalid date; ours reads year 1
+        }
+        var date = new Avm1Object();
+        void getter(string name, Func<double> value) => date.Properties[name] = new Avm1NativeFunction(
+            $"Date.{name}", _ => LumenHostValue.FromNumber(value()));
+        getter("getFullYear", () => time.Year);
+        getter("getMonth", () => time.Month - 1);
+        getter("getDate", () => time.Day);
+        getter("getDay", () => (int)time.DayOfWeek);
+        getter("getHours", () => time.Hour);
+        getter("getMinutes", () => time.Minute);
+        getter("getSeconds", () => time.Second);
+        getter("getMilliseconds", () => time.Millisecond);
+        getter("getTime", () => new DateTimeOffset(time).ToUnixTimeMilliseconds());
+        getter("getTimezoneOffset", () => -TimeZoneInfo.Local.GetUtcOffset(time).TotalMinutes);
+        return date;
     }
 
     private void installExternalInterface()
@@ -2415,28 +2864,23 @@ public sealed class LumenPlayer : IAvm1Host
                     && _inputSnapshot.IsDown((int)code));
             });
         _globals["Key"] = key;
+        _globals["Mouse"] = _mouse;
     }
 
     private void installMathObject()
     {
         var math = new Avm1Object();
         math.Properties["random"] = new Avm1NativeFunction(
-            "Math.random", _ => LumenHostValue.FromNumber(Random.Shared.NextDouble()));
-        math.Properties["floor"] = new Avm1NativeFunction(
-            "Math.floor",
-            call => LumenHostValue.FromNumber(
-                call.Arguments.IsEmpty ? double.NaN : Math.Floor(toHostNumber(call.Arguments[0]))));
-        math.Properties["abs"] = new Avm1NativeFunction(
-            "Math.abs",
-            call => LumenHostValue.FromNumber(
-                call.Arguments.IsEmpty ? double.NaN : Math.Abs(toHostNumber(call.Arguments[0]))));
-        // The rest of the ActionScript 2 Math object (round is floor(x + 0.5), as in Flash).
+            "Math.random", _ => LumenHostValue.FromNumber(EdgeRandom.NextDouble()));
+        // The ActionScript 2 Math object (round is floor(x + 0.5), as in Flash). Unary/Binary: invokeHost's fast path.
         void unary(string name, Func<double, double> function) => math.Properties[name] = new Avm1NativeFunction(
             $"Math.{name}", call => LumenHostValue.FromNumber(
-                call.Arguments.IsEmpty ? double.NaN : function(toHostNumber(call.Arguments[0]))));
+                call.Arguments.IsEmpty ? double.NaN : function(toHostNumber(call.Arguments[0])))) { Unary = function };
         void binary(string name, Func<double, double, double> function) => math.Properties[name] = new Avm1NativeFunction(
             $"Math.{name}", call => LumenHostValue.FromNumber(call.Arguments.Length < 2
-                ? double.NaN : function(toHostNumber(call.Arguments[0]), toHostNumber(call.Arguments[1]))));
+                ? double.NaN : function(toHostNumber(call.Arguments[0]), toHostNumber(call.Arguments[1])))) { Binary = function };
+        unary("floor", Math.Floor);
+        unary("abs", Math.Abs);
         unary("ceil", Math.Ceiling);
         unary("round", value => Math.Floor(value + 0.5));
         unary("sqrt", Math.Sqrt);
@@ -2473,26 +2917,27 @@ public sealed class LumenPlayer : IAvm1Host
         _ => double.NaN,
     };
 
-    private static bool toBoolean(object? value) => value switch
+    private static bool toBoolean(Avm1Value value) => value.Kind switch
     {
-        null or Avm1Undefined => false,
-        bool boolean => boolean,
-        double number => number != 0 && !double.IsNaN(number),
-        string text => text.Length != 0,
+        Avm1Kind.Undefined or Avm1Kind.Null => false,
+        Avm1Kind.Boolean => value.Boolean,
+        Avm1Kind.Number => value.Number != 0 && !double.IsNaN(value.Number),
+        Avm1Kind.String => value.String!.Length != 0,
         _ => true,
     };
 
-    private static double toNumber(object? value) => value switch
+    // The host side's reading of a number: a string parses as is (no trimming, empty is NaN), as before.
+    private static double toNumber(Avm1Value value) => value.Kind switch
     {
-        null => 0,
-        Avm1Undefined => double.NaN,
-        bool boolean => boolean ? 1 : 0,
-        double number => number,
-        string text when double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number) => number,
+        Avm1Kind.Null => 0,
+        Avm1Kind.Undefined => double.NaN,
+        Avm1Kind.Boolean => value.Boolean ? 1 : 0,
+        Avm1Kind.Number => value.Number,
+        Avm1Kind.String when double.TryParse(value.String, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number) => number,
         _ => double.NaN,
     };
 
-    private static bool tryAvmDepth(object? value, out long depth)
+    private static bool tryAvmDepth(Avm1Value value, out long depth)
     {
         var number = toNumber(value);
         if (double.IsFinite(number)
@@ -2507,17 +2952,9 @@ public sealed class LumenPlayer : IAvm1Host
         return false;
     }
 
-    private static string toAvmString(object? value) => value switch
-    {
-        null => "null",
-        Avm1Undefined => "undefined",
-        bool boolean => boolean ? "true" : "false",
-        double number => number.ToString("G15", System.Globalization.CultureInfo.InvariantCulture),
-        string text => text,
-        _ => "[object Object]",
-    };
+    private static string toAvmString(Avm1Value value) => Avm1Interpreter.toAvmString(value);
 
-    private static string describeAvmType(object? value) => value switch
+    private static string describeAvmType(Avm1Value value) => value.Boxed switch
     {
         null => "null",
         Avm1Undefined => "undefined",
@@ -2526,7 +2963,7 @@ public sealed class LumenPlayer : IAvm1Host
         Avm1FunctionValue => "a function",
         Avm1ArrayObject => "an array",
         Avm1Object => "an object",
-        Dictionary<string, object?> => "a global object",
+        Dictionary<string, Avm1Value> => "a global object",
         bool => "a boolean",
         double => "a number",
         string => "a string",
@@ -2574,7 +3011,7 @@ public sealed class LumenPlayer : IAvm1Host
                     if (exportName is not null && _classes.TryGetValue(exportName, out var registeredClass))
                         queueConstruction(instance, registeredClass);
                 }
-                else if (!_shapes.ContainsKey(instance.CharacterId))
+                else if (!_shapes.ContainsKey(instance.CharacterId) && !_texts.ContainsKey(instance.CharacterId))
                     reportOnce("LUM_CHARACTER_NOT_FOUND", instance.CharacterId, parent.Frame, "Placed character has no shape or sprite definition.");
                 break;
             case 2 when instance is not null:
@@ -2701,7 +3138,111 @@ public sealed class LumenPlayer : IAvm1Host
         instance.Color = color;
     }
 
+    // Asked twice for every clip drawn: kept on the clip for the depth it was worked out at (swapDepths moves it).
+    private Rendering.LumenAnchor? anchorOf(DisplayInstance instance)
+    {
+        if (ClipAnchors is not { Count: > 0 } anchors)
+            return null;
+        if (instance.AnchorDepth != instance.Depth)
+        {
+            instance.Anchor = instance.Parent is { } holder
+                && anchors.TryGetValue((holder.CharacterId, instance.Depth - TimelineDepthBase), out var anchor) ? anchor : null;
+            instance.AnchorDepth = instance.Depth;
+        }
+        return instance.Anchor;
+    }
+
+    // What a clip draws, by its character (fixed for its life, as the player's slice table is): looked up once.
+    private void resolveDrawing(DisplayInstance instance)
+    {
+        if (instance.DrawingResolved)
+            return;
+        instance.TextDrawing = _texts.GetValueOrDefault(instance.CharacterId);
+        instance.ShapeDrawing = _shapes.GetValueOrDefault(instance.CharacterId);
+        instance.SliceDrawing = ShapeSlices is { Count: > 0 } slices && slices.TryGetValue(instance.CharacterId, out var slice) ? slice : null;
+        instance.DrawingResolved = true;
+    }
+
+    // A stretched clip (a package's "anchor": "stretch") is drawn as it is, then its drawing is widened: each side to its
+    // edge of the stage, a 9-sliced shape's corners and caps moved, not widened.
     private void appendInstance(
+        DisplayInstance instance,
+        LumenMatrix parentTransform,
+        ColorState parentColor,
+        LumenRenderBlend parentBlend,
+        float interpolationFraction,
+        ImmutableArray<LumenRenderQuad>.Builder quads,
+        byte maskDepth = 0)
+    {
+        var start = quads.Count;
+        // To an edge (stretch-right, stretch-left) at any width; keeping its margins (stretch) only on another one.
+        if (anchorOf(instance) is { } stretched && Rendering.LumenStage.Stretches(stretched)
+            && !(stretched == Rendering.LumenAnchor.Stretch && Rendering.LumenStage.Width == Rendering.LumenStage.BaseWidth))
+        {
+            appendInstanceDrawn(instance, parentTransform, parentColor, parentBlend, interpolationFraction, quads, maskDepth);
+            stretch(quads, start, stretched);
+        }
+        else
+        {
+            appendInstanceDrawn(instance, parentTransform, parentColor, parentBlend, interpolationFraction, quads, maskDepth);
+        }
+        if (instance.Shader is { Name.Length: > 0 } clipShader)
+        {
+            for (var index = start; index < quads.Count; index++)
+            {
+                var quad = quads[index];
+                if (quad.Shader is null && quad.MaskOperation == LumenRenderMaskOperation.Draw)
+                    quads[index] = quad with { Shader = clipShader };
+            }
+        }
+        if (_pickBuilder is not null)
+            pickRange(instance, quads, start);
+    }
+
+    private void stretch(ImmutableArray<LumenRenderQuad>.Builder quads, int start, Rendering.LumenAnchor kind)
+    {
+        float minX = float.PositiveInfinity, maxX = float.NegativeInfinity;
+        for (var index = start; index < quads.Count; index++)
+            foreach (var vertex in (ReadOnlySpan<LumenRenderVertex>)[quads[index].TopLeft, quads[index].TopRight, quads[index].BottomRight, quads[index].BottomLeft])
+                (minX, maxX) = (MathF.Min(minX, vertex.X), MathF.Max(maxX, vertex.X));
+        if (!(maxX > minX))
+            return;
+        var (from, to) = Rendering.LumenStage.StretchSpan(minX, maxX, SceneAnchor, kind, SceneScale, SceneX);
+        var scale = (to - from) / (maxX - minX);
+        float map(float x) => from + (x - minX) * scale;
+        static LumenRenderVertex moved(LumenRenderVertex vertex, float by) => vertex with { X = vertex.X + by };
+        for (var index = start; index < quads.Count;)
+        {
+            var quad = quads[index];
+            if (quad.Slice == 0 || index + 9 > quads.Count)
+            {
+                LumenRenderVertex at(LumenRenderVertex vertex) => vertex with { X = map(vertex.X) };
+                quads[index++] = quad with { TopLeft = at(quad.TopLeft), TopRight = at(quad.TopRight), BottomRight = at(quad.BottomRight), BottomLeft = at(quad.BottomLeft) };
+                continue;
+            }
+            // Nine of a sliced shape: the left column moves with the shape's left side, the right with its right side,
+            // the middle spans between them.
+            float left = float.PositiveInfinity, right = float.NegativeInfinity;
+            for (var piece = index; piece < index + 9; piece++)
+                foreach (var vertex in (ReadOnlySpan<LumenRenderVertex>)[quads[piece].TopLeft, quads[piece].TopRight, quads[piece].BottomRight, quads[piece].BottomLeft])
+                    (left, right) = (MathF.Min(left, vertex.X), MathF.Max(right, vertex.X));
+            var (byLeft, byRight) = (map(left) - left, map(right) - right);
+            for (var piece = index; piece < index + 9; piece++)
+            {
+                var sliced = quads[piece];
+                var centre = (sliced.TopLeft.X + sliced.TopRight.X + sliced.BottomRight.X + sliced.BottomLeft.X) / 4;
+                float by(LumenRenderVertex vertex) => sliced.Slice switch { 1 => byLeft, 3 => byRight, _ => vertex.X <= centre ? byLeft : byRight };
+                quads[piece] = sliced with
+                {
+                    TopLeft = moved(sliced.TopLeft, by(sliced.TopLeft)), TopRight = moved(sliced.TopRight, by(sliced.TopRight)),
+                    BottomRight = moved(sliced.BottomRight, by(sliced.BottomRight)), BottomLeft = moved(sliced.BottomLeft, by(sliced.BottomLeft)),
+                };
+            }
+            index += 9;
+        }
+    }
+
+    private void appendInstanceDrawn(
         DisplayInstance instance,
         LumenMatrix parentTransform,
         ColorState parentColor,
@@ -2718,6 +3259,15 @@ public sealed class LumenPlayer : IAvm1Host
             ? 1 : interpolationFraction;
         var local = interpolate(instance, interpolationFraction);
         var transform = local.Transform.Then(parentTransform);
+        var unanchored = transform;
+        // A clip anchored to a stage edge (a package's "anchor"): it, and what it holds, moves with that edge.
+        if (anchorOf(instance) is { } anchor)
+            transform = Rendering.LumenStage.ClipAnchored(transform, anchor, SceneAnchor, SceneScale);
+        // A clip fitted to the stage ("fit"): scaled evenly about its span's middle, moved in if it still crosses an edge.
+        if (itemOf(instance)?.Fit is { } fit)
+            transform = fitted(transform, parentTransform, fit, transform.X - unanchored.X, transform.Y - unanchored.Y);
+        if (_pickBuilder is not null && ReferenceEquals(quads, _pickBuilder))
+            _pickTransforms[instance] = transform;
         var color = local.Color.Then(parentColor);
         var blend = instance.BlendMode switch
         {
@@ -2726,9 +3276,10 @@ public sealed class LumenPlayer : IAvm1Host
             8 => LumenRenderBlend.Add,
             _ => parentBlend,
         };
-        if (_texts.TryGetValue(instance.CharacterId, out var textField))
+        resolveDrawing(instance);
+        if (instance.TextDrawing is { } textField)
             appendText(instance, textField, transform, color, blend, maskDepth, quads);
-        if (_shapes.TryGetValue(instance.CharacterId, out var shape))
+        if (instance.ShapeDrawing is { } shape)
         {
             foreach (var geometry in shape.Geometry)
             {
@@ -2771,6 +3322,11 @@ public sealed class LumenPlayer : IAvm1Host
                     continue;
                 }
 
+                if (instance.SliceDrawing is { } slice)
+                {
+                    appendSliced(geometry, slice, instance.Transform, transform, color, blend, maskDepth, quads);
+                    continue;
+                }
                 quads.Add(new LumenRenderQuad(
                     geometry.TextureIndex,
                     transformVertex(geometry.Vertices[0], transform),
@@ -2835,6 +3391,11 @@ public sealed class LumenPlayer : IAvm1Host
         var firstMask = masks.Entries.Count;
         var firstMaskQuad = masks.Quads.Count;
         var children = instance.Children.Values;
+        // The masks are pushed once for a run of siblings under the same masks, not once per child: each push and pop
+        // draws the mask's whole shape into the stencil (a 14-card list behind one mask drew it 28 times a frame, ~6 ms
+        // of GPU on an Adreno 505). Pushed holds the entries in force, popped when they change or the run ends.
+        var pushed = masks.Pushed;
+        var firstPushed = pushed.Count;
         // An index loop: drawing changes no children, and it allocates no enumerator.
         for (var childIndex = 0; childIndex < children.Count; childIndex++)
         {
@@ -2863,6 +3424,20 @@ public sealed class LumenPlayer : IAvm1Host
                 continue;
             }
             var active = masks.Entries.Count - firstMask;
+            if (!samePushed(masks, firstMask, firstPushed))
+            {
+                popMasks(masks, firstPushed, maskDepth, quads);
+                if (active > 0 && maskDepth + active <= byte.MaxValue)
+                {
+                    for (var index = 0; index < active; index++)
+                    {
+                        var entry = masks.Entries[firstMask + index];
+                        pushed.Add(entry);
+                        for (var quad = entry.Start; quad < entry.Start + entry.Count; quad++)
+                            quads.Add(masks.Quads[quad] with { MaskOperation = LumenRenderMaskOperation.Push, MaskDepth = (byte)(maskDepth + index) });
+                    }
+                }
+            }
             if (active == 0)
             {
                 appendInstance(child, transform, color, blend, childInterpolationFraction, quads, maskDepth);
@@ -2873,20 +3448,9 @@ public sealed class LumenPlayer : IAvm1Host
                 reportOnce("LUM_MASK_DEPTH_LIMIT", child.CharacterId, child.Frame, "Mask nesting exceeds the stencil limit.");
                 continue;
             }
-            for (var index = 0; index < active; index++)
-            {
-                var (_, start, count) = masks.Entries[firstMask + index];
-                for (var quad = start; quad < start + count; quad++)
-                    quads.Add(masks.Quads[quad] with { MaskOperation = LumenRenderMaskOperation.Push, MaskDepth = (byte)(maskDepth + index) });
-            }
             appendInstance(child, transform, color, blend, childInterpolationFraction, quads, (byte)(maskDepth + active));
-            for (var index = active - 1; index >= 0; index--)
-            {
-                var (_, start, count) = masks.Entries[firstMask + index];
-                for (var quad = start; quad < start + count; quad++)
-                    quads.Add(masks.Quads[quad] with { MaskOperation = LumenRenderMaskOperation.Pop, MaskDepth = (byte)(maskDepth + index + 1) });
-            }
         }
+        popMasks(masks, firstPushed, maskDepth, quads);
         masks.Entries.RemoveRange(firstMask, masks.Entries.Count - firstMask);
         masks.Quads.Count = firstMaskQuad;
     }
@@ -2897,6 +3461,31 @@ public sealed class LumenPlayer : IAvm1Host
     {
         public readonly List<(long End, int Start, int Count)> Entries = [];
         public readonly ImmutableArray<LumenRenderQuad>.Builder Quads = ImmutableArray.CreateBuilder<LumenRenderQuad>();
+        public readonly List<(long End, int Start, int Count)> Pushed = [];
+    }
+
+    // Whether the stencil holds exactly the masks in force now (this walk's part of Pushed against its part of Entries).
+    private static bool samePushed(MaskStack masks, int firstMask, int firstPushed)
+    {
+        var count = masks.Entries.Count - firstMask;
+        if (masks.Pushed.Count - firstPushed != count)
+            return false;
+        for (var index = 0; index < count; index++)
+            if (masks.Pushed[firstPushed + index] != masks.Entries[firstMask + index])
+                return false;
+        return true;
+    }
+
+    // Takes this walk's pushed masks back out of the stencil, innermost first.
+    private static void popMasks(MaskStack masks, int firstPushed, byte maskDepth, ImmutableArray<LumenRenderQuad>.Builder quads)
+    {
+        for (var index = masks.Pushed.Count - firstPushed - 1; index >= 0; index--)
+        {
+            var (_, start, count) = masks.Pushed[firstPushed + index];
+            for (var quad = start; quad < start + count; quad++)
+                quads.Add(masks.Quads[quad] with { MaskOperation = LumenRenderMaskOperation.Pop, MaskDepth = (byte)(maskDepth + index + 1) });
+        }
+        masks.Pushed.RemoveRange(firstPushed, masks.Pushed.Count - firstPushed);
     }
 
     private readonly List<MaskStack> _masks = [new()];
@@ -2910,6 +3499,7 @@ public sealed class LumenPlayer : IAvm1Host
         {
             level.Entries.Clear();
             level.Quads.Clear();
+            level.Pushed.Clear();
         }
     }
 
@@ -3054,32 +3644,154 @@ public sealed class LumenPlayer : IAvm1Host
     private static float lerp(float from, float to, float fraction) =>
         from + ((to - from) * fraction);
 
+    // A 9-sliced shape (a package's "slice": insets from each side, in its own units): nine quads, row by row, their
+    // columns marked (LumenRenderQuad.Slice) so a stretch moves the corners and caps and widens only the middle.
+    // A 9-sliced shape: its corners and caps keep their size when the shape itself is scaled (as Flash's scale9Grid; a
+    // parent's scale scales them too), and when a stretch anchor widens it (stretch).
+    private static void appendSliced(LmbShapeGeometry geometry, (float Left, float Top, float Right, float Bottom) slice, LumenMatrix own,
+        LumenMatrix transform, ColorState color, LumenRenderBlend blend, byte maskDepth, ImmutableArray<LumenRenderQuad>.Builder quads)
+    {
+        // Drawn insets shrink by the shape's own scale; the texture's stay as authored (the corners sample the whole cap).
+        var drawn = slice;
+        var vertices = geometry.Vertices;
+        float x0 = vertices.Min(static v => v.X), x1 = vertices.Max(static v => v.X), y0 = vertices.Min(static v => v.Y), y1 = vertices.Max(static v => v.Y);
+        float scaleX = MathF.Sqrt(own.M11 * own.M11 + own.M12 * own.M12), scaleY = MathF.Sqrt(own.M21 * own.M21 + own.M22 * own.M22);
+        if (scaleX > 0 && scaleY > 0)
+        {
+            // Squeezed below its corners (a thin pill): every corner shrinks by the same factor, so round stays round.
+            float fit = 1;
+            if (slice.Left + slice.Right > 0)
+                fit = Math.Min(fit, (x1 - x0) * scaleX / (slice.Left + slice.Right));
+            if (slice.Top + slice.Bottom > 0)
+                fit = Math.Min(fit, (y1 - y0) * scaleY / (slice.Top + slice.Bottom));
+            drawn = (slice.Left * fit / scaleX, slice.Top * fit / scaleY, slice.Right * fit / scaleX, slice.Bottom * fit / scaleY);
+        }
+        var topLeft = vertices.MinBy(static v => v.X + v.Y);
+        var bottomRight = vertices.MaxBy(static v => v.X + v.Y);
+        float width = x1 - x0, height = y1 - y0;
+        if (width <= 0 || height <= 0)
+            return;
+        float[] xs = [x0, x0 + Math.Min(drawn.Left, width / 2), x1 - Math.Min(drawn.Right, width / 2), x1];
+        float[] ys = [y0, y0 + Math.Min(drawn.Top, height / 2), y1 - Math.Min(drawn.Bottom, height / 2), y1];
+        float u(float x) => topLeft.U + (bottomRight.U - topLeft.U) * (x - x0) / width;
+        float v(float y) => topLeft.V + (bottomRight.V - topLeft.V) * (y - y0) / height;
+        float[] us = [u(x0), u(x0 + Math.Min(slice.Left, width / 2)), u(x1 - Math.Min(slice.Right, width / 2)), u(x1)];
+        float[] vs = [v(y0), v(y0 + Math.Min(slice.Top, height / 2)), v(y1 - Math.Min(slice.Bottom, height / 2)), v(y1)];
+        LumenRenderVertex at(int column, int row)
+        {
+            var (px, py) = transform.Transform(xs[column], ys[row]);
+            return new LumenRenderVertex(px, py, us[column], vs[row]);
+        }
+        for (var row = 0; row < 3; row++)
+            for (var column = 0; column < 3; column++)
+                quads.Add(new LumenRenderQuad(geometry.TextureIndex,
+                    at(column, row), at(column + 1, row), at(column + 1, row + 1), at(column, row + 1),
+                    color.Multiply, color.Add, blend, MaskDepth: maskDepth) { Slice = (byte)(column + 1) });
+    }
+
     private static LumenRenderVertex transformVertex(LmbVertex vertex, LumenMatrix transform)
     {
         var position = transform.Transform(vertex.X, vertex.Y);
         return new LumenRenderVertex(position.X, position.Y, vertex.U, vertex.V);
     }
 
-    // A text field shows what a script put in its `text` (the authored placeholder is not drawn): one
-    // quad over its box whose native surface key carries everything the host needs to rasterize it.
+    // A text field's own settings (a package's field: its style, its text, its bind), read once per field.
+    // A field's fixed drawing facts, read once from its package (its HTML's alignment and colour need a regex each).
+    private readonly record struct FieldText(int Settings, string? Text, string? Bind, char Align, uint Colour,
+        string? Format = null, string? Empty = null);
+    private readonly Dictionary<LmbTextDefinition, FieldText> _fieldTexts = [];
+
+    // What a field shows: a script's text, else its bind's Wd state (as its "format" says; its "empty" while there is
+    // none), else its own text.
+    private string? shownText(DisplayInstance instance, FieldText own)
+    {
+        if (instance.Variables.TryGetValue("text", out var value))
+            return toAvmString(value);
+        if (own.Bind is not { } bind)
+            return own.Text;
+        var (name, drum) = splitName(bind);
+        return Provided(name, drum) is { Kind: not LumenHostValueKind.Undefined } given
+            ? LumenFormat.Apply(own.Format, given, toAvmString(fromHostValue(given))) : own.Empty ?? own.Text;
+    }
+
+    // "result.score@2": the name and the drum (0: the movie's own).
+    private static (string Name, int Drum) splitName(string name) =>
+        name.Length > 2 && name[^2] == '@' && name[^1] is '1' or '2' ? (name[..^2], name[^1] - '0') : (name, 0);
+
+    private FieldText fieldText(LmbTextDefinition field, string html)
+    {
+        if (_fieldTexts.TryGetValue(field, out var known))
+            return known;
+        var made = new FieldText(0, null, null, LumenTextSurface.Align(html), LumenTextSurface.Colour(html));
+        if (LumenTextSurface.SettingsOf(html) is { } json)
+            try
+            {
+                using var settings = System.Text.Json.JsonDocument.Parse(json);
+                string? read(string key) => settings.RootElement.TryGetProperty(key, out var value)
+                    && value.ValueKind == System.Text.Json.JsonValueKind.String ? value.GetString() : null;
+                made = made with { Settings = LumenTextSurface.SettingsId(json), Text = read("text"), Bind = read("bind"),
+                    Format = read("format"), Empty = read("empty") };
+                // A bound field reads the provider as a script would (the editor's live link mirrors what was read).
+                if (made.Bind is { } bind)
+                {
+                    _providerAsked.Add(splitName(bind).Name);
+                    UsesProvider = true;
+                }
+            }
+            catch (System.Text.Json.JsonException)
+            {
+            }
+        return _fieldTexts[field] = made;
+    }
+
+    // A text field shows what a script put in its `text`; else what the engine gives the Wd name it is bound to; else
+    // its package's own text (the authored placeholder of a game's movie is not drawn): one quad over its box whose
+    // native surface key carries everything the host needs to rasterize it.
     private void appendText(DisplayInstance instance, LmbTextDefinition field, LumenMatrix transform, ColorState color,
         LumenRenderBlend blend, byte maskDepth, ImmutableArray<LumenRenderQuad>.Builder quads)
     {
-        if (!instance.Variables.TryGetValue("text", out var value) || toAvmString(value) is not { Length: > 0 } text
-            || field.BoundsIndex >= _movie.Bounds.Length)
+        if (field.BoundsIndex >= _movie.Bounds.Length)
             return;
-        var box = _movie.Bounds[(int)field.BoundsIndex];
         var html = field.HtmlStringIndex < _movie.Strings.Length ? _movie.Strings[(int)field.HtmlStringIndex].Value : "";
-        var key = LumenTextSurface.Key(text, box.Right - box.Left, box.Bottom - box.Top, field.FontSize,
-            LumenTextSurface.Align(html), LumenTextSurface.Colour(html));
+        var own = fieldText(field, html);
+        var text = shownText(instance, own);
+        if (text is not { Length: > 0 })
+            return;
+        var bounds = _movie.Bounds[(int)field.BoundsIndex];
+        var box = fieldBox(instance, bounds.Left, bounds.Top, bounds.Right, bounds.Bottom, own.Align);
+        // The key changes only with the text (the rest is the field's): an instance keeps the last one it made.
+        if (!ReferenceEquals(instance.TextKeyText, text) && instance.TextKeyText != text)
+        {
+            instance.TextKey = LumenTextSurface.Key(text, box.Right - box.Left, box.Bottom - box.Top, field.FontSize, own.Align, own.Colour, own.Settings);
+            instance.TextKeyText = text;
+        }
+        var key = instance.TextKey;
         LumenRenderVertex corner(float x, float y, float u, float v)
         {
             var position = transform.Transform(x, y);
             return new LumenRenderVertex(position.X, position.Y, u, v);
         }
-        quads.Add(new LumenRenderQuad(0, corner(box.Left, box.Top, 0, 0), corner(box.Right, box.Top, 1, 0),
-            corner(box.Right, box.Bottom, 1, 1), corner(box.Left, box.Bottom, 0, 1), color.Multiply, color.Add, blend,
+        // A styled field's borders and shadow reach out of its box.
+        var margin = own.Settings != 0 ? LumenTextSurface.Margin?.Invoke(own.Settings) ?? 0 : 0;
+        quads.Add(new LumenRenderQuad(0, corner(box.Left - margin, box.Top - margin, 0, 0), corner(box.Right + margin, box.Top - margin, 1, 0),
+            corner(box.Right + margin, box.Bottom + margin, 1, 1), corner(box.Left - margin, box.Bottom + margin, 0, 1), color.Multiply, color.Add, blend,
             NativeSurface: key, MaskDepth: maskDepth));
+    }
+
+    // A text field's box: its package's, or as wide as a script set its _width (Flash: the box changes, not the letters),
+    // kept to the side its text is aligned to.
+    private static (float Left, float Top, float Right, float Bottom) fieldBox(DisplayInstance instance, float left, float top,
+        float right, float bottom, char align)
+    {
+        if (instance.BoxWidth is not { } width)
+            return (left, top, right, bottom);
+        var middle = (left + right) / 2;
+        return align switch
+        {
+            'r' => (right - width, top, right, bottom),
+            'c' => (middle - width / 2, top, middle + width / 2, bottom),
+            _ => (left, top, left + width, bottom),
+        };
     }
 
     private static LumenRenderVertex transformNativeVertex(
@@ -3108,8 +3820,58 @@ public sealed class LumenPlayer : IAvm1Host
     private static LumenRenderColor convertColor(LmbColorTransform color) =>
         new(color.Red / 256f, color.Green / 256f, color.Blue / 256f, color.Alpha / 256f);
 
-    private sealed class DisplayInstance(uint characterId, int hierarchyDepth, DisplayInstance? parent)
+    /// <summary>A clip's children by depth; every change counts in <see cref="Version"/> (DisplayInstance.ChildNamed).</summary>
+    private sealed class ChildList : SortedList<long, DisplayInstance>
     {
+        public int Version;
+
+        public new DisplayInstance this[long depth]
+        {
+            get => base[depth];
+            set
+            {
+                base[depth] = value;
+                Version++;
+            }
+        }
+
+        public new void Add(long depth, DisplayInstance child)
+        {
+            base.Add(depth, child);
+            Version++;
+        }
+
+        public new bool Remove(long depth)
+        {
+            Version++;
+            return base.Remove(depth);
+        }
+
+        public bool Remove(long depth, out DisplayInstance child)
+        {
+            Version++;
+            return TryGetValue(depth, out child!) && base.Remove(depth);
+        }
+
+        public new void RemoveAt(int index)
+        {
+            base.RemoveAt(index);
+            Version++;
+        }
+
+        public new void Clear()
+        {
+            base.Clear();
+            Version++;
+        }
+    }
+
+    private sealed class DisplayInstance(uint characterId, int hierarchyDepth, DisplayInstance? parent) : IAvm1Identity
+    {
+        public int AvmId { get; } = Avm1Ids.Next();
+
+        public static implicit operator Avm1Value(DisplayInstance? value) => value is null ? Avm1Value.Null : Avm1Value.Wrap(value);
+
         public uint CharacterId { get; } = characterId;
 
         public int HierarchyDepth { get; } = hierarchyDepth;
@@ -3118,7 +3880,15 @@ public sealed class LumenPlayer : IAvm1Host
 
         public long Depth { get; set; }
 
-        public string Name { get; set; } = "";
+        public string Name
+        {
+            get;
+            set
+            {
+                field = value;
+                if (Parent is { } parent) parent.Children.Version++;
+            }
+        } = "";
 
         public bool ScriptColored { get; set; }
 
@@ -3130,7 +3900,15 @@ public sealed class LumenPlayer : IAvm1Host
 
         public int Frame { get; set; } = -1;
 
-        public bool Removed { get; set; }
+        public bool Removed
+        {
+            get;
+            set
+            {
+                field = value;
+                if (Parent is { } parent) parent.Children.Version++;
+            }
+        }
 
         public bool FromTimeline { get; set; }
 
@@ -3139,9 +3917,51 @@ public sealed class LumenPlayer : IAvm1Host
         public bool Visible { get; set; } = true;
         public bool HiddenByHost { get; set; }
 
+        /// <summary>Its own properties as a script last wrote them, and in which action (LumenPlayer._action).</summary>
+        public Dictionary<string, (int Action, Avm1Value Value)>? Written { get; set; }
+
+        /// <summary>What it draws (LumenPlayer.resolveDrawing) and its stage anchor at <see cref="AnchorDepth"/>.</summary>
+        public bool DrawingResolved { get; set; }
+        public LmbTextDefinition? TextDrawing { get; set; }
+        public LmbShapeDefinition? ShapeDrawing { get; set; }
+        public (float Left, float Top, float Right, float Bottom)? SliceDrawing { get; set; }
+        public long AnchorDepth { get; set; } = long.MinValue;
+        public Rendering.LumenAnchor? Anchor { get; set; }
+
+        /// <summary>Its width rules (a package's grow / shrink / fit) at <see cref="ItemDepth"/>.</summary>
+        public long ItemDepth { get; set; } = long.MinValue;
+        public Formats.Package.MovieItem? Item { get; set; }
+
+        /// <summary>The x scale its row last gave it and the transform that left it with (undone before measuring again).</summary>
+        public float LayoutScaleX { get; set; } = 1;
+        public LumenMatrix LayoutApplied { get; set; }
+
+        /// <summary>What a script gets for clip.transform (made on first read).</summary>
+        public ClipTransform? TransformView { get; set; }
+
+        /// <summary>A text field's last surface key and the text it was made for.</summary>
+        public LumenNativeSurfaceKey TextKey { get; set; }
+        public string? TextKeyText { get; set; }
+
+        /// <summary>A text field's box width set by a script (_width); null: its package's.</summary>
+        public float? BoxWidth { get; set; }
+
+        /// <summary>A text field's text as laid out (LumenPlayer.textBox), for the key it was measured with.</summary>
+        public LumenNativeSurfaceKey MeasuredKey { get; set; }
+
+        /// <summary>Its sprite's "on" rules' last values seen (LumenPlayer.Declared), by rule.</summary>
+        public string?[]? OnSeen { get; set; }
+        public (float Left, float Top, float Width, float Height) Measured { get; set; }
+
         public bool ScriptTransformed { get; set; }
 
+        public Wheel? Wheel { get; set; }     // a container whose children run on a path (LumenPlayer.Wheel.cs)
+        public WheelSpot? Spot { get; set; }  // a child's place on its container's path
+        public bool ScriptChildren { get; set; } // a script put clips in it or in one of its children (LumenPlayer.Layout.cs)
+
         public ushort BlendMode { get; set; }
+
+        public Rendering.LumenShader? Shader { get; set; }
 
         public LumenMatrix Transform { get; set; } = LumenMatrix.Identity;
 
@@ -3155,11 +3975,32 @@ public sealed class LumenPlayer : IAvm1Host
 
         // A sorted list, not a SortedDictionary: enumerating that allocated a stack and its node array per clip per
         // frame (~45 MiB/s uncapped); a clip has tens of children, so its array insertion costs nothing.
-        public SortedList<long, DisplayInstance> Children { get; } = [];
+        public ChildList Children { get; } = [];
+
+        // The first live child of each name, in depth order: every member read on a clip asks it (a variable read
+        // misses it), so it is a map rebuilt only when the children, a name or a removal changed.
+        private Dictionary<string, DisplayInstance>? _childNames;
+        private int _childNamesVersion = -1;
+
+        public DisplayInstance? ChildNamed(string name)
+        {
+            if (Children.Count == 0)
+                return null;
+            if (_childNamesVersion != Children.Version || _childNames is null)
+            {
+                (_childNames ??= new(StringComparer.Ordinal)).Clear();
+                var values = Children.Values;
+                for (var index = 0; index < values.Count; index++)
+                    if (values[index] is { Removed: false } child)
+                        _childNames.TryAdd(child.Name, child);
+                _childNamesVersion = Children.Version;
+            }
+            return _childNames.GetValueOrDefault(name);
+        }
 
         public Dictionary<long, DisplayInstance>? ReusableTimelineChildren { get; set; }
 
-        public Dictionary<string, object?> Variables { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, Avm1Value> Variables { get; } = new(StringComparer.Ordinal);
 
         public Avm1Object? ScriptPrototype { get; set; }
 
@@ -3183,7 +4024,7 @@ public sealed class LumenPlayer : IAvm1Host
 
     private readonly record struct CallbackRegistration(
         DisplayInstance Instance,
-        object? ThisValue,
+        Avm1Value ThisValue,
         Avm1FunctionValue Function);
 
     private readonly record struct ColorState(LumenRenderColor Multiply, LumenRenderColor Add)

@@ -21,12 +21,15 @@ public enum LumenHostValueKind
 /// <summary>A bounded primitive value crossing the runtime/host boundary.</summary>
 public readonly record struct LumenHostValue
 {
+    // A number or a boolean in its own field (as an object each was a box: every Wd value the engine publishes).
     private readonly object? _value;
+    private readonly double _number;
 
-    private LumenHostValue(LumenHostValueKind kind, object? value)
+    private LumenHostValue(LumenHostValueKind kind, object? value, double number = 0)
     {
         Kind = kind;
         _value = value;
+        _number = number;
     }
 
     public LumenHostValueKind Kind { get; }
@@ -35,9 +38,9 @@ public readonly record struct LumenHostValue
 
     public static LumenHostValue Null { get; } = new(LumenHostValueKind.Null, null);
 
-    public static LumenHostValue FromBoolean(bool value) => new(LumenHostValueKind.Boolean, value);
+    public static LumenHostValue FromBoolean(bool value) => new(LumenHostValueKind.Boolean, null, value ? 1 : 0);
 
-    public static LumenHostValue FromNumber(double value) => new(LumenHostValueKind.Number, value);
+    public static LumenHostValue FromNumber(double value) => new(LumenHostValueKind.Number, null, value);
 
     public static LumenHostValue FromString(string value) =>
         new(LumenHostValueKind.Text, value ?? throw new ArgumentNullException(nameof(value)));
@@ -49,11 +52,11 @@ public readonly record struct LumenHostValue
         ? (IReadOnlyDictionary<string, LumenHostValue>)_value! : throw wrongKind(LumenHostValueKind.Fields);
 
     public bool AsBoolean() => Kind == LumenHostValueKind.Boolean
-        ? (bool)_value!
+        ? _number != 0
         : throw wrongKind(LumenHostValueKind.Boolean);
 
     public double AsNumber() => Kind == LumenHostValueKind.Number
-        ? (double)_value!
+        ? _number
         : throw wrongKind(LumenHostValueKind.Number);
 
     public string AsString() => Kind == LumenHostValueKind.Text
@@ -87,13 +90,13 @@ public sealed class LumenHostObject
 /// <summary>Registration surface scoped to one Lumen player.</summary>
 public sealed class LumenHostContext
 {
-    private readonly Dictionary<string, object?> _globals;
+    private readonly Dictionary<string, Avm1Value> _globals;
     private readonly Avm1Object _externalInterface;
     private readonly Func<string, double, string?>? _numericVariableResolver;
     private bool _externalInterfaceCallRegistered;
 
     internal LumenHostContext(
-        Dictionary<string, object?> globals,
+        Dictionary<string, Avm1Value> globals,
         Avm1Object externalInterface,
         Func<string, double, string?>? numericVariableResolver = null)
     {
@@ -106,7 +109,7 @@ public sealed class LumenHostContext
     {
         validateName(name);
         ArgumentNullException.ThrowIfNull(callback);
-        addGlobal(name, new Avm1NativeFunction(name, callback));
+        addGlobal(name, new Avm1NativeFunction(name, callback, host: true));
     }
 
     public bool IsRegistered(string name) => _globals.ContainsKey(name);
@@ -119,7 +122,7 @@ public sealed class LumenHostContext
         configure(builder);
         var value = new Avm1Object();
         foreach (var (methodName, callback) in builder.Methods)
-            value.Properties.Add(methodName, new Avm1NativeFunction($"{name}.{methodName}", callback));
+            value.Properties.Add(methodName, new Avm1NativeFunction($"{name}.{methodName}", callback, host: true));
         addGlobal(name, value);
     }
 
@@ -134,7 +137,7 @@ public sealed class LumenHostContext
             return null;
         return _globals
             .Where(pair => pair.Key.StartsWith(prefix, StringComparison.Ordinal)
-                && pair.Value is double number
+                && pair.Value.TryGetNumber(out var number)
                 && number == value)
             .Select(static pair => pair.Key)
             .Order(StringComparer.Ordinal)
@@ -148,13 +151,13 @@ public sealed class LumenHostContext
         ArgumentNullException.ThrowIfNull(callback);
         if (_externalInterfaceCallRegistered)
             throw new ArgumentException("The ExternalInterface call endpoint is already registered.", nameof(callback));
-        _externalInterface.Properties["call"] = new Avm1NativeFunction("ExternalInterface.call", callback);
+        _externalInterface.Properties["call"] = new Avm1NativeFunction("ExternalInterface.call", callback, host: true);
         _externalInterfaceCallRegistered = true;
     }
 
     private void addGlobal(string name, object value)
     {
-        if (!_globals.TryAdd(name, value))
+        if (!_globals.TryAdd(name, Avm1Value.Of(value)))
             throw new ArgumentException($"Global '{name}' is already registered.", nameof(name));
     }
 

@@ -20,6 +20,8 @@ extern "C" {
 #endif
 
 #define WADDAMBURO_TEXTURE_ABI_VERSION_1_0 UINT32_C(0x00010000)
+/* 1.1: SVG drawing (lunasvg). */
+#define WADDAMBURO_TEXTURE_ABI_VERSION_1_1 UINT32_C(0x00010001)
 
 typedef int32_t waddamburo_texture_result;
 #define WADDAMBURO_TEXTURE_OK ((waddamburo_texture_result)0)
@@ -38,6 +40,19 @@ WADDAMBURO_TEXTURE_API waddamburo_texture_result WADDAMBURO_TEXTURE_CALL waddamb
 /* BC7 blocks back to RGBA8, for renderers without BC7 support. Same layout rules. */
 WADDAMBURO_TEXTURE_API waddamburo_texture_result WADDAMBURO_TEXTURE_CALL waddamburo_texture_decode_bc7(
     const uint8_t *blocks, uint32_t width, uint32_t height, uint8_t *rgba);
+
+/*
+ * An SVG document's own size in pixels (its width/height, else its viewBox). Fails on bytes that are not an SVG
+ * with a size.
+ */
+WADDAMBURO_TEXTURE_API waddamburo_texture_result WADDAMBURO_TEXTURE_CALL waddamburo_texture_svg_size(
+    const uint8_t *svg, uint32_t length, float *width, float *height);
+/*
+ * The SVG drawn stretched to width x height into rgba (width * height * 4 bytes, straight RGBA rows, transparent
+ * where nothing is drawn). Thread-safe.
+ */
+WADDAMBURO_TEXTURE_API waddamburo_texture_result WADDAMBURO_TEXTURE_CALL waddamburo_texture_svg_render(
+    const uint8_t *svg, uint32_t length, uint32_t width, uint32_t height, uint8_t *rgba);
 
 #ifdef __cplusplus
 }

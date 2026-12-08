@@ -1,11 +1,7 @@
-using Waddamburo.App.Scenes;
 using Waddamburo.Catalog;
 using Waddamburo.Game;
-using Waddamburo.Game.Don;
 using Waddamburo.Game.Gameplay;
-using Waddamburo.Game.Lumen;
 using Waddamburo.Game.Scenes;
-using Waddamburo.Game.Patching;
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.Platform.Sdl;
@@ -47,13 +43,35 @@ internal enum GameplaySoundEvent
 /// One or two players' gameplay lanes. Sound callbacks get the lane in two-player play (the game
 /// pans each player's drum and picks per-player cues), null when one player plays alone.
 /// </summary>
-internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? playHitSound = null,
-    IDonPresentationController? don = null,
+internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Action<int?, TaikoInputAction>? playHitSound = null,
     Action<int?, GameplaySoundEvent, int>? playEventSound = null, Func<TimeSpan>? drumDebounce = null)
 {
     private Lane[] _lanes = [];
-    private WaiwaiStage? _stage;
+    private WaiwaiVoltage? _stage;
     private LumenSceneLayer[] _shared = []; // two players: drawn once, over both lanes
+    private LumenSceneLayer[] _decorations = []; // the skin's own gameplay layers (scenes.json): over everything
+    // What the flow knows and the lanes do not (the song's title, the players' names): kept, and given to the lanes
+    // each time they are built.
+    private readonly Dictionary<(int? Lane, string Name), LumenHostValue> _provided = [];
+
+    /// <summary>Publishes a provider state (WdNames) to the movies of one lane, or of every lane.</summary>
+    /// <summary>What was last published under <paramref name="name"/> (for every lane, or one).</summary>
+    public LumenHostValue Provided(string name, int? lane = null) => _provided.GetValueOrDefault((lane, name), LumenHostValue.Undefined);
+
+    /// <summary>A host-drawn slot in one lane's movies (its name board's "avatar").</summary>
+    public void Fill(string slot, LumenNativeSurfaceKey surface, int lane)
+    {
+        if ((uint)lane < (uint)_lanes.Length)
+            _lanes[lane].Fill(slot, surface);
+    }
+
+    public void Publish(string name, LumenHostValue value, int? lane = null)
+    {
+        _provided[(lane, name)] = value;
+        for (var index = 0; index < _lanes.Length; index++)
+            if (lane is null || lane == index)
+                _lanes[index].Publish(name, value);
+    }
 
     /// <summary>The song's clear / fail banner shows at its end (off in practice; set before <see cref="Start"/>).</summary>
     /// <remarks>Read each frame; lanes rebuilt (a seek back in a review) start without a banner shown.</remarks>
@@ -111,16 +129,46 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
         IReadOnlyList<TaikoCourse> courses, int side = 0, WaiwaiComposition? waiwai = null,
         IReadOnlyList<ReviewTimeline>? reviews = null)
     {
+        start(charts, scene, courses, side, waiwai, reviews);
+        // Lanes are built one after the other: what each published while being built reaches every movie here.
+        var everyone = scene.Player.Layers.Select(static layer => layer.Player).ToArray();
+        foreach (var built in _lanes)
+        {
+            built.Everyone = everyone;
+            foreach (var (name, value) in built.Published)
+                foreach (var movie in everyone)
+                    if (name.IndexOf('#') is var at and >= 0) movie.PublishItem(name[..at], int.Parse(name.AsSpan(at + 1)), value, built.Drum);
+                    else movie.Publish(name, value, built.Drum);
+        }
+        foreach (var ((lane, name), value) in _provided)
+            for (var index = 0; index < _lanes.Length; index++)
+                if (lane is null || lane == index)
+                    _lanes[index].Publish(name, value);
+        // Which lane each is (the skins arrange a lane's insides by it): here, so every way into a song tells it (the
+        // benchmark and calibration start the lanes without GameplayFlow).
+        for (var index = 0; index < _lanes.Length; index++)
+        {
+            _lanes[index].Publish("play.lane", LumenHostValue.FromNumber(index));
+            _lanes[index].Publish("play.lanes", LumenHostValue.FromNumber(_lanes.Length));
+        }
+    }
+
+    private void start(IReadOnlyList<PlayableChart> charts, LumenGameSceneInstance scene,
+        IReadOnlyList<TaikoCourse> courses, int side, WaiwaiComposition? waiwai,
+        IReadOnlyList<ReviewTimeline>? reviews)
+    {
         var layers = scene.Layers.Select((layer, index) => (layer.Definition, Layer: scene.Player.Layers[index],
             layer.Content)).ToArray();
         _stage = null;
+        // A skin's decorations (its pause button…) have no traced depth: on top of the rest, whatever the lanes.
+        _decorations = [.. layers.Where(static entry => entry.Definition.HostId == "decoration").Select(static entry => entry.Layer)];
         // ponytail: the first chart's (a dan course's first song); per-song lyrics in a dan when someone asks.
         (_lyrics, _drawnAt) = (charts.Count == 0 ? [] : charts[0].Lyrics, TimeSpan.MinValue);
         if (charts.Count == 1)
         {
             _shared = [];
-            _lanes = [new Lane(charts[0], layers, courses[0], side, lane: 0, players: 1, null,
-                playHitSound, don, playEventSound, review: reviews?[0], options: Options.ElementAtOrDefault(0), relay: Relay, dan: Dan, danArt: DanChallengeArt, endBanner: EndBanner)];
+            _lanes = [new Lane(gameplaySkin, charts[0], layers, courses[0], side, lane: 0, players: 1, null,
+                playHitSound, playEventSound, review: reviews?[0], options: Options.ElementAtOrDefault(0), relay: Relay, dan: Dan, danArt: DanChallengeArt, endBanner: EndBanner)];
             return;
         }
         // The kusudama and song title belong to the first lane's layers; both lanes use the kusudama. Online only this
@@ -130,23 +178,34 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
         _shared = [.. layers.Where(entry => GameplaySceneComposition.SharedRoles.Contains(role(entry.Definition)))
             .Select(entry => entry.Layer)];
         // Waiwai: one voltage stage for both players (its movies are the first lane's).
-        var stage = waiwai is null ? null : new WaiwaiStage(
-            layers.Where(entry => entry.Definition.HostId == GameplaySceneComposition.StaticHostId)
-                .ToDictionary(entry => role(entry.Definition), entry => entry.Layer.Player),
-            waiwai.Timeline(charts[0]), cue => playEventSound?.Invoke(null, cue, 0));
+        var stage = waiwai is null ? null : new WaiwaiVoltage(waiwai.Timeline(charts[0]));
+        if (stage is not null)
+        {
+            gameplaySkin.Waiwai(stage, layers.Where(entry => entry.Definition.HostId == GameplaySceneComposition.StaticHostId)
+                .ToDictionary(entry => role(entry.Definition), entry => entry.Layer.Player));
+            playEventSound?.Invoke(null, GameplaySoundEvent.WaiwaiStart, 0);
+            // After the game's cut-in calls (the adapter hears the section first), as traced.
+            stage.SectionChanged += (_, section) =>
+            {
+                if (section >= 0)
+                    playEventSound?.Invoke(null, stage.Sections[section].Soloist is null ? GameplaySoundEvent.SynchroCutIn : GameplaySoundEvent.SoloCutIn, 0);
+            };
+        }
         _stage = stage;
         var aiStage = layers.FirstOrDefault(entry => role(entry.Definition) == "ai_hit_effect").Layer;
-        _lanes = [.. Enumerable.Range(0, 2).Select(lane => new Lane(charts[lane],
+        _lanes = [.. Enumerable.Range(0, 2).Select(lane => new Lane(gameplaySkin, charts[lane],
             layers.Where(entry => entry.Definition.HostId == (lane == 1
                 ? GameplaySceneComposition.PlayerTwoHostId : GameplaySceneComposition.StaticHostId)).ToArray(),
             courses[lane], lane, lane, players: 2, kusudama,
             // The other player's drum isn't heard: only this player's own drum sounds under their hands (AI-don's
             // neither, user-asked).
             lane == RemoteLaneIndex && RemoteLane is not null || lane == 1 && aiStage is not null ? null : playHitSound,
-            don, playEventSound, stage, reviews?[lane],
+            playEventSound, stage, reviews?[lane],
             Options.ElementAtOrDefault(lane), EndBanner, remote: lane == RemoteLaneIndex ? RemoteLane : null,
             relay: lane != RemoteLaneIndex ? Relay : null,
             donStage: aiStage))];
+        if (stage is not null)
+            publishWaiwai(stage);
         // AI battle: AI-don's roll counter shows the player's count (its rolls copy theirs, user-asked).
         if (aiStage is not null)
             _lanes[1].LongNotes.ShownHits = index => _lanes[0].Session.GetLongNoteProgress(index).Hits;
@@ -156,6 +215,38 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
         var handNotes = new TaikoHandNoteLink();
         for (var lane = 0; lane < 2; lane++)
             handNotes.Add(_lanes[lane].Session, charts[lane].HitObjects);
+    }
+
+    // Waiwai's shared state for every movie of both lanes (the game's movies are told by GameWaiwaiMovies).
+    private void publishWaiwai(WaiwaiVoltage stage)
+    {
+        Publish("play.voltage", LumenHostValue.FromNumber(0));
+        Publish("play.voltageNorma", LumenHostValue.FromNumber(WaiwaiVoltage.ClearNorma));
+        stage.VoltageChanged += () => Publish("play.voltage", LumenHostValue.FromNumber(stage.Voltage));
+        stage.NormaReached += () => Emit("waiwai.normaReached");
+        stage.SectionChanged += (_, section) =>
+        {
+            int? soloist = section >= 0 ? stage.Sections[section].Soloist : null;
+            Publish("waiwai.section", section < 0 ? LumenHostValue.Undefined : LumenHostValue.FromString(soloist is null ? "together" : "solo"));
+            Publish("waiwai.soloist", soloist is { } drum ? LumenHostValue.FromNumber(drum + 1) : LumenHostValue.Undefined);
+        };
+    }
+
+    /// <summary>Publishes one place of a provider list (WdNames) to the movies of every lane.</summary>
+    public void PublishItem(string name, int index, LumenHostValue value)
+    {
+        foreach (var lane in _lanes)
+            lane.PublishItem(name, index, value);
+    }
+
+    /// <summary>Tells a provider event (WdNames) to the movies of one lane, or of every lane.</summary>
+    public void Emit(string name, params LumenHostValue[] arguments) => Emit(name, null, arguments);
+
+    public void Emit(string name, int? lane, params LumenHostValue[] arguments)
+    {
+        for (var index = 0; index < _lanes.Length; index++)
+            if (lane is null || lane == index)
+                _lanes[index].Emit(name, arguments);
     }
 
     private static string role(SceneLayerDefinition definition) =>
@@ -193,7 +284,7 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
     /// <summary>The layout editor's "Show hidden": parts that only show now and then are kept on screen.</summary>
     public void ShowHiddenElements()
     {
-        foreach (var lane in _lanes) lane.Presentation.ShowCombo();
+        foreach (var lane in _lanes) lane.ShowCombo();
     }
 
     /// <summary>A dan course's requirement can no longer be met: the course ends with the song being played.</summary>
@@ -333,7 +424,7 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
         // A background video goes over every lane's backdrops (they are drawn first, all of them: two lanes' backdrops
         // and lanes do not overlap) and under everything else.
         var backdrops = Video is null ? [] : backs.Where(layer => _lanes.Any(lane => lane.IsBackdrop(layer))).ToArray();
-        var layers = (backdrops.Length == 0 ? backs : backs.Except(backdrops)).Concat(parts.SelectMany(part => part.Front)).Concat(_shared);
+        var layers = (backdrops.Length == 0 ? backs : backs.Except(backdrops)).Concat(parts.SelectMany(part => part.Front)).Concat(_shared).Concat(_decorations);
         float beats(LumenPlayer player)
         {
             foreach (var lane in _lanes)
@@ -402,11 +493,43 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
         private readonly TaikoLumenPresentation _presentation;
         public TaikoLumenPresentation Presentation => _presentation;
         public TaikoJudgementSession Session => _session;
-        private readonly TaikoHitFlights _flights;
+        private readonly INoteFlights _flights;
         private readonly TaikoLongNotePresentation _longNotes;
+        private readonly Action<string, LumenHostValue> _publish;
+        private readonly Action<string, int, LumenHostValue> _publishItem;
+        private readonly Action<string, LumenHostValue[]> _emit;
+        private long _wholeBeat = long.MinValue; // the last beat.passed told
+
+        /// <summary>The index of the last of <paramref name="points"/> (in time order) at or before <paramref name="time"/>; -1 when none.</summary>
+        private static int lastAt<T>(System.Collections.Immutable.ImmutableArray<T> points, Func<T, TimeSpan> timeOf, TimeSpan time)
+        {
+            int low = 0, high = points.Length; // the first after time
+            while (low < high)
+            {
+                var middle = (low + high) / 2;
+                if (timeOf(points[middle]) <= time) low = middle + 1;
+                else high = middle;
+            }
+            return low - 1;
+        }
+
+        /// <summary>This drum's player number for the provider: 1 the left drum, 2 the right.</summary>
+        public int Drum { get; }
+
+        /// <summary>What this lane has published so far.</summary>
+        public Dictionary<string, LumenHostValue> Published { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>Every movie on stage, told this drum's values under its player number.</summary>
+        public LumenPlayer[] Everyone { get; set; } = [];
+
+        public void Publish(string name, LumenHostValue value) => _publish(name, value);
+
+        public void Emit(string name, LumenHostValue[] arguments) => _emit(name, arguments);
+
+        public void PublishItem(string name, int index, LumenHostValue value) => _publishItem(name, index, value);
 
         public TaikoLongNotePresentation LongNotes => _longNotes;
-        private readonly TaikoDonPresentation? _character;
+        private readonly ILaneCharacter? _character;
         private readonly TaikoAnimationClock _animationClock;
         private readonly LiveLaneSource? _live; // an online partner's lane
         private readonly HitRelay? _relay;
@@ -425,7 +548,14 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
         private readonly LumenSceneLayer[] _beatLayers;
         private readonly LumenPlayer? _dancers;
         private readonly LumenPlayer[] _noteFaces;
-        private readonly Func<int> _combo;
+        private readonly ILaneMovies _gameMovies;
+        private readonly LumenPlayer[] _mine;
+
+        /// <summary>A host-drawn slot (the name board's "avatar") in this lane's own movies.</summary>
+        public void Fill(string slot, LumenNativeSurfaceKey surface)
+        {
+            foreach (var movie in _mine) movie.SetNativeFill(slot, surface);
+        }
         private readonly LumenSceneLayer[] _fixedLayers;
         private readonly Action<TimeSpan> _onChartTime; // end-of-song banner check
         private readonly Action<bool> _setMissed = static _ => { }; // a reviewed play's full combo, from its bake
@@ -475,11 +605,11 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
         /// <paramref name="lane"/> 0 = the top lane, 1 = the second player's lower lane;
         /// <paramref name="side"/> = the player's drum (keys, name, lane_obi side).
         /// </summary>
-        public Lane(PlayableChart chart,
+        public Lane(IGameplaySkin gameplaySkin, PlayableChart chart,
             IReadOnlyList<(SceneLayerDefinition Definition, LumenSceneLayer Layer, LumenMovieContent Content)> sceneLayers,
             TaikoCourse course, int side, int lane, int players, TaikoSharedKusudama? kusudama,
-            Action<int?, TaikoInputAction>? playHitSound, IDonPresentationController? don,
-            Action<int?, GameplaySoundEvent, int>? playEventSound, WaiwaiStage? stage = null, ReviewTimeline? review = null,
+            Action<int?, TaikoInputAction>? playHitSound,
+            Action<int?, GameplaySoundEvent, int>? playEventSound, WaiwaiVoltage? stage = null, ReviewTimeline? review = null,
             TaikoPlayOptions options = default, bool endBanner = true, Waddamburo.Game.Dan.DanCourse? dan = null, LumenNativeSurfaceKey? danArt = null,
             RemoteLaneFeed? remote = null, HitRelay? relay = null, LumenSceneLayer? donStage = null)
         {
@@ -491,57 +621,23 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
             // Skin parts are addressed by role ("bg_nomal"), whatever variant the composition picked.
             var layers = sceneLayers.ToDictionary(entry => role(entry.Definition), entry => entry.Layer);
             LumenMovieContent content(string name) => sceneLayers.Single(entry => role(entry.Definition) == name).Content;
-            // OpenTaiko's Kadon (TJA G) has no art in the game's files: the big ka drawn from its purple copies
-            // (KadonNotePatch), a player of its own so its faces and bounce follow the notes'.
-            if (chart.HitObjects.Any(static note => note.IsKadon) && content("onp_katsu_dai") is { } katsu
-                && KadonNotePatch.AppliesTo(katsu) && KadonNotePatch.CopiesAt(katsu) is var copies and > 0)
-            {
-                var big = layers["onp_katsu_dai"];
-                layers["onp_kadon"] = big with
-                {
-                    Player = katsu.CreatePlayer(),
-                    TextureOffset = big.TextureOffset + (uint)copies,
-                    TextureCount = (uint)copies,
-                };
-            }
+            // OpenTaiko's Kadon (TJA G): the big ka's purple copy when the skin has one, a player of its own so its faces
+            // and bounce follow the notes'.
+            if (chart.HitObjects.Any(static note => note.IsKadon)
+                && gameplaySkin.KadonCopy(layers["onp_katsu_dai"], content("onp_katsu_dai")) is { } kadon)
+                layers["onp_kadon"] = kadon;
             LumenPlayer? skin(string role) => layers.TryGetValue(role, out var layer) ? layer.Player : null;
-            var board = layers["lane_obi"].Player;
             // Waiwai has its own flights, combo bonus, roll art and backdrop in place of the normal ones.
             var flightKey = layers.ContainsKey("onp_kiseki_don_1p") ? "onp_kiseki_don_1p" : "onp_kiseki_w_00_1p";
             var flightTemplate = layers[flightKey];
             var flightContent = content(flightKey);
-            // Kadon flights: the flight movie on its purple copies (KadonNotePatch), when the chart has Kadons.
-            var kadonFlights = chart.HitObjects.Any(static note => note.IsKadon) && KadonNotePatch.AppliesTo(flightContent)
-                && KadonNotePatch.CopiesAt(flightContent) is var flightCopies and > 0
-                ? Enumerable.Range(0, 4).Select(_ => flightTemplate with
-                {
-                    Player = flightContent.CreatePlayer(),
-                    TextureOffset = flightTemplate.TextureOffset + (uint)flightCopies,
-                    TextureCount = (uint)flightCopies,
-                })
-                : null;
-            _flights = new TaikoHitFlights(Enumerable.Range(0, 16)
-                .Select(_ => flightTemplate with { Player = flightContent.CreatePlayer() }), kadonFlights);
-            var courseLabel = course switch
-            {
-                TaikoCourse.Easy => "easy",
-                TaikoCourse.Normal => "normal",
-                TaikoCourse.Hard => "hard",
-                TaikoCourse.Oni => "mania",
-                TaikoCourse.Ura => "extreme",
-                _ => throw new ArgumentOutOfRangeException(nameof(course)),
-            };
-            // Traced SetEntryType 1 / SetPlaySide 0 for the left player, 2 / 1 for the right one alone,
-            // and 3 with each lane's side for two players.
-            board.TryInvokeCallback("SetEntryType", [LumenHostValue.FromNumber(players == 2 ? 3 : side + 1)]);
-            // Waiwai's lanes, and AI battle's AI-don lane (traced SetWaiwai(true) on its bar only).
-            if (stage is not null || donStage is not null && lane == 1) board.TryInvokeCallback("SetWaiwai", [LumenHostValue.FromBoolean(true)]);
-            if (!board.TryInvokeCallback("SetPlaySide", [LumenHostValue.FromNumber(side)])
-                || !board.TryInvokeCallback("SetCourse", [LumenHostValue.FromString(dan is null ? courseLabel : "dani")]))
-                throw new InvalidDataException("Gameplay board is missing player/course initialization callbacks.");
-            // The three gauge movies differ in their authored clear line (60/70/80%).
-            if (dan is not null)
-                board.TryInvokeCallback("SetDani", []);
+            // Kadon flights: the flight movie on its purple copies, when the chart has Kadons and the skin has them.
+            var kadonFlights = chart.HitObjects.Any(static note => note.IsKadon)
+                && gameplaySkin.KadonCopy(flightTemplate, flightContent) is { } firstKadon
+                ? [firstKadon, .. Enumerable.Range(1, 3).Select(_ => gameplaySkin.KadonCopy(flightTemplate, flightContent)!)]
+                : (LumenSceneLayer[]?)null;
+            _flights = gameplaySkin.Flights(Enumerable.Range(0, 16)
+                .Select(_ => flightTemplate with { Player = flightContent.CreatePlayer() }), kadonFlights, flightTemplate);
             // osu! charts fill as Oni (TaikoSoulGauge), so they show Oni's clear line.
             var gaugeName = dan is not null ? "gage_don_1p_dani" : (chart.Key.Song.Source.IsOsu() ? TaikoCourse.Oni : course) switch
             {
@@ -551,28 +647,59 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
             };
             // Waiwai has no player gauge: both play on the shared voltage.
             var gaugeMovie = layers.GetValueOrDefault(gaugeName)?.Player;
-            if (gaugeMovie?.TryInvokeCallback("SetCurrentGauge", [LumenHostValue.FromNumber(0)]) == false)
-                throw new InvalidDataException("Gameplay gauge is missing its initialization callback.");
             var gauge = !chart.Segments.IsEmpty ? new TaikoSoulGauge(chart.Segments, dan?.ExactGauge == true) : new TaikoSoulGauge(course, chart);
             var score = new TaikoScore(chart, WindowsFor(chart, course).Good);
-            var scoreAdd = layers.GetValueOrDefault("score_add_don_1p")?.Player; // none in Waiwai
-            if (!board.TryInvokeCallback("SetScore", [LumenHostValue.FromNumber(0)]))
-                throw new InvalidDataException("Gameplay board is missing its score initialization callback.");
+            var banner = skin("action_result"); // the end-of-song banner; none in Waiwai
+            // The skin's movies are driven from what is published (the game's by their adapter; ours read it themselves).
+            var gameMovies = gameplaySkin.LaneMovies(layers, gaugeName, () => gauge.FilledSegments, kusudama?.Layer);
+            // Waiwai's lanes and AI battle's AI-don lane are shared-voltage lanes on the board.
+            gameMovies.SetUpBoard(players == 2, side, stage is not null || donStage is not null && lane == 1, course, dan is not null);
+            // The provider (free-movies.md): this drum's numbers under their names, for any movie of the lane
+            // that asks (Wd.get, Wd.on). The game's movies never ask and are driven by their callbacks as before.
+            // This drum's movies get them as their own. The movies both drums share (song_info) belong to neither; they,
+            // and every other movie on stage, get them under the player's number (Everyone, set once all lanes exist).
+            Drum = (players == 2 ? lane : side) + 1;
+            var mine = _mine = layers.Where(pair => !(players == 2 && GameplaySceneComposition.SharedRoles.Contains(pair.Key)))
+                .Select(static pair => pair.Value.Player).ToArray();
+            var published = Published;
+            void publish(string name, LumenHostValue value)
+            {
+                if (published.TryGetValue(name, out var before) && before == value)
+                    return; // most ticks nothing changed: not worth a walk over the movies
+                published[name] = value;
+                foreach (var movie in mine) movie.Publish(name, value);
+                foreach (var movie in Everyone) movie.Publish(name, value, Drum);
+                gameMovies.State(name, value);
+            }
+            // A place of a list (WdKind.List), kept in Published under "name#index".
+            void publishItem(string name, int index, LumenHostValue value)
+            {
+                var key = $"{name}#{index}";
+                if (published.TryGetValue(key, out var before) && before == value)
+                    return;
+                published[key] = value;
+                foreach (var movie in mine) movie.PublishItem(name, index, value);
+                foreach (var movie in Everyone) movie.PublishItem(name, index, value, Drum);
+                gameMovies.Item(name, index, value);
+            }
+            void emit(string name, params ReadOnlySpan<LumenHostValue> arguments)
+            {
+                foreach (var movie in mine) movie.Emit(name, arguments);
+                foreach (var movie in Everyone) movie.EmitFor(Drum, name, arguments);
+                gameMovies.Event(name, arguments);
+            }
+            _emit = (name, arguments) => emit(name, arguments);
+            _publishItem = publishItem;
+            publish("play.score", LumenHostValue.FromNumber(0));
+            publish("play.gauge", LumenHostValue.FromNumber(0));
             void updateScore(long award, bool popup = true)
             {
-                if (!board.TryInvokeCallback("SetScore", [LumenHostValue.FromNumber(score.Value)]))
-                    throw new InvalidDataException("Gameplay board is missing SetScore.");
-                if (scoreAdd is null || !popup) return;
-                if (!scoreAdd.TryInvokeCallback("Create", []))
-                    throw new InvalidDataException("Gameplay score-add movie is missing Create.");
-                if (!scoreAdd.TryInvokeCallback("SetCount", [LumenHostValue.FromNumber(award)]))
-                    throw new InvalidDataException("Gameplay score-add movie is missing SetCount after Create.");
+                publish("play.score", LumenHostValue.FromNumber(score.Value));
+                if (popup) emit("score.added", LumenHostValue.FromNumber(award));
             }
-            foreach (var name in NoteMovieNames.Where(layers.ContainsKey))
-                if (!layers[name].Player.TryGotoLabel("", "level01"))
-                    throw new InvalidDataException("Gameplay note movie is missing its initial state.");
             _noteFaces = [.. NoteMovieNames.Where(layers.ContainsKey).Select(name => layers[name].Player)];
-            _combo = () => score.Combo;
+            gameMovies.StartNotes(_noteFaces);
+            _gameMovies = gameMovies;
             // osu! charts sit in course slots by star order only: all play with Oni's windows.
             // Online lanes play alone, as each player's own game plays them.
             _session = new TaikoJudgementSession(chart, WindowsFor(chart, course),
@@ -605,8 +732,8 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
                     PlayableLongNoteKind.Kusudama => "onp_kusudama",
                     _ => "onp_fusen",
                 };
-                return layers[name] with { Player = content(name).CreatePlayer(hostBinding: new TaikoGameplayHostBinding()) };
-            }, layers["renda_num"], layers["action_fusen_1p"], _flights, don,
+                return layers[name] with { Player = content(name).CreatePlayer(hostBinding: gameplaySkin.LongNoteHost()) };
+            }, layers["renda_num"], layers["action_fusen_1p"],
                 kusudama is null ? layers["action_kusudama"] : null,
                 (kind, succeeded) =>
                 {
@@ -618,15 +745,31 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
                         _ => (GameplaySoundEvent?)null,
                     };
                     if (cue is { } value) sound(value);
-                }, _ => sound(GameplaySoundEvent.LongNoteStarted), lane, kusudama, waiwai: stage is not null,
+                }, _ => sound(GameplaySoundEvent.LongNoteStarted), kusudama,
                 createText: kind =>
                 {
                     var name = kind == PlayableLongNoteKind.BigRoll ? "onp_renda_dai_moji" : "onp_renda_moji";
-                    return layers[name] with { Player = content(name).CreatePlayer(hostBinding: new TaikoGameplayHostBinding()) };
-                }) { KeepCamera = donStage is not null && !layers.ContainsKey("don3d") };
+                    return layers[name] with { Player = content(name).CreatePlayer(hostBinding: gameplaySkin.LongNoteHost()) };
+                }, movies: gameMovies);
+            // The roll, balloon and kusudama as they go: their counts at once (and again each tick, for the shared
+            // kusudama the other drum counts down), their starts and ends as events.
+            void publishLongNotes()
+            {
+                var under = _longNotes.Active;
+                publish("play.roll", under is { Balloon: false } roll ? LumenHostValue.FromNumber(roll.Count) : LumenHostValue.Undefined);
+                publish("play.kusudama", under is { Kusudama: true } ball ? LumenHostValue.FromNumber(ball.Count) : LumenHostValue.Undefined);
+                publish("play.balloon", under is { Balloon: true, Kusudama: false } balloon ? LumenHostValue.FromNumber(balloon.Count) : LumenHostValue.Undefined);
+            }
+            _longNotes.Changed += publishLongNotes;
+            _longNotes.Started += (kind, hits, goGo) => emit(kind == PlayableLongNoteKind.Kusudama ? "kusudama.started" : "balloon.started",
+                LumenHostValue.FromNumber(hits), LumenHostValue.FromBoolean(goGo));
+            _longNotes.Ended += (kind, popped) => emit(kind == PlayableLongNoteKind.Kusudama ? "kusudama.ended" : "balloon.ended",
+                LumenHostValue.FromBoolean(popped));
             // AI battle: both Dons stand in its hit-effect movie (no don3d of their own).
-            _character = don is null ? null : donStage is not null && !layers.ContainsKey("don3d")
-                ? new(don, donStage, lane, stage: true) : new(don, layers["don3d"], lane);
+            _character = donStage is not null && !layers.ContainsKey("don3d")
+                ? gameplaySkin.Character(donStage, lane, stage: true, _longNotes.Overlays)
+                : layers.TryGetValue("don3d", out var don3d) ? gameplaySkin.Character(don3d, lane, stage: false, _longNotes.Overlays) : null;
+            _longNotes.Character = _character;
             if (stage is not null) stage.StateChanged += state => _character?.SetGauge(state);
             _animationClock = new(chart.TimingPoints);
             // Traced (session21): the game steps the dancers, the chibi runners, the fever crowd and
@@ -637,31 +780,20 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
             _dancers = layers.GetValueOrDefault("dance")?.Player;
             // Shared movies are advanced by the first lane only.
             _fixedLayers = [.. layers.Values.Except(_beatLayers)];
-            var skinPresentation = new TaikoSkinPresentation(new(skin("chibi"), skin("donbg") ?? skin("donbg_w_00"),
-                skin("dance"), skin("bg_fever"), skin("fever"), skin("renda") ?? skin("renda_w_00")));
             // What the score, combo, gauge and results count: the play itself (an online partner's shadow), not what's shown.
             ITaikoJudgementSource counted = _live is null ? _source : _session;
             counted.LongNoteHit += progress =>
             {
                 var previousScore = score.Value;
                 if (score.Apply(progress, counted.CurrentTime)) updateScore(score.Value - previousScore);
-                if (!progress.Note.IsBalloon) skinPresentation.OnRollHit();
+                if (!progress.Note.IsBalloon) gameMovies.RollHit();
                 sound(progress.Note.Kind == PlayableLongNoteKind.BigRoll ? GameplaySoundEvent.BigLongHit
                     : progress.LastAction is TaikoInputAction.LeftKa or TaikoInputAction.RightKa ? GameplaySoundEvent.LongKaHit
                     : GameplaySoundEvent.LongDonHit);
             };
-            var comboBonus = (layers.GetValueOrDefault("combo_bonus_don_1p") ?? layers["sinuchi_combo_bonus_don_1p"]).Player;
-            // Player name board (traced call sequence; the name is host text, see NameText).
-            var nameBoard = layers["player_name"].Player;
-            GuestNameBoard.Show(nameBoard, side, visible: false);
-            // Host label jumps traced in the game: gauge fire on full gauge, splash at Go-Go start
-            // (one player only; two-player gameplay loads no splash), and the end-of-song banner.
-            var gaugeFire = skin("gage_fire_1p"); // none in Waiwai
-            var goGoSplash = skin("action_gogotime");
-            var banner = skin("action_result"); // none in Waiwai
+            gameMovies.HideNameBoard(side);
             // Lanes built again (a seek back in a review or the editors): a banner already shown goes away.
             banner?.GotoFrame(0, play: false);
-            var full = false;
             var missed = false;
             _setMissed = value => missed = value;
             int great = 0, good = 0, miss = 0, maxCombo = 0;
@@ -669,29 +801,115 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
             _result = () => new TaikoPlayResult(course, score.Value, great, good, miss, maxCombo,
                 score.RollHits, stage?.Segments ?? gauge.FilledSegments,
                 (stage?.State ?? gauge.State) != TaikoGaugeState.BelowClear) { Options = options, BalloonHits = score.BalloonHits };
-            var danPanel = dan is null ? null : new DanExamPanel(layers["dani_enso"].Player, dan);
             if (dan is not null && danArt is { } challengeArt)
-                layers["dani_enso"].Player.SetNativeFill("challenge_lv_mini", challengeArt);
+                gameMovies.ShowDanChallenge(challengeArt);
             var danProgress = default(Waddamburo.Game.Dan.DanProgress);
             var danSongEnds = new List<Waddamburo.Game.Dan.DanProgress>();
             _danSongEnds = danSongEnds;
+            var danPanel = dan is null ? null : new DanExamPanel(dan, publish, publishItem);
+            void publishPlay()
+            {
+                publish("play.score", LumenHostValue.FromNumber(score.Value));
+                publish("play.combo", LumenHostValue.FromNumber(score.Combo));
+                publish("play.maxCombo", LumenHostValue.FromNumber(maxCombo));
+                publish("play.gauge", LumenHostValue.FromNumber((double)gauge.Value / TaikoSoulGauge.Max));
+                publish("play.gaugeCleared", LumenHostValue.FromBoolean(gauge.State != TaikoGaugeState.BelowClear));
+                publish("play.gaugeFull", LumenHostValue.FromBoolean(gauge.State == TaikoGaugeState.Full));
+                publish("play.good", LumenHostValue.FromNumber(great));
+                publish("play.ok", LumenHostValue.FromNumber(good));
+                publish("play.bad", LumenHostValue.FromNumber(miss));
+                var judged = great + good + miss;
+                publish("play.accuracy", LumenHostValue.FromNumber(judged == 0 ? 1 : (great + good * .5) / judged));
+            }
+            publish("play.course", LumenHostValue.FromString(course.ToString().ToLowerInvariant()));
+            publish("play.gaugeClearLine", LumenHostValue.FromNumber((double)gauge.Clear / TaikoSoulGauge.Max));
+            _publish = publish;
+            publish("player.side", LumenHostValue.FromNumber(side));
+            publish("player.speed", LumenHostValue.FromNumber(options.ScrollSpeed));
+            publish("player.doron", LumenHostValue.FromBoolean(options.Doron));
+            publish("player.abekobe", LumenHostValue.FromBoolean(options.Abekobe));
+            publish("player.random", LumenHostValue.FromNumber((int)options.Random));
+            publish("player.shinuchi", LumenHostValue.FromBoolean(options.Shinuchi));
+            publishPlay();
             var bannerTime = TaikoResultBanner.Time(chart);
             EndBanner = endBanner;
             var bannerShown = false;
+            ChartBranch? notesRoute = null; // the route play.notes was counted for
+            var notes = chart.NoteCount;
+            var measure = int.MinValue; // the last bar told (-1 before the first); none yet: a play seen from mid-song tells no bar
+            publish("play.duration", LumenHostValue.FromNumber(chart.Duration.TotalSeconds));
             _onChartTime = time =>
             {
+                publishLongNotes();
+                // In hundredths: a bar does not need more, and a movie is not told sixty times a second.
+                publish("play.progress", LumenHostValue.FromNumber(
+                    Math.Round(Math.Clamp(time / TaikoResultBanner.Time(chart), 0, 1), 2)));
+                // Where the song is, for movies that move with it (each told only when it changes).
+                // ponytail: the chart's main tempo, scroll and bars; a TJA route with its own (ChartRouteControls) is not followed.
+                publish("play.time", LumenHostValue.FromNumber(time.TotalSeconds));
+                var tempo = chart.TimingPoints[Math.Max(0, lastAt(chart.TimingPoints, static point => point.Time, time))];
+                publish("play.bpm", LumenHostValue.FromNumber(tempo.BeatsPerMinute));
+                publish("play.meter", LumenHostValue.FromNumber(tempo.BeatsPerMeasure));
+                var scroll = lastAt(chart.ScrollPoints, static point => point.Time, time);
+                publish("play.scroll", LumenHostValue.FromNumber(scroll < 0 ? 1 : chart.ScrollPoints[scroll].Multiplier));
+                var bar = lastAt(chart.BarLines, static line => line.Time, time);
+                if (bar > measure && measure != int.MinValue) emit("measure.passed", LumenHostValue.FromNumber(bar));
+                measure = bar;
+                publish("play.measure", LumenHostValue.FromNumber(bar));
+                publish("play.rollHits", LumenHostValue.FromNumber(score.RollHits));
+                // The notes of the route being played (a section not checked yet follows it): recounted when it changes.
+                if (chart.Branching is not null && _source.Branch != notesRoute)
+                {
+                    notesRoute = _source.Branch;
+                    notes = chart.HitObjects.Count(note => PlayableChart.IsOn(note.Branch, _source.BranchAt(note.StartTime)));
+                }
+                publish("play.notes", LumenHostValue.FromNumber(notes));
+                publish("play.notesLeft", LumenHostValue.FromNumber(Math.Max(notes - great - good - miss, 0)));
+                // The next note on the route after now (rolls and balloons are not notes here).
+                var next = lastAt(chart.HitObjects, static note => note.StartTime, time) + 1;
+                while (next < chart.HitObjects.Length
+                    && !PlayableChart.IsOn(chart.HitObjects[next].Branch, _source.BranchAt(chart.HitObjects[next].StartTime)))
+                    next++;
+                if (next < chart.HitObjects.Length)
+                {
+                    var note = chart.HitObjects[next];
+                    publish("play.nextNoteSeconds", LumenHostValue.FromNumber((note.StartTime - time).TotalSeconds));
+                    publish("play.nextNoteBeats", LumenHostValue.FromNumber(
+                        (_animationClock.Position(note.StartTime) - _animationClock.Position(time)) * 89 / 3600));
+                    var kind = note.Kind.ToString();
+                    publish("play.nextNoteKind", LumenHostValue.FromString(char.ToLowerInvariant(kind[0]) + kind[1..]));
+                }
+                else
+                {
+                    publish("play.nextNoteSeconds", LumenHostValue.Undefined);
+                    publish("play.nextNoteBeats", LumenHostValue.Undefined);
+                    publish("play.nextNoteKind", LumenHostValue.Undefined);
+                }
+                publish("play.balloonHits", LumenHostValue.FromNumber(score.BalloonHits));
                 // Balloons and kusudama count as rolls here (user-confirmed on the game; the traced totals fit).
                 danProgress = new Waddamburo.Game.Dan.DanProgress(gauge.Value * 100 / TaikoSoulGauge.Max,
                     great, good, miss, maxCombo, score.RollHits + score.BalloonHits, score.Value);
                 var danSong = Math.Min(danSongEnds.Count, Math.Max(chart.Segments.Length - 1, 0));
                 var danStart = danSong == 0 ? default : danSongEnds[danSong - 1];
                 danPanel?.Update(danProgress, danSong, danStart);
+                gameMovies.DanTick();
                 if (danPanel is not null && !chart.Segments.IsEmpty
                     && time >= chart.Segments[danSong].Start + TaikoResultBanner.Time(chart.Segments[danSong].Source))
                     danPanel.EndSong(danProgress, danSong, danStart);
-                // A song's counts are what has built up by the time the next song's card starts.
-                while (danSongEnds.Count + 1 < chart.Segments.Length && time >= chart.Segments[danSongEnds.Count + 1].Start)
+                // A song's counts are what has built up once its last note's late window closes (well before the next song's notes).
+                while (danSongEnds.Count + 1 < chart.Segments.Length)
+                {
+                    var current = chart.Segments[danSongEnds.Count];
+                    var afterLastNote = current.Start + current.Source.Duration + TimeSpan.FromMilliseconds(200);
+                    var afterBanner = current.Start + TaikoResultBanner.Time(current.Source);
+                    var cutoff = afterBanner > afterLastNote ? afterBanner : afterLastNote;
+                    var nextStart = chart.Segments[danSongEnds.Count + 1].Start;
+                    if (cutoff > nextStart)
+                        cutoff = nextStart;
+                    if (time < cutoff)
+                        break;
                     danSongEnds.Add(danProgress);
+                }
                 DanTotal = danProgress;
                 DanFailed = danPanel?.Failed == true;
                 if (EndsAt is { } end)
@@ -700,10 +918,13 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
                 bannerShown = true;
                 var cleared = dan is not null ? Waddamburo.Game.Dan.DanExams.Passes(dan, danProgress, gold: false, danSongEnds)
                     : (stage?.State ?? gauge.State) != TaikoGaugeState.BelowClear;
-                if (banner is not null) label(banner, TaikoResultBanner.Label(cleared, !missed));
-                sound(!cleared ? GameplaySoundEvent.FailBanner
-                    : missed ? GameplaySoundEvent.ClearBanner : GameplaySoundEvent.FullComboBanner);
-                if (cleared && !missed) _character?.React("don_full_combo");
+                emit("song.ended", LumenHostValue.FromBoolean(cleared), LumenHostValue.FromBoolean(cleared && !missed));
+                // Waiwai has no end banner, and none of its sounds (traced session11-waiwai: the song ends on the results
+                // voice alone).
+                if (stage is null)
+                    sound(!cleared ? GameplaySoundEvent.FailBanner
+                        : missed ? GameplaySoundEvent.ClearBanner : GameplaySoundEvent.FullComboBanner);
+                if (cleared && !missed) _character?.React(CharacterMoment.FullCombo);
             };
             var partnerHands = players == 2 && remote is null && relay is null; // as the session below
             (int Note, long Award)? heldAward = null; // a big hit's first half, shown with its completion
@@ -744,9 +965,6 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
                         updateScore(award);
                     }
                 }
-                // Combo bonus popup at every 100 combo (the movie picks its label from the count).
-                if (!judgement.StrongHitCompleted && score.Combo > 0 && score.Combo % 100 == 0)
-                    comboBonus.TryInvokeCallback("SetComboBonus", [LumenHostValue.FromNumber(score.Combo)]);
                 if (!judgement.StrongHitCompleted && judgement.Result is TaikoHitResult.Great or TaikoHitResult.Good)
                 {
                     if (judgement.HitObject.IsRare) sound(GameplaySoundEvent.RareHit);
@@ -755,14 +973,8 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
                     if (score.Combo == 50 || score.Combo % 100 == 0 && score.Combo <= 5000)
                         sound(GameplaySoundEvent.Combo, score.Combo);
                 }
-                var segments = gauge.FilledSegments;
                 if (gauge.Apply(judgement) && gaugeMovie is not null)
-                {
-                    if (gauge.FilledSegments != segments
-                        && !gaugeMovie.TryInvokeCallback("SetCurrentGauge", [LumenHostValue.FromNumber(gauge.FilledSegments)]))
-                        throw new InvalidDataException("Gameplay gauge is missing SetCurrentGauge.");
                     _character?.SetGauge(gauge.State);
-                }
                 if (!judgement.StrongHitCompleted && judgement.Result is { } hit)
                 {
                     if (hit == TaikoHitResult.Great) great++;
@@ -770,37 +982,33 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
                     else { miss++; missed = true; }
                     maxCombo = Math.Max(maxCombo, score.Combo);
                 }
-                if (gaugeFire is not null && gauge.State == TaikoGaugeState.Full != full)
-                {
-                    full = !full;
-                    label(gaugeFire, full ? "fever_start" : "fever_end");
-                }
                 if (_live is null)
                     _character?.OnJudged(judgement);
-                else
-                    _presentation!.SetCombo(score.Combo);
-                skinPresentation.OnJudged(judgement, gauge);
+                gameMovies.Counted(judgement, gauge);
+                publishPlay();
+                if (!judgement.StrongHitCompleted && judgement.Result is { } told)
+                {
+                    emit("note.judged", LumenHostValue.FromString(told switch
+                    {
+                        TaikoHitResult.Great => "good",
+                        TaikoHitResult.Good => "ok",
+                        _ => "bad",
+                    }), LumenHostValue.FromBoolean(judgement.HitObject.IsStrong),
+                        LumenHostValue.FromString(judgement.HitObject.Kind is PlayableNoteKind.Ka or PlayableNoteKind.BigKa ? "ka" : "don"),
+                        LumenHostValue.FromBoolean(!judgement.TimedOut));
+                    if (score.Combo > 0 && score.Combo % 100 == 0)
+                        emit("combo.milestone", LumenHostValue.FromNumber(score.Combo));
+                }
             };
             // A reviewed play shows the baked state of its moment: the score, combo and gauge are set
             // from it after every move (a seek, or playing on: a Go-Go edge timed by the playhead
             // could otherwise score differently from the play itself).
             _restore = state =>
             {
-                var shown = score.Value;
-                var segments = gauge.FilledSegments;
                 score.Restore(state?.Score ?? new TaikoScoreState(0, 0, 0, 0, -1, 0));
                 gauge.Restore(state?.Gauge ?? 0);
-                if (score.Value != shown && !board.TryInvokeCallback("SetScore", [LumenHostValue.FromNumber(score.Value)]))
-                    throw new InvalidDataException("Gameplay board is missing SetScore.");
-                _presentation!.SetCombo(score.Combo);
-                if (gauge.FilledSegments != segments)
-                    gaugeMovie?.TryInvokeCallback("SetCurrentGauge", [LumenHostValue.FromNumber(gauge.FilledSegments)]);
                 _character?.SetGauge(gauge.State);
-                if (gaugeFire is not null && gauge.State == TaikoGaugeState.Full != full)
-                {
-                    full = !full;
-                    label(gaugeFire, full ? "fever_start" : "fever_end");
-                }
+                publishPlay();
             };
             // Static layers in the scene's traced depth order: behind the bar lines (2000) and notes (1002+),
             // or in front of them. Host-placed templates, Don (drawn by his presentation), the other
@@ -833,7 +1041,7 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
                     [PlayableNoteKind.BigDon] = layers["onp_don_dai"],
                     [PlayableNoteKind.BigKa] = layers["onp_katsu_dai"],
                 }, layers["lane_syousetsu"], layers["lane_hit"], layers["lane_hit_effect"].Player, layers["lane_obi"].Player,
-                _flights, _longNotes, flightsAt < 0 ? null : flightsAt,
+                () => _flights.ActiveLayers, _longNotes, flightsAt < 0 ? null : flightsAt,
                 layers.TryGetValue("onp_tetunagidon_1p", out var handDonLayer)
                     ? new Dictionary<PlayableNoteKind, LumenSceneLayer>
                     {
@@ -872,7 +1080,11 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
                 chart.Branching is null ? null : layers["lane_syousetsu"] with { Player = branchBar() },
                 layers.GetValueOrDefault("fukidashi_level_1p")?.Player,
                 // Each scene movie's role, the modcharts' universal markers (dancers, gauge, …).
-                roles: layers.GroupBy(static pair => pair.Value.Player).ToDictionary(static group => group.Key, static group => group.First().Key));
+                roles: layers.GroupBy(static pair => pair.Value.Player).ToDictionary(static group => group.Key, static group => group.First().Key),
+                flies: _flights.Owns);
+            // The game's flight movies are flown from here (ours hear note.judged and roll.hit and fly themselves).
+            _source.Judged += _flights.Trigger;
+            _longNotes.Struck += _flights.Trigger;
             LumenPlayer branchBar()
             {
                 var player = content("lane_syousetsu").CreatePlayer();
@@ -884,23 +1096,30 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
             // A modchart turns Don-chan's model (yaw, pitch, roll); 0 when it doesn't.
             _presentation.DonTurn = (yaw, pitch, roll) => _character?.Turn(yaw, pitch, roll);
             if (_live is not null)
-            {
-                _presentation.ExternalCombo = true;
                 _source.Judged += judgement => _character?.OnJudged(judgement);
-            }
+            _presentation.Shown += judgement => gameMovies.Shown(judgement.Result ?? TaikoHitResult.Miss, judgement.HitObject.IsStrong,
+                judgement.HitObject.Kind is PlayableNoteKind.Ka or PlayableNoteKind.BigKa);
             _presentation.Doron = options.Doron;
-            // The options' icons on the lane (traced SetSpeed(1) for none). lane_obi's setOption shows
-            // speedx<n> above 1, doron and abekobe when true, random<level> above 0 (1 きまぐれ, 2 でたらめ),
-            // and option_serious "on" for SetSeriousMode(true) (真打).
-            board.TryInvokeCallback("SetSpeed", [LumenHostValue.FromNumber(options.SpeedIcon)]); // Green's art by range
-            board.TryInvokeCallback("SetDoron", [LumenHostValue.FromBoolean(options.Doron)]);
-            board.TryInvokeCallback("SetAbekobe", [LumenHostValue.FromBoolean(options.Abekobe)]);
-            board.TryInvokeCallback("SetRandomLevel", [LumenHostValue.FromNumber((int)options.Random)]);
-            board.TryInvokeCallback("SetSeriousMode", [LumenHostValue.FromBoolean(options.Shinuchi)]);
+            gameMovies.ShowOptions(options);
+            gameMovies.Start(chart.Branching is not null, kusudama?.Players ?? 1, waiwai: stage is not null);
             hitRadius = _presentation.HitRadius;
+            counted.LongNoteHit += progress =>
+            {
+                if (progress.IsPopped) emit("balloon.popped");
+                else if (!progress.Note.IsBalloon && progress.LastAction is { } hand)
+                    emit("roll.hit", LumenHostValue.FromString(hand is TaikoInputAction.LeftDon or TaikoInputAction.RightDon ? "don" : "ka"),
+                        LumenHostValue.FromBoolean(progress.Note.Kind == PlayableLongNoteKind.BigRoll));
+            };
+            _presentation.DrumHit += action => emit("drum.hit",
+                LumenHostValue.FromString(action is TaikoInputAction.LeftDon or TaikoInputAction.LeftKa ? "left" : "right"),
+                LumenHostValue.FromString(action is TaikoInputAction.LeftDon or TaikoInputAction.RightDon ? "don" : "ka"),
+                LumenHostValue.FromNumber(Drum));
+            // No value on a chart without routes.
+            if (chart.Branching is not null) publish("play.branch", LumenHostValue.FromString("normal"));
+            _presentation.BranchChanged += route => publish("play.branch", LumenHostValue.FromString(route.ToString().ToLowerInvariant()));
             _presentation.GoGoChanged += active =>
             {
-                if (active && goGoSplash is not null) label(goGoSplash, "splash");
+                publish("play.goGo", LumenHostValue.FromBoolean(active));
                 _character?.SetBalloonVisible(_longNotes.BalloonVisible);
                 _character?.SetGoGo(active);
                 Console.WriteLine($"Gameplay Go-Go (lane {lane}): {(active ? "start" : "end")} at {_source.CurrentTime.TotalSeconds:F3}s.");
@@ -924,13 +1143,20 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
                 foreach (var layer in _beatLayers)
                     if (layer.Player != _dancers || chartTime >= TimeSpan.Zero)
                         layer.Player.Advance(input);
-            // Note faces by combo, at the beat's phase (TaikoNoteFaces).
+            // Note faces by combo, at the beat's phase: the game's by their adapter, ours by themselves.
             var beat = _animationClock.Position(chartTime) * 89 / 3600;
-            var combo = _combo();
-            foreach (var note in _noteFaces) TaikoNoteFaces.Show(note, combo, beat);
-            _longNotes.ShowFaces(note => TaikoNoteFaces.ShowTier(note, combo));
+            _publish("play.beat", LumenHostValue.FromNumber(beat));
+            // Each whole beat once, going forward; a review played back counts again from where it lands.
+            var whole = (long)Math.Floor(beat);
+            if (whole != _wholeBeat)
+            {
+                if (whole > _wholeBeat && _wholeBeat != long.MinValue) _emit("beat.passed", [LumenHostValue.FromNumber(whole)]);
+                _wholeBeat = whole;
+            }
+            _gameMovies.NoteFaces(_noteFaces, beat);
+            _longNotes.ShowFaces(_gameMovies.LongNoteFace);
             _flights.Advance();
-            _longNotes.AdvanceAnimations(note => TaikoNoteFaces.LongNoteSteps(note, combo, beat));
+            _longNotes.AdvanceAnimations(note => _gameMovies.LongNoteSteps(note, beat));
             _character?.SetBalloonVisible(_longNotes.BalloonVisible);
             // Balloon one-shots follow their authored real-time overlay. Otherwise Don plays BPM / 120 frames a tick
             // (traced: don_combo's 45 frames take 29 ticks at 185 BPM), not the Lumen movies' BPM / 89: he ran
@@ -1019,7 +1245,7 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
                 _relay?.Record(hit, eventTime);
                 // ponytail: live play only; a replay's second hand still shows its press flash.
                 if (_session.SubmitInput(hit, eventTime) == TaikoInputResult.SecondHand)
-                    _presentation.KeepHitLight();
+                    _gameMovies.KeepHitLight();
             }
             _session.AdvanceTo(chartTime);
             _relay?.SetClock(chartTime);
@@ -1037,7 +1263,13 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
 
         public void RemoveNote(int index) => _presentation.RemoveNote(index);
 
-        public void FlashTarget() => _presentation.FlashTarget();
+        public void FlashTarget() => _gameMovies.FlashTarget();
+
+        /// <summary>The layout editor's "Show hidden": the 100-combo announcement again whenever it is gone.</summary>
+        public void ShowCombo()
+        {
+            if (_presentation.ComboHidden) _emit("combo.milestone", [LumenHostValue.FromNumber(100)]);
+        }
 
         public (List<LumenSceneLayer> Back, List<LumenSceneLayer> Front) CreateLayers(TimeSpan time) =>
             _presentation.CreateLayers(shown(time), _character?.Layer, _characterSlot);
@@ -1052,12 +1284,6 @@ internal sealed class TaikoGameplayPresentation(Action<int?, TaikoInputAction>? 
         }
 
         public LumenRenderSnapshot Tint(LumenRenderSnapshot snapshot) => _character?.Tint(snapshot) ?? snapshot;
-
-        private static void label(LumenPlayer player, string name)
-        {
-            if (!player.TryGotoLabel("", name))
-                throw new InvalidDataException($"Gameplay movie has no '{name}' label.");
-        }
     }
 }
 

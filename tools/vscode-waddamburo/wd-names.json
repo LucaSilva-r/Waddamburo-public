@@ -1,0 +1,3205 @@
+{
+  "version": 1,
+  "names": [
+    {
+      "name": "play.score",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "This drum's score.",
+      "sample": "123450"
+    },
+    {
+      "name": "play.combo",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Notes hit in a row; 0 after a miss.",
+      "sample": "57"
+    },
+    {
+      "name": "play.maxCombo",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "The longest combo of this play so far.",
+      "sample": "112"
+    },
+    {
+      "name": "play.gauge",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "The soul gauge, 0 (empty) to 1 (full).",
+      "sample": "0.65"
+    },
+    {
+      "name": "play.gaugeClearLine",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Where on the gauge the clear line is, 0 to 1.",
+      "sample": "0.8"
+    },
+    {
+      "name": "play.gaugeCleared",
+      "kind": "state",
+      "type": "bool",
+      "scope": "play",
+      "description": "The gauge is at or past its clear line.",
+      "sample": "false"
+    },
+    {
+      "name": "play.gaugeFull",
+      "kind": "state",
+      "type": "bool",
+      "scope": "play",
+      "description": "The gauge is full.",
+      "sample": "false"
+    },
+    {
+      "name": "play.good",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Notes hit GOOD.",
+      "sample": "98"
+    },
+    {
+      "name": "play.ok",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Notes hit OK.",
+      "sample": "12"
+    },
+    {
+      "name": "play.bad",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Notes missed.",
+      "sample": "3"
+    },
+    {
+      "name": "play.accuracy",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "0 to 1: GOOD counts whole, OK half, of the notes judged so far; 1 before the first.",
+      "sample": "0.92"
+    },
+    {
+      "name": "play.course",
+      "kind": "state",
+      "type": "text",
+      "scope": "play",
+      "description": "easy, normal, hard, oni or ura.",
+      "sample": "oni"
+    },
+    {
+      "name": "play.goGo",
+      "kind": "state",
+      "type": "bool",
+      "scope": "play",
+      "description": "Go-Go Time is on.",
+      "sample": "true"
+    },
+    {
+      "name": "play.branch",
+      "kind": "state",
+      "type": "text",
+      "scope": "play",
+      "description": "The route the lane is on: normal, expert or master; no value when the chart has no routes.",
+      "sample": "expert"
+    },
+    {
+      "name": "play.roll",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Hits on the drumroll under way; no value when there is none.",
+      "sample": "24"
+    },
+    {
+      "name": "play.balloon",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Hits the balloon under way still needs; no value when there is none (a kusudama is play.kusudama).",
+      "sample": "5"
+    },
+    {
+      "name": "play.kusudama",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Hits the kusudama under way still needs; no value when there is none.",
+      "sample": "120"
+    },
+    {
+      "name": "play.beat",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Beats since the chart's first timing point, following its tempo changes (fractional, told every tick; negative before it, still while the song stands still). A movie's frame from it, say start + Math.floor(beat * 40) % 40, plays one loop a beat in time with the song.",
+      "sample": "17.25"
+    },
+    {
+      "name": "play.time",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "The song's time in seconds from the chart's start (negative during the lead-in).",
+      "sample": "42.5"
+    },
+    {
+      "name": "play.duration",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "The chart's length in seconds.",
+      "sample": "128.4"
+    },
+    {
+      "name": "play.bpm",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "The tempo at this point of the song, beats a minute.",
+      "sample": "154"
+    },
+    {
+      "name": "play.meter",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Beats in this measure (the time signature's upper number).",
+      "sample": "4"
+    },
+    {
+      "name": "play.measure",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Which measure the song is in, from 0 at the first bar line; -1 before it.",
+      "sample": "12"
+    },
+    {
+      "name": "play.scroll",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "The chart's scroll speed here (its own changes, not the player's speed option, which is player.speed).",
+      "sample": "1.25"
+    },
+    {
+      "name": "play.rollHits",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Drumroll hits of this play so far.",
+      "sample": "86"
+    },
+    {
+      "name": "play.balloonHits",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Balloon and kusudama hits of this play so far.",
+      "sample": "40"
+    },
+    {
+      "name": "play.notes",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Notes of the chart on the route being played (a section not reached follows it), rolls and balloons not counted.",
+      "sample": "612"
+    },
+    {
+      "name": "play.notesLeft",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Of play.notes, those not judged yet.",
+      "sample": "240"
+    },
+    {
+      "name": "play.nextNoteBeats",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Beats until the next note on the route (rolls and balloons not counted); no value when none is left.",
+      "sample": "0.5"
+    },
+    {
+      "name": "play.nextNoteSeconds",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Seconds until the next note on the route; no value when none is left.",
+      "sample": "0.19"
+    },
+    {
+      "name": "play.nextNoteKind",
+      "kind": "state",
+      "type": "text",
+      "scope": "play",
+      "description": "The next note: don, ka, bigDon or bigKa; no value when none is left.",
+      "sample": "ka"
+    },
+    {
+      "name": "play.level",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "The stars of the course being played; no value when the song has none.",
+      "sample": "8"
+    },
+    {
+      "name": "play.progress",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "How far through the song, 0 to 1, in hundredths.",
+      "sample": "0.4"
+    },
+    {
+      "name": "play.lane",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Which lane this drum plays on: 0 the top one, 1 the one below it (two players).",
+      "sample": "1"
+    },
+    {
+      "name": "play.lanes",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "How many lanes the screen has: 1, or 2 for two players (a lane's movies arrange themselves by it).",
+      "sample": "2"
+    },
+    {
+      "name": "dan.rank",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "The dan course's rank, 0 for the lowest (11 the first dan, 21 to 24 the four masters, 29 a challenge course), during its play and on its results; no value outside a course.",
+      "sample": "9"
+    },
+    {
+      "name": "dan.name",
+      "kind": "state",
+      "type": "text",
+      "scope": "play",
+      "description": "The dan course's name, as its series writes it.",
+      "sample": "六段"
+    },
+    {
+      "name": "dan.song",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Which song of the dan course is playing, from 1.",
+      "sample": "2"
+    },
+    {
+      "name": "dan.notesLeft",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Notes of the dan course not judged yet.",
+      "sample": "1240"
+    },
+    {
+      "name": "dan.exam.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "How many requirements the dan course's panel shows: the length of the dan.exam lists.",
+      "sample": "3"
+    },
+    {
+      "name": "dan.exam.type",
+      "kind": "list",
+      "type": "text",
+      "scope": "play",
+      "description": "A requirement's kind: soul_gauge, goods, oks, bads, combo, hits, score or rolls. oks and bads must stay under their target; the others must reach it.",
+      "sample": "bads"
+    },
+    {
+      "name": "dan.exam.target",
+      "kind": "list",
+      "type": "number",
+      "scope": "play",
+      "description": "What the requirement asks for (this song's, where each song has its own).",
+      "sample": "10"
+    },
+    {
+      "name": "dan.exam.gold",
+      "kind": "list",
+      "type": "number",
+      "scope": "play",
+      "description": "The requirement's target for a gold pass; 0 when it has none.",
+      "sample": "5"
+    },
+    {
+      "name": "dan.exam.value",
+      "kind": "list",
+      "type": "number",
+      "scope": "play",
+      "description": "Where the play stands on the requirement.",
+      "sample": "3"
+    },
+    {
+      "name": "dan.exam.possible",
+      "kind": "list",
+      "type": "bool",
+      "scope": "play",
+      "description": "The requirement can still be met.",
+      "sample": "true"
+    },
+    {
+      "name": "song.title",
+      "kind": "state",
+      "type": "text",
+      "scope": "play",
+      "description": "The song's title.",
+      "sample": "Senbonzakura"
+    },
+    {
+      "name": "song.artist",
+      "kind": "state",
+      "type": "text",
+      "scope": "play",
+      "description": "Who made the song; no value when the library does not say.",
+      "sample": "Kurousa-P"
+    },
+    {
+      "name": "song.genre",
+      "kind": "state",
+      "type": "text",
+      "scope": "play",
+      "description": "The song's genre: jpop, anime, vocaloid, doyo (children and folk), variety, classic, game or namco.",
+      "sample": "vocaloid"
+    },
+    {
+      "name": "song.source",
+      "kind": "state",
+      "type": "text",
+      "scope": "play",
+      "description": "Where the song comes from: stock, nijiiro, tja, osuLazer or osuStable.",
+      "sample": "tja"
+    },
+    {
+      "name": "song.stage",
+      "kind": "state",
+      "type": "number",
+      "scope": "session",
+      "description": "Which song of the credit or dan course this is, from 1; no value where the game shows no stage number (home).",
+      "sample": "2"
+    },
+    {
+      "name": "song.finalStage",
+      "kind": "state",
+      "type": "bool",
+      "scope": "session",
+      "description": "This is the credit's last song.",
+      "sample": "false"
+    },
+    {
+      "name": "song.subtitle",
+      "kind": "state",
+      "type": "text",
+      "scope": "play",
+      "description": "The song's subtitle; no value when it has none.",
+      "sample": "Kurousa-P feat. Hatsune Miku"
+    },
+    {
+      "name": "player.name",
+      "kind": "state",
+      "type": "text",
+      "scope": "session",
+      "description": "The name of this drum's player (read with the drum's number outside a drum's own movie); none while the drum has no player.",
+      "sample": "Don-chan"
+    },
+    {
+      "name": "player.side",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "This drum: 0 the left one, 1 the right one.",
+      "sample": "0"
+    },
+    {
+      "name": "player.autoplay",
+      "kind": "state",
+      "type": "bool",
+      "scope": "play",
+      "description": "This drum is played by the bot (autoplay, the attract demo, AI battle's AI-don), not a person.",
+      "sample": "false"
+    },
+    {
+      "name": "player.replay",
+      "kind": "state",
+      "type": "bool",
+      "scope": "play",
+      "description": "This play is a recorded one being watched again.",
+      "sample": "false"
+    },
+    {
+      "name": "player.speed",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "The notes' scroll speed option, 1 for none.",
+      "sample": "1.5"
+    },
+    {
+      "name": "player.doron",
+      "kind": "state",
+      "type": "bool",
+      "scope": "play",
+      "description": "The vanishing notes option is on.",
+      "sample": "false"
+    },
+    {
+      "name": "player.abekobe",
+      "kind": "state",
+      "type": "bool",
+      "scope": "play",
+      "description": "The swapped notes option is on.",
+      "sample": "false"
+    },
+    {
+      "name": "player.random",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "The shuffled notes option: 0 off, 1 a little, 2 a lot.",
+      "sample": "0"
+    },
+    {
+      "name": "player.shinuchi",
+      "kind": "state",
+      "type": "bool",
+      "scope": "play",
+      "description": "The true-score option is on.",
+      "sample": "false"
+    },
+    {
+      "name": "player.tone",
+      "kind": "state",
+      "type": "number",
+      "scope": "session",
+      "description": "This drum's sound: an index of the tone.name list (the game's six: taiko, festival, dogs and cats, deluxe taiko, drum kit, tambourine). Read it with the drum's number outside a drum's own movie.",
+      "sample": "0"
+    },
+    {
+      "name": "player.support",
+      "kind": "state",
+      "type": "bool",
+      "scope": "play",
+      "description": "The helping-hand option (papa-mama support) is on. Always false for now: the engine does not have it yet.",
+      "sample": "false"
+    },
+    {
+      "name": "songs.total",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "How many songs every library holds together: 0 when there are none yet (no game data, nothing added), so the screen says how to add some.",
+      "sample": "0"
+    },
+    {
+      "name": "songs.folder",
+      "kind": "state",
+      "type": "text",
+      "scope": "select",
+      "description": "The folder the player's own songs go in (TJA charts, a folder per song), as this device names it.",
+      "sample": "Android/data/com.waddamburo/files/Custom Songs"
+    },
+    {
+      "name": "rows.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "How many rows the library shows now (a folder opened in place adds its nodes under it): the length of the row.* lists.",
+      "sample": "120"
+    },
+    {
+      "name": "row.kind",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "A row's node: folder, song, chart, course (a dan course: its charts are its songs) or back (a row that closes the folder it is in: decided, a movie closes selected.parent). Only the rows of the window asked for (rows.window) have values.",
+      "sample": "song"
+    },
+    {
+      "name": "row.depth",
+      "kind": "list",
+      "type": "number",
+      "scope": "select",
+      "description": "How deep a row sits: 0 at the top, one more under each open row.",
+      "sample": "1"
+    },
+    {
+      "name": "row.opened",
+      "kind": "list",
+      "type": "bool",
+      "scope": "select",
+      "description": "The row is open: its nodes are the rows under it.",
+      "sample": "false"
+    },
+    {
+      "name": "row.title",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "A row's title: a folder's name, a song's title, a chart's song (in a course) or name.",
+      "sample": "Senbonzakura"
+    },
+    {
+      "name": "row.subtitle",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "A row's subtitle; no value when it has none.",
+      "sample": "Kurousa-P"
+    },
+    {
+      "name": "row.count",
+      "kind": "list",
+      "type": "number",
+      "scope": "select",
+      "description": "How many nodes the row holds; no value for one that holds none.",
+      "sample": "8"
+    },
+    {
+      "name": "row.stars",
+      "kind": "list",
+      "type": "number",
+      "scope": "select",
+      "description": "A chart's stars; no value where there are none.",
+      "sample": "9"
+    },
+    {
+      "name": "row.course",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "A chart's course (easy, normal, hard, oni, ura); no value for one without a course.",
+      "sample": "oni"
+    },
+    {
+      "name": "row.playable",
+      "kind": "list",
+      "type": "bool",
+      "scope": "select",
+      "description": "The row can be played: a course whose songs are all in the library.",
+      "sample": "true"
+    },
+    {
+      "name": "row.levels",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "A song's stars for each course, easy, normal, hard, oni, ura, comma separated, empty where the song has no chart of that course; no value for other rows.",
+      "sample": "3,5,6,7,"
+    },
+    {
+      "name": "row.crown",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "A song's crown for the player (1P's, else the one playing): none (played, not cleared), clear, fullCombo or dondaful, on the hardest course with a crown (else the hardest played); no value for a song never played or another row.",
+      "sample": "fullCombo"
+    },
+    {
+      "name": "row.crownCourse",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "The course row.crown is on: easy, normal, hard, oni or ura.",
+      "sample": "oni"
+    },
+    {
+      "name": "row.rank",
+      "kind": "list",
+      "type": "number",
+      "scope": "select",
+      "description": "A dan course's rank, as dan.rank numbers it (0 the lowest kyu, 11 the first dan, 21 to 24 the four masters, 29 a challenge course); no value for other rows.",
+      "sample": "12"
+    },
+    {
+      "name": "row.medal",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "A dan course's best pass for the player (1P's, else the one playing): red or gold; no value for a course never passed or another row.",
+      "sample": "gold"
+    },
+    {
+      "name": "row.folder",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "The name of the top row a row is under (a top row's own): its genre or folder, however far the row is from it.",
+      "sample": "Anime"
+    },
+    {
+      "name": "selected.row",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "The row under the cursor.",
+      "sample": "3"
+    },
+    {
+      "name": "selected.kind",
+      "kind": "state",
+      "type": "text",
+      "scope": "select",
+      "description": "The kind of node under the cursor.",
+      "sample": "course"
+    },
+    {
+      "name": "selected.title",
+      "kind": "state",
+      "type": "text",
+      "scope": "select",
+      "description": "The title of the node under the cursor.",
+      "sample": "六段"
+    },
+    {
+      "name": "selected.bpm",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "The tempo of the song (or chart) under the cursor; no value when it has none or the cursor is on a folder.",
+      "sample": "154"
+    },
+    {
+      "name": "selected.path",
+      "kind": "state",
+      "type": "text",
+      "scope": "select",
+      "description": "The folders the cursor is in, outermost first, joined with \" › \" (a breadcrumb); no value at the top.",
+      "sample": "Original › J-POP"
+    },
+    {
+      "name": "selected.parent",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "The row the cursor's row is under (the open folder it is in); no value at the top.",
+      "sample": "4"
+    },
+    {
+      "name": "selected.openSibling",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "The open folder beside the cursor's row (same level): opening the cursor's row closes it, so a movie can close it first to show that; no value when there is none.",
+      "sample": "7"
+    },
+    {
+      "name": "scores.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "How many online ranks the chart under the cursor has (TaikOnline's top three for its course): the length of the scores.* lists. No value off a chart, offline, or before they arrive.",
+      "sample": "3"
+    },
+    {
+      "name": "best.score",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "This drum's player's best score on the chart under the cursor (its shown course on a song), normal scoring; read with the drum's number (Wd.get(\"best.score\", 1)). No value for a guest at the arcade, without scores, or never played.",
+      "sample": "987650"
+    },
+    {
+      "name": "best.crown",
+      "kind": "state",
+      "type": "text",
+      "scope": "select",
+      "description": "This drum's player's best crown on that chart: none (played, not cleared), clear, fullCombo or dondaful (all GOOD). No value when best.score has none.",
+      "sample": "fullCombo"
+    },
+    {
+      "name": "scores.name",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "A rank's player, best first.",
+      "sample": "Don"
+    },
+    {
+      "name": "scores.score",
+      "kind": "list",
+      "type": "number",
+      "scope": "select",
+      "description": "A rank's score, best first.",
+      "sample": "1002340"
+    },
+    {
+      "name": "rows.depth",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "How deep the deepest row shown is (row.depth): 0 with no folder open.",
+      "sample": "2"
+    },
+    {
+      "name": "rows.window",
+      "kind": "request",
+      "type": "first: number, count: number",
+      "scope": "select",
+      "description": "The rows the movie shows: the engine gives row.* for those (up to 200) and drops the rest.",
+      "sample": "0, 12"
+    },
+    {
+      "name": "select.row",
+      "kind": "request",
+      "type": "row: number",
+      "scope": "select",
+      "description": "Moves the cursor to the row.",
+      "sample": "3"
+    },
+    {
+      "name": "row.open",
+      "kind": "request",
+      "type": "row: number",
+      "scope": "select",
+      "description": "Opens the row in place (a folder, a song, a course): its nodes come in under it.",
+      "sample": "3"
+    },
+    {
+      "name": "row.close",
+      "kind": "request",
+      "type": "row: number",
+      "scope": "select",
+      "description": "Closes the open row.",
+      "sample": "3"
+    },
+    {
+      "name": "song.start",
+      "kind": "request",
+      "type": "",
+      "scope": "select",
+      "description": "Plays the chart under the cursor (or, on a song, its chart of the select.course course), for every joined drum (the rainbow, then the song).",
+      "sample": ""
+    },
+    {
+      "name": "chart.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "How many charts the song under the cursor has (its courses, or every difficulty of an osu! set): the length of the chart.* lists; 0 off a song.",
+      "sample": "4"
+    },
+    {
+      "name": "chart.name",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "A chart's name: its course (Oni) or its difficulty (an osu! chart's, Inner Oni).",
+      "sample": "Inner Oni"
+    },
+    {
+      "name": "chart.course",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "A chart's course: easy, normal, hard, oni or ura (an osu! chart: oni, its judgement).",
+      "sample": "oni"
+    },
+    {
+      "name": "chart.stars",
+      "kind": "list",
+      "type": "number",
+      "scope": "select",
+      "description": "A chart's stars.",
+      "sample": "9"
+    },
+    {
+      "name": "select.chart",
+      "kind": "request",
+      "type": "chart: number, drum: number (optional, 1 or 2)",
+      "scope": "select",
+      "description": "The chart (its index in chart.*) of the song under the cursor that song.start plays, and scores.* are for; with a drum, that drum's only (two players). Leaving the song forgets it.",
+      "sample": "2"
+    },
+    {
+      "name": "select.course",
+      "kind": "request",
+      "type": "course: text (easy, normal, hard, oni, ura), drum: number (optional, 1 or 2)",
+      "scope": "select",
+      "description": "The course the movie shows: scores.* are the song under the cursor's for it, and song.start on a song plays it. With a drum, that drum's course only (two players may play different courses); without, both.",
+      "sample": "\"oni\""
+    },
+    {
+      "name": "select.join",
+      "kind": "request",
+      "type": "drum: number (1 left, 2 right)",
+      "scope": "select",
+      "description": "The drum not playing joins (home): who's playing? on the entry, with the players in and that drum choosing, then the songs again. A movie plays its own exit first.",
+      "sample": "2"
+    },
+    {
+      "name": "rows.rebuilt",
+      "kind": "event",
+      "type": "",
+      "scope": "select",
+      "description": "The list was built again (an osu! Group or Sort choice): every row's index changed; a movie lets go of its rows and lays them out anew from selected.row.",
+      "sample": ""
+    },
+    {
+      "name": "select.back",
+      "kind": "event",
+      "type": "",
+      "scope": "select",
+      "description": "The back button was pressed (Backspace, a controller's B): a movie steps back (out of the course choice, closes the folder the cursor is in); with nothing to step back from it asks select.title.",
+      "sample": ""
+    },
+    {
+      "name": "select.menu",
+      "kind": "request",
+      "type": "",
+      "scope": "select",
+      "description": "Opens the home menu, as Escape does.",
+      "sample": ""
+    },
+    {
+      "name": "select.title",
+      "kind": "request",
+      "type": "",
+      "scope": "select",
+      "description": "Returns to the title / entry screen (a movie's select.back with nothing to step back from).",
+      "sample": ""
+    },
+    {
+      "name": "select.timeLeft",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "Seconds left to choose; no value while no countdown runs (at home). At 0 a movie picks what it can.",
+      "sample": "37"
+    },
+    {
+      "name": "course.start",
+      "kind": "request",
+      "type": "",
+      "scope": "select",
+      "description": "Plays the dan course under the cursor (refused when one of its songs is not in the library).",
+      "sample": ""
+    },
+    {
+      "name": "result.course",
+      "kind": "state",
+      "type": "text",
+      "scope": "result",
+      "description": "The course this drum's player played: easy, normal, hard, oni or ura. Each result.* is read with the drum's number (Wd.get(\"result.score\", 2)); a drum that did not play has none.",
+      "sample": "oni"
+    },
+    {
+      "name": "result.score",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "This drum's final score.",
+      "sample": "1004280"
+    },
+    {
+      "name": "result.best",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "This drum's player's best score on the chart before this play; no value for a guest.",
+      "sample": "998120"
+    },
+    {
+      "name": "result.good",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "Notes hit GOOD.",
+      "sample": "612"
+    },
+    {
+      "name": "result.ok",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "Notes hit OK.",
+      "sample": "31"
+    },
+    {
+      "name": "result.bad",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "Notes missed.",
+      "sample": "4"
+    },
+    {
+      "name": "result.maxCombo",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "The longest combo.",
+      "sample": "402"
+    },
+    {
+      "name": "result.rolls",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "Drumroll, balloon and kusudama hits.",
+      "sample": "131"
+    },
+    {
+      "name": "result.gauge",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "The soul gauge at the end, 0 to 1.",
+      "sample": "0.92"
+    },
+    {
+      "name": "result.gaugeClearLine",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "Where on the gauge the clear line was, 0 to 1.",
+      "sample": "0.8"
+    },
+    {
+      "name": "result.cleared",
+      "kind": "state",
+      "type": "bool",
+      "scope": "result",
+      "description": "The play cleared the song.",
+      "sample": "true"
+    },
+    {
+      "name": "result.fullCombo",
+      "kind": "state",
+      "type": "bool",
+      "scope": "result",
+      "description": "Cleared with no note missed.",
+      "sample": "false"
+    },
+    {
+      "name": "result.continue",
+      "kind": "request",
+      "type": "",
+      "scope": "result",
+      "description": "The results are done: go on (to the next song, the revival offer or the end of the credit, as the engine decides).",
+      "sample": ""
+    },
+    {
+      "name": "tween.cut",
+      "kind": "request",
+      "type": "",
+      "scope": "app",
+      "description": "The movie draws this tick as its scripts leave it, with no tween from the last tick (the engine otherwise slides moves under 200 units between ticks): for a list laid out anew, its cards in other places.",
+      "sample": ""
+    },
+    {
+      "name": "sound.play",
+      "kind": "request",
+      "type": "name: text, drum: number (optional: 1 left, 2 right)",
+      "scope": "app",
+      "description": "Plays the skin's sound of that name (drum.don, ui.ka, banner.clear, a name of the skin's own, from its sounds/sounds.json): for that drum's side and tone when one is given, else centred. Played while handling a drum.hit, it replaces the engine's ui.don / ui.ka tick for that press.",
+      "sample": "\"ui.don\", 1"
+    },
+    {
+      "name": "tone.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "How many drum sounds a player can choose from: the length of the tone.name list.",
+      "sample": "6"
+    },
+    {
+      "name": "tone.name",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "A drum sound's name, for the selector.",
+      "sample": "Taiko"
+    },
+    {
+      "name": "tone.choose",
+      "kind": "request",
+      "type": "tone: number, drum: number (1 left, 2 right)",
+      "scope": "select",
+      "description": "This drum's player takes that drum sound (player.tone follows) and hears it once.",
+      "sample": "2, 1"
+    },
+    {
+      "name": "player.join",
+      "kind": "request",
+      "type": "drum: number (1 left, 2 right)",
+      "scope": "entry",
+      "description": "This drum's player joins (in coin mode, if the credits pay for it). player.joined says when it is in.",
+      "sample": "1"
+    },
+    {
+      "name": "player.guest",
+      "kind": "state",
+      "type": "bool",
+      "scope": "session",
+      "description": "This drum's player has no account (a guest): only their own plays on this PC, no leaderboards (read with the drum's number: Wd.get(\"player.guest\", 1)).",
+      "sample": "false"
+    },
+    {
+      "name": "player.joined",
+      "kind": "state",
+      "type": "bool",
+      "scope": "session",
+      "description": "This drum's player is in the session (read with the drum's number: Wd.get(\"player.joined\", 2)).",
+      "sample": "true"
+    },
+    {
+      "name": "entry.timeLeft",
+      "kind": "state",
+      "type": "number",
+      "scope": "entry",
+      "description": "Seconds left on the entry's countdown, which starts with the first join; no value while none runs. At 0 a movie starts the session as it is.",
+      "sample": "42"
+    },
+    {
+      "name": "entry.setup",
+      "kind": "state",
+      "type": "bool",
+      "scope": "entry",
+      "description": "The home player setup is open over the entry: it has the drums. When it closes, player.joined says who plays.",
+      "sample": "false"
+    },
+    {
+      "name": "entry.back",
+      "kind": "event",
+      "type": "",
+      "scope": "entry",
+      "description": "The back button was pressed (Backspace, a controller's B): the entry movie steps back (e.g. out of its mode choice).",
+      "sample": ""
+    },
+    {
+      "name": "account.picking",
+      "kind": "state",
+      "type": "bool",
+      "scope": "entry",
+      "description": "Waddamburo's \"who's playing?\" is up: the left drum's player is chosen from Guest and the stored accounts (account.pick). A movie that listens to it shows the choice itself; else the engine draws its own list over the entry. The avatar of account i fills the clip acct<i>/avatar (a shape without a texture inside a clip named acct0, acct1, ...).",
+      "sample": "true"
+    },
+    {
+      "name": "account.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "entry",
+      "description": "How many stored accounts there are (Guest not counted): the length of account.name.",
+      "sample": "2"
+    },
+    {
+      "name": "account.name",
+      "kind": "list",
+      "type": "text",
+      "scope": "entry",
+      "description": "A stored account's name, for the choice.",
+      "sample": "Don"
+    },
+    {
+      "name": "account.default",
+      "kind": "state",
+      "type": "number",
+      "scope": "entry",
+      "description": "The account to start the choice on; no value: Guest.",
+      "sample": "0"
+    },
+    {
+      "name": "account.pick",
+      "kind": "request",
+      "type": "account: number (-1 Guest)",
+      "scope": "entry",
+      "description": "The left drum's player is this account (or a guest): the choice closes; the movie then joins them (player.join 1).",
+      "sample": "0"
+    },
+    {
+      "name": "seat.open",
+      "kind": "state",
+      "type": "bool",
+      "scope": "app",
+      "description": "Waddamburo's \"who's playing?\" is up: each drum chooses on its own (the engine reads the drums), the movie shows each drum's seat.* (read with the drum's number). The chosen players then join (player.joined).",
+      "sample": "true"
+    },
+    {
+      "name": "seat.next",
+      "kind": "state",
+      "type": "text",
+      "scope": "entry",
+      "description": "What follows the choice: modes (a new session) or songs (a second player joined from song select: back to the songs).",
+      "sample": "modes"
+    },
+    {
+      "name": "seat.choice",
+      "kind": "state",
+      "type": "text",
+      "scope": "entry",
+      "description": "What this drum shows: guest, account, code (join with a code from a phone), friend (a player who joined with a code), signIn (add a TaikOnline account).",
+      "sample": "account"
+    },
+    {
+      "name": "seat.label",
+      "kind": "state",
+      "type": "text",
+      "scope": "entry",
+      "description": "The name of this drum's choice: the account's or friend's, or the option's.",
+      "sample": "Don-chan"
+    },
+    {
+      "name": "seat.waiting",
+      "kind": "state",
+      "type": "bool",
+      "scope": "entry",
+      "description": "Nobody at this drum yet (never hit): the seat shows it is free; a hit takes it (Don plays as the shown choice).",
+      "sample": "false"
+    },
+    {
+      "name": "seat.ready",
+      "kind": "state",
+      "type": "bool",
+      "scope": "entry",
+      "description": "This drum locked its choice in (a rim hit unlocks it).",
+      "sample": "false"
+    },
+    {
+      "name": "seat.avatar",
+      "kind": "state",
+      "type": "bool",
+      "scope": "entry",
+      "description": "This drum's choice has an account picture, in the fill seat<drum>/avatar.",
+      "sample": "true"
+    },
+    {
+      "name": "seat.code",
+      "kind": "state",
+      "type": "text",
+      "scope": "entry",
+      "description": "The code this drum's player enters on the website (join with a code, or sign in); no value when none is up.",
+      "sample": "123 456"
+    },
+    {
+      "name": "seat.codeUrl",
+      "kind": "state",
+      "type": "text",
+      "scope": "entry",
+      "description": "Where setup.code is entered; no value when none is up.",
+      "sample": "taikonline.com/link"
+    },
+    {
+      "name": "seat.codeSeconds",
+      "kind": "state",
+      "type": "number",
+      "scope": "entry",
+      "description": "Seconds before setup.code runs out.",
+      "sample": "54"
+    },
+    {
+      "name": "seat.message",
+      "kind": "state",
+      "type": "text",
+      "scope": "entry",
+      "description": "A word for this drum (the account is the other drum's, a code failed...); no value when there is none.",
+      "sample": "Already chosen"
+    },
+    {
+      "name": "session.start",
+      "kind": "request",
+      "type": "mode: text (normal, dan)",
+      "scope": "entry",
+      "description": "The players have joined: start the game in this mode. normal goes to song select, dan to the dan dojo's course select.",
+      "sample": "dan"
+    },
+    {
+      "name": "transition.phase",
+      "kind": "state",
+      "type": "text",
+      "scope": "app",
+      "description": "Only on the intermission movie drawn over the screen (the rainbow, the fade, the shutters): cover, then reveal when the engine uncovers the next screen under it (a shutter is replaced by the next screen instead). No value as it is shown. The engine waits for the movie to stop playing after each.",
+      "sample": "cover"
+    },
+    {
+      "name": "music.beat",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "Where the song playing now (a song select preview) is in its beat: the count of beats from its chart's start, fractional (negative before it); no value when no song plays or its tempo is not known yet. The pulse of a beat is its fraction (beat % 1).",
+      "sample": "12.37"
+    },
+    {
+      "name": "music.bpm",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "The tempo of the song playing now, where it is (it changes with the chart's BPM changes); no value as for music.beat.",
+      "sample": "154"
+    },
+    {
+      "name": "music.title",
+      "kind": "state",
+      "type": "text",
+      "scope": "app",
+      "description": "The main menu's music player: the title of the song playing (a random song of the libraries; the keyboard's media keys pause, skip and go back; Play opens Song Select on it). No value elsewhere or when none plays.",
+      "sample": "Senbonzakura"
+    },
+    {
+      "name": "music.artist",
+      "kind": "state",
+      "type": "text",
+      "scope": "app",
+      "description": "The main menu's music player: the artist of the song playing; no value when the song names none.",
+      "sample": "Kurousa-P"
+    },
+    {
+      "name": "music.category",
+      "kind": "state",
+      "type": "text",
+      "scope": "app",
+      "description": "The main menu's music player: the folder the song playing is listed in (a genre, an osu! group).",
+      "sample": "Vocaloid"
+    },
+    {
+      "name": "music.paused",
+      "kind": "state",
+      "type": "bool",
+      "scope": "app",
+      "description": "The main menu's music player is paused (music.beat stands still).",
+      "sample": "false"
+    },
+    {
+      "name": "music.fft.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "How many frequency bands music.fft carries (16, logarithmically spaced from bass to treble).",
+      "sample": "16"
+    },
+    {
+      "name": "music.fft",
+      "kind": "list",
+      "type": "number",
+      "scope": "app",
+      "description": "Smoothed magnitude (0 to 1) of frequency band i (0 lowest bass to music.fft.count - 1 highest treble) of the music playing now, for visualizers.",
+      "sample": "0.42"
+    },
+    {
+      "name": "music.energy",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "Overall smoothed loudness (0 to 1) of the music playing now (0 when silent).",
+      "sample": "0.35"
+    },
+    {
+      "name": "music.bass",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "Smoothed low-frequency energy (0 to 1) of the music playing now (0 when silent).",
+      "sample": "0.58"
+    },
+    {
+      "name": "music.background",
+      "kind": "state",
+      "type": "bool",
+      "scope": "app",
+      "description": "The song playing or selected now has a blurred, darkened background ready in the fill songBg (and crossfade fills songBg0 / songBg1).",
+      "sample": "true"
+    },
+    {
+      "name": "music.background.slot",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "Which crossfade fill (0 for songBg0, 1 for songBg1) holds the current song background; no value when none is shown.",
+      "sample": "0"
+    },
+    {
+      "name": "stage.width",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "How wide the stage is in movie units (720 tall): 960 at 4:3, 1280 at 16:9, 1680 at 21:9 and more for wider. Movies are made for 1280 and drawn in its middle (free-movies.md, Screen shapes); a movie that places things by script reads it to hold an edge.",
+      "sample": "1280"
+    },
+    {
+      "name": "notices.open",
+      "kind": "request",
+      "type": "",
+      "scope": "app",
+      "description": "Opens (or closes) the notices panel: a skin's bell button, as E.",
+      "sample": ""
+    },
+    {
+      "name": "notices.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "How many notices are in the inbox (a bell's badge).",
+      "sample": "2"
+    },
+    {
+      "name": "app.back",
+      "kind": "request",
+      "type": "",
+      "scope": "app",
+      "description": "Escape: the screen's back or pause menu (a skin's pause button; Waddamburo's screens have no touch back button).",
+      "sample": ""
+    },
+    {
+      "name": "ui.scale",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "How much bigger the interface draws, 1 to 2: from the window's size in points (about 1.5 on a phone) or the player's Interface Size. A layer's \"fit\" with \"ui\": true grows by it on its own; a movie that places things by script reads it.",
+      "sample": "1.5"
+    },
+    {
+      "name": "ui.top",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "Stage pixels at the top that the engine's own touch buttons take now (0 when none show): an overlay's toasts start below.",
+      "sample": "80"
+    },
+    {
+      "name": "app.platform",
+      "kind": "state",
+      "type": "text",
+      "scope": "app",
+      "description": "The device: pc, android, ios or switch (what a screen's instructions talk about).",
+      "sample": "pc"
+    },
+    {
+      "name": "screen.name",
+      "kind": "state",
+      "type": "text",
+      "scope": "app",
+      "description": "The screen up now: boot, attract, title, demo, entry, select, tutorial, danSelect, play, result, retry or gameover. The indicators show or hide by it.",
+      "sample": "select"
+    },
+    {
+      "name": "screen.from",
+      "kind": "state",
+      "type": "text",
+      "scope": "app",
+      "description": "The screen shown before this one (a screen.name value), so a screen can open from the picture it left; no value at launch.",
+      "sample": "result"
+    },
+    {
+      "name": "credits.freePlay",
+      "kind": "state",
+      "type": "bool",
+      "scope": "app",
+      "description": "Free play: a drum hit starts, no coins. False in coin mode.",
+      "sample": "false"
+    },
+    {
+      "name": "credits.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "Coin mode: the credits inserted and not used yet. No value in free play.",
+      "sample": "2"
+    },
+    {
+      "name": "credits.service",
+      "kind": "state",
+      "type": "bool",
+      "scope": "app",
+      "description": "Coin mode: the credits are service credits (the operator's switch), not coins.",
+      "sample": "false"
+    },
+    {
+      "name": "credits.toJoin",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "Coin mode: the credits still missing for the next player to join (0: one can join now). No value in free play.",
+      "sample": "1"
+    },
+    {
+      "name": "credits.shown",
+      "kind": "state",
+      "type": "bool",
+      "scope": "app",
+      "description": "The credit line is shown: false at home without the arcade overlay (Settings).",
+      "sample": "true"
+    },
+    {
+      "name": "network.state",
+      "kind": "state",
+      "type": "text",
+      "scope": "app",
+      "description": "The link to the score server: online, checking, noToken, unauthorized, noInternet, unreachable, timeout, serverError; none when no server is set.",
+      "sample": "online"
+    },
+    {
+      "name": "timer.left",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "Seconds left on the screen's countdown (the entry, song select, the pause menu's resume); no value while none runs.",
+      "sample": "42"
+    },
+    {
+      "name": "timer.shown",
+      "kind": "state",
+      "type": "bool",
+      "scope": "app",
+      "description": "The countdown is shown: false at home without the arcade overlay (Settings).",
+      "sample": "true"
+    },
+    {
+      "name": "card.accepting",
+      "kind": "state",
+      "type": "bool",
+      "scope": "app",
+      "description": "A cabinet takes a player's card now (paired on the score server's website): the attract loop and the entry. No value without a cabinet link.",
+      "sample": "true"
+    },
+    {
+      "name": "card.code",
+      "kind": "state",
+      "type": "text",
+      "scope": "app",
+      "description": "The pairing code to enter on the website while cards are taken; no value when there is none.",
+      "sample": "AB1-C2D"
+    },
+    {
+      "name": "card.codeSeconds",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "Seconds before card.code is replaced by a new one.",
+      "sample": "54"
+    },
+    {
+      "name": "card.player",
+      "kind": "state",
+      "type": "text",
+      "scope": "app",
+      "description": "The name of a player whose card was paired and waits for the credit to start; no value when none waits.",
+      "sample": "Don-chan"
+    },
+    {
+      "name": "revival.norma",
+      "kind": "state",
+      "type": "number",
+      "scope": "retry",
+      "description": "The revival drum roll: the hits it asks for.",
+      "sample": "40"
+    },
+    {
+      "name": "revival.hits",
+      "kind": "state",
+      "type": "number",
+      "scope": "retry",
+      "description": "The revival drum roll: the player's hits so far (any part of their drum).",
+      "sample": "12"
+    },
+    {
+      "name": "revival.timeLeft",
+      "kind": "state",
+      "type": "number",
+      "scope": "retry",
+      "description": "The revival drum roll: seconds left; no value before it starts.",
+      "sample": "6.5"
+    },
+    {
+      "name": "revival.result",
+      "kind": "state",
+      "type": "text",
+      "scope": "retry",
+      "description": "The revival drum roll's outcome: success (the credit goes on) or fail (it ends); no value while it runs.",
+      "sample": "success"
+    },
+    {
+      "name": "revival.done",
+      "kind": "request",
+      "type": "",
+      "scope": "retry",
+      "description": "The movie has shown the outcome: go on (song select after a success, the end of the credit after a fail).",
+      "sample": ""
+    },
+    {
+      "name": "gameover.done",
+      "kind": "request",
+      "type": "",
+      "scope": "gameover",
+      "description": "The end-of-credit screen is over: back to the attract loop.",
+      "sample": ""
+    },
+    {
+      "name": "dan.passed",
+      "kind": "state",
+      "type": "text",
+      "scope": "result",
+      "description": "The dan course's outcome on its results: gold, red or failed.",
+      "sample": "red"
+    },
+    {
+      "name": "dan.songsPlayed",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "How many of the course's songs were played (a failed course ends early).",
+      "sample": "2"
+    },
+    {
+      "name": "dan.songTitle",
+      "kind": "list",
+      "type": "text",
+      "scope": "play",
+      "description": "A course song's title, from its first song's play to the course's results.",
+      "sample": "Senbonzakura"
+    },
+    {
+      "name": "dan.songGood",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "A course song's GOODs.",
+      "sample": "300"
+    },
+    {
+      "name": "dan.songOk",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "A course song's OKs.",
+      "sample": "40"
+    },
+    {
+      "name": "dan.songBad",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "A course song's BADs.",
+      "sample": "5"
+    },
+    {
+      "name": "play.voltage",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Waiwai: the voltage both players share, 0 to 10000 (the gauge is voltage / 200 segments).",
+      "sample": "4200"
+    },
+    {
+      "name": "play.voltageNorma",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Waiwai: the voltage that clears the song.",
+      "sample": "7000"
+    },
+    {
+      "name": "waiwai.section",
+      "kind": "state",
+      "type": "text",
+      "scope": "play",
+      "description": "Waiwai: the section being played, together or solo; no value between sections.",
+      "sample": "solo"
+    },
+    {
+      "name": "waiwai.soloist",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Waiwai: the drum playing the solo (1 left, 2 right); no value outside a solo.",
+      "sample": "2"
+    },
+    {
+      "name": "waiwai.normaReached",
+      "kind": "event",
+      "type": "",
+      "scope": "play",
+      "description": "Waiwai: the voltage reached the norm (once a song).",
+      "sample": ""
+    },
+    {
+      "name": "ai.sections",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "AI battle: how many sections the song is cut into.",
+      "sample": "5"
+    },
+    {
+      "name": "ai.section",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "AI battle: the section being played, from 1; no value once the last ended.",
+      "sample": "2"
+    },
+    {
+      "name": "ai.progress",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "AI battle: how far into the section, percent.",
+      "sample": "40"
+    },
+    {
+      "name": "ai.needle",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "AI battle: the territory needle, the player's territory less AI-don's, -9 to 9.",
+      "sample": "3"
+    },
+    {
+      "name": "ai.emotion",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "AI battle: AI-don's mood, 0 (losing) to 4 (winning), 2 to start.",
+      "sample": "2"
+    },
+    {
+      "name": "ai.good",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "AI battle: GOODs this section, per side (drum 1 the player, drum 2 AI-don).",
+      "sample": "48"
+    },
+    {
+      "name": "ai.ok",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "AI battle: OKs this section, per side.",
+      "sample": "3"
+    },
+    {
+      "name": "ai.bad",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "AI battle: BADs this section, per side.",
+      "sample": "0"
+    },
+    {
+      "name": "ai.rolls",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "AI battle: drumroll hits this section, per side (AI-don's copy the player's).",
+      "sample": "12"
+    },
+    {
+      "name": "ai.won",
+      "kind": "list",
+      "type": "bool",
+      "scope": "play",
+      "description": "AI battle: whether the player won each ended section.",
+      "sample": "true"
+    },
+    {
+      "name": "ai.sectionCue",
+      "kind": "event",
+      "type": "middle: bool",
+      "scope": "play",
+      "description": "AI battle: a third (true) or two thirds (false) of the section have passed.",
+      "sample": "true"
+    },
+    {
+      "name": "ai.sectionEnded",
+      "kind": "event",
+      "type": "won: bool, last: bool",
+      "scope": "play",
+      "description": "AI battle: a section ended: whether the player won it, whether it was the last.",
+      "sample": "true, false"
+    },
+    {
+      "name": "ai.result",
+      "kind": "event",
+      "type": "won: bool, fullCombo: bool",
+      "scope": "play",
+      "description": "AI battle: the battle's result shows: whether the player won, whether their play was a full combo.",
+      "sample": "true, false"
+    },
+    {
+      "name": "result.waiwaiGauge",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "Waiwai's results: the shared gauge's segments at the end.",
+      "sample": "36"
+    },
+    {
+      "name": "result.duet",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "Waiwai's results: the duet percentage (synchro notes both players hit).",
+      "sample": "92"
+    },
+    {
+      "name": "result.rareHit",
+      "kind": "list",
+      "type": "bool",
+      "scope": "result",
+      "description": "Waiwai's results: whether each rare note was hit.",
+      "sample": "true"
+    },
+    {
+      "name": "result.aiWon",
+      "kind": "state",
+      "type": "bool",
+      "scope": "result",
+      "description": "AI battle's results: the player won the battle.",
+      "sample": "true"
+    },
+    {
+      "name": "result.aiSectionWon",
+      "kind": "list",
+      "type": "bool",
+      "scope": "result",
+      "description": "AI battle's results: whether the player won each section.",
+      "sample": "true"
+    },
+    {
+      "name": "result.aiRank",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: the player's AI battle rank before the battle.",
+      "sample": "2"
+    },
+    {
+      "name": "result.aiRankAfter",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: the rank after it.",
+      "sample": "3"
+    },
+    {
+      "name": "result.aiWins",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: the player's total AI battle wins before the battle.",
+      "sample": "13"
+    },
+    {
+      "name": "transition.title",
+      "kind": "state",
+      "type": "bool",
+      "scope": "app",
+      "description": "Only on the intermission movie: it shows the song's title (the rainbow before a song); song.title and song.subtitle are told to it first.",
+      "sample": "true"
+    },
+    {
+      "name": "transition.side",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "Only on the intermission movie: whose colour it takes, 0 the left drum, 1 the right, 2 both.",
+      "sample": "0"
+    },
+    {
+      "name": "options.step",
+      "kind": "request",
+      "type": "option: text (speed, doron, abekobe, random, shinuchi), step: number (1 next, -1 previous), drum: number (1 left, 2 right)",
+      "scope": "select online",
+      "description": "One step of that drum's play option (the course picker's options menu; online, the lobby's course page: the drum is ignored, the player's own options change): speed moves along the engine's speeds (1.0 to 4.0, stopping at the ends), random cycles off, a little, a lot, the others flip. player.speed, player.doron, player.abekobe, player.random and player.shinuchi follow (Wd.get(name, drum)); the player keeps them for the next songs.",
+      "sample": ""
+    },
+    {
+      "name": "note.length",
+      "kind": "state",
+      "type": "number",
+      "scope": "note",
+      "description": "Only on a roll's own movie (its body and its text): the roll's length on screen in pixels, head to tail, every tick. The engine places the movie at the head, turned along the roll.",
+      "sample": "320"
+    },
+    {
+      "name": "note.hit",
+      "kind": "event",
+      "type": "part: text (don, ka)",
+      "scope": "note",
+      "description": "Only on a roll's own movie: a hit landed on this roll.",
+      "sample": "don"
+    },
+    {
+      "name": "note.judged",
+      "kind": "event",
+      "type": "result: text (good, ok, bad), big: bool, kind: text (don, ka), hit: bool",
+      "scope": "play",
+      "description": "A note of this drum was hit or missed; hit is false for a note that passed unhit (a bad with no stroke).",
+      "sample": "good, false, don, true"
+    },
+    {
+      "name": "score.added",
+      "kind": "event",
+      "type": "points: number",
+      "scope": "play",
+      "description": "Points were just scored on this drum (a big note's two halves come as one).",
+      "sample": "960"
+    },
+    {
+      "name": "combo.milestone",
+      "kind": "event",
+      "type": "combo: number",
+      "scope": "play",
+      "description": "The combo reached a hundred.",
+      "sample": "100"
+    },
+    {
+      "name": "roll.hit",
+      "kind": "event",
+      "type": "part: text (don, ka), big: bool",
+      "scope": "play",
+      "description": "A hit landed on this drum's drumroll.",
+      "sample": "don, false"
+    },
+    {
+      "name": "balloon.popped",
+      "kind": "event",
+      "type": "",
+      "scope": "play",
+      "description": "This drum's balloon burst.",
+      "sample": ""
+    },
+    {
+      "name": "balloon.started",
+      "kind": "event",
+      "type": "hits: number, goGo: bool",
+      "scope": "play",
+      "description": "A balloon came under way on this drum, needing that many hits; goGo: it starts in Go-Go time.",
+      "sample": "20, false"
+    },
+    {
+      "name": "balloon.ended",
+      "kind": "event",
+      "type": "popped: bool",
+      "scope": "play",
+      "description": "This drum's balloon is over: burst, or its time ran out.",
+      "sample": "true"
+    },
+    {
+      "name": "kusudama.started",
+      "kind": "event",
+      "type": "hits: number, goGo: bool",
+      "scope": "play",
+      "description": "A kusudama came under way on this drum, needing that many of its hits (with two drums, each adds its own to the one ball); goGo: it starts in Go-Go time.",
+      "sample": "40, false"
+    },
+    {
+      "name": "kusudama.ended",
+      "kind": "event",
+      "type": "popped: bool",
+      "scope": "play",
+      "description": "This drum's kusudama is over: burst, or its time ran out.",
+      "sample": "false"
+    },
+    {
+      "name": "beat.passed",
+      "kind": "event",
+      "type": "beat: number",
+      "scope": "play",
+      "description": "The song reached a whole beat (play.beat's whole part), once each going forward.",
+      "sample": "18"
+    },
+    {
+      "name": "measure.passed",
+      "kind": "event",
+      "type": "measure: number",
+      "scope": "play",
+      "description": "The song reached a bar line (play.measure's new value), once each going forward.",
+      "sample": "13"
+    },
+    {
+      "name": "drum.hit",
+      "kind": "event",
+      "type": "side: text (left, right), part: text (don, ka), drum: number (1 left, 2 right)",
+      "scope": "app",
+      "description": "A drum was struck, note or not, on any screen. A drum's own movie hears its drum; any other hears player 1's, or listens per drum (Wd.on(\"drum.hit\", fn, 2)) for a cursor per player. A screen's movie that the engine publishes its own values to (entry, Song Select, the lobby) counts as a drum's own: listen per drum there.",
+      "sample": "left, don, 1"
+    },
+    {
+      "name": "song.ended",
+      "kind": "event",
+      "type": "cleared: bool, fullCombo: bool",
+      "scope": "play",
+      "description": "The song is over and its result is known.",
+      "sample": "true, false"
+    },
+    {
+      "name": "dan.songStart",
+      "kind": "event",
+      "type": "song: number",
+      "scope": "play",
+      "description": "A dan course song's lead-in card just started (from 1), after song.title and song.subtitle were updated.",
+      "sample": "2"
+    },
+    {
+      "name": "inbox.open",
+      "kind": "state",
+      "type": "bool",
+      "scope": "notices",
+      "description": "The notices panel is open (F8, or a tap on the notices button): it lists every notice and task; no toasts meanwhile.",
+      "sample": "false"
+    },
+    {
+      "name": "inbox.revision",
+      "kind": "state",
+      "type": "number",
+      "scope": "notices",
+      "description": "Grows each time what the notices show changes (a toast comes or goes, the panel opens, a task starts or ends). The movie answers it with inbox.drawn once it has drawn it.",
+      "sample": "12"
+    },
+    {
+      "name": "inbox.title",
+      "kind": "state",
+      "type": "text",
+      "scope": "notices",
+      "description": "The panel's heading, in the player's language.",
+      "sample": "Notifications"
+    },
+    {
+      "name": "inbox.hint",
+      "kind": "state",
+      "type": "text",
+      "scope": "notices",
+      "description": "How to close the panel, in the player's language.",
+      "sample": "F8 to close"
+    },
+    {
+      "name": "inbox.empty",
+      "kind": "state",
+      "type": "text",
+      "scope": "notices",
+      "description": "What the panel says when it has no notices, in the player's language.",
+      "sample": "Nothing new."
+    },
+    {
+      "name": "inbox.selected",
+      "kind": "state",
+      "type": "number",
+      "scope": "notices",
+      "description": "The panel's cursor: a listed notice's place, or -1 on the \"clear all\" row above them. The drum moves it; its centre clears what it is on.",
+      "sample": "0"
+    },
+    {
+      "name": "inbox.clearAll",
+      "kind": "state",
+      "type": "text",
+      "scope": "notices",
+      "description": "The \"clear all\" row's label, in the player's language.",
+      "sample": "Clear all"
+    },
+    {
+      "name": "inbox.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "notices",
+      "description": "Notices the panel lists, newest first: the length of the inbox lists. 0 while the panel is closed.",
+      "sample": "4"
+    },
+    {
+      "name": "inbox.text",
+      "kind": "list",
+      "type": "text",
+      "scope": "notices",
+      "description": "A listed notice's message.",
+      "sample": "Your score was uploaded."
+    },
+    {
+      "name": "inbox.from",
+      "kind": "list",
+      "type": "text",
+      "scope": "notices",
+      "description": "Who a listed notice is from and when (player, server or this game, then the time).",
+      "sample": "TaikOnline · 21:04"
+    },
+    {
+      "name": "inbox.severity",
+      "kind": "list",
+      "type": "text",
+      "scope": "notices",
+      "description": "A listed notice's weight: info, warning or critical.",
+      "sample": "info"
+    },
+    {
+      "name": "toast.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "notices",
+      "description": "Toasts showing (up to 3, newest last): the length of the toast lists. 0 while the panel is open or a song is played.",
+      "sample": "1"
+    },
+    {
+      "name": "toast.text",
+      "kind": "list",
+      "type": "text",
+      "scope": "notices",
+      "description": "A toast's message.",
+      "sample": "Your score was uploaded."
+    },
+    {
+      "name": "toast.from",
+      "kind": "list",
+      "type": "text",
+      "scope": "notices",
+      "description": "Who a toast is from and when.",
+      "sample": "TaikOnline · 21:04"
+    },
+    {
+      "name": "toast.severity",
+      "kind": "list",
+      "type": "text",
+      "scope": "notices",
+      "description": "A toast's weight: info, warning or critical.",
+      "sample": "warning"
+    },
+    {
+      "name": "toast.shown",
+      "kind": "list",
+      "type": "number",
+      "scope": "notices",
+      "description": "How far a toast is in or out, 0 (gone) to 1 (fully shown): it fades in when it comes and out before it goes (6 s).",
+      "sample": "1"
+    },
+    {
+      "name": "task.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "notices",
+      "description": "Background tasks to show (a sync, an upload): the length of the task lists. With the panel closed, only those that announce themselves.",
+      "sample": "1"
+    },
+    {
+      "name": "task.title",
+      "kind": "list",
+      "type": "text",
+      "scope": "notices",
+      "description": "A task's name (and its failure, once failed), in the player's language.",
+      "sample": "Hashing the library"
+    },
+    {
+      "name": "task.progress",
+      "kind": "list",
+      "type": "number",
+      "scope": "notices",
+      "description": "How far a task is, 0 to 1; no value while it can't say (the movie shows it busy).",
+      "sample": "0.4"
+    },
+    {
+      "name": "task.state",
+      "kind": "list",
+      "type": "text",
+      "scope": "notices",
+      "description": "running, done or failed.",
+      "sample": "running"
+    },
+    {
+      "name": "inbox.drawn",
+      "kind": "request",
+      "type": "revision: number",
+      "scope": "notices",
+      "description": "The movie has drawn what inbox.revision says. Unanswered for half a second, the game draws the notices itself until it restarts.",
+      "sample": "12"
+    },
+    {
+      "name": "page.revision",
+      "kind": "state",
+      "type": "number",
+      "scope": "menu",
+      "description": "Grows each time what the settings show changes (a page, the cursor, a value). The movie answers it with page.drawn once it has drawn it.",
+      "sample": "7"
+    },
+    {
+      "name": "page.depth",
+      "kind": "state",
+      "type": "number",
+      "scope": "menu",
+      "description": "Pages open: 1 the settings' first page, more for one opened from it (a binding, a confirmation); 0 while the settings are closed (the movie shows nothing).",
+      "sample": "1"
+    },
+    {
+      "name": "page.layout",
+      "kind": "state",
+      "type": "text",
+      "scope": "menu",
+      "description": "How the first page lists the settings: pages (a row per section, each opening its page) or sidebar (every section at once, each a header row then its settings; group.* lists them), as the movie asked with page.useLayout.",
+      "sample": "sidebar"
+    },
+    {
+      "name": "page.title",
+      "kind": "state",
+      "type": "text",
+      "scope": "menu",
+      "description": "The page's title, in the player's language.",
+      "sample": "Sound"
+    },
+    {
+      "name": "page.message",
+      "kind": "state",
+      "type": "text",
+      "scope": "menu",
+      "description": "A question's or an error's text (lines split by \\n); no value on a page of settings.",
+      "sample": "Restart the game now?"
+    },
+    {
+      "name": "page.centred",
+      "kind": "state",
+      "type": "bool",
+      "scope": "menu",
+      "description": "The page is a short choice (a confirmation, an error): its message and a few commands, best centred.",
+      "sample": "false"
+    },
+    {
+      "name": "item.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "menu",
+      "description": "The page's rows: the length of the item lists.",
+      "sample": "12"
+    },
+    {
+      "name": "item.label",
+      "kind": "list",
+      "type": "text",
+      "scope": "menu",
+      "description": "A row's label, in the player's language.",
+      "sample": "Master volume"
+    },
+    {
+      "name": "item.value",
+      "kind": "list",
+      "type": "text",
+      "scope": "menu",
+      "description": "A row's value as shown; no value on a row without one (a command, a header).",
+      "sample": "80%"
+    },
+    {
+      "name": "item.kind",
+      "kind": "list",
+      "type": "text",
+      "scope": "menu",
+      "description": "header (a section's title, sidebar layout), option (a value the drum changes once picked), command (does something or opens a page) or info (text only).",
+      "sample": "option"
+    },
+    {
+      "name": "item.changed",
+      "kind": "list",
+      "type": "bool",
+      "scope": "menu",
+      "description": "The row's value is not its default.",
+      "sample": "true"
+    },
+    {
+      "name": "item.alert",
+      "kind": "list",
+      "type": "bool",
+      "scope": "menu",
+      "description": "The row is something wrong (a library left out, a failed check).",
+      "sample": "false"
+    },
+    {
+      "name": "item.hint",
+      "kind": "list",
+      "type": "text",
+      "scope": "menu",
+      "description": "What the row does, in the player's language; empty when it says nothing more.",
+      "sample": "The volume of everything."
+    },
+    {
+      "name": "item.selected",
+      "kind": "state",
+      "type": "number",
+      "scope": "menu",
+      "description": "The cursor's row (its place among all the rows, headers included); -1 when no row can be picked.",
+      "sample": "3"
+    },
+    {
+      "name": "item.editing",
+      "kind": "state",
+      "type": "bool",
+      "scope": "menu",
+      "description": "The cursor's option is being changed (the rims step it; the centre sets it).",
+      "sample": "false"
+    },
+    {
+      "name": "group.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "menu",
+      "description": "Sidebar layout: the sections, the length of the group lists; 0 in the pages layout.",
+      "sample": "9"
+    },
+    {
+      "name": "group.label",
+      "kind": "list",
+      "type": "text",
+      "scope": "menu",
+      "description": "A section's title (its header row's label).",
+      "sample": "Sound"
+    },
+    {
+      "name": "group.item",
+      "kind": "list",
+      "type": "number",
+      "scope": "menu",
+      "description": "Where the section's header row is among the rows.",
+      "sample": "14"
+    },
+    {
+      "name": "page.drawn",
+      "kind": "request",
+      "type": "revision: number",
+      "scope": "menu",
+      "description": "The movie has drawn what page.revision says. Unanswered for half a second while the settings are open, the game shows its built-in settings until it restarts.",
+      "sample": "7"
+    },
+    {
+      "name": "seat.press",
+      "kind": "request",
+      "type": "drum: number, part: text",
+      "scope": "entry",
+      "description": "The pointer on a drum's seat in who's playing?, as that drum's hit: left or right (a rim) or don (the centre).",
+      "sample": "1, \"don\""
+    },
+    {
+      "name": "inbox.press",
+      "kind": "request",
+      "type": "what: text or number",
+      "scope": "notices",
+      "description": "The pointer on the notices: open (a toast: the inbox opens), close, clear (dismisses them all) or a notice's index in the open inbox (dismisses it).",
+      "sample": "\"open\""
+    },
+    {
+      "name": "search.title",
+      "kind": "state",
+      "type": "text",
+      "scope": "search",
+      "description": "The song search's heading.",
+      "sample": "\"SONG SEARCH\""
+    },
+    {
+      "name": "search.fieldLabel",
+      "kind": "state",
+      "type": "text",
+      "scope": "search",
+      "description": "The field's label.",
+      "sample": "\"SEARCH\""
+    },
+    {
+      "name": "search.field",
+      "kind": "state",
+      "type": "text",
+      "scope": "search",
+      "description": "What is typed, with its (blinking) cursor.",
+      "sample": "\"lemon|\""
+    },
+    {
+      "name": "search.countLabel",
+      "kind": "state",
+      "type": "text",
+      "scope": "search",
+      "description": "The results' label.",
+      "sample": "\"SONGS\""
+    },
+    {
+      "name": "search.count",
+      "kind": "state",
+      "type": "text",
+      "scope": "search",
+      "description": "How many songs match (or type to search, searching).",
+      "sample": "\"12 songs\""
+    },
+    {
+      "name": "search.recentLabel",
+      "kind": "state",
+      "type": "text",
+      "scope": "search",
+      "description": "The last searches' heading (or that there are none).",
+      "sample": "\"RECENT SEARCHES\""
+    },
+    {
+      "name": "search.historyCount",
+      "kind": "state",
+      "type": "number",
+      "scope": "search",
+      "description": "How many last searches search.history lists.",
+      "sample": "3"
+    },
+    {
+      "name": "search.history",
+      "kind": "list",
+      "type": "text",
+      "scope": "search",
+      "description": "A last search, newest first.",
+      "sample": "\"lemon\""
+    },
+    {
+      "name": "search.clearLabel",
+      "kind": "state",
+      "type": "text",
+      "scope": "search",
+      "description": "The clear-history row's label; no value without history.",
+      "sample": "\"CLEAR HISTORY\""
+    },
+    {
+      "name": "search.selected",
+      "kind": "state",
+      "type": "number",
+      "scope": "search",
+      "description": "The cursor: 0 the field, 1 on the last searches, after them clear.",
+      "sample": "0"
+    },
+    {
+      "name": "search.closeLabel",
+      "kind": "state",
+      "type": "text",
+      "scope": "search",
+      "description": "The close button's label.",
+      "sample": "\"Close\""
+    },
+    {
+      "name": "search.legendCount",
+      "kind": "state",
+      "type": "number",
+      "scope": "search",
+      "description": "How many lines search.legend has.",
+      "sample": "3"
+    },
+    {
+      "name": "search.legend",
+      "kind": "list",
+      "type": "text",
+      "scope": "search",
+      "description": "The keys and filters, a line each.",
+      "sample": "\"stars>=8 oni=9\""
+    },
+    {
+      "name": "search.keyboard",
+      "kind": "state",
+      "type": "text",
+      "scope": "search",
+      "description": "A phone's screen keyboard: up (it covers the screen's lower part: keep the field and count at the top) or down; no value without one (a keyboard button only on a phone).",
+      "sample": "up"
+    },
+    {
+      "name": "search.keyboardTop",
+      "kind": "state",
+      "type": "number",
+      "scope": "search",
+      "description": "Where the screen keyboard starts, in stage units from the top (0-720); no value while none is up or the phone does not say.",
+      "sample": "250"
+    },
+    {
+      "name": "search.keyboardToggle",
+      "kind": "request",
+      "type": "",
+      "scope": "search",
+      "description": "Hides the screen keyboard or brings it back (the field's keyboard button).",
+      "sample": ""
+    },
+    {
+      "name": "search.revision",
+      "kind": "state",
+      "type": "number",
+      "scope": "search",
+      "description": "Bumped when what shows changed: draw, then answer search.drawn.",
+      "sample": "4"
+    },
+    {
+      "name": "search.drawn",
+      "kind": "request",
+      "type": "revision: number",
+      "scope": "search",
+      "description": "The revision drawn (unanswered for half a second, the built-in search shows).",
+      "sample": "4"
+    },
+    {
+      "name": "search.press",
+      "kind": "request",
+      "type": "row: number",
+      "scope": "search",
+      "description": "The pointer on a row: 0 the field (opens the results), 1 on a last search (searched again), after them clear.",
+      "sample": "1"
+    },
+    {
+      "name": "search.close",
+      "kind": "request",
+      "type": "",
+      "scope": "search",
+      "description": "Closes the search (the pointer's close).",
+      "sample": ""
+    },
+    {
+      "name": "search.open",
+      "kind": "request",
+      "type": "",
+      "scope": "select",
+      "description": "Opens the song search (the pointer's search button), as Tab does.",
+      "sample": ""
+    },
+    {
+      "name": "board.press",
+      "kind": "request",
+      "type": "part: text, index?: number",
+      "scope": "board",
+      "description": "The pointer on the leaderboard: close, kind (the next list), tab (a difficulty, by index), play (by index: selects it, again watches its replay) or move (the cursor by a step, as the wheel).",
+      "sample": "\"play\", 2"
+    },
+    {
+      "name": "item.point",
+      "kind": "request",
+      "type": "item: number",
+      "scope": "menu",
+      "description": "The pointer is over a row: it becomes the cursor's (nothing while a row is being edited).",
+      "sample": "3"
+    },
+    {
+      "name": "item.press",
+      "kind": "request",
+      "type": "item: number, step?: number",
+      "scope": "menu",
+      "description": "A click or tap on a row: it becomes the cursor's and is pressed. An option steps by step (-1, 1; 0 only selects it), without one to its next value.",
+      "sample": "3, -1"
+    },
+    {
+      "name": "page.useLayout",
+      "kind": "request",
+      "type": "layout: text",
+      "scope": "menu",
+      "description": "How the movie wants the settings listed, from their next opening: pages or sidebar. Without it, pages.",
+      "sample": "\"sidebar\""
+    },
+    {
+      "name": "board.revision",
+      "kind": "state",
+      "type": "number",
+      "scope": "board",
+      "description": "Grows each time what the leaderboard shows changes (it opens, the cursor moves, the plays arrive). The movie answers it with board.drawn once it has drawn it.",
+      "sample": "4"
+    },
+    {
+      "name": "board.title",
+      "kind": "state",
+      "type": "text",
+      "scope": "board",
+      "description": "The song's title.",
+      "sample": "千本桜"
+    },
+    {
+      "name": "board.list",
+      "kind": "state",
+      "type": "text",
+      "scope": "board",
+      "description": "Which plays are listed: leaderboard (each player's best), shinuchi (the 真打 leaderboard) or mine (the player's own plays, newest first).",
+      "sample": "leaderboard"
+    },
+    {
+      "name": "board.listName",
+      "kind": "state",
+      "type": "text",
+      "scope": "board",
+      "description": "That list's name, in the player's language.",
+      "sample": "Leaderboard"
+    },
+    {
+      "name": "board.keys",
+      "kind": "state",
+      "type": "text",
+      "scope": "board",
+      "description": "The keyboard's keys for the board, in the player's language.",
+      "sample": "Enter: watch · R: close"
+    },
+    {
+      "name": "board.close",
+      "kind": "state",
+      "type": "text",
+      "scope": "board",
+      "description": "The close row's label, in the player's language.",
+      "sample": "Close"
+    },
+    {
+      "name": "board.message",
+      "kind": "state",
+      "type": "text",
+      "scope": "board",
+      "description": "What shows in place of the plays (offline, loading, none yet, failed), in the player's language; no value over the plays.",
+      "sample": "Loading…"
+    },
+    {
+      "name": "board.selected",
+      "kind": "state",
+      "type": "number",
+      "scope": "board",
+      "description": "The drum's cursor: -3 the close row, -2 the list's kind (the centre steps it), -1 the difficulty (the centre steps it), else a listed play (the centre watches its replay).",
+      "sample": "0"
+    },
+    {
+      "name": "board.replays",
+      "kind": "state",
+      "type": "bool",
+      "scope": "board",
+      "description": "A play's replay can be watched (not in an AI battle).",
+      "sample": "true"
+    },
+    {
+      "name": "board.tab",
+      "kind": "state",
+      "type": "number",
+      "scope": "board",
+      "description": "The difficulty shown: its place in the board.tab lists.",
+      "sample": "3"
+    },
+    {
+      "name": "board.tabCount",
+      "kind": "state",
+      "type": "number",
+      "scope": "board",
+      "description": "The song's difficulties: the length of the board.tab lists.",
+      "sample": "4"
+    },
+    {
+      "name": "board.tabName",
+      "kind": "list",
+      "type": "text",
+      "scope": "board",
+      "description": "A difficulty's name.",
+      "sample": "Oni"
+    },
+    {
+      "name": "board.tabCourse",
+      "kind": "list",
+      "type": "text",
+      "scope": "board",
+      "description": "A difficulty's course: easy, normal, hard, oni or ura.",
+      "sample": "oni"
+    },
+    {
+      "name": "board.tabLevel",
+      "kind": "list",
+      "type": "number",
+      "scope": "board",
+      "description": "A difficulty's stars; no value when the chart has none.",
+      "sample": "8"
+    },
+    {
+      "name": "board.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "board",
+      "description": "Plays listed: the length of the play lists (board.rank to board.judges); 0 while board.message shows.",
+      "sample": "25"
+    },
+    {
+      "name": "board.rank",
+      "kind": "list",
+      "type": "number",
+      "scope": "board",
+      "description": "A play's rank on the leaderboard; no value among the own plays.",
+      "sample": "1"
+    },
+    {
+      "name": "board.name",
+      "kind": "list",
+      "type": "text",
+      "scope": "board",
+      "description": "A play's player (leaderboard), or the day it was played (own plays).",
+      "sample": "Don"
+    },
+    {
+      "name": "board.score",
+      "kind": "list",
+      "type": "number",
+      "scope": "board",
+      "description": "A play's score.",
+      "sample": "1002340"
+    },
+    {
+      "name": "board.crown",
+      "kind": "list",
+      "type": "text",
+      "scope": "board",
+      "description": "A play's crown: allGreat, fullCombo, clear or none; local for a play kept on this PC only (failed, or not uploaded yet).",
+      "sample": "fullCombo"
+    },
+    {
+      "name": "board.crownText",
+      "kind": "list",
+      "type": "text",
+      "scope": "board",
+      "description": "That crown's name, in the player's language; empty for none.",
+      "sample": "Full combo"
+    },
+    {
+      "name": "board.judges",
+      "kind": "list",
+      "type": "text",
+      "scope": "board",
+      "description": "A play's GOOD / OK / BAD counts, as text.",
+      "sample": "980 / 12 / 0"
+    },
+    {
+      "name": "board.speed",
+      "kind": "list",
+      "type": "number",
+      "scope": "board",
+      "description": "The note speed a play was played at (1 to 4).",
+      "sample": "1.5"
+    },
+    {
+      "name": "board.doron",
+      "kind": "list",
+      "type": "bool",
+      "scope": "board",
+      "description": "A play had ドロン on (notes hidden).",
+      "sample": "false"
+    },
+    {
+      "name": "board.abekobe",
+      "kind": "list",
+      "type": "bool",
+      "scope": "board",
+      "description": "A play had あべこべ on (don and ka swapped).",
+      "sample": "false"
+    },
+    {
+      "name": "board.random",
+      "kind": "list",
+      "type": "number",
+      "scope": "board",
+      "description": "A play's random: 0 off, 1 a little (きまぐれ), 2 a lot (でたらめ).",
+      "sample": "0"
+    },
+    {
+      "name": "board.shinuchi",
+      "kind": "list",
+      "type": "bool",
+      "scope": "board",
+      "description": "A play was scored 真打.",
+      "sample": "true"
+    },
+    {
+      "name": "board.drawn",
+      "kind": "request",
+      "type": "revision: number",
+      "scope": "board",
+      "description": "The movie has drawn what board.revision says. Unanswered for half a second while the board is open, the game draws its built-in board until it restarts.",
+      "sample": "4"
+    },
+    {
+      "name": "scores.show",
+      "kind": "request",
+      "type": "",
+      "scope": "select",
+      "description": "Opens the leaderboard of the song under the cursor (its plays online and on this PC). Refused off a song, with two players, or in duet and Waiwai.",
+      "sample": ""
+    },
+    {
+      "name": "lobby.available",
+      "kind": "state",
+      "type": "bool",
+      "scope": "entry",
+      "description": "Online play can start (session.start \"online\"): one player in, with a TaikOnline account, and a server. False greys the mode.",
+      "sample": "true"
+    },
+    {
+      "name": "lobby.name",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "This player's name as the other player sees it. Their account picture fills a slot named avatar inside a clip named me; the other player's, inside a clip named them (no picture: the slot stays empty).",
+      "sample": "Don"
+    },
+    {
+      "name": "lobby.avatar",
+      "kind": "state",
+      "type": "bool",
+      "scope": "online",
+      "description": "This player's account picture fills me/avatar (a movie hides its stand-in, an initial, while true).",
+      "sample": "true"
+    },
+    {
+      "name": "partner.avatar",
+      "kind": "state",
+      "type": "bool",
+      "scope": "online",
+      "description": "The other player's account picture fills them/avatar.",
+      "sample": "true"
+    },
+    {
+      "name": "match.waiting",
+      "kind": "state",
+      "type": "bool",
+      "scope": "online",
+      "description": "This player picked a song and waits for the other player's course (pick.cancel takes the pick back).",
+      "sample": "true"
+    },
+    {
+      "name": "match.song",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The title of this player's own pick while it waits (match.waiting).",
+      "sample": "Senbonzakura"
+    },
+    {
+      "name": "match.course",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The course of this player's own pick while it waits: easy, normal, hard, oni or ura.",
+      "sample": "oni"
+    },
+    {
+      "name": "pick.cancel",
+      "kind": "request",
+      "type": "",
+      "scope": "online",
+      "description": "Takes this player's waiting pick back (match.waiting): both players are back to choosing.",
+      "sample": ""
+    },
+    {
+      "name": "result.timeLeft",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "Seconds until the results go on by themselves (online, so neither player waits on the other); none when they wait for the player.",
+      "sample": "12"
+    },
+    {
+      "name": "lobby.connection",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "How online songs connect: direct (straight between the two games: fastest, the other player can see this player's IP address) or relay (through the server only: no address shared, a little more delay). Set with lobby.connect.",
+      "sample": "direct"
+    },
+    {
+      "name": "lobby.page",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "What the lobby shows: warning (the first time: how online play connects; lobby.connect picks direct or relay, lobby.answer false goes back), share (may your own song go to the other player; lobby.answer), home (quick play, host, rooms, join by code), rooms (the public rooms), prompt (typing a room's name, password or code), searching (quick play looking for someone) or room.",
+      "sample": "home"
+    },
+    {
+      "name": "lobby.status",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "One line on how things stand, in the player's language: a hint out of a room, else the room's state (connecting, waiting for a guest, receiving a song 40%...).",
+      "sample": "Connected (32 ms)"
+    },
+    {
+      "name": "lobby.prompt",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "What the prompt types: name (a new room's), password or code (a room's, 6 letters and digits); no value while none is up.",
+      "sample": "code"
+    },
+    {
+      "name": "lobby.field",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The prompt's line as typed, with its label and (blinking) cursor; the engine does the typing. No value while no prompt is up.",
+      "sample": "Room code: AB12__"
+    },
+    {
+      "name": "lobby.fieldHint",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "What the prompt's keys do, in the player's language.",
+      "sample": "Enter: OK · Esc: cancel"
+    },
+    {
+      "name": "lobby.typed",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The prompt's text alone, a password as stars (for a movie's own field or code boxes); no value while no prompt is up.",
+      "sample": "AB12"
+    },
+    {
+      "name": "lobby.title",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "This player's name board title; no value for none.",
+      "sample": "Drum master"
+    },
+    {
+      "name": "lobby.dan",
+      "kind": "state",
+      "type": "number",
+      "scope": "online",
+      "description": "This player's dan nameplate, 1 (Beginner) to 25 (Tatsujin); no value for none.",
+      "sample": "16"
+    },
+    {
+      "name": "room.name",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The room's name (quick play's in the player's language); no value out of a room.",
+      "sample": "Don's room"
+    },
+    {
+      "name": "room.code",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The room's code, to give out: only to its host, never for quick play.",
+      "sample": "AB12CD"
+    },
+    {
+      "name": "room.isHost",
+      "kind": "state",
+      "type": "bool",
+      "scope": "online",
+      "description": "This player opened the room; no value out of a room.",
+      "sample": "true"
+    },
+    {
+      "name": "room.isQuick",
+      "kind": "state",
+      "type": "bool",
+      "scope": "online",
+      "description": "The room is quick play's (turns, no settings).",
+      "sample": "false"
+    },
+    {
+      "name": "room.public",
+      "kind": "state",
+      "type": "bool",
+      "scope": "online",
+      "description": "The room is listed in the public rooms.",
+      "sample": "true"
+    },
+    {
+      "name": "room.locked",
+      "kind": "state",
+      "type": "bool",
+      "scope": "online",
+      "description": "The room has a password.",
+      "sample": "false"
+    },
+    {
+      "name": "room.choice",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "Who picks the songs: host, guest or turns.",
+      "sample": "turns"
+    },
+    {
+      "name": "rooms.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "online",
+      "description": "How many public rooms are listed (while lobby.page is rooms): the length of rooms.*.",
+      "sample": "3"
+    },
+    {
+      "name": "rooms.name",
+      "kind": "list",
+      "type": "text",
+      "scope": "online",
+      "description": "A public room's name.",
+      "sample": "Don's room"
+    },
+    {
+      "name": "rooms.locked",
+      "kind": "list",
+      "type": "bool",
+      "scope": "online",
+      "description": "A public room has a password (room.join opens the prompt).",
+      "sample": "false"
+    },
+    {
+      "name": "partner.joined",
+      "kind": "state",
+      "type": "bool",
+      "scope": "online",
+      "description": "The other player is in the room and linked.",
+      "sample": "true"
+    },
+    {
+      "name": "partner.name",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The other player's name; no value without one.",
+      "sample": "Katsu"
+    },
+    {
+      "name": "partner.title",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The other player's name board title; no value for none.",
+      "sample": "Drum master"
+    },
+    {
+      "name": "partner.dan",
+      "kind": "state",
+      "type": "number",
+      "scope": "online",
+      "description": "The other player's dan nameplate, 1 (Beginner) to 25 (Tatsujin); no value for none.",
+      "sample": "16"
+    },
+    {
+      "name": "partner.link",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "How the two games talk: direct or relayed (through the server, slower).",
+      "sample": "direct"
+    },
+    {
+      "name": "partner.ping",
+      "kind": "state",
+      "type": "number",
+      "scope": "online",
+      "description": "The round trip to the other player, in milliseconds.",
+      "sample": "32"
+    },
+    {
+      "name": "match.turn",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "Who picks the next song: mine or theirs; no value until the other player is linked.",
+      "sample": "mine"
+    },
+    {
+      "name": "preview.kind",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "What the other player's Song Select cursor is on while they pick: song, course or folder; no value while they aren't browsing.",
+      "sample": "song"
+    },
+    {
+      "name": "preview.title",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The title of what the other player's cursor is on (live while they pick).",
+      "sample": "Senbonzakura"
+    },
+    {
+      "name": "preview.subtitle",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "Its subtitle or artist; no value for none.",
+      "sample": "Kurousa-P"
+    },
+    {
+      "name": "preview.levels",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "A song's stars for easy, normal, hard, oni, ura, comma separated, empty where it has no such course (as row.levels).",
+      "sample": "3,5,6,7,"
+    },
+    {
+      "name": "preview.path",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The folders their cursor is in, joined with \" › \"; no value at the top.",
+      "sample": "Original › J-POP"
+    },
+    {
+      "name": "pick.title",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The other player's picked song, here and waiting for this player's course (pick.play); no value otherwise.",
+      "sample": "Senbonzakura"
+    },
+    {
+      "name": "pick.subtitle",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "Its subtitle; no value for none.",
+      "sample": "Kurousa-P feat. Hatsune Miku"
+    },
+    {
+      "name": "pick.course",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The course the other player picked: easy, normal, hard, oni or ura.",
+      "sample": "oni"
+    },
+    {
+      "name": "pick.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "online",
+      "description": "How many charts the picked song has: the length of the pick.chart* lists; 0 while none is waiting.",
+      "sample": "4"
+    },
+    {
+      "name": "pick.chartName",
+      "kind": "list",
+      "type": "text",
+      "scope": "online",
+      "description": "A chart's name: its course (Oni) or its difficulty (an osu! chart's).",
+      "sample": "Oni"
+    },
+    {
+      "name": "pick.chartCourse",
+      "kind": "list",
+      "type": "text",
+      "scope": "online",
+      "description": "A chart's course: easy, normal, hard, oni or ura; no value for a chart without one.",
+      "sample": "oni"
+    },
+    {
+      "name": "pick.chartStars",
+      "kind": "list",
+      "type": "number",
+      "scope": "online",
+      "description": "A chart's stars.",
+      "sample": "8"
+    },
+    {
+      "name": "pick.play",
+      "kind": "request",
+      "type": "chart: number",
+      "scope": "online",
+      "description": "Plays this chart of the other player's song: the rainbow, then both lanes once they are ready too.",
+      "sample": "3"
+    },
+    {
+      "name": "lobby.connect",
+      "kind": "request",
+      "type": "how: text (direct, relay)",
+      "scope": "online",
+      "description": "How online songs connect (lobby.connection), kept in config.cfg; on the warning page it also answers the warning. A room already open keeps its connection.",
+      "sample": "\"relay\""
+    },
+    {
+      "name": "lobby.answer",
+      "kind": "request",
+      "type": "yes: bool",
+      "scope": "online",
+      "description": "Answers the warning (false: back to the entry) or the share question.",
+      "sample": "true"
+    },
+    {
+      "name": "lobby.quickPlay",
+      "kind": "request",
+      "type": "",
+      "scope": "online",
+      "description": "Quick play: joins someone waiting, or waits for the next one.",
+      "sample": ""
+    },
+    {
+      "name": "room.host",
+      "kind": "request",
+      "type": "",
+      "scope": "online",
+      "description": "Opens a room of this player's: the prompt asks its name first.",
+      "sample": ""
+    },
+    {
+      "name": "room.joinCode",
+      "kind": "request",
+      "type": "",
+      "scope": "online",
+      "description": "Joins a room by its code: the prompt asks it.",
+      "sample": ""
+    },
+    {
+      "name": "rooms.show",
+      "kind": "request",
+      "type": "on: bool (optional, true)",
+      "scope": "online",
+      "description": "The public rooms' page (refreshed every few seconds), or back from it.",
+      "sample": "true"
+    },
+    {
+      "name": "room.join",
+      "kind": "request",
+      "type": "index: number",
+      "scope": "online",
+      "description": "Joins a listed public room (a locked one asks its password).",
+      "sample": "0"
+    },
+    {
+      "name": "lobby.submit",
+      "kind": "request",
+      "type": "",
+      "scope": "online",
+      "description": "The prompt's OK (Enter also does it; a code only once whole).",
+      "sample": ""
+    },
+    {
+      "name": "lobby.cancel",
+      "kind": "request",
+      "type": "",
+      "scope": "online",
+      "description": "Closes the prompt (Escape also does it).",
+      "sample": ""
+    },
+    {
+      "name": "room.set",
+      "kind": "request",
+      "type": "key: text, value",
+      "scope": "online",
+      "description": "The host changes the room (not quick play): (\"choice\", host|guest|turns), (\"public\", bool), (\"password\") opens the prompt (empty: none).",
+      "sample": "\"choice\", \"turns\""
+    },
+    {
+      "name": "room.leave",
+      "kind": "request",
+      "type": "",
+      "scope": "online",
+      "description": "Leaves the room (a host's closes) or stops searching.",
+      "sample": ""
+    },
+    {
+      "name": "lobby.back",
+      "kind": "request",
+      "type": "",
+      "scope": "online",
+      "description": "A step back: the prompt, the share question, the rooms page, the room, then to the entry (as the back button).",
+      "sample": ""
+    },
+    {
+      "name": "lobby.chooseSong",
+      "kind": "request",
+      "type": "",
+      "scope": "online",
+      "description": "This player's turn (match.turn mine): to Song Select to pick the song.",
+      "sample": ""
+    }
+  ]
+}

@@ -26,8 +26,11 @@ public static class SetupScreen
         string? shot = null, DeviceImport? import = null, Func<bool>? preparing = null, Action? shown = null)
     {
         var frames = 0;
+        // Its pages are long text, laid out for the menus' own size (a phone's quarter larger): the interface size a game
+        // that restarted into the import left behind (~1.5 on a phone) pushes the choices off the screen.
+        Waddamburo.Lumen.Rendering.LumenStage.UiScale = Home.OverlayMenu.Scale = 1;
         var fonts = Cli.BundledFonts.Extract(Path.Combine(Boot.AppHome ?? Path.GetTempPath(), "fonts"));
-        using var application = new SdlApplication(Hosting.SelfUpdate.WindowTitle, 1280, 720) { OverlayOpen = true };
+        using var application = new SdlApplication(Hosting.SelfUpdate.WindowTitle, 1280, 720) { OverlayOpen = true, PointerInput = true, OverlayPointer = true };
         // A controller's buttons as the game's defaults bind them (no settings yet): A, the drum's centre, confirms.
         var defaults = new Waddamburo.Game.Flow.ArcadeSettings();
         application.Bindings = SdlInputBindings.Parse(defaults.Controls, defaults.Buttons, null);
@@ -154,14 +157,11 @@ public static class SetupScreen
             // --setup-preview=FILE: one frame saved once its text is drawn, then the screen closes.
             if (shot is not null && ++frames == 120)
                 application.CaptureNextFrame = capture => { Tools.ScreenshotWriter.Write(shot, capture); application.RequestQuit(); };
-            var frame = menu.Frame();
-            if (!PlatformInfo.IsMobile && !application.TouchActive)
-                return frame;
-            return new RenderFrame(frame.ClearColor, frame.Quads.AddRange(
-                TouchDrumOverlay.MenuQuads(painter, application.TouchHits, SdlApplication.TicksNs)), frame.ContentAspectRatio);
+            return menu.Frame(); // rows are tapped and dragged (OverlayMenu)
         }, keys =>
         {
             // Presses, not held keys: a held OK would pick on the next page too. The back button does nothing here.
+            application.TakePointerEvents([]);
             if (menu.Page == waiting)
             {
                 if (preparing?.Invoke() != true)

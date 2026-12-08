@@ -1,4 +1,3 @@
-using Waddamburo.App.Scenes;
 using Waddamburo.Game.Flow;
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
@@ -22,7 +21,15 @@ internal abstract class FlowScene(GameShell shell)
     protected GameShell Shell { get; } = shell;
 
     /// <summary>The system indicators' mode while <paramref name="scene"/> is shown.</summary>
-    public abstract IndicatorScene IndicatorsFor(SceneId scene);
+    public abstract ScreenKind ScreenFor(SceneId scene);
+
+    /// <summary>
+    /// A movie of the scene is being loaded, before its first frame runs: publish what it should read from the start
+    /// (the app's state is already on it). Enter comes once the whole scene is loaded.
+    /// </summary>
+    public virtual void Prepare(SceneId scene, Waddamburo.Lumen.Runtime.LumenPlayer movie)
+    {
+    }
 
     /// <summary>The scene was just loaded and is now active.</summary>
     public virtual void Enter(SceneId scene)

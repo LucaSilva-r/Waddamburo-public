@@ -13,7 +13,7 @@ namespace Waddamburo.App.Presentation;
 /// the shutter after it, the fade between the credit's closing scenes. Showing one replaces the last.
 /// Preloaded ones stay loaded and are only hidden: showing them never touches the disk.
 /// </summary>
-internal sealed class IntermissionOverlay(SdlApplication application, LumenGameSceneLoader loader) : IDisposable
+internal sealed class IntermissionOverlay(SdlApplication application, LumenGameSceneLoader loader, Waddamburo.Game.ISkin skin) : IDisposable
 {
     private LumenGameSceneInstance? _scene;
     private RenderTextureId[] _textures = [];
@@ -42,7 +42,35 @@ internal sealed class IntermissionOverlay(SdlApplication application, LumenGameS
             _scene = (LumenGameSceneInstance)loader.LoadAsync(definition, CancellationToken.None).AsTask().GetAwaiter().GetResult();
             _textures = SceneTextures.Upload(application, _scene);
         }
+        // A kept movie starts each showing without a phase: a cover after its last cover is still told.
+        Player!.Publish("transition.phase", LumenHostValue.Undefined);
         return Player!;
+    }
+
+    /// <summary>
+    /// The shown movie covers the screen (transition.title, transition.side, then transition.phase "cover"); the
+    /// game's by their labels or Close. False while it cannot take it yet (the game's shutter, before its first frame).
+    /// </summary>
+    /// <param name="title">The song's title shows on it (the rainbow before a song).</param>
+    /// <param name="side">Whose colour: 0 the left drum, 1 the right, 2 both.</param>
+    public bool Cover(bool title = false, int side = 0)
+    {
+        if (Player is not { } movie)
+            return false;
+        movie.Publish("transition.title", LumenHostValue.FromBoolean(title));
+        movie.Publish("transition.side", LumenHostValue.FromNumber(side));
+        movie.Publish("transition.phase", LumenHostValue.FromString("cover"));
+        return skin.Transitions.Cover(movie, title, side);
+    }
+
+    /// <summary>The shown movie uncovers what is under it (transition.phase "reveal").</summary>
+    public void Reveal(bool title = false)
+    {
+        if (Player is not { } movie)
+            return;
+        movie.Publish("transition.title", LumenHostValue.FromBoolean(title));
+        movie.Publish("transition.phase", LumenHostValue.FromString("reveal"));
+        skin.Transitions.Reveal(movie, title);
     }
 
     public void Clear()
@@ -65,8 +93,10 @@ internal sealed class IntermissionOverlay(SdlApplication application, LumenGameS
             _scene?.Player.Advance();
     }
 
+    private readonly LumenQuadBuffer _quads = new();
+
     public IEnumerable<RenderQuad> Quads(float interpolation, Func<LumenNativeSurfaceKey, RenderTextureId?> surfaces) =>
-        _scene is null ? [] : SceneTextures.Compose(_scene.Player.CreateRenderSnapshot(interpolation), _textures, "Intermission",
+        _scene is null ? [] : SceneTextures.Compose(_scene.Player.CreateRenderSnapshot(interpolation, buffer: _quads), _textures, "Intermission",
             surfaces).Quads;
 
     public void Dispose()
@@ -112,6 +142,75 @@ internal static class SceneTextures
     private static readonly Dictionary<UInt128, RenderTextureId> _byHash = [];
     private static readonly Dictionary<RenderTextureId, (UInt128 Hash, int References)> _held = [];
 
+    // The SVG textures up (each drawn for the pixels a unit it was made at), and the drawing again for a resize.
+    private sealed record SvgTexture(byte[] Svg, (float Width, float Height) Units, float PixelsPerUnit);
+    private static readonly Dictionary<RenderTextureId, SvgTexture> _svgs = [];
+    private static readonly System.Collections.Concurrent.ConcurrentQueue<(RenderTextureId Id, float PixelsPerUnit, (int Width, int Height, byte[] Rgba)? Image)> _sharpened = new();
+    private static readonly HashSet<RenderTextureId> _sharpening = [];
+    private static float _wanted;
+    private static long _wantedSince;
+
+    /// <summary>Forgets every texture: a restart boots again in this process on a new renderer, whose ids start over.</summary>
+    public static void Reset()
+    {
+        _byHash.Clear();
+        _held.Clear();
+        _svgs.Clear();
+        _sharpened.Clear();
+        _sharpening.Clear();
+    }
+
+    private const int MaxConcurrentSharpen = 2, MaxSharpenUploadsPerFrame = 2;
+
+    /// <summary>
+    /// Each frame (main thread): once the screen's pixels per unit have held for a moment after a change (a resize
+    /// settled), the SVG textures up are drawn again for them in the background (bounded concurrency and per-frame
+    /// upload cap so a resize neither spikes RAM nor stalls the frame) and swapped in as they are done.
+    /// </summary>
+    public static void Sharpen(SdlApplication application, float pixelsPerUnit)
+    {
+        var uploaded = 0;
+        while (uploaded < MaxSharpenUploadsPerFrame && _sharpened.TryDequeue(out var done))
+        {
+            _sharpening.Remove(done.Id);
+            // Discard stale work if the window resized again while this texture was rasterizing.
+            if (MathF.Abs(done.PixelsPerUnit - pixelsPerUnit) > 0.05f * pixelsPerUnit)
+                continue;
+            // Not drawn (not an SVG after all): kept as it is, not tried again for these pixels a unit.
+            if (_svgs.TryGetValue(done.Id, out var svg)
+                && (done.Image is not { } image || application.TryReplaceRgba8(done.Id, (uint)image.Width, (uint)image.Height, image.Rgba, keepOriginal: false)))
+            {
+                _svgs[done.Id] = svg with { PixelsPerUnit = done.PixelsPerUnit };
+                if (done.Image is not null)
+                    uploaded++;
+            }
+        }
+        if (MathF.Abs(pixelsPerUnit - _wanted) > 0.01f)
+        {
+            (_wanted, _wantedSince) = (pixelsPerUnit, System.Diagnostics.Stopwatch.GetTimestamp());
+            return;
+        }
+        if (System.Diagnostics.Stopwatch.GetElapsedTime(_wantedSince).TotalMilliseconds < 300)
+            return;
+        if (_sharpening.Count >= MaxConcurrentSharpen)
+            return;
+        foreach (var (id, svg) in _svgs)
+        {
+            if (_sharpening.Count >= MaxConcurrentSharpen)
+                break;
+            // Only sharpen upward (within 5% or already sharper: keep it so toggling fullscreen does not re-rasterize).
+            if (svg.PixelsPerUnit >= pixelsPerUnit * 0.95f || !_sharpening.Add(id))
+                continue;
+            sharpen(id, svg.Svg, svg.Units, pixelsPerUnit);
+        }
+    }
+
+    // Its own method: a lambda in the loop above had its closure allocated on every pass over every SVG, every frame,
+    // started or not (a sixth of song select's garbage).
+    private static void sharpen(RenderTextureId id, byte[] bytes, (float Width, float Height) units, float wanted) =>
+        _ = Task.Run(() => _sharpened.Enqueue((id, wanted,
+            SvgTextures.DecodeAt(bytes, LumenMovieContent.SvgPixels(units.Width, wanted), LumenMovieContent.SvgPixels(units.Height, wanted)))));
+
     /// <summary>Textures really uploaded so far (a shared one costs nothing): per-frame upload limits count these.</summary>
     public static long Uploads { get; private set; }
 
@@ -124,7 +223,8 @@ internal static class SceneTextures
             _held[shared] = (hash, _held[shared].References + 1);
             return shared;
         }
-        var id = UploadOne(application, content.Textures[index], atlas: !content.TextureTiles(index));
+        // An SVG drawn for the screen stays out of the atlas: a resize draws it again at another size (Sharpen).
+        var id = UploadOne(application, content.Textures[index], atlas: !content.TextureTiles(index) && content.Textures[index].Svg is null);
         Uploads++;
         _byHash[hash] = id;
         _held[id] = (hash, 1);
@@ -158,7 +258,7 @@ internal static class SceneTextures
             var compressed = application.UploadBlocks(format, width, height, texture.Blocks.Span, atlas);
             // A queued texture keeps its own copy of the blocks (a slice would keep its whole archive alive),
             // decoded only if the upscaler gets to it.
-            if (Upscaler is { } queue && queue.Wants(width, height))
+            if (texture.Upscalable && Upscaler is { } queue && queue.Wants(width, height))
             {
                 var own = texture with { Blocks = texture.Blocks.ToArray() };
                 queue.Enqueue(compressed, width, height, own.Pixels, texture.UpscaleKey);
@@ -167,8 +267,10 @@ internal static class SceneTextures
         }
         var rgba = texture.Pixels();
         var id = application.UploadRgba8(width, height, rgba, atlas);
+        if (texture.Svg is { } svg)
+            _svgs[id] = new SvgTexture(svg, texture.ShownUnits, GameMovieContent.PixelsPerUnit);
         // The upscaler keeps the pixel arrays the content is about to drop.
-        if (Upscaler is { } upscaler && !upscaler.IsUpscaled(rgba))
+        if (texture.Upscalable && Upscaler is { } upscaler && !upscaler.IsUpscaled(rgba))
             upscaler.Enqueue(id, width, height, () => rgba, texture.UpscaleKey);
         return id;
     }
@@ -209,6 +311,7 @@ internal static class SceneTextures
                 _held.Remove(texture);
                 _byHash.Remove(held.Hash);
             }
+            _svgs.Remove(texture);
             application.ReleaseTexture(texture);
         }
     }

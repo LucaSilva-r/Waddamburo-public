@@ -1,7 +1,5 @@
 using Waddamburo.App.Presentation;
-using Waddamburo.App.Scenes;
 using Waddamburo.Game.Gameplay;
-using Waddamburo.Game.Lumen;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Game.Scores;
 using Waddamburo.Platform.Sdl;
@@ -27,12 +25,12 @@ internal sealed class PlayerSetupController : IDisposable
         _overlay = new EntrySetupOverlay(shell.Application, fontPath, shell.ResolveSurface);
         _signIn = new OverlayMenu(shell.Application, menuFontPath)
         {
-            Sound = don => shell.Sounds?.Bank.Play("SE_COM", don ? 0 : 3, Waddamburo.Platform.Sdl.Media.AudioBus.DrumHit, trace: false),
+            Sound = don => shell.Sounds?.Menu(don),
         };
         _flow = new PlayerSetupFlow(accounts, Online.UpdateGate.Server(shell.Arcade), shell.Arcade.ServerInsecure, shell.Sync.ClientFor,
             Path.Combine(Path.GetDirectoryName(scoresPath) ?? ".", "avatars"));
         _flow.Confirmed += joinSetupPlayers;
-        _flow.Refused += () => shell.Sounds?.Frontend.PlayCue("SE_COM", 12); // SE_COM_COM_CARD_ERROR
+        _flow.Refused += () => shell.Sounds?.Play("player.refused");
         _flow.Cancelled += () =>
         {
             shell.Credit.EntrySetup = false;
@@ -75,7 +73,7 @@ internal sealed class PlayerSetupController : IDisposable
             _signIn.Close();
         _flow.ArrowsRight = shell.Arcade.FirstControllerP2;
         _flow.Tick(open ? keys : SdlKeyboardSnapshot.Empty);
-        if (open && _flow.IsOpen && shell.Active.Id == FlowScenes.Entry && shell.Loaded.Entry is { SetupMode: true } entry)
+        if (open && _flow.IsOpen && shell.Active.Id == FlowScenes.Entry && shell.Hosts.Entry is { SetupMode: true } entry)
         {
             applySetup(entry, _flow.Columns());
             setupArrows().Advance();
@@ -86,7 +84,7 @@ internal sealed class PlayerSetupController : IDisposable
             _flow.InputEnabled = _setupShownTicks >= SetupIntroTicks;
         }
         if (open && shell.Tick % 10 == 0 && DiagnosticSwitches.SetupTrace)
-            Console.WriteLine("[setup] " + shell.Tick + " entry=" + (shell.Loaded.Entry?.Ticks ?? -1) + ": " + string.Join(" | ", _flow.Columns().Select(c => c.Choice.Kind + " " + c.Choice.Label + " ready=" + c.Ready)));
+            Console.WriteLine("[setup] " + shell.Tick + " entry=" + (shell.Hosts.Entry?.Ticks ?? -1) + ": " + string.Join(" | ", _flow.Columns().Select(c => c.Choice.Kind + " " + c.Choice.Label + " ready=" + c.Ready)));
         if (open)
             keys = SdlKeyboardSnapshot.Empty;
         return false;
@@ -154,7 +152,7 @@ internal sealed class PlayerSetupController : IDisposable
 
     // Each side's choice on its stand: its Don in the chosen look (options show as text instead) and
     // the entry's own costume flash and cue when it changes.
-    private void applySetup(EntrySceneHost entry, SetupColumn[] columns)
+    private void applySetup(Waddamburo.Game.Flow.IEntryScreen entry, SetupColumn[] columns)
     {
         for (var side = 0; side < 2; side++)
         {
@@ -194,7 +192,7 @@ internal sealed class PlayerSetupController : IDisposable
         _shownChoice[side] = choice;
         if (choice.HasDon)
             shell.Don?.SetLook(side, choice.Look);
-        shell.Loaded.Entry?.SetSetupProfile(side, choice.Profile);
+        shell.Hosts.Entry?.SetSetupProfile(side, choice.Profile);
     }
 
     // Two choices look the same on the stand: the same Don look, or the same option text.
@@ -241,7 +239,7 @@ internal sealed class PlayerSetupController : IDisposable
     /// <summary>The sign-in overlay is open: the shell frosts everything under it, as under the settings.</summary>
     public bool SignInOpen => _signIn.IsOpen;
 
-    public IEnumerable<RenderQuad> SignInQuads() => shell.Unsqueezed(_signIn.Quads(), centred: true);
+    public IEnumerable<RenderQuad> SignInQuads() => shell.Fitted(_signIn.Quads(), centred: true);
 
     /// <summary>Home players' names over the entry's boards, and the setup's arrows and option text.</summary>
     public IEnumerable<RenderQuad> Quads(float interpolation)
@@ -251,7 +249,10 @@ internal sealed class PlayerSetupController : IDisposable
             return [];
         // The tag follows the live choice; the stand shows what is on it now (it swaps mid-smoke), and its
         // text only once the smoke has burst.
-        var live = _flow is { IsOpen: true } setup && shell.Loaded.Entry is { SetupMode: true } ? setup.Columns() : null;
+        var live = _flow is { IsOpen: true } setup && shell.Hosts.Entry is { SetupMode: true } ? setup.Columns() : null;
+        // Our entry shows the names itself (player.name); the tags over the boards are for the game's.
+        if (live is null && shell.Active.Player.Layers.Any(static layer => layer.Player.UsesProvider))
+            return [];
         var columns = live?.Select((column, side) => column with { Choice = _shownChoice[side] ?? column.Choice }).ToArray();
         bool[] standVisible = [shell.Tick >= _revealAt[0], shell.Tick >= _revealAt[1]];
         string?[] tags = live is not null
@@ -291,7 +292,7 @@ internal sealed class PlayerSetupController : IDisposable
     // (SCENE_TRIGGER_DON_1P 0 / _DON_2P 1 / _DON_BOTH 2: the movie joins those drums itself).
     private void startWithPlayers(ScoreProfile?[] profiles, bool[] playing)
     {
-        shell.Sounds?.Attract.PlayExit();
+        shell.Sounds?.Play("attract.exit");
         shell.Credit.EntrySetup = false;
         shell.ResetIndicatorScene(); // the entry reloads under the same id: its indicators start over
         shell.Players.Reset();
@@ -319,7 +320,7 @@ internal sealed class PlayerSetupController : IDisposable
     // The setup's players join the entry already on screen (its music and Don motions carry on).
     private void joinSetupPlayers(ScoreProfile?[] profiles, bool[] playing)
     {
-        if (shell.Loaded.Entry is not { SetupMode: true } entry || shell.Active.Id != FlowScenes.Entry)
+        if (shell.Hosts.Entry is not { SetupMode: true } entry || shell.Active.Id != FlowScenes.Entry)
         {
             startWithPlayers(profiles, playing);
             return;

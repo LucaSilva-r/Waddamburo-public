@@ -1,4 +1,3 @@
-using Waddamburo.App.Scenes;
 using Waddamburo.Game.Gameplay;
 using Waddamburo.Game.Scores;
 
@@ -36,10 +35,7 @@ internal sealed class PlayerSession(GameShell shell)
         shell.Credit.CreditId = Guid.NewGuid();
         // A credit starts with guests (default Dons), with the website's current looks once they attach.
         if (!shell.Arcade.Home)
-        {
-            shell.SelectMemory.ForgetLastSong();
-            shell.Loaded.SongSelect?.ForgetPicked();
-        }
+            shell.Select.ForgetLastSong();
         Array.Clear(TaikoGuest.Profiles);
         Array.Clear(TaikoGuest.Options);
         Array.Clear(TaikoGuest.Tones);
@@ -116,7 +112,7 @@ internal sealed class PlayerSession(GameShell shell)
         if (aiBattle)
         {
             shell.Don?.SetLook(other, null);
-            shell.Don?.SetCostume(other, Waddamburo.Game.Don.DonCostume.FromWhole(AiDonCostume));
+            shell.Don?.SetCostume(other, Waddamburo.Skins.Green.Don.DonCostume.FromWhole(AiDonCostume));
         }
         else
             shell.Don?.SetLook(other, null);
@@ -149,9 +145,11 @@ internal sealed class PlayerSession(GameShell shell)
         var first = JoinedSides.Count == 0 ? 0 : JoinedSides.Min;
         shell.Credit.PlayerSide = first;
         shell.Credit.TwoPlayers = two;
-        // Two players start in Waiwai's song select (traced); one player only has the normal one.
-        shell.Credit.Waiwai = two && !shell.Credit.AiBattle;
-        if (shell.Indicators is { } indicators)
+        // Two players start in Waiwai's song select (traced); one player only has the normal one. Waddamburo's
+        // frontend has no Waiwai: two players play side by side.
+        shell.Credit.Waiwai = two && !shell.Credit.AiBattle && shell.Frontend.Waiwai;
+        // Green's indicators are told who plays; ours read player.joined from the provider.
+        if (shell.Indicators is Waddamburo.Skins.Green.Screens.SystemIndicators indicators)
         {
             indicators.Side = first;
             indicators.TwoPlayers = two;
@@ -159,6 +157,6 @@ internal sealed class PlayerSession(GameShell shell)
             indicators.AiBattle = shell.Credit.AiBattle;
         }
         if (shell.Don is not null) shell.Don.GameplaySide = first;
-        shell.Catalog.Replace(FlowScenes.SongSelectScene(SongSelectSides, shell.Credit.Waiwai, shell.Credit.AiBattle));
+        shell.Catalog.Replace(shell.Screens.SongSelect(SongSelectSides, shell.Credit.Waiwai, shell.Credit.AiBattle));
     }
 }

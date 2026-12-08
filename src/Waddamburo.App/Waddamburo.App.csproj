@@ -29,6 +29,14 @@
                       LogicalName="Waddamburo.Upscale.%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <!-- Waddamburo's own movies (movies/<archive>/<movie>: docs/development/free-movies.md), beside the executable. -->
+  <ItemGroup>
+    <Content Include="../../movies/**/*" Exclude="../../movies/.git;../../movies/.editor/**;../../movies/README.md;../../movies/LICENSE" LinkBase="movies" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../skins/starter/**/*" Exclude="../../skins/starter/.git;../../skins/starter/.editor/**" LinkBase="skins/starter" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The Green frontend's own overlays (leaderboard, notices…) in Green's look: not a skin to choose. -->
+    <Content Include="../../skins/green/**/*" LinkBase="skins/green" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- Bundled fonts (SIL OFL 1.1; BundledFonts.cs, THIRD_PARTY_NOTICES.md), gzipped. -->
   <ItemGroup>
     <EmbeddedResource Include="Resources/fonts/*.gz" LogicalName="Waddamburo.Fonts.%(Filename)%(Extension)" />
@@ -52,11 +60,13 @@
   <ItemGroup>
     <ProjectReference Include="../Waddamburo.Catalog/Waddamburo.Catalog.csproj" />
     <ProjectReference Include="../Waddamburo.Editor/Waddamburo.Editor.csproj" />
+    <ProjectReference Include="../Waddamburo.Features/Waddamburo.Features.csproj" />
     <ProjectReference Include="../Waddamburo.Game/Waddamburo.Game.csproj" />
     <ProjectReference Include="../Waddamburo.Platform.Sdl/Waddamburo.Platform.Sdl.csproj" />
     <ProjectReference Include="../Waddamburo.Providers.OsuLazer/Waddamburo.Providers.OsuLazer.csproj" />
     <ProjectReference Include="../Waddamburo.Providers.Stock/Waddamburo.Providers.Stock.csproj" />
     <ProjectReference Include="../Waddamburo.Providers.Tja/Waddamburo.Providers.Tja.csproj" />
+    <ProjectReference Include="../Waddamburo.Skins.Green/Waddamburo.Skins.Green.csproj" />
     <ProjectReference Include="../Waddamburo.Services/Waddamburo.Services.csproj" />
     <ProjectReference Include="../Waddamburo.Upscale/Waddamburo.Upscale.csproj" />
   </ItemGroup>
@@ -64,7 +74,12 @@
   <ItemGroup>
     <!-- QR codes for the home setup's sign-in and friend codes (MIT). -->
     <PackageReference Include="QRCoder" />
+    <!-- SVG textures of movie packages (MIT), drawn by Skia; the Linux library without fontconfig. -->
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <PackageReference Include="SharpCompress" />
+    <!-- The menu music player as a desktop media player on Linux (MPRIS over D-Bus), for the media keys (MIT). -->
+    <PackageReference Include="Tmds.DBus.Protocol" />
   </ItemGroup>
 
   <!-- NuGet runtime assets must enter the single-file bundle (not a loose cimgui.dll). -->

@@ -5,6 +5,31 @@ namespace Waddamburo.App.Tests;
 public sealed class TouchDrumTests
 {
     // Split layout: inside a circle is that side's don, anywhere else ka by the screen's side; dragging moves and resizes.
+    // Green's row along the top right, from the right: search, favourite, notices, back; a missing one closes the gap.
+    [Fact]
+    public void GreensButtonsShareOneRowAtTheTopRight()
+    {
+        var (row, right) = (TouchDrum.TopRightRow, TouchDrum.RowRight);
+        try
+        {
+            TouchDrum.TopRightRow = true;
+            TouchDrum.RowRight = 1;
+            var square = TouchDrum.BackSize / (16f / 9);
+            float middle(int slot) => 1 - (slot + .5f) * square;
+            Assert.Equal(TouchDrum.Search, TouchDrum.Hit(middle(0), .05f, search: true, notices: true, favourite: true));
+            Assert.Equal(TouchDrum.Favourite, TouchDrum.Hit(middle(1), .05f, search: true, notices: true, favourite: true));
+            Assert.Equal(TouchDrum.Notices, TouchDrum.Hit(middle(2), .05f, search: true, notices: true, favourite: true));
+            Assert.Equal(TouchDrum.Back, TouchDrum.Hit(middle(3), .05f, search: true, notices: true, favourite: true));
+            Assert.Equal(TouchDrum.Back, TouchDrum.Hit(middle(1), .05f, notices: true));     // no search or favourite
+            Assert.NotEqual(TouchDrum.Back, TouchDrum.Hit(.02f, .05f, notices: true));       // the top-left title is free
+            Assert.Equal(TouchDrum.Back, TouchDrum.HitMenu(middle(0), .05f));
+        }
+        finally
+        {
+            (TouchDrum.TopRightRow, TouchDrum.RowRight) = (row, right);
+        }
+    }
+
     [Fact]
     public void SplitCirclesAreDonsAndDragAround()
     {

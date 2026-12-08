@@ -1,0 +1,92 @@
+# Frontends and features
+
+Waddamburo is one engine with two frontends on top (user, 2026-11-26):
+
+- **Green's frontend**: Taiko Green's screens and flow, faithful to the game (attract, entry, credit, revival, game
+  over, AI battle, Waiwai, the reward shop). Its movies are the game's (`Waddamburo.Skins.Green` drives them), or
+  ours in their slots with `free_movies = true`.
+- **Waddamburo's frontend** (`frontend = waddamburo` in `waddamburo/config.cfg`): home rules, no attract loop (boot,
+  then the entry with nobody joined), and only the features it offers: no AI battle, Waiwai or reward shop. Two
+  players play side by side. Home only for now. **Nothing of the game's**: its own screen compositions
+  (`WaddamburoScreens`: only the layers its screens show), movies from packages only (a slot without a package of
+  ours is a yellow `missing: <slot>` placeholder, `LumenMovieContent.Placeholder`), and sounds from our pack only (a
+  name it lacks is silent; no game jingles, no Green screen sounds). No mascot: Don-chan is Green's
+  (`Skins.Green/Don`: his presentation, costumes and motions; the player's look stays account data, `Game.Scores.DonLook`).
+  Gameplay skins give a lane character or none (`IGameplaySkin.Character`). The GPU model renderer stays in
+  `Platform.Sdl` (`SdlDonRenderer`) as a drawing capability.
+
+Neither frontend owns a feature's rules. Those live in **`Waddamburo.Features`**, which references only `Game` and
+`Services` (never a frontend, a movie or the platform; `DependencyRulesTests` checks it):
+
+| Module | Owns |
+| --- | --- |
+| `ShopModule` | each drum's reward shop for the credit: goods, medals, owned items, buying (with the unlock) |
+| `RewardsModule` | Don Medals at a credit's end and home's "New rewards": asking TaikOnline, paying, telling it they were shown |
+| `AiBattleModule` | ranks and AI-don levels, each player's standing, what a battle earns, the last battle's results |
+| `DanModule` | the dojo: every `IDanCourseProvider`'s series matched against the library, the credit's course, its result, bests, keeping a passed run |
+| `EventsModule` | TaikOnline's running event (Song Select's event folder, on both frontends) |
+| `RankingsModule` | the online top three per course of the song under the cursor; ours read them as `scores.*` |
+| `ChartHashes` | chart key → canonical hash, remembered in the score store |
+
+A frontend calls a module's verbs and shows its state: Green's hosts turn the game's movie callbacks into module
+calls; our movies reach the same verbs through the provider (`Wd`, [free-movies.md](free-movies.md)). Online rules
+therefore exist once, in the module.
+
+Dan courses come from providers like songs do from catalog providers: `OnlineDanCourses` (TaikOnline's official
+catalogue, saved beside the scores) and `TjaDanCourses` (the player's own `Dani` folder in the TJA library,
+[custom-tja.md](custom-tja.md)).
+
+## How it stands
+
+- Flows: each frontend has its own flow table. Waddamburo's has its own boot (`WaddamburoBootFlow`: to who's playing
+  and the entry) and results (`WaddamburoResultFlow`: results, then the next song or the course list); the entry, Song
+  Select and gameplay flows are the engine's and shared. What differs is asked of `Shell.Frontend` (`Frontend`: game
+  movies, game sounds, mascot, attract loop, Waiwai, AI battle, rewards), never of the setting. The results' provider
+  names are the engine's (`Game.Flow.ResultNames`).
+- Screen hosts are the frontend's own: `GreenScreenHosts` (Skins.Green) for the game's movies, `WaddamburoScreenHosts`
+  (App/Frontends) for ours: no bindings, only the engine's sessions (entry, Song Select) and when a screen ends.
+- Waddamburo's "who's playing?" (`AccountPicker`): Guest and each stored TaikOnline account with its avatar; the left
+  drum only, no signing in of a new account (that stays the home player setup's). An entry movie that listens to
+  `account.picking` shows it itself (`account.count`, `account.name`, `account.default`, avatars filled into
+  `acct<i>/avatar`, the choice through `account.pick`): ours puts the faces on the menu's dial. Any other entry movie
+  gets the engine's list drawn over it.
+- Green's traced compositions are `GreenScenes` (Skins.Green); Game's `FlowScenes` keeps the shared screen ids.
+- Waddamburo's gameplay screen has the gameplay roles only (lane, gauge, every note kind, rolls, balloons, hit
+  effects, combo, song info, name board) at the layout's places, none of Green's scenery
+  (`GameplaySceneComposition.IsGreenDecoration`), no song skins. Its roles and places are still the game's gameplay
+  contract (Green's composition filtered) until our movies need their own.
+
+## Arcade rules: engine, frontend, skin (decided 2026-12-02, not built)
+
+Who decides what, once Waddamburo gets an arcade mode of its own:
+
+| Layer | Owns | Examples |
+| --- | --- | --- |
+| Engine (cabinet) | the arcade mechanics, set by the operator in the service menu | coins and credits, free play, songs per credit, timers running or frozen, the first-song-fail revival, no continues, bookkeeping |
+| Frontend | which features exist and the starting values of the engine's rules | Green: AI battle, Waiwai, the shop, the game's timer lengths and stage counts; a Waddamburo arcade its own |
+| Skin | presentation only: shows the engine's state, says what it can show | reads `credits.*`, `timer.*`; has an attract movie, a revival screen |
+
+- A rule never comes from the skin. A skin lacking a screen a rule needs gets the engine's placeholder, or the feature
+  is off and the service menu says why.
+- Green-only behaviour is a Green starting value or a Green feature, never a skin setting (Show Oni is Green's Song
+  Select; timer freeze is an engine rule both can use).
+- Timer freeze and Arcade HUD sit on the TAIKO GREEN settings page for now only because Waddamburo has no arcade; they
+  move to the cabinet pages when it does. The attract volume's check (`Frontend.Attract`) mixes the rule (attract when
+  idle) with the skin's ability (an attract movie).
+
+Not built yet on purpose (no Waddamburo arcade to shape it). When it starts:
+1. Gather Green's arcade values (timer lengths, stages, revival, continues, attract when idle) into one `ArcadeRules`.
+2. Each frontend gives its starting values (Green's = the game's); the service menu overrides them.
+3. Each frontend runs its own flow table over the same rules, as the flows already do.
+4. `skin.json` says which optional screens it provides (attract, revival, tutorial); the engine checks that against
+   the rules.
+
+## Open
+
+- The resume countdown (`App/Home/ResumeCountdown`) is shared: Green's timer through its callbacks with Green's count
+  cues, ours through timer.left, silent (Waddamburo has no sounds of its own yet).
+- Waddamburo's art: every slot has a package of ours now, most with placeholder looks (boxes, plain text). Real art
+  waits for the Lumen editor to be finished, so packages can be drawn rather than hand-written.
+- Waiwai, revival and tutorials stay Green's (Waddamburo has none of them yet).
+- Android builds (JDK 21) with SkiaSharp's natives in the APK (arm64, x86_64), not yet run on a phone; the iOS lock
+  file is stale (needs the iOS workload, on the Mac).

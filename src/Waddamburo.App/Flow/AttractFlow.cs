@@ -1,10 +1,9 @@
 using Waddamburo.Game.Scenes;
 using Waddamburo.Game.SongSelect;
 using Waddamburo.App.Presentation;
-using Waddamburo.App.Scenes;
 using Waddamburo.Catalog;
 using Waddamburo.Game.Flow;
-using Waddamburo.Game.Lumen;
+using Waddamburo.Skins.Green;
 using Waddamburo.Platform.Sdl;
 
 namespace Waddamburo.App.Flow;
@@ -15,9 +14,6 @@ namespace Waddamburo.App.Flow;
 /// </summary>
 internal sealed class AttractFlow(GameShell shell, GameplayFlow gameplay, string[] movies, string? opening = null) : FlowScene(shell), IDisposable
 {
-    // movie.lm's full-screen video slot; every shipped CM is 1280x720, so its other sizes stay empty.
-    private const string MovieFill = "movie1280x720";
-
     // Shuffled like the cabinet's rotation; refilled when every CM has played once.
     private readonly Queue<string> _queue = new();
     private string? _last;
@@ -30,10 +26,10 @@ internal sealed class AttractFlow(GameShell shell, GameplayFlow gameplay, string
     /// <summary>The attract CM playing in movie.lm, if any.</summary>
     public AttractMovie? Movie { get; private set; }
 
-    public override IndicatorScene IndicatorsFor(SceneId scene) =>
-        scene == FlowScenes.Boot ? IndicatorScene.Boot
-        : scene == FlowScenes.Logo ? IndicatorScene.Attract
-        : IndicatorScene.AttractPrompt;
+    public override ScreenKind ScreenFor(SceneId scene) =>
+        scene == FlowScenes.Boot ? ScreenKind.Boot
+        : scene == FlowScenes.Logo ? ScreenKind.Attract
+        : ScreenKind.Title;
 
     public override void Enter(SceneId scene)
     {
@@ -64,8 +60,7 @@ internal sealed class AttractFlow(GameShell shell, GameplayFlow gameplay, string
 
     public override void Exit(SceneId scene)
     {
-        if (scene == FlowScenes.Title)
-            Shell.Sounds?.Attract.StopAttractStream();
+        Shell.Hosts.Left(scene);
         Movie?.Dispose();
         Movie = null;
     }
@@ -82,7 +77,7 @@ internal sealed class AttractFlow(GameShell shell, GameplayFlow gameplay, string
             // function keys (coins, back to the attract, ...) do not. Not cabinet behaviour: a cabinet waits for them.
             if (Shell.Arcade.Home && (input.Skip || input.DrumSide is not null
                 || input.Keys.Presses.Any(static press => press.Key is < SdlKeyboardKey.F1 or > SdlKeyboardKey.F8))
-                || AttractHostBinding.IsBootEnd(Shell.Active.Player.Layers.Single().Player))
+                || Shell.ScreenEnded)
                 Shell.Scenes.Show(FlowScenes.Logo);
             return;
         }
@@ -98,7 +93,7 @@ internal sealed class AttractFlow(GameShell shell, GameplayFlow gameplay, string
                 Shell.Scenes.Show(next);
             }
         }
-        else if (Shell.Loaded.Attract?.Finished == true)
+        else if (Shell.ScreenEnded)
         {
             var current = Shell.Active.Id;
             // Releases with an opening movie play it as the title (their exe's attract table).
@@ -210,7 +205,7 @@ internal sealed class AttractFlow(GameShell shell, GameplayFlow gameplay, string
             // The attract's voices, effects and music end with it (the coin channel plays on).
             Shell.Sounds?.StopAll();
             if (!coinStart)
-                Shell.Sounds?.Attract.PlayExit();
+                Shell.Sounds?.Play("attract.exit");
             // SCENE_TRIGGER_COIN (3), or _DON_1P (0) / _DON_2P (1) for the drum hit: the entry then
             // joins that drum's player (the right one plays as P2).
             Shell.Credit.EntryTrigger = coinStart ? 3 : input.DrumSide ?? 0;
@@ -284,7 +279,7 @@ internal sealed class AttractFlow(GameShell shell, GameplayFlow gameplay, string
         try
         {
             Movie = new AttractMovie(Shell.Application, Shell.Audio, opening.GetAwaiter().GetResult());
-            Shell.Active.Player.Layers.Single().Player.SetNativeFill(MovieFill, AttractMovie.Surface);
+            AttractHostBinding.ShowVideo(Shell.Active.Player.Layers.Single().Player, AttractMovie.Surface);
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException
             or NotSupportedException or DllNotFoundException or EntryPointNotFoundException)

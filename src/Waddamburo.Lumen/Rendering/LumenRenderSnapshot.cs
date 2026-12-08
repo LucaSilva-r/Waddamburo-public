@@ -78,7 +78,21 @@ public readonly record struct LumenRenderQuad(
     LumenRenderMaskOperation MaskOperation = LumenRenderMaskOperation.Draw,
     byte MaskDepth = 0,
     string? Source = null,
-    float LumaKey = 0);
+    float LumaKey = 0)
+{
+    /// <summary>One of a 9-sliced shape's nine (always nine, in a row): its column, 1 left, 2 middle, 3 right; 0: no slice.</summary>
+    public byte Slice { get; init; }
+
+    /// <summary>The skin fragment shader drawing this quad (shared with its clip, so a quad grows by one reference).</summary>
+    public LumenShader? Shader { get; init; }
+}
+
+/// <summary>
+/// A clip's skin fragment shader (<c>shaders/&lt;name&gt;.slang</c>) and its <c>u_skin_param0/1</c>. Immutable: a clip
+/// replaces it when a value changes, so the quads of a kept snapshot keep the values they were drawn with.
+/// An empty name holds parameters set before <c>_shader</c>; it draws with the default shader.
+/// </summary>
+public sealed record LumenShader(string Name, System.Numerics.Vector4 Param0, System.Numerics.Vector4 Param1);
 
 /// <summary>The quads of one snapshot per frame, reused by the next (<see cref="LumenRenderSnapshot.Detached"/> keeps one).</summary>
 public sealed class LumenQuadBuffer

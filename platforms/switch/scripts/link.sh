@@ -58,6 +58,8 @@ aarch64-none-elf-gcc $CF -I"$DEVKITPRO/portlibs/switch/include" -c "$S/cryptonx.
 aarch64-none-elf-objcopy --weaken-symbols=crypto-overrides.txt rt-link/libSystem.Security.Cryptography.Native.OpenSsl.a
 
 # The link: R runtime, N natives, F FFmpeg, B bgfx; NRO the output.
+# -lstdc++ inside the group: lunasvg's std::string symbols otherwise resolve from bimg (later), whose object drags in
+# a second miniz that clashes with vgmstream's.
 R=${R:-rt-link} N=${N:-natives/prefix/lib} B=${B:-bgfx/prefix/lib} F=${FFMPEG_LIB:-natives/prefix/lib}
 NRO=${NRO:-$ROOT/out/package/Waddamburo.nro}
 aarch64-none-elf-g++ -specs="$DEVKITPRO/libnx/switch.specs" -g $ARCH -Wl,--eh-frame-hdr -Wl,--wrap=__syscall_thread_create \
@@ -68,7 +70,7 @@ aarch64-none-elf-g++ -specs="$DEVKITPRO/libnx/switch.specs" -g $ARCH -Wl,--eh-fr
   $R/libbrotlienc.a $R/libbrotlidec.a $R/libbrotlicommon.a $R/libeventpipe-disabled.a $R/libstandalonegc-disabled.a \
   $R/libaotminipal.a $N/libwaddamburo_media.a $N/libvgmstream.a $F/libavformat.a $F/libavcodec.a $F/libswresample.a \
   $F/libswscale.a $F/libavutil.a $N/libwaddamburo_text.a $N/libwaddamburo_texture.a $N/libe_sqlite3.a \
-  -L"$DEVKITPRO/portlibs/switch/lib" -lopus libfreetype_nx.a -lharfbuzz libfreetype_nx.a -lpng16 -lbz2 -lz -lmbedcrypto \
+  -L"$DEVKITPRO/portlibs/switch/lib" -lopus libfreetype_nx.a -lharfbuzz libfreetype_nx.a -lpng16 -lbz2 -lz -lmbedcrypto -lstdc++ \
   -Wl,--end-group $B/libbgfx.a $B/libbimg_decode.a $B/libbimg.a $B/libbx.a \
   -lEGL -lGLESv2 -lglapi libdrm_nouveau_nx.a -L"$DEVKITPRO/libnx/lib" -lnx -lm > link.log 2>&1 || {
   grep -o "undefined reference to .lx_[A-Za-z0-9_]*" link.log | sed "s/.*lx_/lx_/" | sort -u > missing.txt
@@ -76,5 +78,11 @@ aarch64-none-elf-g++ -specs="$DEVKITPRO/libnx/switch.specs" -g $ARCH -Wl,--eh-fr
   grep -v "in function" link.log | head -20
   exit 1; }
 nacptool --create "Waddamburo" "Waddamburo" "$VERSION" app.nacp
-elf2nro app.elf "$NRO" --icon="$HERE/icon.jpg" --nacp=app.nacp
+# The bundled skins in the NRO's RomFS (as Waddamburo.App.csproj copies them beside the desktop exe); main.c extracts
+# them to sdmc:/switch/taiko/content when .installed (a hash of the files) differs: no internet needed.
+rm -rf romfs && mkdir -p romfs/content/skins
+cp -r "$ROOT/movies" romfs/content/movies && cp -r "$ROOT/skins/starter" romfs/content/skins/starter && cp -r "$ROOT/skins/green" romfs/content/skins/green
+rm -rf romfs/content/movies/{.git,.github,.gitignore,.editor,README.md,LICENSE} romfs/content/skins/starter/{.git,.github,.gitignore,.editor}
+(cd romfs/content && find . -type f -print0 | sort -z | xargs -0 sha1sum | sha1sum | cut -c1-40 > .installed)
+elf2nro app.elf "$NRO" --icon="$HERE/icon.jpg" --nacp=app.nacp --romfsdir=romfs
 ls -la "$NRO"

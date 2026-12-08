@@ -68,7 +68,7 @@ public sealed record AiBattlePlay(bool Won, string Sections, int SupportLevel, i
     /// <summary>AI-don's starting timing (median ms, variance ms²); null: the model's own.</summary>
     public (double Median, double Variance)? Prior { get; init; }
 
-    /// <summary>The player's counts per section (<see cref="Waddamburo.Game.Lumen.AiSectionCounts.Format"/>), for later section bests.</summary>
+    /// <summary>The player's counts per section (<see cref="Waddamburo.Game.Gameplay.AiSectionCounts.Format"/>), for later section bests.</summary>
     public string? SectionCounts { get; init; }
 }
 
@@ -409,6 +409,13 @@ public sealed class ScoreStore : IDisposable
         ALTER TABLE plays ADD COLUMN side INTEGER NOT NULL DEFAULT 0;
         ALTER TABLE plays ADD COLUMN select_seconds INTEGER;
         """,
+        // osu! sets are one song now (no entry number in their keys): old plays keep their bests under the new keys. Their
+        // cached hashes were made with the slot course; osu! charts hash as Oni now, so they are made again.
+        """
+        UPDATE plays SET chart_key = substr(chart_key, 1, instr(chart_key, ':') + 41) || substr(chart_key, instr(chart_key, '/'))
+            WHERE (chart_key GLOB 'OsuLazer:*' OR chart_key GLOB 'OsuStable:*') AND substr(chart_key, instr(chart_key, ':') + 42, 1) = ':';
+        DELETE FROM chart_hashes WHERE chart_key GLOB 'OsuLazer:*' OR chart_key GLOB 'OsuStable:*';
+        """,
     ];
 
     private readonly SqliteConnection _connection;
@@ -601,7 +608,7 @@ public sealed class ScoreStore : IDisposable
         }
     }
 
-    /// <summary>Keeps an AI battle's section counts (<see cref="Waddamburo.Game.Lumen.AiSectionCounts.Format"/>).</summary>
+    /// <summary>Keeps an AI battle's section counts (<see cref="Waddamburo.Game.Gameplay.AiSectionCounts.Format"/>).</summary>
     public void SetAiSectionCounts(Guid id, string counts)
     {
         lock (_connection)
@@ -808,7 +815,7 @@ public sealed class ScoreStore : IDisposable
     /// The player's best per AI battle section on this chart, from their earlier battles on this PC; null: none kept.
     /// </summary>
     // ponytail: local plays only; server plays have no section counts on this PC, fetch them if bests should follow the player.
-    public Waddamburo.Game.Lumen.AiSectionCounts[]? AiSectionBest(long baid, string sha256)
+    public Waddamburo.Game.Gameplay.AiSectionCounts[]? AiSectionBest(long baid, string sha256)
     {
         lock (_connection)
         {
@@ -820,10 +827,10 @@ public sealed class ScoreStore : IDisposable
             command.Parameters.AddWithValue("$baid", baid);
             command.Parameters.AddWithValue("$sha", sha256);
             using var reader = command.ExecuteReader();
-            Waddamburo.Game.Lumen.AiSectionCounts[]? best = null;
+            Waddamburo.Game.Gameplay.AiSectionCounts[]? best = null;
             while (reader.Read())
             {
-                if (Waddamburo.Game.Lumen.AiSectionCounts.Parse(reader.GetString(0)) is not { } sections)
+                if (Waddamburo.Game.Gameplay.AiSectionCounts.Parse(reader.GetString(0)) is not { } sections)
                     continue;
                 if (best is null || best.Length < sections.Length)
                     Array.Resize(ref best, sections.Length);
@@ -925,6 +932,55 @@ public sealed class ScoreStore : IDisposable
             if (reader.GetInt32(1) > 0)
                 crowns[reader.GetString(0)] = (TaikoCrown)reader.GetInt32(1);
         return crowns;
+    }
+
+    /// <summary>
+    /// The player's best score (normal scoring: no true-score plays) and best crown on a chart, by key: local plays and
+    /// the server's bests (as <see cref="Crowns"/>); null when never played.
+    /// </summary>
+    // Every best of a player, loaded in one query and kept until the database changes: song select asks on every
+    // cursor move, and each query on the Switch's SD card costs milliseconds of the frame.
+    private readonly Dictionary<long, Dictionary<string, (long Score, TaikoCrown Crown)>> _bests = [];
+    private long _bestsChanges = -1;
+
+    public (long Score, TaikoCrown Crown)? Best(long baid, string chartKey)
+    {
+        lock (_connection)
+        {
+            using (var changes = _connection.CreateCommand())
+            {
+                changes.CommandText = "SELECT total_changes()"; // this connection's writes so far: no file access
+                var now = (long)changes.ExecuteScalar()!;
+                if (now != _bestsChanges)
+                {
+                    _bests.Clear();
+                    _bestsChanges = now;
+                }
+            }
+            if (!_bests.TryGetValue(baid, out var bests))
+                _bests[baid] = bests = queryBests(baid);
+            return bests.TryGetValue(chartKey, out var best) ? best : null;
+        }
+    }
+
+    private Dictionary<string, (long Score, TaikoCrown Crown)> queryBests(long baid)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = """
+            SELECT chart_key, MAX(score), MAX(crown) FROM (
+                SELECT chart_key, score, cleared + (cleared AND miss = 0) + (cleared AND miss = 0 AND good = 0) AS crown FROM plays
+                    WHERE baid = $baid AND (options & 2) = 0
+                UNION ALL
+                SELECT hashes.chart_key, bests.score, bests.crown FROM remote_bests bests
+                JOIN chart_hashes hashes ON hashes.sha256 = bests.sha256 WHERE bests.baid = $baid
+            ) GROUP BY chart_key
+            """;
+        command.Parameters.AddWithValue("$baid", baid);
+        using var reader = command.ExecuteReader();
+        var bests = new Dictionary<string, (long Score, TaikoCrown Crown)>(StringComparer.Ordinal);
+        while (reader.Read())
+            bests[reader.GetString(0)] = (reader.GetInt64(1), (TaikoCrown)reader.GetInt32(2));
+        return bests;
     }
 
     /// <summary>The chart keys already hashed (as strings).</summary>

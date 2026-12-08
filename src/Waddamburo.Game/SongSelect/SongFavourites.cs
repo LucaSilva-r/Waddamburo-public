@@ -19,9 +19,13 @@ public sealed class SongFavourites
             return;
         foreach (var line in File.ReadAllLines(path))
             if (line.Split('\t', 2) is [var source, var id] && Enum.TryParse<SongSourceKind>(source, out var kind)
-                && !string.IsNullOrWhiteSpace(id))
-                _songs.Add(new SongKey(kind, id));
+                && !string.IsNullOrWhiteSpace(id) && new SongKey(kind, osuSet(kind, id)) is var song && !_songs.Contains(song))
+                _songs.Add(song);
     }
+
+    // An osu! set marked when it was listed as entries of four ("set:audio:0"): the set ("set:audio"), one song now.
+    private static string osuSet(SongSourceKind source, string id) =>
+        source.IsOsu() && id.Split(':') is [var set, var audio, _] ? $"{set}:{audio}" : id;
 
     public IReadOnlyList<SongKey> Songs => _songs;
 

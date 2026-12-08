@@ -5,7 +5,7 @@ namespace Waddamburo.Platform.Sdl.Rendering;
 /// <summary>BC7 texture blocks through the native waddamburo_texture library (bc7enc).</summary>
 public static partial class Bc7
 {
-    private const uint AbiVersion = 0x00010000;
+    private const uint AbiVersion = 0x00010001; // 1.1 added SVG drawing (SvgRaster)
 
     /// <summary>Whether the native library is present and speaks this ABI.</summary>
     public static bool Available { get; } = probe();

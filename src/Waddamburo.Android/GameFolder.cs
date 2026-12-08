@@ -34,10 +34,8 @@ internal sealed class GameFolder(Activity activity)
     private string VerifiedMarker => Path.Combine(activity.FilesDir!.AbsolutePath, "green-verified");
 
     /// <summary>
-    /// Creates the folders and returns the game data folder. Until it holds all of Green's files, a screen says how to
-    /// send them (the upload page over Wi-Fi or USB tethering, or a file manager) and what is still missing; once the
-    /// boot's essentials are there the player may start anyway. Null: the player closed the setup screen. Blocks: call it
-    /// from SDL's thread, never the UI thread.
+    /// Creates the folders and returns the game data folder (Green's, empty until imported: the game runs without it).
+    /// Blocks: call it from SDL's thread, never the UI thread.
     /// </summary>
     public string? Resolve()
     {
@@ -53,6 +51,18 @@ internal sealed class GameFolder(Activity activity)
         if (Waddamburo.App.Cli.GreenData.Missing(gameRoot(green)) is [])
             return verified(gameRoot(green));
 
+        // No Green: the game starts on Waddamburo's own skin; Settings › Import Taiko Green runs Import.
+        return Directory.CreateDirectory(gameRoot(green)).FullName;
+    }
+
+    /// <summary>
+    /// Settings › Import Taiko Green (the game started again into it): the setup screen says how to send Green (from a
+    /// PC over Wi-Fi or USB tethering, a picked archive, a file manager) and what is still missing; once the boot's
+    /// essentials are there the player may start anyway. The game data folder, or null when it was closed.
+    /// </summary>
+    public string? Import()
+    {
+        var green = Path.Combine(Root, Green);
         // Pairing listens only while the setup waits (later, Settings › Sync songs pairs and syncs).
         using var setup = new GreenSetup(DeviceName);
         var status = new GreenSetupProgress(0, 0, GreenData.FileCount, false);
