@@ -6,7 +6,7 @@ namespace Waddamburo.App.Tests;
 
 public sealed class GreenOverrideRendererTests
 {
-    [Theory]
+    [NativeTextTheory]
     [InlineData("Tap", "card")]
     [InlineData("タッチ", "プレイヤーカード")]
     public void InlineColourPreservesWholeSentenceLayout(string verb, string noun)
@@ -26,7 +26,7 @@ public sealed class GreenOverrideRendererTests
         Assert.Contains(Enumerable.Range(0, 180 * 60), i => rich[4*i] > 200 && rich[4*i+2] < 10);
     }
 
-    [Fact]
+    [NativeTextFact]
     public void AColourBoundaryInsideAWordKeepsTheSharedOutlineBehindBothFaces()
     {
         var font = BundledFonts.Extract(Path.Combine(Path.GetTempPath(), "waddamburo-composition-test-fonts")).Title;
@@ -52,7 +52,7 @@ public sealed class GreenOverrideRendererTests
         }
     }
 
-    [Fact]
+    [NativeTextFact]
     public void PaddedTextMatchesAnInsetBoxAfterSaving()
     {
         var font = BundledFonts.Extract(Path.Combine(Path.GetTempPath(), "waddamburo-composition-test-fonts")).Title;
@@ -70,7 +70,7 @@ public sealed class GreenOverrideRendererTests
         Assert.Equal(GreenOverrideRenderer.Render(draft, 180, 70, font), padded);
     }
 
-    [Fact]
+    [NativeTextFact]
     public void ArtworkAndCaptionUseTheSameOriginalTextureSlot()
     {
         var root = Directory.CreateTempSubdirectory();
@@ -129,7 +129,7 @@ public sealed class GreenOverrideRendererTests
         finally { root.Delete(true); }
     }
 
-    [Fact]
+    [NativeTextFact]
     public void KeepOriginalAndCoverShapesCompositeOverOriginalTexture()
     {
         var root = Directory.CreateTempSubdirectory();
@@ -270,7 +270,7 @@ public sealed class GreenOverrideRendererTests
         Assert.True(edge.R < 60 && edge.G < 60 && edge.B < 60 && edge.A == 255);
     }
 
-    [Fact]
+    [NativeTextFact]
     public void EraseShapesClearOriginalPixelsToTransparent()
     {
         var root = Directory.CreateTempSubdirectory();
@@ -338,7 +338,7 @@ public sealed class GreenOverrideRendererTests
         finally { root.Delete(true); }
     }
 
-    [Fact]
+    [NativeTextFact]
     public void CustomBackgroundCompositesWithOriginalAndSupportsInPlaceText()
     {
         var root = Directory.CreateTempSubdirectory();
@@ -409,7 +409,7 @@ public sealed class GreenOverrideRendererTests
         finally { root.Delete(true); }
     }
 
-    [Fact]
+    [NativeTextFact]
     public void EditingCellsBreakLinesWhereTheRendererDoes()
     {
         // At this width the plain 1x measure fit two lines while the drawn (margin, 2x) layout wraps to three: the

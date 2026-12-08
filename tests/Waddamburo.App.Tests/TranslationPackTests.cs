@@ -65,7 +65,7 @@ public sealed class TranslationPackTests
         return bytes;
     }
 
-    [Fact]
+    [NativeTextFact]
     public void ShippedNutManifestFiltersLeftoversAndExportsSongTitles()
     {
         var root = Directory.CreateTempSubdirectory();
@@ -111,7 +111,7 @@ public sealed class TranslationPackTests
         finally { root.Delete(true); }
     }
 
-    [Fact]
+    [NativeTextFact]
     public void ScanOverviewMapsOverridesToAffectedArchivesAndReportsUnmatched()
     {
         var root = Directory.CreateTempSubdirectory();

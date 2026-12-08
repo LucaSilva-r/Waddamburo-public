@@ -25,7 +25,7 @@ public sealed class StyledTextTests
         Assert.Equal("Purple Rose Fusion!", NativeVerticalTextRasterizer.HalfWidth("Ｐｕｒｐｌｅ\u3000Ｒｏｓｅ　Ｆｕｓｉｏｎ！"));
 
     // Discord crash report: a zalgo song title (thousands of combining marks) threw and took the game down.
-    [Fact]
+    [NativeTextFact]
     public void OverlongTextIsCutNotRefused()
     {
         var zalgo = string.Concat(Enumerable.Repeat("M\u0303\u0310\u0311\u033d", 300));
@@ -34,7 +34,7 @@ public sealed class StyledTextTests
         Assert.NotEmpty(NativeVerticalTextRasterizer.RenderStyled(Font, zalgo, style, 1, 200, 40, 1, 4).Pixels);
     }
 
-    [Theory]
+    [NativeTextTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void CanvasSelectionCellsFollowFontSizeAndUnicodeOffsets(bool vertical)
@@ -47,7 +47,7 @@ public sealed class StyledTextTests
         Assert.True(vertical ? large[2].Y > large[0].Y : large[2].X > large[0].X);
     }
 
-    [Theory]
+    [NativeTextTheory]
     [InlineData(false)]
     [InlineData(true)]
     public void MixedFontMetricsDriveBothCaretAndPaint(bool vertical)
@@ -69,7 +69,7 @@ public sealed class StyledTextTests
         });
     }
 
-    [Fact]
+    [NativeTextFact]
     public void WrapUsesTheLargestSizeThatFitsAfterReflow()
     {
         const string caption = "This is a test for a first text replacement";
@@ -85,7 +85,7 @@ public sealed class StyledTextTests
         }
     }
 
-    [Fact]
+    [NativeTextFact]
     public void LayersStackFromTheBack()
     {
         var surface = NativeVerticalTextRasterizer.RenderStyled(Font, "ーー", Title, 1, 300, 150);
@@ -98,7 +98,7 @@ public sealed class StyledTextTests
     }
 
     // A gradient at 90 degrees runs left to right; from = to makes a hard edge at that place.
-    [Fact]
+    [NativeTextFact]
     public void GradientsTurnAndMove()
     {
         static TextStyle style(float angle, float from, float to) => new("plain", 60,
@@ -113,7 +113,7 @@ public sealed class StyledTextTests
     }
 
     // More than two colours: text.json's [a, b, c] with "stops", drawn red, then green in the middle, then blue.
-    [Fact]
+    [NativeTextFact]
     public void GradientsTakeAnyNumberOfStops()
     {
         var style = TextStyleJson.Parse(System.Text.Json.Nodes.JsonNode.Parse("""
@@ -130,7 +130,7 @@ public sealed class StyledTextTests
     }
 
     // A border wrapping the layers in front follows an offset highlight: from above, every column meets black first.
-    [Fact]
+    [NativeTextFact]
     public void AWrappingBorderFollowsOffsetLayers()
     {
         static TextStyle style(bool wrap) => new("title", 32, [new(6, Top: 0x000000ff, Bottom: 0x000000ff, Wrap: wrap),
@@ -142,12 +142,12 @@ public sealed class StyledTextTests
         Assert.True(style(true).Reach > style(false).Reach);
     }
 
-    [Fact]
+    [NativeTextFact]
     public void EmptyTextIsTransparent() =>
         Assert.All(NativeVerticalTextRasterizer.RenderStyled(Font, "", Title, 1, 40, 20).Pixels, static b => Assert.Equal(0, b));
 
     // Squeezed text stays in its box; clipped text runs out of it.
-    [Theory]
+    [NativeTextTheory]
     [InlineData(TextFit.Squeeze, false)]
     [InlineData(TextFit.Shrink, false)]
     [InlineData(TextFit.Wrap, false)]
@@ -161,7 +161,7 @@ public sealed class StyledTextTests
     }
 
     // Measuring lays the text out as drawing does: an ellipsis cuts to the box at its own size, two lines wrap then cut.
-    [Fact]
+    [NativeTextFact]
     public void LongTextsAreCutWithAnEllipsis()
     {
         var plain = new TextStyle("plain", 30, [TextLayer.Solid(0xffffffff)]);
@@ -180,7 +180,7 @@ public sealed class StyledTextTests
     }
 
     // Runs of spaces (ideographic too) are one space: a padded title measures as the tidy one.
-    [Fact]
+    [NativeTextFact]
     public void SpacesCollapse()
     {
         var plain = new TextStyle("plain", 30, [TextLayer.Solid(0xffffffff)], Fit: TextFit.Clip);
