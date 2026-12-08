@@ -87,8 +87,26 @@ public static unsafe partial class NativeVerticalTextRasterizer
             static path => new Lazy<NativeFontContext>(
                 () => new NativeFontContext(path),
                 LazyThreadSafetyMode.ExecutionAndPublication)).Value;
+        if (profile is SongTitleTextProfile.Transition or SongTitleTextProfile.GameplayTitle)
+            (title, subtitle) = (HalfWidth(title), subtitle is null ? null : HalfWidth(subtitle));
         return context.Render(title, subtitle, profile, squash ? SquashFlag : 0, outlineRgb, rasterScale, width, height);
     }
+
+    /// <summary>
+    /// Full-width Latin (Ｄｒｅａｄｎｏｕｇｈｔ, as some stock titles are written) as plain ASCII, for titles laid out in a
+    /// row: at full width each letter takes a kanji's box (GitHub #57). Upright in a spine's column it stays as written.
+    /// Same length, so offsets into the text still hold.
+    /// </summary>
+    public static string HalfWidth(string text) => string.Create(text.Length, text, static (span, source) =>
+    {
+        for (var index = 0; index < span.Length; index++)
+            span[index] = source[index] switch
+            {
+                >= '\uff01' and <= '\uff5e' and var c => (char)(c - 0xfee0),
+                '\u3000' => ' ',
+                var c => c,
+            };
+    });
 
     // Looked up once a font: every glyph's first drawing asked the disk (a millisecond each on a Switch's SD card).
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> Fonts = new(StringComparer.Ordinal);

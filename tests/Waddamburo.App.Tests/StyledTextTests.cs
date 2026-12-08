@@ -19,6 +19,11 @@ public sealed class StyledTextTests
         return (surface.Pixels[i], surface.Pixels[i + 1], surface.Pixels[i + 2], surface.Pixels[i + 3]);
     }
 
+    // GitHub #57: full-width Latin titles drawn in a row as plain letters.
+    [Fact]
+    public void RowTitlesUseHalfWidthLatin() =>
+        Assert.Equal("Purple Rose Fusion!", NativeVerticalTextRasterizer.HalfWidth("Ｐｕｒｐｌｅ\u3000Ｒｏｓｅ　Ｆｕｓｉｏｎ！"));
+
     // Discord crash report: a zalgo song title (thousands of combining marks) threw and took the game down.
     [Fact]
     public void OverlongTextIsCutNotRefused()
