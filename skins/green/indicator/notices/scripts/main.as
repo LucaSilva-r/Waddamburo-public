@@ -12,7 +12,7 @@ Wd.tint(self.dim, 0x000000);
 self.dim._alpha = 35;
 Wd.tint(self.edge, INK);
 Wd.tint(self.panel, CREAM);
-self.close.label.text = "とじる";
+self.close.label.text = "Close";
 var cards = 0;         // clips attached to the holders
 var busy = [];         // fills of the tasks that can't say how far they are (a block sweeps), and their widths
 var toastClips = [];   // toast i's clip, faded each frame
@@ -109,6 +109,9 @@ function draw() {
     // The tab hugs its word: 26 of padding and 6 of outline each side.
     self.tabBox._xscale = (self.heading.textWidth + 64) / 64 * 100;
     self.hint.text = open ? Wd.get("inbox.hint") : "";
+    // Under the engine's touch buttons when they show along the top (a phone).
+    var taken = Wd.get("ui.top");
+    self.toasts._y = 16 + (taken == undefined ? 0 : taken);
     var holder = open ? self.list : self.toasts;
     var y = 0;
     var tasks = Wd.get("task.count");

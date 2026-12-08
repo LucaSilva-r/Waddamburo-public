@@ -5,8 +5,11 @@ public static class PlatformInfo
 {
     /// <summary>Android or iOS: touch drum, the game's files in the app's own storage, no second process.</summary>
     // WADDAMBURO_MOBILE=1: a desktop acts as a phone (touch buttons, sizes) to look at them.
-    public static bool IsMobile { get; } = OperatingSystem.IsAndroid() || OperatingSystem.IsIOS()
-        || Environment.GetEnvironmentVariable("WADDAMBURO_MOBILE") == "1";
+    public static bool IsMobile { get; } = OperatingSystem.IsAndroid() || OperatingSystem.IsIOS() || Emulated;
+
+    /// <summary>WADDAMBURO_MOBILE=1 on a desktop: the mouse acts as a finger, and its cursor shows.</summary>
+    public static bool Emulated { get; } = !OperatingSystem.IsAndroid() && !OperatingSystem.IsIOS()
+        && Environment.GetEnvironmentVariable("WADDAMBURO_MOBILE") == "1";
 
     /// <summary>
     /// The Switch build (.NET sees a Linux there): plenty of memory and a slow SD card. Its build sets the option

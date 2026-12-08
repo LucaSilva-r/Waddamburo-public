@@ -85,15 +85,26 @@ public static class TouchDrum
         // In stage heights, so the drum is round on a 16:9 stage.
         var dx = (x - CenterX) * stageAspect;
         var dy = y - CenterY;
-        if (back && x * stageAspect < BackSize && y < BackSize)
-            return Back;
-        if (notices && x * stageAspect < 2 * BackSize && y < BackSize)
-            return Notices;
-        if (search && (1 - x) * stageAspect < SearchSize && y < SearchSize)
-            return Search;
-        // The favourite button: under the search button.
-        if (favourite && (1 - x) * stageAspect < SearchSize && y >= SearchSize && y < 2 * SearchSize)
-            return Favourite;
+        if (TopRightRow)
+        {
+            if (y < BackSize)
+                foreach (var code in (ReadOnlySpan<int>)[Search, Favourite, Notices, Back])
+                    if (code switch { Search => search, Favourite => favourite, Notices => notices, _ => back }
+                        && RowLeft(code, stageAspect, search, favourite, notices) is var from && x >= from && x < from + BackSize / stageAspect)
+                        return code;
+        }
+        else
+        {
+            if (back && x * stageAspect < BackSize && y < BackSize)
+                return Back;
+            if (notices && x * stageAspect < 2 * BackSize && y < BackSize)
+                return Notices;
+            if (search && (1 - x) * stageAspect < SearchSize && y < SearchSize)
+                return Search;
+            // The favourite button: under the search button.
+            if (favourite && (1 - x) * stageAspect < SearchSize && y >= SearchSize && y < 2 * SearchSize)
+                return Favourite;
+        }
         var left = x < CenterX;
         if (Split)
         {
@@ -105,6 +116,31 @@ public static class TouchDrum
         if (dx * dx + dy * dy <= FaceRadius * FaceRadius)
             return left ? 1 : 2;
         return left ? 0 : 3;
+    }
+
+    /// <summary>
+    /// Green: the corner buttons in one row along the top right, its screens' titles being at the top left. From the right:
+    /// search, favourite, notices, back (those shown), from <see cref="RowRight"/>.
+    /// </summary>
+    public static bool TopRightRow { get; set; }
+
+    /// <summary>How much of the stage's top (stage pixels) the row takes while it shows, else 0 (Wd ui.top).</summary>
+    public static float TopTaken { get; set; }
+
+    /// <summary>Where the row ends on the right (0-1 of the stage's width): left of a scene's key there (Scores).</summary>
+    public static float RowRight { get; set; } = 1;
+
+    /// <summary>The left edge (0-1 of the stage's width) of a button's square in the <see cref="TopRightRow"/>.</summary>
+    public static float RowLeft(int code, float stageAspect, bool search, bool favourite, bool notices)
+    {
+        var slot = code switch
+        {
+            Search => 0,
+            Favourite => search ? 1 : 0,
+            Notices => (search ? 1 : 0) + (favourite ? 1 : 0),
+            _ => (search ? 1 : 0) + (favourite ? 1 : 0) + (notices ? 1 : 0),
+        };
+        return RowRight - (slot + 1) * BackSize / stageAspect;
     }
 
     /// <summary>The <see cref="Hit"/> code of the back button (Escape).</summary>
@@ -128,9 +164,10 @@ public static class TouchDrum
 
     /// <summary>What a touch at the stage point presses while a menu is open: <see cref="Back"/>, the keyboard button, or
     /// -1 (nothing: the menu's own rows take it).</summary>
-    public static int HitMenu(float x, float y, float stageAspect = 16f / 9, bool keyboard = false)
+    public static int HitMenu(float x, float y, float stageAspect = 16f / 9, bool keyboard = false, bool back = true)
     {
-        if (x * stageAspect < BackSize && y < BackSize)
+        if (back && TopRightRow ? y < BackSize && x >= RowLeft(Back, stageAspect, false, false, false) && x < RowRight
+            : x * stageAspect < BackSize && y < BackSize)
             return Back;
         var (kx, ky, kw, kh) = KeyboardButton;
         if (keyboard && x >= kx && x < kx + kw && y >= ky && y < ky + kh)

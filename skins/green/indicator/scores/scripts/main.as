@@ -10,14 +10,14 @@ var COURSE = {easy: 0xff7d2a, normal: 0x86c23d, hard: 0x3a8fd6, oni: 0xe0306f, u
 var CROWN = {allGreat: 0xff5fb0, fullCombo: 0xffd21a, clear: WHITE};
 var MEDAL = [0xffd21a, 0xd7dde3, 0xe69a5a];
 // The list switch: board.list's ids, pressed as board.press("kind", 1..3).
-var LISTS = [{id: "leaderboard", label: "リーダーボード"}, {id: "shinuchi", label: "真打"}, {id: "mine", label: "じぶん"}];
+var LISTS = [{id: "leaderboard", label: "Leaderboard"}, {id: "shinuchi", label: "Shinuchi"}, {id: "mine", label: "My plays"}];
 var drawn = -1;
 var made = 0;
 
 Wd.tint(self.veil, 0x000000);
 self.veil._alpha = 55;
-self.heading.text = "ランキング";
-self.close.label.text = "とじる";
+self.heading.text = "Rankings";
+self.close.label.text = "Close";
 
 function attach(holder, id, x, y) {
     var clip = holder.attachMovie(id, "c" + made, made);
@@ -55,6 +55,13 @@ function pressable(clip, part, index) {
 
 // The list switch, right-aligned before the close button: a black pill, the shown list's segment yellow.
 function switches(selected) {
+    // A guest (no account) has only their own plays: no switch.
+    var lists = Wd.get("player.guest", Wd.get("player.side") == 1 ? 2 : 1) != true;
+    self.kinds._visible = self.kindBack._visible = lists;
+    if (!lists) {
+        self.kindTick._visible = false;
+        return;
+    }
     var list = Wd.get("board.list");
     var x = 4;
     for (var k = 0; k < LISTS.length; k++) {
@@ -115,9 +122,9 @@ function play(i, y, selected) {
     mods(clip.mods, i);
 }
 
-// 良 / 可 / 不可, right-aligned, 10 apart.
+// Good / OK / Bad, right-aligned, 10 apart.
 function counts(clip, judges) {
-    var parts = [{f: clip.bad, t: "不可", c: 0x2f6fb5}, {f: clip.ok, t: "可", c: 0x5b5b5b}, {f: clip.good, t: "良", c: 0xe2600b}];
+    var parts = [{f: clip.bad, t: "Bad ", c: 0x2f6fb5}, {f: clip.ok, t: "OK ", c: 0x5b5b5b}, {f: clip.good, t: "Good ", c: 0xe2600b}];
     var x = RIGHT;
     for (var p = 0; p < parts.length; p++) {
         var part = parts[p];
@@ -135,11 +142,11 @@ function mods(holder, i) {
     var list = [];
     var speed = Wd.get("board.speed", i);
     if (speed != undefined && speed != 1) list.push("×" + speed);
-    if (Wd.get("board.doron", i) == true) list.push("ドロン");
-    if (Wd.get("board.abekobe", i) == true) list.push("あべこべ");
+    if (Wd.get("board.doron", i) == true) list.push("Hidden");
+    if (Wd.get("board.abekobe", i) == true) list.push("Mirror");
     var random = Wd.get("board.random", i);
-    if (random > 0) list.push(random == 2 ? "でたらめ" : "きまぐれ");
-    if (Wd.get("board.shinuchi", i) == true) list.push("真打");
+    if (random > 0) list.push(random == 2 ? "Chaos" : "Random");
+    if (Wd.get("board.shinuchi", i) == true) list.push("Shinuchi");
     var x = 0;
     for (var m = list.length - 1; m >= 0; m--) {
         var pill = holder.attachMovie("opt", "m" + m, m);
@@ -169,7 +176,7 @@ function draw() {
     var count = message == undefined ? Wd.get("board.count") : 0;
     var grown = Wd.get("ui.scale");
     var k = grown > 1 ? grown : 1;
-    var visible = Math.max(3, Math.min(8, Math.floor((626 / k - 178) / ROW)));
+    var visible = Math.max(3, Math.min(8, Math.floor((626 / k - 212) / ROW)));
     var first = Math.max(0, Math.min(selected - Math.floor(visible / 2), count - visible));
     for (var i = first; i < count && i < first + visible; i++)
         play(i, (i - first) * ROW, selected);

@@ -456,7 +456,7 @@ internal sealed partial class GameShell : IDisposable
         Application.PadsAsGamepad = !Arcade.PadMenusAsDrum;
         Application.BackInMenus = !Frontend.GameMovies || Arcade.FreeMovies;
         Application.SwapFirstControllers = Arcade.FirstControllerP2;
-        Application.MouseControls = Arcade.MouseControls;
+        Application.MouseControls = Arcade.MouseControls && !PlatformInfo.Emulated; // a phone acted on a desktop: the mouse is its finger
         return problems;
     }
 
@@ -660,6 +660,7 @@ internal sealed partial class GameShell : IDisposable
             {
                 movie.Publish("player.joined", LumenHostValue.FromBoolean(joined.Contains(side)), side + 1);
                 movie.Publish("player.name", _playerNames[side], side + 1);
+                movie.Publish("player.guest", LumenHostValue.FromBoolean(TaikoGuest.Profiles[side]?.Token is null), side + 1);
             }
         }
         // ponytail: the boards are told on the screen's first tick, not before its first frame.

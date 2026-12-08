@@ -11,7 +11,7 @@ var made = 0;
 
 Wd.tint(self.veil, 0x000000);
 self.veil._alpha = 55;
-self.close.label.text = "とじる";
+self.close.label.text = "Close";
 
 function attach(id, y) {
     var clip = self.page.attachMovie(id, "c" + made, made);

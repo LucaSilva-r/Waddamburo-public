@@ -1050,6 +1050,14 @@
       "sample": "1"
     },
     {
+      "name": "player.guest",
+      "kind": "state",
+      "type": "bool",
+      "scope": "session",
+      "description": "This drum's player has no account (a guest): only their own plays on this PC, no leaderboards (read with the drum's number: Wd.get(\"player.guest\", 1)).",
+      "sample": "false"
+    },
+    {
       "name": "player.joined",
       "kind": "state",
       "type": "bool",
@@ -1360,6 +1368,14 @@
       "scope": "app",
       "description": "How much bigger the interface draws, 1 to 2: from the window's size in points (about 1.5 on a phone) or the player's Interface Size. A layer's \"fit\" with \"ui\": true grows by it on its own; a movie that places things by script reads it.",
       "sample": "1.5"
+    },
+    {
+      "name": "ui.top",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "Stage pixels at the top that the engine's own touch buttons take now (0 when none show): an overlay's toasts start below.",
+      "sample": "80"
     },
     {
       "name": "app.platform",

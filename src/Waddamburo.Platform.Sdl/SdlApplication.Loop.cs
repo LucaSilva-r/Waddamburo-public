@@ -261,7 +261,9 @@ public sealed unsafe partial class SdlApplication
                 if (currentEvent.type is (uint)SDL_EventType.SDL_EVENT_MOUSE_MOTION or (uint)SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN
                     or (uint)SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP or (uint)SDL_EventType.SDL_EVENT_MOUSE_WHEEL
                     or (uint)SDL_EventType.SDL_EVENT_WINDOW_MOUSE_LEAVE or (uint)SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST)
-                    mouseEvent(currentEvent, windowFocused);
+                    // A desktop acting as a phone: its mouse arrives as a finger (below), its wheel still scrolls.
+                    if (!PlatformInfo.Emulated || currentEvent.type == (uint)SDL_EventType.SDL_EVENT_MOUSE_WHEEL)
+                        mouseEvent(currentEvent, windowFocused);
                 if (currentEvent.type is (uint)SDL_EventType.SDL_EVENT_QUIT
                     or (uint)SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED)
                 {

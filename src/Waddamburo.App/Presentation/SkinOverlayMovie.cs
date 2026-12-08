@@ -1,3 +1,4 @@
+using Waddamburo.Game.Gameplay;
 using Waddamburo.Game.Flow;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Lumen.Provider;
@@ -86,6 +87,9 @@ internal abstract class SkinOverlayMovie
         // The interface size (app scope): an overlay that lays out rows by script fits fewer when it grows.
         Player.Publish("ui.scale", LumenHostValue.FromNumber(Math.Round(Home.OverlayMenu.Scale, 3))); // Green's too
         Player.Publish("stage.width", LumenHostValue.FromNumber(Waddamburo.Lumen.Rendering.LumenStage.Width));
+        Player.Publish("ui.top", LumenHostValue.FromNumber(Waddamburo.Platform.Sdl.TouchDrum.TopTaken));
+        for (var side = 0; side < 2; side++) // the overlays are the session's too (a guest's leaderboard has one list)
+            Player.Publish("player.guest", LumenHostValue.FromBoolean(TaikoGuest.Profiles[side]?.Token is null), side + 1);
         Player.Advance();
         // ponytail: the diagnostics are copied out, so they are read twice a second, not every tick.
         if (++_ticks % 30 == 0 && Player.Diagnostics.FirstOrDefault(static diagnostic => Broken.Contains(diagnostic.Code)) is { } broken)

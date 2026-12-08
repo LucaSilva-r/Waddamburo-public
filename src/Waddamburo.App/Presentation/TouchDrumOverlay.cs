@@ -129,8 +129,8 @@ internal static class TouchDrumOverlay
     }
 
     /// <summary>Song select's search button (Tab): a yellow button with a magnifier, in the top-right corner.</summary>
-    public static RenderQuad SearchQuad(OverlayPainter painter, ulong[] hits, ulong now) =>
-        round(painter, "search", StageWidth - 8 - cornerSize, 6, cornerSize, Yellow, flash(hits[TouchDrum.Search], now), (canvas, at, unit) =>
+    public static RenderQuad SearchQuad(OverlayPainter painter, ulong[] hits, ulong now, float? x = null) =>
+        round(painter, "search", x ?? StageWidth - 8 - cornerSize, 6, cornerSize, Yellow, flash(hits[TouchDrum.Search], now), (canvas, at, unit) =>
         {
             var (x, y) = at(17 - 14, 17 - 14);
             canvas.Ring(x, y, 28 * unit, 28 * unit, 14 * unit, 10 * unit, Ink);
@@ -142,8 +142,8 @@ internal static class TouchDrumOverlay
 
     /// <summary>The favourite button (P): a pink button with a heart, under the search button.
     /// ponytail: always the same heart; whether the song is a favourite shows in the notice the press brings.</summary>
-    public static RenderQuad FavouriteQuad(OverlayPainter painter, ulong[] hits, ulong now) =>
-        round(painter, "favourite", StageWidth - 8 - cornerSize, TouchDrum.SearchSize * StageHeight + 6, cornerSize, Pink,
+    public static RenderQuad FavouriteQuad(OverlayPainter painter, ulong[] hits, ulong now, float? x = null) =>
+        round(painter, "favourite", x ?? StageWidth - 8 - cornerSize, x is null ? TouchDrum.SearchSize * StageHeight + 6 : 6, cornerSize, Pink,
             flash(hits[TouchDrum.Favourite], now), (canvas, at, unit) =>
             {
                 foreach (var outline in new[] { true, false })
@@ -156,8 +156,8 @@ internal static class TouchDrumOverlay
             });
 
     /// <summary>The notices button (E): a blue button with a bell, beside the back button.</summary>
-    public static RenderQuad NoticesQuad(OverlayPainter painter, ulong[] hits, ulong now) =>
-        round(painter, "notices", TouchDrum.BackSize * StageHeight + 6, 6, cornerSize, Blue, flash(hits[TouchDrum.Notices], now), (canvas, at, unit) =>
+    public static RenderQuad NoticesQuad(OverlayPainter painter, ulong[] hits, ulong now, float? x = null) =>
+        round(painter, "notices", x ?? TouchDrum.BackSize * StageHeight + 6, 6, cornerSize, Blue, flash(hits[TouchDrum.Notices], now), (canvas, at, unit) =>
         {
             foreach (var outline in new[] { true, false })
             {
@@ -168,8 +168,8 @@ internal static class TouchDrumOverlay
         });
 
     /// <summary>The back button (Escape): a red button with a left chevron, in the top-left corner.</summary>
-    public static RenderQuad BackQuad(OverlayPainter painter, ulong[] hits, ulong now) =>
-        round(painter, "back", 8, 6, cornerSize, Red, flash(hits[TouchDrum.Back], now),
+    public static RenderQuad BackQuad(OverlayPainter painter, ulong[] hits, ulong now, float? x = null) =>
+        round(painter, "back", x ?? 8, 6, cornerSize, Red, flash(hits[TouchDrum.Back], now),
             (canvas, at, unit) => line(canvas, at, unit, (24, 9), (13, 20), (24, 31)));
 
     /// <summary>The split circles being edited: each with its resize knob, and how to use it.</summary>

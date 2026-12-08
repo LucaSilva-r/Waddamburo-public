@@ -185,7 +185,7 @@ function draw() {
     }
     var k = scale();
     // Close (a touch screen has no Escape): back a page, or out of the menu at its first.
-    board.close.label.text = depth > 1 ? "もどる" : "とじる";
+    board.close.label.text = depth > 1 ? "Back" : "Close";
     board.closeTick._visible = false;
     board.heading.text = Wd.get("page.title");
     board.tabBox._xscale = (board.heading.textWidth + 68) / 64 * 100;

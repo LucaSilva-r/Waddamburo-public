@@ -304,7 +304,7 @@ internal sealed partial class GameShell
             : Active.Player.PointerOverButton || noticeMovie()?.PointerOverButton == true;
         // Green at home shows the cursor off the lane too (the old mouse still plays there); the arcade cabinet hides it.
         var shown = Application.PointerInput || Frontend.GameMovies && Arcade.Home && !Scenes.OnLane;
-        Application.SetCursor(shown && !PlatformInfo.IsMobile, overButton);
+        Application.SetCursor(shown && !PlatformInfo.IsMobile || PlatformInfo.Emulated, overButton);
     }
 
     // Who takes the pointer now (PointerInput: the screen; OverlayPointer: the open overlay), and whether the skin's

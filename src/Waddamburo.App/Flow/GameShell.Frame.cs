@@ -382,13 +382,21 @@ internal sealed partial class GameShell
             _laneButtonsTick = Tick;
             Active.Player.ButtonAt(-1e6f, -1e6f);
         }
-        Application.TouchBack = !skinButtons && !(lane && Active.Player.HasButtons);
+        // In Green's top-right row, a skin's panel (notices, leaderboard) has its own close there: no back over it.
+        Application.TouchBack = !skinButtons && !(lane && Active.Player.HasButtons)
+            && !(Frontend.GameMovies && Application.OverlayOpen && _skinOverlay);
         Application.TouchSearch = !skinButtons && !Application.OverlayOpen && Active.Id == FlowScenes.SongSelect;
         Application.TouchFavourite = Application.TouchSearch && Arcade.Home; // favourites are home only
         // As the notices key: not over a lane (the attract's demo excepted), nor while search takes the letters.
         Application.TouchNotices = !skinButtons && !Application.OverlayOpen && _notices is not null && (!Scenes.OnLane || _gameplay.Demo) && !_search.IsOpen;
         Application.TouchKeyboard = PlatformInfo.IsMobile && _search.IsOpen && !_search.Skinned; // the skin's is in the field
         Application.TouchKeys = !skinButtons && (PlatformInfo.IsMobile || Application.TouchActive) ? touchKeys() : [];
+        // Green: its screens' titles are at the top left, so the corner buttons go in one row at the top right, left of
+        // the scene's key there (Scores); the notices' toasts move down under it.
+        TouchDrum.TopRightRow = Frontend.GameMovies;
+        TouchDrum.RowRight = Frontend.GameMovies && Application.TouchKeys is [{ Y: < .05f } corner, ..] ? corner.X - 4 / 1280f : 1;
+        TouchDrum.TopTaken = TouchDrum.TopRightRow && (PlatformInfo.IsMobile || Application.TouchActive)
+            && (Application.TouchBack || Application.TouchSearch || Application.TouchNotices) ? 80 : 0;
         // A review's lane drags (not while practice plays live: the drum is played there).
         Application.TouchDragArea = _gameplay.Reviewing && !_gameplay.Attempting && !Application.OverlayOpen
             ? new System.Drawing.RectangleF(0, 150f / 720, 1, 200f / 720) : null;
@@ -405,16 +413,25 @@ internal sealed partial class GameShell
             // Not drawn over the boot and the attract (its demo play too): a touch anywhere there goes to the entry.
             else if (!Application.OverlayOpen && !attractOrBoot && !Application.PointerInput && (Arcade.TouchDrum == TouchDrumMode.On || Arcade.TouchDrum == TouchDrumMode.Auto && Application.TouchActive))
                 top.AddRange(TouchDrumOverlay.Quads(Painter, hits, now));
+            // In the top-right row: the square's left edge (stage pixels at 16:9) and the button's margin in it.
+            float? at(int code)
+            {
+                if (!TouchDrum.TopRightRow)
+                    return null;
+                var (search, favourite, notices) = Application.OverlayOpen ? (false, false, false)
+                    : (Application.TouchSearch, Application.TouchFavourite, Application.TouchNotices);
+                return TouchDrum.RowLeft(code, 16f / 9, search, favourite, notices) * 1280 + 7;
+            }
             if (Application.TouchSearch)
-                top.Add(TouchDrumOverlay.SearchQuad(Painter, hits, now));
+                top.Add(TouchDrumOverlay.SearchQuad(Painter, hits, now, at(TouchDrum.Search)));
             if (Application.TouchFavourite)
-                top.Add(TouchDrumOverlay.FavouriteQuad(Painter, hits, now));
+                top.Add(TouchDrumOverlay.FavouriteQuad(Painter, hits, now, at(TouchDrum.Favourite)));
             if (!Application.OverlayOpen)
                 top.AddRange(TouchDrumOverlay.KeyQuads(Painter, Application.TouchKeys, hits, now));
             if (Application.TouchBack)
-                top.Add(TouchDrumOverlay.BackQuad(Painter, hits, now));
+                top.Add(TouchDrumOverlay.BackQuad(Painter, hits, now, at(TouchDrum.Back)));
             if (Application.TouchNotices)
-                top.Add(TouchDrumOverlay.NoticesQuad(Painter, hits, now));
+                top.Add(TouchDrumOverlay.NoticesQuad(Painter, hits, now, at(TouchDrum.Notices)));
         }
         if (Waddamburo.Lumen.Rendering.LumenStage.SidesShift)
             for (var index = touchFrom; index < top.Count; index++)
@@ -460,7 +477,7 @@ internal sealed partial class GameShell
                 (SdlKeyboardKey.Left, "<"), (SdlKeyboardKey.Right, ">"), (GameActions.Key(GameAction.Leaderboard), Strings.T("touch.board")),
                 (GameActions.Key(GameAction.Scores), Strings.T("touch.close")));
         if (Active.Id == FlowScenes.SongSelect && !_search.IsOpen)
-            return [key(GameActions.Key(GameAction.Scores), Strings.T("touch.scores"), 1052, 8, 150, 63)];
+            return [key(GameActions.Key(GameAction.Scores), Strings.T("touch.scores"), Frontend.GameMovies ? 1122 : 1052, 8, 150, 63)];
         if (_gameplay.Reviewing && _gameplay.Training is not null)
             return row((SdlKeyboardKey.Space, Strings.T("touch.pause")),
                 (SdlKeyboardKey.Down, Strings.T("touch.slower")), (SdlKeyboardKey.Up, Strings.T("touch.faster")),

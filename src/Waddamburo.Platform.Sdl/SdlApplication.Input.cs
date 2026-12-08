@@ -667,7 +667,7 @@ public sealed unsafe partial class SdlApplication
             for (var index = 0; index < Math.Min(TouchKeys.Count, TouchDrum.MaxKeys); index++)
                 if (TouchKeys[index].Contains(stageX, stageY))
                     return TouchDrum.KeyBase + index;
-        return OverlayOpen ? TouchDrum.HitMenu(stageX, stageY, aspect, TouchKeyboard) : TouchDrum.Hit(stageX, stageY, aspect, TouchSearch, TouchNotices, TouchBack, TouchFavourite);
+        return OverlayOpen ? TouchDrum.HitMenu(stageX, stageY, aspect, TouchKeyboard, TouchBack) : TouchDrum.Hit(stageX, stageY, aspect, TouchSearch, TouchNotices, TouchBack, TouchFavourite);
     }
 
     // A place in the window (0-1) on the stage (0-1), and the stage's aspect.
