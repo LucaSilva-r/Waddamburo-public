@@ -13,6 +13,7 @@
     <Project Path="src/Waddamburo.Providers.Tja/Waddamburo.Providers.Tja.csproj" />
     <Project Path="src/Waddamburo.Services/Waddamburo.Services.csproj" />
     <Project Path="src/Waddamburo.Skins.Green/Waddamburo.Skins.Green.csproj" />
+    <Project Path="src/Waddamburo.Skins.Nijiiro/Waddamburo.Skins.Nijiiro.csproj" />
     <Project Path="src/Waddamburo.Upscale/Waddamburo.Upscale.csproj" />
   </Folder>
   <Folder Name="/tests/">

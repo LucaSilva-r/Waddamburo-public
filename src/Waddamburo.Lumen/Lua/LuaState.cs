@@ -68,6 +68,18 @@ public sealed partial class LuaState
             _hostResults.RemoveRange(saved, count);
             return count;
         }
+        if (function.Table is { CallHook: { } hook } table)
+        {
+            var saved = _hostResults.Count;
+            var args = new LuaValue[nargs + 1];
+            args[0] = table;
+            _stack.AsSpan(argBase, nargs).CopyTo(args.AsSpan(1));
+            hook(new LuaCall(this, args, _hostResults, "__call"));
+            var count = _hostResults.Count - saved;
+            for (var i = 0; i < count; i++) _stack[resultBase + i] = _hostResults[saved + i];
+            _hostResults.RemoveRange(saved, count);
+            return count;
+        }
         throw new LuaException($"attempt to call a {function.TypeName} value");
     }
 
@@ -365,7 +377,11 @@ public sealed partial class LuaState
 
     private LuaValue index(LuaValue target, LuaValue key)
     {
-        if (target.Table is { } t) return t[key];
+        if (target.Table is { } t)
+        {
+            var value = t[key];
+            return value.IsNil && t.MissingIndex is { } missing ? missing(t, key) : value;
+        }
         // s:sub(...) and friends: strings index the string library.
         if (target.Type == LuaType.String && Globals["string"].Table is { } lib) return lib[key];
         throw new LuaException($"attempt to index a {target.TypeName} value (key '{key}')");

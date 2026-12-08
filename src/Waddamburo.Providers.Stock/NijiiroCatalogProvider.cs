@@ -216,6 +216,81 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
             diagnostics));
     }
 
+    /// <summary>
+    /// Reads the installation's <c>datatable/wordlist</c> into a key-to-text dictionary.
+    /// </summary>
+    public Dictionary<string, string> ReadWordlist(bool preferEnglish = false)
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var entry in table("wordlist"))
+        {
+            if (text(entry, "key") is not { } key)
+                continue;
+            var japanese = text(entry, "japaneseText");
+            var english = text(entry, "englishUsText");
+            var chosen = preferEnglish ? (english ?? japanese) : (japanese ?? english);
+            if (chosen is not null)
+                result.TryAdd(key, chosen);
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Reads playable song entries from <c>datatable/musicinfo</c>, filtering to songs that have
+    /// both audio and at least one chart present on disk.
+    /// </summary>
+    public IReadOnlyList<NijiiroMusicEntry> ReadMusicEntries()
+    {
+        var entries = new List<NijiiroMusicEntry>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entry in musicinfo())
+        {
+            if (text(entry, "id") is not { } id || !SongId().IsMatch(id) || !seen.Add(id))
+                continue;
+            if (!File.Exists(audioPath(id)))
+                continue;
+            var stars = new int[Courses.Length];
+            var branches = new bool[Courses.Length];
+            var hasChart = false;
+            for (var c = 0; c < Courses.Length; c++)
+            {
+                if (!File.Exists(chartPath(id, Courses[c], "")))
+                    continue;
+                hasChart = true;
+                stars[c] = entry.TryGetProperty(StarFields[c], out var s) && s.TryGetInt32(out var sv) && sv is > 0 and <= 10 ? sv : 0;
+                branches[c] = entry.TryGetProperty(BranchFields[c], out var b) && b.ValueKind == JsonValueKind.True;
+            }
+            if (!hasChart)
+                continue;
+            var uniqueId = entry.TryGetProperty("uniqueId", out var uid) && uid.TryGetInt32(out var uv) ? uv : entries.Count + 1;
+            var genreNo = entry.TryGetProperty("genreNo", out var g) && g.TryGetInt32(out var gv) && gv >= 0 && gv < Genres.Length ? gv : 0;
+            var papaMama = entry.TryGetProperty("papamama", out var pm) && pm.ValueKind == JsonValueKind.True;
+            entries.Add(new NijiiroMusicEntry(uniqueId, id, genreNo, stars, branches, papaMama, $"song_{id}"));
+        }
+        return entries;
+    }
+
+    /// <summary>
+    /// Reads <c>datatable/enso_post</c> (Nijiiro's Enso screen layout table) for the requested target
+    /// (<c>0</c> = 1P solo, <c>1</c> = 2P duet), mapping each part ID to its authored (x, y) offset and Lumen path.
+    /// </summary>
+    public Dictionary<int, NijiiroEnsoPartLayout> ReadEnsoPositions(int target = 0)
+    {
+        var result = new Dictionary<int, NijiiroEnsoPartLayout>();
+        foreach (var entry in table("enso_post"))
+        {
+            if (!entry.TryGetProperty("target", out var t) || !t.TryGetInt32(out var tv) || tv != target)
+                continue;
+            if (!entry.TryGetProperty("part", out var p) || !p.TryGetInt32(out var part))
+                continue;
+            var x = entry.TryGetProperty("x", out var xv) && xv.TryGetSingle(out var xf) ? xf : 0f;
+            var y = entry.TryGetProperty("y", out var yv) && yv.TryGetSingle(out var yf) ? yf : 0f;
+            var lumenPath = text(entry, "lumenPath") ?? "";
+            result.TryAdd(part, new NijiiroEnsoPartLayout(part, lumenPath, x, y));
+        }
+        return result;
+    }
+
     public ValueTask<Stream> OpenReadAsync(CatalogAssetKey asset, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(asset);
@@ -435,6 +510,23 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
     [JsonSerializable(typeof(SongTempo))]
     private sealed partial class NijiiroCacheJsonContext : JsonSerializerContext;
 }
+
+/// <summary>
+/// An Enso screen part's authored position from Nijiiro's <c>datatable/enso_post</c>.
+/// </summary>
+public sealed record NijiiroEnsoPartLayout(int Part, string LumenPath, float X, float Y);
+
+/// <summary>
+/// A playable song entry read from Nijiiro's <c>datatable/musicinfo</c>.
+/// </summary>
+public sealed record NijiiroMusicEntry(
+    int UniqueId,
+    string Id,
+    int GenreNo,
+    int[] Stars,
+    bool[] Branches,
+    bool IsPapaMama,
+    string SongBankName);
 
 /// <summary>
 /// The AES keys Nijiiro's encrypted files open with: one for the data tables, one for the charts (fumen). The player

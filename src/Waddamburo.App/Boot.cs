@@ -469,6 +469,12 @@ public static class Boot
                 a.ScreenshotPath, a.Callbacks, a.InputTimeline);
             return 0;
         }
+        if (a.NijiiroRoot is not null)
+        {
+            NijiiroShell.Run(a.NijiiroRoot, a.ConfigPath, a.WindowSize.Width, a.WindowSize.Height, a.FrameLimit, a.TickLimit,
+                a.ScreenshotPath, a.InputTimeline);
+            return 0;
+        }
         if (a.ArchivePath is not null || a.MovieName is not null)
         {
             if (a.AudioPath is not null || a.JinglePath is not null)

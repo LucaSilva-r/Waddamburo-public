@@ -6,6 +6,15 @@ namespace Waddamburo.Lumen.Lua;
 /// </summary>
 public sealed class LuaTable
 {
+    /// <summary>
+    /// Host-only stand-in for an __index function: asked for keys the table does not have (scripts
+    /// reading t.k). Raw access through the indexer never consults it.
+    /// </summary>
+    public Func<LuaTable, LuaValue, LuaValue>? MissingIndex { get; set; }
+
+    /// <summary>Host-only stand-in for __call: lets scripts call this table (args include the table first).</summary>
+    public LuaHostCallback? CallHook { get; set; }
+
     private readonly List<LuaValue> _array = [];
     private readonly Dictionary<LuaValue, int> _slots = [];
     private readonly List<LuaValue> _keys = [];

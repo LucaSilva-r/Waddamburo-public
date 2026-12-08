@@ -1,0 +1,676 @@
+using Waddamburo.Lumen.Lua;
+using Waddamburo.Lumen.Runtime;
+using Waddamburo.Skins.Nijiiro.Screens;
+
+namespace Waddamburo.Skins.Nijiiro.Lua;
+
+/// <summary>
+/// Runs one Nijiiro scene script (<c>Data/x64/script/&lt;scene&gt;.tlb</c>) on the C# LuaJIT 2.0
+/// interpreter against Waddamburo's Lumen players. The script names its master movie in
+/// <c>UseLumenFile</c>, then the host calls <c>Init()</c> once and <c>Proc()</c> every tick.
+/// </summary>
+/// <remarks>
+/// The host API (Lumen, Sound, Input, Common, PlayDataManager, ...) is ours: the scripts only see
+/// names, so enum values are our own numbering. Unknown functions on the stub tables are logged once
+/// and answer a neutral value, so a scene runs as far as it can and the log lists what is missing.
+/// </remarks>
+public sealed class NijiiroLuaScreen : INijiiroScreen
+{
+    private readonly NijiiroMovieBuilder _builder;
+    private readonly INijiiroSoundSink? _sound;
+    private readonly NijiiroCatalogData _catalog;
+    private readonly string _scriptRoot;
+    private readonly LuaState _lua = new();
+    private readonly List<LumenPlayer> _movies = [];
+    /// <summary>(movie, clip path inside it) → the movie mounted there.</summary>
+    private readonly Dictionary<(int Movie, string Path), int> _mounted = [];
+    private readonly HashSet<int> _triggeredInputs = [];
+    private readonly HashSet<string> _loggedMissing = new(StringComparer.Ordinal);
+    private readonly LuaTable _movieClipMethods = new();
+    private readonly LuaTable[] _entryPlayers;
+    private bool _initCalled;
+    private bool _lumenPlaying;
+    private bool _failed;
+
+    public NijiiroLuaScreen(
+        NijiiroScreenId id,
+        string scriptRelativePath,
+        NijiiroMovieSource source,
+        NijiiroMovieBuilder builder,
+        INijiiroSoundSink? sound = null,
+        NijiiroCatalogData? catalog = null,
+        NijiiroEnsoResult? ensoResult = null)
+    {
+        Id = id;
+        _builder = builder;
+        _sound = sound;
+        _catalog = catalog ?? NijiiroCatalogData.Empty;
+        _scriptRoot = Path.Combine(source.DataRoot, "script");
+        _lua.Print = message => Console.WriteLine($"[Lua] {message}");
+        _lua.ModuleLoader = name =>
+        {
+            var path = Path.Combine(_scriptRoot, name.Replace('.', Path.DirectorySeparatorChar) + ".tlb");
+            return File.Exists(path) ? File.ReadAllBytes(path) : null;
+        };
+        _entryPlayers = [makePlayData(), makePlayData()];
+
+        installHostApi();
+        if (id == NijiiroScreenId.Result)
+            installResultGlobals(ensoResult ?? new NijiiroEnsoResult("10tai", 3, 500_000, 200, 20, 5, 120, 15, 42, true));
+
+        var scriptPath = Path.Combine(_scriptRoot, scriptRelativePath.Replace('/', Path.DirectorySeparatorChar));
+        if (!scriptPath.EndsWith(".tlb", StringComparison.OrdinalIgnoreCase))
+            scriptPath += ".tlb";
+        _lua.Call(LuaState.Load(File.ReadAllBytes(scriptPath), scriptRelativePath));
+
+        var lumenFile = _lua.Globals["UseLumenFile"].String
+            ?? throw new InvalidDataException($"Script '{scriptRelativePath}' did not define UseLumenFile.");
+        var rootLayer = _builder.CreateLayer(stripLumenPrefix(lumenFile));
+        _movies.Add(rootLayer.Player);
+        Scene = new LumenScenePlayer(NijiiroMovieSource.StageWidth, NijiiroMovieSource.StageHeight, [rootLayer]);
+        Console.WriteLine($"[LuaHost] Loaded '{scriptRelativePath}' -> '{lumenFile}'");
+    }
+
+    public NijiiroScreenId Id { get; }
+
+    public LumenScenePlayer Scene { get; }
+
+    public NijiiroScreenId? PendingTransition { get; private set; }
+
+    public NijiiroSongSelection? SelectedSong { get; private set; }
+
+    // ponytail: one keyboard player; the codes are ours (see Input in installHostApi).
+    public void HandleInput(NijiiroInputAction action)
+    {
+        var code = action switch
+        {
+            NijiiroInputAction.Left => 1,
+            NijiiroInputAction.Right => 2,
+            NijiiroInputAction.Confirm => 3,
+            _ => 4,
+        };
+        _triggeredInputs.Add(code);      // PLAYER1_*
+        _triggeredInputs.Add(code + 10); // ALLPLAYER_*
+        _triggeredInputs.Add(code + 20); // AVAILABLE_*
+    }
+
+    public void Advance(LumenInputSnapshot input)
+    {
+        if (!_initCalled)
+        {
+            _initCalled = true;
+            // Frame 0 first, so the root clips exist when Init() looks them up.
+            Scene.Advance(input);
+            callGlobal("Init");
+        }
+        callGlobal("Proc");
+        _triggeredInputs.Clear();
+        if (_lumenPlaying)
+            Scene.Advance(input);
+    }
+
+    private void callGlobal(string name)
+    {
+        if (_failed || _lua.Globals[name] is not { Type: LuaType.Function } function) return;
+        try
+        {
+            _lua.Call(function);
+        }
+        catch (LuaException e)
+        {
+            // A broken scene stops its script and keeps showing what it had (the log says why).
+            _failed = true;
+            Console.Error.WriteLine($"[LuaHost] {name}(): {e.Message}");
+        }
+    }
+
+    // ---- host API --------------------------------------------------------------------------------
+
+    private void installHostApi()
+    {
+        var g = _lua.Globals;
+        installMovieClip();
+
+        g["Lumen"] = table(
+            ("LoadMovie", fn("LoadMovie", c => loadMovieAt(0, c[1].IsNil ? "" : c.String(1), c.String(0)))),
+            ("IsLoadMovieFinish", fn("IsLoadMovieFinish", c => c.Return(true))),
+            ("GetMovieClip", fn("GetMovieClip", c =>
+            {
+                var (movie, path) = resolveMounted(0, c[0].IsNil ? "" : c.String(0));
+                c.Return(movieClip(movie, path));
+            })),
+            ("Play", fn("Play", _ => _lumenPlaying = true)));
+
+        g["Debug"] = stub("Debug", LuaValue.Nil,
+            ("PrintString", fn("PrintString", c => Console.WriteLine($"[Lua] {c[0]}"))),
+            ("TraceString", fn("TraceString", c => Console.WriteLine($"[Lua] {c[0]}"))));
+        g["FadeFlag"] = false;
+
+        g["SceneType"] = enumeration("kNone", "kAttract", "kEntry", "kSongSelect", "kDaniSelect", "kAISelect", "kResult",
+            "kCollabo024Select", "kCollabo025Select", "kCollabo026Select", "kAprilfool001CharaSelect");
+        g["GameMode"] = enumeration("kEnso", "kDani", "kAI", "kCollabo024", "kCollabo025", "kCollabo026", "kAprilFool001");
+        g["UserType"] = enumeration("kNone", "kCoin", "kCard");
+        g["GameConnectStatus"] = enumeration("kNone", "kDoing", "kSuccess", "kError");
+        g["CardTouchError"] = enumeration("kNone");
+        var genre = enumeration("kPops", "kAnime", "kKids", "kVocalo", "kGame", "kNamco", "kVariety", "kClassic");
+        genre["kVocaloid"] = 3;
+        g["SongGenre"] = genre;
+        g["EnsoLevelType"] = enumeration("kEasy", "kNormal", "kHard", "kMania", "kUra");
+        g["UseRandomFunction"] = enumeration("kNo", "kYes");
+        g["DaniClearRank"] = enumeration("kNone", "kRedClear", "kGoldClear", "kRedFullCombo", "kGoldFullCombo", "kRedAllGood", "kGoldAllGood");
+        g["BanapassCardType"] = enumeration("kCard", "kPhone");
+        g["CrownType"] = enumeration("kNone", "kSilver", "kGold", "kPerfect");
+        g["IconDispStatus"] = enumeration("kNone");
+        g["QRCodeType"] = enumeration("kNone", "kCustomFolder", "kDaniGaiden", "kPresentQR", "kSongGet", "kSongSelect",
+            "kTitleGet", "kTitleTrial", "kTournamentEntry");
+        g["QRCostumeType"] = enumeration("kNone");
+        g["QRTaikoSelectType"] = enumeration("kSelectPlayer", "kTime");
+        g["ScoreRank"] = enumeration("kNone", "kIkiWhite", "kIkiSilver", "kIkiGold", "kMiyabiWhite", "kMiyabiSilver", "kMiyabiGold", "kKiwami");
+        g["UserDataStatus"] = enumeration("kNone", "kAvailable", "kError");
+        g["OptionOnOff"] = enumeration("kOff", "kOn");
+
+        g["Common"] = table(
+            ("FPS", 60),
+            ("LuaPrepareFinish", fn("LuaPrepareFinish", _ => _lumenPlaying = true)),
+            ("LuaFinish", fn("LuaFinish", c => luaFinish(c[0].IsNil ? 0 : c.Int(0)))),
+            ("Random", fn("Random", c => c.Return(Random.Shared.Next((int)c.OptNumber(0, 0), (int)c.OptNumber(1, 100) + 1)))),
+            ("CheckNUAssetUnload", fn("CheckNUAssetUnload", c => c.Return(true))));
+
+        g["Cabinet"] = stub("Cabinet", false,
+            ("GetRegionLanguage", constant("jpn")),
+            ("GetCabinetLanguage", constant("jpn")),
+            ("GetLanguage", constant("jpn")),
+            ("GetLanguageType", constant(0)),
+            ("DaniDojoAvailable", constant(true)),
+            ("DaniDojoFolderAvailable", constant(true)),
+            ("AIBattleAvailable", constant(true)),
+            ("AttractBanner", constant("")),
+            ("ModeSelectBanner", constant("")));
+
+        g["Input"] = table(
+            ("PLAYER1_LEFT", 1), ("PLAYER1_RIGHT", 2), ("PLAYER1_OK", 3), ("PLAYER1_CANCEL", 4),
+            ("PLAYER2_LEFT", 5), ("PLAYER2_RIGHT", 6), ("PLAYER2_OK", 7), ("PLAYER2_CANCEL", 8),
+            ("ALLPLAYER_LEFT", 11), ("ALLPLAYER_RIGHT", 12), ("ALLPLAYER_OK", 13), ("ALLPLAYER_CANCEL", 14), ("ALLPLAYER_UP", 15),
+            ("AVAILABLE_LEFT", 21), ("AVAILABLE_RIGHT", 22), ("AVAILABLE_OK", 23), ("AVAILABLE_CANCEL", 24),
+            ("GetTrigger", fn("GetTrigger", c => c.Return(_triggeredInputs.Contains((int)c.OptNumber(0, 0))))),
+            ("IsTriggered", fn("IsTriggered", c => c.Return(_triggeredInputs.Contains((int)c.OptNumber(0, 0))))));
+
+        installSound(g);
+
+        g["BanaPass"] = stub("BanaPass", LuaValue.Nil,
+            ("GetCardTouchStatus", constant(0)),
+            ("GetCardTouchError", constant(0)),
+            ("GetCardTouchType", constant(0)));
+        g["QR"] = stub("QR", false,
+            ("GetQRTouchStatus", constant(0)),
+            ("CheckQRDataAvailable", constant(0)),
+            ("GetSongSelectBGFla", constant("")),
+            ("GetTrialSongUID", constant(-1)));
+        g["Don"] = stub("Don", LuaValue.Nil,
+            ("kType_Don", 0), ("kType_Katsu", 1), ("kType_AI", 2), ("kType_Dondi", 3), ("kType_Yomogi", 4),
+            ("kPreset_Default", 0), ("kPreset_Cool", 1), ("kPreset_Cute", 2), ("kPreset_Joke", 3), ("kPreset_Coice", 4),
+            ("IsLoadedDon", constant(true)),
+            ("IsLoadedDonAll", constant(true)));
+        g["NetAccess"] = stub("NetAccess", LuaValue.Nil,
+            ("GetStatus", constant(0)),
+            ("ProcQRCheck", constant(2))); // GameConnectStatus.kSuccess
+        g["NetAccessWindow"] = stub("NetAccessWindow", LuaValue.Nil, ("IsPlay", constant(false)));
+        g["QRAccessWindow"] = stub("QRAccessWindow", LuaValue.Nil, ("IsPlay", constant(false)));
+        g["TEntryNumber"] = stub("TEntryNumber", LuaValue.Nil);
+        g["StartModeSelect"] = false;
+
+        installPlayData(g);
+        installSongSelectData(g);
+    }
+
+    private void installSound(LuaTable g)
+    {
+        static string bank(LuaCall c, int i) => c[i].ToString() is "se_common" ? "se_common_v12a" : c[i].ToString();
+        // The banks carry centre/left/right variants where the scripts name 1P/2P.
+        static string tone(string tone, string suffix) =>
+            tone.EndsWith("_1P", StringComparison.Ordinal) || tone.EndsWith("_2P", StringComparison.Ordinal) ? tone[..^3] + suffix : tone;
+
+        g["Sound"] = stub("Sound", LuaValue.Nil,
+            ("LoadedBankAll", constant(true)),
+            ("PlaySound", fn("PlaySound", c =>
+            {
+                var name = c[1].IsNil ? "" : c[1].ToString();
+                _sound?.PlaySound(bank(c, 0), tone(name, name.EndsWith("_2P", StringComparison.Ordinal) ? "_r" : "_c"), (int)c.OptNumber(2, -1));
+            })),
+            ("PlaySoundMulti", fn("PlaySoundMulti", c =>
+            {
+                var suffix = c.OptNumber(0, 1) == 2 ? (c.OptNumber(1, 0) == 0 ? "_l" : "_r") : "_c";
+                _sound?.PlaySound(bank(c, 2), tone(c[3].IsNil ? "" : c[3].ToString(), suffix), (int)c.OptNumber(4, -1));
+            })),
+            ("PlayBGM", fn("PlayBGM", c => _sound?.PlayBgm(c[0].ToString(), c[1].IsNil ? null : c[1].ToString()))),
+            ("PlayBGMSongSelect", fn("PlayBGMSongSelect", c => _sound?.PlayBgmSongSelect(c[0].ToString()))),
+            ("StopBGM", fn("StopBGM", c => _sound?.StopBgm((int)c.OptNumber(0, 0)))),
+            ("IsPlayingBGM", fn("IsPlayingBGM", c => c.Return(_sound?.IsPlayingBgm() == true))),
+            ("StopSoundSlot", fn("StopSoundSlot", c => _sound?.StopSlot((int)c.OptNumber(0, -1)))),
+            ("StopSoundBank", fn("StopSoundBank", c => _sound?.StopBank(c[0].ToString()))),
+            ("IsPlayingSoundSlot", fn("IsPlayingSoundSlot", c => c.Return(_sound?.IsPlayingSlot((int)c.OptNumber(0, -1)) == true))),
+            ("IsPlayingSoundBank", fn("IsPlayingSoundBank", c => c.Return(_sound?.IsPlayingBank(c[0].ToString()) == true))),
+            ("SetVolumeSoundSlot", fn("SetVolumeSoundSlot", c =>
+                _sound?.SetVolumeSlot((int)c.OptNumber(0, -1), (float)c.OptNumber(1, 0), (int)c.OptNumber(2, 0)))));
+    }
+
+    private void installPlayData(LuaTable g)
+    {
+        static LuaTable ensoSetting() => table(
+            ("genreFolderStr", "pops"), ("songUniqueId", 1), ("level", 1),
+            ("speed", 0), ("dron", 0), ("reverse", 0), ("randomlv", 0),
+            ("ensoSkip", 0), ("noteDrawAdjust", 0), ("voiceSkip", 0), ("neiro", 0));
+        var ensoSettingFn = fn("GetEnsoModeSetting", c => c.Return(ensoSetting()));
+        LuaTable player(LuaCall c) => _entryPlayers[(int)c.OptNumber(0, 0) is 1 ? 1 : 0];
+        int entered() => _entryPlayers.Count(p => p["user_type"].Number != 0);
+
+        g["PlayDataManager"] = stub("PlayDataManager", 0,
+            ("IsFreePlay", constant(true)),
+            ("GetNowCoin", constant(2)),
+            ("GameCost1", 1),
+            ("GameCost2", 2),
+            ("GetUserType", fn("GetUserType", c => c.Return(player(c)["user_type"]))),
+            ("Entry", fn("Entry", c =>
+            {
+                var p = player(c);
+                if (p["user_type"].Number != 0) { c.Return(false); return; }
+                p["user_type"] = c[1].IsNil ? 1 : c[1];
+                p["is_use_credit"] = true;
+                c.Return(true);
+            })),
+            ("GetUserClothes", fn("GetUserClothes", c => c.Return(table(
+                ("head", 0), ("body", 0), ("face", 0), ("puchi", 0), ("kigurumi", 0),
+                ("faceColor", 0), ("bodyColor", 0), ("legsColor", 0))))),
+            ("GetEnsoRecordInfo", fn("GetEnsoRecordInfo", c => c.Return(table(
+                ("crown", 0), ("scoreRank", 0),
+                ("hiScore", table(("userdata_status", 0), ("score", 0))))))),
+            ("GetEntryUserCount", fn("GetEntryUserCount", c => c.Return(entered()))),
+            ("GetCardEntryUserCount", constant(0)),
+            ("GetEntryPlayData", fn("GetEntryPlayData", c => c.Return(player(c)))),
+            ("GetUserStandCharaFla", constant("")),
+            ("GetUserTitle", constant("")),
+            ("GetNamePlateTitleLabel", constant("")),
+            ("GetNamePlateDaniLabel", constant("")),
+            ("CheckAprilFoolMode", constant(false)),
+            ("CheckCollabo024Mode", constant(false)),
+            ("CheckCollabo025Mode", constant(false)),
+            ("CheckCollabo026Mode", constant(false)),
+            ("UserDataRequestAvailable", constant(false)),
+            ("UserDataRequestRequestWait", constant(false)),
+            ("EnableModeSelectDecide", constant(true)),
+            ("IsSongEnableSongSelect", constant(true)),
+            ("GetUserSettingData", ensoSettingFn),
+            ("GetEnsoModeSetting", ensoSettingFn),
+            ("GetOriginalEnsoModeSetting", ensoSettingFn),
+            ("GetMusicRecordInfo", fn("GetMusicRecordInfo", c => c.Return(table(
+                ("crown", list(0, 0, 0, 0, 0)),
+                ("scoreRank", list(0, 0, 0, 0, 0)),
+                ("hiScore", table(("userdata_status", 0), ("score", 0))))))),
+            ("SetSongSelectData", fn("SetSongSelectData", _ => { })),
+            ("GetSongSelectOption", constant(0)));
+    }
+
+    private static LuaTable makePlayData()
+    {
+        var tokenData = new LuaTable { MissingIndex = (_, _) => table(("id", 0), ("point", 0)) };
+        LuaTable dispInfo() => table(("is_disp_dani", false), ("is_disp_bestscore", false));
+        return table(
+            ("user_type", 0),
+            ("is_use_credit", false),
+            ("user_data", table(
+                ("title", ""), ("title_base_id", 0), ("tournament_entry_no", ""),
+                ("disp_info", dispInfo()),
+                ("daniRecordInfo", table(("now_dani", 0), ("normal_rank", new LuaTable()))),
+                ("tokenData", tokenData),
+                ("challengeCompe", table(
+                    ("challenge", new LuaTable()), ("challenge_size", 0),
+                    ("user_compe", new LuaTable()), ("user_compe_size", 0),
+                    ("bng_compe", new LuaTable()), ("bng_compe_size", 0))),
+                ("totalRecordInfo", table(("disp_crown_flag", false))))),
+            ("disp_info", dispInfo()),
+            ("qr_data", table(("qrDataList_size", 0), ("qrDataList", new LuaTable()))));
+    }
+
+    private void installSongSelectData(LuaTable g)
+    {
+        g["is_joinPlayer"] = list(true, false);
+        g["globalSeasonId"] = 4;
+        g["globalIsTournamentMode"] = false;
+        g["playSongCount"] = 1;
+        string[] genres = ["pops", "anime", "kids", "vocaloid", "game", "namco", "variety", "classic"];
+        g["tbl_genreName"] = list([.. genres.Select(static n => (LuaValue)n)]);
+        foreach (var name in new[] { "tbl_is_lock_", "tbl_is_urafumen_lock_", "tbl_closeDispType", "daniMusicList", "needTokenList" })
+            g[name] = new LuaTable();
+        foreach (var name in new[] { "is_favoriteFolder", "is_recentFolder", "is_customFolder", "is_customExFolder", "is_daniFolder",
+                     "is_shopFolder", "is_EnableChangeSortSelect", "select_sort_data_1P_use", "select_sort_data_2P_use" })
+            g[name] = false;
+        g["is_already_play_tutorial_"] = true;
+        foreach (var side in new[] { "1P", "2P" })
+        {
+            g[$"select_sort_data_{side}_star"] = 1;
+            g[$"select_sort_data_{side}_level"] = 1;
+            g[$"select_sort_data_{side}_priority"] = 1;
+            g[$"select_sort_data_{side}_crown_num"] = 0;
+            g[$"select_sort_data_{side}_crown_max"] = 0;
+        }
+        foreach (var name in new[] { "saveCurrentLevel", "saveCurrentPriority", "saveCurrentStar", "saveLastSelectPlayer" })
+            g[name] = 1;
+        foreach (var name in new[] { "open_select_sort_window_player", "backPanelNum", "randomPanelNum", "reselectSortPanelNum" })
+            g[name] = 0;
+
+        string[] voices = ["focus_pops_loop", "focus_anime_loop", "focus_kids_loop", "focus_vocaloid_loop",
+            "focus_gamemusic_loop", "focus_namcooriginal_loop", "focus_variety_loop", "focus_classic_loop"];
+        g["GenreFolderInfo"] = table(("create", fn("create", c =>
+        {
+            var key = c[0].IsNil ? "pops" : c[0].ToString();
+            var index = Array.IndexOf(genres, key);
+            c.Return(table(
+                ("unique_id", index + 1 is var id and > 0 ? id : 1), ("id", key), ("order", index < 0 ? 1 : index + 1),
+                ("vo_toneId", index < 0 ? "senkyoku_loop" : voices[index]),
+                ("isServerReleasedFlag", true)));
+        })));
+
+        var songs = new Dictionary<int, NijiiroSongEntry>();
+        var order = new LuaTable();
+        foreach (var song in _catalog.Songs)
+        {
+            songs.TryAdd(song.UniqueId, song);
+            order[order.Length + 1] = song.UniqueId;
+        }
+        g["tbl_songUniqueId"] = order;
+        g["selectedSongNum"] = order.Length;
+        g["MusicInfo"] = table(("create", fn("create", c =>
+        {
+            var uid = (int)c.OptNumber(0, 1);
+            var song = songs.GetValueOrDefault(uid)
+                ?? new NijiiroSongEntry(uid, $"song_{uid}", 0, [1, 2, 3, 4, 0], new bool[5], false, $"song_{uid}");
+            c.Return(table(
+                ("unique_id", song.UniqueId), ("id", song.Id), ("is_papamama", song.IsPapaMama), ("genre", song.GenreNo),
+                ("song_key", $"song_{song.Id}"), ("song_sub_key", $"song_sub_{song.Id}"), ("detail_song_key", $"song_detail_{song.Id}"),
+                ("song_bankname", song.SongBankName),
+                ("GetStar", fn("GetStar", s => s.Return(song.Stars.ElementAtOrDefault((int)s.OptNumber(1, 0))))),
+                ("IsBranch", fn("IsBranch", s => s.Return(song.Branches.ElementAtOrDefault((int)s.OptNumber(1, 0)))))));
+        })));
+        g["MusicAttribute"] = table(("create", fn("create", c => c.Return(table(("is_newsong", false))))));
+        g["QRCodeInfo"] = table(("create", fn("create", c => c.Return(table(("titleUID", -1), ("titleDesignID", 0))))));
+    }
+
+    private void installResultGlobals(NijiiroEnsoResult r)
+    {
+        var crown = !r.Cleared ? 0 : r.Miss == 0 ? (r.Good == 0 ? 3 : 2) : 1;
+        var rank = r.Score switch
+        {
+            >= 1_000_000 => 7, >= 900_000 => 6, >= 800_000 => 5, >= 700_000 => 4,
+            >= 600_000 => 3, >= 500_000 => 2, >= 400_000 => 1, _ => 0,
+        };
+        var g = _lua.Globals;
+        g["g_entryType"] = 0;
+        g["g_isFadefinish"] = true;
+        foreach (var name in new[] { "g_isGameOver", "g_isLastSong", "g_isTournamentMode", "g_isQRCodeImageValid" })
+            g[name] = false;
+        g["g_songTitle"] = $"song_{r.SongId}";
+        g["g_difficulty"] = list(r.CourseIndex, r.CourseIndex);
+        g["g_totalScore"] = list(r.Score, 0);
+        g["g_goodNum"] = list(r.Great, 0);
+        g["g_okNum"] = list(r.Good, 0);
+        g["g_badNum"] = list(r.Miss, 0);
+        g["g_maxcomboNum"] = list(r.MaxCombo, 0);
+        g["g_dramrollNum"] = list(r.RollHits, 0);
+        g["g_tamashiiGage"] = list(r.GaugeSegments, 0);
+        g["g_crown"] = list(crown, 0);
+        g["g_scoreRank"] = list(rank, 0);
+        g["g_resultType"] = list(r.Cleared ? (r.Miss == 0 ? 2 : 1) : 0, 0);
+        g["g_isCardUser"] = list(false, false);
+        g["g_resultDispOffDonKatsu"] = list(false, false);
+        g["g_resultCharaStringId"] = list("", "");
+        g["g_resultStandCharaFlaFile"] = list("", "");
+        foreach (var name in new[] { "g_hiscore", "g_getRewardNum", "g_optionSpeed", "g_optionDron", "g_optionReverse", "g_optionRandomlv",
+                     "g_optionNoteDrawAdjust", "g_resultMessageRate", "g_resultPuchiCharaID" })
+            g[name] = list(0, 0);
+        foreach (var name in new[] { "g_rewardTokenId1p", "g_rewardTokenId2p", "g_qrcodeWindowGuideTextList", "g_qrcodeWindowTitleTextList",
+                     "g_qrcodeWindowTitleTextSubList" })
+            g[name] = new LuaTable();
+    }
+
+    private void luaFinish(int scene)
+    {
+        Console.WriteLine($"[LuaHost] Common.LuaFinish(SceneType={scene})");
+        if (Id == NijiiroScreenId.SongSelect && scene == 0 && _lua.Globals["songIdstr"].String is { Length: > 0 } songId)
+        {
+            var course = Math.Clamp((int)(_lua.Globals["selectedCourse1P"].IsNumber ? _lua.Globals["selectedCourse1P"].Number : 0), 0, 4);
+            SelectedSong = new NijiiroSongSelection(songId, course);
+            PendingTransition = NijiiroScreenId.Enso;
+            Console.WriteLine($"[LuaHost] Song confirmed: '{songId}' course={course}");
+            return;
+        }
+        PendingTransition = Id == NijiiroScreenId.Result ? NijiiroScreenId.SongSelect : scene switch
+        {
+            0 => Id,
+            1 => NijiiroScreenId.Title,
+            2 => NijiiroScreenId.Entry,
+            _ => NijiiroScreenId.SongSelect,
+        };
+    }
+
+    // ---- MovieClip handles -----------------------------------------------------------------------
+
+    /// <summary>A clip handle: (movie index, clip path inside that movie). Unknown keys are child clips.</summary>
+    private LuaTable movieClip(int movie, string path)
+    {
+        var mc = table(("_mid", movie), ("_path", path));
+        mc.MissingIndex = (self, key) =>
+        {
+            var name = key.ToString();
+            if (name == "current_frame") return currentFrame(self);
+            var method = _movieClipMethods[key];
+            return method.IsNil ? childClip(self, name) : method;
+        };
+        // A method we lack resolves as a child clip; calling it lands here.
+        mc.CallHook = c => logMissing($"MovieClip method '{c[0].Table?["_path"]}'");
+        return mc;
+    }
+
+    private void installMovieClip()
+    {
+        var m = _movieClipMethods;
+        m["GetChildMc"] = fn("GetChildMc", c => c.Return(childClip(c.Table(0), c[1].IsNil ? "" : c.String(1))));
+        m["GotoAndPlay"] = fn("GotoAndPlay", c => gotoFrame(c, play: true));
+        m["GotoAndStop"] = fn("GotoAndStop", c => gotoFrame(c, play: false));
+        m["Play"] = fn("Play", c => playClip(c.Table(0), true));
+        m["Stop"] = fn("Stop", c => playClip(c.Table(0), false));
+        m["IsPlay"] = fn("IsPlay", c =>
+        {
+            var (player, path) = clip(c.Table(0));
+            c.Return(player?.InstanceFrame(path)?.Playing ?? false);
+        });
+        m["SetVisible"] = fn("SetVisible", c =>
+        {
+            var (player, path) = clip(c.Table(0));
+            if (player is null) return;
+            if (path.Length == 0) player.Hidden = !c[1].IsTruthy;
+            else player.SetInstanceHidden(path, !c[1].IsTruthy);
+        });
+        m["SetText"] = fn("SetText", c => setText(c, wordlist: true));
+        m["SetTextString"] = fn("SetTextString", c => setText(c, wordlist: false));
+        m["GetCurrentFrame"] = fn("GetCurrentFrame", c => c.Return(currentFrame(c.Table(0))));
+        m["GetTotalFrames"] = constant(1);
+        m["GetVisible"] = constant(true);
+        m["LoadMovie"] = fn("LoadMovie", c =>
+        {
+            var self = c.Table(0);
+            loadMovieAt((int)self["_mid"].Number, joinPath(self["_path"].ToString(), c[2].IsNil ? "" : c.String(2)), c.String(1));
+        });
+        // ponytail: styling and transforms are ignored until a screen needs them.
+        foreach (var name in new[] { "SetTextBorderColor", "SetTextColor", "SetTextSize", "SetAlpha", "SetColor", "SetScale", "SetPos" })
+            m[name] = fn(name, _ => { });
+    }
+
+    private (LumenPlayer? Player, string Path) clip(LuaTable mc)
+    {
+        var movie = (int)mc["_mid"].Number;
+        return ((uint)movie < (uint)_movies.Count ? _movies[movie] : null, mc["_path"].ToString());
+    }
+
+    private LuaValue childClip(LuaTable self, string name)
+    {
+        var (movie, path) = resolveMounted((int)self["_mid"].Number, joinPath(self["_path"].ToString(), name));
+        return movieClip(movie, path);
+    }
+
+    private LuaValue currentFrame(LuaTable mc)
+    {
+        var (player, path) = clip(mc);
+        return (player?.InstanceFrame(path)?.Frame ?? 0) + 1;
+    }
+
+    /// <summary>mc:GotoAndPlay(frame) or mc:GotoAndPlay("child", frame); frames are 1-based, labels strings.</summary>
+    private void gotoFrame(LuaCall c, bool play)
+    {
+        var self = c.Table(0);
+        var (player, path) = clip(self);
+        var target = c[1];
+        if (!c[2].IsNil)
+        {
+            int movie;
+            (movie, path) = resolveMounted((int)self["_mid"].Number, joinPath(path, c[1].ToString()));
+            player = _movies[movie];
+            target = c[2];
+        }
+        if (player is null) return;
+        if (target.IsNumber) player.TryGotoFrame(path, Math.Max(0, (int)target.Number - 1), play);
+        else if (target.String is { Length: > 0 } label) player.TryGotoLabel(path, label, play);
+    }
+
+    private void playClip(LuaTable mc, bool play)
+    {
+        var (player, path) = clip(mc);
+        if (player is null) return;
+        if (path.Length == 0)
+        {
+            if (play) player.Play();
+            else player.Stop();
+        }
+        else if (player.InstanceFrame(path) is { } state)
+            player.TryGotoFrame(path, state.Frame, play);
+    }
+
+    /// <summary>SetText(text) / SetText(field, text) / SetText(child, field, text): the last argument is the text.</summary>
+    private void setText(LuaCall c, bool wordlist)
+    {
+        var (player, path) = clip(c.Table(0));
+        if (player is null) return;
+        var arg1 = c[1].IsNil ? "" : c[1].ToString();
+        var arg2 = c[2].IsNil ? null : c[2].ToString();
+        var arg3 = c[3].IsNil ? null : c[3].ToString();
+        var text = arg3 ?? arg2 ?? arg1;
+        if (wordlist && text.Length > 0)
+        {
+            if (_catalog.Wordlist.TryGetValue(text, out var localized)) text = localized;
+            else if (text.StartsWith("song_sub_", StringComparison.Ordinal) || text.StartsWith("song_detail_", StringComparison.Ordinal)) text = "";
+        }
+        if (arg3 is not null && arg2 is not null)
+        {
+            if (!player.SetInstanceText(joinPath(joinPath(path, arg1), arg2), text))
+                player.SetInstanceText(joinPath(path, arg1), text);
+        }
+        else if ((arg2 is not null ? joinPath(path, arg1) : path) is { Length: > 0 } target)
+            player.SetInstanceText(target, text);
+    }
+
+    /// <summary>Follows a clip path into the movies mounted along it.</summary>
+    private (int Movie, string Path) resolveMounted(int movie, string path)
+    {
+        while (path.Length > 0)
+        {
+            if (_mounted.TryGetValue((movie, path), out var exact)) return (exact, "");
+            var advanced = false;
+            for (var slash = path.IndexOf('/'); slash >= 0; slash = path.IndexOf('/', slash + 1))
+            {
+                if (_mounted.TryGetValue((movie, path[..slash]), out var inner))
+                {
+                    (movie, path, advanced) = (inner, path[(slash + 1)..], true);
+                    break;
+                }
+            }
+            if (!advanced) return (movie, path);
+        }
+        return (movie, "");
+    }
+
+    private void loadMovieAt(int baseMovie, string fullPath, string moviePath)
+    {
+        if (fullPath.Length == 0) return;
+        var slash = fullPath.LastIndexOf('/');
+        var (movie, path) = slash < 0 ? (baseMovie, fullPath) : resolveMounted(baseMovie, fullPath[..slash]);
+        if (slash >= 0) path = joinPath(path, fullPath[(slash + 1)..]);
+
+        var child = _builder.MountChild(_movies[movie], path, stripLumenPrefix(moviePath), out var canonical);
+        if (child is null)
+        {
+            Console.WriteLine($"[LuaHost] LoadMovie miss: '{moviePath}' -> '{path}' (movie #{movie})");
+            return;
+        }
+        // Frame 0 now, so nested LoadMovie calls find the child's own clips.
+        child.Advance(LumenInputSnapshot.Empty);
+        var id = _movies.Count;
+        _movies.Add(child);
+        _mounted[(movie, path)] = id;
+        // The movie can be addressed by any suffix of its canonical path too.
+        for (var suffix = canonical; suffix.Length > 0; suffix = suffix.IndexOf('/') is var i and >= 0 ? suffix[(i + 1)..] : "")
+            _mounted[(movie, suffix)] = id;
+    }
+
+    // ---- helpers ---------------------------------------------------------------------------------
+
+    private static LuaHostFunction fn(string name, LuaHostCallback callback) => new(name, callback);
+
+    private static LuaHostFunction constant(LuaValue value) => new("constant", c => c.Return(value));
+
+    private static LuaTable table(params (string Key, LuaValue Value)[] fields)
+    {
+        var t = new LuaTable();
+        foreach (var (key, value) in fields) t[key] = value;
+        return t;
+    }
+
+    private static LuaTable list(params LuaValue[] values)
+    {
+        var t = new LuaTable();
+        for (var i = 0; i < values.Length; i++) t[i + 1] = values[i];
+        return t;
+    }
+
+    /// <summary>Names numbered from 0 in order.</summary>
+    private static LuaTable enumeration(params string[] names)
+    {
+        var t = new LuaTable();
+        for (var i = 0; i < names.Length; i++) t[names[i]] = i;
+        return t;
+    }
+
+    /// <summary>A host table whose unknown functions log once and return <paramref name="fallback"/>.</summary>
+    private LuaTable stub(string owner, LuaValue fallback, params (string Key, LuaValue Value)[] fields)
+    {
+        var t = table(fields);
+        t.MissingIndex = (_, key) => fn($"{owner}.{key}", c =>
+        {
+            logMissing($"{owner}.{key}");
+            if (!fallback.IsNil) c.Return(fallback);
+        });
+        return t;
+    }
+
+    private void logMissing(string what)
+    {
+        if (_loggedMissing.Add(what)) Console.WriteLine($"[LuaHost] not implemented: {what}");
+    }
+
+    private static string stripLumenPrefix(string path)
+    {
+        var normalized = path.Replace('\\', '/').TrimStart('/');
+        return normalized.StartsWith("lumen/", StringComparison.OrdinalIgnoreCase) ? normalized["lumen/".Length..] : normalized;
+    }
+
+    private static string joinPath(string parent, string child) =>
+        parent.Length == 0 ? child : child.Length == 0 ? parent : $"{parent}/{child}";
+}

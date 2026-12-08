@@ -177,6 +177,7 @@
           "Waddamburo.Providers.Tja": "[0.0.0-dev, )",
           "Waddamburo.Services": "[0.0.0-dev, )",
           "Waddamburo.Skins.Green": "[0.0.0-dev, )",
+          "Waddamburo.Skins.Nijiiro": "[0.0.0-dev, )",
           "Waddamburo.Upscale": "[0.0.0-dev, )"
         }
       },
@@ -258,6 +259,13 @@
         "type": "Project",
         "dependencies": {
           "Waddamburo.Features": "[0.0.0-dev, )",
+          "Waddamburo.Game": "[0.0.0-dev, )",
+          "Waddamburo.Platform.Sdl": "[0.0.0-dev, )"
+        }
+      },
+      "waddamburo.skins.nijiiro": {
+        "type": "Project",
+        "dependencies": {
           "Waddamburo.Game": "[0.0.0-dev, )",
           "Waddamburo.Platform.Sdl": "[0.0.0-dev, )"
         }
