@@ -6,8 +6,10 @@
     <OutputType>Exe</OutputType>
     <RuntimeIdentifiers Condition="'$(RuntimeIdentifier)' == ''">android-arm64;android-x64</RuntimeIdentifiers>
     <RuntimeIdentifiers Condition="'$(RuntimeIdentifier)' != ''"></RuntimeIdentifiers>
-    <ApplicationId>org.waddamburo.game</ApplicationId>
-    <ApplicationTitle>Waddamburo</ApplicationTitle>
+    <ApplicationId Condition="'$(ApplicationId)' == '' and '$(Configuration)' == 'Debug'">org.waddamburo.game.debug</ApplicationId>
+    <ApplicationId Condition="'$(ApplicationId)' == ''">org.waddamburo.game</ApplicationId>
+    <ApplicationTitle Condition="'$(ApplicationTitle)' == '' and '$(Configuration)' == 'Debug'">wdbdebug</ApplicationTitle>
+    <ApplicationTitle Condition="'$(ApplicationTitle)' == ''">Waddamburo</ApplicationTitle>
     <ApplicationVersion>1</ApplicationVersion>
     <ApplicationDisplayVersion>$(Version.Split('-')[0])</ApplicationDisplayVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
