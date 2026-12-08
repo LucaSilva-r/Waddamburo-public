@@ -661,15 +661,29 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         _lua.Globals["selectedSongNum"] = songs.Length;
     }
 
-    /// <summary>The name plates' keys the game fills itself: user_name_p1/p2 and user_title_p1/p2.</summary>
+    /// <summary>
+    /// The keys the game fills itself: name plates (user_name/user_title_p1/p2), the song counter
+    /// (attract_numberofstage/song, from their "_pre" words) and the credit counters (credit_rest_1p/2p).
+    /// </summary>
     private string? playerText(string key) => key switch
     {
+        "attract_numberofstage" => word("attract_numberofstage_pre", _players?.Stages ?? 1),
+        "attract_numberofsong" => word("attract_numberofsong_pre", _players?.Stage ?? 1),
+        "credit_rest_1p" => creditText(0),
+        "credit_rest_2p" => creditText(1),
         "user_name_p1" => _players?.Name(0) ?? "",
         "user_name_p2" => _players?.Name(1) ?? "",
         "user_title_p1" => _players?.Title(0) ?? "",
         "user_title_p2" => _players?.Title(1) ?? "",
         _ => null,
     };
+
+    private string word(string key, int value) =>
+        _catalog.Wordlist.GetValueOrDefault(key, "%s").Replace("%s", value.ToString(System.Globalization.CultureInfo.InvariantCulture)).Trim();
+
+    private string creditText(int side) => _players?.CreditsMissing(side) is { } missing
+        ? word("credit_rest", missing)
+        : _catalog.Wordlist.GetValueOrDefault("credit_freeplay", "");
 
     private void setText(LuaCall c, bool wordlist)
     {
@@ -684,6 +698,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             if (playerText(text) is { } own) text = own;
             else if (_catalog.Wordlist.TryGetValue(text, out var localized)) text = localized;
             else if (text.StartsWith("song_sub_", StringComparison.Ordinal) || text.StartsWith("song_detail_", StringComparison.Ordinal)) text = "";
+            else if (traceCalls) Console.WriteLine($"[lua-text] no word '{text}'");
         }
         if (arg3 is not null && arg2 is not null)
         {

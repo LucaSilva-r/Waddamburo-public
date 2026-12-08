@@ -48,6 +48,15 @@ public sealed record NijiiroEnsoResult(
 /// </summary>
 public interface INijiiroPlayerData
 {
+    /// <summary>Songs a credit plays.</summary>
+    int Stages { get; }
+
+    /// <summary>The song being picked now (1-based).</summary>
+    int Stage { get; }
+
+    /// <summary>Credits still needed for the side to join; null in free play.</summary>
+    int? CreditsMissing(int side);
+
     /// <summary>The side plays on an account (scores and crowns): the scripts treat it as a card player.</summary>
     bool HasAccount(int side);
 

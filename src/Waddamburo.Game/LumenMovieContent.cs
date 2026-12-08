@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Waddamburo.Formats;
@@ -108,7 +109,7 @@ public sealed class LumenMovieContent
             parserLimits,
             new LmbSemanticValidationContext(textures.Count));
         var texArray = textures.ToImmutable();
-        var definition = insetNulmAtlasUvs(semantic.Value with { RawFile = null, UninterpretedRecords = [] }, texArray);
+        var definition = strokeNulmTexts(insetNulmAtlasUvs(semantic.Value with { RawFile = null, UninterpretedRecords = [] }, texArray));
         return new LumenMovieContent(
             Path.GetFileNameWithoutExtension(fullPath),
             definition,
@@ -119,6 +120,30 @@ public sealed class LumenMovieContent
     // Nijiiro .nutexb atlases surround each sub-sprite with a transparent-black gutter, while .nulm UVs sit on exact
     // integer texel edges (e.g. 4.0 / 2048.0). Insetting sub-rect UVs inward by 0.5 texel keeps bilinear filtering on
     // texel centers and eliminates 1 px dark seams between 9-slice / mirrored board pieces.
+    // A Nijiiro text field's word 15 is its outline width (names 3, plain labels 0); the outline is black (the record
+    // holds no colour for it). Each outlined field gets its own HTML with the settings the styled text renderer reads.
+    private static LmbMovieDefinition strokeNulmTexts(LmbMovieDefinition definition)
+    {
+        if (definition.Texts.IsDefaultOrEmpty)
+            return definition;
+        var strings = definition.Strings.ToBuilder();
+        var texts = definition.Texts.ToBuilder();
+        for (var i = 0; i < texts.Count; i++)
+        {
+            var field = texts[i];
+            var stroke = field.Words.Length > 15 ? BitConverter.UInt32BitsToSingle(field.Words[15]) : 0;
+            if (!(stroke > 0) || field.HtmlStringIndex >= strings.Count)
+                continue;
+            var html = strings[(int)field.HtmlStringIndex].Value;
+            var fill = Waddamburo.Lumen.Rendering.LumenTextSurface.Colour(html);
+            var settings = string.Create(CultureInfo.InvariantCulture,
+                $$"""<!--wd {"fit":"squeeze","layers":[{"grow":{{stroke}},"color":"#000000"},{"color":"#{{fill:x6}}"}]}-->""");
+            strings.Add(new LmbString(strings.Count, html + settings, -1));
+            texts[i] = field with { HtmlStringIndex = (uint)(strings.Count - 1) };
+        }
+        return definition with { Strings = strings.ToImmutable(), Texts = texts.ToImmutable() };
+    }
+
     private static LmbMovieDefinition insetNulmAtlasUvs(LmbMovieDefinition definition, ImmutableArray<LumenTextureContent> textures)
     {
         if (textures.IsEmpty || definition.Shapes.IsEmpty)

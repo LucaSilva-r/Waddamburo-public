@@ -157,6 +157,24 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         Shell.Scenes.Show(next);
     }
 
+    // The menus' words in the player's language, song names as the title setting says (English: the game's own
+    // englishUsText; Japanese where it has none).
+    private Dictionary<string, string> wordlist(NijiiroCatalogProvider provider)
+    {
+        var words = provider.ReadWordlist(preferEnglish: Shell.Arcade.Language != "ja");
+        if (Shell.Arcade.EnglishTitles != Shell.Arcade.Language is not "ja")
+            foreach (var (key, text) in provider.ReadWordlist(preferEnglish: Shell.Arcade.EnglishTitles))
+                if (key.StartsWith("song_", StringComparison.Ordinal))
+                    words[key] = text;
+        return words;
+    }
+
+    public int Stages => Shell.Arcade.Home ? 1 : Shell.Arcade.SongsPerSession;
+
+    public int Stage => Shell.Arcade.Home ? 1 : Math.Min(Shell.Credit.SongsPlayed + 1, Stages);
+
+    public int? CreditsMissing(int side) => Shell.Coins?.Missing(side);
+
     public bool HasAccount(int side) => TaikoGuest.Profiles.ElementAtOrDefault(side) is not null;
 
     public string? Name(int side) => (uint)side < 2 ? TaikoGuest.Name(side) : null;
@@ -223,7 +241,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         var provider = new NijiiroCatalogProvider(data, keys: NijiiroKeys.Parse(Shell.Arcade.NijiiroDatatableKey, Shell.Arcade.NijiiroFumenKey));
         try
         {
-            catalog = new NijiiroCatalogData(provider.ReadWordlist(),
+            catalog = new NijiiroCatalogData(wordlist(provider),
                 [.. provider.ReadMusicEntries().Select(static e => new NijiiroSongEntry(e.UniqueId, e.Id, e.GenreNo, e.Stars, e.Branches,
                     e.IsPapaMama, e.SongBankName))]);
         }
