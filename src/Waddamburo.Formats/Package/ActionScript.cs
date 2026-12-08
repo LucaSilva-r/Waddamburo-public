@@ -688,7 +688,7 @@ public static class ActionScript
             public List<(int At, int Label, Token Token)> Branches { get; } = [];
             public HashSet<string> Locals { get; } = new(StringComparer.Ordinal);
             public Stack<(int Break, int Continue)> Exits { get; } = new();
-            public int Switches, Calls;
+            public int Switches, Calls, Temps;
             public bool IsFunction;
             // Locals in registers (a function without nested functions), else null: locals by name.
             public Dictionary<string, byte>? Registers;
@@ -1228,10 +1228,10 @@ public static class ActionScript
             switch (node)
             {
                 case Assign assign:
-                    store(assign.Target, assign.Operator, assign.Value);
+                    store(assign.Operator == "=" ? assign.Target : once(assign.Target), assign.Operator, assign.Value);
                     break;
                 case Step step:
-                    this.step(step);
+                    this.step(step with { Target = once(step.Target) });
                     break;
                 case Sequence sequence:
                     sequence.Items.ForEach(discard);
@@ -1269,8 +1269,26 @@ public static class ActionScript
             op(GetMember);
         }
 
-        // target = value, or target op= value. ponytail: the target's object and key are evaluated twice for
-        // "op=" and "++" (a[i++] += 1 steps i twice); a temporary when a script needs otherwise.
+        // A member target read and written (op=, ++, an assignment's value used): an object or key that could do something
+        // when evaluated (a call, a ++) is evaluated once into a hidden local, so a[i++] += 1 steps i once.
+        private Node once(Node target)
+        {
+            if ((target is Name name ? resolve(name) : target) is not Member member || pure(member.Target) && pure(member.Key))
+                return target;
+            var (o, k) = ($"$tmp{Now.Temps++}", $"$tmp{Now.Temps++}");
+            defineHidden(o, member.Target);
+            defineHidden(k, member.Key);
+            return new Member(member.At, new Name(member.At, o), new Name(member.At, k));
+        }
+
+        private static bool pure(Node node) => node switch
+        {
+            Number or Text or Constant or Name => true,
+            Member member => pure(member.Target) && pure(member.Key),
+            _ => false,
+        };
+
+        // target = value, or target op= value.
         private void store(Node target, string operation, Node? value, byte? stepOperation = null)
         {
             var resolved = target is Name name ? resolve(name) : target;
@@ -1362,22 +1380,28 @@ public static class ActionScript
                     expression(sequence.Items[^1]);
                     break;
                 case Assign assign:
-                    store(assign.Target, assign.Operator, assign.Value);
-                    read(assign.Target);
-                    break;
+                    {
+                        var target = once(assign.Target);
+                        store(target, assign.Operator, assign.Value);
+                        read(target);
+                        break;
+                    }
                 case Step step:
-                    if (step.Prefix)
                     {
-                        this.step(step);
-                        read(step.Target);
+                        var once = step with { Target = this.once(step.Target) };
+                        if (step.Prefix)
+                        {
+                            this.step(once);
+                            read(once.Target);
+                        }
+                        else
+                        {
+                            read(once.Target);
+                            op(ToNumber);
+                            this.step(once);
+                        }
+                        break;
                     }
-                    else
-                    {
-                        read(step.Target);
-                        op(ToNumber);
-                        this.step(step);
-                    }
-                    break;
                 case Conditional conditional:
                     {
                         int otherwise = label(), end = label();

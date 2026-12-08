@@ -428,6 +428,27 @@ public sealed class ActionScriptTests
     }
 
     [Fact]
+    public void ACompoundAssignmentEvaluatesItsTargetOnce()
+    {
+        var (_, reports) = run("""
+            var a = [10, 20, 30];
+            var i = 0;
+            a[i++] += 1;
+            report(i, a[0], a[1], a[2]);
+            var calls = 0;
+            function at() { calls++; return a; }
+            at()[1] *= 2;
+            var used = (at()[2] -= 5);
+            report(calls, a[1], a[2], used);
+            function inside() { var b = [1, 2]; var j = 0; var old = b[j++]++; return [j, b[0], old]; }
+            var r = inside();
+            report(r[0], r[1], r[2]);
+            stop();
+            """);
+        Assert.Equal(["1,11,20,30", "2,40,25,25", "1,2,1"], reports);
+    }
+
+    [Fact]
     public void WhatTheEngineKnowsIsThereOnTheFirstFrame()
     {
         var (_, reports) = run("""report(Wd.get("result.score", 1)); stop();""",
