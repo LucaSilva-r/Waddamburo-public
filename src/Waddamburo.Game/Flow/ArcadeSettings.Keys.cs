@@ -165,6 +165,8 @@ public sealed partial record ArcadeSettings
         flag("upload_custom_songs", static s => s.UploadCustomSongs, static (s, v) => s with { UploadCustomSongs = v }),
         flag("upload_banner", static s => s.UploadBanner, static (s, v) => s with { UploadBanner = v }),
         flag("discord_presence", static s => s.DiscordPresence, static (s, v) => s with { DiscordPresence = v }),
+        flag("notifications", static s => s.Notifications, static (s, v) => s with { Notifications = v }),
+        flag("green_mouse_buttons", static s => s.GreenMouseButtons, static (s, v) => s with { GreenMouseButtons = v }),
         new("skin", static (s, value, _) => s with { SkinFolder = value }, static s => s.SkinFolder),
         new("gameplay_skin", static (s, value, _) => s with { GameplaySkin = value.Length > 0 ? value : "auto" }, static s => s.GameplaySkin),
         optional("card_1p", static s => s.Card1P, static (s, v) => s with { Card1P = v }),

@@ -33,6 +33,12 @@ public sealed unsafe partial class SdlApplication
     /// (always at first on a phone).</summary>
     public bool TouchActive { get; private set; } = PlatformInfo.IsMobile;
 
+    /// <summary>The touch buttons (back, notices, search, a scene's keys) show on a desktop too: the mouse clicks them.</summary>
+    public bool MouseTouchButtons { get; set; }
+
+    // The touch button the mouse holds down (released with the mouse button).
+    private SdlInput? _mouseButton;
+
     /// <summary>When each <see cref="TouchDrum.Hit"/> code was last touched (SDL nanoseconds), for the drum's flash.</summary>
     public ulong[] TouchHits { get; } = new ulong[TouchDrum.Codes];
 

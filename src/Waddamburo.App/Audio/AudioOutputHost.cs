@@ -69,7 +69,7 @@ internal sealed class AudioOutputHost(GameShell shell) : IDisposable
     // go back to it, saved), else shared output; a toast says which and why.
     private IAudioOutput open(ArcadeSettings? previous = null)
     {
-        Home.HomeMenu.OutputInUse = null;
+        Home.SettingsCatalog.OutputInUse = null;
         var arcade = shell.Arcade;
         if (tryOpen(arcade, out var output, out var problem))
         {
@@ -112,9 +112,9 @@ internal sealed class AudioOutputHost(GameShell shell) : IDisposable
             try
             {
                 var asio = new AsioOutput(settings.AsioDriver, settings.AsioBufferFrames, settings.AsioOutputPair);
-                Home.HomeMenu.AsioOutputs = asio.OutputCount;
+                Home.SettingsCatalog.AsioOutputs = asio.OutputCount;
                 var (setting, driver, frames, rate) = (settings.AsioBufferFrames, settings.AsioDriver, asio.HardwareBufferFrames, asio.Format.SampleRate);
-                Home.HomeMenu.OutputInUse = () => (AudioOutputMode.Asio, setting, driver, frames, rate);
+                Home.SettingsCatalog.OutputInUse = () => (AudioOutputMode.Asio, setting, driver, frames, rate);
                 Console.WriteLine($"Audio: {asio.Driver}, {asio.HardwareBufferFrames} frames "
                     + $"({1000.0 * asio.HardwareBufferFrames / asio.Format.SampleRate:0.##} ms) at {asio.Format.SampleRate} Hz, "
                     + $"output latency {1000.0 * asio.OutputLatencyFrames / asio.Format.SampleRate:0.#} ms, "
@@ -135,7 +135,7 @@ internal sealed class AudioOutputHost(GameShell shell) : IDisposable
             {
                 var exclusive = new WasapiExclusiveOutput(periodFrames: settings.AudioExclusivePeriod, deviceName: settings.AudioDevice);
                 var (setting, device, frames, rate) = (settings.AudioExclusivePeriod, settings.AudioDevice, exclusive.HardwareBufferFrames, exclusive.Format.SampleRate);
-                Home.HomeMenu.OutputInUse = () => (AudioOutputMode.Exclusive, setting, device, frames, rate);
+                Home.SettingsCatalog.OutputInUse = () => (AudioOutputMode.Exclusive, setting, device, frames, rate);
                 Console.WriteLine($"Audio: WASAPI exclusive, {exclusive.HardwareBufferFrames} frames "
                     + $"({1000.0 * exclusive.HardwareBufferFrames / exclusive.Format.SampleRate:0.##} ms), {exclusive.Driver}.");
                 output = exclusive;
@@ -154,7 +154,7 @@ internal sealed class AudioOutputHost(GameShell shell) : IDisposable
             {
                 var alsa = new AlsaOutput(periodFrames: settings.AudioExclusivePeriod, deviceName: settings.AudioDevice);
                 var (setting, device, frames, rate) = (settings.AudioExclusivePeriod, settings.AudioDevice, alsa.HardwareBufferFrames, alsa.Format.SampleRate);
-                Home.HomeMenu.OutputInUse = () => (AudioOutputMode.Exclusive, setting, device, frames, rate);
+                Home.SettingsCatalog.OutputInUse = () => (AudioOutputMode.Exclusive, setting, device, frames, rate);
                 Console.WriteLine($"Audio: {alsa.Driver}, {alsa.HardwareBufferFrames} frames per period "
                     + $"({1000.0 * alsa.HardwareBufferFrames / alsa.Format.SampleRate:0.##} ms) at {alsa.Format.SampleRate} Hz.");
                 output = alsa;

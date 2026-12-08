@@ -244,6 +244,7 @@ internal sealed partial class GameShell
             // The open panel is a menu page too: the screen under it frosted (blurred and darkened).
             if (_notices.Open && !onLane)
                 frosted = quads.Count;
+            _notices.Toasts = Arcade.Notifications;
             quads.AddRange(Fitted(_notices.Quads(onLane)));
             // The skin's notices movie places itself on the stage (its anchors), as the indicators do.
             if (_notices.Movie is { } noticeMovie)
@@ -390,12 +391,16 @@ internal sealed partial class GameShell
         // As the notices key: not over a lane (the attract's demo excepted), nor while search takes the letters.
         Application.TouchNotices = !skinButtons && !Application.OverlayOpen && _notices is not null && (!Scenes.OnLane || _gameplay.Demo) && !_search.IsOpen;
         Application.TouchKeyboard = PlatformInfo.IsMobile && _search.IsOpen && !_search.Skinned; // the skin's is in the field
-        Application.TouchKeys = !skinButtons && (PlatformInfo.IsMobile || Application.TouchActive) ? touchKeys() : [];
+        // Green at home: its buttons show on a desktop too, clicked with the mouse (an arcade cabinet has its own).
+        var touch = PlatformInfo.IsMobile || Application.TouchActive;
+        Application.MouseTouchButtons = Frontend.GameMovies && Arcade.Home && Arcade.GreenMouseButtons;
+        var buttons = touch || Application.MouseTouchButtons;
+        Application.TouchKeys = !skinButtons && buttons ? touchKeys() : [];
         // Green: its screens' titles are at the top left, so the corner buttons go in one row at the top right, left of
         // the scene's key there (Scores); the notices' toasts move down under it.
         TouchDrum.TopRightRow = Frontend.GameMovies;
         TouchDrum.RowRight = Frontend.GameMovies && Application.TouchKeys is [{ Y: < .05f } corner, ..] ? corner.X - 4 / 1280f : 1;
-        TouchDrum.TopTaken = TouchDrum.TopRightRow && (PlatformInfo.IsMobile || Application.TouchActive)
+        TouchDrum.TopTaken = TouchDrum.TopRightRow && buttons
             && (Application.TouchBack || Application.TouchSearch || Application.TouchNotices) ? 80 : 0;
         // A review's lane drags (not while practice plays live: the drum is played there).
         Application.TouchDragArea = _gameplay.Reviewing && !_gameplay.Attempting && !Application.OverlayOpen
@@ -403,7 +408,7 @@ internal sealed partial class GameShell
         var touchFrom = top.Count; // the touch controls from here: each keeps to its nearest side on another stage width
         if (TouchDrum.Editing)
             top.AddRange(TouchDrumOverlay.EditorQuads(Painter, Application.TouchHits, SdlApplication.TicksNs, Strings.T("settings.touch_drum_edit.help")));
-        if (PlatformInfo.IsMobile || Application.TouchActive)
+        if (buttons)
         {
             var (hits, now) = (Application.TouchHits, SdlApplication.TicksNs);
             var attractOrBoot = _gameplay.Demo && Scenes.OnLane || startup;
@@ -411,7 +416,7 @@ internal sealed partial class GameShell
                 top.Add(TouchDrumOverlay.KeyboardQuad(Painter, hits, now));
             // Not under an overlay: its touches go to the menu buttons, the drum would only cover the page.
             // Not drawn over the boot and the attract (its demo play too): a touch anywhere there goes to the entry.
-            else if (!Application.OverlayOpen && !attractOrBoot && !Application.PointerInput && (Arcade.TouchDrum == TouchDrumMode.On || Arcade.TouchDrum == TouchDrumMode.Auto && Application.TouchActive))
+            else if (touch && !Application.OverlayOpen && !attractOrBoot && !Application.PointerInput && (Arcade.TouchDrum == TouchDrumMode.On || Arcade.TouchDrum == TouchDrumMode.Auto && Application.TouchActive))
                 top.AddRange(TouchDrumOverlay.Quads(Painter, hits, now));
             // In the top-right row: the square's left edge (stage pixels at 16:9) and the button's margin in it.
             float? at(int code)

@@ -46,6 +46,9 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
 
     public bool Open { get; private set; }
 
+    /// <summary>Toasts and job cards show (the Notifications setting); off, new notices only go to the inbox.</summary>
+    public bool Toasts { get; set; } = true;
+
     bool IInputOverlay.IsOpen => Open;
 
     // The panel's cursor: -1 the "clear all" row, else a listed notice.
@@ -198,6 +201,15 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
         }
         lock (_toasts)
         {
+            if (!Toasts)
+            {
+                _toasts.Clear();
+                while (_arrived.TryDequeue(out _))
+                {
+                }
+                movie?.Show(false, T("notices.title"), "", T("notices.empty"), [], [], [], -1, "");
+                return quads;
+            }
             _toasts.RemoveAll(toast => now - toast.Since > ToastTime);
             while (_toasts.Count < MaxToasts && _arrived.TryDequeue(out var notice))
                 _toasts.Add((notice, now));

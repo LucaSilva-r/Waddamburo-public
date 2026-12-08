@@ -52,16 +52,16 @@ internal sealed class HomeControls : IDisposable
             shell.ApplyControls();
             shell.ApplyRecording();
         }, save, don => shell.Sounds?.Menu(don));
-        HomeMenu.DisplayModes = shell.Headless ? [] : shell.Application.FullscreenModes();
-        HomeMenu.AudioDevices = shell.Headless ? [] : SdlAudioDevice.PlaybackDeviceNames();
+        SettingsCatalog.DisplayModes = shell.Headless ? [] : shell.Application.FullscreenModes();
+        SettingsCatalog.AudioDevices = shell.Headless ? [] : SdlAudioDevice.PlaybackDeviceNames();
         if (OperatingSystem.IsLinux())
-            HomeMenu.AlsaDevices = AlsaOutput.PlaybackDevices();
-        HomeMenu.AsioDrivers = OperatingSystem.IsWindows() ? AsioOutput.DriverNames() : [];
+            SettingsCatalog.AlsaDevices = AlsaOutput.PlaybackDevices();
+        SettingsCatalog.AsioDrivers = OperatingSystem.IsWindows() ? AsioOutput.DriverNames() : [];
         HomeMenu.RunningAudio = () => shell.AudioOutput.Running.AudioOutputSettings;
         HomeMenu.LayoutNames = () => PlayerLayouts.Names(gameplay.LayoutFolder);
         HomeMenu.ActiveLayout = () => gameplay.ActiveLayout;
         HomeMenu.TwoPlayerLayouts = () => gameplay.TwoPlayerLayouts;
-        HomeMenu.Skins = shell.Skins.Names;
+        SettingsCatalog.Skins = shell.Skins.Names;
         _assetRoot = assetRoot;
         _restart = new QuickRestart(gameplay.Restart, () => TimeSpan.FromMilliseconds(shell.Arcade.RetryHoldMs));
         _overlay = new HomePauseOverlay(shell.Painter);

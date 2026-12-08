@@ -219,6 +219,7 @@ public sealed unsafe partial class SdlApplication
             var performanceActive = performanceVisible?.Invoke() == true;
             var inputStart = performanceActive ? Stopwatch.GetTimestamp() : 0;
             SDL_Event currentEvent;
+            int clickWidth, clickHeight;
             while (SDL_PollEvent(&currentEvent))
             {
                 // The window's pixel size is asked again only when it changes (a per-frame query was a window-system
@@ -255,6 +256,25 @@ public sealed unsafe partial class SdlApplication
                     // A key pressed before UI capture must still be released in game state.
                     if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_KEY_UP)
                         inputUp(new SdlInput(SdlInputKind.Key, (int)currentEvent.key.scancode));
+                    continue;
+                }
+                // A desktop's click on a touch button (not the drum's pads): pressed as a finger would, before anything else sees it.
+                if (MouseTouchButtons && !PlatformInfo.Emulated && currentEvent.type == (uint)SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN
+                    && currentEvent.button.button == SDL_BUTTON_LEFT && currentEvent.button.which != SDL_TOUCH_MOUSEID && !_capturing
+                    && SDL_GetWindowSize(_window, &clickWidth, &clickHeight) && clickWidth > 0 && clickHeight > 0
+                    && touchCode(currentEvent.button.x / clickWidth, currentEvent.button.y / clickHeight) is var clicked
+                    && clicked >= TouchDrum.Back && clicked != TouchDrum.Keyboard)
+                {
+                    _mouseButton = new SdlInput(SdlInputKind.Touch, clicked, 0);
+                    TouchHits[clicked] = currentEvent.button.timestamp;
+                    press(_mouseButton.Value, currentEvent.button.timestamp);
+                    continue;
+                }
+                if (_mouseButton is { } heldButton && currentEvent.type == (uint)SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP
+                    && currentEvent.button.button == SDL_BUTTON_LEFT)
+                {
+                    _mouseButton = null;
+                    inputUp(heldButton);
                     continue;
                 }
                 // The pointer (PointerInput): where the mouse is, its left button and wheel (the fingers' own come below).

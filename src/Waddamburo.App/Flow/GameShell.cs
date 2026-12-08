@@ -1203,12 +1203,12 @@ internal sealed partial class GameShell : IDisposable
             if ((TranslationProject ?? chosen.Root) is { } overrideRoot)
             {
                 var overrides = GreenSkin.TextureOverrides = GreenOverrideRenderer.Open(overrideRoot, options.FontPath);
-                HomeMenu.TextureLanguages = overrides.Strings.Languages;
+                SettingsCatalog.TextureLanguages = overrides.Strings.Languages;
                 // ponytail: the language at load; changing it in settings shows after a restart.
                 overrides.Strings.Language = CommandLine("--translation-language=") is { Length: > 0 } language ? language
                     : Arcade.TextureLanguage is "auto" or "" ? Strings.Language : Arcade.TextureLanguage;
             }
-            HomeMenu.Installed = skinHome is null || Frontend.GameMovies ? [] : InstalledSkins.Choices(skinHome);
+            SettingsCatalog.Installed = skinHome is null || Frontend.GameMovies ? [] : InstalledSkins.Choices(skinHome);
             if (chosen.Rejected)
             {
                 var message = Strings.T("settings.skin.rejected", SkinDevReload.Folder ?? Arcade.SkinFolder);
