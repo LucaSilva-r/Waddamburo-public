@@ -20,7 +20,10 @@ public sealed record WdName(string Name, WdKind Kind, string Type, string Scope,
 /// </summary>
 public static class WdNames
 {
-    /// <summary>Bump when a movie name is removed or changes meaning. Adding names preserves the contract.</summary>
+    /// <summary>
+    /// Bump when a movie name is removed or changes meaning. Adding names preserves the contract. Frozen at 2 with the
+    /// skin system's first release (2026-12-08): before then names changed freely; from then on skins rely on them.
+    /// </summary>
     public const int Contract = 2;
 
     public const int Version = 1;

@@ -2818,6 +2818,30 @@
       "sample": "Enter: OK · Esc: cancel"
     },
     {
+      "name": "lobby.typed",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The prompt's text alone, a password as stars (for a movie's own field or code boxes); no value while no prompt is up.",
+      "sample": "AB12"
+    },
+    {
+      "name": "lobby.title",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "This player's name board title; no value for none.",
+      "sample": "Drum master"
+    },
+    {
+      "name": "lobby.dan",
+      "kind": "state",
+      "type": "number",
+      "scope": "online",
+      "description": "This player's dan nameplate, 1 (Beginner) to 25 (Tatsujin); no value for none.",
+      "sample": "16"
+    },
+    {
       "name": "room.name",
       "kind": "state",
       "type": "text",
