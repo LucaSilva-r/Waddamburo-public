@@ -60,6 +60,16 @@ internal sealed class OptionIcons : IDisposable
         return _icons;
     }
 
+    // Read past the movie, so a translation's replacement is applied here too.
+    private static (int Width, int Height, byte[] Rgba) translated(int width, int height, byte[] rgba)
+    {
+        if (Waddamburo.Skins.Green.Art.NutData.Overridden is not { } overridden)
+            return (width, height, rgba);
+        var source = new Waddamburo.Game.LumenTextureContent(0, width, height, System.Runtime.InteropServices.ImmutableCollectionsMarshal.AsImmutableArray(rgba));
+        var shown = overridden(source);
+        return ReferenceEquals(shown, source) ? (width, height, rgba) : (shown.Width, shown.Height, shown.Pixels());
+    }
+
     private static (int Width, int Height, byte[] Rgba)[]? decode(string assetRoot)
     {
         try
@@ -70,7 +80,7 @@ internal sealed class OptionIcons : IDisposable
                 throw new InvalidDataException("lane_obi has fewer textures than expected.");
             return [.. textures.Skip(First).Take(Count).Select(static view =>
                 NutFile.Parse(view.Data).Textures[0] is var texture
-                    ? (texture.Width, texture.Height, NutTextureDecoder.DecodeRgba8(texture)) : default)];
+                    ? translated(texture.Width, texture.Height, NutTextureDecoder.DecodeRgba8(texture)) : default)];
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or KeyNotFoundException
             or ArgumentException or FormatException)

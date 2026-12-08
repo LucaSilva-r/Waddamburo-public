@@ -22,6 +22,11 @@ public sealed class NutData(Func<LumenTextureContent, RenderTextureId> upload, s
     public static Func<LumenTextureContent, LumenTextureContent>? Cached { get; set; }
 
     /// <summary>
+    /// Swaps a texture for its translation's replacement (texture-overrides), as the movies' textures are; null: none.
+    /// </summary>
+    public static Func<LumenTextureContent, LumenTextureContent>? Overridden { get; set; }
+
+    /// <summary>
     /// The textures of <paramref name="path"/> (relative to nutdata): a .nut's, or a nutdatapack's NUTs' in order.
     /// Empty when the file is missing or unreadable.
     /// </summary>
@@ -55,6 +60,7 @@ public sealed class NutData(Func<LumenTextureContent, RenderTextureId> upload, s
         if ((uint)index < (uint)textures.Length)
         {
             var content = LumenTextureContent.FromNut(index, textures[index], keepCompressed: true);
+            content = Overridden?.Invoke(content) ?? content;
             uploaded = upload(Cached?.Invoke(content) ?? content);
         }
         return _uploaded[(path, index)] = uploaded;

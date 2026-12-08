@@ -33,7 +33,17 @@ public sealed class GreenSkin : ISkin
         public bool TitleShown(LumenPlayer movie) => GameIntermissions.TitleShown(movie);
     }
 
-    public GreenTextureOverrides? TextureOverrides { get; set; }
+    /// <summary>A translation's replacements: the movies' textures and the nutdata ones the host draws (<see cref="NutData"/>).</summary>
+    public GreenTextureOverrides? TextureOverrides
+    {
+        get;
+        set
+        {
+            field = value;
+            NutData.Overridden = value is null ? null
+                : texture => Directory.Exists(value.DirectoryPath) ? value.Resolve(texture) : texture;
+        }
+    }
 
     public void Decoded(string archive, LumenMovieContent content, Action applyUpscales, Action<byte[]> made)
     {
