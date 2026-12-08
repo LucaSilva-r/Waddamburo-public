@@ -76,6 +76,9 @@ internal sealed partial class GameShell
         // Diagnostic: WADDAMBURO_CRASH_AT=<tick> crashes the game there, to see its error screen.
         if (_crashAt == Tick)
             throw new InvalidOperationException($"WADDAMBURO_CRASH_AT asked the game to crash at tick {Tick}.");
+        // A skin's script ran out of its budget last tick: the game stops on the error screen that names it.
+        if (Waddamburo.Lumen.Runtime.LumenScriptWatchdog.Take() is { } hang)
+            throw new SkinLockedException(skinName(), hang);
         var keys = Options.InputTimeline.Apply(Tick, keyboard);
         _benchmark?.Tick();
         _skinDev?.Tick();

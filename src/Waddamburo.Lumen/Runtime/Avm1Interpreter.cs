@@ -247,7 +247,17 @@ internal static class Avm1Interpreter
         var stack = stackLease.Stack;
         var playing = initialPlaying;
         var pc = code.Offset;
-        for (var remaining = limits.MaxInstructionsPerAction; remaining > 0; remaining--)
+        // The whole call chain shares one budget (an action alone stops at MaxInstructionsPerAction, but a loop calling a
+        // looping function multiplies them): spent, every action and call below refuses to start.
+        if (t_depth == 0)
+            t_spent = 0;
+        else if (t_spent > limits.MaxInstructionsPerEntry)
+            return Avm1ExecutionStatus.Hung;
+        var remaining = limits.MaxInstructionsPerAction;
+        t_depth++;
+        try
+        {
+        for (; remaining > 0; remaining--)
         {
             if (pc == code.Offset + code.Length)
             {
@@ -488,7 +498,21 @@ internal static class Avm1Interpreter
             index++;
         }
         return Avm1ExecutionStatus.InstructionLimit;
+        }
+        finally
+        {
+            t_depth--;
+            t_spent += limits.MaxInstructionsPerAction - remaining;
+            if (t_depth == 0 && t_spent > limits.MaxInstructionsPerEntry)
+                LumenScriptWatchdog.Spent(t_spent);
+        }
     }
+
+    [ThreadStatic] private static int t_depth;
+    [ThreadStatic] private static long t_spent;
+
+    /// <summary>The call chain under way has run out of its budget (calls into it now return at once).</summary>
+    public static bool OverBudget(LumenRuntimeLimits limits) => t_depth > 0 && t_spent > limits.MaxInstructionsPerEntry;
 
     // The instructions scripts use rarely, out of the loop: its frame stays small (a call zeroes it, and every case's
     // locals in one method made it about a kilobyte).
@@ -1012,4 +1036,6 @@ internal enum Avm1ExecutionStatus
     InstructionLimit,
     InvalidControlFlow,
     RegisterLimit,
+    /// <summary>The call chain ran out of its shared budget (<see cref="LumenRuntimeLimits.MaxInstructionsPerEntry"/>).</summary>
+    Hung,
 }

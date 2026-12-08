@@ -1492,6 +1492,9 @@ public sealed partial class LumenPlayer : IAvm1Host
             if (status == Avm1ExecutionStatus.StackUnderflow)
                 reportOnce("LUM_AVM_STACK_UNDERFLOW", instance.CharacterId, instance.Frame,
                     $"AVM stack underflow at action offset 0x{context.InstructionOffset:X}.");
+            if (status == Avm1ExecutionStatus.Hung && !LumenScriptWatchdog.Caught)
+                LumenScriptWatchdog.Catch(Name, $"a frame script of {clipPath(instance)}"
+                    + (_callDepth > 0 ? " > " + string.Join(" > ", _calls.Take(_callDepth).Select(functionName)) : ""));
             return status;
         }
         finally
@@ -2313,12 +2316,11 @@ public sealed partial class LumenPlayer : IAvm1Host
                 $"AVM call depth limit {_limits.MaxCallDepth} was reached.");
             return default;
         }
+        _calls[_callDepth] = function;
         _callDepth++;
         // Profiling: a call from the engine (no tick running) counts to its movie too.
         var timedMovie = LumenScriptProfiler.Enabled && !LumenScriptProfiler.Inside && LumenScriptProfiler.EnterMovie(Name);
-        var timed = LumenScriptProfiler.Enabled
-            && LumenScriptProfiler.EnterFunction(function.ProfileName ??= function.Definition.NameStringIndex is var nameIndex
-                && nameIndex < _movie.Strings.Length && _movie.Strings[nameIndex].Value is { Length: > 0 } defined ? defined : "(anonymous)");
+        var timed = LumenScriptProfiler.Enabled && LumenScriptProfiler.EnterFunction(functionName(function));
         try
         {
             var startingFrame = timelineTarget.Frame;
@@ -2352,6 +2354,9 @@ public sealed partial class LumenPlayer : IAvm1Host
             {
                 _activeContext = previousContext;
             }
+            // The first call the spent budget refused: the calls under way are what locked (the watchdog names them).
+            if (status == Avm1ExecutionStatus.Hung && !LumenScriptWatchdog.Caught)
+                LumenScriptWatchdog.Catch(Name, string.Join(" > ", _calls.Take(_callDepth).Select(functionName)));
             if (status != Avm1ExecutionStatus.Success)
             {
                 var unsupported = status == Avm1ExecutionStatus.Unsupported
@@ -2389,6 +2394,25 @@ public sealed partial class LumenPlayer : IAvm1Host
             if (timedMovie) LumenScriptProfiler.Exit();
         }
     }
+
+    // The functions being called, outermost first (_callDepth of them), for the watchdog's report.
+    private Avm1FunctionValue[] _calls => _callChain ??= new Avm1FunctionValue[_limits.MaxCallDepth + 1];
+    private Avm1FunctionValue[]? _callChain;
+
+    // "_root" or "_root.list.row3": the clip by its instance names.
+    private static string clipPath(DisplayInstance instance)
+    {
+        var names = new List<string>();
+        for (var node = instance; node.Parent is not null; node = node.Parent)
+            names.Add(node.Name.Length == 0 ? $"#{node.CharacterId}" : node.Name);
+        names.Add("_root");
+        names.Reverse();
+        return string.Join(".", names);
+    }
+
+    private string functionName(Avm1FunctionValue function) =>
+        function.ProfileName ??= function.Definition.NameStringIndex is var nameIndex
+            && nameIndex < _movie.Strings.Length && _movie.Strings[nameIndex].Value is { Length: > 0 } defined ? defined : "(anonymous)";
 
     private void registerClass(string exportName, Avm1FunctionValue function)
     {

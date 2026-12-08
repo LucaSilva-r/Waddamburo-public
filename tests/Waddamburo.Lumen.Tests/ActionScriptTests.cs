@@ -22,7 +22,7 @@ public sealed class ActionScriptTests
         """;
 
     private static (LumenPlayer Player, List<string> Reports) run(string script, string? classes = null, bool clean = true,
-        Action<LumenPlayer>? beforeFirstFrame = null)
+        Action<LumenPlayer>? beforeFirstFrame = null, LumenRuntimeLimits? limits = null)
     {
         var reports = new List<string>();
         var files = new Dictionary<string, string> { ["main.as"] = script, ["classes.as"] = classes ?? "" };
@@ -39,7 +39,7 @@ public sealed class ActionScriptTests
                 var kind => kind.ToString().ToLowerInvariant(),
             })));
             return LumenHostValue.FromNumber(reports.Count);
-        })), beforeFirstFrame: beforeFirstFrame);
+        })), beforeFirstFrame: beforeFirstFrame, limits: limits);
         Assert.True(!clean || player.Diagnostics.IsEmpty, string.Join(" | ", player.Diagnostics.Select(static each => $"{each.Code}: {each.Message}")));
         return (player, reports);
     }
@@ -425,6 +425,27 @@ public sealed class ActionScriptTests
         // A tween takes its first step at the end of the tick it starts in (here the first frame); each listener sees the
         // tick before's: 25, 50, 75, then done at 100.
         Assert.Equal(["25", "50", "75", "done,100,0", "100", "100"], reports);
+    }
+
+    // Each loop alone stays under the per-action limit; together they multiply into a lock the shared budget stops.
+    [Fact]
+    public void AScriptThatLocksIsStoppedAndNamed()
+    {
+        LumenScriptWatchdog.Take();
+        var (player, reports) = run("""
+            function step() { for (var j = 0; j < 1000; j++) {} }
+            function spin() { for (var i = 0; i < 100000; i++) step(); }
+            this.onEnterFrame = function() { spin(); report("after"); };
+            stop();
+            """, limits: new LumenRuntimeLimits(maxInstructionsPerEntry: 1_000_000));
+        Assert.Null(LumenScriptWatchdog.Take());
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        player.Advance();
+        Assert.True(started.Elapsed < TimeSpan.FromSeconds(2), $"took {started.Elapsed}");
+        var hang = LumenScriptWatchdog.Take();
+        Assert.NotNull(hang);
+        Assert.EndsWith("spin > step", hang.Calls);
+        Assert.Null(LumenScriptWatchdog.Take());
     }
 
     [Fact]

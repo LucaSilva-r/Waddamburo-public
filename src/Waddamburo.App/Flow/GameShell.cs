@@ -900,7 +900,33 @@ internal sealed partial class GameShell : IDisposable
         Audio?.Mixer.StopAll();
         var log = ReleaseConsole.WriteCrashFile(exception);
         Console.Error.WriteLine($"Crash: {exception}");
-        CrashScreen.Show(Application, Options.ServiceFontPath ?? Options.FontPath, "99-1", BootChecks.Shown("GAME"), exception, log);
+        var font = Options.ServiceFontPath ?? Options.FontPath;
+        if (exception is SkinLockedException locked)
+        {
+            // A skin's script locked the game: say where, and offer the bundled skin (a skin folder of the player's only).
+            var own = !Frontend.GameMovies && SkinDevReload.Folder is null && Arcade.SkinFolder.Length > 0;
+            CrashScreen.Show(Application, font, "30-1", Strings.T("service.crash.skin"), exception, log,
+                body:
+                [
+                    (Strings.T("service.crash.skin_locked", locked.Skin, locked.Hang.Movie), OverlayMenu.White),
+                    (Strings.T("service.crash.skin_calls", locked.Hang.Calls), OverlayMenu.Yellow),
+                    (Strings.T("service.crash.skin_fix"), OverlayMenu.White),
+                ],
+                rows: own ? [new OverlayRow(Strings.T("service.crash.safe_mode"), Enter: () =>
+                {
+                    SaveArcade(Arcade with { SkinFolder = "" });
+                    RestartRequested = true;
+                })] : null);
+            return;
+        }
+        CrashScreen.Show(Application, font, "99-1", BootChecks.Shown("GAME"), exception, log);
+    }
+
+    // The skin in use, by its skin.json name (its folder's when it has none).
+    private string skinName()
+    {
+        var folder = SkinDevReload.Folder ?? MovieContent?.PackageRoot;
+        return folder is null ? "Drumhead" : Waddamburo.Game.Scenes.SkinInfo.Read(folder)?.Name ?? Path.GetFileName(folder.TrimEnd('/', '\\'));
     }
 
     private readonly int _crashAt = int.TryParse(DiagnosticSwitches.CrashAt, out var crashAt) ? crashAt : -1;
