@@ -11,6 +11,15 @@ namespace Waddamburo.Skins.Green.Tests;
 public sealed class SongSelectVoiceTests
 {
     private static readonly string[] HostNames = ["", "Lumen"];
+
+    // Discord: the 東方Project folder (Green art 6) played no voice; VO_SELECT 19-21 are アイマス, 東方, 妖怪ウォッチ.
+    [Theory]
+    [InlineData("S11100-1:5", 19)]
+    [InlineData("S11100-1:6", 20)]
+    [InlineData("ST8100-1:9", null)]
+    [InlineData(null, null)]
+    public void FeatureFoldersSpeakTheirName(string? art, int? cue) =>
+        Assert.Equal(cue, Waddamburo.Skins.Green.Sound.FrontendSounds.FeatureVoice(art));
     [Fact]
     public async Task BackoutVoiceSurvivesTheClosingBoardsDuplicateDifficultyPrompts()
     {
@@ -95,7 +104,7 @@ public sealed class SongSelectVoiceTests
     {
         public List<SongSelectSoundRequest> Requests { get; } = [];
         public void RequestSound(SongSelectSoundRequest request) => Requests.Add(request);
-        public void SelectCategoryVoice(string category) { }
+        public void SelectCategoryVoice(string category, string? featureArt = null) { }
         public void StopVoice() { }
     }
 

@@ -60,7 +60,7 @@ public sealed class TraceSoundController : ISongSelectSoundController
             $"Lumen.{request.Kind}({string.Join(", ", request.Arguments.Select(HostValueText.Format))})");
     }
 
-    public void SelectCategoryVoice(string category) =>
+    public void SelectCategoryVoice(string category, string? featureArt = null) =>
         Console.WriteLine($"Category voice requested for \"{category}\".");
 
     public void StopVoice() => Console.WriteLine("Lumen.StopVoice()");

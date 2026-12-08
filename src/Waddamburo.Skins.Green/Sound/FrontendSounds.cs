@@ -81,10 +81,10 @@ public sealed class FrontendSounds(GreenSounds bank) : ISongSelectSoundControlle
     /// <summary>A cue the game plays itself (countdowns, the card band).</summary>
     public void PlayCue(string bankName, int cue) => bank.Play(bankName, cue);
 
-    public void SelectCategoryVoice(string category)
+    public void SelectCategoryVoice(string category, string? featureArt = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(category);
-        var cue = category switch
+        var cue = FeatureVoice(featureArt) ?? category switch
         {
             "Namco Original" => 0,
             "Pop" or "J-POP" => 1,
@@ -117,6 +117,15 @@ public sealed class FrontendSounds(GreenSounds bank) : ISongSelectSoundControlle
     }
 
     public void StopVoice() => bank.StopVoice();
+
+    /// <summary>
+    /// A Green feature folder's voice: VO_SELECT 14 + its featureboard index (reported on Discord: アイドルマスター,
+    /// art 5, is cue 19; 東方Project, 6, is 20; 妖怪ウォッチ 21). Other releases' art has no voice of Green's.
+    /// ponytail: indices other than 5-7 follow the pattern unheard.
+    /// </summary>
+    public static int? FeatureVoice(string? featureArt) =>
+        featureArt is { } art && art.StartsWith("S11100-1:", StringComparison.Ordinal)
+            && int.TryParse(art.AsSpan("S11100-1:".Length), out var index) && index >= 0 ? 14 + index : null;
 
     public void StopVoice(int cue) => bank.StopVoice(cue);
 

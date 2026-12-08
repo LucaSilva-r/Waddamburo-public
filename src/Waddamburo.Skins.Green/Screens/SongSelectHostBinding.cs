@@ -166,7 +166,8 @@ public interface ISongSelectSoundController
 {
     void RequestSound(SongSelectSoundRequest request);
 
-    void SelectCategoryVoice(string category);
+    /// <param name="featureArt">The folder's Green feature art ("release:index"), whose voice it then plays.</param>
+    void SelectCategoryVoice(string category, string? featureArt = null);
 
     void StopVoice();
 }
@@ -455,7 +456,7 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
         {
             Scroll = null; // the page jump drives the game's movie through its script objects
             _parts?.ShowGuestNames(_shown);
-            _sounds?.SelectCategoryVoice(_session.Catalog.Categories[_session.StartCategory].Name);
+            _sounds?.SelectCategoryVoice(_session.Catalog.Categories[_session.StartCategory].Name, _session.Catalog.Categories[_session.StartCategory].FeatureArt);
             return true;
         }
         installFavouriteIcon();
@@ -1141,7 +1142,7 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
         if (_featureFolders.Count > FeatureSlots && (uint)category < (uint)_session.Catalog.Categories.Length)
             nameFeatureFolders(category);
         if (song == -1 && !isFolderOpen && (uint)category < (uint)_session.Catalog.Categories.Length)
-            _sounds?.SelectCategoryVoice(_session.Catalog.Categories[category].Name);
+            _sounds?.SelectCategoryVoice(_session.Catalog.Categories[category].Name, _session.Catalog.Categories[category].FeatureArt);
         return LumenHostValue.Undefined;
     }
 
