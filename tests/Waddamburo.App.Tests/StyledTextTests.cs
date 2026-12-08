@@ -19,6 +19,16 @@ public sealed class StyledTextTests
         return (surface.Pixels[i], surface.Pixels[i + 1], surface.Pixels[i + 2], surface.Pixels[i + 3]);
     }
 
+    // Discord crash report: a zalgo song title (thousands of combining marks) threw and took the game down.
+    [Fact]
+    public void OverlongTextIsCutNotRefused()
+    {
+        var zalgo = string.Concat(Enumerable.Repeat("M\u0303\u0310\u0311\u033d", 300));
+        Assert.NotEmpty(NativeVerticalTextRasterizer.RenderSongTitle(Font, zalgo, zalgo, SongTitleTextProfile.Compact, 0, 1).Pixels);
+        var style = new TextStyle("game", 16, [TextLayer.Solid(0xffffffff)]);
+        Assert.NotEmpty(NativeVerticalTextRasterizer.RenderStyled(Font, zalgo, style, 1, 200, 40, 1, 4).Pixels);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

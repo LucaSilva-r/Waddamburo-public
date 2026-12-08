@@ -367,7 +367,7 @@ static waddamburo_text_result decode_title_items(
     uint32_t count = 0U;
     while (*cursor != 0U) {
         if (scalar_count == 256U)
-            return set_error(error, WADDAMBURO_TEXT_ERROR_TEXT, 0, "Song title exceeds 256 Unicode scalars.");
+            break; /* ponytail: user titles (zalgo text) can be longer; draw the first 256 scalars. */
         if (!decode_utf8(&cursor, &scalars[scalar_count]))
             return set_error(error, WADDAMBURO_TEXT_ERROR_TEXT, 0, "Song title is not valid UTF-8.");
         scalar_count++;
@@ -548,7 +548,7 @@ static waddamburo_text_result render_title_row(
 
     while (*cursor != 0U) {
         if (scalar_count == 256U)
-            return set_error(error, WADDAMBURO_TEXT_ERROR_TEXT, 0, "Transition title exceeds 256 Unicode scalars.");
+            break; /* Same cut as song titles: never fail on a long user title. */
         if (!decode_utf8(&cursor, &scalars[scalar_count]))
             return set_error(error, WADDAMBURO_TEXT_ERROR_TEXT, 0, "Transition title is not valid UTF-8.");
         scalar_count++;
@@ -1456,7 +1456,7 @@ static waddamburo_text_result styled_prepare(
     for (cursor = (const uint8_t *)utf8_text; *cursor != 0U;) {
         uint32_t s;
         if (t->count == STYLED_MAX_SCALARS)
-            return set_error(error, WADDAMBURO_TEXT_ERROR_TEXT, 0, "Text exceeds 1024 Unicode scalars.");
+            break; /* Longer text is cut, not refused: it is often user data. */
         const uint32_t byte_offset = (uint32_t)(cursor - (const uint8_t *)utf8_text);
         if (!decode_utf8(&cursor, &s))
             return set_error(error, WADDAMBURO_TEXT_ERROR_TEXT, 0, "Text is not valid UTF-8.");
