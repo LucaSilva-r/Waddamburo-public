@@ -28,6 +28,9 @@ public sealed record NijiiroCatalogData(
 /// </summary>
 public sealed record NijiiroSongSelection(string SongId, int CourseIndex);
 
+/// <summary>A player's 演奏オプション as the scripts keep them: speed (index into 1.0 .. 4.0), ドロン, あべこべ, random (0 off, 1 きまぐれ, 2 でたらめ).</summary>
+public readonly record struct NijiiroOptions(int Speed, bool Doron, bool Reverse, int Random);
+
 /// <summary>
 /// Summary of a completed Enso play handed to Nijiiro's <c>result/Result.tlb</c> Lua screen.
 /// </summary>
@@ -48,6 +51,14 @@ public sealed record NijiiroEnsoResult(
 /// </summary>
 public interface INijiiroPlayerData
 {
+    /// <summary>The side's play options; <see cref="SetOptions"/> keeps what it chose on the course boards.</summary>
+    NijiiroOptions Options(int side);
+
+    void SetOptions(int side, NijiiroOptions options);
+
+    /// <summary>The course (0 easy .. 3 oni) whose crowns Song Select shows for the side.</summary>
+    int CrownCourse(int side);
+
     /// <summary>Songs a credit plays.</summary>
     int Stages { get; }
 

@@ -169,6 +169,23 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         return words;
     }
 
+    public NijiiroOptions Options(int side)
+    {
+        var options = TaikoGuest.Options[side];
+        return new NijiiroOptions(options.SpeedIndex, options.Doron, options.Abekobe, (int)options.Random);
+    }
+
+    public void SetOptions(int side, NijiiroOptions options) =>
+        TaikoGuest.Options[side] = TaikoGuest.Options[side] with
+        {
+            SpeedIndex = Math.Clamp(options.Speed, 0, TaikoPlayOptions.Speeds.Length - 1),
+            Doron = options.Doron,
+            Abekobe = options.Reverse,
+            Random = (TaikoRandom)Math.Clamp(options.Random, 0, 2),
+        };
+
+    public int CrownCourse(int side) => TaikoGuest.LastCourse[side] ?? (int)TaikoCourse.Oni;
+
     public int Stages => Shell.Arcade.Home ? 1 : Shell.Arcade.SongsPerSession;
 
     public int Stage => Shell.Arcade.Home ? 1 : Math.Min(Shell.Credit.SongsPlayed + 1, Stages);
@@ -211,6 +228,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             return false;
         }
         _lastSong = picked.SongId;
+        TaikoGuest.LastCourse[0] = Math.Min((int)course, (int)TaikoCourse.Oni);
         return Shell.PlayRequests.TryRequestPlay(new PlayRequest(Shell.SongCatalog.Revision, song.Key, song.AudioAsset,
             [new PlayerChartRequest(LocalPlayerSlot.PlayerOne, chart.Key, chart.ChartAsset, course) { Options = TaikoGuest.Options[0] }]));
     }
