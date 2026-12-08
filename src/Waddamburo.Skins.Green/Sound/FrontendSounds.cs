@@ -119,13 +119,13 @@ public sealed class FrontendSounds(GreenSounds bank) : ISongSelectSoundControlle
     public void StopVoice() => bank.StopVoice();
 
     /// <summary>
-    /// A Green feature folder's voice: VO_SELECT 14 + its featureboard index (reported on Discord: アイドルマスター,
-    /// art 5, is cue 19; 東方Project, 6, is 20; 妖怪ウォッチ 21). Other releases' art has no voice of Green's.
-    /// ponytail: indices other than 5-7 follow the pattern unheard.
+    /// A Green feature folder's voice: VO_SELECT 13 + its featureboard index (listened to in the bank: アイドルマスター,
+    /// art 5, is cue 18; 東方Project, 6, is 19). Other releases' art has no voice of Green's.
+    /// ponytail: indices other than 5-6 follow the pattern unheard.
     /// </summary>
     public static int? FeatureVoice(string? featureArt) =>
         featureArt is { } art && art.StartsWith("S11100-1:", StringComparison.Ordinal)
-            && int.TryParse(art.AsSpan("S11100-1:".Length), out var index) && index >= 0 ? 14 + index : null;
+            && int.TryParse(art.AsSpan("S11100-1:".Length), out var index) && index >= 0 ? 13 + index : null;
 
     public void StopVoice(int cue) => bank.StopVoice(cue);
 
