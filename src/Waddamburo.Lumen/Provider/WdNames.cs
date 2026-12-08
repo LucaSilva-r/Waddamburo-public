@@ -246,7 +246,7 @@ public static class WdNames
         new("ai.won", WdKind.List, "bool", "play", "AI battle: whether the player won each ended section.", "true"),
         new("ai.sectionCue", WdKind.Event, "middle: bool", "play", "AI battle: a third (true) or two thirds (false) of the section have passed.", "true"),
         new("ai.sectionEnded", WdKind.Event, "won: bool, last: bool", "play", "AI battle: a section ended: whether the player won it, whether it was the last.", "true, false"),
-        new("ai.result", WdKind.Event, "won: bool", "play", "AI battle: the battle's result shows: whether the player won.", "true"),
+        new("ai.result", WdKind.Event, "won: bool, fullCombo: bool", "play", "AI battle: the battle's result shows: whether the player won, whether their play was a full combo.", "true, false"),
         new("result.waiwaiGauge", WdKind.State, "number", "result", "Waiwai's results: the shared gauge's segments at the end.", "36"),
         new("result.duet", WdKind.State, "number", "result", "Waiwai's results: the duet percentage (synchro notes both players hit).", "92"),
         new("result.rareHit", WdKind.List, "bool", "result", "Waiwai's results: whether each rare note was hit.", "true"),

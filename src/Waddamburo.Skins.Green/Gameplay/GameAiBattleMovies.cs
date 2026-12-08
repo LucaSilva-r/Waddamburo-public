@@ -59,7 +59,8 @@ public sealed class GameAiBattleMovies
             _traceTicks = 0;
         };
         battle.EmotionChanged += emotion => call(_hitEffect, "ChangeAIEmotion", number(emotion));
-        battle.ResultShown += won => call(_result, "StartAction", LumenHostValue.FromBoolean(won), LumenHostValue.FromBoolean(false));
+        // battle_result's StartAction(is_killedboss, is_fullcombo): a full combo plays its 'fullcombo' label (Discord).
+        battle.ResultShown += (won, fullCombo) => call(_result, "StartAction", LumenHostValue.FromBoolean(won), LumenHostValue.FromBoolean(fullCombo));
     }
 
     private void both(string name, params LumenHostValue[] arguments)

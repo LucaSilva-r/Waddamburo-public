@@ -1732,10 +1732,10 @@
     {
       "name": "ai.result",
       "kind": "event",
-      "type": "won: bool",
+      "type": "won: bool, fullCombo: bool",
       "scope": "play",
-      "description": "AI battle: the battle's result shows: whether the player won.",
-      "sample": "true"
+      "description": "AI battle: the battle's result shows: whether the player won, whether their play was a full combo.",
+      "sample": "true, false"
     },
     {
       "name": "result.waiwaiGauge",

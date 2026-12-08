@@ -67,8 +67,8 @@ public sealed class AiBattleProgress(PlayableChart chart, TaikoCourse course)
 
     public event Action<int>? EmotionChanged;
 
-    /// <summary>The battle's result shows: whether the player won.</summary>
-    public event Action<bool>? ResultShown;
+    /// <summary>The battle's result shows: whether the player won, whether the player's play was a full combo.</summary>
+    public event Action<bool, bool>? ResultShown;
 
     public void Advance(TimeSpan time, IReadOnlyList<TaikoPlayResult> lanes)
     {
@@ -91,7 +91,7 @@ public sealed class AiBattleProgress(PlayableChart chart, TaikoCourse course)
             {
                 _resultShown = true;
                 ResultShownAt = time;
-                ResultShown?.Invoke(Won);
+                ResultShown?.Invoke(Won, lanes.Count > 0 && lanes[0].Miss == 0);
             }
             return;
         }

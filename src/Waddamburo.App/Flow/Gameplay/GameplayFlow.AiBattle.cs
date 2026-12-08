@@ -96,7 +96,7 @@ internal sealed partial class GameplayFlow
                 gameplay.Emit("ai.sectionEnded", LumenHostValue.FromBoolean(won), LumenHostValue.FromBoolean(last));
             };
             battle.EmotionChanged += emotion => gameplay.Publish("ai.emotion", n(emotion));
-            battle.ResultShown += won => gameplay.Emit("ai.result", LumenHostValue.FromBoolean(won));
+            battle.ResultShown += (won, fullCombo) => gameplay.Emit("ai.result", LumenHostValue.FromBoolean(won), LumenHostValue.FromBoolean(fullCombo));
         }
 
         // By the battle result, which comes after the last section (traced, no end banner nor shutter).
