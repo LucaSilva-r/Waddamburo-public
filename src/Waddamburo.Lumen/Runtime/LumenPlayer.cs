@@ -3629,11 +3629,19 @@ public sealed partial class LumenPlayer : IAvm1Host
     {
         // Drawn insets shrink by the shape's own scale; the texture's stay as authored (the corners sample the whole cap).
         var drawn = slice;
-        float scaleX = MathF.Sqrt(own.M11 * own.M11 + own.M12 * own.M12), scaleY = MathF.Sqrt(own.M21 * own.M21 + own.M22 * own.M22);
-        if (scaleX > 0 && scaleY > 0)
-            drawn = (slice.Left / scaleX, slice.Top / scaleY, slice.Right / scaleX, slice.Bottom / scaleY);
         var vertices = geometry.Vertices;
         float x0 = vertices.Min(static v => v.X), x1 = vertices.Max(static v => v.X), y0 = vertices.Min(static v => v.Y), y1 = vertices.Max(static v => v.Y);
+        float scaleX = MathF.Sqrt(own.M11 * own.M11 + own.M12 * own.M12), scaleY = MathF.Sqrt(own.M21 * own.M21 + own.M22 * own.M22);
+        if (scaleX > 0 && scaleY > 0)
+        {
+            // Squeezed below its corners (a thin pill): every corner shrinks by the same factor, so round stays round.
+            float fit = 1;
+            if (slice.Left + slice.Right > 0)
+                fit = Math.Min(fit, (x1 - x0) * scaleX / (slice.Left + slice.Right));
+            if (slice.Top + slice.Bottom > 0)
+                fit = Math.Min(fit, (y1 - y0) * scaleY / (slice.Top + slice.Bottom));
+            drawn = (slice.Left * fit / scaleX, slice.Top * fit / scaleY, slice.Right * fit / scaleX, slice.Bottom * fit / scaleY);
+        }
         var topLeft = vertices.MinBy(static v => v.X + v.Y);
         var bottomRight = vertices.MaxBy(static v => v.X + v.Y);
         float width = x1 - x0, height = y1 - y0;

@@ -40,7 +40,7 @@ function gauge(clip, i, width) {
     var progress = Wd.get("task.progress", i);
     Wd.tint(clip.fill, state == "failed" ? RED : YELLOW);
     if (progress == undefined && state == "running") busy.push({fill: clip.fill, width: width, x: clip.fill._x});
-    else clip.fill._xscale = (progress == undefined ? 1 : progress) * width / 4 * 100;
+    else clip.fill._xscale = (progress == undefined ? 1 : progress) * width / 12 * 100;
 }
 
 // A task: a pill among the toasts, a title over a gauge in the panel.
@@ -168,7 +168,7 @@ this.onEnterFrame = function() {
     sweep = (sweep + 1) % 90;
     for (var b = 0; b < busy.length; b++) {
         var bar = busy[b];
-        bar.fill._xscale = bar.width * 0.3 / 4 * 100;
+        bar.fill._xscale = bar.width * 0.3 / 12 * 100;
         bar.fill._x = bar.x + sweep / 90 * bar.width * 0.7;
     }
 };

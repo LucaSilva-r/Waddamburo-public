@@ -18,7 +18,8 @@
   "closeDot": "textures/closeDot.svg",
   "discBack": "textures/discBack.svg",
   "discFill": "textures/discFill.svg",
-  "track": "textures/track.svg"
+  "track": "textures/track.svg",
+  "bar": "textures/bar.svg"
  },
  "shapes": {
   "px": {
@@ -160,6 +161,21 @@
     9,
     10,
     9
+   ]
+  },
+  "barFill": {
+   "texture": "bar",
+   "rect": [
+    0,
+    0,
+    12,
+    12
+   ],
+   "slice": [
+    6,
+    6,
+    6,
+    6
    ]
   }
  },
@@ -442,7 +458,7 @@
      ]
     },
     {
-     "character": "px",
+     "character": "barFill",
      "name": "fill",
      "keys": [
       {
@@ -450,7 +466,7 @@
        "x": 21,
        "y": 44,
        "scaleX": 0,
-       "scaleY": 3
+       "scaleY": 1
       }
      ]
     }
@@ -481,7 +497,7 @@
      ]
     },
     {
-     "character": "px",
+     "character": "barFill",
      "name": "fill",
      "keys": [
       {
@@ -489,7 +505,7 @@
        "x": 4,
        "y": 30,
        "scaleX": 0,
-       "scaleY": 3
+       "scaleY": 1
       }
      ]
     }
