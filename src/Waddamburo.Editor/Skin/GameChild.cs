@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Reflection;
 
 namespace Waddamburo.Editor;
 
@@ -18,9 +17,7 @@ public sealed class GameChild(string data, string skin, int port) : IDisposable
         var executable = Environment.GetEnvironmentVariable("APPIMAGE") ?? Environment.ProcessPath ?? throw new InvalidOperationException("Cannot locate the running application.");
         var start = new ProcessStartInfo(executable) { UseShellExecute = false };
         if (Path.GetFileNameWithoutExtension(executable).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
-#pragma warning disable IL3000 // under `dotnet` (a development run, never single-file)
-            start.ArgumentList.Add(Assembly.GetEntryAssembly()!.Location);
-#pragma warning restore IL3000
+            start.ArgumentList.Add(Environment.GetCommandLineArgs()[0]); // the game's dll
         foreach (var arg in arguments) start.ArgumentList.Add(arg);
         return start;
     }

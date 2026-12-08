@@ -140,9 +140,7 @@ internal static class SkinMcp
         var start = new ProcessStartInfo(self) { RedirectStandardOutput = true, RedirectStandardError = true };
         // Run as `dotnet Waddamburo.App.dll`: the same again.
         if (Path.GetFileNameWithoutExtension(self).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
-#pragma warning disable IL3000 // under `dotnet` (a development run, never single-file)
-            start.ArgumentList.Add(typeof(SkinMcp).Assembly.Location);
-#pragma warning restore IL3000
+            start.ArgumentList.Add(Environment.GetCommandLineArgs()[0]); // the game's dll
         foreach (var argument in (string[])[$"--skin={root}", $"--inspect=scene:{screen}", $"--ticks={Math.Clamp(ticks, 1, 3600)}",
                      $"--screenshot={shot}", "--no-crash-screen"])
             start.ArgumentList.Add(argument);

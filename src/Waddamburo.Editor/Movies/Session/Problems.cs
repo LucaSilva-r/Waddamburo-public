@@ -103,11 +103,8 @@ public sealed partial class MovieInspectorSession
         var command = Environment.ProcessPath ?? "dotnet";
         var args = new List<string>();
         // Under `dotnet` (a development run, never single-file): the game's dll goes first.
-#pragma warning disable IL3000
-        if (Path.GetFileNameWithoutExtension(command).Equals("dotnet", StringComparison.OrdinalIgnoreCase)
-            && System.Reflection.Assembly.GetEntryAssembly()?.Location is { Length: > 0 } dll)
-            args.Add(dll);
-#pragma warning restore IL3000
+        if (Path.GetFileNameWithoutExtension(command).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+            args.Add(Environment.GetCommandLineArgs()[0]);
         args.Add($"--mcp={Skin!.Root}");
         var entry = new System.Text.Json.Nodes.JsonObject
         {
