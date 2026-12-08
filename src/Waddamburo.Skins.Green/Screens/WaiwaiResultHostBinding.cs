@@ -67,7 +67,7 @@ public sealed class WaiwaiResultHostBinding(
     }
 
     /// <summary>The results' art slots: the backdrop, the comment's sentence and the rare notes.</summary>
-    public void ShowArt(LumenPlayer player, LumenNativeSurfaceKey background, LumenNativeSurfaceKey sentence, LumenNativeSurfaceKey rareNote)
+    public static void ShowArt(LumenPlayer player, LumenNativeSurfaceKey background, LumenNativeSurfaceKey sentence, LumenNativeSurfaceKey rareNote)
     {
         player.SetNativeFill("dummy_bg", background);
         player.SetNativeFill("dummy_sentence", sentence);

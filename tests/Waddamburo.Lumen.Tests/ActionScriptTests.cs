@@ -148,7 +148,7 @@ public sealed class ActionScriptTests
         player.Advance();
         player.Advance();
         player.Advance();
-        Assert.Equal(new[] { "tick", "tick", "tick" }, reports);
+        Assert.Equal(Enumerable.Repeat("tick", 3), reports);
         Assert.Equal(0, player.CurrentFrame);
     }
 

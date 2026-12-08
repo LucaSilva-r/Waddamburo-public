@@ -63,6 +63,8 @@ internal static class TranslationPack
         return result;
     }
 
+    /// <param name="usrdir">The game's USRDIR, whose archives are scanned.</param>
+    /// <param name="projectRoot">The translation project's folder.</param>
     /// <param name="font">Given: each matched translation also gets its original and rendered replacement as previews.</param>
     /// <param name="language">The language previews and summaries are drawn in (null: the fallback).</param>
     public static TranslationOverviewReport ScanOverview(string usrdir, string projectRoot, string? font = null, string? language = null)
@@ -216,6 +218,11 @@ internal static class TranslationPack
         return new(resolvedRoot, overrideList, archiveSummaries, totalAffectedSlots, unmatched, scannedArchives, skipped);
     }
 
+    /// <param name="usrdir">The game's USRDIR, whose archives the replacements match.</param>
+    /// <param name="overrideDirectory">The translation project's replacements.</param>
+    /// <param name="font">The font the replacements' text is drawn in.</param>
+    /// <param name="destination">The pack file written.</param>
+    /// <param name="includeSongTitles">The song-title textures go in the pack too.</param>
     /// <param name="language">The language the pack is in: each replacement's text in it, else the fallback's; one
     /// with neither is left out (the original shows).</param>
     public static string Export(string usrdir, string overrideDirectory, string font, string destination, bool includeSongTitles = false,

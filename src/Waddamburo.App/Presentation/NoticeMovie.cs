@@ -1,6 +1,4 @@
-using Waddamburo.Game.Flow;
 using Waddamburo.Game.Scenes;
-using Waddamburo.Lumen.Provider;
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.Platform.Sdl.Rendering;

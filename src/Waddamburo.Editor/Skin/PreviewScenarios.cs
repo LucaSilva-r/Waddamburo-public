@@ -157,7 +157,7 @@ public sealed record PreviewScenario(
 
     /// <summary>A new scenario for the screen's file: its name, and the states and lists the screen's movies read (as an example to change).</summary>
     public static string Skeleton(string name) => $$"""
-        { "name": {{JsonSerializer.Serialize(name)}},
+        { "name": {{System.Text.Json.Nodes.JsonValue.Create(name).ToJsonString()}},
               "state": { "player.name@1": "Don-chan" },
               "lists": {},
               "events": [] }

@@ -81,7 +81,7 @@ public sealed class CompositionText
         }
     }
 
-    public TextStyle ResolveLook(string[] tags, TextStyle initial, bool baseBold = false, bool baseItalic = false)
+    public static TextStyle ResolveLook(string[] tags, TextStyle initial, bool baseBold = false, bool baseItalic = false)
     {
         var look = initial;
         foreach (var token in tags)

@@ -5,8 +5,14 @@ namespace Waddamburo.App.Tests;
 
 public sealed class SkinScenesShippedTests
 {
-    private static string Movies([System.Runtime.CompilerServices.CallerFilePath] string here = "") =>
-        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "movies"));
+    // The repository's movies/, found up from the test's own folder (a CI build maps source paths to /_/).
+    private static string Movies()
+    {
+        for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
+            if (File.Exists(Path.Combine(folder.FullName, "Waddamburo.slnx")))
+                return Path.Combine(folder.FullName, "movies");
+        throw new DirectoryNotFoundException("The repository root (Waddamburo.slnx) was not found.");
+    }
 
     private static string[] Describe(SceneDefinition scene) =>
         [scene.Id.ToString()!, .. scene.Layers.Select(static layer => $"{layer.ArchiveId} {layer.MovieId} {layer.HostId} {layer.Transform.X},{layer.Transform.Y}")];

@@ -20,6 +20,9 @@ public enum TextFit
     Ellipsis,
 }
 
+/// <summary>A gradient colour (0xRRGGBBAA) at <see cref="At"/> (0..1 between the layer's From and To).</summary>
+public readonly record struct GradientStop(float At, uint Rgba);
+
 /// <summary>
 /// One layer of a text's look: its shape grown outwards by <see cref="Grow"/> (0: the glyphs themselves), moved,
 /// blurred, and painted from <see cref="Top"/> to <see cref="Bottom"/> (0xRRGGBBAA) along <see cref="Angle"/> degrees
@@ -28,8 +31,6 @@ public enum TextFit
 /// black border, a red border and a white fill is four layers, back to front. With <see cref="Wrap"/> the shape grown is
 /// not the text but the layers in front of it as placed (a border around a fake-3D highlight follows the highlight).
 /// </summary>
-/// <summary>A gradient colour (0xRRGGBBAA) at <see cref="At"/> (0..1 between the layer's From and To).</summary>
-public readonly record struct GradientStop(float At, uint Rgba);
 
 public sealed record TextLayer(float Grow = 0, float OffsetX = 0, float OffsetY = 0, float Blur = 0,
     uint Top = 0xffffffff, uint Bottom = 0xffffffff, float Angle = 0, float From = 0, float To = 1, bool OverText = false,

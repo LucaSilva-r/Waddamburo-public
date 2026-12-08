@@ -19,6 +19,10 @@ public sealed class NoteGeometry
     private readonly bool _noteMods;
     private readonly bool _beatsRunBack; // a negative tempo counts the beats down (TJA #BPMCHANGE -x)
 
+    /// <param name="chart">The chart whose notes are placed.</param>
+    /// <param name="hitX">The target's x on the lane.</param>
+    /// <param name="hitY">The target's y on the lane.</param>
+    /// <param name="mods">The chart's modifiers (speed, hidden, and the like).</param>
     /// <param name="laneScale">How much a skin's place scales the lane about the target: notes are worked out on a level
     /// lane of scale 1, so the stage's right edge on it is further out by 1 / scale.</param>
     public NoteGeometry(PlayableChart chart, float hitX, float hitY, ChartModValues mods, float laneScale = 1)

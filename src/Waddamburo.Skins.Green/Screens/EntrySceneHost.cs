@@ -430,12 +430,12 @@ public sealed class EntrySceneHost : IEntryScreen
     public void PlayJoinVoice(int player) => PlayVoice?.Invoke(player == 1 ? 3 : 2);
 
     /// <summary>A changed Don starts the entry's authored costume flash on its next tick.</summary>
-    public void CostumeChanged(int player)
+    public void CostumeChanged(int side)
     {
-        if (player is 0 or 1)
+        if (side is 0 or 1)
         {
-            _costumeEffectPending.Add(player);
-            _costumeCuePending.Add(player);
+            _costumeEffectPending.Add(side);
+            _costumeCuePending.Add(side);
         }
     }
 

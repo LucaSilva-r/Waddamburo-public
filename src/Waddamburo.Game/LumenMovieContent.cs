@@ -86,6 +86,7 @@ public sealed class LumenMovieContent
     /// the shape's units times <paramref name="pixelsPerUnit"/>), one texture per size it is shown at (there are no
     /// mipmaps: one drawing shown much smaller than it was drawn aliases). Null: every texture at its own size.
     /// </param>
+    /// <param name="pixelsPerUnit">How many pixels a shape unit gets when SVG textures are drawn for their size.</param>
     public static LumenMovieContent LoadPackage(string directory,
         Func<byte[], (int Width, int Height, byte[] Rgba)?> decodeImage, ParserLimits? limits = null,
         ICollection<Formats.Package.ActionScriptException>? scriptErrors = null, string? movieJson = null,

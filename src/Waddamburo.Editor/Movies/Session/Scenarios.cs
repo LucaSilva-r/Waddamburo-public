@@ -43,7 +43,7 @@ public sealed partial class MovieInspectorSession
     {
         var (list, problems) = scenarios(key);
         // Following a game showing this screen, "no scenario" is the game's own data.
-        var unchosen = Skin.Live is { Connected: true } live && live.Screen == key ? "Live from the game" : ExampleData;
+        var unchosen = Skin?.Live is { Connected: true } live && live.Screen == key ? "Live from the game" : ExampleData;
         var chosen = scenario(key)?.Name ?? unchosen;
         ImGui.SetNextItemWidth(170);
         if (ImGui.BeginCombo("##scenario", chosen))
@@ -99,7 +99,7 @@ public sealed partial class MovieInspectorSession
         var path = PreviewScenario.FilePath(Skin!.Root, key);
         if (!File.Exists(path)) return 1;
         var lines = File.ReadAllLines(path);
-        var at = Array.FindIndex(lines, line => line.Contains(JsonSerializer.Serialize(name), StringComparison.Ordinal));
+        var at = Array.FindIndex(lines, line => line.Contains(System.Text.Json.Nodes.JsonValue.Create(name).ToJsonString(), StringComparison.Ordinal));
         return at < 0 ? 1 : at + 1;
     }
 

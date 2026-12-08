@@ -476,7 +476,9 @@ public static class ReceivedLibraries
 
     /// <summary>A sync changed files since the libraries were read: the next read walks the installations again
     /// (their stored inventory would miss the new files).</summary>
+#pragma warning disable CA2211 // a field: the libraries' read takes it with Interlocked.Exchange
     public static bool Changed;
+#pragma warning restore CA2211
 
     public static void RecoverGreen()
     {

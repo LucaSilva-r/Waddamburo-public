@@ -537,7 +537,7 @@ public sealed class GreenScreenHosts(
         return new LumenLayerHost(binding, player =>
         {
             binding.Attach(player);
-            binding.ShowArt(player, WaiwaiResultTextures.Background, WaiwaiResultTextures.Sentence(binding.Sentence), WaiwaiResultTextures.RareNote);
+            WaiwaiResultHostBinding.ShowArt(player, WaiwaiResultTextures.Background, WaiwaiResultTextures.Sentence(binding.Sentence), WaiwaiResultTextures.RareNote);
             // Ours reads Waiwai's results from the provider.
             if (!player.UsesProvider)
                 return;

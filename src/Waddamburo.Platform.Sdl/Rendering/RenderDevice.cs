@@ -132,7 +132,6 @@ internal sealed unsafe partial class RenderDevice : IDisposable
     }
 
     /// <summary>
-    /// <summary>
     /// Swaps an owned texture for new pixels of any size under the same id (UVs are normalised, so
     /// an upscaled copy drops in); false when the texture is gone. When <paramref name="keepOriginal"/> is true
     /// (the upscaler), the original stays for <see cref="ShowReplacements"/> off; when false (SVG sharpening),

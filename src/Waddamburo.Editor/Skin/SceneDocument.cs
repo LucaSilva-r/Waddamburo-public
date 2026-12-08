@@ -203,16 +203,16 @@ public sealed class SceneDocument
             // gameplay's places of its own movies: one a line, after its layers.
             var places = scene?["places"] is JsonObject placed && placed.Count > 0 ? placed : null;
             var layout = places is null ? "" : ", \"places\": {\n" + string.Join(",\n", places.Select(static pair =>
-                $"      {JsonSerializer.Serialize(pair.Key)}: {compact(pair.Value!)}")) + "\n    }";
+                $"      {System.Text.Json.Nodes.JsonValue.Create(pair.Key).ToJsonString()}: {compact(pair.Value!)}")) + "\n    }";
             // The screens it opens from by itself, kept as written.
             if (scene?["opensFrom"] is JsonArray opens)
                 layout += $", \"opensFrom\": {opens.ToJsonString()}";
             if (layers.Count <= 1)
             {
-                lines.Add($"    {JsonSerializer.Serialize(key)}: {{ \"layers\": [{(layers.Count == 1 ? $" {compact(layers[0]!)} " : "")}]{layout} }}{comma}");
+                lines.Add($"    {System.Text.Json.Nodes.JsonValue.Create(key).ToJsonString()}: {{ \"layers\": [{(layers.Count == 1 ? $" {compact(layers[0]!)} " : "")}]{layout} }}{comma}");
                 continue;
             }
-            lines.Add($"    {JsonSerializer.Serialize(key)}: {{ \"layers\": [");
+            lines.Add($"    {System.Text.Json.Nodes.JsonValue.Create(key).ToJsonString()}: {{ \"layers\": [");
             lines.AddRange(layers.Select((layer, at) => $"      {compact(layer!)}{(at < layers.Count - 1 ? "," : "")}"));
             lines.Add($"    ]{layout} }}{comma}");
         }
@@ -222,7 +222,7 @@ public sealed class SceneDocument
     }
 
     private static string compact(JsonNode layer) =>
-        "{ " + string.Join(", ", layer.AsObject().Select(static pair => $"{JsonSerializer.Serialize(pair.Key)}: {value(pair.Value)}")) + " }";
+        "{ " + string.Join(", ", layer.AsObject().Select(static pair => $"{System.Text.Json.Nodes.JsonValue.Create(pair.Key).ToJsonString()}: {value(pair.Value)}")) + " }";
 
     private static string value(JsonNode? node) => node is JsonValue number && number.TryGetValue<double>(out var parsed)
         ? parsed.ToString("0.####", CultureInfo.InvariantCulture) : node?.ToJsonString() ?? "null";

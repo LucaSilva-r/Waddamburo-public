@@ -862,7 +862,7 @@ public static class ActionScript
         };
 
         // Names called directly (f(...), new f) anywhere in a node.
-        private static IEnumerable<string> calledNames(Node? node)
+        private static List<string> calledNames(Node? node)
         {
             var found = new List<string>();
             void walk(Node? each)

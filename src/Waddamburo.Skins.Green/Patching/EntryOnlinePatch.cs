@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Runtime.InteropServices;
-using Waddamburo.Formats.Lmb;
 using Waddamburo.Formats.Package;
 using System.Text.Json.Nodes;
 using Waddamburo.Game;

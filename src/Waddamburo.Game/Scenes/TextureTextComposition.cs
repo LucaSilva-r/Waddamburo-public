@@ -1,4 +1,6 @@
 using System.Numerics;
+// The editor's ImGui controls bind these by ref, so they stay fields.
+#pragma warning disable CA1051
 using Waddamburo.Formats.Text;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -105,7 +107,7 @@ public sealed class TextureTextComposition
                 var caption = new CompositionText(Text, true, SkinText.Current.Styles.ContainsKey);
                 foreach (var (_, _, tags) in caption.Runs())
                 {
-                    var look = caption.ResolveLook(tags, style, baseBold, baseItalic);
+                    var look = CompositionText.ResolveLook(tags, style, baseBold, baseItalic);
                     reach = MathF.Max(reach, look.Reach);
                     maxSlant = MathF.Max(maxSlant, MathF.Abs(look.Slant) * look.Size);
                 }
@@ -209,7 +211,7 @@ public sealed class TextureTextComposition
             }
             var stops = new JsonArray();
             foreach (var stop in fill.Stops)
-                stops.Add(new JsonObject { ["Offset"] = Math.Round(stop.Offset, 4), ["Color"] = FormatColor(stop.Color) });
+                stops.Add((JsonNode)new JsonObject { ["Offset"] = Math.Round(stop.Offset, 4), ["Color"] = FormatColor(stop.Color) });
             obj["Stops"] = stops;
         }
         return obj;
@@ -225,7 +227,7 @@ public sealed class TextureTextComposition
             try { result.Background = Convert.FromBase64String(bgBase64); }
             catch (FormatException error) { throw new InvalidDataException("Invalid background image data.", error); }
         }
-        if (root["Boxes"] is not JsonArray boxes)
+        if (root[nameof(Boxes)] is not JsonArray boxes)
         {
             result.Boxes.Add(new Box { Text = (string?)root["Text"] ?? throw new InvalidDataException("Missing caption."),
                 Width = width, Height = height, Settings = new JsonObject { ["style"] = (string?)root["Style"] ?? "" } });
@@ -299,7 +301,7 @@ public sealed class TextureTextComposition
                     shape["CornerRadius"] = Math.Round(box.CornerRadius, 2);
                 if (box.Blur > 0)
                     shape["Blur"] = Math.Round(box.Blur, 2);
-                boxes.Add(shape);
+                boxes.Add((JsonNode)shape);
             }
             else
             {
@@ -308,13 +310,13 @@ public sealed class TextureTextComposition
                     ["Linear"] = new JsonArray(box.Transform.M11, box.Transform.M12, box.Transform.M21, box.Transform.M22),
                     ["Height"] = box.Height, ["Settings"] = box.Settings.DeepClone() };
                 if (box.Id.Length > 0) text["Id"] = box.Id;
-                boxes.Add(text);
+                boxes.Add((JsonNode)text);
             }
         }
         var root = new JsonObject();
         if (KeepOriginal) root["KeepOriginal"] = true;
         if (Background is { Length: > 0 }) root["Background"] = Convert.ToBase64String(Background);
-        root["Boxes"] = boxes;
+        root[nameof(Boxes)] = boxes;
         return Encoding.UTF8.GetBytes(root.ToJsonString());
     }
 }

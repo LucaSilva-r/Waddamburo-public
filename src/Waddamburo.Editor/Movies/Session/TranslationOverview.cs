@@ -7,6 +7,8 @@ namespace Waddamburo.Editor;
 
 public sealed partial class MovieInspectorSession
 {
+    private static readonly string[] StyleKeys = ["style", "appearanceStyle", "appearance"];
+
     public string? TranslationProjectRoot { get; set; }
     public Action<string>? SetTranslationProject { get; set; }
     public Action? ReloadTranslationStyles { get; set; }
@@ -289,7 +291,7 @@ public sealed partial class MovieInspectorSession
         {
             return (System.Text.Json.Nodes.JsonNode.Parse(bytes)?["Boxes"] as System.Text.Json.Nodes.JsonArray ?? [])
                 .Select(box => box?["Settings"] as System.Text.Json.Nodes.JsonObject)
-                .SelectMany(settings => new[] { "style", "appearanceStyle", "appearance" }
+                .SelectMany(settings => StyleKeys
                     .Select(key => settings?[key] is System.Text.Json.Nodes.JsonValue value && value.TryGetValue<string>(out var name) ? name : null))
                 .OfType<string>().Distinct().ToArray();
         }
@@ -497,7 +499,7 @@ public sealed partial class MovieInspectorSession
             case TranslationConflictKind.Texture:
             {
                 int width = 0, height = 0;
-                if (conflict.Key.Split('/')[0].Split('x') is [var w, var h]) { int.TryParse(w, out width); int.TryParse(h, out height); }
+                if (conflict.Key.Split('/')[0].Split('x') is [var w, var h]) { width = int.TryParse(w, out var parsedWidth) ? parsedWidth : 0; height = int.TryParse(h, out var parsedHeight) ? parsedHeight : 0; }
                 var entry = _overviewReport?.Overrides.FirstOrDefault(e => e.Key == conflict.Key);
                 byte[] mine = File.ReadAllBytes(conflict.Mine), theirs = File.ReadAllBytes(conflict.Theirs);
                 TranslationPreview? theirsPreview = null;

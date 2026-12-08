@@ -7,6 +7,8 @@ namespace Waddamburo.Game.Tests;
 /// </summary>
 public sealed class FreeTimeCounterTests
 {
+    private static readonly string[] Overlays = ["notices", "settings", "scores", "search"];
+
     private static LumenPlayer load(string movie = "indicator/time_counter", Action<LumenPlayer>? beforeFirstFrame = null) =>
         FreeMovies.Load(movie, beforeFirstFrame);
 
@@ -128,7 +130,7 @@ public sealed class FreeTimeCounterTests
         {
             var relative = Path.GetRelativePath(Path.Combine(directory, "movies"), bundled);
             // A skin may leave the engine's overlays out: the built-in ones show then.
-            if (new[] { "notices", "settings", "scores", "search" }.Any(overlay =>
+            if (Overlays.Any(overlay =>
                     relative.StartsWith(Path.Combine("indicator", overlay), StringComparison.Ordinal)))
                 continue;
             Assert.True(File.Exists(Path.Combine(root, relative)), $"{skin} is missing {relative}");
@@ -604,7 +606,7 @@ public sealed class FreeTimeCounterTests
         flights.Emit("note.judged", LumenHostValue.FromString("good"), LumenHostValue.FromBoolean(true), LumenHostValue.FromString("ka"));
         flights.Emit("note.judged", LumenHostValue.FromString("bad"), LumenHostValue.FromBoolean(false), LumenHostValue.FromString("don"));
         flights.Emit("roll.hit", LumenHostValue.FromString("don"), LumenHostValue.FromBoolean(false));
-        Assert.Equal(2d, Convert.ToDouble(flights.ReadScriptValue("next"))); // the miss took no note
+        Assert.Equal(2d, Convert.ToDouble(flights.ReadScriptValue("next"), System.Globalization.CultureInfo.InvariantCulture)); // the miss took no note
         advance(flights, 10);
         Assert.Equal("DisplayInstance", flights.ReadScriptValue("f0")?.GetType().Name); // in the air
         var quads = flights.CreateRenderSnapshot().Quads;

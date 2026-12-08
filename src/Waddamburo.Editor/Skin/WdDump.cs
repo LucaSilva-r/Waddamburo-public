@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Waddamburo.Lumen.Provider;
 
 namespace Waddamburo.Editor;
@@ -9,17 +10,23 @@ namespace Waddamburo.Editor;
 /// </summary>
 public static class WdDump
 {
-    public static string Json() => JsonSerializer.Serialize(new
+    private static readonly JsonSerializerOptions Options = new()
     {
-        version = WdNames.Version,
-        names = WdNames.All.Select(static name => new
+        WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    // Built as nodes, not serialized by reflection (the trimmed and AOT builds).
+    public static string Json() => new JsonObject
+    {
+        ["version"] = WdNames.Version,
+        ["names"] = new JsonArray([.. WdNames.All.Select(static name => (JsonNode)new JsonObject
         {
-            name = name.Name,
-            kind = name.Kind.ToString().ToLowerInvariant(),
-            type = name.Type,
-            scope = name.Scope,
-            description = name.Description,
-            sample = name.Sample,
-        }),
-    }, new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) + "\n";
+            ["name"] = name.Name,
+            ["kind"] = name.Kind.ToString().ToLowerInvariant(),
+            ["type"] = name.Type,
+            ["scope"] = name.Scope,
+            ["description"] = name.Description,
+            ["sample"] = name.Sample,
+        })]),
+    }.ToJsonString(Options) + "\n";
 }

@@ -10,6 +10,8 @@ namespace Waddamburo.App.Presentation;
 /// </summary>
 internal static class TouchDrumOverlay
 {
+    private static readonly bool[] Outlines = [true, false]; // the outline first, then the fill
+
     private const float StageWidth = 1280, StageHeight = 720;
     private static readonly (byte, byte, byte) Face = (250, 250, 250), Outline = (40, 40, 40), Don = (255, 70, 40), Ka = (60, 190, 255);
     private const double FlashSeconds = 0.15;
@@ -118,7 +120,7 @@ internal static class TouchDrumOverlay
         return round(painter, "keyboard", x * StageWidth + (width * StageWidth - size) / 2, y * StageHeight + 4, size, Purple,
             flash(hits[TouchDrum.Keyboard], now), (canvas, at, unit) =>
             {
-                foreach (var outline in new[] { true, false })
+                foreach (var outline in Outlines)
                 {
                     for (var row = 0; row < 2; row++)
                         for (var column = 0; column < 4; column++)
@@ -146,7 +148,7 @@ internal static class TouchDrumOverlay
         round(painter, "favourite", x ?? StageWidth - 8 - cornerSize, x is null ? TouchDrum.SearchSize * StageHeight + 6 : 6, cornerSize, Pink,
             flash(hits[TouchDrum.Favourite], now), (canvas, at, unit) =>
             {
-                foreach (var outline in new[] { true, false })
+                foreach (var outline in Outlines)
                 {
                     var grow = outline ? 3.2f : 0;
                     blob(canvas, at, unit, 8, 9.5f, 13, 13, 6.5f, outline);
@@ -159,7 +161,7 @@ internal static class TouchDrumOverlay
     public static RenderQuad NoticesQuad(OverlayPainter painter, ulong[] hits, ulong now, float? x = null) =>
         round(painter, "notices", x ?? TouchDrum.BackSize * StageHeight + 6, 6, cornerSize, Blue, flash(hits[TouchDrum.Notices], now), (canvas, at, unit) =>
         {
-            foreach (var outline in new[] { true, false })
+            foreach (var outline in Outlines)
             {
                 blob(canvas, at, unit, 13, 9, 14, 19, 7, outline); // the dome
                 blob(canvas, at, unit, 9, 24, 22, 4.5f, 2.25f, outline); // its rim

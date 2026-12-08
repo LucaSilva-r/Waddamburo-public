@@ -609,12 +609,6 @@ public sealed record MovieLayout(bool Row, float X, float Y, float Width, float 
 }
 
 /// <summary>
-/// A layer's width rules. In a row (<see cref="MovieLayout"/>): narrowed by <see cref="Shrink"/> (to
-/// <see cref="MinWidth"/>) when the children don't fit, widened by <see cref="Grow"/> (to <see cref="MaxWidth"/>) when the
-/// box has room, as CSS's flex-shrink and flex-grow (by its x scale; a 9-sliced shape keeps its corners). Anywhere:
-/// <see cref="Fit"/>.
-/// </summary>
-/// <summary>
 /// A layer whose children the engine moves along a path (a list, a carousel, a wheel): a script gives each child a
 /// place along the path once (<c>clip.wheelTo(s, alpha)</c>), and every tick the engine eases it there, puts it on the
 /// path (x, y, turned along an arc when <see cref="Rotate"/>), scales it and fades it. <see cref="Path"/> "arc": about
@@ -655,6 +649,12 @@ public sealed record MovieWheel(bool Arc, float CenterX, float CenterY, float Ra
     }
 }
 
+/// <summary>
+/// A layer's width rules. In a row (<see cref="MovieLayout"/>): narrowed by <see cref="Shrink"/> (to
+/// <see cref="MinWidth"/>) when the children don't fit, widened by <see cref="Grow"/> (to <see cref="MaxWidth"/>) when the
+/// box has room, as CSS's flex-shrink and flex-grow (by its x scale; a 9-sliced shape keeps its corners). Anywhere:
+/// <see cref="Fit"/>.
+/// </summary>
 public sealed record MovieItem(float Grow, float Shrink, float MinWidth, float MaxWidth, MovieFit? Fit)
 {
     public static MovieItem? Read(JsonElement layer, string where)

@@ -729,7 +729,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     // The list of what the session's catalog holds, rows built and crowns hooked up.
     private LibraryRows songRows(SongSelectSession session, List<LibraryNode>? tree = null)
     {
-        var loaded = _songRows = new LibraryRows(tree ?? songTree(session.Catalog), single: true);
+        var loaded = _songRows = new LibraryRows(tree ?? songTree(session.Catalog), oneOpen: true);
         Array.Fill(_bestChartKey, null); // read the bests again: a song may have been played since
         Array.Fill(_bestPlayer, long.MinValue);
         _crowns.Clear();
@@ -768,7 +768,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     // Our tree: the folders across libraries (search, favourites, history, the dojo) at the top, each library a folder
     // of its genres (or osu! groups) when there are more than one. Inside a folder, a back row every BackEvery songs
     // (drums close the folder without the trill), never first or last: opening another folder closes this one
-    // (LibraryRows.Single), and the back key closes it.
+    // (LibraryRows.OneOpen), and the back key closes it.
     private static List<LibraryNode> songTree(SongSelectCatalogView catalog)
     {
         var top = new List<LibraryNode>();

@@ -87,7 +87,7 @@ internal sealed partial class GameShell
         {
             Console.WriteLine($"{PickPrefix}{pick.Layer.Definition.ArchiveId}\t{pick.Layer.Definition.MovieId}\t{pick.Quad.TextureIndex - pick.Layer.TextureOffset}");
             Application.SetInspect(false); // one pick per request
-            Sync.Notices.AddLocal($"Opened in the Translation Studio: {Path.GetFileNameWithoutExtension(pick.Layer.Definition.MovieId)}, texture {pick.Quad.TextureIndex - pick.Layer.TextureOffset}.", Waddamburo.Services.Online.NoticeSeverity.Info);
+            Sync.Notices.AddLocal($"Opened in the Translation Studio: {Path.GetFileNameWithoutExtension(pick.Layer.Definition?.MovieId)}, texture {pick.Quad.TextureIndex - pick.Layer.TextureOffset}.", Waddamburo.Services.Online.NoticeSeverity.Info);
         }
     }
 
@@ -114,7 +114,7 @@ internal sealed partial class GameShell
         }
         var index = pick.Quad.TextureIndex - pick.Layer.TextureOffset;
         var texture = Active.Textures.Length > pick.Quad.TextureIndex ? Active.Textures[(int)pick.Quad.TextureIndex] : default;
-        var label = $"{Path.GetFileNameWithoutExtension(pick.Layer.Definition.MovieId)} · texture {index} · {texture.Width}x{texture.Height}"
+        var label = $"{Path.GetFileNameWithoutExtension(pick.Layer.Definition?.MovieId)} · texture {index} · {texture?.Width}x{texture?.Height}"
             + (pick.Count > 1 ? $" · {pick.Depth + 1}/{pick.Count} (wheel: next)" : "")
             + (TranslationProject is not null ? " · click: open in the Studio" : "");
         foreach (var quad in Fitted([Painter.Rect(8, 8, 720, 34, new RenderColor(0, 0, 0, .75f)), Painter.Text(label, 16, 25, 704, 26, anchor: 0)]))

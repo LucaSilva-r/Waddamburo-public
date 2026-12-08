@@ -41,7 +41,7 @@ public sealed unsafe partial class SdlApplication
     public Action<RenderCapture>? CaptureNextFrame { get; set; }
 
     /// <summary>
-    /// Outside <see cref="Run(Func{double, RenderFrame}, Action{SdlKeyboardSnapshot}, int?, int?, Action{RenderCapture}?, Action{SdlKeyboardSnapshot}?, Func{bool}?, Action?, Action{float, float}?, Func{bool}?, Action{float, float}?, Action?, Action{SdlFrameMetrics}?, Action?, Action{float}?)"/>
+    /// Outside the game loop (<c>Run</c>)
     /// (the boot screen while the game loads, or its error): the window's events are handled and <paramref name="frame"/>
     /// shown when the renderer is ready for it. False once the window was closed; <paramref name="escape"/>: Escape
     /// was pressed.

@@ -42,7 +42,7 @@ public sealed class StyledTextTests
         var style = new TextStyle("game", 16, [TextLayer.Solid(0xffffffff)], Vertical: vertical);
         var small = NativeVerticalTextRasterizer.Cells(Font, "A🥁日", style, 400, 400);
         var large = NativeVerticalTextRasterizer.Cells(Font, "A🥁日", style with { Size = 48 }, 400, 400);
-        Assert.Equal(new[] { 0, 1, 3 }, large.Select(c => c.Offset));
+        Assert.Equal([0, 1, 3], large.Select(c => c.Offset).ToArray());
         Assert.True(large[0].Height > small[0].Height * 2);
         Assert.True(vertical ? large[2].Y > large[0].Y : large[2].X > large[0].X);
     }

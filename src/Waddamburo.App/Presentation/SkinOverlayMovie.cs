@@ -24,6 +24,11 @@ internal abstract class SkinOverlayMovie
     private int _revision, _answered, _waited;
     private string _key = "";
 
+    /// <param name="scene">The skin's overlay movie, loaded.</param>
+    /// <param name="compose">Turns the movie's drawing into quads.</param>
+    /// <param name="revision">The state the movie redraws on when it grows.</param>
+    /// <param name="drawn">The request the movie answers a revision with.</param>
+    /// <param name="what">The overlay's name, for the notice shown when the movie stops answering.</param>
     /// <param name="scope">The screen its requests are of (WdNames), <paramref name="drawn"/> its answer among them.</param>
     protected SkinOverlayMovie(LumenGameSceneInstance scene, Func<LumenRenderSnapshot, IEnumerable<RenderQuad>> compose,
         string scope, string revision, string drawn, string what)

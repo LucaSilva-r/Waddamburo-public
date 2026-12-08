@@ -137,7 +137,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             built.Everyone = everyone;
             foreach (var (name, value) in built.Published)
                 foreach (var movie in everyone)
-                    if (name.IndexOf('#') is var at and >= 0) movie.PublishItem(name[..at], int.Parse(name.AsSpan(at + 1)), value, built.Drum);
+                    if (name.IndexOf('#') is var at and >= 0) movie.PublishItem(name[..at], int.Parse(name.AsSpan(at + 1), System.Globalization.CultureInfo.InvariantCulture), value, built.Drum);
                     else movie.Publish(name, value, built.Drum);
         }
         foreach (var ((lane, name), value) in _provided)

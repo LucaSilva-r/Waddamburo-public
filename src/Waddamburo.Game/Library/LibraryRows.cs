@@ -78,17 +78,17 @@ public sealed class LibraryRows
     // Otherwise (the cursor or window moved) only rows new to the window are.
     private bool _rowsStale = true;
 
-    public LibraryRows(IEnumerable<LibraryNode> top, bool single = false)
+    public LibraryRows(IEnumerable<LibraryNode> top, bool oneOpen = false)
     {
         _top = [.. top];
-        Single = single;
+        OneOpen = oneOpen;
         rebuild();
     }
 
     /// <summary>One folder open at a time: opening one closes every open row that is not above it.</summary>
-    public bool Single { get; }
+    public bool OneOpen { get; }
 
-    /// <summary>The last open closed other rows (Single): rows above it may have moved. Reading it clears it.</summary>
+    /// <summary>The last open closed other rows (OneOpen): rows above it may have moved. Reading it clears it.</summary>
     public bool TakeClosedOthers()
     {
         var closed = _closedOthers;
@@ -180,7 +180,7 @@ public sealed class LibraryRows
         var node = _rows[index].Node;
         if (node.Children.Count == 0)
             return $"row {index} ({node.Title}) has nothing to open";
-        if (Single)
+        if (OneOpen)
         {
             // Every open row not above this one closes.
             var above = new HashSet<LibraryNode>();

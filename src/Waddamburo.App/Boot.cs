@@ -404,11 +404,11 @@ public static class Boot
             var problems = Waddamburo.Editor.SkinLint.Check(root);
             if (a.LintJson)
             {
-                Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(problems.Select(static problem => new
+                Console.WriteLine(new System.Text.Json.Nodes.JsonArray([.. problems.Select(static problem => (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject
                 {
-                    level = problem.Level.ToString().ToLowerInvariant(), file = problem.File, line = problem.Line,
-                    column = problem.Column, text = problem.Text,
-                })));
+                    ["level"] = problem.Level.ToString().ToLowerInvariant(), ["file"] = problem.File, ["line"] = problem.Line,
+                    ["column"] = problem.Column, ["text"] = problem.Text,
+                })]).ToJsonString());
                 return problems.Any(static problem => problem.Level == Waddamburo.Editor.SkinLint.Level.Error) ? 1 : 0;
             }
             foreach (var problem in problems)

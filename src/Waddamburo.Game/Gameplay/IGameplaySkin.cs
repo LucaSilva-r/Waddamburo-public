@@ -58,7 +58,9 @@ public interface ILaneMovies : ITaikoLongNoteMovies
 
     void Item(string name, int index, LumenHostValue value);
 
+#pragma warning disable CA1716 // a VB keyword; the engine is C# only
     void Event(string name, ReadOnlySpan<LumenHostValue> arguments);
+#pragma warning restore CA1716
 
     /// <summary>The board at the play's start (one or two players, the drum, a shared-voltage lane, the course, a dan course).</summary>
     void SetUpBoard(bool twoPlayers, int side, bool sharedVoltage, TaikoCourse course, bool dan);

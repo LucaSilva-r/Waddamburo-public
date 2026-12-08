@@ -10,6 +10,8 @@ public sealed class FixedStepAccumulator
     private double _accumulatedTicks;
     private readonly Func<long> _timestamp;
 
+    /// <param name="ticksPerSecond">The fixed steps per second.</param>
+    /// <param name="maximumCatchUpTicks">The most steps run in one go after a stall.</param>
     /// <param name="timestamp">Stopwatch-frequency clock that times the ticks (tests pass their own).</param>
     public FixedStepAccumulator(double ticksPerSecond = 60, int maximumCatchUpTicks = 5, Func<long>? timestamp = null)
     {

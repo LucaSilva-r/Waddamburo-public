@@ -33,7 +33,7 @@ public sealed class LibraryRowsTests
     [Fact]
     public void OneFolderOpenAtATimeClosesTheOthersButNotTheOnesAbove()
     {
-        var rows = new LibraryRows([folder("Namco", folder("Anime", chart("a")), folder("Pop", chart("b"))), folder("Osu", chart("c"))], single: true);
+        var rows = new LibraryRows([folder("Namco", folder("Anime", chart("a")), folder("Pop", chart("b"))), folder("Osu", chart("c"))], oneOpen: true);
         Assert.Null(rows.Open(0));
         Assert.Null(rows.Open(1)); // Anime, inside Namco: Namco stays open
         Assert.False(rows.TakeClosedOthers());

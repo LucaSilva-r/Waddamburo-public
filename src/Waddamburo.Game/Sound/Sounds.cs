@@ -70,6 +70,7 @@ public readonly record struct SoundHandle(long Value);
 /// The engine's sound player, for the skin's adapter: it decodes and mixes, keeps one voice at a time per side
 /// (a centred voice replaces them all), and a sound cuts off its own previous play.
 /// </summary>
+#pragma warning disable CA1716 // Loop and Stop are VB keywords; the engine is C# only
 public interface ISoundPlayer
 {
     /// <summary>Plays <paramref name="cue"/>; <paramref name="trace"/> logs it (default: all but drum sounds).</summary>

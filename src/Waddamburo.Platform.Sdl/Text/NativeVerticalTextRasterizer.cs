@@ -207,6 +207,13 @@ public static unsafe partial class NativeVerticalTextRasterizer
         return cells;
     }
 
+    /// <param name="fontPath">The font file.</param>
+    /// <param name="text">The text, top to bottom.</param>
+    /// <param name="style">Its look (size, layers, spacing).</param>
+    /// <param name="width">The column's width in (supersampled) pixels.</param>
+    /// <param name="height">The column's height in (supersampled) pixels.</param>
+    /// <param name="fonts">Runs of the text in other fonts; null: one font.</param>
+    /// <param name="layoutReach">How far the glyphs may reach past the box; null: the style's own.</param>
     /// <param name="scale">Laid out at this supersampling (width and height in its pixels); cells come back in units.</param>
     public static TextCell[] Cells(string fontPath, string text, Waddamburo.Formats.Text.TextStyle style, uint width, uint height, TextFontRun[]? fonts = null, float? layoutReach = null, int scale = 1)
     {

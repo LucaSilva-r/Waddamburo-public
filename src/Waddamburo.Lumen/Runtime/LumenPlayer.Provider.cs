@@ -74,10 +74,6 @@ public sealed partial class LumenPlayer
         _providerListeners.ContainsKey((name, drum))
         || drum == 1 && !_hasOwnDrum && _providerListeners.ContainsKey((name, 0));
 
-    /// <summary>
-    /// Sets a state's value for this movie; its listeners hear of a change. Undefined withdraws it.
-    /// <paramref name="drum"/>: 0 for the drum this movie belongs to, or the player's number (1 left, 2 right).
-    /// </summary>
     // Wd.changes(): a screen that redraws only when something changed asks it each frame (one call, not every value).
     private int _changes;
 
@@ -87,6 +83,10 @@ public sealed partial class LumenPlayer
             _changes++;
     }
 
+    /// <summary>
+    /// Sets a state's value for this movie; its listeners hear of a change. Undefined withdraws it.
+    /// <paramref name="drum"/>: 0 for the drum this movie belongs to, or the player's number (1 left, 2 right).
+    /// </summary>
     public void Publish(string name, LumenHostValue value, int drum = 0)
     {
         if (WdNames.Find(name) is not { Kind: WdKind.State } entry)

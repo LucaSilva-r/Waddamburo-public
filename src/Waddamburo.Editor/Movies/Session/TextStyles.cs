@@ -347,7 +347,7 @@ public sealed partial class MovieInspectorSession
             edit(() => layers.Insert(0, new JsonObject { ["grow"] = reach, ["offset"] = new JsonArray(3, 4), ["blur"] = 4, ["color"] = "#00000090" }), false);
         ImGui.SameLine();
         if (ImGui.Button("+ Fill"))
-            edit(() => layers.Add(new JsonObject { ["color"] = "#ffffff" }), false);
+            edit(() => layers.Add((JsonNode)new JsonObject { ["color"] = "#ffffff" }), false);
         for (var index = 0; index < layers.Count; index++)
         {
             if (layers[index] is not JsonObject layer)

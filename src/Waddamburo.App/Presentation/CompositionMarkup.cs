@@ -56,7 +56,7 @@ internal static class CompositionMarkup
         uint start = 0;
         foreach (var (offset, length, tags) in plain.Runs())
         {
-            var look = plain.ResolveLook(tags, initial, baseBold, baseItalic);
+            var look = CompositionText.ResolveLook(tags, initial, baseBold, baseItalic);
             var end = start + (uint)Encoding.UTF8.GetByteCount(plain.Text.AsSpan(offset, length));
             runs.Add(new(start, end, look));
             start = end;

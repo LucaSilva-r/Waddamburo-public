@@ -77,7 +77,7 @@ internal sealed partial class CaptionField
         var tags = selected ? Caption.TagsAt(_selectionFrom) : [];
         bool bold = (bool?)box.Settings["bold"] == true;
         bool italic = (bool?)box.Settings["italic"] == true;
-        var look = Caption.ResolveLook(tags, basis, bold, italic);
+        var look = CompositionText.ResolveLook(tags, basis, bold, italic);
         void format(string? tag)
         {
             if (selected)

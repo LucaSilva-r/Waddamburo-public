@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
 using Waddamburo.Game.Flow;
 using Waddamburo.Platform.Sdl;
 using Waddamburo.Platform.Sdl.Media;

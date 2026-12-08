@@ -14,8 +14,11 @@ public static class InstalledSkins
     public static string? ContentOverride { get; set; }
 
     // A Windows single-file release extracts its packaged content alongside its managed assemblies.
+    // Location is empty in a single-file app: the base directory then (IL3000 is the case handled).
+#pragma warning disable IL3000
     public static string ContentDirectory => ContentOverride ?? (Path.GetDirectoryName(typeof(InstalledSkins).Assembly.Location) is { Length: > 0 } path
         ? path : AppContext.BaseDirectory);
+#pragma warning restore IL3000
     public static string Bundled => Path.Combine(ContentDirectory, "movies");
     public static string Starter => Path.Combine(ContentDirectory, "skins", "starter");
 

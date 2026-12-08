@@ -146,7 +146,7 @@ public sealed class TranslationPackTests
 
             var report = TranslationPack.ScanOverview(usrdir, projectRoot);
             Assert.Equal(2, report.Overrides.Count);
-            Assert.Equal(1, report.Archives.Count);
+            Assert.Single(report.Archives);
             Assert.Equal(1, report.TotalAffectedSlots);
             Assert.Equal(1, report.UnmatchedOverrides);
             Assert.Equal(1, report.ScannedArchives);
