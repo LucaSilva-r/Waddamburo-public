@@ -27,13 +27,41 @@ internal sealed class NijiiroScreens : IScreenCompositions
     public SceneDefinition DaniSelect(int side) => ours.DaniSelect(side);
 
     public SceneDefinition Gameplay(SceneId id, Random random, Formats.Layout.EnsoLayout layout, GameplaySceneComposition.ThemedSkin? theme = null,
-        int side = 0, bool twoPlayers = false, bool dojo = false) =>
+        int side = 0, bool twoPlayers = false, bool dojo = false)
+    {
+        Video = null;
         // ponytail: one player only; two players, dojo and a missing layout table play Waddamburo's gameplay.
-        Parts is { Count: > 0 } parts && !twoPlayers && !dojo ? NijiiroGameplayScene.Create(id, parts)
-            : ours.Gameplay(id, random, layout, theme, side, twoPlayers, dojo);
+        if (Parts is not { Count: > 0 } parts || twoPlayers || dojo)
+            return ours.Gameplay(id, random, layout, theme, side, twoPlayers, dojo);
+        var chosen = NijiiroGameplayScene.ForSong(parts, Song is { } song ? SongParts.GetValueOrDefault(song) : null,
+            RandomParts, random);
+        // A collaboration's backdrop shows its video (movie/000000NN.wmv, NN its folder's number "lumen/0NN_name/...") in a
+        // host-drawn slot.
+        if (MovieFolder is not null && chosen.TryGetValue(3, out var backdrop)
+            && backdrop.Path.Split('/') is [_, var folder, ..] && int.TryParse(folder.Split('_')[0], out var number) && number > 0
+            && Path.Combine(MovieFolder, $"{number:D8}.wmv") is var movie && File.Exists(movie))
+            Video = movie;
+        return NijiiroGameplayScene.Create(id, chosen);
+    }
+
+    /// <summary>Data/x64/movie: collaborations' background videos.</summary>
+    public string? MovieFolder { get; set; }
+
+    /// <summary>The gameplay scene's background video (its backdrops draw it in their _level0 slot); null: none.</summary>
+    public string? Video { get; private set; }
 
     /// <summary>enso_post's one-player rows (part -> lumen path, x, y); null: Waddamburo's gameplay.</summary>
     public IReadOnlyDictionary<int, (string Path, float X, float Y)>? Parts { get; set; }
+
+    /// <summary>Songs' own enso parts (music_attribute), by song id.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>[]> SongParts { get; set; } =
+        new Dictionary<string, IReadOnlyDictionary<string, string>[]>();
+
+    /// <summary>enso_rand_part's pools.</summary>
+    public IReadOnlyDictionary<int, string[]> RandomParts { get; set; } = new Dictionary<int, string[]>();
+
+    /// <summary>The Nijiiro song about to be played (its id); null: another library's (random parts).</summary>
+    public string? Song { get; set; }
 
     public SceneDefinition Results => empty(FlowScenes.Result);
 

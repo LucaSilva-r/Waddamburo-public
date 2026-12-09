@@ -125,7 +125,9 @@ internal sealed partial class GameShell
     // texture sizes); a patched movie keeps its upscales as RGBA (the patch derives textures from them) and
     // its derived textures are not upscaled again (a split layer upscaled alone gets sharpened edges).
     public RenderTextureId? ResolveSurface(LumenNativeSurfaceKey surface) =>
-        _attract.Movie?.Resolve(surface) ?? _gameplay.ResolveVideo(surface) ?? Don?.Resolve(surface)
+        // No video playing: a slot for it (Nijiiro's backdrops) draws nothing.
+        surface == Presentation.BackgroundVideo.Surface ? _gameplay.ResolveVideo(surface)
+        : _attract.Movie?.Resolve(surface) ?? Don?.Resolve(surface)
         ?? _art.Resolve(surface)
         ?? _songBackgrounds.Resolve(surface)
         ?? Titles.Resolve(surface);

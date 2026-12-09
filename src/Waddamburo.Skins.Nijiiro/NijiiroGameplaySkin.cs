@@ -334,6 +334,9 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         _namePlate?.TryGotoLabel("main", "1p", play: true);
         _namePlate?.Advance(LumenInputSnapshot.Empty);
         // The roll dancers come out on a roll.
+        // A collaboration's backdrops show its video in their root's native slot (the engine's background video).
+        foreach (var backdrop in new[] { "bg_nomal", "bg_fever" })
+            movie(backdrop)?.SetNativeFill("_level0", new LumenNativeSurfaceKey("background-video"));
         _balloon = movie("action_fusen_1p");
         _balloon?.TryGotoLabel("main/don", "solo", play: false);
         _kusudama = layers.GetValueOrDefault("action_kusudama")?.Player;

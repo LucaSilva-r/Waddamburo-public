@@ -228,6 +228,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             return false;
         }
         _lastSong = picked.SongId;
+        NijiiroScreens.Instance.Song = picked.SongId;
         TaikoGuest.LastCourse[0] = Math.Min((int)course, (int)TaikoCourse.Oni);
         return Shell.PlayRequests.TryRequestPlay(new PlayRequest(Shell.SongCatalog.Revision, song.Key, song.AudioAsset,
             [new PlayerChartRequest(LocalPlayerSlot.PlayerOne, chart.Key, chart.ChartAsset, course) { Options = TaikoGuest.Options[0] }]));
@@ -256,10 +257,14 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         if (DataFolder(arcade) is not { } data)
             return;
         movies.NulmRoot = Path.Combine(data, "lumen");
+        NijiiroScreens.Instance.MovieFolder = Path.Combine(data, "movie");
         try
         {
-            NijiiroScreens.Instance.Parts = new NijiiroCatalogProvider(data, keys: NijiiroKeys.Parse(arcade.NijiiroDatatableKey, arcade.NijiiroFumenKey))
-                .ReadEnsoPositions(target: 0).ToDictionary(static pair => pair.Key, static pair => (pair.Value.LumenPath, pair.Value.X, pair.Value.Y));
+            var provider = new NijiiroCatalogProvider(data, keys: NijiiroKeys.Parse(arcade.NijiiroDatatableKey, arcade.NijiiroFumenKey));
+            NijiiroScreens.Instance.Parts = provider.ReadEnsoPositions(target: 0)
+                .ToDictionary(static pair => pair.Key, static pair => (pair.Value.LumenPath, pair.Value.X, pair.Value.Y));
+            NijiiroScreens.Instance.RandomParts = provider.ReadRandomEnsoParts();
+            NijiiroScreens.Instance.SongParts = provider.ReadSongEnsoParts(NijiiroGameplayScene.SongParts.Values.Select(static part => part.Field));
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or System.Security.Cryptography.CryptographicException)
         {

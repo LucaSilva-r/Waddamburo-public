@@ -291,6 +291,38 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
         return result;
     }
 
+    /// <summary>
+    /// A song's own enso parts (datatable music_attribute): song id -> its sets (the plain fields, then the "1" ones),
+    /// each field name (donBg1p, dancer, fever, ...) -> lumen path. Songs without their own parts are left out.
+    /// </summary>
+    public Dictionary<string, IReadOnlyDictionary<string, string>[]> ReadSongEnsoParts(IEnumerable<string> fields)
+    {
+        var names = fields.ToArray();
+        var result = new Dictionary<string, IReadOnlyDictionary<string, string>[]>(StringComparer.Ordinal);
+        foreach (var entry in table("music_attribute"))
+        {
+            if (text(entry, "id") is not { } id)
+                continue;
+            var sets = new[] { "", "1" }
+                .Select(suffix => (IReadOnlyDictionary<string, string>)names
+                    .Select(name => (name, path: text(entry, name + suffix)))
+                    .Where(static pair => !string.IsNullOrEmpty(pair.path))
+                    .ToDictionary(static pair => pair.name, static pair => pair.path!))
+                .Where(static set => set.Count > 0)
+                .ToArray();
+            if (sets.Length > 0)
+                result[id] = sets;
+        }
+        return result;
+    }
+
+    /// <summary>datatable enso_rand_part: pool -> the lumen paths a song without its own parts picks from.</summary>
+    public Dictionary<int, string[]> ReadRandomEnsoParts() =>
+        table("enso_rand_part")
+            .Where(static entry => entry.TryGetProperty("part", out var part) && part.TryGetInt32(out _))
+            .GroupBy(static entry => entry.GetProperty("part").GetInt32())
+            .ToDictionary(static group => group.Key, group => group.Select(entry => text(entry, "lumen") ?? "").Where(static path => path.Length > 0).ToArray());
+
     public ValueTask<Stream> OpenReadAsync(CatalogAssetKey asset, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(asset);
