@@ -359,6 +359,9 @@ internal sealed partial class GameShell
         Application.TouchDrumEnabled = Arcade.TouchDrum != TouchDrumMode.Off;
         SdlDonRenderer.ResolutionScale = Arcade.DonResolution / 100f;
         TouchDrum.FaceRadius = .42f * Arcade.TouchDrumSize / 100;
+        TouchDrum.Squash = 1 - Arcade.TouchDrumTilt / 100f;
+        TouchDrum.Lower = TouchDrum.FaceRadius * TouchDrum.Squash * Arcade.TouchDrumLower / 100;
+        TouchDrum.Opacity = Arcade.TouchDrumOpacity / 100f;
         TouchDrum.Split = Arcade.TouchDrumLayout == TouchDrumLayout.Split || TouchDrum.Editing;
         if (!TouchDrum.Editing)
             TouchDrum.Dons = [Arcade.TouchDonLeft, Arcade.TouchDonRight];

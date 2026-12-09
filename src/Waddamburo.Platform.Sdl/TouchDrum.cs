@@ -13,6 +13,18 @@ public static class TouchDrum
     /// <summary>The face's radius in stage heights (config.cfg touch_drum_size scales the default .42).</summary>
     public static float FaceRadius { get; set; } = .42f;
 
+    /// <summary>The single drum's height over its width (1 round; touch_drum_tilt flattens it).</summary>
+    public static float Squash { get; set; } = 1;
+
+    /// <summary>How far the single drum's centre sits below the stage's bottom edge, in stage heights (touch_drum_lower).</summary>
+    public static float Lower { get; set; }
+
+    /// <summary>The single drum's centre height on the stage (0-1; 1 the bottom edge, more below it).</summary>
+    public static float FaceY => CenterY + Lower;
+
+    /// <summary>The drum faces' opacity (0-1, touch_drum_opacity).</summary>
+    public static float Opacity { get; set; } = .8f;
+
     /// <summary>
     /// Split layout (config.cfg touch_drum_layout = split): two circles anywhere, the left one the left don and the
     /// right one the right don; anywhere else is ka, on the side of the screen the touch is on.
@@ -85,7 +97,7 @@ public static class TouchDrum
         y = Math.Clamp(y, 0, 1);
         // In stage heights, so the drum is round on a 16:9 stage.
         var dx = (x - CenterX) * stageAspect;
-        var dy = y - CenterY;
+        var dy = (y - FaceY) / Squash; // the face is an ellipse when tilted
         if (TopRightRow)
         {
             if (y < BackSize)

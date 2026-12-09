@@ -396,6 +396,15 @@ internal static class SettingsCatalog
         new(Shown: static s => s.TouchDrumLayout == TouchDrumLayout.Whole, Setting: new(T("settings.touch_drum_size"), static s => s.TouchDrumSize,
             static (s, v) => s with { TouchDrumSize = v }, static (value, step) => value + 10 * step, 50, static value => T("value.percent", value), 150,
             hint("settings.touch_drum_size"))),
+        new(Shown: static s => s.TouchDrumLayout == TouchDrumLayout.Whole, Setting: new(T("settings.touch_drum_tilt"), static s => s.TouchDrumTilt,
+            static (s, v) => s with { TouchDrumTilt = v }, static (value, step) => value + 10 * step, 0, static value => T("value.percent", value), 60,
+            hint("settings.touch_drum_tilt"))),
+        new(Shown: static s => s.TouchDrumLayout == TouchDrumLayout.Whole, Setting: new(T("settings.touch_drum_lower"), static s => s.TouchDrumLower,
+            static (s, v) => s with { TouchDrumLower = v }, static (value, step) => value + 10 * step, 0, static value => T("value.percent", value), 50,
+            hint("settings.touch_drum_lower"))),
+        new(Setting: new(T("settings.touch_drum_opacity"), static s => s.TouchDrumOpacity,
+            static (s, v) => s with { TouchDrumOpacity = v }, static (value, step) => value + 10 * step, 20, static value => T("value.percent", value), 100,
+            hint("settings.touch_drum_opacity"))),
     ];
 
     /// <summary>The options on a page that apply to these settings, in order.</summary>

@@ -26,18 +26,34 @@ internal static class TouchDrumOverlay
             yield break;
         }
         var centreX = TouchDrum.CenterX * StageWidth;
-        var centreY = TouchDrum.CenterY * StageHeight;
+        var centreY = TouchDrum.FaceY * StageHeight;
         var face = TouchDrum.FaceRadius * StageHeight;
         var ring = face + 14;
         foreach (var right in (bool[])[false, true])
         {
             var (ka, don) = right ? (3, 2) : (0, 1);
             if (flash(hits[ka], now) is > 0 and var kaFlash)
-                yield return quarter(painter, "flash-ka", right, centreX, centreY, ring, Ka, null, .8f * kaFlash);
-            yield return quarter(painter, "face", right, centreX, centreY, face, Face, Outline, .8f);
+                yield return tilted(quarter(painter, "flash-ka", right, centreX, centreY, ring, Ka, null, .8f * kaFlash), centreY);
+            yield return tilted(quarter(painter, "face", right, centreX, centreY, face, Face, Outline, TouchDrum.Opacity), centreY);
             if (flash(hits[don], now) is > 0 and var donFlash)
-                yield return quarter(painter, "flash-don", right, centreX, centreY, face, Don, Outline, .6f * donFlash);
+                yield return tilted(quarter(painter, "flash-don", right, centreX, centreY, face, Don, Outline, .6f * donFlash), centreY);
         }
+    }
+
+    // The tilt: a quarter disc flattened towards its centre's height (the drum seen at an angle), as TouchDrum.Hit reads it.
+    // Quads are in stage fractions; centreY in stage pixels.
+    private static RenderQuad tilted(RenderQuad quad, float centreY)
+    {
+        var squash = TouchDrum.Squash;
+        if (squash >= 1)
+            return quad;
+        var centre = centreY / StageHeight;
+        float y(float at) => centre - (centre - at) * squash;
+        return quad with
+        {
+            TopLeft = quad.TopLeft with { Y = y(quad.TopLeft.Y) }, TopRight = quad.TopRight with { Y = y(quad.TopRight.Y) },
+            BottomRight = quad.BottomRight with { Y = y(quad.BottomRight.Y) }, BottomLeft = quad.BottomLeft with { Y = y(quad.BottomLeft.Y) },
+        };
     }
 
     // The buttons in the Taiko look (Green's art): a black outline, a white inner rim, a chunky drop under it; a press
@@ -194,7 +210,7 @@ internal static class TouchDrumOverlay
             var (ka, don) = circle == 0 ? (0, 1) : (3, 2);
             if (flash(hits[ka], now) is > 0 and var kaFlash)
                 yield return disc(painter, "split-ka", ring, centreX, centreY, Ka, null, .8f * kaFlash);
-            yield return disc(painter, "split-face", face, centreX, centreY, Face, Outline, .8f);
+            yield return disc(painter, "split-face", face, centreX, centreY, Face, Outline, editing ? .8f : TouchDrum.Opacity);
             if (flash(hits[don], now) is > 0 and var donFlash)
                 yield return disc(painter, "split-don", face, centreX, centreY, Don, Outline, .6f * donFlash);
             if (editing)

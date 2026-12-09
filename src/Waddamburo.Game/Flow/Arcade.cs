@@ -535,6 +535,15 @@ public sealed partial record ArcadeSettings
     /// <summary>The on-screen drum face's size, percent of the default (config.cfg touch_drum_size).</summary>
     public int TouchDrumSize { get; init; } = 100;
 
+    /// <summary>The single drum's tilt, percent its height is squashed (a drum seen at an angle; touch_drum_tilt).</summary>
+    public int TouchDrumTilt { get; init; }
+
+    /// <summary>How far the single drum sits below the stage's bottom edge, percent of its radius (touch_drum_lower).</summary>
+    public int TouchDrumLower { get; init; }
+
+    /// <summary>The touch drum's face opacity, percent (both layouts; touch_drum_opacity).</summary>
+    public int TouchDrumOpacity { get; init; } = 80;
+
     public TouchDrumLayout TouchDrumLayout { get; init; } = TouchDrumLayout.Whole;
 
     /// <summary>The split layout's left and right don circles: centre on the stage (0-1), radius in stage heights.</summary>

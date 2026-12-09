@@ -49,6 +49,23 @@ public sealed class TouchDrumTests
         }
     }
 
+    // Tilted and lowered, the face is a flatter ellipse below the edge: its old top is now ka.
+    [Fact]
+    public void TiltedLoweredDrumHitsItsEllipse()
+    {
+        var (split, squash, lower, radius) = (TouchDrum.Split, TouchDrum.Squash, TouchDrum.Lower, TouchDrum.FaceRadius);
+        try
+        {
+            (TouchDrum.Split, TouchDrum.FaceRadius, TouchDrum.Squash, TouchDrum.Lower) = (false, .42f, .5f, .1f);
+            Assert.Equal(1, TouchDrum.Hit(.49f, .97f));  // low near the middle: the face
+            Assert.Equal(0, TouchDrum.Hit(.49f, .65f));  // round, this was face; flattened and sunk, it is the rim
+        }
+        finally
+        {
+            (TouchDrum.Split, TouchDrum.Squash, TouchDrum.Lower, TouchDrum.FaceRadius) = (split, squash, lower, radius);
+        }
+    }
+
     [Fact]
     public void SplitCirclesAreDonsAndDragAround()
     {
