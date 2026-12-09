@@ -225,6 +225,14 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     private string _backdropState = "normal";
     private bool _full;
     private readonly LumenPlayer? _namePlate;
+    private readonly LumenPlayer? _balloon;
+    private readonly LumenPlayer? _kusudama;
+    private int _comboNow;
+    private double _beat;
+    private bool _allGreat = true;
+    private int _longNoteHits; // the balloon's or kusudama's quota
+    private int _longNoteLeft;
+    private bool _kusudamaClosing; // its break or miss plays; then main goes back to init (empty)
     // Each judgement's pop and each score drop is a copy of its movie, played to its end over the earlier ones.
     private readonly NijiiroGameplaySkin.NijiiroFlights? _pops;
     private readonly LumenSceneLayer? _hitEffectLayer;
@@ -326,6 +334,9 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         _namePlate?.TryGotoLabel("main", "1p", play: true);
         _namePlate?.Advance(LumenInputSnapshot.Empty);
         // The roll dancers come out on a roll.
+        _balloon = movie("action_fusen_1p");
+        _balloon?.TryGotoLabel("main/don", "solo", play: false);
+        _kusudama = layers.GetValueOrDefault("action_kusudama")?.Player;
         _rollDancers = movie("renda");
         if (_rollDancers is not null) _rollDancers.Hidden = true;
     }
@@ -340,7 +351,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 for (var digit = 1; digit <= 7; digit++, score /= 10)
                     _score.TryGotoLabel($"score/digit{digit}", digit > 1 && score == 0 ? "none" : $"number_{score % 10}", play: true);
                 break;
-            case "play.combo" when _combo is not null:
+            case "play.combo" when (_comboNow = (int)value.AsNumber()) >= 0 && _combo is not null:
                 showCombo((int)value.AsNumber());
                 break;
             // The bar by segment; each segment filled flashes its glow once.
@@ -370,6 +381,25 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             case "song.genre" when _songInfo is not null && Genres.TryGetValue(value.AsString(), out var genre):
                 _songInfo.TryGotoLabel("genre", genre.Label, play: false);
                 _songInfo.SetInstanceText("genre_name_mc/genre_name", genre.Name);
+                break;
+            // Hits left: the balloon fills a stage at a time, its speech bubble counts down.
+            case "play.balloon" when _balloon is not null && value.Kind == LumenHostValueKind.Number && (int)value.AsNumber() is var left and > 0
+                && left != _longNoteLeft:
+                var first = _longNoteLeft == 0;
+                _longNoteLeft = left;
+                _balloon.TryGotoLabel("main/fusen", $"geki_0{stage(left)}", play: true);
+                if (!first)
+                    _balloon.TryGotoLabel("main/fukidashi", "geki_hit", play: true);
+                count(_balloon, "main/fukidashi", left, "number_");
+                break;
+            case "play.kusudama" when _kusudama is not null && value.Kind == LumenHostValueKind.Number && (int)value.AsNumber() is var ballLeft
+                and > 0 && ballLeft != _longNoteLeft:
+                var opening = _longNoteLeft == 0;
+                _longNoteLeft = ballLeft;
+                if (!opening)
+                    _kusudama.TryGotoLabel("main", "hit", play: true);
+                _kusudama.TryGotoLabel("main/kusudama_hit", $"geki_0{stage(ballLeft)}", play: true);
+                count(_kusudama, "main/renda_counter", ballLeft, "number_");
                 break;
             case "play.roll" when _rollDancers is not null:
                 _rollDancers.Hidden = value.Kind != LumenHostValueKind.Number;
@@ -404,11 +434,63 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         switch (name)
         {
             // side: left, right; part: don, ka. The drum lights its quarter, the target its ring.
+            // The end banner: its version from the start, its text in Japanese (each piece's language clip on "jpn", the
+            // language's own clip started).
             case "song.ended" when _banner is not null:
                 var cleared = arguments[0].AsBoolean();
-                var version = !cleared ? "failMc" : arguments[1].AsBoolean() ? "fullcomboMc" : "successMc";
+                var (version, text, pieces) = !cleared ? ("failMc", "fail", Array.Empty<string>())
+                    : !arguments[1].AsBoolean() ? ("successMc", "clear", [])
+                    : _allGreat ? ("dondafullMc", "full", ["moji_donderful_under_lang", "moji_donderful_001_lang", "moji_donderful_002_lang",
+                        "moji_donderful_blink/moji_donderful_003_lang"])
+                    : ("fullcomboMc", "full", ["moji_full_001_lang", "moji_full_002_lang", "moji_full_blink/moji_full_003_lang"]);
                 _banner.SetInstanceHidden(version, false);
                 _banner.TryGotoLabel(version, "start", play: true);
+                _banner.Advance(LumenInputSnapshot.Empty);
+                _banner.TryGotoLabel($"{version}/enso_{text}_lang", "jpn", play: false);
+                _banner.Advance(LumenInputSnapshot.Empty);
+                _banner.TryGotoLabel($"{version}/enso_{text}_lang/{text}_lang_jpn", "start", play: true);
+                foreach (var piece in pieces)
+                    _banner.TryGotoLabel($"{version}/{piece}", "jpn", play: false);
+                break;
+            case "balloon.started" when _balloon is not null:
+                _longNoteHits = (int)arguments[0].AsNumber();
+                _longNoteLeft = 0;
+                _balloon.TryGotoLabel("main", "start", play: true);
+                break;
+            // Burst: "break"; else "miss", its balloon at the stage it reached. The root then plays its 19 frames: the
+            // lane keeps the overlay up while it plays.
+            case "balloon.ended" when _balloon is not null:
+                var burst = arguments[0].AsBoolean();
+                _balloon.TryGotoLabel("main", burst ? "break" : "miss", play: true);
+                if (!burst)
+                    _balloon.TryGotoLabel("main/missfusen", stage(_longNoteLeft) switch
+                    {
+                        5 => "geki05_miss",
+                        4 => "geki04_miss",
+                        3 => "geki_03_miss",
+                        2 => "geki02_miss",
+                        _ => "geki01_miss",
+                    }, play: true);
+                if (burst)
+                    _balloon.TryGotoLabel("main/breakfusen", "breakstart", play: true);
+                _balloon.GotoFrame(1, play: true);
+                _longNoteLeft = 0;
+                break;
+            case "kusudama.started" when _kusudama is not null:
+                _longNoteHits = (int)arguments[0].AsNumber();
+                _longNoteLeft = 0;
+                _kusudama.TryGotoLabel("main", "start", play: true);
+                break;
+            case "kusudama.ended" when _kusudama is not null:
+                var broke = arguments[0].AsBoolean();
+                _kusudama.TryGotoLabel("main", broke ? "success_high" : "miss", play: true);
+                _kusudama.Advance(LumenInputSnapshot.Empty);
+                if (broke)
+                    _kusudama.TryGotoLabel("main/kusudama_success_high", "start", play: true);
+                else
+                    _kusudama.TryGotoLabel("main/kusudama_miss", $"geki_0{stage(_longNoteLeft)}", play: true);
+                _longNoteLeft = 0;
+                _kusudamaClosing = true;
                 break;
             // The points scored drop onto the score (add_score_l_mc): "+" then the number, digit1 the ones.
             case "score.added" when _scoreLayer is not null && _pops is not null:
@@ -466,6 +548,56 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     {
     }
 
+    // The balloon's or kusudama's stage by hits left: 5 untouched .. 1 nearly burst.
+    private int stage(int left) => _longNoteHits <= 0 ? 5 : Math.Clamp((int)Math.Ceiling(5.0 * left / _longNoteHits), 1, 5);
+
+    // A counter's digit sets: digit1_1; digit10_1 (tens), digit10_2; digit100_1..3. The set for the number's length shows.
+    private static void count(LumenPlayer movie, string clip, int value, string prefix)
+    {
+        var digits = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        foreach (var (place, length) in new[] { ("digit1", 1), ("digit10", 2), ("digit100", 3) })
+            for (var index = 1; index <= length; index++)
+            {
+                var path = $"{clip}/{place}_{index}";
+                movie.SetInstanceHidden(path, length != digits.Length);
+                if (length == digits.Length)
+                    movie.TryGotoLabel(path, prefix + digits[index - 1], play: true);
+            }
+    }
+
+    // Green's note faces (TaikoNoteFaces): the tier by combo, every note on the same frame at the beat's phase (40 frames a
+    // beat). Nijiiro's notes carry the tiers twice, on onp_base and on the note's face (onp0/onp).
+    private static readonly string[] FaceClips = ["onp_base", "onp_base/onp0/onp"];
+    private static readonly string[] TierLabels = ["level02", "level03", "level04", "onp_wait", "onp_douji_miss"];
+
+    private static string tier(int combo) => combo > 300 ? "level04" : combo > 150 ? "level03" : combo > 50 ? "level02" : "level01";
+
+    private static void face(LumenPlayer note, int combo, double beat)
+    {
+        var label = tier(combo);
+        foreach (var clip in FaceClips)
+        {
+            int frame;
+            if (label == "level01")
+            {
+                if (!note.TryGetLabelFrame(clip, "_stop_level01", out frame) && !note.TryGetLabelFrame(clip, "level01", out frame))
+                    continue;
+            }
+            else
+            {
+                if (!note.TryGetLabelFrame(clip, label, out var start))
+                    continue;
+                // The loop runs to the next tier's label (level04: 20 frames, to onp_wait / onp_douji_miss or the end).
+                var end = TierLabels.Select(next => note.TryGetLabelFrame(clip, next, out var at) && at > start ? at : int.MaxValue)
+                    .Min() is var found and < int.MaxValue ? found : start + 20;
+                var length = end - start;
+                frame = start + (int)Math.Floor(((beat * 40 % length) + length) % length);
+            }
+            if (note.InstanceFrame(clip) is not { Frame: var current } || current != frame)
+                note.TryGotoFrame(clip, frame, play: false);
+        }
+    }
+
     public void StartNotes(IEnumerable<LumenPlayer> notes)
     {
     }
@@ -473,6 +605,14 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     // Once a tick. ponytail: onp_base bounces by itself (its level labels loop); the combo tiers are not jumped yet.
     public void NoteFaces(IEnumerable<LumenPlayer> notes, double beat)
     {
+        _beat = beat;
+        foreach (var note in notes)
+            face(note, _comboNow, beat);
+        if (_kusudamaClosing && _kusudama is not null && !_kusudama.IsInstancePlaying("main"))
+        {
+            _kusudamaClosing = false;
+            _kusudama.TryGotoLabel("main", "init", play: false);
+        }
         joinDancers();
     }
 
@@ -496,9 +636,11 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
 
     public void LongNoteFace(LumenPlayer note)
     {
+        face(note, _comboNow, _beat);
     }
 
-    public int LongNoteSteps(LumenPlayer note, double beat) => 1;
+    // Long notes are put on their face frame by LongNoteFace: their timeline does not play on.
+    public int LongNoteSteps(LumenPlayer note, double beat) => 0;
 
     public void Shown(TaikoHitResult result, bool big, bool ka)
     {
@@ -536,6 +678,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     {
         if (judgement.StrongHitCompleted || judgement.Result is not { } result)
             return;
+        _allGreat &= result == TaikoHitResult.Great;
         _dancersWanted = Math.Max(_dancersWanted, Math.Min(5, 1 + gauge.Value * 4 / gauge.Clear));
         // donbg: normal, fever (clear line reached) or miss, each change by its own transition label (normal_miss...).
         var state = result == TaikoHitResult.Miss ? "miss" : gauge.State != TaikoGaugeState.BelowClear ? "fever" : "normal";
@@ -615,5 +758,6 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     {
     }
 
-    public bool Breaking(LumenPlayer kusudama) => false;
+    // The kusudama's root stops at once: its main clip plays the break.
+    public bool Breaking(LumenPlayer kusudama) => kusudama.IsInstancePlaying("main");
 }
