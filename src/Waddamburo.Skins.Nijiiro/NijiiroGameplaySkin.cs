@@ -96,6 +96,9 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         ["onp_kusudama"] = "kusudama",
     };
 
+    private static readonly string[] Banners = ["failMc", "successMc", "fullcomboMc", "dondafullMc", "fail_dani_mc", "success_dani_mc",
+        "fullcombo_dani_mc", "dondafull_dani_mc"];
+
     // The judgement's pop (hit_effect) plays this long, then hides (its timeline loops).
     private const int HitEffectTicks = 30;
 
@@ -110,6 +113,12 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     private readonly LumenPlayer? _rollDancers;
     private readonly LumenPlayer? _songInfo;
     private readonly LumenPlayer? _course;
+    private readonly LumenPlayer? _banner;
+    private readonly LumenPlayer? _dancers;
+    private readonly LumenPlayer? _donBackdrop;
+    private int _dancersShown = 1;
+    private string _backdropState = "normal";
+    private bool _full;
     private int _hitEffectLeft;
     private int _segments = -1;
 
@@ -152,7 +161,8 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         };
         _gaugeClip = $"main_{course}_1p";
         _gauge = movie(gaugeRole);
-        _gauge?.TryGotoLabel("", course + "_1p", play: false);
+        // Its intro plays to the label's stop.
+        _gauge?.TryGotoLabel("", course + "_1p", play: true);
         foreach (var role in new[] { "gage_don_1p_easy", "gage_don_1p_normal", "gage_don_1p_hard" })
             if (role != gaugeRole && movie(role) is { } other)
                 other.Hidden = true;
@@ -163,6 +173,18 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         _drum = movie("taiko");
         _songInfo = movie("song_info");
         _course = movie("course");
+        // The end banner's eight versions are all placed: one shows at the song's end.
+        _banner = movie("action_result");
+        foreach (var version in Banners)
+            _banner?.SetInstanceHidden(version, true);
+        // Dancers: pos0 (centre) from the start, pos1..4 join (Green's rule, one per quarter of the clear line).
+        _dancers = movie("dance");
+        for (var slot = 1; slot < 5; slot++)
+            _dancers?.SetInstanceHidden($"pos{slot}", true);
+        _donBackdrop = movie("donbg");
+        // The high score glow is for beating the player's best. ponytail: never shown yet.
+        _score?.SetInstanceHidden("score/high_score_bg", true);
+        _score?.SetInstanceHidden("score/kirakira", true);
         // The roll dancers come out on a roll.
         _rollDancers = movie("renda");
         if (_rollDancers is not null) _rollDancers.Hidden = true;
@@ -176,19 +198,23 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 // score/digit1 is the ones; leading zeros blank.
                 var score = (long)Math.Max(0, value.AsNumber());
                 for (var digit = 1; digit <= 7; digit++, score /= 10)
-                    _score.TryGotoLabel($"score/digit{digit}", digit > 1 && score == 0 ? "none" : $"number_{score % 10}", play: false);
+                    _score.TryGotoLabel($"score/digit{digit}", digit > 1 && score == 0 ? "none" : $"number_{score % 10}", play: true);
                 break;
             case "play.combo" when _combo is not null:
                 showCombo((int)value.AsNumber());
                 break;
+            // The bar by segment; each segment filled flashes its glow once.
             case "play.gauge" when _gauge is not null && Math.Clamp(_gaugeSegments(), 0, 50) is var segments && segments != _segments:
-                _segments = segments;
                 _gauge.TryGotoLabel(_gaugeClip, $"gage_{segments}", play: false);
+                for (var glow = Math.Max(_segments, 0) + 1; glow <= segments; glow++)
+                    _gauge.TryGotoLabel($"{_gaugeClip}/glow_{glow}", "start", play: true);
+                _segments = segments;
                 break;
-            case "play.gaugeFull" when _gauge is not null:
-                var full = value.AsBoolean();
-                _gauge.TryGotoLabel(_gaugeClip + "/fire", full ? "fever_start" : "fever_end", play: true);
-                _gauge.TryGotoLabel(_gaugeClip + "/rainbow", full ? "fever_start" : "fever_end", play: true);
+            // The fire and rainbow on a full gauge, out when it drops.
+            case "play.gaugeFull" when _gauge is not null && value.AsBoolean() != _full:
+                _full = !_full;
+                _gauge.TryGotoLabel(_gaugeClip + "/fire", _full ? "fever_start" : "fever_end", play: true);
+                _gauge.TryGotoLabel(_gaugeClip + "/rainbow", _full ? "fever_start" : "fever_end", play: true);
                 break;
             case "play.goGo" when _laneHit is not null:
                 _laneHit.TryGotoLabel("gogo", value.AsBoolean() ? "in" : "out", play: true);
@@ -196,7 +222,6 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             // song_info: the title (both its slots: one right-aligned, one centred) and the genre's colour.
             case "song.title" when _songInfo is not null:
                 _songInfo.SetInstanceText("text_song_title_mc/song_name", value.AsString());
-                _songInfo.SetInstanceText("text_song_title_center_mc/song_name_center", value.AsString());
                 break;
             case "song.genre" when _songInfo is not null:
                 _songInfo.TryGotoLabel("genre", value.AsString() switch
@@ -228,7 +253,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         foreach (var each in new[] { "mc_digit1", "mc_digit10", "mc_digit100", "mc_digit1000" })
             _combo.SetInstanceHidden($"{clip}/{each}", each != shown);
         for (var digit = 0; digit < digits; digit++, combo /= 10)
-            _combo.TryGotoLabel($"{clip}/{shown}/digit_{digit}", $"number_{combo % 10}", play: false);
+            _combo.TryGotoLabel($"{clip}/{shown}/digit_{digit}", $"number_{combo % 10}", play: true);
     }
 
     public void Item(string name, int index, LumenHostValue value)
@@ -240,6 +265,12 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         switch (name)
         {
             // side: left, right; part: don, ka. The drum lights its quarter, the target its ring.
+            case "song.ended" when _banner is not null:
+                var cleared = arguments[0].AsBoolean();
+                var version = !cleared ? "failMc" : arguments[1].AsBoolean() ? "fullcomboMc" : "successMc";
+                _banner.SetInstanceHidden(version, false);
+                _banner.TryGotoLabel(version, "start", play: true);
+                break;
             case "drum.hit":
                 var don = arguments[1].AsString() == "don";
                 _drum?.TryGotoLabel(arguments[0].AsString() + (don ? "_don" : "_katsu"), "on", play: true);
@@ -319,8 +350,25 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         _hitEffectLeft = HitEffectTicks;
     }
 
+    // As Green's skin presentation: the backdrop shows hit / miss and the clear line, the dancers join with the gauge.
     public void Counted(TaikoNoteJudgement judgement, TaikoSoulGauge gauge)
     {
+        if (judgement.StrongHitCompleted || judgement.Result is not { } result)
+            return;
+        var dancers = Math.Min(5, 1 + gauge.Value * 4 / gauge.Clear);
+        for (; _dancersShown < dancers; _dancersShown++)
+        {
+            _dancers?.SetInstanceHidden($"pos{_dancersShown}", false);
+            foreach (var dancer in new[] { "Dancer1", "Dancer2", "Dancer3" })
+                _dancers?.TryGotoLabel($"pos{_dancersShown}/{dancer}", "in", play: true);
+        }
+        // donbg: normal, fever (clear line reached) or miss, each change by its own transition label (normal_miss...).
+        var state = result == TaikoHitResult.Miss ? "miss" : gauge.State != TaikoGaugeState.BelowClear ? "fever" : "normal";
+        if (state != _backdropState)
+        {
+            _donBackdrop?.TryGotoLabel("", $"{_backdropState}_{state}", play: true);
+            _backdropState = state;
+        }
     }
 
     public void RollHit()

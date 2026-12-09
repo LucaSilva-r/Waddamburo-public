@@ -109,13 +109,42 @@ public sealed class LumenMovieContent
             parserLimits,
             new LmbSemanticValidationContext(textures.Count));
         var texArray = textures.ToImmutable();
-        var definition = strokeNulmTexts(insetNulmAtlasUvs(semantic.Value with { RawFile = null, UninterpretedRecords = [] }, texArray));
+        var definition = dedupeNulmActions(strokeNulmTexts(insetNulmAtlasUvs(semantic.Value with { RawFile = null, UninterpretedRecords = [] }, texArray)));
         return new LumenMovieContent(
             Path.GetFileNameWithoutExtension(fullPath),
             definition,
             texArray,
             semantic.Diagnostics);
     }
+
+    // Nijiiro's exporter repeats a frame's action hundreds of times (225 stops on a gauge glow's first frame): with every
+    // glow on stage that overflows the player's pending-action limit and drops them. Its actions are stop / goto / play
+    // only, so a repeat within a frame is a no-op: each is kept once (and the frame's command count follows).
+    private static LmbMovieDefinition dedupeNulmActions(LmbMovieDefinition definition) => definition with
+    {
+        Sprites = [.. definition.Sprites.Select(static sprite =>
+        {
+            if (!sprite.Timeline.Any(static command => command.Kind == LmbCommandKind.DoAction))
+                return sprite;
+            var timeline = new List<LmbTimelineCommand>(sprite.Timeline.Length);
+            var seen = new HashSet<uint>();
+            var frameAt = -1;
+            foreach (var command in sprite.Timeline)
+            {
+                if (command.Kind == LmbCommandKind.ShowFrame)
+                {
+                    seen.Clear();
+                    frameAt = timeline.Count;
+                }
+                else if (command.Kind == LmbCommandKind.DoAction && !seen.Add(command.ActionIndex))
+                    continue;
+                timeline.Add(command);
+                if (frameAt >= 0 && command.Kind != LmbCommandKind.ShowFrame)
+                    timeline[frameAt] = timeline[frameAt] with { DeclaredCommandCount = (uint)(timeline.Count - frameAt - 1) };
+            }
+            return sprite with { Timeline = [.. timeline] };
+        })],
+    };
 
     // Nijiiro .nutexb atlases surround each sub-sprite with a transparent-black gutter, while .nulm UVs sit on exact
     // integer texel edges (e.g. 4.0 / 2048.0). Insetting sub-rect UVs inward by 0.5 texel keeps bilinear filtering on
