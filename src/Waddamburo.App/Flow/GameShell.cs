@@ -165,8 +165,9 @@ internal sealed partial class GameShell : IDisposable
     public ChartHashes ChartHashes { get; }
 
     /// <summary>Hashes the whole library again (Settings > Song Libraries), then matches the dan courses again.</summary>
+    // WADDAMBURO_MOBILE=1 is a phone to the skins too (their touch buttons, a pause button over the lane).
     private static readonly LumenHostValue s_platform = LumenHostValue.FromString(PlatformInfo.IsSwitch ? "switch"
-        : OperatingSystem.IsAndroid() ? "android" : OperatingSystem.IsIOS() ? "ios" : "pc");
+        : OperatingSystem.IsAndroid() || PlatformInfo.Emulated ? "android" : OperatingSystem.IsIOS() ? "ios" : "pc");
 
     /// <summary>Songs in every library together (0: none yet).</summary>
     public int SongCount => _libraries.Snapshot.Songs.Count;
