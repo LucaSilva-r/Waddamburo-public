@@ -137,10 +137,13 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         {
             if (escape || pulses.IsDown(SdlKeyboardKey.Escape))
                 TouchDrum.Editing = false;
-            if (!TouchDrum.Editing)
+            // Kept while editing: once the back button ends it, the frame puts the saved circles back before this tick.
+            if (TouchDrum.Editing)
+                _edited = [TouchDrum.Dons[0], TouchDrum.Dons[1]];
+            else
             {
                 _touchEditing = false;
-                set(s => s with { TouchDonLeft = TouchDrum.Dons[0], TouchDonRight = TouchDrum.Dons[1] });
+                set(s => s with { TouchDonLeft = _edited[0], TouchDonRight = _edited[1] });
             }
             return;
         }
@@ -171,11 +174,12 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     // Edit Touch Drums: the menu steps aside and touches (or the mouse) move the split circles; back saves them.
     private void editTouchDrum()
     {
-        TouchDrum.Dons = [_settings.TouchDonLeft, _settings.TouchDonRight];
+        TouchDrum.Dons = _edited = [_settings.TouchDonLeft, _settings.TouchDonRight];
         TouchDrum.Editing = _touchEditing = true;
     }
 
     private bool _touchEditing;
+    private (float X, float Y, float R)[] _edited = [];
 
     /// <summary>The split touch drum's circles are being moved (GameShell draws them instead of the menu).</summary>
     public bool EditingTouchDrum => _touchEditing;

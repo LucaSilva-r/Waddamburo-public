@@ -174,12 +174,14 @@ internal static class TouchDrumOverlay
         round(painter, "back", x ?? 8, 6, cornerSize, Red, flash(hits[TouchDrum.Back], now),
             (canvas, at, unit) => line(canvas, at, unit, (24, 9), (13, 20), (24, 31)));
 
-    /// <summary>The split circles being edited: each with its resize knob, and how to use it.</summary>
+    /// <summary>The split circles being edited: each with its resize knob, how to use it, and the back button that ends it
+    /// (top left, where SdlApplication's editor takes it).</summary>
     public static IEnumerable<RenderQuad> EditorQuads(OverlayPainter painter, ulong[] hits, ulong now, string hint) =>
         [
             painter.Rect(0, 0, StageWidth, StageHeight, new RenderColor(0, 0, 0, .55f)),
             .. splitQuads(painter, hits, now, editing: true),
             painter.Text(hint, StageWidth / 2, 40, 900, 30),
+            BackQuad(painter, hits, now),
         ];
 
     // The split layout: two don circles; a ka flashes a ring around its side's circle.
