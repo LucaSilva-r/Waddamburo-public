@@ -30,6 +30,7 @@ public static class NijiiroGameplayScene
         [13] = ["onp_kiseki_don_1p"],
         [14] = ["taiko"],
         [16] = ["song_info"],
+        [17] = ["player_name"],
         [18] = ["lane_hit"],
         [19] = ["lane_hit_effect"],
         [20] = ["course"],

@@ -100,7 +100,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         "fullcombo_dani_mc", "dondafull_dani_mc"];
 
     // The judgement's pop (hit_effect) plays this long, then hides (its timeline loops).
-    private const int HitEffectTicks = 30;
+    private const int HitEffectTicks = 20; // its origin clip's length
 
     private readonly Func<int> _gaugeSegments;
     private readonly LumenPlayer? _laneHit;
@@ -119,6 +119,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     private int _dancersShown = 1;
     private string _backdropState = "normal";
     private bool _full;
+    private readonly LumenPlayer? _namePlate;
     private int _hitEffectLeft;
     private int _segments = -1;
 
@@ -185,6 +186,13 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         // The high score glow is for beating the player's best. ponytail: never shown yet.
         _score?.SetInstanceHidden("score/high_score_bg", true);
         _score?.SetInstanceHidden("score/kirakira", true);
+        // Each digit's light loops (no stop of its own). ponytail: hidden, as the exe's use of it is not known yet.
+        for (var digit = 1; digit <= 7; digit++)
+            _score?.SetInstanceHidden($"score/digit{digit}/light", true);
+        // name_plate: the player's board (main "1p"), the name told by player.name.
+        _namePlate = movie("player_name");
+        _namePlate?.TryGotoLabel("main", "1p", play: true);
+        _namePlate?.Advance(LumenInputSnapshot.Empty);
         // The roll dancers come out on a roll.
         _rollDancers = movie("renda");
         if (_rollDancers is not null) _rollDancers.Hidden = true;
@@ -222,6 +230,9 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             // song_info: the title (both its slots: one right-aligned, one centred) and the genre's colour.
             case "song.title" when _songInfo is not null:
                 _songInfo.SetInstanceText("text_song_title_mc/song_name", value.AsString());
+                break;
+            case "player.name" when _namePlate is not null && value.Kind == LumenHostValueKind.Text:
+                _namePlate.SetInstanceText("main/text_name", value.AsString());
                 break;
             case "song.genre" when _songInfo is not null:
                 _songInfo.TryGotoLabel("genre", value.AsString() switch
