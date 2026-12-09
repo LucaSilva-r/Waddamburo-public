@@ -117,6 +117,11 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     private readonly LumenPlayer? _dancers;
     private readonly LumenPlayer? _donBackdrop;
     private int _dancersShown = 1;
+    private int _dancersWanted = 1;
+    // Each slot holds Dancer1..3 stacked (three versions): one shows. ponytail: always the first, until the exe's pick is known.
+    private const int DancerVariant = 1;
+    // Dancer: in 0..79, dance 80..239 (looping), out 240..
+    private const int DanceStart = 80, DanceLength = 160;
     private string _backdropState = "normal";
     private bool _full;
     private readonly LumenPlayer? _namePlate;
@@ -180,6 +185,10 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             _banner?.SetInstanceHidden(version, true);
         // Dancers: pos0 (centre) from the start, pos1..4 join (Green's rule, one per quarter of the clear line).
         _dancers = movie("dance");
+        for (var slot = 0; slot < 5; slot++)
+            for (var variant = 1; variant <= 3; variant++)
+                if (variant != DancerVariant)
+                    _dancers?.SetInstanceHidden($"pos{slot}/Dancer{variant}", true);
         for (var slot = 1; slot < 5; slot++)
             _dancers?.SetInstanceHidden($"pos{slot}", true);
         _donBackdrop = movie("donbg");
@@ -325,6 +334,23 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     {
         if (_hitEffectLeft > 0 && --_hitEffectLeft == 0 && _hitEffect is not null)
             _hitEffect.Hidden = true;
+        joinDancers();
+    }
+
+    // A joining dancer's "in" ends as the centre one's dance loop starts over, so all dance in step: it starts at the
+    // centre's frame minus one loop, once the centre is far enough into its loop (at most half a loop's wait).
+    private void joinDancers()
+    {
+        if (_dancers is null || _dancersShown >= _dancersWanted
+            || _dancers.InstanceFrame($"pos0/Dancer{DancerVariant}") is not { Frame: var centre }
+            || centre < DanceLength)
+            return;
+        var start = centre - DanceLength;
+        for (; _dancersShown < _dancersWanted; _dancersShown++)
+        {
+            _dancers.SetInstanceHidden($"pos{_dancersShown}", false);
+            _dancers.TryGotoFrame($"pos{_dancersShown}/Dancer{DancerVariant}", start, play: true);
+        }
     }
 
     public void LongNoteFace(LumenPlayer note)
@@ -366,13 +392,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     {
         if (judgement.StrongHitCompleted || judgement.Result is not { } result)
             return;
-        var dancers = Math.Min(5, 1 + gauge.Value * 4 / gauge.Clear);
-        for (; _dancersShown < dancers; _dancersShown++)
-        {
-            _dancers?.SetInstanceHidden($"pos{_dancersShown}", false);
-            foreach (var dancer in new[] { "Dancer1", "Dancer2", "Dancer3" })
-                _dancers?.TryGotoLabel($"pos{_dancersShown}/{dancer}", "in", play: true);
-        }
+        _dancersWanted = Math.Max(_dancersWanted, Math.Min(5, 1 + gauge.Value * 4 / gauge.Clear));
         // donbg: normal, fever (clear line reached) or miss, each change by its own transition label (normal_miss...).
         var state = result == TaikoHitResult.Miss ? "miss" : gauge.State != TaikoGaugeState.BelowClear ? "fever" : "normal";
         if (state != _backdropState)
