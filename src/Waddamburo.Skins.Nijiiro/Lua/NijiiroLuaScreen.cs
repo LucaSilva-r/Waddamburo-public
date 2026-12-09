@@ -116,6 +116,15 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
     /// <summary>The results are done (their WaitNextScene): the game decides when to leave.</summary>
     public bool AwaitingNextScene { get; private set; }
 
+    private bool _fadeAsked;
+
+    /// <summary>
+    /// The script has set its screen up. Entry loads, hides what it does not show yet and then waits for the game's fade
+    /// (reads FadeFlag): until then the fade covers the movies' first frames (every clip placed). The other screens show
+    /// at once.
+    /// </summary>
+    public bool Ready => Id != NijiiroScreenId.Entry || _fadeAsked;
+
     public NijiiroSongSelection? SelectedSong { get; private set; }
 
     public void HandleInput(NijiiroInputAction action) => HandleInput(action, 0);
@@ -205,7 +214,13 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
                 Console.WriteLine($"[Lua] {text}");
             })),
             ("TraceString", fn("TraceString", c => Console.WriteLine($"[Lua] {c[0]}"))));
-        g["FadeFlag"] = false;
+        // FadeFlag (the game's scene fade, false: over) is left unset: its first read tells entry's setup is done.
+        g.MissingIndex = (_, key) =>
+        {
+            if (key.ToString() != "FadeFlag") return LuaValue.Nil;
+            _fadeAsked = true;
+            return false;
+        };
 
         g["SceneType"] = enumeration("kNone", "kAttract", "kEntry", "kSongSelect", "kDaniSelect", "kAISelect", "kResult",
             "kCollabo024Select", "kCollabo025Select", "kCollabo026Select", "kAprilfool001CharaSelect");

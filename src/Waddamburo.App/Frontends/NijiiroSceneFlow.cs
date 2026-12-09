@@ -149,8 +149,10 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
 
     public override RenderTextureId[] Textures(RenderTextureId[] scene) => _screen is null ? scene : _installation!.Textures.All;
 
-    public override LumenRenderSnapshot CreateSnapshot(float interpolation) =>
-        _screen?.Scene.CreateRenderSnapshot(interpolation) ?? base.CreateSnapshot(interpolation);
+    // Black until the script has set its screen up (the game's fade covers it there).
+    public override LumenRenderSnapshot CreateSnapshot(float interpolation) => _screen is { Ready: false }
+        ? new LumenScenePlayer(1280, 720, []).CreateRenderSnapshot(interpolation)
+        : _screen?.Scene.CreateRenderSnapshot(interpolation) ?? base.CreateSnapshot(interpolation);
 
     private void leave(SceneId next)
     {

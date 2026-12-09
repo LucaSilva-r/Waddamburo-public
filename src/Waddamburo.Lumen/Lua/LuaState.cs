@@ -206,7 +206,7 @@ public sealed partial class LuaState
 
                     case Op.TNEW: s[@base + a] = new LuaTable(); break;
                     case Op.TDUP: s[@base + a] = ((LuaTable)p.Objects[d]!).Clone(); break;
-                    case Op.GGET: s[@base + a] = Globals[p.Strings[d]]; break;
+                    case Op.GGET: s[@base + a] = index(Globals, p.Strings[d]); break;
                     case Op.GSET: Globals[p.Strings[d]] = s[@base + a]; break;
                     case Op.TGETV: s[@base + a] = index(s[@base + b], s[@base + c]); break;
                     case Op.TGETS: s[@base + a] = index(s[@base + b], p.Strings[c]); break;
