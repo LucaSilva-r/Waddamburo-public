@@ -227,6 +227,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
             Shell.Match.Start(Shell.Gameplay, request.Players.ToList().FindIndex(player => player.Player != localSlot()));
         // A 4:3 layout (camera.aspect below 1): the stage drawn squeezed into a 4:3 picture.
         Shell.Application.Squeeze43 = !Shell.Headless && !Shell.Credit.AiBattle && _play.Charts.Length > 0 && fourThree(_play.Charts[0].Effects);
+        Waddamburo.Game.Gameplay.StageEffects.Squeezes = Shell.Frontend.GameMovies;
         Shell.Gameplay.Start(_play.Charts, active, [.. players.Select(player => player.Course)], _side, _mode.Composition, _play.Review?.Timelines);
         // The provider's player.*, per lane: the drum's tone, account (or Guest), how it plays.
         for (var lane = 0; lane < _play.Charts.Length; lane++)
@@ -438,7 +439,10 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
 
     /// <summary>The active layout for this song's player count (null: the stock screen).</summary>
     /// <remarks>AI battle always plays the stock screen (its own lanes; no player layout yet).</remarks>
-    public string? ActiveLayout => Shell.Credit.AiBattle ? null : TwoPlayerLayouts ? Shell.Arcade.Layout2P : Shell.Arcade.Layout;
+    /// Green's frontend only: layouts (and their 4:3 squeeze) are made for Green's fixed 16:9 movies; skins lay themselves
+    /// out for any screen.
+    public string? ActiveLayout => Shell.Credit.AiBattle || !Shell.Frontend.GameMovies ? null
+        : TwoPlayerLayouts ? Shell.Arcade.Layout2P : Shell.Arcade.Layout;
 
     /// <summary><paramref name="settings"/> with <paramref name="name"/> as the active layout for this song's player count.</summary>
     public ArcadeSettings WithActiveLayout(ArcadeSettings settings, string? name) =>
@@ -477,17 +481,21 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         Shell.Application.Squeeze43 = fourThree(effects); // the editor's 4:3 toggle shows at once
     }
 
-    private static bool fourThree(ChartEffects effects) =>
+    // A 4:3 screen (camera.aspect below 1, from a layout or a modchart): Green's frontend only, whose movies are 16:9 art.
+    private bool fourThree(ChartEffects effects) => Shell.Frontend.GameMovies && (
         new Waddamburo.Game.Gameplay.ChartModValues(effects.Mods).Value("camera", "aspect", TimeSpan.Zero) < 1
-        || new Waddamburo.Game.Gameplay.ChartModValues(effects.Layout).Value("camera", "aspect", TimeSpan.Zero) < 1;
+        || new Waddamburo.Game.Gameplay.ChartModValues(effects.Layout).Value("camera", "aspect", TimeSpan.Zero) < 1);
 
     public IReadOnlyList<StageEffectElement> EditorElements(TimeSpan time) => Shell.Gameplay.EffectElements(time);
 
     /// <summary>F8 can turn a local play into an unranked authoring session, without a replay prerequisite.</summary>
-    public bool CanEditEffects => CanEditLayout && _play.Charts.Length == 1;
+    public bool CanEditEffects => canAuthor && _play.Charts.Length == 1;
 
-    /// <summary>The layout editor and the Layouts menu: a local song for one or two players (not Waiwai, dan, online).</summary>
-    public bool CanEditLayout => Shell.Arcade.Home && !Shell.Headless && revealed && _play.Charts.Length is 1 or 2
+    /// <summary>The layout editor and the Layouts menu: a local song for one or two players (not Waiwai, dan, online),
+    /// on Green's frontend (see <see cref="ActiveLayout"/>).</summary>
+    public bool CanEditLayout => canAuthor && Shell.Frontend.GameMovies;
+
+    private bool canAuthor => Shell.Arcade.Home && !Shell.Headless && revealed && _play.Charts.Length is 1 or 2
         && _mode.UsesPlayerLayout && !_mode.SeveralSongs && _mode.RealPlay && !Shell.Match.InSong && Shell.Active.Id == FlowScenes.Gameplay;
 
     /// <remarks><paramref name="autoplay"/>: the layout editor watches the song on autoplay, so every part of the

@@ -316,6 +316,26 @@ internal sealed partial class GameShell
             { TopLeft = v(quad.TopLeft), TopRight = v(quad.TopRight), BottomRight = v(quad.BottomRight), BottomLeft = v(quad.BottomLeft) });
     }
 
+    /// <summary>
+    /// A whole-screen menu movie (the skin's settings and pause menu) on a 4:3 layout: kept undistorted by shrinking it
+    /// to 3/4 of its height about the centre instead of widening it (it fits the 4:3 picture, at 3/4 size). What spans
+    /// the whole height (a dim, a backdrop) still does.
+    /// </summary>
+    public IEnumerable<RenderQuad> ShrunkTo43(IEnumerable<RenderQuad> quads)
+    {
+        if (!Application.Squeeze43)
+            return quads;
+        return quads.Select(quad =>
+        {
+            var low = Math.Min(Math.Min(quad.TopLeft.Y, quad.TopRight.Y), Math.Min(quad.BottomRight.Y, quad.BottomLeft.Y));
+            var high = Math.Max(Math.Max(quad.TopLeft.Y, quad.TopRight.Y), Math.Max(quad.BottomRight.Y, quad.BottomLeft.Y));
+            if (low <= .001f && high >= .999f)
+                return quad;
+            static RenderVertex v(RenderVertex vertex) => vertex with { Y = .5f + (vertex.Y - .5f) * .75f };
+            return quad with { TopLeft = v(quad.TopLeft), TopRight = v(quad.TopRight), BottomRight = v(quad.BottomRight), BottomLeft = v(quad.BottomLeft) };
+        });
+    }
+
     // Drawn last over every frame (the pause menu, the service menu, a held frame), never frosted with it.
     private RenderFrame onTop(RenderFrame frame)
     {
@@ -404,8 +424,9 @@ internal sealed partial class GameShell
         var buttons = touch || Application.MouseTouchButtons;
         Application.TouchKeys = !skinButtons && buttons ? touchKeys() : [];
         // Green: its screens' titles are at the top left, so the corner buttons go in one row at the top right, left of
-        // the scene's key there (Scores); the notices' toasts move down under it.
-        TouchDrum.TopRightRow = Frontend.GameMovies;
+        // the scene's key there (Scores); the notices' toasts move down under it. Over a lane the song's title is at the
+        // top right: the back button (all there is there) goes to the top left.
+        TouchDrum.TopRightRow = Frontend.GameMovies && !Scenes.OnLane;
         TouchDrum.RowRight = Frontend.GameMovies && Application.TouchKeys is [{ Y: < .05f } corner, ..] ? corner.X - 4 / 1280f : 1;
         TouchDrum.TopTaken = TouchDrum.TopRightRow && buttons
             && (Application.TouchBack || Application.TouchSearch || Application.TouchNotices) ? 80 : 0;

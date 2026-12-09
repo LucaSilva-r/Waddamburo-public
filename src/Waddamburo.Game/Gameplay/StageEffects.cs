@@ -31,9 +31,12 @@ public sealed class StageEffects
         _layout = layout is { IsEmpty: false } ? layout : null;
         _geometry = geometry;
         _moves = targetMoves;
-        if (mods.Value("camera", "aspect", TimeSpan.Zero) < 1 || _layout?.Value("camera", "aspect", TimeSpan.Zero) < 1)
+        if (Squeezes && (mods.Value("camera", "aspect", TimeSpan.Zero) < 1 || _layout?.Value("camera", "aspect", TimeSpan.Zero) < 1))
             _squeeze = .75f;
     }
+
+    /// <summary>Whether a 4:3 screen (camera.aspect) squeezes the stage: Green's frontend; skins lay out for 4:3 themselves.</summary>
+    public static bool Squeezes { get; set; } = true;
 
     /// <summary>Whether any layer can move at all (else <see cref="Place"/> is never needed).</summary>
     public bool IsActive => _moves || !_mods.IsEmpty || _layout is not null;

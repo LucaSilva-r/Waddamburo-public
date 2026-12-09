@@ -350,7 +350,7 @@ internal sealed class HomeControls : IDisposable
             .Concat(_overlay.Quads(_restart.Black,
                 _menu.IsOpen || active != FlowScenes.Calibration ? null : _calibration.Calibration)), centred: true))
             // The skin's settings place themselves on the stage (their anchors).
-            .Concat(SkinnedMenu is not null ? _shell.Unsqueezed(_shell.SettingsMovie!.Quads(1)) : [])
+            .Concat(SkinnedMenu is not null ? _shell.ShrunkTo43(_shell.SettingsMovie!.Quads(1)) : [])
             .ToList();
         // Nothing on top (most frames): keep the frame rather than copying all its quads.
         if (extra.Count == 0)

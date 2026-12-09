@@ -364,7 +364,9 @@ internal sealed partial class GameShell
                 settingsMovie.Show(menu);
                 if (Application.OverlayPointer)
                     foreach (var pointerEvent in Application.PointerEvents)
-                        settingsMovie.Scene.Player.SendPointer(pointerEvent);
+                        // Drawn at 3/4 height on a 4:3 layout (ShrunkTo43): a click is taken back to its stage.
+                        settingsMovie.Scene.Player.SendPointer(Application.Squeeze43
+                            ? pointerEvent with { Y = 360 + (pointerEvent.Y - 360) / .75f } : pointerEvent);
             }
             else
                 settingsMovie.Hidden = true;
