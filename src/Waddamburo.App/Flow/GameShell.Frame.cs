@@ -408,6 +408,7 @@ internal sealed partial class GameShell
         Application.TouchDragArea = _gameplay.Reviewing && !_gameplay.Attempting && !Application.OverlayOpen
             ? new System.Drawing.RectangleF(0, 150f / 720, 1, 200f / 720) : null;
         var touchFrom = top.Count; // the touch controls from here: each keeps to its nearest side on another stage width
+        var unshifted = (From: 0, To: 0);
         if (TouchDrum.Editing)
             top.AddRange(TouchDrumOverlay.EditorQuads(Painter, Application.TouchHits, SdlApplication.TicksNs, Strings.T("settings.touch_drum_edit.help")));
         if (buttons)
@@ -419,7 +420,13 @@ internal sealed partial class GameShell
             // Not under an overlay: its touches go to the menu buttons, the drum would only cover the page.
             // Not drawn over the boot and the attract (its demo play too): a touch anywhere there goes to the entry.
             else if (touch && !Application.OverlayOpen && !attractOrBoot && !Application.PointerInput && (Arcade.TouchDrum == TouchDrumMode.On || Arcade.TouchDrum == TouchDrumMode.Auto && Application.TouchActive))
+            {
+                // The single drum stays whole in the middle (its halves would part or overlap); the split one keeps to the sides.
+                var drumFrom = top.Count;
                 top.AddRange(TouchDrumOverlay.Quads(Painter, hits, now));
+                if (!TouchDrum.Split)
+                    unshifted = (drumFrom, top.Count);
+            }
             // In the top-right row: the square's left edge (stage pixels at 16:9) and the button's margin in it.
             float? at(int code)
             {
@@ -443,6 +450,8 @@ internal sealed partial class GameShell
         if (Waddamburo.Lumen.Rendering.LumenStage.SidesShift)
             for (var index = touchFrom; index < top.Count; index++)
             {
+                if (index >= unshifted.From && index < unshifted.To)
+                    continue;
                 var quad = top[index];
                 var by = Waddamburo.Lumen.Rendering.LumenStage.SideShift((quad.TopLeft.X + quad.TopRight.X + quad.BottomRight.X + quad.BottomLeft.X) / 4);
                 if (by != 0)

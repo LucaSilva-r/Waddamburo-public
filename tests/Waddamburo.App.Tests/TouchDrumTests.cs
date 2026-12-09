@@ -30,6 +30,25 @@ public sealed class TouchDrumTests
         }
     }
 
+    // The single drum on another stage width: the face and its halves follow the unshifted touch (drumX), not the
+    // side-shifted one the buttons use.
+    [Fact]
+    public void SingleDrumIgnoresTheSideShift()
+    {
+        var split = TouchDrum.Split;
+        try
+        {
+            TouchDrum.Split = false;
+            Assert.Equal(1, TouchDrum.Hit(.1f, .9f, drumX: .45f)); // the shifted x is the left rim, the drum's own the face
+            Assert.Equal(2, TouchDrum.Hit(.1f, .9f, drumX: .55f));
+            Assert.Equal(3, TouchDrum.Hit(.5f, .3f, drumX: .9f));
+        }
+        finally
+        {
+            TouchDrum.Split = split;
+        }
+    }
+
     [Fact]
     public void SplitCirclesAreDonsAndDragAround()
     {
