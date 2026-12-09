@@ -1,4 +1,5 @@
 using Waddamburo.Lumen.Lua;
+using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.Skins.Nijiiro.Screens;
 
@@ -16,6 +17,11 @@ namespace Waddamburo.Skins.Nijiiro.Lua;
 /// </remarks>
 public sealed class NijiiroLuaScreen : INijiiroScreen
 {
+    /// <summary>The app's Don-chan, drawn into the movies' don1p / don2p clips; null: none (no Don data).</summary>
+    public static NijiiroDon? Don { get; set; }
+
+    private readonly string?[] _donLoop = new string?[2];
+
     private readonly NijiiroMovieBuilder _builder;
     private readonly INijiiroSoundSink? _sound;
     private readonly NijiiroCatalogData _catalog;
@@ -86,6 +92,11 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             ?? throw new InvalidDataException($"Script '{scriptRelativePath}' did not define UseLumenFile.");
         var rootLayer = _builder.CreateLayer(stripLumenPrefix(lumenFile));
         _movies.Add(rootLayer.Player);
+        if (Don is { } don)
+        {
+            don.Reset();
+            bindDon(rootLayer.Player);
+        }
         Scene = new LumenScenePlayer(NijiiroMovieSource.StageWidth, NijiiroMovieSource.StageHeight, [rootLayer]);
         Console.WriteLine($"[LuaHost] Loaded '{scriptRelativePath}' -> '{lumenFile}'");
     }
@@ -253,6 +264,8 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             ("kType_Don", 0), ("kType_Katsu", 1), ("kType_AI", 2), ("kType_Dondi", 3), ("kType_Yomogi", 4),
             ("kPreset_Default", 0), ("kPreset_Cool", 1), ("kPreset_Cute", 2), ("kPreset_Joke", 3), ("kPreset_Coice", 4),
             ("IsLoadedDon", constant(true)),
+            ("SetLoopAnimation", fn("SetLoopAnimation", donLoop)),
+            ("SetNonLoopAnimation", fn("SetNonLoopAnimation", donOneShot)),
             ("IsLoadedDonAll", constant(true)));
         g["NetAccess"] = stub("NetAccess", LuaValue.Nil,
             ("GetStatus", constant(0)),
@@ -802,6 +815,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         child.Advance(LumenInputSnapshot.Empty);
         var id = _movies.Count;
         _movies.Add(child);
+        bindDon(child);
         _mounted[(movie, path)] = id;
         // The movie can be addressed by any suffix of its canonical path too.
         for (var suffix = canonical; suffix.Length > 0; suffix = suffix.IndexOf('/') is var i and >= 0 ? suffix[(i + 1)..] : "")
@@ -860,6 +874,32 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             if (!fallback.IsNil) c.Return(fallback);
         });
         return t;
+    }
+
+    private static void bindDon(LumenPlayer movie)
+    {
+        if (Don is not { } don) return;
+        // Each don1p / don2p clip's quad is a whole 16:9 frame of the Don render (1920x1080 in entry, 960x540 in
+        // song select, scaled by the movie): the fill takes the quad itself.
+        movie.SetNativeFill("don1p", don.Surface(0));
+        movie.SetNativeFill("don2p", don.Surface(1));
+    }
+
+    // The scripts name motions without the files' don_ prefix (select_loop -> don_select_loop.nuanmb).
+    private void donLoop(LuaCall c)
+    {
+        var player = (int)c.OptNumber(0, 0);
+        if (Don is null || c[1].IsNil || player is < 0 or > 1) return;
+        _donLoop[player] = "don_" + c[1];
+        Don.Motion(player, null, _donLoop[player]);
+    }
+
+    // ponytail: the third argument (a bool) is not known; the one-shot always ends into the current loop.
+    private void donOneShot(LuaCall c)
+    {
+        var player = (int)c.OptNumber(0, 0);
+        if (Don is null || c[1].IsNil || player is < 0 or > 1) return;
+        Don.Motion(player, "don_" + c[1], _donLoop[player] ?? "don_norm_loop");
     }
 
     private void logMissing(string what)

@@ -8,7 +8,8 @@ using Waddamburo.Formats.Nut;
 
 namespace Waddamburo.Platform.Sdl.Rendering;
 
-public enum DonCameraLayout { Standard, Gameplay, Retry, RetrySuccess, Balloon }
+/// <summary>Frame: Nijiiro's, a whole 16:9 stage of Don that its movies scale into their don1p clips (every scene).</summary>
+public enum DonCameraLayout { Standard, Gameplay, Retry, RetrySuccess, Balloon, Frame }
 
 /// <summary>Shared-device Don renderer. All methods must run on the owning SDL thread.</summary>
 public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepass
@@ -41,6 +42,20 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
         0f, 57.2945f, -0.0221f, -0.0181f,
         27.0253f, -0.9155f, -1.0776f, -0.8817f,
         0.0010f, -721.9110f, 1452.6600f, 2097.6300f));
+
+    // Nijiiro's Don camera (one for every scene; read from RenderDoc captures of the running game): an orthographic
+    // 1280x720 view of the model in its own units (ours are 100x them, see NijiiroScale). Row-vector, as System.Numerics.
+    private static readonly Matrix4x4 FrameCamera = Matrix4x4.CreateScale(0.01f)
+        * new Matrix4x4(
+            0.882402f, 0.010377f, -0.470382f, 0,
+            0, 0.999757f, 0.022055f, 0,
+            0.470497f, -0.019461f, 0.882187f, 0,
+            0, -0.174957f, -1.137406f, 1)
+        * new Matrix4x4(
+            1.534239f, 0, 0, 0,
+            0, 2.727535f, 0, 0,
+            0, 0, -0.05f, 0,
+            0, 0, 0.5f, 1);
 
     private static Matrix4x4 withDonDepth(Matrix4x4 camera)
     {
@@ -237,8 +252,15 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentOutOfRangeException.ThrowIfNegative(playerIndex);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(playerIndex, _players.Length);
+        if (_nijiiro)
+            layout = DonCameraLayout.Frame; // Nijiiro has the one camera
         _layouts[playerIndex] = layout;
-        _targetSizes[playerIndex] = layout == DonCameraLayout.Gameplay ? (448, 256) : (600, 600);
+        _targetSizes[playerIndex] = layout switch
+        {
+            DonCameraLayout.Gameplay => (448, 256),
+            DonCameraLayout.Frame => (1280, 720),
+            _ => (600, 600),
+        };
     }
 
     public void SetMotion(int playerIndex, string? oneShot, string? loop)
@@ -325,6 +347,7 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
             DonCameraLayout.Retry => RetryCamera,
             DonCameraLayout.RetrySuccess => RetrySuccessCamera,
             DonCameraLayout.Balloon => BalloonCamera,
+            DonCameraLayout.Frame => FrameCamera,
             _ => PlayerOneCamera,
         };
         // Both gameplay lanes face the same way; only menu scenes stand the second player opposite.
@@ -400,7 +423,8 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
         bgfx.set_view_mode(postView, bgfx.ViewMode.Sequential);
         bgfx.set_state((ulong)(bgfx.StateFlags.WriteRgb | bgfx.StateFlags.WriteA), 0);
         bgfx.set_texture(0, _characterSampler, bgfx.get_texture(target.Model, 0), uint.MaxValue);
-        var postParameters = new Float4(3f * target.Pixels.Width / targetSize.Width,
+        // Silhouette: 3 stage pixels (Green); Nijiiro's ring is 4 of its 1280x720 target's (outlineParam 1/320, 1/180).
+        var postParameters = new Float4((_nijiiro ? 4f : 3f) * target.Pixels.Width / targetSize.Width,
             1f / target.Pixels.Width, 1f / target.Pixels.Height, 0);
         bgfx.set_uniform(_postUniform, &postParameters, 1);
         bgfx.set_vertex_buffer(0, _postTriangle, 0, 3);
@@ -430,9 +454,20 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
                         {
                             bgfx.set_uniform(_cameraUniform, pose, 1);
                             bgfx.set_uniform(_bonesUniform, pose + 16, PaletteSize);
+                            // Nijiiro's black lines sit a little behind (blackLineParam.y: clip z + 0.0001; w is 1, the
+                            // camera is orthographic), so the body wins where they meet it.
+                            if (kind == 3 && _nijiiro)
+                            {
+                                var camera = new ReadOnlySpan<float>(pose, 16).ToArray();
+                                for (var row = 0; row < 4; row++)
+                                    camera[row * 4 + 2] += 0.0001f * camera[row * 4 + 3];
+                                fixed (float* biased = camera)
+                                    bgfx.set_uniform(_cameraUniform, biased, 1);
+                            }
                         }
                         // Hull line: 3 stage pixels, offset per axis (clip units per stage pixel).
-                        var outline = new Float4(kind is 3 or 8 ? 3f : 0, 2f / targetSize.Width, 2f / targetSize.Height, 0);
+                        // Nijiiro: blackLineParam.z / .x = 4/960 clip units = 8/3 target pixels.
+                        var outline = new Float4(kind is 3 or 8 ? _nijiiro ? 8f / 3 : 3f : 0, 2f / targetSize.Width, 2f / targetSize.Height, 0);
                         bgfx.set_uniform(_outlineUniform, &outline, 1);
                         var parameters = new Float4(material.AlphaFunction != 0 || kind == 8
                             ? Math.Max(material.AlphaReference, (byte)6) / 255f

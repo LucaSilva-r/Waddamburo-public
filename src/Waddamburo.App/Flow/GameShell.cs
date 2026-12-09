@@ -1066,6 +1066,13 @@ internal sealed partial class GameShell : IDisposable
             if (Skin.Gameplay is Waddamburo.Skins.Nijiiro.NijiiroGameplaySkin nijiiro && Don is { } nijiiroDon)
                 nijiiro.Don = (layer, lane, overlays, movie) =>
                     new Waddamburo.Skins.Green.Gameplay.TaikoDonPresentation(nijiiroDon, layer, lane, stage: false, overlays, movie);
+            if (Frontend.ScriptedScreens && Don is { } luaDon)
+                Waddamburo.Skins.Nijiiro.Lua.NijiiroLuaScreen.Don = new(luaDon.GetSurface, () =>
+                {
+                    luaDon.Reset(DonPresentationLayout.Standard);
+                    DonRenderer!.SetCameraLayout(Waddamburo.Platform.Sdl.Rendering.DonCameraLayout.Frame);
+                },
+                    (player, oneShot, loop) => luaDon.SetMotion(new(player, oneShot, loop)));
             // Diagnostic: WADDAMBURO_DON_COSTUME=head,body,paint (or a single whole-costume id) dresses P1 at start.
             if (Don is not null && DiagnosticSwitches.DonCostume is { } costumeSetting)
             {

@@ -185,15 +185,17 @@ public sealed unsafe partial class SdlDonRenderer
             var textureMap = new Dictionary<uint, bgfx.TextureHandle>();
             if (kind != FaceKind && textures.TryGetValue(label, out var texturePath) && assetExists(texturePath))
                 textureMap[0] = uploadNutexbLayer(NutexbFile.Parse(File.ReadAllBytes(resolveAsset(texturePath))).Layers[0]);
-            // The face disc is a blended decal over the drum; the rest is opaque. ponytail: no culling
-            // (the files' rasterizer state is not read; depth hides the far side).
-            var material = new NudMaterial(kind, (ushort)(kind == FaceKind ? 1 : 0), 0, 0, 0, 0, textureMap.Count > 0 ? [0u] : []);
+            // The face disc is a blended decal over the drum; the rest is opaque. Back faces culled (0x405, GL_BACK): the
+            // materials' RasterizerState0 says Back. ponytail: hard-coded, not read from the numatb.
+            var material = new NudMaterial(kind, (ushort)(kind == FaceKind ? 1 : 0), 0, 0, 0, 0x405, textureMap.Count > 0 ? [0u] : []);
             fixed (bgfx.VertexLayout* layout = &_meshLayout)
             {
                 var gpu = new GpuMesh(
                     bgfx.create_vertex_buffer(BgfxSupport.Copy(MemoryMarshal.AsBytes(vertices.AsSpan())), layout, 0),
                     bgfx.create_index_buffer(BgfxSupport.Copy(MemoryMarshal.AsBytes(indices.AsSpan())), 0),
-                    [material],
+                    // Nijiiro's black lines (DonBlackLinePass, as captured): the mesh again as an inverted hull, front faces
+                    // culled (0x404), pushed out along the screen normal by the vertex colour's green, drawn black.
+                    kind == FaceKind ? [material] : [material, new NudMaterial(3, 0, 0, 0, 0, 0x404, material.TextureIds)],
                     textureMap);
                 _ownedMeshes.Add(gpu);
                 meshes.Add(gpu);

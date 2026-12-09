@@ -32,12 +32,8 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
     /// </summary>
     public Func<LumenSceneLayer, int, (LumenPlayer Balloon, LumenPlayer? Kusudama), (string Fill, string? Label, LumenNativeSurfacePlacement Placement, string[] Glow), ILaneCharacter?>? Don { get; set; }
 
-    // don_enso's don1p clip is the game's whole 1920x1080 Don render shown at 0.63, centred on the Don (its light
-    // glow shares the centre). The engine's gameplay view (448x256 on the 1280 stage) at the same on-screen size.
-    // ponytail: size and centre not matched to the game yet; fit against a real-game screenshot.
-    private const float DonClipScale = 0.63f;
-    private static readonly LumenNativeSurfacePlacement DonPlacement =
-        LumenNativeSurfacePlacement.Centered(448 * 1.5f / DonClipScale, 256 * 1.5f / DonClipScale);
+    // don_enso's don1p clip is a whole 1920x1080 frame of the Don render (shown at 0.63), as in every Nijiiro scene.
+    private static readonly LumenNativeSurfacePlacement DonPlacement = LumenNativeSurfacePlacement.Centered(1920, 1080);
 
     public ILaneCharacter? Character(LumenSceneLayer layer, int lane, bool stage, (LumenPlayer Balloon, LumenPlayer? Kusudama) overlays) =>
         stage ? null : Don?.Invoke(layer, lane, overlays, (lane == 1 ? "don2p" : "don1p", lane == 1 ? "player2" : "player1", DonPlacement, Glow));
