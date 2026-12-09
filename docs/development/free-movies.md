@@ -459,10 +459,12 @@ The default selection still checks the existing `USRDIR/waddamburo/movies/` over
 - `skin.json`: `format`, `name`, `author`, `version`, `contract` (the engine contract it was made for). The engine checks the contract when selecting an installed skin or starting a development preview.
 - `skin.json` `"settings"` (optional): the skin's own options, a list of `{ "key", "label", "type", "default", "hint" }`
   with `type` `toggle`, `choice` (`"choices": [...]`) or `number` (`"min"`, `"max"`, `"step"`, `"unit"`). They get a
-  page of their own in the settings (named after the skin, Waddamburo's frontend only); the player's values are kept in
+  page of their own in the settings (SKIN, Waddamburo’s frontend only); the player's values are kept in
   `waddamburo/skin_settings/<skin folder>.json`, so an update of the skin keeps them. Scripts read one with
   `Wd.setting("key")` (a bool, number or text; undefined for a key the skin does not declare). No listener: they only
-  change in the settings menu, so read them when a screen starts. Taiko Green's own settings (random song folder, arcade HUD, texture language, Show Oni,
+  change in the settings menu, so read them when a screen starts. One key is the engine's: a `choice` `"screen"`: at `"4:3 everywhere"` the stage
+  is 960 wide (4:3, bars at the sides), at `"4:3 in songs"` only in gameplay (menus keep the window's shape). The page is SKIN,
+  under the skin picker. Drumhead and Starter declare `screen` and effect switches (`noteMotion`, `flights`, `goGo`, `popups`, `gauge`, `counts`, `drumHit`, `judgement`). Taiko Green's own settings (random song folder, arcade HUD, texture language, Show Oni,
   fast song scroll, song skins, tutorials, timer freeze) are its frontend's page the same way (`HomeMenu.GreenSection`);
   the attract and Don-chan voice volumes stay in Sound, shown when the frontend has an attract loop or a mascot.
 - `scenes.json` (`Game/Scenes/SkinScenes.cs`): Waddamburo's frontend's screens as data, which movies make each screen
@@ -474,7 +476,9 @@ The default selection still checks the existing `USRDIR/waddamburo/movies/` over
   dani-select, result, dani-result, rainbow, shutter, fade, dan-cover, dan-exit-cover, dan-shutter, and gameplay, whose
   layers only go over the layout's, and whose `"places": {"lane": {"x": 248, "y": 271, "rotation": 5}}` puts each of
   gameplay's own movies where the skin wants it (place, scale, turn; by movie name, the course gauges sharing
-  `gage_don_1p`); one left out stays at the layout's place. The notes, bar lines and rolls follow the hit target's
+  `gage_don_1p`); one left out stays at the layout's place. Gameplay's `"narrow": "center"` keeps it centred on a stage
+  narrower than 1280 (4:3: more lane shows, the 1280 box's left is cut and the skin's movies move what was there from
+  `stage.width`; Drumhead stacks the score by the drum); without it gameplay keeps to the left edge and the lane is cut. The notes, bar lines and rolls follow the hit target's
   movie (`lane_hit`, the one with the `target` clip): worked out on a level lane, then put in its frame
   (`TaikoLumenPresentation` lane frame). With two players each lane has its own places:
   `"lane@1"` the top lane (else the one-player `"lane"`), `"lane@2"` the bottom one (its 2P movies are placed by their

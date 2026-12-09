@@ -106,10 +106,12 @@ internal sealed class WaddamburoScreens : IScreenCompositions
                 ? new SceneLayerDefinition(layer.ArchiveId, layer.MovieId, place.Transform, layer.HostId, layer.AnchorId) { Anchor = place.Anchor, Ui = place.Ui } : layer)
             // On a wider stage gameplay stays where a 16:9 screen in the middle has it (the judge circle as far from that
             // screen's left as on Green's), its panel stretching to the left edge and its lane to the right one; on a narrower
-            // one it keeps to the left edge. The song's title holds the right. A skin's place may say otherwise.
-            .Select(static layer => layer.Anchor != Lumen.Rendering.LumenAnchor.Center ? layer
-                : layer with { Anchor = Path.GetFileNameWithoutExtension(layer.MovieId).StartsWith("song_info", StringComparison.Ordinal)
-                    ? Lumen.Rendering.LumenAnchor.Right : Lumen.Rendering.LumenAnchor.LeftWhenNarrow })];
+            // one it keeps to the left edge (or stays centred: the skin's "narrow": "center"). The song's title holds the right.
+            // A skin's place may say otherwise.
+            .Select(layer => layer.Anchor != Lumen.Rendering.LumenAnchor.Center ? layer
+                : Path.GetFileNameWithoutExtension(layer.MovieId).StartsWith("song_info", StringComparison.Ordinal)
+                    ? layer with { Anchor = Lumen.Rendering.LumenAnchor.Right }
+                : Skin?.NarrowCentred == true ? layer : layer with { Anchor = Lumen.Rendering.LumenAnchor.LeftWhenNarrow })];
 
     private SkinScenes.Layer? placeOf(SceneLayerDefinition layer, bool twoPlayers)
     {

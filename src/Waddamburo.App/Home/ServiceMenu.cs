@@ -396,8 +396,8 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             link(Page.Timing),
             link(Page.Display),
             .. SettingsCatalog.Any(SettingsPage.Developer, _settings) ? [link(Page.Developer)] : (Row[])[],
-            // The frontend's own settings: Taiko Green's on its frontend, else what the skin package declares.
-            .. !_settings.WaddamburoFrontend ? [link(Page.Green)] : Skin.Options.Count > 0 ? [link(Page.Skin)] : (Row[])[],
+            // The frontend's own settings: Taiko Green's on its frontend, else SKIN (the picker and what the skin declares).
+            link(_settings.WaddamburoFrontend ? Page.Skin : Page.Green),
             link(Page.Drums),
             // A phone's libraries are its folders (Custom Songs, Arcade, Wii, Wii U): no folders to pick here.
             .. PlatformInfo.IsMobile ? (Row[])[] : [link(Page.Libraries)],
@@ -468,8 +468,6 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             ],
             new(S("service.clock"), 400, () => DateTime.Now.ToString("yyyy/MM/dd ddd HH:mm:ss", CultureInfo.InvariantCulture).ToUpperInvariant(), 560, Cyan: true),
             .. options(SettingsPage.Others),
-            .. _settings.WaddamburoFrontend ? SettingsCatalog.Installed.Where(skin => !skin.Compatible)
-                .Select(skin => new Row(Strings.T("settings.skin.other", skin.Name), 400, Colour: static () => new RenderColor(.55f, .55f, .55f, 1))) : [],
             // The frontend: Taiko Green's screens, or Waddamburo's own (frontends.md). Restarts the game.
             // Without Green: its import instead (the game starts again into it); Green's frontend once it is there.
             .. ImportGreen is not null && !Boot.HasGreenData
@@ -528,6 +526,9 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         ],
         Page.Skin =>
         [
+            .. options(SettingsPage.Skin),
+            .. SettingsCatalog.Installed.Where(skin => !skin.Compatible)
+                .Select(skin => new Row(Strings.T("settings.skin.other", skin.Name), 400, Colour: static () => new RenderColor(.55f, .55f, .55f, 1))),
             .. Skin.Options.Select(option => new Row(option.Label, 400, () => $"{{{option.Show(Skin.Get(option.Key)!)}}}", 800,
                 step => Skin.Set(option, option.Stepped(Skin.Get(option.Key)!, step)),
                 () => System.Text.Json.Nodes.JsonNode.DeepEquals(Skin.Get(option.Key), option.Default), Hint: option.Hint)),
@@ -678,7 +679,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     private string title(Page page) => page switch
     {
         Page.Main => S(_home ? "service.settings" : "service.menu"),
-        Page.Skin => Skin.Name,
+        Page.Skin => Strings.T("section.skin"),
         Page.Timing => Strings.T("section.timing"),
         Page.Display => Strings.T("section.display"),
         Page.AudioAdvanced => Strings.T("section.audio_advanced"),

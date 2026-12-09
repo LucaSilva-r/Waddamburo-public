@@ -7,7 +7,7 @@ using static Waddamburo.App.Strings;
 namespace Waddamburo.App.Home;
 
 /// <summary>The settings menu's pages that list options (the others are commands and information).</summary>
-internal enum SettingsPage { Game, Coin, Lyrics, Sound, AudioAdvanced, Timing, Display, Green, Developer, Controller, Touch, Others }
+internal enum SettingsPage { Game, Coin, Lyrics, Sound, AudioAdvanced, Timing, Display, Green, Developer, Controller, Touch, Others, Skin }
 
 /// <summary>
 /// Every option the settings offer, once: its page, its choices and when it applies (home or arcade, the frontend, the
@@ -116,7 +116,8 @@ internal static class SettingsCatalog
             static value => Name(Available[value]), Available.Length - 1, Hint: T("settings.language.hint"))),
         new(Setting: new(T("settings.title_language"), static s => s.EnglishTitles ? 0 : 1, static (s, v) => s with { EnglishTitles = v == 0 },
             static (value, _) => 1 - value, 0, static value => Name(value == 0 ? "en" : "ja"), 1, Hint: T("settings.title_language.hint"))),
-        // The skin: on OTHERS, beside the frontend switch.
+        // The skin: first on SKIN, above the skin's own options (ServiceMenu).
+        new(SettingsPage.Skin),
         new(Shown: static s => s.WaddamburoFrontend, Setting: new(T("settings.skin"),
             static s => Array.FindIndex(Installed, skin => skin.Folder == s.SkinFolder) + 1,
             static (s, v) => s with { SkinFolder = v == 0 ? "" : Installed[v - 1].Folder },

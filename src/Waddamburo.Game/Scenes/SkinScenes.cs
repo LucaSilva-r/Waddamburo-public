@@ -95,6 +95,13 @@ public sealed class SkinScenes
     private SkinScenes(Dictionary<string, Layer[]> scenes, Dictionary<string, Layer> places, Dictionary<string, string[]> opensFrom) =>
         (_scenes, Places, _opensFrom) = (scenes, places, opensFrom);
 
+    /// <summary>
+    /// Gameplay's <c>"narrow": "center"</c>: on a stage narrower than 1280 (4:3) gameplay stays centred, so more of the
+    /// lane shows and the left of the 1280 box is cut (the skin's movies move what was there, from <c>stage.width</c>).
+    /// Without it gameplay keeps to the left edge there and the lane's right end is cut.
+    /// </summary>
+    public bool NarrowCentred { get; private init; }
+
     /// <summary>The screens a screen opens from by itself (its <c>opensFrom</c>), by key; empty when it has none.</summary>
     public IReadOnlyList<string> OpensFrom(string key) => _opensFrom.GetValueOrDefault(key) ?? [];
 
@@ -166,6 +173,7 @@ public sealed class SkinScenes
         var result = new Dictionary<string, Layer[]>(StringComparer.Ordinal);
         var places = new Dictionary<string, Layer>(StringComparer.Ordinal);
         var opensFrom = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        var narrowCentred = false;
         foreach (var scene in scenes.EnumerateObject())
         {
             if (!Screens.TryGetValue(scene.Name, out var screen))
@@ -186,6 +194,12 @@ public sealed class SkinScenes
                     throw new InvalidDataException($"{scene.Name}: \"opensFrom\" names \"{unknown}\", no screen (known: {string.Join(", ", Screens.Keys)}).");
                 opensFrom[scene.Name] = sources;
             }
+            if (scene.Value.TryGetProperty("narrow", out var narrow))
+            {
+                if (scene.Name != "gameplay" || narrow.ValueKind != JsonValueKind.String || narrow.GetString() is not ("left" or "center"))
+                    throw new InvalidDataException($"{scene.Name}: \"narrow\" is gameplay's only, \"left\" or \"center\".");
+                narrowCentred = narrow.GetString() == "center";
+            }
             if (scene.Value.TryGetProperty("places", out var placed))
             {
                 if (scene.Name != "gameplay" || placed.ValueKind != JsonValueKind.Object)
@@ -198,7 +212,7 @@ public sealed class SkinScenes
                 }
             }
         }
-        return new(result, places, opensFrom);
+        return new(result, places, opensFrom) { NarrowCentred = narrowCentred };
     }
 
     private static Layer readLayer(JsonElement layer, string where, string? place = null)

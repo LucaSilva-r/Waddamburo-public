@@ -1231,7 +1231,7 @@ internal sealed partial class GameShell : IDisposable
             Waddamburo.Game.Scenes.SkinTheme.Load([MovieContent.PackageRoot, MovieContent.BundledRoot],
                 static problem => Console.Error.WriteLine($"Skin theme ignored: {problem}"));
             // Its own settings (skin.json): their page in the settings, Wd.setting in its scripts.
-            var skinSettings = Waddamburo.Game.Scenes.SkinSettings.Load([MovieContent.PackageRoot, MovieContent.BundledRoot], skinHome,
+            var skinSettings = _skinSettings = Waddamburo.Game.Scenes.SkinSettings.Load([MovieContent.PackageRoot, MovieContent.BundledRoot], skinHome,
                 static problem => Console.Error.WriteLine($"Skin settings ignored: {problem}"));
             if (_service is not null) _service.Skin = skinSettings;
             Waddamburo.Lumen.Runtime.LumenPlayer.SkinSetting = key => skinSettings.Get(key) switch
@@ -2016,6 +2016,9 @@ internal sealed partial class GameShell : IDisposable
     // Past 150% the menus stop making sense (too little fits), so the interface size stops there.
     private const float MaxUiScale = 1.5f;
 
+    // The active skin's settings (skin.json): its "screen" shape is read each frame.
+    private Waddamburo.Game.Scenes.SkinSettings _skinSettings = Waddamburo.Game.Scenes.SkinSettings.None;
+
     private RenderFrame countFrame(double interpolation)
     {
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -2024,8 +2027,13 @@ internal sealed partial class GameShell : IDisposable
         // The stage as wide as the window's shape asks (Waddamburo's frontend; Green's movies are 16:9 art, and a player's
         // squeezed 4:3 layout is made for the 1280 stage): everything made on the 1280 stage, centred in it.
         var (pixelWidth, pixelHeight) = Application.GetPixelSize();
+        // A skin's "screen" setting: "4:3 everywhere", or "4:3 in songs" (menus stay as wide as the window), the narrowest
+        // stage with bars at the sides.
         Waddamburo.Lumen.Rendering.LumenStage.Width = Frontend.GameMovies || Application.Squeeze43 || pixelHeight <= 0
-            ? Waddamburo.Lumen.Rendering.LumenStage.BaseWidth : Waddamburo.Lumen.Rendering.LumenStage.Fit((double)pixelWidth / pixelHeight);
+            ? Waddamburo.Lumen.Rendering.LumenStage.BaseWidth
+            : _skinSettings.Get("screen") is System.Text.Json.Nodes.JsonValue shape && shape.TryGetValue<string>(out var screen)
+                && (screen == "4:3 everywhere" || screen == "4:3 in songs" && Active?.Id == Waddamburo.Game.Scenes.FlowScenes.Gameplay)
+            ? Waddamburo.Lumen.Rendering.LumenStage.MinWidth : Waddamburo.Lumen.Rendering.LumenStage.Fit((double)pixelWidth / pixelHeight);
         // A phone's notch: what holds the left or right edge keeps clear of it (Waddamburo's frontend).
         var (safeLeft, safeRight) = Frontend.GameMovies ? (0f, 0f) : Application.SafeSides;
         Waddamburo.Lumen.Rendering.LumenStage.SafeLeft = safeLeft * Waddamburo.Lumen.Rendering.LumenStage.Width;
