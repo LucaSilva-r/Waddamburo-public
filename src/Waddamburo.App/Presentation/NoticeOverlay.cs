@@ -125,8 +125,19 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
         _selected = -1;
         if (Open)
             lock (_toasts)
+            {
                 _toasts.Clear(); // the sidebar lists them
+                // The running tasks were seen: their cards leave the screen (a pill opens the inbox, so pressing one and
+                // closing hides it) until they end. The inbox still lists them.
+                _seen.IntersectWith(_jobs.Visible);
+                _seen.UnionWith(_jobs.Visible.Where(static job => job.EndedAt is null));
+            }
     }
+
+    private readonly HashSet<JobBoard.Job> _seen = [];
+
+    // The tasks shown as cards over the screen: not routine work, nor a running one seen in the inbox.
+    private IEnumerable<JobBoard.Job> onScreen => _jobs.Visible.Where(job => !job.Quiet && !(job.EndedAt is null && _seen.Contains(job)));
 
     /// <summary>The skin's notices movie, while it works: it draws them instead (the built-in look once it fails).</summary>
     public NoticeMovie? Movie
@@ -217,13 +228,13 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
             {
                 toasts.Show(false, T("notices.title"), "", T("notices.empty"), [],
                     [.. _toasts.Select(toast => card(toast.Notice) with { Shown = shownFor(now - toast.Since) })],
-                    [.. _jobs.Visible.Where(static job => !job.Quiet).Select(task)], -1, "");
+                    [.. onScreen.Select(task)], -1, "");
                 report(_toasts.Select(static toast => toast.Notice));
                 return [];
             }
             var y = ToastTop;
             // Running jobs stay up as small cards above the toasts (a sync's progress, an upload).
-            foreach (var job in _jobs.Visible.Where(static job => !job.Quiet))
+            foreach (var job in onScreen)
             {
                 quads.Add(_painter.Rect(Stage - Margin - CardWidth, y, CardWidth, 44, new RenderColor(0.07f, 0.07f, 0.09f, 0.9f)));
                 y = jobBar(quads, job, Stage - Margin - CardWidth + 10, y + 4, CardWidth - 20) + Gap;

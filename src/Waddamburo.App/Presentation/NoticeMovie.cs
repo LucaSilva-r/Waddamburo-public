@@ -34,12 +34,13 @@ internal sealed class NoticeMovie : SkinOverlayMovie
 
     public sealed record Task(string Title, double? Progress, string State);
 
-    /// <summary>What shows now; a change of anything but the toasts' fades is a new revision.</summary>
+    /// <summary>What shows now; a change of anything but the toasts' fades is a new revision (a task's progress by whole
+    /// percents: the movie reads it only when it redraws).</summary>
     public void Show(bool open, string title, string hint, string empty, IReadOnlyList<Card> listed, IReadOnlyList<Card> toasts, IReadOnlyList<Task> tasks,
         int selected, string clearAll)
     {
         Changed($"{open}|{selected}|{string.Join('|', listed.Select(static card => card.Text))}|{string.Join('|', toasts.Select(static card => card.Text))}|"
-            + string.Join('|', tasks.Select(static task => task.Title + task.State)));
+            + string.Join('|', tasks.Select(static task => task.Title + task.State + (task.Progress is { } progress ? (int)(progress * 100) : -1))));
         player.Publish("inbox.open", LumenHostValue.FromBoolean(open));
         player.Publish("inbox.title", LumenHostValue.FromString(title));
         player.Publish("inbox.hint", LumenHostValue.FromString(hint));
