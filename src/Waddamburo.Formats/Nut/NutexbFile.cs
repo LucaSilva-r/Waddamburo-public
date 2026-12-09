@@ -4,11 +4,13 @@ using Waddamburo.Formats.IO;
 
 namespace Waddamburo.Formats.Nut;
 
-/// <summary>Validated, source-backed NUTEXB texture container (linear BC7 array layers used by x64 Lumen movies).</summary>
+/// <summary>Validated, source-backed NUTEXB texture container (linear BC7/BC3/RGBA8 array layers of the x64 data; base mip of each layer).</summary>
 public sealed class NutexbFile
 {
     public const int FooterLength = 0xB0;
     public const uint FormatBc7 = 0x04E0;
+    public const uint FormatBc3 = 0x04A0;
+    public const uint FormatRgba8 = 0x0400;
 
     private NutexbFile(
         ushort versionMajor,
@@ -97,16 +99,19 @@ public sealed class NutexbFile
                 parserLimits.MaxRecordCount,
                 metaOffset + 28);
         }
-        if (format != FormatBc7)
+        if (format is not (FormatBc7 or FormatBc3 or FormatRgba8))
             throw new FormatReadException($"Unsupported NUTEXB pixel format 0x{format:X4}", metaOffset + 12, 4, 4);
 
         var payloadAvailable = data.Length - FooterLength;
         if (dataSize > payloadAvailable)
             throw new FormatReadException("NUTEXB payload size exceeds available data", metaOffset + 32, dataSize, payloadAvailable);
 
-        var blocksX = checked((long)(width + 3) / 4);
-        var blocksY = checked((long)(height + 3) / 4);
-        var layerBytes = checked(blocksX * blocksY * 16);
+        long mipBytes(long w, long h) => format == FormatRgba8 ? w * h * 4 : ((w + 3) / 4) * ((h + 3) / 4) * 16;
+        var layerBytes = mipBytes(width, height);
+        // Each layer carries its whole mip chain (the x64 model face atlases have 8 mips per layer).
+        var layerStride = 0L;
+        for (var mip = 0; mip < Math.Max(1u, mipCount); mip++)
+            layerStride = checked(layerStride + mipBytes(Math.Max(1, width >> mip), Math.Max(1, height >> mip)));
         if (layerBytes > parserLimits.MaxTextureBytes)
         {
             throw new FormatLimitException(
@@ -116,7 +121,7 @@ public sealed class NutexbFile
                 metaOffset);
         }
 
-        var requiredBytes = checked(layerBytes * layerCount);
+        var requiredBytes = checked(layerStride * (layerCount - 1) + layerBytes);
         if (dataSize < requiredBytes)
             throw new FormatReadException("NUTEXB payload is too short for its dimensions and layer count", metaOffset + 32, requiredBytes, dataSize);
 
@@ -124,7 +129,7 @@ public sealed class NutexbFile
         var layerLength = checked((int)layerBytes);
         for (var index = 0; index < layerCount; index++)
         {
-            var offset = checked(index * layerLength);
+            var offset = checked((int)(index * layerStride));
             layers.Add(new NutexbLayer(
                 index,
                 checked((int)width),
