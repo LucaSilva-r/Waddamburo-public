@@ -288,6 +288,9 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         _songInfo = movie("song_info");
         // The long title slot (right-aligned) shows the title; the short centred one is not used.
         _songInfo?.SetInstanceHidden("text_song_title_center_mc", true);
+        // ponytail: the loader's one-line text fit (tuned on song select's fields) lifts the genre name 13 above its pill's
+        // centre; moved back here. Retune the fit itself if more small fields show it.
+        _songInfo?.SetInstanceOffset("genre_name_mc/genre_name", 0, 13);
         _course = movie("course");
         // The end banner's eight versions are all placed: one shows at the song's end.
         _banner = movie("action_result");
