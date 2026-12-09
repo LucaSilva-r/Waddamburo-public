@@ -57,6 +57,11 @@ public sealed class TaikoDonPresentation : ILaneCharacter
         {
             DonLumenBinding.Attach(balloon, controller, reset: false);
             if (kusudama is not null) DonLumenBinding.Attach(kusudama, controller, reset: false);
+            // Nijiiro's overlays mark the Don as don1p / don2p, filled over the marker's own quad.
+            if (movie is not null)
+                foreach (var overlay in new[] { balloon, kusudama })
+                    for (var side = 0; side < 2; side++)
+                        overlay?.SetNativeFill(side == 0 ? "don1p" : "don2p", controller.GetSurface(side));
         }
         _kusu = player == 1 ? "don_kusu2P" : "don_kusu1P";
         _keepCamera = stage;

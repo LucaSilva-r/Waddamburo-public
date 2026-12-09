@@ -216,6 +216,8 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     private readonly LumenPlayer? _combo;
     private readonly LumenPlayer? _drum;
     private readonly LumenPlayer? _rollDancers;
+    private readonly LumenPlayer? _rollCounter;
+    private int _roll;
     private readonly LumenPlayer? _songInfo;
     private readonly LumenPlayer? _course;
     private readonly LumenPlayer? _banner;
@@ -354,6 +356,9 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         _kusudama = layers.GetValueOrDefault("action_kusudama")?.Player;
         _rollDancers = movie("renda");
         if (_rollDancers is not null) _rollDancers.Hidden = true;
+        // renda_number: hidden until a roll's first hit.
+        _rollCounter = movie("renda_num");
+        if (_rollCounter is not null) _rollCounter.Hidden = true;
     }
 
     public void State(string name, LumenHostValue value)
@@ -416,10 +421,40 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 _kusudama.TryGotoLabel("main/kusudama_hit", $"geki_0{stage(ballLeft)}", play: true);
                 count(_kusudama, "main/renda_counter", ballLeft, "number_");
                 break;
-            case "play.roll" when _rollDancers is not null:
-                _rollDancers.Hidden = value.Kind != LumenHostValueKind.Number;
+            case "play.roll":
+                if (_rollDancers is not null) _rollDancers.Hidden = value.Kind != LumenHostValueKind.Number;
+                showRoll(value.Kind == LumenHostValueKind.Number ? (int)value.AsNumber() : 0);
                 break;
         }
+    }
+
+    // renda_number: the root's "solo", main_solo_mc bumps ("hit") on each hit and leaves ("out") when the roll ends (one
+    // without a hit never showed). renda_num's label is the digit count, digit<place>_<n> (n 0: the units) each number.
+    // ponytail: solo only (duet/AI are the root's other labels).
+    private void showRoll(int hits)
+    {
+        if (_rollCounter is not { } counter || hits == _roll)
+            return;
+        if (hits <= 0)
+        {
+            if (_roll > 0) counter.TryGotoLabel("main_solo_mc", "out", play: true);
+            _roll = 0;
+            return;
+        }
+        if (_roll == 0)
+        {
+            counter.Hidden = false;
+            counter.TryGotoLabel("", "solo", play: false);
+            counter.Advance(LumenInputSnapshot.Empty);
+        }
+        _roll = hits;
+        counter.TryGotoLabel("main_solo_mc", "hit", play: true);
+        var digits = Math.Min(hits, 999).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var (label, place) = digits.Length switch { 1 => ("renda_hit_1", "digit1"), 2 => ("renda_hit_10", "digit10"), _ => ("renda_hit_100", "digit100") };
+        counter.TryGotoLabel("main_solo_mc/renda_num", label, play: false);
+        counter.Advance(LumenInputSnapshot.Empty);
+        for (var index = 0; index < digits.Length; index++)
+            counter.TryGotoLabel($"main_solo_mc/renda_num/{place}_{index}", "number_" + digits[^(index + 1)], play: true);
     }
 
     // combo_num: level1..3 by size (blind under 10), mc_digit<n> the n-digit number, digit_0 the ones.
