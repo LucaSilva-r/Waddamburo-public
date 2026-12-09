@@ -107,15 +107,25 @@ internal static class FolderArtPainter
     // Description text (stage units): glyph size, outline radius, character step, column pitch, the first
     // column's top and how much lower each next column starts (as the game's own descriptions).
     private const float GlyphSize = 30, GlyphOutline = 4.5f, CharacterStep = 31, ColumnPitch = 40, ColumnTop = 6, ColumnStagger = 44;
+    // The tightest a column is squeezed (of CharacterStep) before it is cut, and the ellipsis's dot spacing.
+    // ponytail: eyeballed on the search folder's query column.
+    private const float MinSqueeze = 0.85f, EllipsisGap = 9;
 
     // One vertical line of characters drawn at its final size (white over a thick outline), centred on
-    // `centreX` from `top`, squeezed vertically when it would pass `bottom`.
+    // `centreX` from `top`, squeezed a little when it would pass `bottom`; past that it is cut with an ellipsis.
     private static void column(VectorCanvas canvas, string fontPath, string text, float centreX, float top, float bottom, uint outlineRgb)
     {
         var scale = canvas.Scale;
         var runes = text.EnumerateRunes().ToArray();
+        // The vertical font's letters touch below this step (they overlap and read badly): cut the line instead.
+        var fits = 1 + (int)((bottom - top - GlyphSize) / (CharacterStep * MinSqueeze));
+        var cut = runes.Length > fits;
+        if (cut)
+            runes = [.. runes[..(fits - 1)].Reverse().SkipWhile(Rune.IsWhiteSpace).Reverse(), new Rune('.')];
         var step = Math.Min(CharacterStep, (bottom - top - GlyphSize) / Math.Max(1, runes.Length - 1));
         (byte, byte, byte) outline = ((byte)(outlineRgb >> 16), (byte)(outlineRgb >> 8), (byte)outlineRgb);
+        // All outlines first, then all fills: squeezed glyphs overlap, and a glyph's outline must not cover the one above.
+        var placed = new List<(GlyphMasks Glyph, int X, int Y)>();
         for (var index = 0; index < runes.Length; index++)
         {
             if (Rune.IsWhiteSpace(runes[index]))
@@ -123,9 +133,16 @@ internal static class FolderArtPainter
             var glyph = NativeVerticalTextRasterizer.RenderGlyph(fontPath, runes[index].Value, GlyphSize * scale,
                 (uint)(GlyphOutline * scale + 0.5f));
             // The glyph's box centred in its cell (its ink, not its baseline: Latin letters sit evenly).
-            var x0 = (int)(centreX * scale - glyph.Width / 2f);
-            var y0 = (int)((top + index * step + GlyphSize / 2) * scale - glyph.Height / 2f);
-            for (var pass = 0; pass < 2; pass++)
+            var (x, y) = ((int)(centreX * scale - glyph.Width / 2f), (int)((top + index * step + GlyphSize / 2) * scale - glyph.Height / 2f));
+            // The cut's ellipsis: three dots down the last cell (the font has no vertical one).
+            if (cut && index == runes.Length - 1)
+                foreach (var offset in (ReadOnlySpan<float>)[-EllipsisGap, 0, EllipsisGap])
+                    placed.Add((glyph, x, y + (int)(offset * scale)));
+            else
+                placed.Add((glyph, x, y));
+        }
+        for (var pass = 0; pass < 2; pass++)
+            foreach (var (glyph, x0, y0) in placed)
                 for (var row = 0; row < glyph.Height; row++)
                     for (var columnIndex = 0; columnIndex < glyph.Width; columnIndex++)
                     {
@@ -133,7 +150,6 @@ internal static class FolderArtPainter
                         if (mask != 0)
                             canvas.Blend(x0 + columnIndex, y0 + row, pass == 0 ? outline : White, mask / 255f);
                     }
-        }
     }
 
 }
