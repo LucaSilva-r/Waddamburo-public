@@ -166,7 +166,11 @@ public sealed class LumenMovieContent
             // box moves that far. Multiline fields are centred as they are. ponytail: fitted on the real game's song
             // select, entry and mode select (song/genre bars, counter, titles); the game font's own metrics would be exact.
             var multiline = field.Words.Length > 9 && (field.Words[9] & 0xff) != 0;
-            if (!multiline && field.BoundsIndex < bounds.Count && bounds[(int)field.BoundsIndex] is var box)
+            // A box placed around its art (not Flash's default top of -2) and far taller than its text is centred on that
+            // art (result's comment bubble and song title): it stays centred. ponytail: by shape, not traced.
+            var placed = field.BoundsIndex < bounds.Count && bounds[(int)field.BoundsIndex] is var around
+                && MathF.Abs(around.Top + 2) > 1 && around.Bottom - around.Top >= 3 * field.FontSize;
+            if (!multiline && !placed && field.BoundsIndex < bounds.Count && bounds[(int)field.BoundsIndex] is var box)
             {
                 var shift = (box.Bottom - box.Top) / 2 - MathF.Max(32, field.FontSize * 0.4f + 9);
                 bounds.Add(box with { Top = box.Top + shift, Bottom = box.Bottom + shift });
