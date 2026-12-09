@@ -383,13 +383,15 @@ internal sealed partial class GameShell
             _laneButtonsTick = Tick;
             Active.Player.ButtonAt(-1e6f, -1e6f);
         }
+        // The attract (its demo play too) shows no buttons of ours: a touch anywhere starts; an overlay over it keeps its back.
+        var attract = (startup || _gameplay.Demo && Scenes.OnLane) && !Application.OverlayOpen;
         // In Green's top-right row, a skin's panel (notices, leaderboard) has its own close there: no back over it.
-        Application.TouchBack = !skinButtons && !(lane && Active.Player.HasButtons)
+        Application.TouchBack = !skinButtons && !attract && !(lane && Active.Player.HasButtons)
             && !(Frontend.GameMovies && Application.OverlayOpen && _skinOverlay);
         Application.TouchSearch = !skinButtons && !Application.OverlayOpen && Active.Id == FlowScenes.SongSelect;
         Application.TouchFavourite = Application.TouchSearch && Arcade.Home; // favourites are home only
         // As the notices key: not over a lane (the attract's demo excepted), nor while search takes the letters.
-        Application.TouchNotices = !skinButtons && !Application.OverlayOpen && _notices is not null && (!Scenes.OnLane || _gameplay.Demo) && !_search.IsOpen;
+        Application.TouchNotices = !skinButtons && !attract && !Application.OverlayOpen && _notices is not null && !Scenes.OnLane && !_search.IsOpen;
         Application.TouchKeyboard = PlatformInfo.IsMobile && _search.IsOpen && !_search.Skinned; // the skin's is in the field
         // Green at home: its buttons show on a desktop too, clicked with the mouse (an arcade cabinet has its own).
         var touch = PlatformInfo.IsMobile || Application.TouchActive;
