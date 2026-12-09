@@ -685,23 +685,31 @@ public sealed partial class LumenPlayer : IAvm1Host
 
     // Clips the host has offset (SetInstanceOffset), and by how much: added on top of where their timeline places them.
     // ponytail: entries of clips the timeline removed stay until the host sets their offset back to (0, 0).
-    private readonly Dictionary<DisplayInstance, (float X, float Y)> _hostOffsets = [];
+    private readonly Dictionary<DisplayInstance, (float X, float Y, float StretchX)> _hostOffsets = [];
 
     /// <summary>
     /// Moves a named clip by (x, y) in its parent's space on top of its own placement: its timeline keeps animating it
     /// (a clip that scales in still does), moved. (0, 0) puts it back. Absolute, not cumulative.
     /// </summary>
-    public bool SetInstanceOffset(string instancePath, float x, float y)
+    public bool SetInstanceOffset(string instancePath, float x, float y) => SetInstanceOffset(instancePath, x, y, 1);
+
+    /// <summary>The same, also stretched by <paramref name="stretchX"/> along its own x axis (a roll's body).</summary>
+    public bool SetInstanceOffset(string instancePath, float x, float y, float stretchX)
     {
         ArgumentNullException.ThrowIfNull(instancePath);
         if (hostFind(instancePath, "offset") is not { } instance)
             return false;
-        var old = _hostOffsets.GetValueOrDefault(instance);
-        if (old == (x, y))
+        var old = _hostOffsets.TryGetValue(instance, out var set) ? set : (X: 0f, Y: 0f, StretchX: 1f);
+        if (old == (x, y, stretchX))
             return true;
-        instance.Transform = instance.Transform with { X = instance.Transform.X + x - old.X, Y = instance.Transform.Y + y - old.Y };
-        if (x == 0 && y == 0) _hostOffsets.Remove(instance);
-        else _hostOffsets[instance] = (x, y);
+        var ratio = stretchX / old.StretchX;
+        instance.Transform = instance.Transform with
+        {
+            M11 = instance.Transform.M11 * ratio, M12 = instance.Transform.M12 * ratio,
+            X = instance.Transform.X + x - old.X, Y = instance.Transform.Y + y - old.Y,
+        };
+        if (x == 0 && y == 0 && stretchX == 1) _hostOffsets.Remove(instance);
+        else _hostOffsets[instance] = (x, y, stretchX);
         return true;
     }
 
@@ -3118,7 +3126,11 @@ public sealed partial class LumenPlayer : IAvm1Host
     private void hostOffset(DisplayInstance instance)
     {
         if (_hostOffsets.TryGetValue(instance, out var offset))
-            instance.Transform = instance.Transform with { X = instance.Transform.X + offset.X, Y = instance.Transform.Y + offset.Y };
+            instance.Transform = instance.Transform with
+            {
+                M11 = instance.Transform.M11 * offset.StretchX, M12 = instance.Transform.M12 * offset.StretchX,
+                X = instance.Transform.X + offset.X, Y = instance.Transform.Y + offset.Y,
+            };
     }
 
     private void applyPlacementFields(DisplayInstance instance, LmbTimelineCommand placement, bool isNew)

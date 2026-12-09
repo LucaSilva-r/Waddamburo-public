@@ -16,9 +16,8 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
 {
     public LumenSceneLayer? KadonCopy(LumenSceneLayer layer, LumenMovieContent content) => null;
 
-    // ponytail: no flights yet (onp_jump).
     public INoteFlights Flights(IEnumerable<LumenSceneLayer> layers, IEnumerable<LumenSceneLayer>? kadonLayers, LumenSceneLayer sceneOwn) =>
-        new NoFlights();
+        new NijiiroFlights([.. layers]);
 
     public ILaneMovies LaneMovies(IReadOnlyDictionary<string, LumenSceneLayer> layers, string gaugeRole, Func<int> gaugeSegments,
         LumenSceneLayer? kusudama) => new NijiiroLaneMovies(layers, gaugeRole, gaugeSegments);
@@ -60,22 +59,71 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
         content.Replace(definition with { Strings = [.. strings], Sprites = [.. sprites] }, content.Textures);
     }
 
-    private sealed class NoFlights : INoteFlights
+    /// <summary>
+    /// onp_jump: root "start", then base/types held on the kind's label and its clip played from frame 0. The clip flies
+    /// the note to the gauge (frames 0..29) and lights it (30..49); it does not stop by itself.
+    /// </summary>
+    private sealed class NijiiroFlights(LumenSceneLayer[] layers) : INoteFlights
     {
-        public IEnumerable<LumenSceneLayer> ActiveLayers => [];
+        private const int Length = 50;
+        private readonly int[] _left = new int[layers.Length];
+        private int _next;
 
-        public bool Owns(LumenPlayer player) => false;
+        public IEnumerable<LumenSceneLayer> ActiveLayers => layers.Where((_, index) => _left[index] > 0);
+
+        public bool Owns(LumenPlayer player) => Array.Exists(layers, layer => layer.Player == player);
 
         public void Trigger(TaikoNoteJudgement judgement)
         {
+            if (judgement.StrongHitCompleted || judgement.Result is not (TaikoHitResult.Great or TaikoHitResult.Good))
+                return;
+            fly(judgement.HitObject.Kind switch
+            {
+                PlayableNoteKind.Don => ("don1p", "don1p"),
+                PlayableNoteKind.Ka => ("katsu1p", "katsu1p"),
+                PlayableNoteKind.BigDon => ("daiDon1p", "daidon1p"),
+                PlayableNoteKind.BigKa => ("daiKatsu1p", "daikatsu1p"),
+                _ => default,
+            });
         }
 
         public void Trigger(TaikoLongNoteProgress progress)
         {
+            if (progress.LastAction is not { } action)
+                return;
+            var don = action is TaikoInputAction.LeftDon or TaikoInputAction.RightDon;
+            fly(progress.Note.Kind switch
+            {
+                // As Green: a popped balloon flies the rainbow (geki), a kusudama nothing.
+                PlayableLongNoteKind.Balloon => progress.IsPopped ? ("geki1p", "geki1p") : default,
+                PlayableLongNoteKind.Kusudama => default,
+                PlayableLongNoteKind.BigRoll => don ? ("daiRenda1p", "dairenda_don1p") : ("daiRendaKatsu1p", "dairenda_katsu1p"),
+                _ => don ? ("don1p", "don1p") : ("katsu1p", "katsu1p"),
+            });
+        }
+
+        private void fly((string Type, string Clip) kind)
+        {
+            if (kind.Type is null)
+                return;
+            var index = Array.FindIndex(_left, left => left == 0);
+            if (index < 0)
+                index = _next;
+            _next = (index + 1) % layers.Length;
+            var player = layers[index].Player;
+            player.GotoLabel("start", play: true);
+            player.Advance(LumenInputSnapshot.Empty);
+            player.TryGotoLabel("base/types", kind.Type, play: false);
+            player.Advance(LumenInputSnapshot.Empty);
+            player.TryGotoFrame("base/types/" + kind.Clip, 0, play: true);
+            _left[index] = Length;
         }
 
         public void Advance()
         {
+            for (var index = 0; index < layers.Length; index++)
+                if (_left[index] > 0 && --_left[index] > 0)
+                    layers[index].Player.Advance(LumenInputSnapshot.Empty);
         }
     }
 }
@@ -291,6 +339,18 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 _banner.SetInstanceHidden(version, false);
                 _banner.TryGotoLabel(version, "start", play: true);
                 break;
+            // The points scored drop onto the score (add_score_l_mc): "+" then the number, digit1 the ones.
+            case "score.added" when _score is not null:
+                var points = (long)Math.Max(0, arguments[0].AsNumber());
+                var plus = false;
+                for (var digit = 1; digit <= 6; digit++, points /= 10)
+                {
+                    var face = digit == 1 || points > 0 ? $"number_{points % 10}" : plus ? "none" : "plus";
+                    plus |= face == "plus";
+                    _score.TryGotoLabel($"add_score_l_mc/digit{digit}", face, play: false);
+                }
+                _score.TryGotoLabel("add_score_l_mc", "score", play: true);
+                break;
             case "drum.hit":
                 var don = arguments[1].AsString() == "don";
                 _drum?.TryGotoLabel(arguments[0].AsString() + (don ? "_don" : "_katsu"), "on", play: true);
@@ -422,8 +482,44 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     {
     }
 
+    // onp_all draws every long note: its note clip on the kind's label.
+    public void Shown(LumenPlayer note, PlayableLongNoteKind kind)
+    {
+        var label = kind switch
+        {
+            PlayableLongNoteKind.Roll => "renda",
+            PlayableLongNoteKind.BigRoll => "dairenda",
+            PlayableLongNoteKind.Kusudama => "kusudama",
+            _ => "fusen",
+        };
+        note.Advance(LumenInputSnapshot.Empty);
+        note.SetInstanceHidden("bar_base", true);
+        note.TryGotoLabel("onp_base/onp0", label, play: false);
+        note.Advance(LumenInputSnapshot.Empty);
+        // Its text: a balloon's is the notes' (moji/language on the kind), a roll's three pieces each by language.
+        note.TryGotoLabel("onp_base/onp0/moji", "japanese", play: false);
+        note.Advance(LumenInputSnapshot.Empty);
+        note.TryGotoLabel("onp_base/onp0/moji/language", label, play: false);
+        foreach (var piece in new[] { "head", "body", "tail" })
+            note.TryGotoLabel("onp_base/onp0/moji/" + piece, "japanese", play: false);
+        if (kind == PlayableLongNoteKind.BigRoll)
+            _bigRolls.Add(note, null);
+    }
+
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<LumenPlayer, object?> _bigRolls = [];
+
+    // A roll's body (72 wide, centred at 36) spans head to tail, its tail cap (left edge at 72) at the end; the text's
+    // body (24 wide, from 40; a big roll's from 80) likewise up to its tail piece, 8 short of the roll's end.
     public void Sized(LumenPlayer note, float length)
     {
+        var units = length / NijiiroGameplayScene.Scale;
+        const string onp = "onp_base/onp0/onp/", moji = "onp_base/onp0/moji/";
+        note.SetInstanceOffset(onp + "body", units / 2 - 36, 0, units / 72);
+        note.SetInstanceOffset(onp + "tail", units - 72, 0);
+        var start = _bigRolls.TryGetValue(note, out _) ? 80 : 40;
+        var text = Math.Max(24, units - 8 - start);
+        note.SetInstanceOffset(moji + "body", text / 2 - 12, 0, text / 24);
+        note.SetInstanceOffset(moji + "tail", text - 24, 0);
     }
 
     public void Stepped(LumenPlayer note)

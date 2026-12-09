@@ -50,6 +50,9 @@ public interface ITaikoLongNoteMovies
     /// <summary>A long note's movie was made for a note coming on screen.</summary>
     void Shown(LumenPlayer note);
 
+    /// <summary>The same, told the note's kind (a skin whose one movie draws every kind picks it here).</summary>
+    void Shown(LumenPlayer note, PlayableLongNoteKind kind) => Shown(note);
+
     /// <summary>A roll's body or text, <paramref name="length"/> pixels from head to tail this tick.</summary>
     void Sized(LumenPlayer note, float length);
 
@@ -257,7 +260,7 @@ public sealed class TaikoLongNotePresentation
             if (!_visible.TryGetValue(index, out var layer))
             {
                 layer = _createNote(note.Kind);
-                _movies?.Shown(layer.Player);
+                _movies?.Shown(layer.Player, note.Kind);
                 _visible.Add(index, layer);
             }
             // Along the roll, head to tail: mirrored when it runs left, turned when it slants (TJA complex scroll).

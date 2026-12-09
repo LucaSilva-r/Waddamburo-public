@@ -11,7 +11,7 @@ namespace Waddamburo.Skins.Nijiiro;
 /// </summary>
 public static class NijiiroGameplayScene
 {
-    private const float Scale = 1280f / 1920f;
+    internal const float Scale = 1280f / 1920f;
 
     // enso_post part -> the engine's role. Parts left out have no role yet (onp_replace, don_enso, skip...).
     private static readonly Dictionary<int, string[]> Roles = new()
