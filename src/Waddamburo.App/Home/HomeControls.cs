@@ -500,8 +500,8 @@ internal sealed class HomeControls : IDisposable
                 inRoom: _shell.Match.InSong, layout: _gameplay.CanEditLayout);
             return true;
         }
-        // The attract, the entry (and its player setup) and Song Select: settings, back to the title.
-        if (!AttractScenes.Contains(active) && active != FlowScenes.Entry && active != FlowScenes.SongSelect)
+        // The attract, the entry (and its player setup), Song Select and the shop: settings, back to the title.
+        if (!AttractScenes.Contains(active) && active != FlowScenes.Entry && active != FlowScenes.SongSelect && active != FlowScenes.RewardShop)
             return false;
         if (_shell.Overlay.IsShown || _shell.Coordinator.Flow.State == GameFlowState.TransitionPending || _restart.Black != 0)
             return true;
