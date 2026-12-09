@@ -127,21 +127,46 @@ public sealed class LumenMovieContent
         if (definition.Texts.IsDefaultOrEmpty)
             return definition;
         var strings = definition.Strings.ToBuilder();
+        var bounds = definition.Bounds.ToBuilder();
         var texts = definition.Texts.ToBuilder();
         for (var i = 0; i < texts.Count; i++)
         {
             var field = texts[i];
-            var stroke = field.Words.Length > 15 ? BitConverter.UInt32BitsToSingle(field.Words[15]) : 0;
-            if (!(stroke > 0) || field.HtmlStringIndex >= strings.Count)
-                continue;
-            var html = strings[(int)field.HtmlStringIndex].Value;
-            var fill = Waddamburo.Lumen.Rendering.LumenTextSurface.Colour(html);
-            var settings = string.Create(CultureInfo.InvariantCulture,
-                $$"""<!--wd {"fit":"squeeze","layers":[{"grow":{{stroke}},"color":"#000000"},{"color":"#{{fill:x6}}"}]}-->""");
-            strings.Add(new LmbString(strings.Count, html + settings, -1));
-            texts[i] = field with { HtmlStringIndex = (uint)(strings.Count - 1) };
+            // The game places a one-line field's text from the bottom of its box (the box itself sits above the art it
+            // labels): the ink's centre ~max(32, 0.4 size + 9) above the box bottom. Ours is centred in its box, so the
+            // box moves that far. Multiline fields are centred as they are. ponytail: fitted on the real game's song
+            // select, entry and mode select (song/genre bars, counter, titles); the game font's own metrics would be exact.
+            var multiline = field.Words.Length > 9 && (field.Words[9] & 0xff) != 0;
+            if (!multiline && field.BoundsIndex < bounds.Count && bounds[(int)field.BoundsIndex] is var box)
+            {
+                var shift = (box.Bottom - box.Top) / 2 - MathF.Max(32, field.FontSize * 0.4f + 9);
+                bounds.Add(box with { Top = box.Top + shift, Bottom = box.Bottom + shift });
+                field = field with { BoundsIndex = (uint)(bounds.Count - 1) };
+            }
+            if (field.HtmlStringIndex < strings.Count)
+            {
+                var html = strings[(int)field.HtmlStringIndex].Value;
+                var settings = "";
+                var stroke = field.Words.Length > 15 ? BitConverter.UInt32BitsToSingle(field.Words[15]) : 0;
+                if (stroke > 0)
+                {
+                    var fill = Waddamburo.Lumen.Rendering.LumenTextSurface.Colour(html);
+                    // The record has no outline colour: the game outlines dark text white and light text black (entry's
+                    // black １人プレイ, white 太鼓をたたいてスタート). ponytail: by brightness; Lua's SetTextBorderColor is not wired.
+                    var luma = ((fill >> 16) & 0xff) * 299 + ((fill >> 8) & 0xff) * 587 + (fill & 0xff) * 114;
+                    var border = luma < 128_000 ? "#ffffff" : "#000000";
+                    settings = string.Create(CultureInfo.InvariantCulture,
+                        $$"""<!--wd {"fit":"squeeze","layers":[{"grow":{{stroke}},"color":"{{border}}"},{"color":"#{{fill:x6}}"}]}-->""");
+                }
+                if (settings.Length > 0)
+                {
+                    strings.Add(new LmbString(strings.Count, html + settings, -1));
+                    field = field with { HtmlStringIndex = (uint)(strings.Count - 1) };
+                }
+            }
+            texts[i] = field;
         }
-        return definition with { Strings = strings.ToImmutable(), Texts = texts.ToImmutable() };
+        return definition with { Strings = strings.ToImmutable(), Bounds = bounds.ToImmutable(), Texts = texts.ToImmutable() };
     }
 
     private static LmbMovieDefinition insetNulmAtlasUvs(LmbMovieDefinition definition, ImmutableArray<LumenTextureContent> textures)
