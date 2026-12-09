@@ -20,6 +20,12 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
     /// <summary>The app's Don-chan, drawn into the movies' don1p / don2p clips; null: none (no Don data).</summary>
     public static NijiiroDon? Don { get; set; }
 
+    /// <summary>datatable/don3d_anim: the scripts' motion names -> animation files; empty: the names with don_ before them.</summary>
+    public static IReadOnlyDictionary<string, string> DonMotions { get; set; } = new Dictionary<string, string>();
+
+    private static string donMotion(string name) => DonMotions.TryGetValue(name, out var file) ? file
+        : name.StartsWith("don_", StringComparison.Ordinal) ? name : "don_" + name;
+
     private readonly string?[] _donLoop = new string?[2];
 
     private readonly NijiiroMovieBuilder _builder;
@@ -885,12 +891,11 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         movie.SetNativeFill("don2p", don.Surface(1));
     }
 
-    // The scripts name motions without the files' don_ prefix (select_loop -> don_select_loop.nuanmb).
     private void donLoop(LuaCall c)
     {
         var player = (int)c.OptNumber(0, 0);
         if (Don is null || c[1].IsNil || player is < 0 or > 1) return;
-        _donLoop[player] = "don_" + c[1];
+        _donLoop[player] = donMotion(c[1].ToString());
         Don.Motion(player, null, _donLoop[player]);
     }
 
@@ -899,7 +904,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
     {
         var player = (int)c.OptNumber(0, 0);
         if (Don is null || c[1].IsNil || player is < 0 or > 1) return;
-        Don.Motion(player, "don_" + c[1], _donLoop[player] ?? "don_norm_loop");
+        Don.Motion(player, donMotion(c[1].ToString()), _donLoop[player] ?? "don_norm_loop");
     }
 
     private void logMissing(string what)

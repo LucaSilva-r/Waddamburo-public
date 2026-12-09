@@ -290,11 +290,13 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             catalog = new NijiiroCatalogData(wordlist(provider),
                 [.. provider.ReadMusicEntries().Select(static e => new NijiiroSongEntry(e.UniqueId, e.Id, e.GenreNo, e.Stars, e.Branches,
                     e.IsPapaMama, e.SongBankName))]);
+            Waddamburo.Skins.Nijiiro.Lua.NijiiroLuaScreen.DonMotions = provider.ReadDonMotions();
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or System.Security.Cryptography.CryptographicException)
         {
             Console.Error.WriteLine($"Nijiiro: no word list or songs ({exception.Message}); check nijiiro_datatable_key.");
         }
+        NijiiroIndicators.Words = catalog.Wordlist;
         Console.WriteLine($"Nijiiro: {catalog.Songs.Count} songs by genre: " + string.Join(", ",
             catalog.Songs.GroupBy(static song => song.GenreNo).OrderBy(static g => g.Key).Select(static g => $"{g.Key}={g.Count()}")));
         return new Installation(source, textures, new NijiiroMovieBuilder(source, textures), new NijiiroAudioPlayer(data, Shell.Audio), catalog);

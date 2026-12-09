@@ -415,6 +415,13 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
 
     // The usable check, the newest-song ordering and then the scan all want it: read once.
     private List<JsonElement>? _musicinfo;
+    /// <summary>datatable/don3d_anim: the motion names the scripts use (select_out_p1) -> animation files (don_select1P_out).</summary>
+    public Dictionary<string, string> ReadDonMotions() => table("don3d_anim")
+        .Select(entry => (Key: text(entry, "key"), Name: text(entry, "name")))
+        .Where(static entry => entry.Key is not null && entry.Name is not null)
+        .DistinctBy(static entry => entry.Key)
+        .ToDictionary(static entry => entry.Key!, static entry => entry.Name!);
+
     private List<JsonElement> musicinfo() => _musicinfo ??= table("musicinfo");
 
     private List<JsonElement> table(string name)

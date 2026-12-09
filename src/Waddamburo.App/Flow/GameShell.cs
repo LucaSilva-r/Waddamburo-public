@@ -1259,7 +1259,7 @@ internal sealed partial class GameShell : IDisposable
             };
             // Green's frontend: its overlays' fonts too (skins/green/text.json, names of their own).
             Waddamburo.Game.Scenes.SkinText.Current = Waddamburo.Game.Scenes.SkinText.Find([TranslationProject, MovieContent.PackageRoot, MovieContent.BundledRoot,
-                    Frontend.GameMovies ? Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays : null],
+                    Frontend.GreenOverlays ? Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays : null],
                 static problem => Console.Error.WriteLine($"Skin text styles ignored: {problem}"));
             Application.SetSkinShaderRoots([MovieContent.PackageRoot ?? "", MovieContent.BundledRoot]);
             MovieContent.PreferBundled = () => Arcade.FreeMovies || !Frontend.GameMovies;
@@ -1272,7 +1272,7 @@ internal sealed partial class GameShell : IDisposable
             MovieContent.Reuse = _presenter.Reuse;
             ApplyDisplay();
             _loader = new LumenGameSceneLoader(MovieContent, Hosts);
-            if (Frontend.GameMovies)
+            if (Frontend.GreenOverlays)
             {
                 _overlayContent = new DirectoryLumenMovieContentSource(Path.Combine(Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays, "none"))
                 {
@@ -1778,11 +1778,15 @@ internal sealed partial class GameShell : IDisposable
         {
             Scenes.Activate();
             Console.WriteLine($"Showing {Active.Id} at launch.");
-            var indicators = (LumenGameSceneInstance)_loader.LoadAsync((!Frontend.GameMovies
-                ? Frontends.WaddamburoIndicators.Definition(new SceneId("system-indicators"))
-                : SystemIndicators.Definition(new SceneId("system-indicators"))), CancellationToken.None).AsTask().GetAwaiter().GetResult();
-            _indicators = !Frontend.GameMovies ? new Frontends.WaddamburoIndicators(indicators)
-                : new SystemIndicators(indicators) { Coins = Coins, HideCoinType = () => HideArcadeHud, AiBattle = Credit.AiBattle };
+            var indicatorScene = new SceneId("system-indicators");
+            // Nijiiro's frontend: the game's own indicator movies, when its data is there (else ours).
+            var nijiiroIndicators = Frontend.ScriptedScreens && MovieContent.NulmRoot is not null;
+            var indicators = (LumenGameSceneInstance)_loader.LoadAsync(Frontend.GameMovies ? SystemIndicators.Definition(indicatorScene)
+                : nijiiroIndicators ? Frontends.NijiiroIndicators.Definition(indicatorScene)
+                : Frontends.WaddamburoIndicators.Definition(indicatorScene), CancellationToken.None).AsTask().GetAwaiter().GetResult();
+            _indicators = Frontend.GameMovies ? new SystemIndicators(indicators) { Coins = Coins, HideCoinType = () => HideArcadeHud, AiBattle = Credit.AiBattle }
+                : nijiiroIndicators ? new Frontends.NijiiroIndicators(indicators, side => Coins?.Missing(side))
+                : new Frontends.WaddamburoIndicators(indicators);
             _home.LoadResume(_loader);
             loadNoticeMovie();
             loadSettingsMovie();

@@ -18,6 +18,9 @@ namespace Waddamburo.App.Frontends;
 internal sealed record Frontend(string Name, bool GameMovies, bool GameSounds, bool Mascot, bool Attract, bool Waiwai, bool AiBattle,
     bool Rewards, bool ScriptedScreens = false)
 {
+    /// <summary>Settings, scores, search and notices in the Green-styled overlay package (skins/green): Green's, Nijiiro's.</summary>
+    public bool GreenOverlays => GameMovies || ScriptedScreens;
+
     public static Frontend Green { get; } = new("green", GameMovies: true, GameSounds: true, Mascot: true, Attract: true, Waiwai: true,
         AiBattle: true, Rewards: true);
 
