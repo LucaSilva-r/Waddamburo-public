@@ -36,6 +36,7 @@ public sealed class TaikoDonPresentation : ILaneCharacter
     private readonly bool _keepCamera; // AI battle's stage: its own view through balloons and kusudama
     private bool _goGo;
     private bool _balloonVisible;
+    private readonly (LumenPlayer Balloon, LumenPlayer? Kusudama, string Marker)? _markers;
     private TaikoGaugeState _gauge;
     private int _combo;
     private int _missStreak;
@@ -57,11 +58,10 @@ public sealed class TaikoDonPresentation : ILaneCharacter
         {
             DonLumenBinding.Attach(balloon, controller, reset: false);
             if (kusudama is not null) DonLumenBinding.Attach(kusudama, controller, reset: false);
-            // Nijiiro's overlays mark the Don as don1p / don2p, filled over the marker's own quad.
+            // Nijiiro's overlays mark the Don as don1p / don2p (their markers stay on stage when idle): filled over the
+            // marker's own quad only while that overlay is up.
             if (movie is not null)
-                foreach (var overlay in new[] { balloon, kusudama })
-                    for (var side = 0; side < 2; side++)
-                        overlay?.SetNativeFill(side == 0 ? "don1p" : "don2p", controller.GetSurface(side));
+                _markers = (balloon, kusudama, player == 1 ? "don2p" : "don1p");
         }
         _kusu = player == 1 ? "don_kusu2P" : "don_kusu1P";
         _keepCamera = stage;
@@ -148,6 +148,11 @@ public sealed class TaikoDonPresentation : ILaneCharacter
             else
                 stage.Player.SetNativeFill(state, _surface, placement);
         }
+        if (!visible && _markers is var (balloonMovie, kusudamaMovie, marker))
+        {
+            balloonMovie.RemoveNativeFill(marker);
+            kusudamaMovie?.RemoveNativeFill(marker);
+        }
         if (wasVisible && !visible)
         {
             _controller.SetCameraLayout(_player, _view);
@@ -179,6 +184,8 @@ public sealed class TaikoDonPresentation : ILaneCharacter
     // A balloon or kusudama (TaikoLongNotePresentation): the overlay shows the Don while it is up.
     public void Opened(PlayableLongNoteKind overlay)
     {
+        if (_markers is var (balloonMovie, kusudamaMovie, marker))
+            (overlay == PlayableLongNoteKind.Kusudama ? kusudamaMovie : balloonMovie)?.SetNativeFill(marker, _surface);
         if (overlay == PlayableLongNoteKind.Kusudama)
         {
             if (!_keepCamera) _controller.SetCameraLayout(_player, DonPresentationLayout.Kusudama);

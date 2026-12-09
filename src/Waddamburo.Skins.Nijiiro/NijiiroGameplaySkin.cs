@@ -447,14 +447,29 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             counter.TryGotoLabel("", "solo", play: false);
             counter.Advance(LumenInputSnapshot.Empty);
         }
+        // The fan opens once (hit) and stays open (held before out) until the roll ends; each hit pops the digits.
+        if (_roll == 0)
+            counter.TryGotoLabel("main_solo_mc", "hit", play: true);
         _roll = hits;
-        counter.TryGotoLabel("main_solo_mc", "hit", play: true);
         var digits = Math.Min(hits, 999).ToString(System.Globalization.CultureInfo.InvariantCulture);
         var (label, place) = digits.Length switch { 1 => ("renda_hit_1", "digit1"), 2 => ("renda_hit_10", "digit10"), _ => ("renda_hit_100", "digit100") };
         counter.TryGotoLabel("main_solo_mc/renda_num", label, play: false);
         counter.Advance(LumenInputSnapshot.Empty);
+        // Every digit count's clips are placed: only this count's show.
+        foreach (var (other, length) in new[] { ("digit1", 1), ("digit10", 2), ("digit100", 3) })
+            for (var index = 0; index < length; index++)
+                counter.SetInstanceHidden($"main_solo_mc/renda_num/{other}_{index}", other != place);
         for (var index = 0; index < digits.Length; index++)
             counter.TryGotoLabel($"main_solo_mc/renda_num/{place}_{index}", "number_" + digits[^(index + 1)], play: true);
+    }
+
+    // Holds the open fan on the frame before "out" while the roll goes on.
+    private void holdRoll()
+    {
+        if (_roll <= 0 || _rollCounter is not { } counter || !counter.TryGetLabelFrame("main_solo_mc", "out", out var leave))
+            return;
+        if (counter.InstanceFrame("main_solo_mc") is { Frame: var frame } && frame >= leave - 1)
+            counter.TryGotoFrame("main_solo_mc", leave - 1, play: false);
     }
 
     // combo_num: level1..3 by size (blind under 10), mc_digit<n> the n-digit number, digit_0 the ones.
@@ -656,6 +671,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     public void NoteFaces(IEnumerable<LumenPlayer> notes, double beat)
     {
         _beat = beat;
+        holdRoll(); // once a tick
         foreach (var note in notes)
             face(note, _comboNow, beat);
         if (_kusudamaClosing && _kusudama is not null && !_kusudama.IsInstancePlaying("main"))
