@@ -551,7 +551,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     // The balloon's or kusudama's stage by hits left: 5 untouched .. 1 nearly burst.
     private int stage(int left) => _longNoteHits <= 0 ? 5 : Math.Clamp((int)Math.Ceiling(5.0 * left / _longNoteHits), 1, 5);
 
-    // A counter's digit sets: digit1_1; digit10_1 (tens), digit10_2; digit100_1..3. The set for the number's length shows.
+    // A counter's digit sets: digit1_1; digit10_1 (units), digit10_2 (tens); digit100_1..3. The set for the number's length shows.
     private static void count(LumenPlayer movie, string clip, int value, string prefix)
     {
         var digits = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -561,7 +561,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 var path = $"{clip}/{place}_{index}";
                 movie.SetInstanceHidden(path, length != digits.Length);
                 if (length == digits.Length)
-                    movie.TryGotoLabel(path, prefix + digits[index - 1], play: true);
+                    movie.TryGotoLabel(path, prefix + digits[length - index], play: true); // _1 is the units
             }
     }
 
