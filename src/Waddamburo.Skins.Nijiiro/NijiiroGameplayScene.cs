@@ -60,11 +60,11 @@ public static class NijiiroGameplayScene
 
     /// <summary>
     /// The song's parts over enso_post's: its own set (one of its two at random when it has two), else each part picked
-    /// at random from its pool.
+    /// at random from its pool. A part whose movie the install lacks (<paramref name="exists"/> false) keeps enso_post's.
     /// </summary>
     // ponytail: the two sets picked at random (ensoPartsID1/2 unread); confirm the exe's rule if a song's sets differ visibly.
     public static Dictionary<int, (string Path, float X, float Y)> ForSong(IReadOnlyDictionary<int, (string Path, float X, float Y)> parts,
-        IReadOnlyDictionary<string, string>[]? song, IReadOnlyDictionary<int, string[]> pools, Random random)
+        IReadOnlyDictionary<string, string>[]? song, IReadOnlyDictionary<int, string[]> pools, Random random, Func<string, bool>? exists = null)
     {
         var result = parts.ToDictionary(static pair => pair.Key, static pair => pair.Value);
         var set = song is { Length: > 0 } ? song[random.Next(song.Length)] : null;
@@ -74,7 +74,7 @@ public static class NijiiroGameplayScene
                 continue;
             var path = set is not null ? set.GetValueOrDefault(field)
                 : pools.TryGetValue(pool, out var choices) && choices.Length > 0 ? choices[random.Next(choices.Length)] : null;
-            if (path is not null)
+            if (path is not null && exists?.Invoke(path) != false)
                 result[part] = at with { Path = path };
         }
         return result;

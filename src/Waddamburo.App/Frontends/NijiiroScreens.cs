@@ -34,7 +34,8 @@ internal sealed class NijiiroScreens : IScreenCompositions
         if (Parts is not { Count: > 0 } parts || twoPlayers || dojo)
             return ours.Gameplay(id, random, layout, theme, side, twoPlayers, dojo);
         var chosen = NijiiroGameplayScene.ForSong(parts, Song is { } song ? SongParts.GetValueOrDefault(song) : null,
-            RandomParts, random);
+            RandomParts, random, exists: path => MovieFolder is null
+                || File.Exists(Path.Combine(Path.GetDirectoryName(MovieFolder)!, Path.ChangeExtension(path.Replace('\\', '/'), ".nulm"))));
         // A collaboration's backdrop shows its video (movie/000000NN.wmv, NN its folder's number "lumen/0NN_name/...") in a
         // host-drawn slot.
         if (MovieFolder is not null && chosen.TryGetValue(3, out var backdrop)
