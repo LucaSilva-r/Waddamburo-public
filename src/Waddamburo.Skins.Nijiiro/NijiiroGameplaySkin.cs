@@ -211,10 +211,17 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     private readonly LumenPlayer? _donBackdrop;
     private int _dancersShown = 1;
     private int _dancersWanted = 1;
-    // Each slot holds Dancer1..3 stacked (three versions): one shows. ponytail: always the first, until the exe's pick is known.
-    private const int DancerVariant = 1;
-    // Dancer: in 0..79, dance 80..239 (looping), out 240..
-    private const int DanceStart = 80, DanceLength = 160;
+    // Each slot holds the movie's versions stacked (Dancer1..N): one shows, its number per slot (0: none).
+    private readonly int[] _dancerVariant = new int[5];
+    // A dancer's dance loop, "dance" to "out" (its "in" is the frames before "dance").
+    private readonly int _danceLength;
+
+    // The dancer movies whose slots each show a random one of their versions; in the others slot n shows Dancer(n+1)
+    // (their five versions are five different dancers). Learnt from the game, by movie name.
+    private static readonly HashSet<string> RandomDancers = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "dancer_donko", "dancer_inu", "dancer_kame", "dancer_omen", "dancer_unagi", "dance_b_017",
+    };
     private string _backdropState = "normal";
     private bool _full;
     private readonly LumenPlayer? _namePlate;
@@ -288,18 +295,27 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             _banner?.SetInstanceHidden(version, true);
         // Dancers: pos0 (centre) from the start, pos1..4 join (Green's rule, one per quarter of the clear line).
         _dancers = movie("dance");
-        for (var slot = 0; slot < 5; slot++)
-            for (var variant = 1; variant <= 3; variant++)
-                if (variant != DancerVariant)
-                    _dancers?.SetInstanceHidden($"pos{slot}/Dancer{variant}", true);
-        for (var slot = 1; slot < 5; slot++)
-            _dancers?.SetInstanceHidden($"pos{slot}", true);
+        if (_dancers is not null)
+        {
+            var versions = Enumerable.Range(1, 9).TakeWhile(n => _dancers.InstanceFrame($"pos0/Dancer{n}") is not null).Count();
+            var random = RandomDancers.Contains(_dancers.Name ?? "");
+            for (var slot = 0; slot < 5; slot++)
+            {
+                _dancerVariant[slot] = random ? Random.Shared.Next(versions) + 1 : slot < versions ? slot + 1 : 0;
+                for (var variant = 1; variant <= versions; variant++)
+                    _dancers.SetInstanceHidden($"pos{slot}/Dancer{variant}", variant != _dancerVariant[slot]);
+                _dancers.SetInstanceHidden($"pos{slot}", slot > 0 || _dancerVariant[slot] == 0);
+            }
+            var centre = $"pos0/Dancer{Math.Max(1, _dancerVariant[0])}";
+            _danceLength = _dancers.TryGetLabelFrame(centre, "dance", out var dance) && _dancers.TryGetLabelFrame(centre, "out", out var leave)
+                ? leave - dance : 160;
+        }
         _donBackdrop = movie("donbg");
         // The high score glow is for beating the player's best. ponytail: never shown yet.
         _score?.SetInstanceHidden("score/high_score_bg", true);
         _score?.SetInstanceHidden("score/kirakira", true);
         _score?.SetInstanceHidden("add_score_l_mc", true);
-        // Each digit's light loops (no stop of its own). ponytail: hidden, as the exe's use of it is not known yet.
+        // Each digit's light: hidden in play, as the game does (it lights them only for a counted-up effect).
         for (var digit = 1; digit <= 7; digit++)
             _score?.SetInstanceHidden($"score/digit{digit}/light", true);
         // name_plate: the player's board (main "1p"), the name told by player.name.
@@ -462,14 +478,16 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     private void joinDancers()
     {
         if (_dancers is null || _dancersShown >= _dancersWanted
-            || _dancers.InstanceFrame($"pos0/Dancer{DancerVariant}") is not { Frame: var centre }
-            || centre < DanceLength)
+            || _dancers.InstanceFrame($"pos0/Dancer{_dancerVariant[0]}") is not { Frame: var centre }
+            || centre < _danceLength)
             return;
-        var start = centre - DanceLength;
+        var start = centre - _danceLength;
         for (; _dancersShown < _dancersWanted; _dancersShown++)
         {
+            if (_dancerVariant[_dancersShown] == 0)
+                continue;
             _dancers.SetInstanceHidden($"pos{_dancersShown}", false);
-            _dancers.TryGotoFrame($"pos{_dancersShown}/Dancer{DancerVariant}", start, play: true);
+            _dancers.TryGotoFrame($"pos{_dancersShown}/Dancer{_dancerVariant[_dancersShown]}", start, play: true);
         }
     }
 
@@ -575,7 +593,8 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     // body (24 wide, from 40; a big roll's from 80) likewise up to its tail piece, 8 short of the roll's end.
     public void Sized(LumenPlayer note, float length)
     {
-        var units = length / NijiiroGameplayScene.Scale;
+        // The lane measures in the note movie's own units (its scale is applied when drawn).
+        var units = length;
         const string onp = "onp_base/onp0/onp/", moji = "onp_base/onp0/moji/";
         note.SetInstanceOffset(onp + "body", units / 2 - 36, 0, units / 72);
         note.SetInstanceOffset(onp + "tail", units - 72, 0);
