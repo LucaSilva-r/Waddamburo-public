@@ -532,6 +532,9 @@ public sealed partial class LumenPlayer : IAvm1Host
         seekCore(frame, _root.Playing);
     }
 
+    /// <summary>A new player of the same movie (no host binding or package data): a second copy to play alongside.</summary>
+    public LumenPlayer CreateCopy() => new(_movie, StageWidth, StageHeight);
+
     public void GotoFrame(int frame, bool play)
     {
         if (LumenEdgeLog.Enabled)

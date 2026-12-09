@@ -187,7 +187,11 @@ public sealed class LumenMovieContent
                     settings = string.Create(CultureInfo.InvariantCulture,
                         $$"""<!--wd {"fit":"squeeze","layers":[{"grow":{{stroke}},"color":"{{border}}"},{"color":"#{{fill:x6}}"}]}-->""");
                 }
-                if (settings.Length > 0)
+                // Word 8's low half is the field's alignment, Flash's numbering (0 left, 1 right, 2 centre).
+                var align = field.Words.Length > 8 ? (field.Words[8] & 0xffff) switch { 1 => "right", 2 => "center", _ => null } : null;
+                if (align is not null && !html.Contains("align=", StringComparison.OrdinalIgnoreCase))
+                    html = $"<p align=\"{align}\">{html}</p>";
+                if (settings.Length > 0 || align is not null)
                 {
                     strings.Add(new LmbString(strings.Count, html + settings, -1));
                     field = field with { HtmlStringIndex = (uint)(strings.Count - 1) };

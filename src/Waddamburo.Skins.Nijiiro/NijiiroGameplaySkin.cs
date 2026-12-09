@@ -16,11 +16,15 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
 {
     public LumenSceneLayer? KadonCopy(LumenSceneLayer layer, LumenMovieContent content) => null;
 
+    // The lane's flights, made just before its movies: they also play the movies' stacked copies (Pops).
+    // ponytail: one lane (the Nijiiro scene is one player's); a second lane would take the last one's.
+    private NijiiroFlights? _flights;
+
     public INoteFlights Flights(IEnumerable<LumenSceneLayer> layers, IEnumerable<LumenSceneLayer>? kadonLayers, LumenSceneLayer sceneOwn) =>
-        new NijiiroFlights([.. layers]);
+        _flights = new NijiiroFlights([.. layers]);
 
     public ILaneMovies LaneMovies(IReadOnlyDictionary<string, LumenSceneLayer> layers, string gaugeRole, Func<int> gaugeSegments,
-        LumenSceneLayer? kusudama) => new NijiiroLaneMovies(layers, gaugeRole, gaugeSegments);
+        LumenSceneLayer? kusudama) => new NijiiroLaneMovies(layers, gaugeRole, gaugeSegments, _flights);
 
     // ponytail: no Don-chan (don_enso is a 2D stand-in for the game's 3D model).
     public ILaneCharacter? Character(LumenSceneLayer layer, int lane, bool stage, (LumenPlayer Balloon, LumenPlayer? Kusudama) overlays) => null;
@@ -63,15 +67,30 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
     /// onp_jump: root "start", then base/types held on the kind's label and its clip played from frame 0. The clip flies
     /// the note to the gauge (frames 0..29) and lights it (30..49); it does not stop by itself.
     /// </summary>
-    private sealed class NijiiroFlights(LumenSceneLayer[] layers) : INoteFlights
+    internal sealed class NijiiroFlights(LumenSceneLayer[] layers) : INoteFlights
     {
         private const int Length = 50;
         private readonly int[] _left = new int[layers.Length];
         private int _next;
+        // Stacked copies of other movies (each judgement's pop, each score drop): every one plays to its end.
+        private readonly List<(LumenSceneLayer Layer, LumenPlayer Source, int Left)> _pops = [];
+        private readonly Dictionary<LumenPlayer, Stack<LumenSceneLayer>> _spare = [];
 
-        public IEnumerable<LumenSceneLayer> ActiveLayers => layers.Where((_, index) => _left[index] > 0);
+        public IEnumerable<LumenSceneLayer> ActiveLayers =>
+            layers.Where((_, index) => _left[index] > 0).Concat(_pops.Select(static pop => pop.Layer));
 
-        public bool Owns(LumenPlayer player) => Array.Exists(layers, layer => layer.Player == player);
+        public bool Owns(LumenPlayer player) => Array.Exists(layers, layer => layer.Player == player)
+            || _pops.Exists(pop => pop.Layer.Player == player);
+
+        /// <summary>A copy of <paramref name="source"/>'s movie, set up, played <paramref name="ticks"/> ticks over the others.</summary>
+        public void Pop(LumenSceneLayer source, int ticks, Action<LumenPlayer> setUp)
+        {
+            var spare = _spare.TryGetValue(source.Player, out var known) ? known : _spare[source.Player] = new();
+            var layer = spare.TryPop(out var free) ? free : source with { Player = source.Player.CreateCopy(), Alpha = 1 };
+            layer.Player.Hidden = false;
+            setUp(layer.Player);
+            _pops.Add((layer, source.Player, ticks));
+        }
 
         public void Trigger(TaikoNoteJudgement judgement)
         {
@@ -124,6 +143,18 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
             for (var index = 0; index < layers.Length; index++)
                 if (_left[index] > 0 && --_left[index] > 0)
                     layers[index].Player.Advance(LumenInputSnapshot.Empty);
+            for (var index = _pops.Count - 1; index >= 0; index--)
+            {
+                var (layer, source, left) = _pops[index];
+                if (--left > 0)
+                {
+                    layer.Player.Advance(LumenInputSnapshot.Empty);
+                    _pops[index] = (layer, source, left);
+                    continue;
+                }
+                _pops.RemoveAt(index);
+                _spare[source].Push(layer);
+            }
         }
     }
 }
@@ -142,6 +173,20 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         ["onp_renda_dai"] = "dairenda",
         ["onp_fusen"] = "fusen",
         ["onp_kusudama"] = "kusudama",
+    };
+
+    // song.genre -> song_info's genre label and the genre's name. ponytail: names as the game's menus show them, not read
+    // from its word list.
+    private static readonly Dictionary<string, (string Label, string Name)> Genres = new(StringComparer.Ordinal)
+    {
+        ["jpop"] = ("pops", "ポップス"),
+        ["anime"] = ("anime", "アニメ"),
+        ["vocaloid"] = ("vocalo", "ボーカロイド™曲"),
+        ["doyo"] = ("kids", "キッズ"),
+        ["variety"] = ("variety", "バラエティ"),
+        ["classic"] = ("classic", "クラシック"),
+        ["game"] = ("game", "ゲームミュージック"),
+        ["namco"] = ("namco", "ナムコオリジナル"),
     };
 
     private static readonly string[] Banners = ["failMc", "successMc", "fullcomboMc", "dondafullMc", "fail_dani_mc", "success_dani_mc",
@@ -173,12 +218,20 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     private string _backdropState = "normal";
     private bool _full;
     private readonly LumenPlayer? _namePlate;
-    private int _hitEffectLeft;
+    // Each judgement's pop and each score drop is a copy of its movie, played to its end over the earlier ones.
+    private readonly NijiiroGameplaySkin.NijiiroFlights? _pops;
+    private readonly LumenSceneLayer? _hitEffectLayer;
+    private readonly LumenSceneLayer? _scoreLayer;
+    private const int ScoreDropTicks = 32; // add_score_l_mc's "score" to its stop
     private int _segments = -1;
 
-    public NijiiroLaneMovies(IReadOnlyDictionary<string, LumenSceneLayer> layers, string gaugeRole, Func<int> gaugeSegments)
+    public NijiiroLaneMovies(IReadOnlyDictionary<string, LumenSceneLayer> layers, string gaugeRole, Func<int> gaugeSegments,
+        NijiiroGameplaySkin.NijiiroFlights? pops)
     {
         _gaugeSegments = gaugeSegments;
+        _pops = pops;
+        _hitEffectLayer = layers.GetValueOrDefault("lane_hit_effect");
+        _scoreLayer = layers.GetValueOrDefault("score");
         LumenPlayer? movie(string role) => layers.GetValueOrDefault(role)?.Player;
         // Their clips exist from the first frame on.
         foreach (var layer in layers.Values)
@@ -226,6 +279,8 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         if (_combo is not null) _combo.Hidden = true;
         _drum = movie("taiko");
         _songInfo = movie("song_info");
+        // The long title slot (right-aligned) shows the title; the short centred one is not used.
+        _songInfo?.SetInstanceHidden("text_song_title_center_mc", true);
         _course = movie("course");
         // The end banner's eight versions are all placed: one shows at the song's end.
         _banner = movie("action_result");
@@ -243,6 +298,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         // The high score glow is for beating the player's best. ponytail: never shown yet.
         _score?.SetInstanceHidden("score/high_score_bg", true);
         _score?.SetInstanceHidden("score/kirakira", true);
+        _score?.SetInstanceHidden("add_score_l_mc", true);
         // Each digit's light loops (no stop of its own). ponytail: hidden, as the exe's use of it is not known yet.
         for (var digit = 1; digit <= 7; digit++)
             _score?.SetInstanceHidden($"score/digit{digit}/light", true);
@@ -291,14 +347,10 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             case "player.name" when _namePlate is not null && value.Kind == LumenHostValueKind.Text:
                 _namePlate.SetInstanceText("main/text_name", value.AsString());
                 break;
-            case "song.genre" when _songInfo is not null:
-                _songInfo.TryGotoLabel("genre", value.AsString() switch
-                {
-                    "jpop" => "pops",
-                    "vocaloid" => "vocalo",
-                    "doyo" => "kids",
-                    var genre => genre,
-                }, play: false);
+            // The pill's colour by label, its name in genre_name.
+            case "song.genre" when _songInfo is not null && Genres.TryGetValue(value.AsString(), out var genre):
+                _songInfo.TryGotoLabel("genre", genre.Label, play: false);
+                _songInfo.SetInstanceText("genre_name_mc/genre_name", genre.Name);
                 break;
             case "play.roll" when _rollDancers is not null:
                 _rollDancers.Hidden = value.Kind != LumenHostValueKind.Number;
@@ -340,16 +392,26 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 _banner.TryGotoLabel(version, "start", play: true);
                 break;
             // The points scored drop onto the score (add_score_l_mc): "+" then the number, digit1 the ones.
-            case "score.added" when _score is not null:
+            case "score.added" when _scoreLayer is not null && _pops is not null:
                 var points = (long)Math.Max(0, arguments[0].AsNumber());
-                var plus = false;
-                for (var digit = 1; digit <= 6; digit++, points /= 10)
+                _pops.Pop(_scoreLayer, ScoreDropTicks, drop =>
                 {
-                    var face = digit == 1 || points > 0 ? $"number_{points % 10}" : plus ? "none" : "plus";
-                    plus |= face == "plus";
-                    _score.TryGotoLabel($"add_score_l_mc/digit{digit}", face, play: false);
-                }
-                _score.TryGotoLabel("add_score_l_mc", "score", play: true);
+                    drop.Advance(LumenInputSnapshot.Empty);
+                    drop.TryGotoLabel("", "solo", play: false);
+                    drop.Advance(LumenInputSnapshot.Empty);
+                    foreach (var other in new[] { "base", "score", "scorerank_2p", "scorerank_1p", "add_score_r_2p_mc",
+                        "add_score_r_1p_mc", "high_score_anim" })
+                        drop.SetInstanceHidden(other, true);
+                    var left = points;
+                    var plus = false;
+                    for (var digit = 1; digit <= 6; digit++, left /= 10)
+                    {
+                        var face = digit == 1 || left > 0 ? $"number_{left % 10}" : plus ? "none" : "plus";
+                        plus |= face == "plus";
+                        drop.TryGotoLabel($"add_score_l_mc/digit{digit}", face, play: false);
+                    }
+                    drop.TryGotoLabel("add_score_l_mc", "score", play: true);
+                });
                 break;
             case "drum.hit":
                 var don = arguments[1].AsString() == "don";
@@ -392,8 +454,6 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     // Once a tick. ponytail: onp_base bounces by itself (its level labels loop); the combo tiers are not jumped yet.
     public void NoteFaces(IEnumerable<LumenPlayer> notes, double beat)
     {
-        if (_hitEffectLeft > 0 && --_hitEffectLeft == 0 && _hitEffect is not null)
-            _hitEffect.Hidden = true;
         joinDancers();
     }
 
@@ -430,21 +490,24 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             (_, false) => "hit_huka",
             _ => "hit_dai_huka",
         }, play: true);
-        if (_hitEffect is null)
+        if (_hitEffectLayer is null || _pops is null)
             return;
         // The pop (origin) from its start, showing the judgement's clip (base's label).
-        _hitEffect.Hidden = false;
-        _hitEffect.GotoFrame(0, play: true);
-        _hitEffect.TryGotoFrame("origin", 0, play: true);
-        _hitEffect.TryGotoLabel("origin/base", (result, big) switch
+        var face = (result, big) switch
         {
             (TaikoHitResult.Great, false) => "ryo",
             (TaikoHitResult.Great, true) => "ryoBig",
             (TaikoHitResult.Good, false) => "ka",
             (TaikoHitResult.Good, true) => "kaBig",
             _ => "fuka",
-        }, play: false);
-        _hitEffectLeft = HitEffectTicks;
+        };
+        _pops.Pop(_hitEffectLayer, HitEffectTicks, pop =>
+        {
+            pop.Advance(LumenInputSnapshot.Empty);
+            pop.GotoFrame(0, play: true);
+            pop.TryGotoFrame("origin", 0, play: true);
+            pop.TryGotoLabel("origin/base", face, play: false);
+        });
     }
 
     // As Green's skin presentation: the backdrop shows hit / miss and the clear line, the dancers join with the gauge.
