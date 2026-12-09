@@ -1,6 +1,3 @@
-using System.Collections.Immutable;
-using System.Runtime.InteropServices;
-using Waddamburo.Formats.Package;
 using Waddamburo.Game;
 
 namespace Waddamburo.Skins.Green.Patching;
@@ -81,32 +78,7 @@ public static class SongSelectSpinePatch
             return;
         }
         // MusicBoard's class record: the one defining BackBoardDisp and FeatureIconSet.
-        var marks = new[] { editor.AddString("BackBoardDisp"), editor.AddString("FeatureIconSet") };
-        var code = ActionScript.Compile(Script, "song-select-spine.as", value => checked((ushort)editor.AddString(value)));
-        editor.Commit();
-        var definition = content.Definition;
-        for (var index = 0; index < definition.Actions.Length; index++)
-        {
-            var action = definition.Actions[index];
-            var bytes = action.Bytecode.AsSpan();
-            if (bytes.Length == 0 || bytes[^1] != 0 || !pushes(bytes, marks[0]) || !pushes(bytes, marks[1]))
-                continue;
-            // Appended after the class definition, as EntryOnlinePatch does.
-            var end = bytes.Length;
-            while (end > 0 && bytes[end - 1] == 0)
-                end--;
-            byte[] patched = [.. bytes[..end], .. code];
-            content.Replace(definition with
-            {
-                Actions = definition.Actions.SetItem(index, action.WithBytecode(ImmutableCollectionsMarshal.AsImmutableArray(patched))),
-            }, content.Textures);
-            return;
-        }
-        Console.Error.WriteLine($"Warning LUMEN_PATCH: {content.Name} has no MusicBoard class; search results keep the folder's colour.");
+        if (!ClassScript.Append(content, editor, ["BackBoardDisp", "FeatureIconSet"], Script, "song-select-spine.as"))
+            Console.Error.WriteLine($"Warning LUMEN_PATCH: {content.Name} has no MusicBoard class; search results keep the folder's colour.");
     }
-
-    // A constant push of string <paramref name="index"/> (type 8: one-byte index, type 9: two).
-    private static bool pushes(ReadOnlySpan<byte> bytes, uint index) =>
-        index < 256 && bytes.IndexOf((ReadOnlySpan<byte>)[8, (byte)index]) >= 0
-        || bytes.IndexOf((ReadOnlySpan<byte>)[9, (byte)index, (byte)(index >> 8)]) >= 0;
 }

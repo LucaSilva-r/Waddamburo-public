@@ -77,6 +77,7 @@ public sealed class GreenSkin : ISkin
         var own = content.Textures.Length;
         SongSelectGenrePatch.Apply(content);
         Patching.SongSelectSpinePatch.Apply(content);
+        Patching.SongSelectRankingPatch.Apply(content);
         for (var index = own; index < content.Textures.Length; index++)
             if (System.Runtime.InteropServices.ImmutableCollectionsMarshal.AsArray(content.Textures[index].Rgba8) is { } pixels)
                 made(pixels);

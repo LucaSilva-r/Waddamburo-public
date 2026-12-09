@@ -386,9 +386,9 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
                 var (player, part) = (slot / 4, slot % 4 >= 2 ? "in_" : "out_");
                 var tone = integer(call, 1);
                 var lumenPlayer = requirePlayer();
-                // The name's clip (ToneNameFillrect) is 360x72, the art 304x48: drawn at its own size, centred.
-                lumenPlayer.SetNativeFill($"tone_name_{part}{player}", ToneSurfaces.Name(tone),
-                    LumenNativeSurfacePlacement.Centered(ToneSurfaces.NameWidth, ToneSurfaces.NameHeight));
+                // The name's clip (ToneNameFillrect) is 360x72, as Green's tone_name art (ToneArt): it fills the clip.
+                // ponytail: the older 6-name pack (304x48) would stretch, but every Green install has the 17-name NUT.
+                lumenPlayer.SetNativeFill($"tone_name_{part}{player}", ToneSurfaces.Name(tone));
                 if (ToneSurfaces.Icon(tone) is { } icon)
                     lumenPlayer.SetNativeFill($"tone_icon_{part}{player}", icon);
                 else
@@ -844,6 +844,9 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
         // Answered even for a series spine: on false the movie stops there, and never asks for the title.
         var rankings = _session.Catalog.TryGetSong(integer(call, 0), integer(call, 1), out var song)
             && SongSelectCatalogView.DanSeriesOf(song.Descriptor.Key) is null ? Rankings?.Invoke(song) : null;
+        // Asked before its online boards arrived (fetched from when the cursor stops): Poll asks again once they do.
+        _rankingsPending = Rankings is not null && rankings is null && song is not null
+            && SongSelectCatalogView.DanSeriesOf(song.Descriptor.Key) is null ? song : null;
         for (var course = 0; course < 5; course++)
             for (var rank = 0; rank < 3; rank++)
             {
@@ -852,6 +855,18 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
                     LumenHostValue.FromNumber(entry?.Score ?? 0), LumenHostValue.FromString(entry?.Name ?? ""));
             }
         return LumenHostValue.FromBoolean(true);
+    }
+
+    private SongSelectSong? _rankingsPending;
+
+    // The ranking panels asked before the song's boards were fetched: once they are, the panels ask again
+    // (SongSelectRankingPatch). Not while a course board is open (an ask means it closed there).
+    private void refreshRankings()
+    {
+        if (_rankingsPending is not { } song || _session.CourseSelectSong is not null || Rankings?.Invoke(song) is null)
+            return;
+        _rankingsPending = null;
+        requirePlayer().TryCallScriptMethod("_global.RankingView", "wdRefresh", []);
     }
 
     // A song select of ours (it reads the provider): the steps the game's calls take, by number. Folders and songs are
@@ -1069,6 +1084,7 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
             return;
         }
         restoreOptions();
+        refreshRankings();
         showPartnerDon();
         hideSongPartsOnSeries();
         showSpeeds();
