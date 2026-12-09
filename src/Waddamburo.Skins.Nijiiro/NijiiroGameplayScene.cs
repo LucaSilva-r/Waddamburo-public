@@ -13,7 +13,7 @@ public static class NijiiroGameplayScene
 {
     internal const float Scale = 1280f / 1920f;
 
-    // enso_post part -> the engine's role. Parts left out have no role yet (onp_replace, don_enso, skip...).
+    // enso_post part -> the engine's role. Parts left out have no role yet (onp_replace, skip, part 32's second don_enso...).
     private static readonly Dictionary<int, string[]> Roles = new()
     {
         [1] = ["donbg"],
@@ -29,6 +29,7 @@ public static class NijiiroGameplayScene
         [11] = ["lane_obi"],
         [13] = ["onp_kiseki_don_1p"],
         [14] = ["taiko"],
+        [15] = ["don3d"],
         [16] = ["song_info"],
         [17] = ["player_name"],
         [18] = ["lane_hit"],

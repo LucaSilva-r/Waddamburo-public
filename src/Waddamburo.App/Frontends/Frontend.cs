@@ -9,7 +9,7 @@ namespace Waddamburo.App.Frontends;
 /// <param name="Name">The frontend identifier.</param>
 /// <param name="GameMovies">The game's movies may load (else packages only, a missing one a placeholder).</param>
 /// <param name="GameSounds">The game's sounds, jingles and screen sounds may play (else our pack only).</param>
-/// <param name="Mascot">Don-chan: Green's 3D Don on the stands and lanes.</param>
+/// <param name="Mascot">Don-chan: the 3D Don on the stands and lanes (Green's don3d, or Nijiiro's model folder).</param>
 /// <param name="Attract">An attract loop between sessions (else who's playing and the entry).</param>
 /// <param name="Waiwai">Two players play Waiwai (else side by side).</param>
 /// <param name="AiBattle">AI battle is offered.</param>
@@ -26,7 +26,7 @@ internal sealed record Frontend(string Name, bool GameMovies, bool GameSounds, b
         Waiwai: false, AiBattle: false, Rewards: false);
 
     // Waddamburo's, with Nijiiro's own screens around the engine's gameplay.
-    public static Frontend Nijiiro { get; } = Waddamburo with { Name = "nijiiro", ScriptedScreens = true };
+    public static Frontend Nijiiro { get; } = Waddamburo with { Name = "nijiiro", ScriptedScreens = true, Mascot = true };
 
     public static Frontend For(ArcadeSettings settings) => !settings.WaddamburoFrontend ? Green
         : settings.NijiiroFrontend ? Nijiiro : Waddamburo;

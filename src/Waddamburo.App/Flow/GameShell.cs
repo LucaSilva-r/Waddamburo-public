@@ -1055,12 +1055,17 @@ internal sealed partial class GameShell : IDisposable
             _boot.Begin("I/O");
             if (ApplyControls(warn: true) is { Count: > 0 } controls)
                 _boot.Warn(controls.Count == 1 ? "Binding not understood" : $"{controls.Count} bindings not understood", controls);
-            // Don-chan is Green's: Waddamburo's frontend has no mascot (no renderer, no model data read, no boot line).
+            // Don-chan is Green's and Nijiiro's: Waddamburo's frontend has no mascot (no renderer, no model data read, no boot line).
             if (Frontend.Mascot)
                 _boot.Begin("DON-CHAN");
-            DonRenderer = options.DonRoot is null || !Frontend.Mascot ? null : Application.CreateDonRenderer(options.DonRoot);
+            // Nijiiro's frontend: its own Don-chan (Data/x64's model and animation folders).
+            var donRoot = Frontend.ScriptedScreens ? Frontends.NijiiroSceneFlow.DataFolder(Arcade) : options.DonRoot;
+            DonRenderer = donRoot is null || !Frontend.Mascot ? null : Application.CreateDonRenderer(donRoot);
             Don = DonRenderer is null ? null : new DonPresentationController(DonRenderer);
             GreenSkin.Don = Don;
+            if (Skin.Gameplay is Waddamburo.Skins.Nijiiro.NijiiroGameplaySkin nijiiro && Don is { } nijiiroDon)
+                nijiiro.Don = (layer, lane, overlays, movie) =>
+                    new Waddamburo.Skins.Green.Gameplay.TaikoDonPresentation(nijiiroDon, layer, lane, stage: false, overlays, movie);
             // Diagnostic: WADDAMBURO_DON_COSTUME=head,body,paint (or a single whole-costume id) dresses P1 at start.
             if (Don is not null && DiagnosticSwitches.DonCostume is { } costumeSetting)
             {

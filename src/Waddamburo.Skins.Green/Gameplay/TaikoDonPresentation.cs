@@ -46,8 +46,11 @@ public sealed class TaikoDonPresentation : ILaneCharacter
     /// <param name="stage">The Don stands in a movie the scene draws itself (AI battle's ai_hit_effect, its don1p / don2p
     /// fills by the territory needle): no state to pick, nothing for the lane to draw.</param>
     /// <param name="overlays">The lane's balloon and kusudama movies: the Don shows in their don1pM / don2pM fills.</param>
+    /// <param name="movie">Another game's Don movie (Nijiiro's don_enso): the clip the Don fills, the label showing it
+    /// (null: none to jump) and where the surface sits in the clip. Null: Green's don3d.</param>
     public TaikoDonPresentation(IDonPresentationController controller, LumenSceneLayer layer, int player = 0, bool stage = false,
-        (LumenPlayer Balloon, LumenPlayer? Kusudama)? overlays = null)
+        (LumenPlayer Balloon, LumenPlayer? Kusudama)? overlays = null,
+        (string Fill, string? Label, LumenNativeSurfacePlacement Placement)? movie = null)
     {
         // The Dons are already playing (another lane may have started first): bind without a reset.
         if (overlays is var (balloon, kusudama))
@@ -64,16 +67,17 @@ public sealed class TaikoDonPresentation : ILaneCharacter
         // AI battle's Dons face each other (the kusudama view turns both to the centre), scaled into their slots.
         _view = stage ? DonPresentationLayout.Kusudama : DonPresentationLayout.Gameplay;
         controller.SetCameraLayout(player, _view);
-        var state = player == 1 ? "don2p" : "don1p";
+        var state = movie?.Fill ?? (player == 1 ? "don2p" : "don1p");
         // ponytail: the battle's size read off the recomp (about 60% of the menus' 600); tune against it.
         // and the player's 40 px left (the kusudama view leans it to the centre, into AI-don's side).
         var placement = stage ? LumenNativeSurfacePlacement.Centered(360, 360) with { X = -180 - (player == 0 ? 40 : 0) }
-            : LumenNativeSurfacePlacement.Centered(448, 256);
+            : movie?.Placement ?? LumenNativeSurfacePlacement.Centered(448, 256);
         layer.Player.SetNativeFill(state, _surface, placement);
         if (stage)
             _stageFill = (layer, state, placement);
-        if (!stage && !layer.Player.TryGotoLabel("", state))
-            throw new InvalidDataException($"Gameplay Don movie is missing its '{state}' state.");
+        var label = movie is { } other ? other.Label : state;
+        if (!stage && label is not null && !layer.Player.TryGotoLabel("", label))
+            throw new InvalidDataException($"Gameplay Don movie is missing its '{label}' state.");
         _controller.SetMotion(new(player, null, idle));
     }
 

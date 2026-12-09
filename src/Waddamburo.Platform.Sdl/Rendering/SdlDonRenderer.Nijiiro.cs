@@ -1,0 +1,215 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using Bgfx;
+using Waddamburo.Formats.Nud;
+using Waddamburo.Formats.Nut;
+using Waddamburo.Formats.Ssbh;
+
+namespace Waddamburo.Platform.Sdl.Rendering;
+
+/// <summary>
+/// Nijiiro's Don-chan (asset root = Data/x64): SSBH models under model/, motions under animation/.
+/// The same 40-bone rig as Green's at 1/100 the size and facing the same way, so Green's cameras,
+/// colour masks (ramp red = body, green = face, blue = limbs) and face atlases (one per expression) apply.
+/// </summary>
+public sealed unsafe partial class SdlDonRenderer
+{
+    private const string NijiiroMotions = "animation";
+    private const float NijiiroScale = 100;
+    private const byte RecolourKind = 1;
+    private const byte FaceKind = 2;
+
+    private readonly bool _nijiiro;
+    private SsbhSkeleton _nijiiroSkeleton = null!;
+    private SsbhPose _nijiiroPose = null!;
+    private Matrix4x4[] _nijiiroInverseBind = [];
+    private Matrix4x4[] _nijiiroWorld = [];
+
+    private void loadNijiiroRig()
+    {
+        _nijiiroSkeleton = readNijiiroSkeleton(nijiiroModelPath("body", 0));
+        if (_nijiiroSkeleton.Bones.Length > PaletteSize)
+            throw new InvalidDataException($"Nijiiro Don skeleton has {_nijiiroSkeleton.Bones.Length} bones (at most {PaletteSize}).");
+        _nijiiroPose = new SsbhPose(_nijiiroSkeleton);
+        _nijiiroInverseBind = [.. _nijiiroSkeleton.Bones.Select(static bone => Matrix4x4.Invert(bone.World, out var inverse) ? inverse : Matrix4x4.Identity)];
+        _nijiiroWorld = new Matrix4x4[_nijiiroSkeleton.Bones.Length];
+    }
+
+    private Motion loadNijiiroMotion(string name)
+    {
+        var path = Path.Combine(NijiiroMotions, name + ".nuanmb");
+        // ponytail: Green-only motion names (none mapped yet) fall back to the idle rather than failing.
+        if (!assetExists(path))
+            return name == "don_norm_loop" ? throw new FileNotFoundException("Nijiiro Don idle motion is missing", path) : loadMotion("don_norm_loop");
+        return new Motion(null, SsbhAnimation.Parse(File.ReadAllBytes(resolveAsset(path))));
+    }
+
+    /// <summary>Writes the palette (bones 1..) for a player's current frame; returns the face expression.</summary>
+    private int poseNijiiro(Player player, Span<Matrix4x4> palette, Matrix4x4 turned)
+    {
+        var frame = player.Position(Interpolation);
+        var curves = player.Motion.Curves!;
+        _nijiiroPose.Evaluate(curves, frame, _nijiiroWorld);
+        var placement = Matrix4x4.CreateScale(NijiiroScale) * turned;
+        for (var index = 0; index < PaletteSize; index++)
+            palette[index] = index < _nijiiroWorld.Length ? _nijiiroInverseBind[index] * _nijiiroWorld[index] * placement : Matrix4x4.Identity;
+        return curves.Face?.Step(frame) ?? 0;
+    }
+
+    private static string nijiiroModelPath(string kind, int id)
+    {
+        var name = $"{kind}_{id:000}000";
+        return Path.Combine("model", kind, name, name, name + ".numdlb");
+    }
+
+    private bool nijiiroCostumeExists(int type, int id) => type != 7 && assetExists(nijiiroModelPath(type switch
+    {
+        3 => "cos",
+        4 => "body",
+        _ => "head",
+    }, id));
+
+    private void setNijiiroCostume(int playerIndex, int? whole, int head, int body, int paint, int variant)
+    {
+        _ = variant; // ponytail: Green's costume variants; Nijiiro's ids carry none.
+        if (whole is { } wanted && !nijiiroCostumeExists(3, wanted))
+            (whole, head, body) = (null, 0, 0);
+        if (!nijiiroCostumeExists(4, body))
+            body = 0;
+        if (!nijiiroCostumeExists(5, head))
+            head = 0;
+        var meshes = new List<GpuMesh>();
+        string face;
+        if (whole is { } costume)
+        {
+            meshes.AddRange(nijiiroModel(nijiiroModelPath("cos", costume)));
+            face = Path.Combine("model", "face", $"face_{costume:000}000.nutexb");
+            if (!assetExists(face))
+                face = Path.Combine("model", "face", "face_000000.nutexb");
+        }
+        else
+        {
+            meshes.AddRange(nijiiroModel(nijiiroModelPath("body", body)));
+            meshes.AddRange(nijiiroModel(nijiiroModelPath("head", head)));
+            face = Path.Combine("model", "paint", $"paint_{paint:000}000.nutexb");
+            if (paint < 0 || !assetExists(face))
+                face = Path.Combine("model", "paint", "paint_000000.nutexb");
+        }
+        // The second player's own face atlas where the game has one (face_NNNr).
+        var mirrored = Path.ChangeExtension(face, null) + "r.nutexb";
+        _meshes[playerIndex] = meshes;
+        _faceTextures[playerIndex] = nijiiroFaces(playerIndex == 1 && assetExists(mirrored) ? mirrored : face);
+    }
+
+    private List<GpuMesh> nijiiroModel(string relativePath)
+    {
+        if (!_modelCache.TryGetValue(relativePath, out var meshes))
+            _modelCache[relativePath] = meshes = loadNijiiroModel(relativePath);
+        return meshes;
+    }
+
+    private Dictionary<uint, bgfx.TextureHandle> nijiiroFaces(string relativePath)
+    {
+        if (_faceCache.TryGetValue((relativePath, false), out var faces))
+            return faces;
+        faces = [];
+        var atlas = NutexbFile.Parse(File.ReadAllBytes(resolveAsset(relativePath)));
+        foreach (var layer in atlas.Layers)
+            faces[(uint)layer.Index] = uploadNutexbLayer(layer);
+        return _faceCache[(relativePath, false)] = faces;
+    }
+
+    private SsbhSkeleton readNijiiroSkeleton(string modelPath)
+    {
+        var folder = Path.GetDirectoryName(modelPath)!;
+        var model = SsbhModel.Parse(File.ReadAllBytes(resolveAsset(modelPath)));
+        return SsbhSkeleton.Parse(File.ReadAllBytes(resolveAsset(Path.Combine(folder, model.Skeleton))));
+    }
+
+    private List<GpuMesh> loadNijiiroModel(string modelPath)
+    {
+        var folder = Path.GetDirectoryName(modelPath)!;
+        var model = SsbhModel.Parse(File.ReadAllBytes(resolveAsset(modelPath)));
+        var skeleton = SsbhSkeleton.Parse(File.ReadAllBytes(resolveAsset(Path.Combine(folder, model.Skeleton))));
+        var mesh = SsbhMesh.Parse(File.ReadAllBytes(resolveAsset(Path.Combine(folder, model.Mesh))));
+
+        // Material label -> texture path (the __maya__ list) and Taiko shader (the __nust__ list).
+        var textures = new Dictionary<string, string>(StringComparer.Ordinal);
+        var shaders = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var file in model.Materials)
+        {
+            var materialsPath = Path.Combine(folder, file);
+            foreach (var material in SsbhMaterials.Parse(File.ReadAllBytes(resolveAsset(materialsPath))))
+            {
+                if (material.Shader.StartsWith("taikoEffect", StringComparison.Ordinal))
+                    shaders[material.Label] = material.Shader;
+                if (material.Textures.FirstOrDefault(static texture => texture.Contains('/')) is { } texture)
+                    textures[material.Label] = Path.Combine(Path.GetDirectoryName(materialsPath)!, texture + ".nutexb");
+            }
+        }
+
+        // Each part's bones by name onto the standard rig; a part's extra (sway) bones follow their nearest standard ancestor.
+        int boneIndex(string name)
+        {
+            for (var index = skeleton.IndexOf(name); index >= 0; index = skeleton.Bones[index].Parent)
+                if (_nijiiroSkeleton.IndexOf(skeleton.Bones[index].Name) is var standard and >= 0)
+                    return standard;
+            return 0;
+        }
+
+        var meshes = new List<GpuMesh>();
+        foreach (var item in mesh.Objects)
+        {
+            var label = model.Entries.FirstOrDefault(entry => entry.MeshObject == item.Name && entry.SubIndex == item.SubIndex)?.Material ?? "";
+            var kind = shaders.GetValueOrDefault(label) switch
+            {
+                "taikoEffectChangeColors" => RecolourKind,
+                "taikoEffectFace" => FaceKind,
+                _ => (byte)0,
+            };
+            var rigid = boneIndex(item.ParentBone);
+            var vertices = new GpuVertex[item.Positions.Length];
+            for (var v = 0; v < vertices.Length; v++)
+            {
+                Span<float> weights = stackalloc float[4];
+                Span<float> bones = stackalloc float[4];
+                var influences = item.Influences.IsDefaultOrEmpty ? [] : item.Influences[v];
+                if (influences.IsEmpty)
+                    (weights[0], bones[0]) = (1, rigid);
+                for (var i = 0; i < Math.Min(4, influences.Length); i++)
+                    (weights[i], bones[i]) = (influences[i].Weight, boneIndex(influences[i].Bone));
+                vertices[v] = new GpuVertex(item.Positions[v], item.Normals[v], item.TextureCoordinates[v], item.Colors[v],
+                    new Vector4(weights[0], weights[1], weights[2], weights[3]), new Vector4(bones[0], bones[1], bones[2], bones[3]));
+            }
+            var indices = item.Indices.Select(static index => checked((ushort)index)).ToArray();
+            var textureMap = new Dictionary<uint, bgfx.TextureHandle>();
+            if (kind != FaceKind && textures.TryGetValue(label, out var texturePath) && assetExists(texturePath))
+                textureMap[0] = uploadNutexbLayer(NutexbFile.Parse(File.ReadAllBytes(resolveAsset(texturePath))).Layers[0]);
+            // The face disc is a blended decal over the drum; the rest is opaque. ponytail: no culling
+            // (the files' rasterizer state is not read; depth hides the far side).
+            var material = new NudMaterial(kind, (ushort)(kind == FaceKind ? 1 : 0), 0, 0, 0, 0, textureMap.Count > 0 ? [0u] : []);
+            fixed (bgfx.VertexLayout* layout = &_meshLayout)
+            {
+                var gpu = new GpuMesh(
+                    bgfx.create_vertex_buffer(BgfxSupport.Copy(MemoryMarshal.AsBytes(vertices.AsSpan())), layout, 0),
+                    bgfx.create_index_buffer(BgfxSupport.Copy(MemoryMarshal.AsBytes(indices.AsSpan())), 0),
+                    [material],
+                    textureMap);
+                _ownedMeshes.Add(gpu);
+                meshes.Add(gpu);
+            }
+        }
+        return meshes;
+    }
+
+    private bgfx.TextureHandle uploadNutexbLayer(NutexbLayer layer)
+    {
+        var pixels = layer.Format switch
+        {
+            NutexbFile.FormatRgba8 => layer.Data.Span[..(layer.Width * layer.Height * 4)].ToArray(),
+            NutexbFile.FormatBc3 => BlockCompressionDecoder.DecodeBc3(layer.Data.Span, layer.Width, layer.Height),
+            _ => throw new InvalidDataException($"Nijiiro Don texture format 0x{layer.Format:X} is not supported."),
+        };
+        return uploadRgba((uint)layer.Width, (uint)layer.Height, pixels);
+    }
+}

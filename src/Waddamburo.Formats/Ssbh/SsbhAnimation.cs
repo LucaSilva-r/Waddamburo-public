@@ -113,9 +113,11 @@ public sealed class SsbhAnimation
     {
         var data = SsbhData.Open(bytes, "MINA", 1, 2);
         var at = SsbhData.Body;
-        var finalFrame = data.F32(at + 12);
+        // +8 duration in seconds ((frames - 1) / rate), +12 frame rate (60; ssbh_lib calls it the final
+        // frame), +16 the last frame index.
+        var finalFrame = data.F32(at + 16);
         if (!float.IsFinite(finalFrame) || finalFrame < 0 || finalFrame > 100_000)
-            throw new FormatReadException("ANIM final frame is out of range", at + 12);
+            throw new FormatReadException("ANIM final frame is out of range", at + 16);
         var (tracksStart, trackCount) = data.Array(at + 24, 32);
         var (buffersStart, bufferCount) = data.Array(at + 40, 16);
         var tracks = ImmutableArray.CreateBuilder<SsbhBoneTrack>();

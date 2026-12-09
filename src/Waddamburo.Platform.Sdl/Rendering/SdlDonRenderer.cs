@@ -11,7 +11,7 @@ namespace Waddamburo.Platform.Sdl.Rendering;
 public enum DonCameraLayout { Standard, Gameplay, Retry, RetrySuccess, Balloon }
 
 /// <summary>Shared-device Don renderer. All methods must run on the owning SDL thread.</summary>
-public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
+public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepass
 {
     // Stage units covered by each player's target: menus use 600x600, gameplay the game's 448x256 slot.
     private readonly (float Width, float Height)[] _targetSizes = [(600, 600), (600, 600), (600, 600)];
@@ -56,10 +56,10 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
 
     private readonly RenderDevice _compositor;
     private readonly string _assetRoot;
-    private readonly DonAnimationFile _bindAnimation;
-    private readonly DonSkeleton _skeleton;
+    // Green's rig (data/don3d); null when the root is Nijiiro's Data/x64 (SdlDonRenderer.Nijiiro.cs).
+    private readonly DonSkeleton? _skeleton;
     private readonly ImmutableArray<Matrix4x4> _bindWorld;
-    private readonly Dictionary<string, DonAnimationFile> _animations = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Motion> _animations = new(StringComparer.Ordinal);
     // Per player: the costume's meshes and face atlas, shared through the caches below.
     private readonly List<GpuMesh>[] _meshes = [[], [], []];
     private readonly Dictionary<uint, bgfx.TextureHandle>[] _faceTextures = [[], [], []];
@@ -134,10 +134,11 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
         if (!Directory.Exists(_assetRoot))
             throw new DirectoryNotFoundException($"Don asset root does not exist: {_assetRoot}");
 
-        _bindAnimation = readAnimation("ani/don_bind.bin");
+        _nijiiro = File.Exists(Path.Combine(_assetRoot, NijiiroMotions, "don_norm_loop.nuanmb"));
         // Every motion up front (~80 files, ~4 MB): reading one as it first played stalled that frame
         // (Go-Go, fever and combo motions mid-song). Files of another shape are not motions.
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(_assetRoot, "ani"), "*.bin"))
+        foreach (var file in _nijiiro ? Directory.EnumerateFiles(Path.Combine(_assetRoot, NijiiroMotions), "*.nuanmb")
+            : Directory.EnumerateFiles(Path.Combine(_assetRoot, "ani"), "*.bin"))
         {
             var name = Path.GetFileNameWithoutExtension(file);
             if (name == "don_bind")
@@ -150,8 +151,14 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
             {
             }
         }
-        _skeleton = DonSkeleton.ForAnimation(_bindAnimation);
-        _bindWorld = _skeleton.EvaluateWorld(_bindAnimation.GetFrame(0));
+        if (_nijiiro)
+            loadNijiiroRig();
+        else
+        {
+            var bind = readAnimation("ani/don_bind.bin");
+            _skeleton = DonSkeleton.ForAnimation(bind);
+            _bindWorld = _skeleton.EvaluateWorld(bind.GetFrame(0));
+        }
         _modelProgram = BgfxSupport.LoadProgram("vs_don", "fs_don");
         _postProgram = BgfxSupport.LoadProgram("vs_don_post", "fs_don_post");
         _materialSampler = bgfx.create_uniform("s_material", bgfx.UniformType.Sampler, 1);
@@ -310,10 +317,6 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
     {
         var player = _players[playerIndex];
         var target = _targets[playerIndex];
-        player.Sample(Interpolation, _pose, _skeleton.ExpressionOffset);
-        ReadOnlySpan<float> frame = _pose;
-        var animatedWorld = _animatedWorld ??= new Matrix4x4[_skeleton.Channels.Length];
-        _skeleton.EvaluateWorld(frame, animatedWorld);
         var matrices = MemoryMarshal.Cast<float, Matrix4x4>(_poseUniforms.AsSpan());
         var targetSize = _targetSizes[playerIndex];
         var camera = _layouts[playerIndex] switch
@@ -340,12 +343,23 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
                 * Matrix4x4.CreateFromYawPitchRoll(turn.X * MathF.PI / 180, turn.Y * MathF.PI / 180, turn.Z * MathF.PI / 180)
                 * Matrix4x4.CreateTranslation(TurnCentre)
             : Matrix4x4.Identity;
-        for (var index = 0; index < PaletteSize; index++)
+        int expression;
+        if (_skeleton is null)
+            expression = poseNijiiro(player, matrices[1..], turned);
+        else
         {
-            if (index < animatedWorld.Length && Matrix4x4.Invert(_bindWorld[index], out var inverseBind))
-                matrices[index + 1] = inverseBind * animatedWorld[index] * turned;
-            else
-                matrices[index + 1] = Matrix4x4.Identity;
+            player.Sample(Interpolation, _pose, _skeleton.ExpressionOffset);
+            ReadOnlySpan<float> frame = _pose;
+            var animatedWorld = _animatedWorld ??= new Matrix4x4[_skeleton.Channels.Length];
+            _skeleton.EvaluateWorld(frame, animatedWorld);
+            for (var index = 0; index < PaletteSize; index++)
+            {
+                if (index < animatedWorld.Length && Matrix4x4.Invert(_bindWorld[index], out var inverseBind))
+                    matrices[index + 1] = inverseBind * animatedWorld[index] * turned;
+                else
+                    matrices[index + 1] = Matrix4x4.Identity;
+            }
+            expression = _skeleton.GetExpression(frame);
         }
 
         var accessory = _accessories[playerIndex];
@@ -373,7 +387,6 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
         bgfx.set_view_mode(modelView, bgfx.ViewMode.Sequential);
         bgfx.touch(modelView);
 
-        var expression = _skeleton.GetExpression(frame);
         var face = _faceTextures[playerIndex].TryGetValue((uint)expression, out var faceTexture) ? faceTexture : _whiteTexture;
         var replaceRed = _colors[playerIndex] is { } own ? rgb(own.Body)
             : playerIndex != 1 ? color(0x6C, 0xC3, 0xC6) : color(0xF9, 0x4C, 0x2C);
@@ -476,6 +489,11 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentOutOfRangeException.ThrowIfNegative(playerIndex);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(playerIndex, _players.Length);
+        if (_nijiiro)
+        {
+            setNijiiroCostume(playerIndex, whole, head, body, paint, variant);
+            return;
+        }
         var meshes = new List<GpuMesh>();
         string face;
         // A costume this install lacks (a later update's, worn on a profile synced from a newer copy): the default.
@@ -515,7 +533,8 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentOutOfRangeException.ThrowIfNegative(playerIndex);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(playerIndex, _players.Length);
-        if (puchi <= 0 || !HasCostume(7, puchi)) // none, or one this install lacks (a later update's)
+        // ponytail: Nijiiro's puchi (model/acce) are textures only; their quad model is not found yet.
+        if (puchi <= 0 || _nijiiro || !HasCostume(7, puchi)) // none, or one this install lacks (a later update's)
         {
             _accessories[playerIndex] = null;
             return;
@@ -544,7 +563,7 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
     }
 
     /// <summary>Whether the data has a shop costume's model: kigurumi 3, body 4, head 5, puchi 7.</summary>
-    public bool HasCostume(int type, int id) => assetExists(type switch
+    public bool HasCostume(int type, int id) => _nijiiro ? nijiiroCostumeExists(type, id) : assetExists(type switch
     {
         3 => $"full/cos/cos_{id:000}000.nud",
         4 => $"parts/body/body_{id:000}000.nud",
@@ -656,15 +675,25 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
         return result;
     }
 
-    private DonAnimationFile loadMotion(string name)
+    private Motion loadMotion(string name)
     {
-        if (_animations.TryGetValue(name, out var animation))
-            return animation;
-        animation = readAnimation($"ani/{name}.bin");
+        if (_animations.TryGetValue(name, out var motion))
+            return motion;
+        if (_nijiiro)
+            return _animations[name] = loadNijiiroMotion(name);
+        var animation = readAnimation($"ani/{name}.bin");
         if (animation.ValuesPerFrame != DonSkeleton.CharacterValuesPerFrame)
             throw new InvalidDataException($"Don motion '{name}' has stride {animation.ValuesPerFrame}, expected {DonSkeleton.CharacterValuesPerFrame}.");
-        _animations.Add(name, animation);
-        return animation;
+        _animations.Add(name, motion = new Motion(animation, null));
+        return motion;
+    }
+
+    /// <summary>A motion: Green's baked frames or Nijiiro's curves.</summary>
+    private sealed class Motion(DonAnimationFile? baked, Waddamburo.Formats.Ssbh.SsbhAnimation? curves)
+    {
+        public DonAnimationFile? Baked { get; } = baked;
+        public Waddamburo.Formats.Ssbh.SsbhAnimation? Curves { get; } = curves;
+        public int FrameCount { get; } = baked?.FrameCount ?? curves!.FrameCount;
     }
 
     private DonAnimationFile readAnimation(string relativePath) =>
@@ -752,12 +781,12 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
 
     private sealed class Player
     {
-        public DonAnimationFile Motion { get; private set; } = null!;
-        public DonAnimationFile? Loop { get; private set; }
+        public Motion Motion { get; private set; } = null!;
+        public Motion? Loop { get; private set; }
         private double _frame;
         private double _lastStep; // frames advanced by the latest tick; 0 after a cut
 
-        public void Set(DonAnimationFile motion, DonAnimationFile? loop)
+        public void Set(Motion motion, Motion? loop)
         {
             Motion = motion;
             Loop = loop;
@@ -765,7 +794,7 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
             _lastStep = 0;
         }
 
-        public void SetIdle(DonAnimationFile loop)
+        public void SetIdle(Motion loop)
         {
             if (Motion != Loop) Loop = loop; // a one-shot is running: it ends into the new idle
             else if (Motion != loop) Set(loop, loop);
@@ -798,11 +827,12 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
         public void Sample(float interpolation, float[] pose, int? expressionOffset)
         {
             var position = Math.Max(0, _frame - _lastStep * (1 - interpolation));
+            var baked = Motion.Baked!;
             var index = Math.Min((int)position, Motion.FrameCount - 1);
             var weight = (float)Math.Min(1, position - index);
-            var current = Motion.GetFrame(index);
-            var next = index + 1 < Motion.FrameCount ? Motion.GetFrame(index + 1)
-                : Loop == Motion ? Motion.GetFrame(0)
+            var current = baked.GetFrame(index);
+            var next = index + 1 < Motion.FrameCount ? baked.GetFrame(index + 1)
+                : Loop == Motion ? baked.GetFrame(0)
                 : current;
             for (var i = 0; i < pose.Length; i++)
             {
@@ -815,6 +845,10 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
             if (expressionOffset is int offset)
                 pose[offset] = current[offset];
         }
+
+        /// <summary>The frame to draw (lagged one tick like <see cref="Sample"/>), for curve motions.</summary>
+        public float Position(float interpolation) =>
+            (float)Math.Clamp(_frame - _lastStep * (1 - interpolation), 0, Motion.FrameCount - 1);
     }
 
     /// <summary>A puchi chara: its sprite frames' meshes and its own two-bone loop.</summary>
