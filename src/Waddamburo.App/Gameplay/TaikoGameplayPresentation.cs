@@ -746,7 +746,8 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                     };
                     if (cue is { } value) sound(value);
                 }, _ => sound(GameplaySoundEvent.LongNoteStarted), kusudama,
-                createText: kind =>
+                // Nijiiro's roll carries its own text: no onp_renda_moji.
+                createText: !layers.ContainsKey("onp_renda_moji") ? null : kind =>
                 {
                     var name = kind == PlayableLongNoteKind.BigRoll ? "onp_renda_dai_moji" : "onp_renda_moji";
                     return layers[name] with { Player = content(name).CreatePlayer(hostBinding: gameplaySkin.LongNoteHost()) };
@@ -1068,8 +1069,9 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                     }
                     : null,
                 layers.GetValueOrDefault("onp_kadon"),
-                // One onp_moji player per text label (a traced clone per note, parked on its label).
-                NoteTextLabels.ToDictionary(label => label, label =>
+                // One onp_moji player per text label (a traced clone per note, parked on its label). Nijiiro's notes carry
+                // their own text: no onp_moji.
+                !layers.ContainsKey("onp_moji") ? null : NoteTextLabels.ToDictionary(label => label, label =>
                     {
                         var text = layers["onp_moji"] with { Player = content("onp_moji").CreatePlayer() };
                         if (!text.Player.TryGotoLabel("", label, play: false))
@@ -1077,7 +1079,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                         return text;
                     }),
                 // The bar line of a 譜面分岐 check: lane_syousetsu's yellow "bunki" frame.
-                chart.Branching is null ? null : layers["lane_syousetsu"] with { Player = branchBar() },
+                chart.Branching is null || branchBar() is not { } bunki ? null : layers["lane_syousetsu"] with { Player = bunki },
                 layers.GetValueOrDefault("fukidashi_level_1p")?.Player,
                 // Each scene movie's role, the modcharts' universal markers (dancers, gauge, …).
                 roles: layers.GroupBy(static pair => pair.Value.Player).ToDictionary(static group => group.Key, static group => group.First().Key),
@@ -1085,12 +1087,11 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             // The game's flight movies are flown from here (ours hear note.judged and roll.hit and fly themselves).
             _source.Judged += _flights.Trigger;
             _longNotes.Struck += _flights.Trigger;
-            LumenPlayer branchBar()
+            // Null: the skin draws its branch bars itself (Nijiiro's bar movie has no "bunki").
+            LumenPlayer? branchBar()
             {
                 var player = content("lane_syousetsu").CreatePlayer();
-                if (!player.TryGotoLabel("", "bunki", play: false))
-                    throw new InvalidDataException("Bar line movie is missing label 'bunki'.");
-                return player;
+                return player.TryGotoLabel("", "bunki", play: false) ? player : null;
             }
             hitPoint = _presentation.HitPoint;
             // A modchart turns Don-chan's model (yaw, pitch, roll); 0 when it doesn't.

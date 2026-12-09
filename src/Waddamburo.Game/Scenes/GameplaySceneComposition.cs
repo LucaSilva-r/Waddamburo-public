@@ -306,7 +306,16 @@ public static class GameplaySceneComposition
         : WaiwaiLane.FirstOrDefault(entry => entry.Movie == role) is { Movie: not null } waiwai ? waiwai.Depth
         : AiBattleShared.FirstOrDefault(entry => entry.Movie == role) is { Movie: not null } ai ? ai.Depth
         : AiBattleLane.FirstOrDefault(entry => entry.Movie == role) is { Movie: not null } aiLane ? aiLane.Depth
+        : NijiiroRoles.FirstOrDefault(entry => entry.Role == role) is { Role: not null } nijiiro ? nijiiro.Depth
         : null;
+
+    // Nijiiro's gameplay parts that Green has no movie of (its drum, course, score and combo are lane_obi's there), in
+    // enso_post's part order. ponytail: depths placed between Green's by that order, not traced.
+    private static readonly (string Role, int Depth)[] NijiiroRoles =
+    [
+        ("bg_dai", 3499), ("gogo_effect", 3003), ("taiko", 506), ("course", 505), ("option", 505), ("combo_number", 504),
+        ("score", 504), ("branch_effect", 502), ("papamama", 500), ("skip", 500),
+    ];
 
     /// <summary>
     /// Gameplay scene with either a themed skin (one archive holding every part, given with its

@@ -1,5 +1,6 @@
 using Waddamburo.Game.Flow;
 using Waddamburo.Game.Scenes;
+using Waddamburo.Skins.Nijiiro;
 
 namespace Waddamburo.App.Frontends;
 
@@ -26,7 +27,13 @@ internal sealed class NijiiroScreens : IScreenCompositions
     public SceneDefinition DaniSelect(int side) => ours.DaniSelect(side);
 
     public SceneDefinition Gameplay(SceneId id, Random random, Formats.Layout.EnsoLayout layout, GameplaySceneComposition.ThemedSkin? theme = null,
-        int side = 0, bool twoPlayers = false, bool dojo = false) => ours.Gameplay(id, random, layout, theme, side, twoPlayers, dojo);
+        int side = 0, bool twoPlayers = false, bool dojo = false) =>
+        // ponytail: one player only; two players, dojo and a missing layout table play Waddamburo's gameplay.
+        Parts is { Count: > 0 } parts && !twoPlayers && !dojo ? NijiiroGameplayScene.Create(id, parts)
+            : ours.Gameplay(id, random, layout, theme, side, twoPlayers, dojo);
+
+    /// <summary>enso_post's one-player rows (part -> lumen path, x, y); null: Waddamburo's gameplay.</summary>
+    public IReadOnlyDictionary<int, (string Path, float X, float Y)>? Parts { get; set; }
 
     public SceneDefinition Results => empty(FlowScenes.Result);
 

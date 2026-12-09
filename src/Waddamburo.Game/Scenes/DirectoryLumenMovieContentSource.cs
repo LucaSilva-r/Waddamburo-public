@@ -75,6 +75,19 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
     /// </summary>
     public Func<bool>? PackagesOnly { get; set; }
 
+    /// <summary>
+    /// Nijiiro's lumen folder: a scene layer whose archive id is a <c>.nulm</c> path under it loads that loose movie (its
+    /// movie id names only the layer's role, so one movie can play several roles).
+    /// </summary>
+    public string? NulmRoot { get; set; }
+
+    private LumenMovieContent? nulm(string archiveId) =>
+        NulmRoot is { } root && archiveId.EndsWith(".nulm", StringComparison.OrdinalIgnoreCase)
+            ? decoded(archiveId, LumenMovieContent.LoadNulm(Path.Combine(root, archiveId), _limits))
+            : null;
+
+    private bool isNulm(string archiveId) => NulmRoot is not null && archiveId.EndsWith(".nulm", StringComparison.OrdinalIgnoreCase);
+
     private readonly ConcurrentDictionary<string, bool> _reportedMissing = new(StringComparer.Ordinal);
 
     private string? packageDirectory(string archiveId, string movieId, bool archiveMissing = false)
@@ -106,7 +119,7 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
     }
 
     /// <summary>Whether a movie can be loaded: from a package, or from its archive in the game data.</summary>
-    public bool Has(string archiveId, string movieId) =>
+    public bool Has(string archiveId, string movieId) => isNulm(archiveId) ? File.Exists(Path.Combine(NulmRoot!, archiveId)) :
         packageDirectory(archiveId, movieId) is not null || packageDirectory(archiveId, movieId, archiveMissing: true) is not null
         || File.Exists(Path.GetFullPath(archiveId, _assetRoot));
 
@@ -134,7 +147,9 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
         // Packages: their SVGs drawn on a worker (at the pixel density of now), so the switch to them does not stall.
         var pixelsPerUnit = PixelsPerUnit?.Invoke() ?? 2;
         foreach (var movie in movies.Distinct())
-            if (packageDirectory(movie.ArchiveId, movie.MovieId) is { } package)
+            if (isNulm(movie.ArchiveId))
+                fresh[movie] = Task.Run(() => nulm(movie.ArchiveId)!);
+            else if (packageDirectory(movie.ArchiveId, movie.MovieId) is { } package)
                 fresh[movie] = Task.Run(() => LumenMovieContent.LoadPackage(package, DecodeImage!, _limits,
                     decodeSized: DecodeSized, pixelsPerUnit: pixelsPerUnit));
             else if (PackagesOnly?.Invoke() != true) // packages only: no archive to open ahead
@@ -158,6 +173,8 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
     /// </summary>
     public Task<LumenMovieContent> Decode(string archiveId, string movieId)
     {
+        if (isNulm(archiveId))
+            return Task.Run(() => nulm(archiveId)!);
         // A skin's package plays this movie: that is what to have ready, not the archive's.
         if (packageDirectory(archiveId, movieId) is { } package)
         {
@@ -216,6 +233,8 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
             ArgumentException.ThrowIfNullOrWhiteSpace(archiveId);
             ArgumentException.ThrowIfNullOrWhiteSpace(movieId);
             cancellationToken.ThrowIfCancellationRequested();
+            if (owner.nulm(archiveId) is { } loose)
+                return loose;
             // A package is the user's or our own work: no patches, no upscaling, no archive needed. The copy the screen
             // before kept (its textures on the GPU already) when there is one: decoding its SVGs again stalls the switch.
             // ponytail: a kept copy is drawn at the pixel density it was decoded at; forget kept copies when that changes.

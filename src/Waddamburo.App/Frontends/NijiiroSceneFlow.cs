@@ -241,13 +241,36 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             play.Rolls, play.GaugeSegments, play.Cleared);
     }
 
+    /// <summary>The first nijiiro_folder's Data/x64 (the folder holding lumen/); null: none.</summary>
+    private static string? dataFolder(ArcadeSettings arcade)
+    {
+        var folders = ArcadeSettings.Folders(arcade.NijiiroFolder);
+        var folder = folders.Count > 0 ? folders[0] : null;
+        return folder is null ? null
+            : new[] { folder, Path.Combine(folder, "Data", "x64") }.FirstOrDefault(candidate => Directory.Exists(Path.Combine(candidate, "lumen")));
+    }
+
+    /// <summary>Gameplay plays Nijiiro's enso movies: its loose movies load, its layout table places them.</summary>
+    public static void UseEnsoMovies(DirectoryLumenMovieContentSource movies, ArcadeSettings arcade)
+    {
+        if (dataFolder(arcade) is not { } data)
+            return;
+        movies.NulmRoot = Path.Combine(data, "lumen");
+        try
+        {
+            NijiiroScreens.Instance.Parts = new NijiiroCatalogProvider(data, keys: NijiiroKeys.Parse(arcade.NijiiroDatatableKey, arcade.NijiiroFumenKey))
+                .ReadEnsoPositions(target: 0).ToDictionary(static pair => pair.Key, static pair => (pair.Value.LumenPath, pair.Value.X, pair.Value.Y));
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or System.Security.Cryptography.CryptographicException)
+        {
+            Console.Error.WriteLine($"Nijiiro: no enso layout ({exception.Message}); gameplay is Waddamburo's.");
+        }
+    }
+
     /// <summary>The first nijiiro_folder's movies, scripts, sounds and (with the keys) its word list and songs.</summary>
     private Installation? open()
     {
-        var folders = ArcadeSettings.Folders(Shell.Arcade.NijiiroFolder);
-        var folder = folders.Count > 0 ? folders[0] : null;
-        var data = folder is null ? null
-            : new[] { folder, Path.Combine(folder, "Data", "x64") }.FirstOrDefault(candidate => Directory.Exists(Path.Combine(candidate, "lumen")));
+        var data = dataFolder(Shell.Arcade);
         if (data is null)
         {
             Console.Error.WriteLine("Nijiiro's frontend needs nijiiro_folder (a Nijiiro installation's Data/x64) in config.cfg.");

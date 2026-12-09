@@ -138,8 +138,9 @@ internal sealed partial class GameShell : IDisposable
     public Waddamburo.Skins.Green.GreenSkin GreenSkin { get; } = new();
 
     /// <summary>The frontend's skin: Green's, or Waddamburo's (its movies read the provider; nothing to drive).</summary>
-    public Waddamburo.Game.ISkin Skin => Frontend.GameMovies ? GreenSkin : _ownSkin ??= new Frontends.WaddamburoSkin();
-    private Frontends.WaddamburoSkin? _ownSkin;
+    public Waddamburo.Game.ISkin Skin => Frontend.GameMovies ? GreenSkin
+        : _ownSkin ??= Frontend.ScriptedScreens ? new Frontends.NijiiroSkin() : new Frontends.WaddamburoSkin();
+    private Waddamburo.Game.ISkin? _ownSkin;
 
     /// <summary>The game's screens' sound controllers (its movies ask for bank cues); null without audio.</summary>
     public GreenScreenSounds? GreenSounds { get; private set; }
@@ -1252,6 +1253,8 @@ internal sealed partial class GameShell : IDisposable
             MovieContent.PreferBundled = () => Arcade.FreeMovies || !Frontend.GameMovies;
             // Waddamburo's frontend never shows a movie of the game's: a slot without one of ours shows a placeholder.
             MovieContent.PackagesOnly = () => !Frontend.GameMovies;
+            if (Frontend.ScriptedScreens)
+                Frontends.NijiiroSceneFlow.UseEnsoMovies(MovieContent, Arcade);
             _presenter = new ScenePresenter(Application, MovieContent, () => Arcade.UpscaleTextures && Application.ShowUpscaled);
             Scenes = new SceneSwitcher(this, _presenter, flowOf, blackLoadingFrame);
             MovieContent.Reuse = _presenter.Reuse;
