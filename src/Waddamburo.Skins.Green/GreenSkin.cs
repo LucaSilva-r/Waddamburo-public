@@ -76,6 +76,7 @@ public sealed class GreenSkin : ISkin
         // The genre patch decodes only the textures it recolours (song_select decoded whole was 343 MiB, 337 ms).
         var own = content.Textures.Length;
         SongSelectGenrePatch.Apply(content);
+        Patching.SongSelectSpinePatch.Apply(content);
         for (var index = own; index < content.Textures.Length; index++)
             if (System.Runtime.InteropServices.ImmutableCollectionsMarshal.AsArray(content.Textures[index].Rgba8) is { } pixels)
                 made(pixels);

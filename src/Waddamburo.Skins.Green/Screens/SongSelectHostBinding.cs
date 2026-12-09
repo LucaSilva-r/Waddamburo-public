@@ -313,6 +313,13 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
             lumen.RegisterMethod("RequestSongBoardTexture_Short", call => publishBoard(call, SongBoardTextureKind.Compact));
             lumen.RegisterMethod("RequestSongBoardTexture_Long", call => publishBoard(call, SongBoardTextureKind.Expanded));
             lumen.RegisterMethod("NotifyStopBGM", notifyPreview);
+            // SongSelectSpinePatch: GetSpineLabel(genre, music) is the genre whose colours a song's spine shows over its
+            // folder's band, "" for the folder's own. The search folder's results show their library's.
+            lumen.RegisterMethod("GetSpineLabel", call => LumenHostValue.FromString(
+                (uint)integer(call, 0) < (uint)_session.Catalog.Categories.Length
+                && _session.Catalog.Categories[integer(call, 0)].Key == SongSelectCatalogView.SearchKey
+                && _session.Catalog.TryGetSong(integer(call, 0), integer(call, 1), out var song)
+                    ? SongSelectCatalogView.SourceLabel(song.Descriptor.Key.Source) : ""));
             lumen.RegisterMethod("GetScore", static _ => LumenHostValue.FromBoolean(true));
             lumen.RegisterMethod("GetRankingScore", publishRanking);
             lumen.RegisterMethod("NotifyOpenFolder", openFolder);
@@ -506,31 +513,6 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
             publishCourseStars();
         if (_session.Catalog.RollCategory >= 0)
             hookRollTitles();
-        // A song board takes its colours from GetGenreLabel(its folder) in MusicBoard.ResetMusicInfo(genre,
-        // music): the search folder's boards show their song's library instead (see SongSelectCatalogView.SourceLabel).
-        if (!requirePlayer().TryWrapScriptMethod("_global.MusicBoard.prototype", "ResetMusicInfo", (call, original) =>
-            {
-                // ResetMusicInfo(genre, board): the board index counts the ✕ back boards; Board2MusicIndex maps it.
-                _boardLabel = call.Arguments.Length >= 2 && call.Arguments[0].Kind == LumenHostValueKind.Number
-                    && call.Arguments[1].Kind == LumenHostValueKind.Number
-                    && (uint)call.Arguments[0].AsNumber() < (uint)_session.Catalog.Categories.Length
-                    && _session.Catalog.Categories[(int)call.Arguments[0].AsNumber()].Key == SongSelectCatalogView.SearchKey
-                    && requirePlayer().CallScriptNumber("_global.CppConnection.resource", "Board2MusicIndex", null,
-                        call.Arguments[0].AsNumber(), call.Arguments[1].AsNumber()) is { } music
-                    && _session.Catalog.TryGetSong((int)call.Arguments[0].AsNumber(), (int)music, out var song)
-                        ? SongSelectCatalogView.SourceLabel(song.Descriptor.Key.Source) : null;
-                try
-                {
-                    return original();
-                }
-                finally
-                {
-                    _boardLabel = null;
-                }
-            })
-            || !requirePlayer().TryWrapScriptMethod("_global.CppConnection.resource", "GetGenreLabel",
-                (_, original) => _boardLabel is { } label ? LumenHostValue.FromString(label) : original()))
-            Console.Error.WriteLine("Song Select has no MusicBoard.ResetMusicInfo; search results keep the folder's colour.");
         // Callback_SetSelectedMusic(genre, music) resets the movie's selection onto that song's board.
         invoke("SetSelectedMusic", LumenHostValue.FromNumber(_session.StartCategory), LumenHostValue.FromNumber(_session.StartSong));
         // SetPlayer(player, joined, hasData, ...): traced (1, true, false, ...) for a guest on the right
@@ -833,7 +815,6 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
         return LumenHostValue.Undefined;
     }
 
-    private string? _boardLabel;
 
 
     // Answered inside the call (the movie only stores RankingScore while it waits): per course 0-4
