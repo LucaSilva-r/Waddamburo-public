@@ -272,6 +272,10 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             ("IsLoadedDon", constant(true)),
             ("SetLoopAnimation", fn("SetLoopAnimation", donLoop)),
             ("SetNonLoopAnimation", fn("SetNonLoopAnimation", donOneShot)),
+            ("CameraReverse", fn("CameraReverse", c => { if (donPlayer(c) is { } p) Don!.Reverse(p, c[1].IsTruthy); })),
+            ("PauseAnimation", fn("PauseAnimation", c => { if (donPlayer(c) is { } p) Don!.Pause(p, c[1].IsTruthy); })),
+            // The player's own Don (ChangeDonForPlayData*) is the look the app already gave it: left as it is.
+            ("ChangeDefaultDon", fn("ChangeDefaultDon", donKind)),
             ("IsLoadedDonAll", constant(true)));
         g["NetAccess"] = stub("NetAccess", LuaValue.Nil,
             ("GetStatus", constant(0)),
@@ -889,6 +893,15 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         // song select, scaled by the movie): the fill takes the quad itself.
         movie.SetNativeFill("don1p", don.Surface(0));
         movie.SetNativeFill("don2p", don.Surface(1));
+    }
+
+    private static int? donPlayer(LuaCall c) => Don is not null && (int)c.OptNumber(0, -1) is var player and >= 0 and <= 1 ? player : null;
+
+    // Don.kType_*: Don-chan (0) and Katsu-chan (1) by colour. ponytail: AI-don (2) and the others keep their colours.
+    private void donKind(LuaCall c)
+    {
+        if (donPlayer(c) is { } player && !c[1].IsNil && (int)c[1].Number is var kind and (0 or 1))
+            Don!.Kind(player, kind);
     }
 
     private void donLoop(LuaCall c)

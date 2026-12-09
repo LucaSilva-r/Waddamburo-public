@@ -112,6 +112,15 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
     private bgfx.VertexLayout _meshLayout;
     private readonly bgfx.TextureHandle _whiteTexture;
     private bool _mirrorPlayerTwoCamera = true;
+    // Nijiiro: each player faces either way (its scripts' CameraReverse) and may be frozen (PauseAnimation).
+    private readonly bool[] _reversed = [false, true, false];
+    private readonly bool[] _paused = new bool[3];
+
+    /// <summary>Nijiiro: a player seen from the other side (facing left).</summary>
+    public void SetReversed(int playerIndex, bool reversed) => _reversed[playerIndex] = reversed;
+
+    /// <summary>Nijiiro: a player's motion held where it is.</summary>
+    public void SetPaused(int playerIndex, bool paused) => _paused[playerIndex] = paused;
     // Per player: in two-player gameplay one Don can be in a balloon while the other plays on.
     private readonly DonCameraLayout[] _layouts = new DonCameraLayout[3];
     // A modchart's turn of each player's model (yaw, pitch, roll in degrees), in the gameplay view only.
@@ -292,8 +301,9 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!double.IsFinite(frames) || frames < 0)
             throw new ArgumentOutOfRangeException(nameof(frames));
-        foreach (var player in _players)
-            player.Advance(frames);
+        for (var index = 0; index < _players.Length; index++)
+            if (!_paused[index])
+                _players[index].Advance(frames);
         for (var index = 0; index < _accessoryTicks.Length; index++)
             _accessoryTicks[index] += frames;
     }
@@ -351,7 +361,8 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
             _ => PlayerOneCamera,
         };
         // Both gameplay lanes face the same way; only menu scenes stand the second player opposite.
-        var reflectedCamera = playerIndex == 1 && _mirrorPlayerTwoCamera && _layouts[playerIndex] != DonCameraLayout.Gameplay;
+        var reflectedCamera = _nijiiro ? _reversed[playerIndex]
+            : playerIndex == 1 && _mirrorPlayerTwoCamera && _layouts[playerIndex] != DonCameraLayout.Gameplay;
         if (reflectedCamera)
         {
             camera.M11 = -camera.M11;

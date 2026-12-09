@@ -1071,8 +1071,17 @@ internal sealed partial class GameShell : IDisposable
                 {
                     luaDon.Reset(DonPresentationLayout.Standard);
                     DonRenderer!.SetCameraLayout(Waddamburo.Platform.Sdl.Rendering.DonCameraLayout.Frame);
+                    for (var side = 0; side < 2; side++)
+                    {
+                        DonRenderer.SetPaused(side, false);
+                        DonRenderer.SetReversed(side, side == 1);
+                    }
                 },
-                    (player, oneShot, loop) => luaDon.SetMotion(new(player, oneShot, loop)));
+                    (player, oneShot, loop) => luaDon.SetMotion(new(player, oneShot, loop)),
+                    (player, reversed) => DonRenderer!.SetReversed(player, reversed),
+                    (player, paused) => DonRenderer!.SetPaused(player, paused),
+                    // Don-chan's colours (face red, body teal) and Katsu-chan's (swapped).
+                    (player, kind) => DonRenderer!.SetColors(player, kind == 0 ? (0xF94C2Cu, 0x6CC3C6u, 0xF8F0DCu) : (0x6CC3C6u, 0xF94C2Cu, 0xF8F0DCu)));
             // Diagnostic: WADDAMBURO_DON_COSTUME=head,body,paint (or a single whole-costume id) dresses P1 at start.
             if (Don is not null && DiagnosticSwitches.DonCostume is { } costumeSetting)
             {
