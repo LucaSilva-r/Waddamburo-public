@@ -81,7 +81,9 @@ internal sealed partial class GameShell
         var hits = quadsAt(scene, x, y);
         Console.WriteLine($"Inspect at stage ({x * scene.StageWidth:0}, {y * scene.StageHeight:0}): {hits.Length} quads, topmost first.");
         foreach (var quad in hits)
-            Console.WriteLine($"  {quad.Source ?? "?"}{(quad.NativeSurface is { } surface ? $" -> surface {surface.Value}" : $" (scene texture {quad.TextureIndex})")}");
+            Console.WriteLine($"  {quad.Source ?? "?"}{(quad.NativeSurface is { } surface ? $" -> surface {surface.Value}" : $" (scene texture {quad.TextureIndex})")}"
+                + FormattableString.Invariant($" x({quad.MultiplyColor.Red:0.##} {quad.MultiplyColor.Green:0.##} {quad.MultiplyColor.Blue:0.##} {quad.MultiplyColor.Alpha:0.##})")
+                + FormattableString.Invariant($" +({quad.AddColor.Red:0.##} {quad.AddColor.Green:0.##} {quad.AddColor.Blue:0.##})"));
         _pointer = (x, y);
         if (TranslationProject is not null && picked(scene) is { } pick)
         {
