@@ -1,0 +1,76 @@
+using Waddamburo.Formats.Audio;
+using Waddamburo.Game.Sound;
+
+namespace Waddamburo.Skins.Nijiiro;
+
+/// <summary>
+/// Nijiiro's sounds (Data/x64/sound/*.nus3bank) for the engine's sound names: drums (se_neiro_NN), the enso's
+/// balloon / kusudama / banner cues (se_enso), Don-chan's combo, roll and full-combo voices (voice_enso), menu drums
+/// and card / coin cues. Each tone carries its authored gain, pan and pitch. A name Nijiiro has no sound for falls
+/// back to <paramref name="fallback"/>.
+/// </summary>
+public sealed class NijiiroSoundSet(string soundRoot, ISoundSet fallback) : ISoundSet
+{
+    private readonly Dictionary<string, Nus3BankIndex?> _banks = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<(string Bank, string Tone), SoundSource?> _tones = [];
+
+    /// <summary>The 20 drum sounds (se_neiro_00..19).</summary>
+    // ponytail: numbered, not named (the names are in the wordlist; add them with an options screen that shows them).
+    public IReadOnlyList<string> Tones { get; } = [.. Enumerable.Range(0, 20).Select(static n => $"音色 {n}")];
+
+    /// <summary>A bank's tone by name, with its authored settings; null when the bank or the tone is missing.</summary>
+    public SoundSource? Tone(string bank, string tone)
+    {
+        if (_tones.TryGetValue((bank, tone), out var source))
+            return source;
+        if (!_banks.TryGetValue(bank, out var index))
+        {
+            var path = Path.Combine(soundRoot, bank + ".nus3bank");
+            try { index = File.Exists(path) ? Nus3BankIndex.Load(path) : null; }
+            catch (Exception exception) when (exception is IOException or InvalidDataException) { index = null; }
+            _banks[bank] = index;
+        }
+        source = index is not null && index.TryGetTone(tone, out var found)
+            // 0-based subsong; vgmstream reads the bank (no native decoder for it).
+            ? new SoundSource(Path.Combine(soundRoot, bank + ".nus3bank"), checked((int)found.StreamIndex), $"{bank}/{tone}")
+            {
+                Settings = () => new(found.Gain, found.PanDegrees, (int)MathF.Round(found.PitchCents)),
+            }
+            : null;
+        _tones[(bank, tone)] = source;
+        return source;
+    }
+
+    public IReadOnlyList<SoundCue> Describe(SoundRequest request)
+    {
+        // Tones end _c for one player (centred), _l / _r for the left and right drum of two.
+        var side = request.Side switch { 0 => "l", 1 => "r", _ => "c" };
+        SoundCue[] cues = request.Name switch
+        {
+            "drum.don" or "drum.ka" => cue($"se_neiro_{Math.Clamp(request.Tone, 0, 19):00}_v12a",
+                $"{(request.Name == "drum.don" ? "don" : "katsu")}_{side}", SoundBus.Drum),
+            "ui.don" => cue("se_common_v12a", "don_c", SoundBus.Drum),
+            "ui.ka" => cue("se_common_v12a", "katsu_c", SoundBus.Drum),
+            "roll.voice" => cue("voice_enso_v12a", $"renda_{side}", SoundBus.Voice),
+            "balloon.popped" => cue("se_enso_v12a", $"balloon_success_{side}"),
+            "kusudama.popped" => cue("se_enso_v12a", "kusudama_success"),
+            "kusudama.failed" => cue("se_enso_v12a", "kusudama_failure"),
+            "combo.voice" => cue("voice_enso_v12a", $"combo_{request.Variant:0000}_{side}", SoundBus.Voice),
+            "banner.fail" => cue("se_enso_v12a", $"notclear_{side}"),
+            "banner.clear" => cue("se_enso_v12a", $"clear_{side}"),
+            // Variant 1: every note Great (donderful). The voice has only a centred take.
+            "banner.fullCombo" => request.Variant == 1
+                ? [.. cue("se_enso_v12a", $"dondafullcombo_{side}"), .. cue("voice_enso_v12a", "dondafullcombo_c", SoundBus.Voice)]
+                : [.. cue("se_enso_v12a", $"fullcombo_{side}"), .. cue("voice_enso_v12a", "fullcombo_c", SoundBus.Voice)],
+            // The results screen (Nijiiro's Lua) has its own sounds.
+            "song.finished" or "music.result" => [],
+            "player.refused" => cue("se_common_v12a", "card_error"),
+            "coin.insert" or "coin.service" => cue("se_system", "credits_add", SoundBus.Coin),
+            _ => [.. fallback.Describe(request)],
+        };
+        return cues;
+    }
+
+    private SoundCue[] cue(string bank, string tone, SoundBus bus = SoundBus.Menu) =>
+        Tone(bank, tone) is { } source ? [new(source, bus)] : [];
+}

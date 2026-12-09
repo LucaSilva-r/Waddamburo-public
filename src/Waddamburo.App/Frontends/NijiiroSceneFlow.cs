@@ -242,7 +242,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     }
 
     /// <summary>The first nijiiro_folder's Data/x64 (the folder holding lumen/); null: none.</summary>
-    private static string? dataFolder(ArcadeSettings arcade)
+    internal static string? DataFolder(ArcadeSettings arcade)
     {
         var folders = ArcadeSettings.Folders(arcade.NijiiroFolder);
         var folder = folders.Count > 0 ? folders[0] : null;
@@ -253,7 +253,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     /// <summary>Gameplay plays Nijiiro's enso movies: its loose movies load, its layout table places them.</summary>
     public static void UseEnsoMovies(DirectoryLumenMovieContentSource movies, ArcadeSettings arcade)
     {
-        if (dataFolder(arcade) is not { } data)
+        if (DataFolder(arcade) is not { } data)
             return;
         movies.NulmRoot = Path.Combine(data, "lumen");
         try
@@ -270,7 +270,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     /// <summary>The first nijiiro_folder's movies, scripts, sounds and (with the keys) its word list and songs.</summary>
     private Installation? open()
     {
-        var data = dataFolder(Shell.Arcade);
+        var data = DataFolder(Shell.Arcade);
         if (data is null)
         {
             Console.Error.WriteLine("Nijiiro's frontend needs nijiiro_folder (a Nijiiro installation's Data/x64) in config.cfg.");
@@ -292,8 +292,6 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         }
         Console.WriteLine($"Nijiiro: {catalog.Songs.Count} songs by genre: " + string.Join(", ",
             catalog.Songs.GroupBy(static song => song.GenreNo).OrderBy(static g => g.Key).Select(static g => $"{g.Key}={g.Count()}")));
-        return new Installation(source, textures, new NijiiroMovieBuilder(source, textures), new NijiiroAudioPlayer(data,
-            // ponytail: its own device, deaf to the mixer's volumes; muted (master_volume = 0) it opens none.
-            headless: Shell.Arcade.MasterVolume == 0), catalog);
+        return new Installation(source, textures, new NijiiroMovieBuilder(source, textures), new NijiiroAudioPlayer(data, Shell.Audio), catalog);
     }
 }

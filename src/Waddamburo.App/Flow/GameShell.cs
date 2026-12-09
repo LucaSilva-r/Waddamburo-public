@@ -1530,6 +1530,9 @@ internal sealed partial class GameShell : IDisposable
                 if (pack is not null && SoundPack.Load(pack, set) is { } loaded)
                     set = loaded;
         }
+        // Nijiiro's frontend: its own banks, the skin's for the names it has no sound for.
+        if (Frontend == Frontends.Frontend.Nijiiro && Frontends.NijiiroSceneFlow.DataFolder(Arcade) is { } nijiiro)
+            set = new Waddamburo.Skins.Nijiiro.NijiiroSoundSet(Path.Combine(nijiiro, "sound"), set);
         if (arcadePath is not null && SoundPack.Load(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(arcadePath))!, "sounds"), set) is { } own)
             set = own;
         var sounds = new GameSounds(audio, set);

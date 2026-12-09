@@ -924,7 +924,8 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                 // voice alone).
                 if (stage is null)
                     sound(!cleared ? GameplaySoundEvent.FailBanner
-                        : missed ? GameplaySoundEvent.ClearBanner : GameplaySoundEvent.FullComboBanner);
+                        : missed ? GameplaySoundEvent.ClearBanner : GameplaySoundEvent.FullComboBanner,
+                        combo: good == 0 ? 1 : 0); // a full combo's variant 1: every note Great (donderful)
                 if (cleared && !missed) _character?.React(CharacterMoment.FullCombo);
             };
             var partnerHands = players == 2 && remote is null && relay is null; // as the session below

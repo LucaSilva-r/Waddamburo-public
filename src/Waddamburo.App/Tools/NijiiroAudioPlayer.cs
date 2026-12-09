@@ -28,6 +28,7 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
     private bool _previewOpening;
     private AudioPlaybackHandle? _bgmHandle;
     private bool _disposed;
+    private readonly bool _ownsAudio = true;
 
     private sealed record PendingPlay(
         (string Path, uint Stream) Key,
@@ -64,6 +65,14 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
             _device = null;
             _audio = null;
         }
+    }
+
+    /// <summary>On the game's mixer (its buses, so the volume settings apply); null: silent.</summary>
+    public NijiiroAudioPlayer(string dataRoot, AudioEngine? shared)
+    {
+        _soundRoot = Path.Combine(dataRoot, "sound");
+        _audio = shared;
+        _ownsAudio = false;
     }
 
     internal AudioEngine? Engine => _audio;
@@ -110,7 +119,7 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
             Console.WriteLine($"[Audio] Unresolved cue: {bank}/{toneName}");
             return;
         }
-        var bus = classifyBus(bank);
+        var bus = classifyBus(bank, tone.Name);
         enqueue(path, bank, tone, bus, tone.Loop, slot, isBgm: false);
     }
 
@@ -429,11 +438,21 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
         return false;
     }
 
-    private static AudioBus classifyBus(string bank)
+    private static AudioBus classifyBus(string bank, string tone)
     {
+        // Music: bgm_, songs, the attract's demo and movie soundtracks.
         if (bank.StartsWith("bgm_", StringComparison.OrdinalIgnoreCase)
-            || bank.StartsWith("song_", StringComparison.OrdinalIgnoreCase))
+            || bank.StartsWith("song_", StringComparison.OrdinalIgnoreCase)
+            || bank.StartsWith("attractdemo", StringComparison.OrdinalIgnoreCase)
+            || bank.StartsWith("movie_", StringComparison.OrdinalIgnoreCase))
             return AudioBus.Bgm;
+        // The menus' drum feedback keeps the drum volume, as the engine's menus do.
+        if (bank.StartsWith("se_common", StringComparison.OrdinalIgnoreCase)
+            && (tone.StartsWith("don_", StringComparison.OrdinalIgnoreCase) || tone.StartsWith("katsu_", StringComparison.OrdinalIgnoreCase)
+                || tone == "don_big"))
+            return AudioBus.DrumHit;
+        if (bank.StartsWith("se_system", StringComparison.OrdinalIgnoreCase))
+            return AudioBus.Coin;
         if (bank.StartsWith("voice_", StringComparison.OrdinalIgnoreCase))
             return AudioBus.Voice;
         return AudioBus.MenuSound;
@@ -445,6 +464,8 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
             return;
         _disposed = true;
         StopAll();
+        if (!_ownsAudio)
+            return;
         _audio?.Dispose();
         _device?.Dispose();
     }
