@@ -29,5 +29,8 @@ public interface INijiiroScreen
 
     void HandleInput(NijiiroInputAction action);
 
+    /// <summary>An input from a side's drum (0: 1P, 1: 2P); screens without sides take it as 1P's.</summary>
+    void HandleInput(NijiiroInputAction action, int side) => HandleInput(action);
+
     void Advance(LumenInputSnapshot input);
 }

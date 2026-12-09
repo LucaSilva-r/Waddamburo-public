@@ -118,8 +118,10 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
 
     public NijiiroSongSelection? SelectedSong { get; private set; }
 
-    // ponytail: one keyboard player; the codes are ours (see Input in installHostApi).
-    public void HandleInput(NijiiroInputAction action)
+    public void HandleInput(NijiiroInputAction action) => HandleInput(action, 0);
+
+    // The codes are ours (see Input in installHostApi): PLAYER1_* 1-4, PLAYER2_* 5-8.
+    public void HandleInput(NijiiroInputAction action, int side)
     {
         var code = action switch
         {
@@ -128,7 +130,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             NijiiroInputAction.Confirm => 3,
             _ => 4,
         };
-        _triggeredInputs.Add(code);      // PLAYER1_*
+        _triggeredInputs.Add(code + (side == 1 ? 4 : 0)); // PLAYER1_* / PLAYER2_*
         _triggeredInputs.Add(code + 10); // ALLPLAYER_*
         _triggeredInputs.Add(code + 20); // AVAILABLE_*
     }

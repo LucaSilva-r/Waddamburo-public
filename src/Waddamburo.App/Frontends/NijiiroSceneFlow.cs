@@ -92,7 +92,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         if (_leaving)
             return;
         // Every bound drum or controller input reads as its pad's key (SdlInputBindings.Pads: 1P D F J K, 2P Z X C V); the
-        // shell adds the pads to the arrows and Enter. ponytail: one player for Nijiiro's Input (left, right, OK, cancel).
+        // shell adds the pads to the arrows and Enter.
         // The keys down this tick are the ones pressed since the last (live presses reach the tick as pulses, not Presses).
         var decided = false;
         foreach (var key in input.Keys.PressedKeys)
@@ -106,8 +106,9 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
                 SdlKeyboardKey.Backspace => NijiiroInputAction.Cancel,
                 _ => null,
             };
+            // The 2P pad (Z X C V) is player 2's.
             if (action is { } pressed)
-                _screen?.HandleInput(pressed);
+                _screen?.HandleInput(pressed, key is SdlKeyboardKey.Z or SdlKeyboardKey.X or SdlKeyboardKey.C or SdlKeyboardKey.V ? 1 : 0);
             decided |= action == NijiiroInputAction.Confirm;
         }
 
