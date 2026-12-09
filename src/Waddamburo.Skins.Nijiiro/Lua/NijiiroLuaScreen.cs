@@ -749,8 +749,12 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         {
             if (playerText(text) is { } own) text = own;
             else if (_catalog.Wordlist.TryGetValue(text, out var localized)) text = localized;
-            else if (text.StartsWith("song_sub_", StringComparison.Ordinal) || text.StartsWith("song_detail_", StringComparison.Ordinal)) text = "";
-            else if (traceCalls) Console.WriteLine($"[lua-text] no word '{text}'");
+            else
+            {
+                // A key the wordlist lacks shows nothing (mode select's mode_select_small_enso, songs' empty subtitles).
+                if (traceCalls) Console.WriteLine($"[lua-text] no word '{text}'");
+                text = "";
+            }
         }
         if (arg3 is not null && arg2 is not null)
         {
