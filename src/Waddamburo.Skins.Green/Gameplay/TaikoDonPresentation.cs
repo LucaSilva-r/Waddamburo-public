@@ -47,10 +47,10 @@ public sealed class TaikoDonPresentation : ILaneCharacter
     /// fills by the territory needle): no state to pick, nothing for the lane to draw.</param>
     /// <param name="overlays">The lane's balloon and kusudama movies: the Don shows in their don1pM / don2pM fills.</param>
     /// <param name="movie">Another game's Don movie (Nijiiro's don_enso): the clip the Don fills, the label showing it
-    /// (null: none to jump) and where the surface sits in the clip. Null: Green's don3d.</param>
+    /// (null: none to jump), where the surface sits in the clip and its glow clips (shown at full gauge only). Null: Green's don3d.</param>
     public TaikoDonPresentation(IDonPresentationController controller, LumenSceneLayer layer, int player = 0, bool stage = false,
         (LumenPlayer Balloon, LumenPlayer? Kusudama)? overlays = null,
-        (string Fill, string? Label, LumenNativeSurfacePlacement Placement)? movie = null)
+        (string Fill, string? Label, LumenNativeSurfacePlacement Placement, string[] Glow)? movie = null)
     {
         // The Dons are already playing (another lane may have started first): bind without a reset.
         if (overlays is var (balloon, kusudama))
@@ -78,6 +78,9 @@ public sealed class TaikoDonPresentation : ILaneCharacter
         var label = movie is { } other ? other.Label : state;
         if (!stage && label is not null && !layer.Player.TryGotoLabel("", label))
             throw new InvalidDataException($"Gameplay Don movie is missing its '{label}' state.");
+        _glow = movie?.Glow ?? [];
+        _glowLayer = layer;
+        showGlow(false);
         _controller.SetMotion(new(player, null, idle));
     }
 
@@ -95,11 +98,21 @@ public sealed class TaikoDonPresentation : ILaneCharacter
         else refreshIdle();
     }
 
+    private readonly string[] _glow;
+    private readonly LumenSceneLayer _glowLayer;
+
+    private void showGlow(bool shown)
+    {
+        foreach (var clip in _glow)
+            _glowLayer.Player.SetInstanceHidden(clip, !shown);
+    }
+
     public void SetGauge(TaikoGaugeState state)
     {
         if (_gauge == state) return;
         var previous = _gauge;
         _gauge = state;
+        showGlow(state == TaikoGaugeState.Full);
         if (state == TaikoGaugeState.Full) react("don_full_gage");
         else if (state == TaikoGaugeState.BelowClear) react("don_norm_down");
         else if (previous == TaikoGaugeState.BelowClear) react("don_norm_up");

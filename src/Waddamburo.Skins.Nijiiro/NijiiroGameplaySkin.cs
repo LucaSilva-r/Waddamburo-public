@@ -30,7 +30,7 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
     /// Don-chan in don_enso (part 15): the app's lane character (Green's motion rules) given the movie's fill clip,
     /// its label and the surface's place; null: no Don (no Nijiiro Don data).
     /// </summary>
-    public Func<LumenSceneLayer, int, (LumenPlayer Balloon, LumenPlayer? Kusudama), (string Fill, string? Label, LumenNativeSurfacePlacement Placement), ILaneCharacter?>? Don { get; set; }
+    public Func<LumenSceneLayer, int, (LumenPlayer Balloon, LumenPlayer? Kusudama), (string Fill, string? Label, LumenNativeSurfacePlacement Placement, string[] Glow), ILaneCharacter?>? Don { get; set; }
 
     // don_enso's don1p clip is the game's whole 1920x1080 Don render shown at 0.63, centred on the Don (its light
     // glow shares the centre). The engine's gameplay view (448x256 on the 1280 stage) at the same on-screen size.
@@ -40,7 +40,10 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
         LumenNativeSurfacePlacement.Centered(448 * 1.5f / DonClipScale, 256 * 1.5f / DonClipScale);
 
     public ILaneCharacter? Character(LumenSceneLayer layer, int lane, bool stage, (LumenPlayer Balloon, LumenPlayer? Kusudama) overlays) =>
-        stage ? null : Don?.Invoke(layer, lane, overlays, (lane == 1 ? "don2p" : "don1p", lane == 1 ? "player2" : "player1", DonPlacement));
+        stage ? null : Don?.Invoke(layer, lane, overlays, (lane == 1 ? "don2p" : "don1p", lane == 1 ? "player2" : "player1", DonPlacement, Glow));
+
+    // ponytail: from memory (user), unconfirmed: don_enso's glow shows at full gauge only.
+    private static readonly string[] Glow = ["light", "kirakira"];
 
     public void Waiwai(WaiwaiVoltage voltage, IReadOnlyDictionary<string, LumenPlayer> movies)
     {
