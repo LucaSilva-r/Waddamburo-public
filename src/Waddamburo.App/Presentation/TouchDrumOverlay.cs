@@ -158,10 +158,10 @@ internal static class TouchDrumOverlay
             canvas.Stroke([at(24, 24), at(31, 31)], 5 * unit, White);
         });
 
-    /// <summary>The favourite button (P): a pink button with a heart, under the search button.
-    /// ponytail: always the same heart; whether the song is a favourite shows in the notice the press brings.</summary>
-    public static RenderQuad FavouriteQuad(OverlayPainter painter, ulong[] hits, ulong now, float? x = null) =>
-        round(painter, "favourite", x ?? StageWidth - 8 - cornerSize, x is null ? TouchDrum.SearchSize * StageHeight + 6 : 6, cornerSize, Pink,
+    /// <summary>The favourite button (P): a heart, under the search button; pink while the song under the cursor is a
+    /// favourite (<paramref name="marked"/>), dark otherwise.</summary>
+    public static RenderQuad FavouriteQuad(OverlayPainter painter, ulong[] hits, ulong now, float? x = null, bool marked = false) =>
+        round(painter, marked ? "favourite-on" : "favourite", x ?? StageWidth - 8 - cornerSize, x is null ? TouchDrum.SearchSize * StageHeight + 6 : 6, cornerSize, marked ? Pink : Cap,
             flash(hits[TouchDrum.Favourite], now), (canvas, at, unit) =>
             {
                 foreach (var outline in Outlines)

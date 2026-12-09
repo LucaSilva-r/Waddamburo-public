@@ -341,6 +341,8 @@ public static class WdNames
         new("search.press", WdKind.Request, "row: number", "search", "The pointer on a row: 0 the field (opens the results), 1 on a last search (searched again), after them clear.", "1"),
         new("search.close", WdKind.Request, "", "search", "Closes the search (the pointer's close).", ""),
         new("search.open", WdKind.Request, "", "select", "Opens the song search (the pointer's search button), as Tab does.", ""),
+        new("favourite.toggle", WdKind.Request, "", "select", "Marks the song under the cursor favourite, or unmarks it (a heart button), as the Favourite button (P) does.", ""),
+        new("song.favourite", WdKind.State, "bool", "select", "Whether the song under the cursor is a favourite (false off a song); no value where there are no favourites (a cabinet).", "true"),
         new("board.press", WdKind.Request, "part: text, index?: number", "board", "The pointer on the leaderboard: close, kind (the next list), tab (a difficulty, by index), play (by index: selects it, again watches its replay) or move (the cursor by a step, as the wheel).", "\"play\", 2"),
         new("item.point", WdKind.Request, "item: number", "menu", "The pointer is over a row: it becomes the cursor's (nothing while a row is being edited).", "3"),
         new("item.press", WdKind.Request, "item: number, step?: number", "menu", "A click or tap on a row: it becomes the cursor's and is pressed. An option steps by step (-1, 1; 0 only selects it), without one to its next value.", "3, -1"),

@@ -205,7 +205,7 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
     /// </summary>
     public Action<SongSelectSong>? RankingWanted { get; init; }
 
-    /// <summary>The songs marked favourite: their boards show the red coin icon (P toggles, see <see cref="ToggleFavourite"/>).</summary>
+    /// <summary>The songs marked favourite (P toggles, see <see cref="ToggleFavourite"/>); the engine's heart button shows it.</summary>
     public SongFavourites? Favourites { get; init; }
 
     /// <summary>The movie was patched with custom genres (Patching.SongSelectGenrePatch).</summary>
@@ -460,7 +460,7 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
             _sounds?.SelectCategoryVoice(_session.Catalog.Categories[_session.StartCategory].Name, _session.Catalog.Categories[_session.StartCategory].FeatureArt);
             return true;
         }
-        installFavouriteIcon();
+        installIconGallery();
         _featureFolders.Clear();
         var genres = registerCustomGenres();
         var custom = 0;
@@ -638,9 +638,8 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
     }
 
     // SetMusicData(rank, musicBits): each bit shows MusicInfo.LABEL_M_ICON[bit] on the board (spine and
-    // detail). The authored labels are time_new, time_limited, character_0; the host appends the red coin
-    // bubble ("usercup_1P", otherwise a per-player course icon) for favourites.
-    private const int FavouriteIconBit = 3;
+    // detail). The authored labels are time_new, time_limited, character_0. Favourites get none: the only spare
+    // icons are the game's tournament cups, which mean something else (the heart button shows a favourite).
 
     // Diagnostic: WADDAMBURO_ICON_GALLERY=1 gives the n-th song of a folder the n-th frame label of the
     // board icon clip (mod their count), to see every icon the boards can show.
@@ -649,18 +648,17 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
             "officialcup_2P", "officialcup", "vs_1P", "vs_2P", "vs", "time_limited", "character_1", "feature", "entry2players"]
         : null;
 
-    private void installFavouriteIcon()
+    private void installIconGallery()
     {
-        var labels = IconGallery?.Select(static (label, bit) => (label, bit)) ?? [("usercup_1P", FavouriteIconBit)];
-        foreach (var (label, bit) in labels)
+        foreach (var (label, bit) in IconGallery?.Select(static (label, bit) => (label, bit)) ?? [])
             if (!requirePlayer().TryWriteScriptValue($"_global.MusicInfo.LABEL_M_ICON.{bit}", label))
-                Console.Error.WriteLine("Song Select has no MusicInfo.LABEL_M_ICON; favourites show no icon.");
+                Console.Error.WriteLine("Song Select has no MusicInfo.LABEL_M_ICON; the icon gallery shows nothing.");
     }
 
     private int musicBits(int songIndex, SongSelectSong song)
     {
         if (IconGallery is not { } gallery)
-            return Favourites?.Contains(song.Descriptor.Key) == true ? 1 << FavouriteIconBit : 0;
+            return 0;
         Console.WriteLine($"Icon gallery: {song.Descriptor.Title.English ?? song.Descriptor.Title.Primary} -> {gallery[songIndex % gallery.Length]}.");
         return 1 << (songIndex % gallery.Length);
     }
@@ -1180,7 +1178,7 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
     private readonly (int Category, int Song)?[] _boards = new (int, int)?[15]; // the song each board slot shows
 
     /// <summary>
-    /// Marks or unmarks the song under the cursor; its boards redraw their icons at once. The favourites
+    /// Marks or unmarks the song under the cursor. The favourites
     /// folder itself changes when Song Select next loads. The song under the cursor, or the one in course select;
     /// null when there is none, else the song and whether it is now a favourite.
     /// </summary>
@@ -1195,18 +1193,6 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
         _favouritesChanged = true;
         if (_session.OpenFolder != _session.Catalog.FavouritesCategory)
             relistFavourites();
-        // The boards keep the info they asked for: invalidate the ones showing this song (the same song
-        // may also sit in the favourites folder) and let them ask again (UpdateMusicBoard -> GetInfo).
-        for (var slot = 0; slot < _boards.Length; slot++)
-        {
-            if (_boards[slot] is not { } board || !_session.Catalog.TryGetSong(board.Category, board.Song, out var shown)
-                || shown.Descriptor.Key != key)
-                continue;
-            if (!requirePlayer().TryWriteScriptValue(
-                    $"_global.CppConnection.resource.musicboardList.{slot}.musicInfo.isValidBasicInfo", false))
-                Console.Error.WriteLine($"Song Select board {slot} has no musicInfo to refresh.");
-            invoke("UpdateMusicBoard", LumenHostValue.FromNumber(slot));
-        }
         return (song, added);
     }
 

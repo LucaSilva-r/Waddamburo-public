@@ -117,8 +117,6 @@
   "custom_upload.banner_auto": "Score upload disabled: Auto Play",
   "custom_upload.banner_skin": "Scores not saved: skin editor open",
   "song_select.hashes_copied": "Chart hashes of {0} copied (for a custom dan dojo in the Dani folder).",
-  "favourites.added": "Added to favourites: {0}",
-  "favourites.removed": "Removed from favourites: {0}",
   "song_select.no_music": "No music installed for this song (add an older game version that has it)",
   "settings.upload_banner": "Upload Disabled Banner",
   "settings.upload_banner.hint": "Shows a line at the top when scores are not uploaded: custom songs with uploads off, blocked charts, Auto Play.",

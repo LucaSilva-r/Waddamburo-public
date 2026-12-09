@@ -442,7 +442,8 @@ internal sealed partial class GameShell
             if (Application.TouchSearch)
                 top.Add(TouchDrumOverlay.SearchQuad(Painter, hits, now, at(TouchDrum.Search)));
             if (Application.TouchFavourite)
-                top.Add(TouchDrumOverlay.FavouriteQuad(Painter, hits, now, at(TouchDrum.Favourite)));
+                top.Add(TouchDrumOverlay.FavouriteQuad(Painter, hits, now, at(TouchDrum.Favourite),
+                    Hosts.SongSelect?.SongUnderCursor is { } cursor && Select.Favourites?.Contains(cursor.Descriptor.Key) == true));
             if (!Application.OverlayOpen)
                 top.AddRange(TouchDrumOverlay.KeyQuads(Painter, Application.TouchKeys, hits, now));
             if (Application.TouchBack)

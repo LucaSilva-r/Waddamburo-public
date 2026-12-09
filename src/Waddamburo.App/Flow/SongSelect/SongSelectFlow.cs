@@ -239,16 +239,11 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             Shell.Reload.Start(() => pickBrowse(control, value));
             return;
         }
-        // P marks the song under the cursor (or in course select) favourite, or unmarks it, and says so in a
-        // short-lived notice; the keys are one-tick pulses.
-        if (GameActions.Down(input.Keys, GameAction.Favourite) && Shell.Hosts.SongSelect is { } select)
-        {
-            if (select.ToggleFavourite() is { } toggled)
-                Shell.Sync.Notices.AddLocal(Strings.T(toggled.Added ? "favourites.added" : "favourites.removed",
-                    toggled.Song.Descriptor.Title.Primary), lifetime: TimeSpan.FromSeconds(6));
-            else
-                Console.WriteLine("Favourite: the cursor is on no song.");
-        }
+        // P marks the song under the cursor (or in course select) favourite, or unmarks it; the heart button shows
+        // which (no notice). The keys are one-tick pulses.
+        if (GameActions.Down(input.Keys, GameAction.Favourite) && Shell.Hosts.SongSelect is { } select
+            && (Shell.Frontend.GameMovies ? select.ToggleFavourite() is null : toggleFavourite() is not null))
+            Console.WriteLine("Favourite: the cursor is on no song.");
         // H copies the song's charts as custom dan dojo entries ({ "hash": ... } per course) for the Dani folder's files.
         // ponytail: a plain keyboard key, not a bindable button; hashing an unhashed chart blocks for its parse.
         if (input.Keys.IsDown(Waddamburo.Platform.Sdl.SdlKeyboardKey.H) && Shell.Hosts.SongSelect?.SongUnderCursor is { } hashed)
@@ -599,6 +594,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 .Handle("select.title", _ => backToTitle())
                 .Handle("scores.show", _ => Shell.OpenScores() ? null : "no leaderboard here (off a song, or two players)")
                 .Handle("search.open", _ => Shell.OpenSearch() ? null : "the search can't open now (a song starting, or it is open)")
+                .Handle("favourite.toggle", _ => toggleFavourite())
                 .Handle("tone.choose", arguments => at(arguments, 0) is { } tone && at(arguments, 1) is { } drum and (1 or 2)
                     ? chooseTone(drum - 1, tone) : "tone.choose takes a tone and a drum (1 or 2)")
                 .Handle("options.step", arguments => arguments.Length > 0 && arguments[0].Kind == LumenHostValueKind.Text
@@ -645,12 +641,31 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         movie.Publish("select.timeLeft", host.Session.TimeLeft is { } left ? LumenHostValue.FromNumber(left) : LumenHostValue.Undefined);
     }
 
+    private SongSelectSong? _cursorSong;
+
+    // Our screens' heart (favourite.toggle) and P: marks or unmarks the song under the cursor (song.favourite shows it).
+    // ponytail: the favourites folder itself changes when Song Select next loads.
+    private string? toggleFavourite()
+    {
+        if (Shell.Select.Favourites is not { } favourites)
+            return "no favourites here (a cabinet)";
+        if (_cursorSong is not { } song)
+            return "the cursor is on no song";
+        favourites.Toggle(song.Descriptor.Key);
+        return null;
+    }
+
     // The chart under the cursor's online ranks (Rankings), as scores.*: none off a chart or before they arrive.
     private void publishScores(LumenPlayer movie, SongSelectSession session, LibraryRows rows)
     {
         // A chart's own course; on a song, the course the movie shows (select.course).
         var picked = pickChart(rows, 0, _shownCourse);
         var song = picked is not null && session.Catalog.TryGetSong(picked.Folder, picked.Song, out var found) ? found : null;
+        // The heart: whether the song under the cursor is a favourite (false off a song, so it doesn't flicker while
+        // scrolling; no value without favourites: a cabinet).
+        _cursorSong = song;
+        movie.Publish("song.favourite", Shell.Select.Favourites is { } favourites
+            ? LumenHostValue.FromBoolean(song is not null && favourites.Contains(song.Descriptor.Key)) : LumenHostValue.Undefined);
         var descriptor = song is not null && (uint)picked!.Chart < (uint)song.Descriptor.Charts.Length ? song.Descriptor.Charts[picked.Chart] : null;
         IReadOnlyList<Waddamburo.Game.Scores.RankingEntry>? ranks = descriptor is not null && Shell.Rankings is { } rankings
             && rankings.TryGet(descriptor.Key, out var board) ? board ?? [] : null;
