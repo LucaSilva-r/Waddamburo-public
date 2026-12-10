@@ -32,10 +32,9 @@ public sealed class FreeTimeCounterTests
         var player = load();
         player.Advance();
         player.Publish("timer.left", n(42));
-        Assert.Equal("42", player.ReadScriptValue("face.digits.dark.text"));
-        player.Publish("timer.left", n(7)); // The last seconds are drawn light on red.
-        Assert.Equal("", player.ReadScriptValue("face.digits.dark.text"));
-        Assert.Equal("7", player.ReadScriptValue("face.digits.light.text"));
+        Assert.Equal("42", player.ReadScriptValue("face.digits.text"));
+        player.Publish("timer.left", n(7)); // The last seconds: the ring turns red.
+        Assert.Equal("7", player.ReadScriptValue("face.digits.text"));
         player.Publish("song.stage", n(2));
         Assert.Equal("2曲目", player.ReadScriptValue("song.normal.text"));
         player.Publish("song.finalStage", LumenHostValue.FromBoolean(true));
@@ -43,7 +42,7 @@ public sealed class FreeTimeCounterTests
         player.Publish("song.stage", LumenHostValue.Undefined);
         Assert.Equal("", player.ReadScriptValue("song.final.text"));
         player.Publish("timer.left", LumenHostValue.Undefined);
-        Assert.Equal("", player.ReadScriptValue("face.digits.light.text"));
+        Assert.Equal("", player.ReadScriptValue("face.digits.text"));
         Assert.Empty(player.Diagnostics);
     }
 

@@ -637,7 +637,7 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
                 Console.Error.WriteLine("Song Select has no MusicInfo.LABEL_M_ICON; the icon gallery shows nothing.");
     }
 
-    private int musicBits(int songIndex, SongSelectSong song)
+    private static int musicBits(int songIndex, SongSelectSong song)
     {
         if (IconGallery is not { } gallery)
             return 0;

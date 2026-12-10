@@ -89,7 +89,7 @@ public static class TouchDrum
 
     /// <summary>What a touch at the stage point presses: 0-3 player 1's pads (left ka, left don, right don, right
     /// ka), <see cref="Back"/> Escape. Points outside the stage (letterbox bars) count from the nearest edge.</summary>
-    /// <param name="drumX">The touch on the 1280 stage without the side shift (the single drum stays in the middle).</param>
+    /// <remarks>drumX: the touch on the 1280 stage without the side shift (the single drum stays in the middle).</remarks>
     public static int Hit(float x, float y, float stageAspect = 16f / 9, bool search = false, bool notices = false, bool back = true,
         bool favourite = false, float? drumX = null)
     {
