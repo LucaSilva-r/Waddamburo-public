@@ -262,7 +262,7 @@
       "kind": "state",
       "type": "number",
       "scope": "play",
-      "description": "How far through the song, 0 to 1, in hundredths.",
+      "description": "How far through this lane's chart, 0 to 1, in hundredths (to its last note; song.progress is the song's).",
       "sample": "0.4"
     },
     {
@@ -368,6 +368,14 @@
       "scope": "play",
       "description": "The song's title.",
       "sample": "Senbonzakura"
+    },
+    {
+      "name": "song.progress",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "How far through the song, 0 to 1, in hundredths: one value for every lane (to the longest chart's end).",
+      "sample": "0.4"
     },
     {
       "name": "song.artist",
@@ -2456,6 +2464,22 @@
       "scope": "select",
       "description": "Opens the song search (the pointer's search button), as Tab does.",
       "sample": ""
+    },
+    {
+      "name": "favourite.toggle",
+      "kind": "request",
+      "type": "",
+      "scope": "select",
+      "description": "Marks the song under the cursor favourite, or unmarks it (a heart button), as the Favourite button (P) does.",
+      "sample": ""
+    },
+    {
+      "name": "song.favourite",
+      "kind": "state",
+      "type": "bool",
+      "scope": "select",
+      "description": "Whether the song under the cursor is a favourite (false off a song); no value where there are no favourites (a cabinet).",
+      "sample": "true"
     },
     {
       "name": "board.press",

@@ -23,6 +23,27 @@ public sealed class NoteGeometryTests
     private static readonly TimeSpan Note = TimeSpan.FromSeconds(10);
 
     [Fact]
+    public void ACentredLaneOnANarrowStageKeepsNotesToItsRightEdge()
+    {
+        // 4:3 (960): a left-anchored lane ends at 960, a centred one at 1120 (1280 box). A note at 1158 is only drawn
+        // when centred (it would pop in on screen otherwise).
+        var (width, centred) = (Waddamburo.Lumen.Rendering.LumenStage.Width, NoteGeometry.NarrowCentred);
+        try
+        {
+            Waddamburo.Lumen.Rendering.LumenStage.Width = 960;
+            var early = Note - TimeSpan.FromSeconds(1.6);
+            NoteGeometry.NarrowCentred = false;
+            Assert.Null(geometry(chart()).Place(Note, early, null, hitNote: true));
+            NoteGeometry.NarrowCentred = true;
+            Assert.NotNull(geometry(chart()).Place(Note, early, null, hitNote: true));
+        }
+        finally
+        {
+            (Waddamburo.Lumen.Rendering.LumenStage.Width, NoteGeometry.NarrowCentred) = (width, centred);
+        }
+    }
+
+    [Fact]
     public void APlainNoteScrollsInFromTheRightUprightAndOpaque()
     {
         var plain = geometry(chart());

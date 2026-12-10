@@ -21,6 +21,7 @@ internal sealed class WaddamburoScreens : IScreenCompositions
         {
             field = value;
             _made.Clear();
+            Waddamburo.Game.Gameplay.NoteGeometry.NarrowCentred = value?.NarrowCentred == true;
         }
     }
 

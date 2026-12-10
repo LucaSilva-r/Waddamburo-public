@@ -464,7 +464,7 @@ The default selection still checks the existing `USRDIR/waddamburo/movies/` over
   `Wd.setting("key")` (a bool, number or text; undefined for a key the skin does not declare). No listener: they only
   change in the settings menu, so read them when a screen starts. One key is the engine's: a `choice` `"screen"`: at `"4:3 everywhere"` the stage
   is 960 wide (4:3, bars at the sides), at `"4:3 in songs"` only in gameplay (menus keep the window's shape). The page is SKIN,
-  under the skin picker. Drumhead and Starter declare `screen` and effect switches (`noteMotion`, `flights`, `goGo`, `popups`, `gauge`, `counts`, `drumHit`, `judgement`). Taiko Green's own settings (random song folder, arcade HUD, texture language, Show Oni,
+  under the skin picker. Drumhead and Starter declare `screen` and effect switches (`noteMotion`, `flights`, `goGo`, `comboSigns`, `points`, `gauge`, `counts`, `drumHit`, `judgement`). Taiko Green's own settings (random song folder, arcade HUD, texture language, Show Oni,
   fast song scroll, song skins, tutorials, timer freeze) are its frontend's page the same way (`HomeMenu.GreenSection`);
   the attract and Don-chan voice volumes stay in Sound, shown when the frontend has an attract loop or a mascot.
 - `scenes.json` (`Game/Scenes/SkinScenes.cs`): Waddamburo's frontend's screens as data, which movies make each screen

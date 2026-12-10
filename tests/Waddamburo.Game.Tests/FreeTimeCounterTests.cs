@@ -150,15 +150,10 @@ public sealed class FreeTimeCounterTests
     [Fact]
     public void TheGameplaySignsFollowTheProvider()
     {
+        // No Go-Go sign (the lane's tint shows Go-Go): the game's jump still lands.
         var goGo = load("enso_system/base1p/action_gogotime");
         advance(goGo, 2);
-        goGo.Publish("play.goGo", LumenHostValue.FromBoolean(true));
-        Assert.True(goGo.TryGotoLabel("", "splash")); // the game's jump
-        advance(goGo, 2);
-        Assert.True(goGo.TryGetInstanceBounds("word", out _)); // shown by play.goGo (movie.json "show")
-        goGo.Publish("play.goGo", LumenHostValue.FromBoolean(false));
-        advance(goGo, 1);
-        Assert.False(goGo.TryGetInstanceBounds("word", out _));
+        Assert.True(goGo.TryGotoLabel("", "splash"));
 
         var fire = load("enso_system/base1p/gage_fire_1p");
         advance(fire, 2);

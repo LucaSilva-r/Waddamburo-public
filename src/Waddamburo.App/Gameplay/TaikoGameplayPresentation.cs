@@ -130,6 +130,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         IReadOnlyList<ReviewTimeline>? reviews = null)
     {
         start(charts, scene, courses, side, waiwai, reviews);
+        _songEnd = charts.Count == 0 ? TimeSpan.Zero : charts.Max(TaikoResultBanner.Time);
         // Lanes are built one after the other: what each published while being built reaches every movie here.
         var everyone = scene.Player.Layers.Select(static layer => layer.Player).ToArray();
         foreach (var built in _lanes)
@@ -361,6 +362,17 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
     {
         foreach (var lane in _lanes)
             lane.Review(time, play);
+        publishSongProgress(time);
+    }
+
+    // song.progress: the song's, one value for every lane (to the longest chart's banner time, as play.progress is to
+    // each lane's own), in hundredths like it.
+    private TimeSpan _songEnd;
+
+    private void publishSongProgress(TimeSpan time)
+    {
+        if (_songEnd > TimeSpan.Zero)
+            Publish("song.progress", LumenHostValue.FromNumber(Math.Round(Math.Clamp(time / _songEnd, 0, 1), 2)));
     }
 
     /// <param name="keyboard">The frame's input, its presses with their timestamps.</param>
@@ -375,6 +387,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             _lanes[index].Advance(index == 1 && aiInput is not null ? aiInput(keyboard, chartTime) : keyboard,
                 chartTime, index == 1 && aiInput is not null ? TimeSpan.Zero : debounce, clockSpeed);
         _stage?.Update(chartTime);
+        publishSongProgress(chartTime);
     }
 
     /// <summary>A course's judgement windows (osu! charts are judged as Oni).</summary>
