@@ -190,7 +190,7 @@ internal sealed class BanapassReader : IDisposable
             var target = exchange(0x4A, [0x01, 0x01, 0x00, 0xFF, 0xFF, 0x01, 0x00])
                 ?? exchange(0x4A, [0x01, 0x01, 0x00, 0x00, 0x03, 0x01, 0x00]);
             if (target is not { Length: 22 } || target[0] != 1 || target[2] != 0x14 || target[3] != 1)
-                return null;
+                return typeA();
             var idm = target[4..12];
             if (target[20] != 0x88 || target[21] != 0xB4)
                 return FelicaAccessCode(idm); // any other FeliCa card (transit, e-money, FeliCa Aime)
@@ -206,6 +206,65 @@ internal sealed class BanapassReader : IDisposable
         {
             exchange(0x32, [0x01, 0x00]); // RF off; also clears a poll that found nothing
         }
+    }
+
+    // ISO 14443 Type A at 106 kbps (MIFARE, NTAG stickers, most gym and access cards): its code, or null (none, or a
+    // random UID: phones' payment cards, some ID cards). Reply: NbTg, Tg, ATQA[2], SAK, UID length, UID.
+    private string? typeA()
+    {
+        exchange(0x32, [0x01, 0x00]); // the FeliCa polls' RF off first
+        var target = exchange(0x4A, [0x01, 0x00]);
+        if (target is not { Length: >= 6 } || target[0] != 1 || target[5] is not (4 or 7 or 10) || target.Length < 6 + target[5])
+            return null;
+        var uid = target[6..(6 + target[5])];
+        // MIFARE Classic (SAK bit 3): maybe an old Banapassport, whose printed code the server knows from block 1.
+        if (uid.Length == 4 && (target[4] & 0x08) != 0 && banapassCode(uid) is { } banapass)
+            return banapass.Length == 0 ? null : banapass;
+        return TypeAAccessCode(uid);
+    }
+
+    private byte[]? _mifareKey;
+    private long _mifareKeyAt = long.MinValue;
+    private readonly Dictionary<string, string> _banapassCodes = [];
+
+    // An old MIFARE Banapassport's printed code; "" for one the server could not decode now (not read this time); null:
+    // not a Banapassport (another MIFARE card: its UID code). Block 1 is 00 02 "NBGIC" <profile> + 8 encrypted bytes.
+    private string? banapassCode(byte[] uid)
+    {
+        var id = Convert.ToHexString(uid);
+        if (_banapassCodes.TryGetValue(id, out var known))
+            return known;
+        // The key comes from the server (never in the game's files or ours); asked again a minute after a failure.
+        if (_mifareKey is null && Environment.TickCount64 - _mifareKeyAt > 60_000)
+        {
+            _mifareKeyAt = Environment.TickCount64;
+            _mifareKey = _pairing.MifareKey();
+        }
+        if (_mifareKey is null)
+            return null;
+        // InDataExchange: MIFARE authenticate block 1 with key A, then read it (status 00 + 16 bytes).
+        if (exchange(0x40, [0x01, 0x60, 0x01, .. _mifareKey, .. uid]) is not [0x00]
+            || exchange(0x40, [0x01, 0x30, 0x01]) is not { Length: 17 } read || read[0] != 0
+            || !read.AsSpan(1, 7).SequenceEqual("\0\u0002NBGIC"u8))
+            return null;
+        // ponytail: an undecodable block is asked again on every poll while held (keys missing on the server); cache it if that matters.
+        if (_pairing.MifareCode(read[1..]) is not { } code)
+            return "";
+        _banapassCodes[id] = code;
+        return code;
+    }
+
+    /// <summary>A Type A card's access code: "0009" then its UID in decimal (low 16 digits), or null for a random UID
+    /// (4 bytes starting 08: a new one every tap, so no card to remember).</summary>
+    internal static string? TypeAAccessCode(ReadOnlySpan<byte> uid)
+    {
+        if (uid.Length == 4 && uid[0] == 0x08)
+            return null;
+        // ponytail: 10-byte UIDs keep their last 8 bytes (rare; collisions need equal tails).
+        Span<byte> tail = stackalloc byte[8];
+        var used = uid[Math.Max(0, uid.Length - 8)..];
+        used.CopyTo(tail[(8 - used.Length)..]);
+        return "0009" + (System.Buffers.Binary.BinaryPrimitives.ReadUInt64BigEndian(tail) % 10_000_000_000_000_000UL).ToString("D16");
     }
 
     // One command: the reply's body after D5 <command+1>, or null (rejected, or no reply in time: then cancelled).

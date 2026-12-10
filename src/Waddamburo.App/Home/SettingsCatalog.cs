@@ -373,6 +373,10 @@ internal static class SettingsCatalog
         {
             FormatFor = static s => s.CardReader ?? T("service.card_reader.none"),
         }, Shown: static _ => !PlatformInfo.IsMobile && !PlatformInfo.IsSwitch),
+        // Off together: a BANAPASSPORT (the reader) is the only way to log in.
+        new(Setting: toggle("service.pairing_code", static s => s.PairingCode, static (s, v) => s with { PairingCode = v })),
+        new(Setting: toggle("service.card_linking", static s => s.CardLinking, static (s, v) => s with { CardLinking = v }),
+            Shown: static s => s.PairingCode),
         new(SettingsPage.Game),
         new(Shown: static s => !s.Home, Setting: new(T("service.stages"), static s => s.SongsPerSession, static (s, v) => s with { SongsPerSession = v },
             static (value, step) => wrap(value, step, 1, 5), 1, static value => T("service.stages.value", value), 5)),

@@ -26,4 +26,12 @@ public sealed class BanapassReaderTests
         Assert.Equal("00080000000000000001", BanapassReader.FelicaAccessCode(Convert.FromHexString("0000000000000001")));
         Assert.Equal("00086744073709551615", BanapassReader.FelicaAccessCode(Convert.FromHexString("ffffffffffffffff")));
     }
+
+    [Fact]
+    public void TypeACodeIsUidInDecimalAndRandomUidsHaveNone()
+    {
+        Assert.Equal("00090000000016909060", BanapassReader.TypeAAccessCode(Convert.FromHexString("01020304")));
+        Assert.Equal("00091303689068602870", BanapassReader.TypeAAccessCode(Convert.FromHexString("04A1B2C3D4E5F6")[..7]));
+        Assert.Null(BanapassReader.TypeAAccessCode(Convert.FromHexString("08112233")));
+    }
 }

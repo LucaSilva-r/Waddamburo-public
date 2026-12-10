@@ -205,6 +205,8 @@ public sealed partial record ArcadeSettings
 
         // The arcade service menu's.
         flag("free_play", static s => s.FreePlay, static (s, v) => s with { FreePlay = v }, Saved.Cabinet),
+        flag("pairing_code", static s => s.PairingCode, static (s, v) => s with { PairingCode = v }, Saved.Cabinet),
+        flag("card_linking", static s => s.CardLinking, static (s, v) => s with { CardLinking = v }, Saved.Cabinet),
         atLeast("credits_per_coin", static s => s.CreditsPerCoin, static (s, v) => s with { CreditsPerCoin = v }, 1, Saved.Cabinet),
         atLeast("credits_1p", static s => s.CreditsOnePlayer, static (s, v) => s with { CreditsOnePlayer = v }, 1, Saved.Cabinet),
         atLeast("credits_2p", static s => s.CreditsTwoPlayers, static (s, v) => s with { CreditsTwoPlayers = v }, 1, Saved.Cabinet),

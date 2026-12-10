@@ -697,6 +697,12 @@ public sealed partial record ArcadeSettings
 
     public bool FreePlay { get; init; } = true;
 
+    /// <summary>The cabinet shows a pairing code (log in from the website); false: cards only (a BANAPASSPORT reader).</summary>
+    public bool PairingCode { get; init; } = true;
+
+    /// <summary>Players may link a card through the pairing code (the link panel covers the attract screen).</summary>
+    public bool CardLinking { get; init; } = true;
+
     /// <summary>Song titles and subtitles in English when a song has them; false: the Japanese originals.</summary>
     public bool EnglishTitles { get; init; } = SystemLanguage != "ja";
 

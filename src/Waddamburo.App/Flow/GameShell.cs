@@ -656,6 +656,7 @@ internal sealed partial class GameShell : IDisposable
             movie.Publish("card.accepting", card is { } pairing ? LumenHostValue.FromBoolean(pairing.Accepting) : LumenHostValue.Undefined);
             movie.Publish("card.code", text(card?.Code));
             movie.Publish("card.codeSeconds", card?.Code is null ? LumenHostValue.Undefined : number(card.Value.Seconds));
+            movie.Publish("card.linking", text(card?.Linking));
             movie.Publish("card.player", text(card?.Player ?? (shown == FlowScenes.Entry ? Hosts.Entry?.Session?.Card?.DisplayName : null)));
             for (var side = 0; side < 2; side++)
             {

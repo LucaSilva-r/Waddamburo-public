@@ -21,6 +21,7 @@ internal sealed class CabinetPairing : IDisposable
     private volatile bool _accepting;
     private bool _open;
     private string? _code;
+    private string? _linking;
     private DateTime _codeDeadline;
     private ScoreProfile? _card;
     private DateTime _cardDeadline;
@@ -41,6 +42,21 @@ internal sealed class CabinetPairing : IDisposable
     {
         set => _accepting = value;
     }
+
+    /// <summary>Set by the game every tick: the entry runs (cards log in, no card link starts or shows).</summary>
+    public bool InEntry
+    {
+        set => _inEntry = value;
+    }
+
+    /// <summary>The operator's switches (service menu): a pairing code shows; players may link cards through it.</summary>
+    public (bool Code, bool Links) Allowed
+    {
+        set => _allowed = value;
+    }
+
+    private volatile bool _inEntry;
+    private (bool Code, bool Links) _allowed = (true, true);
 
     /// <summary>A card was read but not accepted (unknown card, or the lookup failed): shown once as the red band.</summary>
     public bool TakeCardFailure()
@@ -66,25 +82,30 @@ internal sealed class CabinetPairing : IDisposable
         }
     }
 
-    /// <summary>What a cabinet shows now: the paired player waiting for the credit, else the code to pair with and its seconds left.</summary>
-    public (bool Accepting, string? Player, string? Code, int Seconds) Shown()
+    /// <summary>What a cabinet shows now: the paired player waiting for the credit, else the player linking a card
+    /// linking a card (tap it now), else the code to pair with and its seconds left.</summary>
+    public (bool Accepting, string? Player, string? Code, int Seconds, string? Linking) Shown()
     {
         lock (_sync)
         {
             var now = DateTime.UtcNow;
             if (_card is { } card && now < _cardDeadline)
-                return (_accepting, card.DisplayName.Length > 0 ? card.DisplayName : $"#{card.Baid}", null, 0);
-            if (_accepting && _code is { } code && now < _codeDeadline)
-                return (true, null, $"{code[..3]}-{code[3..]}", (int)Math.Ceiling((_codeDeadline - now).TotalSeconds));
-            return (_accepting, null, null, 0);
+                return (_accepting, card.DisplayName.Length > 0 ? card.DisplayName : $"#{card.Baid}", null, 0, null);
+            if (_accepting && !_inEntry && _allowed.Links && _linking is { } linking)
+                return (true, null, null, 0, linking);
+            if (_accepting && _allowed.Code && _code is { } code && now < _codeDeadline)
+                return (true, null, $"{code[..3]}-{code[3..]}", (int)Math.Ceiling((_codeDeadline - now).TotalSeconds), null);
+            return (_accepting, null, null, 0, null);
         }
     }
 
     public void UpdatePill(PairingPill pill)
     {
-        var (_, player, code, seconds) = Shown();
+        var (_, player, code, seconds, linking) = Shown();
         if (player is not null)
             pill.Show(player, null);
+        else if (linking is not null)
+            pill.Show($"Tap a card: {linking}", null);
         else if (code is not null)
             pill.Show(code, seconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
         else
@@ -92,6 +113,28 @@ internal sealed class CabinetPairing : IDisposable
     }
 
     public void Dispose() => _stop.Cancel();
+
+    /// <summary>For the card reader's thread (blocking, 5 s at most): the MIFARE key of old Banapassports, or null.</summary>
+    public byte[]? MifareKey() => wait(_client.MifareKeyAsync);
+
+    /// <summary>For the card reader's thread (blocking, 5 s at most): an old Banapassport's block 1 to its access code,
+    /// or null (not one, or the server is unreachable).</summary>
+    public string? MifareCode(byte[] block) => wait(token => _client.MifareCodeAsync(block, token));
+
+    private T? wait<T>(Func<CancellationToken, Task<T?>> call) where T : class
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        try
+        {
+            return call(timeout.Token).GetAwaiter().GetResult();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            Console.Error.WriteLine($"Warning CARD READER: the server did not answer ({exception.Message}).");
+            return null;
+        }
+    }
 
     private volatile bool _looking;
 
@@ -155,7 +198,7 @@ internal sealed class CabinetPairing : IDisposable
             : $"Pairing: {profile.Name} (baid {profile.Baid}) is ready for the next credit.");
         lock (_sync)
         {
-            _code = null;
+            _code = _linking = null;
             _card = profile;
             _cardFailed = profile is null;
             _cardDeadline = DateTime.UtcNow + CardLifetime;
@@ -170,7 +213,7 @@ internal sealed class CabinetPairing : IDisposable
             {
                 bool accepting;
                 lock (_sync)
-                    accepting = _accepting && (_card is null || DateTime.UtcNow >= _cardDeadline);
+                    accepting = _accepting && _allowed.Code && (_card is null || DateTime.UtcNow >= _cardDeadline);
                 if (accepting || _open)
                     await poll(accepting).ConfigureAwait(false);
                 _lastError = null;
@@ -180,7 +223,7 @@ internal sealed class CabinetPairing : IDisposable
                 if (_lastError != exception.Message)
                     Console.Error.WriteLine($"Warning PAIRING: {_lastError = exception.Message}");
                 lock (_sync)
-                    _code = null;
+                    _code = _linking = null;
             }
             try
             {
@@ -195,13 +238,14 @@ internal sealed class CabinetPairing : IDisposable
 
     private async Task poll(bool accepting)
     {
-        var state = await _client.PollAsync(accepting, _stop.Token).ConfigureAwait(false);
+        var state = await _client.PollAsync(accepting, _inEntry, _allowed.Links, _stop.Token).ConfigureAwait(false);
         _open = accepting && state is not PairingState.Closed;
         switch (state)
         {
             case PairingState.Active active:
                 lock (_sync)
                 {
+                    _linking = null;
                     _code = active.Code;
                     _codeDeadline = DateTime.UtcNow + active.ExpiresIn;
                 }
@@ -209,9 +253,16 @@ internal sealed class CabinetPairing : IDisposable
             case PairingState.Claimed claimed:
                 await read(claimed.AccessCode).ConfigureAwait(false);
                 break;
+            case PairingState.Linking linking:
+                lock (_sync)
+                {
+                    _code = null;
+                    _linking = linking.Name;
+                }
+                break;
             default:
                 lock (_sync)
-                    _code = null;
+                    _code = _linking = null;
                 break;
         }
     }

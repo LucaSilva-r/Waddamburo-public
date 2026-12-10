@@ -217,6 +217,7 @@ public static class WdNames
         new("card.accepting", WdKind.State, "bool", "app", "A cabinet takes a player's card now (paired on the score server's website): the attract loop and the entry. No value without a cabinet link.", "true"),
         new("card.code", WdKind.State, "text", "app", "The pairing code to enter on the website while cards are taken; no value when there is none.", "AB1-C2D"),
         new("card.codeSeconds", WdKind.State, "number", "app", "Seconds before card.code is replaced by a new one.", "54"),
+        new("card.linking", WdKind.State, "text", "app", "The name of a player linking a card on the website: the next card read replaces their linked card. No value otherwise.", "Don-chan"),
         new("card.player", WdKind.State, "text", "app", "The name of a player whose card was paired and waits for the credit to start; no value when none waits.", "Don-chan"),
         new("revival.norma", WdKind.State, "number", "retry", "The revival drum roll: the hits it asks for.", "40"),
         new("revival.hits", WdKind.State, "number", "retry", "The revival drum roll: the player's hits so far (any part of their drum).", "12"),
