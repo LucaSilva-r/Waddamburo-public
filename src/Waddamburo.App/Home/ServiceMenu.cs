@@ -97,6 +97,8 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         SettingsCatalog.AudioDevices = Waddamburo.Platform.Sdl.Media.SdlAudioDevice.PlaybackDeviceNames();
         if (OperatingSystem.IsLinux())
             SettingsCatalog.AlsaDevices = Waddamburo.Platform.Sdl.Media.AlsaOutput.PlaybackDevices();
+        if (!Waddamburo.Platform.Sdl.PlatformInfo.IsMobile && !Waddamburo.Platform.Sdl.PlatformInfo.IsSwitch)
+            SettingsCatalog.SerialPorts = Online.BanapassReader.PortNames();
         SettingsCatalog.AsioDrivers = OperatingSystem.IsWindows() ? Waddamburo.Platform.Sdl.Media.AsioOutput.DriverNames() : [];
         (_settings, _credits, _drum, _exit, _apply, _rehash, _defaultTja) = (settings, credits, drum, exit, apply, rehash, defaultTja);
         (_home, _command) = (settings.Home, command);

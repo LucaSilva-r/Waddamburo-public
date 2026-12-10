@@ -353,6 +353,9 @@ public sealed partial record ArcadeSettings
         button_card_2p =
         card_1p =
         card_2p =
+        # card_reader: the serial port of a BANAPASSPORT reader (H055, 38400 8N1), e.g. /dev/ttyUSB0 or COM3. A card
+        # held on it is read as player 1's, like card_1p. Empty: no reader.
+        card_reader =
 
         """,
         """
@@ -475,6 +478,9 @@ public sealed partial record ArcadeSettings
     /// <summary>The Banapass access codes the card buttons insert (20 digits; null: none).</summary>
     public string? Card1P { get; init; }
     public string? Card2P { get; init; }
+
+    /// <summary>The BANAPASSPORT reader's serial port (null: none).</summary>
+    public string? CardReader { get; init; }
 
     /// <summary>A controller's bound pads also drive the menus (a drum); false: it is a gamepad there.</summary>
     public bool PadMenusAsDrum { get; init; }

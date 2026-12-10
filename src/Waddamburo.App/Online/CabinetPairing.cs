@@ -93,21 +93,48 @@ internal sealed class CabinetPairing : IDisposable
 
     public void Dispose() => _stop.Cancel();
 
+    private volatile bool _looking;
+
+    /// <summary>An inserted card is being looked up on TaikOnline.</summary>
+    public bool Looking => _looking;
+
+    /// <summary>A card would be taken now (the attract or the entry runs, none is waiting).</summary>
+    public bool TakesCards
+    {
+        get
+        {
+            lock (_sync)
+                return _accepting && (_card is null || DateTime.UtcNow >= _cardDeadline);
+        }
+    }
+
     /// <summary>
     /// A card shortcut's button (card_1p / card_2p): the card is read as if paired from the website, while cards are
     /// taken (the attract, the entry) and none is waiting. False when it isn't taken now.
     /// </summary>
     public bool Insert(string accessCode)
     {
-        lock (_sync)
-            if (!_accepting || _card is not null && DateTime.UtcNow < _cardDeadline)
-                return false;
+        if (!TakesCards)
+            return false;
+        _looking = true;
         _ = Task.Run(() => read(accessCode));
         return true;
     }
 
     // A card's access code looked up on TaikOnline: its player waits for the next credit, or the red band shows.
     private async Task read(string accessCode)
+    {
+        try
+        {
+            await lookUp(accessCode).ConfigureAwait(false);
+        }
+        finally
+        {
+            _looking = false;
+        }
+    }
+
+    private async Task lookUp(string accessCode)
     {
         ScoreProfile? profile = null;
         try

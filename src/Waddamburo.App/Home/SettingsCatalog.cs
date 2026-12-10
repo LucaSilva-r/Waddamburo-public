@@ -68,6 +68,13 @@ internal static class SettingsCatalog
     /// <summary>Linux: the ALSA playback PCMs exclusive output lists (read again as the settings open).</summary>
     public static IReadOnlyList<string> AlsaDevices { get; set; } = [];
 
+    /// <summary>The serial ports a card reader can be on (read when the service menu opens).</summary>
+    public static IReadOnlyList<string> SerialPorts { get; set; } = [];
+
+    // The Card Reader row's choices after none: the ports, and the saved one if it is unplugged.
+    private static string[] cardReaders(ArcadeSettings s) =>
+        s.CardReader is { } saved && !SerialPorts.Contains(saved) ? [.. SerialPorts, saved] : [.. SerialPorts];
+
     // The Audio Device row's choices after the default: the devices (ALSA's for exclusive output on Linux), and the saved
     // one when it is not plugged in.
     private static string[] audioDevices(ArcadeSettings s)
@@ -358,6 +365,14 @@ internal static class SettingsCatalog
             static (s, v) => s with { CreditsTwoPlayers = Math.Max(v, s.CreditsOnePlayer) },
             static (value, step) => wrap(value, step, 1, 9), 1, static value => T("service.credits.value", value), 9)),
         new(Setting: toggle("service.free_play", static s => s.FreePlay, static (s, v) => s with { FreePlay = v })),
+        // The BANAPASSPORT reader's serial port: 0 = none, then each port (desktop only; switched live).
+        new(Setting: new(T("service.card_reader"), static s => s.CardReader is { } port ? Array.IndexOf(cardReaders(s), port) + 1 : 0,
+            static (s, v) => cardReaders(s) is var ports && v == 0 || ports.Length == 0 ? s with { CardReader = null }
+                : s with { CardReader = ports[Math.Min(v, ports.Length) - 1] },
+            static (value, step) => value + Math.Sign(step), 0, static _ => "", int.MaxValue, Hint: T("service.card_reader.hint"))
+        {
+            FormatFor = static s => s.CardReader ?? T("service.card_reader.none"),
+        }, Shown: static _ => !PlatformInfo.IsMobile && !PlatformInfo.IsSwitch),
         new(SettingsPage.Game),
         new(Shown: static s => !s.Home, Setting: new(T("service.stages"), static s => s.SongsPerSession, static (s, v) => s with { SongsPerSession = v },
             static (value, step) => wrap(value, step, 1, 5), 1, static value => T("service.stages.value", value), 5)),

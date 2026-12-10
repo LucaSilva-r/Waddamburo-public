@@ -972,7 +972,7 @@ internal sealed partial class GameShell : IDisposable
         try
         {
             _boot.Begin("NETWORK SERVICE");
-            Sync = new ScoreSync(Arcade, options.ScoresPath, Accounts, () => Arcade.UploadCustomSongs, CanUploadChart);
+            Sync = new ScoreSync(Arcade, options.ScoresPath, Accounts, () => Arcade.UploadCustomSongs, CanUploadChart, () => Arcade.CardReader);
             // Not fatal: the game plays offline (scores wait for the server). Its first answer, up to 3 s.
             if (Sync.Health is { } health)
             {

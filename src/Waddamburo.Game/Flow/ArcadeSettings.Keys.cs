@@ -174,6 +174,7 @@ public sealed partial record ArcadeSettings
         new("gameplay_skin", static (s, value, _) => s with { GameplaySkin = value.Length > 0 ? value : "auto" }, static s => s.GameplaySkin),
         optional("card_1p", static s => s.Card1P, static (s, v) => s with { Card1P = v }),
         optional("card_2p", static s => s.Card2P, static (s, v) => s with { Card2P = v }),
+        optional("card_reader", static s => s.CardReader, static (s, v) => s with { CardReader = v }),
         flag("lyrics", static s => s.Lyrics, static (s, v) => s with { Lyrics = v }),
         choice("background_video", static s => s.BackgroundVideo, static (s, v) => s with { BackgroundVideo = v },
             [("on", BackgroundVideoMode.On), ("under_lane", BackgroundVideoMode.UnderLane), ("off", BackgroundVideoMode.Off)]),
