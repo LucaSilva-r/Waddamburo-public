@@ -1,7 +1,7 @@
 include(FetchContent)
 
 # Bungee Basic (open-source edition), the time-stretcher training mode plays slowed or sped-up songs through at their
-# own pitch. Pinned sources: Bungee, and the Eigen and PFFFT commits its repository pins as submodules. Built here as a
+# own pitch. Pinned sources: Bungee, and the Eigen and PFFFT commits its repository pins as submodules (PFFFT vendored). Built here as a
 # static library from its sources (Bungee's own CMake also builds a shared library and its command-line tool).
 set(WADDAMBURO_BUNGEE_COMMIT 61f52bf34be577d189d388772ddfa3696dee77d8)
 set(WADDAMBURO_EIGEN_COMMIT c29c800126982c561e8d0b9255dc65474cd98de3)
@@ -23,17 +23,13 @@ FetchContent_Declare(waddamburo_eigen_source
   SOURCE_DIR "${_sources}/eigen-${WADDAMBURO_EIGEN_COMMIT}"
   DOWNLOAD_EXTRACT_TIMESTAMP TRUE
   SOURCE_SUBDIR none)
-FetchContent_Declare(waddamburo_pffft_source
-  URL "https://bitbucket.org/jpommier/pffft/get/${WADDAMBURO_PFFFT_COMMIT}.tar.gz"
-  URL_HASH "SHA256=9adeb18ac7bb52e9fb921c31c0c6a4e9ae150cc6fcb20a899d4b3a2275176ded"
-  DOWNLOAD_DIR "${_downloads}" DOWNLOAD_NAME "pffft-${WADDAMBURO_PFFFT_COMMIT}.tar.gz"
-  SOURCE_DIR "${_sources}/pffft-${WADDAMBURO_PFFFT_COMMIT}"
-  DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-  SOURCE_SUBDIR none)
-FetchContent_MakeAvailable(waddamburo_bungee_source waddamburo_eigen_source waddamburo_pffft_source)
+FetchContent_MakeAvailable(waddamburo_bungee_source waddamburo_eigen_source)
 
 set(_bungee "${waddamburo_bungee_source_SOURCE_DIR}")
-set(_pffft "${waddamburo_pffft_source_SOURCE_DIR}")
+# PFFFT is vendored (pffft/: pffft.c, pffft.h, fftpack.c, fftpack.h of that commit, unchanged; tarball SHA256
+# 9adeb18ac7bb52e9fb921c31c0c6a4e9ae150cc6fcb20a899d4b3a2275176ded): Bitbucket's archive URL answers 410 Gone since
+# 2026-12 and the commit has no other host.
+set(_pffft "${CMAKE_CURRENT_SOURCE_DIR}/pffft")
 file(GLOB _bungee_sources CONFIGURE_DEPENDS "${_bungee}/src/*.cpp")
 add_library(waddamburo_bungee STATIC ${_bungee_sources} "${_pffft}/pffft.c" "${_pffft}/fftpack.c")
 set_target_properties(waddamburo_bungee PROPERTIES
