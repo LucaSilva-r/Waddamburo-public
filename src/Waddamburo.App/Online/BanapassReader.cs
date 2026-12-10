@@ -4,7 +4,7 @@ namespace Waddamburo.App.Online;
 
 /// <summary>
 /// The cabinet's BANAPASSPORT reader (H055: a Sony RC-S620/S behind RS232, 38400 8N1). One thread owns the port and
-/// polls for an Amusement IC FeliCa card; its access code (S_PAD0, decoded) is inserted like a card_1p button press.
+/// polls for a FeliCa card; its access code (Amusement IC: S_PAD0 decoded; others: from the IDm) is inserted like a card_1p button press.
 /// Protocol notes: research/banapassport in the lab repository.
 /// </summary>
 internal sealed class BanapassReader : IDisposable
@@ -185,11 +185,15 @@ internal sealed class BanapassReader : IDisposable
     {
         try
         {
-            // FeliCa 212 kbps, any system code, request code 01 (system code in the reply).
-            var target = exchange(0x4A, [0x01, 0x01, 0x00, 0xFF, 0xFF, 0x01, 0x00]);
-            if (target is not { Length: 22 } || target[0] != 1 || target[2] != 0x14 || target[3] != 1 || target[20] != 0x88 || target[21] != 0xB4)
+            // FeliCa 212 kbps, any system code, request code 01 (system code in the reply). Then the transit system
+            // code 0003: phone Suica/PASMO/ICOCA in express mode answer only that poll (as at a ticket gate).
+            var target = exchange(0x4A, [0x01, 0x01, 0x00, 0xFF, 0xFF, 0x01, 0x00])
+                ?? exchange(0x4A, [0x01, 0x01, 0x00, 0x00, 0x03, 0x01, 0x00]);
+            if (target is not { Length: 22 } || target[0] != 1 || target[2] != 0x14 || target[3] != 1)
                 return null;
             var idm = target[4..12];
+            if (target[20] != 0x88 || target[21] != 0xB4)
+                return FelicaAccessCode(idm); // any other FeliCa card (transit, e-money, FeliCa Aime)
             // CommunicateThruEX, 100 ms: FeliCa Read Without Encryption, service 000B, block 0 (S_PAD0).
             byte[] read = [0x06, .. idm, 0x01, 0x0B, 0x00, 0x01, 0x80, 0x00];
             var reply = exchange(0xA0, [0xC8, 0x00, (byte)(read.Length + 1), .. read]);
@@ -302,6 +306,11 @@ internal sealed class BanapassReader : IDisposable
     }
 
     /// <summary>The 20 digits of an Amusement IC card's S_PAD0 block, or null when it is not one.</summary>
+    /// <summary>A non-Amusement-IC FeliCa card's access code: "0008" then its IDm in decimal (low 16 digits), like
+    /// the arcade's own handling of plain FeliCa cards. The IDm is fixed per card, so the code is too.</summary>
+    internal static string FelicaAccessCode(ReadOnlySpan<byte> idm) =>
+        "0008" + (System.Buffers.Binary.BinaryPrimitives.ReadUInt64BigEndian(idm) % 10_000_000_000_000_000UL).ToString("D16");
+
     internal static string? DecodeAccessCode(ReadOnlySpan<byte> block)
     {
         var hex = Unscramble(block);
