@@ -1644,7 +1644,7 @@ public sealed partial class LumenPlayer : IAvm1Host
     }
 
     // Flash 8's String methods (AS2 semantics: a negative start counts from the end where Flash does, NaN is 0).
-    private static Avm1Value stringMethod(string text, string name, IReadOnlyList<Avm1Value> arguments)
+    private Avm1Value stringMethod(string text, string name, IReadOnlyList<Avm1Value> arguments)
     {
         bool given(int index) => arguments.Count > index && !arguments[index].IsNullish;
         int number(int index, int otherwise)
@@ -1656,6 +1656,35 @@ public sealed partial class LumenPlayer : IAvm1Host
         int fromEnd(int value) => value < 0 ? Math.Max(0, text.Length + value) : Math.Min(value, text.Length);
         switch (name)
         {
+            case "split":
+            {
+                var limit = Math.Clamp(number(1, _limits.MaxStackValues), 0, _limits.MaxStackValues);
+                if (limit == 0) return new Avm1ArrayObject([]);
+                if (!given(0)) return new Avm1ArrayObject([text]);
+                var separator = toAvmString(arguments[0]);
+                var parts = new List<Avm1Value>();
+                if (separator.Length == 0)
+                {
+                    for (var i = 0; i < Math.Min(text.Length, limit); i++)
+                        parts.Add(text[i].ToString());
+                }
+                else
+                {
+                    var start = 0;
+                    while (parts.Count < limit)
+                    {
+                        var end = text.IndexOf(separator, start, StringComparison.Ordinal);
+                        if (end < 0)
+                        {
+                            parts.Add(text[start..]);
+                            break;
+                        }
+                        parts.Add(text[start..end]);
+                        start = end + separator.Length;
+                    }
+                }
+                return new Avm1ArrayObject(parts);
+            }
             case "substr":
             {
                 var start = fromEnd(number(0, 0));
@@ -1732,7 +1761,7 @@ public sealed partial class LumenPlayer : IAvm1Host
                 true,
                 (uint)index < (uint)text.Length ? text[index].ToString() : string.Empty);
         }
-        if (target.String is { } stringTarget && name is "substr" or "substring" or "slice" or "indexOf" or "lastIndexOf" or "toUpperCase" or "toLowerCase")
+        if (target.String is { } stringTarget && name is "split" or "substr" or "substring" or "slice" or "indexOf" or "lastIndexOf" or "toUpperCase" or "toLowerCase")
             return new Avm1Lookup(true, stringMethod(stringTarget, name, arguments));
         if (target.String is { } codeText && name == "charCodeAt")
         {

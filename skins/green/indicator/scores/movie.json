@@ -362,7 +362,7 @@
    "rect": [
     0,
     -14,
-    304,
+    280,
     28
    ],
    "font": "green-menu",
@@ -416,13 +416,28 @@
    "rect": [
     0,
     -10,
-    120,
+    34,
     20
    ],
    "font": "green-menu",
-   "size": 16,
+   "size": 14,
+   "align": "right",
+   "fit": "shrink",
+   "text": "",
+   "color": "#1a1a1a",
+   "valign": "center"
+  },
+  "countLabel": {
+   "rect": [
+    0,
+    -10,
+    40,
+    20
+   ],
+   "font": "green-menu",
+   "size": 14,
    "align": "left",
-   "fit": "clip",
+   "fit": "shrink",
    "text": "",
    "color": "#1a1a1a",
    "valign": "center"
@@ -682,7 +697,7 @@
      "keys": [
       {
        "frame": 0,
-       "x": 472,
+       "x": 448,
        "y": 23
       }
      ]
@@ -693,7 +708,7 @@
      "keys": [
       {
        "frame": 0,
-       "x": 626,
+       "x": 602,
        "y": 23
       }
      ]
@@ -704,7 +719,7 @@
      "keys": [
       {
        "frame": 0,
-       "x": 660,
+       "x": 636,
        "y": 23
       }
      ]
@@ -715,7 +730,18 @@
      "keys": [
       {
        "frame": 0,
-       "x": 660,
+       "x": 636,
+       "y": 23
+      }
+     ]
+    },
+    {
+     "character": "countLabel",
+     "name": "goodLabel",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 682,
        "y": 23
       }
      ]
@@ -726,6 +752,18 @@
      "keys": [
       {
        "frame": 0,
+       "x": 724,
+       "y": 23
+      }
+     ]
+    },
+    {
+     "character": "countLabel",
+     "name": "okLabel",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 766,
        "y": 23
       }
      ]
@@ -736,6 +774,18 @@
      "keys": [
       {
        "frame": 0,
+       "x": 790,
+       "y": 23
+      }
+     ]
+    },
+    {
+     "character": "countLabel",
+     "name": "badLabel",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 830,
        "y": 23
       }
      ]
@@ -746,6 +796,7 @@
      "keys": [
       {
        "frame": 0,
+       "x": 860,
        "y": 23
       }
      ]

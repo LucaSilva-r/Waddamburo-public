@@ -157,6 +157,9 @@ public sealed class ActionScriptTests
     // Flash 8's String methods: negative starts from the end where Flash takes them, a missing length to the end.
     [InlineData("var s = '1002340'; report(s.substr(4), s.substr(-3), s.substr(0, 4), s.substr(2, 99));", "340,340,1002,02340")]
     [InlineData("var s = 'Waddamburo'; report(s.substring(4, 1), s.slice(-4), s.slice(1, -4), s.indexOf('d'), s.lastIndexOf('d'), s.indexOf('z'));", "add,buro,addam,2,3,-1")]
+    [InlineData("var j = '966 / 11 / 0'.split(' / '); report(j.length, j[0], j[1], j[2]);", "3,966,11,0")]
+    [InlineData("report('a::b:'.split(':').join('|'), 'a:b:c'.split(':', 2).join('|'), 'abc'.split('').length);", "a||b|,a|b,3")]
+    [InlineData("report('abc'.split()[0], 'abc'.split('b', 0).length);", "abc,0")]
     [InlineData("report('Don'.toUpperCase(), 'KA'.toLowerCase(), 'abc'.substring(1));", "DON,ka,bc")]
     [InlineData("report('a' + 1 + 2, 1 + 2 + 'a', \"x\\ty\", 0x10, 1e3, .5);", "a12,3a,x\ty,16,1000,0.5")]
     [InlineData("report(1 < 2, 2 <= 2, 3 > 4, 4 >= 5, 1 == '1', 1 === '1', 1 != 2, 1 !== 1);", "true,true,false,false,true,false,true,false")]

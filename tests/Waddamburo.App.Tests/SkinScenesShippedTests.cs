@@ -5,6 +5,16 @@ namespace Waddamburo.App.Tests;
 
 public sealed class SkinScenesShippedTests
 {
+    [Theory]
+    [InlineData("movies")]
+    [InlineData("skins/green")]
+    public void LeaderboardMovieCompiles(string skin)
+    {
+        var folder = Path.Combine(Path.GetDirectoryName(Movies())!, skin, "indicator", "scores");
+        Waddamburo.Formats.Package.MoviePackage.Assemble(File.ReadAllText(Path.Combine(folder, "movie.json")),
+            file => File.ReadAllText(Path.Combine(folder, file)));
+    }
+
     // The repository's movies/, found up from the test's own folder (a CI build maps source paths to /_/).
     private static string Movies()
     {

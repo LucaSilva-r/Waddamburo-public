@@ -423,6 +423,12 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
             yield return OverlayPainter.Quad(icon, x -= 36, centreY - 17, 34, 34);
         yield return painter.Text(play.Score.ToString("N0", CultureInfo.InvariantCulture), Left + 560, centreY, 140, 26, anchor: 1, tint: text);
         yield return painter.Text(crown, Left + 580, centreY, 130, 22, anchor: 0, tint: text ?? (play.Crown >= 2 ? ((byte)255, (byte)205, (byte)80) : ((byte)150, (byte)200, (byte)255)));
-        yield return painter.Text($"{play.Great} / {play.Good} / {play.Miss}", Left + Width - 40, centreY, 200, 24, anchor: 1, tint: text ?? (200, 205, 215));
+        var counts = text ?? ((byte)200, (byte)205, (byte)215);
+        var right = Left + Width - 40;
+        yield return painter.Text($"{play.Great}", right - 132, centreY, 54, 24, anchor: 1, tint: counts);
+        yield return painter.Text("/", right - 126, centreY, 12, 24, tint: counts);
+        yield return painter.Text($"{play.Good}", right - 66, centreY, 54, 24, anchor: 1, tint: counts);
+        yield return painter.Text("/", right - 60, centreY, 12, 24, tint: counts);
+        yield return painter.Text($"{play.Miss}", right, centreY, 54, 24, anchor: 1, tint: counts);
     }
 }
