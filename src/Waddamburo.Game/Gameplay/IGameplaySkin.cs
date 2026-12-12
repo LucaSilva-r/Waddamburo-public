@@ -53,6 +53,9 @@ public interface INoteFlights
 /// <summary>A lane's movies beyond the notes the lane places: told the provider's values and the play's events.</summary>
 public interface ILaneMovies : ITaikoLongNoteMovies
 {
+    /// <summary>Apply display preferences to effects inside the lane movies, including after a pause.</summary>
+    void SetHiddenVisuals(Flow.GreenVisual hidden) { }
+
     /// <summary>A provider state of the lane changed (or is told for the first time).</summary>
     void State(string name, LumenHostValue value);
 
@@ -127,7 +130,7 @@ public interface ILaneCharacter : ITaikoLongNoteCharacter
     /// <summary>A modchart's turn (degrees).</summary>
     void Turn(double yaw, double pitch, double roll);
 
-    LumenRenderSnapshot Tint(LumenRenderSnapshot scene);
+    LumenRenderSnapshot Tint(LumenRenderSnapshot scene, bool hidden = false);
 
     /// <summary>The layer the lane draws it on (null: none this frame).</summary>
     LumenSceneLayer? Layer { get; }

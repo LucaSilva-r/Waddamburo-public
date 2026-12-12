@@ -262,7 +262,7 @@ public sealed class TaikoLumenPresentation
     public (LumenMatrix Matrix, float Red, float Green, float Blue)? Camera { get; private set; }
 
     public (List<LumenSceneLayer> Back, List<LumenSceneLayer> Front) CreateLayers(TimeSpan time,
-        LumenSceneLayer? character = null, int characterSlot = 0)
+        LumenSceneLayer? character = null, int characterSlot = 0, bool showBars = true, bool showText = true, bool showFlights = true)
     {
         Camera = _stage.IsActive ? _stage.Camera(time) : null;
         var layers = new List<LumenSceneLayer>(_background);
@@ -275,7 +275,7 @@ public sealed class TaikoLumenPresentation
         foreach (var (route, bars) in _barStreams)
             foreach (var (bar, from, until) in bars)
             {
-                if (!bar.IsVisible || time < from || time > until) continue;
+                if (!showBars || !bar.IsVisible || time < from || time > until) continue;
                 var at = _judgement.BranchAt(bar.Time);
                 if (route is null || route == at)
                     addAt(layers, _branchBar is { } yellow && _checkBars.Contains(bar.Time) ? yellow : _bar, bar.Time, time, at, barLine: true);
@@ -285,7 +285,7 @@ public sealed class TaikoLumenPresentation
         var notes = new List<(TimeSpan Start, LumenSceneLayer Layer)>();
         if (_longNotes is not null)
             notes.AddRange(_longNotes.NoteLayers(time,
-                (noteTime, controlTime, route) => _geometry.Point(noteTime, time, controlTime, route), _geometry.Origin(time), bodies: !Doron, right: _geometry.DrawnRight)
+                (noteTime, controlTime, route) => _geometry.Point(noteTime, time, controlTime, route), _geometry.Origin(time), bodies: !Doron, right: _geometry.DrawnRight, showText: showText)
                 .Select(note => (note.Start, inLane(note.Layer))));
         var hitNotes = new List<LumenSceneLayer>(1);
         var texts = new List<LumenSceneLayer>();
@@ -311,7 +311,7 @@ public sealed class TaikoLumenPresentation
                 hitNotes[0] = hitNotes[0] with { Transform = giant(hitNotes[0].Transform) };
             if (hitNotes.Count != 0 && !Doron) notes.Add((_chart.HitObjects[index].StartTime, hitNotes[0]));
             // Traced: each note spawns an onp_moji clone (ドン/カッ label) 82 px below it that scrolls with it.
-            if (_noteTexts?.GetValueOrDefault(_noteLabels[index]) is { } text)
+            if (showText && _noteTexts?.GetValueOrDefault(_noteLabels[index]) is { } text)
                 addAt(texts, text, note.StartTime, time, note.Branch, TaikoNoteText.Offset, hitNote: true, controlTime: control);
         }
         // Balloons and kusudamas carry their text until their overlay takes over (a balloon waiting on the
@@ -321,7 +321,7 @@ public sealed class TaikoLumenPresentation
             var note = _chart.LongNotes[index];
             var held = _longNotes?.IsHeld(index, time) == true;
             if (!PlayableChart.IsOn(note.Branch, _judgement.BranchAt(note.StartTime))) continue;
-            if (note.IsBalloon && (time < note.StartTime || held)
+            if (showText && note.IsBalloon && (time < note.StartTime || held)
                 && _noteTexts?.GetValueOrDefault(TaikoNoteText.Balloon(note.Kind)) is { } text)
                 addAt(texts, text, held ? time : note.StartTime, time, note.Branch, TaikoNoteText.Offset);
         }
@@ -330,7 +330,7 @@ public sealed class TaikoLumenPresentation
         // Foreground in depth order (roll counter and balloon/kusudama overlays included); the hit
         // flights sit at their template's depth.
         var front = new List<LumenSceneLayer>(_foreground.Take(_flightsAt));
-        if (_flights is not null)
+        if (showFlights && _flights is not null)
             front.AddRange(_flights());
         front.AddRange(_foreground.Skip(_flightsAt));
         if (!_stage.IsActive)

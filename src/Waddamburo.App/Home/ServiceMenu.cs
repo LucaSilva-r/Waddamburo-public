@@ -19,7 +19,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     private static readonly ArcadeSettings Defaults = new();
     private readonly OverlayMenu _menu = new(application, fontPath);
 
-    private enum Page { Main, Coin, Game, Sound, AudioAdvanced, Timing, Display, Green, Developer, Io, Bookkeeping, Others, Drums, Pads, Buttons, Controller, Touch, Libraries, Network, Releases, WiiReleases, NijiiroInstalls, Lyrics, Skin }
+    private enum Page { Main, Coin, Game, Sound, AudioAdvanced, Timing, Display, Green, GreenVisuals, Developer, Io, Bookkeeping, Others, Drums, Pads, Buttons, Controller, Touch, Libraries, Network, Releases, WiiReleases, NijiiroInstalls, Lyrics, Skin }
 
     /// <summary>The settings to preview the lyrics with while the LYRICS page is open, else null.</summary>
     public ArcadeSettings? LyricsPreview => _menu.IsOpen && _menu.Page?.Tag is Page.Lyrics ? _settings : null;
@@ -194,7 +194,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         () => title(page),
         () => rowsFor(page),
         Defaults: page is Page.Skin or Page.Controller or Page.Touch or Page.Coin or Page.Game or Page.Sound or Page.Others or Page.Lyrics
-            or Page.Timing or Page.Display or Page.AudioAdvanced or Page.Green or Page.Developer,
+            or Page.Timing or Page.Display or Page.AudioAdvanced or Page.Green or Page.GreenVisuals or Page.Developer,
         // I/O TEST tests the drum, so it doesn't move there; SOUND TEST is driven by it (each move a ka, each pick a don).
         DrumTest: page is Page.Io,
         Back: page == Page.Main ? close : null,
@@ -505,8 +505,15 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             ],
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
         ],
+        Page.GreenVisuals =>
+        [
+            .. options(SettingsPage.GreenVisuals),
+            new(S("service.reset_to_default"), 400, Gap: true, Enter: () => set(s => s with { VisualPreset = GreenVisualPreset.Full, CustomHiddenVisuals = GreenVisual.None })),
+            new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
+        ],
         Page.Timing or Page.Display or Page.AudioAdvanced or Page.Green or Page.Developer =>
         [
+            .. page == Page.Green ? [link(Page.GreenVisuals) with { X = 400 }] : (Row[])[],
             .. options(page switch
             {
                 Page.Timing => SettingsPage.Timing,
@@ -686,6 +693,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         Page.Display => Strings.T("section.display"),
         Page.AudioAdvanced => Strings.T("section.audio_advanced"),
         Page.Green => Strings.T("section.green"),
+        Page.GreenVisuals => Strings.T("section.green_visuals"),
         Page.Developer => Strings.T("section.developer"),
         Page.Coin => S("service.coin_options"),
         Page.Game => S("service.game_options"),

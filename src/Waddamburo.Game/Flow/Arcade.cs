@@ -968,6 +968,7 @@ public sealed partial record ArcadeSettings
         ArgumentNullException.ThrowIfNull(text);
         var settings = new ArcadeSettings();
         string? unknown = null;
+        var hasVisualPreset = false;
         foreach (var (raw, index) in text.Split('\n').Select((line, index) => (line, index + 1)))
         {
             var line = raw.Split('#')[0].Trim();
@@ -978,6 +979,7 @@ public sealed partial record ArcadeSettings
                 throw new InvalidDataException($"{FileName} line {index}: expected 'key = value'.");
             var key = line[..separator].Trim().ToLowerInvariant();
             var value = line[(separator + 1)..].Trim();
+            hasVisualPreset |= key == "green_visual_preset";
             settings = key switch
             {
                 _ when KeysByName.TryGetValue(key, out var known) => known.Read(settings, value, index),
@@ -999,6 +1001,9 @@ public sealed partial record ArcadeSettings
             throw new InvalidDataException(unknown);
         if (settings.CreditsTwoPlayers < settings.CreditsOnePlayer)
             throw new InvalidDataException($"{FileName}: credits_2p must be at least credits_1p.");
+        // Preserve files that set individual switches without specifying a preset.
+        if (!hasVisualPreset && settings.CustomHiddenVisuals != GreenVisual.None)
+            settings = settings with { VisualPreset = GreenVisualPreset.Custom };
         return settings;
 
         ArcadeSettings unknownSetting(string message)

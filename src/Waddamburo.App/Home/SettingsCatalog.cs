@@ -7,7 +7,7 @@ using static Waddamburo.App.Strings;
 namespace Waddamburo.App.Home;
 
 /// <summary>The settings menu's pages that list options (the others are commands and information).</summary>
-internal enum SettingsPage { Game, Coin, Lyrics, Sound, AudioAdvanced, Timing, Display, Green, Developer, Controller, Touch, Others, Skin }
+internal enum SettingsPage { Game, Coin, Lyrics, Sound, AudioAdvanced, Timing, Display, Green, GreenVisuals, Developer, Controller, Touch, Others, Skin }
 
 /// <summary>
 /// Every option the settings offer, once: its page, its choices and when it applies (home or arcade, the frontend, the
@@ -353,6 +353,13 @@ internal static class SettingsCatalog
         new(Setting: toggle("settings.green_mouse_buttons", static s => s.GreenMouseButtons, static (s, v) => s with { GreenMouseButtons = v }),
             Shown: static s => s.Home && !PlatformInfo.IsMobile),
         new(Setting: toggle("service.timer_freeze", static s => s.TimerFreeze, static (s, v) => s with { TimerFreeze = v })),
+        new(SettingsPage.GreenVisuals),
+        new(Setting: choice("settings.green_visual_preset", static s => (int)s.VisualPreset,
+            static (s, v) => s with { VisualPreset = (GreenVisualPreset)v },
+            "settings.green_visual_preset.full", "settings.green_visual_preset.simple",
+            "settings.green_visual_preset.super_simple", "settings.green_visual_preset.custom")),
+        .. ArcadeSettings.GreenVisualOptions().Select(option => new Row(Setting: toggle("settings." + option.Key,
+            s => s.Shows(option.Visual), (s, show) => s.WithVisibility(option.Visual, show)))),
         // Arcade only: the cabinet's coins and stages.
         new(SettingsPage.Coin),
         new(Setting: new(T("service.coin_value"), static s => s.CreditsPerCoin, static (s, v) => s with { CreditsPerCoin = v },

@@ -26,6 +26,10 @@ public sealed class TaikoDonPresentationTests
         Assert.Equal(DonPresentationLayout.Gameplay, Assert.Single(controller.Layouts));
         presentation.SetBalloonVisible(true);
         Assert.Null(presentation.Layer);
+        var counter = character with { NativeSurface = new LumenNativeSurfaceKey("counter") };
+        var overlay = new LumenRenderSnapshot(1280, 720, [character, counter]);
+        Assert.Equal(counter, Assert.Single(presentation.Tint(overlay, hidden: true).Quads));
+        Assert.Same(overlay, presentation.Tint(overlay));
         presentation.SetGoGo(true);
         Assert.Single(controller.Motions);
         presentation.SetBalloonVisible(false);

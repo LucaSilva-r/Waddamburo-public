@@ -169,6 +169,12 @@ public sealed partial record ArcadeSettings
         flag("upload_banner", static s => s.UploadBanner, static (s, v) => s with { UploadBanner = v }),
         flag("discord_presence", static s => s.DiscordPresence, static (s, v) => s with { DiscordPresence = v }),
         flag("notifications", static s => s.Notifications, static (s, v) => s with { Notifications = v }),
+        choice("green_visual_preset", static s => s.VisualPreset, static (s, v) => s with { VisualPreset = v },
+            [("full", GreenVisualPreset.Full), ("simple", GreenVisualPreset.Simple),
+             ("super_simple", GreenVisualPreset.SuperSimple), ("custom", GreenVisualPreset.Custom)]),
+        // Keep the custom switches independent of the currently selected preset, in either file order.
+        .. GreenVisualOptions().Select(option => flag(option.Key, s => (s.CustomHiddenVisuals & option.Visual) == 0,
+            (s, show) => s with { CustomHiddenVisuals = show ? s.CustomHiddenVisuals & ~option.Visual : s.CustomHiddenVisuals | option.Visual })),
         flag("green_mouse_buttons", static s => s.GreenMouseButtons, static (s, v) => s with { GreenMouseButtons = v }),
         new("skin", static (s, value, _) => s with { SkinFolder = value }, static s => s.SkinFolder),
         new("gameplay_skin", static (s, value, _) => s with { GameplaySkin = value.Length > 0 ? value : "auto" }, static s => s.GameplaySkin),

@@ -1,5 +1,6 @@
 using Waddamburo.Catalog;
 using Waddamburo.Game;
+using Waddamburo.Game.Flow;
 using Waddamburo.Game.Gameplay;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Lumen.Rendering;
@@ -47,6 +48,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
     Action<int?, GameplaySoundEvent, int>? playEventSound = null, Func<TimeSpan>? drumDebounce = null)
 {
     private Lane[] _lanes = [];
+    private readonly Dictionary<LumenPlayer, GreenVisual> _visuals = [];
     private WaiwaiVoltage? _stage;
     private LumenSceneLayer[] _shared = []; // two players: drawn once, over both lanes
     private LumenSceneLayer[] _decorations = []; // the skin's own gameplay layers (scenes.json): over everything
@@ -129,6 +131,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         IReadOnlyList<TaikoCourse> courses, int side = 0, WaiwaiComposition? waiwai = null,
         IReadOnlyList<ReviewTimeline>? reviews = null)
     {
+        _visuals.Clear();
         start(charts, scene, courses, side, waiwai, reviews);
         _songEnd = charts.Count == 0 ? TimeSpan.Zero : charts.Max(TaikoResultBanner.Time);
         // Lanes are built one after the other: what each published while being built reaches every movie here.
@@ -160,6 +163,12 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
     {
         var layers = scene.Layers.Select((layer, index) => (layer.Definition, Layer: scene.Player.Layers[index],
             layer.Content)).ToArray();
+        foreach (var entry in layers)
+        {
+            var visual = GreenGameplayVisuals.ForRole(role(entry.Definition));
+            if (visual != GreenVisual.None)
+                _visuals[entry.Layer.Player] = visual;
+        }
         _stage = null;
         // A skin's decorations (its pause button…) have no traced depth: on top of the rest, whatever the lanes.
         _decorations = [.. layers.Where(static entry => entry.Definition.HostId == "decoration").Select(static entry => entry.Layer)];
@@ -425,19 +434,23 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
     private const float UnderLaneTop = 348;
 
     /// <remarks>Lasts until the next one (its quads are reused).</remarks>
-    public LumenRenderSnapshot CreateSnapshot(TimeSpan time, float interpolation)
+    public LumenRenderSnapshot CreateSnapshot(TimeSpan time, float interpolation, GreenVisual hidden = GreenVisual.None)
     {
         _drawnAt = time;
         if (_lanes.Length == 0)
             throw new InvalidOperationException("Gameplay is not prepared.");
         // Both lanes' backs (backdrops, lanes, notes), then their fronts, then the shared overlays:
         // each lane is separate on screen, and the kusudama covers both.
-        var parts = _lanes.Select(lane => lane.CreateLayers(time)).ToArray();
+        var parts = _lanes.Select(lane => lane.CreateLayers(time, hidden)).ToArray();
+        // Keep all players running. Filter after finding the dancer depth so video layering stays intact.
+        bool visible(LumenSceneLayer layer) => (_visuals.GetValueOrDefault(layer.Player) & hidden) == 0;
         var backs = parts.SelectMany(part => part.Back);
         // A background video goes over every lane's backdrops (they are drawn first, all of them: two lanes' backdrops
         // and lanes do not overlap) and under everything else.
         var backdrops = Video is null ? [] : backs.Where(layer => _lanes.Any(lane => lane.IsBackdrop(layer))).ToArray();
         var layers = (backdrops.Length == 0 ? backs : backs.Except(backdrops)).Concat(parts.SelectMany(part => part.Front)).Concat(_shared).Concat(_decorations);
+        if (hidden != GreenVisual.None)
+            layers = layers.Where(visible);
         float beats(LumenPlayer player)
         {
             foreach (var lane in _lanes)
@@ -452,14 +465,14 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             // the backdrops above them (sparkles, the Go-Go splash) stay over it, as on a stage. An opaque one covers all.
             bool dancer(LumenSceneLayer layer) => _lanes.Any(lane => lane.IsDancer(layer));
             var split = video.HidesDancers && Array.FindIndex(backdrops, dancer) is var at and >= 0 ? at : backdrops.Length;
-            var under = new LumenScenePlayer(1280, 720, backdrops[..split].Where(layer => !video.HidesDancers || !dancer(layer)))
+            var under = new LumenScenePlayer(1280, 720, backdrops[..split].Where(layer => visible(layer) && (!video.HidesDancers || !dancer(layer))))
                 .CreateRenderSnapshot(interpolation, beats, _backdropQuads).Quads;
-            var over = new LumenScenePlayer(1280, 720, backdrops[split..].Where(layer => !dancer(layer)))
+            var over = new LumenScenePlayer(1280, 720, backdrops[split..].Where(layer => visible(layer) && !dancer(layer)))
                 .CreateRenderSnapshot(interpolation, beats, _overDancerQuads).Quads;
             snapshot = new LumenRenderSnapshot(1280, 720, [.. under, videoQuad(video), .. over, .. snapshot.Quads]);
         }
         foreach (var lane in _lanes)
-            snapshot = lane.Tint(snapshot);
+            snapshot = lane.Tint(snapshot, (hidden & GreenVisual.Character) != 0);
         return snapshot;
     }
 
@@ -1284,8 +1297,14 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             if (_presentation.ComboHidden) _emit("combo.milestone", [LumenHostValue.FromNumber(100)]);
         }
 
-        public (List<LumenSceneLayer> Back, List<LumenSceneLayer> Front) CreateLayers(TimeSpan time) =>
-            _presentation.CreateLayers(shown(time), _character?.Layer, _characterSlot);
+        public (List<LumenSceneLayer> Back, List<LumenSceneLayer> Front) CreateLayers(TimeSpan time, GreenVisual hidden)
+        {
+            _gameMovies.SetHiddenVisuals(hidden);
+            return _presentation.CreateLayers(shown(time),
+                (hidden & GreenVisual.Character) == 0 ? _character?.Layer : null, _characterSlot,
+                showBars: (hidden & GreenVisual.Bars) == 0, showText: (hidden & GreenVisual.NoteText) == 0,
+                showFlights: (hidden & GreenVisual.Flights) == 0);
+        }
 
         /// <summary>The beat clock's interpolation for this lane's beat-driven movies, else null.</summary>
         public float? BeatInterpolation(LumenPlayer player)
@@ -1296,7 +1315,8 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             return null;
         }
 
-        public LumenRenderSnapshot Tint(LumenRenderSnapshot snapshot) => _character?.Tint(snapshot) ?? snapshot;
+        public LumenRenderSnapshot Tint(LumenRenderSnapshot snapshot, bool hideCharacter) =>
+            _character?.Tint(snapshot, hideCharacter) ?? snapshot;
     }
 }
 

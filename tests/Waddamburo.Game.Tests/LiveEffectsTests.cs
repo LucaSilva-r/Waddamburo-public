@@ -8,6 +8,27 @@ namespace Waddamburo.Game.Tests;
 public sealed class LiveEffectsTests
 {
     [Fact]
+    public void HidingNoteLabelsBarsAndFlightsKeepsPlayableNotesAndCanBeReversed()
+    {
+        var time = TimeSpan.FromSeconds(1);
+        var chart = new PlayableChart(new(new(SongSourceKind.Tja, "synthetic"), "oni"), TimeSpan.Zero, TimeSpan.FromSeconds(20),
+            [new(time, PlayableNoteKind.Don)], [new(TimeSpan.Zero, 120, 4, 4)],
+            [new(TimeSpan.Zero, 1)], [new(TimeSpan.Zero, false)], [new(time, true)]);
+        var session = new TaikoJudgementSession(chart, new(TimeSpan.FromMilliseconds(35), TimeSpan.FromMilliseconds(80), TimeSpan.FromMilliseconds(95)));
+        var note = Marker(); var text = Marker(); var bar = Marker(); var flight = Marker();
+        var presentation = new TaikoLumenPresentation(chart, session, [], [],
+            new Dictionary<PlayableNoteKind, LumenSceneLayer> { [PlayableNoteKind.Don] = note }, bar, Marker(), Marker().Player, Marker().Player,
+            flights: () => [flight], noteTexts: new Dictionary<string, LumenSceneLayer> { [TaikoNoteText.Labels(chart)[0]] = text });
+        var quiet = presentation.CreateLayers(time, showBars: false, showText: false, showFlights: false);
+        Assert.Same(note.Player, Assert.Single(quiet.Back).Player);
+        Assert.Empty(quiet.Front);
+        var restored = presentation.CreateLayers(time);
+        Assert.Contains(restored.Back, layer => layer.Player == text.Player);
+        Assert.Contains(restored.Back, layer => layer.Player == bar.Player);
+        Assert.Same(flight.Player, Assert.Single(restored.Front).Player);
+    }
+
+    [Fact]
     public void EditorBoundsUseTheLiveSceneRolesPivotsAndCameraTransforms()
     {
         var chart = new PlayableChart(new(new(SongSourceKind.Tja, "synthetic"), "oni"), TimeSpan.Zero, TimeSpan.FromSeconds(20),

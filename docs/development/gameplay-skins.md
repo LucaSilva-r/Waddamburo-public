@@ -1,5 +1,16 @@
 # Gameplay skins
 
+**Settings > Taiko Green > Gameplay visuals** controls which parts of the stage, lane effects
+and score display appear during play. These switches work on touch screens and apply to both
+players. Full shows everything by default. Simple hides hit explosions, flying notes and Good
+judgements. Super Simple also hides dancers, runners and Go-Go effects. Both keep OK, Bad and
+the player character visible.
+
+Changing any switch copies the current choices into Custom. Switching presets keeps that custom
+setup until you edit a switch again or use Reset to Default. The selected preset and the custom
+switches persist as `green_visual_preset` and `green_show_*` in `config.cfg`. A hidden layer stays hidden
+even if a custom layout moves it. Background videos and lyrics have their own settings.
+
 A gameplay skin is one of the game's themed `enso_<name>` archives in
 `USRDIR/data/lumendata/packed`: its own background, dancers, Don-chan backdrop, roll
 character and so on. The game picks one per stock song. Custom charts get one in this order:

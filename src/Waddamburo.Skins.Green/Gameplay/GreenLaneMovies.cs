@@ -29,6 +29,8 @@ public sealed class GreenLaneMovies : ILaneMovies
             skin("dance"), skin("bg_fever"), skin("fever"), skin("renda") ?? skin("renda_w_00")));
     }
 
+    public void SetHiddenVisuals(Game.Flow.GreenVisual hidden) => _movies.SetHiddenVisuals(hidden);
+
     public void State(string name, LumenHostValue value) => _movies.State(name, value);
 
     public void Item(string name, int index, LumenHostValue value) => _movies.Item(name, index, value);

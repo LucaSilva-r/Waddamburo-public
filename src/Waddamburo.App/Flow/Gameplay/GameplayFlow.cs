@@ -656,7 +656,8 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         screen.UpdateVisibility(showStage, showInfo: _play.Lanes.Battle?.ResultShownAt is null);
         showVideo(time);
         return Shell.Gameplay.CreateSnapshot(time, _play.Paused ? _play.PauseInterpolation
-            : Shell.Editor.FreezeAnimations && Shell.Editor.IsOpen ? 1 : interpolation);
+            : Shell.Editor.FreezeAnimations && Shell.Editor.IsOpen ? 1 : interpolation,
+            Shell.Frontend.GameMovies ? Shell.Arcade.HiddenGreenVisuals : GreenVisual.None);
     }
 
     // Live drum input is judged per display frame (headless, per tick).
