@@ -430,15 +430,18 @@ internal sealed partial class GameShell
         // As the notices key: not over a lane (the attract's demo excepted), nor while search takes the letters.
         Application.TouchNotices = !skinButtons && !attract && !Application.OverlayOpen && _notices is not null && !Scenes.OnLane && !_search.IsOpen;
         Application.TouchKeyboard = PlatformInfo.IsMobile && _search.IsOpen && !_search.Skinned; // the skin's is in the field
-        // Green at home: its buttons show on a desktop too, clicked with the mouse (an arcade cabinet has its own).
+        // Green at home: its buttons show on a desktop too, clicked with the mouse (an arcade cabinet has its own); not
+        // over a lane, where Escape pauses (the back arrow there is for touch).
         var touch = PlatformInfo.IsMobile || Application.TouchActive;
-        Application.MouseTouchButtons = Frontend.GameMovies && Arcade.Home && Arcade.GreenMouseButtons;
+        Application.MouseTouchButtons = Frontend.GameMovies && Arcade.Home && Arcade.GreenMouseButtons && !Scenes.OnLane;
         var buttons = touch || Application.MouseTouchButtons;
         Application.TouchKeys = !skinButtons && buttons ? touchKeys() : [];
         // Green: its screens' titles are at the top left, so the corner buttons go in one row at the top right, left of
         // the scene's key there (Scores); the notices' toasts move down under it. Over a lane the song's title is at the
         // top right: the back button (all there is there) goes to the top left.
         TouchDrum.TopRightRow = Frontend.GameMovies && !Scenes.OnLane;
+        // Over a lane the corners get hit by mistake while drumming: the back button goes to the top centre.
+        TouchDrum.BackCentred = Scenes.OnLane;
         TouchDrum.RowRight = Frontend.GameMovies && Application.TouchKeys is [{ Y: < .05f } corner, ..] ? corner.X - 4 / 1280f : 1;
         TouchDrum.TopTaken = TouchDrum.TopRightRow && buttons
             && (Application.TouchBack || Application.TouchSearch || Application.TouchNotices) ? 80 : 0;
@@ -468,6 +471,8 @@ internal sealed partial class GameShell
             // In the top-right row: the square's left edge (stage pixels at 16:9) and the button's margin in it.
             float? at(int code)
             {
+                if (code == TouchDrum.Back && TouchDrum.BackCentred)
+                    return 640 - TouchDrum.BackSize * 720 / 2 + 7;
                 if (!TouchDrum.TopRightRow)
                     return null;
                 var (search, favourite, notices) = Application.OverlayOpen ? (false, false, false)
