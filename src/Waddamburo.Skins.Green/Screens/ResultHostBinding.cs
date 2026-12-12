@@ -215,7 +215,7 @@ public sealed class ResultHostBinding(
         // Kana-only glyphs: the name is host text over this board's names clip (see NameText).
         call(player, "SetNameSizeForPlayerName", number(0), board);
         call(player, "ApplyForPlayerName");
-        NameText.Show(player, $"board{boardIndex + 1}p/name_board/names", playerName, ranked: rank > 0);
+        NameText.ShowBoard(player, $"board{boardIndex + 1}p/name_board", playerName, ranked: rank > 0);
     }
 
     private static LumenHostValue number(double value) => LumenHostValue.FromNumber(value);
