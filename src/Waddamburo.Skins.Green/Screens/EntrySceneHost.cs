@@ -141,9 +141,15 @@ public sealed class EntrySceneHost : IEntryScreen
         if (Card is not null || _entry is not { } entry)
             return false;
         Card = card;
+        _cardUnread = true;
         call(entry, "InputCardReader");
         return true;
     }
+
+    // A card handed in before the movie reads cards (its Callback_InputCardReader returns at once until its intro
+    // turns the reader on: a card read during a coin's fade, taken as the entry showed, was lost and the reader
+    // stayed busy). Asked again each tick until the movie's Wait_AccessServer takes it.
+    private bool _cardUnread;
 
     /// <summary>A card is being read (true) until a drum takes it or the dialog closes (false).</summary>
     public Action<bool>? CardDialog { get; init; }
@@ -304,6 +310,8 @@ public sealed class EntrySceneHost : IEntryScreen
         if (_entry is null)
             return;
         _ticks++;
+        if (_cardUnread && Card is not null)
+            call(_entry, "InputCardReader");
         if (SetupMode)
         {
             _entry.TrySetInstanceAlpha("modeSelect", 0);
@@ -584,6 +592,7 @@ public sealed class EntrySceneHost : IEntryScreen
             // A refused card: the coin message goes while the band is up (traced SetVisibieMsg(false)).
             if (_refuseAt >= 0)
                 CardDialog?.Invoke(true);
+            _cardUnread = false;
             if (Card is { } card && _entry is { } entry)
             {
                 var no = LumenHostValue.FromBoolean(false);
