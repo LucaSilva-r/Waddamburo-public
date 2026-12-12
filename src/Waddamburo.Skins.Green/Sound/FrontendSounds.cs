@@ -169,17 +169,20 @@ public sealed class FrontendSounds(GreenSounds bank) : ISongSelectSoundControlle
             GreenSounds.TraceUnmapped("SystemEffect", arguments);
             return;
         }
-        // Group = the drum: the right one's Don played SE_COM cue 2 (traced session8-p2-solo); its Ka
-        // shares the left drum's cue.
-        int? cue = hitKind switch
-        {
-            0 => group == 0 ? 0 : 2, // Don / confirm
-            1 => 3, // Ka / navigation
-            _ => null,
-        };
+        var cue = EntryDrumCue(group, hitKind);
         if (cue is { } value)
             bank.Play("SE_COM", value, SoundBus.Drum);
         else
             GreenSounds.TraceUnmapped("SystemEffect", arguments);
     }
+
+    // Entry uses the side-specific Don and Ka cues. Song Select uses the centred pair.
+    public static int? EntryDrumCue(int side, int hitKind) => (side, hitKind) switch
+    {
+        (0, 0) => 1,
+        (1, 0) => 2,
+        (0, 1) => 4,
+        (1, 1) => 5,
+        _ => null,
+    };
 }
