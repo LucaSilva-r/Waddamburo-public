@@ -242,11 +242,11 @@ internal sealed partial class GameShell
         if (_cardMovie is { Failed: false } cardMovie && Sync.Pairing is { } shownPairing)
         {
             var shown = shownPairing.Shown();
-            // The game greets a card itself: the movie shows the code, a link and its success, never the player.
-            cardMovie.Show(shown.Player is null ? shown.Code : null, shown.Seconds, shown.Linking, shown.Linked);
+            // The game greets a card itself: the movie shows the code and a link, never the player.
+            cardMovie.Show(shown.Player is null ? shown.Code : null, shown.Seconds, shown.Linking);
             if (DiagnosticSwitches.CardShow is { } preview)
                 cardMovie.Show(preview == "code" ? "482-715" : null, preview == "code" ? 24 : 43,
-                    preview == "linking" ? "わだ どん" : null, preview == "linked" ? "わだ どん" : null);
+                    preview == "linking" ? "わだ どん" : null);
             quads.AddRange(Unsqueezed(cardMovie.Quads(interpolation)));
         }
         else

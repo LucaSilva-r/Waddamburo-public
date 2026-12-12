@@ -1514,14 +1514,6 @@
       "sample": "43"
     },
     {
-      "name": "card.linked",
-      "kind": "state",
-      "type": "text",
-      "scope": "app",
-      "description": "The name of a player whose card was linked a moment ago (about three seconds): a success screen. No value otherwise.",
-      "sample": "Don-chan"
-    },
-    {
       "name": "card.player",
       "kind": "state",
       "type": "text",
@@ -2454,7 +2446,7 @@
       "kind": "state",
       "type": "number",
       "scope": "card",
-      "description": "Bumped when the card prompt's content changed (the code, a link, a card linked): draw, then answer card.drawn.",
+      "description": "Bumped when the card prompt's content changed (the code, a link): draw, then answer card.drawn.",
       "sample": "3"
     },
     {

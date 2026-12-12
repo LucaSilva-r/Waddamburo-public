@@ -658,7 +658,6 @@ internal sealed partial class GameShell : IDisposable
             movie.Publish("card.codeSeconds", card?.Code is null ? LumenHostValue.Undefined : number(card.Value.Seconds));
             movie.Publish("card.linking", text(card?.Linking));
             movie.Publish("card.linkSeconds", card?.Linking is null ? LumenHostValue.Undefined : number(card.Value.Seconds));
-            movie.Publish("card.linked", text(card?.Linked));
             movie.Publish("card.player", text(card?.Player ?? (shown == FlowScenes.Entry ? Hosts.Entry?.Session?.Card?.DisplayName : null)));
             for (var side = 0; side < 2; side++)
             {

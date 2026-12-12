@@ -1,22 +1,20 @@
-// card: the cabinet's card prompt in Green's look (Waddamburo's Green frontend), in place of the pairing pill. A cream
-// plate at the top centre: the code to enter on TaikOnline in key tiles, its seconds in a yellow disc (no greeting:
-// the game greets a card itself). A player linking a card: a cream board over the dimmed attract screen (tap the card,
-// a minute's gauge, a drum cancels). A card just linked: the same board, 登録完了!, for about three seconds.
+// card: the cabinet's card prompt in Green's look (Waddamburo's Green frontend), in place of the pairing pill. The
+// code to enter on TaikOnline on a small orange plaque like Green's BANAPASSPORT badge, at the top centre (the only
+// spot free on every screen: Don-chan, the entry's boards and the demo label take the corners). No greeting: the game
+// greets a card itself. A player linking a card: a cream board over the dimmed attract screen (tap the card, a
+// minute's gauge, a drum cancels); the game logs the player in once the card is linked.
 {
  "format": 2,
  "frameRate": 60,
  "root": "main",
  "textures": {
   "px": "textures/px.svg",
-  "pill": "textures/pill.svg",
   "cardCream": "textures/cardCream.svg",
-  "disc": "textures/disc.svg",
-  "tile": "textures/tile.svg",
   "track": "textures/track.svg",
   "barBlue": "textures/barBlue.svg",
   "tabGreen": "textures/tabGreen.svg",
   "artCard": "textures/artCard.svg",
-  "artDone": "textures/artDone.svg"
+  "plaque": "textures/plaque.svg"
  },
  "shapes": {
   "px": {
@@ -26,21 +24,6 @@
     0,
     4,
     4
-   ]
-  },
-  "plate": {
-   "texture": "pill",
-   "rect": [
-    0,
-    0,
-    48,
-    52
-   ],
-   "slice": [
-    22,
-    22,
-    22,
-    26
    ]
   },
   "panel": {
@@ -56,24 +39,6 @@
     20,
     20,
     24
-   ]
-  },
-  "disc": {
-   "texture": "disc",
-   "rect": [
-    0,
-    0,
-    48,
-    48
-   ]
-  },
-  "tile": {
-   "texture": "tile",
-   "rect": [
-    0,
-    0,
-    30,
-    43
    ]
   },
   "track": {
@@ -130,49 +95,40 @@
     300
    ]
   },
-  "artDone": {
-   "texture": "artDone",
+  "plate": {
+   "texture": "plaque",
    "rect": [
     0,
     0,
-    270,
-    270
+    48,
+    56
+   ],
+   "slice": [
+    18,
+    18,
+    18,
+    22
    ]
   }
  },
  "texts": {
-  "digit": {
-   "rect": [
-    -15.0,
-    -19.0,
-    30,
-    38
-   ],
-   "font": "green-menu",
-   "size": 24,
-   "align": "center",
-   "fit": "shrink",
-   "text": "",
-   "valign": "center",
-   "color": "#1a1a1a"
-  },
   "secs": {
    "rect": [
-    -22.0,
-    -15.0,
+    -44,
+    -10,
     44,
-    30
+    20
    ],
    "font": "green-menu",
-   "size": 21,
-   "align": "center",
+   "size": 16,
+   "align": "right",
    "fit": "shrink",
    "text": "",
    "valign": "center",
    "layers": [
     {
      "grow": 2,
-     "color": "#1a1a1a"
+     "color": "#7a2400"
     },
     {
      "color": "#ffffff"
@@ -314,35 +270,32 @@
    "text": "",
    "valign": "center",
    "color": "#1a1a1a"
+  },
+  "plateCode": {
+   "rect": [
+    0,
+    -18,
+    130,
+    36
+   ],
+   "font": "green-menu",
+   "size": 30,
+   "align": "left",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 3,
+     "color": "#7a2400"
+    },
+    {
+     "color": "#ffffff"
+    }
+   ]
   }
  },
  "sprites": {
-  "tileClip": {
-   "frames": 1,
-   "layers": [
-    {
-     "character": "tile",
-     "name": "box",
-     "keys": [
-      {
-       "frame": 0
-      }
-     ]
-    },
-    {
-     "character": "digit",
-     "name": "label",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 15,
-       "y": 19
-      }
-     ]
-    }
-   ],
-   "export": "tileClip"
-  },
   "plateClip": {
    "frames": 1,
    "layers": [
@@ -352,19 +305,19 @@
      "keys": [
       {
        "frame": 0,
-       "scaleX": 6.458333333333333,
-       "scaleY": 1.25
+       "scaleX": 4.083333333333333,
+       "scaleY": 0.9285714285714286
       }
      ]
     },
     {
-     "character": "disc",
-     "name": "disc",
+     "character": "plateCode",
+     "name": "code",
      "keys": [
       {
        "frame": 0,
-       "x": 4,
-       "y": 6
+       "x": 16,
+       "y": 26
       }
      ]
     },
@@ -374,87 +327,8 @@
      "keys": [
       {
        "frame": 0,
-       "x": 28,
-       "y": 30
-      }
-     ]
-    },
-    {
-     "character": "tileClip",
-     "name": "t0",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 66,
-       "y": 9
-      }
-     ]
-    },
-    {
-     "character": "tileClip",
-     "name": "t1",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 101,
-       "y": 9
-      }
-     ]
-    },
-    {
-     "character": "tileClip",
-     "name": "t2",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 136,
-       "y": 9
-      }
-     ]
-    },
-    {
-     "character": "px",
-     "name": "dash",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 171,
-       "y": 27,
-       "scaleX": 2.5,
-       "scaleY": 1.0
-      }
-     ]
-    },
-    {
-     "character": "tileClip",
-     "name": "t3",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 186,
-       "y": 9
-      }
-     ]
-    },
-    {
-     "character": "tileClip",
-     "name": "t4",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 221,
-       "y": 9
-      }
-     ]
-    },
-    {
-     "character": "tileClip",
-     "name": "t5",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 256,
-       "y": 9
+       "x": 180,
+       "y": 27
       }
      ]
     }
@@ -639,126 +513,6 @@
     }
    ]
   },
-  "doneClip": {
-   "frames": 1,
-   "layers": [
-    {
-     "character": "px",
-     "name": "veil",
-     "keys": [
-      {
-       "frame": 0,
-       "scaleX": 320,
-       "scaleY": 180
-      }
-     ],
-     "anchor": "stretch"
-    },
-    {
-     "character": "panel",
-     "name": "box",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 230,
-       "y": 150,
-       "scaleX": 17.083333333333332,
-       "scaleY": 8.23076923076923
-      }
-     ]
-    },
-    {
-     "character": "tab",
-     "name": "tab",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 266,
-       "y": 120,
-       "scaleX": 3.75,
-       "scaleY": 1.103448275862069
-      }
-     ]
-    },
-    {
-     "character": "tabLabel",
-     "name": "tabLabel",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 300,
-       "y": 152
-      }
-     ]
-    },
-    {
-     "character": "artDone",
-     "name": "art",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 276,
-       "y": 225
-      }
-     ]
-    },
-    {
-     "character": "label",
-     "name": "account",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 582,
-       "y": 258
-      }
-     ]
-    },
-    {
-     "character": "name",
-     "name": "name",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 582,
-       "y": 304
-      }
-     ]
-    },
-    {
-     "character": "body",
-     "name": "body1",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 582,
-       "y": 362
-      }
-     ]
-    },
-    {
-     "character": "note",
-     "name": "note1",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 582,
-       "y": 404
-      }
-     ]
-    },
-    {
-     "character": "note",
-     "name": "note2",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 582,
-       "y": 428
-      }
-     ]
-    }
-   ]
-  },
   "main": {
    "frames": 1,
    "layers": [
@@ -768,23 +522,14 @@
      "keys": [
       {
        "frame": 0,
-       "x": 485,
-       "y": 12
+       "x": 542,
+       "y": 16
       }
      ]
     },
     {
      "character": "linkClip",
      "name": "link",
-     "keys": [
-      {
-       "frame": 0
-      }
-     ]
-    },
-    {
-     "character": "doneClip",
-     "name": "done",
      "keys": [
       {
        "frame": 0

@@ -23,10 +23,7 @@ internal sealed class CabinetPairing : IDisposable
     private string? _code;
     private string? _linking;
     private DateTime _linkingSince;
-    // A card just linked: the success screen's name, until its deadline.
-    private string? _linked;
-    private DateTime _linkedDeadline;
-    private static readonly TimeSpan LinkLifetime = TimeSpan.FromSeconds(60), LinkedShown = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan LinkLifetime = TimeSpan.FromSeconds(60);
     private DateTime _codeDeadline;
     private ScoreProfile? _card;
     private DateTime _cardDeadline;
@@ -88,27 +85,25 @@ internal sealed class CabinetPairing : IDisposable
     }
 
     /// <summary>What a cabinet shows now: the paired player waiting for the credit, else the player linking a card
-    /// (tap it now; Seconds: the link's left), else the code to pair with and its seconds left. Linked: the name of a
-    /// card linked a moment ago (its success screen, over whatever else shows).</summary>
-    public (bool Accepting, string? Player, string? Code, int Seconds, string? Linking, string? Linked) Shown()
+    /// (tap it now; Seconds: the link's left), else the code to pair with and its seconds left.</summary>
+    public (bool Accepting, string? Player, string? Code, int Seconds, string? Linking) Shown()
     {
         lock (_sync)
         {
             var now = DateTime.UtcNow;
-            var linked = now < _linkedDeadline ? _linked : null;
             if (_card is { } card && now < _cardDeadline)
-                return (_accepting, card.DisplayName.Length > 0 ? card.DisplayName : $"#{card.Baid}", null, 0, null, linked);
+                return (_accepting, card.DisplayName.Length > 0 ? card.DisplayName : $"#{card.Baid}", null, 0, null);
             if (_accepting && !_inEntry && _allowed.Links && _linking is { } linking)
-                return (true, null, null, Math.Max(0, (int)Math.Ceiling((_linkingSince + LinkLifetime - now).TotalSeconds)), linking, linked);
+                return (true, null, null, Math.Max(0, (int)Math.Ceiling((_linkingSince + LinkLifetime - now).TotalSeconds)), linking);
             if (_accepting && _allowed.Code && _code is { } code && now < _codeDeadline)
-                return (true, null, $"{code[..3]}-{code[3..]}", (int)Math.Ceiling((_codeDeadline - now).TotalSeconds), null, linked);
-            return (_accepting, null, null, 0, null, linked);
+                return (true, null, $"{code[..3]}-{code[3..]}", (int)Math.Ceiling((_codeDeadline - now).TotalSeconds), null);
+            return (_accepting, null, null, 0, null);
         }
     }
 
     public void UpdatePill(PairingPill pill)
     {
-        var (_, player, code, seconds, linking, _) = Shown();
+        var (_, player, code, seconds, linking) = Shown();
         if (player is not null)
             pill.Show(player, null);
         else if (linking is not null)
@@ -187,13 +182,11 @@ internal sealed class CabinetPairing : IDisposable
     private async Task lookUp(string accessCode)
     {
         ScoreProfile? profile = null;
-        var linked = false;
         try
         {
             // Diagnostic: WADDAMBURO_REJECT_CARDS=1 treats every card as unregistered (the red band).
-            if (!DiagnosticSwitches.RejectCards && System.Text.RegularExpressions.Regex.IsMatch(accessCode, @"\A[0-9]{20}\z")
-                && await _client.ResolveCardAsync(accessCode, _stop.Token).ConfigureAwait(false) is { } resolved)
-                (profile, linked) = resolved;
+            profile = DiagnosticSwitches.RejectCards || !System.Text.RegularExpressions.Regex.IsMatch(accessCode, @"\A[0-9]{20}\z") ? null
+                : await _client.ResolveCardAsync(accessCode, _stop.Token).ConfigureAwait(false);
         }
         catch (HttpRequestException exception)
         {
@@ -208,8 +201,6 @@ internal sealed class CabinetPairing : IDisposable
         lock (_sync)
         {
             _code = _linking = null;
-            if (linked && profile is not null)
-                (_linked, _linkedDeadline) = (profile.DisplayName.Length > 0 ? profile.DisplayName : $"#{profile.Baid}", DateTime.UtcNow + LinkedShown);
             _card = profile;
             _cardFailed = profile is null;
             _cardDeadline = DateTime.UtcNow + CardLifetime;

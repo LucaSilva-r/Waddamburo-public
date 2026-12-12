@@ -166,18 +166,14 @@ public sealed class PairingClient(HttpClient http, string cabinetId)
         return (await response.Content.ReadFromJsonAsync(ScoreJson.Default.MifareCode, cancellationToken).ConfigureAwait(false))?.AccessCode;
     }
 
-    /// <summary>The profile behind a paired card (cabinet token; POST api/wdb/cards); Linked: the card was just linked
-    /// to it (a player linking a card on this cabinet).</summary>
-    public async Task<(ScoreProfile Profile, bool Linked)?> ResolveCardAsync(string accessCode, CancellationToken cancellationToken = default)
+    /// <summary>The profile behind a paired card (cabinet token; POST api/wdb/cards).</summary>
+    public async Task<ScoreProfile?> ResolveCardAsync(string accessCode, CancellationToken cancellationToken = default)
     {
         using var response = await http.PostAsJsonAsync("api/wdb/cards", new CardRequest(accessCode),
             ScoreJson.Default.CardRequest, cancellationToken).ConfigureAwait(false);
         if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
             return null;
         response.EnsureSuccessStatusCode();
-        var body = await response.Content.ReadFromJsonAsync(ScoreJson.Default.JsonElement, cancellationToken).ConfigureAwait(false);
-        if (System.Text.Json.JsonSerializer.Deserialize(body, ScoreJson.Default.ScoreProfile) is not { } profile)
-            return null;
-        return (profile, body.TryGetProperty("linked", out var linked) && linked.ValueKind == System.Text.Json.JsonValueKind.True);
+        return await response.Content.ReadFromJsonAsync(ScoreJson.Default.ScoreProfile, cancellationToken).ConfigureAwait(false);
     }
 }
