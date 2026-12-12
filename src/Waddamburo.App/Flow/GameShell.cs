@@ -1850,6 +1850,9 @@ internal sealed partial class GameShell : IDisposable
         if (_foundSong is { } last && last.Key == song && last.Categories.Equals(categories))
             return last.Song;
         var found = categories.SelectMany(static category => category.Songs).FirstOrDefault(entry => entry.Descriptor.Key == song);
+        // Embedded dojo charts have no standalone song-select category.
+        if (found is null && _libraries.Snapshot.Songs.TryGetValue(song, out var embedded) && embedded.Dan is not null)
+            found = SongSelectCatalogView.CreateSong(embedded);
         if (found is not null)
             _foundSong = (song, categories, found);
         return found ?? (ReceivedSongs.Find(song) is { } received ? SongSelectCatalogView.CreateSong(received) : null);

@@ -8,6 +8,29 @@ namespace Waddamburo.Skins.Green.Tests;
 
 public sealed class SongSelectSessionTests
 {
+    [Fact]
+    public void DanBoardsResolveEmbeddedTitlesWithoutSongSelectFolders()
+    {
+        var textures = new RecordingTextureService();
+        var songs = new List<SongDescriptor?>();
+        foreach (var name in new[] { "First", "Second", "Third" })
+        {
+            var key = new SongKey(SongSourceKind.Tja, name);
+            songs.Add(new SongDescriptor(key, new SongTitle(name), null,
+                [new SongChartDescriptor(new ChartKey(key, "oni"), "Oni",
+                    new CatalogAssetKey(new CatalogProviderId("synthetic"), name), TaikoCourse.Oni, 7)])
+                { Dan = new DanPart("course.tja", "test", "Trial", songs.Count + 1, []) });
+        }
+        for (var uid = 0; uid < songs.Count; uid++)
+        {
+            Assert.Equal(new LumenNativeSurfaceKey($"title:Expanded:{songs[uid]!.Title.Primary}"),
+                DaniSelectBoards.Title(songs, uid, textures));
+            Assert.Same(songs[uid], textures.LastSong!.Descriptor);
+        }
+        Assert.Null(DaniSelectBoards.Title(songs, 3, textures));
+        Assert.Null(DaniSelectBoards.Title([null], 0, textures));
+    }
+
     [Theory]
     [InlineData(0, TaikoCourse.Easy)]
     [InlineData(1, TaikoCourse.Normal)]

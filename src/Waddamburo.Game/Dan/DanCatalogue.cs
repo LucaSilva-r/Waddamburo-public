@@ -89,7 +89,9 @@ public sealed record DanCourseStatus(DanCourse Course, IReadOnlyList<DanSongStat
         ArgumentNullException.ThrowIfNull(library);
         return new DanCourseStatus(course, course.Songs.Select(song =>
         {
-            var counted = library.FirstOrDefault(chart => song.Charts.Contains(chart.Sha256, StringComparer.Ordinal));
+            // Identical charts can accompany distinct recordings in an embedded course.
+            var counted = library.FirstOrDefault(chart => chart.SongKey == song.SongKey && song.Charts.Contains(chart.Sha256, StringComparer.Ordinal))
+                ?? library.FirstOrDefault(chart => song.Charts.Contains(chart.Sha256, StringComparer.Ordinal));
             if (counted is not null)
                 return new DanSongStatus(song, DanSongState.Playable, counted.Chart, counted.Sha256);
             return new DanSongStatus(song, library.Any(chart => chart.Course == song.Course

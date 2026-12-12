@@ -135,10 +135,44 @@ No user-library corpus or asset-backed visual compatibility claim is implied.
 
 ## Custom dan dojo
 
+### Embedded TJA courses
+
+Put a standalone `COURSE:Dan` (or `COURSE:6`) file and its audio anywhere under the TJA library.
+After restarting, open **Dan Dojo → TJA**. Each file contributes one course named by its title.
+The charts stay out of regular song folders and search. Missing audio locks the course.
+These courses are local and unranked. Editing the TJA file resets its best result.
+
+```text
+TITLE:Timing Practice
+BPM:120
+COURSE:Dan
+EXAM1:g,80,100,m
+EXAM2:jb,3,1,l
+#START
+#NEXTSONG First,,Practice,first.ogg,1000,0,3,5
+1001,
+#NEXTSONG Second,,Practice,second.ogg,1000,0,2,4
+#BPMCHANGE 140
+#DELAY 0.5
+2020,
+#END
+```
+
+Each `#NEXTSONG` lists title, subtitle, genre, relative audio path, score initial value,
+score difference, difficulty and stars. Each chart starts its own audio clock. The first
+chart uses the file offset. The file's balloon counts are consumed in chart order.
+
+Course-wide exams use `type,red,gold,direction`. Minimums (`m`) support gauge (`g`),
+good judgements (`jp`), roll hits (`r`), total hits (`h`), combo (`c`) and score (`s`).
+Strict upper bounds (`l`) support OK judgements (`jg`) and misses (`jb`).
+Unsupported exam types or directions cause the file to be skipped. Use JSON for per-song exams.
+
+### JSON series
+
 `Dani/` in the TJA library (created when missing; the game rewrites `Example.json.txt` and the player-facing
-`README.txt` every start, `CustomDans.Example`/`Readme`) holds the player's own dan dojo series:
-each `*.json` file is one series, listed in the Dan Dojo folder after the official ones (`Online/CustomDans.cs`,
-read by `DanCourses`). JSON comments and trailing commas are allowed.
+`README.txt` every start, `TjaDanCourses.Example`/`Readme`) holds the player's own dan dojo series:
+each `*.json` file is one series, listed in the Dan Dojo folder after the official ones (`Waddamburo.Features/Dan/TjaDanCourses.cs`,
+read by `TjaDanCourses`). JSON comments and trailing commas are allowed.
 
 ```json
 {

@@ -14,6 +14,14 @@ public sealed class DanCatalogueTests
         new(key, course, new ChartKey(new SongKey(SongSourceKind.Stock, key), "chart"), sha256);
 
     [Fact]
+    public void IdenticalChartsPreferTheNamedRecording()
+    {
+        var second = owned("second", "same");
+        var status = DanCourseStatus.Of(course(song("second", "same")), [owned("first", "same"), second]);
+        Assert.Equal(second.Chart, Assert.Single(status.Songs).Chart);
+    }
+
+    [Fact]
     public void CourseIsPlayableOnlyWhenEverySongHasAChartThatCounts()
     {
         var test = course(song("a", "ha"), song("b", "hb"));
