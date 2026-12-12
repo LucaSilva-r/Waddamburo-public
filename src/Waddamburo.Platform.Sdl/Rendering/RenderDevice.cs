@@ -452,7 +452,9 @@ internal sealed unsafe partial class RenderDevice : IDisposable
             frosted(quads[..backdrop], blur, stage, frame.BackdropBrightness);
             quads = quads[backdrop..];
         }
+        _edgeInset = (stage.Width * _map.Width, stage.Height * _map.Height);
         submitQuads(MainView, quads);
+        _edgeInset = null;
         _map = (0, 0, 1, 1);
         if (scaled)
         {
@@ -812,6 +814,8 @@ internal sealed unsafe partial class RenderDevice : IDisposable
         for (var index = 0; index < quadCount; index++)
         {
             var quad = quads[index];
+            if (_edgeInset is { } stagePixels && stagePixels.Height > 721 && quad.Sampling is RenderSampling.Linear && !tiles(quad))
+                quad = insetEdges(quad, stagePixels.Width, stagePixels.Height);
             // A skin shader gets its texture's own 0..1 UVs; u_skin_uv_rect places them in the atlas page.
             if (quad.Shader is null && atlasRect(quad.Texture.Value) is { } rect)
                 quad = quad with
@@ -946,6 +950,37 @@ internal sealed unsafe partial class RenderDevice : IDisposable
         if (!tiles(quad))
             flags |= bgfx.SamplerFlags.UClamp | bgfx.SamplerFlags.VClamp;
         return (uint)flags;
+    }
+
+    // The stage's size on screen in device pixels while the main view draws, else null.
+    private (float Width, float Height)? _edgeInset;
+
+    /// <summary>
+    /// Above 720p a quad's UVs come in half a stage pixel from each edge. At 720p the first pixel inside an edge samples
+    /// half a texel-pixel in; at 1.5x a pixel centre can sit exactly on the edge and draw the texture's outermost column
+    /// on its own (Green's clear gauge: a dark line where two fill pieces meet). Now every pixel samples where 720p would.
+    /// </summary>
+    private static RenderQuad insetEdges(RenderQuad quad, float width, float height)
+    {
+        var half = .5f * height / 720; // half a stage pixel, in device pixels
+        static float length(RenderVertex a, RenderVertex b, float width, float height) =>
+            MathF.Sqrt((b.X - a.X) * width * (b.X - a.X) * width + (b.Y - a.Y) * height * (b.Y - a.Y) * height);
+        float across = length(quad.TopLeft, quad.TopRight, width, height), down = length(quad.TopLeft, quad.BottomLeft, width, height);
+        float s = across > 4 * half ? half / across : 0, t = down > 4 * half ? half / down : 0;
+        if (s == 0 && t == 0)
+            return quad;
+        // Bilinear in the quad's own UVs: (a, b) = (0, 0) top left .. (1, 1) bottom right.
+        RenderVertex at(RenderVertex vertex, float a, float b)
+        {
+            float u = (1 - a) * (1 - b) * quad.TopLeft.U + a * (1 - b) * quad.TopRight.U + a * b * quad.BottomRight.U + (1 - a) * b * quad.BottomLeft.U;
+            float v = (1 - a) * (1 - b) * quad.TopLeft.V + a * (1 - b) * quad.TopRight.V + a * b * quad.BottomRight.V + (1 - a) * b * quad.BottomLeft.V;
+            return vertex with { U = u, V = v };
+        }
+        return quad with
+        {
+            TopLeft = at(quad.TopLeft, s, t), TopRight = at(quad.TopRight, 1 - s, t),
+            BottomRight = at(quad.BottomRight, 1 - s, 1 - t), BottomLeft = at(quad.BottomLeft, s, 1 - t),
+        };
     }
 
     private static bool tiles(in RenderQuad quad)
