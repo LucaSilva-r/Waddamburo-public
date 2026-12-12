@@ -9,6 +9,8 @@
  "frameRate": 60,
  "root": "main",
  "textures": {
+  "disc": "textures/disc.svg",
+  "external": "textures/external.svg",
   "px": "textures/px.svg",
   "board": "textures/board.svg",
   "tabRed": "textures/tabRed.svg",
@@ -26,6 +28,14 @@
   "segOn": "textures/segOn.svg"
  },
  "shapes": {
+  "disc": {
+   "texture": "disc",
+   "rect": [-20, -20, 40, 40]
+  },
+  "external": {
+   "texture": "external",
+   "rect": [-20, -20, 40, 40]
+  },
   "px": {
    "texture": "px",
    "rect": [
@@ -362,7 +372,7 @@
    "rect": [
     0,
     -14,
-    280,
+    234,
     28
    ],
    "font": "green-menu",
@@ -444,14 +454,14 @@
   },
   "crownText": {
    "rect": [
-    -45,
+    0,
     -8,
-    90,
+    200,
     16
    ],
    "font": "green-menu",
-   "size": 11,
-   "align": "center",
+   "size": 13,
+   "align": "left",
    "fit": "shrink",
    "text": "",
    "color": "#6b5a3a",
@@ -489,6 +499,39 @@
   }
  },
  "sprites": {
+  "replayLink": {
+   "frames": 1,
+   "export": "replayLink",
+   "layers": [
+    {
+     "character": "px",
+     "name": "hit",
+     "keys": [
+      {
+       "frame": 0,
+       "scaleX": 11.5,
+       "scaleY": 11.5
+      }
+     ]
+    },
+    {
+     "character": "disc",
+     "name": "disc",
+     "keys": [{ "frame": 0, "x": 23, "y": 23 }]
+    },
+    {
+     "character": "external",
+     "name": "icon",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 23,
+       "y": 23
+      }
+     ]
+    }
+   ]
+  },
   "seg": {
    "frames": 1,
    "layers": [
@@ -697,7 +740,7 @@
      "keys": [
       {
        "frame": 0,
-       "x": 448,
+       "x": 402,
        "y": 23
       }
      ]
@@ -708,7 +751,7 @@
      "keys": [
       {
        "frame": 0,
-       "x": 602,
+       "x": 556,
        "y": 23
       }
      ]
@@ -719,7 +762,7 @@
      "keys": [
       {
        "frame": 0,
-       "x": 636,
+       "x": 590,
        "y": 23
       }
      ]
@@ -730,8 +773,8 @@
      "keys": [
       {
        "frame": 0,
-       "x": 636,
-       "y": 23
+       "x": 64,
+       "y": 35
       }
      ]
     },
@@ -741,7 +784,7 @@
      "keys": [
       {
        "frame": 0,
-       "x": 682,
+       "x": 636,
        "y": 23
       }
      ]
@@ -752,7 +795,7 @@
      "keys": [
       {
        "frame": 0,
-       "x": 724,
+       "x": 678,
        "y": 23
       }
      ]
@@ -763,7 +806,7 @@
      "keys": [
       {
        "frame": 0,
-       "x": 766,
+       "x": 720,
        "y": 23
       }
      ]
@@ -774,7 +817,7 @@
      "keys": [
       {
        "frame": 0,
-       "x": 790,
+       "x": 744,
        "y": 23
       }
      ]
@@ -785,7 +828,7 @@
      "keys": [
       {
        "frame": 0,
-       "x": 830,
+       "x": 784,
        "y": 23
       }
      ]
@@ -796,7 +839,7 @@
      "keys": [
       {
        "frame": 0,
-       "x": 860,
+       "x": 814,
        "y": 23
       }
      ]

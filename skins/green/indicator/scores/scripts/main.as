@@ -103,7 +103,17 @@ function course(t, tab, selected) {
 function play(i, y, selected) {
     var clip = attach(self.list, "play", 0, y);
     pressable(clip, "play", i);
-    var on = i == selected;
+    var focused = i == selected && Wd.get("board.linkSelected") == true;
+    var replayId = Wd.get("board.replayId", i);
+    if (replayId != undefined) {
+        var link = attach(self.list, "replayLink", 862, y);
+        link.hit._visible = false;
+        link.hitArea = link.hit;
+        Wd.tint(link.disc, focused ? 0xffd21a : 0x3099dc);
+        Wd.tint(link.icon, focused ? INK : WHITE);
+        link.onRelease = function() { Wd.request("board.openReplay", replayId); };
+    }
+    var on = i == selected && !focused;
     clip.tick._visible = on;
     clip.line._visible = !on;
     Wd.tint(clip.line, i % 2 == 0 ? 0xfff6e0 : 0xfdeccb);
@@ -115,6 +125,7 @@ function play(i, y, selected) {
     var crown = Wd.get("board.crown", i);
     clip.crown._visible = CROWN[crown] != undefined;
     if (clip.crown._visible) Wd.tint(clip.crown, CROWN[crown]);
+    if (crown == "local") clip.who._y = 14;
     clip.crownText.text = crown == "local" ? Wd.get("board.crownText", i) : "";
     clip.score.text = thousands(Wd.get("board.score", i));
     clip.score._alpha = crown == "local" ? 60 : 100;

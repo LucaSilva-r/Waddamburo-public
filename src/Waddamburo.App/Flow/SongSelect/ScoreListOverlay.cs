@@ -31,6 +31,9 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
     private int _chart;
     private bool _mine;
     private bool _shinuchi;
+    private bool _linkSelected;
+
+    private Guid? replayId(ScoreRow play) => ScoreMovie.ReplayId(shell.Arcade.Server, play);
     private int _selection;
     private ScoreProfile? _profile;
     private ScoreClient? _client;
@@ -61,6 +64,7 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
         var pointerCentre = false;
         if (_pressed is { } pressed)
         {
+            _linkSelected = false;
             _pressed = null;
             switch (pressed.Part)
             {
@@ -92,21 +96,33 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
         if (GameActions.Down(keys, GameAction.Leaderboard))
         {
             _mine = !_mine;
+            _linkSelected = false;
             _selection = Math.Min(_selection, 0);
         }
         if (GameActions.Down(keys, GameAction.ShinuchiBoard) && !_mine)
         {
             _shinuchi = !_shinuchi;
+            _linkSelected = false;
             _selection = Math.Min(_selection, 0);
         }
         var rows = Rows();
         // The drum: the rims move over the close row, the difficulty, the list's kind and the plays; the centre acts.
         bool hit(params int[] pads) => pads.Any(index => keys.IsDown(SdlInputBindings.Pads[index]));
+        bool hasLink(int index) => (uint)index < (uint)rows.Count && replayId(rows[index]) is not null;
         if (keys.IsDown(SdlKeyboardKey.Up) || hit(0, 4))
-            _selection = Math.Max(CloseRow, _selection - 1);
+            (_selection, _linkSelected) = Move(_selection, _linkSelected, -1, rows.Count, hasLink);
         if (keys.IsDown(SdlKeyboardKey.Down) || hit(3, 7))
-            _selection = Math.Min(Math.Max(0, rows.Count - 1), _selection + 1);
+            (_selection, _linkSelected) = Move(_selection, _linkSelected, 1, rows.Count, hasLink);
+        var confirm = GameActions.Down(keys, GameAction.Confirm);
         var centre = hit(1, 2, 5, 6) || pointerCentre;
+        if (_linkSelected)
+        {
+            if (!hasLink(_selection) || message() is not null)
+                _linkSelected = false;
+            else if ((confirm || centre) && replayId(rows[_selection]) is { } id)
+                ScoreMovie.OpenReplay(shell.Arcade.Server, id);
+            return true;
+        }
         if (centre && _selection == CloseRow)
         {
             IsOpen = false;
@@ -118,7 +134,7 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
             // Leaderboard, 真打 leaderboard, own plays (offline: the own plays only).
             (_mine, _shinuchi) = _client is null ? (true, false) : _mine ? (false, false) : _shinuchi ? (true, false) : (false, true);
         // AI battle: the leaderboard only (its gameplay is AI-don's two lanes, a replay is one player's).
-        if ((GameActions.Down(keys, GameAction.Confirm) || centre) && _selection >= 0 && _selection < rows.Count && !shell.Credit.AiBattle)
+        if ((confirm || centre) && _selection >= 0 && _selection < rows.Count && !shell.Credit.AiBattle)
         {
             var play = rows[_selection];
             TaikoReplay? local;
@@ -135,6 +151,20 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
     // The cursor's rows above the plays.
     private const int CloseRow = -3, KindRow = -2, ChartRow = -1; // the skin's order, top down
 
+    // Keep the row index stable while its link has focus so scrolling follows the play.
+    internal static (int Row, bool Link) Move(int row, bool link, int direction, int count, Func<int, bool> hasLink)
+    {
+        if (direction < 0)
+        {
+            if (link) return (row, false);
+            var previous = Math.Max(CloseRow, row - 1);
+            return (previous, previous >= 0 && previous < count && hasLink(previous));
+        }
+        if (!link && row >= 0 && row < count && hasLink(row)) return (row, true);
+        return row + 1 < count || row < ChartRow ? (row + 1, false) : (row, link);
+    }
+
+    private Guid? _linkDown;
     private float? _dragFrom;
     private bool _dragged;
 
@@ -149,18 +179,31 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
             {
                 case Waddamburo.Lumen.Runtime.LumenPointerKind.Down:
                     (_dragFrom, _dragged) = (input.Y, false);
+                    _linkDown = linkAt(input.X, input.Y);
                     break;
                 case Waddamburo.Lumen.Runtime.LumenPointerKind.Move when _dragFrom is { } from && (int)((input.Y - from) / RowHeight) is var steps and not 0:
+                    _linkSelected = false;
                     _selection = Math.Clamp(Math.Max(0, _selection) - steps, 0, Math.Max(0, Rows().Count - 1));
                     (_dragFrom, _dragged) = (from + steps * RowHeight, true);
                     break;
                 case Waddamburo.Lumen.Runtime.LumenPointerKind.Up:
-                    if (!_dragged && _dragFrom is not null && partAt(input.X, input.Y) is { } part)
-                        _pressed = part;
+                    if (!_dragged && _dragFrom is not null)
+                    {
+                        var link = linkAt(input.X, input.Y);
+                        if (_linkDown is { } id && link == id)
+                            ScoreMovie.OpenReplay(shell.Arcade.Server, id);
+                        else if (_linkDown is null && link is null && partAt(input.X, input.Y) is { } part)
+                            _pressed = part;
+                    }
                     _dragFrom = null;
+                    _linkDown = null;
                     break;
             }
     }
+
+    private Guid? linkAt(float x, float y) =>
+        x >= Left + Width - 62 && x < Left + Width - 20 && partAt(x, y) is ("play", var index)
+            ? replayId(Rows()[index]) : null;
 
     // What the built-in look draws at a point (Quads' places): outside the panel closes it.
     private (string Part, int Index)? partAt(float x, float y)
@@ -182,6 +225,7 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
 
     private void stepChart(int step, bool wrap)
     {
+        _linkSelected = false;
         _chart = wrap ? (_chart + step + _charts.Length) % _charts.Length : Math.Clamp(_chart + step, 0, _charts.Length - 1);
         _selection = Math.Min(_selection, 0);
     }
@@ -209,6 +253,8 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
         // The course the song select shows, else the highest with a crown, else Oni.
         var shown = (uint)shownChart < (uint)song.Descriptor.Charts.Length ? Array.IndexOf(_charts, song.Descriptor.Charts[shownChart]) : -1;
         _chart = shown >= 0 ? shown : played >= 0 ? played : Math.Max(0, Array.FindIndex(_charts, static chart => chart.Course == TaikoCourse.Oni));
+        _linkSelected = false;
+        _linkDown = null;
         _lists.Clear();
         _localReplays.Clear();
         // The cursor starts on the difficulty: an empty list has no play to be on.
@@ -316,8 +362,15 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
 
     private string listName() => T(_mine ? "score_list.mine" : _shinuchi ? "score_list.leaderboard_shinuchi" : "score_list.leaderboard");
 
-    private string keysHint() => shell.Credit.AiBattle ? T("score_list.keys_no_replay", GameActions.Name(GameAction.Scores))
-        : T("score_list.keys", GameActions.Name(GameAction.Confirm), GameActions.Name(GameAction.Scores));
+    private string keysHint()
+    {
+        var rows = Rows();
+        if ((uint)_selection < (uint)rows.Count && replayId(rows[_selection]) is not null && message() is null)
+            return T(_linkSelected ? "score_list.web_open" : shell.Credit.AiBattle ? "score_list.web_only" : "score_list.web_keys",
+                GameActions.Name(GameAction.Confirm));
+        return shell.Credit.AiBattle ? T("score_list.keys_no_replay", GameActions.Name(GameAction.Scores))
+            : T("score_list.keys", GameActions.Name(GameAction.Confirm), GameActions.Name(GameAction.Scores));
+    }
 
     // What the board says in place of its plays (offline, loading, empty, failed), or null over the plays.
     private string? message() => list() is null ? T("score_list.offline")
@@ -340,12 +393,13 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
         movie.Hidden = !IsOpen || _song is null;
         if (!movie.Hidden)
             movie.Show(new ScoreMovie.Board(title(), _mine ? "mine" : _shinuchi ? "shinuchi" : "leaderboard", listName(), keysHint(),
-                T("touch.close"), message(), _selection,
+                T("touch.close"), message(), _selection, _linkSelected,
                 [.. _charts.Select(static chart => new ScoreMovie.Tab(CourseNames[(int)chart.Course!.Value], CourseIds[(int)chart.Course!.Value], chart.Level))],
                 _chart,
                 [.. Rows().Select(play => new ScoreMovie.Play(play.Rank, _mine ? when(play) : play.Name, play.Score,
                     play.LocalOnly ? "local" : play.Crown switch { 3 => "allGreat", 2 => "fullCombo", 1 => "clear", _ => "none" }, crownText(play),
-                    $"{play.Great} / {play.Good} / {play.Miss}", TaikoPlayOptions.FromBits(play.Options)))],
+                    $"{play.Great} / {play.Good} / {play.Miss}", TaikoPlayOptions.FromBits(play.Options),
+                    replayId(play)))],
                 !shell.Credit.AiBattle));
         movie.Advance();
     }
@@ -399,7 +453,9 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
             for (var index = first; index < Math.Min(rows.Count, first + VisibleRows); index++)
             {
                 var y = listTop + (index - first) * RowHeight;
-                if (index == _selection)
+                if (index == _selection && _linkSelected)
+                    quads.Add(painter.Rect(Left + Width - 62, y, 42, RowHeight - 4, new RenderColor(0.13f, 0.36f, 0.7f, 1)));
+                else if (index == _selection)
                     quads.Add(painter.Rect(Left + 20, y, Width - 40, RowHeight - 4, new RenderColor(1, 1, 1, 0.14f)));
                 quads.AddRange(row(rows[index], y + (RowHeight - 4) / 2));
             }
@@ -422,9 +478,17 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
         foreach (var icon in optionIcons.Of(TaikoPlayOptions.FromBits(play.Options)).Reverse())
             yield return OverlayPainter.Quad(icon, x -= 36, centreY - 17, 34, 34);
         yield return painter.Text(play.Score.ToString("N0", CultureInfo.InvariantCulture), Left + 560, centreY, 140, 26, anchor: 1, tint: text);
-        yield return painter.Text(crown, Left + 580, centreY, 130, 22, anchor: 0, tint: text ?? (play.Crown >= 2 ? ((byte)255, (byte)205, (byte)80) : ((byte)150, (byte)200, (byte)255)));
+        yield return painter.Text(crown, Left + 570, centreY, 110, 22, anchor: 0, tint: text ?? (play.Crown >= 2 ? ((byte)255, (byte)205, (byte)80) : ((byte)150, (byte)200, (byte)255)));
         var counts = text ?? ((byte)200, (byte)205, (byte)215);
-        var right = Left + Width - 40;
+        if (replayId(play) is not null)
+            yield return painter.Canvas("score-link", Left + Width - 53, centreY - 12, 24, 24, static canvas =>
+            {
+                (byte, byte, byte) colour = (170, 210, 255);
+                canvas.Stroke([(10, 5), (3, 5), (3, 21), (19, 21), (19, 14)], 2, colour);
+                canvas.Stroke([(10, 14), (21, 3)], 2, colour);
+                canvas.Stroke([(13, 3), (21, 3), (21, 11)], 2, colour);
+            });
+        var right = Left + Width - 68;
         yield return painter.Text($"{play.Great}", right - 132, centreY, 54, 24, anchor: 1, tint: counts);
         yield return painter.Text("/", right - 126, centreY, 12, 24, tint: counts);
         yield return painter.Text($"{play.Good}", right - 66, centreY, 54, 24, anchor: 1, tint: counts);

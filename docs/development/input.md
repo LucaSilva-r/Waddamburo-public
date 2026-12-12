@@ -122,3 +122,25 @@ The movie is never written to: it gets the same key presses and plays the same f
 MIDI (`MidiInput`) uses no library: Linux reads the raw devices (`/dev/snd/midiC*D*`), Windows uses
 winmm. Devices are looked for again every two seconds. Note-ons are stamped on arrival with SDL's
 clock, like key presses, and are not "held": a MIDI pad gives presses only.
+
+### Opening a replay page from the leaderboard
+
+A skin's `indicator/scores` movie can open a listed play on TaikOnline. For row
+`i`, use a separate button so the row's usual press still watches the replay in-game.
+
+```actionscript
+var id = Wd.get("board.replayId", i);
+button._visible = id != undefined;
+button.onRelease = function() { Wd.request("board.openReplay", id); };
+```
+
+Local-only plays have no replay ID here. The engine
+accepts one listed UUID per pointer release and constructs the TaikOnline play
+URL using the configured score server. The skin cannot supply a URL.
+
+Green, Drumhead and the built-in leaderboard show an external-link icon at the
+right of each eligible row. The rims and Up/Down step through each play and then
+its link, skipping links for local plays. When `board.linkSelected` is true the
+cursor is on the link for `board.selected`. Centre or Confirm opens the page
+there. On the row itself it watches the replay where playback is available.
+Left/Right still change difficulty.

@@ -2125,7 +2125,7 @@ internal sealed partial class GameShell : IDisposable
         if (!Arcade.Home || Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "scores") is not { } scene)
             return;
         var textures = SceneTextures.Upload(Application, scene);
-        _scores.Movie = new Presentation.ScoreMovie(scene, snapshot => SceneTextures.Compose(snapshot, textures, "Scores", ResolveSurface).Quads)
+        _scores.Movie = new Presentation.ScoreMovie(scene, Arcade.Server, snapshot => SceneTextures.Compose(snapshot, textures, "Scores", ResolveSurface).Quads)
         {
             OnFailed = () => Sync.Notices.AddLocal(Strings.T("notices.skin_scores_failed"), NoticeSeverity.Warning),
         };
