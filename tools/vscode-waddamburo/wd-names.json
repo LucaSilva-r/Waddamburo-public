@@ -1498,6 +1498,30 @@
       "sample": "54"
     },
     {
+      "name": "card.linking",
+      "kind": "state",
+      "type": "text",
+      "scope": "app",
+      "description": "The name of a player linking a card on the website: the next card read replaces their linked card. No value otherwise.",
+      "sample": "Don-chan"
+    },
+    {
+      "name": "card.linkSeconds",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "Seconds left to tap the card being linked (card.linking); no value otherwise.",
+      "sample": "43"
+    },
+    {
+      "name": "card.linked",
+      "kind": "state",
+      "type": "text",
+      "scope": "app",
+      "description": "The name of a player whose card was linked a moment ago (about three seconds): a success screen. No value otherwise.",
+      "sample": "Don-chan"
+    },
+    {
       "name": "card.player",
       "kind": "state",
       "type": "text",
@@ -2424,6 +2448,22 @@
       "scope": "search",
       "description": "Hides the screen keyboard or brings it back (the field's keyboard button).",
       "sample": ""
+    },
+    {
+      "name": "card.revision",
+      "kind": "state",
+      "type": "number",
+      "scope": "card",
+      "description": "Bumped when the card prompt's content changed (the code, a link, a card linked): draw, then answer card.drawn.",
+      "sample": "3"
+    },
+    {
+      "name": "card.drawn",
+      "kind": "request",
+      "type": "revision: number",
+      "scope": "card",
+      "description": "The revision drawn (unanswered for half a second, the built-in pairing pill shows).",
+      "sample": "3"
     },
     {
       "name": "search.revision",

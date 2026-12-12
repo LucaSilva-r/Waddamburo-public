@@ -342,6 +342,7 @@ internal sealed partial class GameShell
     private void advanceSkinOverlays()
     {
         _notices?.Movie?.Advance();
+        _cardMovie?.Advance();
         if (Application.OverlayPointer && !_home.MenuOpen && !CustomUploadPrompt.IsOpen && _scores.Skinned)
             _scores.Movie?.SendPointer(Application.PointerEvents);
         else if (Application.OverlayPointer && _notices is { Open: true } && noticeMovie() is { } inbox)

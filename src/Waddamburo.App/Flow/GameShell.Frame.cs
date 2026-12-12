@@ -238,7 +238,19 @@ internal sealed partial class GameShell
         quads.AddRange(indicatorQuads(true));
         if (LumenPlayer.Inspect && _inspected is { } inspected)
             quads.AddRange(inspectMarker(inspected));
-        quads.AddRange(Fitted(pill()));
+        var pillQuads = pill(); // also hands the cabinet's state to the pairing
+        if (_cardMovie is { Failed: false } cardMovie && Sync.Pairing is { } shownPairing)
+        {
+            var shown = shownPairing.Shown();
+            // The game greets a card itself: the movie shows the code, a link and its success, never the player.
+            cardMovie.Show(shown.Player is null ? shown.Code : null, shown.Seconds, shown.Linking, shown.Linked);
+            if (DiagnosticSwitches.CardShow is { } preview)
+                cardMovie.Show(preview == "code" ? "482-715" : null, preview == "code" ? 24 : 43,
+                    preview == "linking" ? "わだ どん" : null, preview == "linked" ? "わだ どん" : null);
+            quads.AddRange(Unsqueezed(cardMovie.Quads(interpolation)));
+        }
+        else
+            quads.AddRange(Fitted(pillQuads));
         if (_notices is not null)
             // A replay being watched shows its toasts (a report's answer, a sanction); a song being played holds them.
         {

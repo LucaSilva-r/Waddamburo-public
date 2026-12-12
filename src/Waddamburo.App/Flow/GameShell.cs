@@ -657,6 +657,8 @@ internal sealed partial class GameShell : IDisposable
             movie.Publish("card.code", text(card?.Code));
             movie.Publish("card.codeSeconds", card?.Code is null ? LumenHostValue.Undefined : number(card.Value.Seconds));
             movie.Publish("card.linking", text(card?.Linking));
+            movie.Publish("card.linkSeconds", card?.Linking is null ? LumenHostValue.Undefined : number(card.Value.Seconds));
+            movie.Publish("card.linked", text(card?.Linked));
             movie.Publish("card.player", text(card?.Player ?? (shown == FlowScenes.Entry ? Hosts.Entry?.Session?.Card?.DisplayName : null)));
             for (var side = 0; side < 2; side++)
             {
@@ -1746,6 +1748,7 @@ internal sealed partial class GameShell : IDisposable
                 : new SystemIndicators(indicators) { Coins = Coins, HideCoinType = () => HideArcadeHud, AiBattle = Credit.AiBattle };
             _home.LoadResume(_loader);
             loadNoticeMovie();
+            loadCardMovie();
             loadSettingsMovie();
             loadScoreMovie();
             loadSearchMovie();
@@ -2150,6 +2153,17 @@ internal sealed partial class GameShell : IDisposable
     /// <summary>The leaderboard's song: our song select's cursor row (and its shown chart), else the host's song.</summary>
     internal (SongSelectSong Song, int Chart)? ScoreCursor() => flowOf(Active.Id) is SongSelect.SongSelectFlow select && select.Cursor() is { } cursor
         ? cursor : Hosts.SongSelect?.SongUnderCursor is { } song ? (song, -1) : null;
+
+    // The skin's card prompt (a cabinet's): none, or one that does not load, leaves the built-in pairing pill.
+    private Presentation.CardMovie? _cardMovie;
+
+    private void loadCardMovie()
+    {
+        if (Sync.Pairing is null || Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "card") is not { } scene)
+            return;
+        var textures = SceneTextures.Upload(Application, scene);
+        _cardMovie = new Presentation.CardMovie(scene, snapshot => SceneTextures.Compose(snapshot, textures, "Card", ResolveSurface).Quads);
+    }
 
     // The skin's notices movie (Waddamburo's frontend): none, or one that does not load, leaves the built-in notices.
     private void loadNoticeMovie()

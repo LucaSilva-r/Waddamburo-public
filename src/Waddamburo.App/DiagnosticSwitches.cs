@@ -31,6 +31,9 @@ internal static class DiagnosticSwitches
 
     public static bool NoticeOpen => Environment.GetEnvironmentVariable("WADDAMBURO_NOTICE_OPEN") == "1";
 
+    /// <summary>WADDAMBURO_CARD_SHOW=code|linking|linked: the card prompt movie shows that state (screenshots).</summary>
+    public static string? CardShow => Environment.GetEnvironmentVariable("WADDAMBURO_CARD_SHOW");
+
     /// <summary>WADDAMBURO_CRASH_AT: The game throws at this tick, to see its crash screen.</summary>
     public static string? CrashAt => Environment.GetEnvironmentVariable("WADDAMBURO_CRASH_AT");
 

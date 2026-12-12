@@ -1,0 +1,800 @@
+// card: the cabinet's card prompt in Green's look (Waddamburo's Green frontend), in place of the pairing pill. A cream
+// plate at the top centre: the code to enter on TaikOnline in key tiles, its seconds in a yellow disc (no greeting:
+// the game greets a card itself). A player linking a card: a cream board over the dimmed attract screen (tap the card,
+// a minute's gauge, a drum cancels). A card just linked: the same board, 登録完了!, for about three seconds.
+{
+ "format": 2,
+ "frameRate": 60,
+ "root": "main",
+ "textures": {
+  "px": "textures/px.svg",
+  "pill": "textures/pill.svg",
+  "cardCream": "textures/cardCream.svg",
+  "disc": "textures/disc.svg",
+  "tile": "textures/tile.svg",
+  "track": "textures/track.svg",
+  "barBlue": "textures/barBlue.svg",
+  "tabGreen": "textures/tabGreen.svg",
+  "artCard": "textures/artCard.svg",
+  "artDone": "textures/artDone.svg"
+ },
+ "shapes": {
+  "px": {
+   "texture": "px",
+   "rect": [
+    0,
+    0,
+    4,
+    4
+   ]
+  },
+  "plate": {
+   "texture": "pill",
+   "rect": [
+    0,
+    0,
+    48,
+    52
+   ],
+   "slice": [
+    22,
+    22,
+    22,
+    26
+   ]
+  },
+  "panel": {
+   "texture": "cardCream",
+   "rect": [
+    0,
+    0,
+    48,
+    52
+   ],
+   "slice": [
+    20,
+    20,
+    20,
+    24
+   ]
+  },
+  "disc": {
+   "texture": "disc",
+   "rect": [
+    0,
+    0,
+    48,
+    48
+   ]
+  },
+  "tile": {
+   "texture": "tile",
+   "rect": [
+    0,
+    0,
+    30,
+    43
+   ]
+  },
+  "track": {
+   "texture": "track",
+   "rect": [
+    0,
+    0,
+    48,
+    22
+   ],
+   "slice": [
+    11,
+    10,
+    11,
+    10
+   ]
+  },
+  "fill": {
+   "texture": "barBlue",
+   "rect": [
+    0,
+    0,
+    12,
+    12
+   ],
+   "slice": [
+    6,
+    6,
+    6,
+    6
+   ]
+  },
+  "tab": {
+   "texture": "tabGreen",
+   "rect": [
+    0,
+    0,
+    64,
+    58
+   ],
+   "slice": [
+    22,
+    22,
+    22,
+    22
+   ]
+  },
+  "artCard": {
+   "texture": "artCard",
+   "rect": [
+    0,
+    0,
+    270,
+    300
+   ]
+  },
+  "artDone": {
+   "texture": "artDone",
+   "rect": [
+    0,
+    0,
+    270,
+    270
+   ]
+  }
+ },
+ "texts": {
+  "digit": {
+   "rect": [
+    -15.0,
+    -19.0,
+    30,
+    38
+   ],
+   "font": "green-menu",
+   "size": 24,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "color": "#1a1a1a"
+  },
+  "secs": {
+   "rect": [
+    -22.0,
+    -15.0,
+    44,
+    30
+   ],
+   "font": "green-menu",
+   "size": 21,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 2,
+     "color": "#1a1a1a"
+    },
+    {
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "tabLabel": {
+   "rect": [
+    0,
+    -24.0,
+    300,
+    48
+   ],
+   "font": "green-menu",
+   "size": 32,
+   "align": "left",
+   "fit": "clip",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 3,
+     "color": "#1a1a1a"
+    },
+    {
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "name": {
+   "rect": [
+    0,
+    -28.0,
+    420,
+    56
+   ],
+   "font": "green-menu",
+   "size": 44,
+   "align": "left",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 3,
+     "color": "#1a1a1a"
+    },
+    {
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "label": {
+   "rect": [
+    0,
+    -14.0,
+    420,
+    28
+   ],
+   "font": "green-menu",
+   "size": 20,
+   "align": "left",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "color": "#6b5a3a"
+  },
+  "body": {
+   "rect": [
+    0,
+    -17.0,
+    420,
+    34
+   ],
+   "font": "green-menu",
+   "size": 26,
+   "align": "left",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "color": "#1a1a1a"
+  },
+  "bodyRed": {
+   "rect": [
+    0,
+    -17.0,
+    420,
+    34
+   ],
+   "font": "green-menu",
+   "size": 26,
+   "align": "left",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "color": "#ef3d2b"
+  },
+  "note": {
+   "rect": [
+    0,
+    -12.0,
+    420,
+    24
+   ],
+   "font": "green-menu",
+   "size": 16,
+   "align": "left",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "color": "#6b5a3a"
+  },
+  "foot": {
+   "rect": [
+    0,
+    -10.0,
+    420,
+    20
+   ],
+   "font": "green-menu",
+   "size": 14,
+   "align": "left",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "color": "#6b5a3a"
+  },
+  "count": {
+   "rect": [
+    -20.0,
+    -13.0,
+    40,
+    26
+   ],
+   "font": "green-menu",
+   "size": 20,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "color": "#1a1a1a"
+  }
+ },
+ "sprites": {
+  "tileClip": {
+   "frames": 1,
+   "layers": [
+    {
+     "character": "tile",
+     "name": "box",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "character": "digit",
+     "name": "label",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 15,
+       "y": 19
+      }
+     ]
+    }
+   ],
+   "export": "tileClip"
+  },
+  "plateClip": {
+   "frames": 1,
+   "layers": [
+    {
+     "character": "plate",
+     "name": "box",
+     "keys": [
+      {
+       "frame": 0,
+       "scaleX": 6.458333333333333,
+       "scaleY": 1.25
+      }
+     ]
+    },
+    {
+     "character": "disc",
+     "name": "disc",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 4,
+       "y": 6
+      }
+     ]
+    },
+    {
+     "character": "secs",
+     "name": "secs",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 28,
+       "y": 30
+      }
+     ]
+    },
+    {
+     "character": "tileClip",
+     "name": "t0",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 66,
+       "y": 9
+      }
+     ]
+    },
+    {
+     "character": "tileClip",
+     "name": "t1",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 101,
+       "y": 9
+      }
+     ]
+    },
+    {
+     "character": "tileClip",
+     "name": "t2",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 136,
+       "y": 9
+      }
+     ]
+    },
+    {
+     "character": "px",
+     "name": "dash",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 171,
+       "y": 27,
+       "scaleX": 2.5,
+       "scaleY": 1.0
+      }
+     ]
+    },
+    {
+     "character": "tileClip",
+     "name": "t3",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 186,
+       "y": 9
+      }
+     ]
+    },
+    {
+     "character": "tileClip",
+     "name": "t4",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 221,
+       "y": 9
+      }
+     ]
+    },
+    {
+     "character": "tileClip",
+     "name": "t5",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 256,
+       "y": 9
+      }
+     ]
+    }
+   ]
+  },
+  "linkClip": {
+   "frames": 1,
+   "layers": [
+    {
+     "character": "px",
+     "name": "veil",
+     "keys": [
+      {
+       "frame": 0,
+       "scaleX": 320,
+       "scaleY": 180
+      }
+     ],
+     "anchor": "stretch"
+    },
+    {
+     "character": "panel",
+     "name": "box",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 230,
+       "y": 150,
+       "scaleX": 17.083333333333332,
+       "scaleY": 8.23076923076923
+      }
+     ]
+    },
+    {
+     "character": "tab",
+     "name": "tab",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 266,
+       "y": 120,
+       "scaleX": 4.25,
+       "scaleY": 1.103448275862069
+      }
+     ]
+    },
+    {
+     "character": "tabLabel",
+     "name": "tabLabel",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 300,
+       "y": 152
+      }
+     ]
+    },
+    {
+     "character": "artCard",
+     "name": "art",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 276,
+       "y": 210
+      }
+     ]
+    },
+    {
+     "character": "label",
+     "name": "account",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 582,
+       "y": 226
+      }
+     ]
+    },
+    {
+     "character": "name",
+     "name": "name",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 582,
+       "y": 272
+      }
+     ]
+    },
+    {
+     "character": "body",
+     "name": "body1",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 582,
+       "y": 328
+      }
+     ]
+    },
+    {
+     "character": "bodyRed",
+     "name": "body2",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 582,
+       "y": 363
+      }
+     ]
+    },
+    {
+     "character": "note",
+     "name": "note1",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 582,
+       "y": 404
+      }
+     ]
+    },
+    {
+     "character": "note",
+     "name": "note2",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 582,
+       "y": 428
+      }
+     ]
+    },
+    {
+     "character": "track",
+     "name": "track",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 582,
+       "y": 486,
+       "scaleX": 7.708333333333333,
+       "scaleY": 1
+      }
+     ]
+    },
+    {
+     "character": "fill",
+     "name": "fill",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 587,
+       "y": 491,
+       "scaleX": 30.0,
+       "scaleY": 1
+      }
+     ]
+    },
+    {
+     "character": "count",
+     "name": "count",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 980,
+       "y": 497
+      }
+     ]
+    },
+    {
+     "character": "foot",
+     "name": "foot",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 582,
+       "y": 536
+      }
+     ]
+    }
+   ]
+  },
+  "doneClip": {
+   "frames": 1,
+   "layers": [
+    {
+     "character": "px",
+     "name": "veil",
+     "keys": [
+      {
+       "frame": 0,
+       "scaleX": 320,
+       "scaleY": 180
+      }
+     ],
+     "anchor": "stretch"
+    },
+    {
+     "character": "panel",
+     "name": "box",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 230,
+       "y": 150,
+       "scaleX": 17.083333333333332,
+       "scaleY": 8.23076923076923
+      }
+     ]
+    },
+    {
+     "character": "tab",
+     "name": "tab",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 266,
+       "y": 120,
+       "scaleX": 3.75,
+       "scaleY": 1.103448275862069
+      }
+     ]
+    },
+    {
+     "character": "tabLabel",
+     "name": "tabLabel",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 300,
+       "y": 152
+      }
+     ]
+    },
+    {
+     "character": "artDone",
+     "name": "art",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 276,
+       "y": 225
+      }
+     ]
+    },
+    {
+     "character": "label",
+     "name": "account",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 582,
+       "y": 258
+      }
+     ]
+    },
+    {
+     "character": "name",
+     "name": "name",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 582,
+       "y": 304
+      }
+     ]
+    },
+    {
+     "character": "body",
+     "name": "body1",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 582,
+       "y": 362
+      }
+     ]
+    },
+    {
+     "character": "note",
+     "name": "note1",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 582,
+       "y": 404
+      }
+     ]
+    },
+    {
+     "character": "note",
+     "name": "note2",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 582,
+       "y": 428
+      }
+     ]
+    }
+   ]
+  },
+  "main": {
+   "frames": 1,
+   "layers": [
+    {
+     "character": "plateClip",
+     "name": "plate",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 485,
+       "y": 12
+      }
+     ]
+    },
+    {
+     "character": "linkClip",
+     "name": "link",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "character": "doneClip",
+     "name": "done",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    }
+   ],
+   "scripts": {
+    "0": "scripts/main.as"
+   }
+  }
+ }
+}
