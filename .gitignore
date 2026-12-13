@@ -32,9 +32,6 @@ crashdumps/
 # Local manifests, logs, credentials, and environment files
 *.local.json
 *.local.log
-lastfm-session*.json
-lastfm-session*.json.*.tmp
-lastfm-tracks.json
 .env
 .env.*
 !.env.example

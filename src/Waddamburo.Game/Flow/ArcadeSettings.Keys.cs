@@ -168,8 +168,6 @@ public sealed partial record ArcadeSettings
         flag("upload_custom_songs", static s => s.UploadCustomSongs, static (s, v) => s with { UploadCustomSongs = v }),
         flag("upload_banner", static s => s.UploadBanner, static (s, v) => s with { UploadBanner = v }),
         flag("discord_presence", static s => s.DiscordPresence, static (s, v) => s with { DiscordPresence = v }),
-        choice("lastfm_scrobble", static s => s.LastFmScrobble, static (s, v) => s with { LastFmScrobble = v },
-            [("off", LastFmScrobbleMode.Off), ("clears", LastFmScrobbleMode.Clears), ("results", LastFmScrobbleMode.Results)]),
         flag("notifications", static s => s.Notifications, static (s, v) => s with { Notifications = v }),
         choice("green_visual_preset", static s => s.VisualPreset, static (s, v) => s with { VisualPreset = v },
             [("full", GreenVisualPreset.Full), ("simple", GreenVisualPreset.Simple),

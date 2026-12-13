@@ -24,8 +24,6 @@ public sealed class BufferedAudioSource : IAudioStreamSource
     private readonly Task _producer;
     private int _readPosition;
     private int _sampleCount;
-    private long _decodedFrames = -1;
-    private readonly TimeSpan _start;
     private bool _endOfStream;
     private bool _disposed;
     private Exception? _failure;
@@ -36,7 +34,6 @@ public sealed class BufferedAudioSource : IAudioStreamSource
         ArgumentNullException.ThrowIfNull(input);
         ArgumentOutOfRangeException.ThrowIfLessThan(start, TimeSpan.Zero);
         Format = format;
-        _start = start;
         _decoder = NativeAudioDecoder.Open(
             input,
             checked((uint)format.SampleRate),
@@ -53,19 +50,6 @@ public sealed class BufferedAudioSource : IAudioStreamSource
     }
 
     public SdlAudioFormat Format { get; }
-
-    /// <summary>The source's full duration, from its metadata or from decoding it to EOF.</summary>
-    public TimeSpan? Duration
-    {
-        get
-        {
-            var decoded = Interlocked.Read(ref _decodedFrames);
-            if (decoded >= 0)
-                return _start + TimeSpan.FromSeconds((double)decoded / Format.SampleRate);
-            return _decoder.Info.TotalFrames is { } frames
-                ? TimeSpan.FromSeconds((double)frames / _decoder.Info.SampleRate) : null;
-        }
-    }
 
     /// <summary>Completes when the bounded ring is full, or a short source reaches EOF.</summary>
     public Task Ready => _ready.Task;
@@ -109,18 +93,13 @@ public sealed class BufferedAudioSource : IAudioStreamSource
     private void produce()
     {
         var decoded = new float[DecodeFrames * Format.Channels];
-        long decodedFrames = 0;
         try
         {
             while (!_cancellation.IsCancellationRequested)
             {
                 var count = _decoder.Read(decoded);
                 if (count == 0)
-                {
-                    Interlocked.Exchange(ref _decodedFrames, decodedFrames);
                     break;
-                }
-                decodedFrames += count / Format.Channels;
                 var offset = 0;
                 while (offset < count)
                 {

@@ -72,28 +72,6 @@ choose **Join with code** to use your account without saving the login there.
 
 Online is optional: choose **Guest** to play without signing in. You can also play offline.
 
-## Scrobble to Last.fm
-
-In desktop Home mode, sign in to TaikOnline and select your default account. Open
-**Settings → Network → Last.fm** and choose **Link Last.fm account**. Approve access on Last.fm
-in your browser. Leave Settings open for automatic linking or choose **Finish linking** when you return.
-
-Choose **Clears only** or **All results** to enable scrobbling for that player's games. Scrobbling
-starts off. TaikOnline signs requests and forwards the listening data to Last.fm. Waddamburo stores
-an encrypted session locally for the default account. **Unlink account** removes it on this device.
-You can also revoke access in your [Last.fm application settings](https://www.last.fm/settings/applications).
-
-A play must reach results and satisfy [Last.fm's listening rules](https://www.last.fm/api/scrobbling).
-The game sends the track title, artist, duration and playback start time. It uses catalog metadata and
-skips tracks with no artist. To add or correct metadata, place a local `lastfm-tracks.json` beside
-`config.cfg` and restart. Replace the example key below with the song key shown in the gameplay log.
-
-```json
-{
-  "Stock:example": { "title": "Example song", "artist": "Example artist" }
-}
-```
-
 ## Basic controls
 
 | Drum hit | Player 1 | Player 2 |

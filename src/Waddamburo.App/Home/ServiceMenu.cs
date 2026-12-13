@@ -19,7 +19,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     private static readonly ArcadeSettings Defaults = new();
     private readonly OverlayMenu _menu = new(application, fontPath);
 
-    private enum Page { Main, Coin, Game, Sound, AudioAdvanced, Timing, Display, Green, GreenVisuals, Developer, Io, Bookkeeping, Others, Drums, Pads, Buttons, Controller, Touch, Libraries, Network, Releases, WiiReleases, NijiiroInstalls, Lyrics, Skin, LastFm }
+    private enum Page { Main, Coin, Game, Sound, AudioAdvanced, Timing, Display, Green, GreenVisuals, Developer, Io, Bookkeeping, Others, Drums, Pads, Buttons, Controller, Touch, Libraries, Network, Releases, WiiReleases, NijiiroInstalls, Lyrics, Skin }
 
     /// <summary>The settings to preview the lyrics with while the LYRICS page is open, else null.</summary>
     public ArcadeSettings? LyricsPreview => _menu.IsOpen && _menu.Page?.Tag is Page.Lyrics ? _settings : null;
@@ -29,9 +29,6 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
 
     /// <summary>The server check behind NETWORK OPTIONS (null: no server set).</summary>
     public Online.ServerHealth? Health { get; set; }
-
-    public Func<Online.LastFm?>? GetLastFm { get; init; }
-    private Online.LastFm? LastFm => GetLastFm?.Invoke();
 
     // DRUM CONTROLS: the player and device shown, a pad waiting for its input (guided: pads still to ask for in SET UP
     // ALL PADS, the waiting one included).
@@ -122,7 +119,6 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     public void Tick(SdlKeyboardSnapshot pulses, SdlKeyboardSnapshot held, bool escape = false)
     {
         _tick++;
-        LastFm?.Update(SdlApplication.OpenUrl);
         if (_picking is { } library && SdlApplication.TryTakePickedFolder(out var folder))
         {
             _picking = null;
@@ -198,7 +194,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         () => title(page),
         () => rowsFor(page),
         Defaults: page is Page.Skin or Page.Controller or Page.Touch or Page.Coin or Page.Game or Page.Sound or Page.Others or Page.Lyrics
-            or Page.Timing or Page.Display or Page.AudioAdvanced or Page.Green or Page.GreenVisuals or Page.Developer or Page.LastFm,
+            or Page.Timing or Page.Display or Page.AudioAdvanced or Page.Green or Page.GreenVisuals or Page.Developer,
         // I/O TEST tests the drum, so it doesn't move there; SOUND TEST is driven by it (each move a ka, each pick a don).
         DrumTest: page is Page.Io,
         Back: page == Page.Main ? close : null,
@@ -547,10 +543,8 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
                 () => System.Text.Json.Nodes.JsonNode.DeepEquals(Skin.Get(option.Key), option.Default), Hint: option.Hint)),
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
         ],
-        Page.LastFm => [.. lastFmRows()],
         Page.Network =>
         [
-            .. _home && LastFm is not null ? [link(Page.LastFm) with { X = 400 }] : (Row[])[],
             new(S("service.server"), 400, () => _settings.Server is { } server ? server.ToString().ToUpperInvariant() : S("service.not_set"), 640, Cyan: true),
             .. _home ? (Row[])[] :
             [
@@ -651,34 +645,6 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         _ => [],
     };
 
-    private IEnumerable<Row> lastFmRows()
-    {
-        if (LastFm is not { } lastFm)
-            yield break;
-        foreach (var option in options(SettingsPage.LastFm))
-            yield return option;
-        if (lastFm.Account is { } account)
-        {
-            yield return new(S("lastfm.account"), 400, () => account, 800, Cyan: true);
-            yield return new(S("lastfm.unlink"), 400, Enter: lastFm.Unlink);
-        }
-        else if (lastFm.Configured && !lastFm.Busy)
-        {
-            if (lastFm.AwaitingApproval)
-            {
-                yield return new(S("lastfm.finish"), 400, Enter: lastFm.FinishLink, Hint: S("lastfm.finish.hint"));
-                yield return new(S("lastfm.reopen"), 400, Enter: () => lastFm.ReopenBrowser(SdlApplication.OpenUrl));
-            }
-            yield return new(S(lastFm.AwaitingApproval ? "lastfm.restart" : "lastfm.link"), 400, Enter: lastFm.BeginLink,
-                Hint: S("lastfm.finish.hint"));
-        }
-        if (!lastFm.Configured)
-            yield return new(S("lastfm.unconfigured"), 400, Cyan: true, Hint: S("lastfm.unconfigured.hint"));
-        if (lastFm.Status is { } status)
-            yield return new(S(status), 400, Cyan: true);
-        yield return new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop);
-    }
-
     // The menu's own words (Languages/*.json, service.*).
     private static string S(string key) => Strings.T(key);
 
@@ -736,7 +702,6 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         Page.Bookkeeping => S("service.bookkeeping"),
         Page.Others => S("service.others"),
         Page.Network => S("service.network_options"),
-        Page.LastFm => S("lastfm.title"),
         Page.Lyrics => S("service.lyrics"),
         Page.Drums => S("service.drum_controls"),
         Page.Controller => S("service.device.controller"),

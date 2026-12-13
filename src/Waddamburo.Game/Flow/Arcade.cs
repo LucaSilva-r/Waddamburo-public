@@ -2,8 +2,6 @@ using System.Globalization;
 
 namespace Waddamburo.Game.Flow;
 
-public enum LastFmScrobbleMode { Off, Clears, Results }
-
 /// <summary>Which hits get the early/late glow: none, Goods and Bads, or every hit (Greats too).</summary>
 public enum TimingIndicator { Off, GoodBad, Always }
 
@@ -371,9 +369,6 @@ public sealed partial record ArcadeSettings
         # (the song, its course, who you play against online) while Discord runs on this PC. Home mode only.
         discord_presence = true
 
-        # lastfm_scrobble (home mode): off, clears, or results. Link a Last.fm account in Settings.
-        lastfm_scrobble = off
-
         """,
         """
         # random_song_folder (also in the Settings menu): song select gets a spine that flips through song
@@ -564,8 +559,6 @@ public sealed partial record ArcadeSettings
 
     /// <summary>Discord shows what the player is doing (home mode, while Discord runs).</summary>
     public bool DiscordPresence { get; init; } = true;
-
-    public LastFmScrobbleMode LastFmScrobble { get; init; }
 
     /// <summary>Home: notices pop up as toasts and running jobs (a score submitting) show; off, they wait in the inbox.</summary>
     public bool Notifications { get; init; } = true;
