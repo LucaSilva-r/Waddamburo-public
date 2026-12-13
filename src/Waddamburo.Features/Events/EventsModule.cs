@@ -11,6 +11,9 @@ namespace Waddamburo.Features.Events;
 public sealed class EventsModule
 {
     private static readonly TimeSpan Refresh = TimeSpan.FromMinutes(30);
+    private volatile ScoreClient.AiChallengeBoard? _challenge;
+    public IReadOnlyList<string>? AiChallenge => _challenge?.MusicIds;
+
     private volatile SongSelectEvent? _event;
 
     public EventsModule(Uri? server, bool insecure)
@@ -35,6 +38,14 @@ public sealed class EventsModule
             catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
             {
                 // An older server has no events, or the network is down: keep what we had.
+            }
+            try
+            {
+                _challenge = await client.AiChallengeAsync().ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+            {
+                // Keep the last board on a transient failure.
             }
             var wait = _event is { } known && known.EndsAt - DateTimeOffset.Now is { } left && left > TimeSpan.Zero && left < Refresh
                 ? left + TimeSpan.FromSeconds(5) : Refresh;

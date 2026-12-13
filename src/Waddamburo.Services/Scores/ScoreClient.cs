@@ -216,6 +216,11 @@ public sealed class ScoreClient(HttpClient http)
         return (await response.Content.ReadFromJsonAsync(ScoreJson.Default.DanCatalogue, cancellationToken).ConfigureAwait(false))!;
     }
 
+    public sealed record AiChallengeBoard(List<string> MusicIds);
+
+    public async Task<AiChallengeBoard?> AiChallengeAsync(CancellationToken cancellationToken = default) =>
+        await http.GetFromJsonAsync("api/wdb/ai/challenge", ScoreJson.Default.AiChallengeBoard, cancellationToken).ConfigureAwait(false);
+
     /// <summary>The running event (public: no account needed).</summary>
     public async Task<Waddamburo.Game.SongSelect.SongSelectEvent> EventAsync(CancellationToken cancellationToken = default)
     {

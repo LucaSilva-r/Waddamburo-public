@@ -38,6 +38,11 @@ public sealed class AiBattleRanksTests
         Assert.Equal(0, ranks.Award(24, TaikoCourse.Normal, 5, won: true, cleared: true, usual: true, firstWin: false).Points);
         Assert.Equal(1, ranks.Award(24, TaikoCourse.Normal, 6, won: true, cleared: true, usual: true, firstWin: false).Points);
         Assert.Equal(2, ranks.Award(24, TaikoCourse.Normal, 7, won: true, cleared: true, usual: true, firstWin: false).Points);
+        Assert.Equal(2, ranks.Award(549, TaikoCourse.Oni, 10, true, true, true, true, challenge: true).Points);
+        Assert.Equal(1, ranks.Award(698, TaikoCourse.Ura, 10, true, true, true, false, challenge: true).Points);
+        Assert.Equal(0, ranks.Award(699, TaikoCourse.Oni, 10, true, true, true, true, challenge: true).Points);
+        Assert.Equal(0, ranks.Award(549, TaikoCourse.Hard, 8, true, true, true, true, challenge: true).Points);
+        Assert.Equal(0, ranks.Award(549, TaikoCourse.Oni, 10, true, true, false, true, challenge: true).Points);
         // Rank 10: the 10+ step asks ★99 (the 課題曲 folder only).
         Assert.Equal(0, ranks.Award(549, TaikoCourse.Oni, 10, won: true, cleared: true, usual: true, firstWin: true).Points);
     }

@@ -100,6 +100,8 @@ public sealed record PlayerChartRequest
 /// </summary>
 public sealed record PlayRequest
 {
+    public bool AiChallenge { get; init; }
+
     public PlayRequest(
         long catalogRevision,
         SongKey song,

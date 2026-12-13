@@ -168,6 +168,31 @@ public sealed class SongSelectSessionTests
     }
 
     [Fact]
+    public async Task OnlySelectingThroughTheChallengeFolderMarksThePlay()
+    {
+        using var catalog = new GlobalSongCatalog([new SyntheticProvider(source: SongSourceKind.Stock)]);
+        var snapshot = await catalog.RefreshAsync();
+        var view = new SongSelectCatalogView(snapshot, aiChallenge: ["synthetic", "missing"]);
+        Assert.Equal(SongSelectCatalogView.AiChallengeKey, view.Categories[0].Key);
+        Assert.Null(view.Categories[0].FeatureArt);
+        var illustrated = new SongSelectCatalogView(snapshot, aiChallenge: ["synthetic"], hasAiChallengeArt: true,
+            eventFolder: new SongSelectEvent("event", "Event", DateTimeOffset.Now, DateTimeOffset.Now.AddDays(1), ["synthetic"], "release:5"));
+        Assert.Equal(SongSelectCatalogView.AiChallengeArt, illustrated.Categories[0].FeatureArt);
+        Assert.Null(illustrated.Categories[0].Tint);
+        Assert.Equal("release:5", illustrated.Categories[1].FeatureArt);
+        Assert.Single(view.Categories[0].Songs);
+        Assert.DoesNotContain(new SongSelectCatalogView(snapshot, aiChallenge: ["missing"]).Categories,
+            category => category.Key == SongSelectCatalogView.AiChallengeKey);
+        foreach (var category in new[] { 0, 1 })
+        {
+            var requests = new PlayRequestState();
+            var session = new SongSelectSession(view, new RecordingTextureService(), new RecordingPreviewController(), requests);
+            session.Select(category, 0, (int)TaikoCourse.Oni, -1);
+            Assert.Equal(category == 0, Assert.IsType<PlayRequest>(requests.Pending).AiChallenge);
+        }
+    }
+
+    [Fact]
     public async Task EventFolderListsTheEventsStockSongsFirstAndIsLeftOutWithoutThem()
     {
         using var catalog = new GlobalSongCatalog([new SyntheticProvider(source: SongSourceKind.Stock)]);

@@ -9,6 +9,7 @@ namespace Waddamburo.Services.Scores;
 /// </summary>
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
 [JsonSerializable(typeof(JsonElement))]
+[JsonSerializable(typeof(ScoreClient.AiChallengeBoard))]
 [JsonSerializable(typeof(ScoreAccount))]
 [JsonSerializable(typeof(ScoreProfile))]
 [JsonSerializable(typeof(DeviceLoginStart))]

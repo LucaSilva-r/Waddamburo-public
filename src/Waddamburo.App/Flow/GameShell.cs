@@ -1406,6 +1406,8 @@ internal sealed partial class GameShell : IDisposable
                 : Arcade.Home ? scores.RecentCharts(ScoreProfile.LocalGuestBaid) : null,
             Dan = Dan,
             // Art this Green lacks: the folder's name is drawn instead (a missing art's fill would be unresolvable).
+            HasAiChallengeArt = () => _art.HasFeatureBoard(SongSelectCatalogView.AiChallengeArt),
+            AiChallenge = () => AiBattle.Ranks.RankOf(AiBattle.Standing().Points) == 10 ? Events.AiChallenge : null,
             Event = () => Events.Current is { Art: { } art } running && !_art.HasFeatureBoard(art) ? running with { Art = null } : Events.Current,
             InOnlineRoom = () => Room.Session is not null,
             Received = ReceivedSongs.Find,

@@ -53,13 +53,13 @@ public sealed class AiBattleModule(CreditState credit, Func<bool> home, Func<Sco
     /// <paramref name="usual"/>: The course's own chart, not a simplified support level.<br/>
     /// </remarks>
     public AiBattlePlay Record(AiBattleOutcome outcome, ScoreProfile profile, ScoreStore store, string sha, bool cleared,
-        TaikoCourse course, int stars, bool uploads, bool usual, AiBattleSession? session, int supportLevel)
+        TaikoCourse course, int stars, bool uploads, bool usual, AiBattleSession? session, int supportLevel, bool challenge = false)
     {
         var ranks = uploads ? AiBattleRanks.Green : Ranks;
         var before = session is { } setup ? new AiProgress(setup.Points, setup.Wins, setup.Timing) : store.AiProgress(profile.Baid);
         // Offline, a signed-in player's battle counts provisionally; the server verifies it on upload.
         var ranked = session?.Ranked ?? uploads;
-        var award = ranks.Award(before.Points, course, stars, outcome.Won, cleared, usual: usual && ranked, firstWin: !store.HasAiWin(profile.Baid, sha));
+        var award = ranks.Award(before.Points, course, stars, outcome.Won, cleared, usual: usual && ranked, firstWin: !store.HasAiWin(profile.Baid, sha), challenge: challenge);
         SectionBest = store.AiSectionBest(profile.Baid, sha);
         var rank = ranks.RankOf(before.Points);
         Numbers = new(rank, ranks.RankOf(before.Points + award.Points), ranks.PointsIntoRank(before.Points),
@@ -67,7 +67,7 @@ public sealed class AiBattleModule(CreditState credit, Func<bool> home, Func<Sco
         return new AiBattlePlay(outcome.Won, string.Concat(outcome.Sections.Select(static section => section.Won ? 'W' : 'L')),
             supportLevel, award.Points)
         {
-            SessionId = session?.Id, Ranked = ranked,
+            SessionId = session?.Id, Ranked = ranked, Challenge = challenge,
             SectionCounts = AiSectionCounts.Format(outcome.Sections.Select(static section => section.Player)),
         };
     }
