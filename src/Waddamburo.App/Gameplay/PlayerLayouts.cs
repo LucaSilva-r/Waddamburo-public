@@ -14,6 +14,12 @@ internal static class PlayerLayouts
     /// <summary>The folder of one player's (or two players') layouts; the functions below take it.</summary>
     public static string Folder(string modcharts, bool twoPlayers = false) => Path.Combine(modcharts, twoPlayers ? "layouts-2p" : "layouts");
 
+    public static void EnsureFolders(string modcharts)
+    {
+        Directory.CreateDirectory(Folder(modcharts));
+        Directory.CreateDirectory(Folder(modcharts, true));
+    }
+
     public static string PathOf(string folder, string name) => Path.Combine(folder, name + ChartModFile.Extension);
 
     /// <summary>The saved layouts' names, in name order.</summary>
@@ -65,4 +71,34 @@ internal static class PlayerLayouts
         File.Move(legacy, PathOf(folder, name));
         return name;
     }
+}
+
+/// <summary>Read-only layout mirrors. Saved selections refer to a sender and name, never an absolute path.</summary>
+internal sealed class SyncedLayouts
+{
+    private readonly Dictionary<string, string>[] _paths = [new(StringComparer.Ordinal), new(StringComparer.Ordinal)];
+
+    public SyncedLayouts(IEnumerable<string> libraries)
+    {
+        foreach (var library in libraries)
+        {
+            var device = Directory.GetParent(library)!.Name;
+            foreach (var file in Sync.SyncLibrary.ForLayouts(library).Files())
+            {
+                var lane = file.Path.StartsWith("layouts-2p/", StringComparison.Ordinal) ? 1 : 0;
+                _paths[lane][$"sync/{device}/{Path.GetFileNameWithoutExtension(file.Full)}"] = file.Full;
+            }
+        }
+    }
+
+    public static bool IsSynced(string key) => key.StartsWith("sync/", StringComparison.Ordinal);
+
+    public static string Display(string key) => IsSynced(key) ? Strings.T("layouts.synced", Path.GetFileName(key)) : key;
+
+    public IEnumerable<string> Keys(bool twoPlayers) => _paths[twoPlayers ? 1 : 0].Keys
+        .OrderBy(static key => Path.GetFileName(key), StringComparer.CurrentCultureIgnoreCase);
+
+    public string? Resolve(string localFolder, bool twoPlayers, string key) =>
+        IsSynced(key) ? _paths[twoPlayers ? 1 : 0].GetValueOrDefault(key)
+        : Path.GetFileName(key) == key ? PlayerLayouts.PathOf(localFolder, key) : null;
 }

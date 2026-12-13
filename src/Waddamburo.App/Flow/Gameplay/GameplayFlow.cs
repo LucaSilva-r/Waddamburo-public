@@ -441,7 +441,11 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
             },
         };
 
-    /// <summary>The folder of the layouts for this song's player count.</summary>
+    private readonly SyncedLayouts _syncedLayouts = new(Sync.ReceivedLibraries.Folders(Sync.SyncLibrary.Layouts));
+
+    public IReadOnlyList<string> LayoutNames() => [.. PlayerLayouts.Names(LayoutFolder), .. _syncedLayouts.Keys(TwoPlayerLayouts)];
+
+    /// <summary>The folder of the local layouts for this song's player count.</summary>
     public string LayoutFolder => PlayerLayouts.Folder(EditorModchartFolder, TwoPlayerLayouts);
 
     /// <summary>The active layout for this song's player count (null: the stock screen).</summary>
@@ -460,7 +464,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         : PlayerModcharts.ApplyLayout(ActiveLayoutPath, chart);
 
     // Only user layouts have a file.
-    private string? ActiveLayoutPath => ActiveLayout is { } name && name != PlayerLayouts.FourThree ? PlayerLayouts.PathOf(LayoutFolder, name) : null;
+    private string? ActiveLayoutPath => ActiveLayout is { } name && name != PlayerLayouts.FourThree ? _syncedLayouts.Resolve(LayoutFolder, TwoPlayerLayouts, name) : null;
 
     /// <summary>
     /// The active layout changed (picked in the pause menu): the song on screen takes it at once, as a song start would.

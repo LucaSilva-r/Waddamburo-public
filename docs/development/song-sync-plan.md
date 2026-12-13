@@ -7,6 +7,24 @@ sender's, as the user's own files in their library layout.
 
 Replaces the browser upload page (removed) and the folder-by-folder release copy.
 
+## Importing gameplay layouts on mobile
+
+In Green, pause a local song and open **Layouts**. A solo song lists 1P layouts
+and a two-player song lists 2P layouts. Choose a layout to apply it and save the
+selection for that player count.
+
+- **Wireless sync**. On the phone, open **Settings › Devices**, select the paired
+  computer, enable **Gameplay Layouts** and choose **Sync Now**. Restart when
+  prompted. Synced layouts appear with a “synced” label. Edit them on the
+  sending device and sync again to update them.
+- **File manager**. Start the app once. In the Waddamburo folder containing
+  `config.cfg`, copy individual `.wddmod` files into `modcharts/layouts/` for
+  one player or `modcharts/layouts-2p/` for two. Reopen the Layouts menu.
+  These local copies stay separate even if a synced layout has the same name.
+
+The sync library ID is `layouts`. Each sender shares only its local layout files,
+with no song-specific modcharts, active selections or received layouts.
+
 ## Rules (decided 2026-11-18)
 
 - **Pair once.** The receiver (a phone) opens *Settings › Devices › Connect to a PC*: it shows a 4-digit code. The PC

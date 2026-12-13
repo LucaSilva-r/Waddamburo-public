@@ -58,7 +58,7 @@ internal sealed class HomeControls : IDisposable
             SettingsCatalog.AlsaDevices = AlsaOutput.PlaybackDevices();
         SettingsCatalog.AsioDrivers = OperatingSystem.IsWindows() ? AsioOutput.DriverNames() : [];
         HomeMenu.RunningAudio = () => shell.AudioOutput.Running.AudioOutputSettings;
-        HomeMenu.LayoutNames = () => PlayerLayouts.Names(gameplay.LayoutFolder);
+        HomeMenu.LayoutNames = gameplay.LayoutNames;
         HomeMenu.ActiveLayout = () => gameplay.ActiveLayout;
         HomeMenu.TwoPlayerLayouts = () => gameplay.TwoPlayerLayouts;
         SettingsCatalog.Skins = shell.Skins.Names;
@@ -119,7 +119,7 @@ internal sealed class HomeControls : IDisposable
         }
         _pausePage ??= new OverlayPage(() => _menu.Title,
             () => [.. _menu.Rows.Select((label, index) => new OverlayRow(label, Enter: () => _picked = _menu.Pick(index)))],
-            Centred: true, Message: () => _menu.Message, Back: () => _picked = _menu.Back());
+            Centred: !_menu.ScrollLayouts, Message: () => _menu.Message, Back: () => _picked = _menu.Back());
         _bakePage ??= new OverlayPage(() => _menu.Title,
             () => [new OverlayRow(Strings.T(_menu.Bake?.Running == true ? "menu.stop" : "menu.back"), Enter: () => _picked = _menu.BakeChoice())],
             Centred: true, Message: bakeMessage, Back: () => _picked = _menu.BakeChoice());

@@ -49,7 +49,7 @@ internal sealed class SongLibraries : IDisposable
     /// them. Received libraries are left out (a device serves its own). Nijiiro music is converted when a paired
     /// receiver asks to sync its library.
     /// </summary>
-    public List<Sync.SyncLibrary> SyncLibraries(string greenData)
+    public List<Sync.SyncLibrary> SyncLibraries(string greenData, string? modcharts)
     {
         var received = Sync.ReceivedLibraries.Root is { } root ? Path.GetFullPath(root) + Path.DirectorySeparatorChar : null;
         bool own(string folder) => received is null || !Path.GetFullPath(folder).StartsWith(received, StringComparison.Ordinal);
@@ -114,6 +114,8 @@ internal sealed class SongLibraries : IDisposable
                     break;
             }
         }
+        if (modcharts is not null)
+            libraries.Add(Sync.SyncLibrary.ForLayouts(modcharts));
         return libraries;
     }
 

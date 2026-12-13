@@ -236,7 +236,7 @@ public static class Boot
         Sync.SyncWire.Folder = Path.Combine(layout.CacheHome, "sync"); // stable home: a nightly shares the pairs
         Sync.ReceivedLibraries.Root ??= Path.Combine(layout.CacheHome, "received");
         if (a.SyncCommand is not null)
-            return Sync.SyncCommands.Run(a.Raw, Path.Combine(layout.Root, "data"),
+            return Sync.SyncCommands.Run(a.Raw, Path.Combine(layout.Root, "data"), Path.Combine(layout.Shared, "modcharts"),
                 () => Gameplay.SongLibraries.Load(Path.Combine(layout.Root, "data"), arcade, layout.TjaRoot));
         var accounts = Waddamburo.Services.Scores.AccountBook.Load(layout.Home);
         // Phones: a newer release keeps this build off TaikOnline until it is installed (no self-update there).

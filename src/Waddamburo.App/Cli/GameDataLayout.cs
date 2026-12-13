@@ -82,6 +82,8 @@ internal sealed record GameDataLayout(
         if (shared != home)
         {
             Directory.CreateDirectory(shared);
+            // Phones have no layout editor to create these folders. Expose both beside config.cfg.
+            Gameplay.PlayerLayouts.EnsureFolders(Path.Combine(shared, "modcharts"));
             var settings = Path.Combine(home, Waddamburo.Game.Flow.ArcadeSettings.FileName);
             if (File.Exists(settings) && !File.Exists(Path.Combine(shared, Waddamburo.Game.Flow.ArcadeSettings.FileName)))
                 File.Move(settings, Path.Combine(shared, Waddamburo.Game.Flow.ArcadeSettings.FileName));
