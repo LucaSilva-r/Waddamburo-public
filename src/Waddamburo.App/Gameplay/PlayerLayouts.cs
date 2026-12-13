@@ -8,6 +8,9 @@ namespace Waddamburo.App.Gameplay;
 /// </summary>
 internal static class PlayerLayouts
 {
+    // A slash cannot occur in a saved layout's file name on any platform.
+    public const string FourThree = "builtin/4x3";
+
     /// <summary>The folder of one player's (or two players') layouts; the functions below take it.</summary>
     public static string Folder(string modcharts, bool twoPlayers = false) => Path.Combine(modcharts, twoPlayers ? "layouts-2p" : "layouts");
 
@@ -30,7 +33,7 @@ internal static class PlayerLayouts
 
     public static void Remove(string folder, string name)
     {
-        if (File.Exists(PathOf(folder, name))) File.Delete(PathOf(folder, name));
+        if (name != FourThree && File.Exists(PathOf(folder, name))) File.Delete(PathOf(folder, name));
     }
 
     /// <summary>
@@ -39,7 +42,7 @@ internal static class PlayerLayouts
     public static string? Rename(string folder, string from, string name)
     {
         name = name.Trim();
-        if (name.Length == 0 || name.Length > 64 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name is "." or "..")
+        if (from == FourThree || name.Length == 0 || name.Length > 64 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name is "." or "..")
             return null;
         if (name == from) return name;
         if (File.Exists(PathOf(folder, name))) return null;

@@ -26,6 +26,14 @@ public sealed class StageEffects
     private readonly float? _squeeze;
     private readonly bool _chart43, _layout43;
 
+    // Place a child in stage coordinates inside a movie that is itself aspect-corrected.
+    internal LumenMatrix UnsqueezedLocal(LumenSceneLayer layer)
+    {
+        var height = _squeeze ?? 1;
+        var y = pivotOf(layer).Y;
+        return new(1, 0, 0, 1 / height, -layer.Transform.X, y - y / height - layer.Transform.Y);
+    }
+
     public StageEffects(ChartModValues mods, NoteGeometry geometry, bool targetMoves, ChartModValues? layout = null)
     {
         _mods = mods;
@@ -104,6 +112,10 @@ public sealed class StageEffects
     {
         "bg_nomal" or "bg_fever" => "background",
         "donbg" => "donbg",
+        "action_fusen_1p" => "balloon",
+        "action_kusudama" => "kusudama",
+        "score_add_don_1p" => "scoregain",
+        "renda_num" => "rollcounter",
         "renda" => "renda",
         "dance" => "dancers",
         "dodai" => "stage",
@@ -117,7 +129,7 @@ public sealed class StageEffects
         "combo_bonus_don_1p" or "sinuchi_combo_bonus_don_1p" => "combo",
         "gage_fire_1p" => "gauge",
         { } name when name.StartsWith("gage_don_1p_", StringComparison.Ordinal) => "gauge",
-        "lane" or "lane_hit" or "lane_hit_effect" or "renda_num" or "lane_syousetsu" => "playfield",
+        "lane" or "lane_hit" or "lane_hit_effect" or "lane_syousetsu" => "playfield",
         { } name when name.StartsWith("onp_", StringComparison.Ordinal) => "playfield",
         _ => null,
     };
@@ -127,7 +139,7 @@ public sealed class StageEffects
     /// <paramref name="followsTarget"/> (judgement text, roll counter, balloon, flights), under <paramref name="target"/>'s
     /// transform about the element's own centre (the playfield about the target), then under the camera's.
     /// </summary>
-    public LumenSceneLayer Place(LumenSceneLayer layer, string? target, bool followsTarget, TimeSpan time)
+    public LumenSceneLayer Place(LumenSceneLayer layer, string? target, bool followsTarget, TimeSpan time, bool includeCamera = true)
     {
         var (matrix, alpha, moved) = (LumenMatrix.Identity, layer.Alpha, false);
         if (followsTarget && _moves && _geometry.JudgeOffset(time) is var (dx, dy) && (dx != 0 || dy != 0))
@@ -137,11 +149,11 @@ public sealed class StageEffects
             (matrix, alpha, moved) = (matrix.Then(own.Matrix), alpha * own.Alpha, true);
         if (target is not null && _layout is not null && Element(_layout, target, time, placementPivot(layer, target, time, _layout43)) is { } laid)
             (matrix, alpha, moved) = (matrix.Then(laid.Matrix), alpha * laid.Alpha, true);
-        if (target is null or "combo" or "timer" && _squeeze is { } squeeze && Transform(0, 0, 0, 1, squeeze, 1, pivotOf(layer)) is { } kept)
+        if (target is null or "combo" or "timer" or "balloon" or "kusudama" && _squeeze is { } squeeze && Transform(0, 0, 0, 1, squeeze, 1, pivotOf(layer)) is { } kept)
             (matrix, moved) = (matrix.Then(kept.Matrix), true);
-        if (Element("camera", time, (640, 360)) is { } camera)
+        if (includeCamera && Element("camera", time, (640, 360)) is { } camera)
             (matrix, alpha, moved) = (matrix.Then(camera.Matrix), alpha * camera.Alpha, true);
-        if (_layout is not null && Element(_layout, "camera", time, (640, 360)) is { } frame)
+        if (includeCamera && _layout is not null && Element(_layout, "camera", time, (640, 360)) is { } frame)
             (matrix, alpha, moved) = (matrix.Then(frame.Matrix), alpha * frame.Alpha, true);
         return moved ? layer with { Transform = layer.Transform.Then(matrix), Alpha = Math.Clamp(alpha, 0, 1) } : layer;
     }

@@ -7,6 +7,26 @@ namespace Waddamburo.Editor.Tests;
 
 public sealed class EffectGizmoTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BuiltInFourThreeAppliesToEachLane(bool twoPlayers)
+    {
+        var zero = TimeSpan.Zero;
+        var chart = new PlayableChart(new(new(SongSourceKind.Tja, "synthetic"), "oni"), zero, TimeSpan.FromSeconds(20),
+            [], [new(zero, 120, 4, 4)], [new(zero, 1)], [new(zero, false)], []);
+        var tracks = EffectsEditorSession.FourThreePreset(twoPlayers);
+        Assert.Equal(twoPlayers, tracks.ContainsKey("board_p2.x"));
+        var laid = ChartModFile.ApplyLayout(chart, tracks);
+        for (var lane = 0; lane < (twoPlayers ? 2 : 1); lane++)
+        {
+            var mods = new ChartModValues(ChartMods.ForLane(laid.Effects.Mods, lane));
+            Assert.Equal(.75, mods.Value("camera", "aspect", zero));
+            Assert.Equal(-207, mods.Value("board", "x", zero));
+            Assert.Equal(twoPlayers ? lane == 0 ? 22 : -22 : 0, mods.Value("playfield", "y", zero));
+        }
+    }
+
     [Fact]
     public void FourThreeKeepsTheEntireScrollDistanceAndRoundNotes()
     {

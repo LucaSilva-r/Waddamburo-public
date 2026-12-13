@@ -178,7 +178,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
             // (a chart of several songs) are always the stock screen.
             if (player is not null && Shell.Arcade.Home && _mode.UsesPlayerLayout && chart.Segments.IsEmpty)
             {
-                var laid = forLane(authored, PlayerModcharts.ApplyLayout(ActiveLayoutPath, authored), lane);
+                var laid = forLane(authored, applyLayout(authored), lane);
                 if (lane == 0) _play.LayoutShown = authored.Effects.Mods.IsEmpty && !ReferenceEquals(laid, authored); // as the chart's mods
                 authored = laid;
             }
@@ -450,8 +450,12 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
     public ArcadeSettings WithActiveLayout(ArcadeSettings settings, string? name) =>
         TwoPlayerLayouts ? settings with { Layout2P = name } : settings with { Layout = name };
 
-    // The active layout's file; null: the stock screen.
-    private string? ActiveLayoutPath => ActiveLayout is { } name ? PlayerLayouts.PathOf(LayoutFolder, name) : null;
+    private PlayableChart applyLayout(PlayableChart chart) => ActiveLayout == PlayerLayouts.FourThree
+        ? ChartModFile.ApplyLayout(chart, EffectsEditorSession.FourThreePreset(TwoPlayerLayouts))
+        : PlayerModcharts.ApplyLayout(ActiveLayoutPath, chart);
+
+    // Only user layouts have a file.
+    private string? ActiveLayoutPath => ActiveLayout is { } name && name != PlayerLayouts.FourThree ? PlayerLayouts.PathOf(LayoutFolder, name) : null;
 
     /// <summary>
     /// The active layout changed (picked in the pause menu): the song on screen takes it at once, as a song start would.
@@ -463,7 +467,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         {
             var course = request.Players.ElementAtOrDefault(lane)?.Course ?? request.Players[0].Course;
             var own = PlayerModcharts.Apply(EditorModchartFolder, _sourceCharts[lane], course);
-            var authored = forLane(own, PlayerModcharts.ApplyLayout(ActiveLayoutPath, own), lane);
+            var authored = forLane(own, applyLayout(own), lane);
             if (lane == 0) _play.LayoutShown = _sourceCharts[0].Effects.Mods.IsEmpty && authored.Effects.Mods.Length > 0;
             _play.Charts[lane] = _play.Charts[lane] with { Effects = authored.Effects };
             if (_play.Review is { } review) review.ReplaceEffects(lane, authored.Effects);

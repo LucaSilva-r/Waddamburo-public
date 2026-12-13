@@ -967,7 +967,8 @@ internal sealed partial class GameShell : IDisposable
             debugGpu: false,
             resizable: !Headless,
             highPixelDensity: !Headless,
-            fullscreen: options.Fullscreen && !Headless);
+            fullscreen: options.Fullscreen && !Headless,
+            showCursor: Arcade.Home);
         Console.WriteLine($"Renderer: {Application.GpuDriver}");
         Console.WriteLine($"System priority: {SystemPriority.Request()}.");
         _boot = new BootChecks(Application, options.ServiceFontPath ?? options.FontPath, interactive: Interactive);

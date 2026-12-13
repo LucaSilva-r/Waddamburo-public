@@ -32,12 +32,15 @@ internal sealed class SettingsMovie : SkinOverlayMovie
     }
 
     private OverlayMenu? _menu;
+    private OverlayPage? _publishedPage;
+    private int _pageRevision;
 
     private string? row(IReadOnlyList<LumenHostValue> arguments, Action<OverlayMenu, int> action)
     {
         if (arguments is not [{ Kind: LumenHostValueKind.Number } index])
             return "takes an item index";
-        if (_menu is { IsOpen: true } menu)
+        // Until the movie redraws, its row numbers belong to the previous page.
+        if (Answered >= _pageRevision && _menu is { IsOpen: true } menu && ReferenceEquals(menu.Page, _publishedPage))
             action(menu, (int)index.AsNumber());
         return null;
     }
@@ -62,6 +65,8 @@ internal sealed class SettingsMovie : SkinOverlayMovie
         var title = page.Title();
         var message = page.Body?.Invoke() is { } body ? string.Join('\n', body.Select(static line => line.Text)) : page.Message?.Invoke();
         Changed($"{menu.Depth}|{title}|{selected}|{menu.Editing}|{message}|{string.Join('|', rows.Select((row, index) => row.Label + "=" + values[index]))}");
+        if (!ReferenceEquals(page, _publishedPage))
+            (_publishedPage, _pageRevision) = (page, Revision);
         Player.Publish("page.depth", LumenHostValue.FromNumber(menu.Depth));
         Player.Publish("page.layout", LumenHostValue.FromString(rows.Any(static row => row.Header) ? "sidebar" : "pages"));
         Player.Publish("page.title", LumenHostValue.FromString(title));

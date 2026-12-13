@@ -295,9 +295,9 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
     }
 
     /// <summary>The layout editor's "Show hidden": parts that only show now and then are kept on screen.</summary>
-    public void ShowHiddenElements()
+    public void ShowHiddenElements(bool show)
     {
-        foreach (var lane in _lanes) lane.ShowCombo();
+        foreach (var lane in _lanes) lane.PreviewHidden(show);
     }
 
     /// <summary>A dan course's requirement can no longer be met: the course ends with the song being played.</summary>
@@ -527,6 +527,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         public TaikoJudgementSession Session => _session;
         private readonly INoteFlights _flights;
         private readonly TaikoLongNotePresentation _longNotes;
+        private bool _previewRoll;
         private readonly Action<string, LumenHostValue> _publish;
         private readonly Action<string, int, LumenHostValue> _publishItem;
         private readonly Action<string, LumenHostValue[]> _emit;
@@ -788,7 +789,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             void publishLongNotes()
             {
                 var under = _longNotes.Active;
-                publish("play.roll", under is { Balloon: false } roll ? LumenHostValue.FromNumber(roll.Count) : LumenHostValue.Undefined);
+                publishRoll();
                 publish("play.kusudama", under is { Kusudama: true } ball ? LumenHostValue.FromNumber(ball.Count) : LumenHostValue.Undefined);
                 publish("play.balloon", under is { Balloon: true, Kusudama: false } balloon ? LumenHostValue.FromNumber(balloon.Count) : LumenHostValue.Undefined);
             }
@@ -1298,9 +1299,21 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         public void FlashTarget() => _gameMovies.FlashTarget();
 
         /// <summary>The layout editor's "Show hidden": the 100-combo announcement again whenever it is gone.</summary>
-        public void ShowCombo()
+        public void PreviewHidden(bool show)
         {
+            _previewRoll = show;
+            publishRoll();
+            if (!show) return;
+            if (_presentation.GainHidden) _emit("score.added", [LumenHostValue.FromNumber(100)]);
             if (_presentation.ComboHidden) _emit("combo.milestone", [LumenHostValue.FromNumber(100)]);
+        }
+
+        private void publishRoll()
+        {
+            var active = _longNotes.Active;
+            _publish("play.roll", active is { Balloon: false } roll && (!_previewRoll || roll.Count > 0)
+                ? LumenHostValue.FromNumber(roll.Count)
+                : _previewRoll ? LumenHostValue.FromNumber(42) : LumenHostValue.Undefined);
         }
 
         public (List<LumenSceneLayer> Back, List<LumenSceneLayer> Front) CreateLayers(TimeSpan time, GreenVisual hidden)

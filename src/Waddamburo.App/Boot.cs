@@ -174,7 +174,7 @@ public static class Boot
         {
         }
         if (s_startingUp && !a.HasPrefix("--attach=") && (earlyArcade?.AutoUpdate ?? true)
-            && SelfUpdate.UpdateNow(a.Raw, a.WindowSize.Width, a.WindowSize.Height, earlyArcade?.Fullscreen ?? false))
+            && SelfUpdate.UpdateNow(a.Raw, a.WindowSize.Width, a.WindowSize.Height, earlyArcade?.Fullscreen ?? false, earlyArcade?.Home ?? true))
         {
             return 0;
         }

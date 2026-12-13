@@ -222,7 +222,9 @@ public sealed class TaikoLumenPresentation
         foreach (var layer in layers.Concat(_overlays.Values))
         {
             var target = _overlays.FirstOrDefault(pair => pair.Value == layer).Key ?? targetOf(layer, character);
-            if (target is null || _stage.Describe(extendLane(layer), target, followsTarget(layer), time) is not { } element) continue;
+            if (target is null) continue;
+            var prepared = prepare(layer, time, target);
+            if (_stage.Describe(prepared, target, followsTarget(layer), time) is not { } element) continue;
             var previous = elements.FindIndex(e => e.Target == target);
             if (previous >= 0)
             {
@@ -232,6 +234,20 @@ public sealed class TaikoLumenPresentation
                 elements.RemoveAt(previous);
             }
             elements.Add(element);
+        }
+        // Board children move in their parent's coordinates. Measure the live artwork after its timeline and offsets.
+        if (!_board.UsesProvider && layers.FirstOrDefault(l => l.Player == _board) is { } board)
+        {
+            var parent = place(board, character, time).Transform;
+            foreach (var (target, path) in new[] { ("score", "score_plate/score"), ("course", "icon_course") })
+            {
+                if (!_board.TryGetInstanceBounds(path, out var box)) continue;
+                var corners = new[] { parent.Transform(box.X, box.Y), parent.Transform(box.X + box.Width, box.Y),
+                    parent.Transform(box.X, box.Y + box.Height), parent.Transform(box.X + box.Width, box.Y + box.Height) };
+                var min = new System.Numerics.Vector2(corners.Min(c => c.X), corners.Min(c => c.Y));
+                var max = new System.Numerics.Vector2(corners.Max(c => c.X), corners.Max(c => c.Y));
+                elements.Add(new(target, min, max, (min + max) / 2, parent));
+            }
         }
         return elements;
     }
@@ -257,6 +273,9 @@ public sealed class TaikoLumenPresentation
         _stage.IsActive ? _stage.Place(layer, target, false, time) : layer;
 
     /// <summary>A movie placed as the combo announcement draws nothing now (the layout editor shows it again).</summary>
+    public bool GainHidden => _roles?.Any(static pair => pair.Value == "score_add_don_1p"
+        && !pair.Key.CreateRenderSnapshot().Quads.Any(static quad => quad.MultiplyColor.Alpha > 0)) == true;
+
     public bool ComboHidden => (_roles ?? new Dictionary<LumenPlayer, string>()).Any(static pair => StageEffects.TargetOf(pair.Value) == "combo"
         && !pair.Key.CreateRenderSnapshot().Quads.Any(static quad => quad.MultiplyColor.Alpha > 0));
 
@@ -375,6 +394,40 @@ public sealed class TaikoLumenPresentation
         return placement with { X = Math.Max(column, placement.X) };
     }
 
+    private LumenMatrix gainPlacement()
+    {
+        // The total's units column is three 20-unit steps from its centre. After
+        // the slide the gain's units digit is at -28 + 40 in its own movie.
+        // Align those columns once, leaving the slide and staggered fade intact.
+        const float units = ScoreCentre + 60 * ScoreScale;
+        const float gainUnits = -28 + 40;
+        // The final stagger drops each digit into the total (up on the lower lane).
+        var lower = _hitY > 360;
+        var baseline = _hitY + (lower ? 109 : -81);
+        // Keep the resting digits clear of the gauge before the drop.
+        var clearance = lower ? 7 : -7;
+        var landing = 16 + (lower ? -31 : 32);
+        return new LumenMatrix(ScoreScale, 0, 0, ScoreScale,
+            units - gainUnits * ScoreScale, baseline + clearance - landing * ScoreScale);
+    }
+
+    private Func<string, LumenMatrix, LumenMatrix> bonusPlacement(LumenSceneLayer layer)
+    {
+        // Only the five falling digits switch to the score column. The combo
+        // announcement and the digits inside it keep their own positions.
+        var lower = _hitY > 360;
+        var units = lower ? 135 : 155;
+        var rest = lower ? 82 : 119;
+        var travel = (lower ? 31f : 32f) / 68;
+        var gain = gainPlacement().Then(_stage.UnsqueezedLocal(layer));
+        return (name, clip) =>
+        {
+            if (!string.IsNullOrEmpty(name) || clip.X < units - 80 || clip.X > units || clip.Y < 10) return clip;
+            var digit = clip with { X = 12 + clip.X - units, Y = 16 + (clip.Y - rest) * travel };
+            return digit.Then(gain);
+        };
+    }
+
     private void positionBoardClips()
     {
         if (_roles?.GetValueOrDefault(_board) != "lane_obi" || _board.UsesProvider) return;
@@ -382,13 +435,19 @@ public sealed class TaikoLumenPresentation
         var crop = -(float)framing.Value("board", "x", TimeSpan.Zero);
         _compactScore = _geometry.LaneExtension > 0 && crop >= 176;
         foreach (var layer in _foreground)
-            if (_roles.GetValueOrDefault(layer.Player) == "score_add_don_1p")
+        {
+            var role = _roles.GetValueOrDefault(layer.Player);
+            if (role == "score_add_don_1p")
                 layer.Player.AdjustClipPlacement = _compactScore ? alignGain : null;
+            else if (StageEffects.TargetOf(role) == "combo" && !layer.Player.UsesProvider)
+                layer.Player.AdjustClipPlacement = _compactScore ? bonusPlacement(layer) : null;
+        }
         // The seven digits are centred at x=88 on the board. The pocket is centred
         // at x=408 on the stage. Only the board moves left with the drum.
+        float offset(string target, string axis) => (float)framing.Value(target, axis, TimeSpan.Zero);
         _board.SetInstanceRenderScale("score_plate/score", _compactScore ? ScoreScale : 1);
-        _board.SetInstanceOffset("score_plate/score", _compactScore ? ScoreCentre - 88 + crop : 0,
-            _compactScore ? (_hitY > 360 ? 28 : -30) : 0);
+        _board.SetInstanceOffset("score_plate/score", (_compactScore ? ScoreCentre - 88 + crop : 0) + offset("score", "x"),
+            (_compactScore ? (_hitY > 360 ? 28 : -30) : 0) + offset("score", "y"));
 
         // The course icon belongs to the cropped board. Follow the nameplate in
         // stage coordinates, undoing the board's translation and height adjustment.
@@ -402,7 +461,8 @@ public sealed class TaikoLumenPresentation
         const float badgeScale = 1.22f;
         var iconY = (plateY - boardY) / .75f - 1 - (lower ? 26 * badgeScale : 0);
         _board.SetInstanceRenderScale("icon_course", _compactScore ? badgeScale : 1);
-        _board.SetInstanceOffset("icon_course", _compactScore ? iconX + crop - 102 : 0, _compactScore ? iconY : 0);
+        _board.SetInstanceOffset("icon_course", (_compactScore ? iconX + crop - 102 : 0) + offset("course", "x"),
+            (_compactScore ? iconY : 0) + offset("course", "y"));
     }
 
     // A layer where the chart's effects put it: its modchart element (Don-chan, a scene role, or the playfield for
@@ -410,31 +470,31 @@ public sealed class TaikoLumenPresentation
     // OpenTaiko keeps those where they are relative to the moved target, a flight's landing included).
     private LumenSceneLayer place(LumenSceneLayer layer, LumenSceneLayer? character, TimeSpan time)
     {
+        var target = targetOf(layer, character);
+        if (target is null) return _stage.Place(extendLane(layer), null, followsTarget(layer), time);
+        var prepared = prepare(layer, time, target);
+        return _stage.Place(prepared, target, followsTarget(layer), time);
+    }
+
+    private LumenSceneLayer prepare(LumenSceneLayer layer, TimeSpan time, string target)
+    {
         var role = _compactScore ? _roles?.GetValueOrDefault(layer.Player) : null;
         if (role == "renda_num")
         {
             // Centre the burst over the score, clear of the character and the gain digits.
             var burst = new LumenMatrix(.85f, 0, 0, .85f, ScoreCentre, _hitY > 360 ? 708 : 30);
-            return _stage.Place(layer with { Transform = burst }, "gauge", false, time);
+            return _stage.Place(layer with { Transform = burst }, "gauge", false, time, includeCamera: false);
         }
         if (role == "score_add_don_1p")
         {
-            // The total's units column is three 20-unit steps from its centre. After
-            // the slide the gain's units digit is at -28 + 40 in its own movie.
-            // Align those columns once, leaving the slide and staggered fade intact.
-            const float units = ScoreCentre + 60 * ScoreScale;
-            const float gainUnits = -28 + 40;
-            // The final stagger drops each digit into the total (up on the lower lane).
-            var lower = _hitY > 360;
-            var baseline = _hitY + (lower ? 109 : -81);
-            // Keep the resting digits clear of the gauge before the drop.
-            var clearance = lower ? 7 : -7;
-            var landing = 16 + (lower ? -31 : 32);
-            var placement = new LumenMatrix(ScoreScale, 0, 0, ScoreScale,
-                units - gainUnits * ScoreScale, baseline + clearance - landing * ScoreScale);
-            return _stage.Place(layer with { Transform = placement }, "gauge", false, time);
+            var placement = gainPlacement();
+            return _stage.Place(layer with { Transform = placement }, "gauge", false, time, includeCamera: false);
         }
-        return _stage.Place(extendLane(layer), targetOf(layer, character), followsTarget(layer), time);
+        if (target == "rollcounter")
+            return _stage.Place(extendLane(layer), "playfield", false, time, includeCamera: false);
+        if (target == "scoregain")
+            return _stage.Place(layer, null, false, time, includeCamera: false);
+        return extendLane(layer);
     }
 
     // The target and Go-Go fire share a movie with the lane fill. Extend only the

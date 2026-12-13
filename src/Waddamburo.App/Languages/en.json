@@ -424,6 +424,7 @@
   "menu.title.layouts_two": "Layouts (2 players)",
   "menu.title.remove_layout": "Remove {0}?",
   "layouts.stock": "Stock layout",
+  "layouts.four_three": "4:3 layout",
   "layouts.new": "New layout",
   "layouts.use": "Use",
   "layouts.edit": "Edit",

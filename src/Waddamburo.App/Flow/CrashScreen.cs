@@ -53,7 +53,7 @@ internal static class CrashScreen
             if (!application.PumpAndPresent(menu.Frame(), out var escape, keys) || escape)
                 break;
             application.TakePointerEvents();
-            application.SetCursor(true, false);
+            application.SetCursorHand(false);
             var pulses = new SdlKeyboardSnapshot(keys);
             menu.Tick(pulses, pulses, escape: false);
             Thread.Sleep(15);

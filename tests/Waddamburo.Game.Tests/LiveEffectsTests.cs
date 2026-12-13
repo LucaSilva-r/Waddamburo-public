@@ -209,12 +209,14 @@ public sealed class LiveEffectsTests
         var board = Marker(scoreBoard: true);
         var gain = Marker();
         var counter = Marker();
+        var bonus = Marker() with { Transform = LumenMatrix.Identity with { Y = hitY > 360 ? 512 : 0 } };
         var flight = Marker();
         var target = Marker() with { Transform = LumenMatrix.Identity with { Y = hitY } };
-        var presentation = new TaikoLumenPresentation(chart, session, [], [board, gain, counter],
+        var presentation = new TaikoLumenPresentation(chart, session, [], [board, gain, counter, bonus],
             new Dictionary<PlayableNoteKind, LumenSceneLayer>(), Marker(), target, Marker().Player, board.Player,
             flights: () => [flight], roles: new Dictionary<LumenPlayer, string> { [board.Player] = "lane_obi",
-                [gain.Player] = "score_add_don_1p", [counter.Player] = "renda_num" });
+                [gain.Player] = "score_add_don_1p", [counter.Player] = "renda_num",
+                [bonus.Player] = hitY > 360 ? "sinuchi_combo_bonus_don_1p" : "combo_bonus_don_1p" });
         var effects = new ChartEffects { Layout = [new(zero, zero, "camera", "aspect", .75, ChartEase.Linear),
             new(zero, zero, "playfield", "x", -207, ChartEase.Linear), new(zero, zero, "board", "x", -207, ChartEase.Linear),
             new(zero, zero, "nameplate", "scale", 1.15, ChartEase.Linear),
@@ -250,15 +252,43 @@ public sealed class LiveEffectsTests
         var front = presentation.CreateLayers(zero).Front;
         var burst = front.Single(layer => layer.Player == counter.Player);
         Assert.Equal(408f, burst.Transform.X);
+        var bonusLayer = front.Single(l => l.Player == bonus.Player);
+        var adjustBonus = bonus.Player.AdjustClipPlacement!;
+        var resting = LumenMatrix.Identity with { X = lower ? 135 : 155, Y = lower ? 82 : 119 };
+        var falling = resting with { Y = resting.Y + (lower ? -68 : 68) };
+        var start = adjustBonus("", resting).Then(bonusLayer.Transform);
+        var bonusEnd = adjustBonus("", falling).Then(bonusLayer.Transform);
+        Assert.Equal(settled.X, start.X, 3);
+        Assert.Equal(settled.Y, start.Y, 3);
+        Assert.Equal(landing.Y, bonusEnd.Y, 3);
+        Assert.Equal(resting, adjustBonus("fukidashi", resting));
         Assert.True(lower ? burst.Transform.Y > settled.Y : burst.Transform.Y < settled.Y);
         Assert.True(front.IndexOf(burst) > front.FindIndex(layer => layer.Player == flight.Player));
         Assert.Equal(20 * .85f, settled.X - moved.Transform.Transform(-8, 16).X, 3);
         Assert.True(moved.Transform.Transform(45, 16).X > settled.X);
+        presentation.ReplaceEffects(effects with { Layout = [.. effects.Layout,
+            new(zero, zero, "combo", "x", 15, ChartEase.Linear),
+            new(zero, zero, "score", "x", 13, ChartEase.Linear),
+            new(zero, zero, "course", "y", 17, ChartEase.Linear),
+            new(zero, zero, "rollcounter", "x", 21, ChartEase.Linear),
+            new(zero, zero, "scoregain", "y", 25, ChartEase.Linear)] });
+        var edited = presentation.CreateLayers(zero).Front;
+        Assert.Equal(15f, edited.Single(l => l.Player == bonus.Player).Transform.X);
+        Assert.Equal(429f, edited.Single(l => l.Player == counter.Player).Transform.X);
+        Assert.Equal(moved.Transform.Y + 25, edited.Single(l => l.Player == gain.Player).Transform.Y, 3);
+        Assert.True(board.Player.TryGetInstanceTransform("score_plate/score", out var total));
+        Assert.Equal(score.X + 13, total.X);
+        Assert.True(board.Player.TryGetInstanceTransform("icon_course", out var course));
+        Assert.Equal(icon.Y + 17, course.Y, 3);
+        var targets = presentation.EffectElements(zero).Select(e => e.Target).ToArray();
+        foreach (var name in new[] { "score", "course", "rollcounter", "scoregain" }) Assert.Contains(name, targets);
         presentation.ReplaceEffects(ChartEffects.None);
         Assert.True(board.Player.TryGetInstanceTransform("score_plate/score", out var reset));
         Assert.Equal(LumenMatrix.Identity, reset);
         Assert.True(board.Player.TryGetInstanceTransform("icon_course", out var restoredIcon));
         Assert.Equal(LumenMatrix.Identity, restoredIcon);
+        Assert.Equal(bonus.Transform, presentation.CreateLayers(zero).Front.Single(l => l.Player == bonus.Player).Transform);
+        Assert.Null(bonus.Player.AdjustClipPlacement);
         Assert.Null(gain.Player.AdjustClipPlacement);
         Assert.True(board.Player.TryGetInstanceBounds("icon_course", out var originalBadge));
         Assert.Equal(8f, originalBadge.Height);

@@ -104,8 +104,8 @@ internal sealed partial class GameShell
             foreach (var press in keys.Presses)
                 Console.WriteLine($"[input] {press.Key}@{Tick}");
         var scene = flowOf(Active.Id);
-        // A reviewed play takes the mouse wheel (seeking) like a menu does.
-        Application.MenuInput = !Scenes.OnLane || _home.MenuOpen || _gameplay.Reviewing && !_gameplay.Attempting;
+        // Attract demos accept the same click-to-start as movies. Reviews use the wheel for seeking.
+        Application.MenuInput = !Scenes.OnLane || _gameplay.Demo || _home.MenuOpen || _gameplay.Reviewing && !_gameplay.Attempting;
         var held = keys;
         var pulses = _input.Pulses(keys);
         keys = scene.MapKeys(pulses);
@@ -302,9 +302,8 @@ internal sealed partial class GameShell
             : scores ? _scores.Movie?.PointerOverButton == true
             : _search.Skinned ? _search.Movie?.PointerOverButton == true
             : Active.Player.PointerOverButton || noticeMovie()?.PointerOverButton == true;
-        // Green at home shows the cursor off the lane too (the old mouse still plays there); the arcade cabinet hides it.
-        var shown = Application.PointerInput || Frontend.GameMovies && Arcade.Home && !Scenes.OnLane;
-        Application.SetCursor(shown && !PlatformInfo.IsMobile || PlatformInfo.Emulated, overButton);
+        // PointerInput routes clicks. Only cabinet mode hides the cursor.
+        Application.SetCursor(Arcade.Home, overButton);
     }
 
     // Who takes the pointer now (PointerInput: the screen; OverlayPointer: the open overlay), and whether the skin's
