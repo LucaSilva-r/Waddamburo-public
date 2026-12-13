@@ -163,6 +163,7 @@ public sealed class NoteGeometryTests
         Assert.Equal("dancers", StageEffects.TargetOf("dance"));
         Assert.Equal("gauge", StageEffects.TargetOf("gage_don_1p_hard"));
         Assert.Equal("playfield", StageEffects.TargetOf("onp_don"));
-        Assert.Null(StageEffects.TargetOf("action_fusen_1p"));
+        Assert.Equal("balloon", StageEffects.TargetOf("action_fusen_1p"));
+        Assert.Null(StageEffects.TargetOf("unknown_role"));
     }
 }
