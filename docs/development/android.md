@@ -68,7 +68,7 @@ Settings, scores and caches go to the app's private files (`Boot.AppHome`). Unin
 
 Until `Green/` holds every file of Green's list (`GreenData`, file names from `eng/green-data-list.py`; sizes are not
 compared, language packs change them), the setup screen shows the phone's name and a 4-digit pairing code
-(`GreenSetup`, `Sync/PairingListener`, port 8380). Once Waddamburo on a PC pairs with it (Settings › Devices › Add a device), the
+(`GreenSetup`, `Sync/PairingListener`, port 8380). Once Waddamburo on a PC pairs with it (Settings › Network › Devices › Add a device), the
 phone mirrors the PC's Green library from it (`SyncClient`, port 8381) over USB tethering (~25 MB/s on a Redmi 8) or
 Wi-Fi (~3 MB/s), only what it lacks; a file takes its name only once complete, so a copy resumes. **Start anyway**
 appears once the boot's essentials are in. A complete copy is remembered (`files/green-verified`). Or the player copies
@@ -93,7 +93,7 @@ files are written: the release's (`S111_00.md5`) and those its updates add (`S11
 optional). Each file is written as `.import` and moved in when whole; one already there at its size is skipped, so a
 retry resumes. PC test: `Waddamburo --import-green <Green folder> <sources...>`.
 
-Afterwards select the paired PC in Settings › Devices to mirror its libraries into `Received/` (`ReceivedLibraries`): see
+Afterwards select the paired PC in Settings › Network › Devices to mirror its libraries into `Received/` (`ReceivedLibraries`): see
 [song-sync-plan.md](song-sync-plan.md). `Arcade/`, `Wii/`, `Wii U/` stay for releases copied by hand.
 The PC prepares Nijiiro music as Ogg Opus and transfers the library's configured keys to app-private storage.
 Android plays these converted libraries using its bundled decoder.

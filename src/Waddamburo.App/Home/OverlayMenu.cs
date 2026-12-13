@@ -14,7 +14,7 @@ namespace Waddamburo.App.Home;
 /// sections (<see cref="OverlayMenu.Flatten"/>); <paramref name="Header"/>: a section's title there.</remarks>
 internal sealed record OverlayRow(string Label, float X = 480, Func<string>? Value = null, float ValueX = 690,
     Action<int>? Step = null, Func<bool>? IsDefault = null, Action? Enter = null, bool Gap = false, bool Cyan = false,
-    string Hint = "", Func<RenderColor>? Colour = null, Func<OverlayPage>? Opens = null, bool Header = false)
+    string Hint = "", Func<RenderColor>? Colour = null, Func<OverlayPage>? Opens = null, bool Header = false, Action? Clear = null)
 {
     public bool Selectable => Step is not null || Enter is not null;
 }
@@ -549,7 +549,7 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
                     continue;
                 }
                 var valueAt = float.NaN;
-                // EXIT rows are red (blinking white when selected); cyan rows are information or, as OTHERS, the language.
+                // EXIT rows are red (blinking white when selected); cyan rows are information or, as GENERAL, the language.
                 // ponytail: EXIT known by its label; a row flag if a page names its way out otherwise.
                 var exit = string.Equals(row.Label, ExitLabel, StringComparison.OrdinalIgnoreCase);
                 var colour = index == selected && (Editing || red) ? (exit ? White : Red) : exit ? Red : row.Cyan ? Cyan : White;

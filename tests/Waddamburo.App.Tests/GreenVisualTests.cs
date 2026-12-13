@@ -11,7 +11,8 @@ public sealed class GreenVisualTests
     public void EverySwitchDefaultsOnAndCanBeSavedIndependently()
     {
         var defaults = new ArcadeSettings();
-        var rows = SettingsCatalog.On(SettingsPage.GreenVisuals, defaults).Skip(1).ToArray();
+        var rows = new[] { SettingsPage.Stage, SettingsPage.Lane, SettingsPage.Hud }
+            .SelectMany(page => SettingsCatalog.On(page, defaults)).ToArray();
         var options = ArcadeSettings.GreenVisualOptions().ToArray();
         Assert.Equal(Enum.GetValues<GreenVisual>().Length - 1, rows.Length);
         Assert.Equal(rows.Length, options.Length);
@@ -33,8 +34,7 @@ public sealed class GreenVisualTests
     public void PresetsChangeOnlyTheRequestedEffectsAndKeepCustomEdits()
     {
         var full = new ArcadeSettings();
-        var rows = SettingsCatalog.On(SettingsPage.GreenVisuals, full).ToArray();
-        var preset = rows[0];
+        var preset = SettingsCatalog.On(SettingsPage.GreenVisuals, full).Single(row => row.Label == Strings.T("settings.green_visual_preset"));
         ArcadeSettings next(ArcadeSettings settings) => preset.Set(settings, preset.Step(preset.Get(settings), 1));
         Assert.Equal(GreenVisualPreset.Full, full.VisualPreset);
         var simple = next(full);
@@ -42,7 +42,7 @@ public sealed class GreenVisualTests
         Assert.Equal(reduced, simple.HiddenGreenVisuals);
         var super = next(simple);
         Assert.Equal(reduced | GreenVisual.Dancers | GreenVisual.Runners | GreenVisual.GoGo, super.HiddenGreenVisuals);
-        var custom = rows[1].Set(super, 0);
+        var custom = SettingsCatalog.On(SettingsPage.Stage, super).First().Set(super, 0);
         Assert.Equal(GreenVisualPreset.Custom, custom.VisualPreset);
         Assert.Equal(super.HiddenGreenVisuals | GreenVisual.Background, custom.HiddenGreenVisuals);
         var restored = next(custom);

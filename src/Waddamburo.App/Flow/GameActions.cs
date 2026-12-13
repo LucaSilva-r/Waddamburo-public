@@ -26,7 +26,7 @@ internal enum GameAction
 /// <summary>
 /// Each action's button: one of the buttons beside the drum (SdlInputBindings.Buttons, each doing several
 /// things by where you are), whose key is its id; the player binds keys and controller buttons to it
-/// (Settings > Drum Controls > Buttons). Escape is the menu too. The code checks actions through here and
+/// (Settings > Controls > Button Bindings). Escape is the menu too. The code checks actions through here and
 /// the hints name the bound inputs from here, so a change shows everywhere.
 /// </summary>
 /// <remarks>

@@ -13,7 +13,7 @@ public sealed class VideoLaneTests
     public void VideoPercentagesStepOnePointAtATime()
     {
         var settings = new ArcadeSettings { BackgroundVideoDim = 43, VideoLaneOpacity = 63, VideoUiOpacity = 37 };
-        var rows = SettingsCatalog.On(SettingsPage.Game, settings).ToArray();
+        var rows = SettingsCatalog.On(SettingsPage.Video, settings).ToArray();
         foreach (var value in new[] { 43, 63, 37 })
         {
             var row = Assert.Single(rows, r => r.Get(settings) == value);

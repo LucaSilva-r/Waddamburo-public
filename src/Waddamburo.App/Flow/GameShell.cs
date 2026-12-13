@@ -62,7 +62,7 @@ internal sealed record GameOptions(
 /// </summary>
 internal sealed record DirectPlay(string Chart, TaikoCourse Course, int Players, string? Layout = null, string? Enso = null);
 
-/// <summary>--benchmark: off, run and quit, or run and start the game again (Settings > Run Benchmark).</summary>
+/// <summary>--benchmark: off, run and quit, or run and start the game again (Settings > Display > Performance > Run Benchmark).</summary>
 // Paced: the benchmark at the player's own vsync, frame cap and frame queue (it quits at the end), to count missed refreshes.
 internal enum BenchmarkMode { Off, Quit, Restart, Paced }
 
@@ -164,7 +164,7 @@ internal sealed partial class GameShell : IDisposable
     /// <summary>Chart key -> hash, stored with the scores (matches server bests to the library).</summary>
     public ChartHashes ChartHashes { get; }
 
-    /// <summary>Hashes the whole library again (Settings > Song Libraries), then matches the dan courses again.</summary>
+    /// <summary>Hashes the whole library again (Settings > Libraries), then matches the dan courses again.</summary>
     // WADDAMBURO_MOBILE=1 is a phone to the skins too (their touch buttons, a pause button over the lane).
     private static readonly LumenHostValue s_platform = LumenHostValue.FromString(PlatformInfo.IsSwitch ? "switch"
         : OperatingSystem.IsAndroid() || PlatformInfo.Emulated ? "android" : OperatingSystem.IsIOS() ? "ios" : "pc");
@@ -356,7 +356,7 @@ internal sealed partial class GameShell : IDisposable
     // Overlays that take the keyboard (topmost last) and the painter Waddamburo's own overlays draw with.
     public CustomUploadPrompt CustomUploadPrompt { get; }
 
-    /// <summary>Settings › Send to device / Receive from device.</summary>
+    /// <summary>Settings › Network › Devices.</summary>
     public DeviceTransfer DeviceTransfer { get; }
     private readonly IInputOverlay[] _inputOverlays;
 
@@ -429,7 +429,7 @@ internal sealed partial class GameShell : IDisposable
     private readonly BenchmarkRun? _benchmark;
     private readonly FlowSmokeRun? _flowSmoke;
 
-    /// <summary>Settings > Run Benchmark: the game starts again into the benchmark, then again as usual.</summary>
+    /// <summary>Settings > Display > Performance > Run Benchmark: the game starts again into the benchmark, then again as usual.</summary>
     public void RequestBenchmark()
     {
         RestartArguments = ["--benchmark=restart"];

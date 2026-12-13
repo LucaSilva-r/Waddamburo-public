@@ -156,7 +156,7 @@ public static class Boot
         // The Switch's launcher names its folder (/switch/taiko/USRDIR): made when it is not there yet.
         if (PlatformInfo.IsSwitch && a.GameDataRoot is not null)
             Directory.CreateDirectory(a.GameDataRoot);
-        // Settings › Import Taiko Green: the game started again into the setup (a phone's own, else the PC's file picker,
+        // Settings › System › Import Taiko Green: the game started again into the setup (a phone's own, else the PC's file picker,
         // the Switch's pairing too), before the window; then on as usual, on the Green it filled when it did.
         string? imported = null;
         if (s_startingUp && a.Raw.Contains(ImportGreenArgument))

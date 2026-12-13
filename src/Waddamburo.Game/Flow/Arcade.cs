@@ -117,7 +117,7 @@ public sealed partial record ArcadeSettings
         # drum, as the console games' 音なし.
         drum_sound_in_songs = true
         # controller_vibration: off, big (big notes, rolls, balloons and kusudama), notes (every note hit too) or all (every
-        # drum hit), on the controllers bound to the player's drum (Settings > Drum Controls).
+        # drum hit), on the controllers bound to the player's drum (Settings > Controls).
         controller_vibration = big
 
         """,
@@ -235,7 +235,7 @@ public sealed partial record ArcadeSettings
         # black meanwhile. 0 = at once. Home mode only.
         retry_hold_ms = 500
         # record_performance: write a performance report (frame times, CPU and RAM) to the logs folder
-        # while the game runs, for bug reports. Settings > Record Performance; off when the game starts unless set here.
+        # while the game runs, for bug reports. Settings > Display > Performance > Record Performance; off when the game starts unless set here.
         record_performance = false
 
         """,
@@ -269,7 +269,7 @@ public sealed partial record ArcadeSettings
         # lyrics (also in the Settings menu): a song's lyrics under the lane while it plays (TJA #LYRIC, or the
         # .lrc file its LYRICS: header names).
         lyrics = false
-        # Its look (Settings > Game Options > Lyrics): lyrics_x / lyrics_y move it from the bottom centre (stage
+        # Its look (Settings > Gameplay > Lyrics): lyrics_x / lyrics_y move it from the bottom centre (stage
         # pixels, 1280x720), lyrics_scale in percent, lyrics_outline the outline's RGB (hex), lyrics_background the
         # band behind it in percent opacity (0 = none).
         lyrics_x = 0
@@ -286,7 +286,7 @@ public sealed partial record ArcadeSettings
 
         """,
         """
-        # The buttons beside the drum (also in Settings > Drum Controls > Buttons): keys by their place and
+        # The buttons beside the drum (also in Settings > Controls > Button Bindings): keys by their place and
         # padN:button, separated by ", ". Each does several things, by where you are: back is the menu (Escape
         # too), search also the shin-uchi board and practice's note jump, scores also practice's after-a-pass,
         # practise also favourite, notices also the loop's end, restart (hold) also the leaderboard switch and
@@ -337,7 +337,7 @@ public sealed partial record ArcadeSettings
 
         """,
         """
-        # stock_folders (also in Settings > Song libraries): other Taiko no Tatsujin releases' game data (an RPCS3 game
+        # stock_folders (also in Settings > Libraries): other Taiko no Tatsujin releases' game data (an RPCS3 game
         # folder, its USRDIR or USRDIR/data), separated by |. Their songs join the game's own; a song several have comes
         # from the newest release. nijiiro_folder takes several installations the same way.
         stock_folders =
@@ -362,7 +362,7 @@ public sealed partial record ArcadeSettings
 
         """,
         """
-        # button_screenshot (also in Settings > Drum Controls): saves the screen as a PNG in the screenshots folder
+        # button_screenshot (also in Settings > Controls): saves the screen as a PNG in the screenshots folder
         # beside this file.
         button_screenshot = f12
 

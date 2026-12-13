@@ -364,7 +364,7 @@ internal sealed partial class GameShell
             top.Add(Painter.Text(Strings.T("nightly.banner"), 640, 13, 468, 22));
         }
         var bannerY = BuildInfo.Nightly ? 28 : 0;
-        // A phone build left behind by a release: off TaikOnline until updated (the page opens from Settings › Others).
+        // A phone build left behind by a release: off TaikOnline until updated (the page opens from Settings › System).
         if (Online.UpdateGate.Newer is { } newer && Active.Id != FlowScenes.Gameplay)
         {
             top.Add(Painter.Rect(330, bannerY, 620, 26, new RenderColor(0.55f, 0.32f, 0.05f, 0.85f)));
@@ -388,7 +388,7 @@ internal sealed partial class GameShell
         // Banners over the 1280 box: fitted to the stage, kept at its top; the F5 HUD keeps to its corner
         // (the touch controls below keep their places).
         top = [.. Fitted(top, centred: true, atTop: true), .. Fitted(_performance.Quads())];
-        // Settings > Game Options > Lyrics: a sample line over the menu, as the settings stand.
+        // Settings > Gameplay > Lyrics: a sample line over the menu, as the settings stand.
         if (_service?.LyricsPreview is { } lyricsLook)
             top.AddRange(LyricsOverlay.Quads(Painter, Strings.T("service.lyrics.sample"), lyricsLook));
         // Touch screens: the menu's buttons while an overlay that takes the controls is open (settings, pause, search,

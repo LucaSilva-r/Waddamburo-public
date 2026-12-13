@@ -5,7 +5,7 @@ namespace Waddamburo.App.Presentation;
 
 /// <summary>
 /// A song's lyrics line while it plays (#45): white with an outline (dark blue, as the later arcade releases show
-/// them), at the bottom centre, moved, scaled and backed as the settings say (Settings > Game Options > Lyrics); a
+/// them), at the bottom centre, moved, scaled and backed as the settings say (Settings > Gameplay > Lyrics); a
 /// line break in it gives two lines.
 /// </summary>
 internal static class LyricsOverlay

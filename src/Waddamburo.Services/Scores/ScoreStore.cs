@@ -984,7 +984,7 @@ public sealed class ScoreStore : IDisposable
     }
 
     /// <summary>The chart keys already hashed (as strings).</summary>
-    /// <summary>Forgets every stored chart hash: the library is hashed again (Settings > Song Libraries).</summary>
+    /// <summary>Forgets every stored chart hash: the library is hashed again (Settings > Libraries).</summary>
     public void ForgetChartHashes()
     {
         lock (_connection)

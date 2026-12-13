@@ -13,7 +13,7 @@ In Green, pause a local song and open **Layouts**. A solo song lists 1P layouts
 and a two-player song lists 2P layouts. Choose a layout to apply it and save the
 selection for that player count.
 
-- **Wireless sync**. On the phone, open **Settings › Devices**, select the paired
+- **Wireless sync**. On the phone, open **Settings › Network › Devices**, select the paired
   computer, enable **Gameplay Layouts** and choose **Sync Now**. Restart when
   prompted. Synced layouts appear with a “synced” label. Edit them on the
   sending device and sync again to update them.
@@ -27,8 +27,8 @@ with no song-specific modcharts, active selections or received layouts.
 
 ## Rules (decided 2026-11-18)
 
-- **Pair once.** The receiver (a phone) opens *Settings › Devices › Connect to a PC*: it shows a 4-digit code. The PC
-  opens *Settings › Devices › Add a device*, picks it and types the code; the PC sends a random token, both keep it
+- **Pair once.** The receiver (a phone) opens *Settings › Network › Devices › Connect to a PC*: it shows a 4-digit code. The PC
+  opens *Settings › Network › Devices › Add a device*, picks it and types the code; the PC sends a random token, both keep it
   (`<home>/sync/paired.txt`). Ten wrong codes close the pairing page until it is reopened. Either side can unpair.
 - **The PC serves while Waddamburo runs** (once it has a paired device): read-only, token-checked. The phone does
   everything from its own *Devices* page; nothing to open on the PC.
@@ -103,7 +103,7 @@ osu! when none is set here). Completed songs from an interrupted sync become ava
    is removed, a touched one fetched again, a stale `.part` cleaned; 5,000 extra files skipped without `--yes`; the
    server killed mid-copy and restarted: the copy finished; unpaired: refused; a received TJA song shows in the
    catalog (+1 song, +1 category).
-3. **Screens.** Settings › Devices lists paired devices and offers Add a device and Connect to a PC. On the phone,
+3. **Screens.** Settings › Network › Devices lists paired devices and offers Add a device and Connect to a PC. On the phone,
    select a paired PC to see its libraries and run Sync now. First-start setup pairs, then mirrors Green by itself.
 4. **Nijiiro.** The sender converts up to four song banks at a time to Ogg Opus with the existing vgmstream cache
    when the receiver starts a sync. The selection page estimates the size from the source files, and the transfer uses the converted

@@ -7,7 +7,7 @@ and publishes one validated contribution through the shared catalog interface.
 
 ## Score uploads and local replays
 
-Settings > Songs > Upload Custom Songs controls TaikOnline uploads for TJA and osu!
+Settings > Network > Upload Custom Songs controls TaikOnline uploads for TJA and osu!
 songs (`upload_custom_songs` in `config.cfg`). It defaults to on. On first entering
 a TJA or osu! library, a fullscreen message explains automatic uploads and the
 `donotupload` option, then asks whether to disable custom-song uploads. Both answers
