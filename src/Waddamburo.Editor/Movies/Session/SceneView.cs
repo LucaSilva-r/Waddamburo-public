@@ -297,7 +297,9 @@ public sealed partial class MovieInspectorSession
             ImGui.SetNextItemWidth(-1);
             if (ImGui.BeginCombo("##role", $"Role: {role}"))
             {
-                foreach (var choice in SkinScenes.Screens[key].Required.Append(LayerRoles.IndicatorPart).Append(Decoration).Append(role).Distinct())
+                var roles = SkinScenes.Screens[key].Required.Append(LayerRoles.IndicatorPart).Append(Decoration);
+                if (key == "gameplay") roles = roles.Append(LayerRoles.Background);
+                foreach (var choice in roles.Append(role).Distinct())
                     if (ImGui.Selectable(choice, choice == role))
                         editScene(list => list[at] = list[at] with { Role = choice });
                 ImGui.EndCombo();

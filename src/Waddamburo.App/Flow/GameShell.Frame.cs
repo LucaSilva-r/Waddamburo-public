@@ -208,7 +208,7 @@ internal sealed partial class GameShell
                 quads.AddRange(CameraBorder(camera.Matrix, new RenderColor(camera.Red, camera.Green, camera.Blue, 1)));
             quads.AddRange(_timingMarks.Quads(Gameplay.TimingMarks, Arcade.TimingIndicator));
             if (Arcade.Lyrics && Gameplay.Lyric is { } lyric)
-                quads.AddRange(LyricsOverlay.Quads(Painter, lyric, Arcade));
+                quads.AddRange(LyricsOverlay.Quads(Painter, lyric, Arcade, Gameplay.VideoLaneOffset != 0));
         }
         if (!Editor.IsOpen && _gameplay.Reviewing && _gameplay.Review is { } review)
             quads.AddRange(_reviewBar.Quads(review, _gameplay.Training, _gameplay.AutoplayReview && _gameplay.Training is null));

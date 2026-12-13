@@ -474,7 +474,10 @@ The default selection still checks the existing `USRDIR/waddamburo/movies/` over
   screen is built per drum (Song Select, the dan list). The engine keeps each screen's required roles
   (`SkinScenes.Screens`): a screen missing one is refused with its name. Screens: boot, entry, song-select, tutorial,
   dani-select, result, dani-result, rainbow, shutter, fade, dan-cover, dan-exit-cover, dan-shutter, and gameplay, whose
-  layers only go over the layout's, and whose `"places": {"lane": {"x": 248, "y": 271, "rotation": 5}}` puts each of
+  `background` layers draw behind the lane and disappear under full-screen videos. Keep stage artwork in these
+  layers so the player's lane opacity affects only the strip. Use `decoration` for overlays above the lane.
+  Use `play.fullScreenVideo` to hide scenery attached to moving elements, such as Drumhead’s rings.
+  The boolean `play.laneBottom` lets the board put counters above a lowered lane. Gameplay's `"places": {"lane": {"x": 248, "y": 271, "rotation": 5}}` puts each of
   gameplay's own movies where the skin wants it (place, scale, turn; by movie name, the course gauges sharing
   `gage_don_1p`); one left out stays at the layout's place. Gameplay's `"narrow": "center"` keeps it centred on a stage
   narrower than 1280 (4:3: more lane shows, the 1280 box's left is cut and the skin's movies move what was there from

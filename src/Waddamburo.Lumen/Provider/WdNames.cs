@@ -65,6 +65,8 @@ public static class WdNames
         new("play.progress", WdKind.State, "number", "play", "How far through this lane's chart, 0 to 1, in hundredths (to its last note; song.progress is the song's).", "0.4"),
         new("play.lane", WdKind.State, "number", "play", "Which lane this drum plays on: 0 the top one, 1 the one below it (two players).", "1"),
         new("play.lanes", WdKind.State, "number", "play", "How many lanes the screen has: 1, or 2 for two players (a lane's movies arrange themselves by it).", "2"),
+        new("play.laneBottom", WdKind.State, "bool", "play", "The solo lane is at the bottom for a full-screen video. Place counters above it.", "false"),
+        new("play.fullScreenVideo", WdKind.State, "bool", "play", "A full-screen video replaces the stage background. Hide decorative scenery on the board.", "false"),
         new("dan.rank", WdKind.State, "number", "play", "The dan course's rank, 0 for the lowest (11 the first dan, 21 to 24 the four masters, 29 a challenge course), during its play and on its results; no value outside a course.", "9"),
         new("dan.name", WdKind.State, "text", "play", "The dan course's name, as its series writes it.", "六段"),
         new("dan.song", WdKind.State, "number", "play", "Which song of the dan course is playing, from 1.", "2"),

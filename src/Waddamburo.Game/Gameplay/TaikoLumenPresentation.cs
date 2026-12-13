@@ -268,6 +268,9 @@ public sealed class TaikoLumenPresentation
     /// <summary>Registers a host-drawn movie as <paramref name="target"/>'s element (the editor can select it).</summary>
     public void SetOverlay(string target, LumenSceneLayer layer) => _overlays[target] = layer;
 
+    /// <summary>Bottom of the lane artwork after the initial playfield and camera transforms.</summary>
+    public float? LaneBottom(LumenSceneLayer lane) => _stage.Describe(lane, "playfield", false, TimeSpan.Zero)?.Maximum.Y;
+
     /// <summary>A host-drawn movie where the effects put <paramref name="target"/> at <paramref name="time"/>.</summary>
     public LumenSceneLayer PlaceOverlay(LumenSceneLayer layer, string target, TimeSpan time) =>
         _stage.IsActive ? _stage.Place(layer, target, false, time) : layer;
@@ -428,6 +431,16 @@ public sealed class TaikoLumenPresentation
         };
     }
 
+    private float _boardDrop;
+
+    /// <summary>The compact board carries the course icon beside a fixed nameplate, even as the lane moves.</summary>
+    public void SetBoardDrop(float drop)
+    {
+        if (_boardDrop == drop) return;
+        _boardDrop = drop;
+        if (_compactScore) positionBoardClips();
+    }
+
     private void positionBoardClips()
     {
         if (_roles?.GetValueOrDefault(_board) != "lane_obi" || _board.UsesProvider) return;
@@ -453,7 +466,7 @@ public sealed class TaikoLumenPresentation
         // stage coordinates, undoing the board's translation and height adjustment.
         var lower = _hitY > 360;
         var plateY = (lower ? 399 : 320) + (float)framing.Value("nameplate", "y", TimeSpan.Zero);
-        var boardY = _hitY + (float)framing.Value("board", "y", TimeSpan.Zero);
+        var boardY = _hitY + _boardDrop + (float)framing.Value("board", "y", TimeSpan.Zero);
         var iconX = 244 * (float)framing.Value("nameplate", "scale", TimeSpan.Zero)
             + (float)framing.Value("nameplate", "x", TimeSpan.Zero);
         // The second player's course artwork sits below its parent origin.

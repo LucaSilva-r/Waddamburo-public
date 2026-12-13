@@ -19,6 +19,9 @@ public enum TouchDrumMode { Auto, On, Off }
 /// only (one player; the backdrops above it stay), or not shown.</summary>
 public enum BackgroundVideoMode { On, UnderLane, Off }
 
+/// <summary>How a video fills the gameplay area when their aspect ratios differ.</summary>
+public enum VideoScaling { Cover, Fit, Stretch }
+
 /// <summary>The touch drum's shape (config.cfg touch_drum_layout): one half drum at the bottom, or two don circles the
 /// player places (anywhere else is ka, by the screen's side).</summary>
 public enum TouchDrumLayout { Whole, Split }
@@ -589,6 +592,11 @@ public sealed partial record ArcadeSettings
 
     /// <summary>How much the background video is darkened (percent), so the notes stay readable.</summary>
     public int BackgroundVideoDim { get; init; } = 20;
+
+    public VideoScaling VideoScaling { get; init; } = VideoScaling.Cover;
+    public bool VideoLaneBottom { get; init; }
+    public int VideoLaneOpacity { get; init; } = 100;
+    public int VideoUiOpacity { get; init; } = 100;
 
     /// <summary>Don-chan's 3D rendering resolution, percent of the window's (lower on phones, whose GPUs it costs most).</summary>
     public int DonResolution { get; init; } = OperatingSystem.IsAndroid() || OperatingSystem.IsIOS() ? 60 : 100;

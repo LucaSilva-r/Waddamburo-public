@@ -24,7 +24,7 @@ public sealed class SkinScenes
 
     /// <summary>
     /// Every screen a skin can compose, by its key in scenes.json: the scene id it becomes and the roles it must have.
-    /// Gameplay is the layout's (lane, notes, gauge...): its entry only adds layers on top (decoration).
+    /// Gameplay is the layout's (lane, notes, gauge...): skins can add scenery behind it (background) and overlays (decoration).
     /// </summary>
     public static readonly IReadOnlyDictionary<string, (SceneId Id, string[] Required)> Screens = new Dictionary<string, (SceneId, string[])>(StringComparer.Ordinal)
     {

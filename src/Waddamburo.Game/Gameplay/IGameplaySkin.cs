@@ -130,7 +130,7 @@ public interface ILaneCharacter : ITaikoLongNoteCharacter
     /// <summary>A modchart's turn (degrees).</summary>
     void Turn(double yaw, double pitch, double roll);
 
-    LumenRenderSnapshot Tint(LumenRenderSnapshot scene, bool hidden = false);
+    LumenRenderSnapshot Tint(LumenRenderSnapshot scene, bool hidden = false, float opacity = 1);
 
     /// <summary>The layer the lane draws it on (null: none this frame).</summary>
     LumenSceneLayer? Layer { get; }

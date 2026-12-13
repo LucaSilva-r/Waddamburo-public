@@ -7,6 +7,47 @@ namespace Waddamburo.App.Tests;
 
 public sealed class SkinScenesShippedTests
 {
+    [Fact]
+    public void DrumheadHidesOnlyTheDecorativeRingsForFullScreenVideos()
+    {
+        var folder = Path.Combine(Movies(), "enso_system", "common", "lane_obi");
+        var movie = Waddamburo.Formats.Package.MoviePackage.Assemble(File.ReadAllText(Path.Combine(folder, "movie.json")),
+            file => File.ReadAllText(Path.Combine(folder, file)));
+        var read = LmbSemanticReader.Read(LmbFile.Parse(movie.Lmb),
+            validationContext: new LmbSemanticValidationContext(movie.TextureFiles.Length));
+        var player = new LumenPlayer(read.Value, 1280, 720);
+        foreach (var video in new[] { false, true, false })
+        {
+            player.Publish("play.fullScreenVideo", LumenHostValue.FromBoolean(video));
+            player.Advance();
+            foreach (var ring in new[] { "ring0", "ring1", "ring2" })
+                Assert.Equal(!video, player.IsInstanceVisible(ring));
+            Assert.True(player.IsInstanceVisible("disc"));
+        }
+    }
+
+    [Theory]
+    [InlineData("movies")]
+    [InlineData("skins/starter")]
+    public void GameplaySceneryIsSeparateFromTheLane(string skin)
+    {
+        var root = Path.Combine(Path.GetDirectoryName(Movies())!, skin);
+        var scenes = SkinScenes.Find([root]);
+        Assert.NotNull(scenes);
+        var background = Assert.Single(scenes.Layers("gameplay")!, layer => layer.Role == LayerRoles.Background);
+        Assert.True(File.Exists(Path.Combine(root, background.Movie, "movie.json")));
+
+        var folder = Path.Combine(root, "enso_system", "common", "lane");
+        var movie = Waddamburo.Formats.Package.MoviePackage.Assemble(File.ReadAllText(Path.Combine(folder, "movie.json")),
+            file => File.ReadAllText(Path.Combine(folder, file)));
+        var read = LmbSemanticReader.Read(LmbFile.Parse(movie.Lmb),
+            validationContext: new LmbSemanticValidationContext(movie.TextureFiles.Length));
+        var player = new LumenPlayer(read.Value, 1280, 720);
+        player.Advance();
+        Assert.True(player.TryInspectBounds("", out var strip));
+        Assert.Equal(176f, strip.Height, 1);
+    }
+
     [Theory]
     [InlineData("movies")]
     [InlineData("skins/green")]

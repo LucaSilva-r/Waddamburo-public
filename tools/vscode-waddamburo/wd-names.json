@@ -282,6 +282,22 @@
       "sample": "2"
     },
     {
+      "name": "play.laneBottom",
+      "kind": "state",
+      "type": "bool",
+      "scope": "play",
+      "description": "The solo lane is at the bottom for a full-screen video. Place counters above it.",
+      "sample": "false"
+    },
+    {
+      "name": "play.fullScreenVideo",
+      "kind": "state",
+      "type": "bool",
+      "scope": "play",
+      "description": "A full-screen video replaces the stage background. Hide decorative scenery on the board.",
+      "sample": "false"
+    },
+    {
       "name": "dan.rank",
       "kind": "state",
       "type": "number",

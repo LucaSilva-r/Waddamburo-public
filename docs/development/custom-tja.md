@@ -210,6 +210,14 @@ read by `TjaDanCourses`). JSON comments and trailing commas are allowed.
 starts it that long after the song's audio (negative: before). osu! beatmaps' `Video,<ms>,"file"` event is read the
 same way (`OsuTaikoChartReader.Video`). The chart carries it as `PlayableChart.Video` (`ChartVideo`), resolved when
 the chart loads; gameplay draws it over the backdrops, or below 1P's lane (`background_video`, `background_video_dim`).
+Video Scaling (`video_scaling`) applies to the gameplay stage or the space below the lane.
+`cover` (default) crops the edges, `fit` keeps the whole picture with black bars, and `stretch` fills the area
+without preserving proportions. Explicit chart video rectangles retain their authored size and position.
+
+In solo play with a full-screen background video, players can move the lane to the bottom
+(`video_lane_bottom`, off by default) and adjust the lane background (`video_lane_opacity`) and HUD
+(`video_ui_opacity`) independently in Game Options. Both opacities default to 100% and can go down to 0%.
+Notes, the target and judgments remain visible. These settings leave chart-positioned and keyed videos alone.
 
 Black bars are drawn as they are (guessing them clipped figures rising into rows not shown yet and left gaps under
 osu! videos). Waddamburo's own headers:

@@ -30,6 +30,9 @@ public sealed class TaikoDonPresentationTests
         var overlay = new LumenRenderSnapshot(1280, 720, [character, counter]);
         Assert.Equal(counter, Assert.Single(presentation.Tint(overlay, hidden: true).Quads));
         Assert.Same(overlay, presentation.Tint(overlay));
+        var faded = presentation.Tint(overlay, opacity: .4f).Quads;
+        Assert.Equal(character.MultiplyColor.Alpha * .4f, faded[0].MultiplyColor.Alpha);
+        Assert.Equal(counter, faded[1]);
         presentation.SetGoGo(true);
         Assert.Single(controller.Motions);
         presentation.SetBalloonVisible(false);
