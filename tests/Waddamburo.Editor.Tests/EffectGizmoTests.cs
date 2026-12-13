@@ -8,6 +8,66 @@ namespace Waddamburo.Editor.Tests;
 public sealed class EffectGizmoTests
 {
     [Fact]
+    public void FourThreeKeepsTheEntireScrollDistanceAndRoundNotes()
+    {
+        var zero = TimeSpan.Zero;
+        var chart = new PlayableChart(new(new(SongSourceKind.Tja, "synthetic"), "oni"), zero, TimeSpan.FromSeconds(20),
+            [], [new(zero, 120, 4, 4)], [new(zero, 1)], [new(zero, false)], []);
+        var mods = new ChartModValues([]);
+        var geometry = new NoteGeometry(chart, 400, 260, mods);
+        var layout = new ChartModValues([new(zero, zero, "camera", "aspect", .75, ChartEase.Linear),
+            new(zero, zero, "playfield", "x", -EffectsEditorSession.LaneShift, ChartEase.Linear),
+            new(zero, zero, "playfield", "scaley", EffectsEditorSession.FourThreeHeight("playfield", false), ChartEase.Linear)]);
+        var field = new StageEffects(mods, geometry, false, layout).Matrix("playfield", geometry.Origin(zero), zero);
+        Assert.Equal(193f, field.Transform(400, 260).X);
+        Assert.Equal(1280f, field.Transform(1280 + EffectsEditorSession.LaneShift, 260).X);
+        // The output maps the full 1280-wide stage to 960 pixels at a height of 720.
+        Assert.Equal(field.M11 * (960f / 1280), field.M22);
+    }
+
+    [Fact]
+    public void SoloBackdropsReachBehindTheShrunkenLane()
+    {
+        double height(string target) => EffectsEditorSession.FourThreeHeight(target, false);
+        double lane(double y) => 260 + (y - 260) * height("playfield");
+        Assert.True(184 * height("donbg") >= lane(192));
+        Assert.True(720 - 360 * height("background") <= lane(348));
+        Assert.Equal(height("playfield"), height("gauge"));
+    }
+
+    [Fact]
+    public void PairedLanesKeepTheirSpacingAndMeetAtTheInnerEdges()
+    {
+        var height = 176 * EffectsEditorSession.FourThreeHeight("playfield", true);
+        foreach (var role in new[] { "playfield", "board", "gauge", "gogo" })
+        {
+            var upper = EffectsEditorSession.FourThreeOffsetY(role, true);
+            var lower = EffectsEditorSession.FourThreeOffsetY(role + ChartMods.SecondLane, true);
+            Assert.Equal(176, height + upper - lower);
+            Assert.Equal(0, upper + lower);
+            Assert.Equal(0, EffectsEditorSession.FourThreeOffsetY(role, false));
+        }
+        foreach (var suffix in new[] { "", ChartMods.SecondLane })
+        {
+            Assert.Equal(1.15, EffectsEditorSession.FourThreeScale("nameplate" + suffix));
+            Assert.Equal(1.08, EffectsEditorSession.FourThreeScale("don" + suffix));
+            Assert.Equal(1d, EffectsEditorSession.FourThreeScale("playfield" + suffix));
+        }
+        foreach (var paired in new[] { false, true })
+            foreach (var suffix in paired ? new[] { "", ChartMods.SecondLane } : new[] { "" })
+                Assert.Equal(EffectsEditorSession.FourThreeOffsetY("don" + suffix, paired),
+                    EffectsEditorSession.FourThreeOffsetY("runners" + suffix, paired));
+        Assert.Equal(35, EffectsEditorSession.FourThreeOffsetY("don", false));
+        Assert.Equal(57, EffectsEditorSession.FourThreeOffsetY("don", true));
+        Assert.Equal(-57, EffectsEditorSession.FourThreeOffsetY("don_p2", true));
+        Assert.Equal(-289, EffectsEditorSession.FourThreeOffsetY("nameplate", false));
+        Assert.Equal(-289, EffectsEditorSession.FourThreeOffsetY("nameplate", true));
+        Assert.Equal(288, EffectsEditorSession.FourThreeOffsetY("nameplate_p2", true));
+        Assert.Equal(1.33, EffectsEditorSession.FourThreeHeight("donbg_p2", true));
+        Assert.Equal(1d, EffectsEditorSession.FourThreeHeight("background", true));
+    }
+
+    [Fact]
     public void PickingFindsSmallElementsInsideBackdropsAndKeepsAnOverlappingSelection()
     {
         var background = new StageEffectElement("background", new(0, 0), new(1280, 720), new(640, 360), LumenMatrix.Identity);

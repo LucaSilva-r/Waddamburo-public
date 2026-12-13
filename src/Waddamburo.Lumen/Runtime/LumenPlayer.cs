@@ -213,6 +213,9 @@ public sealed partial class LumenPlayer : IAvm1Host
     /// <summary>How wide the scene draws this movie (its layer's horizontal scale): its clips' anchors are in stage units.</summary>
     public float SceneScale { get; set; } = 1;
 
+    /// <summary>Optional local placement adjustment after interpolation, leaving timeline state intact.</summary>
+    public Func<string, LumenMatrix, LumenMatrix>? AdjustClipPlacement { get; set; }
+
     /// <summary>Where the scene draws this movie's origin across (its layer's place, before its anchor).</summary>
     public float SceneX { get; set; }
 
@@ -677,6 +680,16 @@ public sealed partial class LumenPlayer : IAvm1Host
             Multiply = instance.Color.Multiply with { Alpha = alpha },
         };
         resetInterpolation(instance);
+        return true;
+    }
+
+    /// <summary>Uniform render scale around a clip's origin, independent of timeline changes. One restores it.</summary>
+    public bool SetInstanceRenderScale(string instancePath, float scale)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(scale);
+        if (!float.IsFinite(scale)) throw new ArgumentOutOfRangeException(nameof(scale));
+        if (hostFind(instancePath, "scale") is not { } instance) return false;
+        instance.HostRenderScale = scale;
         return true;
     }
 
@@ -3287,7 +3300,10 @@ public sealed partial class LumenPlayer : IAvm1Host
         var childInterpolationFraction = interpolationFraction < 1 && isInterpolationCut(instance)
             ? 1 : interpolationFraction;
         var local = interpolate(instance, interpolationFraction);
-        var transform = local.Transform.Then(parentTransform);
+        var placement = AdjustClipPlacement?.Invoke(instance.Name, local.Transform) ?? local.Transform;
+        var transform = placement.Then(parentTransform);
+        if (instance.HostRenderScale != 1)
+            transform = new LumenMatrix(instance.HostRenderScale, 0, 0, instance.HostRenderScale, 0, 0).Then(transform);
         var unanchored = transform;
         // A clip anchored to a stage edge (a package's "anchor"): it, and what it holds, moves with that edge.
         if (anchorOf(instance) is { } anchor)
@@ -3945,6 +3961,7 @@ public sealed partial class LumenPlayer : IAvm1Host
 
         public bool Visible { get; set; } = true;
         public bool HiddenByHost { get; set; }
+        public float HostRenderScale { get; set; } = 1;
 
         /// <summary>Its own properties as a script last wrote them, and in which action (LumenPlayer._action).</summary>
         public Dictionary<string, (int Action, Avm1Value Value)>? Written { get; set; }

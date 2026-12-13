@@ -60,7 +60,7 @@ internal sealed record GameOptions(
 /// --play: a chart (TJA) played by the bot straight away, no menus, then the game quits. Headless (--screenshot), song
 /// time follows ticks and ticks run as fast as they can, so a run is quick and the same every time.
 /// </summary>
-internal sealed record DirectPlay(string Chart, TaikoCourse Course, int Players);
+internal sealed record DirectPlay(string Chart, TaikoCourse Course, int Players, string? Layout = null, string? Enso = null);
 
 /// <summary>--benchmark: off, run and quit, or run and start the game again (Settings > Run Benchmark).</summary>
 // Paced: the benchmark at the player's own vsync, frame cap and frame queue (it quits at the end), to count missed refreshes.

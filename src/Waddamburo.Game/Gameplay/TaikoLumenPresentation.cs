@@ -105,6 +105,7 @@ public sealed class TaikoLumenPresentation
         _geometry = new NoteGeometry(chart, _hitX, _hitY, _mods, MathF.Sqrt(lane.M11 * lane.M11 + lane.M12 * lane.M12));
         _layout = new ChartModValues(chart.Effects.Layout);
         _stage = new StageEffects(_mods, _geometry, targetMoves: !chart.Effects.JudgeMoves.IsEmpty, _layout);
+        positionBoardClips();
         StageEffects.Prime(_background.Concat(_foreground));
         // ponytail: only the gauge has a separate part movie; share more pivots here if another element gets one.
         var layers = _background.Concat(_foreground).ToArray();
@@ -129,6 +130,7 @@ public sealed class TaikoLumenPresentation
         _mods = mods;
         _geometry = geometry;
         _stage = stage;
+        positionBoardClips();
         _noteWindows = null;
         _barStreams = null;
         // Removing judge moves must also restore offsets already written into the target movie.
@@ -220,7 +222,7 @@ public sealed class TaikoLumenPresentation
         foreach (var layer in layers.Concat(_overlays.Values))
         {
             var target = _overlays.FirstOrDefault(pair => pair.Value == layer).Key ?? targetOf(layer, character);
-            if (target is null || _stage.Describe(layer, target, followsTarget(layer), time) is not { } element) continue;
+            if (target is null || _stage.Describe(extendLane(layer), target, followsTarget(layer), time) is not { } element) continue;
             var previous = elements.FindIndex(e => e.Target == target);
             if (previous >= 0)
             {
@@ -332,6 +334,18 @@ public sealed class TaikoLumenPresentation
         var front = new List<LumenSceneLayer>(_foreground.Take(_flightsAt));
         if (showFlights && _flights is not null)
             front.AddRange(_flights());
+        // The compact counter sits on the flight arc. Paint it after the flying
+        // notes, keeping balloons and the remaining foreground above both.
+        if (_compactScore && front.Count > _flightsAt)
+        {
+            var counter = front.FindIndex(0, _flightsAt, layer => _roles?.GetValueOrDefault(layer.Player) == "renda_num");
+            if (counter >= 0)
+            {
+                var burst = front[counter];
+                front.RemoveAt(counter);
+                front.Add(burst);
+            }
+        }
         front.AddRange(_foreground.Skip(_flightsAt));
         if (!_stage.IsActive)
             return (layers, front);
@@ -346,12 +360,95 @@ public sealed class TaikoLumenPresentation
         return ([.. layers.Select(layer => place(layer, character, time))], [.. front.Select(layer => place(layer, character, time))]);
     }
 
+    // The compact board crops the score plate. Move only its animated digits into
+    // the empty end of the gauge. Reset the offset on players reused after a layout change.
+    private const float ScoreCentre = 408;
+    private const float ScoreScale = .85f;
+    private bool _compactScore;
+
+    // A gain enters from the right and briefly overshoots its column before the drop.
+    // Stop each digit at its own column, including when several gains overlap.
+    private static LumenMatrix alignGain(string name, LumenMatrix placement)
+    {
+        if (name is not ['d', 'i', 'g', 'i', 't', >= '1' and <= '5']) return placement;
+        var column = 40 - 20 * (name[5] - '1');
+        return placement with { X = Math.Max(column, placement.X) };
+    }
+
+    private void positionBoardClips()
+    {
+        if (_roles?.GetValueOrDefault(_board) != "lane_obi" || _board.UsesProvider) return;
+        var framing = _layout.IsEmpty ? _mods : _layout;
+        var crop = -(float)framing.Value("board", "x", TimeSpan.Zero);
+        _compactScore = _geometry.LaneExtension > 0 && crop >= 176;
+        foreach (var layer in _foreground)
+            if (_roles.GetValueOrDefault(layer.Player) == "score_add_don_1p")
+                layer.Player.AdjustClipPlacement = _compactScore ? alignGain : null;
+        // The seven digits are centred at x=88 on the board. The pocket is centred
+        // at x=408 on the stage. Only the board moves left with the drum.
+        _board.SetInstanceRenderScale("score_plate/score", _compactScore ? ScoreScale : 1);
+        _board.SetInstanceOffset("score_plate/score", _compactScore ? ScoreCentre - 88 + crop : 0,
+            _compactScore ? (_hitY > 360 ? 28 : -30) : 0);
+
+        // The course icon belongs to the cropped board. Follow the nameplate in
+        // stage coordinates, undoing the board's translation and height adjustment.
+        var lower = _hitY > 360;
+        var plateY = (lower ? 399 : 320) + (float)framing.Value("nameplate", "y", TimeSpan.Zero);
+        var boardY = _hitY + (float)framing.Value("board", "y", TimeSpan.Zero);
+        var iconX = 244 * (float)framing.Value("nameplate", "scale", TimeSpan.Zero)
+            + (float)framing.Value("nameplate", "x", TimeSpan.Zero);
+        // The second player's course artwork sits below its parent origin.
+        // Scale around the visible centre so both badges stay level with their plates.
+        const float badgeScale = 1.22f;
+        var iconY = (plateY - boardY) / .75f - 1 - (lower ? 26 * badgeScale : 0);
+        _board.SetInstanceRenderScale("icon_course", _compactScore ? badgeScale : 1);
+        _board.SetInstanceOffset("icon_course", _compactScore ? iconX + crop - 102 : 0, _compactScore ? iconY : 0);
+    }
+
     // A layer where the chart's effects put it: its modchart element (Don-chan, a scene role, or the playfield for
     // everything drawn on the lane) and whether it sits at the target (judgement text, roll counter, balloon, flights:
     // OpenTaiko keeps those where they are relative to the moved target, a flight's landing included).
     private LumenSceneLayer place(LumenSceneLayer layer, LumenSceneLayer? character, TimeSpan time)
     {
-        return _stage.Place(layer, targetOf(layer, character), followsTarget(layer), time);
+        var role = _compactScore ? _roles?.GetValueOrDefault(layer.Player) : null;
+        if (role == "renda_num")
+        {
+            // Centre the burst over the score, clear of the character and the gain digits.
+            var burst = new LumenMatrix(.85f, 0, 0, .85f, ScoreCentre, _hitY > 360 ? 708 : 30);
+            return _stage.Place(layer with { Transform = burst }, "gauge", false, time);
+        }
+        if (role == "score_add_don_1p")
+        {
+            // The total's units column is three 20-unit steps from its centre. After
+            // the slide the gain's units digit is at -28 + 40 in its own movie.
+            // Align those columns once, leaving the slide and staggered fade intact.
+            const float units = ScoreCentre + 60 * ScoreScale;
+            const float gainUnits = -28 + 40;
+            // The final stagger drops each digit into the total (up on the lower lane).
+            var lower = _hitY > 360;
+            var baseline = _hitY + (lower ? 109 : -81);
+            // Keep the resting digits clear of the gauge before the drop.
+            var clearance = lower ? 7 : -7;
+            var landing = 16 + (lower ? -31 : 32);
+            var placement = new LumenMatrix(ScoreScale, 0, 0, ScoreScale,
+                units - gainUnits * ScoreScale, baseline + clearance - landing * ScoreScale);
+            return _stage.Place(layer with { Transform = placement }, "gauge", false, time);
+        }
+        return _stage.Place(extendLane(layer), targetOf(layer, character), followsTarget(layer), time);
+    }
+
+    // The target and Go-Go fire share a movie with the lane fill. Extend only the
+    // far part of its strips. Notes, bar lines and the drum keep their original size.
+    private LumenSceneLayer extendLane(LumenSceneLayer layer)
+    {
+        if (_geometry.LaneExtension <= 0) return layer;
+        // Flights start at the displaced ring but still land on the gauge. Move each
+        // sprite as a unit along the longer arc so circles stay round in flight.
+        if (_flies(layer.Player))
+            return layer with { HorizontalBand = (500 - layer.Transform.X, 1100 - layer.Transform.X, _geometry.LaneExtension),
+                PreserveQuadWidth = true };
+        if (_roles?.GetValueOrDefault(layer.Player) is not ("lane" or "lane_hit" or "lane_obi")) return layer;
+        return layer with { HorizontalBand = (700 - layer.Transform.X, 1200 - layer.Transform.X, _geometry.LaneExtension) };
     }
 
     private string? targetOf(LumenSceneLayer layer, LumenSceneLayer? character) =>

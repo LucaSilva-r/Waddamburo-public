@@ -24,6 +24,7 @@ public sealed class StageEffects
     // balloon, kusudama) and the ones that only show now and then (combo, timer: the 4:3 toggle leaves them out, so older
     // layouts fit them too) keep their shape at 3/4 height, as the toggle sets each other element's.
     private readonly float? _squeeze;
+    private readonly bool _chart43, _layout43;
 
     public StageEffects(ChartModValues mods, NoteGeometry geometry, bool targetMoves, ChartModValues? layout = null)
     {
@@ -31,7 +32,9 @@ public sealed class StageEffects
         _layout = layout is { IsEmpty: false } ? layout : null;
         _geometry = geometry;
         _moves = targetMoves;
-        if (Squeezes && (mods.Value("camera", "aspect", TimeSpan.Zero) < 1 || _layout?.Value("camera", "aspect", TimeSpan.Zero) < 1))
+        _chart43 = Squeezes && mods.Value("camera", "aspect", TimeSpan.Zero) < 1;
+        _layout43 = Squeezes && _layout?.Value("camera", "aspect", TimeSpan.Zero) < 1;
+        if (_chart43 || _layout43)
             _squeeze = .75f;
     }
 
@@ -40,6 +43,26 @@ public sealed class StageEffects
 
     /// <summary>Whether any layer can move at all (else <see cref="Place"/> is never needed).</summary>
     public bool IsActive => _moves || !_mods.IsEmpty || _layout is not null;
+
+    // A dropping backdrop can start offstage. Stretch from the outside edges,
+    // and keep the floor fixed for the lower layers. The editor previews layouts as chart tracks.
+    private (float X, float Y) placementPivot(LumenSceneLayer layer, string target, TimeSpan time, bool fourThree)
+    {
+        if (target == "playfield") return _geometry.Origin(time);
+        if (fourThree)
+        {
+            if (target == "nameplate") return (0, pivotOf(layer).Y);
+            // The first visible runner can be anywhere along its bobbing path.
+            if (target == "runners") return (640, _geometry.HitY > 360 ? 628 : 92);
+            if (target == "donbg") return (640, _geometry.HitY > 360 ? 720 : 0);
+            if (target is "gauge" or "board" or "gogo") return (640, _geometry.HitY);
+            // The foreground stage lip sits 44 units above the screen bottom. Scaling
+            // about the bottom would push feet 11 units behind it at 75% height.
+            if (target == "dancers") return (640, 676);
+            if (target is "background" or "stage" or "fever") return (640, 720);
+        }
+        return pivotOf(layer);
+    }
 
     /// <summary>Describes a movie using the same pivots and transforms as its live placement.</summary>
     public StageEffectElement? Describe(LumenSceneLayer layer, string target, bool followsTarget, TimeSpan time)
@@ -53,14 +76,21 @@ public sealed class StageEffects
             && (q.MultiplyColor.Alpha > 0 || q.AddColor.Alpha > 0)))
             foreach (var vertex in (LumenRenderVertex[])[quad.TopLeft, quad.TopRight, quad.BottomRight, quad.BottomLeft])
             {
-                var point = placed.Transform.Transform(vertex.X, vertex.Y);
+                var point = placed.Transform.Transform(placed.StretchX(vertex.X), vertex.Y);
                 var position = new Vector2(point.X, point.Y);
                 minimum = Vector2.Min(minimum, position); maximum = Vector2.Max(maximum, position);
             }
         if (!float.IsFinite(minimum.X) || !float.IsFinite(minimum.Y) || !float.IsFinite(maximum.X) || !float.IsFinite(maximum.Y)) return null;
-        var pivot = target == "playfield" ? _geometry.Origin(time) : pivotOf(layer);
-        var own = Element(target, time, pivot)?.Matrix ?? LumenMatrix.Identity;
+        var pivot = placementPivot(layer, target, time, _chart43 || _layout43);
+        var own = Element(target, time, placementPivot(layer, target, time, _chart43))?.Matrix ?? LumenMatrix.Identity;
         var parent = Element("camera", time, (640, 360))?.Matrix ?? LumenMatrix.Identity;
+        if (_layout is not null)
+        {
+            if (Element(_layout, target, time, placementPivot(layer, target, time, _layout43)) is { } laid)
+                own = own.Then(laid.Matrix);
+            if (Element(_layout, "camera", time, (640, 360)) is { } frame)
+                parent = parent.Then(frame.Matrix);
+        }
         var transformed = own.Then(parent).Transform(pivot.Item1, pivot.Item2);
         return new(target, minimum, maximum, new(transformed.X, transformed.Y), parent);
     }
@@ -102,10 +132,10 @@ public sealed class StageEffects
         var (matrix, alpha, moved) = (LumenMatrix.Identity, layer.Alpha, false);
         if (followsTarget && _moves && _geometry.JudgeOffset(time) is var (dx, dy) && (dx != 0 || dy != 0))
             (matrix, moved) = (LumenMatrix.Identity with { X = dx, Y = dy }, true);
-        var pivot = target is null ? default : target == "playfield" ? _geometry.Origin(time) : pivotOf(layer);
+        var pivot = target is null ? default : placementPivot(layer, target, time, _chart43);
         if (target is not null && Element(target, time, pivot) is { } own)
             (matrix, alpha, moved) = (matrix.Then(own.Matrix), alpha * own.Alpha, true);
-        if (target is not null && _layout is not null && Element(_layout, target, time, pivot) is { } laid)
+        if (target is not null && _layout is not null && Element(_layout, target, time, placementPivot(layer, target, time, _layout43)) is { } laid)
             (matrix, alpha, moved) = (matrix.Then(laid.Matrix), alpha * laid.Alpha, true);
         if (target is null or "combo" or "timer" && _squeeze is { } squeeze && Transform(0, 0, 0, 1, squeeze, 1, pivotOf(layer)) is { } kept)
             (matrix, moved) = (matrix.Then(kept.Matrix), true);

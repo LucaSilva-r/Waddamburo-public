@@ -424,8 +424,10 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
 
     // A two-player layout's own changes for one lane (its *_p2 elements are the second lane's); a chart's own modchart is
     // left as it is.
-    private PlayableChart forLane(PlayableChart authored, PlayableChart laid, int lane) => !TwoPlayerLayouts ? laid
-        : laid with
+    private PlayableChart forLane(PlayableChart authored, PlayableChart laid, int lane) =>
+        TwoPlayerLayouts ? SplitLayout(authored, laid, lane) : laid;
+
+    internal static PlayableChart SplitLayout(PlayableChart authored, PlayableChart laid, int lane) => laid with
         {
             Effects = laid.Effects with
             {

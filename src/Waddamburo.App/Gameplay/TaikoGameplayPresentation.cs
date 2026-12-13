@@ -50,6 +50,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
     private Lane[] _lanes = [];
     private readonly Dictionary<LumenPlayer, GreenVisual> _visuals = [];
     private WaiwaiVoltage? _stage;
+    private LumenSceneLayer? _sharedTitle;
     private LumenSceneLayer[] _shared = []; // two players: drawn once, over both lanes
     private LumenSceneLayer[] _decorations = []; // the skin's own gameplay layers (scenes.json): over everything
     // What the flow knows and the lanes do not (the song's title, the players' names): kept, and given to the lanes
@@ -170,6 +171,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                 _visuals[entry.Layer.Player] = visual;
         }
         _stage = null;
+        _sharedTitle = null;
         // A skin's decorations (its pause button…) have no traced depth: on top of the rest, whatever the lanes.
         _decorations = [.. layers.Where(static entry => entry.Definition.HostId == "decoration").Select(static entry => entry.Layer)];
         // ponytail: the first chart's (a dan course's first song); per-song lyrics in a dan when someone asks.
@@ -185,6 +187,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         // player's lane has kusudamas (the other's are balloons), so it's theirs alone.
         var kusudama = new TaikoSharedKusudama(layers.Single(entry => role(entry.Definition) == "action_kusudama").Layer,
             RemoteLane is null ? 2 : 1);
+        _sharedTitle = layers.FirstOrDefault(entry => role(entry.Definition) == "song_info").Layer;
         _shared = [.. layers.Where(entry => GameplaySceneComposition.SharedRoles.Contains(role(entry.Definition)))
             .Select(entry => entry.Layer)];
         // Waiwai: one voltage stage for both players (its movies are the first lane's).
@@ -448,7 +451,10 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         // A background video goes over every lane's backdrops (they are drawn first, all of them: two lanes' backdrops
         // and lanes do not overlap) and under everything else.
         var backdrops = Video is null ? [] : backs.Where(layer => _lanes.Any(lane => lane.IsBackdrop(layer))).ToArray();
-        var layers = (backdrops.Length == 0 ? backs : backs.Except(backdrops)).Concat(parts.SelectMany(part => part.Front)).Concat(_shared).Concat(_decorations);
+        // Both drums share one title. Apply the first lane's layout once, just as in solo play.
+        var shared = _sharedTitle is null ? _shared : _shared.Select(layer =>
+            ReferenceEquals(layer, _sharedTitle) ? PlaceOverlay(layer, "songinfo") : layer);
+        var layers = (backdrops.Length == 0 ? backs : backs.Except(backdrops)).Concat(parts.SelectMany(part => part.Front)).Concat(shared).Concat(_decorations);
         if (hidden != GreenVisual.None)
             layers = layers.Where(visible);
         float beats(LumenPlayer player)

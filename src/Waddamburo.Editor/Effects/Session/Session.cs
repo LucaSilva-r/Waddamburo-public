@@ -39,6 +39,7 @@ public sealed partial class EffectsEditorSession : IDisposable
         string? layoutName = null, Func<string, EffectEditorFiles?>? renameLayout = null, bool twoPlayers = false)
     {
         _layout = layout;
+        _twoPlayerLayout = twoPlayers;
         _layoutTargets = [.. ChartMods.Elements, "notes",
             .. twoPlayers ? ChartMods.Elements.Where(static t => t != "camera").Append("notes").Select(static t => t + ChartMods.SecondLane) : []];
         _layoutName = layoutName ?? "";

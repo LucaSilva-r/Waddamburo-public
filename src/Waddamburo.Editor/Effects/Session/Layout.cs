@@ -9,6 +9,44 @@ public sealed partial class EffectsEditorSession
 {
     // The elements a layout can change: a two-player layout's second lane as *_p2 too.
     private readonly string[] _layoutTargets;
+    private readonly bool _twoPlayerLayout;
+
+    // Extend the scenery past the lane seams. Two lanes meet in the middle, so the
+    // top and bottom strips both have more space to cover than the solo top strip.
+    internal static double FourThreeHeight(string target, bool twoPlayers) => ChartMods.BaseTarget(target) switch
+    {
+        "donbg" => twoPlayers ? 1.33 : 1.23,
+        "background" when !twoPlayers => 1.10,
+        "camera" or "background" or "fever" or "stage" or "notes" or "combo" or "timer" => 1,
+        _ => .75
+    };
+
+    // Crop the score column at the left edge, keeping the drum and target the same distance apart.
+    internal const int LaneShift = 207;
+
+    // Extra uniform scaling after aspect compensation, shared by both lanes.
+    internal static double FourThreeScale(string target) => ChartMods.BaseTarget(target) switch
+    {
+        "nameplate" => 1.15,
+        "don" => 1.08,
+        _ => 1
+    };
+
+    // Each 176-unit lane loses 44 units of height. Bring the two inner edges together.
+    internal static int FourThreeOffsetY(string target, bool twoPlayers)
+    {
+        var lower = target.EndsWith(ChartMods.SecondLane, StringComparison.Ordinal);
+        var inward = twoPlayers ? (lower ? -22 : 22) : 0;
+        return ChartMods.BaseTarget(target) switch
+        {
+            "playfield" or "board" or "gauge" or "gogo" => inward,
+            "songinfo" => -19,
+            "nameplate" => lower ? 288 : -289,
+            // Keep the emitted icons at face height as the character moves toward the lane.
+            "don" or "runners" => inward + (lower ? -35 : 35),
+            _ => 0
+        };
+    }
 
     // The layout's name (its file's), renamed by the app: null back when the name can't be used.
     private string _layoutName = "";
@@ -46,11 +84,21 @@ public sealed partial class EffectsEditorSession
         var fourThree = FourThree;
         if (ImGui.Checkbox("4:3 screen", ref fourThree))
         {
-            // Squeezed to 3/4 of its width, each element keeps its shape at 3/4 of its height; the backgrounds stretch
-            // (make them taller to fill). Turning it off gives the heights back.
             var values = new Dictionary<string, double> { ["camera.aspect"] = fourThree ? .75 : 1 };
-            foreach (var target in _layoutTargets.Where(static t => ChartMods.BaseTarget(t) is not ("camera" or "background" or "fever" or "stage" or "notes" or "combo" or "timer")))
-                values[target + ".scaley"] = _preview.ValueAt(target + ".scaley", 0d) * (fourThree ? .75 : 1 / .75);
+            foreach (var target in _layoutTargets)
+            {
+                var factor = FourThreeHeight(target, _twoPlayerLayout);
+                if (factor != 1)
+                    values[target + ".scaley"] = _preview.ValueAt(target + ".scaley", 0d) * (fourThree ? factor : 1 / factor);
+                var scale = FourThreeScale(target);
+                if (scale != 1)
+                    values[target + ".scale"] = _preview.ValueAt(target + ".scale", 0d) * (fourThree ? scale : 1 / scale);
+                if (ChartMods.BaseTarget(target) is "board" or "playfield")
+                    values[target + ".x"] = _preview.ValueAt(target + ".x", 0d) + (fourThree ? -LaneShift : LaneShift);
+                var dy = FourThreeOffsetY(target, _twoPlayerLayout);
+                if (dy != 0)
+                    values[target + ".y"] = _preview.ValueAt(target + ".y", 0d) + (fourThree ? dy : -dy);
+            }
             Edit(_history.Current.SetValuesAt(0, values, true), fourThree ? "4:3 screen" : "16:9 screen");
         }
     }
