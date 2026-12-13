@@ -192,7 +192,7 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
     /// One tick: <paramref name="pulses"/> the keys that went down, <paramref name="held"/> those held; <paramref name="escape"/>
     /// goes back (out of a value, then what the page says, else to the page under it).
     /// </summary>
-    public void Tick(SdlKeyboardSnapshot pulses, SdlKeyboardSnapshot held, bool escape)
+    public void Tick(SdlKeyboardSnapshot pulses, SdlKeyboardSnapshot held, bool escape, bool readPointer = true)
     {
         _tick++;
         if (Page is not { } page)
@@ -206,7 +206,7 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
                 return;
             }
         }
-        if (application.PointerInput && pointer(page))
+        if (readPointer && application.PointerInput && pointer(page))
             return;
         SdlKeyboardKey[] arrows = [SdlKeyboardKey.Up, SdlKeyboardKey.Down, SdlKeyboardKey.Left, SdlKeyboardKey.Right];
         if (_repeatKey is { } repeating && held.IsDown(repeating))

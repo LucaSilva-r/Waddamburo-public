@@ -1281,6 +1281,12 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         }
         var (category, song) = find(request.Song);
         var side = request.Players[0].Player == LocalPlayerSlot.PlayerTwo ? 1 : 0;
+        if (request.Ghost is { } challenge)
+        {
+            Shell.Players.PlayOnlineAsTwoPlayers(true);
+            if (challenge.Recording.Player is { } opponent)
+                Shell.Players.WatchAs(challenge.ReplayLane, opponent with { Token = null });
+        }
         // Testing online play alone: this player's own hits come back as the second lane's (OnlineEcho).
         if (OnlineEcho.Delay is not null && charts.Length == 1 && timeline is null && !Shell.Credit.Waiwai)
             charts = [charts[0], charts[0]];
@@ -1310,9 +1316,8 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         if (Shell.Sounds?.Gameplay is { } sounds)
         {
             sounds.Waiwai = waiwai is not null;
-            sounds.AiBattle = Shell.Credit.AiBattle && twoPlayers;
             sounds.Tones = [.. request.Players.Select(static player => TaikoGuest.Tones[(int)player.Player])];
-            sounds.PrepareDrums(request.Players.Length == 2 || sounds.AiBattle);
+            sounds.PrepareDrums(twoPlayers, Shell.Credit.AiBattle && twoPlayers ? 1 : request.Ghost?.ReplayLane);
         }
         // The credit's song number (reset when a credit ends); a home session's endless credit stays on 1
         // (the counters only have art for songs 1-4).

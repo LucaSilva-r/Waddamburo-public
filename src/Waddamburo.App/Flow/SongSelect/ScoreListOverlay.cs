@@ -14,9 +14,9 @@ namespace Waddamburo.App.Flow.SongSelect;
 /// <summary>
 /// Song Select's scores (home, online), as osu! shows them: R on a song (in the list or on its
 /// difficulties) opens its leaderboard from TaikOnline, each player's best play, or the player's own
-/// plays; picking one watches its replay (a review: never saved). Left/right pick the difficulty, up/down
+/// plays; picking one lets you watch or challenge its replay. Left/right pick the difficulty, up/down
 /// the play; the other keys are GameActions' (Scores opens and closes it, Leaderboard switches
-/// leaderboard/own plays, ShinuchiBoard the normal/真打 leaderboard, Confirm watches; Escape closes).
+/// leaderboard/own plays, ShinuchiBoard the normal/真打 leaderboard, Confirm selects; Escape closes).
 /// Practice starts from a play's pause menu instead, with its own options. The own plays also list the
 /// failed plays and successful plays awaiting upload (in their own colour, replayed from the local store), offline too.
 /// </summary>
@@ -42,6 +42,7 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
     private readonly Dictionary<Guid, TaikoReplay> _localReplays = []; // the local-only plays' replays, by play
     private Task<ReplayDownload>? _watching;
     private string? _error;
+    private bool _challenge;
 
     public bool IsOpen { get; private set; }
 
@@ -137,15 +138,27 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
         if ((confirm || centre) && _selection >= 0 && _selection < rows.Count && !shell.Credit.AiBattle)
         {
             var play = rows[_selection];
-            TaikoReplay? local;
-            lock (_localReplays)
-                _localReplays.TryGetValue(play.PlayId, out local);
-            if (play.LocalOnly && local is not null)
-                _watching = Task.FromResult(new ReplayDownload(play with { Name = _profile?.DisplayName ?? "" }, "", local, _profile));
-            else if (_client is { } client)
-                _watching = Task.Run(() => client.ReplayAsync(play.PlayId));
+            if (shell.Autoplay || shell.DevAutoplay || shell.Credit.PartnerSide is not null)
+                load(play, false);
+            else
+                shell.Modal.Open(T("score_list.replay"), T("score_list.challenge_hint"),
+                    (T("score_list.watch"), () => load(play, false)),
+                    (T("score_list.challenge"), () => load(play, true)),
+                    (T("menu.cancel"), static () => { }));
         }
         return true;
+    }
+
+    private void load(ScoreRow play, bool challenge)
+    {
+        _challenge = challenge;
+        TaikoReplay? local;
+        lock (_localReplays)
+            _localReplays.TryGetValue(play.PlayId, out local);
+        if (play.LocalOnly && local is not null)
+            _watching = Task.FromResult(new ReplayDownload(play with { Name = _profile?.DisplayName ?? "" }, "", local, _profile));
+        else if (_client is { } client)
+            _watching = Task.Run(() => client.ReplayAsync(play.PlayId));
     }
 
     // The cursor's rows above the plays.
@@ -318,15 +331,25 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
         }
         var replay = download.Result;
         var chart = _charts[_chart];
+        var side = shell.Credit.PlayerSide;
+        var options = TaikoPlayOptions.FromBits(replay.Play.Options);
+        PlayerChartRequest lane(LocalPlayerSlot slot, TaikoPlayOptions settings) =>
+            new(slot, chart.Key, chart.ChartAsset, chart.Course!.Value) { Options = settings };
+        var recording = new ReviewRequest(replay.Replay.Inputs, TimeSpan.FromMilliseconds(replay.Play.InputOffsetMs ?? 0),
+            replay.Player ?? (_challenge ? new ScoreProfile(replay.Play.Baid, replay.Play.Name) : null))
+        {
+            PlayId = replay.Play.LocalOnly ? null : replay.Play.PlayId,
+        };
+        var challenge = _challenge ? new GhostChallenge(side, recording) : null;
         var request = new PlayRequest(shell.Hosts.SongSelect!.CatalogRevision, _song!.Descriptor.Key, _song.Descriptor.AudioAsset,
-            [new PlayerChartRequest(shell.Credit.PlayerSide == 1 ? LocalPlayerSlot.PlayerTwo : LocalPlayerSlot.PlayerOne,
-                chart.Key, chart.ChartAsset, chart.Course!.Value) { Options = TaikoPlayOptions.FromBits(replay.Play.Options) }])
+            challenge is not null
+                ? [lane(LocalPlayerSlot.PlayerOne, challenge.OptionsFor(0, TaikoGuest.Options[side], options)),
+                   lane(LocalPlayerSlot.PlayerTwo, challenge.OptionsFor(1, TaikoGuest.Options[side], options))]
+                : [lane((LocalPlayerSlot)side, options)])
         {
             Seed = replay.Play.Seed,
-            Review = new ReviewRequest(replay.Replay.Inputs, TimeSpan.FromMilliseconds(replay.Play.InputOffsetMs ?? 0), replay.Player)
-            {
-                PlayId = replay.Play.LocalOnly ? null : replay.Play.PlayId, // not on the server: nothing to report
-            },
+            Review = _challenge ? null : recording,
+            Ghost = challenge,
         };
         shell.Hosts.SongSelect!.KeepOptions(); // your options, for when Song Select comes back
         if (!shell.PlayRequests.TryRequestPlay(request))
@@ -336,7 +359,7 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
         }
         // Back from the replay, Song Select opens on this song again (as after a play).
         shell.Hosts.SongSelect!.RememberCurrentSong();
-        Console.WriteLine($"Watching {replay.Play.Name}'s {replay.Play.Score} on {chart.Key}.");
+        Console.WriteLine($"{(_challenge ? "Challenging" : "Watching")} {replay.Play.Name}'s {replay.Play.Score} on {chart.Key}.");
         IsOpen = false;
     }
 

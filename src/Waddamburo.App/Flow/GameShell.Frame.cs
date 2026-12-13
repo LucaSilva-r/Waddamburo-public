@@ -227,7 +227,7 @@ internal sealed partial class GameShell
             quads.AddRange(players(scene, interpolation));
         }
         foreach (var overlay in _inputOverlays)
-            if (overlay != _search && overlay != _notices)
+            if (overlay != _search && overlay != _notices && overlay != Modal)
                 quads.AddRange(Fitted(overlay.Quads(), centred: true));
         // The skin's leaderboard: a page over the frosted screen.
         if (_scores.Skinned && _scores.Movie is { } scoreMovie)
@@ -276,6 +276,11 @@ internal sealed partial class GameShell
         {
             frosted = quads.Count;
             quads.AddRange(_playerSetup.SignInQuads());
+        }
+        if (Modal.IsOpen)
+        {
+            frosted = quads.Count;
+            quads.AddRange(Modal.Movie is { } movie ? Unsqueezed(movie.Quads(interpolation)) : Fitted(Modal.Quads(), centred: true));
         }
         // The frame reads the reused list without a copy: valid until the next one (the presenter detaches what it holds).
         var result = RenderFrame.Shared(RenderColor.Black, quads, (double)scene.StageWidth / scene.StageHeight,
@@ -521,7 +526,7 @@ internal sealed partial class GameShell
 
     private TouchKey[] touchKeys()
     {
-        if (Application.OverlayOpen)
+        if (Modal.IsOpen || Application.OverlayOpen)
             return [];
         // In stage pixels (1280x720).
         static TouchKey key(SdlKeyboardKey key, string label, float x, float y, float width = 140, float height = 70) =>
@@ -533,7 +538,7 @@ internal sealed partial class GameShell
         static TouchKey[] row(params (SdlKeyboardKey Key, string Label)[] keys) =>
             [.. keys.Select((entry, index) => key(entry.Key, entry.Label, 100 + index * 150, 8, 140, 63))];
         if (Active.Id == FlowScenes.SongSelect && _scores.IsOpen)
-            return column(1132, (SdlKeyboardKey.Up, "^"), (SdlKeyboardKey.Down, "v"), (GameActions.Key(GameAction.Confirm), Strings.T("touch.watch")),
+            return column(1132, (SdlKeyboardKey.Up, "^"), (SdlKeyboardKey.Down, "v"), (GameActions.Key(GameAction.Confirm), Strings.T("score_list.replay")),
                 (SdlKeyboardKey.Left, "<"), (SdlKeyboardKey.Right, ">"), (GameActions.Key(GameAction.Leaderboard), Strings.T("touch.board")),
                 (GameActions.Key(GameAction.Scores), Strings.T("touch.close")));
         if (Active.Id == FlowScenes.SongSelect && !_search.IsOpen)

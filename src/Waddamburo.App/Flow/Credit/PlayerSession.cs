@@ -31,6 +31,7 @@ internal sealed class PlayerSession(GameShell shell)
     /// <summary>A new credit: guests on every side (cards and the home account attach as players join), nobody joined.</summary>
     public void Reset()
     {
+        StopWatching();
         shell.Room?.Leave();
         shell.Credit.CreditId = Guid.NewGuid();
         // A credit starts with guests (default Dons), with the website's current looks once they attach.

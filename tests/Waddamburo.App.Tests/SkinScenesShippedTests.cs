@@ -8,6 +8,90 @@ namespace Waddamburo.App.Tests;
 public sealed class SkinScenesShippedTests
 {
     [Theory]
+    [InlineData("movies")]
+    [InlineData("skins/green")]
+    public void ReplayChoicesUseThePausePage(string skin)
+    {
+        var root = Path.Combine(Path.GetDirectoryName(Movies())!, skin, "indicator");
+        Assert.False(File.Exists(Path.Combine(root, "modal", "movie.json")));
+        var folder = Path.Combine(root, "settings");
+        var movie = Waddamburo.Formats.Package.MoviePackage.Assemble(File.ReadAllText(Path.Combine(folder, "movie.json")),
+            file => File.ReadAllText(Path.Combine(folder, file)));
+        var read = LmbSemanticReader.Read(LmbFile.Parse(movie.Lmb),
+            validationContext: new LmbSemanticValidationContext(movie.TextureFiles.Length));
+        var player = new LumenPlayer(read.Value, 1280, 720);
+        var calls = new List<int>();
+        player.RequestHandler = (name, args) =>
+        {
+            if (name == "item.press") calls.Add((int)args[0].AsNumber());
+            return null;
+        };
+        player.Publish("page.revision", LumenHostValue.FromNumber(1));
+        player.Publish("page.depth", LumenHostValue.FromNumber(1));
+        player.Publish("page.centred", LumenHostValue.FromBoolean(true));
+        player.Publish("page.title", LumenHostValue.FromString("Replay"));
+        player.Publish("page.message", LumenHostValue.FromString("Choose an action"));
+        player.Publish("ui.scale", LumenHostValue.FromNumber(1));
+        player.Publish("item.count", LumenHostValue.FromNumber(3));
+        player.Publish("item.selected", LumenHostValue.FromNumber(0));
+        string[] labels = ["Watch", "Challenge", "Cancel"];
+        for (var i = 0; i < labels.Length; i++)
+            player.PublishItem("item.label", i, LumenHostValue.FromString(labels[i]));
+        player.Advance();
+        for (var y = 280; y <= 550; y += 5)
+        {
+            player.SendPointer(new(LumenPointerKind.Down, 640, y));
+            player.SendPointer(new(LumenPointerKind.Up, 640, y));
+        }
+        Assert.Equal([0, 1, 2], calls.Distinct());
+    }
+
+    [Fact]
+    public void OptionalModalButtonsFollowThePublishedChoices()
+    {
+        var folder = Path.Combine(Path.GetDirectoryName(Movies())!, "samples", "modal", "indicator", "modal");
+        var movie = Waddamburo.Formats.Package.MoviePackage.Assemble(File.ReadAllText(Path.Combine(folder, "movie.json")),
+            file => File.ReadAllText(Path.Combine(folder, file)));
+        var read = LmbSemanticReader.Read(LmbFile.Parse(movie.Lmb),
+            validationContext: new LmbSemanticValidationContext(movie.TextureFiles.Length));
+        var player = new LumenPlayer(read.Value, 1280, 720);
+        var calls = new List<string>();
+        player.RequestHandler = (name, args) =>
+        {
+            calls.Add(name + " " + args[0].AsNumber());
+            return null;
+        };
+        player.Publish("modal.title", LumenHostValue.FromString("Replay"));
+        player.Publish("modal.message", LumenHostValue.FromString("Choose an action"));
+        for (var i = 0; i < 3; i++)
+            player.PublishItem("modal.label", i, LumenHostValue.FromString($"Choice {i}"));
+        void show(int revision, int count)
+        {
+            player.Publish("modal.revision", LumenHostValue.FromNumber(revision));
+            player.Publish("modal.count", LumenHostValue.FromNumber(count));
+            player.Publish("modal.selected", LumenHostValue.FromNumber(count - 1));
+            player.Advance();
+        }
+        void tap(int y)
+        {
+            player.SendPointer(new(LumenPointerKind.Down, 640, y));
+            player.SendPointer(new(LumenPointerKind.Up, 640, y));
+        }
+        show(1, 3);
+        tap(338);
+        tap(408);
+        tap(478);
+        show(2, 1);
+        tap(478);
+        tap(408);
+        show(3, 2);
+        tap(373);
+        tap(443);
+        Assert.Equal(["modal.drawn 1", "modal.press 0", "modal.press 1", "modal.press 2",
+            "modal.drawn 2", "modal.press 0", "modal.drawn 3", "modal.press 0", "modal.press 1"], calls);
+    }
+
+    [Theory]
     [InlineData("movies", 1137, 221, 46)]
     [InlineData("skins/green", 1071, 235, 52)]
     public void LeaderboardLinksTakeOnlyTheirOwnTaps(string skin, int x, int y, int step)

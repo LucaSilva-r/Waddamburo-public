@@ -2514,11 +2514,19 @@
       "sample": "true"
     },
     {
+      "name": "board.openReplay",
+      "kind": "request",
+      "type": "uuid: text",
+      "scope": "board",
+      "description": "From a button release, open the listed replay's TaikOnline page in the browser. Pass board.replayId.",
+      "sample": "\"12345678-1234-4321-8765-123456789abc\""
+    },
+    {
       "name": "board.press",
       "kind": "request",
       "type": "part: text, index?: number",
       "scope": "board",
-      "description": "The pointer on the leaderboard: close, kind (the next list), tab (a difficulty, by index), play (by index: selects it, again watches its replay) or move (the cursor by a step, as the wheel).",
+      "description": "The pointer on the leaderboard: close, kind (the next list), tab (a difficulty, by index), play (by index: selects it, again opens replay actions) or move (the cursor by a step, as the wheel).",
       "sample": "\"play\", 2"
     },
     {
@@ -2544,6 +2552,70 @@
       "scope": "menu",
       "description": "How the movie wants the settings listed, from their next opening: pages or sidebar. Without it, pages.",
       "sample": "\"sidebar\""
+    },
+    {
+      "name": "modal.revision",
+      "kind": "state",
+      "type": "number",
+      "scope": "modal",
+      "description": "Changes when a dialog opens or its selection changes.",
+      "sample": "1"
+    },
+    {
+      "name": "modal.title",
+      "kind": "state",
+      "type": "text",
+      "scope": "modal",
+      "description": "Localized dialog title.",
+      "sample": "Replay"
+    },
+    {
+      "name": "modal.message",
+      "kind": "state",
+      "type": "text",
+      "scope": "modal",
+      "description": "Localized dialog message.",
+      "sample": "Choose an action."
+    },
+    {
+      "name": "modal.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "modal",
+      "description": "Number of buttons, one to three.",
+      "sample": "3"
+    },
+    {
+      "name": "modal.label",
+      "kind": "list",
+      "type": "text",
+      "scope": "modal",
+      "description": "Localized button label at a zero-based index.",
+      "sample": "Watch"
+    },
+    {
+      "name": "modal.selected",
+      "kind": "state",
+      "type": "number",
+      "scope": "modal",
+      "description": "Index selected by keyboard or drum.",
+      "sample": "0"
+    },
+    {
+      "name": "modal.press",
+      "kind": "request",
+      "type": "index: number",
+      "scope": "modal",
+      "description": "Activate a listed button on pointer release.",
+      "sample": "1"
+    },
+    {
+      "name": "modal.drawn",
+      "kind": "request",
+      "type": "revision: number",
+      "scope": "modal",
+      "description": "Acknowledge modal.revision after drawing the dialog.",
+      "sample": "1"
     },
     {
       "name": "board.revision",
@@ -2602,11 +2674,19 @@
       "sample": "Loading…"
     },
     {
+      "name": "board.linkSelected",
+      "kind": "state",
+      "type": "bool",
+      "scope": "board",
+      "description": "The cursor is on the selected row’s external link. Centre opens the replay page.",
+      "sample": "false"
+    },
+    {
       "name": "board.selected",
       "kind": "state",
       "type": "number",
       "scope": "board",
-      "description": "The drum's cursor: -3 the close row, -2 the list's kind (the centre steps it), -1 the difficulty (the centre steps it), else a listed play (the centre watches its replay).",
+      "description": "The drum's cursor: -3 the close row, -2 the list's kind (the centre steps it), -1 the difficulty (the centre steps it), else a listed play (the centre opens replay actions).",
       "sample": "0"
     },
     {
@@ -2664,6 +2744,14 @@
       "scope": "board",
       "description": "Plays listed: the length of the play lists (board.rank to board.judges); 0 while board.message shows.",
       "sample": "25"
+    },
+    {
+      "name": "board.replayId",
+      "kind": "list",
+      "type": "text",
+      "scope": "board",
+      "description": "A replay UUID for board.openReplay. Absent for local-only plays.",
+      "sample": "12345678-1234-4321-8765-123456789abc"
     },
     {
       "name": "board.rank",

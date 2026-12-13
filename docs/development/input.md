@@ -126,7 +126,7 @@ clock, like key presses, and are not "held": a MIDI pad gives presses only.
 ### Opening a replay page from the leaderboard
 
 A skin's `indicator/scores` movie can open a listed play on TaikOnline. For row
-`i`, use a separate button so the row's usual press still watches the replay in-game.
+`i`, use a separate button so the row's usual press still opens the in-game replay actions.
 
 ```actionscript
 var id = Wd.get("board.replayId", i);
@@ -142,5 +142,33 @@ Green, Drumhead and the built-in leaderboard show an external-link icon at the
 right of each eligible row. The rims and Up/Down step through each play and then
 its link, skipping links for local plays. When `board.linkSelected` is true the
 cursor is on the link for `board.selected`. Centre or Confirm opens the page
-there. On the row itself it watches the replay where playback is available.
+there. On an eligible solo row, it opens Watch, Challenge and Cancel.
 Left/Right still change difficulty.
+
+### Choice dialogs
+
+Choice dialogs use the same centred page in `indicator/settings` as the pause
+menu, with the same built-in fallback. To override just these dialogs, add
+`indicator/modal/movie.json` to a Home skin. The engine discovers it by folder.
+If the override fails to load or stops acknowledging revisions for half a
+second, the pause menu style takes over. The replay dialog is one use of this movie.
+Other callers can supply different text and actions.
+
+Read `modal.title` and `modal.message` for the localized heading and body.
+Draw `modal.count` buttons (one to three) with `Wd.get("modal.label", i)` for each
+zero-based index. Highlight `modal.selected`. Hide any unused buttons when the
+count shrinks. The engine reuses the movie and changes `modal.revision` on every
+opening and selection change. After drawing, acknowledge that revision once.
+
+```actionscript
+function bind(button, index) {
+    button.onRelease = function() { Wd.request("modal.press", index); };
+}
+// After drawing the current revision
+Wd.request("modal.drawn", Wd.get("modal.revision"));
+```
+
+The engine handles keyboard and drum navigation, confirmation, and Back.
+It accepts one listed index per pointer release. Cancel is an ordinary labeled
+choice when supplied. Back dismisses the dialog without invoking any choice.
+See `samples/modal/indicator/modal/scripts/main.as` for a complete example.

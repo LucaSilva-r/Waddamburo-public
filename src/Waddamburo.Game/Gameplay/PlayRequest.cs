@@ -139,6 +139,9 @@ public sealed record PlayRequest
 
     public ImmutableArray<PlayerChartRequest> Players { get; }
 
+    /// <summary>A recorded opponent on the second lane of a live play.</summary>
+    public GhostChallenge? Ghost { get; init; }
+
     /// <summary>Watch a recorded play of the (one) player's chart instead of playing it (home only).</summary>
     public ReviewRequest? Review { get; init; }
 
@@ -147,6 +150,15 @@ public sealed record PlayRequest
     /// same; null: a fresh one.
     /// </summary>
     public int? Seed { get; init; }
+}
+
+/// <summary>A solo player's chosen drum stays live. The opposite lane plays the recording.</summary>
+public sealed record GhostChallenge(int PlayerLane, ReviewRequest Recording)
+{
+    public int ReplayLane => 1 - PlayerLane;
+
+    public TaikoPlayOptions OptionsFor(int lane, TaikoPlayOptions local, TaikoPlayOptions recorded) =>
+        lane == ReplayLane ? recorded : local with { Shinuchi = recorded.Shinuchi };
 }
 
 /// <summary>

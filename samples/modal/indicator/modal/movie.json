@@ -1,0 +1,240 @@
+{
+  "format": 2,
+  "frameRate": 60,
+  "root": "main",
+  "textures": {
+    "shade": "textures/shade.svg",
+    "panel": "textures/panel.svg",
+    "base": "textures/base.svg",
+    "focus": "textures/focus.svg"
+  },
+  "shapes": {
+    "shade": {
+      "texture": "shade",
+      "rect": [
+        -2,
+        -2,
+        4,
+        4
+      ]
+    },
+    "panel": {
+      "texture": "panel",
+      "rect": [
+        -340,
+        -200,
+        680,
+        400
+      ]
+    },
+    "base": {
+      "texture": "base",
+      "rect": [
+        -265,
+        -30,
+        530,
+        60
+      ]
+    },
+    "focus": {
+      "texture": "focus",
+      "rect": [
+        -265,
+        -30,
+        530,
+        60
+      ]
+    }
+  },
+  "texts": {
+    "heading": {
+      "rect": [
+        -300,
+        -24,
+        600,
+        48
+      ],
+      "font": "rounded",
+      "size": 34,
+      "align": "center",
+      "valign": "center",
+      "fit": "shrink",
+      "color": "#241c16",
+      "text": ""
+    },
+    "message": {
+      "rect": [
+        -306,
+        -24,
+        612,
+        48
+      ],
+      "font": "rounded",
+      "size": 20,
+      "align": "center",
+      "valign": "center",
+      "fit": "shrink",
+      "color": "#241c16",
+      "text": ""
+    },
+    "label": {
+      "rect": [
+        -215,
+        -24,
+        430,
+        48
+      ],
+      "font": "rounded",
+      "size": 25,
+      "align": "center",
+      "valign": "center",
+      "fit": "shrink",
+      "color": "#241c16",
+      "text": ""
+    }
+  },
+  "sprites": {
+    "main": {
+      "frames": 1,
+      "layers": [
+        {
+          "character": "shade",
+          "name": "shade",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 640,
+              "y": 360,
+              "scaleX": 320,
+              "scaleY": 180,
+              "alpha": 0.68
+            }
+          ],
+          "anchor": "stretch"
+        },
+        {
+          "character": "card",
+          "name": "card",
+          "keys": [
+            {
+              "frame": 0,
+              "x": 640,
+              "y": 360
+            }
+          ],
+          "fit": {
+            "span": [
+              300,
+              980
+            ],
+            "minScale": 0.65,
+            "ui": true,
+            "about": [
+              640,
+              360
+            ]
+          }
+        }
+      ],
+      "scripts": {
+        "0": "scripts/main.as"
+      }
+    },
+    "card": {
+      "frames": 1,
+      "layers": [
+        {
+          "character": "panel",
+          "name": "panel",
+          "keys": [
+            {
+              "frame": 0
+            }
+          ]
+        },
+        {
+          "character": "heading",
+          "name": "heading",
+          "keys": [
+            {
+              "frame": 0,
+              "y": -145
+            }
+          ]
+        },
+        {
+          "character": "message",
+          "name": "message",
+          "keys": [
+            {
+              "frame": 0,
+              "y": -97
+            }
+          ]
+        },
+        {
+          "character": "button",
+          "name": "choice0",
+          "keys": [
+            {
+              "frame": 0,
+              "y": -22
+            }
+          ]
+        },
+        {
+          "character": "button",
+          "name": "choice1",
+          "keys": [
+            {
+              "frame": 0,
+              "y": 48
+            }
+          ]
+        },
+        {
+          "character": "button",
+          "name": "choice2",
+          "keys": [
+            {
+              "frame": 0,
+              "y": 118
+            }
+          ]
+        }
+      ]
+    },
+    "button": {
+      "frames": 1,
+      "layers": [
+        {
+          "character": "base",
+          "name": "base",
+          "keys": [
+            {
+              "frame": 0
+            }
+          ]
+        },
+        {
+          "character": "focus",
+          "name": "focus",
+          "keys": [
+            {
+              "frame": 0
+            }
+          ]
+        },
+        {
+          "character": "label",
+          "name": "label",
+          "keys": [
+            {
+              "frame": 0
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

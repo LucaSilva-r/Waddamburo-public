@@ -351,6 +351,7 @@ internal sealed partial class GameShell : IDisposable
     public GameplayFlow GameplayFlow => _gameplay;
     private readonly HomeControls _home;
     private readonly SongSearch _search;
+    public ModalDialog Modal { get; }
     private readonly ScoreListOverlay _scores;
     // Overlays that take the keyboard (topmost last) and the painter Waddamburo's own overlays draw with.
     public CustomUploadPrompt CustomUploadPrompt { get; }
@@ -1296,6 +1297,7 @@ internal sealed partial class GameShell : IDisposable
             _home = new HomeControls(this, _gameplay, calibration, assetRoot);
             Editor = new EffectsEditorHost(this, _gameplay, () => _home.CloseForEffectsEditor());
             _search = new SongSearch(this, _libraries.Snapshot);
+            Modal = new ModalDialog(Application, options.ServiceFontPath ?? options.FontPath, don => Sounds?.Menu(don));
             _scores = new ScoreListOverlay(this, Painter, new OptionIcons(Application, options.AssetRoot, () => Frontend.GameMovies));
             Lobby = new OnlineLobby(this);
             Room = new RoomOverlay(this, Painter);
@@ -1304,7 +1306,7 @@ internal sealed partial class GameShell : IDisposable
             Match = new OnlineMatch(this);
             CustomUploadPrompt = new CustomUploadPrompt(this, options.ServiceFontPath ?? options.FontPath);
             DeviceTransfer = new DeviceTransfer(this, _libraries.SyncLibraries(dataRoot));
-            _inputOverlays = [_search, _scores, OnlineMode.Overlay, CustomUploadPrompt, .. _notices is null ? (IInputOverlay[])[] : [_notices]];
+            _inputOverlays = [_search, _scores, OnlineMode.Overlay, CustomUploadPrompt, .. _notices is null ? (IInputOverlay[])[] : [_notices], Modal];
             Reload = new SongSelectReload(this);
             if (Environment.GetCommandLineArgs().FirstOrDefault(arg => arg.StartsWith("--attach=", StringComparison.Ordinal)) is { } attach
                 && int.TryParse(attach[9..], out var port))
@@ -1480,10 +1482,10 @@ internal sealed partial class GameShell : IDisposable
             PlayerName = side => Arcade.Home ? TaikoGuest.Profiles[side]?.DisplayName ?? Strings.T("setup.guest") : TaikoGuest.Profiles[side]?.DisplayName,
             LayerLoading = host =>
             {
-                if (Don is null) return;
-                // Song Select is back after an online song: one player again.
+                // Online songs and ghost battles return to the original solo drum.
                 if (host is "song-select" && Players.OnlineTwoPlayers)
                     Players.PlayOnlineAsTwoPlayers(false);
+                if (Don is null) return;
                 if (host is "result" or "retry" or GameplaySceneComposition.StaticHostId)
                     Don.MapPlayerZero = Credit.PlayerSide == 1 && !Credit.TwoPlayers;
                 else if (host is "player-entry" or "song-select" or "gameover" or "tutorial" or "dani-select")
@@ -1750,7 +1752,13 @@ internal sealed partial class GameShell : IDisposable
             loadNoticeMovie();
             loadCardMovie();
             loadSettingsMovie();
+            Modal.Settings = SettingsMovie;
             loadScoreMovie();
+            if (Arcade.Home && SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "modal") is { } modal)
+            {
+                var textures = SceneTextures.Upload(Application, modal);
+                Modal.Override = new ModalMovie(modal, snapshot => SceneTextures.Compose(snapshot, textures, "Modal", ResolveSurface).Quads);
+            }
             loadSearchMovie();
             foreach (var (text, index) in (DiagnosticSwitches.Notice ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries).Select(static (text, index) => (text, index)))
                 Sync.Notices.AddLocal(text, (NoticeSeverity)(index % 3));
@@ -2099,6 +2107,7 @@ internal sealed partial class GameShell : IDisposable
         DonRenderer?.Dispose();
         Bake?.Stop(); // it upscales through the tool disposed next
         SceneTextures.Upscaler?.Dispose();
+        Modal.Dispose();
         CustomUploadPrompt.Dispose();
         DeviceTransfer.Dispose(); // both own an OverlayMenu, whose textures go through Application
         Room.Dispose();

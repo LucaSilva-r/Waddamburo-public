@@ -97,6 +97,8 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
     /// <summary>Online play: which of the two lanes is the other player's (the drum they'd stand at).</summary>
     public int RemoteLaneIndex { get; set; } = 1;
 
+    public RemoteLaneFeed? Ghost { get; set; }
+
     /// <summary>Online play: this player's hits go to the other player through it.</summary>
     public HitRelay? Relay { get; set; }
 
@@ -186,7 +188,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         // The kusudama and song title belong to the first lane's layers; both lanes use the kusudama. Online only this
         // player's lane has kusudamas (the other's are balloons), so it's theirs alone.
         var kusudama = new TaikoSharedKusudama(layers.Single(entry => role(entry.Definition) == "action_kusudama").Layer,
-            RemoteLane is null ? 2 : 1);
+            RemoteLane is null && Ghost is null ? 2 : 1);
         _sharedTitle = layers.FirstOrDefault(entry => role(entry.Definition) == "song_info").Layer;
         _shared = [.. layers.Where(entry => GameplaySceneComposition.SharedRoles.Contains(role(entry.Definition)))
             .Select(entry => entry.Layer)];
@@ -216,14 +218,14 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             playEventSound, stage, reviews?[lane],
             Options.ElementAtOrDefault(lane), EndBanner, remote: lane == RemoteLaneIndex ? RemoteLane : null,
             relay: lane != RemoteLaneIndex ? Relay : null,
-            donStage: aiStage))];
+            donStage: aiStage, ghostBattle: Ghost is not null))];
         if (stage is not null)
             publishWaiwai(stage);
         // AI battle: AI-don's roll counter shows the player's count (its rolls copy theirs, user-asked).
         if (aiStage is not null)
             _lanes[1].LongNotes.ShownHits = index => _lanes[0].Session.GetLongNoteProgress(index).Hits;
         // Online, each lane has its own notes: nothing links hand notes across the network.
-        if (RemoteLane is not null || aiStage is not null)
+        if (Ghost is not null || RemoteLane is not null || aiStage is not null)
             return;
         var handNotes = new TaikoHandNoteLink();
         for (var lane = 0; lane < 2; lane++)
@@ -396,8 +398,11 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
     {
         var debounce = drumDebounce?.Invoke() ?? TimeSpan.Zero;
         for (var index = 0; index < _lanes.Length; index++)
-            _lanes[index].Advance(index == 1 && aiInput is not null ? aiInput(keyboard, chartTime) : keyboard,
-                chartTime, index == 1 && aiInput is not null ? TimeSpan.Zero : debounce, clockSpeed);
+            if (index == RemoteLaneIndex && Ghost is { } ghost)
+                _lanes[index].AdvanceGhost(ghost, chartTime);
+            else
+                _lanes[index].Advance(index == 1 && aiInput is not null ? aiInput(keyboard, chartTime) : keyboard,
+                    chartTime, index == 1 && aiInput is not null ? TimeSpan.Zero : debounce, clockSpeed);
         _stage?.Update(chartTime);
         publishSongProgress(chartTime);
     }
@@ -644,7 +649,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             Action<int?, TaikoInputAction>? playHitSound,
             Action<int?, GameplaySoundEvent, int>? playEventSound, WaiwaiVoltage? stage = null, ReviewTimeline? review = null,
             TaikoPlayOptions options = default, bool endBanner = true, Waddamburo.Game.Dan.DanCourse? dan = null, LumenNativeSurfaceKey? danArt = null,
-            RemoteLaneFeed? remote = null, HitRelay? relay = null, LumenSceneLayer? donStage = null)
+            RemoteLaneFeed? remote = null, HitRelay? relay = null, LumenSceneLayer? donStage = null, bool ghostBattle = false)
         {
             _relay = relay;
             _side = side;
@@ -736,7 +741,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             // osu! charts sit in course slots by star order only: all play with Oni's windows.
             // Online lanes play alone, as each player's own game plays them.
             _session = new TaikoJudgementSession(chart, WindowsFor(chart, course),
-                partnerHandNotes: players == 2 && remote is null && relay is null && donStage is null);
+                partnerHandNotes: players == 2 && !ghostBattle && remote is null && relay is null && donStage is null);
             if (review is null && remote is not null)
             {
                 // Online: the lane shows in time with this player's song; its numbers are the shadow's (their own play).
@@ -1230,6 +1235,19 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             // ponytail: a pass over the bake each frame; keep a cursor if long charts show it.
             _setMissed(review.Timeline.Events.Any(e => e.Time <= time && e.Judgement?.Result == TaikoHitResult.Miss));
             _onChartTime(time);
+        }
+
+        public void AdvanceGhost(RemoteLaneFeed ghost, TimeSpan time)
+        {
+            if (_stopped) return;
+            ghost.Apply(_session, time, (action, at) =>
+            {
+                _presentation.Hit(action);
+                Replay.Add(action, at);
+            });
+            _presentation.Update(time);
+            _onChartTime(time);
+            _character?.SetBalloonVisible(_longNotes.BalloonVisible);
         }
 
         public void FollowBranch(Lane leader) => _session.FollowBranch = leader._session.BranchAt;
