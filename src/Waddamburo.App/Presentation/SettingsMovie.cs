@@ -49,7 +49,7 @@ internal sealed class SettingsMovie : SkinOverlayMovie
     public bool Sidebar { get; private set; }
 
     /// <summary>The menu as it stands; closed, the movie shows nothing (page.depth 0).</summary>
-    public void Show(OverlayMenu menu)
+    public void Show(OverlayMenu menu, int seconds = 0)
     {
         _menu = menu;
         Hidden = !menu.IsOpen;
@@ -64,12 +64,13 @@ internal sealed class SettingsMovie : SkinOverlayMovie
         var selected = menu.SelectedRow;
         var title = page.Title();
         var message = page.Body?.Invoke() is { } body ? string.Join('\n', body.Select(static line => line.Text)) : page.Message?.Invoke();
-        Changed($"{menu.Depth}|{title}|{selected}|{menu.Editing}|{message}|{string.Join('|', rows.Select((row, index) => row.Label + "=" + values[index]))}");
+        Changed($"{seconds}|{menu.Depth}|{title}|{selected}|{menu.Editing}|{message}|{string.Join('|', rows.Select((row, index) => row.Label + "=" + values[index]))}");
         if (!ReferenceEquals(page, _publishedPage))
             (_publishedPage, _pageRevision) = (page, Revision);
         Player.Publish("page.depth", LumenHostValue.FromNumber(menu.Depth));
         Player.Publish("page.layout", LumenHostValue.FromString(rows.Any(static row => row.Header) ? "sidebar" : "pages"));
         Player.Publish("page.title", LumenHostValue.FromString(title));
+        Player.Publish("page.seconds", seconds > 0 ? LumenHostValue.FromNumber(seconds) : LumenHostValue.Undefined);
         Player.Publish("page.message", message is null ? LumenHostValue.Undefined : LumenHostValue.FromString(message));
         Player.Publish("page.centred", LumenHostValue.FromBoolean(page.Centred));
         Player.Publish("item.count", LumenHostValue.FromNumber(rows.Length));

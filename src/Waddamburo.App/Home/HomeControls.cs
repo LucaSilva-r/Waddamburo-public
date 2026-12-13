@@ -52,7 +52,7 @@ internal sealed class HomeControls : IDisposable
             shell.ApplyControls();
             shell.ApplyRecording();
         }, save, don => shell.Sounds?.Menu(don));
-        SettingsCatalog.DisplayModes = shell.Headless ? [] : shell.Application.FullscreenModes();
+
         SettingsCatalog.AudioDevices = shell.Headless ? [] : SdlAudioDevice.PlaybackDeviceNames();
         if (OperatingSystem.IsLinux())
             SettingsCatalog.AlsaDevices = AlsaOutput.PlaybackDevices();

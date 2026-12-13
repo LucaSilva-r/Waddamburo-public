@@ -89,6 +89,14 @@ internal sealed partial class GameShell
             Book.PlayTicks++;
         if (Tick % 3600 == 0)
             Book.Save();
+        if (Modal.Timed)
+        {
+            _input.Take(keys);
+            _input.TakeCoins(keys);
+            var input = _input.Pulses(keys);
+            Modal.Tick(input, _input.EscapePressed(input, GameActions.Key(GameAction.Menu)));
+            return;
+        }
         if (_cabinet.TickServiceMenu(keys))
             return;
         var presses = _input.Take(keys);

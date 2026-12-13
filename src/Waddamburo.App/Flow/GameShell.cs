@@ -841,7 +841,15 @@ internal sealed partial class GameShell : IDisposable
         ], Defaults: true));
     }
 
-    public void ApplyDisplay()
+    private void previewDisplay(ArcadeSettings proposed, Action<bool> complete)
+    {
+        ApplyDisplay(proposed);
+        Modal.OpenTimed(Strings.T("display.confirm"), 15, seconds => Strings.T("display.countdown", seconds),
+            (Strings.T("display.revert"), () => { ApplyDisplay(); complete(false); }),
+            (Strings.T("display.keep"), () => complete(true)), _home.BuiltInSettings || !Arcade.Home);
+    }
+
+    public void ApplyDisplay(ArcadeSettings? preview = null)
     {
         // The setting shows or hides it when it changes; F5 (or a phone's development build) in between is left alone.
         if (Arcade.PerformanceOverlay != _performanceSetting)
@@ -853,13 +861,14 @@ internal sealed partial class GameShell : IDisposable
         if (Headless)
             return;
         // Exclusive fullscreen on Windows only: Linux compositors only emulate it.
-        var exclusive = Arcade.ExclusiveFullscreen && OperatingSystem.IsWindows();
+        var mode = preview ?? Arcade;
+        var exclusive = mode.ExclusiveFullscreen && OperatingSystem.IsWindows();
         // A benchmark runs uncapped (no vsync, no fps cap; the settings stay as they are): frame rates then
         // compare across machines and changes instead of all reading the refresh rate.
         var uncapped = Options.Benchmark is BenchmarkMode.Quit or BenchmarkMode.Restart;
-        var display = new DisplaySettings(Arcade.Vsync && !uncapped, Arcade.Fullscreen, exclusive, Arcade.FullscreenWidth,
-            Arcade.FullscreenHeight, Arcade.RefreshRate, Arcade.LetterboxSize / 100f, Arcade.LetterboxX / 100f, Arcade.LetterboxY / 100f,
-            exclusive && Arcade.Fullscreen || uncapped ? 0 : Arcade.FpsCap, Arcade.RenderHeight, Arcade.FrameLatency);
+        var display = new DisplaySettings(Arcade.Vsync && !uncapped, mode.Fullscreen, exclusive, mode.FullscreenWidth,
+            mode.FullscreenHeight, mode.RefreshRate, Arcade.LetterboxSize / 100f, Arcade.LetterboxX / 100f, Arcade.LetterboxY / 100f,
+            exclusive && mode.Fullscreen || uncapped ? 0 : Arcade.FpsCap, Arcade.RenderHeight, Arcade.FrameLatency);
         Application.ApplyDisplay(display);
         // The stage is 720 lines: 1080p loads textures at 1.5x, 1440p at 2x, 4K at the model's 3x.
         if (Upscale is not null)
@@ -1131,6 +1140,7 @@ internal sealed partial class GameShell : IDisposable
             _cabinet = new CabinetControls(this, _input, resetForService, settings => _home!.Apply(settings));
             _service = new ServiceMenu(Application, options.ServiceFontPath ?? options.FontPath, Book)
             {
+                PreviewDisplay = previewDisplay,
                 LibraryProblems = _libraries.Problems,
                 SwitchMode = options.ArcadePath is { } modePath ? settings => _cabinet.SwitchMode(modePath, settings) : null,
                 ImportGreen = () =>

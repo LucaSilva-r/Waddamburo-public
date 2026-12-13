@@ -158,7 +158,13 @@ Read `modal.title` and `modal.message` for the localized heading and body.
 Draw `modal.count` buttons (one to three) with `Wd.get("modal.label", i)` for each
 zero-based index. Highlight `modal.selected`. Hide any unused buttons when the
 count shrinks. The engine reuses the movie and changes `modal.revision` on every
-opening and selection change. After drawing, acknowledge that revision once.
+opening, selection change and countdown tick. After drawing, acknowledge that revision once.
+
+Timed dialogs publish the whole seconds left as `modal.seconds` or `page.seconds`
+in the settings movie. Both are undefined on ordinary dialogs. The localized
+message already includes the countdown, so existing skins can display it unchanged.
+Use the numeric value for optional decoration. The engine handles expiry and Back
+by choosing the first action, even if the player has highlighted another button.
 
 ```actionscript
 function bind(button, index) {

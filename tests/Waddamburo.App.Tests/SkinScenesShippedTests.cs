@@ -88,6 +88,36 @@ public sealed class SkinScenesShippedTests
     }
 
     [Fact]
+    public void GreenConfirmationCentresTheMessageAndPreservesLabelProportions()
+    {
+        var folder = Path.Combine(Path.GetDirectoryName(Movies())!, "skins", "green", "indicator", "settings");
+        var movie = Waddamburo.Formats.Package.MoviePackage.Assemble(File.ReadAllText(Path.Combine(folder, "movie.json")),
+            file => File.ReadAllText(Path.Combine(folder, file)));
+        var read = LmbSemanticReader.Read(LmbFile.Parse(movie.Lmb),
+            validationContext: new LmbSemanticValidationContext(movie.TextureFiles.Length));
+        var player = new LumenPlayer(read.Value, 1280, 720);
+        player.Publish("page.revision", LumenHostValue.FromNumber(1));
+        player.Publish("page.depth", LumenHostValue.FromNumber(1));
+        player.Publish("page.centred", LumenHostValue.FromBoolean(true));
+        player.Publish("page.title", LumenHostValue.FromString("Keep display settings?"));
+        player.Publish("page.message", LumenHostValue.FromString("Reverting in 7 s"));
+        player.Publish("item.count", LumenHostValue.FromNumber(2));
+        player.Publish("item.selected", LumenHostValue.FromNumber(1));
+        player.PublishItem("item.label", 0, LumenHostValue.FromString("Revert"));
+        player.PublishItem("item.label", 1, LumenHostValue.FromString("Keep"));
+        player.Advance();
+        Assert.True(player.TryGetInstanceTransform("ask/c0/tab", out var tab));
+        Assert.True(player.TryGetInstanceTransform("ask/c1/label", out var message));
+        Assert.True(player.TryGetInstanceTransform("ask/c3/tick", out var ring));
+        Assert.Equal((tab.Y + 58 + ring.Y) / 2, message.Y, 1);
+        foreach (var path in new[] { "ask/c2/label", "ask/c3/label" })
+        {
+            Assert.True(player.TryGetInstanceTransform(path, out var label));
+            Assert.Equal(label.M11, label.M22, 3);
+        }
+    }
+
+    [Fact]
     public void OptionalModalButtonsFollowThePublishedChoices()
     {
         var folder = Path.Combine(Path.GetDirectoryName(Movies())!, "samples", "modal", "indicator", "modal");

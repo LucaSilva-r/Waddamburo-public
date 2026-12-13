@@ -59,6 +59,14 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
 
     private int _tick;
     private ArcadeSettings _settings = Defaults;
+    private ArcadeSettings _original = Defaults;
+    public Action<ArcadeSettings, Action<bool>>? PreviewDisplay { get; init; }
+
+    internal static ArcadeSettings WithMode(ArcadeSettings settings, ArcadeSettings mode) => settings with
+    {
+        Fullscreen = mode.Fullscreen, ExclusiveFullscreen = mode.ExclusiveFullscreen,
+        FullscreenWidth = mode.FullscreenWidth, FullscreenHeight = mode.FullscreenHeight, RefreshRate = mode.RefreshRate,
+    };
     private int _credits;
     private readonly int[] _hits = new int[8];
     private readonly bool[] _down = new bool[8];
@@ -92,6 +100,11 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         bool canCalibrate = false, Action? openDevices = null, bool sidebar = false)
     {
         // Read again each time: a device plugged in since shows (the output switches without a restart).
+        if (OperatingSystem.IsWindows())
+        {
+            SettingsCatalog.DisplayModes = application.FullscreenModes();
+            SettingsCatalog.NativeResolution = application.DesktopResolution;
+        }
         SettingsCatalog.AudioDevices = Waddamburo.Platform.Sdl.Media.SdlAudioDevice.PlaybackDeviceNames();
         if (OperatingSystem.IsLinux())
             SettingsCatalog.AlsaDevices = Waddamburo.Platform.Sdl.Media.AlsaOutput.PlaybackDevices();
@@ -186,6 +199,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     // Build the navigation tree independently of device discovery and rendering.
     internal OverlayPage Root(ArcadeSettings settings, bool canCalibrate = false, Action? openDevices = null)
     {
+        _original = settings;
         (_settings, _home, _canCalibrate, _openDevices) = (settings, settings.Home, canCalibrate, openDevices);
         return page(Page.Main);
     }
@@ -206,10 +220,23 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         // The main list keeps its left edge, as the cabinet's; the other pages centre their block.
         Fixed: page == Page.Main);
 
-    private void close()
+    private void close() => finish(() => _exit?.Invoke(_settings));
+
+    private void finish(Action after)
     {
-        _menu.Close();
-        _exit?.Invoke(_settings);
+        var previous = WithMode(_settings, _original);
+        if (previous != _settings && PreviewDisplay is { } preview)
+            preview(_settings, complete);
+        else
+            complete(true);
+
+        void complete(bool keep)
+        {
+            if (!keep) _settings = previous;
+            _menu.Close();
+            _apply?.Invoke(_settings);
+            after();
+        }
     }
 
     // GAME MODE: a yes/no page; yes saves the settings in the other mode and restarts the game.
@@ -221,8 +248,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             new(S("service.no"), Gap: true, Enter: _menu.Pop),
             new(S("service.yes"), Enter: () =>
             {
-                _menu.Close();
-                SwitchMode?.Invoke(_settings with { WaddamburoFrontend = !_settings.WaddamburoFrontend });
+                finish(() => SwitchMode?.Invoke(_settings with { WaddamburoFrontend = !_settings.WaddamburoFrontend }));
             }),
         ]));
 
@@ -247,22 +273,24 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             new(S("service.no"), Gap: true, Enter: _menu.Pop),
             new(S("service.yes"), Enter: () =>
             {
-                _menu.Close();
-                SwitchMode?.Invoke(_settings with { Home = !_home });
+                finish(() => SwitchMode?.Invoke(_settings with { Home = !_home }));
             }),
         ]));
 
     // Home: a row that starts something of the home menu's; the menu closes for it.
     private void run(HomeMenuAction action)
     {
-        close();
-        _command?.Invoke(action);
+        finish(() =>
+        {
+            _exit?.Invoke(_settings);
+            _command?.Invoke(action);
+        });
     }
 
     private void set(Func<ArcadeSettings, ArcadeSettings> change)
     {
         _settings = change(_settings);
-        _apply?.Invoke(_settings);
+        _apply?.Invoke(WithMode(_settings, _original));
     }
 
     // The platform holds the next input back for the pad; Escape there cancels (ending SET UP ALL PADS).

@@ -308,6 +308,7 @@ public static class WdNames
         new("page.depth", WdKind.State, "number", "menu", "Pages open: 1 the settings' first page, more for one opened from it (a binding, a confirmation); 0 while the settings are closed (the movie shows nothing).", "1"),
         new("page.layout", WdKind.State, "text", "menu", "How the first page lists the settings: pages (a row per section, each opening its page) or sidebar (every section at once, each a header row then its settings; group.* lists them), as the movie asked with page.useLayout.", "sidebar"),
         new("page.title", WdKind.State, "text", "menu", "The page's title, in the player's language.", "Sound"),
+        new("page.seconds", WdKind.State, "number", "menu", "Whole seconds until automatic cancellation, undefined without a timer.", "15"),
         new("page.message", WdKind.State, "text", "menu", "A question's or an error's text (lines split by \\n); no value on a page of settings.", "Restart the game now?"),
         new("page.centred", WdKind.State, "bool", "menu", "The page is a short choice (a confirmation, an error): its message and a few commands, best centred.", "false"),
         new("item.count", WdKind.State, "number", "menu", "The page's rows: the length of the item lists.", "12"),
@@ -356,8 +357,9 @@ public static class WdNames
         new("item.press", WdKind.Request, "item: number, step?: number", "menu", "A click or tap on a row: it becomes the cursor's and is pressed. An option steps by step (-1, 1; 0 only selects it), without one to its next value.", "3, -1"),
         new("page.useLayout", WdKind.Request, "layout: text", "menu", "How the movie wants the settings listed, from their next opening: pages or sidebar. Without it, pages.", "\"sidebar\""),
         // Optional indicator/modal movie. Buttons are indexed from zero.
-        new("modal.revision", WdKind.State, "number", "modal", "Changes when a dialog opens or its selection changes.", "1"),
+        new("modal.revision", WdKind.State, "number", "modal", "Changes when a dialog opens or its selection or countdown changes.", "1"),
         new("modal.title", WdKind.State, "text", "modal", "Localized dialog title.", "Replay"),
+        new("modal.seconds", WdKind.State, "number", "modal", "Whole seconds until automatic cancellation, undefined without a timer.", "15"),
         new("modal.message", WdKind.State, "text", "modal", "Localized dialog message.", "Choose an action."),
         new("modal.count", WdKind.State, "number", "modal", "Number of buttons, one to three.", "3"),
         new("modal.label", WdKind.List, "text", "modal", "Localized button label at a zero-based index.", "Watch"),

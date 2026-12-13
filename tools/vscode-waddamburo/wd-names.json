@@ -2194,6 +2194,14 @@
       "sample": "Sound"
     },
     {
+      "name": "page.seconds",
+      "kind": "state",
+      "type": "number",
+      "scope": "menu",
+      "description": "Whole seconds until automatic cancellation, undefined without a timer.",
+      "sample": "15"
+    },
+    {
       "name": "page.message",
       "kind": "state",
       "type": "text",
@@ -2574,7 +2582,7 @@
       "kind": "state",
       "type": "number",
       "scope": "modal",
-      "description": "Changes when a dialog opens or its selection changes.",
+      "description": "Changes when a dialog opens or its selection or countdown changes.",
       "sample": "1"
     },
     {
@@ -2584,6 +2592,14 @@
       "scope": "modal",
       "description": "Localized dialog title.",
       "sample": "Replay"
+    },
+    {
+      "name": "modal.seconds",
+      "kind": "state",
+      "type": "number",
+      "scope": "modal",
+      "description": "Whole seconds until automatic cancellation, undefined without a timer.",
+      "sample": "15"
     },
     {
       "name": "modal.message",

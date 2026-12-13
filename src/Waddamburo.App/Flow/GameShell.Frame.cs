@@ -157,6 +157,9 @@ internal sealed partial class GameShell
         Presentation.GameMovieContent.PixelsPerUnit = Presentation.GameMovieContent.PixelsPerUnitFor(Application.GetPixelSize().Height);
         // And those already up are drawn again for a resized window.
         Presentation.SceneTextures.Sharpen(Application, Presentation.GameMovieContent.PixelsPerUnit);
+        if (Modal.Timed)
+            return new RenderFrame(RenderColor.Black, Modal.Movie is { } dialog
+                ? [.. Unsqueezed(dialog.Quads((float)interpolationFraction))] : [.. Fitted(Modal.Quads(), centred: true)], 16d / 9);
         if (_service is { IsOpen: true } service && !Arcade.Home)
         {
             // The menu's frame is the one shown: the switch under it lets go of its held frame, and the switch out

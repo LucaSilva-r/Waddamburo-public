@@ -275,8 +275,8 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
             }
             return;
         }
-        var move = key(SdlKeyboardKey.Up) || leftRim || pulses.IsDown(SdlKeyboardKey.WheelUp) ? -1
-            : key(SdlKeyboardKey.Down) || rightRim || pulses.IsDown(SdlKeyboardKey.WheelDown) ? 1 : 0;
+        var move = key(SdlKeyboardKey.Up) || page.Centred && jump < 0 || leftRim || pulses.IsDown(SdlKeyboardKey.WheelUp) ? -1
+            : key(SdlKeyboardKey.Down) || page.Centred && jump > 0 || rightRim || pulses.IsDown(SdlKeyboardKey.WheelDown) ? 1 : 0;
         if (move != 0)
         {
             Sound?.Invoke(false);

@@ -116,6 +116,9 @@ public sealed unsafe partial class SdlApplication
         return TimeSpan.FromSeconds(1 / (mode is null || mode->refresh_rate <= 0 ? 60f : mode->refresh_rate));
     }
 
+    /// <summary>Native resolution of the display containing the window.</summary>
+    public (int Width, int Height) DesktopResolution => desktop();
+
     private (int Width, int Height) desktop()
     {
         var mode = SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(_window));

@@ -43,8 +43,7 @@ internal static class SettingsCatalog
     // Background upscaling may take all threads but one (the game needs its own).
     private static readonly int UpscaleThreadsMaximum = Math.Max(1, Environment.ProcessorCount - 1);
 
-    /// <summary>The display's exclusive fullscreen modes, largest first (set once by the host).</summary>
-    // ponytail: read once at start; a different monitor plugged in later needs a restart.
+    /// <summary>The display's exclusive fullscreen modes, largest first, refreshed when settings open.</summary>
     public static IReadOnlyList<(int Width, int Height, int RefreshRate)> DisplayModes { get; set; } = [];
 
     // The Exclusive Period row's choices: the device's minimum (its default when the minimum proves too short), its
@@ -96,8 +95,10 @@ internal static class SettingsCatalog
     // The Resolution row's choices (0 = native) and the Refresh Rate row's for the chosen one (0 = highest).
     private static (int Width, int Height)[] resolutions => [.. DisplayModes.Select(static m => (m.Width, m.Height)).Distinct()];
 
+    public static (int Width, int Height) NativeResolution { get; set; }
+
     private static int[] rates(ArcadeSettings s) =>
-        [.. DisplayModes.Where(m => (m.Width, m.Height) == (s.FullscreenWidth, s.FullscreenHeight))
+        [.. DisplayModes.Where(m => (m.Width, m.Height) == (s.FullscreenWidth == 0 ? NativeResolution : (s.FullscreenWidth, s.FullscreenHeight)) && m.RefreshRate > 0)
             .Select(static m => m.RefreshRate).Distinct().OrderDescending()];
 
     private static readonly int[] FpsCaps = [0, 60, 120, 144, 165, 240, 360, 480, 1000];
@@ -282,7 +283,7 @@ internal static class SettingsCatalog
             static (value, step) => value + Math.Sign(step), 0,
             static value => value == 0 || value > resolutions.Length ? T("settings.resolution.native") : $"{resolutions[value - 1].Width}x{resolutions[value - 1].Height}",
             int.MaxValue, Hint: T("settings.resolution.hint"))),
-        new(Shown: static s => !PlatformInfo.IsMobile && exclusive(s) && s.FullscreenWidth > 0, Setting: new(T("settings.refresh_rate"),
+        new(Shown: static s => !PlatformInfo.IsMobile && exclusive(s), Setting: new(T("settings.refresh_rate"),
             static s => Array.IndexOf(rates(s), s.RefreshRate) + 1,
             static (s, v) => s with { RefreshRate = Math.Min(v, rates(s).Length) is var index and > 0 ? rates(s)[index - 1] : 0 },
             static (value, step) => value + Math.Sign(step), 0, static _ => "", int.MaxValue,

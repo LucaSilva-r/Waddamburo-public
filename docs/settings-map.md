@@ -48,7 +48,7 @@ In Sidebar, use left and right when you aren't editing a value to jump between s
 
 ## Visibility and defaults
 
-- **Display** shows Resolution in Windows exclusive fullscreen, which hides Frame Limit. A specific resolution reveals Refresh Rate. VSync reveals Frame Queue.
+- **Display** shows Resolution and Refresh Rate together in Windows exclusive fullscreen, including at native resolution. Exclusive mode hides Frame Limit. Leaving settings previews a changed display mode for 15 seconds. Choose Keep to save it. Revert, Escape or timeout restores the old mode and preserves other edits. VSync reveals Frame Queue.
 - **General** offers Texture language when multiple texture languages are available. **Sound** follows frontend support for voice and attract mode. Mobile hides fullscreen, mouse and Discord controls, background mute and performance recording.
 - **Gameplay visuals** replaces Skin on Green. Changing a visual switch starts from the active preset and selects Custom. Reset Visual Effects restores Full and clears the custom switches. Gameplay skin and Arcade Timer & Song Number stay unchanged.
 
