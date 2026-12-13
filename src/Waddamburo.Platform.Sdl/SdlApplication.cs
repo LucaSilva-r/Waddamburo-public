@@ -41,7 +41,7 @@ public sealed unsafe partial class SdlApplication : IDisposable
         bool resizable = true,
         bool highPixelDensity = true,
         bool fullscreen = false,
-        bool showCursor = false)
+        bool showCursor = true)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
@@ -88,7 +88,9 @@ public sealed unsafe partial class SdlApplication : IDisposable
                 throw sdlFailure("create the window");
             setIcon(_window);
             // The game is played with drums and keys: no pointer over the window (F4 inspect shows it).
-            if (_cursorShown = showCursor) SDL_ShowCursor(); else SDL_HideCursor();
+            _cursorEnabled = _cursorShown = showCursor;
+            _lastMouseActivity = Environment.TickCount64;
+            if (showCursor) SDL_ShowCursor(); else SDL_HideCursor();
 
             int pixelWidth, pixelHeight;
             if (!SDL_GetWindowSizeInPixels(_window, &pixelWidth, &pixelHeight))
@@ -186,7 +188,6 @@ public sealed unsafe partial class SdlApplication : IDisposable
         ArgumentNullException.ThrowIfNull(draw);
         if (_renderer!.ImGuiLayer is not null)
             throw new InvalidOperationException("An ImGui layer is already attached.");
-        var cursorWasVisible = (bool)SDL_CursorVisible();
         var textWasActive = (bool)SDL_TextInputActive(_window);
         var layer = new ImGuiLayer(_renderer, draw, () =>
         {
@@ -194,12 +195,10 @@ public sealed unsafe partial class SdlApplication : IDisposable
             _heldInputs.Clear();
             _pressedKeys.Clear();
             if (!textWasActive) StopTextInput();
-            if (!cursorWasVisible) SDL_HideCursor();
         }, SDL_GetWindowPixelDensity(_window));
         _renderer.ImGuiLayer = layer;
         _heldInputs.Clear();
         _pressedKeys.Clear();
-        SDL_ShowCursor();
         if (!textWasActive) StartTextInput();
         return layer;
     }

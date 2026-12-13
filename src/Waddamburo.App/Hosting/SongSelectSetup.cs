@@ -48,6 +48,8 @@ internal sealed class SongSelectSetup(
 
     /// <summary>TaikOnline's running event, for Song Select's event folder (null: none).</summary>
     public Func<SongSelectEvent?>? Event { get; init; }
+    public Func<bool>? HasAiChallengeArt { get; init; }
+    public Func<IReadOnlyList<string>?>? AiChallenge { get; init; }
 
     /// <summary>What the next Song Select starts on (the library, the osu! grouping, a search, an online song).</summary>
     public SongSelectMemory Memory { get; } = new(catalog, arcadeSettings);
@@ -147,6 +149,8 @@ internal sealed class SongSelectSetup(
             danSeries: arcade.Home ? Dan?.AllSeries : null,
             onlySong: memory.OnlineSong, received: Received,
             courseStar: !tree && memory.OnlineSong is null, rollFolder: RandomSongFolder?.Invoke() == true,
+            hasAiChallengeArt: Credit.AiBattle && HasAiChallengeArt?.Invoke() == true,
+            aiChallenge: Credit.AiBattle && memory.OnlineSong is null ? AiChallenge?.Invoke() : null,
             eventFolder: memory.OnlineSong is null ? Event?.Invoke() : null, byGame: memory.WiiByGame,
             recentCharts: Credit.TwoPlayers || memory.OnlineSong is not null ? null : RecentCharts?.Invoke(Credit.PlayerSide));
     }

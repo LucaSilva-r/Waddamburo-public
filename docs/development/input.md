@@ -21,7 +21,7 @@ of a pad hits while the first is still held. An input that is not bound keeps it
 the arrows, a letter used as a shortcut); a pad's own letter, once unbound, does nothing. A
 controller's Start is Escape.
 
-Settings > Drum Controls groups the options into Controller, Drum Pad Bindings, Button Bindings,
+Settings > Controls groups the options into Controller, Drum Pad Bindings, Button Bindings,
 and (on mobile) Touch Drum. Drum Pad Bindings selects the player and device (Keyboard, Controller
 or MIDI). Button Bindings selects the device for the home buttons or cabinet switches. Enter on a pad, then the next input of
 that device is added to it (taken from the pad it was on, either player's; removed if the pad already
@@ -35,7 +35,7 @@ Reset to Default restores the player's defaults for that device.
 
 Every press is a hit, judged at its own time: nothing limits how fast a pad can be hit. A drum
 whose sensor bounces, or that answers one hit twice, then sends double hits, and in a dense stream
-the second one takes the next note early. For those drums `drum_debounce_ms` (Settings: Drum
+the second one takes the next note early. For those drums `drum_debounce_ms` (Settings > Controls > Drum
 Debounce, off by default) makes a pad ignore a hit that soon after its last accepted one
 (`DrumDebounce`). One value for every pad; the pads are independent, so one pad is limited to
 1000 / value hits a second and a two-hand roll to twice that, which the setting shows. Dropped hits never reach judgement or the replay.
@@ -58,7 +58,7 @@ The drum navigates every menu (rims move, centre picks), and so do the usual con
 - `pad_menus = drum` (In Menus: Drum on the Controller page): for a drum that shows up as a
   controller, whose buttons are its pads: the bindings apply everywhere.
 
-For a Taiko Force LV5 with the PS4 E-box, open Settings > Drum Controls > Controller and set In Menus to Drum. The desktop default bindings already match
+For a Taiko Force LV5 with the PS4 E-box, open Settings > Controls > Controller and set In Menus to Drum. The desktop default bindings already match
 the four zones: left rim = D-pad Left, left centre = D-pad Right, right centre = Cross
 (SDL South), and right rim = Circle (SDL East). If you previously changed the bindings,
 Drum Pad Bindings > Set Up All Pads lets you tap the four zones in that order.
@@ -92,7 +92,7 @@ and a click as a don. On Green's screens nothing changes until they have touch l
 
 ## Song Select fast scrolling
 
-`fast_song_scroll` (Settings: Fast Song Scrolling, on by default) changes how the list in Song
+`fast_song_scroll` (Settings > Gameplay > Song Select > Fast Song Scrolling, on by default) changes how the list in Song
 Select takes input, without changing the movie (`SongSelectScroll`). The movie moves one board per
 rim hit with an eased eight-frame slide and only reads the next hit once it is over, about six
 boards a second; hits in between are lost. With the setting on:
@@ -122,3 +122,59 @@ The movie is never written to: it gets the same key presses and plays the same f
 MIDI (`MidiInput`) uses no library: Linux reads the raw devices (`/dev/snd/midiC*D*`), Windows uses
 winmm. Devices are looked for again every two seconds. Note-ons are stamped on arrival with SDL's
 clock, like key presses, and are not "held": a MIDI pad gives presses only.
+
+### Opening a replay page from the leaderboard
+
+A skin's `indicator/scores` movie can open a listed play on TaikOnline. For row
+`i`, use a separate button so the row's usual press still opens the in-game replay actions.
+
+```actionscript
+var id = Wd.get("board.replayId", i);
+button._visible = id != undefined;
+button.onRelease = function() { Wd.request("board.openReplay", id); };
+```
+
+Local-only plays have no replay ID here. The engine
+accepts one listed UUID per pointer release and constructs the TaikOnline play
+URL using the configured score server. The skin cannot supply a URL.
+
+Green, Drumhead and the built-in leaderboard show an external-link icon at the
+right of each eligible row. The rims and Up/Down step through each play and then
+its link, skipping links for local plays. When `board.linkSelected` is true the
+cursor is on the link for `board.selected`. Centre or Confirm opens the page
+there. On an eligible solo row, it opens Watch, Challenge and Cancel.
+Left/Right still change difficulty.
+
+### Choice dialogs
+
+Choice dialogs use the same centred page in `indicator/settings` as the pause
+menu, with the same built-in fallback. To override just these dialogs, add
+`indicator/modal/movie.json` to a Home skin. The engine discovers it by folder.
+If the override fails to load or stops acknowledging revisions for half a
+second, the pause menu style takes over. The replay dialog is one use of this movie.
+Other callers can supply different text and actions.
+
+Read `modal.title` and `modal.message` for the localized heading and body.
+Draw `modal.count` buttons (one to three) with `Wd.get("modal.label", i)` for each
+zero-based index. Highlight `modal.selected`. Hide any unused buttons when the
+count shrinks. The engine reuses the movie and changes `modal.revision` on every
+opening, selection change and countdown tick. After drawing, acknowledge that revision once.
+
+Timed dialogs publish the whole seconds left as `modal.seconds` or `page.seconds`
+in the settings movie. Both are undefined on ordinary dialogs. The localized
+message already includes the countdown, so existing skins can display it unchanged.
+Use the numeric value for optional decoration. The engine handles expiry and Back
+by choosing the first action, even if the player has highlighted another button.
+
+```actionscript
+function bind(button, index) {
+    button.onRelease = function() { Wd.request("modal.press", index); };
+}
+// After drawing the current revision
+Wd.request("modal.drawn", Wd.get("modal.revision"));
+```
+
+The engine handles keyboard and drum navigation, confirmation, and Back.
+It accepts one listed index per pointer release. Cancel is an ordinary labeled
+choice when supplied. Back dismisses the dialog without invoking any choice.
+See `samples/modal/indicator/modal/scripts/main.as` for a complete example.

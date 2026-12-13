@@ -391,18 +391,51 @@ public sealed unsafe partial class SdlApplication
         }
     }
 
-    private bool _cursorShown, _cursorHand;
+    private const int CursorIdleMs = 3000;
+    private long _lastMouseActivity;
+    private bool _cursorEnabled, _cursorShown, _cursorHand;
     private SDL_Cursor* _handCursor, _arrowCursor;
 
-    /// <summary>Shows the cursor (a hand over a button) or hides it; inspect mode (F4) keeps it shown.</summary>
-    public void SetCursor(bool shown, bool hand)
+    // Both the boot screens and the main loop poll here, before any overlay can consume the event.
+    private bool pollEvent(SDL_Event* e)
     {
-        if (shown != _cursorShown)
+        if (!SDL_PollEvent(e))
         {
-            _cursorShown = shown;
-            if (shown) SDL_ShowCursor();
-            else if (!_inspecting) SDL_HideCursor();
+            if (_cursorShown && Environment.TickCount64 - _lastMouseActivity >= CursorIdleMs)
+                showCursorNow(false);
+            return false;
         }
+        if (_cursorEnabled && (SDL_EventType)e->type is SDL_EventType.SDL_EVENT_MOUSE_MOTION
+            or SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN or SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP
+            or SDL_EventType.SDL_EVENT_MOUSE_WHEEL)
+        {
+            _lastMouseActivity = Environment.TickCount64;
+            showCursorNow(true);
+        }
+        return true;
+    }
+
+    private void showCursorNow(bool visible)
+    {
+        if (_cursorShown == visible) return;
+        _cursorShown = visible;
+        if (visible) SDL_ShowCursor(); else SDL_HideCursor();
+    }
+
+    /// <summary>Cabinet mode disables the cursor. Hover changes never reset the idle timer.</summary>
+    public void SetCursor(bool enabled, bool hand)
+    {
+        if (enabled != _cursorEnabled)
+        {
+            _cursorEnabled = enabled;
+            _lastMouseActivity = Environment.TickCount64;
+            showCursorNow(enabled);
+        }
+        SetCursorHand(hand);
+    }
+
+    public void SetCursorHand(bool hand)
+    {
         if (hand == _cursorHand)
             return;
         _cursorHand = hand;

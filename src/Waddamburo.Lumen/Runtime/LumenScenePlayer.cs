@@ -12,6 +12,15 @@ public sealed record LumenSceneLayer(
     /// <summary>The whole movie's opacity on the stage (a host fade, e.g. a modchart's), over its own.</summary>
     public float Alpha { get; init; } = 1;
 
+    /// <summary>Stretch a horizontal band in movie coordinates before placement. Both end caps retain their size.</summary>
+    public (float Left, float Right, float Extra)? HorizontalBand { get; init; }
+
+    /// <summary>Apply the band's displacement at each quad centre to all four vertices.</summary>
+    public bool PreserveQuadWidth { get; init; }
+
+    public float StretchX(float x) => HorizontalBand is { } band && band.Right > band.Left
+        ? x + band.Extra * Math.Clamp((x - band.Left) / (band.Right - band.Left), 0, 1) : x;
+
     /// <summary>Where it holds on a stage wider or narrower than 1280 (LumenStage).</summary>
     public Rendering.LumenAnchor Anchor { get; init; }
 
@@ -160,7 +169,7 @@ public sealed class LumenScenePlayer
             layer.Player.AppendRenderQuads(playerInterpolation?.Invoke(layer.Player) ?? interpolationFraction, quads);
             // A layer that moves, fades and offsets nothing (the screen's own movie, mostly) keeps its quads as made: a
             // quad holds references, so writing one back is a barriered copy of its ~150 bytes.
-            if (placed == LumenMatrix.Identity && layer.Alpha == 1 && layer.TextureOffset == 0)
+            if (layer.HorizontalBand is null && placed == LumenMatrix.Identity && layer.Alpha == 1 && layer.TextureOffset == 0)
             {
                 for (var index = start; index < quads.Count; index++)
                 {
@@ -179,6 +188,12 @@ public sealed class LumenScenePlayer
                     throw new InvalidOperationException(
                         $"Child snapshot texture {quad.TextureIndex} exceeds its {layer.TextureCount}-texture namespace.");
                 }
+                var placement = placed;
+                if (layer.PreserveQuadWidth && layer.HorizontalBand is not null)
+                {
+                    var centre = (quad.TopLeft.X + quad.TopRight.X + quad.BottomLeft.X + quad.BottomRight.X) / 4;
+                    placement = (LumenMatrix.Identity with { X = layer.StretchX(centre) - centre }).Then(placed);
+                }
                 quads[index] = quad with
                 {
                     MultiplyColor = layer.Alpha == 1 ? quad.MultiplyColor : quad.MultiplyColor with { Alpha = quad.MultiplyColor.Alpha * layer.Alpha },
@@ -186,10 +201,10 @@ public sealed class LumenScenePlayer
                     TextureIndex = quad.NativeSurface is null
                         ? checked(layer.TextureOffset + quad.TextureIndex)
                         : 0,
-                    TopLeft = transform(quad.TopLeft, placed),
-                    TopRight = transform(quad.TopRight, placed),
-                    BottomRight = transform(quad.BottomRight, placed),
-                    BottomLeft = transform(quad.BottomLeft, placed),
+                    TopLeft = transform(quad.TopLeft, placement, layer),
+                    TopRight = transform(quad.TopRight, placement, layer),
+                    BottomRight = transform(quad.BottomRight, placement, layer),
+                    BottomLeft = transform(quad.BottomLeft, placement, layer),
                 };
             }
         }
@@ -199,9 +214,9 @@ public sealed class LumenScenePlayer
 
     [ThreadStatic] private static ImmutableArray<LumenRenderQuad>.Builder? t_quads;
 
-    private static LumenRenderVertex transform(LumenRenderVertex vertex, LumenMatrix matrix)
+    private static LumenRenderVertex transform(LumenRenderVertex vertex, LumenMatrix matrix, LumenSceneLayer layer)
     {
-        var position = matrix.Transform(vertex.X, vertex.Y);
+        var position = matrix.Transform(layer.PreserveQuadWidth ? vertex.X : layer.StretchX(vertex.X), vertex.Y);
         return vertex with { X = position.X, Y = position.Y };
     }
 

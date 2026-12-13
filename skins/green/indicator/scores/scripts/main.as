@@ -3,7 +3,7 @@
 // new board.revision is drawn, then answered with board.drawn.
 
 var self = this;
-var ROW = 52, TABW = 173.6, RIGHT = 894;
+var ROW = 52, TABW = 173.6;
 var CLOSE = -3, KIND = -2, TABS = -1;
 var INK = 0x1a1a1a, WHITE = 0xffffff;
 var COURSE = {easy: 0xff7d2a, normal: 0x86c23d, hard: 0x3a8fd6, oni: 0xe0306f, ura: 0x7a3fd0};
@@ -103,7 +103,17 @@ function course(t, tab, selected) {
 function play(i, y, selected) {
     var clip = attach(self.list, "play", 0, y);
     pressable(clip, "play", i);
-    var on = i == selected;
+    var focused = i == selected && Wd.get("board.linkSelected") == true;
+    var replayId = Wd.get("board.replayId", i);
+    if (replayId != undefined) {
+        var link = attach(self.list, "replayLink", 862, y);
+        link.hit._visible = false;
+        link.hitArea = link.hit;
+        Wd.tint(link.disc, focused ? 0xffd21a : 0x3099dc);
+        Wd.tint(link.icon, focused ? INK : WHITE);
+        link.onRelease = function() { Wd.request("board.openReplay", replayId); };
+    }
+    var on = i == selected && !focused;
     clip.tick._visible = on;
     clip.line._visible = !on;
     Wd.tint(clip.line, i % 2 == 0 ? 0xfff6e0 : 0xfdeccb);
@@ -115,6 +125,7 @@ function play(i, y, selected) {
     var crown = Wd.get("board.crown", i);
     clip.crown._visible = CROWN[crown] != undefined;
     if (clip.crown._visible) Wd.tint(clip.crown, CROWN[crown]);
+    if (crown == "local") clip.who._y = 14;
     clip.crownText.text = crown == "local" ? Wd.get("board.crownText", i) : "";
     clip.score.text = thousands(Wd.get("board.score", i));
     clip.score._alpha = crown == "local" ? 60 : 100;
@@ -122,19 +133,17 @@ function play(i, y, selected) {
     mods(clip.mods, i);
 }
 
-// Good / OK / Bad, right-aligned, 10 apart.
+// Keep labels and right-aligned values in separate fixed columns.
 function counts(clip, judges) {
-    var parts = [{f: clip.bad, t: "Bad ", c: 0x2f6fb5}, {f: clip.ok, t: "OK ", c: 0x5b5b5b}, {f: clip.good, t: "Good ", c: 0xe2600b}];
-    var x = RIGHT;
-    for (var p = 0; p < parts.length; p++) {
-        var part = parts[p];
-        var n = judges[2 - p];
-        part.f.text = n == undefined ? "" : part.t + n;
-        Wd.tint(part.f, part.c);
-        x -= part.f.textWidth;
-        part.f._x = x;
-        x -= 10;
-    }
+    clip.goodLabel.text = "Good";
+    clip.okLabel.text = "OK";
+    clip.badLabel.text = "Bad";
+    clip.good.text = judges[0];
+    clip.ok.text = judges[1];
+    clip.bad.text = judges[2];
+    Wd.tint(clip.good, 0xe2600b);
+    Wd.tint(clip.ok, 0x5b5b5b);
+    Wd.tint(clip.bad, 0x2f6fb5);
 }
 
 // The play's options as black pills, right to left ending before the score.

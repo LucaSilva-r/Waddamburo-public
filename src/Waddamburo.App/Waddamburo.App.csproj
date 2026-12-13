@@ -79,6 +79,8 @@
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <PackageReference Include="SharpCompress" />
+    <!-- The cabinet's BANAPASSPORT card reader on a serial port (MIT). -->
+    <PackageReference Include="System.IO.Ports" />
     <!-- The menu music player as a desktop media player on Linux (MPRIS over D-Bus), for the media keys (MIT). -->
     <PackageReference Include="Tmds.DBus.Protocol" />
   </ItemGroup>

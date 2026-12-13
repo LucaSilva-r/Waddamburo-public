@@ -6,8 +6,13 @@ using static Waddamburo.App.Strings;
 
 namespace Waddamburo.App.Home;
 
-/// <summary>The settings menu's pages that list options (the others are commands and information).</summary>
-internal enum SettingsPage { Game, Coin, Lyrics, Sound, AudioAdvanced, Timing, Display, Green, Developer, Controller, Touch, Others, Skin }
+/// <summary>Pages shared by the settings catalog and the service menu.</summary>
+internal enum SettingsPage
+{
+    Main, General, System, Game, Video, Lyrics, Timing, Drums, Controller, Pads, Buttons, Touch, Io,
+    Sound, AudioAdvanced, Display, Scaling, Performance, Skin, SongSelect, GreenVisuals, Stage, Lane, Hud,
+    Libraries, Releases, WiiReleases, NijiiroInstalls, Network, Connection, Coin, Cards, Bookkeeping, Developer
+}
 
 /// <summary>
 /// Every option the settings offer, once: its page, its choices and when it applies (home or arcade, the frontend, the
@@ -38,8 +43,7 @@ internal static class SettingsCatalog
     // Background upscaling may take all threads but one (the game needs its own).
     private static readonly int UpscaleThreadsMaximum = Math.Max(1, Environment.ProcessorCount - 1);
 
-    /// <summary>The display's exclusive fullscreen modes, largest first (set once by the host).</summary>
-    // ponytail: read once at start; a different monitor plugged in later needs a restart.
+    /// <summary>The display's exclusive fullscreen modes, largest first, refreshed when settings open.</summary>
     public static IReadOnlyList<(int Width, int Height, int RefreshRate)> DisplayModes { get; set; } = [];
 
     // The Exclusive Period row's choices: the device's minimum (its default when the minimum proves too short), its
@@ -68,6 +72,13 @@ internal static class SettingsCatalog
     /// <summary>Linux: the ALSA playback PCMs exclusive output lists (read again as the settings open).</summary>
     public static IReadOnlyList<string> AlsaDevices { get; set; } = [];
 
+    /// <summary>The serial ports a card reader can be on (read when the service menu opens).</summary>
+    public static IReadOnlyList<string> SerialPorts { get; set; } = [];
+
+    // The Card Reader row's choices after none: the ports, and the saved one if it is unplugged.
+    private static string[] cardReaders(ArcadeSettings s) =>
+        s.CardReader is { } saved && !SerialPorts.Contains(saved) ? [.. SerialPorts, saved] : [.. SerialPorts];
+
     // The Audio Device row's choices after the default: the devices (ALSA's for exclusive output on Linux), and the saved
     // one when it is not plugged in.
     private static string[] audioDevices(ArcadeSettings s)
@@ -84,8 +95,10 @@ internal static class SettingsCatalog
     // The Resolution row's choices (0 = native) and the Refresh Rate row's for the chosen one (0 = highest).
     private static (int Width, int Height)[] resolutions => [.. DisplayModes.Select(static m => (m.Width, m.Height)).Distinct()];
 
+    public static (int Width, int Height) NativeResolution { get; set; }
+
     private static int[] rates(ArcadeSettings s) =>
-        [.. DisplayModes.Where(m => (m.Width, m.Height) == (s.FullscreenWidth, s.FullscreenHeight))
+        [.. DisplayModes.Where(m => (m.Width, m.Height) == (s.FullscreenWidth == 0 ? NativeResolution : (s.FullscreenWidth, s.FullscreenHeight)) && m.RefreshRate > 0)
             .Select(static m => m.RefreshRate).Distinct().OrderDescending()];
 
     private static readonly int[] FpsCaps = [0, 60, 120, 144, 165, 240, 360, 480, 1000];
@@ -108,7 +121,7 @@ internal static class SettingsCatalog
 
     private static readonly Row[] Rows_ =
     [
-        new(SettingsPage.Others),
+        new(SettingsPage.General),
         // Each language by its own name, so a player who cannot read the current one still finds theirs.
         new(Setting: new(T("settings.language"),
             static s => Math.Max(0, Array.IndexOf(Available, s.Language == "auto" ? Language : s.Language)),
@@ -130,13 +143,17 @@ internal static class SettingsCatalog
             }, 0, static v => v == 0 ? T("settings.skin.default") : Installed[v - 1].Name, int.MaxValue, Hint: T("settings.skin.hint"))),
         new(SettingsPage.Game),
         new(Setting: toggle("settings.autoplay", static s => s.Autoplay, static (s, v) => s with { Autoplay = v })),
+        new(SettingsPage.Drums),
         new(Setting: toggle("settings.mouse_controls", static s => s.MouseControls, static (s, v) => s with { MouseControls = v }),
             Shown: static _ => !PlatformInfo.IsMobile),
+        new(SettingsPage.General),
         new(Setting: toggle("settings.notifications", static s => s.Notifications, static (s, v) => s with { Notifications = v })),
+        new(SettingsPage.Network),
         new(Setting: toggle("settings.discord_presence", static s => s.DiscordPresence, static (s, v) => s with { DiscordPresence = v }),
             Shown: static _ => !PlatformInfo.IsMobile),
         new(Setting: toggle("settings.upload_custom_songs", static s => s.UploadCustomSongs, static (s, v) => s with { UploadCustomSongs = v })),
         new(Setting: toggle("settings.upload_banner", static s => s.UploadBanner, static (s, v) => s with { UploadBanner = v })),
+        new(SettingsPage.Libraries),
         // Cache folder: this PC's user cache (the default; follows the user wherever the game is), the game
         // folder, or a path written in config.cfg (shown as custom, kept when chosen again).
         new(Setting: new(T("settings.cache_folder"),
@@ -169,6 +186,7 @@ internal static class SettingsCatalog
             static (s, v) => s with { TimingIndicator = (TimingIndicator)v }, static (value, step) => value + Math.Sign(step), 0,
             static value => T(value switch { 0 => "value.off", 1 => "settings.timing_indicator.good_bad", _ => "settings.timing_indicator.always" }), 2,
             Hint: T("settings.timing_indicator.hint"))),
+        new(SettingsPage.Drums),
         new(Setting: new(T("settings.drum_debounce"), static s => s.DrumDebounceMs, static (s, v) => s with { DrumDebounceMs = v },
             static (value, step) => value + step, 0,
             static value => value == 0 ? T("value.off") : T("settings.drum_debounce.value", value, 2000 / value), 100,
@@ -177,6 +195,7 @@ internal static class SettingsCatalog
             static (value, step) => value + 50 * Math.Sign(step), 0,
             static value => value == 0 ? T("settings.retry_hold.instant") : T("settings.retry_hold.value", value), 1000,
             Hint: T("settings.retry_hold.hint"))),
+        new(SettingsPage.Performance),
         new(Setting: toggle("settings.record_performance", static s => s.RecordPerformance, static (s, v) => s with { RecordPerformance = v }),
             Shown: static _ => !PlatformInfo.IsMobile),
         new(SettingsPage.Sound),
@@ -264,7 +283,7 @@ internal static class SettingsCatalog
             static (value, step) => value + Math.Sign(step), 0,
             static value => value == 0 || value > resolutions.Length ? T("settings.resolution.native") : $"{resolutions[value - 1].Width}x{resolutions[value - 1].Height}",
             int.MaxValue, Hint: T("settings.resolution.hint"))),
-        new(Shown: static s => !PlatformInfo.IsMobile && exclusive(s) && s.FullscreenWidth > 0, Setting: new(T("settings.refresh_rate"),
+        new(Shown: static s => !PlatformInfo.IsMobile && exclusive(s), Setting: new(T("settings.refresh_rate"),
             static s => Array.IndexOf(rates(s), s.RefreshRate) + 1,
             static (s, v) => s with { RefreshRate = Math.Min(v, rates(s).Length) is var index and > 0 ? rates(s)[index - 1] : 0 },
             static (value, step) => value + Math.Sign(step), 0, static _ => "", int.MaxValue,
@@ -285,6 +304,7 @@ internal static class SettingsCatalog
         new(Setting: new(T("settings.ui_size"), static s => s.UiSize, static (s, v) => s with { UiSize = v },
             static (value, step) => value == 0 ? (step > 0 ? 100 : 0) : value + Math.Sign(step) * 10 is var next && next < 100 ? 0 : Math.Min(next, 150),
             0, static value => value == 0 ? T("value.auto") : T("value.percent", value), 150, Hint: T("settings.ui_size.hint"))),
+        new(SettingsPage.Scaling),
         new(Setting: new(T("settings.letterbox_size"), static s => s.LetterboxSize, static (s, v) => s with { LetterboxSize = v },
             static (value, step) => value + step, 20, static value => value == 100 ? T("value.off") : T("value.percent", value), 100,
             Hint: T("settings.letterbox_size.hint")),
@@ -295,8 +315,9 @@ internal static class SettingsCatalog
         new(Shown: static s => !PlatformInfo.IsMobile && s.LetterboxSize < 100, Setting: new(T("settings.letterbox_y"), static s => s.LetterboxY,
             static (s, v) => s with { LetterboxY = v }, static (value, step) => value + step, 0, static value => T("value.percent", value), 100,
             Hint: T("settings.letterbox_y.hint"))),
+        new(SettingsPage.Performance),
         new(Setting: toggle("settings.performance_overlay", static s => s.PerformanceOverlay, static (s, v) => s with { PerformanceOverlay = v })),
-        new(SettingsPage.Display),
+        new(SettingsPage.Scaling),
         new(Setting: new(T("settings.upscale"), static s => (int)s.Upscale, static (s, v) => s with { Upscale = (UpscaleLevel)v },
             static (value, step) => value + Math.Sign(step), 0,
             static value => T(value switch { 0 => "value.off", 1 => "settings.upscale.text", _ => "settings.upscale.full" }), 2,
@@ -308,22 +329,27 @@ internal static class SettingsCatalog
                 : T("settings.background_upscaling.many", value), UpscaleThreadsMaximum,
             Hint: T("settings.background_upscaling.hint")),
             Shown: static _ => !PlatformInfo.IsMobile),
+        new(SettingsPage.Display),
         new(Setting: new(T("settings.long_titles"), static s => s.SquashTitles ? 1 : 0, static (s, v) => s with { SquashTitles = v != 0 },
             static (value, _) => 1 - value, 0, static value => T(value != 0 ? "settings.long_titles.squash" : "settings.long_titles.shrink"), 1,
             Hint: T("settings.long_titles.hint"))),
-        // Taiko Green's own (its movies, song skins, tutorials, HUD): the Taiko Green page, on Green's frontend only (frontends.md).
-        new(SettingsPage.Green),
+        // Song Select and Gameplay visuals are only linked on Green's frontend.
+        new(SettingsPage.SongSelect),
         new(Setting: toggle("settings.random_song_folder", static s => s.RandomSongFolder, static (s, v) => s with { RandomSongFolder = v })),
+        new(SettingsPage.GreenVisuals),
         new(Setting: toggle("settings.arcade_hud", static s => s.ArcadeHud, static (s, v) => s with { ArcadeHud = v })),
         // 0 follows the menus' language, then each language the translation project has text in.
+        new(SettingsPage.General),
         new(Setting: new(T("settings.texture_language"),
             static s => s.TextureLanguage == "auto" ? 0 : TextureLanguages.ToList().IndexOf(s.TextureLanguage) + 1,
             static (s, v) => s with { TextureLanguage = v == 0 || v > TextureLanguages.Count ? "auto" : TextureLanguages[v - 1] },
             static (value, step) => Math.Clamp(value + Math.Sign(step), 0, TextureLanguages.Count), 0,
             static value => value == 0 || value > TextureLanguages.Count ? T("settings.texture_language.auto") : Name(TextureLanguages[value - 1]),
-            int.MaxValue, Hint: T("settings.texture_language.hint")), Shown: static _ => TextureLanguages.Count > 1),
+            int.MaxValue, Hint: T("settings.texture_language.hint")), Shown: static s => !s.WaddamburoFrontend && TextureLanguages.Count > 1),
+        new(SettingsPage.SongSelect),
         new(Setting: toggle("settings.show_oni", static s => s.ShowOni, static (s, v) => s with { ShowOni = v })),
         new(Setting: toggle("settings.fast_song_scroll", static s => s.FastSongScroll, static (s, v) => s with { FastSongScroll = v })),
+        new(SettingsPage.GreenVisuals),
         new(Setting: new(T("settings.gameplay_skin"), skinIndex,
             static (s, v) => s with { GameplaySkin = (v = Math.Min(v, Skins.Count + 1)) switch { 0 => "auto", 1 => "original", _ => Skins[v - 2] } },
             static (value, step) => Math.Min(value + Math.Sign(step), Skins.Count + 1), 0,
@@ -334,6 +360,7 @@ internal static class SettingsCatalog
                 _ => value - 2 < Skins.Count ? Skins[value - 2] : T("settings.gameplay_skin.auto"),
             },
             int.MaxValue, Hint: T("settings.gameplay_skin.hint"))),
+        new(SettingsPage.SongSelect),
         new(Setting: toggle("settings.hide_tutorials", static s => s.TutorialSeen, static (s, v) => s with { TutorialSeen = v })),
         // Development builds only.
         .. BuildInfo.Dev ? (Row[])[
@@ -341,11 +368,17 @@ internal static class SettingsCatalog
             new(Setting: toggle("settings.dev_autoplay", static s => s.DevAutoplay, static (s, v) => s with { DevAutoplay = v })),
             new(Setting: toggle("settings.dev_no_focus_pause", static s => s.DevNoFocusPause, static (s, v) => s with { DevNoFocusPause = v })),
         ] : [],
-        new(SettingsPage.Green),
-        // Green's timers (entry, Song Select, results): stopped, in home mode too.
+        new(SettingsPage.Drums),
         new(Setting: toggle("settings.green_mouse_buttons", static s => s.GreenMouseButtons, static (s, v) => s with { GreenMouseButtons = v }),
-            Shown: static s => s.Home && !PlatformInfo.IsMobile),
-        new(Setting: toggle("service.timer_freeze", static s => s.TimerFreeze, static (s, v) => s with { TimerFreeze = v })),
+            Shown: static s => !s.WaddamburoFrontend && s.Home && !PlatformInfo.IsMobile),
+        new(SettingsPage.Game),
+        new(Shown: static s => !s.WaddamburoFrontend, Setting: toggle("service.timer_freeze", static s => s.TimerFreeze, static (s, v) => s with { TimerFreeze = v })),
+        new(SettingsPage.GreenVisuals),
+        new(Setting: choice("settings.green_visual_preset", static s => (int)s.VisualPreset,
+            static (s, v) => s with { VisualPreset = (GreenVisualPreset)v },
+            "settings.green_visual_preset.full", "settings.green_visual_preset.simple",
+            "settings.green_visual_preset.super_simple", "settings.green_visual_preset.custom")),
+        .. visualRows(),
         // Arcade only: the cabinet's coins and stages.
         new(SettingsPage.Coin),
         new(Setting: new(T("service.coin_value"), static s => s.CreditsPerCoin, static (s, v) => s with { CreditsPerCoin = v },
@@ -358,13 +391,31 @@ internal static class SettingsCatalog
             static (s, v) => s with { CreditsTwoPlayers = Math.Max(v, s.CreditsOnePlayer) },
             static (value, step) => wrap(value, step, 1, 9), 1, static value => T("service.credits.value", value), 9)),
         new(Setting: toggle("service.free_play", static s => s.FreePlay, static (s, v) => s with { FreePlay = v })),
+        // The BANAPASSPORT reader's serial port: 0 = none, then each port (desktop only; switched live).
+        new(SettingsPage.Cards),
+        new(Setting: new(T("service.card_reader"), static s => s.CardReader is { } port ? Array.IndexOf(cardReaders(s), port) + 1 : 0,
+            static (s, v) => cardReaders(s) is var ports && v == 0 || ports.Length == 0 ? s with { CardReader = null }
+                : s with { CardReader = ports[Math.Min(v, ports.Length) - 1] },
+            static (value, step) => value + Math.Sign(step), 0, static _ => "", int.MaxValue, Hint: T("service.card_reader.hint"))
+        {
+            FormatFor = static s => s.CardReader ?? T("service.card_reader.none"),
+        }, Shown: static _ => !PlatformInfo.IsMobile && !PlatformInfo.IsSwitch),
+        // Off together: a BANAPASSPORT (the reader) is the only way to log in.
+        new(Setting: toggle("service.pairing_code", static s => s.PairingCode, static (s, v) => s with { PairingCode = v })),
+        new(Setting: toggle("service.card_linking", static s => s.CardLinking, static (s, v) => s with { CardLinking = v }),
+            Shown: static s => s.PairingCode),
         new(SettingsPage.Game),
         new(Shown: static s => !s.Home, Setting: new(T("service.stages"), static s => s.SongsPerSession, static (s, v) => s with { SongsPerSession = v },
             static (value, step) => wrap(value, step, 1, 5), 1, static value => T("service.stages.value", value), 5)),
+        new(SettingsPage.Video),
         new(Setting: choice("service.background_video", static s => (int)s.BackgroundVideo, static (s, v) => s with { BackgroundVideo = (BackgroundVideoMode)v },
             "value.on", "service.background_video.under_lane", "value.off")),
-        new(Setting: new(T("service.background_video_dim"), static s => s.BackgroundVideoDim, static (s, v) => s with { BackgroundVideoDim = v },
-            static (value, step) => value + 10 * step, 0, static value => T("value.percent", value), 90, hint("service.background_video_dim"))),
+        new(Setting: number("service.background_video_dim", static s => s.BackgroundVideoDim, static (s, v) => s with { BackgroundVideoDim = v }, 0, 90, "%")),
+        new(Setting: choice("service.video_scaling", static s => (int)s.VideoScaling, static (s, v) => s with { VideoScaling = (VideoScaling)v },
+            "service.video_scaling.cover", "service.video_scaling.fit", "service.video_scaling.stretch")),
+        new(Setting: toggle("service.video_lane_bottom", static s => s.VideoLaneBottom, static (s, v) => s with { VideoLaneBottom = v })),
+        new(Setting: number("service.video_lane_opacity", static s => s.VideoLaneOpacity, static (s, v) => s with { VideoLaneOpacity = v }, 0, 100, "%")),
+        new(Setting: number("service.video_ui_opacity", static s => s.VideoUiOpacity, static (s, v) => s with { VideoUiOpacity = v }, 0, 100, "%")),
         new(Setting: new(T("service.background_video_fps"), static s => s.BackgroundVideoFps >= 60 ? 1 : 0,
             static (s, v) => s with { BackgroundVideoFps = v == 1 ? 60 : 30 }, static (value, _) => 1 - value, 0,
             static value => value == 1 ? "60" : "30", 1, hint("service.background_video_fps"))),
@@ -407,6 +458,26 @@ internal static class SettingsCatalog
             static (s, v) => s with { TouchDrumOpacity = v }, static (value, step) => value + 10 * step, 20, static value => T("value.percent", value), 100,
             hint("settings.touch_drum_opacity"))),
     ];
+
+    private static IEnumerable<Row> visualRows()
+    {
+        foreach (var group in ArcadeSettings.GreenVisualOptions().GroupBy(option => visualPage(option.Visual)))
+        {
+            yield return new(group.Key);
+            foreach (var (visual, key) in group)
+                yield return new(Setting: toggle("settings." + key, s => s.Shows(visual), (s, show) => s.WithVisibility(visual, show)));
+        }
+    }
+
+    private static SettingsPage visualPage(GreenVisual visual) => visual switch
+    {
+        GreenVisual.Background or GreenVisual.Stage or GreenVisual.Dancers or GreenVisual.Crowd or GreenVisual.Runners
+            or GreenVisual.RollDancers or GreenVisual.CharacterBackdrop or GreenVisual.Character => SettingsPage.Stage,
+        GreenVisual.GoGo or GreenVisual.NoteMotion or GreenVisual.DrumLights or GreenVisual.Flashes or GreenVisual.HitRings
+            or GreenVisual.Flights or GreenVisual.NoteText or GreenVisual.Bars or GreenVisual.Great or GreenVisual.Good
+            or GreenVisual.Miss => SettingsPage.Lane,
+        _ => SettingsPage.Hud,
+    };
 
     /// <summary>The options on a page that apply to these settings, in order.</summary>
     public static IEnumerable<Setting> On(SettingsPage page, ArcadeSettings settings)

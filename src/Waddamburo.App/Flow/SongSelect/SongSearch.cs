@@ -295,7 +295,7 @@ internal sealed class SongSearch(GameShell shell, SongCatalogSnapshot catalog) :
                 var songs = catalog.Songs.Values.Where(song =>
                     {
                         if (stale()) throw new OperationCanceledException();
-                        return (!waiwai || song.WaiwaiComposition is not null) && SongBrowse.Matches(song, query, crowns is null ? null : chart => crowns.GetValueOrDefault(chart.Key.ToString()));
+                        return song.Dan is null && (!waiwai || song.WaiwaiComposition is not null) && SongBrowse.Matches(song, query, crowns is null ? null : chart => crowns.GetValueOrDefault(chart.Key.ToString()));
                     })
                     .OrderBy(static song => song.Title.English ?? song.Title.Primary, StringComparer.OrdinalIgnoreCase)
                     .Take(most)

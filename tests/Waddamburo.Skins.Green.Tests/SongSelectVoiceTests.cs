@@ -20,6 +20,24 @@ public sealed class SongSelectVoiceTests
     [InlineData(null, null)]
     public void FeatureFoldersSpeakTheirName(string? art, int? cue) =>
         Assert.Equal(cue, Waddamburo.Skins.Green.Sound.FrontendSounds.FeatureVoice(art));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ChallengeFolderHoverPlaysTheAiBattleVoiceWithOrWithoutArt(bool hasArt)
+    {
+        using var catalog = new GlobalSongCatalog([new Provider()]);
+        var view = new SongSelectCatalogView(await catalog.RefreshAsync(), aiChallenge: ["synthetic"], hasAiChallengeArt: hasArt);
+        var direct = new List<(string Bank, int Cue)>();
+        using var host = new SongSelectHostBinding(new SongSelectSession(view, new Textures(), new Previews(), new PlayRequestState()), new Sounds())
+        {
+            PlayCue = (bank, cue) => direct.Add((bank, cue)),
+        };
+        host.Session.MoveFolderCursor(0);
+        host.Session.MoveFolderCursor(1);
+        Assert.Equal([("VO_AIBTL_SEL", 1)], direct);
+    }
+
     [Fact]
     public async Task BackoutVoiceSurvivesTheClosingBoardsDuplicateDifficultyPrompts()
     {

@@ -131,7 +131,9 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
     private long _calibrationDoneAt;
 
     /// <summary>A line above the choices (the restart prompt's reason), or null.</summary>
-    public string? Message => _restartPrompt ? T("menu.restart_message") : _audioPrompt ? T("menu.audio_message") : null;
+    public string? Message => _restartPrompt ? T("menu.restart_message") : _audioPrompt ? T("menu.audio_message")
+        : PlatformInfo.IsMobile && _layoutsPage && _layoutPick is null && _layoutsNames.Length == 1
+            ? T("layouts.import", TwoPlayerLayouts() ? "layouts-2p" : "layouts") : null;
 
     /// <summary>What the player picked to report the replay for (with <see cref="HomeMenuAction.Report"/>): a server reason.</summary>
     public string ReportReason { get; private set; } = "cheating";
@@ -169,6 +171,11 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
     }
 
     /// <summary>The choices shown (the pause choices, or a prompt's).</summary>
+    internal object PageIdentity => _choices;
+
+    // Green's centred prompt has no scrolling. Longer layout collections need the settings list.
+    internal bool ScrollLayouts => _layoutsPage && _layoutPick is null && _choices.Length > 6;
+
     public string[] Rows => [.. _choices.Select(static choice => choice.StartsWith('=') ? choice[1..] : T(choice))];
 
     // The calibration runs on the gameplay lane and ends in Song Select: offered from there only.
@@ -310,7 +317,9 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
                 case "layouts.new": return close(HomeMenuAction.NewLayout);
                 case "menu.back": return Back();
             }
-            _layoutPick = _layoutsNames[Selection - 1];
+            LayoutName = _layoutsNames[Selection - 1];
+            if (LayoutName == PlayerLayouts.FourThree || SyncedLayouts.IsSynced(LayoutName)) return close(HomeMenuAction.UseLayout);
+            _layoutPick = LayoutName;
             _choices = PlatformInfo.IsMobile ? ["layouts.use", "layouts.remove", "menu.back"] : ["layouts.use", "layouts.edit", "layouts.remove", "menu.back"];
             Selection = 0;
             return HomeMenuAction.None;
@@ -355,8 +364,8 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
     private void showLayouts()
     {
         var active = ActiveLayout();
-        _layoutsNames = [.. LayoutNames()];
-        _choices = ["layouts.stock", .. _layoutsNames.Select(name => "=" + (name == active ? "● " : "") + name),
+        _layoutsNames = [PlayerLayouts.FourThree, .. LayoutNames()];
+        _choices = ["layouts.stock", .. _layoutsNames.Select(name => "=" + (name == active ? "● " : "") + (name == PlayerLayouts.FourThree ? T("layouts.four_three") : SyncedLayouts.Display(name))),
             .. PlatformInfo.IsMobile ? (string[])[] : ["layouts.new"], "menu.back"]; // the layout editor is desktop-only (ImGui)
         Selection = active is null ? 0 : Math.Max(0, Array.IndexOf(_layoutsNames, active) + 1);
     }
@@ -367,7 +376,7 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
         {
             _removePrompt = false;
             _choices = PlatformInfo.IsMobile ? ["layouts.use", "layouts.remove", "menu.back"] : ["layouts.use", "layouts.edit", "layouts.remove", "menu.back"];
-            Selection = 2;
+            Selection = Array.IndexOf(_choices, "layouts.remove");
             return HomeMenuAction.None;
         }
         if (_layoutPick is { } picked)

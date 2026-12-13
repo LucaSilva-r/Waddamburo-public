@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
 using System.Runtime.InteropServices;
+using Waddamburo.Formats;
+using Waddamburo.Formats.Ddp;
 using Waddamburo.Formats.Package;
 using System.Text.Json.Nodes;
 using Waddamburo.Game;
@@ -94,6 +96,36 @@ public static class EntryOnlinePatch
         },
     };
 
+    // A legacy fifth-board edit leaves the name clips and explanation referring to different labels.
+    // Avoid layering two mode selectors. Only use a compatible backup, before texture overrides run.
+    internal static void RestoreOriginal(LumenMovieContent content, string backup)
+    {
+        if (content.Name != "entry/entry.lm" || !File.Exists(backup))
+            return;
+        var current = new LumenMovieEditor(content);
+        if (!Parts.All(part => current.IsSprite(part.Sprite)
+            && current.Labels(part.Sprite).Contains(part.Style == "explain" ? "特訓" : "SetIndicator")))
+            return;
+        try
+        {
+            if (new FileInfo(backup).Length > ParserLimits.Default.MaxFileBytes)
+                throw new InvalidDataException("Entry backup exceeds the archive size limit.");
+            var archive = DdpArchive.Open(File.ReadAllBytes(backup));
+            var original = LumenMovieContent.Load(archive.OpenMovie(content.Name),
+                keepCompressed: content.Textures.Any(texture => !texture.Blocks.IsEmpty));
+            var editor = new LumenMovieEditor(original);
+            if (!Parts.All(part => editor.IsSprite(part.Sprite) && editor.Labels(part.Sprite).Contains("特訓")))
+                throw new InvalidDataException("Entry backup lacks the original mode labels.");
+            content.Replace(original.Definition, original.Textures);
+            Console.WriteLine("Entry: using packeddata.orig.ddp for the modified mode menu.");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+            or InvalidDataException or FormatException or KeyNotFoundException)
+        {
+            Console.Error.WriteLine($"Warning LUMEN_PATCH: cannot use entry backup: {exception.Message}");
+        }
+    }
+
     /// <summary>Patches entry movie <paramref name="content"/> (no-op for other movies).</summary>
     public static void Apply(LumenMovieContent content)
     {
@@ -119,7 +151,6 @@ public static class EntryOnlinePatch
         }
         var trainingEnable = editor.AddString("TrainingEnable");
         var code = ActionScript.Compile(Script, "entry-online.as", value => checked((ushort)editor.AddString(value)));
-        editor.Commit();
         // ModeSelect's class record: the one pushing "TrainingEnable" (a constant16 push: type 9, little-endian index).
         byte[] push = [9, (byte)trainingEnable, (byte)(trainingEnable >> 8)];
         var definition = content.Definition;
@@ -135,7 +166,9 @@ public static class EntryOnlinePatch
             while (end > 0 && bytes[end - 1] == 0)
                 end--;
             byte[] patched = [.. bytes[..end], .. code];
-            content.Replace(definition with
+            // Publish the extra clip only when its class wrapper is ready.
+            editor.Commit();
+            content.Replace(content.Definition with
             {
                 Actions = definition.Actions.SetItem(index, action.WithBytecode(ImmutableCollectionsMarshal.AsImmutableArray(patched))),
             }, content.Textures);

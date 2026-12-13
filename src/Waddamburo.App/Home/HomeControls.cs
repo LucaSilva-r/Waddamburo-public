@@ -52,13 +52,13 @@ internal sealed class HomeControls : IDisposable
             shell.ApplyControls();
             shell.ApplyRecording();
         }, save, don => shell.Sounds?.Menu(don));
-        SettingsCatalog.DisplayModes = shell.Headless ? [] : shell.Application.FullscreenModes();
+
         SettingsCatalog.AudioDevices = shell.Headless ? [] : SdlAudioDevice.PlaybackDeviceNames();
         if (OperatingSystem.IsLinux())
             SettingsCatalog.AlsaDevices = AlsaOutput.PlaybackDevices();
         SettingsCatalog.AsioDrivers = OperatingSystem.IsWindows() ? AsioOutput.DriverNames() : [];
         HomeMenu.RunningAudio = () => shell.AudioOutput.Running.AudioOutputSettings;
-        HomeMenu.LayoutNames = () => PlayerLayouts.Names(gameplay.LayoutFolder);
+        HomeMenu.LayoutNames = gameplay.LayoutNames;
         HomeMenu.ActiveLayout = () => gameplay.ActiveLayout;
         HomeMenu.TwoPlayerLayouts = () => gameplay.TwoPlayerLayouts;
         SettingsCatalog.Skins = shell.Skins.Names;
@@ -103,15 +103,23 @@ internal sealed class HomeControls : IDisposable
         return $"{lines[0]}\n[{new string('#', filled)}{new string('-', 30 - filled)}] {Math.Floor(fraction * 100):0}%\n{lines[1]}";
     }
 
+    private object? _pauseChoices;
+
     private OverlayMenu pause()
     {
         _pause ??= new OverlayMenu(_shell.Application, _shell.Options.ServiceFontPath ?? _shell.Options.FontPath)
         {
             Sound = don => _shell.Sounds?.Menu(don),
         };
+        // A movie press queued for the list must never activate a row on the next page.
+        if (!ReferenceEquals(_pauseChoices, _menu.PageIdentity))
+        {
+            _pauseChoices = _menu.PageIdentity;
+            _pausePage = null;
+        }
         _pausePage ??= new OverlayPage(() => _menu.Title,
             () => [.. _menu.Rows.Select((label, index) => new OverlayRow(label, Enter: () => _picked = _menu.Pick(index)))],
-            Centred: true, Message: () => _menu.Message, Back: () => _picked = _menu.Back());
+            Centred: !_menu.ScrollLayouts, Message: () => _menu.Message, Back: () => _picked = _menu.Back());
         _bakePage ??= new OverlayPage(() => _menu.Title,
             () => [new OverlayRow(Strings.T(_menu.Bake?.Running == true ? "menu.stop" : "menu.back"), Enter: () => _picked = _menu.BakeChoice())],
             Centred: true, Message: bakeMessage, Back: () => _picked = _menu.BakeChoice());
@@ -123,7 +131,7 @@ internal sealed class HomeControls : IDisposable
                     calibration.AudioOffsetMs.ToString("+0;-0;0", System.Globalization.CultureInfo.InvariantCulture))) : null,
             Back: () => _picked = _menu.FinishCalibration(false));
         var page = _menu.Calibration is not null ? _calibrationPage : _menu.Bake is not null ? _bakePage : _pausePage;
-        if (_pause.Page != page)
+        if (!ReferenceEquals(_pause.Page, page))
         {
             _pause.Open(page, home: true);
             if (page == _pausePage)
@@ -406,12 +414,13 @@ internal sealed class HomeControls : IDisposable
 
     // The layout editor's "Show hidden": the countdown counts 3-2-1 over and over, silent, never resuming the song; the
     // 100-combo announcement pops up again whenever it is gone.
-    private bool _timerPreview;
+    private bool _timerPreview, _previewingElements;
 
     private void previewHidden()
     {
         var show = _shell.Editor.ShowHiddenElements;
-        if (show) _shell.Gameplay.ShowHiddenElements();
+        if (show || _previewingElements) _shell.Gameplay.ShowHiddenElements(show);
+        _previewingElements = show;
         if (_resume is not { } countdown || !show && !_timerPreview) return;
         if (!show) { _timerPreview = false; countdown.Cancel(); return; }
         if (!_timerPreview || !countdown.Running) { _timerPreview = true; countdown.Start(); }

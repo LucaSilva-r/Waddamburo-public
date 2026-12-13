@@ -38,6 +38,7 @@ public sealed record UploadPlay(Guid Id, long Baid, string ChartSha256, string M
 
     public int? AiPoints { get; init; }
 
+    public bool AiChallenge { get; init; }
     public Guid? AiSessionId { get; init; }
 
     /// <summary>A battle played without a server setup (offline): what AI-don started from, for the server to replay it.</summary>
@@ -59,6 +60,7 @@ public sealed record UploadPlay(Guid Id, long Baid, string ChartSha256, string M
 /// </summary>
 public sealed record AiBattlePlay(bool Won, string Sections, int SupportLevel, int Points)
 {
+    public bool Challenge { get; init; }
     public Guid? SessionId { get; init; }
     public bool Ranked { get; init; }
 
@@ -416,6 +418,7 @@ public sealed class ScoreStore : IDisposable
             WHERE (chart_key GLOB 'OsuLazer:*' OR chart_key GLOB 'OsuStable:*') AND substr(chart_key, instr(chart_key, ':') + 42, 1) = ':';
         DELETE FROM chart_hashes WHERE chart_key GLOB 'OsuLazer:*' OR chart_key GLOB 'OsuStable:*';
         """,
+        "ALTER TABLE plays ADD COLUMN ai_challenge INTEGER NOT NULL DEFAULT 0;",
     ];
 
     private readonly SqliteConnection _connection;
@@ -476,7 +479,7 @@ public sealed class ScoreStore : IDisposable
                 SELECT id, baid, chart_sha256, mode, course, score, great, good, miss, max_combo, rolls, gauge,
                     cleared, scoring_version, engine_version, played_at, replay, audio_offset_ms, input_offset_ms,
                     options, seed, ai_won, ai_sections, ai_support, ai_points, hit_median, hit_variance, ai_session_id,
-                    ai_base_sha256, ai_prior_median, ai_prior_variance, chart_key
+                    ai_base_sha256, ai_prior_median, ai_prior_variance, chart_key, ai_challenge
                 FROM plays WHERE ($baid IS NULL OR baid = $baid) AND baid <> 0 AND (cleared = 1 OR mode = 'ai_battle')
                     AND uploaded_at IS NULL AND upload_blocked = 0
                     AND ($custom OR chart_key GLOB 'Stock:*' OR chart_key GLOB 'Nijiiro:*')
@@ -506,6 +509,7 @@ public sealed class ScoreStore : IDisposable
                     AiPoints = reader.IsDBNull(24) ? null : reader.GetInt32(24),
                     HitMedianMs = reader.IsDBNull(25) ? null : reader.GetDouble(25),
                     HitVariance = reader.IsDBNull(26) ? null : reader.GetDouble(26),
+                    AiChallenge = reader.GetBoolean(32),
                     AiSessionId = reader.IsDBNull(27) ? null : Guid.Parse(reader.GetString(27)),
                     AiBaseSha256 = reader.IsDBNull(28) ? null : reader.GetString(28),
                     AiPriorMedianMs = reader.IsDBNull(29) ? null : reader.GetDouble(29),
@@ -729,10 +733,10 @@ public sealed class ScoreStore : IDisposable
             INSERT INTO plays (id, baid, chart_sha256, chart_key, course, mode, score, great, good, miss,
                 max_combo, rolls, gauge, cleared, scoring_version, engine_version, played_at, replay,
                 audio_offset_ms, input_offset_ms, options, seed, ai_won, ai_sections, ai_support, ai_points,
-                hit_median, hit_variance, ai_session_id, ai_ranked, ai_base_sha256, ai_prior_median, ai_prior_variance, upload_blocked, ai_section_counts, credit_id, side, select_seconds)
+                hit_median, hit_variance, ai_session_id, ai_ranked, ai_base_sha256, ai_prior_median, ai_prior_variance, ai_challenge, upload_blocked, ai_section_counts, credit_id, side, select_seconds)
             VALUES ($id, $baid, $sha, $key, $course, $mode, $score, $great, $good, $miss,
                 $combo, $rolls, $gauge, $cleared, $version, $engine, $at, $replay, $audio_offset, $input_offset,
-                $options, $seed, $ai_won, $ai_sections, $ai_support, $ai_points, $hit_median, $hit_variance, $ai_session_id, $ai_ranked, $ai_base, $ai_prior_median, $ai_prior_variance, $upload_blocked, $ai_section_counts, $credit_id, $side, $select_seconds)
+                $options, $seed, $ai_won, $ai_sections, $ai_support, $ai_points, $hit_median, $hit_variance, $ai_session_id, $ai_ranked, $ai_base, $ai_prior_median, $ai_prior_variance, $ai_challenge, $upload_blocked, $ai_section_counts, $credit_id, $side, $select_seconds)
             """;
         command.Parameters.AddWithValue("$side", play.Side);
         command.Parameters.AddWithValue("$select_seconds", (object?)play.SelectSeconds ?? DBNull.Value);
@@ -765,6 +769,7 @@ public sealed class ScoreStore : IDisposable
         command.Parameters.AddWithValue("$ai_sections", (object?)play.Battle?.Sections ?? DBNull.Value);
         command.Parameters.AddWithValue("$ai_support", (object?)play.Battle?.SupportLevel ?? DBNull.Value);
         command.Parameters.AddWithValue("$ai_points", (object?)play.Battle?.Points ?? DBNull.Value);
+        command.Parameters.AddWithValue("$ai_challenge", play.Battle?.Challenge == true);
         command.Parameters.AddWithValue("$ai_session_id", (object?)play.Battle?.SessionId?.ToString() ?? DBNull.Value);
         command.Parameters.AddWithValue("$ai_ranked", play.Battle?.Ranked == true);
         command.Parameters.AddWithValue("$ai_base", (object?)play.Battle?.BaseSha256 ?? DBNull.Value);
@@ -984,7 +989,7 @@ public sealed class ScoreStore : IDisposable
     }
 
     /// <summary>The chart keys already hashed (as strings).</summary>
-    /// <summary>Forgets every stored chart hash: the library is hashed again (Settings > Song Libraries).</summary>
+    /// <summary>Forgets every stored chart hash: the library is hashed again (Settings > Libraries).</summary>
     public void ForgetChartHashes()
     {
         lock (_connection)

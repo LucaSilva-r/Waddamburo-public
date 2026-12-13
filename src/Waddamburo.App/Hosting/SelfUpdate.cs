@@ -88,7 +88,7 @@ internal static class SelfUpdate
     /// hands over to it. Returns true when this process must exit (the update is starting, or
     /// the window was closed); false boots normally (up to date, offline, or the download failed).
     /// </summary>
-    public static bool UpdateNow(string[] args, int width, int height, bool fullscreen)
+    public static bool UpdateNow(string[] args, int width, int height, bool fullscreen, bool showCursor)
     {
         if (installedFile() is not { } installed || currentVersion() is not { } current)
             return false;
@@ -111,7 +111,7 @@ internal static class SelfUpdate
         var percent = 0;
         Exception? failure = null;
         using var cancel = new CancellationTokenSource();
-        using var application = new SdlApplication(WindowTitle, width, height, fullscreen: fullscreen);
+        using var application = new SdlApplication(WindowTitle, width, height, fullscreen: fullscreen, showCursor: showCursor);
         // The service menu's look, in the bundled font: this runs before the game folder is read.
         var fonts = Cli.BundledFonts.Extract(Path.Combine(Path.GetDirectoryName(ReleaseConsole.CrashFolder)!, "fonts"));
         using var menu = new OverlayMenu(application, fonts.Service);

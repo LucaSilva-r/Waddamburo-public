@@ -100,7 +100,7 @@ public sealed class DaniResultHostBinding(DanCourseResult result, IDonPresentati
         player.TryInvokeCallback("SetDaniForPlayerName", [LumenHostValue.FromNumber(rank), LumenHostValue.FromBoolean(TaikoGuest.DanGold(0)), LumenHostValue.FromNumber(0)]);
         call(player, "SetNameSizeForPlayerName", 0, 0);
         player.TryInvokeCallback("ApplyForPlayerName", []);
-        NameText.Show(player, "main/name_board/names", TaikoGuest.Name(0), ranked: rank > 0);
+        NameText.ShowBoard(player, "main/name_board", TaikoGuest.Name(0), ranked: rank > 0);
     }
 
     private LumenHostValue play(LumenHostCall call, bool effect)

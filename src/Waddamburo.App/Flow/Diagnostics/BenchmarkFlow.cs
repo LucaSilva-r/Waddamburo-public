@@ -45,7 +45,8 @@ internal sealed class BenchmarkFlow(GameShell shell) : FlowScene(shell)
 
     /// <summary>The lane's scene: the regular gameplay's parts, picked the same way every run.</summary>
     public SceneDefinition Scene() =>
-        Shell.Screens.Gameplay(FlowScenes.Benchmark, new Random(1), Shell.EnsoLayout, null, 0, twoPlayers: TwoPlayers);
+        Shell.Screens.Gameplay(FlowScenes.Benchmark, new Random(1), Shell.EnsoLayout,
+            Play?.Enso is { } name ? Shell.Skins.Named(name) : null, 0, twoPlayers: TwoPlayers);
 
     /// <summary>The stress chart, as the TJA reader reads it.</summary>
     public static PlayableChart Chart()
@@ -68,8 +69,20 @@ internal sealed class BenchmarkFlow(GameShell shell) : FlowScene(shell)
         // ponytail: TJA only, which is what the test charts are; a fumen would need the stock reader.
         _chart = Play is { } play ? TjaCatalogProvider.ReadChart(File.ReadAllBytes(play.Chart),
             new ChartKey(new SongKey(SongSourceKind.Tja, play.Chart), play.Course.ToString().ToLowerInvariant()), play.Course) : Chart();
+        var authored = _chart;
+        if (Play?.Layout is { } path)
+        {
+            if (!Shell.Frontend.GameMovies)
+                throw new ArgumentException("--play-layout requires the Green frontend.");
+            var tracks = ChartModFile.ReadTracks(File.ReadAllBytes(path), null);
+            _chart = ChartModFile.ApplyLayout(_chart, tracks);
+            Shell.Application.Squeeze43 = tracks.TryGetValue("camera.aspect", out var aspect) && aspect.Any(key => key.Value < 1);
+        }
         _timeline = new GameplayTimeline(_chart.AuthoredOffset, Beat * 8);
         PlayableChart[] charts = TwoPlayers ? [_chart, _chart] : [_chart];
+        if (TwoPlayers && Play?.Layout is not null)
+            for (var lane = 0; lane < charts.Length; lane++)
+                charts[lane] = Gameplay.GameplayFlow.SplitLayout(authored, _chart, lane);
         var course = Play?.Course ?? TaikoCourse.Oni;
         Shell.Gameplay.Start(charts, Shell.Active, [.. charts.Select(_ => course)]);
         _startTick = Shell.Tick;
@@ -92,6 +105,7 @@ internal sealed class BenchmarkFlow(GameShell shell) : FlowScene(shell)
             Shell.Audio?.Mixer.Stop(transport.Handle);
         _transport = null;
         Shell.Gameplay.Stop();
+        if (Play?.Layout is not null) Shell.Application.Squeeze43 = false;
         Shell.Application.OneTickPerFrame = false;
     }
 

@@ -59,6 +59,7 @@ public sealed partial class TjaCatalogProvider : ISongCatalogProvider, ICatalogA
             throw new DirectoryNotFoundException("The configured custom TJA library does not exist.");
 
         progress?.Report(new CatalogScanProgress(Id, "discover", 0, null));
+        var embedded = new List<SongDescriptor>();
         var inspected = new List<InspectedTjaFile>(paths.Length);
         var diagnostics = new List<CatalogDiagnostic>();
 
@@ -93,6 +94,14 @@ public sealed partial class TjaCatalogProvider : ISongCatalogProvider, ICatalogA
                 }
                 var metadata = parsed.Metadata with { Headers = new Dictionary<string, string>(parsed.Metadata.Headers, StringComparer.OrdinalIgnoreCase) };
                 validateBpm(metadata);
+                if (metadata.Get("COURSE")?.ToUpperInvariant() is "DAN" or "6")
+                {
+                    var bytes = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
+                    var dan = TjaDan.Read(bytes, metadata);
+                    embedded.AddRange(danSongs(dan, path, relativePath, parsed.Hash, diagnostics, cached).ToArray());
+                    if (!metadata.Charts.Any(static chart => chart.Course is not null))
+                        continue;
+                }
                 if (!metadata.Charts.Any(static chart => chart.Course is not null))
                 {
                     foreach (var chart in metadata.Charts.Where(static chart => chart.Course is null))
@@ -185,7 +194,7 @@ public sealed partial class TjaCatalogProvider : ISongCatalogProvider, ICatalogA
             members.Add(songKey);
         }
 
-        var orderedSongs = songs
+        var orderedSongs = songs.Concat(embedded)
             .OrderBy(static song => song.Title.Primary, StringComparer.Ordinal)
             .ThenBy(static song => song.Key.StableId, StringComparer.Ordinal)
             .ToArray();
@@ -256,7 +265,8 @@ public sealed partial class TjaCatalogProvider : ISongCatalogProvider, ICatalogA
         return path;
     }
 
-    public bool UploadBlocked(CatalogAssetKey chartAsset) => ChartUploadPolicy.HasMarker(ChartPath(chartAsset)!, _root);
+    public bool UploadBlocked(CatalogAssetKey chartAsset) => TjaChartAssetKeyCodec.Decode(chartAsset).DanIndex != 0
+        || ChartUploadPolicy.HasMarker(ChartPath(chartAsset)!, _root);
 
     public async ValueTask<PlayableChart> LoadChartAsync(
         ChartKey chart,
@@ -281,6 +291,14 @@ public sealed partial class TjaCatalogProvider : ISongCatalogProvider, ICatalogA
         var currentHash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
         if (!string.Equals(currentHash, locator.SourceHash, StringComparison.Ordinal))
             throw new InvalidDataException("The selected TJA chart changed after the catalog snapshot was published; rescan the library.");
+        if (locator.DanIndex > 0)
+        {
+            var dan = TjaDan.Read(bytes, TjaMetadataReader.Read(bytes));
+            if (locator.DanIndex > dan.Songs.Count)
+                throw new InvalidDataException("Unknown Dan chart.");
+            return TjaPlayableChartReader.Read(dan.Songs[locator.DanIndex - 1].Bytes, chart, locator,
+                _options.MaximumMeasures, _options.MaximumNotes);
+        }
         var modchart = await modchartAsync(path, locator.Course, cancellationToken).ConfigureAwait(false);
         var playable = TjaPlayableChartReader.Read(
             bytes,

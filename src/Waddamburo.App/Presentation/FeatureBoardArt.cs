@@ -34,5 +34,8 @@ internal sealed class FeatureBoardArt(NutData nutData)
 
     private static readonly string[] Parts = ["v", "h", "icon", "image"];
 
-    private static string path(string release, string part) => $"{release}/appendable/00/featureboard_{part}/featureboard_{part}.nut";
+    // AI Battle has a separate single-texture set for the challenge folder.
+    private static string path(string release, string part) => release == "ai"
+        ? $"S11100-1/appendable/90/featureboard_{part}_ai/featureboard_{part}_ai.nut"
+        : $"{release}/appendable/00/featureboard_{part}/featureboard_{part}.nut";
 }

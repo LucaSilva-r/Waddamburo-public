@@ -14,7 +14,7 @@ namespace Waddamburo.App.Home;
 /// sections (<see cref="OverlayMenu.Flatten"/>); <paramref name="Header"/>: a section's title there.</remarks>
 internal sealed record OverlayRow(string Label, float X = 480, Func<string>? Value = null, float ValueX = 690,
     Action<int>? Step = null, Func<bool>? IsDefault = null, Action? Enter = null, bool Gap = false, bool Cyan = false,
-    string Hint = "", Func<RenderColor>? Colour = null, Func<OverlayPage>? Opens = null, bool Header = false)
+    string Hint = "", Func<RenderColor>? Colour = null, Func<OverlayPage>? Opens = null, bool Header = false, Action? Clear = null)
 {
     public bool Selectable => Step is not null || Enter is not null;
 }
@@ -192,7 +192,7 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
     /// One tick: <paramref name="pulses"/> the keys that went down, <paramref name="held"/> those held; <paramref name="escape"/>
     /// goes back (out of a value, then what the page says, else to the page under it).
     /// </summary>
-    public void Tick(SdlKeyboardSnapshot pulses, SdlKeyboardSnapshot held, bool escape)
+    public void Tick(SdlKeyboardSnapshot pulses, SdlKeyboardSnapshot held, bool escape, bool readPointer = true)
     {
         _tick++;
         if (Page is not { } page)
@@ -206,7 +206,7 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
                 return;
             }
         }
-        if (application.PointerInput && pointer(page))
+        if (readPointer && application.PointerInput && pointer(page))
             return;
         SdlKeyboardKey[] arrows = [SdlKeyboardKey.Up, SdlKeyboardKey.Down, SdlKeyboardKey.Left, SdlKeyboardKey.Right];
         if (_repeatKey is { } repeating && held.IsDown(repeating))
@@ -275,8 +275,8 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
             }
             return;
         }
-        var move = key(SdlKeyboardKey.Up) || leftRim || pulses.IsDown(SdlKeyboardKey.WheelUp) ? -1
-            : key(SdlKeyboardKey.Down) || rightRim || pulses.IsDown(SdlKeyboardKey.WheelDown) ? 1 : 0;
+        var move = key(SdlKeyboardKey.Up) || page.Centred && jump < 0 || leftRim || pulses.IsDown(SdlKeyboardKey.WheelUp) ? -1
+            : key(SdlKeyboardKey.Down) || page.Centred && jump > 0 || rightRim || pulses.IsDown(SdlKeyboardKey.WheelDown) ? 1 : 0;
         if (move != 0)
         {
             Sound?.Invoke(false);
@@ -549,7 +549,7 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
                     continue;
                 }
                 var valueAt = float.NaN;
-                // EXIT rows are red (blinking white when selected); cyan rows are information or, as OTHERS, the language.
+                // EXIT rows are red (blinking white when selected); cyan rows are information or, as GENERAL, the language.
                 // ponytail: EXIT known by its label; a row flag if a page names its way out otherwise.
                 var exit = string.Equals(row.Label, ExitLabel, StringComparison.OrdinalIgnoreCase);
                 var colour = index == selected && (Editing || red) ? (exit ? White : Red) : exit ? Red : row.Cyan ? Cyan : White;
@@ -672,12 +672,13 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
             var cell = wide(rune) ? Half * 2 : Half;
             if (!Rune.IsWhiteSpace(rune) && glyph(rune.Value) is ({ } texture, var masks))
             {
-                // Whole window pixels: the glyph's texels land 1:1 on the screen's.
+                // Whole window pixels: the glyph's texels land 1:1 on the screen's. Nearest: linear sampling above 720p
+                // takes the renderer's half-pixel UV inset (RenderDevice.insetEdges), which clipped and warped the glyphs.
                 var left = MathF.Round((x + (cell - masks.Advance / _scale) / 2) * _scaleX) + masks.Left;
                 var top = MathF.Round(baseline * _scale) - masks.Top;
                 quads.Add(RenderQuad.FromRectangles(texture,
                     new(left / _scaleX / 1280, top / _scale / 720, masks.Width / _scaleX / 1280, masks.Height / _scale / 720),
-                    RenderRectangle.Full, colour, RenderColor.Transparent));
+                    RenderRectangle.Full, colour, RenderColor.Transparent) with { Sampling = RenderSampling.Nearest });
             }
             x += cell;
         }

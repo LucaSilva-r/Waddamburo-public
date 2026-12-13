@@ -572,9 +572,6 @@ public sealed class GreenScreenHosts(
 
     private LumenLayerHost daniSelectHost()
     {
-        var view = new SongSelectCatalogView(catalog);
-        var songs = view.Categories.SelectMany(category => category.Songs.Select(song => (Song: song, Category: category)))
-            .GroupBy(static entry => entry.Song.Descriptor.Key).ToDictionary(static group => group.Key, static group => group.First());
         var uids = new List<SongDescriptor?>();
         var binding = DaniSelect = new DaniSelectHostBinding(() =>
         {
@@ -583,9 +580,7 @@ public sealed class GreenScreenHosts(
             var courses = dan.Courses(dan.Series);
             DanBoards = [null, .. courses];
             return DaniSelectBoards.Build(dan.Series, courses, dan.Bests(), dan.SongOf, dan.Genre, uids);
-        }, Credit.PlayerSide, uid =>
-            uids.ElementAtOrDefault(uid) is { } song && songs.TryGetValue(song.Key, out var entry)
-                ? textures.GetSongTitle(entry.Song, entry.Category.BoardStyle, SongBoardTextureKind.Expanded) : null,
+        }, Credit.PlayerSide, uid => DaniSelectBoards.Title(uids, uid, textures),
             (challenge, kind) => DanChallengeArt.Key(dan.Series, challenge, kind),
             songSelectSounds, don, sounds is null ? null : sounds.Frontend.PlayCue);
         return new LumenLayerHost(binding, binding.Attach);

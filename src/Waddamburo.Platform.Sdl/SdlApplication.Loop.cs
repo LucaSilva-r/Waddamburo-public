@@ -57,7 +57,7 @@ public sealed unsafe partial class SdlApplication
         escape = false;
         var open = true;
         SDL_Event currentEvent;
-        while (SDL_PollEvent(&currentEvent))
+        while (pollEvent(&currentEvent))
         {
             if (currentEvent.type is (uint)SDL_EventType.SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED
                 or (uint)SDL_EventType.SDL_EVENT_WINDOW_RESIZED or (uint)SDL_EventType.SDL_EVENT_WINDOW_DISPLAY_CHANGED
@@ -194,9 +194,6 @@ public sealed unsafe partial class SdlApplication
         {
             toggleInspect!();
             _inspecting = !_inspecting;
-            // The pointer shows while inspecting, whatever it did before; after, it is as the host set it (SetCursor).
-            if (_inspecting) SDL_ShowCursor();
-            else if (!_cursorShown) SDL_HideCursor();
         }
         _quitRequested = false;
         _pixelSize = null; // re-query on loop entry in case fullscreen/HiDPI negotiated during boot
@@ -220,7 +217,7 @@ public sealed unsafe partial class SdlApplication
             var inputStart = performanceActive ? Stopwatch.GetTimestamp() : 0;
             SDL_Event currentEvent;
             int clickWidth, clickHeight;
-            while (SDL_PollEvent(&currentEvent))
+            while (pollEvent(&currentEvent))
             {
                 // The window's pixel size is asked again only when it changes (a per-frame query was a window-system
                 // round trip on every frame).

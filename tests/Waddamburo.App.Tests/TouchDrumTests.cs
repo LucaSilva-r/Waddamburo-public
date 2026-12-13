@@ -30,6 +30,25 @@ public sealed class TouchDrumTests
         }
     }
 
+    // Over a lane the back button is at the top centre: the corners, where a drumming thumb strays, stay drum.
+    [Fact]
+    public void LaneBackButtonIsAtTheTopCentre()
+    {
+        var centred = TouchDrum.BackCentred;
+        try
+        {
+            TouchDrum.BackCentred = true;
+            Assert.Equal(TouchDrum.Back, TouchDrum.Hit(.5f, .05f));
+            Assert.NotEqual(TouchDrum.Back, TouchDrum.Hit(.02f, .05f));
+            Assert.Equal(TouchDrum.Back, TouchDrum.HitMenu(.5f, .05f));
+            Assert.Equal(-1, TouchDrum.HitMenu(.02f, .05f));
+        }
+        finally
+        {
+            TouchDrum.BackCentred = centred;
+        }
+    }
+
     // The single drum on another stage width: the face and its halves follow the unshifted touch (drumX), not the
     // side-shifted one the buttons use.
     [Fact]

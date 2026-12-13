@@ -34,9 +34,16 @@ public sealed class NoteGeometry
         HitY = hitY;
         _noteMods = mods.Touches("notes");
         _beatsRunBack = _effects.Beats.Any(static point => point.BeatsPerSecond < 0);
-        WideView = mods.Touches("playfield") || mods.Touches("camera");
+        // A compact 4:3 layout shifts the target left. Include the extra approach distance
+        // even when a chart has its own effects and the layout runs as a second pass.
+        var framing = chart.Effects.Layout.IsEmpty ? mods : new ChartModValues(chart.Effects.Layout);
+        if (StageEffects.Squeezes && framing.Value("camera", "aspect", TimeSpan.Zero) < 1)
+            LaneExtension = Math.Max(0, -(float)framing.Value("playfield", "x", TimeSpan.Zero));
+        WideView = LaneExtension > 0 || mods.Touches("playfield") || mods.Touches("camera");
         _laneScale = laneScale > 0.01f ? laneScale : 1;
     }
+
+    internal float LaneExtension { get; }
 
     private readonly float _laneScale;
 
@@ -198,7 +205,7 @@ public sealed class NoteGeometry
             : (noteTime - TimeSpan.FromSeconds((right - hitX) / pixelsPerSecond), noteTime + TimeSpan.FromSeconds((hitX + 100) / pixelsPerSecond));
 
     /// <summary>How far right on the level lane things stay listed: the 16:9 edge on it and the margin Place keeps.</summary>
-    public float DrawnRight => _laneScale == 1 ? 1380 : laneX(1280) + 150;
+    public float DrawnRight => (_laneScale == 1 ? 1380 : laneX(1280) + 150) + LaneExtension;
 
     // NotITG-style note mods, by screen axis: drunk and beat across the lane, tipsy and wave along it.
     private (double X, double Y) noteMods(double x, double y, double distance, TimeSpan noteTime, TimeSpan time)

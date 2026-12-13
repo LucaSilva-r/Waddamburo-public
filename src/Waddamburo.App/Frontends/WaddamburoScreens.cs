@@ -83,7 +83,7 @@ internal sealed class WaddamburoScreens : IScreenCompositions
         int side = 0, bool twoPlayers = false, bool dojo = false)
     {
         var all = Placed(id, random, side, twoPlayers, dojo);
-        // The skin's gameplay entry adds layers over the layout's (decoration): the roles above stay the layout's.
+        // The presentation draws skin backgrounds below the layout and decorations above it.
         return new(SceneDefinition.CurrentVersion, id, [.. all, .. (Skin?.Layers("gameplay") ?? []).Select(static layer => layer.Definition())]);
     }
 

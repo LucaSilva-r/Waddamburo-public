@@ -1,5 +1,7 @@
 using Waddamburo.Catalog;
 using Waddamburo.Game.Dan;
+using Waddamburo.Game.SongSelect;
+using Waddamburo.Lumen.Rendering;
 using Waddamburo.Skins.Green.Art;
 
 namespace Waddamburo.Skins.Green;
@@ -7,6 +9,12 @@ namespace Waddamburo.Skins.Green;
 /// <summary>A series' courses as dani_select's boards: the back board first, then each course with its songs and panel.</summary>
 public static class DaniSelectBoards
 {
+    // Embedded charts have no Song Select category. Expanded titles use the same outline for every genre.
+    public static LumenNativeSurfaceKey? Title(IReadOnlyList<SongDescriptor?> uids, int uid, ISongBoardTextureService textures) =>
+        uids.ElementAtOrDefault(uid) is { } song
+            ? textures.GetSongTitle(SongSelectCatalogView.CreateSong(song), default, SongBoardTextureKind.Expanded)
+            : null;
+
     /// <remarks>
     /// <paramref name="courses"/>: The series' courses and their status against the library.<br/>
     /// <paramref name="bests"/>: The player's best result per course hash.<br/>

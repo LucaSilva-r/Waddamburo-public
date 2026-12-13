@@ -109,6 +109,8 @@ public sealed class FreeTimeCounterTests
         card.Publish("card.code", LumenHostValue.FromString("AB1-C2D"));
         card.Publish("card.codeSeconds", n(50));
         Assert.Equal("PAIR A CARD:  AB1-C2D   50", card.ReadScriptValue("line.text"));
+        card.Publish("card.linking", LumenHostValue.FromString("Wada"));
+        Assert.Equal("TAP A CARD TO LINK IT:  Wada", card.ReadScriptValue("line.text"));
         card.Publish("card.player", LumenHostValue.FromString("Katsu-chan"));
         Assert.Equal("CARD:  Katsu-chan", card.ReadScriptValue("line.text"));
     }

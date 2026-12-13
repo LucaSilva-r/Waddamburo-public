@@ -92,7 +92,7 @@ The missing player can join from Song Select by hitting their drum.
 | **L** | Open or close the selected song's rankings in Song Select (single-player) |
 | **Hold Q** | Restart during a song or its results |
 
-To change keys or set up a controller or MIDI drum, open **Escape → Settings → Drum Controls**.
+To change keys or set up a controller or MIDI drum, open **Escape → Settings → Controls**.
 
 **Arcade mode** (`mode = arcade` in `waddamburo/config.cfg`) plays like a cabinet: **F2** inserts a coin,
 **F3** gives a service credit, and **Escape** is the test switch. It opens the service menu from anywhere
@@ -101,9 +101,10 @@ To change keys or set up a controller or MIDI drum, open **Escape → Settings �
 ## Make it your own
 
 Open **Escape → Settings** to change language, volume, graphics, controls, and timing.
+See the [settings map](docs/settings-map.md) for all sections and submenus.
 
 - **Extra songs:** put TJA charts in `USRDIR/custom_songs`, or choose your TJA,
-  osu!lazer, or Nijiiro library in **Settings → Song Libraries**.
+  osu!lazer, or Nijiiro library in **Settings → Libraries**.
 
 Press **F8 during a local single-player song** to open the effects editor. The current run becomes
 unranked. **File → Open TJA** opens an external chart and watches it for saves; effects save beside it as
@@ -189,7 +190,7 @@ chmod +x Waddamburo-x86_64.AppImage
 | **L** | 曲選択で選んだ曲のランキングを開く・閉じる（1人プレイ） |
 | **Qを長押し** | 演奏中または結果画面から曲をやり直す |
 
-キーの変更やコントローラー・MIDI太鼓の設定は、**Escape → Settings → Drum Controls**から行えます。
+キーの変更やコントローラー・MIDI太鼓の設定は、**Escape → Settings → Controls**から行えます。
 
 **アーケードモード**（`waddamburo/config.cfg`の`mode = arcade`）は筐体と同じ遊び方です。**F2**でコイン投入、
 **F3**でサービスクレジット、**Escape**はテストスイッチで、どこからでもサービスメニューを開きます（ゲームは止まり、
@@ -200,7 +201,7 @@ chmod +x Waddamburo-x86_64.AppImage
 
 **Escape → Settings**から言語、音量、画質、操作、タイミングを変更できます。
 
-- **追加楽曲：** TJA譜面を`USRDIR/custom_songs`に配置するか、**Settings → Song Libraries**で
+- **追加楽曲：** TJA譜面を`USRDIR/custom_songs`に配置するか、**Settings → Libraries**で
   TJA、osu!lazer、ニジイロの楽曲フォルダーを指定してください。
 
 Windows・Linuxでのビルド、テスト、リリース用ファイルの作成、開発・翻訳への参加については、

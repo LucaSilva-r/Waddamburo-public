@@ -233,7 +233,7 @@ public sealed class TaikoLongNotePresentation
     /// (ドロン). <paramref name="right"/>: how far right on the level lane one is still kept (<see cref="NoteGeometry.DrawnRight"/>).
     /// </summary>
     public IEnumerable<(TimeSpan Start, LumenSceneLayer Layer)> NoteLayers(TimeSpan time,
-        Func<TimeSpan, TimeSpan, ChartBranch?, (float X, float Y)> position, (float X, float Y) target, bool bodies = true, float right = 1380)
+        Func<TimeSpan, TimeSpan, ChartBranch?, (float X, float Y)> position, (float X, float Y) target, bool bodies = true, float right = 1380, bool showText = true)
     {
         var retained = new HashSet<int>();
         for (var index = _chart.LongNotes.Length - 1; index >= 0; index--)
@@ -275,7 +275,7 @@ public sealed class TaikoLongNotePresentation
             if (bodies)
                 yield return (note.StartTime, layer with { Transform = transform });
             // Traced: a roll spawns onp_renda(_dai)_moji below it, sized with the same SetWidth.
-            if (note.IsBalloon || _createText is null) continue;
+            if (!showText || note.IsBalloon || _createText is null) continue;
             if (!_texts.TryGetValue(index, out var text))
                 _texts.Add(index, text = _createText(note.Kind));
             text.Player.Publish("note.length", LumenHostValue.FromNumber(length));

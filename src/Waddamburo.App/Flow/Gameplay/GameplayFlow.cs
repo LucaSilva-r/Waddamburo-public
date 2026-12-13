@@ -178,14 +178,16 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
             // (a chart of several songs) are always the stock screen.
             if (player is not null && Shell.Arcade.Home && _mode.UsesPlayerLayout && chart.Segments.IsEmpty)
             {
-                var laid = forLane(authored, PlayerModcharts.ApplyLayout(ActiveLayoutPath, authored), lane);
+                var laid = forLane(authored, applyLayout(authored), lane);
                 if (lane == 0) _play.LayoutShown = authored.Effects.Mods.IsEmpty && !ReferenceEquals(laid, authored); // as the chart's mods
                 authored = laid;
             }
-            return (player?.Options ?? default).Apply(authored, _play.Seed + (lane < request.Players.Length ? lane : 0));
+            return (player?.Options ?? default).Apply(authored, _play.Seed + (lane != request.Ghost?.ReplayLane && lane < request.Players.Length ? lane : 0));
         })];
         // Online, the kusudama is each player's own: the other player's lane gets balloons in its place.
-        if (Shell.Match.InSong && request.Players.ToList().FindIndex(player => player.Player != localSlot()) is var remote and >= 0
+        if (request.Ghost is { ReplayLane: var replayLane })
+            _play.Charts[replayLane] = TaikoPlayOptions.KusudamaAsBalloons(_play.Charts[replayLane]);
+        else if (Shell.Match.InSong && request.Players.ToList().FindIndex(player => player.Player != localSlot()) is var remote and >= 0
             && remote < _play.Charts.Length)
             _play.Charts[remote] = TaikoPlayOptions.KusudamaAsBalloons(_play.Charts[remote]);
         // Two players on different courses have different kusudama (or one only): a shared one would cover the other
@@ -228,6 +230,9 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         // A 4:3 layout (camera.aspect below 1): the stage drawn squeezed into a 4:3 picture.
         Shell.Application.Squeeze43 = !Shell.Headless && !Shell.Credit.AiBattle && _play.Charts.Length > 0 && fourThree(_play.Charts[0].Effects);
         Waddamburo.Game.Gameplay.StageEffects.Squeezes = Shell.Frontend.GameMovies;
+        Shell.Gameplay.Ghost = request.Ghost is { } ghost ? RemoteLaneFeed.FromReplay(ghost.Recording.Inputs) : null;
+        if (request.Ghost is { } challenge)
+            Shell.Gameplay.RemoteLaneIndex = challenge.ReplayLane;
         Shell.Gameplay.Start(_play.Charts, active, [.. players.Select(player => player.Course)], _side, _mode.Composition, _play.Review?.Timelines);
         // The provider's player.*, per lane: the drum's tone, account (or Guest), how it plays.
         for (var lane = 0; lane < _play.Charts.Length; lane++)
@@ -237,7 +242,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
             Shell.Gameplay.Publish("player.support", LumenHostValue.FromBoolean(false), lane);
             Shell.Gameplay.Publish("player.autoplay", LumenHostValue.FromBoolean(request.Review is null
                 && (Shell.Autoplay || _mode.AutoplayInterval is not null || Shell.DevAutoplay || _mode is BattlePlay && lane == 1)), lane);
-            Shell.Gameplay.Publish("player.replay", LumenHostValue.FromBoolean(request.Review is not null), lane);
+            Shell.Gameplay.Publish("player.replay", LumenHostValue.FromBoolean(request.Review is not null || lane == request.Ghost?.ReplayLane), lane);
             Shell.Gameplay.Publish("play.level", lane < players.Length && _song?.Level(players[lane].Course) is { } stars
                 ? LumenHostValue.FromNumber(stars) : LumenHostValue.Undefined, lane);
             Shell.Gameplay.Publish("player.name", LumenHostValue.FromString(
@@ -248,7 +253,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         }
         var hitOffsets = _play.HitOffsets; // this play's, also for a judgement reported after the next one began
         if (_play.Review is null && _play.Charts.Length > 0)
-            Shell.Gameplay.OnJudged(0, judgement =>
+            Shell.Gameplay.OnJudged(request.Ghost?.PlayerLane ?? 0, judgement =>
             {
                 if (!judgement.StrongHitCompleted && !judgement.TimedOut && judgement.Offset is { } offset && judgement.Result is not null)
                     hitOffsets.Add(offset.TotalMilliseconds);
@@ -424,8 +429,10 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
 
     // A two-player layout's own changes for one lane (its *_p2 elements are the second lane's); a chart's own modchart is
     // left as it is.
-    private PlayableChart forLane(PlayableChart authored, PlayableChart laid, int lane) => !TwoPlayerLayouts ? laid
-        : laid with
+    private PlayableChart forLane(PlayableChart authored, PlayableChart laid, int lane) =>
+        TwoPlayerLayouts ? SplitLayout(authored, laid, lane) : laid;
+
+    internal static PlayableChart SplitLayout(PlayableChart authored, PlayableChart laid, int lane) => laid with
         {
             Effects = laid.Effects with
             {
@@ -434,7 +441,11 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
             },
         };
 
-    /// <summary>The folder of the layouts for this song's player count.</summary>
+    private readonly SyncedLayouts _syncedLayouts = new(Sync.ReceivedLibraries.Folders(Sync.SyncLibrary.Layouts));
+
+    public IReadOnlyList<string> LayoutNames() => [.. PlayerLayouts.Names(LayoutFolder), .. _syncedLayouts.Keys(TwoPlayerLayouts)];
+
+    /// <summary>The folder of the local layouts for this song's player count.</summary>
     public string LayoutFolder => PlayerLayouts.Folder(EditorModchartFolder, TwoPlayerLayouts);
 
     /// <summary>The active layout for this song's player count (null: the stock screen).</summary>
@@ -448,8 +459,12 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
     public ArcadeSettings WithActiveLayout(ArcadeSettings settings, string? name) =>
         TwoPlayerLayouts ? settings with { Layout2P = name } : settings with { Layout = name };
 
-    // The active layout's file; null: the stock screen.
-    private string? ActiveLayoutPath => ActiveLayout is { } name ? PlayerLayouts.PathOf(LayoutFolder, name) : null;
+    private PlayableChart applyLayout(PlayableChart chart) => ActiveLayout == PlayerLayouts.FourThree
+        ? ChartModFile.ApplyLayout(chart, EffectsEditorSession.FourThreePreset(TwoPlayerLayouts))
+        : PlayerModcharts.ApplyLayout(ActiveLayoutPath, chart);
+
+    // Only user layouts have a file.
+    private string? ActiveLayoutPath => ActiveLayout is { } name && name != PlayerLayouts.FourThree ? _syncedLayouts.Resolve(LayoutFolder, TwoPlayerLayouts, name) : null;
 
     /// <summary>
     /// The active layout changed (picked in the pause menu): the song on screen takes it at once, as a song start would.
@@ -461,7 +476,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         {
             var course = request.Players.ElementAtOrDefault(lane)?.Course ?? request.Players[0].Course;
             var own = PlayerModcharts.Apply(EditorModchartFolder, _sourceCharts[lane], course);
-            var authored = forLane(own, PlayerModcharts.ApplyLayout(ActiveLayoutPath, own), lane);
+            var authored = forLane(own, applyLayout(own), lane);
             if (lane == 0) _play.LayoutShown = _sourceCharts[0].Effects.Mods.IsEmpty && authored.Effects.Mods.Length > 0;
             _play.Charts[lane] = _play.Charts[lane] with { Effects = authored.Effects };
             if (_play.Review is { } review) review.ReplaceEffects(lane, authored.Effects);
@@ -578,14 +593,14 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
     public bool Restart()
     {
         if (_play.LastRequest is not { } last || _play.Charts.Length == 0) return false;
-        var request = last with { Review = null, Seed = null };
+        var request = last.Ghost is not null ? last : last with { Review = null, Seed = null };
         // A server setup binds one play: a second upload under it is refused (422) and blocks the upload queue.
         AiSession = null;
         // Playing a watched replay's chart: with your own options, not the replay's (they stayed on; reported on Discord).
         if (last.Review is not null)
             request = new PlayRequest(last.CatalogRevision, last.Song, last.AudioAsset,
                 last.Players.Select(static player => player with { Options = TaikoGuest.Options[(int)player.Player] }));
-        Shell.Players.StopWatching();
+        if (last.Ghost is null) Shell.Players.StopWatching();
         if (_play.Paused) SetPaused(false);
         if (_play.Music is { } music)
             Shell.Audio?.Mixer.Stop(music.Handle);
@@ -656,7 +671,8 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         screen.UpdateVisibility(showStage, showInfo: _play.Lanes.Battle?.ResultShownAt is null);
         showVideo(time);
         return Shell.Gameplay.CreateSnapshot(time, _play.Paused ? _play.PauseInterpolation
-            : Shell.Editor.FreezeAnimations && Shell.Editor.IsOpen ? 1 : interpolation);
+            : Shell.Editor.FreezeAnimations && Shell.Editor.IsOpen ? 1 : interpolation,
+            Shell.Frontend.GameMovies ? Shell.Arcade.HiddenGreenVisuals : GreenVisual.None);
     }
 
     // Live drum input is judged per display frame (headless, per tick).
@@ -963,7 +979,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         for (var lane = 0; lane < _play.Charts.Length && lane < request.Players.Length; lane++)
         {
             var player = request.Players[lane];
-            if (lane == remoteLane)
+            if (lane == remoteLane || lane == request.Ghost?.ReplayLane)
                 continue;
             // Home: a guest's play is kept on this PC (baid 0, never uploaded).
             if ((TaikoGuest.Profiles[(int)player.Player] ?? (Shell.Arcade.Home ? ScoreProfile.LocalGuest : null)) is not { } profile)
@@ -1005,7 +1021,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
                         // AI-don's decisions use the seed even without random chart options.
                         Seed = battle is not null || player.Options.Random != TaikoRandom.None ? _play.Seed + lane : null,
                         Battle = battle,
-                        Timing = lane == 0 ? GhostTimingModel.TimingOf(_play.HitOffsets) : null,
+                        Timing = lane == (request.Ghost?.PlayerLane ?? 0) ? GhostTimingModel.TimingOf(_play.HitOffsets) : null,
                     },
                     ChartUpload.From(played, player.Course, _song?.Descriptor),
                     uploadCustomSongs: _play.CustomUploadsAtStart && Shell.Arcade.UploadCustomSongs);

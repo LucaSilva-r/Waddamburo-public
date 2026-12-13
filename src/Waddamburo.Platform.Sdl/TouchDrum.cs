@@ -98,6 +98,12 @@ public static class TouchDrum
         // In stage heights, so the drum is round on a 16:9 stage.
         var dx = (x - CenterX) * stageAspect;
         var dy = (y - FaceY) / Squash; // the face is an ellipse when tilted
+        if (back && BackCentred)
+        {
+            if (y < BackSize && Math.Abs(x - .5f) * stageAspect < BackSize / 2)
+                return Back;
+            back = false;
+        }
         if (TopRightRow)
         {
             if (y < BackSize)
@@ -138,6 +144,9 @@ public static class TouchDrum
     /// search, favourite, notices, back (those shown), from <see cref="RowRight"/>.
     /// </summary>
     public static bool TopRightRow { get; set; }
+
+    /// <summary>Over a lane: the back button sits at the top centre, out of the corners a drumming thumb strays into.</summary>
+    public static bool BackCentred { get; set; }
 
     /// <summary>How much of the stage's top (stage pixels) the row takes while it shows, else 0 (Wd ui.top).</summary>
     public static float TopTaken { get; set; }
@@ -181,6 +190,8 @@ public static class TouchDrum
     /// -1 (nothing: the menu's own rows take it).</summary>
     public static int HitMenu(float x, float y, float stageAspect = 16f / 9, bool keyboard = false, bool back = true)
     {
+        if (back && BackCentred)
+            return y < BackSize && Math.Abs(x - .5f) * stageAspect < BackSize / 2 ? Back : -1;
         if (back && TopRightRow ? y < BackSize && x >= RowLeft(Back, stageAspect, false, false, false) && x < RowRight
             : x * stageAspect < BackSize && y < BackSize)
             return Back;

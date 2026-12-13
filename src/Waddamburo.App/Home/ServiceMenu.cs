@@ -1,3 +1,4 @@
+using Page = Waddamburo.App.Home.SettingsPage;
 using System.Globalization;
 using Waddamburo.App.Hosting;
 using Waddamburo.Game.Flow;
@@ -19,12 +20,10 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     private static readonly ArcadeSettings Defaults = new();
     private readonly OverlayMenu _menu = new(application, fontPath);
 
-    private enum Page { Main, Coin, Game, Sound, AudioAdvanced, Timing, Display, Green, Developer, Io, Bookkeeping, Others, Drums, Pads, Buttons, Controller, Touch, Libraries, Network, Releases, WiiReleases, NijiiroInstalls, Lyrics, Skin }
-
     /// <summary>The settings to preview the lyrics with while the LYRICS page is open, else null.</summary>
     public ArcadeSettings? LyricsPreview => _menu.IsOpen && _menu.Page?.Tag is Page.Lyrics ? _settings : null;
 
-    /// <summary>The active skin's own settings (skin.json), on their page when Waddamburo's frontend runs it.</summary>
+    /// <summary>The skin's options. Both Home frontends read settingsLayout.</summary>
     public Waddamburo.Game.Scenes.SkinSettings Skin { get; set; } = Waddamburo.Game.Scenes.SkinSettings.None;
 
     /// <summary>The server check behind NETWORK OPTIONS (null: no server set).</summary>
@@ -60,6 +59,14 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
 
     private int _tick;
     private ArcadeSettings _settings = Defaults;
+    private ArcadeSettings _original = Defaults;
+    public Action<ArcadeSettings, Action<bool>>? PreviewDisplay { get; init; }
+
+    internal static ArcadeSettings WithMode(ArcadeSettings settings, ArcadeSettings mode) => settings with
+    {
+        Fullscreen = mode.Fullscreen, ExclusiveFullscreen = mode.ExclusiveFullscreen,
+        FullscreenWidth = mode.FullscreenWidth, FullscreenHeight = mode.FullscreenHeight, RefreshRate = mode.RefreshRate,
+    };
     private int _credits;
     private readonly int[] _hits = new int[8];
     private readonly bool[] _down = new bool[8];
@@ -69,7 +76,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     public bool IsOpen => _menu.IsOpen;
 
     /// <summary>
-    /// OTHERS' GAME MODE, once confirmed: saves the settings with the other mode and restarts the game (null: the row is
+    /// SYSTEM's GAME MODE, once confirmed: saves the settings with the other mode and restarts the game (null: the row is
     /// hidden, the settings can't be saved).
     /// </summary>
     public Action<ArcadeSettings>? SwitchMode { get; init; }
@@ -92,21 +99,26 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         Action<ArcadeSettings> apply, Action rehash, string defaultTja, Action<HomeMenuAction>? command = null,
         bool canCalibrate = false, Action? openDevices = null, bool sidebar = false)
     {
-        _canCalibrate = canCalibrate;
         // Read again each time: a device plugged in since shows (the output switches without a restart).
+        if (OperatingSystem.IsWindows())
+        {
+            SettingsCatalog.DisplayModes = application.FullscreenModes();
+            SettingsCatalog.NativeResolution = application.DesktopResolution;
+        }
         SettingsCatalog.AudioDevices = Waddamburo.Platform.Sdl.Media.SdlAudioDevice.PlaybackDeviceNames();
         if (OperatingSystem.IsLinux())
             SettingsCatalog.AlsaDevices = Waddamburo.Platform.Sdl.Media.AlsaOutput.PlaybackDevices();
+        if (!Waddamburo.Platform.Sdl.PlatformInfo.IsMobile && !Waddamburo.Platform.Sdl.PlatformInfo.IsSwitch)
+            SettingsCatalog.SerialPorts = Online.BanapassReader.PortNames();
         SettingsCatalog.AsioDrivers = OperatingSystem.IsWindows() ? Waddamburo.Platform.Sdl.Media.AsioOutput.DriverNames() : [];
-        (_settings, _credits, _drum, _exit, _apply, _rehash, _defaultTja) = (settings, credits, drum, exit, apply, rehash, defaultTja);
-        (_home, _command) = (settings.Home, command);
-        _openDevices = openDevices;
+        (_credits, _drum, _exit, _apply, _rehash, _defaultTja, _command) = (credits, drum, exit, apply, rehash, defaultTja, command);
+        var root = Root(settings, canCalibrate, openDevices);
         (_listening, _picking) = (false, null);
         Array.Clear(_hits);
         // Home: the menus' ka and don as the cursor moves and picks.
         _menu.Sound = _home ? drum : null;
         // A skin's menu may ask for every section at once (home only: the cabinet's menu is the cabinet's).
-        _menu.Open(sidebar && _home ? OverlayMenu.Flatten(page(Page.Main)) : page(Page.Main), _home);
+        _menu.Open(sidebar && _home ? OverlayMenu.Flatten(root) : root, _home);
         Console.WriteLine($"Service menu opened ({credits} credit(s) dropped).");
     }
 
@@ -184,6 +196,14 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     /// <summary>The split touch drum's circles are being moved (GameShell draws them instead of the menu).</summary>
     public bool EditingTouchDrum => _touchEditing;
 
+    // Build the navigation tree independently of device discovery and rendering.
+    internal OverlayPage Root(ArcadeSettings settings, bool canCalibrate = false, Action? openDevices = null)
+    {
+        _original = settings;
+        (_settings, _home, _canCalibrate, _openDevices) = (settings, settings.Home, canCalibrate, openDevices);
+        return page(Page.Main);
+    }
+
     private void open(Page page) => _menu.Push(this.page(page));
 
     // A page of this menu: its title and rows, the header where its values have defaults, the drum tests, and the main
@@ -191,8 +211,8 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     private OverlayPage page(Page page) => new(
         () => title(page),
         () => rowsFor(page),
-        Defaults: page is Page.Skin or Page.Controller or Page.Touch or Page.Coin or Page.Game or Page.Sound or Page.Others or Page.Lyrics
-            or Page.Timing or Page.Display or Page.AudioAdvanced or Page.Green or Page.Developer,
+        Defaults: page is not (Page.Main or Page.System or Page.Io or Page.Bookkeeping or Page.Connection or Page.Pads
+            or Page.Buttons or Page.Releases or Page.WiiReleases or Page.NijiiroInstalls),
         // I/O TEST tests the drum, so it doesn't move there; SOUND TEST is driven by it (each move a ka, each pick a don).
         DrumTest: page is Page.Io,
         Back: page == Page.Main ? close : null,
@@ -200,10 +220,23 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         // The main list keeps its left edge, as the cabinet's; the other pages centre their block.
         Fixed: page == Page.Main);
 
-    private void close()
+    private void close() => finish(() => _exit?.Invoke(_settings));
+
+    private void finish(Action after)
     {
-        _menu.Close();
-        _exit?.Invoke(_settings);
+        var previous = WithMode(_settings, _original);
+        if (previous != _settings && PreviewDisplay is { } preview)
+            preview(_settings, complete);
+        else
+            complete(true);
+
+        void complete(bool keep)
+        {
+            if (!keep) _settings = previous;
+            _menu.Close();
+            _apply?.Invoke(_settings);
+            after();
+        }
     }
 
     // GAME MODE: a yes/no page; yes saves the settings in the other mode and restarts the game.
@@ -215,8 +248,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             new(S("service.no"), Gap: true, Enter: _menu.Pop),
             new(S("service.yes"), Enter: () =>
             {
-                _menu.Close();
-                SwitchMode?.Invoke(_settings with { WaddamburoFrontend = !_settings.WaddamburoFrontend });
+                finish(() => SwitchMode?.Invoke(_settings with { WaddamburoFrontend = !_settings.WaddamburoFrontend }));
             }),
         ]));
 
@@ -241,22 +273,24 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             new(S("service.no"), Gap: true, Enter: _menu.Pop),
             new(S("service.yes"), Enter: () =>
             {
-                _menu.Close();
-                SwitchMode?.Invoke(_settings with { Home = !_home });
+                finish(() => SwitchMode?.Invoke(_settings with { Home = !_home }));
             }),
         ]));
 
     // Home: a row that starts something of the home menu's; the menu closes for it.
     private void run(HomeMenuAction action)
     {
-        close();
-        _command?.Invoke(action);
+        finish(() =>
+        {
+            _exit?.Invoke(_settings);
+            _command?.Invoke(action);
+        });
     }
 
     private void set(Func<ArcadeSettings, ArcadeSettings> change)
     {
         _settings = change(_settings);
-        _apply?.Invoke(_settings);
+        _apply?.Invoke(WithMode(_settings, _original));
     }
 
     // The platform holds the next input back for the pad; Escape there cancels (ending SET UP ALL PADS).
@@ -353,14 +387,16 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     // An osu! library's row: the folder set, or (green, its path as the hint) the install found without one.
     private Row osuRow(string label, string library, string? folder, Func<string?, string?> find) =>
         new(label, 400, () => folderName(folder), 640, Enter: () => pick(library, folder ?? find(null)),
-            Hint: problemOf(folder) ?? S(folder is null ? "service.folder.hint" : "service.folder.clear_hint"), Colour: folderColour(folder));
+            Hint: problemOf(folder) ?? S(folder is null ? "service.folder.hint" : "service.folder.clear_hint"), Colour: folderColour(folder),
+            Clear: () => set(s => library == "osu" ? s with { OsuFolder = null } : s with { OsuStableFolder = null }));
 
     // LIBRARIES: Delete on an osu! library clears its folder (the library is off).
     private bool clearLibrary(SdlKeyboardSnapshot pulses)
     {
-        if (_menu.Page?.Tag is not Page.Libraries || _menu.Selection is not (1 or 2) || !pulses.IsDown(SdlKeyboardKey.Delete))
+        if (!pulses.IsDown(SdlKeyboardKey.Delete) || _menu.Page is not { } current ||
+            current.Rows().Where(row => row.Selectable).ElementAtOrDefault(_menu.Selection)?.Clear is not { } clear)
             return false;
-        set(s => _menu.Selection == 1 ? s with { OsuFolder = null } : s with { OsuStableFolder = null });
+        clear();
         return true;
     }
 
@@ -388,22 +424,18 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     {
         Page.Main =>
         [
-            .. _home ? (Row[])[] : [link(Page.Coin)],
+            link(Page.General) with { Cyan = true },
             link(Page.Game),
-            link(Page.Network),
-            // SOUND: the volumes, the sound settings and the drum's sound test on one page (I/O TEST is in CONTROLS).
-            link(Page.Sound),
             link(Page.Timing),
-            link(Page.Display),
-            .. SettingsCatalog.Any(SettingsPage.Developer, _settings) ? [link(Page.Developer)] : (Row[])[],
-            // The frontend's own settings: Taiko Green's on its frontend, else SKIN (the picker and what the skin declares).
-            link(_settings.WaddamburoFrontend ? Page.Skin : Page.Green),
             link(Page.Drums),
-            // A phone's libraries are its folders (Custom Songs, Arcade, Wii, Wii U): no folders to pick here.
+            link(Page.Sound),
+            link(Page.Display),
+            link(_settings.WaddamburoFrontend ? Page.Skin : Page.GreenVisuals),
             .. PlatformInfo.IsMobile ? (Row[])[] : [link(Page.Libraries)],
-            .. _home && _openDevices is { } openDevices ? [new Row(S("sync.devices"), Enter: openDevices)] : (Row[])[],
-            .. _home ? (Row[])[] : [link(Page.Bookkeeping)],
-            new(title(Page.Others), Enter: () => open(Page.Others), Opens: () => this.page(Page.Others), Cyan: true), // the language is there
+            link(Page.Network),
+            .. _home ? (Row[])[] : [link(Page.Coin), link(Page.Bookkeeping)],
+            .. SettingsCatalog.Any(Page.Developer, _settings) ? [link(Page.Developer)] : (Row[])[],
+            link(Page.System),
             new(S("service.exit"), Gap: true, Enter: close),
             .. _home ? (Row[])[] :
             [
@@ -413,27 +445,36 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
                 new(S("service.use_credit"), 460, () => $"{_settings.CreditsOnePlayer}", 610),
             ],
         ],
+        Page.General =>
+        [
+            .. options(page),
+            .. skinOptions(layout: true),
+            new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
+        ],
         Page.Coin =>
         [
-            .. options(SettingsPage.Coin),
+            .. options(page),
+            submenu(Page.Cards, "section.cards.hint"),
             new(S("service.exit"), Gap: true, Enter: _menu.Pop),
         ],
         Page.Game =>
         [
-            .. options(SettingsPage.Game),
-            new(S("service.lyrics"), 400, Enter: () => open(Page.Lyrics), Hint: S("service.lyrics.hint")),
+            .. options(page),
+            .. _settings.WaddamburoFrontend ? (Row[])[] : [submenu(Page.SongSelect, "section.song_select.hint")],
+            submenu(Page.Video, "section.video.hint"),
+            submenu(Page.Lyrics, "service.lyrics.hint"),
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
         ],
         // A song's lyrics (#45): on/off and their look, previewed over the menu while this page is open.
         Page.Lyrics =>
         [
-            .. options(SettingsPage.Lyrics),
+            .. options(page),
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
         ],
         Page.Sound =>
         [
-            .. options(SettingsPage.Sound),
-            new(title(Page.AudioAdvanced), 400, Gap: true, Enter: () => open(Page.AudioAdvanced), Hint: Strings.T("section.audio_advanced.hint")),
+            .. options(page),
+            submenu(Page.AudioAdvanced, "section.audio_advanced.hint") with { Gap = true },
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
             new(S("service.sound_test.note"), 400),
         ],
@@ -457,7 +498,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             new(S("service.bookkeeping_initialize"), Gap: true, Enter: book.Reset),
             new(S("service.exit"), Enter: _menu.Pop),
         ],
-        Page.Others =>
+        Page.System =>
         [
             new(S("service.version"), 400, () => SelfUpdate.WindowTitle, 560, Cyan: true),
             // A phone build behind a release: the release page, where the new APK is (no updates in place there).
@@ -467,7 +508,6 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
                     Enter: () => SdlApplication.OpenUrl(newer.Page), Hint: S("service.download_update.hint")),
             ],
             new(S("service.clock"), 400, () => DateTime.Now.ToString("yyyy/MM/dd ddd HH:mm:ss", CultureInfo.InvariantCulture).ToUpperInvariant(), 560, Cyan: true),
-            .. options(SettingsPage.Others),
             // The frontend: Taiko Green's screens, or Waddamburo's own (frontends.md). Restarts the game.
             // Without Green: its import instead (the game starts again into it); Green's frontend once it is there.
             .. ImportGreen is not null && !Boot.HasGreenData
@@ -503,21 +543,25 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             ],
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
         ],
-        Page.Timing or Page.Display or Page.AudioAdvanced or Page.Green or Page.Developer =>
+        Page.GreenVisuals =>
         [
-            .. options(page switch
-            {
-                Page.Timing => SettingsPage.Timing,
-                Page.Display => SettingsPage.Display,
-                Page.AudioAdvanced => SettingsPage.AudioAdvanced,
-                Page.Green => SettingsPage.Green,
-                _ => SettingsPage.Developer,
-            }),
-            // Home: the home menu's calibration and texture bake (they show on its own pages).
+            .. options(page),
+            submenu(Page.Stage, "section.stage.hint"),
+            submenu(Page.Lane, "section.lane.hint"),
+            submenu(Page.Hud, "section.hud.hint"),
+            new(S("section.reset_visuals"), 400, Gap: true, Enter: () => set(s => s with { VisualPreset = GreenVisualPreset.Full, CustomHiddenVisuals = GreenVisual.None })),
+            new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
+        ],
+        Page.Timing or Page.Display or Page.Scaling or Page.Performance or Page.AudioAdvanced or Page.SongSelect
+            or Page.Developer or Page.Video or Page.Stage or Page.Lane or Page.Hud or Page.Cards =>
+        [
+            .. options(page),
+            .. page == Page.Display && !PlatformInfo.IsMobile ? [submenu(Page.Scaling, "section.scaling.hint")] : (Row[])[],
+            .. page == Page.Display ? [submenu(Page.Performance, "section.performance.hint")] : (Row[])[],
             .. _home && _canCalibrate && page == Page.Timing
                 ? [new Row(Strings.T("settings.calibrate"), 400, Gap: true, Enter: () => run(HomeMenuAction.Calibrate),
                     Hint: Strings.T("settings.calibrate.hint"))] : (Row[])[],
-            .. _home && page == Page.Display && !PlatformInfo.IsMobile
+            .. _home && page == Page.Performance && !PlatformInfo.IsMobile
                 ? [new Row(Strings.T("settings.bake"), 400, Gap: true, Enter: () => run(HomeMenuAction.BakeTextures),
                     Hint: Strings.T("settings.bake.hint")),
                     new Row(Strings.T("settings.benchmark"), 400, Enter: () => run(HomeMenuAction.RunBenchmark),
@@ -526,15 +570,20 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         ],
         Page.Skin =>
         [
-            .. options(SettingsPage.Skin),
+            .. options(page),
             .. SettingsCatalog.Installed.Where(skin => !skin.Compatible)
                 .Select(skin => new Row(Strings.T("settings.skin.other", skin.Name), 400, Colour: static () => new RenderColor(.55f, .55f, .55f, 1))),
-            .. Skin.Options.Select(option => new Row(option.Label, 400, () => $"{{{option.Show(Skin.Get(option.Key)!)}}}", 800,
-                step => Skin.Set(option, option.Stepped(Skin.Get(option.Key)!, step)),
-                () => System.Text.Json.Nodes.JsonNode.DeepEquals(Skin.Get(option.Key), option.Default), Hint: option.Hint)),
+            .. skinOptions(layout: false),
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
         ],
         Page.Network =>
+        [
+            .. options(page),
+            .. _home && _openDevices is { } openDevices ? [new Row(S("sync.devices"), 400, Enter: openDevices)] : (Row[])[],
+            submenu(Page.Connection, "section.connection.hint"),
+            new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
+        ],
+        Page.Connection =>
         [
             new(S("service.server"), 400, () => _settings.Server is { } server ? server.ToString().ToUpperInvariant() : S("service.not_set"), 640, Cyan: true),
             .. _home ? (Row[])[] :
@@ -553,16 +602,17 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         ],
         Page.Drums =>
         [
-            new(title(Page.Controller), 400, Enter: () => open(Page.Controller)),
-            new(title(Page.Pads), 400, Enter: () => open(Page.Pads)),
-            new(title(Page.Buttons), 400, Enter: () => open(Page.Buttons)),
-            .. PlatformInfo.IsMobile ? [new Row(title(Page.Touch), 400, Enter: () => open(Page.Touch))] : (Row[])[],
-            new(S("service.io_test"), 400, Enter: () => open(Page.Io)),
+            .. options(page),
+            link(Page.Controller) with { X = 400 },
+            link(Page.Pads) with { X = 400 },
+            link(Page.Buttons) with { X = 400 },
+            .. PlatformInfo.IsMobile ? [link(Page.Touch) with { X = 400 }] : (Row[])[],
+            link(Page.Io) with { X = 400 },
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
         ],
         Page.Controller =>
         [
-            .. options(SettingsPage.Controller, 640),
+            .. options(page, 640),
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
         ],
         Page.Pads =>
@@ -586,7 +636,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         ],
         Page.Touch =>
         [
-            .. options(SettingsPage.Touch, 640),
+            .. options(page, 640),
             .. _settings.TouchDrumLayout == TouchDrumLayout.Whole ? (Row[])[] :
             [
                 new(S("settings.touch_drum_edit"), 400, Enter: editTouchDrum, Hint: S("settings.touch_drum_edit.hint")),
@@ -603,7 +653,6 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             new(S("service.tja_songs"), 400, () => folderName(_settings.TjaFolder ?? _defaultTja), 640,
                 Enter: () => pick("tja", _settings.TjaFolder ?? _defaultTja),
                 Hint: problemOf(_settings.TjaFolder ?? _defaultTja) ?? S("service.folder.hint"), Colour: folderColour(_settings.TjaFolder ?? _defaultTja)),
-            // Rows 1 and 2: clearLibrary.
             osuRow(S("service.osu_songs"), "osu", _settings.OsuFolder, Providers.OsuLazer.OsuLazerCatalogProvider.FindDataFolder),
             osuRow(S("service.osu_stable_songs"), "osu-stable", _settings.OsuStableFolder, Providers.OsuLazer.OsuLazerCatalogProvider.FindStableFolder),
             // The official libraries, each on its own page (a list of every release no longer fits one).
@@ -613,6 +662,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             groupRow(S("service.nijiiro_installs"), Page.NijiiroInstalls, ArcadeSettings.Folders(_settings.NijiiroFolder)),
             new(S("service.add_official"), 400, Enter: () => pick("official", null),
                 Hint: S("service.add_official.hint")),
+            .. options(page),
             new(S("service.rehash"), 400, Gap: true, Enter: () => _rehash?.Invoke(),
                 Hint: S("service.rehash.hint")),
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
@@ -658,12 +708,21 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     private RenderColor linkColour() => Health?.IconType switch { 0 => OverlayMenu.Green, 2 => OverlayMenu.Red, _ => OverlayMenu.Yellow };
 
     // A page's options as rows: those that apply, stepped within their range; green at the value a fresh settings file has.
-    private IEnumerable<Row> options(SettingsPage page, int valueX = 800) => SettingsCatalog.On(page, _settings)
+    private IEnumerable<Row> options(Page page, int valueX = 800) => SettingsCatalog.On(page, _settings)
         .Select(setting => new Row(setting.Label, 400, () => $"{{{setting.Show(_settings)}}}", valueX,
             step => set(s => setting.Set(s, Math.Clamp(setting.Step(setting.Get(s), step), setting.Minimum, setting.Maximum))),
             () => setting.Get(_settings) == setting.Get(Defaults), Hint: setting.Hint));
 
-    // A page's row on the main page.
+    // General exposes the layout in both Home frontends. Only the Skin page lists the remaining options.
+    private IEnumerable<Row> skinOptions(bool layout) => !_home ? [] :
+        Skin.Options.Where(option => (option.Key == "settingsLayout") == layout)
+            .Select(option => new Row(option.Label, 400, () => $"{{{option.Show(Skin.Get(option.Key)!)}}}", 800,
+                step => Skin.Set(option, option.Stepped(Skin.Get(option.Key)!, step)),
+                () => System.Text.Json.Nodes.JsonNode.DeepEquals(Skin.Get(option.Key), option.Default), Hint: option.Hint));
+
+    private Row submenu(Page page, string hint) => link(page) with { X = 400, Hint = S(hint) };
+
+    // The sidebar expands only the links on the main page.
     private Row link(Page page) => new(title(page), Enter: () => open(page), Opens: () => this.page(page));
 
     private static readonly string[] PadNames = [S("service.pad.ka_left"), S("service.pad.don_left"), S("service.pad.don_right"), S("service.pad.ka_right")];
@@ -678,19 +737,29 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
 
     private string title(Page page) => page switch
     {
+        Page.General => S("section.general"),
+        Page.Video => S("section.video"),
+        Page.Scaling => S("section.scaling"),
+        Page.Performance => S("section.performance"),
+        Page.Stage => S("section.stage"),
+        Page.Lane => S("section.lane"),
+        Page.Hud => S("section.hud"),
+        Page.Cards => S("section.cards"),
+        Page.Connection => S("section.connection"),
         Page.Main => S(_home ? "service.settings" : "service.menu"),
         Page.Skin => Strings.T("section.skin"),
         Page.Timing => Strings.T("section.timing"),
         Page.Display => Strings.T("section.display"),
         Page.AudioAdvanced => Strings.T("section.audio_advanced"),
-        Page.Green => Strings.T("section.green"),
+        Page.SongSelect => Strings.T("section.song_select"),
+        Page.GreenVisuals => Strings.T("section.green_visuals"),
         Page.Developer => Strings.T("section.developer"),
         Page.Coin => S("service.coin_options"),
         Page.Game => S("service.game_options"),
         Page.Sound => Strings.T("section.sound"),
         Page.Io => S("service.io_test"),
         Page.Bookkeeping => S("service.bookkeeping"),
-        Page.Others => S("service.others"),
+        Page.System => S("section.system"),
         Page.Network => S("service.network_options"),
         Page.Lyrics => S("service.lyrics"),
         Page.Drums => S("service.drum_controls"),

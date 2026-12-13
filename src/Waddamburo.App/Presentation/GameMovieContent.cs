@@ -34,6 +34,8 @@ internal static class GameMovieContent
             KeepCompressed = DiagnosticSwitches.DecodeTextures != "1"
                 && application.Supports(TextureBlockFormat.Bc1) && application.Supports(TextureBlockFormat.Bc3),
         };
+        if (skin is Waddamburo.Skins.Green.GreenSkin green)
+            green.EntryBackup = Path.Combine(lumenRoot, "entry", "packeddata.orig.ddp");
         if (upscale is not null)
         {
             upscale.LumenRoot = lumenRoot;

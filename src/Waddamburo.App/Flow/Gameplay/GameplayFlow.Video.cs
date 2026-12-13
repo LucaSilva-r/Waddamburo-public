@@ -41,7 +41,9 @@ internal sealed partial class GameplayFlow
         Shell.Gameplay.Video = _video is { } video && (video.Visible || !video.HidesDancers)
             ? new(video.Width / video.Height, mode == BackgroundVideoMode.UnderLane && _play.Charts.Length == 1,
                 Shell.Arcade.BackgroundVideoDim / 100f, video.Additive, video.Area, video.HidesDancers, video.LumaCurve,
-                video.Visible, fade)
+                video.Visible, fade, Shell.Arcade.VideoLaneBottom, Shell.Arcade.VideoLaneOpacity / 100f,
+                Squeezed: Shell.Application.Squeeze43, Scaling: Shell.Arcade.VideoScaling,
+                UiOpacity: Shell.Arcade.VideoUiOpacity / 100f)
             : null;
     }
 }

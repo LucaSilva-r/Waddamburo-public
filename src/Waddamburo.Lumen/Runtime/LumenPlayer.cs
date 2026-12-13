@@ -213,6 +213,9 @@ public sealed partial class LumenPlayer : IAvm1Host
     /// <summary>How wide the scene draws this movie (its layer's horizontal scale): its clips' anchors are in stage units.</summary>
     public float SceneScale { get; set; } = 1;
 
+    /// <summary>Optional local placement adjustment after interpolation, leaving timeline state intact.</summary>
+    public Func<string, LumenMatrix, LumenMatrix>? AdjustClipPlacement { get; set; }
+
     /// <summary>Where the scene draws this movie's origin across (its layer's place, before its anchor).</summary>
     public float SceneX { get; set; }
 
@@ -677,6 +680,16 @@ public sealed partial class LumenPlayer : IAvm1Host
             Multiply = instance.Color.Multiply with { Alpha = alpha },
         };
         resetInterpolation(instance);
+        return true;
+    }
+
+    /// <summary>Uniform render scale around a clip's origin, independent of timeline changes. One restores it.</summary>
+    public bool SetInstanceRenderScale(string instancePath, float scale)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(scale);
+        if (!float.IsFinite(scale)) throw new ArgumentOutOfRangeException(nameof(scale));
+        if (hostFind(instancePath, "scale") is not { } instance) return false;
+        instance.HostRenderScale = scale;
         return true;
     }
 
@@ -1644,7 +1657,7 @@ public sealed partial class LumenPlayer : IAvm1Host
     }
 
     // Flash 8's String methods (AS2 semantics: a negative start counts from the end where Flash does, NaN is 0).
-    private static Avm1Value stringMethod(string text, string name, IReadOnlyList<Avm1Value> arguments)
+    private Avm1Value stringMethod(string text, string name, IReadOnlyList<Avm1Value> arguments)
     {
         bool given(int index) => arguments.Count > index && !arguments[index].IsNullish;
         int number(int index, int otherwise)
@@ -1656,6 +1669,35 @@ public sealed partial class LumenPlayer : IAvm1Host
         int fromEnd(int value) => value < 0 ? Math.Max(0, text.Length + value) : Math.Min(value, text.Length);
         switch (name)
         {
+            case "split":
+            {
+                var limit = Math.Clamp(number(1, _limits.MaxStackValues), 0, _limits.MaxStackValues);
+                if (limit == 0) return new Avm1ArrayObject([]);
+                if (!given(0)) return new Avm1ArrayObject([text]);
+                var separator = toAvmString(arguments[0]);
+                var parts = new List<Avm1Value>();
+                if (separator.Length == 0)
+                {
+                    for (var i = 0; i < Math.Min(text.Length, limit); i++)
+                        parts.Add(text[i].ToString());
+                }
+                else
+                {
+                    var start = 0;
+                    while (parts.Count < limit)
+                    {
+                        var end = text.IndexOf(separator, start, StringComparison.Ordinal);
+                        if (end < 0)
+                        {
+                            parts.Add(text[start..]);
+                            break;
+                        }
+                        parts.Add(text[start..end]);
+                        start = end + separator.Length;
+                    }
+                }
+                return new Avm1ArrayObject(parts);
+            }
             case "substr":
             {
                 var start = fromEnd(number(0, 0));
@@ -1732,7 +1774,7 @@ public sealed partial class LumenPlayer : IAvm1Host
                 true,
                 (uint)index < (uint)text.Length ? text[index].ToString() : string.Empty);
         }
-        if (target.String is { } stringTarget && name is "substr" or "substring" or "slice" or "indexOf" or "lastIndexOf" or "toUpperCase" or "toLowerCase")
+        if (target.String is { } stringTarget && name is "split" or "substr" or "substring" or "slice" or "indexOf" or "lastIndexOf" or "toUpperCase" or "toLowerCase")
             return new Avm1Lookup(true, stringMethod(stringTarget, name, arguments));
         if (target.String is { } codeText && name == "charCodeAt")
         {
@@ -3258,7 +3300,10 @@ public sealed partial class LumenPlayer : IAvm1Host
         var childInterpolationFraction = interpolationFraction < 1 && isInterpolationCut(instance)
             ? 1 : interpolationFraction;
         var local = interpolate(instance, interpolationFraction);
-        var transform = local.Transform.Then(parentTransform);
+        var placement = AdjustClipPlacement?.Invoke(instance.Name, local.Transform) ?? local.Transform;
+        var transform = placement.Then(parentTransform);
+        if (instance.HostRenderScale != 1)
+            transform = new LumenMatrix(instance.HostRenderScale, 0, 0, instance.HostRenderScale, 0, 0).Then(transform);
         var unanchored = transform;
         // A clip anchored to a stage edge (a package's "anchor"): it, and what it holds, moves with that edge.
         if (anchorOf(instance) is { } anchor)
@@ -3916,6 +3961,7 @@ public sealed partial class LumenPlayer : IAvm1Host
 
         public bool Visible { get; set; } = true;
         public bool HiddenByHost { get; set; }
+        public float HostRenderScale { get; set; } = 1;
 
         /// <summary>Its own properties as a script last wrote them, and in which action (LumenPlayer._action).</summary>
         public Dictionary<string, (int Action, Avm1Value Value)>? Written { get; set; }

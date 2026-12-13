@@ -464,7 +464,7 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
         {
             Scroll = null; // the page jump drives the game's movie through its script objects
             _parts?.ShowGuestNames(_shown);
-            _sounds?.SelectCategoryVoice(_session.Catalog.Categories[_session.StartCategory].Name, _session.Catalog.Categories[_session.StartCategory].FeatureArt);
+            playFolderVoice(_session.Catalog.Categories[_session.StartCategory]);
             return true;
         }
         installIconGallery();
@@ -1021,10 +1021,10 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
         {
             player.SetNativeFill(SongSelectGenrePatch.Slot("pattern", slot), _session.GetFolderArt(art, FolderArtPart.Pattern));
         }
-        // The J-POP header quad sits right of its tab's visual centre (short "J-POP" hides it): shifted back.
+        // Generated labels are already centred on their canvas. Only custom artwork needs the inset.
         player.SetNativeFill(SongSelectGenrePatch.Slot("yoko", slot), header is not null ? _session.GetImage(header)
             : _session.GetFolderName(category.Name, SongBoardTextureKind.Expanded),
-            new LumenNativeSurfacePlacement(-128 - SongSelectGenrePatch.HeaderShift, -28, 256, 56));
+            new LumenNativeSurfacePlacement(-128 - (header is null ? 0 : SongSelectGenrePatch.HeaderShift), -28, 256, 56));
         if ((category.Description ?? category.Art?.Lines) is { Length: > 0 } description)
             // Text inside an open folder is outlined in black (the genres' own descriptions).
             player.SetNativeFill(SongSelectGenrePatch.Slot("desc", slot), _session.GetFolderDescription(description, 0x000000));
@@ -1130,6 +1130,14 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
         string.Create(System.Globalization.CultureInfo.InvariantCulture, $"_global.CppConnection.resource.musicboardList.{board}.musicInfo.genreIndex"))];
     private int _polledCursor = -1;
 
+    private void playFolderVoice(SongSelectCategory folder)
+    {
+        if (folder.Key == SongSelectCatalogView.AiChallengeKey)
+            PlayCue?.Invoke("VO_AIBTL_SEL", 1);
+        else
+            _sounds?.SelectCategoryVoice(folder.Name, folder.FeatureArt);
+    }
+
     private LumenHostValue notifyGenreFolder(LumenHostCall call)
     {
         var category = integer(call, 0);
@@ -1138,7 +1146,7 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
         if (_featureFolders.Count > FeatureSlots && (uint)category < (uint)_session.Catalog.Categories.Length)
             nameFeatureFolders(category);
         if (song == -1 && !isFolderOpen && (uint)category < (uint)_session.Catalog.Categories.Length)
-            _sounds?.SelectCategoryVoice(_session.Catalog.Categories[category].Name, _session.Catalog.Categories[category].FeatureArt);
+            playFolderVoice(_session.Catalog.Categories[category]);
         return LumenHostValue.Undefined;
     }
 

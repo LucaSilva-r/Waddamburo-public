@@ -127,13 +127,21 @@ function drawAsk(count, selected) {
     card.tab._x = -w / 2;
     card.tab._y = -30;
     card.label._x = -card.label.textWidth / 2;
-    if (text != undefined) text._y = top + 50;
     var y = top + 56 + body + 32;
+    // Centre the message between the bottom of the title tab and the first button's outer ring.
+    if (text != undefined) text._y = (top + 28 + y - 30) / 2;
     for (var i = 0; i < count; i++) {
         var choice = attach(self.ask, "choice", side ? (i == 0 ? -128 : 128) : 0, side ? y : y + i * 64);
-        if (side) choice._xscale = 70;
         var on = i == selected;
         choice.label.text = Wd.get("item.label", i);
+        if (side) {
+            // Narrow the button including its hit area. Keep the letters proportional within the padded width.
+            choice._xscale = 70;
+            var size = choice.label.textWidth > 210 ? 210 / choice.label.textWidth : 1;
+            choice.label._xscale = size * 100 / 0.7;
+            choice.label._yscale = size * 100;
+        }
+        choice.label._y = 2;
         choice.on._visible = choice.rim._visible = choice.tick._visible = on;
         choice.off._visible = !on;
         Wd.tint(choice.on, RED);
