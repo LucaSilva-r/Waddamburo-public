@@ -910,6 +910,17 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
     {
         _play.ShutterStartTick = -1;
         _play.SkipToShutter = false;
+        var remoteLane = Shell.Match.InSong ? Shell.Gameplay.RemoteLaneIndex : -1;
+        if (finished && show && !_play.Voided && _play.Scrobble is { } scrobble && _play.Music is { } playedMusic
+            && Shell.Audio is { } audio)
+        {
+            var results = Shell.Gameplay.Results;
+            var cleared = scrobble.Lane < results.Count && results[scrobble.Lane].Cleared;
+            var position = _play.MusicEndPosition ?? audio.GetPosition(playedMusic);
+            Shell.LastFm?.FinishPlay(scrobble.Play, Shell.Arcade.LastFmScrobble, cleared,
+                scrobble.Source.Duration, position - _play.Timeline!.AudioStart);
+        }
+        _play.Scrobble = null;
         _play.Review?.Dispose();
         _play.Review = null;
         _play.Training = null;
@@ -936,7 +947,6 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         Shell.Gameplay.Stop();
         Shell.Gameplay.Dan = null;
         // Online, the other player's lane is theirs to keep (their own game saves it); this player's is kept as any play.
-        var remoteLane = Shell.Match.InSong ? Shell.Gameplay.RemoteLaneIndex : -1;
         Shell.Match.SongEnded();
         // Results show the last saved play's bests and rankings otherwise.
         Array.Clear(Shell.Credit.Bests);
@@ -1063,6 +1073,21 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
             var playback = audio.PlayTransport(new ScheduledAudioSource(source,
                 _play.Timeline!.AudioStart, _play.Timeline.LeadIn + duration + TimeSpan.FromSeconds(1)),
                 volume: SongLoudness.Volume(Shell.Assets, audioAsset, audio.Mixer.Format));
+            if (!_play.Voided && !Shell.Autoplay && Shell.Arcade.LastFmScrobble != LastFmScrobbleMode.Off
+                && _song?.Descriptor is { } song
+                && Shell.PlayRequests.Active is { } request && Shell.LastFm is { Configured: true } lastFm)
+            {
+                for (var lane = 0; lane < request.Players.Length; lane++)
+                {
+                    var side = (int)request.Players[lane].Player;
+                    if (lane == request.Ghost?.ReplayLane || Shell.Match.InSong && lane == Shell.Gameplay.RemoteLaneIndex
+                        || _mode is BattlePlay && lane != 0 || TaikoGuest.Profiles[side]?.Baid != lastFm.Baid)
+                        continue;
+                    if (lastFm.BeginPlay(song, DateTimeOffset.UtcNow + _play.Timeline.AudioStart) is { } scrobble)
+                        _play.Scrobble = (scrobble, source, lane);
+                    break;
+                }
+            }
             source = null;
             return playback;
         }

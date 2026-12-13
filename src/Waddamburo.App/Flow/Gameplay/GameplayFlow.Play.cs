@@ -24,6 +24,7 @@ internal sealed partial class GameplayFlow
         public int Seed;
         public bool SongInfoMode;
         public AudioStreamTransport? Music;
+        public (Online.LastFm.Play Play, BufferedAudioSource Source, int Lane)? Scrobble;
         public GameplayTimeline? Timeline;
         // AI battle: AI-don's lane, and the battle's own movies.
         // The battle as the server replays it: AI-don's starting timing, and whether the play uploads (a signed-in player).

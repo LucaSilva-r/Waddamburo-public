@@ -7,7 +7,7 @@ using static Waddamburo.App.Strings;
 namespace Waddamburo.App.Home;
 
 /// <summary>The settings menu's pages that list options (the others are commands and information).</summary>
-internal enum SettingsPage { Game, Coin, Lyrics, Sound, AudioAdvanced, Timing, Display, Green, GreenVisuals, Developer, Controller, Touch, Others, Skin }
+internal enum SettingsPage { Game, Coin, Lyrics, Sound, AudioAdvanced, Timing, Display, Green, GreenVisuals, Developer, Controller, Touch, Others, Skin, LastFm }
 
 /// <summary>
 /// Every option the settings offer, once: its page, its choices and when it applies (home or arcade, the frontend, the
@@ -159,6 +159,12 @@ internal static class SettingsCatalog
             static value => T(value switch { 0 => "settings.cache_folder.user", 1 => "settings.cache_folder.game", _ => "settings.cache_folder.custom" }),
             2, Hint: T("settings.cache_folder.hint")),
             Shown: static _ => !PlatformInfo.IsMobile),
+        new(SettingsPage.LastFm),
+        new(Setting: new(T("lastfm.mode"), static s => (int)s.LastFmScrobble,
+            static (s, value) => s with { LastFmScrobble = (LastFmScrobbleMode)value },
+            static (value, step) => value + Math.Sign(step), 0,
+            static value => T(value switch { 1 => "lastfm.clears", 2 => "lastfm.results", _ => "value.off" }),
+            2, Hint: T("lastfm.mode.hint"))),
         new(SettingsPage.Sound),
         new(Setting: volume("settings.master_volume", static s => s.MasterVolume, static (s, v) => s with { MasterVolume = v })),
         new(Setting: volume("settings.music_volume", static s => s.MusicVolume, static (s, v) => s with { MusicVolume = v })),

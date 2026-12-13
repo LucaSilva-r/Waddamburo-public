@@ -76,6 +76,30 @@ internal sealed partial class GameShell : IDisposable
     public GameOptions Options { get; }
     /// <summary>The settings (the home menu changes them while the game runs).</summary>
     public ArcadeSettings Arcade { get; set; }
+    private Online.LastFm? _lastFm;
+    private string? _lastFmToken;
+
+    public Online.LastFm? LastFm
+    {
+        get
+        {
+            if (!Arcade.Home || !Interactive || Options.FlowSmoke != FlowSmokeMode.Off
+                || Options.Benchmark != BenchmarkMode.Off || Options.Play is not null || Options.ArcadePath is not { } config
+                || PlatformInfo.IsMobile || PlatformInfo.IsSwitch)
+                return null;
+            var account = DefaultAccount;
+            if (_lastFm is null || _lastFmToken != account?.Token)
+            {
+                _lastFm?.Dispose();
+                _lastFmToken = account?.Token;
+                var client = account is not null && Online.UpdateGate.Server(Arcade) is { } server
+                    ? new Online.LastFmClient(Waddamburo.Services.Scores.ScoreClient.CreateHttp(server, Arcade.ServerInsecure, account.Token))
+                    : null;
+                _lastFm = new Online.LastFm(Path.GetDirectoryName(Path.GetFullPath(config))!, client, account?.Baid ?? 0);
+            }
+            return _lastFm;
+        }
+    }
 
     public SdlApplication Application { get; }
 
@@ -1132,6 +1156,7 @@ internal sealed partial class GameShell : IDisposable
             _service = new ServiceMenu(Application, options.ServiceFontPath ?? options.FontPath, Book)
             {
                 LibraryProblems = _libraries.Problems,
+                GetLastFm = () => LastFm,
                 SwitchMode = options.ArcadePath is { } modePath ? settings => _cabinet.SwitchMode(modePath, settings) : null,
                 ImportGreen = () =>
                 {
@@ -2115,6 +2140,7 @@ internal sealed partial class GameShell : IDisposable
         _libraries.Dispose();
         Sync.Dispose();
         _presence?.Dispose();
+        _lastFm?.Dispose();
     }
 
     /// <summary>The skin's settings movie (Waddamburo's frontend, home), null without one.</summary>
