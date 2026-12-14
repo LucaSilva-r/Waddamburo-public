@@ -879,6 +879,14 @@ public sealed partial class LumenPlayer : IAvm1Host
         return true;
     }
 
+    // A timeline may replace a labelled clip after the host has populated it. Match its direct child
+    // by both names so sibling clips sharing the same text symbol can carry different labels.
+    private Dictionary<(string Clip, string Field), (string Text, int? Settings)>? _clipLabels;
+
+    /// <summary>Supplies text for all current and future instances of a field in a named clip.</summary>
+    public void SetClipLabel(string clip, string field, string text, int? settings = null) =>
+        (_clipLabels ??= [])[(clip, field)] = (text, settings);
+
     /// <summary>Sets the <c>text</c> variable on a named dynamic text field instance (or its first descendant text field).</summary>
     public bool SetInstanceText(string instancePath, string text)
     {
@@ -3898,15 +3906,24 @@ public sealed partial class LumenPlayer : IAvm1Host
             return;
         var html = field.HtmlStringIndex < _movie.Strings.Length ? _movie.Strings[(int)field.HtmlStringIndex].Value : "";
         var own = fieldText(field, html);
-        var text = shownText(instance, own);
+        string? text;
+        if (_clipLabels is not null && instance.Parent is { } parent && _clipLabels.TryGetValue((parent.Name, instance.Name), out var label))
+        {
+            text = label.Text;
+            if (label.Settings is { } settings)
+                own = own with { Settings = settings };
+        }
+        else
+            text = shownText(instance, own);
         if (text is not { Length: > 0 })
             return;
         var bounds = _movie.Bounds[(int)field.BoundsIndex];
         var box = fieldBox(instance, bounds.Left, bounds.Top, bounds.Right, bounds.Bottom, own.Align);
-        // The key changes only with the text (the rest is the field's): an instance keeps the last one it made.
-        if (!ReferenceEquals(instance.TextKeyText, text) && instance.TextKeyText != text)
+        // Keep the last key until the text or its style changes.
+        if (instance.TextKeySettings != own.Settings || instance.TextKeyText != text)
         {
             instance.TextKey = LumenTextSurface.Key(text, box.Right - box.Left, box.Bottom - box.Top, field.FontSize, own.Align, own.Colour, own.Settings);
+            instance.TextKeySettings = own.Settings;
             instance.TextKeyText = text;
         }
         var key = instance.TextKey;
@@ -4086,6 +4103,7 @@ public sealed partial class LumenPlayer : IAvm1Host
 
         /// <summary>A text field's last surface key and the text it was made for.</summary>
         public LumenNativeSurfaceKey TextKey { get; set; }
+        public int TextKeySettings { get; set; }
         public string? TextKeyText { get; set; }
 
         /// <summary>A text field's box width set by a script (_width); null: its package's.</summary>

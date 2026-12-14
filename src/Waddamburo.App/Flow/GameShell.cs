@@ -2105,18 +2105,18 @@ internal sealed partial class GameShell : IDisposable
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
         if (_firstFrameAt == 0)
             _firstFrameAt = start;
-        // The stage as wide as the window's shape asks (Waddamburo's frontend; Green's movies are 16:9 art, and a player's
-        // squeezed 4:3 layout is made for the 1280 stage): everything made on the 1280 stage, centred in it.
+        // The stage as wide as the window's shape asks (Waddamburo's frontend; Green's and Nijiiro's movies are 16:9 art, and a
+        // player's squeezed 4:3 layout is made for the 1280 stage): everything made on the 1280 stage, centred in it.
         var (pixelWidth, pixelHeight) = Application.GetPixelSize();
         // A skin's "screen" setting: "4:3 everywhere", or "4:3 in songs" (menus stay as wide as the window), the narrowest
         // stage with bars at the sides.
-        Waddamburo.Lumen.Rendering.LumenStage.Width = Frontend.GameMovies || Application.Squeeze43 || pixelHeight <= 0
+        Waddamburo.Lumen.Rendering.LumenStage.Width = Frontend.FixedStage || Application.Squeeze43 || pixelHeight <= 0
             ? Waddamburo.Lumen.Rendering.LumenStage.BaseWidth
             : _skinSettings.Get("screen") is System.Text.Json.Nodes.JsonValue shape && shape.TryGetValue<string>(out var screen)
                 && (screen == "4:3 everywhere" || screen == "4:3 in songs" && Active?.Id == Waddamburo.Game.Scenes.FlowScenes.Gameplay)
             ? Waddamburo.Lumen.Rendering.LumenStage.MinWidth : Waddamburo.Lumen.Rendering.LumenStage.Fit((double)pixelWidth / pixelHeight);
         // A phone's notch: what holds the left or right edge keeps clear of it (Waddamburo's frontend).
-        var (safeLeft, safeRight) = Frontend.GameMovies ? (0f, 0f) : Application.SafeSides;
+        var (safeLeft, safeRight) = Frontend.FixedStage ? (0f, 0f) : Application.SafeSides;
         Waddamburo.Lumen.Rendering.LumenStage.SafeLeft = safeLeft * Waddamburo.Lumen.Rendering.LumenStage.Width;
         Waddamburo.Lumen.Rendering.LumenStage.SafeRight = safeRight * Waddamburo.Lumen.Rendering.LumenStage.Width;
         Waddamburo.App.Home.OverlayMenu.Scale = pixelHeight <= 0 ? 1

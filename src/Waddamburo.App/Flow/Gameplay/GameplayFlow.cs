@@ -847,7 +847,8 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
             _play.ShutterClosing = overlay.Cover(side: Shell.Credit.TwoPlayers ? 2 : Shell.Credit.PlayerSide);
         // ponytail: 70 ticks = traced Close -> results load (1.17 s); the close itself takes ~1 s.
         // (AI battle: no shutter; its delay already ends at the results.)
-        if (input.Escape && !Shell.Arcade.Home || _play.ShutterStartTick >= 0 && (Shell.Tick - _play.ShutterStartTick >= 70 || _mode.ResultsCutIn))
+        if (input.Escape && !Shell.Arcade.Home || _play.ShutterStartTick >= 0 && (Shell.Tick - _play.ShutterStartTick >= 70
+                && (overlay.Player is not { } shutter || Shell.Skin.Transitions.Covered(shutter)) || _mode.ResultsCutIn))
         {
             // An abandoned song gives its stage back: Song Select counts it again when the next one starts (#21).
             if (input.Escape && !Shell.Arcade.Home && Shell.Credit.SongsPlayed > 0)

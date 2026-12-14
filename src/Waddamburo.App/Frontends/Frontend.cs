@@ -18,6 +18,9 @@ namespace Waddamburo.App.Frontends;
 internal sealed record Frontend(string Name, bool GameMovies, bool GameSounds, bool Mascot, bool Attract, bool Waiwai, bool AiBattle,
     bool Rewards, bool ScriptedScreens = false)
 {
+    /// <summary>The stage stays 16:9 whatever the window's shape (the game's art is made for it): Green's, Nijiiro's.</summary>
+    public bool FixedStage => GameMovies || ScriptedScreens;
+
     /// <summary>Settings, scores, search and notices in the Green-styled overlay package (skins/green): Green's, Nijiiro's.</summary>
     public bool GreenOverlays => GameMovies || ScriptedScreens;
 

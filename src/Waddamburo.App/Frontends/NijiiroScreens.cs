@@ -1,5 +1,6 @@
 using Waddamburo.Game.Flow;
 using Waddamburo.Game.Scenes;
+using Waddamburo.Lumen.Runtime;
 using Waddamburo.Skins.Nijiiro;
 
 namespace Waddamburo.App.Frontends;
@@ -68,15 +69,28 @@ internal sealed class NijiiroScreens : IScreenCompositions
 
     public SceneDefinition DaniResults => ours.DaniResults;
 
-    public SceneDefinition Rainbow => ours.Rainbow;
+    // Nijiiro's own intermissions (loading/*.nulm, 1920x1080 art, driven by NijiiroSkin's transitions): the rainbow loading
+    // screen before a song (and the dan covers), its black fade elsewhere. The shutter is the short black one: the shell
+    // switches to the results 70 ticks after it starts, loading_kuro_result takes 109 to go black.
+    // Cached: the overlay keeps its preloaded intermissions by reference. No Nijiiro data: ours.
+    public SceneDefinition Rainbow => field ??= loading("rainbow-transition", "loading_song", ours.Rainbow);
 
-    public SceneDefinition Shutter => ours.Shutter;
+    public SceneDefinition Shutter => field ??= loading("shutter", "loading_kuro", ours.Shutter);
 
-    public SceneDefinition Fade => ours.Fade;
+    public SceneDefinition Fade => field ??= loading("fade", "loading_kuro", ours.Fade);
 
-    public SceneDefinition DanCover => ours.DanCover;
+    public SceneDefinition DanCover => field ??= loading("dan-cover", "loading_song", ours.DanCover);
 
-    public SceneDefinition DanExitCover => ours.DanExitCover;
+    public SceneDefinition DanExitCover => field ??= loading("dan-exit-cover", "loading_song", ours.DanExitCover);
 
-    public SceneDefinition DanShutter => ours.DanShutter;
+    /// <summary>The results' way out (loading_kuro_result, a slower black).</summary>
+    public SceneDefinition ResultFade => field ??= loading("result-fade", "loading_kuro_result", ours.Fade);
+
+    public SceneDefinition DanShutter => field ??= loading("dan-shutter", "loading_kuro", ours.DanShutter);
+
+    private SceneDefinition loading(string id, string name, SceneDefinition ours) => MovieFolder is null ? ours
+        : new(SceneDefinition.CurrentVersion, new SceneId(id), [new SceneLayerDefinition($"000_default/loading/{name}.nulm", name,
+            new LumenMatrix(Scale, 0, 0, Scale, 0, 0), RainbowTransitionComposition.StaticHostId)]);
+
+    private const float Scale = 1280f / 1920;
 }

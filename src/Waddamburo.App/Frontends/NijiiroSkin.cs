@@ -1,6 +1,7 @@
 using Waddamburo.Game;
 using Waddamburo.Game.Gameplay;
 using Waddamburo.Game.Scenes;
+using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.Skins.Nijiiro;
 
@@ -13,7 +14,50 @@ internal sealed class NijiiroSkin : ISkin
 
     public IGameplaySkin Gameplay { get; } = new NijiiroGameplaySkin();
 
-    public ITransitionSkin Transitions => _ours.Transitions;
+    public ITransitionSkin Transitions { get; } = new LoadingTransitions();
+
+    // Nijiiro's loading movies (NijiiroScreens): "in" plays to "stop" (covered), "out" to "end". loading_song carries the
+    // song's title (song.title / song.subtitle as published on it); the black ones have no text fields, and their
+    // text calls miss harmlessly.
+    private sealed class LoadingTransitions : ITransitionSkin
+    {
+        private static readonly int TipStyle = LumenTextSurface.SettingsId(
+            """{"fit":"squeeze","layers":[{"grow":4,"color":"#000000"},{"color":"#ffffff"}]}""");
+
+        public bool Cover(LumenPlayer movie, bool title, int side)
+        {
+            movie.GotoLabel("in", play: true);
+            string text(string name) => movie.Provided(name) is { Kind: LumenHostValueKind.Text } value ? value.AsString() : "";
+            movie.SetInstanceText("song_title_text", title ? text("song.title") : "");
+            movie.SetInstanceText("song_sub_title_text", title ? text("song.subtitle") : "");
+            movie.SetInstanceText("song_ruby_text", "");
+            movie.SetInstanceHidden("description", true);
+            movie.SetInstanceHidden("washhands", true);
+            movie.SetInstanceHidden("tips_title_mc", true);
+            if (movie.SetInstanceHidden("tips_mc", false))
+            {
+                var tips = NijiiroIndicators.Words?.Where(static pair => pair.Key.AsSpan() is ['t', 'i', 'p', 's', .. var number]
+                    && !number.IsEmpty && !number.ContainsAnyExceptInRange('0', '9') && !string.IsNullOrWhiteSpace(pair.Value))
+                    .Select(static pair => pair.Value).ToArray();
+                var tip = tips is { Length: > 0 } ? tips[Random.Shared.Next(tips.Length)] : "";
+                movie.SetClipLabel("tips_mc", "tips_text", tip, TipStyle);
+            }
+            movie.SetInstanceHidden("enso_skip_on", true);
+            return true;
+        }
+
+        public void Reveal(LumenPlayer movie, bool title) => movie.GotoLabel("out", play: true);
+
+        // The title is drawn in the movie's own text field (Cover), not as host art.
+        public void ShowTitle(LumenPlayer movie, LumenNativeSurfaceKey title)
+        {
+        }
+
+        public bool TitleShown(LumenPlayer movie) => movie.CurrentFrame >= movie.Labels.GetValueOrDefault("stop");
+
+        // Stopped on "stop" (closed); ours never stops elsewhere before "end".
+        public bool Covered(LumenPlayer movie) => !movie.IsPlaying;
+    }
 
     // Nijiiro's BC7 art is never upscaled.
     public void Decoded(string archive, LumenMovieContent content, Action applyUpscales, Action<byte[]> made)

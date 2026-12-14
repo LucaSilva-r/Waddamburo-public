@@ -256,6 +256,42 @@ public sealed class ActionScriptTests
     }
 
     [Fact]
+    public void ClipLabelsFollowTheirParentAndRefreshWhenOnlyTheStyleChanges()
+    {
+        const string movie = """
+            {
+              "format": 1, "root": "main",
+              "texts": { "label": { "rect": [0, 0, 200, 40], "size": 32 } },
+              "sprites": {
+                "panel": { "frames": 1, "layers": [
+                  { "character": "label", "name": "caption", "keys": [ { "frame": 0 } ] } ] },
+                "main": { "frames": 2, "layers": [
+                  { "character": "panel", "name": "first", "keys": [ { "frame": 0 } ] },
+                  { "character": "panel", "name": "second", "keys": [ { "frame": 1 } ] } ] }
+              }
+            }
+            """;
+        var read = LmbSemanticReader.Read(LmbFile.Parse(MoviePackage.Assemble(movie, _ => "").Lmb),
+            validationContext: new LmbSemanticValidationContext(0));
+        var player = new LumenPlayer(read.Value, 1280, 720);
+        player.SetClipLabel("first", "caption", "A");
+        player.SetClipLabel("second", "caption", "B");
+        var initial = Assert.Single(player.CreateRenderSnapshot().Quads);
+        Assert.True(Rendering.LumenTextSurface.TryParse(initial.NativeSurface!.Value, out _, out _, out _, out _, out _, out _, out var original));
+        var style = Rendering.LumenTextSurface.SettingsId("""{"fit":"squeeze"}""");
+        player.SetClipLabel("first", "caption", "A", style);
+        player.Advance(LumenInputSnapshot.Empty);
+        var labels = player.CreateRenderSnapshot().Quads.Select(quad =>
+        {
+            Assert.True(Rendering.LumenTextSurface.TryParse(quad.NativeSurface!.Value, out var text, out _, out _, out _, out _, out _, out var settings));
+            return (text, settings);
+        }).ToArray();
+        Assert.Contains(("A", style), labels);
+        Assert.NotEqual(original, style);
+        Assert.Contains(("B", original), labels);
+    }
+
+    [Fact]
     public void ATextFieldShowsWhatAScriptSetsInIt()
     {
         var movie = Movie.Replace("CLASSES", "").Replace("\"shapes\":", "\"texts\": { \"label\": { \"rect\": [0, 0, 200, 40], \"size\": 32, "

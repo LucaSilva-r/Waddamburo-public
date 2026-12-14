@@ -843,6 +843,14 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         var id = _movies.Count;
         _movies.Add(child);
         bindDon(child);
+        if (Id == NijiiroScreenId.SongSelect && Path.GetFileNameWithoutExtension(stripLumenPrefix(moviePath)) == "common_song_select_main_diff_board")
+        {
+            // The flip between Oni and Ura creates fresh title clips on the board timeline.
+            if (_catalog.Wordlist.TryGetValue("course_mania", out var oni))
+                child.SetClipLabel("text_course_title_oni", "text_course_title", oni);
+            if (_catalog.Wordlist.TryGetValue("course_ura", out var ura))
+                child.SetClipLabel("text_course_title_ura", "text_course_title", ura);
+        }
         _mounted[(movie, path)] = id;
         // The movie can be addressed by any suffix of its canonical path too.
         for (var suffix = canonical; suffix.Length > 0; suffix = suffix.IndexOf('/') is var i and >= 0 ? suffix[(i + 1)..] : "")

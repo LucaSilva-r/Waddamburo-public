@@ -50,4 +50,7 @@ public interface ITransitionSkin
 
     /// <summary>The rainbow's title is on screen (the song's preview stops then).</summary>
     bool TitleShown(LumenPlayer movie);
+
+    /// <summary>The movie stands closed over the screen: what loads next loads unseen (the shutter before the results).</summary>
+    bool Covered(LumenPlayer movie) => true;
 }

@@ -27,6 +27,8 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     private bool _leaving;
     private int? _waitingSince;
     private int _enteredAt;
+    private bool _revealing, _opening;
+    private SceneId? _fadingTo;
     private string? _lastSong;
 
     private sealed record Installation(NijiiroMovieSource Source, NijiiroTexturePool Textures, NijiiroMovieBuilder Builder,
@@ -44,6 +46,8 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         _songs = null; // the libraries may have changed
         _waitingSince = null;
         _enteredAt = Shell.Tick;
+        _revealing = false;
+        _opening = Shell.Overlay.IsShown;
         var nijiiro = _installation ??= open();
         if (nijiiro is null)
             return;
@@ -80,9 +84,36 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     {
         if (Shell.Scenes.FinishFade())
             return;
-        // Gameplay's shutter stays over the results until their first frames are drawn (as WaddamburoResultFlow).
-        if (Shell.Active.Id == FlowScenes.Result && Shell.Overlay.IsShown && !Shell.Scenes.FadePending && Shell.Tick - _enteredAt >= 2)
-            Shell.Overlay.Clear();
+        // Leaving under a cover: the switch (its loading) once it stands closed.
+        if (_fadingTo is { } target)
+        {
+            if (Shell.Overlay.Player is not { } closing || Shell.Skin.Transitions.Covered(closing))
+            {
+                _fadingTo = null;
+                Shell.Scenes.Show(target);
+            }
+            return;
+        }
+        // A cover the screen was entered under (gameplay's shutter, the results' fade) stays closed until the script has
+        // set the screen up, then opens.
+        // (Only that one: a fade the shell clears as the screen comes in is gone by the next tick; later covers, the rainbow
+        // over a pick, are someone else's.)
+        if (!Shell.Overlay.IsShown)
+            _opening = false;
+        if (_opening && Shell.Overlay.Player is { } shutter && !Shell.Scenes.FadePending
+            && Shell.Tick - _enteredAt >= 2 && _screen is not { Ready: false })
+        {
+            if (!_revealing)
+            {
+                Shell.Overlay.Reveal();
+                _revealing = true;
+            }
+            else if (!shutter.IsPlaying)
+            {
+                Shell.Overlay.Clear();
+                _opening = false;
+            }
+        }
         // A pick: the engine's rainbow covers Nijiiro's Song Select and opens on gameplay (as from our Song Select).
         if (Shell.PlayRequests.Pending is not null)
         {
@@ -128,7 +159,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             if (decided || Shell.Tick - _waitingSince > 10 * 60)
             {
                 _waitingSince = null;
-                leave(FlowScenes.SongSelect);
+                leave(FlowScenes.SongSelect, NijiiroScreens.Instance.ResultFade);
             }
             return;
         }
@@ -154,10 +185,17 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         ? new LumenScenePlayer(1280, 720, []).CreateRenderSnapshot(interpolation)
         : _screen?.Scene.CreateRenderSnapshot(interpolation) ?? base.CreateSnapshot(interpolation);
 
-    private void leave(SceneId next)
+    private void leave(SceneId next, SceneDefinition? cover = null)
     {
         _leaving = true;
-        Shell.Scenes.Show(next);
+        if (cover is null)
+        {
+            Shell.Scenes.Show(next);
+            return;
+        }
+        Shell.Overlay.Show(cover);
+        Shell.Overlay.Cover();
+        _fadingTo = next;
     }
 
     // The menus' words in the player's language, song names as the title setting says (English: the game's own
