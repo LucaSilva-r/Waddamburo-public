@@ -8,6 +8,20 @@ namespace Waddamburo.App.Tests;
 public sealed class NijiiroAnimationTests
 {
     [Fact]
+    public void CostumePresetPreservesFaceAndLeavesProfileUnchanged()
+    {
+        var look = new Waddamburo.Game.Scores.DonLook([0, 1, 2, 3, 4], "", "", "")
+        {
+            Presets = [[5, 6, 7, 8], [9]],
+        };
+        Assert.Equal([5, 6, 7, 3, 8], NijiiroLuaScreen.Preset(look, 1)!.Costume);
+        Assert.Equal([0, 1, 2, 3, 4], look.Costume);
+        Assert.Same(look, NijiiroLuaScreen.Preset(look, 0));
+        Assert.Same(look, NijiiroLuaScreen.Preset(look, 2));
+        Assert.Null(NijiiroLuaScreen.Preset(null, 1));
+    }
+
+    [Fact]
     public void PairedMotionPlaysItsIntroductionOnce()
     {
         var tick = new DonMotionTick();
@@ -23,6 +37,19 @@ public sealed class NijiiroAnimationTests
     }
 
     [Theory]
+    [InlineData(false, "idle")]
+    [InlineData(true, null)]
+    public void EntrySpinCanHoldItsFinalPoseInsteadOfResumingIdle(bool hold, string? expectedLoop)
+    {
+        var tick = new DonMotionTick();
+        tick.SetLoop("idle", ["idle"]);
+        tick.SetOneShot("spin", hold);
+        var calls = new List<(string? Gesture, string? Loop)>();
+        tick.Apply(0, (_, gesture, loop) => calls.Add((gesture, loop)));
+        Assert.Equal(("spin", expectedLoop), Assert.Single(calls));
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void ALoopAndGestureInOneTickPlayInSequenceAndAnExitHasNoStaleLoop(bool loopFirst)
@@ -31,12 +58,12 @@ public sealed class NijiiroAnimationTests
         var calls = new List<(int Side, string? Gesture, string? Loop)>();
         void motion(int side, string? gesture, string? loop) => calls.Add((side, gesture, loop));
         if (loopFirst) tick.SetLoop("dance", ["dance"]);
-        tick.OneShot = "jump";
+        tick.SetOneShot("jump", hold: !loopFirst);
         if (!loopFirst) tick.SetLoop("dance", ["dance"]);
         tick.Apply(1, motion);
         tick.Apply(1, motion);
         Assert.Equal((1, "jump", "dance"), Assert.Single(calls));
-        tick.OneShot = "exit";
+        tick.SetOneShot("exit", hold: true);
         tick.Apply(1, motion);
         Assert.Equal((1, "exit", (string?)null), calls[1]);
     }

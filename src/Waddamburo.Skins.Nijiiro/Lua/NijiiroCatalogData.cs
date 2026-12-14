@@ -29,7 +29,7 @@ public sealed record NijiiroCatalogData(
 public sealed record NijiiroSongSelection(string SongId, int CourseIndex);
 
 /// <summary>A player's 演奏オプション as the scripts keep them: speed (index into 1.0 .. 4.0), ドロン, あべこべ, random (0 off, 1 きまぐれ, 2 でたらめ).</summary>
-public readonly record struct NijiiroOptions(int Speed, bool Doron, bool Reverse, int Random);
+public readonly record struct NijiiroOptions(int Speed, bool Doron, bool Reverse, int Random, int Tone = 0);
 
 /// <summary>
 /// Summary of a completed Enso play handed to Nijiiro's <c>result/Result.tlb</c> Lua screen.
@@ -44,7 +44,9 @@ public sealed record NijiiroEnsoResult(
     int MaxCombo,
     int RollHits,
     int GaugeSegments,
-    bool Cleared);
+    bool Cleared,
+    long? PreviousBest = null,
+    bool LastSong = false);
 
 /// <summary>
 /// The players the host has seated (side 0 = 1P, 1 = 2P): what Nijiiro's name plates and record lookups show.
@@ -58,6 +60,10 @@ public interface INijiiroPlayerData
 
     /// <summary>The course (0 easy .. 3 oni) whose crowns Song Select shows for the side.</summary>
     int CrownCourse(int side);
+
+    Waddamburo.Game.Scores.DonLook? Look(int side) => null;
+
+    bool ToneAllowed(int side, int tone) => true;
 
     /// <summary>Songs a credit plays.</summary>
     int Stages { get; }

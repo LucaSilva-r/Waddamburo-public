@@ -30,6 +30,8 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     private bool _revealing, _opening;
     private SceneId? _fadingTo;
     private string? _lastSong;
+    private long _previousBest;
+    private bool _lastStage;
 
     private sealed record Installation(NijiiroMovieSource Source, NijiiroTexturePool Textures, NijiiroMovieBuilder Builder,
         NijiiroAudioPlayer Audio, NijiiroCatalogData Catalog);
@@ -77,7 +79,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     {
         base.Advance(input);
         _installation?.Audio.Pump();
-        _screen?.Advance(input);
+        _screen?.Advance(input, fadeFinished: !_opening);
     }
 
     public override void Tick(FlowInput input)
@@ -213,10 +215,12 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     public NijiiroOptions Options(int side)
     {
         var options = TaikoGuest.Options[side];
-        return new NijiiroOptions(options.SpeedIndex, options.Doron, options.Abekobe, (int)options.Random);
+        return new NijiiroOptions(options.SpeedIndex, options.Doron, options.Abekobe, (int)options.Random, TaikoGuest.Tones[side]);
     }
 
-    public void SetOptions(int side, NijiiroOptions options) =>
+    public void SetOptions(int side, NijiiroOptions options)
+    {
+        TaikoGuest.Tones[side] = options.Tone is >= 0 and < 20 && ToneAllowed(side, options.Tone) ? options.Tone : 0;
         TaikoGuest.Options[side] = TaikoGuest.Options[side] with
         {
             SpeedIndex = Math.Clamp(options.Speed, 0, TaikoPlayOptions.Speeds.Length - 1),
@@ -224,6 +228,12 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             Abekobe = options.Reverse,
             Random = (TaikoRandom)Math.Clamp(options.Random, 0, 2),
         };
+    }
+
+    public Waddamburo.Game.Scores.DonLook? Look(int side) => TaikoGuest.Profiles.ElementAtOrDefault(side)?.Look;
+
+    public bool ToneAllowed(int side, int tone) =>
+        TaikoGuest.Profiles.ElementAtOrDefault(side)?.Locked?.Tones?.Contains(tone) != true;
 
     public int CrownCourse(int side) => TaikoGuest.LastCourse[side] ?? (int)TaikoCourse.Oni;
 
@@ -269,6 +279,11 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             return false;
         }
         _lastSong = picked.SongId;
+        // Score saving runs before Results. Snapshot the comparison score while selecting the chart.
+        _previousBest = Shell.Best(0, chart.Key.ToString())?.Score ?? 0;
+        if (Shell.Skin.Gameplay is Waddamburo.Skins.Nijiiro.NijiiroGameplaySkin skin)
+            skin.PreviousBest = _previousBest;
+        _lastStage = !Shell.Arcade.Home && Stage >= Stages;
         NijiiroScreens.Instance.Song = picked.SongId;
         TaikoGuest.LastCourse[0] = Math.Min((int)course, (int)TaikoCourse.Oni);
         return Shell.PlayRequests.TryRequestPlay(new PlayRequest(Shell.SongCatalog.Revision, song.Key, song.AudioAsset,
@@ -280,7 +295,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         if (Shell.PlayResults() is not [var play, ..])
             return null;
         return new NijiiroEnsoResult(_lastSong ?? "", (int)play.Course, (int)play.Score, play.Great, play.Good, play.Miss, play.MaxCombo,
-            play.Rolls, play.GaugeSegments, play.Cleared);
+            play.Rolls, play.GaugeSegments, play.Cleared, _previousBest, _lastStage);
     }
 
     /// <summary>The first nijiiro_folder's Data/x64 (the folder holding lumen/); null: none.</summary>
@@ -338,6 +353,8 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             Console.Error.WriteLine($"Nijiiro: no word list or songs ({exception.Message}); check nijiiro_datatable_key.");
         }
         NijiiroIndicators.Words = catalog.Wordlist;
+        if (Shell.Skin.Gameplay is Waddamburo.Skins.Nijiiro.NijiiroGameplaySkin skin)
+            skin.Wordlist = catalog.Wordlist;
         Console.WriteLine($"Nijiiro: {catalog.Songs.Count} songs by genre: " + string.Join(", ",
             catalog.Songs.GroupBy(static song => song.GenreNo).OrderBy(static g => g.Key).Select(static g => $"{g.Key}={g.Count()}")));
         return new Installation(source, textures, new NijiiroMovieBuilder(source, textures), new NijiiroAudioPlayer(data, Shell.Audio), catalog);

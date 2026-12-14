@@ -346,6 +346,7 @@ public sealed class NijiiroLumenFormatTests
 
         Assert.True(index.TryGetTone("don_r", out var don));
         Assert.Equal(0u, don.StreamIndex);
+        Assert.Equal(1u, don.Subsong);
         Assert.False(don.Loop);
         Assert.Equal(-3.5f, don.GainDb, precision: 3);
         Assert.Equal(30f, don.PanDegrees, precision: 3);
@@ -355,6 +356,7 @@ public sealed class NijiiroLumenFormatTests
 
         Assert.True(index.TryGetTone("primal_loop", out var bgm));
         Assert.Equal(1u, bgm.StreamIndex);
+        Assert.Equal(2u, bgm.Subsong);
         Assert.True(bgm.Loop);
         Assert.Equal(192_960u, bgm.LoopStartSample);
         Assert.Equal(999_999u, bgm.LoopEndSample);
@@ -363,6 +365,7 @@ public sealed class NijiiroLumenFormatTests
         // Container alias resolves to its playable wave variant without shifting stream indices.
         Assert.True(index.TryGetTone("costume_decide_c", out var alias));
         Assert.Equal(2u, alias.StreamIndex);
+        Assert.Equal(3u, alias.Subsong);
     }
 
     private static void writeI16(Stream stream, short value)

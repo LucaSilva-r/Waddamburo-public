@@ -26,6 +26,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
     private static string donMotion(string name) => DonMotions.TryGetValue(name, out var file) ? file
         : name.StartsWith("don_", StringComparison.Ordinal) ? name : "don_" + name;
 
+    private readonly HashSet<int> _availableTones = [];
     private readonly DonMotionTick[] _donMotions = [new(), new()];
 
     private readonly NijiiroMovieBuilder _builder;
@@ -67,6 +68,10 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         foreach (var song in _catalog.Songs)
             _songIds.TryAdd(song.UniqueId, song.Id);
         _scriptRoot = Path.Combine(source.DataRoot, "script");
+        if (id == NijiiroScreenId.SongSelect)
+            for (var tone = 0; tone < 20; tone++)
+                if (File.Exists(Path.Combine(source.DataRoot, "sound", $"se_neiro_{tone:00}_v12a.nus3bank")))
+                    _availableTones.Add(tone);
         _lua.Print = message => Console.WriteLine($"[Lua] {message}");
         _lua.ModuleLoader = name =>
         {
@@ -144,7 +149,9 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         _triggeredInputs.Add(code + 20); // AVAILABLE_*
     }
 
-    public void Advance(LumenInputSnapshot input)
+    public void Advance(LumenInputSnapshot input) => Advance(input, fadeFinished: true);
+
+    public void Advance(LumenInputSnapshot input, bool fadeFinished)
     {
         if (!_initCalled)
         {
@@ -153,10 +160,8 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             Scene.Advance(input);
             callGlobal("Init");
         }
-        // The game's own scene fade is over by the time the results tick (Fadein waits for it).
-        // ponytail: always true; the shell's fade isn't reported to the script.
         if (Id == NijiiroScreenId.Result)
-            _lua.Globals["g_isFadefinish"] = true;
+            _lua.Globals["g_isFadefinish"] = fadeFinished;
         callGlobal("Proc");
         if (Don is { } don)
             for (var side = 0; side < _donMotions.Length; side++)
@@ -294,7 +299,15 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             ("SetNonLoopAnimation", fn("SetNonLoopAnimation", donOneShot)),
             ("CameraReverse", fn("CameraReverse", c => { if (donPlayer(c) is { } p) Don!.Reverse(p, c[1].IsTruthy); })),
             ("PauseAnimation", fn("PauseAnimation", c => { if (donPlayer(c) is { } p) Don!.Pause(p, c[1].IsTruthy); })),
-            // The player's own Don (ChangeDonForPlayData*) is the look the app already gave it: left as it is.
+            ("ChangeDonForPlayData", fn("ChangeDonForPlayData", c =>
+            {
+                if (donPlayer(c) is { } side) Don!.Appearance?.Invoke(side, _players?.Look(side));
+            })),
+            ("ChangePresetDon", fn("ChangePresetDon", c =>
+            {
+                if (donPlayer(c) is { } side)
+                    Don!.Appearance?.Invoke(side, Preset(_players?.Look(side), (int)c.OptNumber(1, 0)));
+            })),
             ("ChangeDefaultDon", fn("ChangeDefaultDon", donKind)),
             ("IsLoadedDonAll", constant(true)));
         g["NetAccess"] = stub("NetAccess", LuaValue.Nil,
@@ -349,19 +362,9 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             return table(
                 ("genreFolderStr", "pops"), ("songUniqueId", 1), ("level", 1),
                 ("speed", options.Speed), ("dron", options.Doron ? 1 : 0), ("reverse", options.Reverse ? 1 : 0), ("randomlv", options.Random),
-                ("ensoSkip", 0), ("noteDrawAdjust", 0), ("voiceSkip", 0), ("neiro", 0));
+                ("ensoSkip", 0), ("noteDrawAdjust", 0), ("voiceSkip", 0), ("neiro", options.Tone));
         }
         var ensoSettingFn = fn("GetEnsoModeSetting", c => c.Return(ensoSetting((int)c.OptNumber(0, 0) is 1 ? 1 : 0)));
-        // (player, song unique id, course), all from 0: the player's best there.
-        var recordInfo = fn("GetEnsoRecordInfo", c =>
-        {
-            var best = _songIds.TryGetValue((int)c.OptNumber(1, 0), out var songId)
-                ? _players?.Best((int)c.OptNumber(0, 0), songId, (int)c.OptNumber(2, 0)) : null;
-            var (score, crown) = best ?? (0, 0);
-            if (traceCalls) Console.WriteLine($"[lua-call] record {c.OptNumber(0, 0)} {songId} {c.OptNumber(2, 0)} -> {best}");
-            c.Return(table(("crown", crown), ("scoreRank", scoreRank(score)),
-                ("hiScore", table(("userdata_status", best is null ? 0 : 1), ("score", score)))));
-        });
         LuaTable player(LuaCall c) => _entryPlayers[(int)c.OptNumber(0, 0) is 1 ? 1 : 0];
         int entered() => _entryPlayers.Count(p => p["user_type"].Number != 0);
 
@@ -380,11 +383,19 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
                 p["is_use_credit"] = true;
                 c.Return(true);
             })),
-            ("GetUserClothes", fn("GetUserClothes", c => c.Return(table(
-                ("head", 0), ("body", 0), ("face", 0), ("puchi", 0), ("kigurumi", 0),
-                ("faceColor", 0), ("bodyColor", 0), ("legsColor", 0))))),
-            ("GetEnsoRecordInfo", recordInfo),
-            ("GetEnsoRecordInfoOriginal", recordInfo),
+            ("HasTone", fn("HasTone", c =>
+            {
+                var tone = (int)c.OptNumber(1, -1);
+                c.Return(_availableTones.Contains(tone) && _players?.ToneAllowed((int)c.OptNumber(0, 0), tone) != false);
+            })),
+            ("GetUserClothes", fn("GetUserClothes", c =>
+            {
+                var look = _players?.Look((int)c.OptNumber(0, 0));
+                var parts = look?.Costume ?? [];
+                c.Return(table(("head", parts.ElementAtOrDefault(1)), ("body", parts.ElementAtOrDefault(2)),
+                    ("face", parts.ElementAtOrDefault(3)), ("puchi", look?.Puchi ?? 0), ("kigurumi", parts.ElementAtOrDefault(0)),
+                    ("faceColor", look?.Colors.Face ?? 0), ("bodyColor", look?.Colors.Body ?? 0), ("legsColor", look?.Colors.Limb ?? 0)));
+            })),
             // The accounts' data is here already (the game loads a card's from the server).
             ("GetUserDataStatus", constant(1)), // UserDataStatus.kAvailable
             // (course, stars - 1), from 0: the sort window's song count (its folder holds those songs).
@@ -394,10 +405,10 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
                 c.Return(_catalog.Songs.Count(song => course >= 0 && course < song.Stars.Length && song.Stars[course] == stars));
             })),
             ("GetEntryUserCount", fn("GetEntryUserCount", c => c.Return(entered()))),
-            ("GetCardEntryUserCount", constant(0)),
+            ("GetCardEntryUserCount", fn("GetCardEntryUserCount", c => c.Return(_entryPlayers.Count(p => p["user_type"].Number == 2)))),
             ("GetEntryPlayData", fn("GetEntryPlayData", c => c.Return(player(c)))),
             ("GetUserStandCharaFla", constant("")),
-            ("GetUserTitle", constant("")),
+            ("GetUserTitle", fn("GetUserTitle", c => c.Return(_players?.Title((int)c.OptNumber(0, 0)) ?? ""))),
             ("GetNamePlateTitleLabel", constant("")),
             ("GetNamePlateDaniLabel", constant("")),
             ("CheckAprilFoolMode", constant(false)),
@@ -411,12 +422,59 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             ("GetUserSettingData", ensoSettingFn),
             ("GetEnsoModeSetting", ensoSettingFn),
             ("GetOriginalEnsoModeSetting", ensoSettingFn),
-            ("GetMusicRecordInfo", fn("GetMusicRecordInfo", c => c.Return(table(
-                ("crown", list(0, 0, 0, 0, 0)),
-                ("scoreRank", list(0, 0, 0, 0, 0)),
-                ("hiScore", table(("userdata_status", 0), ("score", 0))))))),
             ("SetSongSelectData", fn("SetSongSelectData", _ => { })),
             ("GetSongSelectOption", constant(0)));
+        BindRecords(g["PlayDataManager"].Table!, (side, uid, course) =>
+            _songIds.TryGetValue(uid, out var songId) ? _players?.Best(side, songId, course) : null);
+    }
+
+    internal static void BindRecords(LuaTable manager, Func<int, int, int, (long Score, int Crown)?> best)
+    {
+        // Folder panels prepare a chart just before reading it. Keep only the next matching read per player
+        // so later visits can see scores refreshed in the background.
+        var prepared = new Dictionary<int, (int Song, int Course, (long Score, int Crown)? Best)>();
+        static (int Side, int Song, int Course) key(LuaCall c) =>
+            ((int)c.OptNumber(0, 0), (int)c.OptNumber(1, -1), (int)c.OptNumber(2, 0));
+
+        (long Score, int Crown)? read(int side, int song, int course) =>
+            side is 0 or 1 && song >= 0 && course is >= 0 and <= 4 ? best(side, song, course) : null;
+
+        manager["SetPlayerHiScoreFromBestScore"] = fn("SetPlayerHiScoreFromBestScore", c =>
+        {
+            var (side, song, course) = key(c);
+            if (side is 0 or 1)
+                prepared[side] = (song, course, read(side, song, course));
+        });
+        static LuaTable highScore((long Score, int Crown)? record) =>
+            table(("userdata_status", record.HasValue ? 1 : 0), ("score", record?.Score ?? 0));
+
+        var recordInfo = fn("GetEnsoRecordInfo", c =>
+        {
+            var (side, song, course) = key(c);
+            var record = prepared.Remove(side, out var next) && next.Song == song && next.Course == course
+                ? next.Best : read(side, song, course);
+            if (traceCalls) Console.WriteLine($"[lua-call] record {side} {song} {course} -> {record}");
+            c.Return(table(("crown", record?.Crown ?? 0), ("scoreRank", scoreRank(record?.Score ?? 0)),
+                ("hiScore", highScore(record))));
+        });
+        manager["GetEnsoRecordInfo"] = recordInfo;
+        manager["GetEnsoRecordInfoOriginal"] = recordInfo;
+        manager["GetMusicRecordInfo"] = fn("GetMusicRecordInfo", c =>
+        {
+            var (side, song, _) = key(c);
+            var crowns = new LuaTable();
+            var ranks = new LuaTable();
+            (long Score, int Crown)? highest = null;
+            for (var course = 0; course < 5; course++)
+            {
+                var record = read(side, song, course);
+                crowns[course + 1] = record?.Crown ?? 0;
+                ranks[course + 1] = scoreRank(record?.Score ?? 0);
+                if (record is { } current && (highest is null || current.Score > highest.Value.Score))
+                    highest = current;
+            }
+            c.Return(table(("crown", crowns), ("scoreRank", ranks), ("hiScore", highScore(highest))));
+        });
     }
 
     /// <summary>
@@ -472,7 +530,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         g["globalSeasonId"] = 4;
         g["DefaultTokenSeason"] = enumeration("kSpring", "kSummer", "kAutumn", "kWinter");
         g["globalIsTournamentMode"] = false;
-        g["playSongCount"] = 1;
+        g["playSongCount"] = _players?.Stage ?? 1;
         // The genres, then the sort folder (むずかしさからえらぶ; genre_folderinfo puts it after classic).
         // ponytail: favorite/recent/dani/shop/event folders are not listed.
         string[] genres = [.. Genres, "sort_select"];
@@ -541,9 +599,10 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         var rank = scoreRank(r.Score);
         var g = _lua.Globals;
         g["g_entryType"] = 0;
-        g["g_isFadefinish"] = true;
-        foreach (var name in new[] { "g_isGameOver", "g_isLastSong", "g_isTournamentMode", "g_isQRCodeImageValid" })
+        g["g_isFadefinish"] = false;
+        foreach (var name in new[] { "g_isGameOver", "g_isTournamentMode", "g_isQRCodeImageValid" })
             g[name] = false;
+        g["g_isLastSong"] = r.LastSong;
         g["g_songTitle"] = $"song_{r.SongId}";
         g["g_difficulty"] = list(r.CourseIndex, r.CourseIndex);
         g["g_totalScore"] = list(r.Score, 0);
@@ -556,12 +615,12 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         g["g_crown"] = list(crown, 0);
         g["g_scoreRank"] = list(rank, 0);
         g["g_resultType"] = list(r.Cleared ? (r.Miss == 0 ? 2 : 1) : 0, 0);
-        g["g_isCardUser"] = list(false, false);
+        g["g_isCardUser"] = list(_players?.HasAccount(0) == true, false);
         g["g_resultDispOffDonKatsu"] = list(false, false);
         g["g_resultCharaStringId"] = list("", "");
         g["g_resultStandCharaFlaFile"] = list("", "");
         g["g_eventTokenId"] = 0;
-        g["g_isValidEvent"] = false;
+        g["g_isValidEvent"] = list(false, false);
         g["g_isFinishAllEffect"] = false;
         g["g_isFinishGameOver"] = false;
         g["g_isDefaultTokenComplete"] = list(false, false);
@@ -572,9 +631,13 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             foreach (var name in new[] { "g_rewardTokenNeedPoint", "g_rewardType", "g_rewardUniqueId", "g_rewardValue", "g_rewardNameKey",
                          "g_rewardMessage", "g_rewardNoticeType", "g_rewardNoticeNameKey", "g_rewardNoticeTokenNeedPoint" })
                 g[name + side] = new LuaTable();
-        // ponytail: the engine's best, which may already hold this play (then no new-record effect).
-        g["g_hiscore"] = list(_players?.Best(0, r.SongId, r.CourseIndex)?.Score ?? 0, 0);
-        foreach (var name in new[] { "g_getRewardNum", "g_optionSpeed", "g_optionDron", "g_optionReverse", "g_optionRandomlv",
+        g["g_hiscore"] = list(r.PreviousBest ?? _players?.Best(0, r.SongId, r.CourseIndex)?.Score ?? 0, 0);
+        var options = _players?.Options(0) ?? default;
+        g["g_optionSpeed"] = list(options.Speed, 0);
+        g["g_optionDron"] = list(options.Doron ? 1 : 0, 0);
+        g["g_optionReverse"] = list(options.Reverse ? 1 : 0, 0);
+        g["g_optionRandomlv"] = list(options.Random, 0);
+        foreach (var name in new[] { "g_getRewardNum",
                      "g_optionNoteDrawAdjust", "g_resultMessageRate", "g_resultPuchiCharaID" })
             g[name] = list(0, 0);
         foreach (var name in new[] { "g_rewardTokenId1p", "g_rewardTokenId2p", "g_qrcodeWindowGuideTextList", "g_qrcodeWindowTitleTextList",
@@ -596,7 +659,8 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
                     {
                         static int number(LuaValue value) => value.IsNumber ? (int)value.Number : 0;
                         _players?.SetOptions(side, new NijiiroOptions(number(set["speed"]), number(set["dron"]) != 0,
-                            number(set["reverse"]) != 0, number(set["randomlv"])));
+                            number(set["reverse"]) != 0, number(set["randomlv"]),
+                            set["neiro"].IsNumber ? number(set["neiro"]) : _players.Options(side).Tone));
                     }
             PendingTransition = NijiiroScreenId.Enso;
             Console.WriteLine($"[LuaHost] Song confirmed: '{songId}' course={course}");
@@ -652,16 +716,61 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         m["SetText"] = fn("SetText", c => setText(c, wordlist: true));
         m["SetTextString"] = fn("SetTextString", c => setText(c, wordlist: false));
         m["GetCurrentFrame"] = fn("GetCurrentFrame", c => c.Return(currentFrame(c.Table(0))));
-        m["GetTotalFrames"] = constant(1);
-        m["GetVisible"] = constant(true);
+        m["GetTotalFrames"] = fn("GetTotalFrames", c =>
+        {
+            var (player, path) = clip(c.Table(0));
+            c.Return(player?.InstanceFrameCount(path) ?? 0);
+        });
+        m["GetVisible"] = fn("GetVisible", c =>
+        {
+            var (player, path) = clip(c.Table(0));
+            c.Return(player?.IsInstanceVisible(path) == true);
+        });
         m["LoadMovie"] = fn("LoadMovie", c =>
         {
             var self = c.Table(0);
             loadMovieAt((int)self["_mid"].Number, joinPath(self["_path"].ToString(), c[2].IsNil ? "" : c.String(2)), c.String(1));
         });
-        // ponytail: styling and transforms are ignored until a screen needs them.
-        foreach (var name in new[] { "SetTextBorderColor", "SetTextColor", "SetTextSize", "SetAlpha", "SetColor", "SetScale", "SetPos" })
-            m[name] = fn(name, _ => { });
+        foreach (var name in new[] { "SetColorTransform", "SetTextBorderColor", "SetTextColor", "SetTextSize", "SetAlpha", "SetColor", "SetScale", "SetPos" })
+            m[name] = fn(name, setAppearance);
+    }
+
+    // Optional child and field names precede the numeric arguments, as in SetText.
+    private void setAppearance(LuaCall c)
+    {
+        var self = c.Table(0);
+        var path = self["_path"].ToString();
+        var i = 1;
+        for (; c[i].String is { } child; i++)
+            path = joinPath(path, child);
+        var (movie, target) = resolveMounted((int)self["_mid"].Number, path);
+        var player = _movies[movie];
+        if (!c[i].IsNumber || !double.IsFinite(c[i].Number)) return;
+        var value = (float)c[i].Number;
+        var rgb = (uint)(int)value & 0xffffff;
+        switch (c.FunctionName)
+        {
+            case "SetTextBorderColor": player.SetInstanceTextStyle(target, border: rgb); break;
+            case "SetTextColor": player.SetInstanceTextStyle(target, fill: rgb); break;
+            case "SetTextSize": player.SetInstanceTextStyle(target, size: value); break;
+            case "SetAlpha": player.TrySetInstanceAlpha(target, Math.Clamp(value, 0, 1)); break;
+            case "SetPos" when c[i + 1].IsNumber:
+                player.SetInstanceTransform(target, value, (float)c[i + 1].Number, scale: false);
+                break;
+            case "SetScale":
+                player.SetInstanceTransform(target, value, (float)c.OptNumber(i + 1, value), scale: true);
+                break;
+            case "SetColor":
+                player.SetInstanceColour(target, new((rgb >> 16) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, 1));
+                break;
+            case "SetColorTransform" when c.Count == i + 8:
+                player.SetInstanceColour(target, channels(c, i, 256), channels(c, i + 4, 255));
+                break;
+        }
+
+        static LumenRenderColor channels(LuaCall call, int start, float divisor) =>
+            new((float)call.Number(start) / divisor, (float)call.Number(start + 1) / divisor,
+                (float)call.Number(start + 2) / divisor, (float)call.Number(start + 3) / divisor);
     }
 
     private (LumenPlayer? Player, string Path) clip(LuaTable mc)
@@ -844,7 +953,11 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         var (movie, path) = slash < 0 ? (baseMovie, fullPath) : resolveMounted(baseMovie, fullPath[..slash]);
         if (slash >= 0) path = joinPath(path, fullPath[(slash + 1)..]);
 
-        var child = _builder.MountChild(_movies[movie], path, stripLumenPrefix(moviePath), out var canonical);
+        // Some Song Select roots call the guide slot control_guide_instance. Keep the script's
+        // spelling in the mounted lookup alongside the actual display-list path.
+        var slot = Id == NijiiroScreenId.SongSelect && movie == 0 && path == "instance_guide"
+            && _movies[movie].InstanceFrame(path) is null ? "main/control_guide_instance" : path;
+        var child = _builder.MountChild(_movies[movie], slot, stripLumenPrefix(moviePath), out var canonical);
         if (child is null)
         {
             Console.WriteLine($"[LuaHost] LoadMovie miss: '{moviePath}' -> '{path}' (movie #{movie})");
@@ -896,7 +1009,6 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         return t;
     }
 
-    /// <summary>Names numbered from 0 in order.</summary>
     /// <summary>ScoreRank's value for a score (kIkiWhite from 500 000, up a rank each 100 000 to kKiwami at 1 000 000).</summary>
     private static int scoreRank(long score) => score switch
     {
@@ -934,6 +1046,13 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
 
     private static int? donPlayer(LuaCall c) => Don is not null && (int)c.OptNumber(0, -1) is var player and >= 0 and <= 1 ? player : null;
 
+    internal static Waddamburo.Game.Scores.DonLook? Preset(Waddamburo.Game.Scores.DonLook? look, int preset)
+    {
+        if (preset < 1 || look?.Presets?.ElementAtOrDefault(preset - 1) is not [var whole, var head, var body, var puchi, ..])
+            return look;
+        return look with { Costume = [whole, head, body, look.Costume.ElementAtOrDefault(3), puchi] };
+    }
+
     // Don.kType_*: Don-chan (0) and Katsu-chan (1) by colour. ponytail: AI-don (2) and the others keep their colours.
     private void donKind(LuaCall c)
     {
@@ -950,7 +1069,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
     private void donOneShot(LuaCall c)
     {
         if (donPlayer(c) is { } player && !c[1].IsNil)
-            _donMotions[player].OneShot = donMotion(c[1].ToString());
+            _donMotions[player].SetOneShot(donMotion(c[1].ToString()), hold: c[2].Type == LuaType.Boolean && c[2].IsTruthy);
     }
 
     private void logMissing(string what)

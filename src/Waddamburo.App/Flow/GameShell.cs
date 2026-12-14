@@ -1095,7 +1095,8 @@ internal sealed partial class GameShell : IDisposable
                     (player, reversed) => DonRenderer!.SetReversed(player, reversed),
                     (player, paused) => DonRenderer!.SetPaused(player, paused),
                     // Don-chan's colours (face red, body teal) and Katsu-chan's (swapped).
-                    (player, kind) => DonRenderer!.SetColors(player, kind == 0 ? (0xF94C2Cu, 0x6CC3C6u, 0xF8F0DCu) : (0x6CC3C6u, 0xF94C2Cu, 0xF8F0DCu)));
+                    (player, kind) => DonRenderer!.SetColors(player, kind == 0 ? (0xF94C2Cu, 0x6CC3C6u, 0xF8F0DCu) : (0x6CC3C6u, 0xF94C2Cu, 0xF8F0DCu)),
+                    luaDon.SetLook);
             // Diagnostic: WADDAMBURO_DON_COSTUME=head,body,paint (or a single whole-costume id) dresses P1 at start.
             if (Don is not null && DiagnosticSwitches.DonCostume is { } costumeSetting)
             {

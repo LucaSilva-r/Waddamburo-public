@@ -610,6 +610,10 @@ public sealed partial class LumenPlayer : IAvm1Host
         return true;
     }
 
+    /// <summary>Length of a clip timeline. An empty path addresses the root.</summary>
+    public int InstanceFrameCount(string path) =>
+        findInstance(path) is { } clip && _sprites.TryGetValue(clip.CharacterId, out var timeline) ? timeline.Frames.Length : 0;
+
     /// <summary>The frame a named clip is on and whether it is playing; null when there is no such clip.</summary>
     public (int Frame, bool Playing)? InstanceFrame(string instancePath)
     {
@@ -623,7 +627,7 @@ public sealed partial class LumenPlayer : IAvm1Host
     /// </summary>
     public bool IsInstanceVisible(string instancePath)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(instancePath);
+        ArgumentNullException.ThrowIfNull(instancePath);
         var instance = findInstance(instancePath);
         if (instance is null) return false;
         for (var current = instance; current is not null; current = current.Parent)
@@ -899,6 +903,51 @@ public sealed partial class LumenPlayer : IAvm1Host
             return false;
         target.Variables["text"] = text;
         return true;
+    }
+
+    /// <summary>Overrides a dynamic field's presentation without changing other instances of its symbol.</summary>
+    public bool SetInstanceTextStyle(string path, uint? fill = null, uint? border = null, float? size = null)
+    {
+        if (findInstance(path) is not { } clip || findTextTarget(clip) is not { TextDrawing: { } field } target)
+            return false;
+        if (size is > 0 && float.IsFinite(size.Value))
+            target.TextSize = size;
+        if (fill.HasValue || border.HasValue)
+        {
+            var html = field.HtmlStringIndex < _movie.Strings.Length ? _movie.Strings[(int)field.HtmlStringIndex].Value : "";
+            var own = fieldText(field, html);
+            var json = LumenTextSurface.Settings(target.TextStyle ?? own.Settings);
+            var style = System.Text.Json.Nodes.JsonNode.Parse(json ?? "{}")!.AsObject();
+            if (style["layers"] is System.Text.Json.Nodes.JsonArray { Count: > 0 } layers)
+            {
+                if (fill is { } ink) layers[^1]!["color"] = $"#{ink:x6}";
+                if (border is { } outline && layers.Count > 1) layers[0]!["color"] = $"#{outline:x6}";
+            }
+            else if (fill is { } colour)
+                style["color"] = $"#{colour:x6}";
+            target.TextStyle = LumenTextSurface.SettingsId(style.ToJsonString());
+            target.TextFill = fill ?? target.TextFill;
+        }
+        target.TextKeyText = null;
+        return true;
+    }
+
+    /// <summary>Applies an absolute position or scale in the clip's parent space.</summary>
+    public void SetInstanceTransform(string path, float x, float y, bool scale)
+    {
+        if (!float.IsFinite(x) || !float.IsFinite(y) || findInstance(path) is not { } clip) return;
+        clip.ScriptTransformed = true;
+        clip.Transform = scale ? compose(clip.Transform, x, y, decompose(clip.Transform).Rotation)
+            : clip.Transform with { X = x, Y = y };
+        resetInterpolation(clip);
+    }
+
+    public void SetInstanceColour(string path, LumenRenderColor multiply, LumenRenderColor? add = null)
+    {
+        if (findInstance(path) is not { } clip) return;
+        clip.ScriptColored = true;
+        clip.Color = new ColorState(multiply, add ?? LumenRenderColor.Transparent);
+        resetInterpolation(clip);
     }
 
     private DisplayInstance? findTextTarget(DisplayInstance root)
@@ -3919,10 +3968,12 @@ public sealed partial class LumenPlayer : IAvm1Host
             return;
         var bounds = _movie.Bounds[(int)field.BoundsIndex];
         var box = fieldBox(instance, bounds.Left, bounds.Top, bounds.Right, bounds.Bottom, own.Align);
+        if (instance.TextStyle is { } style)
+            own = own with { Settings = style, Colour = instance.TextFill ?? own.Colour };
         // Keep the last key until the text or its style changes.
         if (instance.TextKeySettings != own.Settings || instance.TextKeyText != text)
         {
-            instance.TextKey = LumenTextSurface.Key(text, box.Right - box.Left, box.Bottom - box.Top, field.FontSize, own.Align, own.Colour, own.Settings);
+            instance.TextKey = LumenTextSurface.Key(text, box.Right - box.Left, box.Bottom - box.Top, instance.TextSize ?? field.FontSize, own.Align, own.Colour, own.Settings);
             instance.TextKeySettings = own.Settings;
             instance.TextKeyText = text;
         }
@@ -4103,6 +4154,9 @@ public sealed partial class LumenPlayer : IAvm1Host
 
         /// <summary>A text field's last surface key and the text it was made for.</summary>
         public LumenNativeSurfaceKey TextKey { get; set; }
+        public float? TextSize { get; set; }
+        public uint? TextFill { get; set; }
+        public int? TextStyle { get; set; }
         public int TextKeySettings { get; set; }
         public string? TextKeyText { get; set; }
 

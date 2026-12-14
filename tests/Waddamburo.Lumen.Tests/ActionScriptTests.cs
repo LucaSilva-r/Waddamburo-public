@@ -292,6 +292,47 @@ public sealed class ActionScriptTests
     }
 
     [Fact]
+    public void HostReadsClipStateAndUpdatesTheNamedField()
+    {
+        const string movie = """
+            {
+              "format": 1, "root": "main",
+              "texts": { "label": { "rect": [0, 0, 200, 40], "size": 24, "text": "Test",
+                "layers": [{"grow":3,"color":"#000000"},{"color":"#ffffff"}] } },
+              "sprites": {
+                "panel": { "frames": 3, "layers": [
+                  { "character": "label", "name": "caption", "keys": [ { "frame": 0 } ] } ] },
+                "main": { "frames": 1, "layers": [
+                  { "character": "panel", "name": "panel", "keys": [ { "frame": 0 } ] } ] }
+              }
+            }
+            """;
+        var read = LmbSemanticReader.Read(LmbFile.Parse(MoviePackage.Assemble(movie, _ => "").Lmb),
+            validationContext: new LmbSemanticValidationContext(0));
+        var player = new LumenPlayer(read.Value, 1280, 720);
+        Assert.Equal(1, player.InstanceFrameCount(""));
+        Assert.Equal(3, player.InstanceFrameCount("panel"));
+        Assert.Equal(0, player.InstanceFrameCount("absent"));
+        Assert.True(player.IsInstanceVisible(""));
+        player.SetInstanceHidden("panel", true);
+        Assert.False(player.IsInstanceVisible("panel/caption"));
+        player.SetInstanceHidden("panel", false);
+        Assert.True(player.SetInstanceTextStyle("panel/caption", border: 0xff8800));
+        Assert.True(player.SetInstanceTextStyle("panel", fill: 0x112233, size: 30));
+        player.SetInstanceTransform("panel", 10, 20, scale: false);
+        player.SetInstanceTransform("panel", 2, 1, scale: true);
+        player.SetInstanceColour("panel", new(1, 1, 1, 0.5f), new(0, 0, 0.25f, 0));
+        var quad = Assert.Single(player.CreateRenderSnapshot().Quads);
+        Assert.Equal(0.5f, quad.MultiplyColor.Alpha);
+        Assert.Equal(0.25f, quad.AddColor.Blue);
+        Assert.Equal(400, quad.TopRight.X - quad.TopLeft.X);
+        Assert.True(Rendering.LumenTextSurface.TryParse(quad.NativeSurface!.Value, out _, out _, out _, out var size, out _, out var rgb, out var settings));
+        Assert.Equal(30, size);
+        Assert.Equal(0x112233u, rgb);
+        Assert.Contains("#ff8800", Rendering.LumenTextSurface.Settings(settings));
+    }
+
+    [Fact]
     public void ATextFieldShowsWhatAScriptSetsInIt()
     {
         var movie = Movie.Replace("CLASSES", "").Replace("\"shapes\":", "\"texts\": { \"label\": { \"rect\": [0, 0, 200, 40], \"size\": 32, "

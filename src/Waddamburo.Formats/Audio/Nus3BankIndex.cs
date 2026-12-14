@@ -21,6 +21,9 @@ public readonly record struct Nus3BankTone(
     uint LoopEndSample,
     TimeSpan? PreviewStart)
 {
+    /// <summary>One-based subsong for the audio decoder. Zero is reserved for its default stream.</summary>
+    public uint Subsong => checked(StreamIndex + 1);
+
     /// <summary>Authored linear amplitude factor derived from <see cref="GainDb"/>.</summary>
     public float Gain => float.IsFinite(GainDb) && GainDb is >= -100f and <= 24f
         ? MathF.Pow(10f, GainDb / 20f)

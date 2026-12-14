@@ -354,7 +354,7 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
 
     private static AudioClip decodeClip(string path, Nus3BankTone tone, SdlAudioFormat format)
     {
-        var clip = AudioClip.Load(path, format, TimeSpan.FromMinutes(2), sourceStreamIndex: tone.StreamIndex);
+        var clip = AudioClip.Load(path, format, TimeSpan.FromMinutes(2), sourceStreamIndex: tone.Subsong);
         if (tone.Loop && clip.LoopRegion is null && tone.LoopEndSample > tone.LoopStartSample && tone.SampleRate > 0)
         {
             var scale = (double)format.SampleRate / tone.SampleRate;

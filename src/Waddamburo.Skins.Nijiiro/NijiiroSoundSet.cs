@@ -31,8 +31,7 @@ public sealed class NijiiroSoundSet(string soundRoot, ISoundSet fallback) : ISou
             _banks[bank] = index;
         }
         source = index is not null && index.TryGetTone(tone, out var found)
-            // 0-based subsong; vgmstream reads the bank (no native decoder for it).
-            ? new SoundSource(Path.Combine(soundRoot, bank + ".nus3bank"), checked((int)found.StreamIndex), $"{bank}/{tone}")
+            ? new SoundSource(Path.Combine(soundRoot, bank + ".nus3bank"), checked((int)found.Subsong), $"{bank}/{tone}")
             {
                 Settings = () => new(found.Gain, found.PanDegrees, (int)MathF.Round(found.PitchCents)),
             }

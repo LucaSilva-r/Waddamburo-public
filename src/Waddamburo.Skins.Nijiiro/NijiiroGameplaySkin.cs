@@ -19,12 +19,14 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
     // The lane's flights, made just before its movies: they also play the movies' stacked copies (Pops).
     // ponytail: one lane (the Nijiiro scene is one player's); a second lane would take the last one's.
     private NijiiroFlights? _flights;
+    public IReadOnlyDictionary<string, string>? Wordlist { get; set; }
+    public long PreviousBest { get; set; }
 
     public INoteFlights Flights(IEnumerable<LumenSceneLayer> layers, IEnumerable<LumenSceneLayer>? kadonLayers, LumenSceneLayer sceneOwn) =>
         _flights = new NijiiroFlights([.. layers]);
 
     public ILaneMovies LaneMovies(IReadOnlyDictionary<string, LumenSceneLayer> layers, string gaugeRole, Func<int> gaugeSegments,
-        LumenSceneLayer? kusudama) => new NijiiroLaneMovies(layers, gaugeRole, gaugeSegments, _flights);
+        LumenSceneLayer? kusudama) => new NijiiroLaneMovies(layers, gaugeRole, gaugeSegments, _flights, PreviousBest, Wordlist);
 
     /// <summary>
     /// Don-chan in don_enso (part 15): the app's lane character (Green's motion rules) given the movie's fill clip,
@@ -187,8 +189,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         ["onp_kusudama"] = "kusudama",
     };
 
-    // song.genre -> song_info's genre label and the genre's name. ponytail: names as the game's menus show them, not read
-    // from its word list.
+    // The movie label also identifies the localized genre. Keep a fallback for incomplete wordlists.
     private static readonly Dictionary<string, (string Label, string Name)> Genres = new(StringComparer.Ordinal)
     {
         ["jpop"] = ("pops", "ポップス"),
@@ -254,9 +255,14 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     private const int ScoreDropTicks = 32; // add_score_l_mc's "score" to its stop
     private int _segments = -1;
 
+    private readonly IReadOnlyDictionary<string, string>? _wordlist;
+    private readonly long _previousBest;
+
     public NijiiroLaneMovies(IReadOnlyDictionary<string, LumenSceneLayer> layers, string gaugeRole, Func<int> gaugeSegments,
-        NijiiroGameplaySkin.NijiiroFlights? pops)
+        NijiiroGameplaySkin.NijiiroFlights? pops, long previousBest, IReadOnlyDictionary<string, string>? wordlist)
     {
+        _wordlist = wordlist;
+        _previousBest = previousBest;
         _gaugeSegments = gaugeSegments;
         _pops = pops;
         _hitEffectLayer = layers.GetValueOrDefault("lane_hit_effect");
@@ -336,7 +342,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 ? leave - dance : 160;
         }
         _donBackdrop = movie("donbg");
-        // The high score glow is for beating the player's best. ponytail: never shown yet.
+        // The high score glow is for beating the player's best.
         _score?.SetInstanceHidden("score/high_score_bg", true);
         _score?.SetInstanceHidden("score/kirakira", true);
         _score?.SetInstanceHidden("add_score_l_mc", true);
@@ -368,6 +374,9 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             case "play.score" when _score is not null:
                 // score/digit1 is the ones; leading zeros blank.
                 var score = (long)Math.Max(0, value.AsNumber());
+                var hideGlow = _previousBest <= 0 || score <= _previousBest;
+                _score.SetInstanceHidden("score/high_score_bg", hideGlow);
+                _score.SetInstanceHidden("score/kirakira", hideGlow);
                 for (var digit = 1; digit <= 7; digit++, score /= 10)
                     _score.TryGotoLabel($"score/digit{digit}", digit > 1 && score == 0 ? "none" : $"number_{score % 10}", play: true);
                 break;
@@ -400,7 +409,8 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             // The pill's colour by label, its name in genre_name.
             case "song.genre" when _songInfo is not null && Genres.TryGetValue(value.AsString(), out var genre):
                 _songInfo.TryGotoLabel("genre", genre.Label, play: false);
-                _songInfo.SetInstanceText("genre_name_mc/genre_name", genre.Name);
+                var genreName = _wordlist?.GetValueOrDefault($"genre_{genre.Label}");
+                _songInfo.SetInstanceText("genre_name_mc/genre_name", string.IsNullOrWhiteSpace(genreName) ? genre.Name : genreName);
                 break;
             // Hits left: the balloon fills a stage at a time, its speech bubble counts down.
             case "play.balloon" when _balloon is not null && value.Kind == LumenHostValueKind.Number && (int)value.AsNumber() is var left and > 0
@@ -667,7 +677,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     {
     }
 
-    // Once a tick. ponytail: onp_base bounces by itself (its level labels loop); the combo tiers are not jumped yet.
+    // Keep the note faces synchronized with the beat and combo tier.
     public void NoteFaces(IEnumerable<LumenPlayer> notes, double beat)
     {
         _beat = beat;
