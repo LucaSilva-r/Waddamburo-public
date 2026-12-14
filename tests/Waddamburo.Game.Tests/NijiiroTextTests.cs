@@ -1,0 +1,45 @@
+using Waddamburo.Formats.Lmb;
+using Waddamburo.Lumen.Rendering;
+
+namespace Waddamburo.Game.Tests;
+
+public sealed class NijiiroTextTests
+{
+    [Theory]
+    [InlineData("plain", 1, 3, 0xffffff, "#000000")]
+    [InlineData("plain", 0, 3, 0x123456, "#ffffff")]
+    [InlineData("plain", 0, 0, 0x123456, null)]
+    [InlineData("<font color=\"#000000\"></font>", 1, 3, 0, "#ffffff")]
+    [InlineData("plain", 99, 3, 0, "#ffffff")]
+    public void FillComesFromMarkupThenTheMoviePalette(string markup, int index, float stroke, int expected, string? outline)
+    {
+        var file = TestMovies.Lmb(
+            TestMovies.Record(LmbTags.StringPool, TestMovies.StringPool(markup)),
+            TestMovies.Words(LmbTags.ColorTransformPool, 2, 0x00120034, 0x005600ff, 0x00ff00ff, 0x00ff00ff),
+            TestMovies.Words(LmbTags.DefineText, 1, 0, 0, 0, (uint)index, 0, 0, 0, 0, 0, 0,
+                BitConverter.SingleToUInt32Bits(24), 0, 0, 0, BitConverter.SingleToUInt32Bits(stroke)));
+        var path = Path.GetTempFileName();
+        try
+        {
+            using (var stream = File.Create(path))
+                file.WriteTo(stream);
+            var movie = LumenMovieContent.LoadNulm(path).Definition;
+            var html = movie.Strings[(int)Assert.Single(movie.Texts).HtmlStringIndex].Value;
+            Assert.Equal((uint)expected, LumenTextSurface.Colour(html));
+            var settings = LumenTextSurface.SettingsOf(html);
+            if (outline is null)
+                Assert.Null(settings);
+            else
+            {
+                using var style = System.Text.Json.JsonDocument.Parse(Assert.IsType<string>(settings));
+                var layers = style.RootElement.GetProperty("layers");
+                Assert.Equal(outline, layers[0].GetProperty("color").GetString());
+                Assert.Equal($"#{expected:x6}", layers[1].GetProperty("color").GetString());
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+}

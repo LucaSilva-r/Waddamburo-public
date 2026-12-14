@@ -146,9 +146,6 @@ public sealed class LumenMovieContent
         })],
     };
 
-    // Nijiiro .nutexb atlases surround each sub-sprite with a transparent-black gutter, while .nulm UVs sit on exact
-    // integer texel edges (e.g. 4.0 / 2048.0). Insetting sub-rect UVs inward by 0.5 texel keeps bilinear filtering on
-    // texel centers and eliminates 1 px dark seams between 9-slice / mirrored board pieces.
     // A Nijiiro text field's word 15 is its outline width (names 3, plain labels 0); the outline is black (the record
     // holds no colour for it). Each outlined field gets its own HTML with the settings the styled text renderer reads.
     private static LmbMovieDefinition strokeNulmTexts(LmbMovieDefinition definition)
@@ -178,7 +175,15 @@ public sealed class LumenMovieContent
             }
             if (field.HtmlStringIndex < strings.Count)
             {
-                var html = strings[(int)field.HtmlStringIndex].Value;
+                var original = strings[(int)field.HtmlStringIndex].Value;
+                var html = original;
+                // Plain Nijiiro fields carry their fill in the colour pool (word 4). Supply it before
+                // deriving the outline so the text surface and its layers use the same fill.
+                if (!html.Contains("color=", StringComparison.OrdinalIgnoreCase)
+                    && field.Words.Length > 4 && field.Words[4] < definition.ColorTransforms.Length
+                    && definition.ColorTransforms[(int)field.Words[4]] is
+                        { Red: >= 0 and <= 255, Green: >= 0 and <= 255, Blue: >= 0 and <= 255 } colour)
+                    html = $"<font color=\"#{colour.Red:x2}{colour.Green:x2}{colour.Blue:x2}\">{html}</font>";
                 var settings = "";
                 var stroke = field.Words.Length > 15 ? BitConverter.UInt32BitsToSingle(field.Words[15]) : 0;
                 if (stroke > 0)
@@ -195,7 +200,7 @@ public sealed class LumenMovieContent
                 var align = field.Words.Length > 8 ? (field.Words[8] & 0xffff) switch { 1 => "right", 2 => "center", _ => null } : null;
                 if (align is not null && !html.Contains("align=", StringComparison.OrdinalIgnoreCase))
                     html = $"<p align=\"{align}\">{html}</p>";
-                if (settings.Length > 0 || align is not null)
+                if (settings.Length > 0 || html != original)
                 {
                     strings.Add(new LmbString(strings.Count, html + settings, -1));
                     field = field with { HtmlStringIndex = (uint)(strings.Count - 1) };
@@ -206,6 +211,9 @@ public sealed class LumenMovieContent
         return definition with { Strings = strings.ToImmutable(), Bounds = bounds.ToImmutable(), Texts = texts.ToImmutable() };
     }
 
+    // Nijiiro .nutexb atlases surround each sub-sprite with a transparent-black gutter, while .nulm UVs sit on exact
+    // integer texel edges (e.g. 4.0 / 2048.0). Insetting sub-rect UVs inward by 0.5 texel keeps bilinear filtering on
+    // texel centers and eliminates 1 px dark seams between 9-slice / mirrored board pieces.
     private static LmbMovieDefinition insetNulmAtlasUvs(LmbMovieDefinition definition, ImmutableArray<LumenTextureContent> textures)
     {
         if (textures.IsEmpty || definition.Shapes.IsEmpty)
