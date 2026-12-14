@@ -65,6 +65,9 @@ public interface INijiiroPlayerData
 
     bool ToneAllowed(int side, int tone) => true;
 
+    /// <summary>Whether the side can play this catalog song.</summary>
+    bool SongAvailable(int side, string songId) => true;
+
     /// <summary>Songs a credit plays.</summary>
     int Stages { get; }
 

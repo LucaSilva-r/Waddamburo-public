@@ -1,3 +1,4 @@
+using Waddamburo.Catalog;
 using Waddamburo.Lumen.Lua;
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
@@ -33,7 +34,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
     private readonly INijiiroSoundSink? _sound;
     private readonly NijiiroCatalogData _catalog;
     private readonly INijiiroPlayerData? _players;
-    private readonly Dictionary<int, string> _songIds = [];
+    private readonly Dictionary<int, NijiiroSongEntry> _songsByUniqueId = [];
 
     /// <summary>The genre folders' ids by musicinfo genre number.</summary>
     private static readonly string[] Genres = ["pops", "anime", "kids", "vocaloid", "game", "namco", "variety", "classic"];
@@ -66,7 +67,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         _sound = sound;
         _catalog = catalog ?? NijiiroCatalogData.Empty;
         foreach (var song in _catalog.Songs)
-            _songIds.TryAdd(song.UniqueId, song.Id);
+            _songsByUniqueId.TryAdd(song.UniqueId, song);
         _scriptRoot = Path.Combine(source.DataRoot, "script");
         if (id == NijiiroScreenId.SongSelect)
             for (var tone = 0; tone < 20; tone++)
@@ -418,14 +419,38 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             ("UserDataRequestAvailable", constant(false)),
             ("UserDataRequestRequestWait", constant(false)),
             ("EnableModeSelectDecide", constant(true)),
+            ("GetPlayMode", constant(g["GameMode"].Table!["kEnso"])),
             ("IsSongEnableSongSelect", constant(true)),
             ("GetUserSettingData", ensoSettingFn),
             ("GetEnsoModeSetting", ensoSettingFn),
             ("GetOriginalEnsoModeSetting", ensoSettingFn),
             ("SetSongSelectData", fn("SetSongSelectData", _ => { })),
             ("GetSongSelectOption", constant(0)));
-        BindRecords(g["PlayDataManager"].Table!, (side, uid, course) =>
-            _songIds.TryGetValue(uid, out var songId) ? _players?.Best(side, songId, course) : null);
+        var manager = g["PlayDataManager"].Table!;
+        BindSongAvailability(manager, _songsByUniqueId, (side, songId) => _players?.SongAvailable(side, songId) != false);
+        BindRecords(manager, (side, uid, course) =>
+            _songsByUniqueId.TryGetValue(uid, out var song) ? _players?.Best(side, song.Id, course) : null);
+    }
+
+    internal static void BindSongAvailability(LuaTable manager, IReadOnlyDictionary<int, NijiiroSongEntry> songs,
+        Func<int, string, bool> available)
+    {
+        NijiiroSongEntry? availableSong(LuaCall c)
+        {
+            var side = c[0];
+            var uid = c[1];
+            return side.IsNumber && side.Number is 0 or 1
+                && uid.IsNumber && uid.Number is >= int.MinValue and <= int.MaxValue
+                && uid.Number == (int)uid.Number
+                && songs.TryGetValue((int)uid.Number, out var song)
+                && available((int)side.Number, song.Id) ? song : null;
+        }
+
+        manager["IsSongEnableSongSelectPlayer"] = fn("IsSongEnableSongSelectPlayer", c =>
+            c.Return(availableSong(c) is not null));
+        // This gates the script's switch to Ura. The script tracks which panel it is showing.
+        manager["GetUserOpenUraFlag"] = fn("GetUserOpenUraFlag", c =>
+            c.Return(availableSong(c)?.Stars.ElementAtOrDefault((int)TaikoCourse.Ura) > 0));
     }
 
     internal static void BindRecords(LuaTable manager, Func<int, int, int, (long Score, int Crown)?> best)
@@ -569,18 +594,14 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
                 ("isServerReleasedFlag", true)));
         })));
 
-        var songs = new Dictionary<int, NijiiroSongEntry>();
         foreach (var song in _catalog.Songs)
-        {
-            songs.TryAdd(song.UniqueId, song);
             order[order.Length + 1] = song.UniqueId;
-        }
         g["tbl_songUniqueId"] = order;
         g["selectedSongNum"] = order.Length;
         g["MusicInfo"] = table(("create", fn("create", c =>
         {
             var uid = (int)c.OptNumber(0, 1);
-            var song = songs.GetValueOrDefault(uid)
+            var song = _songsByUniqueId.GetValueOrDefault(uid)
                 ?? new NijiiroSongEntry(uid, $"song_{uid}", 0, [1, 2, 3, 4, 0], new bool[5], false, $"song_{uid}");
             c.Return(table(
                 ("unique_id", song.UniqueId), ("id", song.Id), ("is_papamama", song.IsPapaMama), ("genre", song.GenreNo),

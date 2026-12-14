@@ -235,6 +235,9 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     public bool ToneAllowed(int side, int tone) =>
         TaikoGuest.Profiles.ElementAtOrDefault(side)?.Locked?.Tones?.Contains(tone) != true;
 
+    // Profile song locks apply to Stock keys. The installed Nijiiro catalog has its own keys.
+    public bool SongAvailable(int side, string songId) => songs().ContainsKey(songId);
+
     public int CrownCourse(int side) => TaikoGuest.LastCourse[side] ?? (int)TaikoCourse.Oni;
 
     public int Stages => Shell.Arcade.Home ? 1 : Shell.Arcade.SongsPerSession;
