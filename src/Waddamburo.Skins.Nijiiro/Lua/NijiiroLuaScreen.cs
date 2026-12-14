@@ -133,6 +133,9 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
 
     public NijiiroSongSelection? SelectedSong { get; private set; }
 
+    /// <summary>The physical drum of a solo entry, even when the script moves it to the 1P panel.</summary>
+    public int? SoloEntrySide { get; private set; }
+
     public void HandleInput(NijiiroInputAction action) => HandleInput(action, 0);
 
     // The codes are ours (see Input in installHostApi): PLAYER1_* 1-4, PLAYER2_* 5-8.
@@ -325,13 +328,16 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
 
     private void installSound(LuaTable g)
     {
-        static string bank(LuaCall c, int i) => c[i].ToString() is "se_common" ? "se_common_v12a" : c[i].ToString();
+        static string bank(LuaCall c, int i) => c[i].IsNil ? ""
+            : c[i].ToString() is "se_common" ? "se_common_v12a" : c[i].ToString();
         // The banks carry centre/left/right variants where the scripts name 1P/2P.
         static string tone(string tone, string suffix) =>
             tone.EndsWith("_1P", StringComparison.Ordinal) || tone.EndsWith("_2P", StringComparison.Ordinal) ? tone[..^3] + suffix : tone;
 
         g["Sound"] = stub("Sound", LuaValue.Nil,
-            ("LoadedBankAll", constant(true)),
+            ("LoadBank", fn("LoadBank", c => _sound?.LoadBank(bank(c, 0)))),
+            ("UnloadBank", fn("UnloadBank", c => _sound?.UnloadBank(bank(c, 0)))),
+            ("LoadedBankAll", fn("LoadedBankAll", c => c.Return(_sound?.LoadedBankAll() != false))),
             ("PlaySound", fn("PlaySound", c =>
             {
                 var name = c[1].IsNil ? "" : c[1].ToString();
@@ -427,9 +433,33 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             ("SetSongSelectData", fn("SetSongSelectData", _ => { })),
             ("GetSongSelectOption", constant(0)));
         var manager = g["PlayDataManager"].Table!;
+        BindEntryFinalization(manager, _entryPlayers, side => SoloEntrySide ??= side);
         BindSongAvailability(manager, _songsByUniqueId, (side, songId) => _players?.SongAvailable(side, songId) != false);
         BindRecords(manager, (side, uid, course) =>
             _songsByUniqueId.TryGetValue(uid, out var song) ? _players?.Best(side, song.Id, course) : null);
+    }
+
+    internal static void BindEntryFinalization(LuaTable manager, LuaTable[] players, Action<int> setSoloSide)
+    {
+        static bool entered(LuaTable player) => player["user_type"].Number != 0;
+        manager["ClearNoCreditEntry"] = fn("ClearNoCreditEntry", _ =>
+        {
+            for (var side = 0; side < players.Length; side++)
+                if (entered(players[side]) && !players[side]["is_use_credit"].IsTruthy)
+                    players[side] = makePlayData();
+        });
+        manager["CopySingle2PTo1P"] = fn("CopySingle2PTo1P", _ =>
+        {
+            var (left, right) = (entered(players[0]), entered(players[1]));
+            if (left == right)
+                return;
+            setSoloSide(left ? 0 : 1);
+            if (right)
+            {
+                players[0] = players[1];
+                players[1] = makePlayData();
+            }
+        });
     }
 
     internal static void BindSongAvailability(LuaTable manager, IReadOnlyDictionary<int, NijiiroSongEntry> songs,
@@ -676,7 +706,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             // The options the course boards left in user_setting_Original_data_[1..2] go back to the engine.
             if (_lua.Globals["user_setting_Original_data_"].Table is { } settings)
                 for (var side = 0; side < 2; side++)
-                    if (settings[side + 1].Table is { } set)
+                    if (_entryPlayers[side]["user_type"].Number != 0 && settings[side + 1].Table is { } set)
                     {
                         static int number(LuaValue value) => value.IsNumber ? (int)value.Number : 0;
                         _players?.SetOptions(side, new NijiiroOptions(number(set["speed"]), number(set["dron"]) != 0,

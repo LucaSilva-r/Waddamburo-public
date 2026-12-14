@@ -32,6 +32,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     private string? _lastSong;
     private long _previousBest;
     private bool _lastStage;
+    private bool _rightSolo;
 
     private sealed record Installation(NijiiroMovieSource Source, NijiiroTexturePool Textures, NijiiroMovieBuilder Builder,
         NijiiroAudioPlayer Audio, NijiiroCatalogData Catalog);
@@ -45,6 +46,9 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     public override void Enter(SceneId scene)
     {
         _leaving = false;
+        // The script's solo Song Select and Results use slot 0. Gameplay uses the joined physical drum.
+        _rightSolo = (scene == FlowScenes.SongSelect || scene == FlowScenes.Result)
+            && Shell.Credit.PlayerSide == 1 && !Shell.Credit.TwoPlayers;
         _songs = null; // the libraries may have changed
         _waitingSince = null;
         _enteredAt = Shell.Tick;
@@ -127,7 +131,8 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         // Every bound drum or controller input reads as its pad's key (SdlInputBindings.Pads: 1P D F J K, 2P Z X C V); the
         // shell adds the pads to the arrows and Enter.
         // The keys down this tick are the ones pressed since the last (live presses reach the tick as pulses, not Presses).
-        var decided = false;
+        int? confirmedSide = null;
+        var defaultSide = Shell.Players.JoinedSides.Count == 0 && Shell.Arcade.FirstControllerP2 ? 1 : Shell.Credit.PlayerSide;
         foreach (var key in input.Keys.PressedKeys)
         {
             NijiiroInputAction? action = key switch
@@ -139,18 +144,26 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
                 SdlKeyboardKey.Backspace => NijiiroInputAction.Cancel,
                 _ => null,
             };
-            // The 2P pad (Z X C V) is player 2's.
             if (action is { } pressed)
-                _screen?.HandleInput(pressed, key is SdlKeyboardKey.Z or SdlKeyboardKey.X or SdlKeyboardKey.C or SdlKeyboardKey.V ? 1 : 0);
-            decided |= action == NijiiroInputAction.Confirm;
+            {
+                var side = key switch
+                {
+                    SdlKeyboardKey.Z or SdlKeyboardKey.X or SdlKeyboardKey.C or SdlKeyboardKey.V => 1,
+                    SdlKeyboardKey.D or SdlKeyboardKey.F or SdlKeyboardKey.J or SdlKeyboardKey.K => 0,
+                    _ => defaultSide,
+                };
+                _screen?.HandleInput(pressed, mapSide(side));
+                if (pressed == NijiiroInputAction.Confirm)
+                    confirmedSide ??= side;
+            }
         }
 
         var at = Shell.Active.Id;
         // The title waits for a drum (Nijiiro's title script never ends by itself).
         if (at == FlowScenes.Boot)
         {
-            if (decided || input.Skip)
-                leave(Shell.Home());
+            if (confirmedSide is not null || input.Skip)
+                leave(Shell.Home(confirmedSide ?? defaultSide));
             return;
         }
         // Nijiiro's results end in WaitNextScene and wait for the game: a decide there, or 10 s (hits before it skip
@@ -158,7 +171,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         if (at == FlowScenes.Result && _screen is { AwaitingNextScene: true })
         {
             _waitingSince ??= Shell.Tick;
-            if (decided || Shell.Tick - _waitingSince > 10 * 60)
+            if (confirmedSide is not null || Shell.Tick - _waitingSince > 10 * 60)
             {
                 _waitingSince = null;
                 leave(FlowScenes.SongSelect, NijiiroScreens.Instance.ResultFade);
@@ -172,6 +185,9 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             if (start(picked)) _leaving = true;
             return;
         }
+        if (at == FlowScenes.Entry && next == NijiiroScreenId.SongSelect
+            && Shell.Players.JoinedSides.Count == 0 && _screen.SoloEntrySide is { } enteredSide)
+            Shell.Players.Join(enteredSide);
         leave(next switch
         {
             NijiiroScreenId.Title => FlowScenes.Boot,
@@ -212,15 +228,20 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         return words;
     }
 
+    private int mapSide(int side) => _rightSolo && (uint)side < 2 ? 1 - side : side;
+
     public NijiiroOptions Options(int side)
     {
+        side = mapSide(side);
         var options = TaikoGuest.Options[side];
         return new NijiiroOptions(options.SpeedIndex, options.Doron, options.Abekobe, (int)options.Random, TaikoGuest.Tones[side]);
     }
 
     public void SetOptions(int side, NijiiroOptions options)
     {
-        TaikoGuest.Tones[side] = options.Tone is >= 0 and < 20 && ToneAllowed(side, options.Tone) ? options.Tone : 0;
+        var tone = options.Tone is >= 0 and < 20 && ToneAllowed(side, options.Tone) ? options.Tone : 0;
+        side = mapSide(side);
+        TaikoGuest.Tones[side] = tone;
         TaikoGuest.Options[side] = TaikoGuest.Options[side] with
         {
             SpeedIndex = Math.Clamp(options.Speed, 0, TaikoPlayOptions.Speeds.Length - 1),
@@ -230,27 +251,27 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         };
     }
 
-    public Waddamburo.Game.Scores.DonLook? Look(int side) => TaikoGuest.Profiles.ElementAtOrDefault(side)?.Look;
+    public Waddamburo.Game.Scores.DonLook? Look(int side) => TaikoGuest.Profiles.ElementAtOrDefault(mapSide(side))?.Look;
 
     public bool ToneAllowed(int side, int tone) =>
-        TaikoGuest.Profiles.ElementAtOrDefault(side)?.Locked?.Tones?.Contains(tone) != true;
+        TaikoGuest.Profiles.ElementAtOrDefault(mapSide(side))?.Locked?.Tones?.Contains(tone) != true;
 
     // Profile song locks apply to Stock keys. The installed Nijiiro catalog has its own keys.
     public bool SongAvailable(int side, string songId) => songs().ContainsKey(songId);
 
-    public int CrownCourse(int side) => TaikoGuest.LastCourse[side] ?? (int)TaikoCourse.Oni;
+    public int CrownCourse(int side) => TaikoGuest.LastCourse[mapSide(side)] ?? (int)TaikoCourse.Oni;
 
     public int Stages => Shell.Arcade.Home ? 1 : Shell.Arcade.SongsPerSession;
 
     public int Stage => Shell.Arcade.Home ? 1 : Math.Min(Shell.Credit.SongsPlayed + 1, Stages);
 
-    public int? CreditsMissing(int side) => Shell.Coins?.Missing(side);
+    public int? CreditsMissing(int side) => Shell.Coins?.Missing(mapSide(side));
 
-    public bool HasAccount(int side) => TaikoGuest.Profiles.ElementAtOrDefault(side) is not null;
+    public bool HasAccount(int side) => TaikoGuest.Profiles.ElementAtOrDefault(mapSide(side)) is not null;
 
-    public string? Name(int side) => (uint)side < 2 ? TaikoGuest.Name(side) : null;
+    public string? Name(int side) => (uint)side < 2 ? TaikoGuest.Name(mapSide(side)) : null;
 
-    public string? Title(int side) => (uint)side < 2 ? TaikoGuest.Title(side) : null;
+    public string? Title(int side) => (uint)side < 2 ? TaikoGuest.Title(mapSide(side)) : null;
 
     public IEnumerable<(long Score, int Crown)> Bests(int side, int course) =>
         [.. songs().Keys.Select(song => Best(side, song, course)).OfType<(long Score, int Crown)>()];
@@ -266,16 +287,17 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     {
         if (!songs().TryGetValue(songId, out var song) || song.Charts.FirstOrDefault(chart => chart.Course == (TaikoCourse)course) is not { } chart)
             return null;
-        return Shell.Best(side, chart.Key.ToString()) is { } best ? (best.Score, (int)best.Crown) : null;
+        return Shell.Best(mapSide(side), chart.Key.ToString()) is { } best ? (best.Score, (int)best.Crown) : null;
     }
 
-    /// <summary>The picked song in the engine's libraries (Nijiiro's), played by the left drum's player.</summary>
+    /// <summary>The picked song in the engine's libraries, played on the solo player's drum.</summary>
     private bool start(NijiiroSongSelection picked)
     {
         var song = Shell.SongCatalog.Categories.SelectMany(static category => category.Songs)
             .Select(static entry => entry.Descriptor)
             .FirstOrDefault(descriptor => descriptor.Key.Source == SongSourceKind.Nijiiro && descriptor.Key.StableId == picked.SongId);
         var course = (TaikoCourse)picked.CourseIndex;
+        var side = mapSide(0);
         if (song?.Charts.FirstOrDefault(chart => chart.Course == course) is not { } chart)
         {
             Console.Error.WriteLine($"Nijiiro: '{picked.SongId}' ({course}) is not in the song libraries (nijiiro_folder and its keys?).");
@@ -283,14 +305,14 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         }
         _lastSong = picked.SongId;
         // Score saving runs before Results. Snapshot the comparison score while selecting the chart.
-        _previousBest = Shell.Best(0, chart.Key.ToString())?.Score ?? 0;
+        _previousBest = Shell.Best(side, chart.Key.ToString())?.Score ?? 0;
         if (Shell.Skin.Gameplay is Waddamburo.Skins.Nijiiro.NijiiroGameplaySkin skin)
             skin.PreviousBest = _previousBest;
         _lastStage = !Shell.Arcade.Home && Stage >= Stages;
         NijiiroScreens.Instance.Song = picked.SongId;
-        TaikoGuest.LastCourse[0] = Math.Min((int)course, (int)TaikoCourse.Oni);
+        TaikoGuest.LastCourse[side] = Math.Min((int)course, (int)TaikoCourse.Oni);
         return Shell.PlayRequests.TryRequestPlay(new PlayRequest(Shell.SongCatalog.Revision, song.Key, song.AudioAsset,
-            [new PlayerChartRequest(LocalPlayerSlot.PlayerOne, chart.Key, chart.ChartAsset, course) { Options = TaikoGuest.Options[0] }]));
+            [new PlayerChartRequest((LocalPlayerSlot)side, chart.Key, chart.ChartAsset, course) { Options = TaikoGuest.Options[side] }]));
     }
 
     private NijiiroEnsoResult? result()

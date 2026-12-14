@@ -15,7 +15,7 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
     private readonly string _soundRoot;
     private readonly SdlAudioDevice? _device;
     private readonly AudioEngine? _audio;
-    private readonly Dictionary<string, Nus3BankIndex?> _bankIndices = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Task<Nus3BankIndex?>> _bankIndices = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<(string Path, uint Stream), AudioClip> _clips = [];
     private readonly Dictionary<(string Path, uint Stream), Task<AudioClip>> _decoding = [];
     private readonly HashSet<(string Path, uint Stream)> _failed = [];
@@ -24,7 +24,9 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
     private readonly Dictionary<int, SlotEntry> _slots = [];
     private readonly Dictionary<string, List<AudioPlaybackHandle>> _byBank = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _previewGate = new();
+    private readonly HashSet<string> _failedPreviews = new(StringComparer.OrdinalIgnoreCase);
     private CancellationTokenSource? _previewCts;
+    private string? _previewBank;
     private bool _previewOpening;
     private AudioPlaybackHandle? _bgmHandle;
     private bool _disposed;
@@ -76,6 +78,30 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
     }
 
     internal AudioEngine? Engine => _audio;
+
+    public void LoadBank(string bank)
+    {
+        if (_audio is not null && !string.IsNullOrWhiteSpace(bank))
+            bankIndex(bankPath(bank), background: true);
+    }
+
+    public bool LoadedBankAll() => _bankIndices.Values.All(static load => load.IsCompleted);
+
+    public void UnloadBank(string bank)
+    {
+        if (_audio is null || string.IsNullOrWhiteSpace(bank))
+            return;
+        var path = bankPath(bank);
+        _bankIndices.Remove(path);
+        StopBank(bank);
+        // The script can request a fade before unloading. StopBgm clears this path
+        // immediately, so that fade is free to finish on the mixer.
+        bool stopPreview;
+        lock (_previewGate)
+            stopPreview = string.Equals(_previewBank, path, StringComparison.OrdinalIgnoreCase);
+        if (stopPreview)
+            StopBgm(20);
+    }
 
     public void Pump()
     {
@@ -143,28 +169,31 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
         if (_audio is null || string.IsNullOrWhiteSpace(bank))
             return;
         StopBgm(50);
-        if (!tryResolve(bank, "", out var path, out var tone))
-            return;
 
-        var startPosition = tone.PreviewStart ?? TimeSpan.Zero;
-        var volume = tone.Gain;
+        var path = bankPath(bank);
+        var index = bankIndex(path, background: true);
         CancellationTokenSource cts;
         lock (_previewGate)
         {
             _previewCts = cts = new CancellationTokenSource();
+            _previewBank = path;
             _previewOpening = true;
         }
 
+        var cancellation = cts.Token;
         var format = _audio.Mixer.Format;
-        _ = Task.Run(() =>
+        _ = Task.Run(async () =>
         {
             BufferedAudioSource? source = null;
             try
             {
+                var loaded = await index.ConfigureAwait(false);
+                if (cancellation.IsCancellationRequested || loaded?.TryGetTone("", out var tone) != true)
+                    return;
                 var stream = File.OpenRead(path);
                 try
                 {
-                    source = new BufferedAudioSource(stream, format, startPosition);
+                    source = new BufferedAudioSource(stream, format, tone.PreviewStart ?? TimeSpan.Zero);
                 }
                 catch
                 {
@@ -174,28 +203,26 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
 
                 lock (_previewGate)
                 {
-                    if (cts.IsCancellationRequested || _disposed || !ReferenceEquals(_previewCts, cts))
-                    {
-                        source.Dispose();
+                    if (cancellation.IsCancellationRequested || _disposed || !ReferenceEquals(_previewCts, cts))
                         return;
-                    }
                     _audio.Mixer.SetBusVolume(AudioBus.Preview, 0f);
-                    _bgmHandle = _audio.Mixer.PlayStream(source, AudioBus.Preview, volume);
+                    _bgmHandle = _audio.Mixer.PlayStream(source, AudioBus.Preview, tone.Gain);
                     _audio.Mixer.FadeBusVolume(AudioBus.Preview, 1f, TimeSpan.FromMilliseconds(250));
-                    _previewOpening = false;
                     source = null;
                 }
             }
             catch (Exception ex)
             {
+                lock (_previewGate)
+                    if (!cancellation.IsCancellationRequested && _failedPreviews.Add(path))
+                        Console.Error.WriteLine($"[Audio] Failed preview {Path.GetFileName(path)}: {ex.Message}");
+            }
+            finally
+            {
                 source?.Dispose();
                 lock (_previewGate)
-                {
                     if (ReferenceEquals(_previewCts, cts))
                         _previewOpening = false;
-                }
-                if (_failed.Add((path, tone.StreamIndex)))
-                    Console.Error.WriteLine($"[Audio] Failed preview {Path.GetFileName(path)}: {ex.Message}");
             }
         });
     }
@@ -210,6 +237,7 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
             _previewCts?.Cancel();
             _previewCts?.Dispose();
             _previewCts = null;
+            _previewBank = null;
             _previewOpening = false;
             if (_bgmHandle is { } h)
             {
@@ -415,17 +443,9 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
 
     private bool tryResolve(string bank, string toneName, out string path, out Nus3BankTone tone)
     {
-        path = Path.Combine(_soundRoot, bank.EndsWith(".nus3bank", StringComparison.OrdinalIgnoreCase) ? bank : bank + ".nus3bank");
+        path = bankPath(bank);
         tone = default;
-        if (!_bankIndices.TryGetValue(path, out var index))
-        {
-            if (File.Exists(path))
-            {
-                try { index = Nus3BankIndex.Load(path); }
-                catch { index = null; }
-            }
-            _bankIndices[path] = index;
-        }
+        var index = bankIndex(path, background: false).GetAwaiter().GetResult();
         if (index is null || index.PlayableStreamCount == 0)
             return false;
 
@@ -436,6 +456,26 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
             return index.TryGetTone("", out tone);
 
         return false;
+    }
+
+    private string bankPath(string bank) =>
+        Path.Combine(_soundRoot, bank.EndsWith(".nus3bank", StringComparison.OrdinalIgnoreCase) ? bank : bank + ".nus3bank");
+
+    private Task<Nus3BankIndex?> bankIndex(string path, bool background)
+    {
+        if (!_bankIndices.TryGetValue(path, out var index))
+            _bankIndices[path] = index = background ? Task.Run(() => readBank(path)) : Task.FromResult(readBank(path));
+        return index;
+    }
+
+    private static Nus3BankIndex? readBank(string path)
+    {
+        try { return Nus3BankIndex.Load(path); }
+        catch (Exception exception) when (exception is IOException or InvalidDataException
+            or UnauthorizedAccessException or ArgumentException or OverflowException)
+        {
+            return null;
+        }
     }
 
     private static AudioBus classifyBus(string bank, string tone)

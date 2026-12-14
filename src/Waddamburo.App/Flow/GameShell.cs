@@ -1959,36 +1959,38 @@ internal sealed partial class GameShell : IDisposable
     /// Where a session starts and ends: Green's attract loop, or on Waddamburo's frontend (no attract) the entry with
     /// nobody joined yet.
     /// </summary>
-    public SceneId Home()
+    public SceneId Home(int side = 0)
     {
         if (Frontend.Attract)
             return FlowScenes.Logo;
         Credit.EntryTrigger = 3; // nobody joined: the entry waits for the picker's player
         _accountPicker?.Preload();
         if (Setup is { } setup)
-            setup.Open(0);
+            setup.Open(side);
         else
-            _accountPicker?.Open(seat);
+            _accountPicker?.Open(profile => seat(profile, side), side);
         return FlowScenes.Entry;
     }
 
-    // The picker's player takes the left drum; they join (its mode select next).
-    private void seat(Waddamburo.Game.Scores.ScoreProfile? profile)
+    // The picker's player takes the drum that opened it.
+    private void seat(Waddamburo.Game.Scores.ScoreProfile? profile, int side)
     {
         Players.Reset();
         Credit.SongsPlayed = 0;
-        TaikoGuest.Profiles[0] = profile;
+        TaikoGuest.Profiles[side] = profile;
         if (profile is not null)
         {
             Sync.RefreshBests(profile);
-            RefreshPlayer(0);
+            RefreshPlayer(side);
         }
         Console.WriteLine($"Account picker: {(profile is null ? "guest" : $"{profile.Name} (baid {profile.Baid})")}.");
         // A movie that showed the choice joins the player itself (player.join), on the screen as it is; the engine's list
         // starts the entry again with them in (reloading the screen: a stutter ours avoids).
         if (_accountPicker?.Delegated == true)
             return;
-        Credit.EntryTrigger = 0;
+        if (Frontend.ScriptedScreens)
+            Players.Join(side);
+        Credit.EntryTrigger = side;
         Scenes.Show(FlowScenes.Entry);
     }
 

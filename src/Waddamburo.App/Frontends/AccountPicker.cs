@@ -13,7 +13,7 @@ namespace Waddamburo.App.Frontends;
 /// <summary>
 /// Waddamburo's "who's playing?": Guest and each stored TaikOnline account, with the account's avatar (downloaded once
 /// into the avatars folder, as the home player setup keeps them) and name. Rims move, a centre hit picks; Escape plays as
-/// a guest. ponytail: the left drum only; signing in a new account stays the home player setup's (Green's frontend).
+/// a guest. Signing in a new account stays the home player setup's (Green's frontend).
 /// An entry movie that listens to account.picking shows the choice itself (<see cref="Feed"/>, account.pick); then this
 /// draws nothing and leaves the drums to the movie.
 /// </summary>
@@ -29,6 +29,7 @@ internal sealed class AccountPicker(SdlApplication application, string fontPath,
     private LumenPlayer? _fed;
     private readonly HashSet<int> _filled = [];
     private Action<ScoreProfile?>? _picked;
+    private int _drum;
     private int _cursor;
     private string? _drawn;
     private uint _drawnScale;
@@ -42,9 +43,10 @@ internal sealed class AccountPicker(SdlApplication application, string fontPath,
     private IReadOnlyList<ScoreAccount> accounts => book?.Accounts ?? [];
 
     /// <summary>Shows the list, the cursor on the default account (else Guest); <paramref name="picked"/> gets the choice (null: guest).</summary>
-    public void Open(Action<ScoreProfile?> picked)
+    public void Open(Action<ScoreProfile?> picked, int side)
     {
         _picked = picked;
+        _drum = side * 4;
         _cursor = book?.DefaultBaid is { } baid && accounts.ToList().FindIndex(account => account.Baid == baid) is var at and >= 0 ? at + 1 : 0;
         foreach (var account in accounts)
             if (account.Avatar is { } url)
@@ -102,7 +104,7 @@ internal sealed class AccountPicker(SdlApplication application, string fontPath,
         return null;
     }
 
-    /// <summary>account.pick(i): account i plays on the left drum (-1: a guest). Null when taken, else why not.</summary>
+    /// <summary>account.pick(i): account i plays on the chosen drum (-1: a guest). Null when taken, else why not.</summary>
     public string? Pick(LumenHostValue[] arguments)
     {
         if (_picked is not { } picked)
@@ -115,17 +117,19 @@ internal sealed class AccountPicker(SdlApplication application, string fontPath,
         return null;
     }
 
-    /// <summary>One tick: the left drum (D/K rims, F/J centres) and the arrows move and pick. True: it took the keys.</summary>
+    /// <summary>One tick: the chosen drum and keyboard controls move and pick. True: it took the keys.</summary>
     public bool Tick(SdlKeyboardSnapshot keys)
     {
         if (_picked is not { } picked || Delegated)
             return false;
         var count = accounts.Count + 1;
-        if (keys.IsDown(SdlKeyboardKey.D) || keys.IsDown(SdlKeyboardKey.Left) || keys.IsDown(SdlKeyboardKey.Up))
+        var pads = SdlInputBindings.Pads;
+        if (keys.IsDown(pads[_drum]) || keys.IsDown(SdlKeyboardKey.Left) || keys.IsDown(SdlKeyboardKey.Up))
             _cursor = (_cursor + count - 1) % count;
-        if (keys.IsDown(SdlKeyboardKey.K) || keys.IsDown(SdlKeyboardKey.Right) || keys.IsDown(SdlKeyboardKey.Down))
+        if (keys.IsDown(pads[_drum + 3]) || keys.IsDown(SdlKeyboardKey.Right) || keys.IsDown(SdlKeyboardKey.Down))
             _cursor = (_cursor + 1) % count;
-        if (keys.IsDown(SdlKeyboardKey.F) || keys.IsDown(SdlKeyboardKey.J) || keys.IsDown(SdlKeyboardKey.Enter) || keys.IsDown(SdlKeyboardKey.Escape))
+        if (keys.IsDown(pads[_drum + 1]) || keys.IsDown(pads[_drum + 2])
+            || keys.IsDown(SdlKeyboardKey.Enter) || keys.IsDown(SdlKeyboardKey.Escape))
         {
             var profile = !keys.IsDown(SdlKeyboardKey.Escape) && _cursor > 0 ? accounts[_cursor - 1].Profile : null;
             Close();
