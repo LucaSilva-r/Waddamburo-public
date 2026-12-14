@@ -391,18 +391,51 @@ public sealed unsafe partial class SdlApplication
         }
     }
 
-    private bool _cursorShown, _cursorHand;
+    private const int CursorIdleMs = 3000;
+    private long _lastMouseActivity;
+    private bool _cursorEnabled, _cursorShown, _cursorHand;
     private SDL_Cursor* _handCursor, _arrowCursor;
 
-    /// <summary>Shows the cursor (a hand over a button) or hides it; inspect mode (F4) keeps it shown.</summary>
-    public void SetCursor(bool shown, bool hand)
+    // Both the boot screens and the main loop poll here, before any overlay can consume the event.
+    private bool pollEvent(SDL_Event* e)
     {
-        if (shown != _cursorShown)
+        if (!SDL_PollEvent(e))
         {
-            _cursorShown = shown;
-            if (shown) SDL_ShowCursor();
-            else if (!_inspecting) SDL_HideCursor();
+            if (_cursorShown && Environment.TickCount64 - _lastMouseActivity >= CursorIdleMs)
+                showCursorNow(false);
+            return false;
         }
+        if (_cursorEnabled && (SDL_EventType)e->type is SDL_EventType.SDL_EVENT_MOUSE_MOTION
+            or SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN or SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP
+            or SDL_EventType.SDL_EVENT_MOUSE_WHEEL)
+        {
+            _lastMouseActivity = Environment.TickCount64;
+            showCursorNow(true);
+        }
+        return true;
+    }
+
+    private void showCursorNow(bool visible)
+    {
+        if (_cursorShown == visible) return;
+        _cursorShown = visible;
+        if (visible) SDL_ShowCursor(); else SDL_HideCursor();
+    }
+
+    /// <summary>Cabinet mode disables the cursor. Hover changes never reset the idle timer.</summary>
+    public void SetCursor(bool enabled, bool hand)
+    {
+        if (enabled != _cursorEnabled)
+        {
+            _cursorEnabled = enabled;
+            _lastMouseActivity = Environment.TickCount64;
+            showCursorNow(enabled);
+        }
+        SetCursorHand(hand);
+    }
+
+    public void SetCursorHand(bool hand)
+    {
         if (hand == _cursorHand)
             return;
         _cursorHand = hand;
@@ -673,7 +706,20 @@ public sealed unsafe partial class SdlApplication
             for (var index = 0; index < Math.Min(TouchKeys.Count, TouchDrum.MaxKeys); index++)
                 if (TouchKeys[index].Contains(stageX, stageY))
                     return TouchDrum.KeyBase + index;
-        return OverlayOpen ? TouchDrum.HitMenu(stageX, stageY, aspect, TouchKeyboard, TouchBack) : TouchDrum.Hit(stageX, stageY, aspect, TouchSearch, TouchNotices, TouchBack, TouchFavourite);
+        return OverlayOpen ? TouchDrum.HitMenu(stageX, stageY, aspect, TouchKeyboard, TouchBack) : TouchDrum.Hit(stageX, stageY, aspect, TouchSearch, TouchNotices, TouchBack, TouchFavourite,
+            drumX: stageAspectChanged() ? Waddamburo.Lumen.Rendering.LumenStage.FromStage(windowStageX(x)) / Waddamburo.Lumen.Rendering.LumenStage.BaseWidth : null);
+    }
+
+    // Whether stagePoint maps a touch to the 1280 stage (a stage of another width, or a safe area).
+    private static bool stageAspectChanged() => Waddamburo.Lumen.Rendering.LumenStage.Width != Waddamburo.Lumen.Rendering.LumenStage.BaseWidth
+        || Waddamburo.Lumen.Rendering.LumenStage.SidesShift;
+
+    // A place in the window (0-1) across the stage (0-1 of its real width).
+    private float windowStageX(float x)
+    {
+        int width, height;
+        var stage = _renderer!.StageViewport;
+        return !SDL_GetWindowSizeInPixels(_window, &width, &height) || stage.Width <= 0 ? x : (x * width - stage.X) / stage.Width;
     }
 
     // A place in the window (0-1) on the stage (0-1), and the stage's aspect.
@@ -685,7 +731,7 @@ public sealed unsafe partial class SdlApplication
             return (x, y, 16f / 9);
         // A stage wider or narrower than 1280 (LumenStage): the point on the 1280 stage everything is made on.
         var stageX = (x * width - stage.X) / stage.Width;
-        if (Waddamburo.Lumen.Rendering.LumenStage.Width != Waddamburo.Lumen.Rendering.LumenStage.BaseWidth || Waddamburo.Lumen.Rendering.LumenStage.SidesShift)
+        if (stageAspectChanged())
             // Touch buttons keep to their nearest side (and inside the safe area) (LumenStage.SideShift): a touch is taken back to where they were made.
             return (Waddamburo.Lumen.Rendering.LumenStage.FromSides(Waddamburo.Lumen.Rendering.LumenStage.FromStage(stageX) / Waddamburo.Lumen.Rendering.LumenStage.BaseWidth),
                 (y * height - stage.Y) / stage.Height, 16f / 9);

@@ -28,7 +28,8 @@ internal sealed class ScoreSync : IDisposable
     private StatusReporter? _statusReporter;
 
     // accounts: the ones stored on this PC (home mode; null in arcade).
-    public ScoreSync(ArcadeSettings arcade, string? scoresPath, AccountBook? accounts, Func<bool> uploadCustomSongs, Func<string, bool> canUploadChart)
+    public ScoreSync(ArcadeSettings arcade, string? scoresPath, AccountBook? accounts, Func<bool> uploadCustomSongs, Func<string, bool> canUploadChart,
+        Func<string?>? cardReader = null)
     {
         _arcade = arcade;
         _uploadCustomSongs = uploadCustomSongs;
@@ -60,6 +61,9 @@ internal sealed class ScoreSync : IDisposable
             var http = ScoreClient.CreateHttp(server, arcade.ServerInsecure, arcade.CabinetToken);
             CabinetServer = new ScoreClient(http);
             Pairing = new CabinetPairing(http);
+            // The BANAPASSPORT reader: desktop cabinets only (no serial ports on phones or the Switch).
+            if (!Waddamburo.Platform.Sdl.PlatformInfo.IsMobile && !Waddamburo.Platform.Sdl.PlatformInfo.IsSwitch)
+                _cardReader = new BanapassReader(cardReader ?? (() => arcade.CardReader), Pairing);
         }
         // Plays left over from offline runs: a cabinet's (everyone's), or each stored account's.
         foreach (var account in accounts?.Accounts ?? [])
@@ -111,6 +115,7 @@ internal sealed class ScoreSync : IDisposable
 
     /// <summary>A cabinet's 6-digit card pairing (null at home).</summary>
     public CabinetPairing? Pairing { get; }
+    private readonly BanapassReader? _cardReader;
 
     /// <summary>The server's reachability, for the network icon (null offline).</summary>
     public ServerHealth? Health { get; }
@@ -516,6 +521,7 @@ internal sealed class ScoreSync : IDisposable
         _stopping.Cancel();
         _realtime?.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2));
         _stopping.Dispose();
+        _cardReader?.Dispose();
         Pairing?.Dispose();
         Health?.Dispose();
         Scores?.Dispose();

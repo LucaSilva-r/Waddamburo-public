@@ -6,9 +6,9 @@ Two ways to get a report a player can send with a performance problem. Both writ
 to the game's `logs` folder (next to the crash logs), rewritten every 30 s and once more at the end, so a
 crash or a killed run keeps what came before:
 
-- **Record Performance** (Settings, or `record_performance = true` in `config.cfg`, or `--benchmark-record`):
+- **Record Performance** (Settings > Display > Performance, or `record_performance = true` in `config.cfg`, or `--benchmark-record`):
   records normal play until turned off or the game closes; `performance-<time>.txt`.
-- **Run Benchmark** (Settings > Display, or `--benchmark`): a fixed route that compares across machines:
+- **Run Benchmark** (Settings > Display > Performance, or `--benchmark`): a fixed route that compares across machines:
   the attract loop for 3 minutes (its demo songs and scene parts seeded, so every run picks the same),
   Song Select scrolled by script (20 s right, 10 s left), then the built-in stress song
   (`src/Waddamburo.App/Benchmark/stress.tja`, about 1,600 notes: streams, big notes, rolls, balloons,

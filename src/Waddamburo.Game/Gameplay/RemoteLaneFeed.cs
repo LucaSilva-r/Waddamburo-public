@@ -9,6 +9,14 @@ namespace Waddamburo.Game.Gameplay;
 /// </summary>
 public sealed class RemoteLaneFeed
 {
+    /// <summary>Replay times are already in judgement time. Both lanes share the live player's clock.</summary>
+    public static RemoteLaneFeed FromReplay(IReadOnlyList<TaikoReplayInput> inputs)
+    {
+        var feed = new RemoteLaneFeed { Delay = TimeSpan.Zero };
+        feed.Receive(inputs, TimeSpan.MaxValue);
+        return feed;
+    }
+
     private readonly Queue<TaikoReplayInput> _pending = new();
     private readonly object _lock = new();
     private TimeSpan _known = TimeSpan.MinValue;

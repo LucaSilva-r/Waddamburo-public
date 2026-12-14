@@ -63,7 +63,7 @@ internal sealed class FilePreview : IDisposable
             while (Console.ReadLine() is { } line)
                 _commands.Enqueue(line);
         }) { IsBackground = true, Name = "Preview callback console" }.Start();
-        _application = new SdlApplication("Waddamburo - File Preview", width, height, resizable: true, showCursor: true);
+        _application = new SdlApplication("Waddamburo - File Preview", width, height, resizable: true);
         _glyphs = _application.UploadRgba8(96, 32, BitmapFont.CreateAtlas());
         _white = _application.UploadRgba8(1, 1, new byte[] { 255, 255, 255, 255 });
     }

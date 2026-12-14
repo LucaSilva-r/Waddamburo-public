@@ -48,7 +48,7 @@ public sealed class WiiLibraryProvider : ISongCatalogProvider, ICatalogAssetReso
         for (var disc = 0; disc < _discs.Length; disc++)
         {
             var contribution = await _discs[disc].Provider.ScanAsync(null, cancellationToken).ConfigureAwait(false);
-            diagnostics.AddRange(contribution.Diagnostics);
+            diagnostics.AddRange(contribution.Diagnostics.Select(diagnostic => new CatalogDiagnostic(diagnostic.Severity, diagnostic.Code, diagnostic.Message, Id)));
             var genres = contribution.Categories.SelectMany(category => category.Songs.Select(song => (song, category.Genre)))
                 .ToDictionary(static entry => entry.song, static entry => entry.Genre);
             found.AddRange(contribution.Songs.Select(song => (song, genres.GetValueOrDefault(song.Key), disc)));
@@ -56,6 +56,7 @@ public sealed class WiiLibraryProvider : ISongCatalogProvider, ICatalogAssetReso
         }
 
         var songs = new List<(SongDescriptor Song, string? Genre)>();
+        var seenSongs = new HashSet<SongKey>();
         // Each disc's songs, merged copies on every disc they came from: the Group: Game folders.
         var byDisc = _discs.Select(static _ => new List<SongKey>()).ToArray();
         foreach (var group in found.GroupBy(static entry => bareId(entry.Song.Key)))
@@ -74,7 +75,9 @@ public sealed class WiiLibraryProvider : ISongCatalogProvider, ICatalogAssetReso
             }
             foreach (var copy in same ? [copies[keep]] : copies)
             {
-                var song = relabel(copy.Song, copy.Disc, same ? null : _discs[copy.Disc].Release);
+                var key = seenSongs.Add(copy.Song.Key) ? copy.Song.Key : new SongKey(Source, $"{copy.Song.Key.StableId}#{copy.Disc}");
+                seenSongs.Add(key);
+                var song = relabel(copy.Song, key, copy.Disc, same ? null : _discs[copy.Disc].Release);
                 songs.Add((song, copy.Genre));
                 foreach (var disc in same ? copies.Select(static other => other.Disc).Distinct() : [copy.Disc])
                     byDisc[disc].Add(song.Key);
@@ -89,10 +92,11 @@ public sealed class WiiLibraryProvider : ISongCatalogProvider, ICatalogAssetReso
                 Colour = WiiCatalogProvider.GenreColour(genre.Key),
             }).ToList();
         // "release:" folders are listed instead of the genres when Song Select groups by game (as osu!'s "collection:").
-        for (var disc = 0; disc < _discs.Length; disc++)
-            if (byDisc[disc].Count > 0)
-                categories.Add(new SongCategoryDescriptor(new CategoryKey(Source, $"{ReleasePrefix}{_discs[disc].Release}"),
-                    _discs[disc].Release, categories.Count, byDisc[disc]));
+        foreach (var release in Enumerable.Range(0, _discs.Length)
+            .Where(disc => byDisc[disc].Count > 0)
+            .GroupBy(disc => _discs[disc].Release, StringComparer.Ordinal))
+            categories.Add(new SongCategoryDescriptor(new CategoryKey(Source, $"{ReleasePrefix}{release.Key}"),
+                release.Key, categories.Count, release.SelectMany(disc => byDisc[disc]).Distinct()));
         return new SongCatalogContribution(Id, Source, songs.Select(static song => song.Song), categories, diagnostics);
     }
 
@@ -121,9 +125,8 @@ public sealed class WiiLibraryProvider : ISongCatalogProvider, ICatalogAssetReso
     private CatalogAssetKey own(int disc, CatalogAssetKey asset) => new(Id, $"{disc}|{asset.StableId}");
 
     // The disc's song with this library's assets and, when the discs differ, its release in the title.
-    private SongDescriptor relabel(SongDescriptor song, int disc, string? release)
+    private SongDescriptor relabel(SongDescriptor song, SongKey key, int disc, string? release)
     {
-        var key = song.Key;
         var title = release is null ? song.Title
             : new SongTitle($"{song.Title.Primary} ({release})", song.Title.Japanese is { } japanese ? $"{japanese} ({release})" : null);
         var charts = song.Charts.Select(chart => new SongChartDescriptor(new ChartKey(key, chart.Key.StableId), chart.DifficultyName, own(disc, chart.ChartAsset),

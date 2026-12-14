@@ -49,9 +49,9 @@ internal sealed record SongSyncManifest(string[] Shared, string[][] Songs)
     // Catalog inputs shared by multiple songs. The receiver must install these before publishing a new song.
     private static bool isShared(string kind, string path) => kind switch
     {
-        "green" or "stock" => path is "data/musicinfo.xml" or "data/fumen/tuning.bin"
+        "green" or "stock" => path is "data/musicinfo.xml" or "data/fumen/tuning.bin" or "meta/PARAM.SFO"
             || path.StartsWith("data/config/", StringComparison.Ordinal) && path.EndsWith("/musicinfo.xml", StringComparison.Ordinal),
-        "wii" => path is "files/sheet/musicinfo/bin/musicinfo.bin" or "files/sheet/tuning/bin/tuning.bin",
+        "wii" => path is "files/sheet/musicinfo/bin/musicinfo.bin" or "files/sheet/tuning/bin/tuning.bin" or "sys/boot.bin",
         "wiiu" => path.EndsWith("/Common/database/db_pack.drp", StringComparison.Ordinal)
             || path.EndsWith("/code/app.xml", StringComparison.Ordinal)
             || path.StartsWith("dlc/", StringComparison.Ordinal) && path.EndsWith("/musicInfo.drp", StringComparison.Ordinal),

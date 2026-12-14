@@ -460,6 +460,48 @@ public sealed class LumenMovieEditor
         return false;
     }
 
+    /// <summary>
+    /// Places a copy of placement <paramref name="source"/> under <paramref name="name"/> directly above it (the sprite's
+    /// deeper children move one depth up), in the sprite that also places <paramref name="sibling"/>; false when none does.
+    /// </summary>
+    public bool InsertPlacementCopy(string source, string sibling, string name)
+    {
+        var from = AddString(source);
+        var beside = AddString(sibling);
+        var copyName = AddString(name);
+        bool places(LmbSpriteDefinition sprite, uint named) =>
+            sprite.Timeline.Any(command => command is { Kind: LmbCommandKind.PlaceObject } place && place.NameStringIndex == named);
+        foreach (var id in _spriteOrder)
+        {
+            var sprite = _sprites[id];
+            if (!places(sprite, from) || !places(sprite, beside))
+                continue;
+            var depth = sprite.Timeline.OfKind(LmbCommandKind.PlaceObject).First(place => place.NameStringIndex == from).Depth;
+            var timeline = new List<LmbTimelineCommand>(sprite.Timeline.Length + 4);
+            var header = -1;
+            foreach (var command in sprite.Timeline)
+            {
+                if (command.Kind is LmbCommandKind.ShowFrame or LmbCommandKind.FrameKey)
+                    header = timeline.Count;
+                timeline.Add(command switch
+                {
+                    { Kind: LmbCommandKind.PlaceObject } place when place.Depth > depth => place with { Depth = (ushort)(place.Depth + 1) },
+                    { Kind: LmbCommandKind.RemoveObject } remove when remove.Depth > depth =>
+                        remove with { Depth = (ushort)(remove.Depth + 1), PackedDepth = remove.PackedDepth + (1u << 16) },
+                    _ => command,
+                });
+                if (command is not { Kind: LmbCommandKind.PlaceObject } placed || placed.NameStringIndex != from)
+                    continue;
+                timeline.Add(placed with { NameStringIndex = copyName, Depth = (ushort)(depth + 1) });
+                if (header >= 0)
+                    timeline[header] = timeline[header] with { DeclaredCommandCount = timeline[header].DeclaredCommandCount + 1 };
+            }
+            _sprites[id] = sprite with { Timeline = [.. timeline] };
+            return true;
+        }
+        return false;
+    }
+
     // A text field over shape's box (as a package's field: its settings in the HTML's wd comment, LumenTextSurface).
     private uint addText(LmbShapeDefinition shape, System.Text.Json.Nodes.JsonObject settings)
     {

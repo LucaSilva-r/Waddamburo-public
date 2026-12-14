@@ -113,7 +113,7 @@ public sealed class WaddamburoActivity : SDLActivity
         {
             try
             {
-                StartActivity(new Intent(Intent.ActionView).SetDataAndType(GameFilesProvider.RootUri, "vnd.android.document/root"));
+                StartActivity(new Intent(Intent.ActionView).SetDataAndType(GameFilesProvider.RootUri(this), "vnd.android.document/root"));
             }
             catch (ActivityNotFoundException exception)
             {

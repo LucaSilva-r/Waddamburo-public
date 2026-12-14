@@ -79,7 +79,14 @@ internal sealed class GameplaySkinResolver
     /// <param name="choice">The player's setting (ArcadeSettings.GameplaySkin): "auto", "original" or a skin's
     /// name for every song; a name the data does not have counts as auto.</param>
     public GameplaySceneComposition.ThemedSkin? Resolve(SongDescriptor song, string category, string choice = "auto") =>
-        partsFor(song, category, choice) is { } parts
+        resolveParts(partsFor(song, category, choice));
+
+    public GameplaySceneComposition.ThemedSkin? Named(string name) =>
+        lookup(name) is { } parts && !NotStandardSkins.Contains(parts) ? resolveParts(parts)
+            : throw new ArgumentException($"Unknown gameplay theme '{name}'.");
+
+    private GameplaySceneComposition.ThemedSkin? resolveParts(string? parts) =>
+        parts is not null
             ? _skins.GetOrAdd($"{ArchiveNames.GetValueOrDefault(parts, "enso_" + parts)}/packeddata.ddp", load)
             : null;
 

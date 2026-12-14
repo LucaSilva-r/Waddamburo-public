@@ -15,8 +15,8 @@ internal sealed class GameplaySounds(SoundBank bank, ISoundSet set)
     // ponytail: Waiwai song select's tone choice (AssignTone / RequestToneSE) is not offered yet.
     public bool Waiwai { get; set; }
 
-    /// <summary>AI battle: AI-don's lane (1) makes no sound at all.</summary>
-    public bool AiBattle { get; set; }
+    // A replay or AI opponent leaves only the live drum audible.
+    private int? _silentLane;
 
     /// <summary>
     /// Per player (lane 0/1; one player is 0): Don-chan's roll and balloon shout is off, as on normal
@@ -35,7 +35,7 @@ internal sealed class GameplaySounds(SoundBank bank, ISoundSet set)
 
     // A lane's request: its side when two players' sounds are kept apart, its player's tone.
     private SoundRequest request(string name, int? lane, int variant = 0) =>
-        new(name, Panning ? lane : null, Tones.ElementAtOrDefault(lane ?? 0), variant, Waiwai ? "waiwai" : null);
+        new(name, Panning && _silentLane is null ? lane : null, Tones.ElementAtOrDefault(lane ?? 0), variant, Waiwai ? "waiwai" : null);
 
     private IReadOnlyList<SoundCue> describe(SoundRequest request)
     {
@@ -50,34 +50,33 @@ internal sealed class GameplaySounds(SoundBank bank, ISoundSet set)
             bank.Play(cue);
     }
 
-    // AI battle: the player is the only one heard, so they sound as one player (centred, one-player cues),
-    // not as the left side of a two-player game.
-    private int? solo(int? lane) => AiBattle ? null : lane;
-
-    public void PrepareDrums(bool twoPlayers = false)
+    public void PrepareDrums(bool twoPlayers = false, int? silentLane = null)
     {
-        // Both sets for two players: panning may be switched in the pause menu.
-        foreach (var lane in twoPlayers ? new int?[] { 0, 1, null } : [null])
+        _silentLane = silentLane;
+        // Preload the centred cue in the live drum's tone, even when the player is on the right.
+        // Local multiplayer can switch panning in the pause menu.
+        int?[] lanes = silentLane is { } other ? [1 - other] : twoPlayers ? [0, 1, null] : [null];
+        foreach (var lane in lanes)
             foreach (var name in new[] { "drum.don", "drum.ka" })
             {
                 var tone = Tones.ElementAtOrDefault(lane ?? 0);
-                foreach (var cue in describe(new(name, lane, tone, 0, Waiwai ? "waiwai" : null)))
+                foreach (var cue in describe(new(name, silentLane is null ? lane : null, tone, 0, Waiwai ? "waiwai" : null)))
                     bank.Preload(cue.Source);
             }
     }
 
+    private bool silent(int? lane) => Muted || _silentLane is { } other && lane == other;
+
     public void PlayDrum(int? lane, bool don)
     {
-        if (!Muted && !(AiBattle && lane == 1))
-            play(request(don ? "drum.don" : "drum.ka", solo(lane)));
+        if (!silent(lane))
+            play(request(don ? "drum.don" : "drum.ka", lane));
     }
 
     /// <summary><paramref name="lane"/> is null for one player; two players: 0 left, 1 right.</summary>
     public void Play(int? lane, GameplaySoundEvent sound, int combo = 0)
     {
-        // AI battle: AI-don's lane (1) is silent, drums included (PlayDrum).
-        if (Muted || AiBattle && lane == 1) return;
-        lane = solo(lane);
+        if (silent(lane)) return;
         var name = sound switch
         {
             GameplaySoundEvent.LongNoteStarted => RollVoicesOff.ElementAtOrDefault(lane ?? 0) ? null : "roll.voice",

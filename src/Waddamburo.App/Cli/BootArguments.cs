@@ -127,7 +127,8 @@ internal sealed record BootArguments(string[] Raw)
             Play = option(args, "--play=") is { } playChart
                 ? new Waddamburo.App.Flow.DirectPlay(Path.GetFullPath(playChart),
                     Enum.Parse<Waddamburo.Catalog.TaikoCourse>(option(args, "--play-course=") ?? "oni", ignoreCase: true),
-                    option(args, "--play-players=") == "2" ? 2 : 1)
+                    option(args, "--play-players=") == "2" ? 2 : 1,
+                    option(args, "--play-layout="), option(args, "--play-enso="))
                 : null,
             ScenePath = option(args, "--scene="),
             GameDataRoot = option(args, "--game-data="),

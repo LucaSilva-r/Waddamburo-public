@@ -34,9 +34,16 @@ public sealed class NoteGeometry
         HitY = hitY;
         _noteMods = mods.Touches("notes");
         _beatsRunBack = _effects.Beats.Any(static point => point.BeatsPerSecond < 0);
-        WideView = mods.Touches("playfield") || mods.Touches("camera");
+        // A compact 4:3 layout shifts the target left. Include the extra approach distance
+        // even when a chart has its own effects and the layout runs as a second pass.
+        var framing = chart.Effects.Layout.IsEmpty ? mods : new ChartModValues(chart.Effects.Layout);
+        if (StageEffects.Squeezes && framing.Value("camera", "aspect", TimeSpan.Zero) < 1)
+            LaneExtension = Math.Max(0, -(float)framing.Value("playfield", "x", TimeSpan.Zero));
+        WideView = LaneExtension > 0 || mods.Touches("playfield") || mods.Touches("camera");
         _laneScale = laneScale > 0.01f ? laneScale : 1;
     }
+
+    internal float LaneExtension { get; }
 
     private readonly float _laneScale;
 
@@ -52,6 +59,12 @@ public sealed class NoteGeometry
 
     /// <summary>A moved camera or playfield can bring the lane's far ends into view: notes are kept further out.</summary>
     public bool WideView { get; }
+
+    /// <summary>
+    /// Gameplay stays centred on a stage narrower than 1280 (the skin's scenes.json "narrow": "center"): the lane's
+    /// right edge is then the 1280 box's minus half what the stage lacks, not the stage's width.
+    /// </summary>
+    public static bool NarrowCentred { get; set; }
 
     /// <summary>How far the target has moved (#JPOSSCROLL) at <paramref name="time"/>.</summary>
     public (float X, float Y) JudgeOffset(TimeSpan time)
@@ -102,11 +115,12 @@ public sealed class NoteGeometry
         y += yOffset;
         // Kept past the edge by more than the biggest note's half width, so a note is whole from its first pixel in.
         var margin = WideView ? 1500 : 150;
-        // A left-anchored lane on a stage of another width: its right edge is the stage's width (fewer notes at 4:3);
+        // A left-anchored lane on a stage of another width: its right edge is the stage's width (fewer notes at 4:3), or
+        // a centred one's on a narrower stage (NarrowCentred);
         // past 16:9 no more notes than at 16:9 (as osu!taiko): they fade in beyond the 16:9 screen's edge, where a 16:9
         // screen never shows them. Edges are on the level lane (a scaled lane reaches further).
         var stage = Waddamburo.Lumen.Rendering.LumenStage.Width;
-        var right = WideView ? 1280 : laneX(Math.Min(stage, 1280));
+        var right = WideView ? 1280 : laneX(NarrowCentred && stage < 1280 ? (1280 + stage) / 2 : Math.Min(stage, 1280));
         var capped = !WideView && stage > 1280;
         if (x < -margin || x > right + (capped ? 100 : margin) || y < -margin || y > 720 + margin)
             return null;
@@ -191,7 +205,7 @@ public sealed class NoteGeometry
             : (noteTime - TimeSpan.FromSeconds((right - hitX) / pixelsPerSecond), noteTime + TimeSpan.FromSeconds((hitX + 100) / pixelsPerSecond));
 
     /// <summary>How far right on the level lane things stay listed: the 16:9 edge on it and the margin Place keeps.</summary>
-    public float DrawnRight => _laneScale == 1 ? 1380 : laneX(1280) + 150;
+    public float DrawnRight => (_laneScale == 1 ? 1380 : laneX(1280) + 150) + LaneExtension;
 
     // NotITG-style note mods, by screen axis: drunk and beat across the lane, tipsy and wave along it.
     private (double X, double Y) noteMods(double x, double y, double distance, TimeSpan noteTime, TimeSpan time)

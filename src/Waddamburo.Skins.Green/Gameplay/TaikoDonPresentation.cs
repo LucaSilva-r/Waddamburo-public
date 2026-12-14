@@ -237,13 +237,27 @@ public sealed class TaikoDonPresentation : ILaneCharacter
     }
 
     /// <summary>Applies the full-gauge gold or the long-miss darkening to every quad showing this character.</summary>
-    public LumenRenderSnapshot Tint(LumenRenderSnapshot scene)
+    public LumenRenderSnapshot Tint(LumenRenderSnapshot scene, bool hidden = false, float opacity = 1)
     {
-        Func<LumenRenderQuad, LumenRenderQuad>? filter = _gauge == TaikoGaugeState.Full
-            ? quad => quad with { AddColor = FullGaugeGlow }
-            : _missStreak >= LongMissStreak ? quad => quad with { MultiplyColor = MissDarken }
-            : null;
-        return filter is null ? scene : scene.Map(quad => quad.NativeSurface == _surface ? filter(quad) : quad);
+        // The normal character layer is already omitted. Balloons and AI battle embed the
+        // character in another movie, whose counter and other effects must remain visible.
+        if (hidden)
+            return _balloonVisible || _stageFill is not null
+                ? new LumenRenderSnapshot(scene.StageWidth, scene.StageHeight, scene.Quads.Where(quad => quad.NativeSurface != _surface))
+                : scene;
+        if (opacity == 1 && _gauge != TaikoGaugeState.Full && _missStreak < LongMissStreak) return scene;
+        return scene.Map(quad =>
+        {
+            if (quad.NativeSurface != _surface) return quad;
+            var glow = _gauge == TaikoGaugeState.Full;
+            var color = !glow && _missStreak >= LongMissStreak ? MissDarken : quad.MultiplyColor;
+            var add = glow ? FullGaugeGlow : quad.AddColor;
+            return quad with
+            {
+                MultiplyColor = color with { Alpha = quad.MultiplyColor.Alpha * opacity },
+                AddColor = add with { Alpha = add.Alpha * opacity },
+            };
+        });
     }
 
     /// <summary>The character marker to draw, or null while a long-note overlay owns Don.</summary>

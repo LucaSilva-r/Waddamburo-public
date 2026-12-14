@@ -45,8 +45,13 @@ public sealed class GreenSkin : ISkin
         }
     }
 
+    /// <summary>Optional original archive beside an entry movie modified by an older menu patch.</summary>
+    public string? EntryBackup { get; set; }
+
     public void Decoded(string archive, LumenMovieContent content, Action applyUpscales, Action<byte[]> made)
     {
+        if (archive == "entry/packeddata.ddp" && EntryBackup is { } backup)
+            EntryOnlinePatch.RestoreOriginal(content, backup);
         if (TextureOverrides is { } overrides && Directory.Exists(overrides.DirectoryPath))
             content.ReplaceTextures((texture, _) => overrides.Resolve(texture));
         // Pixel art: whole pixels, never the upscaler's guesses (cached ones included).
@@ -76,6 +81,8 @@ public sealed class GreenSkin : ISkin
         // The genre patch decodes only the textures it recolours (song_select decoded whole was 343 MiB, 337 ms).
         var own = content.Textures.Length;
         SongSelectGenrePatch.Apply(content);
+        Patching.SongSelectSpinePatch.Apply(content);
+        Patching.SongSelectRankingPatch.Apply(content);
         for (var index = own; index < content.Textures.Length; index++)
             if (System.Runtime.InteropServices.ImmutableCollectionsMarshal.AsArray(content.Textures[index].Rgba8) is { } pixels)
                 made(pixels);

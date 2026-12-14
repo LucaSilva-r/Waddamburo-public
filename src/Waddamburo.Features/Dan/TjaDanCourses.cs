@@ -7,7 +7,7 @@ using Waddamburo.Game.Dan;
 namespace Waddamburo.Features.Dan;
 
 /// <summary>
-/// The player's own dan courses: one series per JSON file in the TJA library's <c>Dani</c> folder (created when missing,
+/// The player's own dan courses: embedded TJA courses and one series per JSON file in the TJA library's <c>Dani</c> folder (created when missing,
 /// with an example and a README). A song is a chart's hash (any library) or a TJA path relative to the TJA library with its
 /// course. They are unranked: their course hashes start with <see cref="Prefix"/> and never upload, but their bests
 /// are kept locally like any course's. Format: docs/development/custom-tja.md ("Custom dan dojo") and the example file.
@@ -20,15 +20,54 @@ public sealed class TjaDanCourses(string? tjaRoot, Func<CatalogAssetKey, string?
 
     public async Task<IReadOnlyList<DanSeries>> LoadAsync(DanLibrary library)
     {
+        var series = new List<DanSeries>();
         try
         {
-            return await LoadAsync(tjaRoot, library.Snapshot, library.Hashes, library.LoadChart, relativePath).ConfigureAwait(false);
+            series.AddRange(await LoadAsync(tjaRoot, library.Snapshot, library.Hashes, library.LoadChart, relativePath).ConfigureAwait(false));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             Console.WriteLine($"Custom dan courses not loaded: {exception.Message}");
-            return [];
         }
+
+        var courses = new List<DanCourse>();
+        foreach (var group in library.Snapshot.Songs.Values.Where(song => song.Dan is not null)
+            .GroupBy(song => song.Dan!.File).OrderBy(group => group.Key, StringComparer.Ordinal))
+        {
+            try
+            {
+                var info = group.First().Dan!;
+                var songs = new List<DanCourseSong>();
+                foreach (var song in group.OrderBy(song => song.Dan!.Index))
+                {
+                    var chart = song.Charts.Single();
+                    songs.Add(song.AudioAsset is null
+                        ? new DanCourseSong(song.Key.StableId, (int)chart.Course!.Value, song.Title.Primary, 0, [])
+                        : await describeAsync(song, chart, null, library.Hashes, library.LoadChart).ConfigureAwait(false));
+                }
+                var requirements = info.Exams.Select(exam => new DanRequirement(exam.Type, [exam.Red], [exam.Gold])).ToList();
+                // Embedded chart keys include the source digest, covering the title and exams as well as the notes.
+                var identity = info.SourceHash;
+                courses.Add(new DanCourse(courses.Count + 1, info.Title, Prefix + identity, requirements, songs));
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException
+                or NotSupportedException or OverflowException or ArgumentException or FormatException)
+            {
+                Console.WriteLine($"Custom dan: {group.Key} skipped: {exception.Message}");
+            }
+        }
+        if (courses.Count > 0)
+            series.Add(new DanSeries(Prefix + "native:tja", "TJA", courses));
+        return series;
+    }
+
+    private static async Task<DanCourseSong> describeAsync(SongDescriptor song, SongChartDescriptor chart, string? title,
+        ChartHashes hashes, Func<ChartKey, CatalogAssetKey, CancellationToken, ValueTask<PlayableChart>> loadChart)
+    {
+        var sha = await hashes.HashAsync(chart).ConfigureAwait(false) ?? "";
+        var playable = await loadChart(chart.Key, chart.ChartAsset, CancellationToken.None).ConfigureAwait(false);
+        var notes = playable.HitObjects.Count(static note => note.Branch is null or ChartBranch.Master);
+        return new DanCourseSong(song.Key.StableId, (int)chart.Course!.Value, title ?? song.Title.Primary, notes, [sha]);
     }
 
     /// <summary>Every custom course hash and series id starts with this.</summary>
@@ -133,11 +172,7 @@ public sealed class TjaDanCourses(string? tjaRoot, Func<CatalogAssetKey, string?
                 : byPath(entry.GetProperty("path").GetString()!, course(entry));
             if (found is not var (song, chart))
                 return new DanCourseSong("", entry.TryGetProperty("hash", out _) ? 3 : course(entry), title ?? "?", 0, []);
-            var sha = await hashes.HashAsync(chart).ConfigureAwait(false) ?? "";
-            var playable = await loadChart(chart.Key, chart.ChartAsset, CancellationToken.None).ConfigureAwait(false);
-            // A branched chart's combo goes through its master branch.
-            var notes = playable.HitObjects.Count(static note => note.Branch is null or ChartBranch.Master);
-            return new DanCourseSong(song.Key.StableId, (int)chart.Course!.Value, title ?? song.Title.Primary, notes, [sha]);
+            return await describeAsync(song, chart, title, hashes, loadChart).ConfigureAwait(false);
         }
 
         private static int course(JsonElement entry) => (entry.TryGetProperty("course", out var value) ? value.GetString() : "oni")
@@ -154,7 +189,7 @@ public sealed class TjaDanCourses(string? tjaRoot, Func<CatalogAssetKey, string?
         private (SongDescriptor, SongChartDescriptor)? byPath(string path, int course)
         {
             var wanted = Path.GetFullPath(Path.Combine(tjaRoot, path));
-            foreach (var song in snapshot.Songs.Values.Where(static song => song.Key.Source == SongSourceKind.Tja))
+            foreach (var song in snapshot.Songs.Values.Where(static song => song.Key.Source == SongSourceKind.Tja && song.Dan is null))
                 foreach (var chart in song.Charts.Where(chart => (int?)chart.Course == course))
                     if (relativePath(chart.ChartAsset) is { } relative
                         && string.Equals(Path.GetFullPath(Path.Combine(tjaRoot, relative)), wanted, StringComparison.OrdinalIgnoreCase))
@@ -219,6 +254,9 @@ public sealed class TjaDanCourses(string? tjaRoot, Func<CatalogAssetKey, string?
     private const string Readme = """
         CUSTOM DAN DOJO
         ===============
+
+        A COURSE:Dan TJA with embedded #NEXTSONG charts goes anywhere in the TJA library with its audio.
+        Open Dan Dojo > TJA to play it. No JSON file is needed.
 
         Every .json file in this folder is one dan dojo series of your own. It appears in Song Select's Dan Dojo
         folder after the official series, named after its "name". Changes are read when the game starts.

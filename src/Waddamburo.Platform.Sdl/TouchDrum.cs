@@ -13,6 +13,18 @@ public static class TouchDrum
     /// <summary>The face's radius in stage heights (config.cfg touch_drum_size scales the default .42).</summary>
     public static float FaceRadius { get; set; } = .42f;
 
+    /// <summary>The single drum's height over its width (1 round; touch_drum_tilt flattens it).</summary>
+    public static float Squash { get; set; } = 1;
+
+    /// <summary>How far the single drum's centre sits below the stage's bottom edge, in stage heights (touch_drum_lower).</summary>
+    public static float Lower { get; set; }
+
+    /// <summary>The single drum's centre height on the stage (0-1; 1 the bottom edge, more below it).</summary>
+    public static float FaceY => CenterY + Lower;
+
+    /// <summary>The drum faces' opacity (0-1, touch_drum_opacity).</summary>
+    public static float Opacity { get; set; } = .8f;
+
     /// <summary>
     /// Split layout (config.cfg touch_drum_layout = split): two circles anywhere, the left one the left don and the
     /// right one the right don; anywhere else is ka, on the side of the screen the touch is on.
@@ -77,14 +89,21 @@ public static class TouchDrum
 
     /// <summary>What a touch at the stage point presses: 0-3 player 1's pads (left ka, left don, right don, right
     /// ka), <see cref="Back"/> Escape. Points outside the stage (letterbox bars) count from the nearest edge.</summary>
+    /// <remarks>drumX: the touch on the 1280 stage without the side shift (the single drum stays in the middle).</remarks>
     public static int Hit(float x, float y, float stageAspect = 16f / 9, bool search = false, bool notices = false, bool back = true,
-        bool favourite = false)
+        bool favourite = false, float? drumX = null)
     {
         x = Math.Clamp(x, 0, 1);
         y = Math.Clamp(y, 0, 1);
         // In stage heights, so the drum is round on a 16:9 stage.
         var dx = (x - CenterX) * stageAspect;
-        var dy = y - CenterY;
+        var dy = (y - FaceY) / Squash; // the face is an ellipse when tilted
+        if (back && BackCentred)
+        {
+            if (y < BackSize && Math.Abs(x - .5f) * stageAspect < BackSize / 2)
+                return Back;
+            back = false;
+        }
         if (TopRightRow)
         {
             if (y < BackSize)
@@ -113,6 +132,8 @@ public static class TouchDrum
                     return circle == 0 ? 1 : 2;
             return left ? 0 : 3;
         }
+        if (drumX is { } middle)
+            (dx, left) = ((Math.Clamp(middle, 0, 1) - CenterX) * stageAspect, middle < CenterX);
         if (dx * dx + dy * dy <= FaceRadius * FaceRadius)
             return left ? 1 : 2;
         return left ? 0 : 3;
@@ -123,6 +144,9 @@ public static class TouchDrum
     /// search, favourite, notices, back (those shown), from <see cref="RowRight"/>.
     /// </summary>
     public static bool TopRightRow { get; set; }
+
+    /// <summary>Over a lane: the back button sits at the top centre, out of the corners a drumming thumb strays into.</summary>
+    public static bool BackCentred { get; set; }
 
     /// <summary>How much of the stage's top (stage pixels) the row takes while it shows, else 0 (Wd ui.top).</summary>
     public static float TopTaken { get; set; }
@@ -166,6 +190,8 @@ public static class TouchDrum
     /// -1 (nothing: the menu's own rows take it).</summary>
     public static int HitMenu(float x, float y, float stageAspect = 16f / 9, bool keyboard = false, bool back = true)
     {
+        if (back && BackCentred)
+            return y < BackSize && Math.Abs(x - .5f) * stageAspect < BackSize / 2 ? Back : -1;
         if (back && TopRightRow ? y < BackSize && x >= RowLeft(Back, stageAspect, false, false, false) && x < RowRight
             : x * stageAspect < BackSize && y < BackSize)
             return Back;

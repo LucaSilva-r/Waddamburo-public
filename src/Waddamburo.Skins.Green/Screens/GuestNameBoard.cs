@@ -31,7 +31,7 @@ public static class GuestNameBoard
         // The board's own glyphs are kana only: the name is host text over its names clip (see NameText).
         call(board, "SetNameSize", number(0));
         call(board, "Apply");
-        NameText.Show(board, "board/names", name, ranked: rank > 0);
+        NameText.ShowBoard(board, "board", name, ranked: rank > 0);
         if (visible)
             call(board, "SetVisible", LumenHostValue.FromBoolean(true));
     }
@@ -76,9 +76,13 @@ public static class NameText
         return name.Length > 0;
     }
 
-    /// <summary>Puts <paramref name="name"/> over the clip at <paramref name="path"/> (empty: nothing, e.g. the entry's own overlay).</summary>
-    public static void Show(LumenPlayer board, string path, string name, bool ranked = false) =>
-        board.SetInstanceOverlay(path, string.IsNullOrWhiteSpace(name) ? null : Key(name, ranked), ranked ? RankedBox : Box);
+    /// <summary>Positions the title and player name after the board has applied its layout.</summary>
+    public static void ShowBoard(LumenPlayer board, string path, string name, bool ranked = false)
+    {
+        // Centre the dynamic title in the upper strip without moving the plate or rank.
+        board.SetInstanceOffset($"{path}/titlename", 0, 1);
+        board.SetInstanceOverlay($"{path}/names", string.IsNullOrWhiteSpace(name) ? null : Key(name, ranked), ranked ? RankedBox : Box);
+    }
 }
 
 /// <summary>
@@ -113,9 +117,6 @@ public static class SpeedText
 public static class ToneSurfaces
 {
     public const string Prefix = "tone-art:";
-
-    /// <summary>Green's tone_name textures' size (all six).</summary>
-    public const float NameWidth = 304, NameHeight = 48;
 
     public static LumenNativeSurfaceKey Name(int tone) => new($"{Prefix}name:{tone}");
 

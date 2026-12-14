@@ -12,12 +12,12 @@ namespace Waddamburo.Android;
 /// that goes through them can open and change it: since Android 11 nothing but the app itself (and a PC over USB)
 /// reaches Android/data otherwise. Document ids are "files" (the folder) and "files/relative/path".
 /// </summary>
-[ContentProvider([Authority], Exported = true, GrantUriPermissions = true, Permission = "android.permission.MANAGE_DOCUMENTS")]
+[ContentProvider(["${applicationId}.files"], Exported = true, GrantUriPermissions = true, Permission = "android.permission.MANAGE_DOCUMENTS")]
 [IntentFilter(["android.content.action.DOCUMENTS_PROVIDER"])]
 public sealed class GameFilesProvider : DocumentsProvider
 {
-    private const string Authority = "org.waddamburo.game.files";
     private const string RootId = "waddamburo", Top = "files";
+    private string Authority => $"{Context!.PackageName}.files";
 
     private static readonly string[] RootColumns =
     [
@@ -35,7 +35,7 @@ public sealed class GameFilesProvider : DocumentsProvider
     private string _base = "";
 
     /// <summary>The "Waddamburo" location, for the system's file screen (ACTION_VIEW, type vnd.android.document/root).</summary>
-    public static global::Android.Net.Uri RootUri => DocumentsContract.BuildRootUri(Authority, RootId)!;
+    public static global::Android.Net.Uri RootUri(Context context) => DocumentsContract.BuildRootUri($"{context.PackageName}.files", RootId)!;
 
     public override bool OnCreate()
     {
@@ -50,7 +50,7 @@ public sealed class GameFilesProvider : DocumentsProvider
         row.Add(DocumentsContract.Root.ColumnRootId, RootId);
         row.Add(DocumentsContract.Root.ColumnFlags, (int)(DocumentRootFlags.SupportsCreate | DocumentRootFlags.LocalOnly
             | DocumentRootFlags.SupportsIsChild));
-        row.Add(DocumentsContract.Root.ColumnTitle, "Waddamburo");
+        row.Add(DocumentsContract.Root.ColumnTitle, Context!.ApplicationInfo?.LoadLabel(Context.PackageManager!) ?? "Waddamburo");
         row.Add(DocumentsContract.Root.ColumnDocumentId, Top);
         row.Add(DocumentsContract.Root.ColumnIcon, Resource.Mipmap.ic_launcher);
         row.Add(DocumentsContract.Root.ColumnAvailableBytes, new StatFs(_base).AvailableBytes);

@@ -77,6 +77,9 @@ internal abstract class SkinOverlayMovie
         Player.Publish(_revisionName, LumenHostValue.FromNumber(++_revision));
     }
 
+    protected int Revision => _revision;
+    protected int Answered => _answered;
+
     // Script errors that mean the movie isn't doing what it was written to (it may still answer): a call to a function
     // that isn't there, a runaway loop, a broken stack. A method called on nothing (clip.removeMovieClip() on a clip
     // that's gone) does nothing in Flash and is no failure.

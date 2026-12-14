@@ -30,6 +30,61 @@ public sealed class TouchDrumTests
         }
     }
 
+    // Over a lane the back button is at the top centre: the corners, where a drumming thumb strays, stay drum.
+    [Fact]
+    public void LaneBackButtonIsAtTheTopCentre()
+    {
+        var centred = TouchDrum.BackCentred;
+        try
+        {
+            TouchDrum.BackCentred = true;
+            Assert.Equal(TouchDrum.Back, TouchDrum.Hit(.5f, .05f));
+            Assert.NotEqual(TouchDrum.Back, TouchDrum.Hit(.02f, .05f));
+            Assert.Equal(TouchDrum.Back, TouchDrum.HitMenu(.5f, .05f));
+            Assert.Equal(-1, TouchDrum.HitMenu(.02f, .05f));
+        }
+        finally
+        {
+            TouchDrum.BackCentred = centred;
+        }
+    }
+
+    // The single drum on another stage width: the face and its halves follow the unshifted touch (drumX), not the
+    // side-shifted one the buttons use.
+    [Fact]
+    public void SingleDrumIgnoresTheSideShift()
+    {
+        var split = TouchDrum.Split;
+        try
+        {
+            TouchDrum.Split = false;
+            Assert.Equal(1, TouchDrum.Hit(.1f, .9f, drumX: .45f)); // the shifted x is the left rim, the drum's own the face
+            Assert.Equal(2, TouchDrum.Hit(.1f, .9f, drumX: .55f));
+            Assert.Equal(3, TouchDrum.Hit(.5f, .3f, drumX: .9f));
+        }
+        finally
+        {
+            TouchDrum.Split = split;
+        }
+    }
+
+    // Tilted and lowered, the face is a flatter ellipse below the edge: its old top is now ka.
+    [Fact]
+    public void TiltedLoweredDrumHitsItsEllipse()
+    {
+        var (split, squash, lower, radius) = (TouchDrum.Split, TouchDrum.Squash, TouchDrum.Lower, TouchDrum.FaceRadius);
+        try
+        {
+            (TouchDrum.Split, TouchDrum.FaceRadius, TouchDrum.Squash, TouchDrum.Lower) = (false, .42f, .5f, .1f);
+            Assert.Equal(1, TouchDrum.Hit(.49f, .97f));  // low near the middle: the face
+            Assert.Equal(0, TouchDrum.Hit(.49f, .65f));  // round, this was face; flattened and sunk, it is the rim
+        }
+        finally
+        {
+            (TouchDrum.Split, TouchDrum.Squash, TouchDrum.Lower, TouchDrum.FaceRadius) = (split, squash, lower, radius);
+        }
+    }
+
     [Fact]
     public void SplitCirclesAreDonsAndDragAround()
     {

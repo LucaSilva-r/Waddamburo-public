@@ -119,7 +119,7 @@ internal sealed partial class GameplayFlow
             if (lane != 0 || Play.Lanes.Battle?.Outcome is not { Sections.Count: > 0 } outcome)
                 return null;
             var battle = Shell.AiBattle.Record(outcome, profile, scores, sha, cleared, player.Course, played.Level ?? 0, _uploads,
-                usual: !_intermediate, Flow.AiSession, _supportLevel) with
+                usual: !_intermediate, Flow.AiSession, _supportLevel, Play.LastRequest?.AiChallenge == true) with
             {
                 BaseSha256 = ChartHash.Compute(Flow._sourceCharts[lane], player.Course), Prior = _prior,
             };

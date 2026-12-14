@@ -33,8 +33,16 @@ public sealed class SkinScenesTests
     [InlineData("""{ "format": 1, "scenes": { "boot": { "layers": [ { "movie": "a/boot", "role": "boot", "side": 2 } ] } } }""", "side")]
     [InlineData("""{ "format": 2, "scenes": {} }""", "format")]
     [InlineData("""{ "format": 1, "scenes": { "boot": { "layers": [ { "movie": "a/boot", "role": "boot" } ], "opensFrom": ["lobby"] } } }""", "opensFrom")]
+    [InlineData("""{ "format": 1, "scenes": { "gameplay": { "layers": [], "narrow": "middle" } } }""", "narrow")]
     public void MistakesAreRefusedByName(string json, string message) =>
         Assert.Contains(message, Assert.Throws<InvalidDataException>(() => SkinScenes.Parse(json)).Message);
+
+    [Fact]
+    public void GameplayCanStayCentredOnANarrowStage()
+    {
+        Assert.True(SkinScenes.Parse("""{ "format": 1, "scenes": { "gameplay": { "layers": [], "narrow": "center" } } }""").NarrowCentred);
+        Assert.False(SkinScenes.Parse("""{ "format": 1, "scenes": { "gameplay": { "layers": [] } } }""").NarrowCentred);
+    }
 
     [Fact]
     public void AScreenThatOpensFromAnotherMakesTheirSwitchACut()

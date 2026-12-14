@@ -72,7 +72,7 @@ public sealed class SyncClient(SyncDevice device, PairedDevice pair)
     public async Task<List<RemoteLibrary>> LibrariesAsync(CancellationToken cancellationToken = default) =>
         [.. (await askAsync(cancellationToken, "libraries", "nijiiro-v1").ConfigureAwait(false)).Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(static line => line.Split('\t')).Where(static parts => parts.Length == 5)
-            .Select(static parts => new RemoteLibrary(parts[0], parts[1], parts[2], long.Parse(parts[3], CultureInfo.InvariantCulture),
+            .Select(static parts => new RemoteLibrary(parts[0], parts[1], parts[1] == SyncLibrary.Layouts ? Strings.T("sync.layouts") : parts[2], long.Parse(parts[3], CultureInfo.InvariantCulture),
                 int.Parse(parts[4], CultureInfo.InvariantCulture)))];
 
     /// <summary>
@@ -95,6 +95,8 @@ public sealed class SyncClient(SyncDevice device, PairedDevice pair)
             .Select(static line => line.Split('\t')).Where(static parts => parts.Length == 3)
             .Select(static parts => (Path: parts[0], Size: long.Parse(parts[1], CultureInfo.InvariantCulture), Time: long.Parse(parts[2], CultureInfo.InvariantCulture)))
             .ToList();
+        if (library.Kind == SyncLibrary.Layouts && remote.Any(file => !SyncLibrary.IsLayout(file.Path, file.Size)))
+            throw new InvalidDataException("The other device listed an invalid layout.");
         SongSyncStaging.Recover(folder);
         if (remote.Any(file => file.Size < 0 || SongSyncStaging.IsInternal(file.Path) || SafePath(folder, file.Path) is null))
             throw new InvalidDataException("The other device listed an invalid library file.");
@@ -104,7 +106,7 @@ public sealed class SyncClient(SyncDevice device, PairedDevice pair)
         var names = remote.Select(static file => file.Path).ToHashSet(StringComparer.Ordinal);
         var remove = library.Kind == "green" || remote.Count == 0 ? [] : local.Keys.Where(path => !names.Contains(path)).ToList();
         SongSyncManifest? manifest = null;
-        if (fetch.Count > 0)
+        if (fetch.Count > 0 && library.Kind != SyncLibrary.Layouts)
         {
             try
             {

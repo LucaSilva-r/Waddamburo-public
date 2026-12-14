@@ -82,6 +82,8 @@ internal sealed record GameDataLayout(
         if (shared != home)
         {
             Directory.CreateDirectory(shared);
+            // Phones have no layout editor to create these folders. Expose both beside config.cfg.
+            Gameplay.PlayerLayouts.EnsureFolders(Path.Combine(shared, "modcharts"));
             var settings = Path.Combine(home, Waddamburo.Game.Flow.ArcadeSettings.FileName);
             if (File.Exists(settings) && !File.Exists(Path.Combine(shared, Waddamburo.Game.Flow.ArcadeSettings.FileName)))
                 File.Move(settings, Path.Combine(shared, Waddamburo.Game.Flow.ArcadeSettings.FileName));
@@ -224,7 +226,7 @@ internal sealed record GameDataLayout(
         if (HasGreen(ImportRoot))
             return ImportRoot;
         // No Green anywhere: the folder an import will fill (made empty now), so the home (settings, scores) stays the
-        // same one after Settings › Import Taiko Green.
+        // same one after Settings › System › Import Taiko Green.
         return directory is not null && Directory.Exists(Path.Combine(directory, "data", "lumendata", "packed"))
             ? directory
             : Directory.CreateDirectory(ImportRoot).FullName;
@@ -332,8 +334,9 @@ internal sealed record GameDataLayout(
     /// </summary>
     public static (int Order, string? Name) ReleaseOf(string dataRoot)
     {
-        var sfo = Path.Combine(dataRoot, "..", "..", "PARAM.SFO");
-        return File.Exists(sfo) ? ReleaseOfSfo(File.ReadAllBytes(sfo)) : (-1, null);
+        var sfo = new[] { Path.Combine(dataRoot, "..", "..", "PARAM.SFO"), Path.Combine(dataRoot, "..", "meta", "PARAM.SFO") }
+            .FirstOrDefault(File.Exists);
+        return sfo is not null ? ReleaseOfSfo(File.ReadAllBytes(sfo)) : (-1, null);
     }
 
     /// <summary>The release a PARAM.SFO's contents name (see <see cref="ReleaseOf"/>); Green is the last one.</summary>

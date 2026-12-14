@@ -9,6 +9,7 @@ namespace Waddamburo.Services.Scores;
 /// </summary>
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
 [JsonSerializable(typeof(JsonElement))]
+[JsonSerializable(typeof(ScoreClient.AiChallengeBoard))]
 [JsonSerializable(typeof(ScoreAccount))]
 [JsonSerializable(typeof(ScoreProfile))]
 [JsonSerializable(typeof(DeviceLoginStart))]
@@ -41,6 +42,9 @@ namespace Waddamburo.Services.Scores;
 [JsonSerializable(typeof(FriendPairingClient.Request))]
 [JsonSerializable(typeof(FriendPairingClient.Reply))]
 [JsonSerializable(typeof(PairingClient.CardRequest))]
+[JsonSerializable(typeof(PairingClient.MifareKey))]
+[JsonSerializable(typeof(PairingClient.MifareRequest))]
+[JsonSerializable(typeof(PairingClient.MifareCode))]
 [JsonSerializable(typeof(AccountBook.StoredBook))]
 [JsonSerializable(typeof(Waddamburo.Game.Dan.DanCatalogue))]
 [JsonSerializable(typeof(Waddamburo.Game.SongSelect.SongSelectEvent))]

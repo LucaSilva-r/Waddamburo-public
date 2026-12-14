@@ -32,10 +32,9 @@ public sealed class FreeTimeCounterTests
         var player = load();
         player.Advance();
         player.Publish("timer.left", n(42));
-        Assert.Equal("42", player.ReadScriptValue("face.digits.dark.text"));
-        player.Publish("timer.left", n(7)); // The last seconds are drawn light on red.
-        Assert.Equal("", player.ReadScriptValue("face.digits.dark.text"));
-        Assert.Equal("7", player.ReadScriptValue("face.digits.light.text"));
+        Assert.Equal("42", player.ReadScriptValue("face.digits.text"));
+        player.Publish("timer.left", n(7)); // The last seconds: the ring turns red.
+        Assert.Equal("7", player.ReadScriptValue("face.digits.text"));
         player.Publish("song.stage", n(2));
         Assert.Equal("2曲目", player.ReadScriptValue("song.normal.text"));
         player.Publish("song.finalStage", LumenHostValue.FromBoolean(true));
@@ -43,7 +42,7 @@ public sealed class FreeTimeCounterTests
         player.Publish("song.stage", LumenHostValue.Undefined);
         Assert.Equal("", player.ReadScriptValue("song.final.text"));
         player.Publish("timer.left", LumenHostValue.Undefined);
-        Assert.Equal("", player.ReadScriptValue("face.digits.light.text"));
+        Assert.Equal("", player.ReadScriptValue("face.digits.text"));
         Assert.Empty(player.Diagnostics);
     }
 
@@ -110,6 +109,8 @@ public sealed class FreeTimeCounterTests
         card.Publish("card.code", LumenHostValue.FromString("AB1-C2D"));
         card.Publish("card.codeSeconds", n(50));
         Assert.Equal("PAIR A CARD:  AB1-C2D   50", card.ReadScriptValue("line.text"));
+        card.Publish("card.linking", LumenHostValue.FromString("Wada"));
+        Assert.Equal("TAP A CARD TO LINK IT:  Wada", card.ReadScriptValue("line.text"));
         card.Publish("card.player", LumenHostValue.FromString("Katsu-chan"));
         Assert.Equal("CARD:  Katsu-chan", card.ReadScriptValue("line.text"));
     }
@@ -150,15 +151,10 @@ public sealed class FreeTimeCounterTests
     [Fact]
     public void TheGameplaySignsFollowTheProvider()
     {
+        // No Go-Go sign (the lane's tint shows Go-Go): the game's jump still lands.
         var goGo = load("enso_system/base1p/action_gogotime");
         advance(goGo, 2);
-        goGo.Publish("play.goGo", LumenHostValue.FromBoolean(true));
-        Assert.True(goGo.TryGotoLabel("", "splash")); // the game's jump
-        advance(goGo, 2);
-        Assert.True(goGo.TryGetInstanceBounds("word", out _)); // shown by play.goGo (movie.json "show")
-        goGo.Publish("play.goGo", LumenHostValue.FromBoolean(false));
-        advance(goGo, 1);
-        Assert.False(goGo.TryGetInstanceBounds("word", out _));
+        Assert.True(goGo.TryGotoLabel("", "splash"));
 
         var fire = load("enso_system/base1p/gage_fire_1p");
         advance(fire, 2);

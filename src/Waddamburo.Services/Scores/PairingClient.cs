@@ -17,6 +17,9 @@ public abstract record PairingState
     /// <summary>A home PC's pairing: the friend who entered the code, with a short-lived token.</summary>
     public sealed record Visitor(ScoreProfile Profile) : PairingState;
 
+    /// <summary>A player entered the code to link a card: the next card read replaces their linked card.</summary>
+    public sealed record Linking(string Name) : PairingState;
+
     /// <summary>The code was used, but the card has no TaikOnline account to play with.</summary>
     public sealed record Rejected : PairingState;
 }
@@ -79,13 +82,16 @@ public sealed class PairingClient(HttpClient http, string cabinetId)
     private string? _ack;
     private string? _lastCommand;
 
-    public async Task<PairingState> PollAsync(bool accepting, CancellationToken cancellationToken = default)
+    /// <param name="entry">The entry runs (its timer too): cards still log in, but nobody may start a card link.</param>
+    /// <param name="links">The operator lets players link cards here (the link panel covers the attract screen).</param>
+    public async Task<PairingState> PollAsync(bool accepting, bool entry = false, bool links = false, CancellationToken cancellationToken = default)
     {
         var form = new Dictionary<string, string>
         {
             ["cabinet_id"] = cabinetId,
-            ["state"] = "attract",
+            ["state"] = entry ? "entry" : "attract",
             ["accepting"] = accepting ? "1" : "0",
+            ["links"] = links ? "1" : "0",
         };
         if (_session is not null)
             form["session"] = _session;
@@ -124,6 +130,8 @@ public sealed class PairingClient(HttpClient http, string cabinetId)
             _lastCommand = command;
             return new PairingState.Claimed(accessCode);
         }
+        if (field("status") == "linking")
+            return new PairingState.Linking(field("name") ?? "");
         if (field("status") == "active" && field("code") is { Length: 6 } code && code.All(char.IsAsciiDigit)
             && int.TryParse(field("expires_in"), out var seconds) && seconds > 0)
             return new PairingState.Active(code, TimeSpan.FromSeconds(seconds));
@@ -131,6 +139,32 @@ public sealed class PairingClient(HttpClient http, string cabinetId)
     }
 
     internal sealed record CardRequest(string AccessCode);
+
+    internal sealed record MifareKey(string? Key);
+
+    internal sealed record MifareRequest(string Block);
+
+    internal sealed record MifareCode(string AccessCode);
+
+    /// <summary>The MIFARE key that opens an old Banapassport's block 1 (6 bytes), or null: the server reads none.
+    /// Kept by the server only (GET api/wdb/cards/mifare-key, cabinet token).</summary>
+    public async Task<byte[]?> MifareKeyAsync(CancellationToken cancellationToken = default)
+    {
+        var reply = await http.GetFromJsonAsync("api/wdb/cards/mifare-key", ScoreJson.Default.MifareKey, cancellationToken).ConfigureAwait(false);
+        return reply?.Key is { Length: 12 } key ? Convert.FromHexString(key) : null;
+    }
+
+    /// <summary>An old MIFARE Banapassport's block 1 to its printed access code (the server decrypts it), or null:
+    /// not a Banapassport block.</summary>
+    public async Task<string?> MifareCodeAsync(byte[] block, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsJsonAsync("api/wdb/cards/mifare", new MifareRequest(Convert.ToHexStringLower(block)),
+            ScoreJson.Default.MifareRequest, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            return null;
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync(ScoreJson.Default.MifareCode, cancellationToken).ConfigureAwait(false))?.AccessCode;
+    }
 
     /// <summary>The profile behind a paired card (cabinet token; POST api/wdb/cards).</summary>
     public async Task<ScoreProfile?> ResolveCardAsync(string accessCode, CancellationToken cancellationToken = default)

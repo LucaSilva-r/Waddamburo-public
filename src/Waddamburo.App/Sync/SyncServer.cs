@@ -12,7 +12,7 @@ namespace Waddamburo.App.Sync;
 /// A library another device can mirror: its folders, each laid out under <c>&lt;library&gt;/&lt;part&gt;/</c> on the
 /// receiver, where the same provider kind reads it (see <see cref="ReceivedLibraries"/>). Kinds: green (Green's data,
 /// into the device's own Green folder, never deleted from), stock (another arcade release's data), wii, wiiu (game,
-/// update and DLC title folders side by side), tja, osu-lazer, osu-stable.
+/// update and DLC title folders side by side), tja, osu-lazer, osu-stable, layouts.
 /// </summary>
 public sealed record SyncLibrary(string Id, string Kind, string Name, IReadOnlyList<(string Part, string Folder)> Parts)
 {
@@ -24,6 +24,16 @@ public sealed record SyncLibrary(string Id, string Kind, string Name, IReadOnlyL
     public static SyncLibrary Of(string kind, string name, params (string Part, string Folder)[] parts) =>
         new(kind == "green" ? "green" : kind + "-" + Convert.ToHexStringLower(SHA256.HashData(
             Encoding.UTF8.GetBytes(string.Join('|', parts.Select(static part => Path.GetFullPath(part.Folder))))))[..12], kind, name, parts);
+
+    internal const string Layouts = "layouts";
+
+    internal static SyncLibrary ForLayouts(string modcharts) => new(Layouts, Layouts, "Gameplay Layouts",
+        [("layouts", Gameplay.PlayerLayouts.Folder(modcharts)), ("layouts-2p", Gameplay.PlayerLayouts.Folder(modcharts, true))]);
+
+    internal static bool IsLayout(string path, long size) =>
+        path.Split('/') is ["layouts" or "layouts-2p", var file]
+        && file.Length > ChartModFile.Extension.Length && file.EndsWith(ChartModFile.Extension, StringComparison.Ordinal)
+        && file.IndexOfAny(['\\', ':', '\t', '\r', '\n']) < 0 && size is > 0 and <= ChartModFile.MaxBytes;
 
     internal string? RelativePath(string file)
     {
@@ -39,7 +49,22 @@ public sealed record SyncLibrary(string Id, string Kind, string Name, IReadOnlyL
 
     /// <summary>Every file: path on the receiver (part/relative, '/'), size, modified time (Unix seconds), full path here.</summary>
     public IEnumerable<(string Path, long Size, long Time, string Full)> Files() =>
-        rawFiles().Where(file => Nijiiro is null || NijiiroSync.Includes(file.Path));
+        Kind == Layouts ? layoutFiles() : rawFiles().Where(file => Nijiiro is null || NijiiroSync.Includes(file.Path));
+
+    private IEnumerable<(string Path, long Size, long Time, string Full)> layoutFiles()
+    {
+        foreach (var part in Parts)
+        {
+            var directory = new DirectoryInfo(part.Folder);
+            if (!directory.Exists || directory.LinkTarget is not null) continue;
+            foreach (var file in directory.EnumerateFiles("*", new EnumerationOptions
+                { AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true }))
+            {
+                if (IsLayout(part.Part + "/" + file.Name, file.Length))
+                    yield return describe(part, file);
+            }
+        }
+    }
 
     private IEnumerable<(string Path, long Size, long Time, string Full)> rawFiles() =>
         Parts.Where(static part => Directory.Exists(part.Folder)).SelectMany(part =>
@@ -47,11 +72,19 @@ public sealed record SyncLibrary(string Id, string Kind, string Name, IReadOnlyL
                 // The sender's per-user config can point outside its installation. The receiver always uses osu/Songs.
                 ? StableDatabases.Select(name => new FileInfo(Path.Combine(part.Folder, name)))
                     .Where(static file => file.Exists).Select(file => describe(part, file))
-                : new DirectoryInfo(part.Folder).EnumerateFiles("*", new EnumerationOptions
-                    { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 })
-                    .Select(file => describe(part, file))
-                    .Where(file => !file.Path.EndsWith(".part", StringComparison.Ordinal)
-                        && !SongSyncStaging.IsInternal(file.Path[(part.Part.Length + 1)..])));
+                : part.Part == "sys" && Kind == "wii"
+                    // Only boot.bin (the 4-byte disc id that tells the Wii releases apart), not main.dol and the rest.
+                    ? new[] { new FileInfo(Path.Combine(part.Folder, "boot.bin")) }
+                        .Where(static file => file.Exists).Select(file => describe(part, file))
+                    : part.Part == "meta" && Kind == "stock"
+                        // Only PARAM.SFO (identifies the arcade release so synced installs sort newest-first).
+                        ? new[] { new FileInfo(Path.Combine(part.Folder, "PARAM.SFO")) }
+                            .Where(static file => file.Exists).Select(file => describe(part, file))
+                        : new DirectoryInfo(part.Folder).EnumerateFiles("*", new EnumerationOptions
+                            { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 })
+                            .Select(file => describe(part, file))
+                            .Where(file => !file.Path.EndsWith(".part", StringComparison.Ordinal)
+                                && !SongSyncStaging.IsInternal(file.Path[(part.Part.Length + 1)..])));
 
     private static (string Path, long Size, long Time, string Full) describe((string Part, string Folder) part, FileInfo file) =>
         (part.Part + "/" + Path.GetRelativePath(part.Folder, file.FullName).Replace('\\', '/'), file.Length,
@@ -99,12 +132,12 @@ public sealed class SyncServer : IDisposable
     private (long Bytes, int Count) summary(SyncLibrary library)
     {
         lock (_summaries)
-            if (_summaries.TryGetValue(library.Id, out var kept))
+            if (library.Kind != SyncLibrary.Layouts && _summaries.TryGetValue(library.Id, out var kept))
                 return kept;
         long[] sizes;
         try
         {
-            sizes = library.Nijiiro is null
+            sizes = library.Nijiiro is null && library.Kind != SyncLibrary.Layouts
                 ? [.. list(library).Values.Select(static file => file.Size)]
                 : [.. library.Files().Select(static file => file.Size)]; // estimate without converting
         }
@@ -281,6 +314,9 @@ public sealed class SyncServer : IDisposable
 
     private Dictionary<string, (long Size, long Time, string Full)> list(SyncLibrary library, Socket? requestingSocket = null)
     {
+        // Refresh the layout inventory on each list request, then reuse it for the individual downloads.
+        if (library.Kind == SyncLibrary.Layouts && requestingSocket is not null)
+            return storeList(library, library.Files());
         lock (_lists)
             if (_lists.TryGetValue(library.Id, out var kept))
                 return kept;

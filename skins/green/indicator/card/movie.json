@@ -1,0 +1,545 @@
+// card: the cabinet's card prompt in Green's look (Waddamburo's Green frontend), in place of the pairing pill. The
+// code to enter on TaikOnline on a small orange plaque like Green's BANAPASSPORT badge, at the top centre (the only
+// spot free on every screen: Don-chan, the entry's boards and the demo label take the corners). No greeting: the game
+// greets a card itself. A player linking a card: a cream board over the dimmed attract screen (tap the card, a
+// minute's gauge, a drum cancels); the game logs the player in once the card is linked.
+{
+ "format": 2,
+ "frameRate": 60,
+ "root": "main",
+ "textures": {
+  "px": "textures/px.svg",
+  "cardCream": "textures/cardCream.svg",
+  "track": "textures/track.svg",
+  "barBlue": "textures/barBlue.svg",
+  "tabGreen": "textures/tabGreen.svg",
+  "artCard": "textures/artCard.svg",
+  "plaque": "textures/plaque.svg"
+ },
+ "shapes": {
+  "px": {
+   "texture": "px",
+   "rect": [
+    0,
+    0,
+    4,
+    4
+   ]
+  },
+  "panel": {
+   "texture": "cardCream",
+   "rect": [
+    0,
+    0,
+    48,
+    52
+   ],
+   "slice": [
+    20,
+    20,
+    20,
+    24
+   ]
+  },
+  "track": {
+   "texture": "track",
+   "rect": [
+    0,
+    0,
+    48,
+    22
+   ],
+   "slice": [
+    11,
+    10,
+    11,
+    10
+   ]
+  },
+  "fill": {
+   "texture": "barBlue",
+   "rect": [
+    0,
+    0,
+    12,
+    12
+   ],
+   "slice": [
+    6,
+    6,
+    6,
+    6
+   ]
+  },
+  "tab": {
+   "texture": "tabGreen",
+   "rect": [
+    0,
+    0,
+    64,
+    58
+   ],
+   "slice": [
+    22,
+    22,
+    22,
+    22
+   ]
+  },
+  "artCard": {
+   "texture": "artCard",
+   "rect": [
+    0,
+    0,
+    270,
+    300
+   ]
+  },
+  "plate": {
+   "texture": "plaque",
+   "rect": [
+    0,
+    0,
+    48,
+    56
+   ],
+   "slice": [
+    18,
+    18,
+    18,
+    22
+   ]
+  }
+ },
+ "texts": {
+  "secs": {
+   "rect": [
+    -44,
+    -10,
+    44,
+    20
+   ],
+   "font": "green-menu",
+   "size": 16,
+   "align": "right",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 2,
+     "color": "#7a2400"
+    },
+    {
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "tabLabel": {
+   "rect": [
+    0,
+    -24.0,
+    300,
+    48
+   ],
+   "font": "green-menu",
+   "size": 32,
+   "align": "left",
+   "fit": "clip",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 3,
+     "color": "#1a1a1a"
+    },
+    {
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "name": {
+   "rect": [
+    0,
+    -28.0,
+    420,
+    56
+   ],
+   "font": "green-menu",
+   "size": 44,
+   "align": "left",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 3,
+     "color": "#1a1a1a"
+    },
+    {
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "label": {
+   "rect": [
+    0,
+    -14.0,
+    420,
+    28
+   ],
+   "font": "green-menu",
+   "size": 20,
+   "align": "left",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "color": "#6b5a3a"
+  },
+  "body": {
+   "rect": [
+    0,
+    -17.0,
+    420,
+    34
+   ],
+   "font": "green-menu",
+   "size": 26,
+   "align": "left",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "color": "#1a1a1a"
+  },
+  "bodyRed": {
+   "rect": [
+    0,
+    -17.0,
+    420,
+    34
+   ],
+   "font": "green-menu",
+   "size": 26,
+   "align": "left",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "color": "#ef3d2b"
+  },
+  "note": {
+   "rect": [
+    0,
+    -12.0,
+    420,
+    24
+   ],
+   "font": "green-menu",
+   "size": 16,
+   "align": "left",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "color": "#6b5a3a"
+  },
+  "foot": {
+   "rect": [
+    0,
+    -10.0,
+    420,
+    20
+   ],
+   "font": "green-menu",
+   "size": 14,
+   "align": "left",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "color": "#6b5a3a"
+  },
+  "count": {
+   "rect": [
+    -20.0,
+    -13.0,
+    40,
+    26
+   ],
+   "font": "green-menu",
+   "size": 20,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "color": "#1a1a1a"
+  },
+  "plateCode": {
+   "rect": [
+    0,
+    -18,
+    130,
+    36
+   ],
+   "font": "green-menu",
+   "size": 30,
+   "align": "left",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 3,
+     "color": "#7a2400"
+    },
+    {
+     "color": "#ffffff"
+    }
+   ]
+  }
+ },
+ "sprites": {
+  "plateClip": {
+   "frames": 1,
+   "layers": [
+    {
+     "character": "plate",
+     "name": "box",
+     "keys": [
+      {
+       "frame": 0,
+       "scaleX": 4.083333333333333,
+       "scaleY": 0.9285714285714286
+      }
+     ]
+    },
+    {
+     "character": "plateCode",
+     "name": "code",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 16,
+       "y": 26
+      }
+     ]
+    },
+    {
+     "character": "secs",
+     "name": "secs",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 180,
+       "y": 27
+      }
+     ]
+    }
+   ]
+  },
+  "linkClip": {
+   "frames": 1,
+   "layers": [
+    {
+     "character": "px",
+     "name": "veil",
+     "keys": [
+      {
+       "frame": 0,
+       "scaleX": 320,
+       "scaleY": 180
+      }
+     ],
+     "anchor": "stretch"
+    },
+    {
+     "character": "panel",
+     "name": "box",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 230,
+       "y": 150,
+       "scaleX": 17.083333333333332,
+       "scaleY": 8.23076923076923
+      }
+     ]
+    },
+    {
+     "character": "tab",
+     "name": "tab",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 266,
+       "y": 120,
+       "scaleX": 4.25,
+       "scaleY": 1.103448275862069
+      }
+     ]
+    },
+    {
+     "character": "tabLabel",
+     "name": "tabLabel",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 300,
+       "y": 152
+      }
+     ]
+    },
+    {
+     "character": "artCard",
+     "name": "art",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 276,
+       "y": 210
+      }
+     ]
+    },
+    {
+     "character": "label",
+     "name": "account",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 582,
+       "y": 226
+      }
+     ]
+    },
+    {
+     "character": "name",
+     "name": "name",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 582,
+       "y": 272
+      }
+     ]
+    },
+    {
+     "character": "body",
+     "name": "body1",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 582,
+       "y": 328
+      }
+     ]
+    },
+    {
+     "character": "bodyRed",
+     "name": "body2",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 582,
+       "y": 363
+      }
+     ]
+    },
+    {
+     "character": "note",
+     "name": "note1",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 582,
+       "y": 404
+      }
+     ]
+    },
+    {
+     "character": "note",
+     "name": "note2",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 582,
+       "y": 428
+      }
+     ]
+    },
+    {
+     "character": "track",
+     "name": "track",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 582,
+       "y": 486,
+       "scaleX": 7.708333333333333,
+       "scaleY": 1
+      }
+     ]
+    },
+    {
+     "character": "fill",
+     "name": "fill",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 587,
+       "y": 491,
+       "scaleX": 30.0,
+       "scaleY": 1
+      }
+     ]
+    },
+    {
+     "character": "count",
+     "name": "count",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 980,
+       "y": 497
+      }
+     ]
+    },
+    {
+     "character": "foot",
+     "name": "foot",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 582,
+       "y": 536
+      }
+     ]
+    }
+   ]
+  },
+  "main": {
+   "frames": 1,
+   "layers": [
+    {
+     "character": "plateClip",
+     "name": "plate",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 542,
+       "y": 16
+      }
+     ]
+    },
+    {
+     "character": "linkClip",
+     "name": "link",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    }
+   ],
+   "scripts": {
+    "0": "scripts/main.as"
+   }
+  }
+ }
+}

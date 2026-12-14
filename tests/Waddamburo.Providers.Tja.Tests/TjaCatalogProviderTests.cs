@@ -6,6 +6,63 @@ namespace Waddamburo.Providers.Tja.Tests;
 public sealed class TjaCatalogProviderTests
 {
     [Fact]
+    public async Task EmbeddedDanKeepsOrderAudioTimingAndBalloonQuotasAcrossCacheHits()
+    {
+        using var library = new TemporaryLibrary();
+        library.WriteText("Set/test.tja", """
+            TITLE:Trial
+            BPM:120
+            COURSE:Dan
+            BALLOON:5,12,
+            EXAM1:g,90,100,m
+            EXAM2:jb,8,4,l
+            #START
+            #NEXTSONG First,,Genre,a.ogg,1000,0,3,7
+            ]#BARLINEON
+            #DELAY 1.25
+            1708,
+            #NEXTSONG Second,,Genre,b.ogg,900,0,2,5
+            #BPMCHANGE 170
+            2708,
+            #END
+            """);
+        library.WriteBytes("Set/a.ogg", [1]);
+        library.WriteBytes("Set/b.ogg", [2]);
+        var provider = new TjaCatalogProvider(library.Path)
+            { MetadataCache = new CatalogMetadataCache(Path.Combine(library.Path, "metadata.db")) };
+        await provider.ScanAsync(null, default);
+        var scan = await provider.ScanAsync(null, default);
+        Assert.Empty(scan.Categories);
+        var songs = scan.Songs.OrderBy(song => song.Dan!.Index).ToArray();
+        Assert.Equal(["First", "Second"], songs.Select(song => song.Title.Primary));
+        Assert.Equal<DanExam>([new DanExam("soul_gauge", 90, 100), new DanExam("bads", 8, 4)], songs[0].Dan!.Exams);
+        for (var i = 0; i < songs.Length; i++)
+        {
+            using var audio = await provider.OpenReadAsync(songs[i].AudioAsset!);
+            Assert.Equal(i + 1, audio.ReadByte());
+            var chart = Assert.Single(songs[i].Charts);
+            Assert.True(provider.UploadBlocked(chart.ChartAsset));
+            Assert.Equal(i == 0 ? TaikoCourse.Oni : TaikoCourse.Hard, chart.Course);
+            var playable = await provider.LoadChartAsync(chart.Key, chart.ChartAsset);
+            Assert.Equal(i == 0 ? 5 : 12, Assert.Single(playable.LongNotes).RequiredHits);
+            Assert.Equal(i == 0 ? 1.25 : 0, Assert.Single(playable.HitObjects).StartTime.TotalSeconds);
+        }
+    }
+
+    [Theory]
+    [InlineData("unknown,1,2,m", "A,,Genre,a.ogg,100,0,3,7")]
+    [InlineData("g,90,100,m", "Incomplete")]
+    public async Task InvalidDanDoesNotHideOrdinaryCharts(string exam, string next)
+    {
+        using var library = new TemporaryLibrary();
+        library.WriteText("bad.tja", $"TITLE:X\nBPM:120\nCOURSE:6\nEXAM1:{exam}\n#START\n#NEXTSONG {next}\n1,\n#END");
+        library.WriteText("good.tja", "TITLE:Y\nBPM:120\nCOURSE:Oni\n#START\n1,\n#END");
+        var scan = await new TjaCatalogProvider(library.Path).ScanAsync(null, default);
+        Assert.Equal("Y", Assert.Single(scan.Songs).Title.Primary);
+        Assert.Contains(scan.Diagnostics, diagnostic => diagnostic.Code == "TJA_FILE_INVALID");
+    }
+
+    [Fact]
     public async Task PersistentMetadataPreservesChartLoadingAndInvalidatesEditsAndAudioRemoval()
     {
         using var library = new TemporaryLibrary();

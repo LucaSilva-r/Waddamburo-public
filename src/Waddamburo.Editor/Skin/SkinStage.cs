@@ -242,7 +242,9 @@ public sealed class SkinStage
                 sceneLayers.Add(new(player, layer.Transform, (uint)textures.Count, (uint)ids.Length) { Alpha = _hidden[index] ? 0 : 1, Anchor = layer.Anchor });
                 textures.AddRange(ids);
             }
-            _player = new LumenScenePlayer(1280, 720, sceneLayers);
+            // Keep selection indices in file order while drawing gameplay scenery behind the fixed lane.
+            _player = new LumenScenePlayer(1280, 720, fixedCount == 0 ? sceneLayers :
+                Enumerable.Range(0, layers.Count).OrderByDescending(i => layers[i].Role == LayerRoles.Background).Select(i => sceneLayers[i]));
             _textures = [.. textures];
         }
 

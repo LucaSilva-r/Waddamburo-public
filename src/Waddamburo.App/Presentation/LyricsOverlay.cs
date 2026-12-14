@@ -5,20 +5,20 @@ namespace Waddamburo.App.Presentation;
 
 /// <summary>
 /// A song's lyrics line while it plays (#45): white with an outline (dark blue, as the later arcade releases show
-/// them), at the bottom centre, moved, scaled and backed as the settings say (Settings > Game Options > Lyrics); a
+/// them), at the bottom centre, moved, scaled and backed as the settings say (Settings > Gameplay > Lyrics); a
 /// line break in it gives two lines.
 /// </summary>
 internal static class LyricsOverlay
 {
     private const float Width = 1180, LineHeight = 40, Bottom = 700;
 
-    public static IEnumerable<RenderQuad> Quads(OverlayPainter painter, string lyric, ArcadeSettings settings)
+    public static IEnumerable<RenderQuad> Quads(OverlayPainter painter, string lyric, ArcadeSettings settings, bool bottomLane = false)
     {
         var scale = settings.LyricsScale / 100f;
         var (width, height) = (Width * scale, LineHeight * scale);
         var lines = lyric.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var centre = 640 + settings.LyricsX;
-        var top = Bottom + settings.LyricsY - lines.Length * height;
+        var top = Math.Min(Bottom + settings.LyricsY, bottomLane ? 460 : Bottom) - lines.Length * height;
         // ponytail: a band the whole text width, not fitted to the line's own width.
         if (settings.LyricsBackground > 0)
             yield return painter.Rect(centre - width / 2, top - height * 0.1f, width, lines.Length * height + height * 0.2f,

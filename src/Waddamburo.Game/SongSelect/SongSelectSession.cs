@@ -354,7 +354,7 @@ public sealed class SongSelectSession
             Catalog.Revision,
             selected.Descriptor.Key,
             selected.Descriptor.AudioAsset,
-            players);
+            players) { AiChallenge = Catalog.Categories[category].Key == SongSelectCatalogView.AiChallengeKey };
         if (!_playRequests.TryRequestPlay(playRequest))
             throw new InvalidOperationException("Another play request is already pending.");
 

@@ -499,6 +499,7 @@ public sealed class ScoreSavingTests
         var claim = "status=claimed\nsession=s1\ncommand_id=c1\naccess_code=30800000000000000001\n";
         Assert.Equal(new PairingState.Claimed("30800000000000000001"), pairing.Apply(claim));
         Assert.IsType<PairingState.Closed>(pairing.Apply(claim)); // re-sent until acknowledged: taken once
+        Assert.Equal(new PairingState.Linking("Wada"), pairing.Apply("status=linking\nsession=s\nname=Wada\n"));
         Assert.IsType<PairingState.Closed>(pairing.Apply("status=complete\nsession=s1\n"));
         Assert.Equal(new PairingState.Active("123456", TimeSpan.FromSeconds(30)), // a fresh session after complete
             pairing.Apply("status=active\nsession=s2\ncode=123456\nexpires_in=30\n"));
@@ -558,6 +559,7 @@ public sealed class ScoreSavingTests
                     ALTER TABLE plays DROP COLUMN ai_session_id; ALTER TABLE plays DROP COLUMN ai_ranked;
                     ALTER TABLE plays DROP COLUMN ai_base_sha256; ALTER TABLE plays DROP COLUMN ai_prior_median;
                     ALTER TABLE plays DROP COLUMN ai_prior_variance;
+                    ALTER TABLE plays DROP COLUMN ai_challenge;
                     ALTER TABLE plays DROP COLUMN upload_blocked;
                     ALTER TABLE plays DROP COLUMN ai_section_counts;
                     ALTER TABLE plays DROP COLUMN medal_sent_at; ALTER TABLE dan_plays DROP COLUMN medal_sent_at;
@@ -602,7 +604,7 @@ public sealed class ScoreSavingTests
                 read.CommandText = "PRAGMA user_version";
                 version = Convert.ToInt32(read.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
                 using var back = connection.CreateCommand();
-                back.CommandText = $"PRAGMA user_version = {version - 1}"; // before the osu! key step: it runs again
+                back.CommandText = $"ALTER TABLE plays DROP COLUMN ai_challenge; PRAGMA user_version = {version - 2}"; // before the osu! key step: it runs again
                 back.ExecuteNonQuery();
             }
             using var updated = new ScoreStore(path);
@@ -631,7 +633,7 @@ public sealed class ScoreSavingTests
             store.Save(new PlayRecord(id, 42, "sha", key, "ai_battle",
                 new TaikoPlayResult(TaikoCourse.Oni, 1000, 3, 0, 0, 3, 0, 10, false), at, new TaikoReplay().Encode())
             {
-                Battle = new AiBattlePlay(true, "WLWWL", 0, 3) { Ranked = true, SessionId = id, BaseSha256 = "base", Prior = (4.5, 300) },
+                Battle = new AiBattlePlay(true, "WLWWL", 0, 3) { Ranked = true, Challenge = true, SessionId = id, BaseSha256 = "base", Prior = (4.5, 300) },
                 Timing = (12, 400),
                 Seed = 1234,
             }, ChartUpload.From(chart(), TaikoCourse.Oni, null));
@@ -639,6 +641,7 @@ public sealed class ScoreSavingTests
             Assert.Equal(("ai_battle", true, "WLWWL", 3, 12d), (pending.Mode, pending.AiWon, pending.AiSections, pending.AiPoints, pending.HitMedianMs));
             Assert.Equal(1234, pending.Seed);
             Assert.Equal(id, pending.AiSessionId);
+            Assert.True(pending.AiChallenge);
             Assert.Equal(("base", 4.5, 300d), (pending.AiBaseSha256, pending.AiPriorMedianMs, pending.AiPriorVariance));
             Assert.True(store.HasAiWin(42, "sha"));
             Assert.False(store.HasAiWin(42, "other"));

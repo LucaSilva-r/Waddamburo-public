@@ -13,11 +13,11 @@ namespace Waddamburo.App.Sync;
 /// </summary>
 internal static class SyncCommands
 {
-    public static int Run(string[] args, string greenData, Func<Gameplay.SongLibraries> libraries)
+    public static int Run(string[] args, string greenData, string modcharts, Func<Gameplay.SongLibraries> libraries)
     {
         try
         {
-            return run(args, greenData, libraries);
+            return run(args, greenData, modcharts, libraries);
         }
         catch (Exception exception) when (exception is IOException or System.Net.Sockets.SocketException or InvalidDataException)
         {
@@ -26,11 +26,12 @@ internal static class SyncCommands
         }
     }
 
-    private static int run(string[] args, string greenData, Func<Gameplay.SongLibraries> libraries)
+    private static int run(string[] args, string greenData, string modcharts, Func<Gameplay.SongLibraries> libraries)
     {
         string? option(string name) => args.FirstOrDefault(arg => arg.StartsWith(name + "=", StringComparison.Ordinal))?[(name.Length + 1)..];
         if (option("--sync-home") is { } home)
         {
+            modcharts = Path.Combine(home, "modcharts");
             SyncWire.Folder = Path.Combine(home, "sync");
             ReceivedLibraries.Root = Path.Combine(home, "received");
             Boot.DeviceName += " (" + Path.GetFileName(Path.TrimEndingDirectorySeparator(home)) + ")";
@@ -74,7 +75,7 @@ internal static class SyncCommands
         if (args.Contains("--sync-serve"))
         {
             using var loaded = libraries();
-            var offered = loaded.SyncLibraries(greenData);
+            var offered = loaded.SyncLibraries(greenData, modcharts);
             foreach (var library in offered)
                 Console.WriteLine($"  {library.Id,-24} {library.Name}  ({string.Join(", ", library.Parts.Select(static part => part.Folder))})");
             using var server = new SyncServer(offered, Boot.DeviceName);

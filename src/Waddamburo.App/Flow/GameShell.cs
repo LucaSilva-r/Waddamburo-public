@@ -60,9 +60,9 @@ internal sealed record GameOptions(
 /// --play: a chart (TJA) played by the bot straight away, no menus, then the game quits. Headless (--screenshot), song
 /// time follows ticks and ticks run as fast as they can, so a run is quick and the same every time.
 /// </summary>
-internal sealed record DirectPlay(string Chart, TaikoCourse Course, int Players);
+internal sealed record DirectPlay(string Chart, TaikoCourse Course, int Players, string? Layout = null, string? Enso = null);
 
-/// <summary>--benchmark: off, run and quit, or run and start the game again (Settings > Run Benchmark).</summary>
+/// <summary>--benchmark: off, run and quit, or run and start the game again (Settings > Display > Performance > Run Benchmark).</summary>
 // Paced: the benchmark at the player's own vsync, frame cap and frame queue (it quits at the end), to count missed refreshes.
 internal enum BenchmarkMode { Off, Quit, Restart, Paced }
 
@@ -165,9 +165,10 @@ internal sealed partial class GameShell : IDisposable
     /// <summary>Chart key -> hash, stored with the scores (matches server bests to the library).</summary>
     public ChartHashes ChartHashes { get; }
 
-    /// <summary>Hashes the whole library again (Settings > Song Libraries), then matches the dan courses again.</summary>
+    /// <summary>Hashes the whole library again (Settings > Libraries), then matches the dan courses again.</summary>
+    // WADDAMBURO_MOBILE=1 is a phone to the skins too (their touch buttons, a pause button over the lane).
     private static readonly LumenHostValue s_platform = LumenHostValue.FromString(PlatformInfo.IsSwitch ? "switch"
-        : OperatingSystem.IsAndroid() ? "android" : OperatingSystem.IsIOS() ? "ios" : "pc");
+        : OperatingSystem.IsAndroid() || PlatformInfo.Emulated ? "android" : OperatingSystem.IsIOS() ? "ios" : "pc");
 
     /// <summary>Songs in every library together (0: none yet).</summary>
     public int SongCount => _libraries.Snapshot.Songs.Count;
@@ -352,11 +353,12 @@ internal sealed partial class GameShell : IDisposable
     public GameplayFlow GameplayFlow => _gameplay;
     private readonly HomeControls _home;
     private readonly SongSearch _search;
+    public ModalDialog Modal { get; }
     private readonly ScoreListOverlay _scores;
     // Overlays that take the keyboard (topmost last) and the painter Waddamburo's own overlays draw with.
     public CustomUploadPrompt CustomUploadPrompt { get; }
 
-    /// <summary>Settings › Send to device / Receive from device.</summary>
+    /// <summary>Settings › Network › Devices.</summary>
     public DeviceTransfer DeviceTransfer { get; }
     private readonly IInputOverlay[] _inputOverlays;
 
@@ -429,7 +431,7 @@ internal sealed partial class GameShell : IDisposable
     private readonly BenchmarkRun? _benchmark;
     private readonly FlowSmokeRun? _flowSmoke;
 
-    /// <summary>Settings > Run Benchmark: the game starts again into the benchmark, then again as usual.</summary>
+    /// <summary>Settings > Display > Performance > Run Benchmark: the game starts again into the benchmark, then again as usual.</summary>
     public void RequestBenchmark()
     {
         RestartArguments = ["--benchmark=restart"];
@@ -657,6 +659,8 @@ internal sealed partial class GameShell : IDisposable
             movie.Publish("card.accepting", card is { } pairing ? LumenHostValue.FromBoolean(pairing.Accepting) : LumenHostValue.Undefined);
             movie.Publish("card.code", text(card?.Code));
             movie.Publish("card.codeSeconds", card?.Code is null ? LumenHostValue.Undefined : number(card.Value.Seconds));
+            movie.Publish("card.linking", text(card?.Linking));
+            movie.Publish("card.linkSeconds", card?.Linking is null ? LumenHostValue.Undefined : number(card.Value.Seconds));
             movie.Publish("card.player", text(card?.Player ?? (shown == FlowScenes.Entry ? Hosts.Entry?.Session?.Card?.DisplayName : null)));
             for (var side = 0; side < 2; side++)
             {
@@ -839,7 +843,15 @@ internal sealed partial class GameShell : IDisposable
         ], Defaults: true));
     }
 
-    public void ApplyDisplay()
+    private void previewDisplay(ArcadeSettings proposed, Action<bool> complete)
+    {
+        ApplyDisplay(proposed);
+        Modal.OpenTimed(Strings.T("display.confirm"), 15, seconds => Strings.T("display.countdown", seconds),
+            (Strings.T("display.revert"), () => { ApplyDisplay(); complete(false); }),
+            (Strings.T("display.keep"), () => complete(true)), _home.BuiltInSettings || !Arcade.Home);
+    }
+
+    public void ApplyDisplay(ArcadeSettings? preview = null)
     {
         // The setting shows or hides it when it changes; F5 (or a phone's development build) in between is left alone.
         if (Arcade.PerformanceOverlay != _performanceSetting)
@@ -851,13 +863,14 @@ internal sealed partial class GameShell : IDisposable
         if (Headless)
             return;
         // Exclusive fullscreen on Windows only: Linux compositors only emulate it.
-        var exclusive = Arcade.ExclusiveFullscreen && OperatingSystem.IsWindows();
+        var mode = preview ?? Arcade;
+        var exclusive = mode.ExclusiveFullscreen && OperatingSystem.IsWindows();
         // A benchmark runs uncapped (no vsync, no fps cap; the settings stay as they are): frame rates then
         // compare across machines and changes instead of all reading the refresh rate.
         var uncapped = Options.Benchmark is BenchmarkMode.Quit or BenchmarkMode.Restart;
-        var display = new DisplaySettings(Arcade.Vsync && !uncapped, Arcade.Fullscreen, exclusive, Arcade.FullscreenWidth,
-            Arcade.FullscreenHeight, Arcade.RefreshRate, Arcade.LetterboxSize / 100f, Arcade.LetterboxX / 100f, Arcade.LetterboxY / 100f,
-            exclusive && Arcade.Fullscreen || uncapped ? 0 : Arcade.FpsCap, Arcade.RenderHeight, Arcade.FrameLatency);
+        var display = new DisplaySettings(Arcade.Vsync && !uncapped, mode.Fullscreen, exclusive, mode.FullscreenWidth,
+            mode.FullscreenHeight, mode.RefreshRate, Arcade.LetterboxSize / 100f, Arcade.LetterboxX / 100f, Arcade.LetterboxY / 100f,
+            exclusive && mode.Fullscreen || uncapped ? 0 : Arcade.FpsCap, Arcade.RenderHeight, Arcade.FrameLatency);
         Application.ApplyDisplay(display);
         // The stage is 720 lines: 1080p loads textures at 1.5x, 1440p at 2x, 4K at the model's 3x.
         if (Upscale is not null)
@@ -966,14 +979,15 @@ internal sealed partial class GameShell : IDisposable
             debugGpu: false,
             resizable: !Headless,
             highPixelDensity: !Headless,
-            fullscreen: options.Fullscreen && !Headless);
+            fullscreen: options.Fullscreen && !Headless,
+            showCursor: Arcade.Home);
         Console.WriteLine($"Renderer: {Application.GpuDriver}");
         Console.WriteLine($"System priority: {SystemPriority.Request()}.");
         _boot = new BootChecks(Application, options.ServiceFontPath ?? options.FontPath, interactive: Interactive);
         try
         {
             _boot.Begin("NETWORK SERVICE");
-            Sync = new ScoreSync(Arcade, options.ScoresPath, Accounts, () => Arcade.UploadCustomSongs, CanUploadChart);
+            Sync = new ScoreSync(Arcade, options.ScoresPath, Accounts, () => Arcade.UploadCustomSongs, CanUploadChart, () => Arcade.CardReader);
             // Not fatal: the game plays offline (scores wait for the server). Its first answer, up to 3 s.
             if (Sync.Health is { } health)
             {
@@ -1149,6 +1163,7 @@ internal sealed partial class GameShell : IDisposable
             _cabinet = new CabinetControls(this, _input, resetForService, settings => _home!.Apply(settings));
             _service = new ServiceMenu(Application, options.ServiceFontPath ?? options.FontPath, Book)
             {
+                PreviewDisplay = previewDisplay,
                 LibraryProblems = _libraries.Problems,
                 SwitchMode = options.ArcadePath is { } modePath ? settings => _cabinet.SwitchMode(modePath, settings) : null,
                 ImportGreen = () =>
@@ -1256,7 +1271,7 @@ internal sealed partial class GameShell : IDisposable
             Waddamburo.Game.Scenes.SkinTheme.Load([MovieContent.PackageRoot, MovieContent.BundledRoot],
                 static problem => Console.Error.WriteLine($"Skin theme ignored: {problem}"));
             // Its own settings (skin.json): their page in the settings, Wd.setting in its scripts.
-            var skinSettings = Waddamburo.Game.Scenes.SkinSettings.Load([MovieContent.PackageRoot, MovieContent.BundledRoot], skinHome,
+            var skinSettings = _skinSettings = Waddamburo.Game.Scenes.SkinSettings.Load([MovieContent.PackageRoot, MovieContent.BundledRoot], skinHome,
                 static problem => Console.Error.WriteLine($"Skin settings ignored: {problem}"));
             if (_service is not null) _service.Skin = skinSettings;
             Waddamburo.Lumen.Runtime.LumenPlayer.SkinSetting = key => skinSettings.Get(key) switch
@@ -1320,6 +1335,7 @@ internal sealed partial class GameShell : IDisposable
             _home = new HomeControls(this, _gameplay, calibration, assetRoot);
             Editor = new EffectsEditorHost(this, _gameplay, () => _home.CloseForEffectsEditor());
             _search = new SongSearch(this, _libraries.Snapshot);
+            Modal = new ModalDialog(Application, options.ServiceFontPath ?? options.FontPath, don => Sounds?.Menu(don));
             _scores = new ScoreListOverlay(this, Painter, new OptionIcons(Application, options.AssetRoot, () => Frontend.GameMovies));
             Lobby = new OnlineLobby(this);
             Room = new RoomOverlay(this, Painter);
@@ -1327,8 +1343,8 @@ internal sealed partial class GameShell : IDisposable
             Lobby.Alone += OnlineMode.Alone;
             Match = new OnlineMatch(this);
             CustomUploadPrompt = new CustomUploadPrompt(this, options.ServiceFontPath ?? options.FontPath);
-            DeviceTransfer = new DeviceTransfer(this, _libraries.SyncLibraries(dataRoot));
-            _inputOverlays = [_search, _scores, OnlineMode.Overlay, CustomUploadPrompt, .. _notices is null ? (IInputOverlay[])[] : [_notices]];
+            DeviceTransfer = new DeviceTransfer(this, _libraries.SyncLibraries(dataRoot, Modcharts));
+            _inputOverlays = [_search, _scores, OnlineMode.Overlay, CustomUploadPrompt, .. _notices is null ? (IInputOverlay[])[] : [_notices], Modal];
             Reload = new SongSelectReload(this);
             if (Environment.GetCommandLineArgs().FirstOrDefault(arg => arg.StartsWith("--attach=", StringComparison.Ordinal)) is { } attach
                 && int.TryParse(attach[9..], out var port))
@@ -1429,6 +1445,8 @@ internal sealed partial class GameShell : IDisposable
                 : Arcade.Home ? scores.RecentCharts(ScoreProfile.LocalGuestBaid) : null,
             Dan = Dan,
             // Art this Green lacks: the folder's name is drawn instead (a missing art's fill would be unresolvable).
+            HasAiChallengeArt = () => _art.HasFeatureBoard(SongSelectCatalogView.AiChallengeArt),
+            AiChallenge = () => AiBattle.Ranks.RankOf(AiBattle.Standing().Points) == 10 ? Events.AiChallenge : null,
             Event = () => Events.Current is { Art: { } art } running && !_art.HasFeatureBoard(art) ? running with { Art = null } : Events.Current,
             InOnlineRoom = () => Room.Session is not null,
             Received = ReceivedSongs.Find,
@@ -1505,10 +1523,10 @@ internal sealed partial class GameShell : IDisposable
             PlayerName = side => Arcade.Home ? TaikoGuest.Profiles[side]?.DisplayName ?? Strings.T("setup.guest") : TaikoGuest.Profiles[side]?.DisplayName,
             LayerLoading = host =>
             {
-                if (Don is null) return;
-                // Song Select is back after an online song: one player again.
+                // Online songs and ghost battles return to the original solo drum.
                 if (host is "song-select" && Players.OnlineTwoPlayers)
                     Players.PlayOnlineAsTwoPlayers(false);
+                if (Don is null) return;
                 if (host is "result" or "retry" or GameplaySceneComposition.StaticHostId)
                     Don.MapPlayerZero = Credit.PlayerSide == 1 && !Credit.TwoPlayers;
                 else if (host is "player-entry" or "song-select" or "gameover" or "tutorial" or "dani-select")
@@ -1798,8 +1816,15 @@ internal sealed partial class GameShell : IDisposable
                 : new Frontends.WaddamburoIndicators(indicators);
             _home.LoadResume(_loader);
             loadNoticeMovie();
+            loadCardMovie();
             loadSettingsMovie();
+            Modal.Settings = SettingsMovie;
             loadScoreMovie();
+            if (Arcade.Home && SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "modal") is { } modal)
+            {
+                var textures = SceneTextures.Upload(Application, modal);
+                Modal.Override = new ModalMovie(modal, snapshot => SceneTextures.Compose(snapshot, textures, "Modal", ResolveSurface).Quads);
+            }
             loadSearchMovie();
             foreach (var (text, index) in (DiagnosticSwitches.Notice ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries).Select(static (text, index) => (text, index)))
                 Sync.Notices.AddLocal(text, (NoticeSeverity)(index % 3));
@@ -1900,6 +1925,9 @@ internal sealed partial class GameShell : IDisposable
         if (_foundSong is { } last && last.Key == song && last.Categories.Equals(categories))
             return last.Song;
         var found = categories.SelectMany(static category => category.Songs).FirstOrDefault(entry => entry.Descriptor.Key == song);
+        // Embedded dojo charts have no standalone song-select category.
+        if (found is null && _libraries.Snapshot.Songs.TryGetValue(song, out var embedded) && embedded.Dan is not null)
+            found = SongSelectCatalogView.CreateSong(embedded);
         if (found is not null)
             _foundSong = (song, categories, found);
         return found ?? (ReceivedSongs.Find(song) is { } received ? SongSelectCatalogView.CreateSong(received) : null);
@@ -2069,6 +2097,9 @@ internal sealed partial class GameShell : IDisposable
     // Past 150% the menus stop making sense (too little fits), so the interface size stops there.
     private const float MaxUiScale = 1.5f;
 
+    // The active skin's settings (skin.json): its "screen" shape is read each frame.
+    private Waddamburo.Game.Scenes.SkinSettings _skinSettings = Waddamburo.Game.Scenes.SkinSettings.None;
+
     private RenderFrame countFrame(double interpolation)
     {
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -2077,8 +2108,13 @@ internal sealed partial class GameShell : IDisposable
         // The stage as wide as the window's shape asks (Waddamburo's frontend; Green's movies are 16:9 art, and a player's
         // squeezed 4:3 layout is made for the 1280 stage): everything made on the 1280 stage, centred in it.
         var (pixelWidth, pixelHeight) = Application.GetPixelSize();
+        // A skin's "screen" setting: "4:3 everywhere", or "4:3 in songs" (menus stay as wide as the window), the narrowest
+        // stage with bars at the sides.
         Waddamburo.Lumen.Rendering.LumenStage.Width = Frontend.GameMovies || Application.Squeeze43 || pixelHeight <= 0
-            ? Waddamburo.Lumen.Rendering.LumenStage.BaseWidth : Waddamburo.Lumen.Rendering.LumenStage.Fit((double)pixelWidth / pixelHeight);
+            ? Waddamburo.Lumen.Rendering.LumenStage.BaseWidth
+            : _skinSettings.Get("screen") is System.Text.Json.Nodes.JsonValue shape && shape.TryGetValue<string>(out var screen)
+                && (screen == "4:3 everywhere" || screen == "4:3 in songs" && Active?.Id == Waddamburo.Game.Scenes.FlowScenes.Gameplay)
+            ? Waddamburo.Lumen.Rendering.LumenStage.MinWidth : Waddamburo.Lumen.Rendering.LumenStage.Fit((double)pixelWidth / pixelHeight);
         // A phone's notch: what holds the left or right edge keeps clear of it (Waddamburo's frontend).
         var (safeLeft, safeRight) = Frontend.GameMovies ? (0f, 0f) : Application.SafeSides;
         Waddamburo.Lumen.Rendering.LumenStage.SafeLeft = safeLeft * Waddamburo.Lumen.Rendering.LumenStage.Width;
@@ -2137,6 +2173,7 @@ internal sealed partial class GameShell : IDisposable
         DonRenderer?.Dispose();
         Bake?.Stop(); // it upscales through the tool disposed next
         SceneTextures.Upscaler?.Dispose();
+        Modal.Dispose();
         CustomUploadPrompt.Dispose();
         DeviceTransfer.Dispose(); // both own an OverlayMenu, whose textures go through Application
         Room.Dispose();
@@ -2167,7 +2204,7 @@ internal sealed partial class GameShell : IDisposable
         if (!Arcade.Home || Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "scores") is not { } scene)
             return;
         var textures = SceneTextures.Upload(Application, scene);
-        _scores.Movie = new Presentation.ScoreMovie(scene, snapshot => SceneTextures.Compose(snapshot, textures, "Scores", ResolveSurface).Quads)
+        _scores.Movie = new Presentation.ScoreMovie(scene, Arcade.Server, snapshot => SceneTextures.Compose(snapshot, textures, "Scores", ResolveSurface).Quads)
         {
             OnFailed = () => Sync.Notices.AddLocal(Strings.T("notices.skin_scores_failed"), NoticeSeverity.Warning),
         };
@@ -2194,6 +2231,17 @@ internal sealed partial class GameShell : IDisposable
     /// <summary>The leaderboard's song: our song select's cursor row (and its shown chart), else the host's song.</summary>
     internal (SongSelectSong Song, int Chart)? ScoreCursor() => flowOf(Active.Id) is SongSelect.SongSelectFlow select && select.Cursor() is { } cursor
         ? cursor : Hosts.SongSelect?.SongUnderCursor is { } song ? (song, -1) : null;
+
+    // The skin's card prompt (a cabinet's): none, or one that does not load, leaves the built-in pairing pill.
+    private Presentation.CardMovie? _cardMovie;
+
+    private void loadCardMovie()
+    {
+        if (Sync.Pairing is null || Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "card") is not { } scene)
+            return;
+        var textures = SceneTextures.Upload(Application, scene);
+        _cardMovie = new Presentation.CardMovie(scene, snapshot => SceneTextures.Compose(snapshot, textures, "Card", ResolveSurface).Quads);
+    }
 
     // The skin's notices movie (Waddamburo's frontend): none, or one that does not load, leaves the built-in notices.
     private void loadNoticeMovie()

@@ -85,11 +85,15 @@ public sealed class AiBattleRanks(IReadOnlyList<AiRankStep> steps)
     /// <param name="cleared">The quota (ノルマ) met.</param>
     /// <param name="usual">Played at いつもの (no intermediate level).</param>
     /// <param name="firstWin">No earlier win on this chart.</param>
-    public AiAward Award(int points, TaikoCourse course, int stars, bool won, bool cleared, bool usual, bool firstWin)
+    /// <param name="challenge">Selected through the shared AI challenge folder.</param>
+    public AiAward Award(int points, TaikoCourse course, int stars, bool won, bool cleared, bool usual, bool firstWin, bool challenge = false)
     {
         var rank = RankOf(points);
         if (!won || !cleared || !usual || rank >= Steps.Count)
             return default;
+        if (rank == 10)
+            return challenge && course is TaikoCourse.Oni or TaikoCourse.Ura
+                ? new(1 + (firstWin ? 1 : 0), firstWin, false) : default;
         var step = Steps[rank];
         var least = step.LeastStars.ElementAtOrDefault((int)course);
         if (least <= 0 || stars < least)

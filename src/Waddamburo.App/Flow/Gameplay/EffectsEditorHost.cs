@@ -25,6 +25,7 @@ internal sealed class EffectsEditorHost(GameShell shell, GameplayFlow gameplay, 
     public void Open(bool layout = false)
     {
         // The editors draw with ImGui, which has no phone build (choosing a layout still works there).
+        if (layout && (gameplay.ActiveLayout is null or PlayerLayouts.FourThree || SyncedLayouts.IsSynced(gameplay.ActiveLayout))) return;
         if (_session is not null || PlatformInfo.IsMobile || !(layout ? gameplay.CanEditLayout : gameplay.CanEditEffects)
             || !closeHomeMenu())
             return;

@@ -205,7 +205,7 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
     /// </summary>
     public Action<SongSelectSong>? RankingWanted { get; init; }
 
-    /// <summary>The songs marked favourite: their boards show the red coin icon (P toggles, see <see cref="ToggleFavourite"/>).</summary>
+    /// <summary>The songs marked favourite (P toggles, see <see cref="ToggleFavourite"/>); the engine's heart button shows it.</summary>
     public SongFavourites? Favourites { get; init; }
 
     /// <summary>The movie was patched with custom genres (Patching.SongSelectGenrePatch).</summary>
@@ -313,6 +313,13 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
             lumen.RegisterMethod("RequestSongBoardTexture_Short", call => publishBoard(call, SongBoardTextureKind.Compact));
             lumen.RegisterMethod("RequestSongBoardTexture_Long", call => publishBoard(call, SongBoardTextureKind.Expanded));
             lumen.RegisterMethod("NotifyStopBGM", notifyPreview);
+            // SongSelectSpinePatch: GetSpineLabel(genre, music) is the genre whose colours a song's spine shows over its
+            // folder's band, "" for the folder's own. The search folder's results show their library's.
+            lumen.RegisterMethod("GetSpineLabel", call => LumenHostValue.FromString(
+                (uint)integer(call, 0) < (uint)_session.Catalog.Categories.Length
+                && _session.Catalog.Categories[integer(call, 0)].Key == SongSelectCatalogView.SearchKey
+                && _session.Catalog.TryGetSong(integer(call, 0), integer(call, 1), out var song)
+                    ? SongSelectCatalogView.SourceLabel(song.Descriptor.Key.Source) : ""));
             lumen.RegisterMethod("GetScore", static _ => LumenHostValue.FromBoolean(true));
             lumen.RegisterMethod("GetRankingScore", publishRanking);
             lumen.RegisterMethod("NotifyOpenFolder", openFolder);
@@ -379,9 +386,9 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
                 var (player, part) = (slot / 4, slot % 4 >= 2 ? "in_" : "out_");
                 var tone = integer(call, 1);
                 var lumenPlayer = requirePlayer();
-                // The name's clip (ToneNameFillrect) is 360x72, the art 304x48: drawn at its own size, centred.
-                lumenPlayer.SetNativeFill($"tone_name_{part}{player}", ToneSurfaces.Name(tone),
-                    LumenNativeSurfacePlacement.Centered(ToneSurfaces.NameWidth, ToneSurfaces.NameHeight));
+                // The name's clip (ToneNameFillrect) is 360x72, as Green's tone_name art (ToneArt): it fills the clip.
+                // ponytail: the older 6-name pack (304x48) would stretch, but every Green install has the 17-name NUT.
+                lumenPlayer.SetNativeFill($"tone_name_{part}{player}", ToneSurfaces.Name(tone));
                 if (ToneSurfaces.Icon(tone) is { } icon)
                     lumenPlayer.SetNativeFill($"tone_icon_{part}{player}", icon);
                 else
@@ -457,10 +464,10 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
         {
             Scroll = null; // the page jump drives the game's movie through its script objects
             _parts?.ShowGuestNames(_shown);
-            _sounds?.SelectCategoryVoice(_session.Catalog.Categories[_session.StartCategory].Name, _session.Catalog.Categories[_session.StartCategory].FeatureArt);
+            playFolderVoice(_session.Catalog.Categories[_session.StartCategory]);
             return true;
         }
-        installFavouriteIcon();
+        installIconGallery();
         _featureFolders.Clear();
         var genres = registerCustomGenres();
         var custom = 0;
@@ -506,31 +513,6 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
             publishCourseStars();
         if (_session.Catalog.RollCategory >= 0)
             hookRollTitles();
-        // A song board takes its colours from GetGenreLabel(its folder) in MusicBoard.ResetMusicInfo(genre,
-        // music): the search folder's boards show their song's library instead (see SongSelectCatalogView.SourceLabel).
-        if (!requirePlayer().TryWrapScriptMethod("_global.MusicBoard.prototype", "ResetMusicInfo", (call, original) =>
-            {
-                // ResetMusicInfo(genre, board): the board index counts the ✕ back boards; Board2MusicIndex maps it.
-                _boardLabel = call.Arguments.Length >= 2 && call.Arguments[0].Kind == LumenHostValueKind.Number
-                    && call.Arguments[1].Kind == LumenHostValueKind.Number
-                    && (uint)call.Arguments[0].AsNumber() < (uint)_session.Catalog.Categories.Length
-                    && _session.Catalog.Categories[(int)call.Arguments[0].AsNumber()].Key == SongSelectCatalogView.SearchKey
-                    && requirePlayer().CallScriptNumber("_global.CppConnection.resource", "Board2MusicIndex", null,
-                        call.Arguments[0].AsNumber(), call.Arguments[1].AsNumber()) is { } music
-                    && _session.Catalog.TryGetSong((int)call.Arguments[0].AsNumber(), (int)music, out var song)
-                        ? SongSelectCatalogView.SourceLabel(song.Descriptor.Key.Source) : null;
-                try
-                {
-                    return original();
-                }
-                finally
-                {
-                    _boardLabel = null;
-                }
-            })
-            || !requirePlayer().TryWrapScriptMethod("_global.CppConnection.resource", "GetGenreLabel",
-                (_, original) => _boardLabel is { } label ? LumenHostValue.FromString(label) : original()))
-            Console.Error.WriteLine("Song Select has no MusicBoard.ResetMusicInfo; search results keep the folder's colour.");
         // Callback_SetSelectedMusic(genre, music) resets the movie's selection onto that song's board.
         invoke("SetSelectedMusic", LumenHostValue.FromNumber(_session.StartCategory), LumenHostValue.FromNumber(_session.StartSong));
         // SetPlayer(player, joined, hasData, ...): traced (1, true, false, ...) for a guest on the right
@@ -638,9 +620,8 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
     }
 
     // SetMusicData(rank, musicBits): each bit shows MusicInfo.LABEL_M_ICON[bit] on the board (spine and
-    // detail). The authored labels are time_new, time_limited, character_0; the host appends the red coin
-    // bubble ("usercup_1P", otherwise a per-player course icon) for favourites.
-    private const int FavouriteIconBit = 3;
+    // detail). The authored labels are time_new, time_limited, character_0. Favourites get none: the only spare
+    // icons are the game's tournament cups, which mean something else (the heart button shows a favourite).
 
     // Diagnostic: WADDAMBURO_ICON_GALLERY=1 gives the n-th song of a folder the n-th frame label of the
     // board icon clip (mod their count), to see every icon the boards can show.
@@ -649,18 +630,17 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
             "officialcup_2P", "officialcup", "vs_1P", "vs_2P", "vs", "time_limited", "character_1", "feature", "entry2players"]
         : null;
 
-    private void installFavouriteIcon()
+    private void installIconGallery()
     {
-        var labels = IconGallery?.Select(static (label, bit) => (label, bit)) ?? [("usercup_1P", FavouriteIconBit)];
-        foreach (var (label, bit) in labels)
+        foreach (var (label, bit) in IconGallery?.Select(static (label, bit) => (label, bit)) ?? [])
             if (!requirePlayer().TryWriteScriptValue($"_global.MusicInfo.LABEL_M_ICON.{bit}", label))
-                Console.Error.WriteLine("Song Select has no MusicInfo.LABEL_M_ICON; favourites show no icon.");
+                Console.Error.WriteLine("Song Select has no MusicInfo.LABEL_M_ICON; the icon gallery shows nothing.");
     }
 
-    private int musicBits(int songIndex, SongSelectSong song)
+    private static int musicBits(int songIndex, SongSelectSong song)
     {
         if (IconGallery is not { } gallery)
-            return Favourites?.Contains(song.Descriptor.Key) == true ? 1 << FavouriteIconBit : 0;
+            return 0;
         Console.WriteLine($"Icon gallery: {song.Descriptor.Title.English ?? song.Descriptor.Title.Primary} -> {gallery[songIndex % gallery.Length]}.");
         return 1 << (songIndex % gallery.Length);
     }
@@ -835,7 +815,6 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
         return LumenHostValue.Undefined;
     }
 
-    private string? _boardLabel;
 
 
     // Answered inside the call (the movie only stores RankingScore while it waits): per course 0-4
@@ -865,6 +844,9 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
         // Answered even for a series spine: on false the movie stops there, and never asks for the title.
         var rankings = _session.Catalog.TryGetSong(integer(call, 0), integer(call, 1), out var song)
             && SongSelectCatalogView.DanSeriesOf(song.Descriptor.Key) is null ? Rankings?.Invoke(song) : null;
+        // Asked before its online boards arrived (fetched from when the cursor stops): Poll asks again once they do.
+        _rankingsPending = Rankings is not null && rankings is null && song is not null
+            && SongSelectCatalogView.DanSeriesOf(song.Descriptor.Key) is null ? song : null;
         for (var course = 0; course < 5; course++)
             for (var rank = 0; rank < 3; rank++)
             {
@@ -873,6 +855,18 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
                     LumenHostValue.FromNumber(entry?.Score ?? 0), LumenHostValue.FromString(entry?.Name ?? ""));
             }
         return LumenHostValue.FromBoolean(true);
+    }
+
+    private SongSelectSong? _rankingsPending;
+
+    // The ranking panels asked before the song's boards were fetched: once they are, the panels ask again
+    // (SongSelectRankingPatch). Not while a course board is open (an ask means it closed there).
+    private void refreshRankings()
+    {
+        if (_rankingsPending is not { } song || _session.CourseSelectSong is not null || Rankings?.Invoke(song) is null)
+            return;
+        _rankingsPending = null;
+        requirePlayer().TryCallScriptMethod("_global.RankingView", "wdRefresh", []);
     }
 
     // A song select of ours (it reads the provider): the steps the game's calls take, by number. Folders and songs are
@@ -1027,10 +1021,10 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
         {
             player.SetNativeFill(SongSelectGenrePatch.Slot("pattern", slot), _session.GetFolderArt(art, FolderArtPart.Pattern));
         }
-        // The J-POP header quad sits right of its tab's visual centre (short "J-POP" hides it): shifted back.
+        // Generated labels are already centred on their canvas. Only custom artwork needs the inset.
         player.SetNativeFill(SongSelectGenrePatch.Slot("yoko", slot), header is not null ? _session.GetImage(header)
             : _session.GetFolderName(category.Name, SongBoardTextureKind.Expanded),
-            new LumenNativeSurfacePlacement(-128 - SongSelectGenrePatch.HeaderShift, -28, 256, 56));
+            new LumenNativeSurfacePlacement(-128 - (header is null ? 0 : SongSelectGenrePatch.HeaderShift), -28, 256, 56));
         if ((category.Description ?? category.Art?.Lines) is { Length: > 0 } description)
             // Text inside an open folder is outlined in black (the genres' own descriptions).
             player.SetNativeFill(SongSelectGenrePatch.Slot("desc", slot), _session.GetFolderDescription(description, 0x000000));
@@ -1090,6 +1084,7 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
             return;
         }
         restoreOptions();
+        refreshRankings();
         showPartnerDon();
         hideSongPartsOnSeries();
         showSpeeds();
@@ -1135,6 +1130,14 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
         string.Create(System.Globalization.CultureInfo.InvariantCulture, $"_global.CppConnection.resource.musicboardList.{board}.musicInfo.genreIndex"))];
     private int _polledCursor = -1;
 
+    private void playFolderVoice(SongSelectCategory folder)
+    {
+        if (folder.Key == SongSelectCatalogView.AiChallengeKey)
+            PlayCue?.Invoke("VO_AIBTL_SEL", 1);
+        else
+            _sounds?.SelectCategoryVoice(folder.Name, folder.FeatureArt);
+    }
+
     private LumenHostValue notifyGenreFolder(LumenHostCall call)
     {
         var category = integer(call, 0);
@@ -1143,7 +1146,7 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
         if (_featureFolders.Count > FeatureSlots && (uint)category < (uint)_session.Catalog.Categories.Length)
             nameFeatureFolders(category);
         if (song == -1 && !isFolderOpen && (uint)category < (uint)_session.Catalog.Categories.Length)
-            _sounds?.SelectCategoryVoice(_session.Catalog.Categories[category].Name, _session.Catalog.Categories[category].FeatureArt);
+            playFolderVoice(_session.Catalog.Categories[category]);
         return LumenHostValue.Undefined;
     }
 
@@ -1180,7 +1183,7 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
     private readonly (int Category, int Song)?[] _boards = new (int, int)?[15]; // the song each board slot shows
 
     /// <summary>
-    /// Marks or unmarks the song under the cursor; its boards redraw their icons at once. The favourites
+    /// Marks or unmarks the song under the cursor. The favourites
     /// folder itself changes when Song Select next loads. The song under the cursor, or the one in course select;
     /// null when there is none, else the song and whether it is now a favourite.
     /// </summary>
@@ -1195,18 +1198,6 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
         _favouritesChanged = true;
         if (_session.OpenFolder != _session.Catalog.FavouritesCategory)
             relistFavourites();
-        // The boards keep the info they asked for: invalidate the ones showing this song (the same song
-        // may also sit in the favourites folder) and let them ask again (UpdateMusicBoard -> GetInfo).
-        for (var slot = 0; slot < _boards.Length; slot++)
-        {
-            if (_boards[slot] is not { } board || !_session.Catalog.TryGetSong(board.Category, board.Song, out var shown)
-                || shown.Descriptor.Key != key)
-                continue;
-            if (!requirePlayer().TryWriteScriptValue(
-                    $"_global.CppConnection.resource.musicboardList.{slot}.musicInfo.isValidBasicInfo", false))
-                Console.Error.WriteLine($"Song Select board {slot} has no musicInfo to refresh.");
-            invoke("UpdateMusicBoard", LumenHostValue.FromNumber(slot));
-        }
         return (song, added);
     }
 

@@ -1,3 +1,5 @@
+using Waddamburo.Formats.Lmb;
+using Waddamburo.Lumen.Runtime;
 using Waddamburo.App.Frontends;
 using Waddamburo.Game.Scenes;
 
@@ -5,6 +7,206 @@ namespace Waddamburo.App.Tests;
 
 public sealed class SkinScenesShippedTests
 {
+    [Fact]
+    public void DrumheadHidesOnlyTheDecorativeRingsForFullScreenVideos()
+    {
+        var folder = Path.Combine(Movies(), "enso_system", "common", "lane_obi");
+        var movie = Waddamburo.Formats.Package.MoviePackage.Assemble(File.ReadAllText(Path.Combine(folder, "movie.json")),
+            file => File.ReadAllText(Path.Combine(folder, file)));
+        var read = LmbSemanticReader.Read(LmbFile.Parse(movie.Lmb),
+            validationContext: new LmbSemanticValidationContext(movie.TextureFiles.Length));
+        var player = new LumenPlayer(read.Value, 1280, 720);
+        foreach (var video in new[] { false, true, false })
+        {
+            player.Publish("play.fullScreenVideo", LumenHostValue.FromBoolean(video));
+            player.Advance();
+            foreach (var ring in new[] { "ring0", "ring1", "ring2" })
+                Assert.Equal(!video, player.IsInstanceVisible(ring));
+            Assert.True(player.IsInstanceVisible("disc"));
+        }
+    }
+
+    [Theory]
+    [InlineData("movies")]
+    [InlineData("skins/starter")]
+    public void GameplaySceneryIsSeparateFromTheLane(string skin)
+    {
+        var root = Path.Combine(Path.GetDirectoryName(Movies())!, skin);
+        var scenes = SkinScenes.Find([root]);
+        Assert.NotNull(scenes);
+        var background = Assert.Single(scenes.Layers("gameplay")!, layer => layer.Role == LayerRoles.Background);
+        Assert.True(File.Exists(Path.Combine(root, background.Movie, "movie.json")));
+
+        var folder = Path.Combine(root, "enso_system", "common", "lane");
+        var movie = Waddamburo.Formats.Package.MoviePackage.Assemble(File.ReadAllText(Path.Combine(folder, "movie.json")),
+            file => File.ReadAllText(Path.Combine(folder, file)));
+        var read = LmbSemanticReader.Read(LmbFile.Parse(movie.Lmb),
+            validationContext: new LmbSemanticValidationContext(movie.TextureFiles.Length));
+        var player = new LumenPlayer(read.Value, 1280, 720);
+        player.Advance();
+        Assert.True(player.TryInspectBounds("", out var strip));
+        Assert.Equal(176f, strip.Height, 1);
+    }
+
+    [Theory]
+    [InlineData("movies")]
+    [InlineData("skins/green")]
+    public void ReplayChoicesUseThePausePage(string skin)
+    {
+        var root = Path.Combine(Path.GetDirectoryName(Movies())!, skin, "indicator");
+        Assert.False(File.Exists(Path.Combine(root, "modal", "movie.json")));
+        var folder = Path.Combine(root, "settings");
+        var movie = Waddamburo.Formats.Package.MoviePackage.Assemble(File.ReadAllText(Path.Combine(folder, "movie.json")),
+            file => File.ReadAllText(Path.Combine(folder, file)));
+        var read = LmbSemanticReader.Read(LmbFile.Parse(movie.Lmb),
+            validationContext: new LmbSemanticValidationContext(movie.TextureFiles.Length));
+        var player = new LumenPlayer(read.Value, 1280, 720);
+        var calls = new List<int>();
+        player.RequestHandler = (name, args) =>
+        {
+            if (name == "item.press") calls.Add((int)args[0].AsNumber());
+            return null;
+        };
+        player.Publish("page.revision", LumenHostValue.FromNumber(1));
+        player.Publish("page.depth", LumenHostValue.FromNumber(1));
+        player.Publish("page.centred", LumenHostValue.FromBoolean(true));
+        player.Publish("page.title", LumenHostValue.FromString("Replay"));
+        player.Publish("page.message", LumenHostValue.FromString("Choose an action"));
+        player.Publish("ui.scale", LumenHostValue.FromNumber(1));
+        player.Publish("item.count", LumenHostValue.FromNumber(3));
+        player.Publish("item.selected", LumenHostValue.FromNumber(0));
+        string[] labels = ["Watch", "Challenge", "Cancel"];
+        for (var i = 0; i < labels.Length; i++)
+            player.PublishItem("item.label", i, LumenHostValue.FromString(labels[i]));
+        player.Advance();
+        for (var y = 280; y <= 550; y += 5)
+        {
+            player.SendPointer(new(LumenPointerKind.Down, 640, y));
+            player.SendPointer(new(LumenPointerKind.Up, 640, y));
+        }
+        Assert.Equal([0, 1, 2], calls.Distinct());
+    }
+
+    [Fact]
+    public void GreenConfirmationCentresTheMessageAndPreservesLabelProportions()
+    {
+        var folder = Path.Combine(Path.GetDirectoryName(Movies())!, "skins", "green", "indicator", "settings");
+        var movie = Waddamburo.Formats.Package.MoviePackage.Assemble(File.ReadAllText(Path.Combine(folder, "movie.json")),
+            file => File.ReadAllText(Path.Combine(folder, file)));
+        var read = LmbSemanticReader.Read(LmbFile.Parse(movie.Lmb),
+            validationContext: new LmbSemanticValidationContext(movie.TextureFiles.Length));
+        var player = new LumenPlayer(read.Value, 1280, 720);
+        player.Publish("page.revision", LumenHostValue.FromNumber(1));
+        player.Publish("page.depth", LumenHostValue.FromNumber(1));
+        player.Publish("page.centred", LumenHostValue.FromBoolean(true));
+        player.Publish("page.title", LumenHostValue.FromString("Keep display settings?"));
+        player.Publish("page.message", LumenHostValue.FromString("Reverting in 7 s"));
+        player.Publish("item.count", LumenHostValue.FromNumber(2));
+        player.Publish("item.selected", LumenHostValue.FromNumber(1));
+        player.PublishItem("item.label", 0, LumenHostValue.FromString("Revert"));
+        player.PublishItem("item.label", 1, LumenHostValue.FromString("Keep"));
+        player.Advance();
+        Assert.True(player.TryGetInstanceTransform("ask/c0/tab", out var tab));
+        Assert.True(player.TryGetInstanceTransform("ask/c1/label", out var message));
+        Assert.True(player.TryGetInstanceTransform("ask/c3/tick", out var ring));
+        Assert.Equal((tab.Y + 58 + ring.Y) / 2, message.Y, 1);
+        foreach (var path in new[] { "ask/c2/label", "ask/c3/label" })
+        {
+            Assert.True(player.TryGetInstanceTransform(path, out var label));
+            Assert.Equal(label.M11, label.M22, 3);
+        }
+    }
+
+    [Fact]
+    public void OptionalModalButtonsFollowThePublishedChoices()
+    {
+        var folder = Path.Combine(Path.GetDirectoryName(Movies())!, "samples", "modal", "indicator", "modal");
+        var movie = Waddamburo.Formats.Package.MoviePackage.Assemble(File.ReadAllText(Path.Combine(folder, "movie.json")),
+            file => File.ReadAllText(Path.Combine(folder, file)));
+        var read = LmbSemanticReader.Read(LmbFile.Parse(movie.Lmb),
+            validationContext: new LmbSemanticValidationContext(movie.TextureFiles.Length));
+        var player = new LumenPlayer(read.Value, 1280, 720);
+        var calls = new List<string>();
+        player.RequestHandler = (name, args) =>
+        {
+            calls.Add(name + " " + args[0].AsNumber());
+            return null;
+        };
+        player.Publish("modal.title", LumenHostValue.FromString("Replay"));
+        player.Publish("modal.message", LumenHostValue.FromString("Choose an action"));
+        for (var i = 0; i < 3; i++)
+            player.PublishItem("modal.label", i, LumenHostValue.FromString($"Choice {i}"));
+        void show(int revision, int count)
+        {
+            player.Publish("modal.revision", LumenHostValue.FromNumber(revision));
+            player.Publish("modal.count", LumenHostValue.FromNumber(count));
+            player.Publish("modal.selected", LumenHostValue.FromNumber(count - 1));
+            player.Advance();
+        }
+        void tap(int y)
+        {
+            player.SendPointer(new(LumenPointerKind.Down, 640, y));
+            player.SendPointer(new(LumenPointerKind.Up, 640, y));
+        }
+        show(1, 3);
+        tap(338);
+        tap(408);
+        tap(478);
+        show(2, 1);
+        tap(478);
+        tap(408);
+        show(3, 2);
+        tap(373);
+        tap(443);
+        Assert.Equal(["modal.drawn 1", "modal.press 0", "modal.press 1", "modal.press 2",
+            "modal.drawn 2", "modal.press 0", "modal.drawn 3", "modal.press 0", "modal.press 1"], calls);
+    }
+
+    [Theory]
+    [InlineData("movies", 1137, 221, 46)]
+    [InlineData("skins/green", 1071, 235, 52)]
+    public void LeaderboardLinksTakeOnlyTheirOwnTaps(string skin, int x, int y, int step)
+    {
+        var folder = Path.Combine(Path.GetDirectoryName(Movies())!, skin, "indicator", "scores");
+        var movie = Waddamburo.Formats.Package.MoviePackage.Assemble(File.ReadAllText(Path.Combine(folder, "movie.json")),
+            file => File.ReadAllText(Path.Combine(folder, file)));
+        var read = LmbSemanticReader.Read(LmbFile.Parse(movie.Lmb),
+            validationContext: new LmbSemanticValidationContext(movie.TextureFiles.Length));
+        var player = new LumenPlayer(read.Value, 1280, 720);
+        var calls = new List<string>();
+        player.RequestHandler = (name, args) =>
+        {
+            if (name != "board.drawn") calls.Add(name + " " + args[0].AsString());
+            return null;
+        };
+        player.Publish("board.revision", LumenHostValue.FromNumber(1));
+        player.Publish("board.count", LumenHostValue.FromNumber(3));
+        player.Publish("board.selected", LumenHostValue.FromNumber(0));
+        player.Publish("board.linkSelected", LumenHostValue.FromBoolean(true));
+        player.Publish("board.list", LumenHostValue.FromString("mine"));
+        player.Publish("ui.scale", LumenHostValue.FromNumber(1));
+        for (var i = 0; i < 3; i++)
+        {
+            player.PublishItem("board.name", i, LumenHostValue.FromString("12/12/2026"));
+            player.PublishItem("board.crown", i, LumenHostValue.FromString(i == 2 ? "local" : "clear"));
+            player.PublishItem("board.crownText", i, LumenHostValue.FromString(i == 2 ? "Local replay" : "Clear"));
+            player.PublishItem("board.score", i, LumenHostValue.FromNumber(1002340));
+            player.PublishItem("board.judges", i, LumenHostValue.FromString("1 / 0 / 0"));
+            if (i < 2) player.PublishItem("board.replayId", i, LumenHostValue.FromString($"play{i}"));
+        }
+        player.Advance();
+        void tap(int left, int top)
+        {
+            player.SendPointer(new(LumenPointerKind.Down, left, top));
+            player.SendPointer(new(LumenPointerKind.Up, left, top));
+        }
+        tap(x, y);
+        tap(x, y + step);
+        tap(x, y + 2 * step); // local play
+        tap(x - 100, y);
+        Assert.Equal(["board.openReplay play0", "board.openReplay play1", "board.press play", "board.press play"], calls);
+    }
+
     // The repository's movies/, found up from the test's own folder (a CI build maps source paths to /_/).
     private static string Movies()
     {

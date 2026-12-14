@@ -89,6 +89,14 @@ internal sealed partial class GameShell
             Book.PlayTicks++;
         if (Tick % 3600 == 0)
             Book.Save();
+        if (Modal.Timed)
+        {
+            _input.Take(keys);
+            _input.TakeCoins(keys);
+            var input = _input.Pulses(keys);
+            Modal.Tick(input, _input.EscapePressed(input, GameActions.Key(GameAction.Menu)));
+            return;
+        }
         if (_cabinet.TickServiceMenu(keys))
             return;
         var presses = _input.Take(keys);
@@ -104,8 +112,8 @@ internal sealed partial class GameShell
             foreach (var press in keys.Presses)
                 Console.WriteLine($"[input] {press.Key}@{Tick}");
         var scene = flowOf(Active.Id);
-        // A reviewed play takes the mouse wheel (seeking) like a menu does.
-        Application.MenuInput = !Scenes.OnLane || _home.MenuOpen || _gameplay.Reviewing && !_gameplay.Attempting;
+        // Attract demos accept the same click-to-start as movies. Reviews use the wheel for seeking.
+        Application.MenuInput = !Scenes.OnLane || _gameplay.Demo || _home.MenuOpen || _gameplay.Reviewing && !_gameplay.Attempting;
         var held = keys;
         var pulses = _input.Pulses(keys);
         keys = scene.MapKeys(pulses);
@@ -298,13 +306,13 @@ internal sealed partial class GameShell
         var menu = _home.MenuOpen || CustomUploadPrompt.IsOpen;
         var (scores, inbox) = updatePointerModes();
         Application.TakePointerEvents(ScriptedClicks.TryGetValue(Tick, out var clicks) ? [.. clicks] : []);
-        var overButton = menu ? SettingsMovie?.Scene.Player.PointerOverButton == true
+        var overButton = Modal.IsOpen ? Modal.Skinned && Modal.Movie!.Scene.Player.PointerOverButton
+            : menu ? SettingsMovie?.Scene.Player.PointerOverButton == true
             : scores ? _scores.Movie?.PointerOverButton == true
             : _search.Skinned ? _search.Movie?.PointerOverButton == true
             : Active.Player.PointerOverButton || noticeMovie()?.PointerOverButton == true;
-        // Green at home shows the cursor off the lane too (the old mouse still plays there); the arcade cabinet hides it.
-        var shown = Application.PointerInput || Frontend.GameMovies && Arcade.Home && !Scenes.OnLane;
-        Application.SetCursor(shown && !PlatformInfo.IsMobile || PlatformInfo.Emulated, overButton);
+        // PointerInput routes clicks. Only cabinet mode hides the cursor.
+        Application.SetCursor(Arcade.Home, overButton);
     }
 
     // Who takes the pointer now (PointerInput: the screen; OverlayPointer: the open overlay), and whether the skin's
@@ -317,7 +325,7 @@ internal sealed partial class GameShell
         var menu = _home.MenuOpen || CustomUploadPrompt.IsOpen;
         // Our own menus (settings, service, search, rooms) take it wherever they open, over Green's screens too, which
         // otherwise keep the old mouse; the startup screens don't (any touch goes on to the entry).
-        var builtIn = menu || _service is { IsOpen: true } || _search.IsOpen || Room.IsOpen || _scores.IsOpen || _notices is { Open: true }
+        var builtIn = Modal.IsOpen || menu || _service is { IsOpen: true } || _search.IsOpen || Room.IsOpen || _scores.IsOpen || _notices is { Open: true }
             || _playerSetup is { SignInOpen: true };
         // Green's own movies (the online lobby) have buttons: clicks go to them, not to the old mouse's don.
         Application.PointerInput = builtIn || Frontend.GameMovies && Active.Id == FlowScenes.Online
@@ -328,10 +336,10 @@ internal sealed partial class GameShell
         var inbox = !menu && !scores && _notices is { Open: true } && noticeMovie() is not null;
         // The search and the rooms are menus that read the pointer themselves (OverlayMenu), the built-in leaderboard and
         // notices too: no click is a don.
-        Application.OverlayPointer = menu || _scores.IsOpen || _notices is { Open: true } || _search.IsOpen || Room.IsOpen || _service is { IsOpen: true }
+        Application.OverlayPointer = Modal.IsOpen || menu || _scores.IsOpen || _notices is { Open: true } || _search.IsOpen || Room.IsOpen || _service is { IsOpen: true }
             || _playerSetup is { SignInOpen: true };
         // The skin draws the open overlay, its close button too (built-in ones, the rooms, have none of their own).
-        _skinOverlay = menu && _home.SkinnedMenu is not null || scores || inbox || _search.Skinned;
+        _skinOverlay = Modal.Skinned || menu && _home.SkinnedMenu is not null || scores || inbox || _search.Skinned;
         return (scores, inbox);
     }
 
@@ -342,6 +350,8 @@ internal sealed partial class GameShell
     private void advanceSkinOverlays()
     {
         _notices?.Movie?.Advance();
+        _cardMovie?.Advance();
+        if (Modal.IsOpen) return;
         if (Application.OverlayPointer && !_home.MenuOpen && !CustomUploadPrompt.IsOpen && _scores.Skinned)
             _scores.Movie?.SendPointer(Application.PointerEvents);
         else if (Application.OverlayPointer && _notices is { Open: true } && noticeMovie() is { } inbox)
@@ -364,7 +374,9 @@ internal sealed partial class GameShell
                 settingsMovie.Show(menu);
                 if (Application.OverlayPointer)
                     foreach (var pointerEvent in Application.PointerEvents)
-                        settingsMovie.Scene.Player.SendPointer(pointerEvent);
+                        // Drawn at 3/4 height on a 4:3 layout (ShrunkTo43): a click is taken back to its stage.
+                        settingsMovie.Scene.Player.SendPointer(Application.Squeeze43
+                            ? pointerEvent with { Y = 360 + (pointerEvent.Y - 360) / .75f } : pointerEvent);
             }
             else
                 settingsMovie.Hidden = true;

@@ -19,6 +19,9 @@ public enum TouchDrumMode { Auto, On, Off }
 /// only (one player; the backdrops above it stay), or not shown.</summary>
 public enum BackgroundVideoMode { On, UnderLane, Off }
 
+/// <summary>How a video fills the gameplay area when their aspect ratios differ.</summary>
+public enum VideoScaling { Cover, Fit, Stretch }
+
 /// <summary>The touch drum's shape (config.cfg touch_drum_layout): one half drum at the bottom, or two don circles the
 /// player places (anywhere else is ka, by the screen's side).</summary>
 public enum TouchDrumLayout { Whole, Split }
@@ -114,7 +117,7 @@ public sealed partial record ArcadeSettings
         # drum, as the console games' 音なし.
         drum_sound_in_songs = true
         # controller_vibration: off, big (big notes, rolls, balloons and kusudama), notes (every note hit too) or all (every
-        # drum hit), on the controllers bound to the player's drum (Settings > Drum Controls).
+        # drum hit), on the controllers bound to the player's drum (Settings > Controls).
         controller_vibration = big
 
         """,
@@ -232,7 +235,7 @@ public sealed partial record ArcadeSettings
         # black meanwhile. 0 = at once. Home mode only.
         retry_hold_ms = 500
         # record_performance: write a performance report (frame times, CPU and RAM) to the logs folder
-        # while the game runs, for bug reports. Settings > Record Performance; off when the game starts unless set here.
+        # while the game runs, for bug reports. Settings > Display > Performance > Record Performance; off when the game starts unless set here.
         record_performance = false
 
         """,
@@ -266,7 +269,7 @@ public sealed partial record ArcadeSettings
         # lyrics (also in the Settings menu): a song's lyrics under the lane while it plays (TJA #LYRIC, or the
         # .lrc file its LYRICS: header names).
         lyrics = false
-        # Its look (Settings > Game Options > Lyrics): lyrics_x / lyrics_y move it from the bottom centre (stage
+        # Its look (Settings > Gameplay > Lyrics): lyrics_x / lyrics_y move it from the bottom centre (stage
         # pixels, 1280x720), lyrics_scale in percent, lyrics_outline the outline's RGB (hex), lyrics_background the
         # band behind it in percent opacity (0 = none).
         lyrics_x = 0
@@ -283,7 +286,7 @@ public sealed partial record ArcadeSettings
 
         """,
         """
-        # The buttons beside the drum (also in Settings > Drum Controls > Buttons): keys by their place and
+        # The buttons beside the drum (also in Settings > Controls > Button Bindings): keys by their place and
         # padN:button, separated by ", ". Each does several things, by where you are: back is the menu (Escape
         # too), search also the shin-uchi board and practice's note jump, scores also practice's after-a-pass,
         # practise also favourite, notices also the loop's end, restart (hold) also the leaderboard switch and
@@ -334,7 +337,7 @@ public sealed partial record ArcadeSettings
 
         """,
         """
-        # stock_folders (also in Settings > Song libraries): other Taiko no Tatsujin releases' game data (an RPCS3 game
+        # stock_folders (also in Settings > Libraries): other Taiko no Tatsujin releases' game data (an RPCS3 game
         # folder, its USRDIR or USRDIR/data), separated by |. Their songs join the game's own; a song several have comes
         # from the newest release. nijiiro_folder takes several installations the same way.
         stock_folders =
@@ -353,10 +356,13 @@ public sealed partial record ArcadeSettings
         button_card_2p =
         card_1p =
         card_2p =
+        # card_reader: the serial port of a BANAPASSPORT reader (H055, 38400 8N1), e.g. /dev/ttyUSB0 or COM3. A card
+        # held on it is read as player 1's, like card_1p. Empty: no reader.
+        card_reader =
 
         """,
         """
-        # button_screenshot (also in Settings > Drum Controls): saves the screen as a PNG in the screenshots folder
+        # button_screenshot (also in Settings > Controls): saves the screen as a PNG in the screenshots folder
         # beside this file.
         button_screenshot = f12
 
@@ -476,6 +482,9 @@ public sealed partial record ArcadeSettings
     public string? Card1P { get; init; }
     public string? Card2P { get; init; }
 
+    /// <summary>The BANAPASSPORT reader's serial port (null: none).</summary>
+    public string? CardReader { get; init; }
+
     /// <summary>A controller's bound pads also drive the menus (a drum); false: it is a gamepad there.</summary>
     public bool PadMenusAsDrum { get; init; }
 
@@ -535,6 +544,15 @@ public sealed partial record ArcadeSettings
     /// <summary>The on-screen drum face's size, percent of the default (config.cfg touch_drum_size).</summary>
     public int TouchDrumSize { get; init; } = 100;
 
+    /// <summary>The single drum's tilt, percent its height is squashed (a drum seen at an angle; touch_drum_tilt).</summary>
+    public int TouchDrumTilt { get; init; }
+
+    /// <summary>How far the single drum sits below the stage's bottom edge, percent of its radius (touch_drum_lower).</summary>
+    public int TouchDrumLower { get; init; }
+
+    /// <summary>The touch drum's face opacity, percent (both layouts; touch_drum_opacity).</summary>
+    public int TouchDrumOpacity { get; init; } = 80;
+
     public TouchDrumLayout TouchDrumLayout { get; init; } = TouchDrumLayout.Whole;
 
     /// <summary>The split layout's left and right don circles: centre on the stage (0-1), radius in stage heights.</summary>
@@ -574,6 +592,11 @@ public sealed partial record ArcadeSettings
 
     /// <summary>How much the background video is darkened (percent), so the notes stay readable.</summary>
     public int BackgroundVideoDim { get; init; } = 20;
+
+    public VideoScaling VideoScaling { get; init; } = VideoScaling.Cover;
+    public bool VideoLaneBottom { get; init; }
+    public int VideoLaneOpacity { get; init; } = 100;
+    public int VideoUiOpacity { get; init; } = 100;
 
     /// <summary>Don-chan's 3D rendering resolution, percent of the window's (lower on phones, whose GPUs it costs most).</summary>
     public int DonResolution { get; init; } = OperatingSystem.IsAndroid() || OperatingSystem.IsIOS() ? 60 : 100;
@@ -687,6 +710,12 @@ public sealed partial record ArcadeSettings
     public bool HomeMode { get; init; }
 
     public bool FreePlay { get; init; } = true;
+
+    /// <summary>The cabinet shows a pairing code (log in from the website); false: cards only (a BANAPASSPORT reader).</summary>
+    public bool PairingCode { get; init; } = true;
+
+    /// <summary>Players may link a card through the pairing code (the link panel covers the attract screen).</summary>
+    public bool CardLinking { get; init; } = true;
 
     /// <summary>Song titles and subtitles in English when a song has them; false: the Japanese originals.</summary>
     public bool EnglishTitles { get; init; } = SystemLanguage != "ja";
@@ -953,6 +982,7 @@ public sealed partial record ArcadeSettings
         ArgumentNullException.ThrowIfNull(text);
         var settings = new ArcadeSettings();
         string? unknown = null;
+        var hasVisualPreset = false;
         foreach (var (raw, index) in text.Split('\n').Select((line, index) => (line, index + 1)))
         {
             var line = raw.Split('#')[0].Trim();
@@ -963,6 +993,7 @@ public sealed partial record ArcadeSettings
                 throw new InvalidDataException($"{FileName} line {index}: expected 'key = value'.");
             var key = line[..separator].Trim().ToLowerInvariant();
             var value = line[(separator + 1)..].Trim();
+            hasVisualPreset |= key == "green_visual_preset";
             settings = key switch
             {
                 _ when KeysByName.TryGetValue(key, out var known) => known.Read(settings, value, index),
@@ -984,6 +1015,9 @@ public sealed partial record ArcadeSettings
             throw new InvalidDataException(unknown);
         if (settings.CreditsTwoPlayers < settings.CreditsOnePlayer)
             throw new InvalidDataException($"{FileName}: credits_2p must be at least credits_1p.");
+        // Preserve files that set individual switches without specifying a preset.
+        if (!hasVisualPreset && settings.CustomHiddenVisuals != GreenVisual.None)
+            settings = settings with { VisualPreset = GreenVisualPreset.Custom };
         return settings;
 
         ArcadeSettings unknownSetting(string message)

@@ -3,13 +3,14 @@ namespace Waddamburo.Platform.Sdl;
 /// <summary>What kind of device the game runs on: phones and tablets hide the desktop-only settings and features.</summary>
 public static class PlatformInfo
 {
-    /// <summary>Android or iOS: touch drum, the game's files in the app's own storage, no second process.</summary>
-    // WADDAMBURO_MOBILE=1: a desktop acts as a phone (touch buttons, sizes) to look at them.
-    public static bool IsMobile { get; } = OperatingSystem.IsAndroid() || OperatingSystem.IsIOS() || Emulated;
-
+    // Before IsMobile: static initialisers run in order, and IsMobile reads it.
     /// <summary>WADDAMBURO_MOBILE=1 on a desktop: the mouse acts as a finger, and its cursor shows.</summary>
     public static bool Emulated { get; } = !OperatingSystem.IsAndroid() && !OperatingSystem.IsIOS()
         && Environment.GetEnvironmentVariable("WADDAMBURO_MOBILE") == "1";
+
+    /// <summary>Android or iOS: touch drum, the game's files in the app's own storage, no second process.</summary>
+    // WADDAMBURO_MOBILE=1: a desktop acts as a phone (touch buttons, sizes) to look at them.
+    public static bool IsMobile { get; } = OperatingSystem.IsAndroid() || OperatingSystem.IsIOS() || Emulated;
 
     /// <summary>
     /// The Switch build (.NET sees a Linux there): plenty of memory and a slow SD card. Its build sets the option

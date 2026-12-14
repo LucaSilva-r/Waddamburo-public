@@ -5,7 +5,7 @@ using Waddamburo.Platform.Sdl;
 namespace Waddamburo.App.Flow.Diagnostics;
 
 /// <summary>
-/// The fixed benchmark route (--benchmark, Settings > Run Benchmark), recorded by the performance report:
+/// The fixed benchmark route (--benchmark, Settings > Display > Performance > Run Benchmark), recorded by the performance report:
 /// the attract loop (its demo songs picked the same way every run) for <see cref="AttractTime"/>, Song Select
 /// scrolled by script, the built-in stress song (<see cref="BenchmarkFlow"/>) for one player, then its first
 /// <see cref="TwoPlayerTime"/> for two (two Don-chans), the two players' results, then the game quits (or starts

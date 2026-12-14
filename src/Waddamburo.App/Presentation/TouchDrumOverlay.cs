@@ -26,18 +26,34 @@ internal static class TouchDrumOverlay
             yield break;
         }
         var centreX = TouchDrum.CenterX * StageWidth;
-        var centreY = TouchDrum.CenterY * StageHeight;
+        var centreY = TouchDrum.FaceY * StageHeight;
         var face = TouchDrum.FaceRadius * StageHeight;
         var ring = face + 14;
         foreach (var right in (bool[])[false, true])
         {
             var (ka, don) = right ? (3, 2) : (0, 1);
             if (flash(hits[ka], now) is > 0 and var kaFlash)
-                yield return quarter(painter, "flash-ka", right, centreX, centreY, ring, Ka, null, .8f * kaFlash);
-            yield return quarter(painter, "face", right, centreX, centreY, face, Face, Outline, .8f);
+                yield return tilted(quarter(painter, "flash-ka", right, centreX, centreY, ring, Ka, null, .8f * kaFlash), centreY);
+            yield return tilted(quarter(painter, "face", right, centreX, centreY, face, Face, Outline, TouchDrum.Opacity), centreY);
             if (flash(hits[don], now) is > 0 and var donFlash)
-                yield return quarter(painter, "flash-don", right, centreX, centreY, face, Don, Outline, .6f * donFlash);
+                yield return tilted(quarter(painter, "flash-don", right, centreX, centreY, face, Don, Outline, .6f * donFlash), centreY);
         }
+    }
+
+    // The tilt: a quarter disc flattened towards its centre's height (the drum seen at an angle), as TouchDrum.Hit reads it.
+    // Quads are in stage fractions; centreY in stage pixels.
+    private static RenderQuad tilted(RenderQuad quad, float centreY)
+    {
+        var squash = TouchDrum.Squash;
+        if (squash >= 1)
+            return quad;
+        var centre = centreY / StageHeight;
+        float y(float at) => centre - (centre - at) * squash;
+        return quad with
+        {
+            TopLeft = quad.TopLeft with { Y = y(quad.TopLeft.Y) }, TopRight = quad.TopRight with { Y = y(quad.TopRight.Y) },
+            BottomRight = quad.BottomRight with { Y = y(quad.BottomRight.Y) }, BottomLeft = quad.BottomLeft with { Y = y(quad.BottomLeft.Y) },
+        };
     }
 
     // The buttons in the Taiko look (Green's art): a black outline, a white inner rim, a chunky drop under it; a press
@@ -142,10 +158,10 @@ internal static class TouchDrumOverlay
             canvas.Stroke([at(24, 24), at(31, 31)], 5 * unit, White);
         });
 
-    /// <summary>The favourite button (P): a pink button with a heart, under the search button.
-    /// ponytail: always the same heart; whether the song is a favourite shows in the notice the press brings.</summary>
-    public static RenderQuad FavouriteQuad(OverlayPainter painter, ulong[] hits, ulong now, float? x = null) =>
-        round(painter, "favourite", x ?? StageWidth - 8 - cornerSize, x is null ? TouchDrum.SearchSize * StageHeight + 6 : 6, cornerSize, Pink,
+    /// <summary>The favourite button (P): a heart, under the search button; pink while the song under the cursor is a
+    /// favourite (<paramref name="marked"/>), dark otherwise.</summary>
+    public static RenderQuad FavouriteQuad(OverlayPainter painter, ulong[] hits, ulong now, float? x = null, bool marked = false) =>
+        round(painter, marked ? "favourite-on" : "favourite", x ?? StageWidth - 8 - cornerSize, x is null ? TouchDrum.SearchSize * StageHeight + 6 : 6, cornerSize, marked ? Pink : Cap,
             flash(hits[TouchDrum.Favourite], now), (canvas, at, unit) =>
             {
                 foreach (var outline in Outlines)
@@ -174,12 +190,14 @@ internal static class TouchDrumOverlay
         round(painter, "back", x ?? 8, 6, cornerSize, Red, flash(hits[TouchDrum.Back], now),
             (canvas, at, unit) => line(canvas, at, unit, (24, 9), (13, 20), (24, 31)));
 
-    /// <summary>The split circles being edited: each with its resize knob, and how to use it.</summary>
+    /// <summary>The split circles being edited: each with its resize knob, how to use it, and the back button that ends it
+    /// (top left, where SdlApplication's editor takes it).</summary>
     public static IEnumerable<RenderQuad> EditorQuads(OverlayPainter painter, ulong[] hits, ulong now, string hint) =>
         [
             painter.Rect(0, 0, StageWidth, StageHeight, new RenderColor(0, 0, 0, .55f)),
             .. splitQuads(painter, hits, now, editing: true),
             painter.Text(hint, StageWidth / 2, 40, 900, 30),
+            BackQuad(painter, hits, now),
         ];
 
     // The split layout: two don circles; a ka flashes a ring around its side's circle.
@@ -192,7 +210,7 @@ internal static class TouchDrumOverlay
             var (ka, don) = circle == 0 ? (0, 1) : (3, 2);
             if (flash(hits[ka], now) is > 0 and var kaFlash)
                 yield return disc(painter, "split-ka", ring, centreX, centreY, Ka, null, .8f * kaFlash);
-            yield return disc(painter, "split-face", face, centreX, centreY, Face, Outline, .8f);
+            yield return disc(painter, "split-face", face, centreX, centreY, Face, Outline, editing ? .8f : TouchDrum.Opacity);
             if (flash(hits[don], now) is > 0 and var donFlash)
                 yield return disc(painter, "split-don", face, centreX, centreY, Don, Outline, .6f * donFlash);
             if (editing)

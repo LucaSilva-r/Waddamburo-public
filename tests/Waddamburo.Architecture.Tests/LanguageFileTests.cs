@@ -17,7 +17,8 @@ public sealed partial class LanguageFileTests
             .Where(static path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
             .SelectMany(static path => KeyLiteral().Matches(File.ReadAllText(path)).Select(static match => match.Groups[1].Value))
             // ponytail: file names share the shape ("favourites.txt"); add extensions here as they turn up.
-            .Where(literal => prefixes.Any(literal.StartsWith) && !literal.EndsWith(".txt", StringComparison.Ordinal))];
+            .Where(literal => prefixes.Any(literal.StartsWith) && !literal.EndsWith(".txt", StringComparison.Ordinal)
+                && !literal.EndsWith(".bin", StringComparison.Ordinal))];
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using Waddamburo.Catalog;
 using Waddamburo.Game.Dan;
+using Waddamburo.Game.Flow;
 using Waddamburo.Game.Gameplay;
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
@@ -28,6 +29,21 @@ public sealed class GameplayGameMovies(
     private static readonly string[] Routes = ["normal", "expert", "master"];
     private int _segments = -1;
     private bool _full;
+    private GreenVisual? _hidden;
+    private GreenVisual _word;
+    private int faceCombo => _hidden?.HasFlag(GreenVisual.NoteMotion) == true ? 0 : _combo;
+
+    public void SetHiddenVisuals(GreenVisual hidden)
+    {
+        if (_hidden == hidden) return;
+        _hidden = hidden;
+        // These effects share a movie with the hit target. The target itself must stay visible.
+        target.SetInstanceHidden("hit_effect", hidden.HasFlag(GreenVisual.HitRings));
+        target.SetInstanceHidden("effect", hidden.HasFlag(GreenVisual.Flashes));
+        target.SetInstanceHidden("gogo", hidden.HasFlag(GreenVisual.GoGo));
+        if (feedback is not null) feedback.Hidden = (hidden & _word) != 0;
+    }
+
     private int _combo;
     private bool _comboTold; // since the last judged note
     private int _route = -1;
@@ -190,6 +206,13 @@ public sealed class GameplayGameMovies(
     /// </summary>
     public void Judged(TaikoHitResult result, bool big, bool ka)
     {
+        _word = result switch
+        {
+            TaikoHitResult.Great => GreenVisual.Great,
+            TaikoHitResult.Good => GreenVisual.Good,
+            _ => GreenVisual.Miss,
+        };
+        if (feedback is not null) feedback.Hidden = (_hidden.GetValueOrDefault() & _word) != 0;
         var label = result switch
         {
             TaikoHitResult.Great => "ryo",
@@ -259,18 +282,18 @@ public sealed class GameplayGameMovies(
     public void NoteFaces(IEnumerable<LumenPlayer> notes, double beat)
     {
         foreach (var note in notes)
-            if (game(note) is { } movie) TaikoNoteFaces.Show(movie, _combo, beat);
+            if (game(note) is { } movie) TaikoNoteFaces.Show(movie, faceCombo, beat);
     }
 
     /// <summary>A long note of the game's on its combo face.</summary>
     public void LongNoteFace(LumenPlayer note)
     {
-        if (game(note) is { } movie) TaikoNoteFaces.ShowTier(movie, _combo);
+        if (game(note) is { } movie) TaikoNoteFaces.ShowTier(movie, faceCombo);
     }
 
     /// <summary>Frames a long note plays this tick: the game's keep their face at the beat's phase, ours play one.</summary>
     public int LongNoteSteps(LumenPlayer note, double beat) =>
-        game(note) is { } movie ? TaikoNoteFaces.LongNoteSteps(movie, _combo, beat) : 1;
+        game(note) is { } movie ? TaikoNoteFaces.LongNoteSteps(movie, faceCombo, beat) : 1;
 
     /// <summary>
     /// The dan panel (traced session30): SetChallengeLevel(rank, 101 for a challenge), SetConditionNum(n),
@@ -327,7 +350,7 @@ public sealed class GameplayGameMovies(
             // side: left, right; part: don, ka. The game's board names its lights left_don, right_katsu, ...
             // The hit target flashes the part struck (judged or not).
             case "drum.hit":
-                if (game(board) is { } hitBoard)
+                if (_hidden?.HasFlag(GreenVisual.DrumLights) != true && game(board) is { } hitBoard)
                     call(hitBoard, "SetTaikoHit", LumenHostValue.FromString(
                         arguments[0].AsString() + (arguments[1].AsString() == "don" ? "_don" : "_katsu")));
                 if (game(target) is { } lane && !lane.TryGotoLabel("effect", arguments[1].AsString() == "don" ? "don_s" : "katsu_s"))

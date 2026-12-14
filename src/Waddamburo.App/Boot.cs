@@ -156,7 +156,7 @@ public static class Boot
         // The Switch's launcher names its folder (/switch/taiko/USRDIR): made when it is not there yet.
         if (PlatformInfo.IsSwitch && a.GameDataRoot is not null)
             Directory.CreateDirectory(a.GameDataRoot);
-        // Settings › Import Taiko Green: the game started again into the setup (a phone's own, else the PC's file picker,
+        // Settings › System › Import Taiko Green: the game started again into the setup (a phone's own, else the PC's file picker,
         // the Switch's pairing too), before the window; then on as usual, on the Green it filled when it did.
         string? imported = null;
         if (s_startingUp && a.Raw.Contains(ImportGreenArgument))
@@ -174,7 +174,7 @@ public static class Boot
         {
         }
         if (s_startingUp && !a.HasPrefix("--attach=") && (earlyArcade?.AutoUpdate ?? true)
-            && SelfUpdate.UpdateNow(a.Raw, a.WindowSize.Width, a.WindowSize.Height, earlyArcade?.Fullscreen ?? false))
+            && SelfUpdate.UpdateNow(a.Raw, a.WindowSize.Width, a.WindowSize.Height, earlyArcade?.Fullscreen ?? false, earlyArcade?.Home ?? true))
         {
             return 0;
         }
@@ -236,7 +236,7 @@ public static class Boot
         Sync.SyncWire.Folder = Path.Combine(layout.CacheHome, "sync"); // stable home: a nightly shares the pairs
         Sync.ReceivedLibraries.Root ??= Path.Combine(layout.CacheHome, "received");
         if (a.SyncCommand is not null)
-            return Sync.SyncCommands.Run(a.Raw, Path.Combine(layout.Root, "data"),
+            return Sync.SyncCommands.Run(a.Raw, Path.Combine(layout.Root, "data"), Path.Combine(layout.Shared, "modcharts"),
                 () => Gameplay.SongLibraries.Load(Path.Combine(layout.Root, "data"), arcade, layout.TjaRoot));
         var accounts = Waddamburo.Services.Scores.AccountBook.Load(layout.Home);
         // Phones: a newer release keeps this build off TaikOnline until it is installed (no self-update there).

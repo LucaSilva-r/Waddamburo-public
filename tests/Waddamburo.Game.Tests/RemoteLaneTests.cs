@@ -66,6 +66,41 @@ public sealed class RemoteLaneTests
     });
 
     [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    public void ChallengeKeepsThePlayersDrumAndOptions(int side, int opponent)
+    {
+        var challenge = new GhostChallenge(side, new ReviewRequest([], TimeSpan.Zero));
+        var local = new TaikoPlayOptions { SpeedIndex = 2 };
+        var recorded = new TaikoPlayOptions { Shinuchi = true, Doron = true };
+        Assert.Equal(opponent, challenge.ReplayLane);
+        Assert.Equal(recorded, challenge.OptionsFor(opponent, local, recorded));
+        Assert.Equal(local with { Shinuchi = true }, challenge.OptionsFor(side, local, recorded));
+    }
+
+    [Fact]
+    public void GhostReplaysEveryHitAtItsJudgementTimeOnEachAttempt()
+    {
+        var inputs = play(42);
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var feed = RemoteLaneFeed.FromReplay(inputs);
+            var seen = new List<TaikoReplayInput>();
+            var actual = judge(session =>
+            {
+                for (var time = TimeSpan.Zero; time <= ms(8100); time += ms(90))
+                    feed.Apply(session, time, (action, at) =>
+                    {
+                        Assert.True(at <= time);
+                        seen.Add(new(action, at));
+                    });
+            });
+            Assert.Equal(inputs, seen);
+            Assert.Equal(solo(inputs), actual);
+        }
+    }
+
+    [Theory]
     [InlineData(1, 0.0, 0)]
     [InlineData(2, 0.3, 0)]
     [InlineData(3, 0.3, 4)]

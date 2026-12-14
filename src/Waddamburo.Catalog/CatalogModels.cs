@@ -81,8 +81,15 @@ public sealed record SongChartDescriptor
     public bool HasBranches { get; init; }
 }
 
+public sealed record DanExam(string Type, int Red, int Gold);
+
+/// <summary>One embedded chart of a local dojo course, in file order.</summary>
+public sealed record DanPart(string File, string SourceHash, string Title, int Index, ImmutableArray<DanExam> Exams);
+
 public sealed record SongDescriptor
 {
+    public DanPart? Dan { get; init; }
+
     public SongDescriptor(
         SongKey key,
         SongTitle title,

@@ -9,6 +9,8 @@
  "frameRate": 60,
  "root": "main",
  "textures": {
+  "disc": "textures/disc.svg",
+  "external": "textures/external.svg",
   "px": "textures/px.svg",
   "board": "textures/board.svg",
   "tabRed": "textures/tabRed.svg",
@@ -26,6 +28,14 @@
   "segOn": "textures/segOn.svg"
  },
  "shapes": {
+  "disc": {
+   "texture": "disc",
+   "rect": [-20, -20, 40, 40]
+  },
+  "external": {
+   "texture": "external",
+   "rect": [-20, -20, 40, 40]
+  },
   "px": {
    "texture": "px",
    "rect": [
@@ -362,7 +372,7 @@
    "rect": [
     0,
     -14,
-    304,
+    234,
     28
    ],
    "font": "green-menu",
@@ -416,27 +426,42 @@
    "rect": [
     0,
     -10,
-    120,
+    34,
     20
    ],
    "font": "green-menu",
-   "size": 16,
+   "size": 14,
+   "align": "right",
+   "fit": "shrink",
+   "text": "",
+   "color": "#1a1a1a",
+   "valign": "center"
+  },
+  "countLabel": {
+   "rect": [
+    0,
+    -10,
+    40,
+    20
+   ],
+   "font": "green-menu",
+   "size": 14,
    "align": "left",
-   "fit": "clip",
+   "fit": "shrink",
    "text": "",
    "color": "#1a1a1a",
    "valign": "center"
   },
   "crownText": {
    "rect": [
-    -45,
+    0,
     -8,
-    90,
+    200,
     16
    ],
    "font": "green-menu",
-   "size": 11,
-   "align": "center",
+   "size": 13,
+   "align": "left",
    "fit": "shrink",
    "text": "",
    "color": "#6b5a3a",
@@ -474,6 +499,39 @@
   }
  },
  "sprites": {
+  "replayLink": {
+   "frames": 1,
+   "export": "replayLink",
+   "layers": [
+    {
+     "character": "px",
+     "name": "hit",
+     "keys": [
+      {
+       "frame": 0,
+       "scaleX": 11.5,
+       "scaleY": 11.5
+      }
+     ]
+    },
+    {
+     "character": "disc",
+     "name": "disc",
+     "keys": [{ "frame": 0, "x": 23, "y": 23 }]
+    },
+    {
+     "character": "external",
+     "name": "icon",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 23,
+       "y": 23
+      }
+     ]
+    }
+   ]
+  },
   "seg": {
    "frames": 1,
    "layers": [
@@ -682,7 +740,7 @@
      "keys": [
       {
        "frame": 0,
-       "x": 472,
+       "x": 402,
        "y": 23
       }
      ]
@@ -693,7 +751,7 @@
      "keys": [
       {
        "frame": 0,
-       "x": 626,
+       "x": 556,
        "y": 23
       }
      ]
@@ -704,7 +762,7 @@
      "keys": [
       {
        "frame": 0,
-       "x": 660,
+       "x": 590,
        "y": 23
       }
      ]
@@ -715,7 +773,18 @@
      "keys": [
       {
        "frame": 0,
-       "x": 660,
+       "x": 64,
+       "y": 35
+      }
+     ]
+    },
+    {
+     "character": "countLabel",
+     "name": "goodLabel",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 636,
        "y": 23
       }
      ]
@@ -726,6 +795,18 @@
      "keys": [
       {
        "frame": 0,
+       "x": 678,
+       "y": 23
+      }
+     ]
+    },
+    {
+     "character": "countLabel",
+     "name": "okLabel",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 720,
        "y": 23
       }
      ]
@@ -736,6 +817,18 @@
      "keys": [
       {
        "frame": 0,
+       "x": 744,
+       "y": 23
+      }
+     ]
+    },
+    {
+     "character": "countLabel",
+     "name": "badLabel",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 784,
        "y": 23
       }
      ]
@@ -746,6 +839,7 @@
      "keys": [
       {
        "frame": 0,
+       "x": 814,
        "y": 23
       }
      ]

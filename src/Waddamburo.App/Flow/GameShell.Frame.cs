@@ -81,7 +81,9 @@ internal sealed partial class GameShell
         var hits = quadsAt(scene, x, y);
         Console.WriteLine($"Inspect at stage ({x * scene.StageWidth:0}, {y * scene.StageHeight:0}): {hits.Length} quads, topmost first.");
         foreach (var quad in hits)
-            Console.WriteLine($"  {quad.Source ?? "?"}{(quad.NativeSurface is { } surface ? $" -> surface {surface.Value}" : $" (scene texture {quad.TextureIndex})")}");
+            Console.WriteLine($"  {quad.Source ?? "?"}{(quad.NativeSurface is { } surface ? $" -> surface {surface.Value}" : $" (scene texture {quad.TextureIndex})")}"
+                + FormattableString.Invariant($" x({quad.MultiplyColor.Red:0.##} {quad.MultiplyColor.Green:0.##} {quad.MultiplyColor.Blue:0.##} {quad.MultiplyColor.Alpha:0.##})")
+                + FormattableString.Invariant($" +({quad.AddColor.Red:0.##} {quad.AddColor.Green:0.##} {quad.AddColor.Blue:0.##})"));
         _pointer = (x, y);
         if (TranslationProject is not null && picked(scene) is { } pick)
         {
@@ -157,6 +159,9 @@ internal sealed partial class GameShell
         Presentation.GameMovieContent.PixelsPerUnit = Presentation.GameMovieContent.PixelsPerUnitFor(Application.GetPixelSize().Height);
         // And those already up are drawn again for a resized window.
         Presentation.SceneTextures.Sharpen(Application, Presentation.GameMovieContent.PixelsPerUnit);
+        if (Modal.Timed)
+            return new RenderFrame(RenderColor.Black, Modal.Movie is { } dialog
+                ? [.. Unsqueezed(dialog.Quads((float)interpolationFraction))] : [.. Fitted(Modal.Quads(), centred: true)], 16d / 9);
         if (_service is { IsOpen: true } service && !Arcade.Home)
         {
             // The menu's frame is the one shown: the switch under it lets go of its held frame, and the switch out
@@ -208,7 +213,7 @@ internal sealed partial class GameShell
                 quads.AddRange(CameraBorder(camera.Matrix, new RenderColor(camera.Red, camera.Green, camera.Blue, 1)));
             quads.AddRange(_timingMarks.Quads(Gameplay.TimingMarks, Arcade.TimingIndicator));
             if (Arcade.Lyrics && Gameplay.Lyric is { } lyric)
-                quads.AddRange(LyricsOverlay.Quads(Painter, lyric, Arcade));
+                quads.AddRange(LyricsOverlay.Quads(Painter, lyric, Arcade, Gameplay.VideoLaneOffset != 0));
         }
         if (!Editor.IsOpen && _gameplay.Reviewing && _gameplay.Review is { } review)
             quads.AddRange(_reviewBar.Quads(review, _gameplay.Training, _gameplay.AutoplayReview && _gameplay.Training is null));
@@ -227,7 +232,7 @@ internal sealed partial class GameShell
             quads.AddRange(players(scene, interpolation));
         }
         foreach (var overlay in _inputOverlays)
-            if (overlay != _search && overlay != _notices)
+            if (overlay != _search && overlay != _notices && overlay != Modal)
                 quads.AddRange(Fitted(overlay.Quads(), centred: true));
         // The skin's leaderboard: a page over the frosted screen.
         if (_scores.Skinned && _scores.Movie is { } scoreMovie)
@@ -238,7 +243,19 @@ internal sealed partial class GameShell
         quads.AddRange(indicatorQuads(true));
         if (LumenPlayer.Inspect && _inspected is { } inspected)
             quads.AddRange(inspectMarker(inspected));
-        quads.AddRange(Fitted(pill()));
+        var pillQuads = pill(); // also hands the cabinet's state to the pairing
+        if (_cardMovie is { Failed: false } cardMovie && Sync.Pairing is { } shownPairing)
+        {
+            var shown = shownPairing.Shown();
+            // The game greets a card itself: the movie shows the code and a link, never the player.
+            cardMovie.Show(shown.Player is null ? shown.Code : null, shown.Seconds, shown.Linking);
+            if (DiagnosticSwitches.CardShow is { } preview)
+                cardMovie.Show(preview == "code" ? "482-715" : null, preview == "code" ? 24 : 43,
+                    preview == "linking" ? "わだ どん" : null);
+            quads.AddRange(Unsqueezed(cardMovie.Quads(interpolation)));
+        }
+        else
+            quads.AddRange(Fitted(pillQuads));
         if (_notices is not null)
             // A replay being watched shows its toasts (a report's answer, a sanction); a song being played holds them.
         {
@@ -264,6 +281,11 @@ internal sealed partial class GameShell
         {
             frosted = quads.Count;
             quads.AddRange(_playerSetup.SignInQuads());
+        }
+        if (Modal.IsOpen)
+        {
+            frosted = quads.Count;
+            quads.AddRange(Modal.Movie is { } movie ? Unsqueezed(movie.Quads(interpolation)) : Fitted(Modal.Quads(), centred: true));
         }
         // The frame reads the reused list without a copy: valid until the next one (the presenter detaches what it holds).
         var result = RenderFrame.Shared(RenderColor.Black, quads, (double)scene.StageWidth / scene.StageHeight,
@@ -316,6 +338,26 @@ internal sealed partial class GameShell
             { TopLeft = v(quad.TopLeft), TopRight = v(quad.TopRight), BottomRight = v(quad.BottomRight), BottomLeft = v(quad.BottomLeft) });
     }
 
+    /// <summary>
+    /// A whole-screen menu movie (the skin's settings and pause menu) on a 4:3 layout: kept undistorted by shrinking it
+    /// to 3/4 of its height about the centre instead of widening it (it fits the 4:3 picture, at 3/4 size). What spans
+    /// the whole height (a dim, a backdrop) still does.
+    /// </summary>
+    public IEnumerable<RenderQuad> ShrunkTo43(IEnumerable<RenderQuad> quads)
+    {
+        if (!Application.Squeeze43)
+            return quads;
+        return quads.Select(quad =>
+        {
+            var low = Math.Min(Math.Min(quad.TopLeft.Y, quad.TopRight.Y), Math.Min(quad.BottomRight.Y, quad.BottomLeft.Y));
+            var high = Math.Max(Math.Max(quad.TopLeft.Y, quad.TopRight.Y), Math.Max(quad.BottomRight.Y, quad.BottomLeft.Y));
+            if (low <= .001f && high >= .999f)
+                return quad;
+            static RenderVertex v(RenderVertex vertex) => vertex with { Y = .5f + (vertex.Y - .5f) * .75f };
+            return quad with { TopLeft = v(quad.TopLeft), TopRight = v(quad.TopRight), BottomRight = v(quad.BottomRight), BottomLeft = v(quad.BottomLeft) };
+        });
+    }
+
     // Drawn last over every frame (the pause menu, the service menu, a held frame), never frosted with it.
     private RenderFrame onTop(RenderFrame frame)
     {
@@ -327,7 +369,7 @@ internal sealed partial class GameShell
             top.Add(Painter.Text(Strings.T("nightly.banner"), 640, 13, 468, 22));
         }
         var bannerY = BuildInfo.Nightly ? 28 : 0;
-        // A phone build left behind by a release: off TaikOnline until updated (the page opens from Settings › Others).
+        // A phone build left behind by a release: off TaikOnline until updated (the page opens from Settings › System).
         if (Online.UpdateGate.Newer is { } newer && Active.Id != FlowScenes.Gameplay)
         {
             top.Add(Painter.Rect(330, bannerY, 620, 26, new RenderColor(0.55f, 0.32f, 0.05f, 0.85f)));
@@ -351,7 +393,7 @@ internal sealed partial class GameShell
         // Banners over the 1280 box: fitted to the stage, kept at its top; the F5 HUD keeps to its corner
         // (the touch controls below keep their places).
         top = [.. Fitted(top, centred: true, atTop: true), .. Fitted(_performance.Quads())];
-        // Settings > Game Options > Lyrics: a sample line over the menu, as the settings stand.
+        // Settings > Gameplay > Lyrics: a sample line over the menu, as the settings stand.
         if (_service?.LyricsPreview is { } lyricsLook)
             top.AddRange(LyricsOverlay.Quads(Painter, Strings.T("service.lyrics.sample"), lyricsLook));
         // Touch screens: the menu's buttons while an overlay that takes the controls is open (settings, pause, search,
@@ -361,6 +403,9 @@ internal sealed partial class GameShell
         Application.TouchDrumEnabled = Arcade.TouchDrum != TouchDrumMode.Off;
         SdlDonRenderer.ResolutionScale = Arcade.DonResolution / 100f;
         TouchDrum.FaceRadius = .42f * Arcade.TouchDrumSize / 100;
+        TouchDrum.Squash = 1 - Arcade.TouchDrumTilt / 100f;
+        TouchDrum.Lower = TouchDrum.FaceRadius * TouchDrum.Squash * Arcade.TouchDrumLower / 100;
+        TouchDrum.Opacity = Arcade.TouchDrumOpacity / 100f;
         TouchDrum.Split = Arcade.TouchDrumLayout == TouchDrumLayout.Split || TouchDrum.Editing;
         if (!TouchDrum.Editing)
             TouchDrum.Dons = [Arcade.TouchDonLeft, Arcade.TouchDonRight];
@@ -385,22 +430,28 @@ internal sealed partial class GameShell
             _laneButtonsTick = Tick;
             Active.Player.ButtonAt(-1e6f, -1e6f);
         }
+        // The attract (its demo play too) shows no buttons of ours: a touch anywhere starts; an overlay over it keeps its back.
+        var attract = (startup || _gameplay.Demo && Scenes.OnLane) && !Application.OverlayOpen;
         // In Green's top-right row, a skin's panel (notices, leaderboard) has its own close there: no back over it.
-        Application.TouchBack = !skinButtons && !(lane && Active.Player.HasButtons)
+        Application.TouchBack = !skinButtons && !attract && !(lane && Active.Player.HasButtons)
             && !(Frontend.GameMovies && Application.OverlayOpen && _skinOverlay);
         Application.TouchSearch = !skinButtons && !Application.OverlayOpen && Active.Id == FlowScenes.SongSelect;
         Application.TouchFavourite = Application.TouchSearch && Arcade.Home; // favourites are home only
         // As the notices key: not over a lane (the attract's demo excepted), nor while search takes the letters.
-        Application.TouchNotices = !skinButtons && !Application.OverlayOpen && _notices is not null && (!Scenes.OnLane || _gameplay.Demo) && !_search.IsOpen;
+        Application.TouchNotices = !skinButtons && !attract && !Application.OverlayOpen && _notices is not null && !Scenes.OnLane && !_search.IsOpen;
         Application.TouchKeyboard = PlatformInfo.IsMobile && _search.IsOpen && !_search.Skinned; // the skin's is in the field
-        // Green at home: its buttons show on a desktop too, clicked with the mouse (an arcade cabinet has its own).
+        // Green at home: its buttons show on a desktop too, clicked with the mouse (an arcade cabinet has its own); not
+        // over a lane, where Escape pauses (the back arrow there is for touch).
         var touch = PlatformInfo.IsMobile || Application.TouchActive;
-        Application.MouseTouchButtons = Frontend.GameMovies && Arcade.Home && Arcade.GreenMouseButtons;
+        Application.MouseTouchButtons = Frontend.GameMovies && Arcade.Home && Arcade.GreenMouseButtons && !Scenes.OnLane;
         var buttons = touch || Application.MouseTouchButtons;
         Application.TouchKeys = !skinButtons && buttons ? touchKeys() : [];
         // Green: its screens' titles are at the top left, so the corner buttons go in one row at the top right, left of
-        // the scene's key there (Scores); the notices' toasts move down under it.
-        TouchDrum.TopRightRow = Frontend.GameMovies;
+        // the scene's key there (Scores); the notices' toasts move down under it. Over a lane the song's title is at the
+        // top right: the back button (all there is there) goes to the top left.
+        TouchDrum.TopRightRow = Frontend.GameMovies && !Scenes.OnLane;
+        // Over a lane the corners get hit by mistake while drumming: the back button goes to the top centre.
+        TouchDrum.BackCentred = Scenes.OnLane;
         TouchDrum.RowRight = Frontend.GameMovies && Application.TouchKeys is [{ Y: < .05f } corner, ..] ? corner.X - 4 / 1280f : 1;
         TouchDrum.TopTaken = TouchDrum.TopRightRow && buttons
             && (Application.TouchBack || Application.TouchSearch || Application.TouchNotices) ? 80 : 0;
@@ -408,6 +459,7 @@ internal sealed partial class GameShell
         Application.TouchDragArea = _gameplay.Reviewing && !_gameplay.Attempting && !Application.OverlayOpen
             ? new System.Drawing.RectangleF(0, 150f / 720, 1, 200f / 720) : null;
         var touchFrom = top.Count; // the touch controls from here: each keeps to its nearest side on another stage width
+        var unshifted = (From: 0, To: 0);
         if (TouchDrum.Editing)
             top.AddRange(TouchDrumOverlay.EditorQuads(Painter, Application.TouchHits, SdlApplication.TicksNs, Strings.T("settings.touch_drum_edit.help")));
         if (buttons)
@@ -419,10 +471,18 @@ internal sealed partial class GameShell
             // Not under an overlay: its touches go to the menu buttons, the drum would only cover the page.
             // Not drawn over the boot and the attract (its demo play too): a touch anywhere there goes to the entry.
             else if (touch && !Application.OverlayOpen && !attractOrBoot && !Application.PointerInput && (Arcade.TouchDrum == TouchDrumMode.On || Arcade.TouchDrum == TouchDrumMode.Auto && Application.TouchActive))
+            {
+                // The single drum stays whole in the middle (its halves would part or overlap); the split one keeps to the sides.
+                var drumFrom = top.Count;
                 top.AddRange(TouchDrumOverlay.Quads(Painter, hits, now));
+                if (!TouchDrum.Split)
+                    unshifted = (drumFrom, top.Count);
+            }
             // In the top-right row: the square's left edge (stage pixels at 16:9) and the button's margin in it.
             float? at(int code)
             {
+                if (code == TouchDrum.Back && TouchDrum.BackCentred)
+                    return 640 - TouchDrum.BackSize * 720 / 2 + 7;
                 if (!TouchDrum.TopRightRow)
                     return null;
                 var (search, favourite, notices) = Application.OverlayOpen ? (false, false, false)
@@ -432,7 +492,8 @@ internal sealed partial class GameShell
             if (Application.TouchSearch)
                 top.Add(TouchDrumOverlay.SearchQuad(Painter, hits, now, at(TouchDrum.Search)));
             if (Application.TouchFavourite)
-                top.Add(TouchDrumOverlay.FavouriteQuad(Painter, hits, now, at(TouchDrum.Favourite)));
+                top.Add(TouchDrumOverlay.FavouriteQuad(Painter, hits, now, at(TouchDrum.Favourite),
+                    Hosts.SongSelect?.SongUnderCursor is { } cursor && Select.Favourites?.Contains(cursor.Descriptor.Key) == true));
             if (!Application.OverlayOpen)
                 top.AddRange(TouchDrumOverlay.KeyQuads(Painter, Application.TouchKeys, hits, now));
             if (Application.TouchBack)
@@ -443,6 +504,8 @@ internal sealed partial class GameShell
         if (Waddamburo.Lumen.Rendering.LumenStage.SidesShift)
             for (var index = touchFrom; index < top.Count; index++)
             {
+                if (index >= unshifted.From && index < unshifted.To)
+                    continue;
                 var quad = top[index];
                 var by = Waddamburo.Lumen.Rendering.LumenStage.SideShift((quad.TopLeft.X + quad.TopRight.X + quad.BottomRight.X + quad.BottomLeft.X) / 4);
                 if (by != 0)
@@ -468,7 +531,7 @@ internal sealed partial class GameShell
 
     private TouchKey[] touchKeys()
     {
-        if (Application.OverlayOpen)
+        if (Modal.IsOpen || Application.OverlayOpen)
             return [];
         // In stage pixels (1280x720).
         static TouchKey key(SdlKeyboardKey key, string label, float x, float y, float width = 140, float height = 70) =>
@@ -480,7 +543,7 @@ internal sealed partial class GameShell
         static TouchKey[] row(params (SdlKeyboardKey Key, string Label)[] keys) =>
             [.. keys.Select((entry, index) => key(entry.Key, entry.Label, 100 + index * 150, 8, 140, 63))];
         if (Active.Id == FlowScenes.SongSelect && _scores.IsOpen)
-            return column(1132, (SdlKeyboardKey.Up, "^"), (SdlKeyboardKey.Down, "v"), (GameActions.Key(GameAction.Confirm), Strings.T("touch.watch")),
+            return column(1132, (SdlKeyboardKey.Up, "^"), (SdlKeyboardKey.Down, "v"), (GameActions.Key(GameAction.Confirm), Strings.T("score_list.replay")),
                 (SdlKeyboardKey.Left, "<"), (SdlKeyboardKey.Right, ">"), (GameActions.Key(GameAction.Leaderboard), Strings.T("touch.board")),
                 (GameActions.Key(GameAction.Scores), Strings.T("touch.close")));
         if (Active.Id == FlowScenes.SongSelect && !_search.IsOpen)
@@ -542,8 +605,12 @@ internal sealed partial class GameShell
         // a time.
         var entry = flowOf(Active.Id) is EntryFlow;
         if (pairing is not null)
+        {
             pairing.Accepting = Active.Id != FlowScenes.Boot && flowOf(Active.Id) is AttractFlow or GameplayFlow { Demo: true }
                 || entry && !Hosts.EntryCardPending;
+            pairing.InEntry = entry;
+            pairing.Allowed = (Arcade.PairingCode, Arcade.CardLinking);
+        }
         if (entry && TakeCardFailure())
             Hosts.RejectEntryCard();
         if (entry && TakeCard() is { } card)

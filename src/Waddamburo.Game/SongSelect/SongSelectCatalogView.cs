@@ -123,6 +123,8 @@ public sealed class SongSelectCatalogView
 
     /// <summary>The running event's folder (see <see cref="SongSelectEvent"/>).</summary>
     public static readonly CategoryKey EventKey = new(SongSourceKind.Stock, "event");
+    public const string AiChallengeArt = "ai:0";
+    public static readonly CategoryKey AiChallengeKey = new(SongSourceKind.Stock, "ai-challenge");
 
     /// <summary>The by-difficulty folder's key.</summary>
     public static readonly CategoryKey CourseStarKey = new(SongSourceKind.Stock, "course-star");
@@ -171,7 +173,8 @@ public sealed class SongSelectCatalogView
         IReadOnlyList<(string Id, string Name)>? danSeries = null, SongKey? onlySong = null,
         Func<SongKey, SongDescriptor?>? received = null, bool courseStar = false, IReadOnlyList<string>? recentCharts = null, Random? random = null, bool rollFolder = false,
         SongSelectEvent? eventFolder = null, bool byGame = false, bool everyLibrary = false, int? folderLimit = null,
-        Func<SongDescriptor, IEnumerable<SongDescriptor>>? entries = null)
+        Func<SongDescriptor, IEnumerable<SongDescriptor>>? entries = null, IReadOnlyList<string>? aiChallenge = null,
+        bool hasAiChallengeArt = false)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         _entries = entries;
@@ -297,6 +300,20 @@ public sealed class SongSelectCatalogView
                 // Without Green's art: a named folder of its own colour.
                 Tint = eventFolder.Art is null ? (230, 60, 120) : null,
             }, .. extraFolders];
+        if (aiChallenge is { Count: > 0 } && mode == SongSelectMode.Normal)
+        {
+            var ids = aiChallenge.ToHashSet(StringComparer.Ordinal);
+            var songs = genres.SelectMany(static category => category.Songs)
+                .Where(song => song.Descriptor.Key.Source == SongSourceKind.Stock && ids.Contains(song.Descriptor.Key.StableId))
+                .DistinctBy(static song => song.Descriptor.Key).ToArray();
+            if (songs.Length > 0)
+                extraFolders = [new SongSelectCategory(AiChallengeKey, "課題曲", FeatureLabel,
+                    SongCategoryPresentation.AlwaysVisible, boardStyle("課題曲"), [.. songs])
+                {
+                    FeatureArt = hasAiChallengeArt ? AiChallengeArt : null,
+                    Tint = hasAiChallengeArt ? null : (178, 69, 220),
+                }, .. extraFolders];
+        }
         var categories = searchFolder.Concat(tutorialFolder).Concat(courseStarFolder).Concat(extraFolders).Concat(favouriteFolder).Concat(historyFolder).Concat(genres)
             .Concat(danDojo && mode == SongSelectMode.Normal && library is null or SongSourceKind.Stock ? new[]
             {

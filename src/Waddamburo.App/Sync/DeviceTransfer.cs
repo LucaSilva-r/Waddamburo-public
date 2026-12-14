@@ -320,7 +320,12 @@ internal sealed class DeviceTransfer : IDisposable
         [
             .. remote.Select(library =>
             {
-                var size = (library.Kind == NijiiroSync.Kind ? "≈" + gb(library.Bytes) : gb(library.Bytes)).PadLeft(9);
+                var size = (library.Kind switch
+                {
+                    SyncLibrary.Layouts => T("sync.layout_count", library.Files),
+                    NijiiroSync.Kind => "≈" + gb(library.Bytes),
+                    _ => gb(library.Bytes),
+                }).PadLeft(9);
                 return ReceivedLibraries.FolderOf(device.Id, library) is null
                     ? new OverlayRow(library.Name, Value: () => $"{size}   {T("sync.not_here")}", Cyan: true)
                     : new OverlayRow(library.Name,

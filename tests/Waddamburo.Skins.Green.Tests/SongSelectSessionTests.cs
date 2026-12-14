@@ -8,6 +8,29 @@ namespace Waddamburo.Skins.Green.Tests;
 
 public sealed class SongSelectSessionTests
 {
+    [Fact]
+    public void DanBoardsResolveEmbeddedTitlesWithoutSongSelectFolders()
+    {
+        var textures = new RecordingTextureService();
+        var songs = new List<SongDescriptor?>();
+        foreach (var name in new[] { "First", "Second", "Third" })
+        {
+            var key = new SongKey(SongSourceKind.Tja, name);
+            songs.Add(new SongDescriptor(key, new SongTitle(name), null,
+                [new SongChartDescriptor(new ChartKey(key, "oni"), "Oni",
+                    new CatalogAssetKey(new CatalogProviderId("synthetic"), name), TaikoCourse.Oni, 7)])
+                { Dan = new DanPart("course.tja", "test", "Trial", songs.Count + 1, []) });
+        }
+        for (var uid = 0; uid < songs.Count; uid++)
+        {
+            Assert.Equal(new LumenNativeSurfaceKey($"title:Expanded:{songs[uid]!.Title.Primary}"),
+                DaniSelectBoards.Title(songs, uid, textures));
+            Assert.Same(songs[uid], textures.LastSong!.Descriptor);
+        }
+        Assert.Null(DaniSelectBoards.Title(songs, 3, textures));
+        Assert.Null(DaniSelectBoards.Title([null], 0, textures));
+    }
+
     [Theory]
     [InlineData(0, TaikoCourse.Easy)]
     [InlineData(1, TaikoCourse.Normal)]
@@ -142,6 +165,31 @@ public sealed class SongSelectSessionTests
         Assert.Equal(2, song.Level(TaikoCourse.Easy));
         Assert.Equal(8, song.Level(TaikoCourse.Oni));
         Assert.False(song.HasCourse(TaikoCourse.Hard));
+    }
+
+    [Fact]
+    public async Task OnlySelectingThroughTheChallengeFolderMarksThePlay()
+    {
+        using var catalog = new GlobalSongCatalog([new SyntheticProvider(source: SongSourceKind.Stock)]);
+        var snapshot = await catalog.RefreshAsync();
+        var view = new SongSelectCatalogView(snapshot, aiChallenge: ["synthetic", "missing"]);
+        Assert.Equal(SongSelectCatalogView.AiChallengeKey, view.Categories[0].Key);
+        Assert.Null(view.Categories[0].FeatureArt);
+        var illustrated = new SongSelectCatalogView(snapshot, aiChallenge: ["synthetic"], hasAiChallengeArt: true,
+            eventFolder: new SongSelectEvent("event", "Event", DateTimeOffset.Now, DateTimeOffset.Now.AddDays(1), ["synthetic"], "release:5"));
+        Assert.Equal(SongSelectCatalogView.AiChallengeArt, illustrated.Categories[0].FeatureArt);
+        Assert.Null(illustrated.Categories[0].Tint);
+        Assert.Equal("release:5", illustrated.Categories[1].FeatureArt);
+        Assert.Single(view.Categories[0].Songs);
+        Assert.DoesNotContain(new SongSelectCatalogView(snapshot, aiChallenge: ["missing"]).Categories,
+            category => category.Key == SongSelectCatalogView.AiChallengeKey);
+        foreach (var category in new[] { 0, 1 })
+        {
+            var requests = new PlayRequestState();
+            var session = new SongSelectSession(view, new RecordingTextureService(), new RecordingPreviewController(), requests);
+            session.Select(category, 0, (int)TaikoCourse.Oni, -1);
+            Assert.Equal(category == 0, Assert.IsType<PlayRequest>(requests.Pending).AiChallenge);
+        }
     }
 
     [Fact]
