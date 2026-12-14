@@ -313,7 +313,7 @@ public static class GameplaySceneComposition
     // enso_post's part order. ponytail: depths placed between Green's by that order, not traced.
     private static readonly (string Role, int Depth)[] NijiiroRoles =
     [
-        ("bg_dai", 3499), ("gogo_effect", 3003), ("taiko", 506), ("course", 505), ("option", 505), ("combo_number", 504),
+        ("dan_rank", 2003), ("bg_dai", 3499), ("gogo_effect", 3003), ("taiko", 506), ("course", 505), ("option", 505), ("combo_number", 504),
         ("score", 504), ("branch_effect", 502), ("papamama", 500), ("skip", 500),
     ];
 

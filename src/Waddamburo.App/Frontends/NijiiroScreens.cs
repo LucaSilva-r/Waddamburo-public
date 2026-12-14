@@ -15,8 +15,7 @@ internal sealed class NijiiroScreens : IScreenCompositions
 
     private static readonly WaddamburoScreens ours = WaddamburoScreens.Instance;
 
-    private static bool scripted(SceneId id) => id == FlowScenes.Boot || id == FlowScenes.Entry || id == FlowScenes.SongSelect
-        || id == FlowScenes.Result;
+    private static bool scripted(SceneId id) => id == FlowScenes.Boot || id == FlowScenes.Entry || id == FlowScenes.SongSelect || id == FlowScenes.DaniSelect;
 
     private static SceneDefinition empty(SceneId id) => new(SceneDefinition.CurrentVersion, id, []);
 
@@ -25,12 +24,14 @@ internal sealed class NijiiroScreens : IScreenCompositions
 
     public SceneDefinition SongSelect(IReadOnlyList<int> sides, bool waiwai = false, bool aiBattle = false) => empty(FlowScenes.SongSelect);
 
-    public SceneDefinition DaniSelect(int side) => ours.DaniSelect(side);
+    public SceneDefinition DaniSelect(int side) => empty(FlowScenes.DaniSelect);
 
     public SceneDefinition Gameplay(SceneId id, Random random, Formats.Layout.EnsoLayout layout, GameplaySceneComposition.ThemedSkin? theme = null,
         int side = 0, bool twoPlayers = false, bool dojo = false)
     {
         Video = null;
+        if (dojo && DojoParts is { Count: > 0 } course)
+            return NijiiroGameplayScene.Create(id, course);
         if ((twoPlayers ? DuetParts : Parts) is not { Count: > 0 } parts || dojo || (twoPlayers && SecondParts is not { Count: > 0 }))
             return ours.Gameplay(id, random, layout, theme, side, twoPlayers, dojo);
         var (chosen, second) = NijiiroGameplayScene.ForSong(parts, twoPlayers ? SecondParts : null, Song is { } song ? SongParts.GetValueOrDefault(song) : null,
@@ -57,6 +58,8 @@ internal sealed class NijiiroScreens : IScreenCompositions
     public IReadOnlyDictionary<int, (string Path, float X, float Y)>? DuetParts { get; set; }
 
     public IReadOnlyDictionary<int, (string Path, float X, float Y)>? SecondParts { get; set; }
+
+    public IReadOnlyDictionary<int, (string Path, float X, float Y)>? DojoParts { get; set; }
 
     /// <summary>Songs' own enso parts (music_attribute), by song id.</summary>
     public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>[]> SongParts { get; set; } =

@@ -47,7 +47,7 @@ internal sealed class FlowSmokeRun(GameShell shell, GameplayFlow gameplay, SongS
                 _practising = gameplay.TryStartPractice();
             return;
         }
-        if (shell.Active.Id != FlowScenes.SongSelect || shell.Hosts.SongSelect is null
+        if (shell.Active.Id != FlowScenes.SongSelect || (shell.Hosts.SongSelect is null && !shell.Frontend.ScriptedScreens)
             || mode == FlowSmokeMode.Dan && !shell.Dan.Ready)
         {
             if (shell.Tick > GiveUpTicks)
@@ -61,7 +61,7 @@ internal sealed class FlowSmokeRun(GameShell shell, GameplayFlow gameplay, SongS
         {
             // The chosen series, else the first that has a course (a library with custom dans only).
             if (shell.Dan.AllSeries.Select(static series => series.Id).Prepend(shell.Dan.Series)
-                    .Select(series => shell.Dan.Courses(series)).FirstOrDefault(static courses => courses.Count > 0) is not [var course, ..])
+                    .SelectMany(shell.Dan.Courses).FirstOrDefault(static status => status.Playable) is not { } course)
             {
                 fail("no playable dan course");
                 return;

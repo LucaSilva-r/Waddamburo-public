@@ -84,6 +84,7 @@ public interface INijiiroPlayerData
 
     Waddamburo.Game.Flow.CoinBank? Coins => null;
     bool TwoPlayers => false;
+    bool DanAvailable => false;
     bool TimerFrozen => false;
     bool English => false;
 

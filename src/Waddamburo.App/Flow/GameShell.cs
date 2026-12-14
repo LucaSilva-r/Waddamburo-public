@@ -537,8 +537,9 @@ internal sealed partial class GameShell : IDisposable
     // flow tells its movies (FlowScene.Prepare), so a script reads them from its first line.
     private void prepareMovie(SceneId scene, Waddamburo.Lumen.Runtime.LumenPlayer movie)
     {
-        if (!movie.UsesProvider || !_scenes.TryGetValue(scene, out var flow))
+        if (!movie.UsesProvider || !_scenes.ContainsKey(scene))
             return;
+        var flow = flowOf(scene);
         var name = screenNameOf(flow, scene);
         _providerMovies.Clear();
         _providerMovies.Add(movie);
@@ -1629,12 +1630,14 @@ internal sealed partial class GameShell : IDisposable
         BenchmarkFlow benchmark)
     {
         var scenes = new Frontends.NijiiroSceneFlow(this, songSelect);
+        _danResults = new Frontends.WaddamburoResultFlow(this, gameplay);
         return new()
         {
             [FlowScenes.Boot] = scenes,
             [FlowScenes.Entry] = scenes,
             [FlowScenes.SongSelect] = scenes,
             [FlowScenes.Result] = scenes,
+            [FlowScenes.DaniSelect] = scenes,
             [FlowScenes.Gameplay] = gameplay,
             [FlowScenes.Calibration] = calibration,
             [FlowScenes.Benchmark] = benchmark,
@@ -1690,7 +1693,9 @@ internal sealed partial class GameShell : IDisposable
         return AudioOutput.Switch(Audio);
     }
 
-    private FlowScene flowOf(SceneId scene) => _scenes[scene];
+    private FlowScene? _danResults;
+    private FlowScene flowOf(SceneId scene) =>
+        scene == FlowScenes.Result && _danResults is not null && Dan.Result is not null ? _danResults : _scenes[scene];
 
     /// <summary>
     /// A home account's live fields (Don Medals, locks, rewards to show) from the server, in the background: the stored
@@ -2010,7 +2015,7 @@ internal sealed partial class GameShell : IDisposable
         if (Hosts.Entry?.Session.JoinedCount > 1 || Credit.TwoPlayers)
             return "the dan dojo is one player only";
         Players.ChooseMode(aiBattle: false);
-        Dan.Series = Arcade.DanSeries;
+        Dan.Series = Frontend.ScriptedScreens ? "green" : Arcade.DanSeries;
         Catalog.Replace(Screens.DaniSelect(Credit.PlayerSide));
         Reload.Start(static () => { }, FlowScenes.DaniSelect, Screens.DanCover);
         return null;

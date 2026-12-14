@@ -46,6 +46,8 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         : scene == FlowScenes.Result ? ScreenKind.Result
         : ScreenKind.Select;
 
+    private Game.Dan.DanCourseStatus[] _courses = [];
+
     public override void Enter(SceneId scene)
     {
         _leaving = false;
@@ -58,7 +60,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             LastSelection = null;
         }
         // The script's solo Song Select and Results use slot 0. Gameplay uses the joined physical drum.
-        _rightSolo = (scene == FlowScenes.SongSelect || scene == FlowScenes.Result)
+        _rightSolo = (scene == FlowScenes.SongSelect || scene == FlowScenes.Result || scene == FlowScenes.DaniSelect)
             && Shell.Credit.PlayerSide == 1 && !Shell.Credit.TwoPlayers;
         _songs = null; // the libraries may have changed
         _waitingSince = null;
@@ -70,12 +72,21 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             return;
         var (id, script) = scene == FlowScenes.Boot ? (NijiiroScreenId.Title, "attract/title")
             : scene == FlowScenes.Entry ? (NijiiroScreenId.Entry, "entry/entry")
+            : scene == FlowScenes.DaniSelect ? (NijiiroScreenId.DaniSelect, "dani_select/dani_select")
             : scene == FlowScenes.Result ? (NijiiroScreenId.Result, "result/Result")
             : (NijiiroScreenId.SongSelect, "song_select/song_select");
         try
         {
+            if (id == NijiiroScreenId.DaniSelect)
+            {
+                Shell.Dan.Series = "green";
+                _courses = NijiiroLuaScreen.DanBoards(Shell.Dan.Courses("green"));
+                if (_courses.Length == 0) return;
+            }
             _screen = new NijiiroLuaScreen(id, script, nijiiro.Source, nijiiro.Builder, nijiiro.Audio, nijiiro.Catalog,
-                id == NijiiroScreenId.Result ? result() : null, players: this);
+                id == NijiiroScreenId.Result ? result() : null, players: this,
+                courses: id == NijiiroScreenId.DaniSelect ? _courses : null,
+                medals: id == NijiiroScreenId.DaniSelect ? Shell.Dan.Bests() : null);
         }
         catch (Exception exception) when (exception is Lumen.Lua.LuaException or IOException or InvalidDataException)
         {
@@ -170,6 +181,19 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
                     SdlKeyboardKey.D or SdlKeyboardKey.F or SdlKeyboardKey.J or SdlKeyboardKey.K => 0,
                     _ => defaultSide,
                 };
+                if (Shell.Active.Id == FlowScenes.DaniSelect && _screen is { BrowsingDan: true } picker)
+                {
+                    if (pressed == NijiiroInputAction.Cancel)
+                    {
+                        leave(FlowScenes.SongSelect, Shell.Screens.DanExitCover);
+                        return;
+                    }
+                    if (pressed == NijiiroInputAction.Confirm && _courses.ElementAtOrDefault(picker.SelectedDan - 1) is not { Playable: true })
+                    {
+                        Shell.Sync.Notices.AddLocal("Course unavailable. Check the required charts.");
+                        continue;
+                    }
+                }
                 _screen?.HandleInput(pressed, mapSide(side));
                 if (pressed == NijiiroInputAction.Confirm)
                     confirmedSide ??= side;
@@ -203,12 +227,22 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         }
         if (_screen?.PendingTransition is not { } next)
             return;
+        if (at == FlowScenes.DaniSelect && next == NijiiroScreenId.Enso)
+        {
+            if (_courses.ElementAtOrDefault(_screen.SelectedDan - 1) is { Playable: true } course)
+            {
+                songSelect.PlayCourse(course);
+                _leaving = Shell.PlayRequests.Pending is not null;
+            }
+            else leave(FlowScenes.DaniSelect);
+            return;
+        }
         if (next == NijiiroScreenId.Enso && _screen.SelectedSong is { } picked)
         {
             if (start(picked)) _leaving = true;
             return;
         }
-        if (at == FlowScenes.Entry && next == NijiiroScreenId.SongSelect)
+        if (at == FlowScenes.Entry && next is NijiiroScreenId.SongSelect or NijiiroScreenId.DaniSelect)
         {
             // The Home picker may have preselected one drum. Only paid entries determine the lanes.
             if (_screen.BothEntered)
@@ -221,6 +255,11 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
                 Shell.Players.JoinedSides.Remove(1 - enteredSide);
                 Shell.Players.Join(enteredSide);
             }
+        }
+        if (next == NijiiroScreenId.DaniSelect)
+        {
+            if (Shell.StartDanDojo() is null) _leaving = true;
+            return;
         }
         leave(next switch
         {
@@ -336,6 +375,9 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
 
     public CoinBank? Coins => Shell.Coins;
 
+    public bool DanAvailable => Shell.Dan.Ready && NijiiroScreens.Instance.DojoParts is { Count: > 0 }
+        && Shell.Dan.AllSeries.Any(static series => series.Id == "green");
+
     public bool TwoPlayers => Shell.Credit.TwoPlayers;
 
     public bool TimerFrozen => Shell.Arcade.Home || Shell.Arcade.TimerFreeze || !Shell.Options.Countdown;
@@ -441,6 +483,8 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             NijiiroScreens.Instance.DuetParts = provider.ReadEnsoPositions(target: 1)
                 .ToDictionary(static pair => pair.Key, static pair => (pair.Value.LumenPath, pair.Value.X, pair.Value.Y));
             NijiiroScreens.Instance.SecondParts = provider.ReadEnsoPositions(target: 1, playerNo: 1)
+                .ToDictionary(static pair => pair.Key, static pair => (pair.Value.LumenPath, pair.Value.X, pair.Value.Y));
+            NijiiroScreens.Instance.DojoParts = provider.ReadEnsoPositions(target: 2)
                 .ToDictionary(static pair => pair.Key, static pair => (pair.Value.LumenPath, pair.Value.X, pair.Value.Y));
             NijiiroScreens.Instance.RandomParts = provider.ReadRandomEnsoParts();
             NijiiroScreens.Instance.SongParts = provider.ReadSongEnsoParts(NijiiroGameplayScene.SongParts.Values.Select(static part => part.Field).Append("donBg2p"));

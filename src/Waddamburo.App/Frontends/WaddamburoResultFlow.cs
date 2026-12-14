@@ -37,7 +37,9 @@ internal sealed class WaddamburoResultFlow(GameShell shell, GameplayFlow gamepla
             return null;
         }).Install(movies);
         if (Shell.Dan.Result is not null)
-            Shell.Scenes.Prefetch(Shell.Screens.DaniSelect(Shell.Credit.PlayerSide));
+        {
+            if (Shell.Arcade.Home) Shell.Scenes.Prefetch(Shell.Screens.DaniSelect(Shell.Credit.PlayerSide));
+        }
         else if (inRoom)
             Shell.Scenes.Prefetch(Frontends.WaddamburoScreens.Instance.Online);
         else
@@ -78,13 +80,23 @@ internal sealed class WaddamburoResultFlow(GameShell shell, GameplayFlow gamepla
         if (left == 0)
             _continued = true;
         if (input.Escape || _continued)
-            Shell.Scenes.FadeTo(Shell.Dan.Result is not null ? FlowScenes.DaniSelect : inRoom ? FlowScenes.Online : FlowScenes.SongSelect);
+        {
+            if (Shell.Dan.Result is not null && !Shell.Arcade.Home)
+                Shell.Scenes.FadeTo(FlowScenes.Boot);
+            else
+                Shell.Scenes.FadeTo(Shell.Dan.Result is not null ? FlowScenes.DaniSelect : inRoom ? FlowScenes.Online : FlowScenes.SongSelect);
+        }
     }
 
     public override void Exit(SceneId scene)
     {
         Shell.Hosts.Left(scene);
         Shell.Sounds?.StopScreenMusic();
+        if (Shell.Dan.Result is not null && !Shell.Arcade.Home)
+        {
+            Shell.Players.Reset();
+            Shell.Credit.SongsPlayed = 0;
+        }
         Shell.Dan.Result = null;
     }
 }

@@ -1,3 +1,4 @@
+using Waddamburo.Game.Dan;
 using Waddamburo.Catalog;
 using Waddamburo.Game.Flow;
 using Waddamburo.Lumen.Lua;
@@ -17,7 +18,7 @@ namespace Waddamburo.Skins.Nijiiro.Lua;
 /// names, so enum values are our own numbering. Unknown functions on the stub tables are logged once
 /// and answer a neutral value, so a scene runs as far as it can and the log lists what is missing.
 /// </remarks>
-public sealed class NijiiroLuaScreen : INijiiroScreen
+public sealed partial class NijiiroLuaScreen : INijiiroScreen
 {
     /// <summary>The app's Don-chan, drawn into the movies' don1p / don2p clips; null: none (no Don data).</summary>
     public static NijiiroDon? Don { get; set; }
@@ -60,8 +61,11 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         INijiiroSoundSink? sound = null,
         NijiiroCatalogData? catalog = null,
         NijiiroEnsoResult? ensoResult = null,
-        INijiiroPlayerData? players = null)
+        INijiiroPlayerData? players = null,
+        IReadOnlyList<DanCourseStatus>? courses = null,
+        IReadOnlyDictionary<string, int>? medals = null)
     {
+        _courses = courses;
         _players = players;
         Id = id;
         _builder = builder;
@@ -70,7 +74,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         foreach (var song in _catalog.Songs)
             _songsByUniqueId.TryAdd(song.UniqueId, song);
         _scriptRoot = Path.Combine(source.DataRoot, "script");
-        if (id == NijiiroScreenId.SongSelect)
+        if (id is NijiiroScreenId.SongSelect or NijiiroScreenId.DaniSelect)
             for (var tone = 0; tone < 20; tone++)
                 if (File.Exists(Path.Combine(source.DataRoot, "sound", $"se_neiro_{tone:00}_v12a.nus3bank")))
                     _availableTones.Add(tone);
@@ -92,6 +96,8 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
                 }
 
         installHostApi();
+        if (courses is not null)
+            InstallDan(_lua.Globals, _entryPlayers[0]["user_data"].Table!["daniRecordInfo"].Table!, courses, _catalog, medals);
         if (id == NijiiroScreenId.Result)
             InstallResultGlobals(_lua.Globals, _players, ensoResult ?? new NijiiroEnsoResult("10tai", 3, 500_000, 200, 20, 5, 120, 15, 42, true));
 
@@ -177,6 +183,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             AwaitingNextScene |= IsWaitingForNextScene(_lua.Globals);
         }
         callGlobal("Proc");
+        if (_courses is not null) updateDan();
         // Entry can set the price labels just once, before the next coin arrives.
         if (_shownBalance != _players?.Coins?.Credits)
         {
@@ -295,7 +302,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             ("GetCabinetLanguage", constant(language)),
             ("GetLanguage", constant(language)),
             ("GetLanguageType", constant(english ? 1 : 0)),
-            ("DaniDojoAvailable", constant(false)),
+            ("DaniDojoAvailable", fn("DaniDojoAvailable", c => c.Return(_players?.DanAvailable == true && !BothEntered))),
             ("DaniDojoFolderAvailable", constant(false)),
             ("AIBattleAvailable", constant(false)),
             ("AttractBanner", constant("")),
@@ -782,16 +789,21 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
     private void luaFinish(int scene)
     {
         Console.WriteLine($"[LuaHost] Common.LuaFinish(SceneType={scene})");
+        if (scene == 0 && Id is NijiiroScreenId.DaniSelect or NijiiroScreenId.SongSelect
+            && _lua.Globals["user_setting_Original_data_"].Table is { } settings)
+            for (var side = 0; side < 2; side++)
+                if (_entryPlayers[side]["user_type"].Number != 0 && settings[side + 1].Table is { } set)
+                    storeSettings(side, set);
+        if (Id == NijiiroScreenId.DaniSelect && scene == 0)
+        {
+            PendingTransition = NijiiroScreenId.Enso;
+            return;
+        }
         if (Id == NijiiroScreenId.SongSelect && scene == 0 && _lua.Globals["songIdstr"].String is { Length: > 0 } songId)
         {
             var course = Math.Clamp((int)(_lua.Globals["selectedCourse1P"].IsNumber ? _lua.Globals["selectedCourse1P"].Number : 0), 0, 4);
             SelectedSong = new NijiiroSongSelection(songId, course, BothEntered
                 ? Math.Clamp((int)_lua.Globals["selectedCourse2P"].Number, 0, 4) : null);
-            // The options the course boards left in user_setting_Original_data_[1..2] go back to the engine.
-            if (_lua.Globals["user_setting_Original_data_"].Table is { } settings)
-                for (var side = 0; side < 2; side++)
-                    if (_entryPlayers[side]["user_type"].Number != 0 && settings[side + 1].Table is { } set)
-                        storeSettings(side, set);
             PendingTransition = NijiiroScreenId.Enso;
             Console.WriteLine($"[LuaHost] Song confirmed: '{songId}' course={course}");
             return;
@@ -801,6 +813,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             0 => Id,
             1 => NijiiroScreenId.Title,
             2 => NijiiroScreenId.Entry,
+            4 when Id == NijiiroScreenId.Entry && !BothEntered && _players?.DanAvailable == true => NijiiroScreenId.DaniSelect,
             _ => NijiiroScreenId.SongSelect,
         };
     }

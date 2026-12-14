@@ -9,6 +9,7 @@ public enum NijiiroScreenId
     SongSelect,
     Enso,
     Result,
+    DaniSelect,
 }
 
 public enum NijiiroInputAction

@@ -43,6 +43,12 @@ public static class NijiiroGameplayScene
         [27] = ["action_fusen_1p"],
         [28] = ["action_kusudama"],
         [31] = ["action_result"],
+        [33] = ["donbg"],
+        [34] = ["bg_nomal"],
+        [35] = ["dan_rank"],
+        [36] = ["dani_enso"],
+        [37] = ["gage_don_1p_dani"],
+        [38] = ["between"],
     };
 
     /// <summary>
@@ -108,9 +114,10 @@ public static class NijiiroGameplayScene
 
         void addLane(Layout layout, string host)
         {
-            foreach (var (part, roles) in Roles.OrderBy(static pair => pair.Key))
+            // The table places the dojo background before its lane despite its higher part ID.
+            foreach (var (part, at) in layout)
             {
-                if (!layout.TryGetValue(part, out var at)) continue;
+                if (!Roles.TryGetValue(part, out var roles)) continue;
                 foreach (var role in roles)
                 {
                     if (host == GameplaySceneComposition.PlayerTwoHostId && GameplaySceneComposition.SharedRoles.Contains(role)) continue;

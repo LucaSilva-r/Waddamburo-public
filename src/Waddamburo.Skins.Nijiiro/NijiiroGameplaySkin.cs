@@ -309,10 +309,13 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             "gage_don_1p_normal" => "normal",
             _ => "hard",
         };
-        _gaugeClip = $"main_{course}_1p";
+        var dojo = gaugeRole == "gage_don_1p_dani";
+        _gaugeClip = dojo ? "gauge_mc" : $"main_{course}_1p";
         _gauge = movie(gaugeRole);
         // Its intro plays to the label's stop.
-        _gauge?.TryGotoLabel("", course + "_1p", play: true);
+        _gauge?.TryGotoLabel("", dojo ? "dani_enso" : course + "_1p", play: !dojo);
+        if (dojo && movie("dani_enso") is { } panel && _gauge is not null)
+            _dan = new NijiiroDanPanel(panel, movie("dan_rank"), _gauge, movie("between"), wordlist);
         foreach (var role in new[] { "gage_don_1p_easy", "gage_don_1p_normal", "gage_don_1p_hard" })
             if (role != gaugeRole && movie(role) is { } other)
                 other.Hidden = true;
@@ -373,8 +376,11 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         if (_rollCounter is not null) _rollCounter.Hidden = true;
     }
 
+    private readonly NijiiroDanPanel? _dan;
+
     public void State(string name, LumenHostValue value)
     {
+        _dan?.State(name, value);
         switch (name)
         {
             case "play.score" when _score is not null:
@@ -391,7 +397,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 break;
             // The bar by segment; each segment filled flashes its glow once.
             case "play.gauge" when _gauge is not null && Math.Clamp(_gaugeSegments(), 0, 50) is var segments && segments != _segments:
-                _gauge.TryGotoLabel(_gaugeClip, $"gage_{segments}", play: false);
+                _gauge.TryGotoLabel(_gaugeClip == "gauge_mc" ? "gauge_mc/gauge_lamp_mc" : _gaugeClip, $"gage_{segments}", play: false);
                 for (var glow = Math.Max(_segments, 0) + 1; glow <= segments; glow++)
                     _gauge.TryGotoLabel($"{_gaugeClip}/glow_{glow}", "start", play: true);
                 _segments = segments;
@@ -507,14 +513,15 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             _combo.TryGotoLabel($"{clip}/{shown}/digit_{digit}", $"number_{combo % 10}", play: true);
     }
 
-    public void Item(string name, int index, LumenHostValue value)
-    {
-    }
+    public void Item(string name, int index, LumenHostValue value) => _dan?.Item(name, index, value);
 
     public void Event(string name, ReadOnlySpan<LumenHostValue> arguments)
     {
         switch (name)
         {
+            case "dan.songStart":
+                _dan?.ShowSong();
+                break;
             // side: left, right; part: don, ka. The drum lights its quarter, the target its ring.
             // The end banner: its version from the start, its text in Japanese (each piece's language clip on "jpn", the
             // language's own clip started).
@@ -842,9 +849,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     {
     }
 
-    public void DanTick()
-    {
-    }
+    public void DanTick() => _dan?.Update();
 
     public void KeepHitLight()
     {

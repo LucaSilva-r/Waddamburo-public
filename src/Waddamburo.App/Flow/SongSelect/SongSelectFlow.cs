@@ -1172,12 +1172,19 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                     Shell.OpenMenu();
                     return null;
                 })
-                .Handle("select.title", _ => backToTitle())
+                .Handle("select.title", _ =>
+                {
+                    if (!Shell.Frontend.ScriptedScreens) return backToTitle();
+                    Shell.Reload.Start(static () => { }, FlowScenes.SongSelect, Shell.Screens.DanExitCover);
+                    return null;
+                })
                 .Install(Shell.Active.Player.Layers.Select(static layer => layer.Player));
         }
         if (_danRows is null && Shell.Dan is { Ready: true } dan)
         {
             _danTree = dan.Tree();
+            if (Shell.Frontend.ScriptedScreens)
+                _danTree = [.. _danTree.Where(static folder => folder.Tag is "green")];
             _danRows = new LibraryRows(_danTree) { Medal = medalOf(dan.Bests()) };
         }
         if (_danRows is not { } loaded)

@@ -6,6 +6,42 @@ namespace Waddamburo.Game.Tests;
 public sealed class NijiiroTextTests
 {
     [Theory]
+    [InlineData("dani_select", 40, 12)]
+    [InlineData("dani_enso_detail", 36, 12)]
+    [InlineData("tamashii_gauge", 36, 12)]
+    [InlineData("dani_select", 30, -5)]
+    [InlineData("dani_select", 36, 12)]
+    [InlineData("dani_select", 20, -2)]
+    [InlineData("dani_select", 22, -5, 54)]
+    [InlineData("dani_select", 28, -5, 54)]
+    [InlineData("dani_select", 16, -7, 54)]
+    [InlineData("dani_enso_detail", 26, -5, 54)]
+    [InlineData("other", 40, -2)]
+    public void DanTextPlacementPreservesFieldHeight(string name, float size, float top, float height = 64)
+    {
+        static uint bits(float value) => BitConverter.SingleToUInt32Bits(value);
+        var file = TestMovies.Lmb(
+            TestMovies.Record(LmbTags.StringPool, TestMovies.StringPool("Example")),
+            TestMovies.Words(LmbTags.BoundsPool, 1, bits(0), bits(-2), bits(300), bits(height - 2)),
+            TestMovies.Words(LmbTags.DefineText, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, bits(size), 0, 0, 0, 0));
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(folder.FullName, name + ".nulm");
+            using (var stream = File.Create(path))
+                file.WriteTo(stream);
+            var movie = LumenMovieContent.LoadNulm(path).Definition;
+            var bounds = movie.Bounds[(int)Assert.Single(movie.Texts).BoundsIndex];
+            Assert.Equal(top, bounds.Top);
+            Assert.Equal(height, bounds.Bottom - bounds.Top);
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
+    [Theory]
     [InlineData("plain", 1, 3, 0xffffff, "#000000")]
     [InlineData("plain", 0, 3, 0x123456, "#ffffff")]
     [InlineData("plain", 0, 0, 0x123456, null)]

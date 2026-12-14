@@ -109,7 +109,8 @@ public sealed class LumenMovieContent
             parserLimits,
             new LmbSemanticValidationContext(textures.Count));
         var texArray = textures.ToImmutable();
-        var definition = dedupeNulmActions(strokeNulmTexts(insetNulmAtlasUvs(semantic.Value with { RawFile = null, UninterpretedRecords = [] }, texArray)));
+        var inset = insetNulmAtlasUvs(semantic.Value with { RawFile = null, UninterpretedRecords = [] }, texArray);
+        var definition = dedupeNulmActions(strokeNulmTexts(inset, Path.GetFileNameWithoutExtension(fullPath)));
         return new LumenMovieContent(
             Path.GetFileNameWithoutExtension(fullPath),
             definition,
@@ -148,7 +149,7 @@ public sealed class LumenMovieContent
 
     // A Nijiiro text field's word 15 is its outline width (names 3, plain labels 0); the outline is black (the record
     // holds no colour for it). Each outlined field gets its own HTML with the settings the styled text renderer reads.
-    private static LmbMovieDefinition strokeNulmTexts(LmbMovieDefinition definition)
+    private static LmbMovieDefinition strokeNulmTexts(LmbMovieDefinition definition, string movie)
     {
         if (definition.Texts.IsDefaultOrEmpty)
             return definition;
@@ -169,7 +170,24 @@ public sealed class LumenMovieContent
                 && MathF.Abs(around.Top + 2) > 1 && around.Bottom - around.Top >= 3 * field.FontSize;
             if (!multiline && !placed && field.BoundsIndex < bounds.Count && bounds[(int)field.BoundsIndex] is var box)
             {
-                var shift = (box.Bottom - box.Top) / 2 - MathF.Max(32, field.FontSize * 0.4f + 9);
+                // Dan's song rows and large quota values reserve the top of a single line for
+                // ruby or padding. Fit the main line against the bottom using its own em height.
+                var height = box.Bottom - box.Top;
+                var bottomAligned = movie is "dani_select" or "dani_enso_detail" or "tamashii_gauge"
+                    && box.Top == -2 && height == 64 && field.FontSize >= 36;
+                var shift = height / 2 - (bottomAligned ? field.FontSize / 2 : MathF.Max(32, field.FontSize * 0.4f + 9));
+                // Optical centering measured against the authored Dan strips, in movie units.
+                // The header sits low, while the outlined rows sit high. Leave ruby, best scores
+                // and animated counters alone. The shared bounds pool may serve several fields.
+                if (box.Top == -2)
+                    shift += (movie, height, field.FontSize) switch
+                    {
+                        ("dani_select", 64, 30) => -3,
+                        ("dani_select", 64, 40) => 2,
+                        ("dani_select", 54, 22 or 28) => 2,
+                        ("dani_enso_detail", 54, 26) => 2,
+                        _ => 0,
+                    };
                 bounds.Add(box with { Top = box.Top + shift, Bottom = box.Bottom + shift });
                 field = field with { BoundsIndex = (uint)(bounds.Count - 1) };
             }
