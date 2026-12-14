@@ -7,5 +7,6 @@
   <ItemGroup>
     <ProjectReference Include="../Waddamburo.Game/Waddamburo.Game.csproj" />
     <ProjectReference Include="../Waddamburo.Platform.Sdl/Waddamburo.Platform.Sdl.csproj" />
+    <InternalsVisibleTo Include="Waddamburo.App.Tests" />
   </ItemGroup>
 </Project>

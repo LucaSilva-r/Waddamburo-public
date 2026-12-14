@@ -1,0 +1,72 @@
+using Waddamburo.Formats.Lmb;
+using Waddamburo.Formats.Package;
+using Waddamburo.Lumen.Runtime;
+using Waddamburo.Skins.Nijiiro.Lua;
+
+namespace Waddamburo.App.Tests;
+
+public sealed class NijiiroAnimationTests
+{
+    [Fact]
+    public void PairedMotionPlaysItsIntroductionOnce()
+    {
+        var tick = new DonMotionTick();
+        string[] names = ["wave", "wave_loop"];
+        var calls = new List<(string? Gesture, string? Loop)>();
+        void motion(int side, string? gesture, string? loop) => calls.Add((gesture, loop));
+        tick.SetLoop("wave", names);
+        tick.Apply(0, motion);
+        tick.SetLoop("wave_loop", names);
+        tick.Apply(0, motion);
+        Assert.Equal(("wave", "wave_loop"), calls[0]);
+        Assert.Equal(((string?)null, "wave_loop"), calls[1]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ALoopAndGestureInOneTickPlayInSequenceAndAnExitHasNoStaleLoop(bool loopFirst)
+    {
+        var tick = new DonMotionTick();
+        var calls = new List<(int Side, string? Gesture, string? Loop)>();
+        void motion(int side, string? gesture, string? loop) => calls.Add((side, gesture, loop));
+        if (loopFirst) tick.SetLoop("dance", ["dance"]);
+        tick.OneShot = "jump";
+        if (!loopFirst) tick.SetLoop("dance", ["dance"]);
+        tick.Apply(1, motion);
+        tick.Apply(1, motion);
+        Assert.Equal((1, "jump", "dance"), Assert.Single(calls));
+        tick.OneShot = "exit";
+        tick.Apply(1, motion);
+        Assert.Equal((1, "exit", (string?)null), calls[1]);
+    }
+
+    [Fact]
+    public void OnlyAnOpenSongBoardSkipsTheOpeningAnimation()
+    {
+        const string movie = """
+            {
+              "format": 1, "root": "root",
+              "shapes": { "box": { "rect": [0, 0, 10, 10] } },
+              "sprites": {
+                "board": { "frames": 6, "labels": { "select_on": 1, "on": 2, "select_off": 4 },
+                  "layers": [ { "character": "box", "keys": [ { "frame": 0 } ] } ] },
+                "main": { "frames": 1, "layers": [
+                  { "character": "board", "name": "board", "keys": [ { "frame": 0 } ] } ] },
+                "root": { "frames": 1, "layers": [
+                  { "character": "main", "name": "main", "keys": [ { "frame": 0 } ] } ] }
+              }
+            }
+            """;
+        var read = LmbSemanticReader.Read(LmbFile.Parse(MoviePackage.Assemble(movie, _ => "").Lmb),
+            validationContext: new LmbSemanticValidationContext(0));
+        var player = new LumenPlayer(read.Value, 1280, 720) { Name = "common_song_select_main_song_board" };
+        const string path = "main/board";
+        for (var frame = 0; frame < 6; frame++)
+        {
+            Assert.True(player.TryGotoFrame(path, frame, false));
+            Assert.Equal(frame is 2 or 3, NijiiroLuaScreen.AlreadyOpen(player, path, "select_on"));
+            Assert.False(NijiiroLuaScreen.AlreadyOpen(player, path, "select_off"));
+        }
+    }
+}

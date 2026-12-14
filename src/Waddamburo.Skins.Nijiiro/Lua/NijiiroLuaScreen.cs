@@ -26,7 +26,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
     private static string donMotion(string name) => DonMotions.TryGetValue(name, out var file) ? file
         : name.StartsWith("don_", StringComparison.Ordinal) ? name : "don_" + name;
 
-    private readonly string?[] _donLoop = new string?[2];
+    private readonly DonMotionTick[] _donMotions = [new(), new()];
 
     private readonly NijiiroMovieBuilder _builder;
     private readonly INijiiroSoundSink? _sound;
@@ -158,6 +158,9 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         if (Id == NijiiroScreenId.Result)
             _lua.Globals["g_isFadefinish"] = true;
         callGlobal("Proc");
+        if (Don is { } don)
+            for (var side = 0; side < _donMotions.Length; side++)
+                _donMotions[side].Apply(side, don.Motion);
         _triggeredInputs.Clear();
         if (_lumenPlaying)
             Scene.Advance(input);
@@ -694,8 +697,17 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         }
         if (player is null) return;
         if (target.IsNumber) player.TryGotoFrame(path, Math.Max(0, (int)target.Number - 1), play);
-        else if (target.String is { Length: > 0 } label) player.TryGotoLabel(path, label, play);
+        else if (target.String is { Length: > 0 } label && !(play && AlreadyOpen(player, path, label)))
+            player.TryGotoLabel(path, label, play);
     }
+
+    // Opening a folder plays "on", then requests "select_on" when the preview starts.
+    // The latter starts closed and leads back into "on". Scrolling still opens a closed board.
+    internal static bool AlreadyOpen(LumenPlayer player, string path, string label) =>
+        label == "select_on" && player.Name == "common_song_select_main_song_board" && path == "main/board"
+        && player.InstanceFrame(path) is { } state
+        && player.TryGetLabelFrame(path, "on", out var open) && state.Frame >= open
+        && player.TryGetLabelFrame(path, "select_off", out var closing) && state.Frame < closing;
 
     private void playClip(LuaTable mc, bool play)
     {
@@ -931,18 +943,14 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
 
     private void donLoop(LuaCall c)
     {
-        var player = (int)c.OptNumber(0, 0);
-        if (Don is null || c[1].IsNil || player is < 0 or > 1) return;
-        _donLoop[player] = donMotion(c[1].ToString());
-        Don.Motion(player, null, _donLoop[player]);
+        if (donPlayer(c) is { } player && !c[1].IsNil)
+            _donMotions[player].SetLoop(donMotion(c[1].ToString()), DonMotions.Values);
     }
 
-    // ponytail: the third argument (a bool) is not known; the one-shot always ends into the current loop.
     private void donOneShot(LuaCall c)
     {
-        var player = (int)c.OptNumber(0, 0);
-        if (Don is null || c[1].IsNil || player is < 0 or > 1) return;
-        Don.Motion(player, donMotion(c[1].ToString()), _donLoop[player] ?? "don_norm_loop");
+        if (donPlayer(c) is { } player && !c[1].IsNil)
+            _donMotions[player].OneShot = donMotion(c[1].ToString());
     }
 
     private void logMissing(string what)
