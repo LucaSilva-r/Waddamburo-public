@@ -81,11 +81,10 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             return File.Exists(path) ? File.ReadAllBytes(path) : null;
         };
         _entryPlayers = [makePlayData(), makePlayData()];
-        // The entry seats its players itself; the screens after it start with them seated (1P, and 2P on an account).
-        // ponytail: 2P only when it has an account; a guest 2P is not known here.
+        // A solo drum occupies script slot zero. A second guest has a seat even without a profile.
         if (id is not (NijiiroScreenId.Title or NijiiroScreenId.Entry))
             for (var side = 0; side < 2; side++)
-                if (side == 0 || _players?.HasAccount(side) == true)
+                if (side == 0 || _players?.TwoPlayers == true)
                 {
                     _entryPlayers[side]["user_type"] = 1; // UserType.kCoin
                     _entryPlayers[side]["is_use_credit"] = true;
@@ -94,7 +93,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
 
         installHostApi();
         if (id == NijiiroScreenId.Result)
-            installResultGlobals(ensoResult ?? new NijiiroEnsoResult("10tai", 3, 500_000, 200, 20, 5, 120, 15, 42, true));
+            InstallResultGlobals(_lua.Globals, _players, ensoResult ?? new NijiiroEnsoResult("10tai", 3, 500_000, 200, 20, 5, 120, 15, 42, true));
 
         var scriptPath = Path.Combine(_scriptRoot, scriptRelativePath.Replace('/', Path.DirectorySeparatorChar));
         if (!scriptPath.EndsWith(".tlb", StringComparison.OrdinalIgnoreCase))
@@ -139,6 +138,8 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
 
     /// <summary>The physical drum of a solo entry, even when the script moves it to the 1P panel.</summary>
     public int? SoloEntrySide { get; private set; }
+
+    public bool BothEntered => _entryPlayers.All(static player => player["is_use_credit"].IsTruthy);
 
     public void HandleInput(NijiiroInputAction action) => HandleInput(action, 0);
 
@@ -394,7 +395,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             var song = last is null ? null : _catalog.Songs.FirstOrDefault(entry => entry.Id == last.SongId);
             return table(
                 ("genreFolderStr", Genres.ElementAtOrDefault(song?.GenreNo ?? 0) ?? "pops"),
-                ("songUniqueId", song?.UniqueId ?? 1), ("level", last?.CourseIndex ?? 1),
+                ("songUniqueId", song?.UniqueId ?? 1), ("level", (side == 1 ? last?.SecondCourse : last?.CourseIndex) ?? 1),
                 ("speed", options.Speed), ("dron", options.Doron ? 1 : 0), ("reverse", options.Reverse ? 1 : 0), ("randomlv", options.Random),
                 ("ensoSkip", options.EnsoSkip), ("noteDrawAdjust", options.NoteDrawAdjust), ("voiceSkip", options.VoiceSkip), ("neiro", options.Tone));
         }
@@ -645,7 +646,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
 
     private void installSongSelectData(LuaTable g)
     {
-        g["is_joinPlayer"] = list(true, false);
+        g["is_joinPlayer"] = list(true, BothEntered);
         g["globalSeasonId"] = 4;
         g["DefaultTokenSeason"] = enumeration("kSpring", "kSummer", "kAutumn", "kWinter");
         g["globalIsTournamentMode"] = false;
@@ -710,29 +711,28 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         g["QRCodeInfo"] = table(("create", fn("create", c => c.Return(table(("titleUID", -1), ("titleDesignID", 0))))));
     }
 
-    private void installResultGlobals(NijiiroEnsoResult r)
+    internal static void InstallResultGlobals(LuaTable g, INijiiroPlayerData? players, NijiiroEnsoResult r)
     {
-        var crown = !r.Cleared ? 0 : r.Miss == 0 ? (r.Good == 0 ? 3 : 2) : 1;
-        var rank = scoreRank(r.Score);
-        var g = _lua.Globals;
-        g["g_entryType"] = 0;
+        var second = r.Second;
+        LuaTable pair(Func<NijiiroEnsoResult, int> read) => list(read(r), second is null ? 0 : read(second));
+        g["g_entryType"] = second is null ? 0 : 2;
         g["g_isFadefinish"] = false;
         foreach (var name in new[] { "g_isGameOver", "g_isTournamentMode", "g_isQRCodeImageValid" })
             g[name] = false;
         g["g_isLastSong"] = r.LastSong;
         g["g_songTitle"] = $"song_{r.SongId}";
-        g["g_difficulty"] = list(r.CourseIndex, r.CourseIndex);
-        g["g_totalScore"] = list(r.Score, 0);
-        g["g_goodNum"] = list(r.Great, 0);
-        g["g_okNum"] = list(r.Good, 0);
-        g["g_badNum"] = list(r.Miss, 0);
-        g["g_maxcomboNum"] = list(r.MaxCombo, 0);
-        g["g_dramrollNum"] = list(r.RollHits, 0);
-        g["g_tamashiiGage"] = list(r.GaugeSegments, 0);
-        g["g_crown"] = list(crown, 0);
-        g["g_scoreRank"] = list(rank, 0);
-        g["g_resultType"] = list(r.Cleared ? (r.Miss == 0 ? 2 : 1) : 0, 0);
-        g["g_isCardUser"] = list(_players?.HasAccount(0) == true, false);
+        g["g_difficulty"] = list(r.CourseIndex, second?.CourseIndex ?? r.CourseIndex);
+        g["g_totalScore"] = pair(play => play.Score);
+        g["g_goodNum"] = pair(play => play.Great);
+        g["g_okNum"] = pair(play => play.Good);
+        g["g_badNum"] = pair(play => play.Miss);
+        g["g_maxcomboNum"] = pair(play => play.MaxCombo);
+        g["g_dramrollNum"] = pair(play => play.RollHits);
+        g["g_tamashiiGage"] = pair(play => play.GaugeSegments);
+        g["g_crown"] = pair(play => !play.Cleared ? 0 : play.Miss != 0 ? 1 : play.Good != 0 ? 2 : 3);
+        g["g_scoreRank"] = pair(play => scoreRank(play.Score));
+        g["g_resultType"] = pair(play => play.Cleared ? (play.Miss == 0 ? 2 : 1) : 0);
+        g["g_isCardUser"] = list(players?.HasAccount(0) == true, second is not null && players?.HasAccount(1) == true);
         g["g_resultDispOffDonKatsu"] = list(false, false);
         g["g_resultCharaStringId"] = list("", "");
         g["g_resultStandCharaFlaFile"] = list("", "");
@@ -748,13 +748,15 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             foreach (var name in new[] { "g_rewardTokenNeedPoint", "g_rewardType", "g_rewardUniqueId", "g_rewardValue", "g_rewardNameKey",
                          "g_rewardMessage", "g_rewardNoticeType", "g_rewardNoticeNameKey", "g_rewardNoticeTokenNeedPoint" })
                 g[name + side] = new LuaTable();
-        g["g_hiscore"] = list(r.PreviousBest ?? _players?.Best(0, r.SongId, r.CourseIndex)?.Score ?? 0, 0);
-        var options = _players?.Options(0) ?? default;
-        g["g_optionSpeed"] = list(options.Speed, 0);
-        g["g_optionDron"] = list(options.Doron ? 1 : 0, 0);
-        g["g_optionReverse"] = list(options.Reverse ? 1 : 0, 0);
-        g["g_optionRandomlv"] = list(options.Random, 0);
-        g["g_optionNoteDrawAdjust"] = list(options.NoteDrawAdjust, 0);
+        long best(int side, NijiiroEnsoResult play) => play.PreviousBest ?? players?.Best(side, play.SongId, play.CourseIndex)?.Score ?? 0;
+        g["g_hiscore"] = list(best(0, r), second is null ? 0 : best(1, second));
+        var options = players?.Options(0) ?? default;
+        var other = second is null ? default : players?.Options(1) ?? default;
+        g["g_optionSpeed"] = list(options.Speed, other.Speed);
+        g["g_optionDron"] = list(options.Doron ? 1 : 0, other.Doron ? 1 : 0);
+        g["g_optionReverse"] = list(options.Reverse ? 1 : 0, other.Reverse ? 1 : 0);
+        g["g_optionRandomlv"] = list(options.Random, other.Random);
+        g["g_optionNoteDrawAdjust"] = list(options.NoteDrawAdjust, other.NoteDrawAdjust);
         foreach (var name in new[] { "g_getRewardNum", "g_resultMessageRate", "g_resultPuchiCharaID" })
             g[name] = list(0, 0);
         foreach (var name in new[] { "g_rewardTokenId1p", "g_rewardTokenId2p", "g_qrcodeWindowGuideTextList", "g_qrcodeWindowTitleTextList",
@@ -783,7 +785,8 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         if (Id == NijiiroScreenId.SongSelect && scene == 0 && _lua.Globals["songIdstr"].String is { Length: > 0 } songId)
         {
             var course = Math.Clamp((int)(_lua.Globals["selectedCourse1P"].IsNumber ? _lua.Globals["selectedCourse1P"].Number : 0), 0, 4);
-            SelectedSong = new NijiiroSongSelection(songId, course);
+            SelectedSong = new NijiiroSongSelection(songId, course, BothEntered
+                ? Math.Clamp((int)_lua.Globals["selectedCourse2P"].Number, 0, 4) : null);
             // The options the course boards left in user_setting_Original_data_[1..2] go back to the engine.
             if (_lua.Globals["user_setting_Original_data_"].Table is { } settings)
                 for (var side = 0; side < 2; side++)

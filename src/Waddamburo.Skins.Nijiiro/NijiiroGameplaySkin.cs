@@ -17,16 +17,15 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
     public LumenSceneLayer? KadonCopy(LumenSceneLayer layer, LumenMovieContent content) => null;
 
     // The lane's flights, made just before its movies: they also play the movies' stacked copies (Pops).
-    // ponytail: one lane (the Nijiiro scene is one player's); a second lane would take the last one's.
     private NijiiroFlights? _flights;
     public IReadOnlyDictionary<string, string>? Wordlist { get; set; }
-    public long PreviousBest { get; set; }
+    public IReadOnlyList<long> PreviousBests { get; set; } = [];
 
     public INoteFlights Flights(IEnumerable<LumenSceneLayer> layers, IEnumerable<LumenSceneLayer>? kadonLayers, LumenSceneLayer sceneOwn) =>
         _flights = new NijiiroFlights([.. layers]);
 
     public ILaneMovies LaneMovies(IReadOnlyDictionary<string, LumenSceneLayer> layers, string gaugeRole, Func<int> gaugeSegments,
-        LumenSceneLayer? kusudama) => new NijiiroLaneMovies(layers, gaugeRole, gaugeSegments, _flights, PreviousBest, Wordlist);
+        LumenSceneLayer? kusudama) => new NijiiroLaneMovies(layers, gaugeRole, gaugeSegments, _flights, PreviousBests, Wordlist);
 
     /// <summary>
     /// Don-chan in don_enso (part 15): the app's lane character (Green's motion rules) given the movie's fill clip,
@@ -135,6 +134,8 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
             });
         }
 
+        public bool LowerLane { get; set; }
+
         private void fly((string Type, string Clip) kind)
         {
             if (kind.Type is null)
@@ -146,6 +147,8 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
             var player = layers[index].Player;
             player.GotoLabel("start", play: true);
             player.Advance(LumenInputSnapshot.Empty);
+            if (LowerLane)
+                kind = (kind.Type.Replace("1p", "2p", StringComparison.Ordinal), kind.Clip.Replace("1p", "2p", StringComparison.Ordinal));
             player.TryGotoLabel("base/types", kind.Type, play: false);
             player.Advance(LumenInputSnapshot.Empty);
             player.TryGotoFrame("base/types/" + kind.Clip, 0, play: true);
@@ -212,7 +215,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     private readonly LumenPlayer? _laneHit;
     private readonly LumenPlayer? _hitEffect;
     private readonly LumenPlayer? _gauge;
-    private readonly string _gaugeClip;
+    private string _gaugeClip;
     private readonly LumenPlayer? _score;
     private readonly LumenPlayer? _combo;
     private readonly LumenPlayer? _drum;
@@ -220,7 +223,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     private readonly LumenPlayer? _rollCounter;
     private int _roll;
     private readonly LumenPlayer? _songInfo;
-    private readonly LumenPlayer? _course, _options;
+    private readonly LumenPlayer? _course, _options, _lane, _obi;
     private readonly LumenPlayer? _banner;
     private readonly LumenPlayer? _dancers;
     private readonly LumenPlayer? _donBackdrop;
@@ -252,17 +255,22 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     private readonly NijiiroGameplaySkin.NijiiroFlights? _pops;
     private readonly LumenSceneLayer? _hitEffectLayer;
     private readonly LumenSceneLayer? _scoreLayer;
+    private string _scoreLayout = "solo";
+    private string _scoreDrop = "add_score_l_mc";
+    private static readonly string[] HiddenScoreDropParts =
+        ["add_score_l_mc", "base", "score", "scorerank_2p", "scorerank_1p", "add_score_r_2p_mc", "add_score_r_1p_mc", "high_score_anim"];
     private const int ScoreDropTicks = 32; // add_score_l_mc's "score" to its stop
     private int _segments = -1;
 
     private readonly IReadOnlyDictionary<string, string>? _wordlist;
-    private readonly long _previousBest;
+    private readonly IReadOnlyList<long> _bests;
+    private long _previousBest;
 
     public NijiiroLaneMovies(IReadOnlyDictionary<string, LumenSceneLayer> layers, string gaugeRole, Func<int> gaugeSegments,
-        NijiiroGameplaySkin.NijiiroFlights? pops, long previousBest, IReadOnlyDictionary<string, string>? wordlist)
+        NijiiroGameplaySkin.NijiiroFlights? pops, IReadOnlyList<long> bests, IReadOnlyDictionary<string, string>? wordlist)
     {
         _wordlist = wordlist;
-        _previousBest = previousBest;
+        _bests = bests;
         _gaugeSegments = gaugeSegments;
         _pops = pops;
         _hitEffectLayer = layers.GetValueOrDefault("lane_hit_effect");
@@ -286,8 +294,8 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             bar.SetInstanceHidden("onp_base", true);
             bar.TryGotoLabel("bar_base/bar0", "bar", play: false);
         }
-        movie("lane")?.TryGotoLabel("", "solo", play: false);
-        movie("lane_obi")?.TryGotoLabel("", "solo", play: false);
+        (_lane = movie("lane"))?.TryGotoLabel("", "solo", play: false);
+        (_obi = movie("lane_obi"))?.TryGotoLabel("", "solo", play: false);
         _laneHit = movie("lane_hit");
         _laneHit?.TryGotoLabel("branch", "no_bunki", play: false);
         _laneHit?.TryGotoLabel("gogo", "normal", play: false);
@@ -436,48 +444,49 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         }
     }
 
-    // renda_number: the root's "solo", main_solo_mc bumps ("hit") on each hit and leaves ("out") when the roll ends (one
-    // without a hit never showed). renda_num's label is the digit count, digit<place>_<n> (n 0: the units) each number.
-    // ponytail: solo only (duet/AI are the root's other labels).
+    private string _rollLayout = "solo";
+    private string _rollClip = "main_solo_mc";
+    private string _balloonLayout = "solo";
+
     private void showRoll(int hits)
     {
         if (_rollCounter is not { } counter || hits == _roll)
             return;
         if (hits <= 0)
         {
-            if (_roll > 0) counter.TryGotoLabel("main_solo_mc", "out", play: true);
+            if (_roll > 0) counter.TryGotoLabel(_rollClip, "out", play: true);
             _roll = 0;
             return;
         }
         if (_roll == 0)
         {
             counter.Hidden = false;
-            counter.TryGotoLabel("", "solo", play: false);
+            counter.TryGotoLabel("", _rollLayout, play: false);
             counter.Advance(LumenInputSnapshot.Empty);
         }
         // The fan opens once (hit) and stays open (held before out) until the roll ends; each hit pops the digits.
         if (_roll == 0)
-            counter.TryGotoLabel("main_solo_mc", "hit", play: true);
+            counter.TryGotoLabel(_rollClip, "hit", play: true);
         _roll = hits;
         var digits = Math.Min(hits, 999).ToString(System.Globalization.CultureInfo.InvariantCulture);
         var (label, place) = digits.Length switch { 1 => ("renda_hit_1", "digit1"), 2 => ("renda_hit_10", "digit10"), _ => ("renda_hit_100", "digit100") };
-        counter.TryGotoLabel("main_solo_mc/renda_num", label, play: false);
+        counter.TryGotoLabel($"{_rollClip}/renda_num", label, play: false);
         counter.Advance(LumenInputSnapshot.Empty);
         // Every digit count's clips are placed: only this count's show.
         foreach (var (other, length) in new[] { ("digit1", 1), ("digit10", 2), ("digit100", 3) })
             for (var index = 0; index < length; index++)
-                counter.SetInstanceHidden($"main_solo_mc/renda_num/{other}_{index}", other != place);
+                counter.SetInstanceHidden($"{_rollClip}/renda_num/{other}_{index}", other != place);
         for (var index = 0; index < digits.Length; index++)
-            counter.TryGotoLabel($"main_solo_mc/renda_num/{place}_{index}", "number_" + digits[^(index + 1)], play: true);
+            counter.TryGotoLabel($"{_rollClip}/renda_num/{place}_{index}", "number_" + digits[^(index + 1)], play: true);
     }
 
     // Holds the open fan on the frame before "out" while the roll goes on.
     private void holdRoll()
     {
-        if (_roll <= 0 || _rollCounter is not { } counter || !counter.TryGetLabelFrame("main_solo_mc", "out", out var leave))
+        if (_roll <= 0 || _rollCounter is not { } counter || !counter.TryGetLabelFrame(_rollClip, "out", out var leave))
             return;
-        if (counter.InstanceFrame("main_solo_mc") is { Frame: var frame } && frame >= leave - 1)
-            counter.TryGotoFrame("main_solo_mc", leave - 1, play: false);
+        if (counter.InstanceFrame(_rollClip) is { Frame: var frame } && frame >= leave - 1)
+            counter.TryGotoFrame(_rollClip, leave - 1, play: false);
     }
 
     // combo_num: level1..3 by size (blind under 10), mc_digit<n> the n-digit number, digit_0 the ones.
@@ -529,6 +538,9 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 _longNoteHits = (int)arguments[0].AsNumber();
                 _longNoteLeft = 0;
                 _balloon.TryGotoLabel("main", "start", play: true);
+                _balloon.TryGotoLabel("main/don", _balloonLayout, play: false);
+                // The balloon count occupies the same space as the outgoing roll fan.
+                if (_rollCounter is not null) _rollCounter.Hidden = true;
                 break;
             // Burst: "break"; else "miss", its balloon at the stage it reached. The root then plays its 19 frames: the
             // lane keeps the overlay up while it plays.
@@ -571,20 +583,19 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 _pops.Pop(_scoreLayer, ScoreDropTicks, drop =>
                 {
                     drop.Advance(LumenInputSnapshot.Empty);
-                    drop.TryGotoLabel("", "solo", play: false);
+                    drop.TryGotoLabel("", _scoreLayout, play: false);
                     drop.Advance(LumenInputSnapshot.Empty);
-                    foreach (var other in new[] { "base", "score", "scorerank_2p", "scorerank_1p", "add_score_r_2p_mc",
-                        "add_score_r_1p_mc", "high_score_anim" })
-                        drop.SetInstanceHidden(other, true);
+                    foreach (var other in HiddenScoreDropParts)
+                        drop.SetInstanceHidden(other, other != _scoreDrop);
                     var left = points;
                     var plus = false;
                     for (var digit = 1; digit <= 6; digit++, left /= 10)
                     {
                         var face = digit == 1 || left > 0 ? $"number_{left % 10}" : plus ? "none" : "plus";
                         plus |= face == "plus";
-                        drop.TryGotoLabel($"add_score_l_mc/digit{digit}", face, play: false);
+                        drop.TryGotoLabel($"{_scoreDrop}/digit{digit}", face, play: false);
                     }
-                    drop.TryGotoLabel("add_score_l_mc", "score", play: true);
+                    drop.TryGotoLabel(_scoreDrop, "score", play: true);
                 });
                 break;
             case "drum.hit":
@@ -619,6 +630,25 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
 
     public void SetUpBoard(bool twoPlayers, int side, bool sharedVoltage, TaikoCourse course, bool dan)
     {
+        _previousBest = _bests.ElementAtOrDefault(twoPlayers ? side : 0);
+        if (twoPlayers)
+        {
+            _rollLayout = "duet";
+            _rollClip = "main_duet_mc";
+            _balloonLayout = side == 0 ? "duet_player1" : "duet_player2";
+            var label = side == 0 ? "duet1p" : "duet2p";
+            _lane?.TryGotoLabel("", label, play: false);
+            _obi?.TryGotoLabel("", label, play: false);
+            _scoreDrop = side == 0 ? "add_score_l_mc" : "add_score_r_2p_mc";
+            _scoreLayout = side == 0 ? "duet_player1" : "duet_player2";
+            _score?.TryGotoLabel("", _scoreLayout, play: false);
+            if (side == 1)
+            {
+                if (_pops is not null) _pops.LowerLane = true;
+                _gaugeClip = _gaugeClip.Replace("_1p", "_2p", StringComparison.Ordinal);
+                _gauge?.TryGotoLabel("", _gaugeClip["main_".Length..], play: true);
+            }
+        }
         if (_namePlate is not null)
             SetNamePlate(_namePlate, side, TaikoGuest.Name(side), TaikoGuest.Title(side), TaikoGuest.TitlePlate(side));
         _course?.TryGotoLabel("course", dan ? "dani" : course switch

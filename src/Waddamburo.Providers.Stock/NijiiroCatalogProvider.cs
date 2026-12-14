@@ -274,12 +274,15 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
     /// Reads <c>datatable/enso_post</c> (Nijiiro's Enso screen layout table) for the requested target
     /// (<c>0</c> = 1P solo, <c>1</c> = 2P duet), mapping each part ID to its authored (x, y) offset and Lumen path.
     /// </summary>
-    public Dictionary<int, NijiiroEnsoPartLayout> ReadEnsoPositions(int target = 0)
+    public Dictionary<int, NijiiroEnsoPartLayout> ReadEnsoPositions(int target = 0, int playerNo = 0)
     {
         var result = new Dictionary<int, NijiiroEnsoPartLayout>();
-        foreach (var entry in table("enso_post"))
+        foreach (var entry in _ensoPost ??= table("enso_post"))
         {
             if (!entry.TryGetProperty("target", out var t) || !t.TryGetInt32(out var tv) || tv != target)
+                continue;
+            // A duet repeats part IDs for each drum. Older rows without a player belong to the first.
+            if ((entry.TryGetProperty("playerNo", out var player) ? player.GetInt32() : 0) != playerNo)
                 continue;
             if (!entry.TryGetProperty("part", out var p) || !p.TryGetInt32(out var part))
                 continue;
@@ -422,6 +425,7 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
         .DistinctBy(static entry => entry.Key)
         .ToDictionary(static entry => entry.Key!, static entry => entry.Name!);
 
+    private List<JsonElement>? _ensoPost;
     private List<JsonElement> musicinfo() => _musicinfo ??= table("musicinfo");
 
     private List<JsonElement> table(string name)

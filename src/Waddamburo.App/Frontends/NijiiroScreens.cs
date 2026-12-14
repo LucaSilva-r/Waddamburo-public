@@ -31,10 +31,9 @@ internal sealed class NijiiroScreens : IScreenCompositions
         int side = 0, bool twoPlayers = false, bool dojo = false)
     {
         Video = null;
-        // ponytail: one player only; two players, dojo and a missing layout table play Waddamburo's gameplay.
-        if (Parts is not { Count: > 0 } parts || twoPlayers || dojo)
+        if ((twoPlayers ? DuetParts : Parts) is not { Count: > 0 } parts || dojo || (twoPlayers && SecondParts is not { Count: > 0 }))
             return ours.Gameplay(id, random, layout, theme, side, twoPlayers, dojo);
-        var chosen = NijiiroGameplayScene.ForSong(parts, Song is { } song ? SongParts.GetValueOrDefault(song) : null,
+        var (chosen, second) = NijiiroGameplayScene.ForSong(parts, twoPlayers ? SecondParts : null, Song is { } song ? SongParts.GetValueOrDefault(song) : null,
             RandomParts, random, exists: path => MovieFolder is null
                 || File.Exists(Path.Combine(Path.GetDirectoryName(MovieFolder)!, Path.ChangeExtension(path.Replace('\\', '/'), ".nulm"))));
         // A collaboration's backdrop shows its video (movie/000000NN.wmv, NN its folder's number "lumen/0NN_name/...") in a
@@ -43,7 +42,7 @@ internal sealed class NijiiroScreens : IScreenCompositions
             && backdrop.Path.Split('/') is [_, var folder, ..] && int.TryParse(folder.Split('_')[0], out var number) && number > 0
             && Path.Combine(MovieFolder, $"{number:D8}.wmv") is var movie && File.Exists(movie))
             Video = movie;
-        return NijiiroGameplayScene.Create(id, chosen);
+        return NijiiroGameplayScene.Create(id, chosen, second);
     }
 
     /// <summary>Data/x64/movie: collaborations' background videos.</summary>
@@ -54,6 +53,10 @@ internal sealed class NijiiroScreens : IScreenCompositions
 
     /// <summary>enso_post's one-player rows (part -> lumen path, x, y); null: Waddamburo's gameplay.</summary>
     public IReadOnlyDictionary<int, (string Path, float X, float Y)>? Parts { get; set; }
+
+    public IReadOnlyDictionary<int, (string Path, float X, float Y)>? DuetParts { get; set; }
+
+    public IReadOnlyDictionary<int, (string Path, float X, float Y)>? SecondParts { get; set; }
 
     /// <summary>Songs' own enso parts (music_attribute), by song id.</summary>
     public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>[]> SongParts { get; set; } =

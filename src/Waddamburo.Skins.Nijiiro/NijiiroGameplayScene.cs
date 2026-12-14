@@ -1,3 +1,4 @@
+using Layout = System.Collections.Generic.IReadOnlyDictionary<int, (string Path, float X, float Y)>;
 using Waddamburo.Game.Flow;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Lumen.Runtime;
@@ -5,7 +6,7 @@ using Waddamburo.Lumen.Runtime;
 namespace Waddamburo.Skins.Nijiiro;
 
 /// <summary>
-/// Nijiiro's one-player gameplay scene from its layout table (datatable enso_post: part, movie, place on the 1920x1080
+/// Nijiiro's gameplay scene from its layout table (datatable enso_post: part, movie, place on the 1920x1080
 /// stage), scaled onto the engine's 1280x720 one. Each movie plays the engine's role of the same job (the Green names
 /// the lanes address); onp_all plays every note role and the bar line.
 /// </summary>
@@ -64,21 +65,30 @@ public static class NijiiroGameplayScene
     /// at random from its pool. A part whose movie the install lacks (<paramref name="exists"/> false) keeps enso_post's.
     /// </summary>
     // ponytail: the two sets picked at random (ensoPartsID1/2 unread); confirm the exe's rule if a song's sets differ visibly.
-    public static Dictionary<int, (string Path, float X, float Y)> ForSong(IReadOnlyDictionary<int, (string Path, float X, float Y)> parts,
+    public static (Layout First, Layout? Second) ForSong(Layout parts, Layout? second,
         IReadOnlyDictionary<string, string>[]? song, IReadOnlyDictionary<int, string[]> pools, Random random, Func<string, bool>? exists = null)
     {
-        var result = parts.ToDictionary(static pair => pair.Key, static pair => pair.Value);
+        var first = new Dictionary<int, (string Path, float X, float Y)>(parts);
+        var lower = second is null ? null : new Dictionary<int, (string Path, float X, float Y)>(second);
         var set = song is { Length: > 0 } ? song[random.Next(song.Length)] : null;
         foreach (var (part, (field, pool)) in SongParts)
         {
-            if (!result.TryGetValue(part, out var at))
+            if (!first.TryGetValue(part, out var at))
                 continue;
-            var path = set is not null ? set.GetValueOrDefault(field)
-                : pools.TryGetValue(pool, out var choices) && choices.Length > 0 ? choices[random.Next(choices.Length)] : null;
+            var choices = pools.GetValueOrDefault(pool);
+            var index = set is null && choices is { Length: > 0 } ? random.Next(choices.Length) : -1;
+            var path = index >= 0 ? choices![index] : set?.GetValueOrDefault(field);
             if (path is not null && exists?.Invoke(path) != false)
-                result[part] = at with { Path = path };
+                first[part] = at with { Path = path };
+
+            if (lower is null || !lower.TryGetValue(part, out var other)) continue;
+            // Keep the same song set and roll effect. The two background pools pair by index.
+            if (part == 1)
+                path = index >= 0 ? pools.GetValueOrDefault(1)?.ElementAtOrDefault(index) : set?.GetValueOrDefault("donBg2p");
+            if (path is not null && exists?.Invoke(path) != false)
+                lower[part] = other with { Path = path };
         }
-        return result;
+        return (first, lower);
     }
 
     private static readonly string[] NoteRoles = ["onp_don", "onp_katsu", "onp_don_dai", "onp_katsu_dai", "onp_renda", "onp_renda_dai",
@@ -87,16 +97,28 @@ public static class NijiiroGameplayScene
     private const string Notes = "000_default/enso_normal/enso/onpu/onp_all.nulm";
 
     /// <param name="id">The scene.</param>
-    /// <param name="parts">enso_post's one-player rows: part -> (its lumen path, x, y).</param>
-    public static SceneDefinition Create(SceneId id, IReadOnlyDictionary<int, (string Path, float X, float Y)> parts)
+    /// <param name="parts">enso_post's selected rows: part -> (its lumen path, x, y).</param>
+    /// <param name="second">The second drum's own layout rows, absent in solo play.</param>
+    public static SceneDefinition Create(SceneId id, Layout parts, Layout? second = null)
     {
         var layers = new List<SceneLayerDefinition>();
-        foreach (var (part, roles) in Roles.OrderBy(static pair => pair.Key))
-            if (parts.TryGetValue(part, out var at))
-                foreach (var role in roles)
-                    layers.Add(layer(movie(at.Path), role, at.X, at.Y));
-        layers.AddRange(NoteRoles.Select(static role => layer(Notes, role, 0, 0)));
+        addLane(parts, GameplaySceneComposition.StaticHostId);
+        if (second is not null) addLane(second, GameplaySceneComposition.PlayerTwoHostId);
         return new(SceneDefinition.CurrentVersion, id, layers);
+
+        void addLane(Layout layout, string host)
+        {
+            foreach (var (part, roles) in Roles.OrderBy(static pair => pair.Key))
+            {
+                if (!layout.TryGetValue(part, out var at)) continue;
+                foreach (var role in roles)
+                {
+                    if (host == GameplaySceneComposition.PlayerTwoHostId && GameplaySceneComposition.SharedRoles.Contains(role)) continue;
+                    layers.Add(layer(movie(at.Path), role, at.X, at.Y, host));
+                }
+            }
+            foreach (var role in NoteRoles) layers.Add(layer(Notes, role, 0, 0, host));
+        }
     }
 
     // "lumen/000_default/.../lane.nulstb" -> "000_default/.../lane.nulm" (under the lumen folder).
@@ -108,6 +130,6 @@ public static class NijiiroGameplayScene
         return Path.ChangeExtension(relative, ".nulm");
     }
 
-    private static SceneLayerDefinition layer(string archive, string role, float x, float y) =>
-        new(archive, role, new LumenMatrix(Scale, 0, 0, Scale, x * Scale, y * Scale), GameplaySceneComposition.StaticHostId);
+    private static SceneLayerDefinition layer(string archive, string role, float x, float y, string host) =>
+        new(archive, role, new LumenMatrix(Scale, 0, 0, Scale, x * Scale, y * Scale), host);
 }

@@ -1,0 +1,60 @@
+using Waddamburo.Game.Scenes;
+using Waddamburo.Lumen.Lua;
+using Waddamburo.Skins.Nijiiro;
+using Waddamburo.Skins.Nijiiro.Lua;
+
+namespace Waddamburo.App.Tests;
+
+public sealed class NijiiroDuetTests
+{
+    [Fact]
+    public void DuetSeparatesLanesAndSharesSongAndKusudama()
+    {
+        var parts = new Dictionary<int, (string, float, float)>
+        {
+            [20] = ("course", 0, 276), [21] = ("option", 0, 276),
+            [24] = ("counter", 0, 0), [27] = ("balloon", 0, 0),
+            [10] = ("lane", 0, 276), [16] = ("song", 0, 0), [28] = ("shared", 0, 0),
+        };
+        var second = new Dictionary<int, (string, float, float)>
+        {
+            [10] = ("lower", 15, 603), [20] = ("course", 0, 615), [21] = ("option", 0, 618),
+            [24] = ("counter", 0, 930), [27] = ("balloon", 0, 405),
+        };
+        var layers = NijiiroGameplayScene.Create(new("test"), parts, second).Layers;
+        var lower = layers.Where(layer => layer.HostId == GameplaySceneComposition.PlayerTwoHostId)
+            .ToDictionary(layer => layer.MovieId);
+        Assert.Equal("lower.nulm", lower["lane"].ArchiveId);
+        Assert.Equal(10f, lower["lane"].Transform.X, 3);
+        Assert.Equal(402f, lower["lane"].Transform.Y, 3);
+        Assert.Equal(410f, lower["course"].Transform.Y, 3);
+        Assert.Equal(412f, lower["option"].Transform.Y, 3);
+        Assert.Equal(270f, lower["action_fusen_1p"].Transform.Y, 3);
+        Assert.Equal(620f, lower["renda_num"].Transform.Y, 3);
+        Assert.Single(layers, layer => layer.MovieId == "song_info");
+        Assert.Single(layers, layer => layer.MovieId == "action_kusudama");
+    }
+
+    [Fact]
+    public void ResultsKeepEachPlayersChartScoreAndCrown()
+    {
+        var globals = new LuaTable();
+        var left = new NijiiroEnsoResult("test", 3, 900000, 500, 0, 0, 500, 20, 50, true, 800000);
+        var right = new NijiiroEnsoResult("test", 1, 200000, 100, 20, 30, 40, 10, 10, false, 300000);
+        NijiiroLuaScreen.InstallResultGlobals(globals, null, left with { Second = right });
+        Assert.Equal(2, globals["g_entryType"].Number);
+        void check(string key, int first, int second)
+        {
+            var values = globals[key].Table!;
+            Assert.Equal(first, values[1].Number);
+            Assert.Equal(second, values[2].Number);
+        }
+        check("g_difficulty", 3, 1);
+        check("g_totalScore", 900000, 200000);
+        check("g_hiscore", 800000, 300000);
+        check("g_crown", 3, 0);
+        NijiiroLuaScreen.InstallResultGlobals(globals, null, left);
+        Assert.Equal(0, globals["g_entryType"].Number);
+        check("g_totalScore", 900000, 0);
+    }
+}

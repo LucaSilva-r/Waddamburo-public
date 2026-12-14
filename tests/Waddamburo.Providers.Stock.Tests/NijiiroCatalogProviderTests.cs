@@ -8,6 +8,32 @@ namespace Waddamburo.Providers.Stock.Tests;
 public sealed class NijiiroCatalogProviderTests
 {
     [Fact]
+    public void EnsoPositionsSeparateRepeatedPartsByTargetAndPlayer()
+    {
+        var install = Directory.CreateTempSubdirectory();
+        try
+        {
+            var data = install.CreateSubdirectory("Data/x64/datatable");
+            File.WriteAllBytes(Path.Combine(data.FullName, "enso_post.bin"), gzip("""
+                {"items":[
+                    {"target":1,"playerNo":1,"part":10,"x":33,"y":66,"lumenPath":"bottom"},
+                    {"target":0,"part":10,"y":99,"lumenPath":"solo"},
+                    {"target":1,"playerNo":0,"part":10,"y":22,"lumenPath":"top"},
+                    {"target":1,"playerNo":0,"part":16,"lumenPath":"shared"}
+                ]}
+                """));
+            var provider = new NijiiroCatalogProvider(install.FullName);
+            Assert.Equal("solo", provider.ReadEnsoPositions()[10].LumenPath);
+            Assert.Equal("top", provider.ReadEnsoPositions(1)[10].LumenPath);
+            Assert.Equal(new NijiiroEnsoPartLayout(10, "bottom", 33, 66), Assert.Single(provider.ReadEnsoPositions(1, 1)).Value);
+        }
+        finally
+        {
+            install.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task ScanDecryptsTablesWithTheConfiguredKeyAndListsInstalledCourses()
     {
         var install = Directory.CreateTempSubdirectory("nijiiro-test").FullName;

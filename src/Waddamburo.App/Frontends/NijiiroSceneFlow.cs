@@ -30,7 +30,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     private bool _revealing, _opening;
     private SceneId? _fadingTo;
     private string? _lastSong;
-    private long _previousBest;
+    private readonly long[] _previousBest = new long[2];
     private bool _lastStage;
     private bool _rightSolo;
     private readonly int[] _costumes = new int[2];
@@ -208,9 +208,20 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             if (start(picked)) _leaving = true;
             return;
         }
-        if (at == FlowScenes.Entry && next == NijiiroScreenId.SongSelect
-            && Shell.Players.JoinedSides.Count == 0 && _screen.SoloEntrySide is { } enteredSide)
-            Shell.Players.Join(enteredSide);
+        if (at == FlowScenes.Entry && next == NijiiroScreenId.SongSelect)
+        {
+            // The Home picker may have preselected one drum. Only paid entries determine the lanes.
+            if (_screen.BothEntered)
+            {
+                Shell.Players.Join(0);
+                Shell.Players.Join(1);
+            }
+            else if (_screen.SoloEntrySide is { } enteredSide)
+            {
+                Shell.Players.JoinedSides.Remove(1 - enteredSide);
+                Shell.Players.Join(enteredSide);
+            }
+        }
         leave(next switch
         {
             NijiiroScreenId.Title => FlowScenes.Boot,
@@ -325,6 +336,8 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
 
     public CoinBank? Coins => Shell.Coins;
 
+    public bool TwoPlayers => Shell.Credit.TwoPlayers;
+
     public bool TimerFrozen => Shell.Arcade.Home || Shell.Arcade.TimerFreeze || !Shell.Options.Countdown;
 
     public bool English => Shell.Arcade.Language != "ja";
@@ -352,43 +365,55 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         return Shell.Best(mapSide(side), chart.Key.ToString()) is { } best ? (best.Score, (int)best.Crown) : null;
     }
 
-    /// <summary>The picked song in the engine's libraries, played on the solo player's drum.</summary>
     private bool start(NijiiroSongSelection picked)
     {
-        var song = Shell.SongCatalog.Categories.SelectMany(static category => category.Songs)
-            .Select(static entry => entry.Descriptor)
-            .FirstOrDefault(descriptor => descriptor.Key.Source == SongSourceKind.Nijiiro && descriptor.Key.StableId == picked.SongId);
-        var course = (TaikoCourse)picked.CourseIndex;
-        var side = mapSide(0);
-        if (song?.Charts.FirstOrDefault(chart => chart.Course == course) is not { } chart)
-        {
-            Console.Error.WriteLine($"Nijiiro: '{picked.SongId}' ({course}) is not in the song libraries (nijiiro_folder and its keys?).");
+        if (!songs().TryGetValue(picked.SongId, out var song) || TwoPlayers != picked.SecondCourse.HasValue)
             return false;
-        }
-        LastSelection = picked;
-        _lastSong = picked.SongId;
-        // Score saving runs before Results. Snapshot the comparison score while selecting the chart.
-        _previousBest = Shell.Best(side, chart.Key.ToString())?.Score ?? 0;
-        if (Shell.Skin.Gameplay is Waddamburo.Skins.Nijiiro.NijiiroGameplaySkin skin)
-            skin.PreviousBest = _previousBest;
-        _lastStage = !Shell.Arcade.Home && Stage >= Stages;
-        NijiiroScreens.Instance.Song = picked.SongId;
-        TaikoGuest.LastCourse[side] = Math.Min((int)course, (int)TaikoCourse.Oni);
-        return Shell.PlayRequests.TryRequestPlay(new PlayRequest(Shell.SongCatalog.Revision, song.Key, song.AudioAsset,
-            [new PlayerChartRequest((LocalPlayerSlot)side, chart.Key, chart.ChartAsset, course)
+        var players = new PlayerChartRequest[TwoPlayers ? 2 : 1];
+        for (var lane = 0; lane < players.Length; lane++)
+        {
+            var side = mapSide(lane);
+            var course = (TaikoCourse)(lane == 0 ? picked.CourseIndex : picked.SecondCourse!.Value);
+            if (song.Charts.FirstOrDefault(chart => chart.Course == course) is not { } chart)
+            {
+                Console.Error.WriteLine($"Nijiiro: missing course {course} for drum {side + 1}.");
+                return false;
+            }
+            players[lane] = new PlayerChartRequest((LocalPlayerSlot)side, chart.Key, chart.ChartAsset, course)
             {
                 Options = TaikoGuest.Options[side],
                 MuteVoices = _settings[side].VoiceSkip != 0,
-                AllowSongSkip = _settings[side].EnsoSkip != 0,
-            }]));
+                AllowSongSkip = !TwoPlayers && _settings[side].EnsoSkip != 0,
+            };
+        }
+        if (!Shell.PlayRequests.TryRequestPlay(new PlayRequest(Shell.SongCatalog.Revision, song.Key, song.AudioAsset, players)))
+            return false;
+        LastSelection = picked;
+        _lastSong = picked.SongId;
+        // Score saving runs before Results. Keep each lane's previous score for its own chart.
+        for (var lane = 0; lane < players.Length; lane++)
+        {
+            var side = (int)players[lane].Player;
+            _previousBest[lane] = Shell.Best(side, players[lane].Chart.ToString())?.Score ?? 0;
+            TaikoGuest.LastCourse[side] = Math.Min((int)players[lane].Course, (int)TaikoCourse.Oni);
+        }
+        if (Shell.Skin.Gameplay is NijiiroGameplaySkin skin)
+            skin.PreviousBests = _previousBest;
+        _lastStage = !Shell.Arcade.Home && Stage >= Stages;
+        NijiiroScreens.Instance.Song = picked.SongId;
+        return true;
     }
 
     private NijiiroEnsoResult? result()
     {
-        if (Shell.PlayResults() is not [var play, ..])
-            return null;
-        return new NijiiroEnsoResult(_lastSong ?? "", (int)play.Course, (int)play.Score, play.Great, play.Good, play.Miss, play.MaxCombo,
-            play.Rolls, play.GaugeSegments, play.Cleared, _previousBest, _lastStage);
+        var plays = Shell.PlayResults();
+        NijiiroEnsoResult lane(int index)
+        {
+            var play = plays[index];
+            return new NijiiroEnsoResult(_lastSong ?? "", (int)play.Course, (int)play.Score, play.Great, play.Good, play.Miss,
+                play.MaxCombo, play.Rolls, play.GaugeSegments, play.Cleared, _previousBest[index], _lastStage);
+        }
+        return plays.Count == 0 ? null : lane(0) with { Second = plays.Count > 1 ? lane(1) : null };
     }
 
     /// <summary>The first nijiiro_folder's Data/x64 (the folder holding lumen/); null: none.</summary>
@@ -413,8 +438,12 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             var provider = new NijiiroCatalogProvider(data, keys: NijiiroKeys.Parse(arcade.NijiiroDatatableKey, arcade.NijiiroFumenKey));
             NijiiroScreens.Instance.Parts = provider.ReadEnsoPositions(target: 0)
                 .ToDictionary(static pair => pair.Key, static pair => (pair.Value.LumenPath, pair.Value.X, pair.Value.Y));
+            NijiiroScreens.Instance.DuetParts = provider.ReadEnsoPositions(target: 1)
+                .ToDictionary(static pair => pair.Key, static pair => (pair.Value.LumenPath, pair.Value.X, pair.Value.Y));
+            NijiiroScreens.Instance.SecondParts = provider.ReadEnsoPositions(target: 1, playerNo: 1)
+                .ToDictionary(static pair => pair.Key, static pair => (pair.Value.LumenPath, pair.Value.X, pair.Value.Y));
             NijiiroScreens.Instance.RandomParts = provider.ReadRandomEnsoParts();
-            NijiiroScreens.Instance.SongParts = provider.ReadSongEnsoParts(NijiiroGameplayScene.SongParts.Values.Select(static part => part.Field));
+            NijiiroScreens.Instance.SongParts = provider.ReadSongEnsoParts(NijiiroGameplayScene.SongParts.Values.Select(static part => part.Field).Append("donBg2p"));
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or System.Security.Cryptography.CryptographicException)
         {
