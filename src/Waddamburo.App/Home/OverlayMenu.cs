@@ -672,8 +672,7 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
             var cell = wide(rune) ? Half * 2 : Half;
             if (!Rune.IsWhiteSpace(rune) && glyph(rune.Value) is ({ } texture, var masks))
             {
-                // Whole window pixels: the glyph's texels land 1:1 on the screen's. Nearest: linear sampling above 720p
-                // takes the renderer's half-pixel UV inset (RenderDevice.insetEdges), which clipped and warped the glyphs.
+                // Nearest sampling keeps each glyph texel aligned with one whole window pixel.
                 var left = MathF.Round((x + (cell - masks.Advance / _scale) / 2) * _scaleX) + masks.Left;
                 var top = MathF.Round(baseline * _scale) - masks.Top;
                 quads.Add(RenderQuad.FromRectangles(texture,
