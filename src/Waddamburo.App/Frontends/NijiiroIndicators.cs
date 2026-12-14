@@ -9,13 +9,13 @@ namespace Waddamburo.App.Frontends;
 /// Nijiiro's system indicators, its own movies as the game hosts them: common/neticon (top right) and common/credit
 /// (free play or coins, bottom). The players' join messages are the screens' own (CreditSide.tlb), not ours.
 /// </summary>
-internal sealed class NijiiroIndicators(LumenGameSceneInstance scene, Func<int, int?> missingCredits) : ISystemIndicators
+internal sealed class NijiiroIndicators(LumenGameSceneInstance scene, Func<int?> balance) : ISystemIndicators
 {
     private const float Scale = 1280f / 1920;
     private static readonly string[] Movies = ["000_default/common/neticon.nulm", "000_default/common/credit.nulm"];
     private static readonly string[] NetworkLabels = ["ok", "warning", "ng"];
 
-    // The word list (credit_freeplay, credit_rest), once Nijiiro's data is open.
+    // The word list (credit_freeplay, credit_coin), once Nijiiro's data is open.
     public static IReadOnlyDictionary<string, string>? Words { get; set; }
 
     public static SceneDefinition Definition(SceneId id) => new(SceneDefinition.CurrentVersion, id,
@@ -44,8 +44,8 @@ internal sealed class NijiiroIndicators(LumenGameSceneInstance scene, Func<int, 
         if (network != _shownNetwork && network is >= 0 and < 3)
             layers[0].Player.TryGotoLabel("allnet_icon_instance", NetworkLabels[network]);
         _shownNetwork = network;
-        var credit = missingCredits(0) is { } missing
-            ? (Words?.GetValueOrDefault("credit_rest") ?? "%s").Replace("%s", missing.ToString(System.Globalization.CultureInfo.InvariantCulture))
+        var credit = balance() is { } credits
+            ? (Words?.GetValueOrDefault("credit_coin") ?? "%s").Replace("%s", credits.ToString(System.Globalization.CultureInfo.InvariantCulture))
             : Words?.GetValueOrDefault("credit_freeplay") ?? "";
         if (credit != _shownCredit)
         {

@@ -1,10 +1,13 @@
 # Frontends and features
 
-Waddamburo is one engine with two frontends on top (user, 2026-11-26):
+Choose a frontend under **System → Frontend**. The game restarts after confirmation.
 
 - **Green's frontend**: Taiko Green's screens and flow, faithful to the game (attract, entry, credit, revival, game
   over, AI battle, Waiwai, the reward shop). Its movies are the game's (`Waddamburo.Skins.Green` drives them), or
   ours in their slots with `free_movies = true`.
+- **Taiko Nijiiro** (`frontend = nijiiro`) uses the first configured Nijiiro installation for its Lua screens,
+  movies and sound banks. Configure the installation and keys before switching. Both Home and Arcade modes
+  are available. The selected Waddamburo skin is saved for when you switch back.
 - **Waddamburo's frontend** (`frontend = waddamburo` in `waddamburo/config.cfg`): home rules, no attract loop (boot,
   then the entry with nobody joined), and only the features it offers: no AI battle, Waiwai or reward shop. Two
   players play side by side. Home only for now. **Nothing of the game's**: its own screen compositions
@@ -15,7 +18,7 @@ Waddamburo is one engine with two frontends on top (user, 2026-11-26):
   Gameplay skins give a lane character or none (`IGameplaySkin.Character`). The GPU model renderer stays in
   `Platform.Sdl` (`SdlDonRenderer`) as a drawing capability.
 
-Neither frontend owns a feature's rules. Those live in **`Waddamburo.Features`**, which references only `Game` and
+No frontend owns a feature's rules. Those live in **`Waddamburo.Features`**, which references only `Game` and
 `Services` (never a frontend, a movie or the platform; `DependencyRulesTests` checks it):
 
 | Module | Owns |

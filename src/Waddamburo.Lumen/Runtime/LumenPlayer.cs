@@ -905,6 +905,26 @@ public sealed partial class LumenPlayer : IAvm1Host
         return true;
     }
 
+    /// <summary>Give a separate fill the same fitting and padding as its outline without painting the border twice.</summary>
+    public bool MatchTextFill(string fillPath, string outlinePath)
+    {
+        if (findInstance(fillPath) is not { } front || findTextTarget(front) is not { TextDrawing: { } face } fill
+            || findInstance(outlinePath) is not { } back || findTextTarget(back) is not { TextDrawing: { } edge } outline)
+            return false;
+        string html(LmbTextDefinition field) => field.HtmlStringIndex < _movie.Strings.Length
+            ? _movie.Strings[(int)field.HtmlStringIndex].Value : "";
+        var settings = outline.TextStyle ?? fieldText(edge, html(edge)).Settings;
+        if (LumenTextSurface.Settings(settings) is not { } json
+            || System.Text.Json.Nodes.JsonNode.Parse(json) is not System.Text.Json.Nodes.JsonObject style
+            || style["layers"] is not System.Text.Json.Nodes.JsonArray { Count: 2 } layers)
+            return false;
+        layers[0]!["color"] = "#00000000";
+        layers[1]!["color"] = $"#{fill.TextFill ?? fieldText(face, html(face)).Colour:x6}";
+        fill.TextStyle = LumenTextSurface.SettingsId(style.ToJsonString());
+        fill.TextKeyText = null;
+        return true;
+    }
+
     /// <summary>Overrides a dynamic field's presentation without changing other instances of its symbol.</summary>
     public bool SetInstanceTextStyle(string path, uint? fill = null, uint? border = null, float? size = null)
     {

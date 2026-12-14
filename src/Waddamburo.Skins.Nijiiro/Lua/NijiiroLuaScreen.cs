@@ -1,4 +1,5 @@
 using Waddamburo.Catalog;
+using Waddamburo.Game.Flow;
 using Waddamburo.Lumen.Lua;
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
@@ -163,16 +164,45 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             // Frame 0 first, so the root clips exist when Init() looks them up.
             Scene.Advance(input);
             callGlobal("Init");
+            if (Id == NijiiroScreenId.SongSelect)
+                BindFolderOpen(_lua.Globals, fillFolder);
         }
         if (Id == NijiiroScreenId.Result)
+        {
             _lua.Globals["g_isFadefinish"] = fadeFinished;
+            AwaitingNextScene |= IsWaitingForNextScene(_lua.Globals);
+        }
         callGlobal("Proc");
+        // Entry can set the price labels just once, before the next coin arrives.
+        if (_shownBalance != _players?.Coins?.Credits)
+        {
+            _shownBalance = _players?.Coins?.Credits;
+            foreach (var ((player, path), count) in _creditRows)
+                player.SetInstanceText(path, creditText(count));
+        }
         if (Don is { } don)
             for (var side = 0; side < _donMotions.Length; side++)
                 _donMotions[side].Apply(side, don.Motion);
         _triggeredInputs.Clear();
         if (_lumenPlaying)
             Scene.Advance(input);
+    }
+
+    internal static bool IsWaitingForNextScene(LuaTable globals) =>
+        globals["Main"].Table?["m_State"].Table?["state_"].String == "WaitNextScene";
+
+    // The scene consumes the list inside OpenGenreFolder, before Proc returns.
+    internal static void BindFolderOpen(LuaTable globals, Action<string> populate)
+    {
+        if (globals["SongSelectAllMain"].Table is not { } main
+            || main["OpenGenreFolder"] is not { Type: LuaType.Function } open)
+            return;
+        main["OpenGenreFolder"] = fn("OpenGenreFolder", c =>
+        {
+            populate(globals["genreIdStr"].ToString());
+            foreach (var result in c.State.Call(open, c.Args))
+                c.Return(result);
+        });
     }
 
     private void callGlobal(string name)
@@ -210,20 +240,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         g["Debug"] = stub("Debug", LuaValue.Nil,
             ("PrintString", fn("PrintString", c =>
             {
-                var text = c[0].ToString();
-                // ResultMain's WaitNextScene says only this, each tick: its effects are over and the game may go on.
-                // ponytail: read from the debug print; the game's own signal is not known.
-                if (text == "wait next scene")
-                {
-                    if (!AwaitingNextScene) Console.WriteLine("[Lua] wait next scene");
-                    AwaitingNextScene = true;
-                    return;
-                }
-                // The game gives a folder its songs when it opens (CloseGenreFolder zeroes selectedSongNum); SongSelectAll
-                // prints this just before OpenGenreFolder. ponytail: read from the debug print.
-                if (text.StartsWith("OpenGenreFolder---", StringComparison.Ordinal))
-                    fillFolder(_lua.Globals["genreIdStr"].ToString());
-                Console.WriteLine($"[Lua] {text}");
+                if (!AwaitingNextScene) Console.WriteLine($"[Lua] {c[0]}");
             })),
             ("TraceString", fn("TraceString", c => Console.WriteLine($"[Lua] {c[0]}"))));
         // FadeFlag (the game's scene fade, false: over) is left unset: its first read tells entry's setup is done.
@@ -265,14 +282,18 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             ("Random", fn("Random", c => c.Return(Random.Shared.Next((int)c.OptNumber(0, 0), (int)c.OptNumber(1, 100) + 1)))),
             ("CheckNUAssetUnload", fn("CheckNUAssetUnload", c => c.Return(true))));
 
+        var english = _players?.English == true;
+        var language = english ? "en_us" : "jpn";
         g["Cabinet"] = stub("Cabinet", false,
-            ("GetRegionLanguage", constant("jpn")),
-            ("GetCabinetLanguage", constant("jpn")),
-            ("GetLanguage", constant("jpn")),
-            ("GetLanguageType", constant(0)),
-            ("DaniDojoAvailable", constant(true)),
-            ("DaniDojoFolderAvailable", constant(true)),
-            ("AIBattleAvailable", constant(true)),
+            ("IsTimerNoMove", fn("IsTimerNoMove", c => c.Return(_players?.TimerFrozen == true))),
+            ("IsTournamentMode", constant(false)),
+            ("GetRegionLanguage", constant(language)),
+            ("GetCabinetLanguage", constant(language)),
+            ("GetLanguage", constant(language)),
+            ("GetLanguageType", constant(english ? 1 : 0)),
+            ("DaniDojoAvailable", constant(false)),
+            ("DaniDojoFolderAvailable", constant(false)),
+            ("AIBattleAvailable", constant(false)),
             ("AttractBanner", constant("")),
             ("ModeSelectBanner", constant("")));
 
@@ -376,20 +397,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         int entered() => _entryPlayers.Count(p => p["user_type"].Number != 0);
 
         g["PlayDataManager"] = stub("PlayDataManager", 0,
-            ("IsFreePlay", constant(true)),
-            ("GetNowCoin", constant(2)),
-            ("GameCost1", 1),
-            ("GameCost2", 2),
             ("GetUserType", fn("GetUserType", c => c.Return(player(c)["user_type"]))),
-            ("Entry", fn("Entry", c =>
-            {
-                var p = player(c);
-                if (p["user_type"].Number != 0) { c.Return(false); return; }
-                p["user_type"] = c[1].IsNil ? 1 : c[1];
-                seatAccount((int)c.OptNumber(0, 0) is 1 ? 1 : 0);
-                p["is_use_credit"] = true;
-                c.Return(true);
-            })),
             ("HasTone", fn("HasTone", c =>
             {
                 var tone = (int)c.OptNumber(1, -1);
@@ -433,10 +441,35 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
             ("SetSongSelectData", fn("SetSongSelectData", _ => { })),
             ("GetSongSelectOption", constant(0)));
         var manager = g["PlayDataManager"].Table!;
+        BindCredits(manager, _entryPlayers, _players?.Coins, seatAccount);
         BindEntryFinalization(manager, _entryPlayers, side => SoloEntrySide ??= side);
         BindSongAvailability(manager, _songsByUniqueId, (side, songId) => _players?.SongAvailable(side, songId) != false);
         BindRecords(manager, (side, uid, course) =>
             _songsByUniqueId.TryGetValue(uid, out var song) ? _players?.Best(side, song.Id, course) : null);
+    }
+
+    internal static void BindCredits(LuaTable manager, LuaTable[] players, CoinBank? coins, Action<int> seat)
+    {
+        manager["IsFreePlay"] = constant(coins is null);
+        manager["GetNowCoin"] = fn("GetNowCoin", c => c.Return(coins?.Credits ?? 0));
+        manager["GameCost1"] = coins?.Settings.CreditsOnePlayer ?? 1;
+        manager["GameCost2"] = coins?.Settings.CreditsTwoPlayers ?? 2;
+        manager["Entry"] = fn("Entry", c =>
+        {
+            var side = c.OptNumber(0, 0);
+            var type = c.OptNumber(1, 1);
+            if (side is not (0 or 1) || type is not (1 or 2) || players[(int)side]["user_type"].Number != 0
+                || coins?.TryJoin(players.Count(p => p["is_use_credit"].IsTruthy)) == false)
+            {
+                c.Return(false);
+                return;
+            }
+            var player = players[(int)side];
+            player["user_type"] = type;
+            player["is_use_credit"] = true;
+            seat((int)side);
+            c.Return(true);
+        });
     }
 
     internal static void BindEntryFinalization(LuaTable manager, LuaTable[] players, Action<int> setSoloSide)
@@ -933,8 +966,8 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
     {
         "attract_numberofstage" => word("attract_numberofstage_pre", _players?.Stages ?? 1),
         "attract_numberofsong" => word("attract_numberofsong_pre", _players?.Stage ?? 1),
-        "credit_rest_1p" => creditText(0),
-        "credit_rest_2p" => creditText(1),
+        "credit_rest_1p" => creditText(1),
+        "credit_rest_2p" => creditText(2),
         "user_name_p1" => _players?.Name(0) ?? "",
         "user_name_p2" => _players?.Name(1) ?? "",
         "user_title_p1" => _players?.Title(0) ?? "",
@@ -945,9 +978,30 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
     private string word(string key, int value) =>
         _catalog.Wordlist.GetValueOrDefault(key, "%s").Replace("%s", value.ToString(System.Globalization.CultureInfo.InvariantCulture)).Trim();
 
-    private string creditText(int side) => _players?.CreditsMissing(side) is { } missing
-        ? word("credit_rest", missing)
-        : _catalog.Wordlist.GetValueOrDefault("credit_freeplay", "");
+    private readonly Dictionary<(LumenPlayer Player, string Path), int> _creditRows = [];
+    private int? _shownBalance;
+
+    private string creditText(int players) => CreditPrompt(_catalog.Wordlist, _players?.Coins, players,
+        _entryPlayers.Count(p => p["is_use_credit"].IsTruthy));
+
+    internal static string CreditPrompt(IReadOnlyDictionary<string, string> words, CoinBank? coins, int players, int joined)
+    {
+        if (coins is null)
+            return words.GetValueOrDefault("credit_freeplay", "");
+        var cost = players == 1 ? coins.Settings.CreditsOnePlayer : coins.Settings.CreditsTwoPlayers;
+        var paid = joined switch { 0 => 0, 1 => coins.Settings.CreditsOnePlayer, _ => coins.Settings.CreditsTwoPlayers };
+        var missing = cost - paid - coins.Credits;
+        return missing <= 0 ? words.GetValueOrDefault("credit_start", "")
+            : words.GetValueOrDefault("credit_rest", "%s").Replace("%s",
+                missing.ToString(System.Globalization.CultureInfo.InvariantCulture)).Trim();
+    }
+
+    internal static string? CreditFillPath(string field)
+    {
+        const string outlined = "/text_message_instance_2/text_credit";
+        return field.EndsWith(outlined, StringComparison.Ordinal)
+            ? field[..^outlined.Length] + "/text_message_instance/text_credit" : null;
+    }
 
     private void setText(LuaCall c, bool wordlist)
     {
@@ -957,6 +1011,7 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
         var arg2 = c[2].IsNil ? null : c[2].ToString();
         var arg3 = c[3].IsNil ? null : c[3].ToString();
         var text = arg3 ?? arg2 ?? arg1;
+        var row = wordlist ? text switch { "credit_rest_1p" => 1, "credit_rest_2p" => 2, _ => 0 } : 0;
         if (wordlist && text.Length > 0)
         {
             if (playerText(text) is { } own) text = own;
@@ -968,13 +1023,25 @@ public sealed class NijiiroLuaScreen : INijiiroScreen
                 text = "";
             }
         }
-        if (arg3 is not null && arg2 is not null)
+        var target = arg2 is not null ? joinPath(path, arg1) : path;
+        if (arg3 is not null && arg2 is not null && write(joinPath(target, arg2)))
+            return;
+        if (target.Length > 0)
+            write(target);
+
+        bool write(string field)
         {
-            if (!player.SetInstanceText(joinPath(joinPath(path, arg1), arg2), text))
-                player.SetInstanceText(joinPath(path, arg1), text);
+            if (!player.SetInstanceText(field, text)) return false;
+            if (row != 0)
+            {
+                _creditRows[(player, field)] = row;
+                // Entry animates the fill and outline separately. Both need the same glyph positions.
+                if (Id == NijiiroScreenId.Entry && CreditFillPath(field) is { } plain)
+                    player.MatchTextFill(plain, field);
+            }
+            else _creditRows.Remove((player, field));
+            return true;
         }
-        else if ((arg2 is not null ? joinPath(path, arg1) : path) is { Length: > 0 } target)
-            player.SetInstanceText(target, text);
     }
 
     /// <summary>Follows a clip path into the movies mounted along it.</summary>

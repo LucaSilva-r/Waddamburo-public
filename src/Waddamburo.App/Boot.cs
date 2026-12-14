@@ -190,11 +190,17 @@ public static class Boot
         // Started by the Translation Studio: the game's own movies (Green's frontend), the ones being translated.
         else if (a.HasPrefix("--translation="))
             arcade = arcade with { WaddamburoFrontend = false, FreeMovies = false };
-        // Without Green's movies only Waddamburo's frontend can run (its skin is built in).
+        // Green requires its own movies. Nijiiro loads its movies separately.
         HasGreenData = Directory.Exists(layout.LumenRoot);
-        if (!HasGreenData && !arcade.WaddamburoFrontend)
+        if (!HasGreenData && Frontends.Frontend.For(arcade).GameMovies)
         {
             Console.WriteLine("No Taiko Green data: Waddamburo's frontend.");
+            arcade = arcade with { WaddamburoFrontend = true };
+        }
+        if (arcade.NijiiroFrontend && (Frontends.NijiiroSceneFlow.DataFolder(arcade) is not { } data
+            || !File.Exists(Path.Combine(data, "script", "attract", "title.tlb"))))
+        {
+            Console.Error.WriteLine("Nijiiro title unavailable. Using Waddamburo for this launch.");
             arcade = arcade with { WaddamburoFrontend = true };
         }
         // The game's own font is Green's frontend's; Waddamburo's draws with the bundled one.

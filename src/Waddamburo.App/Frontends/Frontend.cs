@@ -27,13 +27,16 @@ internal sealed record Frontend(string Name, bool GameMovies, bool GameSounds, b
     public static Frontend Green { get; } = new("green", GameMovies: true, GameSounds: true, Mascot: true, Attract: true, Waiwai: true,
         AiBattle: true, Rewards: true);
 
-    // ponytail: home only; a cabinet runs Green's.
     public static Frontend Waddamburo { get; } = new("waddamburo", GameMovies: false, GameSounds: false, Mascot: false, Attract: false,
         Waiwai: false, AiBattle: false, Rewards: false);
 
-    // Waddamburo's, with Nijiiro's own screens around the engine's gameplay.
-    public static Frontend Nijiiro { get; } = Waddamburo with { Name = "nijiiro", ScriptedScreens = true, Mascot = true };
+    public static Frontend Nijiiro { get; } = new("nijiiro", GameMovies: false, GameSounds: false, Mascot: true, Attract: false,
+        Waiwai: false, AiBattle: false, Rewards: false, ScriptedScreens: true);
 
-    public static Frontend For(ArcadeSettings settings) => !settings.WaddamburoFrontend ? Green
-        : settings.NijiiroFrontend ? Nijiiro : Waddamburo;
+    public static Frontend For(ArcadeSettings settings) => settings.Frontend switch
+    {
+        FrontendKind.Waddamburo => Waddamburo,
+        FrontendKind.Nijiiro => Nijiiro,
+        _ => Green,
+    };
 }

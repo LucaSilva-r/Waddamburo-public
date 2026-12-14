@@ -115,7 +115,7 @@ internal sealed class CabinetControls(GameShell shell, InputLatches input, Actio
             indicators.Coins = shell.Coins;
             indicators.CoinsChanged();
         }
-        shell.Scenes.Show(FlowScenes.Logo);
+        shell.Scenes.Show(shell.Frontend.ScriptedScreens ? FlowScenes.Boot : FlowScenes.Logo);
         Console.WriteLine("Service menu left: back to the attract.");
     }
 

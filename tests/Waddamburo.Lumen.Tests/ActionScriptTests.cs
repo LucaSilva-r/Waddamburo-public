@@ -292,6 +292,36 @@ public sealed class ActionScriptTests
     }
 
     [Fact]
+    public void SeparateFillKeepsItsColourAndFitsTheOutlinedField()
+    {
+        const string movie = """
+            {
+              "format": 1, "root": "main",
+              "texts": {
+                "edge": { "rect": [0, 0, 160, 40], "size": 24, "text": "Long sample caption",
+                  "fit": "squeeze", "layers": [{"grow":5,"color":"#000000"},{"color":"#ffffff"}] },
+                "face": { "rect": [0, 0, 160, 40], "size": 24, "text": "Long sample caption" }
+              },
+              "sprites": { "main": { "frames": 1, "layers": [
+                { "character": "edge", "name": "back", "keys": [ { "frame": 0 } ] },
+                { "character": "face", "name": "front", "keys": [ { "frame": 0 } ] }
+              ] } }
+            }
+            """;
+        var read = LmbSemanticReader.Read(LmbFile.Parse(MoviePackage.Assemble(movie, _ => "").Lmb),
+            validationContext: new LmbSemanticValidationContext(0));
+        var player = new LumenPlayer(read.Value, 1280, 720);
+        Assert.True(player.SetInstanceTextStyle("front", fill: 0x112233));
+        Assert.True(player.MatchTextFill("front", "back"));
+        var quads = player.CreateRenderSnapshot().Quads;
+        Assert.Equal(2, quads.Length);
+        Assert.Contains(quads, quad => Rendering.LumenTextSurface.TryParse(quad.NativeSurface!.Value,
+            out _, out _, out _, out _, out _, out _, out var settings)
+            && Rendering.LumenTextSurface.Settings(settings) is { } style
+            && style.Contains("#00000000") && style.Contains("#112233") && style.Contains("squeeze") && style.Contains("\"grow\":5"));
+    }
+
+    [Fact]
     public void HostReadsClipStateAndUpdatesTheNamedField()
     {
         const string movie = """

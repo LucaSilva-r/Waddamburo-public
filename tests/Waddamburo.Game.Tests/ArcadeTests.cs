@@ -60,6 +60,31 @@ public sealed class ArcadeTests
             ArcadeSettings.Parse(ArcadeSettings.DefaultFileText));
 
     [Fact]
+    public void SwitchingFrontendsPreservesTheConfiguredModeAndSkin()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, "mode = arcade\nfrontend = nijiiro\nskin = fixture\n");
+            var settings = ArcadeSettings.Parse(File.ReadAllText(path));
+            Assert.True(settings.NijiiroFrontend);
+            Assert.False(settings.WaddamburoFrontend || settings.Home);
+            foreach (var kind in new[] { FrontendKind.Waddamburo, FrontendKind.Green, FrontendKind.Nijiiro })
+            {
+                ArcadeSettings.SaveMenuSettings(path, settings with { Frontend = kind }, mode: true);
+                settings = ArcadeSettings.Parse(File.ReadAllText(path));
+                Assert.Equal(kind, settings.Frontend);
+                Assert.Equal(kind == FrontendKind.Waddamburo, settings.Home);
+                Assert.Equal("fixture", settings.SkinFolder);
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void WaddamburosFrontendRunsHomeButKeepsTheFilesMode()
     {
         var path = Path.GetTempFileName();

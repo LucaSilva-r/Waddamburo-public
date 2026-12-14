@@ -920,7 +920,7 @@ internal sealed partial class GameShell : IDisposable
         if (exception is SkinLockedException locked)
         {
             // A skin's script locked the game: say where, and offer the bundled skin (a skin folder of the player's only).
-            var own = !Frontend.GameMovies && SkinDevReload.Folder is null && Arcade.SkinFolder.Length > 0;
+            var own = Arcade.WaddamburoFrontend && SkinDevReload.Folder is null && Arcade.SkinFolder.Length > 0;
             CrashScreen.Show(Application, font, "30-1", Strings.T("service.crash.skin"), exception, log,
                 body:
                 [
@@ -1241,7 +1241,7 @@ internal sealed partial class GameShell : IDisposable
             (MovieContent, Upscale) = GameMovieContent.Create(Application, Skin, Path.GetFullPath(assetRoot), cacheRoot, () => Arcade);
             // Movie packages (USRDIR/waddamburo/movies/<archive>/<movie>) replace the game's movies one by one.
             var skinHome = options.ArcadePath is { } home ? Path.GetDirectoryName(Path.GetFullPath(home)) : null;
-            var chosen = InstalledSkins.Choose(skinHome, Frontend.GameMovies ? "" : Arcade.SkinFolder, SkinDevReload.Folder, embedded: !Frontend.GameMovies);
+            var chosen = InstalledSkins.Choose(skinHome, Arcade.WaddamburoFrontend ? Arcade.SkinFolder : "", SkinDevReload.Folder, embedded: !Frontend.GameMovies);
             MovieContent.PackageRoot = chosen.Root;
             // Texture translation: the skin folder's, or a project the Translation Studio launched the game on.
             if ((TranslationProject ?? chosen.Root) is { } overrideRoot)
@@ -1252,7 +1252,7 @@ internal sealed partial class GameShell : IDisposable
                 overrides.Strings.Language = CommandLine("--translation-language=") is { Length: > 0 } language ? language
                     : Arcade.TextureLanguage is "auto" or "" ? Strings.Language : Arcade.TextureLanguage;
             }
-            SettingsCatalog.Installed = skinHome is null || Frontend.GameMovies ? [] : InstalledSkins.Choices(skinHome);
+            SettingsCatalog.Installed = skinHome is null || !Arcade.WaddamburoFrontend ? [] : InstalledSkins.Choices(skinHome);
             if (chosen.Rejected)
             {
                 var message = Strings.T("settings.skin.rejected", SkinDevReload.Folder ?? Arcade.SkinFolder);
@@ -1264,7 +1264,7 @@ internal sealed partial class GameShell : IDisposable
             MovieContent.PixelsPerUnit = static () => GameMovieContent.PixelsPerUnit;
             GameMovieContent.PixelsPerUnit = GameMovieContent.PixelsPerUnitFor(Application.GetPixelSize().Height);
             MovieContent.BundledRoot = Waddamburo.Game.Scenes.InstalledSkins.Bundled;
-            MovieContent.FrontendRoot = Frontend.GameMovies ? Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays : null;
+            MovieContent.FrontendRoot = Frontend.GreenOverlays ? Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays : null;
             // Waddamburo's screens: the skin's scenes.json (the user's movies folder before the bundled one) over the built-in ones.
             Frontends.WaddamburoScreens.Instance.Skin = Waddamburo.Game.Scenes.SkinScenes.Find([MovieContent.PackageRoot, MovieContent.BundledRoot],
                 static problem => Console.Error.WriteLine($"Skin scenes ignored: {problem}"));
@@ -1565,7 +1565,7 @@ internal sealed partial class GameShell : IDisposable
             string?[] packs = [Path.Combine(InstalledSkins.Bundled, "sounds"),
                 arcadePath is null || !Frontend.GameMovies ? null : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(arcadePath))!, "movies", "sounds"),
                 InstalledSkins.Choose(arcadePath is null ? null : Path.GetDirectoryName(Path.GetFullPath(arcadePath)),
-                    Frontend.GameMovies ? "" : Arcade.SkinFolder, SkinDevReload.Folder, embedded: !Frontend.GameMovies).Root is { } packRoot ? Path.Combine(packRoot, "sounds") : null];
+                    Arcade.WaddamburoFrontend ? Arcade.SkinFolder : "", SkinDevReload.Folder, embedded: !Frontend.GameMovies).Root is { } packRoot ? Path.Combine(packRoot, "sounds") : null];
             foreach (var pack in packs)
                 if (pack is not null && SoundPack.Load(pack, set) is { } loaded)
                     set = loaded;
@@ -1739,7 +1739,7 @@ internal sealed partial class GameShell : IDisposable
         var initialScene = Options.StartScene switch
         {
             StartScene.Boot => FlowScenes.Boot,
-            StartScene.Attract => FlowScenes.Logo,
+            StartScene.Attract => Frontend.ScriptedScreens ? FlowScenes.Boot : FlowScenes.Logo,
             StartScene.Entry => FlowScenes.Entry,
             StartScene.SongSelect or StartScene.AiSongSelect => FlowScenes.SongSelect,
             StartScene.DaniSelect => FlowScenes.DaniSelect,
@@ -1813,7 +1813,7 @@ internal sealed partial class GameShell : IDisposable
                 : nijiiroIndicators ? Frontends.NijiiroIndicators.Definition(indicatorScene)
                 : Frontends.WaddamburoIndicators.Definition(indicatorScene), CancellationToken.None).AsTask().GetAwaiter().GetResult();
             _indicators = Frontend.GameMovies ? new SystemIndicators(indicators) { Coins = Coins, HideCoinType = () => HideArcadeHud, AiBattle = Credit.AiBattle }
-                : nijiiroIndicators ? new Frontends.NijiiroIndicators(indicators, side => Coins?.Missing(side))
+                : nijiiroIndicators ? new Frontends.NijiiroIndicators(indicators, () => Coins?.Credits)
                 : new Frontends.WaddamburoIndicators(indicators);
             _home.LoadResume(_loader);
             loadNoticeMovie();

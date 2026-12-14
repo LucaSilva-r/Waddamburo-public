@@ -221,7 +221,7 @@ internal sealed partial class GameShell
     /// (scenes.json opensFrom): the switch is a cut, not a fade.</summary>
     internal bool SkinOpensItself(SceneId scene) => SkinOpensItself(scene, Active.Id);
 
-    internal bool SkinOpensItself(SceneId scene, SceneId from) => !Frontend.GameMovies
+    internal bool SkinOpensItself(SceneId scene, SceneId from) => Arcade.WaddamburoFrontend
         && Frontends.WaddamburoScreens.Instance.Skin is { } skin && skin.OpensFrom(scene, from);
 
     // An open overlay takes the tick's input; with none open, each may open on its own key (Tab, R).
@@ -433,7 +433,7 @@ internal sealed partial class GameShell
         Credit.SongsPlayed = 0;
         _returnToAttract = false;
         Coins?.Clear();
-        Scenes.Show(FlowScenes.Logo);
+        Scenes.Show(Frontend.ScriptedScreens ? FlowScenes.Boot : FlowScenes.Logo);
         Audio?.Mixer.StopAll(); // anything the switch started
         Console.WriteLine($"Service menu: game reset at tick {Tick}.");
     }

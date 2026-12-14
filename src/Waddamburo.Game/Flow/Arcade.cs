@@ -2,6 +2,8 @@ using System.Globalization;
 
 namespace Waddamburo.Game.Flow;
 
+public enum FrontendKind { Green, Waddamburo, Nijiiro }
+
 /// <summary>Which hits get the early/late glow: none, Goods and Bads, or every hit (Greats too).</summary>
 public enum TimingIndicator { Off, GoodBad, Always }
 
@@ -694,16 +696,22 @@ public sealed partial record ArcadeSettings
     /// movies always, home rules, no attract loop (boot, then the entry), and only the features it offers (no AI battle,
     /// Waiwai or reward shop).
     /// </summary>
-    public bool WaddamburoFrontend { get; init; }
+    public bool WaddamburoFrontend
+    {
+        get => Frontend == FrontendKind.Waddamburo;
+        init => Frontend = value ? FrontendKind.Waddamburo : FrontendKind.Green;
+    }
+
+    public FrontendKind Frontend { get; init; }
 
     /// <summary>
-    /// frontend = nijiiro: Waddamburo's frontend (<see cref="WaddamburoFrontend"/> is set too) with Nijiiro's own
+    /// Nijiiro runs its own
     /// title, entry, Song Select and results: its Lua scene scripts and movies from the first <see cref="NijiiroFolder"/>.
     /// </summary>
-    public bool NijiiroFrontend { get; init; }
+    public bool NijiiroFrontend => Frontend == FrontendKind.Nijiiro;
 
     /// <summary>Home mode (a PC): free play, endless songs, no countdowns. False: arcade (the cabinet rules).</summary>
-    /// <remarks>ponytail: Waddamburo's frontend is home only; a cabinet runs Green's. Setting it sets <see cref="HomeMode"/>.</remarks>
+    /// <remarks>Green and Nijiiro use the configured mode. Setting it sets <see cref="HomeMode"/>.</remarks>
     public bool Home { get => HomeMode || WaddamburoFrontend; init => HomeMode = value; }
 
     /// <summary>The mode config.cfg asks for (<see cref="Home"/> is what the game runs, Waddamburo's frontend being home).</summary>

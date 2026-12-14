@@ -9,7 +9,7 @@ namespace Waddamburo.App.Gameplay;
 
 /// <summary>
 /// The song sources this run lists, scanned once at start: the game's own songs beside the Lumen data (in home mode
-/// joined by other releases' set in the settings), and in home mode the custom TJA, Nijiiro and osu! libraries. Either
+/// joined by other releases' set in the settings), and Nijiiro when selected, and extra libraries in home mode. Either
 /// may be absent: a stock install without custom songs, or custom songs alone. Several official installs of a kind are
 /// one library (<see cref="MergedCatalogProvider"/>): a song more of them have comes from the newest release.
 /// </summary>
@@ -200,8 +200,8 @@ internal sealed class SongLibraries : IDisposable
         var libraries = new SongLibraries([
             .. stock(dataRoot, arcade, problems, metadataCache),
             .. tjas.Count switch { 0 => [], 1 => tjas, _ => [new MergedCatalogProvider(tjas)] },
-            // A Nijiiro installation picked in the settings (home mode), left out when it cannot play.
-            .. arcade.Home ? nijiiro(arcade, problems, metadataCache) : [],
+            // Nijiiro cabinets also need their own song library.
+            .. arcade.Home || arcade.NijiiroFrontend ? nijiiro(arcade, problems, metadataCache) : [],
             // osu!lazer's native taiko beatmaps and osu!stable's, each a library of its own.
             .. arcade.Home && osu is not null ? [new OsuLazerCatalogProvider(osu)] : Array.Empty<ISongCatalogProvider>(),
             .. arcade.Home && stable is not null ? [new OsuLazerCatalogProvider(stable) { StableSongsFolder = localStable is null ? Path.Combine(stable, "Songs") : null }] : Array.Empty<ISongCatalogProvider>(),
@@ -275,7 +275,7 @@ internal sealed class SongLibraries : IDisposable
                 AlternateKeys = [.. keys.Skip(1)],
             });
         });
-        var installs = configured.Concat(received)
+        var installs = (arcade.Home ? configured.Concat(received) : configured)
             .Where(install => usable(install.Folder, install.Installation, problems))
             .Select(static install => install.Installation)
             .OrderByDescending(static installation => installation.NewestSong)

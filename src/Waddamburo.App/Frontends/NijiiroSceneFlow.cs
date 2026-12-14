@@ -46,6 +46,8 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     public override void Enter(SceneId scene)
     {
         _leaving = false;
+        if (scene == FlowScenes.Boot)
+            _lastStage = false;
         // The script's solo Song Select and Results use slot 0. Gameplay uses the joined physical drum.
         _rightSolo = (scene == FlowScenes.SongSelect || scene == FlowScenes.Result)
             && Shell.Credit.PlayerSide == 1 && !Shell.Credit.TwoPlayers;
@@ -163,7 +165,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         if (at == FlowScenes.Boot)
         {
             if (confirmedSide is not null || input.Skip)
-                leave(Shell.Home(confirmedSide ?? defaultSide));
+                leave(Shell.Arcade.Home ? Shell.Home(confirmedSide ?? defaultSide) : FlowScenes.Entry);
             return;
         }
         // Nijiiro's results end in WaitNextScene and wait for the game: a decide there, or 10 s (hits before it skip
@@ -174,7 +176,12 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             if (confirmedSide is not null || Shell.Tick - _waitingSince > 10 * 60)
             {
                 _waitingSince = null;
-                leave(FlowScenes.SongSelect, NijiiroScreens.Instance.ResultFade);
+                if (_lastStage)
+                {
+                    Shell.Players.Reset();
+                    Shell.Credit.SongsPlayed = 0;
+                }
+                leave(_lastStage ? FlowScenes.Boot : FlowScenes.SongSelect, NijiiroScreens.Instance.ResultFade);
             }
             return;
         }
@@ -265,7 +272,11 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
 
     public int Stage => Shell.Arcade.Home ? 1 : Math.Min(Shell.Credit.SongsPlayed + 1, Stages);
 
-    public int? CreditsMissing(int side) => Shell.Coins?.Missing(mapSide(side));
+    public CoinBank? Coins => Shell.Coins;
+
+    public bool TimerFrozen => Shell.Arcade.Home || Shell.Arcade.TimerFreeze || !Shell.Options.Countdown;
+
+    public bool English => Shell.Arcade.Language != "ja";
 
     public bool HasAccount(int side) => TaikoGuest.Profiles.ElementAtOrDefault(mapSide(side)) is not null;
 
@@ -326,10 +337,11 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     /// <summary>The first nijiiro_folder's Data/x64 (the folder holding lumen/); null: none.</summary>
     internal static string? DataFolder(ArcadeSettings arcade)
     {
-        var folders = ArcadeSettings.Folders(arcade.NijiiroFolder);
-        var folder = folders.Count > 0 ? folders[0] : null;
-        return folder is null ? null
-            : new[] { folder, Path.Combine(folder, "Data", "x64") }.FirstOrDefault(candidate => Directory.Exists(Path.Combine(candidate, "lumen")));
+        var folder = ArcadeSettings.Folders(arcade.NijiiroFolder).FirstOrDefault();
+        if (folder is null)
+            return null;
+        var root = new NijiiroCatalogProvider(folder).Root;
+        return Directory.Exists(Path.Combine(root, "lumen")) ? root : null;
     }
 
     /// <summary>Gameplay plays Nijiiro's enso movies: its loose movies load, its layout table places them.</summary>

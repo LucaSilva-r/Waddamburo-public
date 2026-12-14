@@ -239,18 +239,57 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         }
     }
 
-    // GAME MODE: a yes/no page; yes saves the settings in the other mode and restarts the game.
-    private void confirmFrontend() => _menu.Push(new OverlayPage(
-        () => S(_settings.WaddamburoFrontend ? "service.switch_to_green" : "service.switch_to_waddamburo"),
+    private static string frontendName(FrontendKind kind) => S(kind switch
+    {
+        FrontendKind.Green => "service.frontend.green",
+        FrontendKind.Nijiiro => "service.frontend.nijiiro",
+        _ => "service.frontend.waddamburo",
+    });
+
+    private void chooseFrontend() => _menu.Push(new OverlayPage(
+        () => S("service.frontend"),
         () =>
         [
-            new(S("service.switch.confirm"), Cyan: true),
-            new(S("service.no"), Gap: true, Enter: _menu.Pop),
-            new(S("service.yes"), Enter: () =>
-            {
-                finish(() => SwitchMode?.Invoke(_settings with { WaddamburoFrontend = !_settings.WaddamburoFrontend }));
-            }),
+            .. Boot.HasGreenData ? new[] { frontendRow(FrontendKind.Green) } : [],
+            frontendRow(FrontendKind.Nijiiro),
+            frontendRow(FrontendKind.Waddamburo),
+            new(S("service.exit"), Gap: true, Enter: _menu.Pop),
         ]));
+
+    private Row frontendRow(FrontendKind kind) => kind == _settings.Frontend
+        ? new(frontendName(kind), Cyan: true)
+        : new(frontendName(kind), Enter: () => confirmFrontend(kind));
+
+    private void confirmFrontend(FrontendKind kind)
+    {
+        if (kind == FrontendKind.Nijiiro)
+        {
+            var data = Frontends.NijiiroSceneFlow.DataFolder(_settings);
+            var problem = data is null || !File.Exists(Path.Combine(data, "script", "attract", "title.tlb"))
+                ? S("service.nijiiro_setup")
+                : HomeMenu.NijiiroProblemText(new Providers.Stock.NijiiroCatalogProvider(data,
+                    keys: Providers.Stock.NijiiroKeys.Parse(_settings.NijiiroDatatableKey, _settings.NijiiroFumenKey)));
+            if (problem is not null)
+            {
+                _menu.Push(new OverlayPage(() => frontendName(kind), () => [new(S("service.exit"), Enter: _menu.Pop)],
+                    Centred: true, Body: () => [(problem, OverlayMenu.White)]));
+                return;
+            }
+        }
+        _menu.Push(new OverlayPage(
+            () => S(kind switch
+            {
+                FrontendKind.Green => "service.switch_to_green",
+                FrontendKind.Nijiiro => "service.switch_to_nijiiro",
+                _ => "service.switch_to_waddamburo",
+            }),
+            () =>
+            [
+                new(S("service.switch.confirm"), Cyan: true),
+                new(S("service.no"), Gap: true, Enter: _menu.Pop),
+                new(S("service.yes"), Enter: () => finish(() => SwitchMode?.Invoke(_settings with { Frontend = kind }))),
+            ]));
+    }
 
     private void confirmImport() => _menu.Push(new OverlayPage(
         () => S("service.import_green"),
@@ -430,7 +469,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             link(Page.Drums),
             link(Page.Sound),
             link(Page.Display),
-            link(_settings.WaddamburoFrontend ? Page.Skin : Page.GreenVisuals),
+            .. _settings.NijiiroFrontend ? (Row[])[] : [link(_settings.WaddamburoFrontend ? Page.Skin : Page.GreenVisuals)],
             .. PlatformInfo.IsMobile ? (Row[])[] : [link(Page.Libraries)],
             link(Page.Network),
             .. _home ? (Row[])[] : [link(Page.Coin), link(Page.Bookkeeping)],
@@ -460,7 +499,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         Page.Game =>
         [
             .. options(page),
-            .. _settings.WaddamburoFrontend ? (Row[])[] : [submenu(Page.SongSelect, "section.song_select.hint")],
+            .. _settings.Frontend != FrontendKind.Green ? (Row[])[] : [submenu(Page.SongSelect, "section.song_select.hint")],
             submenu(Page.Video, "section.video.hint"),
             submenu(Page.Lyrics, "service.lyrics.hint"),
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
@@ -508,15 +547,13 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
                     Enter: () => SdlApplication.OpenUrl(newer.Page), Hint: S("service.download_update.hint")),
             ],
             new(S("service.clock"), 400, () => DateTime.Now.ToString("yyyy/MM/dd ddd HH:mm:ss", CultureInfo.InvariantCulture).ToUpperInvariant(), 560, Cyan: true),
-            // The frontend: Taiko Green's screens, or Waddamburo's own (frontends.md). Restarts the game.
-            // Without Green: its import instead (the game starts again into it); Green's frontend once it is there.
             .. ImportGreen is not null && !Boot.HasGreenData
                 ? [new Row(S("service.import_green"), 400, Enter: confirmImport, Colour: static () => OverlayMenu.Green, Hint: S("service.import_green.hint"))]
                 : (Row[])[],
-            .. SwitchMode is null || !Boot.HasGreenData ? (Row[])[] :
+            .. SwitchMode is null ? (Row[])[] :
             [
-                new(S("service.frontend"), 400, () => $"{{{S(_settings.WaddamburoFrontend ? "service.frontend.waddamburo" : "service.frontend.green")}}}", 560,
-                    Enter: confirmFrontend, Colour: static () => OverlayMenu.Green, Hint: S("service.frontend.hint")),
+                new(S("service.frontend"), 400, () => $"{{{frontendName(_settings.Frontend)}}}", 560,
+                    Enter: chooseFrontend, Colour: static () => OverlayMenu.Green, Hint: S("service.frontend.hint")),
             ],
             // Waddamburo's frontend is home only: no arcade mode to switch to.
             .. SwitchMode is null || PlatformInfo.IsMobile || _settings.WaddamburoFrontend ? (Row[])[] :
