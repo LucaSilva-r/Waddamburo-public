@@ -33,6 +33,9 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     private long _previousBest;
     private bool _lastStage;
     private bool _rightSolo;
+    private readonly int[] _costumes = new int[2];
+    private readonly NijiiroOptions[] _settings = new NijiiroOptions[2];
+    public NijiiroSongSelection? LastSelection { get; private set; }
 
     private sealed record Installation(NijiiroMovieSource Source, NijiiroTexturePool Textures, NijiiroMovieBuilder Builder,
         NijiiroAudioPlayer Audio, NijiiroCatalogData Catalog);
@@ -48,6 +51,12 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         _leaving = false;
         if (scene == FlowScenes.Boot)
             _lastStage = false;
+        if (scene == FlowScenes.Entry)
+        {
+            Array.Clear(_costumes);
+            Array.Clear(_settings);
+            LastSelection = null;
+        }
         // The script's solo Song Select and Results use slot 0. Gameplay uses the joined physical drum.
         _rightSolo = (scene == FlowScenes.SongSelect || scene == FlowScenes.Result)
             && Shell.Credit.PlayerSide == 1 && !Shell.Credit.TwoPlayers;
@@ -133,6 +142,13 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         // Every bound drum or controller input reads as its pad's key (SdlInputBindings.Pads: 1P D F J K, 2P Z X C V); the
         // shell adds the pads to the arrows and Enter.
         // The keys down this tick are the ones pressed since the last (live presses reach the tick as pulses, not Presses).
+        if (Shell.Active.Id == FlowScenes.SongSelect && GameActions.Down(input.Keys, GameAction.Favourite)
+            && Shell.Select.Favourites is { } favourites && _screen?.FocusedSong is { } focused
+            && songs().TryGetValue(focused, out var descriptor))
+        {
+            var added = favourites.Toggle(descriptor.Key);
+            Shell.Sync.Notices.AddLocal((added ? "♥ " : "♡ ") + descriptor.Title.Primary, lifetime: TimeSpan.FromSeconds(2));
+        }
         int? confirmedSide = null;
         var defaultSide = Shell.Players.JoinedSides.Count == 0 && Shell.Arcade.FirstControllerP2 ? 1 : Shell.Credit.PlayerSide;
         foreach (var key in input.Keys.PressedKeys)
@@ -241,30 +257,65 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     {
         side = mapSide(side);
         var options = TaikoGuest.Options[side];
-        return new NijiiroOptions(options.SpeedIndex, options.Doron, options.Abekobe, (int)options.Random, TaikoGuest.Tones[side]);
+        return _settings[side] with
+        {
+            Speed = options.SpeedIndex, Doron = options.Doron, Reverse = options.Abekobe,
+            Random = (int)options.Random, Tone = TaikoGuest.Tones[side], NoteDrawAdjust = options.NotePosition,
+        };
     }
 
     public void SetOptions(int side, NijiiroOptions options)
     {
         var tone = options.Tone is >= 0 and < 20 && ToneAllowed(side, options.Tone) ? options.Tone : 0;
         side = mapSide(side);
+        _settings[side] = options;
         TaikoGuest.Tones[side] = tone;
         TaikoGuest.Options[side] = TaikoGuest.Options[side] with
         {
             SpeedIndex = Math.Clamp(options.Speed, 0, TaikoPlayOptions.Speeds.Length - 1),
+            NotePosition = Math.Clamp(options.NoteDrawAdjust, -5, 5),
             Doron = options.Doron,
             Abekobe = options.Reverse,
             Random = (TaikoRandom)Math.Clamp(options.Random, 0, 2),
         };
     }
 
-    public Waddamburo.Game.Scores.DonLook? Look(int side) => TaikoGuest.Profiles.ElementAtOrDefault(mapSide(side))?.Look;
+    public Waddamburo.Game.Scores.DonLook? Look(int side)
+    {
+        side = mapSide(side);
+        return (uint)side < 2 ? NijiiroLuaScreen.Preset(TaikoGuest.Profiles[side]?.Look, _costumes[side]) : null;
+    }
+
+    public void DecideCostume(int side, int preset)
+    {
+        _costumes[mapSide(side)] = preset;
+        Shell.Don?.SetLook(mapSide(side), Look(side));
+    }
+
+    public int TitlePlate(int side) => TaikoGuest.TitlePlate(mapSide(side));
 
     public bool ToneAllowed(int side, int tone) =>
         TaikoGuest.Profiles.ElementAtOrDefault(mapSide(side))?.Locked?.Tones?.Contains(tone) != true;
 
     // Profile song locks apply to Stock keys. The installed Nijiiro catalog has its own keys.
     public bool SongAvailable(int side, string songId) => songs().ContainsKey(songId);
+
+    public IReadOnlyList<string> Favourites => Shell.Select.Favourites?.Songs
+        .Where(song => song.Source == SongSourceKind.Nijiiro && songs().ContainsKey(song.StableId))
+        .Select(static song => song.StableId).ToArray() ?? [];
+
+    public IReadOnlyList<string> RecentSongs
+    {
+        get
+        {
+            if (Shell.Select.RecentCharts?.Invoke(mapSide(0)) is not { Count: > 0 } recent) return [];
+            var byChart = new Dictionary<string, string>();
+            foreach (var (id, song) in songs())
+                foreach (var chart in song.Charts)
+                    byChart[chart.Key.ToString()] = id;
+            return [.. recent.Where(byChart.ContainsKey).Select(key => byChart[key]).Distinct()];
+        }
+    }
 
     public int CrownCourse(int side) => TaikoGuest.LastCourse[mapSide(side)] ?? (int)TaikoCourse.Oni;
 
@@ -314,6 +365,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             Console.Error.WriteLine($"Nijiiro: '{picked.SongId}' ({course}) is not in the song libraries (nijiiro_folder and its keys?).");
             return false;
         }
+        LastSelection = picked;
         _lastSong = picked.SongId;
         // Score saving runs before Results. Snapshot the comparison score while selecting the chart.
         _previousBest = Shell.Best(side, chart.Key.ToString())?.Score ?? 0;
@@ -323,7 +375,12 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         NijiiroScreens.Instance.Song = picked.SongId;
         TaikoGuest.LastCourse[side] = Math.Min((int)course, (int)TaikoCourse.Oni);
         return Shell.PlayRequests.TryRequestPlay(new PlayRequest(Shell.SongCatalog.Revision, song.Key, song.AudioAsset,
-            [new PlayerChartRequest((LocalPlayerSlot)side, chart.Key, chart.ChartAsset, course) { Options = TaikoGuest.Options[side] }]));
+            [new PlayerChartRequest((LocalPlayerSlot)side, chart.Key, chart.ChartAsset, course)
+            {
+                Options = TaikoGuest.Options[side],
+                MuteVoices = _settings[side].VoiceSkip != 0,
+                AllowSongSkip = _settings[side].EnsoSkip != 0,
+            }]));
     }
 
     private NijiiroEnsoResult? result()

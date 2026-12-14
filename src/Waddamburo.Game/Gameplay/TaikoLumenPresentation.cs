@@ -123,7 +123,7 @@ public sealed class TaikoLumenPresentation
         ArgumentNullException.ThrowIfNull(effects);
         var chart = _chart with { Effects = effects };
         var mods = new ChartModValues(effects.Mods);
-        var geometry = new NoteGeometry(chart, _hitX, _hitY, mods, _geometry.LaneScale);
+        var geometry = new NoteGeometry(chart, _hitX, _hitY, mods, _geometry.LaneScale) { NoteOffsetX = _geometry.NoteOffsetX };
         _layout = new ChartModValues(effects.Layout);
         var stage = new StageEffects(mods, geometry, targetMoves: !effects.JudgeMoves.IsEmpty, _layout);
         _chart = chart;
@@ -150,6 +150,8 @@ public sealed class TaikoLumenPresentation
 
     /// <summary>The ドロン option: notes are not drawn, only the text under them.</summary>
     public bool Doron { get; set; }
+
+    public float NoteOffsetX { set => _geometry.NoteOffsetX = value; }
 
     /// <summary>The centre of the lane's hit target on the 1280x720 stage.</summary>
     /// <remarks>Includes the target's TJA #JPOSSCROLL move as of the last <see cref="Update"/>.</remarks>

@@ -23,6 +23,16 @@ public sealed class NoteGeometryTests
     private static readonly TimeSpan Note = TimeSpan.FromSeconds(10);
 
     [Fact]
+    public void NotePositionLeavesTheHitTargetAndClockAlone()
+    {
+        var lane = geometry(chart());
+        lane.NoteOffsetX = -4;
+        Assert.Equal((HitX, HitY), lane.Origin(Note));
+        Assert.Equal((HitX - 4, HitY), lane.Point(Note, Note, Note, null));
+        Assert.Equal((HitX + 470, HitY), lane.Point(Note, Note - TimeSpan.FromSeconds(1), Note, null));
+    }
+
+    [Fact]
     public void ACentredLaneOnANarrowStageKeepsNotesToItsRightEdge()
     {
         // 4:3 (960): a left-anchored lane ends at 960, a centred one at 1120 (1280 box). A note at 1158 is only drawn
@@ -163,6 +173,7 @@ public sealed class NoteGeometryTests
         Assert.Equal("dancers", StageEffects.TargetOf("dance"));
         Assert.Equal("gauge", StageEffects.TargetOf("gage_don_1p_hard"));
         Assert.Equal("playfield", StageEffects.TargetOf("onp_don"));
-        Assert.Null(StageEffects.TargetOf("action_fusen_1p"));
+        Assert.Equal("balloon", StageEffects.TargetOf("action_fusen_1p"));
+        Assert.Null(StageEffects.TargetOf("unknown_role"));
     }
 }

@@ -22,6 +22,9 @@ public enum TaikoRandom
 /// </remarks>
 public readonly record struct TaikoPlayOptions(bool Shinuchi, int SpeedIndex, bool Doron, bool Abekobe, TaikoRandom Random)
 {
+    /// <summary>Visual note displacement in lane pixels. Does not change judgement or the song clock.</summary>
+    public int NotePosition { get; init; }
+
     /// <summary>Nijiiro's speeds: 1.0 to 2.0 by 0.1, then to 4.0 by 0.5.</summary>
     public static readonly double[] Speeds = [1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.5, 3.0, 3.5, 4.0];
 

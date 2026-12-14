@@ -1224,6 +1224,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             _presentation.Shown += judgement => gameMovies.Shown(judgement.Result ?? TaikoHitResult.Miss, judgement.HitObject.IsStrong,
                 judgement.HitObject.Kind is PlayableNoteKind.Ka or PlayableNoteKind.BigKa);
             _presentation.Doron = options.Doron;
+            _presentation.NoteOffsetX = options.NotePosition;
             gameMovies.ShowOptions(options);
             gameMovies.Start(chart.Branching is not null, kusudama?.Players ?? 1, waiwai: stage is not null);
             hitRadius = _presentation.HitRadius;

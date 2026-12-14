@@ -92,6 +92,8 @@ public sealed record PlayerChartRequest
 
     /// <summary>The player's play options (演奏オプション).</summary>
     public TaikoPlayOptions Options { get; init; }
+    public bool MuteVoices { get; init; }
+    public bool AllowSongSkip { get; init; }
 }
 
 /// <summary>

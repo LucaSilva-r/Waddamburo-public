@@ -8,6 +8,13 @@ Choose a frontend under **System → Frontend**. The game restarts after confirm
 - **Taiko Nijiiro** (`frontend = nijiiro`) uses the first configured Nijiiro installation for its Lua screens,
   movies and sound banks. Configure the installation and keys before switching. Both Home and Arcade modes
   are available. The selected Waddamburo skin is saved for when you switch back.
+  In Home mode, press **P** on a song to toggle a machine-wide favorite. Song Select lists Favorites
+  and Recently Played when the corresponding list contains installed songs. The folder list refreshes
+  on entering Song Select. Difficulty sorting keeps catalog order within each crown priority group.
+  The gameplay board displays active speed, Vanish, Inverse, Random and Note Position modifiers.
+  Note Position shifts the notes one lane pixel per step and leaves judgement timing unchanged.
+  With Skip Song enabled in solo play, alternate the unused drum's left and right rims ten times,
+  starting on the left. A skip consumes the stage and saves no score.
 - **Waddamburo's frontend** (`frontend = waddamburo` in `waddamburo/config.cfg`): home rules, no attract loop (boot,
   then the entry with nobody joined), and only the features it offers: no AI battle, Waiwai or reward shop. Two
   players play side by side. Home only for now. **Nothing of the game's**: its own screen compositions

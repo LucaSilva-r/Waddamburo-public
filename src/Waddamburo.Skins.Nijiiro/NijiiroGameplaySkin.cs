@@ -220,7 +220,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     private readonly LumenPlayer? _rollCounter;
     private int _roll;
     private readonly LumenPlayer? _songInfo;
-    private readonly LumenPlayer? _course;
+    private readonly LumenPlayer? _course, _options;
     private readonly LumenPlayer? _banner;
     private readonly LumenPlayer? _dancers;
     private readonly LumenPlayer? _donBackdrop;
@@ -320,6 +320,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         // centre; moved back here. Retune the fit itself if more small fields show it.
         _songInfo?.SetInstanceOffset("genre_name_mc/genre_name", 0, 13);
         _course = movie("course");
+        _options = movie("option");
         // The end banner's eight versions are all placed: one shows at the song's end.
         _banner = movie("action_result");
         foreach (var version in Banners)
@@ -349,10 +350,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         // Each digit's light: hidden in play, as the game does (it lights them only for a counted-up effect).
         for (var digit = 1; digit <= 7; digit++)
             _score?.SetInstanceHidden($"score/digit{digit}/light", true);
-        // name_plate: the player's board (main "1p"), the name told by player.name.
         _namePlate = movie("player_name");
-        _namePlate?.TryGotoLabel("main", "1p", play: true);
-        _namePlate?.Advance(LumenInputSnapshot.Empty);
         // The roll dancers come out on a roll.
         // A collaboration's backdrops show its video in their root's native slot (the engine's background video).
         foreach (var backdrop in new[] { "bg_nomal", "bg_fever" })
@@ -597,7 +595,32 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         }
     }
 
-    public void SetUpBoard(bool twoPlayers, int side, bool sharedVoltage, TaikoCourse course, bool dan) =>
+    internal static string TitleLabel(int plate) => plate switch
+    {
+        1 => "rainbow",
+        2 => "gold",
+        3 => "purple",
+        _ => "wood",
+    };
+
+    internal static void SetNamePlate(LumenPlayer board, int side, string name, string title, int plate)
+    {
+        var drum = side == 1 ? "2p" : "1p";
+        var titled = !string.IsNullOrWhiteSpace(title);
+        // Both timelines are selectors. Playing either one advances into the other layouts or backgrounds.
+        board.TryGotoLabel("main", drum + (titled ? "_shougou" : "_coin"), play: false);
+        board.TryGotoLabel("main/plate_player_no", drum, play: false);
+        board.TryGotoLabel("main/title_instance", TitleLabel(plate), play: false);
+        board.SetInstanceHidden("main/title_instance", !titled);
+        board.SetInstanceHidden("main/ai_title_instance", true);
+        board.SetInstanceText("main/text_title", titled ? title : "");
+        board.SetInstanceText("main/text_name", name);
+    }
+
+    public void SetUpBoard(bool twoPlayers, int side, bool sharedVoltage, TaikoCourse course, bool dan)
+    {
+        if (_namePlate is not null)
+            SetNamePlate(_namePlate, side, TaikoGuest.Name(side), TaikoGuest.Title(side), TaikoGuest.TitlePlate(side));
         _course?.TryGotoLabel("course", dan ? "dani" : course switch
         {
             TaikoCourse.Easy => "easy",
@@ -606,6 +629,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             TaikoCourse.Oni => "mania",
             _ => "ura",
         }, play: false);
+    }
 
     public void HideNameBoard(int side)
     {
@@ -615,8 +639,27 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     {
     }
 
+    internal static IEnumerable<string> OptionLabels(TaikoPlayOptions options)
+    {
+        if (options.ScrollSpeed > 1)
+            yield return FormattableString.Invariant($"speedx{options.ScrollSpeed:0.#}");
+        if (options.Doron) yield return "doron";
+        if (options.Abekobe) yield return "abekobe";
+        if (options.Random == TaikoRandom.Kimagure) yield return "kimagure";
+        if (options.Random == TaikoRandom.Detarame) yield return "detarame";
+        if (options.NotePosition != 0) yield return "note_pos";
+    }
+
     public void ShowOptions(TaikoPlayOptions options)
     {
+        if (_options is null) return;
+        _options.TryGotoLabel("", "enso_game", play: false);
+        _options.Advance(LumenInputSnapshot.Empty);
+        var slot = 0;
+        foreach (var label in OptionLabels(options))
+            _options.TryGotoLabel($"option/option{slot++}", label, play: false);
+        while (slot < 5)
+            _options.TryGotoLabel($"option/option{slot++}", "none", play: false);
     }
 
     public void Start(bool routes, int kusudamaPlayers, bool waiwai)

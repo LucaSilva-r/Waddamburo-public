@@ -19,6 +19,22 @@ namespace Waddamburo.App.Flow.Gameplay;
 /// </summary>
 internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
 {
+    private RimSkip? _rimSkip;
+
+    internal sealed class RimSkip(LocalPlayerSlot player)
+    {
+        private int _hits;
+        public bool Skipped => _hits >= 10;
+
+        public void Press(SdlKeyboardKey key)
+        {
+            var left = player == LocalPlayerSlot.PlayerOne ? SdlKeyboardKey.Z : SdlKeyboardKey.D;
+            var right = player == LocalPlayerSlot.PlayerOne ? SdlKeyboardKey.V : SdlKeyboardKey.K;
+            if (Skipped || key != left && key != right) return;
+            _hits = key == (_hits % 2 == 0 ? left : right) ? _hits + 1 : key == left ? 1 : 0;
+        }
+    }
+
     private PlayableChart[] _sourceCharts = [];
 
 
@@ -151,6 +167,8 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         _mode.Begin();
         var request = Shell.PlayRequests.ActivatePending();
         _play.LastRequest = request;
+        _rimSkip = request.Players is [{ AllowSongSkip: true } solo] && request.Review is null && request.Ghost is null
+            && !Shell.Match.InSong ? new RimSkip(solo.Player) : null;
         _play.CustomUploadsAtStart = Shell.Arcade.UploadCustomSongs;
         _play.UploadProtectedCharts = request.Players.Where(player => Shell.Assets.UploadBlocked(player.ChartAsset))
             .Select(static player => player.Chart).ToHashSet();
@@ -260,8 +278,11 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
             });
         _mode.LanesStarted(active, players);
         if (Shell.Sounds is { } sounds)
+        {
+            sounds.Gameplay.MuteVoices = [.. players.Select(static player => player.MuteVoices)];
             // Per lane: AI-don's lane 1 is padded with the player, so it follows the player's course.
             sounds.Gameplay.RollVoicesOff = [.. players.Select(static player => player.Course >= TaikoCourse.Normal)];
+        }
         if (_directStart)
         {
             _play.Music = _play.Review is null ? startAudio(request) : null;
@@ -700,6 +721,12 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         }
         if (!Shell.Headless && revealed && !_play.Paused)
         {
+            if (_rimSkip is { Skipped: false } skip && CanPause && !ChartOver)
+            {
+                foreach (var press in keys.Presses)
+                    skip.Press(press.Key);
+                if (skip.Skipped) _play.SkipToShutter = true;
+            }
             var time = chartTime() - _play.InputOffset;
             _play.Lanes.Advance(Shell.Gameplay, keys, _mode.PlayerKeys(keys), time);
         }
@@ -943,7 +970,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         Array.Clear(Shell.Credit.Bests);
         Array.Clear(Shell.Credit.Placements);
         Shell.AiBattle.Forget();
-        if (finished && Shell.PlayRequests.Active is { } played)
+        if (finished && _rimSkip?.Skipped != true && Shell.PlayRequests.Active is { } played)
         {
             saveScore(played, remoteLane);
             _mode.Save(played);

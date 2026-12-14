@@ -44,10 +44,13 @@ internal sealed class GameplaySounds(SoundBank bank, ISoundSet set)
         return cues;
     }
 
-    private void play(SoundRequest request)
+    public bool[] MuteVoices { get; set; } = [];
+
+    private void play(SoundRequest request, int? lane = null)
     {
         foreach (var cue in describe(request))
-            bank.Play(cue);
+            if (cue.Bus != SoundBus.Voice || !MuteVoices.ElementAtOrDefault(lane ?? 0))
+                bank.Play(cue);
     }
 
     public void PrepareDrums(bool twoPlayers = false, int? silentLane = null)
@@ -100,6 +103,6 @@ internal sealed class GameplaySounds(SoundBank bank, ISoundSet set)
         if (name is null)
             return;
         // The rare note's sound is the player who hit it, panned or not.
-        play(sound == GameplaySoundEvent.RareHit ? new(name, null, 0, lane ?? 0) : request(name, lane, combo));
+        play(sound == GameplaySoundEvent.RareHit ? new(name, null, 0, lane ?? 0) : request(name, lane, combo), lane);
     }
 }

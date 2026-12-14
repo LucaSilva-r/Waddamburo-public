@@ -35,6 +35,7 @@ public static class NijiiroGameplayScene
         [18] = ["lane_hit"],
         [19] = ["lane_hit_effect"],
         [20] = ["course"],
+        [21] = ["option"],
         [22] = ["combo_number"],
         [23] = ["score"],
         [24] = ["renda_num"],

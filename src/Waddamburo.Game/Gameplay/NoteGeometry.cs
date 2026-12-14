@@ -56,6 +56,7 @@ public sealed class NoteGeometry
     /// <summary>The hit target's centre before any #JPOSSCROLL move.</summary>
     public float HitX { get; }
     public float HitY { get; }
+    public float NoteOffsetX { get; set; }
 
     /// <summary>A moved camera or playfield can bring the lane's far ends into view: notes are kept further out.</summary>
     public bool WideView { get; }
@@ -94,7 +95,7 @@ public sealed class NoteGeometry
         // ponytail: the beat count is the main route's; a 譜面分岐 route with its own tempo scrolls by it too.
         var distance = scroll.ByBeat ? (_effects.BeatAt(noteTime) - _effects.BeatAt(now)) * 948 / 4
             : (noteTime - now).TotalSeconds * ScrollPixelsPerSecond(_chart.BeatsPerMinuteAt(controlTime, route), 1);
-        var (x, y) = (ox + distance * scroll.Multiplier, oy + distance * scroll.Imaginary);
+        var (x, y) = (ox + NoteOffsetX + distance * scroll.Multiplier, oy + distance * scroll.Imaginary);
         if (_noteMods)
             (x, y) = noteMods(x, y, distance, noteTime, time);
         return ((float)Math.Clamp(x, -100_000, 100_000), (float)Math.Clamp(y, -100_000, 100_000));
