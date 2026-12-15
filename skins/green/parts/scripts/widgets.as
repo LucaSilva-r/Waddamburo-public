@@ -9,8 +9,8 @@ class GreenButton extends MovieClip {
     function setSize(width, height) {
         this.box._xscale = width / 48 * 100;
         this.box._yscale = height / 52 * 100;
-        this.glow._xscale = (width + 14) / 48 * 100;
-        this.glow._yscale = (height + 10) / 48 * 100;
+        this.glow._xscale = (width + 14) / 62 * 100;
+        this.glow._yscale = (height + 10) / 62 * 100;
         this.label._x = width / 2;
         this.label._y = (height - 4) / 2;
         this.hit._xscale = width / 4 * 100;
@@ -23,7 +23,8 @@ class GreenButton extends MovieClip {
 }
 Object.registerClass("parts:button", GreenButton);
 
-// A shop or wardrobe item: a card with a picture well ("art", a holder the screen draws into), a name and a tag pill.
+// A shop or wardrobe item: a card with a picture well ("art", a fill slot the engine draws a picture into, square in
+// the well's middle), a name and a tag pill.
 // setItem(name), setTag(text, fill, textColour), setLocked (padlock over the well), setSelected (yellow card),
 // setFocus. The well's box: artWidth by artHeight at (10, 10).
 class GreenItemCard extends MovieClip {
@@ -34,25 +35,36 @@ class GreenItemCard extends MovieClip {
     function setSize(width, height) {
         this.cardWidth = width;
         this.cardHeight = height;
-        this.artWidth = width - 20;
-        this.artHeight = height - 76;
         this.back._xscale = width / 48 * 100;
         this.back._yscale = height / 52 * 100;
         this.glow._xscale = (width + 14) / 48 * 100;
         this.glow._yscale = (height + 10) / 48 * 100;
+        this.hit._xscale = width / 4 * 100;
+        this.hit._yscale = height / 4 * 100;
+        this.hitArea = this.hit;
+        this.layout();
+    }
+    // The well takes what the name (and the tag, when there is one) leave; the name's box is the card's width.
+    function layout() {
+        var width = this.cardWidth, height = this.cardHeight;
+        var tagged = this.tag.text != "";
+        this.artWidth = width - 20;
+        this.artHeight = height - (tagged ? 76 : 44);
         this.well._xscale = this.artWidth / 48 * 100;
         this.well._yscale = this.artHeight / 52 * 100;
+        var side = Math.min(this.artWidth, this.artHeight) - 4;
+        this.art._x = 10 + (this.artWidth - side) / 2;
+        this.art._y = 10 + (this.artHeight - side) / 2;
+        this.art._xscale = this.art._yscale = side;
         this.lock._x = width / 2;
         this.lock._y = 10 + this.artHeight / 2;
         this.name._x = width / 2;
-        this.name._y = height - 50;
+        this.name._width = width - 16;
+        this.name._y = tagged ? height - 50 : height - 22;
         this.tag._x = width / 2;
         this.tag._y = height - 22;
         this.tagBack._y = height - 33;
         this.setTagBox();
-        this.hit._xscale = width / 4 * 100;
-        this.hit._yscale = height / 4 * 100;
-        this.hitArea = this.hit;
     }
     function setTagBox() {
         var w = this.tag.textWidth + 18;
@@ -66,7 +78,7 @@ class GreenItemCard extends MovieClip {
         this.tag.text = text;
         Wd.tint(this.tagBack, fill == undefined ? 0xfff6e0 : fill);
         Wd.tint(this.tag, textColour == undefined ? 0x1a1a1a : textColour);
-        this.setTagBox();
+        this.layout();
     }
     function setLocked(on) { this.lock._alpha = on ? 100 : 0; Wd.tint(this.well, on ? 0xe6d9bd : 0xfdeccb); }
     function setSelected(on) { Wd.tint(this.back, on ? 0xffe680 : 0xffffff); }

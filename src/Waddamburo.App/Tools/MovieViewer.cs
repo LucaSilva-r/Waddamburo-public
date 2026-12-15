@@ -164,6 +164,19 @@ internal static class MovieViewer
         var viewerFont = BundledFonts.Extract(Path.Combine(Path.GetDirectoryName(ReleaseConsole.CrashFolder)!, "fonts")).Title;
         using var textFields = new Presentation.TextFieldTextures(application, viewerFont);
         var player = content.CreatePlayer(hostBinding: ViewerHostBinding.Instance);
+        // The provider's names hold their samples (a list: its sample in every place), so a skin's movie shows something.
+        // ponytail: lists get 64 places, whatever their length name says.
+        foreach (var name in Waddamburo.Lumen.Provider.WdNames.All.Where(static name => name.Sample.Length > 0 && name.Kind is Waddamburo.Lumen.Provider.WdKind.State or Waddamburo.Lumen.Provider.WdKind.List))
+        {
+            var value = name.Sample is "true" or "false" ? LumenHostValue.FromBoolean(name.Sample == "true")
+                : double.TryParse(name.Sample, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number)
+                    ? LumenHostValue.FromNumber(number) : LumenHostValue.FromString(name.Sample);
+            if (name.Kind == Waddamburo.Lumen.Provider.WdKind.State)
+                player.Publish(name.Name, value);
+            else
+                for (var index = 0; index < 64; index++)
+                    player.PublishItem(name.Name, index, value);
+        }
         // Diagnostic: WADDAMBURO_FILL_PLACEHOLDERS=don1p,don2p draws those native fills as solid boxes (red, blue, green,
         // ...), 360 px square, so movies that hold host-drawn art (the Dons) show where it goes.
         var placeholders = new Dictionary<LumenNativeSurfaceKey, RenderTextureId>();

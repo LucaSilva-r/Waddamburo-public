@@ -517,7 +517,8 @@ internal sealed class HomeControls : IDisposable
         _pauseInterpolation = _lastInterpolation;
         _menu.Open(gameplay: false, attract: AttractScenes.Contains(active), songSelect: active == FlowScenes.SongSelect,
             inRoom: active == FlowScenes.SongSelect && _shell.Room.Session is not null, quit: home,
-            rewards: active == FlowScenes.SongSelect && _shell.Frontend.Rewards && _shell.Rewards.PendingSide(_shell.Players.JoinedSides) is not null);
+            rewards: active == FlowScenes.SongSelect && _shell.Frontend.Rewards && _shell.Rewards.PendingSide(_shell.Players.JoinedSides) is not null,
+            donRoom: _shell.DonRoom.Available);
         // The attract goes on muted under the menu; the entry's and Song Select's music hold.
         if (AttractScenes.Contains(active))
             _audio.MuteAttract(true);
@@ -614,6 +615,9 @@ internal sealed class HomeControls : IDisposable
                 break;
             case HomeMenuAction.Rewards:
                 _shell.ShowRewards();
+                break;
+            case HomeMenuAction.DonRoom:
+                _shell.DonRoom.Open();
                 break;
             case HomeMenuAction.EndCalibration:
                 _calibration.Leave();

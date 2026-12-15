@@ -46,6 +46,8 @@ internal enum HomeMenuAction
     RunBenchmark,
     /// <summary>Song Select: play the pending rewards' animation.</summary>
     Rewards,
+    /// <summary>The Don-chan room (the signed-in player's costumes).</summary>
+    DonRoom,
 }
 
 /// <summary>
@@ -188,9 +190,10 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
     /// <paramref name="noResume"/>: a dan course: its pause can't be resumed, only restarted or left.
     /// <paramref name="quit"/>: desktop home mode can close the game outside a song (including the attract demo).
     /// <paramref name="layout"/>: the song can open the layout editor (a local single-player song).
+    /// <paramref name="donRoom"/>: the Don-chan room (costumes) is offered: one player signed in, a skin that draws it.
     /// </remarks>
     public void Open(bool gameplay, bool attract = false, bool songSelect = false, bool replayable = false, bool reviewing = false,
-        bool reportable = false, bool noResume = false, bool inRoom = false, bool quit = false, bool layout = false, bool rewards = false)
+        bool reportable = false, bool noResume = false, bool inRoom = false, bool quit = false, bool layout = false, bool rewards = false, bool donRoom = false)
     {
         _noResume = noResume;
         _calibrationOffered = songSelect;
@@ -219,6 +222,8 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
         // Only while there are rewards to show (Song Select).
         if (rewards && songSelect && !inRoom)
             _choices = [_choices[0], "menu.new_rewards", .. _choices[1..]];
+        if (donRoom && songSelect && !inRoom)
+            _choices = [_choices[0], "menu.don_room", .. _choices[1..]];
         IsOpen = true;
         Selection = 0;
         _restartPrompt = _audioPrompt = _reportPrompt = _quitPrompt = _layoutsPage = _removePrompt = false;
@@ -343,6 +348,7 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
                 return HomeMenuAction.None;
             case "menu.song_select": return close(HomeMenuAction.SongSelect);
             case "menu.new_rewards": return close(HomeMenuAction.Rewards);
+            case "menu.don_room": return close(HomeMenuAction.DonRoom);
             case "menu.return_to_title": return close(HomeMenuAction.Title);
             case "menu.quit_game":
                 _quitPrompt = true;

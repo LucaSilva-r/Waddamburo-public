@@ -230,7 +230,7 @@ internal sealed partial class GameShell
             quads.AddRange(players(scene, interpolation));
         }
         foreach (var overlay in _inputOverlays)
-            if (overlay != _search && overlay != _notices && overlay != Modal)
+            if (overlay != _search && overlay != DonRoom && overlay != _notices && overlay != Modal)
                 quads.AddRange(Fitted(overlay.Quads(), centred: true));
         // The skin's leaderboard: a page over the frosted screen.
         if (_scores.Skinned && _scores.Movie is { } scoreMovie)
@@ -273,6 +273,12 @@ internal sealed partial class GameShell
             frosted = quads.Count;
             quads.AddRange(_search.Skinned && _search.Movie is { } searchMovie
                 ? Unsqueezed(searchMovie.Quads(interpolation)) : Fitted(_search.Quads(), centred: true));
+        }
+        // The Don-chan room: a page over the frosted screen.
+        if (DonRoom.Skinned && DonRoom.Movie is { } donMovie)
+        {
+            frosted = quads.Count;
+            quads.AddRange(Unsqueezed(donMovie.Quads(interpolation)));
         }
         // Sign in's overlay as well: a menu page over the frosted entry.
         if (_playerSetup is { SignInOpen: true })

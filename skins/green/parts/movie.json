@@ -12,6 +12,7 @@
   "closeDot": "textures/closeDot.svg",
   "disc": "textures/disc.svg",
   "glow": "textures/glow.svg",
+  "glowPill": "textures/glowPill.svg",
   "pill": "textures/pill.svg",
   "px": "textures/px.svg",
   "rim": "textures/rim.svg",
@@ -59,10 +60,10 @@
     40
    ],
    "slice": [
-    19,
-    19,
-    19,
-    19
+    20,
+    20,
+    20,
+    20
    ]
   },
   "card": {
@@ -98,6 +99,21 @@
     40
    ]
   },
+  "glowPill": {
+   "texture": "glowPill",
+   "rect": [
+    0,
+    0,
+    62,
+    62
+   ],
+   "slice": [
+    31,
+    31,
+    31,
+    31
+   ]
+  },
   "glow": {
    "texture": "glow",
    "rect": [
@@ -122,10 +138,10 @@
     52
    ],
    "slice": [
-    22,
-    22,
-    22,
-    26
+    24,
+    24,
+    24,
+    28
    ]
   },
   "px": {
@@ -161,10 +177,10 @@
     40
    ],
    "slice": [
-    19,
-    19,
-    19,
-    19
+    20,
+    20,
+    20,
+    20
    ]
   },
   "solid": {
@@ -189,6 +205,14 @@
     -20,
     36,
     40
+   ]
+  },
+  "slot": {
+   "rect": [
+    0,
+    0,
+    100,
+    100
    ]
   }
  },
@@ -683,7 +707,7 @@
    "export": "parts:button",
    "layers": [
     {
-     "character": "glow",
+     "character": "glowPill",
      "name": "glow",
      "keys": [
       {
@@ -776,7 +800,7 @@
      ]
     },
     {
-     "character": "holder",
+     "character": "slot",
      "name": "art",
      "keys": [
       {

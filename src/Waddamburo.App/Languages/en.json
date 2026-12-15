@@ -911,5 +911,19 @@
   "touch.faster": "Faster",
   "touch.loop_start": "Loop A",
   "touch.loop_end": "Loop B",
-  "touch.practise": "Practice"
+  "touch.practise": "Practice",
+
+  "menu.don_room": "Don-chan",
+  "don.title": "Don-chan",
+  "don.loading": "Loading your costumes...",
+  "don.offline": "Couldn't reach TaikOnline. Try again later.",
+  "don.save_failed": "Your costume couldn't be saved. Try again later.",
+  "don.part.kigurumi": "Kigurumi",
+  "don.part.head": "Head",
+  "don.part.body": "Body",
+  "don.part.make": "Make",
+  "don.part.puchi": "Puchi",
+  "don.hint.move": "Move",
+  "don.hint.wear": "Wear",
+  "don.hint.back": "Back"
 }

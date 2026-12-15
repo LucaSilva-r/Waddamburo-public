@@ -11,8 +11,7 @@ public sealed class SkinScenesShippedTests
     public void DrumheadHidesOnlyTheDecorativeRingsForFullScreenVideos()
     {
         var folder = Path.Combine(Movies(), "enso_system", "common", "lane_obi");
-        var movie = Waddamburo.Formats.Package.MoviePackage.Assemble(File.ReadAllText(Path.Combine(folder, "movie.json")),
-            file => File.ReadAllText(Path.Combine(folder, file)));
+        var movie = assemble(folder);
         var read = LmbSemanticReader.Read(LmbFile.Parse(movie.Lmb),
             validationContext: new LmbSemanticValidationContext(movie.TextureFiles.Length));
         var player = new LumenPlayer(read.Value, 1280, 720);
@@ -38,8 +37,7 @@ public sealed class SkinScenesShippedTests
         Assert.True(File.Exists(Path.Combine(root, background.Movie, "movie.json")));
 
         var folder = Path.Combine(root, "enso_system", "common", "lane");
-        var movie = Waddamburo.Formats.Package.MoviePackage.Assemble(File.ReadAllText(Path.Combine(folder, "movie.json")),
-            file => File.ReadAllText(Path.Combine(folder, file)));
+        var movie = assemble(folder);
         var read = LmbSemanticReader.Read(LmbFile.Parse(movie.Lmb),
             validationContext: new LmbSemanticValidationContext(movie.TextureFiles.Length));
         var player = new LumenPlayer(read.Value, 1280, 720);
@@ -56,8 +54,7 @@ public sealed class SkinScenesShippedTests
         var root = Path.Combine(Path.GetDirectoryName(Movies())!, skin, "indicator");
         Assert.False(File.Exists(Path.Combine(root, "modal", "movie.json")));
         var folder = Path.Combine(root, "settings");
-        var movie = Waddamburo.Formats.Package.MoviePackage.Assemble(File.ReadAllText(Path.Combine(folder, "movie.json")),
-            file => File.ReadAllText(Path.Combine(folder, file)));
+        var movie = assemble(folder);
         var read = LmbSemanticReader.Read(LmbFile.Parse(movie.Lmb),
             validationContext: new LmbSemanticValidationContext(movie.TextureFiles.Length));
         var player = new LumenPlayer(read.Value, 1280, 720);
@@ -91,8 +88,7 @@ public sealed class SkinScenesShippedTests
     public void GreenConfirmationCentresTheMessageAndPreservesLabelProportions()
     {
         var folder = Path.Combine(Path.GetDirectoryName(Movies())!, "skins", "green", "indicator", "settings");
-        var movie = Waddamburo.Formats.Package.MoviePackage.Assemble(File.ReadAllText(Path.Combine(folder, "movie.json")),
-            file => File.ReadAllText(Path.Combine(folder, file)));
+        var movie = assemble(folder);
         var read = LmbSemanticReader.Read(LmbFile.Parse(movie.Lmb),
             validationContext: new LmbSemanticValidationContext(movie.TextureFiles.Length));
         var player = new LumenPlayer(read.Value, 1280, 720);
@@ -121,8 +117,7 @@ public sealed class SkinScenesShippedTests
     public void OptionalModalButtonsFollowThePublishedChoices()
     {
         var folder = Path.Combine(Path.GetDirectoryName(Movies())!, "samples", "modal", "indicator", "modal");
-        var movie = Waddamburo.Formats.Package.MoviePackage.Assemble(File.ReadAllText(Path.Combine(folder, "movie.json")),
-            file => File.ReadAllText(Path.Combine(folder, file)));
+        var movie = assemble(folder);
         var read = LmbSemanticReader.Read(LmbFile.Parse(movie.Lmb),
             validationContext: new LmbSemanticValidationContext(movie.TextureFiles.Length));
         var player = new LumenPlayer(read.Value, 1280, 720);
@@ -168,8 +163,7 @@ public sealed class SkinScenesShippedTests
     public void LeaderboardLinksTakeOnlyTheirOwnTaps(string skin, int x, int y, int step)
     {
         var folder = Path.Combine(Path.GetDirectoryName(Movies())!, skin, "indicator", "scores");
-        var movie = Waddamburo.Formats.Package.MoviePackage.Assemble(File.ReadAllText(Path.Combine(folder, "movie.json")),
-            file => File.ReadAllText(Path.Combine(folder, file)));
+        var movie = assemble(folder);
         var read = LmbSemanticReader.Read(LmbFile.Parse(movie.Lmb),
             validationContext: new LmbSemanticValidationContext(movie.TextureFiles.Length));
         var player = new LumenPlayer(read.Value, 1280, 720);
@@ -236,6 +230,16 @@ public sealed class SkinScenesShippedTests
         })
             Assert.Equal(Describe(screens(builtIn)), Describe(screens(skinned)));
         Assert.Equal(builtIn.Initial([]).SelectMany(Describe), skinned.Initial([]).SelectMany(Describe));
+    }
+    // As the game reads a skin's movie: its shared parts ("parts:name") copied in, their scripts read from the parts folder.
+    private static Waddamburo.Formats.Package.MoviePackage.Assembled assemble(string folder)
+    {
+        var parts = Waddamburo.Formats.Package.MovieParts.FolderOf(folder);
+        var json = Waddamburo.Formats.Package.MovieParts.Resolve(File.ReadAllText(Path.Combine(folder, "movie.json")),
+            () => parts is null ? null : File.ReadAllText(Path.Combine(parts, "movie.json")));
+        return Waddamburo.Formats.Package.MoviePackage.Assemble(json, file => file.StartsWith(Waddamburo.Formats.Package.MovieParts.Prefix, StringComparison.Ordinal)
+            ? File.ReadAllText(Path.Combine(parts!, file[Waddamburo.Formats.Package.MovieParts.Prefix.Length..]))
+            : File.ReadAllText(Path.Combine(folder, file)));
     }
 }
 

@@ -16,13 +16,19 @@ public sealed class CostumeIconTextures(SdlApplication application, NutData nutD
     private static readonly string[] SetNames =
         ["costume_icon", "costume_head_icon", "costume_body_icon", "costume_name", "costume_head_name", "costume_body_name"];
 
-    private readonly Dictionary<(int Type, int Id), RenderTextureId?> _icons = [];
+    private readonly Dictionary<(int Type, int Id, bool Centred), RenderTextureId?> _icons = [];
     // ponytail: Green's cabinet folder; other titles keep their icons under their own id.
     private readonly string[] _folders = Directory.Exists(Path.Combine(dataRoot, "nutdata", "S11100-1", "appendable"))
         ? [.. Directory.GetDirectories(Path.Combine(dataRoot, "nutdata", "S11100-1", "appendable")).Select(Path.GetFileName).Order(StringComparer.Ordinal)!]
         : [];
 
     public static LumenNativeSurfaceKey Key(int type, int id) => new($"costume-icon:{type}:{id}");
+
+    /// <summary>
+    /// An icon (sets 0-2) cut to its drawing and centred in a square: the icons' own images leave uneven clear margins
+    /// (the entry's slots expect them), so a picker that centres its pictures takes this one.
+    /// </summary>
+    public static LumenNativeSurfaceKey Centred(int type, int id) => new($"costume-icon:{type}:{id}:c");
 
     /// <summary>Whether a surface is a costume icon (sets 0-2, pixel art; not the name plates).</summary>
     public static bool IsIcon(LumenNativeSurfaceKey key) =>
@@ -45,9 +51,11 @@ public sealed class CostumeIconTextures(SdlApplication application, NutData nutD
         if (!key.Value.StartsWith("costume-icon:", StringComparison.Ordinal))
             return null;
         var parts = key.Value.Split(':');
-        if (parts.Length != 3 || parts[0] != "costume-icon" || !int.TryParse(parts[1], out var type)
-            || (uint)type >= (uint)SetNames.Length || !int.TryParse(parts[2], out var id) || id < 0)
+        if (parts.Length is not (3 or 4) || parts[0] != "costume-icon" || !int.TryParse(parts[1], out var type)
+            || (uint)type >= (uint)SetNames.Length || !int.TryParse(parts[2], out var id) || id < 0
+            || parts.Length == 4 && (parts[3] != "c" || type >= 3))
             return null;
+        var centred = parts.Length == 4;
         // The id counts through the sets' NUTs, folder after folder.
         var index = id;
         foreach (var folder in _folders)
@@ -62,12 +70,33 @@ public sealed class CostumeIconTextures(SdlApplication application, NutData nutD
             if (type >= 3)
                 return nutData.Texture(path, index);
             // The icons (not the name plates) are pixel art: whole pixels, smoothed only in between, never upscaled.
-            if (_icons.TryGetValue((type, id), out var icon))
+            if (_icons.TryGetValue((type, id, centred), out var icon))
                 return icon;
-            var (width, height, pixels) = PixelArt.Enlarge(textures[index].Width, textures[index].Height,
-                NutTextureDecoder.DecodeRgba8(textures[index]));
-            return _icons[(type, id)] = application.UploadRgba8((uint)width, (uint)height, pixels);
+            var (sourceWidth, sourceHeight, source) = ((int)textures[index].Width, (int)textures[index].Height, NutTextureDecoder.DecodeRgba8(textures[index]));
+            if (centred)
+                (sourceWidth, sourceHeight, source) = Squared(sourceWidth, sourceHeight, source);
+            var (width, height, pixels) = PixelArt.Enlarge(sourceWidth, sourceHeight, source);
+            return _icons[(type, id, centred)] = application.UploadRgba8((uint)width, (uint)height, pixels);
         }
         return null;
+    }
+
+    /// <summary>RGBA cut to its drawn pixels (alpha above 0) and centred in a clear square as large as its longer side.</summary>
+    public static (int Width, int Height, byte[] Rgba) Squared(int width, int height, byte[] rgba)
+    {
+        int left = width, top = height, right = -1, bottom = -1;
+        for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++)
+                if (rgba[(y * width + x) * 4 + 3] != 0)
+                    (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x), Math.Max(bottom, y));
+        if (right < 0)
+            return (width, height, rgba);
+        var (drawnWidth, drawnHeight) = (right - left + 1, bottom - top + 1);
+        var side = Math.Max(drawnWidth, drawnHeight);
+        var (offsetX, offsetY) = ((side - drawnWidth) / 2, (side - drawnHeight) / 2);
+        var square = new byte[side * side * 4];
+        for (var y = 0; y < drawnHeight; y++)
+            Array.Copy(rgba, ((top + y) * width + left) * 4, square, ((offsetY + y) * side + offsetX) * 4, drawnWidth * 4);
+        return (side, side, square);
     }
 }

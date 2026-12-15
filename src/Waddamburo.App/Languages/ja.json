@@ -911,5 +911,19 @@
   "touch.faster": "速く",
   "touch.loop_start": "ループA",
   "touch.loop_end": "ループB",
-  "touch.practise": "練習"
+  "touch.practise": "練習",
+
+  "menu.don_room": "どんちゃん",
+  "don.title": "どんちゃん",
+  "don.loading": "きせかえを読み込み中...",
+  "don.offline": "TaikOnlineにつながりません。あとで試してください。",
+  "don.save_failed": "きせかえを保存できませんでした。あとで試してください。",
+  "don.part.kigurumi": "きぐるみ",
+  "don.part.head": "あたま",
+  "don.part.body": "からだ",
+  "don.part.make": "メイク",
+  "don.part.puchi": "ぷちキャラ",
+  "don.hint.move": "いどう",
+  "don.hint.wear": "きせる",
+  "don.hint.back": "もどる"
 }
