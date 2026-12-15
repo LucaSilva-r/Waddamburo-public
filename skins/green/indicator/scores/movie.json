@@ -9,22 +9,10 @@
  "frameRate": 60,
  "root": "main",
  "textures": {
-  "disc": "textures/disc.svg",
   "external": "textures/external.svg",
-  "medal": "textures/medal.svg",
-  "crown": "textures/crown.svg",
-  "segOn": "textures/segOn.svg"
+  "crown": "textures/crown.svg"
  },
  "shapes": {
-  "disc": {
-   "texture": "disc",
-   "rect": [
-    -20,
-    -20,
-    40,
-    40
-   ]
-  },
   "external": {
    "texture": "external",
    "rect": [
@@ -34,15 +22,6 @@
     40
    ]
   },
-  "medal": {
-   "texture": "medal",
-   "rect": [
-    -18,
-    -18,
-    36,
-    36
-   ]
-  },
   "crownShape": {
    "texture": "crown",
    "rect": [
@@ -50,21 +29,6 @@
     -14,
     34,
     28
-   ]
-  },
-  "segOn": {
-   "texture": "segOn",
-   "rect": [
-    0,
-    0,
-    32,
-    32
-   ],
-   "slice": [
-    15,
-    15,
-    15,
-    15
    ]
   }
  },
@@ -330,13 +294,15 @@
      ]
     },
     {
-     "character": "disc",
+     "character": "parts:disc",
      "name": "disc",
      "keys": [
       {
        "frame": 0,
-       "x": 23,
-       "y": 23
+       "x": 23.0,
+       "y": 23.0,
+       "scaleX": 0.8,
+       "scaleY": 0.8
       }
      ]
     },
@@ -357,14 +323,17 @@
    "frames": 1,
    "layers": [
     {
-     "character": "segOn",
+     "character": "parts:round",
      "name": "on",
      "keys": [
       {
        "frame": 0,
-       "y": 4
+       "y": 4.0,
+       "scaleX": 0.8,
+       "scaleY": 0.8
       }
-     ]
+     ],
+     "tint": "#ffd21a"
     },
     {
      "character": "segLabel",
@@ -408,33 +377,34 @@
      ]
     },
     {
-     "character": "parts:inkBox",
+     "character": "parts:solid",
      "name": "drop",
      "keys": [
       {
        "frame": 0,
-       "y": 6,
-       "scaleX": 3.6166666666666667
+       "y": 6.0,
+       "scaleX": 3.616667
       }
-     ]
+     ],
+     "tint": "#1a1a1a"
     },
     {
-     "character": "parts:tabFill",
+     "character": "parts:box",
      "name": "fill",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 3.6166666666666667
+       "scaleX": 3.616667
       }
      ]
     },
     {
-     "character": "parts:tabRim",
+     "character": "parts:rim",
      "name": "rim",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 3.6166666666666667
+       "scaleX": 3.616667
       }
      ]
     },
@@ -476,15 +446,16 @@
    "frames": 1,
    "layers": [
     {
-     "character": "parts:inkPill",
+     "character": "parts:round",
      "name": "box",
      "keys": [
       {
        "frame": 0,
-       "y": -13,
+       "y": -13.0,
        "scaleY": 0.65
       }
-     ]
+     ],
+     "tint": "#1a1a1a"
     },
     {
      "character": "optLabel",
@@ -503,33 +474,38 @@
    "frames": 1,
    "layers": [
     {
-     "character": "parts:row",
+     "character": "parts:solid",
      "name": "line",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 18.916666666666668
+       "scaleX": 18.916667,
+       "scaleY": 0.884615
       }
      ]
     },
     {
-     "character": "parts:rowSel",
+     "character": "parts:box",
      "name": "tick",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 18.916666666666668
+       "scaleX": 18.916667,
+       "scaleY": 0.884615
       }
-     ]
+     ],
+     "tint": "#ffe680"
     },
     {
-     "character": "medal",
+     "character": "parts:disc",
      "name": "medal",
      "keys": [
       {
        "frame": 0,
-       "x": 32,
-       "y": 23
+       "x": 32.0,
+       "y": 23.0,
+       "scaleX": 0.9,
+       "scaleY": 0.9
       }
      ]
     },
@@ -717,7 +693,7 @@
      ]
     },
     {
-     "character": "parts:tabRed",
+     "character": "parts:box",
      "name": "tabBox",
      "fit": {
       "span": [
@@ -731,9 +707,33 @@
      "keys": [
       {
        "frame": 0,
-       "x": 192,
-       "y": 22,
-       "scaleX": 3.75
+       "x": 192.0,
+       "y": 22.0,
+       "scaleX": 5.0,
+       "scaleY": 1.230769
+      }
+     ],
+     "tint": "#ef3d2b"
+    },
+    {
+     "character": "parts:rim",
+     "name": "tabBoxRim",
+     "fit": {
+      "span": [
+       150,
+       1130
+      ],
+      "minScale": 0.7,
+      "ui": true,
+      "y": 0
+     },
+     "keys": [
+      {
+       "frame": 0,
+       "x": 192.0,
+       "y": 22.0,
+       "scaleX": 5.0,
+       "scaleY": 1.230769
       }
      ]
     },
@@ -840,7 +840,7 @@
      ]
     },
     {
-     "character": "parts:inkPill",
+     "character": "parts:round",
      "name": "kindBack",
      "fit": {
       "span": [
@@ -854,10 +854,10 @@
      "keys": [
       {
        "frame": 0,
-       "y": 48,
-       "scaleY": 1.0
+       "y": 48.0
       }
-     ]
+     ],
+     "tint": "#1a1a1a"
     },
     {
      "character": "parts:holder",
@@ -939,7 +939,7 @@
      ]
     },
     {
-     "character": "parts:inkPill",
+     "character": "parts:round",
      "name": "keysBox",
      "fit": {
       "ui": true,
@@ -951,10 +951,11 @@
      "keys": [
       {
        "frame": 0,
-       "y": 666,
+       "y": 666.0,
        "scaleY": 1.1
       }
-     ]
+     ],
+     "tint": "#1a1a1a"
     },
     {
      "character": "keys",

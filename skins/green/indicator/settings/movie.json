@@ -8,20 +8,7 @@
  "format": 2,
  "frameRate": 60,
  "root": "main",
- "textures": {
-  "stepDot": "textures/stepDot.svg"
- },
- "shapes": {
-  "stepDot": {
-   "texture": "stepDot",
-   "rect": [
-    -15,
-    -15,
-    30,
-    30
-   ]
-  }
- },
+ "shapes": {},
  "texts": {
   "sectionText": {
    "rect": [
@@ -214,24 +201,24 @@
    "frames": 1,
    "layers": [
     {
-     "character": "parts:tabFill",
+     "character": "parts:box",
      "name": "fill",
      "keys": [
       {
        "frame": 0,
        "scaleX": 6.25,
-       "scaleY": 0.9230769230769231
+       "scaleY": 0.923077
       }
      ]
     },
     {
-     "character": "parts:tabRim",
+     "character": "parts:rim",
      "name": "rim",
      "keys": [
       {
        "frame": 0,
        "scaleX": 6.25,
-       "scaleY": 0.9230769230769231
+       "scaleY": 0.923077
       }
      ]
     },
@@ -267,24 +254,27 @@
    "frames": 1,
    "layers": [
     {
-     "character": "parts:row",
+     "character": "parts:solid",
      "name": "line",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 16.75
+       "scaleX": 16.75,
+       "scaleY": 0.884615
       }
      ]
     },
     {
-     "character": "parts:rowSel",
+     "character": "parts:box",
      "name": "tick",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 16.75
+       "scaleX": 16.75,
+       "scaleY": 0.884615
       }
-     ]
+     ],
+     "tint": "#ffe680"
     },
     {
      "character": "label",
@@ -315,7 +305,7 @@
      ]
     },
     {
-     "character": "stepDot",
+     "character": "parts:disc",
      "name": "lessDot",
      "fit": {
       "ui": true
@@ -323,9 +313,12 @@
      "keys": [
       {
        "frame": 0,
-       "y": 23
+       "y": 23.0,
+       "scaleX": 0.75,
+       "scaleY": 0.75
       }
-     ]
+     ],
+     "tint": "#4cb6c6"
     },
     {
      "character": "arrow",
@@ -341,7 +334,7 @@
      ]
     },
     {
-     "character": "stepDot",
+     "character": "parts:disc",
      "name": "moreDot",
      "fit": {
       "ui": true
@@ -349,10 +342,13 @@
      "keys": [
       {
        "frame": 0,
-       "x": 782,
-       "y": 23
+       "x": 782.0,
+       "y": 23.0,
+       "scaleX": 0.75,
+       "scaleY": 0.75
       }
-     ]
+     ],
+     "tint": "#4cb6c6"
     },
     {
      "character": "arrow",
@@ -424,23 +420,39 @@
    "frames": 1,
    "layers": [
     {
-     "character": "parts:cardCream",
+     "character": "parts:card",
      "name": "box",
      "keys": [
       {
        "frame": 0,
-       "x": -290,
-       "scaleX": 12.083333333333334
+       "x": -290.0,
+       "scaleX": 12.083333
       }
-     ]
+     ],
+     "tint": "#fff6e0"
     },
     {
-     "character": "parts:tabBlue",
+     "character": "parts:box",
      "name": "tab",
      "keys": [
       {
        "frame": 0,
-       "y": -30
+       "y": -30.0,
+       "scaleX": 1.333333,
+       "scaleY": 1.115385
+      }
+     ],
+     "tint": "#4cb6c6"
+    },
+    {
+     "character": "parts:rim",
+     "name": "tabRim",
+     "keys": [
+      {
+       "frame": 0,
+       "y": -30.0,
+       "scaleX": 1.333333,
+       "scaleY": 1.115385
       }
      ]
     },
@@ -488,41 +500,39 @@
      ]
     },
     {
-     "character": "parts:pillShape",
+     "character": "parts:pill",
      "name": "off",
      "keys": [
       {
        "frame": 0,
-       "x": -170,
-       "y": -24,
-       "scaleX": 7.083333333333333,
-       "scaleY": 1.0
+       "x": -170.0,
+       "y": -24.0,
+       "scaleX": 7.083333
       }
-     ]
+     ],
+     "tint": "#fff6e0"
     },
     {
-     "character": "parts:tabFill",
+     "character": "parts:box",
      "name": "on",
      "keys": [
       {
        "frame": 0,
-       "x": -170,
-       "y": -24,
-       "scaleX": 7.083333333333333,
-       "scaleY": 1
+       "x": -170.0,
+       "y": -24.0,
+       "scaleX": 7.083333
       }
      ]
     },
     {
-     "character": "parts:tabRim",
+     "character": "parts:rim",
      "name": "rim",
      "keys": [
       {
        "frame": 0,
-       "x": -170,
-       "y": -24,
-       "scaleX": 7.083333333333333,
-       "scaleY": 1
+       "x": -170.0,
+       "y": -24.0,
+       "scaleX": 7.083333
       }
      ]
     },
@@ -605,7 +615,7 @@
      ]
     },
     {
-     "character": "parts:inkPill",
+     "character": "parts:round",
      "name": "legendBox",
      "fit": {
       "ui": true,
@@ -617,10 +627,11 @@
      "keys": [
       {
        "frame": 0,
-       "y": 676,
+       "y": 676.0,
        "scaleY": 0.9
       }
-     ]
+     ],
+     "tint": "#1a1a1a"
     },
     {
      "character": "legend",
@@ -661,14 +672,29 @@
      ]
     },
     {
-     "character": "parts:tabRed",
+     "character": "parts:box",
      "name": "tabBox",
      "keys": [
       {
        "frame": 0,
-       "x": 76,
-       "y": 24,
-       "scaleX": 3.75
+       "x": 76.0,
+       "y": 24.0,
+       "scaleX": 5.0,
+       "scaleY": 1.230769
+      }
+     ],
+     "tint": "#ef3d2b"
+    },
+    {
+     "character": "parts:rim",
+     "name": "tabBoxRim",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 76.0,
+       "y": 24.0,
+       "scaleX": 5.0,
+       "scaleY": 1.230769
       }
      ]
     },

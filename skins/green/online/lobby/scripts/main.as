@@ -112,7 +112,7 @@ function homeButton(btn, icon, label, sub, colour) {
     btn.iconDisc._visible = true;
     btn.iconDisc._x = 50;
     btn.iconDisc._y = 56;
-    btn.iconDisc._xscale = btn.iconDisc._yscale = 62 / 60 * 100;
+    btn.iconDisc._xscale = btn.iconDisc._yscale = 62 / 40 * 100;
     for (var i = 0; i < ICONS.length; i++) {
         var ic = btn["i_" + ICONS[i]];
         ic._visible = ICONS[i] == icon;

@@ -146,8 +146,13 @@ public static class SkinLint
                 $"\"{mistake.Name}\" is no name the engine gives (Wd): the movie never hears of it.", package));
         if (document.Root["textures"] is JsonObject textures)
             foreach (var (name, path) in textures)
-                if (path?.GetValue<string>() is { } file && !File.Exists(Path.Combine(folder, file)))
+                if (path?.GetValue<string>() is not { } file)
+                    continue;
+                else if (!File.Exists(Path.Combine(folder, file)))
                     found.Add(new(Level.Error, movie, 0, 0, $"Texture \"{name}\": {file} is missing.", package));
+                else if (file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) && softEdgeCut(Path.Combine(folder, file)))
+                    found.Add(new(Level.Warning, $"{package}/{file}", 0, 0,
+                        $"Texture \"{name}\": the art touches the edge of its image, so its smoothed edge is cut off (a flat side where a curve meets the edge). Leave two clear pixels (at the SVG's own width and height) inside its viewBox.", package));
         // Text fields: a style text.json has, a bind to a state the engine gives.
         if (document.Root["texts"] is JsonObject fields)
             foreach (var (name, field) in fields)
@@ -190,6 +195,40 @@ public static class SkinLint
         // ponytail: the parts package's entries are used by other movies, not its own; a skin-wide "unused part" check later.
         foreach (var (group, name) in package == MovieParts.FolderName ? [] : document.Unused())
             found.Add(new(Level.Warning, movie, 0, 0, $"Unused {group[..^1]} \"{name}\".", package));
+    }
+
+    // An SVG whose soft (anti-aliased) edge reaches its image's border: drawn at its own size, a border pixel is partly
+    // clear. Art filling the image (opaque border) and art clear of it (empty border) are fine.
+    private static bool softEdgeCut(string file)
+    {
+        var svg = File.ReadAllBytes(file);
+        float w, h;
+        try
+        {
+            if (!Waddamburo.Platform.Sdl.Rendering.SvgRaster.Size(svg, out w, out h))
+                return false;
+        }
+        catch (DllNotFoundException)
+        {
+            return false; // No native SVG drawer here (a test host): the check is skipped.
+        }
+        int width = (int)MathF.Ceiling(w), height = (int)MathF.Ceiling(h);
+        if (width > 4096 || height > 4096)
+            return false;
+        var rgba = Waddamburo.Platform.Sdl.Rendering.SvgRaster.Render(svg, width, height);
+        // A cut edge: partly clear on the border, nearly solid two pixels in (a smoothed edge is that steep; a wash or a
+        // glow fading off the image is not).
+        int alpha(int x, int y) => rgba[(y * width + x) * 4 + 3];
+        bool cut(int x, int y, int inX, int inY) => alpha(x, y) is > 16 and < 240 && alpha(inX, inY) - alpha(x, y) >= 96;
+        if (width < 3 || height < 3)
+            return false;
+        for (var x = 0; x < width; x++)
+            if (cut(x, 0, x, 2) || cut(x, height - 1, x, height - 3))
+                return true;
+        for (var y = 0; y < height; y++)
+            if (cut(0, y, 2, y) || cut(width - 1, y, width - 3, y))
+                return true;
+        return false;
     }
 
     private static void checkShaders(string root, List<Problem> found)

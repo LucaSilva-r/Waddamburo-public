@@ -70,7 +70,7 @@ function switches(selected) {
         seg.label.text = LISTS[k].label;
         var w = seg.label.textWidth + 28;
         var on = LISTS[k].id == list;
-        seg.on._xscale = w / 32 * 100;
+        seg.on._xscale = w / 40 * 100;
         seg.on._visible = on;
         Wd.tint(seg.label, on ? INK : WHITE);
         seg.hit._xscale = w / 4 * 100;
@@ -171,7 +171,7 @@ function mods(holder, i) {
 function draw() {
     clearAll();
     var selected = Wd.get("board.selected");
-    self.tabBox._xscale = (self.heading.textWidth + 80) / 64 * 100;
+    self.tabBox._xscale = self.tabBoxRim._xscale = (self.heading.textWidth + 80) / 48 * 100;
     self.closeTick._visible = selected == CLOSE;
     self.title.text = Wd.get("board.title");
     switches(selected);

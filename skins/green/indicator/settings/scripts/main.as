@@ -81,7 +81,7 @@ function row(x, y, i, selected, editing, n) {
     }
     var clip = attach(board.page, "row", x, y);
     var on = i == selected;
-    clip.line._yscale = clip.tick._yscale = ROWH * k / 46 * 100;
+    clip.line._yscale = clip.tick._yscale = ROWH * k / 52 * 100;
     clip.hit._yscale = ROWH * k / 4 * 100;
     clip.label._y = clip.value._y = clip.less._y = clip.more._y = clip.lessDot._y = clip.moreDot._y = ROWH * k / 2;
     clip.tick._visible = on;
@@ -123,9 +123,9 @@ function drawAsk(count, selected) {
     card.box._yscale = (h + 4) / 52 * 100;
     card.label.text = Wd.get("page.title");
     var w = card.label.textWidth + 80;
-    card.tab._xscale = w / 64 * 100;
-    card.tab._x = -w / 2;
-    card.tab._y = -30;
+    card.tab._xscale = card.tabRim._xscale = w / 48 * 100;
+    card.tab._x = card.tabRim._x = -w / 2;
+    card.tab._y = card.tabRim._y = -30;
     card.label._x = -card.label.textWidth / 2;
     var y = top + 56 + body + 32;
     // Centre the message between the bottom of the title tab and the first button's outer ring.
@@ -196,7 +196,7 @@ function draw() {
     board.close.label.text = depth > 1 ? "Back" : "Close";
     board.closeTick._visible = false;
     board.heading.text = Wd.get("page.title");
-    board.tabBox._xscale = (board.heading.textWidth + 68) / 64 * 100;
+    board.tabBox._xscale = board.tabBoxRim._xscale = (board.heading.textWidth + 68) / 48 * 100;
     // The sections: the cursor's in blue; its rows are the ones from its first to the next section's.
     var current = -1;
     for (var g = 0; g < groups; g++)

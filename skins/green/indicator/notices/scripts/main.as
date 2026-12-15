@@ -40,7 +40,7 @@ function gauge(clip, i, width) {
     var progress = Wd.get("task.progress", i);
     Wd.tint(clip.fill, state == "failed" ? RED : YELLOW);
     if (progress == undefined && state == "running") busy.push({fill: clip.fill, width: width, x: clip.fill._x});
-    else clip.fill._xscale = (progress == undefined ? 1 : progress) * width / 12 * 100;
+    else clip.fill._xscale = (progress == undefined ? 1 : progress) * width / 40 * 100;
 }
 
 // A task: a pill among the toasts, a title over a gauge in the panel.
@@ -103,11 +103,11 @@ function entry(i, y, selected) {
 function draw() {
     clearAll();
     var open = Wd.get("inbox.open") == true;
-    self.dim._visible = self.panel._visible = self.edge._visible = self.rim._visible = self.tabBox._visible = self.close._visible = open;
+    self.dim._visible = self.panel._visible = self.edge._visible = self.rim._visible = self.tabBox._visible = self.tabBoxRim._visible = self.close._visible = open;
     var count = Wd.get("inbox.count");
     self.heading.text = open ? Wd.get("inbox.title") : "";
     // The tab hugs its word: 26 of padding and 6 of outline each side.
-    self.tabBox._xscale = (self.heading.textWidth + 64) / 64 * 100;
+    self.tabBox._xscale = self.tabBoxRim._xscale = (self.heading.textWidth + 64) / 48 * 100;
     self.hint.text = open ? Wd.get("inbox.hint") : "";
     // Under the engine's touch buttons when they show along the top (a phone).
     var taken = Wd.get("ui.top");
@@ -171,7 +171,7 @@ this.onEnterFrame = function() {
     sweep = (sweep + 1) % 90;
     for (var b = 0; b < busy.length; b++) {
         var bar = busy[b];
-        bar.fill._xscale = bar.width * 0.3 / 12 * 100;
+        bar.fill._xscale = bar.width * 0.3 / 40 * 100;
         bar.fill._x = bar.x + sweep / 90 * bar.width * 0.7;
     }
 };

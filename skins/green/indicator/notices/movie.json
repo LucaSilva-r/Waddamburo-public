@@ -8,38 +8,10 @@
  "frameRate": 60,
  "root": "main",
  "textures": {
-  "tabBlue": "textures/tabBlue.svg",
-  "closeDot": "textures/closeDot.svg",
   "discBack": "textures/discBack.svg",
-  "discFill": "textures/discFill.svg",
-  "track": "textures/track.svg",
-  "bar": "textures/bar.svg"
+  "discFill": "textures/discFill.svg"
  },
  "shapes": {
-  "tab": {
-   "texture": "tabBlue",
-   "rect": [
-    0,
-    0,
-    64,
-    58
-   ],
-   "slice": [
-    22,
-    22,
-    22,
-    22
-   ]
-  },
-  "closeDot": {
-   "texture": "closeDot",
-   "rect": [
-    -15,
-    -15,
-    30,
-    30
-   ]
-  },
   "discBack": {
    "texture": "discBack",
    "rect": [
@@ -56,36 +28,6 @@
     -20,
     40,
     40
-   ]
-  },
-  "track": {
-   "texture": "track",
-   "rect": [
-    0,
-    0,
-    48,
-    20
-   ],
-   "slice": [
-    10,
-    9,
-    10,
-    9
-   ]
-  },
-  "barFill": {
-   "texture": "bar",
-   "rect": [
-    0,
-    0,
-    12,
-    12
-   ],
-   "slice": [
-    6,
-    6,
-    6,
-    6
    ]
   }
  },
@@ -258,14 +200,15 @@
    "frames": 1,
    "layers": [
     {
-     "character": "parts:cardCream",
+     "character": "parts:card",
      "name": "box",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 8.333333333333334
+       "scaleX": 8.333333
       }
-     ]
+     ],
+     "tint": "#fff6e0"
     },
     {
      "character": "discBack",
@@ -333,15 +276,16 @@
    "frames": 1,
    "layers": [
     {
-     "character": "parts:cardCream",
+     "character": "parts:card",
      "name": "box",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 8.333333333333334,
-       "scaleY": 1.4615384615384615
+       "scaleX": 8.333333,
+       "scaleY": 1.461538
       }
-     ]
+     ],
+     "tint": "#fff6e0"
     },
     {
      "character": "taskTitle",
@@ -356,27 +300,29 @@
      ]
     },
     {
-     "character": "track",
+     "character": "parts:capsule",
      "name": "track",
      "keys": [
       {
        "frame": 0,
-       "x": 17,
-       "y": 40,
-       "scaleX": 7.625
+       "x": 17.0,
+       "y": 40.0,
+       "scaleX": 9.15,
+       "scaleY": 0.5
       }
-     ]
+     ],
+     "tint": "#3a3a3a"
     },
     {
-     "character": "barFill",
+     "character": "parts:round",
      "name": "fill",
      "keys": [
       {
        "frame": 0,
-       "x": 21,
-       "y": 44,
-       "scaleX": 0,
-       "scaleY": 1
+       "x": 21.0,
+       "y": 44.0,
+       "scaleX": 0.0,
+       "scaleY": 0.3
       }
      ]
     }
@@ -396,26 +342,28 @@
      ]
     },
     {
-     "character": "track",
+     "character": "parts:capsule",
      "name": "track",
      "keys": [
       {
        "frame": 0,
-       "y": 26,
-       "scaleX": 8.083333333333334
+       "y": 26.0,
+       "scaleX": 9.7,
+       "scaleY": 0.5
       }
-     ]
+     ],
+     "tint": "#3a3a3a"
     },
     {
-     "character": "barFill",
+     "character": "parts:round",
      "name": "fill",
      "keys": [
       {
        "frame": 0,
-       "x": 4,
-       "y": 30,
-       "scaleX": 0,
-       "scaleY": 1
+       "x": 4.0,
+       "y": 30.0,
+       "scaleX": 0.0,
+       "scaleY": 0.3
       }
      ]
     }
@@ -439,13 +387,25 @@
      ]
     },
     {
-     "character": "parts:cap",
+     "character": "parts:card",
      "name": "top",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 8.083333333333334,
-       "scaleY": 0.9230769230769231
+       "scaleX": 8.083333,
+       "scaleY": 0.923077
+      }
+     ],
+     "tint": "#2b2b2b"
+    },
+    {
+     "character": "parts:rim",
+     "name": "topRim",
+     "keys": [
+      {
+       "frame": 0,
+       "scaleX": 8.083333,
+       "scaleY": 0.923077
       }
      ]
     },
@@ -493,7 +453,7 @@
      "keys": [
       {
        "frame": 0,
-       "scaleX": 8.083333333333334
+       "scaleX": 8.083333
       }
      ]
     },
@@ -573,23 +533,26 @@
    "frames": 1,
    "layers": [
     {
-     "character": "parts:pillShape",
+     "character": "parts:pill",
      "name": "box",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 2.5208333333333335
+       "scaleX": 2.520833
       }
-     ]
+     ],
+     "tint": "#fff6e0"
     },
     {
-     "character": "closeDot",
+     "character": "parts:closeDot",
      "name": "dot",
      "keys": [
       {
        "frame": 0,
-       "x": 26,
-       "y": 24
+       "x": 26.0,
+       "y": 24.0,
+       "scaleX": 0.882353,
+       "scaleY": 0.882353
       }
      ]
     },
@@ -695,7 +658,7 @@
      ]
     },
     {
-     "character": "tab",
+     "character": "parts:box",
      "name": "tabBox",
      "anchor": "right",
      "fit": {
@@ -708,10 +671,32 @@
      "keys": [
       {
        "frame": 0,
-       "x": 866,
-       "y": 14,
-       "scaleX": 2.8125,
-       "scaleY": 1.1379310344827587
+       "x": 866.0,
+       "y": 14.0,
+       "scaleX": 3.75,
+       "scaleY": 1.269231
+      }
+     ],
+     "tint": "#4cb6c6"
+    },
+    {
+     "character": "parts:rim",
+     "name": "tabBoxRim",
+     "anchor": "right",
+     "fit": {
+      "ui": true,
+      "about": [
+       1280,
+       0
+      ]
+     },
+     "keys": [
+      {
+       "frame": 0,
+       "x": 866.0,
+       "y": 14.0,
+       "scaleX": 3.75,
+       "scaleY": 1.269231
       }
      ]
     },

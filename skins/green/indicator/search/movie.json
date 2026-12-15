@@ -105,7 +105,7 @@
    "frames": 1,
    "layers": [
     {
-     "character": "parts:cardCream",
+     "character": "parts:card",
      "name": "box",
      "keys": [
       {
@@ -113,15 +113,31 @@
        "x": -360.0,
        "scaleX": 15.0
       }
-     ]
+     ],
+     "tint": "#fff6e0"
     },
     {
-     "character": "parts:tabBlue",
+     "character": "parts:box",
      "name": "tab",
      "keys": [
       {
        "frame": 0,
-       "y": -30
+       "y": -30.0,
+       "scaleX": 1.333333,
+       "scaleY": 1.115385
+      }
+     ],
+     "tint": "#4cb6c6"
+    },
+    {
+     "character": "parts:rim",
+     "name": "tabRim",
+     "keys": [
+      {
+       "frame": 0,
+       "y": -30.0,
+       "scaleX": 1.333333,
+       "scaleY": 1.115385
       }
      ]
     },
@@ -159,10 +175,10 @@
      "keys": [
       {
        "frame": 0,
-       "x": -300,
-       "y": -32,
+       "x": -300.0,
+       "y": -32.0,
        "scaleX": 12.5,
-       "scaleY": 1.3076923076923077
+       "scaleY": 1.307692
       }
      ]
     },
@@ -195,15 +211,29 @@
    "frames": 1,
    "layers": [
     {
-     "character": "parts:cap",
+     "character": "parts:card",
      "name": "box",
      "keys": [
       {
        "frame": 0,
-       "x": -26,
-       "y": -26,
-       "scaleX": 1.0833333333333333,
-       "scaleY": 1.0769230769230769
+       "x": -26.0,
+       "y": -26.0,
+       "scaleX": 1.083333,
+       "scaleY": 1.076923
+      }
+     ],
+     "tint": "#2b2b2b"
+    },
+    {
+     "character": "parts:rim",
+     "name": "boxRim",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -26.0,
+       "y": -26.0,
+       "scaleX": 1.083333,
+       "scaleY": 1.076923
       }
      ]
     },
@@ -280,54 +310,66 @@
      ]
     },
     {
-     "character": "parts:pillShape",
+     "character": "parts:pill",
      "name": "off",
      "keys": [
       {
        "frame": 0,
-       "x": -250,
-       "y": -24,
-       "scaleX": 10.416666666666666,
-       "scaleY": 1.0
+       "x": -250.0,
+       "y": -24.0,
+       "scaleX": 10.416667
       }
-     ]
+     ],
+     "tint": "#fff6e0"
     },
     {
-     "character": "parts:tabFill",
+     "character": "parts:box",
      "name": "on",
      "keys": [
       {
        "frame": 0,
-       "x": -250,
-       "y": -24,
-       "scaleX": 10.416666666666666,
-       "scaleY": 0.9230769230769231
+       "x": -250.0,
+       "y": -24.0,
+       "scaleX": 10.416667,
+       "scaleY": 0.923077
       }
      ]
     },
     {
-     "character": "parts:tabRim",
+     "character": "parts:rim",
      "name": "rim",
      "keys": [
       {
        "frame": 0,
-       "x": -250,
-       "y": -24,
-       "scaleX": 10.416666666666666,
-       "scaleY": 0.9230769230769231
+       "x": -250.0,
+       "y": -24.0,
+       "scaleX": 10.416667,
+       "scaleY": 0.923077
       }
      ]
     },
     {
-     "character": "parts:cap",
+     "character": "parts:card",
      "name": "key",
      "keys": [
       {
        "frame": 0,
-       "x": -250,
-       "y": -24,
-       "scaleX": 10.416666666666666,
-       "scaleY": 1.0
+       "x": -250.0,
+       "y": -24.0,
+       "scaleX": 10.416667
+      }
+     ],
+     "tint": "#2b2b2b"
+    },
+    {
+     "character": "parts:rim",
+     "name": "keyRim",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -250.0,
+       "y": -24.0,
+       "scaleX": 10.416667
       }
      ]
     },

@@ -41,7 +41,7 @@ function choice(y, text, row, selected, key) {
     clip.tick._visible = on;
     clip.on._visible = clip.rim._visible = on;
     clip.off._visible = !on && !key;
-    clip.key._visible = !on && key;
+    clip.key._visible = clip.keyRim._visible = !on && key;
     Wd.tint(clip.on, RED);
     Wd.tint(clip.label, on || key ? WHITE : INK);
     pressable(clip, row);
@@ -74,8 +74,8 @@ function draw() {
     var card = attach("cardClip", top);
     card.label.text = Wd.get("search.title");
     var w = card.label.textWidth + 80;
-    card.tab._xscale = w / 64 * 100;
-    card.tab._x = -w / 2;
+    card.tab._xscale = card.tabRim._xscale = w / 48 * 100;
+    card.tab._x = card.tabRim._x = -w / 2;
     card.label._x = -card.label.textWidth / 2;
     var y = top + 70;
     var field = attach("fieldLine", y);

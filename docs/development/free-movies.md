@@ -368,7 +368,10 @@ game's arrangement, so parts of ours and the game's mix; our movies are authored
 `samples/movie-package/bounce`):
 
 - `format` (2; 1 still loads), `frameRate`, `root`, `textures` (name → PNG or SVG file; an SVG is drawn once at load
-  at its own size: author it at twice the shown size).
+  at its own size: author it at twice the shown size). Leave two clear pixels round soft-edged art inside the
+  viewBox: art that touches the image edge loses its smoothing there (a flat side on a circle). Art meant to fill its
+  image and be stretched (a flat square, a background) fills it to the edge. Lint warns about the first kind. Clear
+  pixels take the art's colour when drawn (SvgTextures.Bleed), so light art gets no dark fringe.
 - `texts`: name → `rect`, `size`, `align`, `color`: a box a script fills, drawn by the engine's text renderer.
 - `shapes`: name → `rect`, `texture`, optional `uv`. One textured quad; without a texture a slot the host draws into.
   A shape and a sprite cannot share a name.
