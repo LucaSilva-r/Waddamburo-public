@@ -130,7 +130,10 @@ public static class SkinLint
         var scriptErrors = new List<ActionScriptException>();
         try
         {
-            MoviePackage.Assemble(document.Text, file => System.Text.Encoding.UTF8.GetString(document.ReadFile(file)).TrimStart('\uFEFF'), scriptErrors);
+            var parts = MovieParts.FolderOf(folder);
+            MoviePackage.Assemble(MovieParts.Resolve(document.Text, () => parts is null ? null : File.ReadAllText(Path.Combine(parts, MoviePackage.FileName))),
+                file => System.Text.Encoding.UTF8.GetString(file.StartsWith(MovieParts.Prefix, StringComparison.Ordinal)
+                    ? File.ReadAllBytes(Path.Combine(parts!, file[MovieParts.Prefix.Length..])) : document.ReadFile(file)).TrimStart('\uFEFF'), scriptErrors);
         }
         catch (Exception error) when (error is FormatException or InvalidDataException or JsonException or IOException or KeyNotFoundException)
         {
@@ -184,7 +187,8 @@ public static class SkinLint
                     }
                 }
             }
-        foreach (var (group, name) in document.Unused())
+        // ponytail: the parts package's entries are used by other movies, not its own; a skin-wide "unused part" check later.
+        foreach (var (group, name) in package == MovieParts.FolderName ? [] : document.Unused())
             found.Add(new(Level.Warning, movie, 0, 0, $"Unused {group[..^1]} \"{name}\".", package));
     }
 

@@ -8,8 +8,6 @@
  "frameRate": 60,
  "root": "main",
  "textures": {
-  "px": "textures/px.svg",
-  "cardCream": "textures/cardCream.svg",
   "track": "textures/track.svg",
   "barBlue": "textures/barBlue.svg",
   "tabGreen": "textures/tabGreen.svg",
@@ -17,30 +15,6 @@
   "plaque": "textures/plaque.svg"
  },
  "shapes": {
-  "px": {
-   "texture": "px",
-   "rect": [
-    0,
-    0,
-    4,
-    4
-   ]
-  },
-  "panel": {
-   "texture": "cardCream",
-   "rect": [
-    0,
-    0,
-    48,
-    52
-   ],
-   "slice": [
-    20,
-    20,
-    20,
-    24
-   ]
-  },
   "track": {
    "texture": "track",
    "rect": [
@@ -338,7 +312,7 @@
    "frames": 1,
    "layers": [
     {
-     "character": "px",
+     "character": "parts:px",
      "name": "veil",
      "keys": [
       {
@@ -350,7 +324,7 @@
      "anchor": "stretch"
     },
     {
-     "character": "panel",
+     "character": "parts:cardCream",
      "name": "box",
      "keys": [
       {

@@ -9,221 +9,9 @@
  "frameRate": 60,
  "root": "main",
  "textures": {
-  "px": "textures/px.svg",
-  "board": "textures/board.svg",
-  "cardCream": "textures/cardCream.svg",
-  "tabRed": "textures/tabRed.svg",
-  "tabBlue": "textures/tabBlue.svg",
-  "glow": "textures/glow.svg",
-  "pill": "textures/pill.svg",
-  "closeDot": "textures/closeDot.svg",
-  "tabFill": "textures/tabFill.svg",
-  "tabRim": "textures/tabRim.svg",
-  "inkBox": "textures/inkBox.svg",
-  "row": "textures/row.svg",
-  "rowSel": "textures/rowSel.svg",
-  "inkPill": "textures/inkPill.svg",
   "stepDot": "textures/stepDot.svg"
  },
  "shapes": {
-  "px": {
-   "texture": "px",
-   "rect": [
-    0,
-    0,
-    4,
-    4
-   ]
-  },
-  "board": {
-   "texture": "board",
-   "rect": [
-    0,
-    0,
-    64,
-    72
-   ],
-   "slice": [
-    30,
-    30,
-    30,
-    38
-   ]
-  },
-  "cardCream": {
-   "texture": "cardCream",
-   "rect": [
-    0,
-    0,
-    48,
-    52
-   ],
-   "slice": [
-    20,
-    20,
-    20,
-    24
-   ]
-  },
-  "tabRed": {
-   "texture": "tabRed",
-   "rect": [
-    0,
-    0,
-    64,
-    64
-   ],
-   "slice": [
-    24,
-    24,
-    24,
-    24
-   ]
-  },
-  "tabBlue": {
-   "texture": "tabBlue",
-   "rect": [
-    0,
-    0,
-    64,
-    58
-   ],
-   "slice": [
-    22,
-    22,
-    22,
-    22
-   ]
-  },
-  "glow": {
-   "texture": "glow",
-   "rect": [
-    0,
-    0,
-    48,
-    48
-   ],
-   "slice": [
-    22,
-    22,
-    22,
-    22
-   ]
-  },
-  "pillShape": {
-   "texture": "pill",
-   "rect": [
-    0,
-    0,
-    48,
-    52
-   ],
-   "slice": [
-    22,
-    22,
-    22,
-    26
-   ]
-  },
-  "closeDot": {
-   "texture": "closeDot",
-   "rect": [
-    -17,
-    -17,
-    34,
-    34
-   ]
-  },
-  "tabFill": {
-   "texture": "tabFill",
-   "rect": [
-    0,
-    0,
-    48,
-    52
-   ],
-   "slice": [
-    18,
-    18,
-    18,
-    18
-   ]
-  },
-  "tabRim": {
-   "texture": "tabRim",
-   "rect": [
-    0,
-    0,
-    48,
-    52
-   ],
-   "slice": [
-    18,
-    18,
-    18,
-    18
-   ]
-  },
-  "inkBox": {
-   "texture": "inkBox",
-   "rect": [
-    0,
-    0,
-    48,
-    52
-   ],
-   "slice": [
-    18,
-    18,
-    18,
-    18
-   ]
-  },
-  "row": {
-   "texture": "row",
-   "rect": [
-    0,
-    0,
-    48,
-    46
-   ],
-   "slice": [
-    16,
-    16,
-    16,
-    16
-   ]
-  },
-  "rowSel": {
-   "texture": "rowSel",
-   "rect": [
-    0,
-    0,
-    48,
-    46
-   ],
-   "slice": [
-    16,
-    16,
-    16,
-    16
-   ]
-  },
-  "inkPill": {
-   "texture": "inkPill",
-   "rect": [
-    0,
-    0,
-    40,
-    40
-   ],
-   "slice": [
-    18,
-    18,
-    18,
-    18
-   ]
-  },
   "stepDot": {
    "texture": "stepDot",
    "rect": [
@@ -235,44 +23,6 @@
   }
  },
  "texts": {
-  "heading": {
-   "rect": [
-    0,
-    -24,
-    500,
-    48
-   ],
-   "font": "green-menu",
-   "size": 32,
-   "align": "left",
-   "fit": "clip",
-   "text": "",
-   "layers": [
-    {
-     "grow": 3,
-     "color": "#1a1a1a"
-    },
-    {
-     "color": "#ffffff"
-    }
-   ],
-   "valign": "center"
-  },
-  "closeLabel": {
-   "rect": [
-    0,
-    -14,
-    90,
-    28
-   ],
-   "font": "green-menu",
-   "size": 20,
-   "align": "left",
-   "fit": "clip",
-   "text": "",
-   "color": "#1a1a1a",
-   "valign": "center"
-  },
   "sectionText": {
    "rect": [
     0,
@@ -464,7 +214,7 @@
    "frames": 1,
    "layers": [
     {
-     "character": "tabFill",
+     "character": "parts:tabFill",
      "name": "fill",
      "keys": [
       {
@@ -475,7 +225,7 @@
      ]
     },
     {
-     "character": "tabRim",
+     "character": "parts:tabRim",
      "name": "rim",
      "keys": [
       {
@@ -500,7 +250,7 @@
      ]
     },
     {
-     "character": "px",
+     "character": "parts:px",
      "name": "hit",
      "keys": [
       {
@@ -517,7 +267,7 @@
    "frames": 1,
    "layers": [
     {
-     "character": "row",
+     "character": "parts:row",
      "name": "line",
      "keys": [
       {
@@ -527,7 +277,7 @@
      ]
     },
     {
-     "character": "rowSel",
+     "character": "parts:rowSel",
      "name": "tick",
      "keys": [
       {
@@ -619,7 +369,7 @@
      ]
     },
     {
-     "character": "px",
+     "character": "parts:px",
      "name": "hit",
      "keys": [
       {
@@ -674,7 +424,7 @@
    "frames": 1,
    "layers": [
     {
-     "character": "cardCream",
+     "character": "parts:cardCream",
      "name": "box",
      "keys": [
       {
@@ -685,7 +435,7 @@
      ]
     },
     {
-     "character": "tabBlue",
+     "character": "parts:tabBlue",
      "name": "tab",
      "keys": [
       {
@@ -695,7 +445,7 @@
      ]
     },
     {
-     "character": "heading",
+     "character": "parts:heading",
      "name": "label",
      "keys": [
       {
@@ -725,7 +475,7 @@
    "frames": 1,
    "layers": [
     {
-     "character": "glow",
+     "character": "parts:glow",
      "name": "tick",
      "keys": [
       {
@@ -738,7 +488,7 @@
      ]
     },
     {
-     "character": "pillShape",
+     "character": "parts:pillShape",
      "name": "off",
      "keys": [
       {
@@ -751,7 +501,7 @@
      ]
     },
     {
-     "character": "tabFill",
+     "character": "parts:tabFill",
      "name": "on",
      "keys": [
       {
@@ -764,7 +514,7 @@
      ]
     },
     {
-     "character": "tabRim",
+     "character": "parts:tabRim",
      "name": "rim",
      "keys": [
       {
@@ -786,7 +536,7 @@
      ]
     },
     {
-     "character": "px",
+     "character": "parts:px",
      "name": "hit",
      "keys": [
       {
@@ -816,54 +566,11 @@
    ],
    "export": "askNote"
   },
-  "closeButton": {
-   "frames": 1,
-   "layers": [
-    {
-     "character": "pillShape",
-     "name": "box",
-     "keys": [
-      {
-       "frame": 0,
-       "scaleX": 2.9583333333333335,
-       "scaleY": 1.1153846153846154
-      }
-     ]
-    },
-    {
-     "character": "closeDot",
-     "name": "dot",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 30,
-       "y": 27
-      }
-     ]
-    },
-    {
-     "character": "closeLabel",
-     "name": "label",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 55,
-       "y": 27
-      }
-     ]
-    }
-   ],
-   "export": "closeButton"
-  },
-  "holder": {
-   "frames": 1,
-   "layers": []
-  },
   "main": {
    "frames": 1,
    "layers": [
     {
-     "character": "px",
+     "character": "parts:px",
      "name": "veil",
      "anchor": "stretch",
      "keys": [
@@ -884,7 +591,7 @@
      ]
     },
     {
-     "character": "holder",
+     "character": "parts:holder",
      "name": "ask",
      "fit": {
       "ui": true
@@ -898,7 +605,7 @@
      ]
     },
     {
-     "character": "inkPill",
+     "character": "parts:inkPill",
      "name": "legendBox",
      "fit": {
       "ui": true,
@@ -941,7 +648,7 @@
    "frames": 1,
    "layers": [
     {
-     "character": "board",
+     "character": "parts:board",
      "name": "box",
      "keys": [
       {
@@ -954,7 +661,7 @@
      ]
     },
     {
-     "character": "tabRed",
+     "character": "parts:tabRed",
      "name": "tabBox",
      "keys": [
       {
@@ -966,7 +673,7 @@
      ]
     },
     {
-     "character": "heading",
+     "character": "parts:heading",
      "name": "heading",
      "keys": [
       {
@@ -977,7 +684,7 @@
      ]
     },
     {
-     "character": "glow",
+     "character": "parts:glow",
      "name": "closeTick",
      "fit": {
       "ui": true,
@@ -997,7 +704,7 @@
      ]
     },
     {
-     "character": "closeButton",
+     "character": "parts:closeButton",
      "name": "close",
      "fit": {
       "ui": true,
@@ -1015,7 +722,7 @@
      ]
     },
     {
-     "character": "holder",
+     "character": "parts:holder",
      "name": "groups",
      "keys": [
       {
@@ -1058,7 +765,7 @@
      ]
     },
     {
-     "character": "holder",
+     "character": "parts:holder",
      "name": "page",
      "keys": [
       {

@@ -406,21 +406,6 @@
     }
    ]
   },
-  "backLabel": {
-   "rect": [
-    0,
-    -14,
-    90,
-    28
-   ],
-   "font": "green-menu",
-   "size": 20,
-   "align": "left",
-   "fit": "clip",
-   "text": "",
-   "valign": "center",
-   "color": "#1a1a1a"
-  },
   "bigLabel": {
    "rect": [
     0,
@@ -905,10 +890,6 @@
   }
  },
  "sprites": {
-  "holder": {
-   "frames": 1,
-   "layers": []
-  },
   "button": {
    "frames": 1,
    "layers": [
@@ -2147,7 +2128,7 @@
     },
     {
      "name": "label",
-     "character": "backLabel",
+     "character": "parts:closeLabel",
      "keys": [
       {
        "frame": 0,
@@ -2307,7 +2288,7 @@
     },
     {
      "name": "buttons",
-     "character": "holder",
+     "character": "parts:holder",
      "keys": [
       {
        "frame": 0
@@ -2360,7 +2341,7 @@
     },
     {
      "name": "settings",
-     "character": "holder",
+     "character": "parts:holder",
      "keys": [
       {
        "frame": 0,
@@ -2371,7 +2352,7 @@
     },
     {
      "name": "actions",
-     "character": "holder",
+     "character": "parts:holder",
      "keys": [
       {
        "frame": 0
@@ -2402,7 +2383,7 @@
     },
     {
      "name": "moreUp",
-     "character": "holder",
+     "character": "parts:holder",
      "keys": [
       {
        "frame": 0,
@@ -2413,7 +2394,7 @@
     },
     {
      "name": "list",
-     "character": "holder",
+     "character": "parts:holder",
      "keys": [
       {
        "frame": 0,
@@ -2424,7 +2405,7 @@
     },
     {
      "name": "moreDown",
-     "character": "holder",
+     "character": "parts:holder",
      "keys": [
       {
        "frame": 0,

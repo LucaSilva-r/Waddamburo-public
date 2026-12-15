@@ -8,13 +8,7 @@
  "frameRate": 60,
  "root": "main",
  "textures": {
-  "px": "textures/px.svg",
-  "card": "textures/card.svg",
-  "cardCream": "textures/cardCream.svg",
-  "glow": "textures/glow.svg",
-  "cap": "textures/cap.svg",
   "tabBlue": "textures/tabBlue.svg",
-  "pill": "textures/pill.svg",
   "closeDot": "textures/closeDot.svg",
   "discBack": "textures/discBack.svg",
   "discFill": "textures/discFill.svg",
@@ -22,75 +16,6 @@
   "bar": "textures/bar.svg"
  },
  "shapes": {
-  "px": {
-   "texture": "px",
-   "rect": [
-    0,
-    0,
-    4,
-    4
-   ]
-  },
-  "card": {
-   "texture": "card",
-   "rect": [
-    0,
-    0,
-    48,
-    52
-   ],
-   "slice": [
-    20,
-    20,
-    20,
-    24
-   ]
-  },
-  "cardCream": {
-   "texture": "cardCream",
-   "rect": [
-    0,
-    0,
-    48,
-    52
-   ],
-   "slice": [
-    20,
-    20,
-    20,
-    24
-   ]
-  },
-  "glow": {
-   "texture": "glow",
-   "rect": [
-    0,
-    0,
-    48,
-    48
-   ],
-   "slice": [
-    22,
-    22,
-    22,
-    22
-   ]
-  },
-  "cap": {
-   "texture": "cap",
-   "rect": [
-    0,
-    0,
-    48,
-    52
-   ],
-   "slice": [
-    18,
-    18,
-    18,
-    22
-   ]
-  },
   "tab": {
    "texture": "tabBlue",
    "rect": [
@@ -104,21 +29,6 @@
     22,
     22,
     22
-   ]
-  },
-  "pillShape": {
-   "texture": "pill",
-   "rect": [
-    0,
-    0,
-    48,
-    52
-   ],
-   "slice": [
-    22,
-    22,
-    22,
-    26
    ]
   },
   "closeDot": {
@@ -348,7 +258,7 @@
    "frames": 1,
    "layers": [
     {
-     "character": "cardCream",
+     "character": "parts:cardCream",
      "name": "box",
      "keys": [
       {
@@ -423,7 +333,7 @@
    "frames": 1,
    "layers": [
     {
-     "character": "cardCream",
+     "character": "parts:cardCream",
      "name": "box",
      "keys": [
       {
@@ -516,7 +426,7 @@
    "frames": 1,
    "layers": [
     {
-     "character": "glow",
+     "character": "parts:glow",
      "name": "tick",
      "keys": [
       {
@@ -529,7 +439,7 @@
      ]
     },
     {
-     "character": "cap",
+     "character": "parts:cap",
      "name": "top",
      "keys": [
       {
@@ -549,7 +459,7 @@
      ]
     },
     {
-     "character": "px",
+     "character": "parts:px",
      "name": "hit",
      "keys": [
       {
@@ -566,7 +476,7 @@
    "frames": 1,
    "layers": [
     {
-     "character": "glow",
+     "character": "parts:glow",
      "name": "tick",
      "keys": [
       {
@@ -578,7 +488,7 @@
      ]
     },
     {
-     "character": "card",
+     "character": "parts:card",
      "name": "line",
      "keys": [
       {
@@ -647,7 +557,7 @@
      ]
     },
     {
-     "character": "px",
+     "character": "parts:px",
      "name": "hit",
      "keys": [
       {
@@ -663,7 +573,7 @@
    "frames": 1,
    "layers": [
     {
-     "character": "pillShape",
+     "character": "parts:pillShape",
      "name": "box",
      "keys": [
       {
@@ -697,15 +607,11 @@
    ],
    "export": "closeButton"
   },
-  "holder": {
-   "frames": 1,
-   "layers": []
-  },
   "main": {
    "frames": 1,
    "layers": [
     {
-     "character": "px",
+     "character": "parts:px",
      "name": "dim",
      "anchor": "stretch",
      "keys": [
@@ -717,7 +623,7 @@
      ]
     },
     {
-     "character": "px",
+     "character": "parts:px",
      "name": "away",
      "anchor": "stretch",
      "keys": [
@@ -729,7 +635,7 @@
      ]
     },
     {
-     "character": "px",
+     "character": "parts:px",
      "name": "panel",
      "anchor": "right",
      "fit": {
@@ -749,7 +655,7 @@
      ]
     },
     {
-     "character": "px",
+     "character": "parts:px",
      "name": "edge",
      "anchor": "right",
      "fit": {
@@ -769,7 +675,7 @@
      ]
     },
     {
-     "character": "px",
+     "character": "parts:px",
      "name": "rim",
      "anchor": "right",
      "fit": {
@@ -848,7 +754,7 @@
      ]
     },
     {
-     "character": "holder",
+     "character": "parts:holder",
      "name": "list",
      "anchor": "right",
      "fit": {
@@ -867,7 +773,7 @@
      ]
     },
     {
-     "character": "holder",
+     "character": "parts:holder",
      "name": "toasts",
      "anchor": "right",
      "fit": {

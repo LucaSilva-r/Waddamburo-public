@@ -1,0 +1,565 @@
+// The skin's shared parts: any movie of the skin places one as "character": "parts:<name>" (MovieParts).
+// "gallery" shows them all for the editor; no movie plays it.
+{
+ "format": 2,
+ "frameRate": 60,
+ "root": "gallery",
+ "textures": {
+  "board": "textures/board.svg",
+  "cap": "textures/cap.svg",
+  "card": "textures/card.svg",
+  "cardCream": "textures/cardCream.svg",
+  "closeDot": "textures/closeDot.svg",
+  "glow": "textures/glow.svg",
+  "inkBox": "textures/inkBox.svg",
+  "inkPill": "textures/inkPill.svg",
+  "pill": "textures/pill.svg",
+  "px": "textures/px.svg",
+  "row": "textures/row.svg",
+  "rowSel": "textures/rowSel.svg",
+  "tabBlue": "textures/tabBlue.svg",
+  "tabFill": "textures/tabFill.svg",
+  "tabRed": "textures/tabRed.svg",
+  "tabRim": "textures/tabRim.svg"
+ },
+ "shapes": {
+  "board": {
+   "texture": "board",
+   "rect": [
+    0,
+    0,
+    64,
+    72
+   ],
+   "slice": [
+    30,
+    30,
+    30,
+    38
+   ]
+  },
+  "cap": {
+   "texture": "cap",
+   "rect": [
+    0,
+    0,
+    48,
+    52
+   ],
+   "slice": [
+    18,
+    18,
+    18,
+    22
+   ]
+  },
+  "card": {
+   "texture": "card",
+   "rect": [
+    0,
+    0,
+    48,
+    52
+   ],
+   "slice": [
+    20,
+    20,
+    20,
+    24
+   ]
+  },
+  "cardCream": {
+   "texture": "cardCream",
+   "rect": [
+    0,
+    0,
+    48,
+    52
+   ],
+   "slice": [
+    20,
+    20,
+    20,
+    24
+   ]
+  },
+  "closeDot": {
+   "texture": "closeDot",
+   "rect": [
+    -17,
+    -17,
+    34,
+    34
+   ]
+  },
+  "glow": {
+   "texture": "glow",
+   "rect": [
+    0,
+    0,
+    48,
+    48
+   ],
+   "slice": [
+    22,
+    22,
+    22,
+    22
+   ]
+  },
+  "inkBox": {
+   "texture": "inkBox",
+   "rect": [
+    0,
+    0,
+    48,
+    52
+   ],
+   "slice": [
+    18,
+    18,
+    18,
+    18
+   ]
+  },
+  "inkPill": {
+   "texture": "inkPill",
+   "rect": [
+    0,
+    0,
+    40,
+    40
+   ],
+   "slice": [
+    18,
+    18,
+    18,
+    18
+   ]
+  },
+  "pillShape": {
+   "texture": "pill",
+   "rect": [
+    0,
+    0,
+    48,
+    52
+   ],
+   "slice": [
+    22,
+    22,
+    22,
+    26
+   ]
+  },
+  "px": {
+   "texture": "px",
+   "rect": [
+    0,
+    0,
+    4,
+    4
+   ]
+  },
+  "row": {
+   "texture": "row",
+   "rect": [
+    0,
+    0,
+    48,
+    46
+   ],
+   "slice": [
+    16,
+    16,
+    16,
+    16
+   ]
+  },
+  "rowSel": {
+   "texture": "rowSel",
+   "rect": [
+    0,
+    0,
+    48,
+    46
+   ],
+   "slice": [
+    16,
+    16,
+    16,
+    16
+   ]
+  },
+  "tabBlue": {
+   "texture": "tabBlue",
+   "rect": [
+    0,
+    0,
+    64,
+    58
+   ],
+   "slice": [
+    22,
+    22,
+    22,
+    22
+   ]
+  },
+  "tabFill": {
+   "texture": "tabFill",
+   "rect": [
+    0,
+    0,
+    48,
+    52
+   ],
+   "slice": [
+    18,
+    18,
+    18,
+    18
+   ]
+  },
+  "tabRed": {
+   "texture": "tabRed",
+   "rect": [
+    0,
+    0,
+    64,
+    64
+   ],
+   "slice": [
+    24,
+    24,
+    24,
+    24
+   ]
+  },
+  "tabRim": {
+   "texture": "tabRim",
+   "rect": [
+    0,
+    0,
+    48,
+    52
+   ],
+   "slice": [
+    18,
+    18,
+    18,
+    18
+   ]
+  }
+ },
+ "texts": {
+  "closeLabel": {
+   "rect": [
+    0,
+    -14,
+    90,
+    28
+   ],
+   "font": "green-menu",
+   "size": 20,
+   "align": "left",
+   "fit": "clip",
+   "text": "",
+   "color": "#1a1a1a",
+   "valign": "center"
+  },
+  "heading": {
+   "rect": [
+    0,
+    -24,
+    500,
+    48
+   ],
+   "font": "green-menu",
+   "size": 32,
+   "align": "left",
+   "fit": "clip",
+   "text": "",
+   "layers": [
+    {
+     "grow": 3,
+     "color": "#1a1a1a"
+    },
+    {
+     "color": "#ffffff"
+    }
+   ],
+   "valign": "center"
+  }
+ },
+ "sprites": {
+  "closeButton": {
+   "frames": 1,
+   "layers": [
+    {
+     "character": "pillShape",
+     "name": "box",
+     "keys": [
+      {
+       "frame": 0,
+       "scaleX": 2.9583333333333335,
+       "scaleY": 1.1153846153846154
+      }
+     ]
+    },
+    {
+     "character": "closeDot",
+     "name": "dot",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 30,
+       "y": 27
+      }
+     ]
+    },
+    {
+     "character": "closeLabel",
+     "name": "label",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 55,
+       "y": 27
+      }
+     ]
+    }
+   ],
+   "export": "closeButton"
+  },
+  "holder": {
+   "frames": 1,
+   "layers": []
+  },
+  "gallery": {
+   "frames": 1,
+   "layers": [
+    {
+     "character": "board",
+     "name": "board",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 40,
+       "y": 40
+      }
+     ]
+    },
+    {
+     "character": "cap",
+     "name": "cap",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 280,
+       "y": 40
+      }
+     ]
+    },
+    {
+     "character": "card",
+     "name": "card",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 520,
+       "y": 40
+      }
+     ]
+    },
+    {
+     "character": "cardCream",
+     "name": "cardCream",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 760,
+       "y": 40
+      }
+     ]
+    },
+    {
+     "character": "closeDot",
+     "name": "closeDot",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 1000,
+       "y": 40
+      }
+     ]
+    },
+    {
+     "character": "glow",
+     "name": "glow",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 40,
+       "y": 180
+      }
+     ]
+    },
+    {
+     "character": "inkBox",
+     "name": "inkBox",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 280,
+       "y": 180
+      }
+     ]
+    },
+    {
+     "character": "inkPill",
+     "name": "inkPill",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 520,
+       "y": 180
+      }
+     ]
+    },
+    {
+     "character": "pillShape",
+     "name": "pillShape",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 760,
+       "y": 180
+      }
+     ]
+    },
+    {
+     "character": "px",
+     "name": "px",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 1000,
+       "y": 180
+      }
+     ]
+    },
+    {
+     "character": "row",
+     "name": "row",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 40,
+       "y": 320
+      }
+     ]
+    },
+    {
+     "character": "rowSel",
+     "name": "rowSel",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 280,
+       "y": 320
+      }
+     ]
+    },
+    {
+     "character": "tabBlue",
+     "name": "tabBlue",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 520,
+       "y": 320
+      }
+     ]
+    },
+    {
+     "character": "tabFill",
+     "name": "tabFill",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 760,
+       "y": 320
+      }
+     ]
+    },
+    {
+     "character": "tabRed",
+     "name": "tabRed",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 1000,
+       "y": 320
+      }
+     ]
+    },
+    {
+     "character": "tabRim",
+     "name": "tabRim",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 40,
+       "y": 460
+      }
+     ]
+    },
+    {
+     "character": "closeLabel",
+     "name": "closeLabel",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 280,
+       "y": 460
+      }
+     ]
+    },
+    {
+     "character": "heading",
+     "name": "heading",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 520,
+       "y": 460
+      }
+     ]
+    },
+    {
+     "character": "closeButton",
+     "name": "closeButton",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 760,
+       "y": 460
+      }
+     ]
+    },
+    {
+     "character": "holder",
+     "name": "holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 1000,
+       "y": 460
+      }
+     ]
+    }
+   ]
+  }
+ }
+}
