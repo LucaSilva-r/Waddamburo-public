@@ -159,6 +159,10 @@ internal static class MovieViewer
                 foreach (var (entry, index) in list.Select(static (entry, index) => (entry, index)))
                     named[entry.Key] = ((nint)ids[index].Value, loadedContent.Textures[index].Width, loadedContent.Textures[index].Height);
         }
+        // Dynamic text fields, in the bundled title font (the game uses the player's font);
+        // before the player, so its first frame's scripts can measure text.
+        var viewerFont = BundledFonts.Extract(Path.Combine(Path.GetDirectoryName(ReleaseConsole.CrashFolder)!, "fonts")).Title;
+        using var textFields = new Presentation.TextFieldTextures(application, viewerFont);
         var player = content.CreatePlayer(hostBinding: ViewerHostBinding.Instance);
         // Diagnostic: WADDAMBURO_FILL_PLACEHOLDERS=don1p,don2p draws those native fills as solid boxes (red, blue, green,
         // ...), 360 px square, so movies that hold host-drawn art (the Dons) show where it goes.
@@ -184,9 +188,6 @@ internal static class MovieViewer
         }
         foreach (var invocation in callbackInvocations.Where(static invocation => invocation.Tick is null))
             invoke(invocation);
-        // Dynamic text fields, in the bundled title font (the game uses the player's font).
-        var viewerFont = BundledFonts.Extract(Path.Combine(Path.GetDirectoryName(ReleaseConsole.CrashFolder)!, "fonts")).Title;
-        using var textFields = new Presentation.TextFieldTextures(application, viewerFont);
         var dataRoot = data ?? Environment.GetCommandLineArgs().FirstOrDefault(arg => arg.StartsWith("--data=", StringComparison.Ordinal))?[7..]
             ?? GameDataLayout.DefaultRoot();
         var appHome = Boot.AppHome ?? Path.Combine(dataRoot, BuildInfo.Nightly ? "waddamburo-nightly" : "waddamburo");

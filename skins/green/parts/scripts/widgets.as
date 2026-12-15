@@ -1,0 +1,175 @@
+// Green's widgets: part sprites a movie attaches (attachMovie("parts:button", name, depth); list the part in the
+// movie's "uses") or places, then sizes and fills through these methods. Methods only, no constructors: a class's
+// methods work as soon as the clip is attached, its constructor runs later. Sizes are in stage pixels; every widget's
+// top left is its (0, 0). Colours are 0xRRGGBB.
+
+// A pill button: setSize, setLabel (returns the text's width), setColour(fill, text), setFocus (the yellow glow).
+// Its "hit" box takes the pointer: give the clip onRelease.
+class GreenButton extends MovieClip {
+    function setSize(width, height) {
+        this.box._xscale = width / 48 * 100;
+        this.box._yscale = height / 52 * 100;
+        this.glow._xscale = (width + 14) / 48 * 100;
+        this.glow._yscale = (height + 10) / 48 * 100;
+        this.label._x = width / 2;
+        this.label._y = (height - 4) / 2;
+        this.hit._xscale = width / 4 * 100;
+        this.hit._yscale = height / 4 * 100;
+        this.hitArea = this.hit;
+    }
+    function setLabel(text) { this.label.text = text; return this.label.textWidth; }
+    function setColour(fill, text) { Wd.tint(this.box, fill); Wd.tint(this.label, text == undefined ? 0x1a1a1a : text); }
+    function setFocus(on) { this.glow._alpha = on ? 100 : 0; }
+}
+Object.registerClass("parts:button", GreenButton);
+
+// A shop or wardrobe item: a card with a picture well ("art", a holder the screen draws into), a name and a tag pill.
+// setItem(name), setTag(text, fill, textColour), setLocked (padlock over the well), setSelected (yellow card),
+// setFocus. The well's box: artWidth by artHeight at (10, 10).
+class GreenItemCard extends MovieClip {
+    var artWidth = 0;
+    var artHeight = 0;
+    var cardWidth = 0;
+    var cardHeight = 0;
+    function setSize(width, height) {
+        this.cardWidth = width;
+        this.cardHeight = height;
+        this.artWidth = width - 20;
+        this.artHeight = height - 76;
+        this.back._xscale = width / 48 * 100;
+        this.back._yscale = height / 52 * 100;
+        this.glow._xscale = (width + 14) / 48 * 100;
+        this.glow._yscale = (height + 10) / 48 * 100;
+        this.well._xscale = this.artWidth / 48 * 100;
+        this.well._yscale = this.artHeight / 52 * 100;
+        this.lock._x = width / 2;
+        this.lock._y = 10 + this.artHeight / 2;
+        this.name._x = width / 2;
+        this.name._y = height - 50;
+        this.tag._x = width / 2;
+        this.tag._y = height - 22;
+        this.tagBack._y = height - 33;
+        this.setTagBox();
+        this.hit._xscale = width / 4 * 100;
+        this.hit._yscale = height / 4 * 100;
+        this.hitArea = this.hit;
+    }
+    function setTagBox() {
+        var w = this.tag.textWidth + 18;
+        this.tagBack._visible = this.tag.text != "";
+        this.tagBack._x = (this.cardWidth - w) / 2;
+        this.tagBack._xscale = w / 40 * 100;
+        this.tagBack._yscale = 22 / 40 * 100;
+    }
+    function setItem(name) { this.name.text = name; }
+    function setTag(text, fill, textColour) {
+        this.tag.text = text;
+        Wd.tint(this.tagBack, fill == undefined ? 0xfff6e0 : fill);
+        Wd.tint(this.tag, textColour == undefined ? 0x1a1a1a : textColour);
+        this.setTagBox();
+    }
+    function setLocked(on) { this.lock._alpha = on ? 100 : 0; Wd.tint(this.well, on ? 0xe6d9bd : 0xfdeccb); }
+    function setSelected(on) { Wd.tint(this.back, on ? 0xffe680 : 0xffffff); }
+    function setFocus(on) { this.glow._alpha = on ? 100 : 0; }
+}
+Object.registerClass("parts:itemCard", GreenItemCard);
+
+// A wallet: an ink pill with a coin and an amount. setValue(text, coinColour) sizes the pill to the text and returns
+// its width (40 tall).
+class GreenCurrency extends MovieClip {
+    function setValue(text, coin) {
+        this.value.text = text;
+        if (coin != undefined) Wd.tint(this.coin, coin);
+        var w = this.value.textWidth + 54;
+        this.back._xscale = w / 40 * 100;
+        return w;
+    }
+}
+Object.registerClass("parts:currency", GreenCurrency);
+
+// A bar: setSize(width, height), setValue(0..1), setColour(bar).
+class GreenProgress extends MovieClip {
+    var barWidth = 0;
+    var barHeight = 0;
+    var shown = 0;
+    function setSize(width, height) {
+        this.barWidth = width;
+        this.barHeight = height;
+        this.track._xscale = width / 40 * 100;
+        this.track._yscale = height / 40 * 100;
+        this.bar._yscale = (height - 8) / 40 * 100;
+        this.setValue(this.shown);
+    }
+    function setValue(part) {
+        this.shown = Math.max(0, Math.min(1, part));
+        var inner = this.barHeight - 8;
+        this.bar._visible = this.shown > 0;
+        this.bar._xscale = Math.max(inner, this.shown * (this.barWidth - 8)) / 40 * 100;
+    }
+    function setColour(colour) { Wd.tint(this.bar, colour); }
+}
+Object.registerClass("parts:progress", GreenProgress);
+
+// The controls strip at the bottom of a screen: setSize(width, height), setHints([[key, what], ...]) (up to six).
+class GreenHints extends MovieClip {
+    var stripHeight = 56;
+    function setSize(width, height) {
+        this.stripHeight = height;
+        this.back._xscale = width / 4 * 100;
+        this.back._yscale = height / 4 * 100;
+    }
+    function setHints(list) {
+        var x = 28;
+        for (var i = 0; i < 6; i++) {
+            var hint = this["h" + i];
+            if (i >= list.length) { hint._alpha = 0; continue; }
+            hint._alpha = 100;
+            hint.key.text = list[i][0];
+            hint.label.text = list[i][1];
+            var keyWidth = Math.max(30, hint.key.textWidth + 14);
+            hint.keyBack._xscale = keyWidth / 40 * 100;
+            hint.keyBack._yscale = 30 / 40 * 100;
+            hint.key._x = keyWidth / 2;
+            hint.label._x = keyWidth + 8;
+            hint._x = x;
+            hint._y = this.stripHeight / 2;
+            x += keyWidth + 8 + hint.label.textWidth + 26;
+        }
+    }
+}
+Object.registerClass("parts:hints", GreenHints);
+
+// A question over a dimmed stage: a cream card with a green title tab, a line or two, two buttons ("yes" picks,
+// "no" goes back). setText(title, body), setChoices(yes, no), setFocus(0 yes, 1 no). The stage is 1280 by 720.
+class GreenDialog extends MovieClip {
+    function setText(title, body) {
+        var cardWidth = 520, cardHeight = 250;
+        var left = (1280 - cardWidth) / 2, top = (720 - cardHeight) / 2;
+        this.back._x = left;
+        this.back._y = top;
+        this.back._xscale = cardWidth / 48 * 100;
+        this.back._yscale = cardHeight / 52 * 100;
+        this.title.text = title;
+        var tabWidth = this.title.textWidth + 56;
+        this.tab._x = this.tabRim._x = 640 - tabWidth / 2;
+        this.tab._y = this.tabRim._y = top - 28;
+        this.tab._xscale = this.tabRim._xscale = tabWidth / 48 * 100;
+        this.tab._yscale = this.tabRim._yscale = 54 / 52 * 100;
+        this.title._x = 640;
+        this.title._y = top - 3;
+        this.body.text = body;
+        this.body._x = 640;
+        this.body._y = top + 92;
+        var buttons = [this.yes, this.no];
+        for (var i = 0; i < 2; i++) {
+            buttons[i].setSize(220, 60);
+            buttons[i]._x = left + 30 + i * 240;
+            buttons[i]._y = top + cardHeight - 90;
+        }
+        this.no.setColour(0xfff6e0);
+        this.yes.setColour(0xef3d2b, 0xffffff);
+    }
+    function setChoices(yes, no) { this.yes.setLabel(yes); this.no.setLabel(no); }
+    function setFocus(index) { this.yes.setFocus(index == 0); this.no.setFocus(index == 1); }
+}
+Object.registerClass("parts:dialog", GreenDialog);

@@ -16,7 +16,8 @@
   "px": "textures/px.svg",
   "rim": "textures/rim.svg",
   "round": "textures/round.svg",
-  "solid": "textures/solid.svg"
+  "solid": "textures/solid.svg",
+  "lock": "textures/lock.svg"
  },
  "shapes": {
   "board": {
@@ -180,6 +181,15 @@
     18,
     18
    ]
+  },
+  "lock": {
+   "texture": "lock",
+   "rect": [
+    -18,
+    -20,
+    36,
+    40
+   ]
   }
  },
  "texts": {
@@ -219,6 +229,135 @@
      "color": "#ffffff"
     }
    ],
+   "valign": "center"
+  },
+  "wLabel": {
+   "rect": [
+    -300,
+    -16,
+    600,
+    32
+   ],
+   "font": "green-menu",
+   "size": 22,
+   "align": "center",
+   "fit": "clip",
+   "text": "",
+   "color": "#ffffff",
+   "valign": "center"
+  },
+  "wName": {
+   "rect": [
+    -80,
+    -20,
+    160,
+    40
+   ],
+   "font": "green-menu",
+   "size": 16,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "color": "#ffffff",
+   "valign": "center"
+  },
+  "wSmall": {
+   "rect": [
+    -150,
+    -11,
+    300,
+    22
+   ],
+   "font": "green-menu",
+   "size": 13,
+   "align": "center",
+   "fit": "clip",
+   "text": "",
+   "color": "#ffffff",
+   "valign": "center"
+  },
+  "wValue": {
+   "rect": [
+    0,
+    -14,
+    300,
+    28
+   ],
+   "font": "green-menu",
+   "size": 18,
+   "align": "left",
+   "fit": "clip",
+   "text": "",
+   "color": "#ffffff",
+   "valign": "center"
+  },
+  "wKey": {
+   "rect": [
+    -40,
+    -13,
+    80,
+    26
+   ],
+   "font": "green-menu",
+   "size": 15,
+   "align": "center",
+   "fit": "clip",
+   "text": "",
+   "color": "#ffffff",
+   "valign": "center"
+  },
+  "wHint": {
+   "rect": [
+    0,
+    -14,
+    300,
+    28
+   ],
+   "font": "green-menu",
+   "size": 16,
+   "align": "left",
+   "fit": "clip",
+   "text": "",
+   "color": "#ffffff",
+   "valign": "center"
+  },
+  "wTitle": {
+   "rect": [
+    -250,
+    -22,
+    500,
+    44
+   ],
+   "font": "green-menu",
+   "size": 26,
+   "align": "center",
+   "fit": "clip",
+   "text": "",
+   "color": "#ffffff",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 3,
+     "color": "#1a1a1a"
+    },
+    {
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "wBody": {
+   "rect": [
+    -220,
+    -50,
+    440,
+    100
+   ],
+   "font": "green-menu",
+   "size": 20,
+   "align": "center",
+   "fit": "wrap",
+   "text": "",
+   "color": "#ffffff",
    "valign": "center"
   }
  },
@@ -445,8 +584,574 @@
        "y": 460
       }
      ]
+    },
+    {
+     "character": "button",
+     "name": "wButton",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 40,
+       "y": 470
+      }
+     ]
+    },
+    {
+     "character": "button",
+     "name": "wButtonOn",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 250,
+       "y": 470
+      }
+     ]
+    },
+    {
+     "character": "itemCard",
+     "name": "wItem",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 460,
+       "y": 420
+      }
+     ]
+    },
+    {
+     "character": "itemCard",
+     "name": "wItemLocked",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 620,
+       "y": 420
+      }
+     ]
+    },
+    {
+     "character": "currency",
+     "name": "wCurrency",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 40,
+       "y": 540
+      }
+     ]
+    },
+    {
+     "character": "progress",
+     "name": "wProgress",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 250,
+       "y": 550
+      }
+     ]
+    },
+    {
+     "character": "hints",
+     "name": "wHints",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 640,
+       "x": 0
+      }
+     ]
+    },
+    {
+     "character": "dialog",
+     "name": "wDialog",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 820,
+       "y": 420
+      }
+     ]
+    }
+   ],
+   "scripts": {
+    "0": "scripts/gallery.as"
+   }
+  },
+  "button": {
+   "frames": 1,
+   "export": "parts:button",
+   "layers": [
+    {
+     "character": "glow",
+     "name": "glow",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -7,
+       "y": -7,
+       "alpha": 0
+      }
+     ]
+    },
+    {
+     "character": "pill",
+     "name": "box",
+     "keys": [
+      {
+       "frame": 0,
+       "tint": [
+        1.0,
+        0.9647,
+        0.8784
+       ]
+      }
+     ]
+    },
+    {
+     "character": "wLabel",
+     "name": "label",
+     "keys": [
+      {
+       "frame": 0,
+       "tint": [
+        0.102,
+        0.102,
+        0.102
+       ]
+      }
+     ]
+    },
+    {
+     "character": "px",
+     "name": "hit",
+     "keys": [
+      {
+       "frame": 0,
+       "alpha": 0
+      }
+     ]
+    }
+   ]
+  },
+  "itemCard": {
+   "frames": 1,
+   "export": "parts:itemCard",
+   "layers": [
+    {
+     "character": "glow",
+     "name": "glow",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -7,
+       "y": -7,
+       "alpha": 0
+      }
+     ]
+    },
+    {
+     "character": "card",
+     "name": "back",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "character": "solid",
+     "name": "well",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 10,
+       "y": 10,
+       "tint": [
+        0.9922,
+        0.9255,
+        0.7961
+       ]
+      }
+     ]
+    },
+    {
+     "character": "holder",
+     "name": "art",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 10,
+       "y": 10
+      }
+     ]
+    },
+    {
+     "character": "lock",
+     "name": "lock",
+     "keys": [
+      {
+       "frame": 0,
+       "alpha": 0
+      }
+     ]
+    },
+    {
+     "character": "wName",
+     "name": "name",
+     "keys": [
+      {
+       "frame": 0,
+       "tint": [
+        0.102,
+        0.102,
+        0.102
+       ]
+      }
+     ]
+    },
+    {
+     "character": "round",
+     "name": "tagBack",
+     "keys": [
+      {
+       "frame": 0,
+       "tint": [
+        1.0,
+        0.9647,
+        0.8784
+       ]
+      }
+     ]
+    },
+    {
+     "character": "wSmall",
+     "name": "tag",
+     "keys": [
+      {
+       "frame": 0,
+       "tint": [
+        0.102,
+        0.102,
+        0.102
+       ]
+      }
+     ]
+    },
+    {
+     "character": "px",
+     "name": "hit",
+     "keys": [
+      {
+       "frame": 0,
+       "alpha": 0
+      }
+     ]
+    }
+   ]
+  },
+  "currency": {
+   "frames": 1,
+   "export": "parts:currency",
+   "layers": [
+    {
+     "character": "round",
+     "name": "back",
+     "keys": [
+      {
+       "frame": 0,
+       "tint": [
+        0.102,
+        0.102,
+        0.102
+       ]
+      }
+     ]
+    },
+    {
+     "character": "disc",
+     "name": "coin",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 20,
+       "y": 20,
+       "scaleX": 0.5,
+       "scaleY": 0.5,
+       "tint": [
+        1.0,
+        0.8235,
+        0.102
+       ]
+      }
+     ]
+    },
+    {
+     "character": "wValue",
+     "name": "value",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 36,
+       "y": 20
+      }
+     ]
+    }
+   ]
+  },
+  "progress": {
+   "frames": 1,
+   "export": "parts:progress",
+   "layers": [
+    {
+     "character": "capsule",
+     "name": "track",
+     "keys": [
+      {
+       "frame": 0,
+       "tint": [
+        0.9922,
+        0.9255,
+        0.7961
+       ]
+      }
+     ]
+    },
+    {
+     "character": "round",
+     "name": "bar",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 4,
+       "y": 4,
+       "tint": [
+        0.5255,
+        0.7608,
+        0.2392
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "hint": {
+   "frames": 1,
+   "export": "parts:hint",
+   "layers": [
+    {
+     "character": "round",
+     "name": "keyBack",
+     "keys": [
+      {
+       "frame": 0,
+       "y": -15
+      }
+     ]
+    },
+    {
+     "character": "wKey",
+     "name": "key",
+     "keys": [
+      {
+       "frame": 0,
+       "tint": [
+        0.102,
+        0.102,
+        0.102
+       ]
+      }
+     ]
+    },
+    {
+     "character": "wHint",
+     "name": "label",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    }
+   ]
+  },
+  "hints": {
+   "frames": 1,
+   "export": "parts:hints",
+   "layers": [
+    {
+     "character": "px",
+     "name": "back",
+     "keys": [
+      {
+       "frame": 0,
+       "tint": [
+        0.102,
+        0.102,
+        0.102
+       ]
+      }
+     ]
+    },
+    {
+     "character": "hint",
+     "name": "h0",
+     "keys": [
+      {
+       "frame": 0,
+       "alpha": 0
+      }
+     ]
+    },
+    {
+     "character": "hint",
+     "name": "h1",
+     "keys": [
+      {
+       "frame": 0,
+       "alpha": 0
+      }
+     ]
+    },
+    {
+     "character": "hint",
+     "name": "h2",
+     "keys": [
+      {
+       "frame": 0,
+       "alpha": 0
+      }
+     ]
+    },
+    {
+     "character": "hint",
+     "name": "h3",
+     "keys": [
+      {
+       "frame": 0,
+       "alpha": 0
+      }
+     ]
+    },
+    {
+     "character": "hint",
+     "name": "h4",
+     "keys": [
+      {
+       "frame": 0,
+       "alpha": 0
+      }
+     ]
+    },
+    {
+     "character": "hint",
+     "name": "h5",
+     "keys": [
+      {
+       "frame": 0,
+       "alpha": 0
+      }
+     ]
+    }
+   ]
+  },
+  "dialog": {
+   "frames": 1,
+   "export": "parts:dialog",
+   "layers": [
+    {
+     "character": "px",
+     "name": "veil",
+     "keys": [
+      {
+       "frame": 0,
+       "alpha": 0.55,
+       "scaleX": 320,
+       "scaleY": 180,
+       "tint": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     ]
+    },
+    {
+     "character": "card",
+     "name": "back",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "character": "box",
+     "name": "tab",
+     "keys": [
+      {
+       "frame": 0,
+       "tint": [
+        0.5255,
+        0.7608,
+        0.2392
+       ]
+      }
+     ]
+    },
+    {
+     "character": "rim",
+     "name": "tabRim",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "character": "wTitle",
+     "name": "title",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "character": "wBody",
+     "name": "body",
+     "keys": [
+      {
+       "frame": 0,
+       "tint": [
+        0.102,
+        0.102,
+        0.102
+       ]
+      }
+     ]
+    },
+    {
+     "character": "button",
+     "name": "yes",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "character": "button",
+     "name": "no",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
     }
    ]
   }
- }
+ },
+ "classes": [
+  "scripts/widgets.as"
+ ]
 }

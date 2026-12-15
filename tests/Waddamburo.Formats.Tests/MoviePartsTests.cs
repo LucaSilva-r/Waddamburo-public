@@ -13,7 +13,9 @@ public sealed class MoviePartsTests
           "shapes": { "pill": { "texture": "pill", "rect": [0, 0, 48, 52] }, "lone": { "rect": [0, 0, 1, 1] } },
           "sprites": { "button": { "frames": 1, "scripts": { "0": "scripts/button.as" },
                                    "layers": [ { "character": "pill", "keys": [ { "frame": 0 } ] } ] },
-                       "gallery": { "frames": 1 } } }
+                       "widget": { "frames": 1, "export": "parts:widget" },
+                       "gallery": { "frames": 1 } },
+          "classes": [ "scripts/widgets.as" ] }
         """;
 
     [Fact]
@@ -33,6 +35,21 @@ public sealed class MoviePartsTests
         Assert.Null(movie["sprites"]!["parts:gallery"]);
         Assert.Null(movie["textures"]!["parts:unused"]);
         MoviePackage.Assemble(json, _ => "");
+    }
+
+    [Fact]
+    public void BringsInScriptAttachedPartsWithTheirClasses()
+    {
+        var json = MovieParts.Resolve("""
+            { "format": 2, "root": "main", "uses": [ "parts:widget" ], "classes": [ "scripts/own.as" ],
+              "sprites": { "main": { "frames": 1 } } }
+            """, () => Parts);
+        var movie = JsonNode.Parse(json)!;
+
+        Assert.Equal("parts:widget", movie["sprites"]!["parts:widget"]!["export"]!.GetValue<string>());
+        Assert.Equal(["scripts/own.as", "parts:scripts/widgets.as"], movie["classes"]!.AsArray().Select(static file => file!.GetValue<string>()));
+        Assert.Null(movie["uses"]);
+        Assert.Throws<FormatException>(() => MovieParts.Resolve("""{ "format": 2, "root": "main", "uses": [ "widget" ], "sprites": { "main": { "frames": 1 } } }""", () => Parts));
     }
 
     [Fact]

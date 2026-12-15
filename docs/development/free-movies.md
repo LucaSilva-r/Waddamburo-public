@@ -518,7 +518,11 @@ The default selection still checks the existing `USRDIR/waddamburo/movies/` over
   names (after the movie's own characters), so the player and scripts see one ordinary movie. Only what a movie places
   is copied. Inside `parts/` the names are plain (`pillShape`); its root sprite (`gallery`) only shows them all in the
   editor. A movie's own names never start with `parts:`. Additive: no contract change. Green overlays use it
-  (skins/green/parts: the panels' px, glow, pill, close button, tabs, rows). ponytail: the editor shows parts on stage
+  (skins/green/parts: the panels' px, glow, pill, close button, tabs, rows). Widgets: a part sprite with an
+  `export` (written `"parts:button"` in parts/movie.json) whose class the parts' `classes` register; a movie that
+  copies one gets those classes too. A part only a script attaches is listed in the movie's `"uses": ["parts:button"]`.
+  Green's (`parts/scripts/widgets.as`: button, itemCard, currency, progress, hints, dialog) are methods only (setSize,
+  setLabel, setFocus, ...): methods work right after attachMovie, a constructor runs later. ponytail: the editor shows parts on stage
   but does not list them in its library or offer them when placing yet; lint does not warn about a part no movie uses.
 
 ## Screen shapes and anchors (2026-11-27)

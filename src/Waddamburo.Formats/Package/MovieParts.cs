@@ -7,7 +7,9 @@ namespace Waddamburo.Formats.Package;
 /// and sprites any other movie of the skin places as <c>"character": "parts:name"</c>. <see cref="Resolve"/> copies
 /// every part a movie uses (and the parts, textures and scripts those use) into the movie's own JSON under the same
 /// "parts:" names, so the assembler, renderer and scripts see one ordinary movie. File paths of copied textures and
-/// scripts keep a "parts:" prefix: the loader reads them from the parts folder.
+/// scripts keep a "parts:" prefix: the loader reads them from the parts folder. A part only a script attaches
+/// (attachMovie("parts:button", ...)) is named in the movie's <c>"uses"</c> list. A part sprite with an export brings
+/// the parts' <c>"classes"</c> (widget classes registered on "parts:" exports) into the movie's classes.
 /// </summary>
 public static class MovieParts
 {
@@ -27,10 +29,14 @@ public static class MovieParts
     {
         ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(partsJson);
-        if (!json.Contains($"\"{Prefix}", StringComparison.Ordinal))
+        if (!json.Contains($"\"{Prefix}", StringComparison.Ordinal) && !json.Contains("\"uses\"", StringComparison.Ordinal))
             return json;
         var movie = JsonNode.Parse(json, documentOptions: MoviePackage.ReadOptions)!.AsObject();
-        var wanted = new Queue<string>(Used(movie).Where(static name => name.StartsWith(Prefix, StringComparison.Ordinal)));
+        var uses = movie["uses"]?.AsArray().Select(static name => name?.GetValue<string>()).OfType<string>().ToArray() ?? [];
+        movie.Remove("uses");
+        if (uses.FirstOrDefault(static name => !name.StartsWith(Prefix, StringComparison.Ordinal)) is { } plain)
+            throw new FormatException($"{MoviePackage.FileName}: \"uses\" names parts as \"{Prefix}name\", not \"{plain}\".");
+        var wanted = new Queue<string>(Used(movie).Where(static name => name.StartsWith(Prefix, StringComparison.Ordinal)).Concat(uses));
         if (wanted.Count == 0)
             return json;
         var partsText = partsJson() ?? throw new FormatException(
@@ -38,6 +44,7 @@ public static class MovieParts
         var parts = JsonNode.Parse(partsText, documentOptions: MoviePackage.ReadOptions)!.AsObject();
 
         var copied = new HashSet<string>(StringComparer.Ordinal);
+        var classes = false;
         while (wanted.TryDequeue(out var name))
         {
             if (!copied.Add(name))
@@ -61,11 +68,18 @@ public static class MovieParts
                         layer["character"] = Prefix + inner;
                         wanted.Enqueue(Prefix + inner);
                     }
+                classes |= entry["export"] is not null;
                 if (entry["scripts"] is JsonObject scripts)
                     foreach (var (frame, path) in scripts.ToArray())
                         scripts[frame] = Prefix + path!.GetValue<string>();
             }
             ((movie[group] ??= new JsonObject()).AsObject())[name] = entry;
+        }
+        if (classes && parts["classes"] is JsonArray partClasses)
+        {
+            var own = (movie["classes"] ??= new JsonArray()).AsArray();
+            foreach (var file in partClasses)
+                own.Add(Prefix + file!.GetValue<string>());
         }
         return movie.ToJsonString();
     }
