@@ -146,8 +146,13 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
             return;
         }
         var bus = classifyBus(bank, tone.Name);
-        enqueue(path, bank, tone, bus, tone.Loop, slot, isBgm: false);
+        enqueue(path, bank, tone, bus, LoopEffect(bank, tone.Loop), slot, isBgm: false);
     }
+
+    // The options script schedules each Don and Ka itself. Drum banks can flag even
+    // individual strikes as looping, which would leave the last hit playing on exit.
+    internal static bool LoopEffect(string bank, bool loop) =>
+        loop && !bank.StartsWith("se_neiro_", StringComparison.OrdinalIgnoreCase);
 
     public void PlayBgm(string bank, string? toneName)
     {
