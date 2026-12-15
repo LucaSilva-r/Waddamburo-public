@@ -1,5 +1,5 @@
 // online lobby in Green's look (Waddamburo's Green frontend): a cream board on a sunburst, its tab saying the page.
-// Home: this player's card and four big buttons, the connection switch. A room: both players' cards facing each
+// Home: this player's card and four big buttons, TaikOnline's under them, the connection switch. A room: both players' cards facing each
 // other, the code and the host's settings, the song button. Course pick, public rooms and the rest: a list of rows
 // (a course's colour, words, stars) that scrolls. Generated from the approved mockup; scripts/main.as says what shows.
 {
@@ -18,6 +18,7 @@
   "i_find": "textures/i_find.svg",
   "i_key": "textures/i_key.svg",
   "i_lock": "textures/i_lock.svg",
+  "i_wdb": "textures/i_wdb.svg",
   "bg": "textures/bg.svg"
  },
  "shapes": {
@@ -142,6 +143,15 @@
   },
   "i_lock": {
    "texture": "i_lock",
+   "rect": [
+    -17,
+    -17,
+    34,
+    34
+   ]
+  },
+  "i_wdb": {
+   "texture": "i_wdb",
    "rect": [
     -17,
     -17,
@@ -748,6 +758,15 @@
     {
      "name": "i_lock",
      "character": "i_lock",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "name": "i_wdb",
+     "character": "i_wdb",
      "keys": [
       {
        "frame": 0
@@ -2083,7 +2102,7 @@
       {
        "frame": 0,
        "x": 452,
-       "y": 452
+       "y": 548
       }
      ]
     },

@@ -1311,7 +1311,7 @@ internal sealed partial class GameShell : IDisposable
             _home = new HomeControls(this, _gameplay, calibration, assetRoot);
             Editor = new EffectsEditorHost(this, _gameplay, () => _home.CloseForEffectsEditor());
             _search = new SongSearch(this, _libraries.Snapshot);
-            DonRoom = new DonRoomOverlay(this);
+            DonRoom = new DonRoomFlow(this);
             Modal = new ModalDialog(Application, options.ServiceFontPath ?? options.FontPath, don => Sounds?.Menu(don));
             _scores = new ScoreListOverlay(this, Painter, new OptionIcons(Application, options.AssetRoot, () => Frontend.GameMovies));
             Lobby = new OnlineLobby(this);
@@ -1323,7 +1323,7 @@ internal sealed partial class GameShell : IDisposable
             DeviceTransfer = new DeviceTransfer(this, _libraries.SyncLibraries(dataRoot, Modcharts));
             // TaikOnline's pages draw costume icons from here, never from the website (lives as long as the game).
             _assetBridge = Waddamburo.App.Sync.AssetBridge.Start(dataRoot);
-            _inputOverlays = [_search, DonRoom, _scores, OnlineMode.Overlay, CustomUploadPrompt, .. _notices is null ? (IInputOverlay[])[] : [_notices], Modal];
+            _inputOverlays = [_search, _scores, OnlineMode.Overlay, CustomUploadPrompt, .. _notices is null ? (IInputOverlay[])[] : [_notices], Modal];
             Reload = new SongSelectReload(this);
             if (Environment.GetCommandLineArgs().FirstOrDefault(arg => arg.StartsWith("--attach=", StringComparison.Ordinal)) is { } attach
                 && int.TryParse(attach[9..], out var port))
@@ -1355,7 +1355,7 @@ internal sealed partial class GameShell : IDisposable
             var songSelect = SongSelectFlow = new SongSelectFlow(this, _gameplay, calibration);
             _scenes = !Frontend.Attract
                 ? waddamburoFlows(entry, songSelect, _gameplay, calibration, benchmarkSong)
-                : flowTable(_attract, entry, songSelect, _gameplay, calibration, benchmarkSong, ending, new OnlineFlow(this));
+                : flowTable(_attract, entry, songSelect, _gameplay, calibration, benchmarkSong, ending, new OnlineFlow(this), DonRoom);
             if (options.FlowSmoke != FlowSmokeMode.Off)
             {
                 Random = new Random(20261118); // the same demo songs and scene parts every run
@@ -1596,7 +1596,7 @@ internal sealed partial class GameShell : IDisposable
 
     // Which flow runs each scene.
     private static Dictionary<SceneId, FlowScene> flowTable(AttractFlow attract, EntryFlow entry, SongSelectFlow songSelect,
-        GameplayFlow gameplay, CalibrationFlow calibration, BenchmarkFlow benchmark, CreditEndFlow ending, OnlineFlow online) => new()
+        GameplayFlow gameplay, CalibrationFlow calibration, BenchmarkFlow benchmark, CreditEndFlow ending, OnlineFlow online, DonRoomFlow donRoom) => new()
     {
         [FlowScenes.Boot] = attract,
         [FlowScenes.Logo] = attract,
@@ -1618,6 +1618,7 @@ internal sealed partial class GameShell : IDisposable
         [FlowScenes.AiRemind] = ending,
         [FlowScenes.RewardShop] = ending,
         [FlowScenes.Online] = online,
+        [FlowScenes.DonRoom] = donRoom,
     };
 
     public string? FindJingle(string fileName)
@@ -1779,7 +1780,6 @@ internal sealed partial class GameShell : IDisposable
                 Modal.Override = new ModalMovie(modal, snapshot => SceneTextures.Compose(snapshot, textures, "Modal", ResolveSurface).Quads);
             }
             loadSearchMovie();
-            loadDonRoomMovie();
             foreach (var (text, index) in (DiagnosticSwitches.Notice ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries).Select(static (text, index) => (text, index)))
                 Sync.Notices.AddLocal(text, (NoticeSeverity)(index % 3));
             if (DiagnosticSwitches.NoticeOpen)
@@ -2167,20 +2167,8 @@ internal sealed partial class GameShell : IDisposable
     /// <summary>Opens the song search (the song select's search button); false when it can't.</summary>
     public bool OpenSearch() => _search.OpenByPointer();
 
-    /// <summary>The Don-chan room (the pause menu's costume editor), drawn by the skin's indicator/don only.</summary>
-    internal DonRoomOverlay DonRoom { get; }
-
-    // The skin's Don-chan room movie: none, or one that does not load, and the pause menu doesn't offer the room.
-    private void loadDonRoomMovie()
-    {
-        if (!Arcade.Home || Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "don") is not { } scene)
-            return;
-        var textures = SceneTextures.Upload(Application, scene);
-        DonRoom.Movie = new Presentation.DonRoomMovie(scene, snapshot => SceneTextures.Compose(snapshot, textures, "Don-chan room", ResolveSurface).Quads)
-        {
-            OnFailed = () => Sync.Notices.AddLocal(Strings.T("don.offline"), NoticeSeverity.Warning),
-        };
-    }
+    /// <summary>The Don-chan room (the online lobby's TaikOnline button): Green's costume editor screen.</summary>
+    internal DonRoomFlow DonRoom { get; }
 
     // The skin's search movie (Waddamburo's frontend): none, or one that does not load, leaves the built-in search.
     private void loadSearchMovie()

@@ -1,4 +1,4 @@
-// The Don-chan room (the pause menu's): the costume editor in Green's look. See scripts/main.as.
+// The Don-chan room (the online lobby's TaikOnline button): the costume editor in Green's look. See scripts/main.as.
 {
  "format": 2,
  "frameRate": 60,
@@ -171,9 +171,9 @@
       {
        "frame": 0,
        "x": 46,
-       "y": 122,
+       "y": 130,
        "scaleX": 3.64,
-       "scaleY": 3.8
+       "scaleY": 3.64
       }
      ]
     },

@@ -28,6 +28,8 @@ public static class FlowScenes
     public static readonly SceneId RewardShop = new("reward-shop");
     /// <summary>The online lobby: online play as a mode (Waddamburo's frontend).</summary>
     public static readonly SceneId Online = new("online");
+    /// <summary>The Don-chan room: the signed-in player's costumes (the online lobby's TaikOnline button; Green).</summary>
+    public static readonly SceneId DonRoom = new("don-room");
 
     /// <summary>The drum a front-end name board is for (0 left, 1 right): its layer's side, else where Green's scenes put
     /// it; null for the entry's centre board (a read card's player) and a board waiting hidden.</summary>

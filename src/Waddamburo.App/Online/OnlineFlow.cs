@@ -70,6 +70,17 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
         return null;
     }
 
+    // The Don-chan room: a screen of its own, back here when it closes.
+    private string? donRoom()
+    {
+        if (!Shell.DonRoom.Available)
+            return "the Don-chan room needs one player signed in (and Green's movies)";
+        if (Shell.Reload.Busy || Shell.Coordinator.Flow.State != GameFlowState.Active)
+            return "the screen is already changing";
+        Shell.Reload.Start(static () => { }, FlowScenes.DonRoom, Shell.Screens.Fade);
+        return null;
+    }
+
     private string? toEntry()
     {
         if (Shell.Reload.Busy || Shell.Coordinator.Flow.State != GameFlowState.Active)
@@ -108,6 +119,7 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
         .Handle("room.set", roomSet)
         .Handle("room.leave", _ => lobby.InRoom ? run(Shell.Room.Leave) : "not in a room")
         .Handle("lobby.back", _ => back())
+        .Handle("lobby.donRoom", _ => outOfRoom() ?? donRoom())
         .Handle("lobby.chooseSong", _ => chooseSong())
         .Handle("pick.cancel", _ => Shell.Match.WaitingForTheirCourse ? run(Shell.Match.Cancel) : "no pick of this player's is waiting")
         .Handle("options.step", arguments => arguments is [{ Kind: LumenHostValueKind.Text } option, { Kind: LumenHostValueKind.Number } step, ..]

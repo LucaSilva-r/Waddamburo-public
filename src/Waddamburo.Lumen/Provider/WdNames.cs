@@ -348,10 +348,10 @@ public static class WdNames
         new("search.drawn", WdKind.Request, "revision: number", "search", "The revision drawn (unanswered for half a second, the built-in search shows).", "4"),
         new("search.press", WdKind.Request, "row: number", "search", "The pointer on a row: 0 the field (opens the results), 1 on a last search (searched again), after them clear.", "1"),
         new("search.close", WdKind.Request, "", "search", "Closes the search (the pointer's close).", ""),
-        // The Don-chan room (indicator/don, the pause menu's, one player signed in to TaikOnline): the costume editor.
+        // The Don-chan room (online/don, the online lobby's TaikOnline button, one player signed in to TaikOnline): the costume editor.
         // The engine keeps the cursor and takes the input; the movie draws.
         new("don.revision", WdKind.State, "number", "don", "Bumped when what shows changed: draw, then answer don.drawn.", "3"),
-        new("don.drawn", WdKind.Request, "revision: number", "don", "The revision drawn (unanswered for half a second, the room closes: it has no built-in look).", "3"),
+        new("don.drawn", WdKind.Request, "revision: number", "don", "The revision drawn (nothing waits for it: the room is a screen of its own).", "3"),
         new("don.title", WdKind.State, "text", "don", "The room's heading, in the player's language.", "Don-chan"),
         new("don.message", WdKind.State, "text", "don", "A line over the room while it can't be used (loading, no connection); undefined otherwise.", "Loading..."),
         new("don.playerName", WdKind.State, "text", "don", "The player's name.", "DONCHAN-01"),
@@ -367,7 +367,8 @@ public static class WdNames
         new("don.hintCount", WdKind.State, "number", "don", "How many control hints show: the length of the hint lists.", "3"),
         new("don.hintKey", WdKind.List, "text", "don", "A hint's input, for the device used last (Enter, A, Tap...).", "Enter"),
         new("don.hintText", WdKind.List, "text", "don", "What a hint's input does, in the player's language.", "Wear"),
-        new("don.press", WdKind.Request, "part: text, index: number", "don", "The pointer: close, tab (a part's place) or item (an item's place: worn if it can be).", "\"item\", 4"),
+        new("don.press", WdKind.Request, "part: text, index: number", "don", "The pointer: close (back to the lobby), tab (a part's place) or item (an item's place: worn if it can be).", "\"item\", 4"),
+        new("don.turn", WdKind.Request, "degrees: number", "don", "Turns Don-chan about his middle (a drag over him; 0 faces the camera as on the menus).", "30"),
         new("don.window", WdKind.Request, "first: number, count: number", "don", "The items the movie's cards show: card clip c<i> shows item first + i. Its fill slot art (c<i>/art) gets the item's picture.", "10, 15"),
         new("search.open", WdKind.Request, "", "select", "Opens the song search (the pointer's search button), as Tab does.", ""),
         new("favourite.toggle", WdKind.Request, "", "select", "Marks the song under the cursor favourite, or unmarks it (a heart button), as the Favourite button (P) does.", ""),
@@ -480,6 +481,7 @@ public static class WdNames
         new("room.set", WdKind.Request, "key: text, value", "online", "The host changes the room (not quick play): (\"choice\", host|guest|turns), (\"public\", bool), (\"password\") opens the prompt (empty: none).", "\"choice\", \"turns\""),
         new("room.leave", WdKind.Request, "", "online", "Leaves the room (a host's closes) or stops searching.", ""),
         new("lobby.back", WdKind.Request, "", "online", "A step back: the prompt, the share question, the rooms page, the room, then to the entry (as the back button).", ""),
+        new("lobby.donRoom", WdKind.Request, "", "online", "Opens the Don-chan room (the signed-in player's costumes; Green), out of a room.", ""),
         new("lobby.chooseSong", WdKind.Request, "", "online", "This player's turn (match.turn mine): to Song Select to pick the song.", ""),
     ];
 

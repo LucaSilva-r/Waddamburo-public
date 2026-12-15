@@ -8,7 +8,9 @@ using Waddamburo.Formats.Nut;
 
 namespace Waddamburo.Platform.Sdl.Rendering;
 
-public enum DonCameraLayout { Standard, Gameplay, Retry, RetrySuccess, Balloon }
+/// <summary>Room: the menu view zoomed in on Don-chan, turned by <see cref="SdlDonRenderer.SetModelRotation"/> (Green's
+/// Don-chan room).</summary>
+public enum DonCameraLayout { Standard, Gameplay, Retry, RetrySuccess, Balloon, Room }
 
 /// <summary>Shared-device Don renderer. All methods must run on the owning SDL thread.</summary>
 public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
@@ -419,12 +421,16 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
         // The preview is the menu view filled by the Don: zoomed about the image's centre (its puchi zooms with it).
         if (playerIndex == PreviewSlot)
             camera *= Matrix4x4.CreateScale(1.6f, 1.6f, 1);
+        // The room's: zoomed a little less, room for his jumps (his body is not held still there).
+        else if (_layouts[playerIndex] == DonCameraLayout.Room)
+            camera *= Matrix4x4.CreateScale(1.45f, 1.45f, 1);
+        var aboutCentre = playerIndex == PreviewSlot || _layouts[playerIndex] == DonCameraLayout.Room;
         matrices[0] = camera;
         var turn = _modelTurns[playerIndex];
-        var turned = (_layouts[playerIndex] == DonCameraLayout.Gameplay || playerIndex == PreviewSlot) && turn != Vector3.Zero
-            ? Matrix4x4.CreateTranslation(-(playerIndex == PreviewSlot ? PreviewPivot : TurnCentre))
+        var turned = (_layouts[playerIndex] == DonCameraLayout.Gameplay || aboutCentre) && turn != Vector3.Zero
+            ? Matrix4x4.CreateTranslation(-(aboutCentre ? PreviewPivot : TurnCentre))
                 * Matrix4x4.CreateFromYawPitchRoll(turn.X * MathF.PI / 180, turn.Y * MathF.PI / 180, turn.Z * MathF.PI / 180)
-                * Matrix4x4.CreateTranslation(playerIndex == PreviewSlot ? PreviewPivot : TurnCentre)
+                * Matrix4x4.CreateTranslation(aboutCentre ? PreviewPivot : TurnCentre)
             : Matrix4x4.Identity;
         // The preview follows the body bone (1): a jump or bop moves the limbs and face but keeps the body
         // centred, so a frozen pose saves as a centred picture.

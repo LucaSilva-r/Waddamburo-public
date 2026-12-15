@@ -8,10 +8,9 @@ var INK = 0x1a1a1a, WHITE = 0xffffff, CREAM = 0xfff6e0, RED = 0xef3d2b, KA = 0x4
 var COLUMNS = 5, ROWS = 3, CARD_W = 140, CARD_H = 132, GAP = 14;
 var drawn = -1;
 var firstRow = 0;
-var shownFirst = -1;
 var dragY = undefined, dragged = false;
 
-self.close.label.text = "Close";
+self.close.label.text = "Back";
 self.close.onRelease = function() { Wd.request("don.press", "close"); };
 self.hints.setSize(1280, 56);
 
@@ -94,11 +93,26 @@ function showCards(count, cursor, onTabs, note) {
         // The set worn now: a blue card (the cursor's yellow wins).
         if (!on && state == "worn") Wd.tint(card.back, 0xbfe7ec);
     }
-    if (first != shownFirst) {
-        shownFirst = first;
-        Wd.request("don.window", first, cardClips.length);
-    }
+    // Each time: a request made before the engine listens is lost (the engine fills only when the window changed).
+    Wd.request("don.window", first, cardClips.length);
 }
+
+// A drag over Don-chan turns him (half a degree a pixel); he keeps the turn.
+var turn = 0, turnX = undefined;
+var turner = {};
+turner.onMouseDown = function() {
+    // The preview's square (its layer in movie.json: at 46, 130, 364 across).
+    if (self._xmouse >= 46 && self._xmouse <= 410 && self._ymouse >= 130 && self._ymouse <= 494)
+        turnX = self._xmouse;
+};
+turner.onMouseMove = function() {
+    if (turnX == undefined) return;
+    turn = (turn + (self._xmouse - turnX) / 2) % 360;
+    turnX = self._xmouse;
+    Wd.request("don.turn", turn);
+};
+turner.onMouseUp = function() { turnX = undefined; };
+Mouse.addListener(turner);
 
 this.onEnterFrame = function() {
     if (dragY != undefined && Math.abs(_root._ymouse - dragY) > (CARD_H + GAP) / 2) {
