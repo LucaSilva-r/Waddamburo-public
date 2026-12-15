@@ -334,7 +334,11 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         }
         if (rainbow.ShouldStartCover(Shell.Tick))
         {
-            var player = Shell.Overlay.Show(Shell.Screens.Rainbow);
+            var course = Shell.Gameplay.Dan;
+            var player = Shell.Overlay.Show(course is not null && Shell.Screens is Frontends.NijiiroScreens nijiiro
+                ? nijiiro.DanSong : Shell.Screens.Rainbow);
+            if (course is not null && Shell.Screens is Frontends.NijiiroScreens)
+                player.Publish("dan.rank", LumenHostValue.FromNumber(course.Rank));
             var song = find(request.Song).Song.Descriptor;
             player.Publish("song.title", LumenHostValue.FromString(song.Title.English ?? song.Title.Primary));
             player.Publish("song.subtitle", song.Subtitle is { Length: > 0 } subtitle ? LumenHostValue.FromString(subtitle) : LumenHostValue.Undefined);

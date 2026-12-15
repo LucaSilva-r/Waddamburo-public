@@ -173,7 +173,7 @@ public sealed class LumenMovieContent
                 // Dan's song rows and large quota values reserve the top of a single line for
                 // ruby or padding. Fit the main line against the bottom using its own em height.
                 var height = box.Bottom - box.Top;
-                var bottomAligned = movie is "dani_select" or "dani_enso_detail" or "tamashii_gauge"
+                var bottomAligned = movie is "dani_select" or "dani_result" or "dani_result_detail" or "dani_enso_detail" or "tamashii_gauge"
                     && box.Top == -2 && height == 64 && field.FontSize >= 36;
                 var shift = height / 2 - (bottomAligned ? field.FontSize / 2 : MathF.Max(32, field.FontSize * 0.4f + 9));
                 // Optical centering measured against the authored Dan strips, in movie units.
@@ -182,6 +182,9 @@ public sealed class LumenMovieContent
                 if (box.Top == -2)
                     shift += (movie, height, field.FontSize) switch
                     {
+                        // The result board stacks a reading and a song title in equal-height fields.
+                        ("dani_result", 64, 40) => 2,
+                        ("dani_result", 64, 20) => -1,
                         ("dani_select", 64, 30) => -3,
                         ("dani_select", 64, 40) => 2,
                         ("dani_select", 54, 22 or 28) => 2,

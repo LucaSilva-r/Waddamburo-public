@@ -70,10 +70,11 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         var nijiiro = _installation ??= open();
         if (nijiiro is null)
             return;
+        var dan = scene == FlowScenes.Result ? Shell.Dan.Result : null;
         var (id, script) = scene == FlowScenes.Boot ? (NijiiroScreenId.Title, "attract/title")
             : scene == FlowScenes.Entry ? (NijiiroScreenId.Entry, "entry/entry")
             : scene == FlowScenes.DaniSelect ? (NijiiroScreenId.DaniSelect, "dani_select/dani_select")
-            : scene == FlowScenes.Result ? (NijiiroScreenId.Result, "result/Result")
+            : scene == FlowScenes.Result ? (NijiiroScreenId.Result, dan is null ? "result/Result" : "dani_result/DaniResult")
             : (NijiiroScreenId.SongSelect, "song_select/song_select");
         try
         {
@@ -84,9 +85,9 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
                 if (_courses.Length == 0) return;
             }
             _screen = new NijiiroLuaScreen(id, script, nijiiro.Source, nijiiro.Builder, nijiiro.Audio, nijiiro.Catalog,
-                id == NijiiroScreenId.Result ? result() : null, players: this,
+                id == NijiiroScreenId.Result && dan is null ? result() : null, players: this,
                 courses: id == NijiiroScreenId.DaniSelect ? _courses : null,
-                medals: id == NijiiroScreenId.DaniSelect ? Shell.Dan.Bests() : null);
+                medals: id == NijiiroScreenId.DaniSelect ? Shell.Dan.Bests() : null, danResult: dan);
         }
         catch (Exception exception) when (exception is Lumen.Lua.LuaException or IOException or InvalidDataException)
         {
@@ -98,6 +99,15 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     public override void Exit(SceneId scene)
     {
         _installation?.Audio.StopAll();
+        if (scene == FlowScenes.Result && Shell.Dan.Result is not null)
+        {
+            if (!Shell.Arcade.Home)
+            {
+                Shell.Players.Reset();
+                Shell.Credit.SongsPlayed = 0;
+            }
+            Shell.Dan.Result = null;
+        }
         _screen = null;
     }
 
@@ -227,6 +237,11 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         }
         if (_screen?.PendingTransition is not { } next)
             return;
+        if (at == FlowScenes.Result && Shell.Dan.Result is not null)
+        {
+            leave(Shell.Arcade.Home ? FlowScenes.DaniSelect : FlowScenes.Boot, Shell.Screens.Fade);
+            return;
+        }
         if (at == FlowScenes.DaniSelect && next == NijiiroScreenId.Enso)
         {
             if (_courses.ElementAtOrDefault(_screen.SelectedDan - 1) is { Playable: true } course)

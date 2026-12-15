@@ -73,10 +73,10 @@ internal sealed class NijiiroScreens : IScreenCompositions
 
     public SceneDefinition Results => empty(FlowScenes.Result);
 
-    public SceneDefinition DaniResults => ours.DaniResults;
+    public SceneDefinition DaniResults => Results;
 
     // Nijiiro's own intermissions (loading/*.nulm, 1920x1080 art, driven by NijiiroSkin's transitions): the rainbow loading
-    // screen before a song (and the dan covers), its black fade elsewhere. The shutter is the short black one: the shell
+    // screen before a song, its black fade elsewhere. The shutter is the short black one: the shell
     // switches to the results 70 ticks after it starts, loading_kuro_result takes 109 to go black.
     // Cached: the overlay keeps its preloaded intermissions by reference. No Nijiiro data: ours.
     public SceneDefinition Rainbow => field ??= loading("rainbow-transition", "loading_song", ours.Rainbow);
@@ -85,17 +85,21 @@ internal sealed class NijiiroScreens : IScreenCompositions
 
     public SceneDefinition Fade => field ??= loading("fade", "loading_kuro", ours.Fade);
 
-    public SceneDefinition DanCover => field ??= loading("dan-cover", "loading_song", ours.DanCover);
+    public SceneDefinition DanCover => field ??= loading("dan-cover", "loading_kuro", ours.DanCover);
 
-    public SceneDefinition DanExitCover => field ??= loading("dan-exit-cover", "loading_song", ours.DanExitCover);
+    public SceneDefinition DanExitCover => field ??= loading("dan-exit-cover", "loading_kuro", ours.DanExitCover);
 
     /// <summary>The results' way out (loading_kuro_result, a slower black).</summary>
     public SceneDefinition ResultFade => field ??= loading("result-fade", "loading_kuro_result", ours.Fade);
 
     public SceneDefinition DanShutter => field ??= loading("dan-shutter", "loading_kuro", ours.DanShutter);
 
-    private SceneDefinition loading(string id, string name, SceneDefinition ours) => MovieFolder is null ? ours
-        : new(SceneDefinition.CurrentVersion, new SceneId(id), [new SceneLayerDefinition($"000_default/loading/{name}.nulm", name,
+    public SceneDefinition DanSong => field ??= MovieFolder is not null
+        && File.Exists(Path.Combine(Path.GetDirectoryName(MovieFolder)!, "lumen/000_default/enso_dani/loading_dani/loading_dani_song.nulm"))
+        ? loading("dan-song", "loading_dani_song", ours.Rainbow, "enso_dani/loading_dani") : Fade;
+
+    private SceneDefinition loading(string id, string name, SceneDefinition ours, string folder = "loading") => MovieFolder is null ? ours
+        : new(SceneDefinition.CurrentVersion, new SceneId(id), [new SceneLayerDefinition($"000_default/{folder}/{name}.nulm", name,
             new LumenMatrix(Scale, 0, 0, Scale, 0, 0), RainbowTransitionComposition.StaticHostId)]);
 
     private const float Scale = 1280f / 1920;

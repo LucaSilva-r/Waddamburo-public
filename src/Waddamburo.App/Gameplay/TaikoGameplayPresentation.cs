@@ -318,6 +318,9 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
     /// <summary>Each of a course's songs' own counts; songs not reached have none.</summary>
     public IReadOnlyList<Waddamburo.Game.Dan.DanSongCounts> DanSongs(int songs) => _lanes[0].DanSongs(songs);
 
+    /// <summary>The longest combo in each song.</summary>
+    public IReadOnlyList<int> DanSongCombos => _lanes[0].DanSongCombos;
+
     /// <summary>The play at each finished song's end.</summary>
     public IReadOnlyList<Waddamburo.Game.Dan.DanProgress> DanSongEnds => _lanes[0].DanSongEnds;
 
@@ -696,6 +699,8 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         /// <summary>The play at each finished song's end.</summary>
         public IReadOnlyList<Waddamburo.Game.Dan.DanProgress> DanSongEnds => _danSongEnds;
 
+        public IReadOnlyList<int> DanSongCombos { get; } = [];
+
         private readonly List<Waddamburo.Game.Dan.DanProgress> _danSongEnds = [];
 
         /// <summary>Each song's own counts, the song being played last, for <paramref name="songs"/> songs.</summary>
@@ -929,6 +934,9 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             var danProgress = default(Waddamburo.Game.Dan.DanProgress);
             var danSongEnds = new List<Waddamburo.Game.Dan.DanProgress>();
             _danSongEnds = danSongEnds;
+            var songCombos = new int[dan?.Songs.Count ?? 0];
+            DanSongCombos = songCombos;
+            var songCombo = 0;
             var danPanel = dan is null ? null : new DanExamPanel(dan, publish, publishItem);
             void publishPlay()
             {
@@ -1032,6 +1040,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                     if (time < cutoff)
                         break;
                     danSongEnds.Add(danProgress);
+                    songCombo = 0;
                 }
                 DanTotal = danProgress;
                 DanFailed = danPanel?.Failed == true;
@@ -1105,6 +1114,11 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                     else if (hit == TaikoHitResult.Good) good++;
                     else { miss++; missed = true; }
                     maxCombo = Math.Max(maxCombo, score.Combo);
+                    if (danSongEnds.Count < songCombos.Length)
+                    {
+                        songCombo = score.Combo == 0 ? 0 : songCombo + 1;
+                        songCombos[danSongEnds.Count] = Math.Max(songCombos[danSongEnds.Count], songCombo);
+                    }
                 }
                 if (_live is null)
                     _character?.OnJudged(judgement);

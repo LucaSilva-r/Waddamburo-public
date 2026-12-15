@@ -12,6 +12,32 @@ namespace Waddamburo.App.Tests;
 public sealed class NijiiroDanTests
 {
     [Fact]
+    public void DanResultUsesSongDeltasAndSeparateGaugeAndExamRows()
+    {
+        var globals = new LuaTable { ["Cabinet"] = new LuaTable() };
+        var song = new DanCourseSong("demo", 3, "Example", 100, []);
+        DanCourse course = new(7, "五級", "", [new("soul_gauge", [90], [95]), new("bads", [20], [15]),
+            new("goods", [70, 80, 90], [80, 90, 100])], [song, song, song]);
+        DanProgress first = new(40, 72, 20, 8, 40, 15, 123000);
+        DanProgress total = new(60, 120, 35, 21, 45, 50, 222000);
+        NijiiroLuaScreen.InstallDanResult(globals, new(course, [new(0, 3, 5, default) { MaxCombo = 40 }, new(0, 3, 6, default) { MaxCombo = 25 }], 2, total, 0) { SongEnds = [first] });
+
+        Assert.Equal("≥ 90%", NijiiroLuaScreen.DanTarget(course, "requirement_soul_gauge"));
+        Assert.Equal("< 20", NijiiroLuaScreen.DanTarget(course, "requirement_less_than_1_1"));
+        Assert.Equal("≥ 80", NijiiroLuaScreen.DanTarget(course, "requirement_or_higher_2_2"));
+        Assert.Equal("demo", globals["g_songTitle_"].Table![1].String);
+        Assert.Equal(25, globals["g_maxComboNum_"].Table![2].Number);
+        Assert.Equal(99000, globals["g_totalScore_"].Table![2].Number);
+        Assert.Equal(0, globals["g_totalScore_"].Table![3].Number);
+        Assert.True(globals["g_unreach_"].Table![3].IsTruthy);
+        Assert.Equal(45, globals["g_gaugeBorder_"].Number);
+        Assert.Equal(4, globals["g_odaiClearType_"].Table![1].Number);
+        Assert.Equal(21, globals["g_odaiNum_"].Table![1].Table![1].Number);
+        Assert.Equal(48, globals["g_odaiNum_"].Table![2].Table![2].Number);
+        Assert.Equal(0, globals["g_odaiClearType_"].Table![3].Number);
+    }
+
+    [Fact]
     public void GreenBoardsKeepRankOrderAndPutEarlierRanksWithExtras()
     {
         static DanCourseStatus board(string name)

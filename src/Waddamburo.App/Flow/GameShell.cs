@@ -1321,6 +1321,7 @@ internal sealed partial class GameShell : IDisposable
             // The intermissions are loaded once, up front: the rainbow must never stall a song's start.
             foreach (var intermission in new[] { Screens.Rainbow, Screens.Shutter, Screens.Fade, Screens.DanCover, Screens.DanExitCover, Screens.DanShutter })
                 Overlay.Preload(intermission);
+            if (Screens is Frontends.NijiiroScreens nijiiroScreens) Overlay.Preload(nijiiroScreens.DanSong);
             _loader.Prepare = prepareMovie; // after the intermissions: they load before the shell's state exists
             Sounds?.PreloadMusic();
 
@@ -1630,7 +1631,6 @@ internal sealed partial class GameShell : IDisposable
         BenchmarkFlow benchmark)
     {
         var scenes = new Frontends.NijiiroSceneFlow(this, songSelect);
-        _danResults = new Frontends.WaddamburoResultFlow(this, gameplay);
         return new()
         {
             [FlowScenes.Boot] = scenes,
@@ -1693,9 +1693,7 @@ internal sealed partial class GameShell : IDisposable
         return AudioOutput.Switch(Audio);
     }
 
-    private FlowScene? _danResults;
-    private FlowScene flowOf(SceneId scene) =>
-        scene == FlowScenes.Result && _danResults is not null && Dan.Result is not null ? _danResults : _scenes[scene];
+    private FlowScene flowOf(SceneId scene) => _scenes[scene];
 
     /// <summary>
     /// A home account's live fields (Don Medals, locks, rewards to show) from the server, in the background: the stored

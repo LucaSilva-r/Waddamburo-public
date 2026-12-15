@@ -4,7 +4,12 @@ namespace Waddamburo.Game.Dan;
 public readonly record struct DanSongCounts(int Goods, int Oks, int Bads, int Rolls);
 
 /// <summary>One song's row on the course's results.</summary>
-public readonly record struct DanSongResult(int Genre, int Course, int Level, DanSongCounts Counts);
+public readonly record struct DanSongResult(int Genre, int Course, int Level, DanSongCounts Counts)
+{
+    /// <summary>The longest combo within this song, excluding hits carried over from the previous song.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int MaxCombo { get; init; }
+}
 
 /// <summary>A finished course play, as dani_result shows it.</summary>
 public sealed record DanCourseResult(DanCourse Course, IReadOnlyList<DanSongResult> Songs, int SongsPlayed, DanProgress Total, int Level)

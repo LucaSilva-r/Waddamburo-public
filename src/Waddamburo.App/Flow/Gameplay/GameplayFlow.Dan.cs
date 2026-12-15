@@ -184,7 +184,8 @@ internal sealed partial class GameplayFlow
             var total = Shell.Gameplay.DanTotal;
             var counts = Shell.Gameplay.DanSongs(course.Songs.Count);
             return new DanCourseResult(plan, [.. course.Songs.Select((song, index) => new DanSongResult(
-                    Shell.Dan.Genre(songs[index].Descriptor), (int)song.Course, song.Chart.Level ?? 0, counts[index]))],
+                    Shell.Dan.Genre(songs[index].Descriptor), (int)song.Course, song.Chart.Level ?? 0, counts[index])
+                    { MaxCombo = Shell.Gameplay.DanSongCombos.ElementAtOrDefault(index) })],
                 _song + 1, total, Shell.Gameplay.DanFailed ? 0 : DanCourseResult.LevelOf(plan, total, Shell.Gameplay.DanSongEnds))
                 { SongEnds = [.. Shell.Gameplay.DanSongEnds] };
         }

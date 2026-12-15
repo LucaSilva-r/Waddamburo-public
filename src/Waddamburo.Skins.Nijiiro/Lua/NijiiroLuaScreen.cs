@@ -52,6 +52,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
     private bool _initCalled;
     private bool _lumenPlaying;
     private bool _failed;
+    private readonly DanCourseResult? _danResult;
 
     public NijiiroLuaScreen(
         NijiiroScreenId id,
@@ -63,7 +64,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         NijiiroEnsoResult? ensoResult = null,
         INijiiroPlayerData? players = null,
         IReadOnlyList<DanCourseStatus>? courses = null,
-        IReadOnlyDictionary<string, int>? medals = null)
+        IReadOnlyDictionary<string, int>? medals = null, DanCourseResult? danResult = null)
     {
         _courses = courses;
         _players = players;
@@ -98,7 +99,10 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         installHostApi();
         if (courses is not null)
             InstallDan(_lua.Globals, _entryPlayers[0]["user_data"].Table!["daniRecordInfo"].Table!, courses, _catalog, medals);
-        if (id == NijiiroScreenId.Result)
+        _danResult = danResult;
+        if (danResult is not null)
+            InstallDanResult(_lua.Globals, danResult);
+        else if (id == NijiiroScreenId.Result)
             InstallResultGlobals(_lua.Globals, _players, ensoResult ?? new NijiiroEnsoResult("10tai", 3, 500_000, 200, 20, 5, 120, 15, 42, true));
 
         var scriptPath = Path.Combine(_scriptRoot, scriptRelativePath.Replace('/', Path.DirectorySeparatorChar));
@@ -858,6 +862,13 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         });
         m["SetText"] = fn("SetText", c => setText(c, wordlist: true));
         m["SetTextString"] = fn("SetTextString", c => setText(c, wordlist: false));
+        m["IsInCurrentLabelMc"] = fn("IsInCurrentLabelMc", c =>
+        {
+            var (player, path) = clip(c.Table(0));
+            path = joinPath(path, c.String(1));
+            c.Return(player?.InstanceFrame(path) is { } state
+                && player.TryGetLabelFrame(path, c.String(2), out var frame) && state.Frame == frame);
+        });
         m["GetCurrentFrame"] = fn("GetCurrentFrame", c => c.Return(currentFrame(c.Table(0))));
         m["GetTotalFrames"] = fn("GetTotalFrames", c =>
         {
@@ -1040,6 +1051,11 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
     {
         "attract_numberofstage" => word("attract_numberofstage_pre", _players?.Stages ?? 1),
         "attract_numberofsong" => word("attract_numberofsong_pre", _players?.Stage ?? 1),
+        // The results bar starts immediately after the soul icon, leaving no target column.
+        "clear_theme_soul_gauge" when _danResult is not null =>
+            $"{_catalog.Wordlist.GetValueOrDefault(key, "Soul Gauge")} {DanTarget(_danResult.Course, "requirement_soul_gauge")}".TrimEnd(),
+        "requirement_soul_gauge" when _danResult is not null => "",
+        _ when _danResult is not null && key.StartsWith("requirement_", StringComparison.Ordinal) => DanTarget(_danResult.Course, key),
         "credit_rest_1p" => creditText(1),
         "credit_rest_2p" => creditText(2),
         "user_name_p1" => _players?.Name(0) ?? "",
@@ -1090,6 +1106,9 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         {
             if (playerText(text) is { } own) text = own;
             else if (_catalog.Wordlist.TryGetValue(text, out var localized)) text = localized;
+            else if (_danResult is not null && text.StartsWith("song_", StringComparison.Ordinal)
+                && _danResult.Course.Songs.Find(song => song.SongKey == text[5..]) is { } track)
+                text = track.Title ?? track.SongKey;
             else
             {
                 // A key the wordlist lacks shows nothing (mode select's mode_select_small_enso, songs' empty subtitles).
@@ -1149,6 +1168,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         // spelling in the mounted lookup alongside the actual display-list path.
         var slot = Id == NijiiroScreenId.SongSelect && movie == 0 && path == "instance_guide"
             && _movies[movie].InstanceFrame(path) is null ? "main/control_guide_instance" : path;
+        if (_danResult is not null && path == "nameplate_instance_1") slot = "main_mc/plate_1p_instance";
         var child = _builder.MountChild(_movies[movie], slot, stripLumenPrefix(moviePath), out var canonical);
         if (child is null)
         {

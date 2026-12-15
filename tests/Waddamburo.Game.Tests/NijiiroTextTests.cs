@@ -6,6 +6,12 @@ namespace Waddamburo.Game.Tests;
 public sealed class NijiiroTextTests
 {
     [Theory]
+    [InlineData("dani_result_detail", 36, 12)]
+    [InlineData("dani_result_detail", 26, -7, 54)]
+    [InlineData("dani_result", 40, 12)]
+    [InlineData("dani_result", 20, -3)]
+    [InlineData("dani_result", 24, -2)]
+    [InlineData("dani_result", 26, -7, 54)]
     [InlineData("dani_select", 40, 12)]
     [InlineData("dani_enso_detail", 36, 12)]
     [InlineData("tamashii_gauge", 36, 12)]
