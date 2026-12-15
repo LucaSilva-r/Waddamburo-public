@@ -916,7 +916,7 @@ internal static class Avm1Interpreter
     // The whole numbers scripts turn into text most (indices, counts, levels) are made once.
     private static readonly string[] s_wholeTexts = [.. Enumerable.Range(0, 1024).Select(static whole => whole.ToString(CultureInfo.InvariantCulture))];
 
-    private static string numberText(double number) =>
+    internal static string numberText(double number) =>
         double.IsNaN(number) ? "NaN"
         : double.IsPositiveInfinity(number) ? "Infinity"
         : double.IsNegativeInfinity(number) ? "-Infinity"

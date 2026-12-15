@@ -112,6 +112,37 @@ public sealed partial class LumenPlayer : IAvm1Host
             return LumenHostValue.FromNumber(digits.Length == 0 || radix is not (10 or 16) ? double.NaN
                 : sign * (double)Convert.ToInt64(digits, radix));
         });
+        // The conversion functions (String(3) is "3"), as Flash's ToString, ToNumber and ToBoolean.
+        static LumenHostValue first(LumenHostCall call) => call.Arguments.Length > 0 ? call.Arguments[0] : LumenHostValue.Undefined;
+        _globals["String"] = new Avm1NativeFunction("String", call => LumenHostValue.FromString(first(call) switch
+        {
+            { Kind: LumenHostValueKind.Text } text => text.AsString(),
+            { Kind: LumenHostValueKind.Number } number => Avm1Interpreter.numberText(number.AsNumber()),
+            { Kind: LumenHostValueKind.Boolean } flag => flag.AsBoolean() ? "true" : "false",
+            { Kind: LumenHostValueKind.Null } => "null",
+            { Kind: LumenHostValueKind.Undefined } => "undefined",
+            _ => "[object Object]",
+        }));
+        static double number(LumenHostValue value) => value switch
+        {
+            { Kind: LumenHostValueKind.Number } number => number.AsNumber(),
+            { Kind: LumenHostValueKind.Boolean } flag => flag.AsBoolean() ? 1 : 0,
+            { Kind: LumenHostValueKind.Null } => 0,
+            { Kind: LumenHostValueKind.Text } text => text.AsString().Trim() is var trimmed && trimmed.Length == 0 ? 0
+                : double.TryParse(trimmed, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var parsed) ? parsed : double.NaN,
+            _ => double.NaN,
+        };
+        _globals["Number"] = new Avm1NativeFunction("Number", call => LumenHostValue.FromNumber(number(first(call))));
+        _globals["Boolean"] = new Avm1NativeFunction("Boolean", call => LumenHostValue.FromBoolean(first(call) switch
+        {
+            { Kind: LumenHostValueKind.Number } number => number.AsNumber() is var value && value != 0 && !double.IsNaN(value),
+            { Kind: LumenHostValueKind.Boolean } flag => flag.AsBoolean(),
+            { Kind: LumenHostValueKind.Text } text => text.AsString().Length > 0,
+            { Kind: LumenHostValueKind.Undefined or LumenHostValueKind.Null } => false,
+            _ => true,
+        }));
+        _globals["isNaN"] = new Avm1NativeFunction("isNaN", call =>
+            LumenHostValue.FromBoolean(double.IsNaN(number(first(call)))));
         _globals["Wd"] = createProvider();
         // A movie whose scripts name the provider is one of ours from the start, before its first frame has run (the
         // engine may drive a fresh note movie in the same tick). None of the game's 701 movies has the string.

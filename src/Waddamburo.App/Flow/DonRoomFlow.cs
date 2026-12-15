@@ -27,12 +27,14 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
 {
     // The movie's grid width: the arrows move by whole rows. ponytail: Green's 5; a skin could say its own.
     private const int Columns = 5;
+    private const int PaletteColumns = 13;
     private const int Slot = 0;
 
     /// <summary>Don-chan's surface: the movie's fill slot "preview" shows it.</summary>
     private static readonly LumenNativeSurfaceKey DonSurface = new("don:0");
 
-    private static readonly string[] PartLabels = [T("don.part.kigurumi"), T("don.part.head"), T("don.part.body"), T("don.part.make"), T("don.part.puchi")];
+    private static readonly string[] PartLabels = [T("don.part.kigurumi"), T("don.part.head"), T("don.part.body"), T("don.part.make"), T("don.part.puchi"), T("don.part.colours")];
+    private static readonly string[] SlotLabels = [T("don.slot.face"), T("don.slot.body"), T("don.slot.limb")];
 
     private Task<DonRoomState>? _loading;
     private CostumeEditor? _editor;
@@ -41,6 +43,7 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
     private (int First, int Count) _window;
     private (int First, int Count, int Part)? _filled;
     private DonPreset? _dressed;
+    private DonColors? _coloured;
     private DonPartIcons? _icons;
     private LumenPlayer[] _asking = [];
     private int _revision;
@@ -71,7 +74,7 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
 
     public override void Enter(SceneId scene)
     {
-        (_editor, _dressed, _filled, _pressed, _asking, _window) = (null, null, null, null, [], default);
+        (_editor, _dressed, _coloured, _filled, _pressed, _asking, _window) = (null, null, null, null, null, [], default);
         _player = signedIn();
         if (_player is not null && Online.UpdateGate.Server(Shell.Arcade) is { } server)
         {
@@ -90,8 +93,7 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
         if (_editor is { Dirty: true } editor && Online.UpdateGate.Server(Shell.Arcade) is { } server && _player?.Token is { } token)
         {
             var client = new DonRoomClient(ScoreClient.CreateHttp(server, Shell.Arcade.ServerInsecure, token));
-            var colors = _loading!.Result.Colors;
-            _ = Task.Run(() => client.SaveAsync(editor.ActivePreset, editor.Presets, colors)).ContinueWith(task =>
+            _ = Task.Run(() => client.SaveAsync(editor.ActivePreset, editor.Presets, editor.Colors)).ContinueWith(task =>
             {
                 if (!task.IsCompletedSuccessfully || !task.Result)
                     Shell.Sync.Notices.AddLocal(T("don.save_failed"), NoticeSeverity.Warning);
@@ -143,8 +145,15 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
         if (_editor is not { } editor)
             return;
         var keys = input.Keys;
+        var columns = editor.Category == CostumeEditor.ColoursTab ? PaletteColumns : Columns;
         if (pressed is ("tab", var tab))
             editor.PickPart(tab);
+        else if (pressed is ("slot", var slot))
+            editor.PickSlot(slot);
+        else if (pressed is ("preset", var preset))
+            sound(editor.PickPreset(preset));
+        else if (presetKey(keys, editor.Presets.Count) is { } keyed)
+            sound(editor.PickPreset(keyed));
         else if (pressed is ("item", var item))
             sound(editor.Choose(item));
         // The menus' keys are drum hits too (GameShell.menuKeys: arrows rims, Enter a face), and every hit already
@@ -154,16 +163,25 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
             editor.Choose();
         else if ((keys.IsDown(SdlKeyboardKey.Right) ? 1 : 0) - (keys.IsDown(SdlKeyboardKey.Left) ? 1 : 0) is var dx
             && (keys.IsDown(SdlKeyboardKey.Down) ? 1 : 0) - (keys.IsDown(SdlKeyboardKey.Up) ? 1 : 0) is var dy && (dx != 0 || dy != 0))
-            editor.Move(dx, dy, Columns);
+            editor.Move(dx, dy, columns);
         else if (drum(keys) is { } hit)
         {
             if (hit == 0)
                 editor.Choose();
-            else if (hit < 0 && !editor.OnTabs && editor.Cursor == 0)
-                editor.Move(0, -1, Columns);
+            else if (hit < 0 && !editor.OnTabs && !editor.OnSlots && editor.Cursor == 0)
+                editor.Move(0, -1, columns);
             else
-                editor.Move(hit, 0, Columns);
+                editor.Move(hit, 0, columns);
         }
+    }
+
+    // The number keys pick a set (1 the first).
+    private static int? presetKey(SdlKeyboardSnapshot keys, int count)
+    {
+        for (var index = 0; index < count && index < 9; index++)
+            if (keys.IsDown(SdlKeyboardKey.Digit1 + index))
+                return index;
+        return null;
     }
 
     // A drum's hit this tick, either drum: -1 the left rim, 1 the right rim, 0 a face.
@@ -182,8 +200,8 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
     private WdRequests requests() => new WdRequests("don")
         .Handle("don.press", arguments =>
         {
-            if (arguments is not [{ Kind: LumenHostValueKind.Text } part, ..] || part.AsString() is not ("close" or "tab" or "item"))
-                return "don.press takes close, tab or item (and an index)";
+            if (arguments is not [{ Kind: LumenHostValueKind.Text } part, ..] || part.AsString() is not ("close" or "tab" or "item" or "slot" or "preset"))
+                return "don.press takes close, tab, item, slot or preset (and an index)";
             _pressed = (part.AsString(), arguments is [_, { Kind: LumenHostValueKind.Number } index] ? (int)index.AsNumber() : 0);
             return null;
         })
@@ -216,8 +234,12 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
             CostumeItemState.Locked => "locked",
             _ => "owned",
         })).ToArray();
-        (string Key, string Text)[] hints = [("↑↓←→", T("don.hint.move")), ("Enter / A", T("don.hint.wear")), ("Esc / B", T("don.hint.back"))];
-        var shown = $"{message}|{part}|{editor?.OnTabs}|{editor?.Cursor}|{items.Length}|{_player?.Title}|{string.Join('|', items.Select(static item => item.State))}";
+        (string Key, string Text)[] hints = [("↑↓←→", T("don.hint.move")), ("Enter / A", T("don.hint.wear")),
+            ("1 2 3", T("don.hint.preset")), ("Esc / B", T("don.hint.back"))];
+        var colours = part == CostumeEditor.ColoursTab;
+        var palette = _loading is { IsCompletedSuccessfully: true } loaded ? loaded.Result.Palette : [];
+        string hex(int index) => index >= 0 && index < palette.Count ? palette[index] : "#ffffff";
+        var shown = $"{message}|{part}|{editor?.OnTabs}|{editor?.OnSlots}|{editor?.ColourSlot}|{editor?.Colors}|{editor?.ActivePreset}|{editor?.Cursor}|{items.Length}|{_player?.Title}|{string.Join('|', items.Select(static item => item.State))}";
         if (shown != _shown)
             (_shown, _revision) = (shown, _revision + 1);
         movie.Publish("don.revision", LumenHostValue.FromNumber(_revision));
@@ -237,6 +259,20 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
             movie.PublishItem("don.itemName", index, LumenHostValue.FromString(items[index].Name));
             movie.PublishItem("don.itemState", index, LumenHostValue.FromString(items[index].State));
         }
+        movie.Publish("don.colours", LumenHostValue.FromBoolean(colours));
+        if (colours)
+            for (var index = 0; index < items.Length; index++)
+                movie.PublishItem("don.itemColour", index, LumenHostValue.FromString(hex(index)));
+        movie.Publish("don.onSlots", LumenHostValue.FromBoolean(editor?.OnSlots ?? false));
+        movie.Publish("don.slot", LumenHostValue.FromNumber(editor?.ColourSlot ?? 0));
+        movie.Publish("don.slotCount", LumenHostValue.FromNumber(SlotLabels.Length));
+        for (var index = 0; index < SlotLabels.Length; index++)
+        {
+            movie.PublishItem("don.slotName", index, LumenHostValue.FromString(SlotLabels[index]));
+            movie.PublishItem("don.slotColour", index, LumenHostValue.FromString(hex(editor?.ColourOf(index) ?? -1)));
+        }
+        movie.Publish("don.presetCount", LumenHostValue.FromNumber(editor?.Presets.Count ?? 0));
+        movie.Publish("don.preset", LumenHostValue.FromNumber(editor?.ActivePreset ?? 0));
         movie.Publish("don.hintCount", LumenHostValue.FromNumber(hints.Length));
         for (var index = 0; index < hints.Length; index++)
         {
@@ -257,7 +293,7 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
         var items = editor.Items(part);
         for (var card = 0; card < count; card++)
         {
-            var id = first + card < items.Count ? items[first + card] : -1;
+            var id = part == CostumeEditor.ColoursTab || first + card >= items.Count ? -1 : items[first + card];
             LumenNativeSurfaceKey? art = id < 0 ? null
                 : part <= 2 ? (part > 0 || id > 0) && id < Shell.Art.CostumeCount(part) ? CostumeIconTextures.Centred(part, id) : null
                 : id > 0 ? DonPartIcons.Key(part == 3 ? "make" : "puchi", id) : null;
@@ -271,21 +307,22 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
     // Don-chan in the worn set, in the player's colours, dancing his song select loop.
     private void dress()
     {
-        if (Shell.DonRenderer is not { } renderer || _editor is not { } editor || editor.Worn == _dressed)
+        if (Shell.DonRenderer is not { } renderer || _editor is not { } editor || editor.Worn == _dressed && editor.Colors == _coloured)
             return;
         var worn = editor.Worn;
         renderer.SetCostume(Slot, worn.Kigurumi > 0 ? worn.Kigurumi : null, worn.Head, worn.Body, worn.Make);
         renderer.SetAccessory(Slot, worn.Puchi);
+        var palette = _loading!.Result.Palette;
+        uint? colour(int index) => index >= 0 && index < palette.Count && palette[index] is ['#', .. var hex]
+            && uint.TryParse(hex, System.Globalization.NumberStyles.HexNumber, null, out var value) ? value : null;
+        var colors = editor.Colors;
+        renderer.SetColors(Slot, (colour(colors.Face), colour(colors.Body), colour(colors.Limb)) is ({ } face, { } body, { } limb)
+            ? (face, body, limb) : null);
         if (_dressed is null)
         {
-            var state = _loading!.Result;
-            uint? colour(int index) => index >= 0 && index < state.Palette.Count && state.Palette[index] is ['#', .. var hex]
-                && uint.TryParse(hex, System.Globalization.NumberStyles.HexNumber, null, out var value) ? value : null;
-            renderer.SetColors(Slot, (colour(state.Colors.Face), colour(state.Colors.Body), colour(state.Colors.Limb)) is ({ } face, { } body, { } limb)
-                ? (face, body, limb) : null);
             renderer.SetMotion(Slot, null, "don_select_loop");
             renderer.SetModelRotation(Slot, _turn, 0, 0);
         }
-        _dressed = worn;
+        (_dressed, _coloured) = (worn, colors);
     }
 }

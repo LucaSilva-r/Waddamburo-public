@@ -7,8 +7,9 @@ public enum CostumeItemState { Owned, Worn, Locked }
 
 /// <summary>
 /// The Don-chan room's costume editor, with no screen of its own: a row of part tabs over a grid of that part's items,
-/// a cursor moved by the arrows (or the pointer), and the worn set changed by choosing an item. Frontends draw it and
-/// save <see cref="Presets"/> when it closes <see cref="Dirty"/>.
+/// a cursor moved by the arrows (or the pointer), and the worn set changed by choosing an item. The last tab is the
+/// colours: a row of Don-chan's three colour slots over the palette. Frontends draw it and save <see cref="Presets"/>,
+/// <see cref="ActivePreset"/> and <see cref="Colors"/> when it closes <see cref="Dirty"/>.
 /// </summary>
 public sealed class CostumeEditor
 {
@@ -17,6 +18,12 @@ public sealed class CostumeEditor
 
     /// <summary>The kigurumi Green dresses by the player's dan rank: worn only with a cleared rank.</summary>
     public const int DanCostume = 36;
+
+    /// <summary>The colours tab, after the parts: its items are the palette's indices.</summary>
+    public static readonly int ColoursTab = Parts.Length;
+
+    /// <summary>Tabs: the parts, then the colours.</summary>
+    public static readonly int TabCount = Parts.Length + 1;
 
     private readonly DonRoomState _state;
     private readonly int[][] _items;
@@ -29,12 +36,28 @@ public sealed class CostumeEditor
         _state = state;
         _presets = [.. state.Presets];
         ActivePreset = Math.Clamp(state.ActivePreset, 0, Math.Max(0, _presets.Length - 1));
-        // 0 first (no kigurumi, make or puchi; the plain head and body), then every id the files have.
-        _items = [.. Parts.Select(part => (int[])[0, .. (available.TryGetValue(part, out var ids) ? ids : []).Where(static id => id > 0).Distinct().Order()])];
+        Colors = state.Colors;
+        // 0 first (no kigurumi, make or puchi; the plain head and body), then every id the files have: the player's own
+        // first, then the locked ones, each by id.
+        _items = [.. Parts.Select((part, index) => (int[])[0, .. (available.TryGetValue(part, out var ids) ? ids : []).Where(static id => id > 0).Distinct()
+                .OrderBy(id => State(index, id) == CostumeItemState.Locked).ThenBy(static id => id)]),
+            [.. Enumerable.Range(0, state.Palette.Count)]];
         Cursor = Math.Max(0, Array.IndexOf(_items[0], Of(Worn, 0)));
     }
 
-    public int ActivePreset { get; }
+    public int ActivePreset { get; private set; }
+
+    /// <summary>Don-chan's colours (ids into the palette), shared by every set.</summary>
+    public DonColors Colors { get; private set; }
+
+    /// <summary>On the colours tab: the slot the palette colours (0 face, 1 body, 2 limbs).</summary>
+    public int ColourSlot { get; private set; }
+
+    /// <summary>The cursor is on the colours tab's slot row (between the tabs and the palette).</summary>
+    public bool OnSlots { get; private set; }
+
+    /// <summary>A colour slot's palette index.</summary>
+    public int ColourOf(int slot) => slot switch { 0 => Colors.Face, 1 => Colors.Body, _ => Colors.Limb };
 
     public IReadOnlyList<DonPreset> Presets => _presets;
 
@@ -56,12 +79,13 @@ public sealed class CostumeEditor
     public IReadOnlyList<int> Items(int part) => _items[part];
 
     /// <summary>An item's name (TaikOnline's list), or its number when there is none.</summary>
-    public string Name(int part, int id) =>
+    public string Name(int part, int id) => part == ColoursTab ? "" :
         _state.Names.TryGetValue(Parts[part], out var names) && names.TryGetValue(id.ToString(System.Globalization.CultureInfo.InvariantCulture), out var name)
             && name.Length > 0 ? name : $"#{id}";
 
     public CostumeItemState State(int part, int id) =>
-        Of(Worn, part) == id ? CostumeItemState.Worn
+        part == ColoursTab ? ColourOf(ColourSlot) == id ? CostumeItemState.Worn : CostumeItemState.Owned
+        : Of(Worn, part) == id ? CostumeItemState.Worn
         : id != 0 && (_state.Locked.TryGetValue(Parts[part], out var locked) && locked.Contains(id)
             || part == 0 && id == DanCostume && _state.DanCostumeLocked) ? CostumeItemState.Locked
         : CostumeItemState.Owned;
@@ -88,28 +112,58 @@ public sealed class CostumeEditor
     /// <summary>Shows a part's items, the cursor on the one worn.</summary>
     public void ShowPart(int part)
     {
-        Category = Math.Clamp(part, 0, Parts.Length - 1);
-        Cursor = Math.Max(0, Array.IndexOf(_items[Category], Of(Worn, Category)));
+        Category = Math.Clamp(part, 0, TabCount - 1);
+        OnSlots = false;
+        Cursor = Math.Max(0, Array.IndexOf(_items[Category], Category == ColoursTab ? ColourOf(ColourSlot) : Of(Worn, Category)));
+    }
+
+    /// <summary>Wears another of the sets (the pointer, or a key): the parts and the cursor follow it.</summary>
+    public bool PickPreset(int preset)
+    {
+        if (preset == ActivePreset || preset < 0 || preset >= _presets.Length)
+            return false;
+        ActivePreset = preset;
+        Dirty = true;
+        if (Category != ColoursTab)
+            ShowPart(Category);
+        return true;
+    }
+
+    /// <summary>The pointer on a colour slot.</summary>
+    public void PickSlot(int slot)
+    {
+        ColourSlot = Math.Clamp(slot, 0, 2);
+        ShowPart(ColoursTab);
+        OnTabs = false;
+        OnSlots = true;
     }
 
     /// <summary>
     /// The arrows on a grid <paramref name="columns"/> wide: on the tabs left and right change the part and down goes to
-    /// the grid; on the grid up from its first row goes back to the tabs.
+    /// the grid; on the grid up from its first row goes back to the tabs. The colours tab has its slot row between.
     /// </summary>
     public void Move(int dx, int dy, int columns)
     {
         if (OnTabs)
         {
             if (dx != 0)
-                ShowPart((Category + dx + Parts.Length) % Parts.Length);
+                ShowPart((Category + dx + TabCount) % TabCount);
             else if (dy > 0)
-                OnTabs = false;
+                (OnTabs, OnSlots) = (false, Category == ColoursTab);
+            return;
+        }
+        if (OnSlots)
+        {
+            if (dx != 0)
+                PickSlot((ColourSlot + dx + 3) % 3);
+            else if (dy != 0)
+                (OnTabs, OnSlots) = (dy < 0, false);
             return;
         }
         var count = _items[Category].Length;
         if (dy < 0 && Cursor < columns)
         {
-            OnTabs = true;
+            (OnTabs, OnSlots) = (Category != ColoursTab, Category == ColoursTab);
             return;
         }
         Cursor = Math.Clamp(Cursor + dx + dy * columns, 0, count - 1);
@@ -130,18 +184,23 @@ public sealed class CostumeEditor
     {
         if (index is { } picked)
         {
-            OnTabs = false;
+            (OnTabs, OnSlots) = (false, false);
             Cursor = Math.Clamp(picked, 0, _items[Category].Length - 1);
         }
-        else if (OnTabs)
+        else if (OnTabs || OnSlots)
         {
-            OnTabs = false;
+            (OnTabs, OnSlots) = (false, OnTabs && Category == ColoursTab);
             return false;
         }
+        if (_items[Category].Length == 0)
+            return false;
         var id = _items[Category][Cursor];
         if (State(Category, id) != CostumeItemState.Owned)
             return false;
-        _presets[ActivePreset] = with(Worn, Category, id);
+        if (Category == ColoursTab)
+            Colors = ColourSlot switch { 0 => Colors with { Face = id }, 1 => Colors with { Body = id }, _ => Colors with { Limb = id } };
+        else
+            _presets[ActivePreset] = with(Worn, Category, id);
         Dirty = true;
         return true;
     }

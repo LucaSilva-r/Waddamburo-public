@@ -7,7 +7,7 @@ namespace Waddamburo.App.Tests;
 public sealed class CostumeEditorTests
 {
     private static CostumeEditor editor(bool danLocked = true) => new(
-        new DonRoomState(1, [new(0, 0, 0, 0, 0), new(0, 3, 4, 0, 0), new(0, 0, 0, 0, 0)], new(0, 1, 3), [],
+        new DonRoomState(1, [new(0, 0, 0, 0, 0), new(0, 3, 4, 0, 0), new(0, 0, 0, 0, 0)], new(0, 1, 3), ["#000000", "#ffffff", "#ff0000", "#00ff00"],
             new() { ["head"] = [5], ["kigurumi"] = [] }, danLocked,
             new() { ["head"] = new() { ["3"] = "Crown" } }),
         new Dictionary<string, int[]>
@@ -36,10 +36,11 @@ public sealed class CostumeEditorTests
         Assert.Equal(CostumeItemState.Worn, costumes.State(1, 3));
         Assert.Equal(CostumeItemState.Locked, costumes.State(1, 5));
 
-        Assert.False(costumes.Choose(5)); // locked
+        Assert.Equal([0, 1, 2, 3, 4, 6, 7, 5], costumes.Items(1)); // the player's own first, the locked 5 last
+        Assert.False(costumes.Choose(7)); // locked
         Assert.False(costumes.Choose(3)); // already worn
         Assert.False(costumes.Dirty);
-        Assert.True(costumes.Choose(6));
+        Assert.True(costumes.Choose(5));
         Assert.Equal(new DonPreset(0, 6, 4, 0, 0), costumes.Worn);
         Assert.Equal(new DonPreset(0, 0, 0, 0, 0), costumes.Presets[0]); // only the worn set changes
         Assert.True(costumes.Dirty);
@@ -63,8 +64,30 @@ public sealed class CostumeEditorTests
         costumes.Move(-1, 0, columns: 5);
         costumes.Move(-1, 0, columns: 5);
         costumes.Move(-1, 0, columns: 5);
-        Assert.Equal(4, costumes.Category); // wraps round
+        Assert.Equal(5, costumes.Category); // wraps round, to the colours
         Assert.False(costumes.Choose()); // confirm on a tab goes down
         Assert.False(costumes.OnTabs);
+    }
+
+    [Fact]
+    public void ColoursTakeASlotThenAPaletteColourAndPresetsSwitch()
+    {
+        var costumes = editor();
+        costumes.ShowPart(CostumeEditor.ColoursTab);
+        Assert.Equal(0, costumes.Cursor); // the face's colour (0)
+        costumes.Move(0, -1, columns: 13); // up from the palette: the slot row
+        Assert.True(costumes.OnSlots);
+        costumes.Move(1, 0, columns: 13); // the body
+        Assert.Equal(1, costumes.Cursor);
+        costumes.Move(0, 1, columns: 13);
+        Assert.True(costumes.Choose(2));
+        Assert.Equal(new DonColors(0, 2, 3), costumes.Colors);
+        Assert.Equal(CostumeItemState.Worn, costumes.State(CostumeEditor.ColoursTab, 2));
+        Assert.Equal(new DonPreset(0, 3, 4, 0, 0), costumes.Worn); // the set is untouched
+
+        Assert.True(costumes.PickPreset(0));
+        Assert.Equal(new DonPreset(0, 0, 0, 0, 0), costumes.Worn);
+        Assert.False(costumes.PickPreset(3));
+        Assert.True(costumes.Dirty);
     }
 }

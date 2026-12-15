@@ -7,6 +7,9 @@
   "parts:button",
   "parts:itemCard"
  ],
+ "textures": {
+  "bar": "textures/bar.svg"
+ },
  "shapes": {
   "preview": {
    "rect": [
@@ -15,39 +18,24 @@
     100,
     100
    ]
+  },
+  "bar": {
+   "texture": "bar",
+   "rect": [
+    0,
+    0,
+    12,
+    40
+   ],
+   "slice": [
+    6,
+    6,
+    6,
+    6
+   ]
   }
  },
  "texts": {
-  "name": {
-   "rect": [
-    -180,
-    -18,
-    360,
-    36
-   ],
-   "font": "green-menu",
-   "size": 26,
-   "align": "center",
-   "fit": "shrink",
-   "text": "",
-   "color": "#1a1a1a",
-   "valign": "center"
-  },
-  "title": {
-   "rect": [
-    -170,
-    -12,
-    340,
-    24
-   ],
-   "font": "green-menu",
-   "size": 14,
-   "align": "center",
-   "fit": "shrink",
-   "text": "",
-   "color": "#ffffff",
-   "valign": "center"
-  },
   "message": {
    "rect": [
     -360,
@@ -178,38 +166,13 @@
      ]
     },
     {
-     "character": "name",
-     "name": "name",
+     "name": "presets",
+     "character": "holder",
      "keys": [
       {
        "frame": 0,
-       "x": 228,
-       "y": 544
-      }
-     ]
-    },
-    {
-     "character": "parts:round",
-     "name": "titleBack",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 78,
-       "y": 574,
-       "scaleX": 7.5,
-       "scaleY": 0.75
-      }
-     ],
-     "tint": "#1a1a1a"
-    },
-    {
-     "character": "title",
-     "name": "title",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 228,
-       "y": 589
+       "x": 58,
+       "y": 134
       }
      ]
     },
@@ -250,6 +213,56 @@
      ]
     },
     {
+     "name": "slots",
+     "character": "holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 472,
+       "y": 192
+      }
+     ]
+    },
+    {
+     "name": "palette",
+     "character": "holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 478,
+       "y": 266
+      }
+     ]
+    },
+    {
+     "name": "barTrack",
+     "character": "bar",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 1234,
+       "y": 192,
+       "scaleX": 1,
+       "scaleY": 10.6
+      }
+     ],
+     "tint": "#e6d9bd"
+    },
+    {
+     "name": "barThumb",
+     "character": "bar",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 1234,
+       "y": 192,
+       "scaleX": 1,
+       "scaleY": 0.8
+      }
+     ],
+     "tint": "#1a1a1a"
+    },
+    {
      "character": "message",
      "name": "message",
      "keys": [
@@ -267,6 +280,80 @@
       {
        "frame": 0,
        "y": 664
+      }
+     ]
+    }
+   ]
+  },
+  "swatch": {
+   "export": "swatch",
+   "layers": [
+    {
+     "name": "focus",
+     "character": "parts:round",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -8,
+       "y": -8,
+       "scaleX": 1.5,
+       "scaleY": 1.5
+      }
+     ],
+     "tint": "#ffd21a"
+    },
+    {
+     "name": "worn",
+     "character": "parts:round",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -5,
+       "y": -5,
+       "scaleX": 1.35,
+       "scaleY": 1.35
+      }
+     ],
+     "tint": "#1a1a1a"
+    },
+    {
+     "name": "gap",
+     "character": "parts:round",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -3,
+       "y": -3,
+       "scaleX": 1.25,
+       "scaleY": 1.25
+      }
+     ],
+     "tint": "#ffffff"
+    },
+    {
+     "name": "ring",
+     "character": "parts:round",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -1.5,
+       "y": -1.5,
+       "scaleX": 1.175,
+       "scaleY": 1.175
+      }
+     ],
+     "tint": "#1a1a1a"
+    },
+    {
+     "name": "fill",
+     "character": "parts:round",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0,
+       "scaleX": 1.1,
+       "scaleY": 1.1
       }
      ]
     }

@@ -922,7 +922,12 @@
   "don.part.body": "Body",
   "don.part.make": "Make",
   "don.part.puchi": "Puchi",
+  "don.part.colours": "Colours",
+  "don.slot.face": "Face",
+  "don.slot.body": "Body",
+  "don.slot.limb": "Limbs",
   "don.hint.move": "Move",
   "don.hint.wear": "Wear",
-  "don.hint.back": "Back"
+  "don.hint.back": "Back",
+  "don.hint.preset": "Set"
 }

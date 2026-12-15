@@ -922,7 +922,12 @@
   "don.part.body": "からだ",
   "don.part.make": "メイク",
   "don.part.puchi": "ぷちキャラ",
+  "don.part.colours": "いろ",
+  "don.slot.face": "かお",
+  "don.slot.body": "からだ",
+  "don.slot.limb": "て・あし",
   "don.hint.move": "いどう",
   "don.hint.wear": "きせる",
-  "don.hint.back": "もどる"
+  "don.hint.back": "もどる",
+  "don.hint.preset": "セット"
 }
