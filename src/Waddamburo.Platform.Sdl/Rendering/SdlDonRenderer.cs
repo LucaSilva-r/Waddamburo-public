@@ -14,7 +14,7 @@ public enum DonCameraLayout { Standard, Gameplay, Retry, RetrySuccess, Balloon }
 public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
 {
     // Stage units covered by each player's target: menus use 600x600, gameplay the game's 448x256 slot.
-    private readonly (float Width, float Height)[] _targetSizes = [(600, 600), (600, 600), (600, 600)];
+    private readonly (float Width, float Height)[] _targetSizes = [(600, 600), (600, 600), (600, 600), (600, 600)];
     private const int PaletteSize = 40;
     private const string ShaderPrefix = "Waddamburo.Shaders.";
     private const float DonNear = 256;
@@ -61,24 +61,25 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
     private readonly ImmutableArray<Matrix4x4> _bindWorld;
     private readonly Dictionary<string, DonAnimationFile> _animations = new(StringComparer.Ordinal);
     // Per player: the costume's meshes and face atlas, shared through the caches below.
-    private readonly List<GpuMesh>[] _meshes = [[], [], []];
-    private readonly Dictionary<uint, bgfx.TextureHandle>[] _faceTextures = [[], [], []];
+    private readonly List<GpuMesh>[] _meshes = [[], [], [], []];
+    private readonly Dictionary<uint, bgfx.TextureHandle>[] _faceTextures = [[], [], [], []];
     private readonly Dictionary<string, List<GpuMesh>> _modelCache = new(StringComparer.Ordinal);
     private readonly Dictionary<(string Path, bool Recolor), Dictionary<uint, bgfx.TextureHandle>> _faceCache = [];
     private readonly List<bgfx.TextureHandle> _ownedTextures = [];
     private readonly List<GpuMesh> _ownedMeshes = [];
-    // Slots 0 and 1: the players; 2: the entry's card dialog Don (donExM), drawn only while shown.
-    private readonly Player[] _players = [new(), new(), new()];
+    // Slots 0 and 1: the players; 2: the entry's card dialog Don (donExM), drawn only while shown; 3: the
+    // preview a TaikOnline page watches (PreviewActive), read back to the CPU, never on screen.
+    private readonly Player[] _players = [new(), new(), new(), new()];
     private readonly float[] _pose = new float[DonSkeleton.CharacterValuesPerFrame];
     // Per player: the puchi chara (parts/acc) and its own loop position in ticks.
-    private readonly Accessory?[] _accessories = new Accessory?[3];
-    private readonly double[] _accessoryTicks = new double[3];
+    private readonly Accessory?[] _accessories = new Accessory?[4];
+    private readonly double[] _accessoryTicks = new double[4];
     private readonly Dictionary<int, Accessory> _accessoryCache = [];
     private readonly float[] _accessoryUniforms = new float[16 * (PaletteSize + 1)];
 
     /// <summary>Display-rate position between the last two ticks (0 = previous, 1 = latest).</summary>
     public float Interpolation { get; set; } = 1;
-    private readonly Target[] _targets = new Target[3];
+    private readonly Target[] _targets = new Target[4];
     private readonly float[] _poseUniforms = new float[16 * (PaletteSize + 1)];
     private Matrix4x4[]? _animatedWorld; // reused each frame (EvaluateWorld into it)
     private readonly bgfx.ProgramHandle _modelProgram;
@@ -98,11 +99,14 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
     private readonly bgfx.TextureHandle _whiteTexture;
     private bool _mirrorPlayerTwoCamera = true;
     // Per player: in two-player gameplay one Don can be in a balloon while the other plays on.
-    private readonly DonCameraLayout[] _layouts = new DonCameraLayout[3];
+    private readonly DonCameraLayout[] _layouts = new DonCameraLayout[4];
     // A modchart's turn of each player's model (yaw, pitch, roll in degrees), in the gameplay view only.
-    private readonly Vector3[] _modelTurns = new Vector3[3];
+    private readonly Vector3[] _modelTurns = new Vector3[4];
     // What the model turns about: the gameplay camera's look-at point, roughly Don-chan's middle.
     private static readonly Vector3 TurnCentre = new(6.6f, 15.6f, 0);
+    // The preview turns about the menu Don's own centre (measured: about it his outline stays put at every angle).
+    private static readonly Vector3 PreviewPivot = new(0, 15.6f, 0);
+    private const int BodyBone = 1; // the barrel: child of the root, parent of the head (bind (0, 15, 0))
 
     /// <summary>Turns a player's model in the gameplay view (degrees); the other views ignore it.</summary>
     public void SetModelRotation(int playerIndex, float yaw, float pitch, float roll)
@@ -113,7 +117,7 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
     }
 
     // A player's own colours (face, body, limb as 0xRRGGBB); null: Don-chan's, or Katsu-chan's in slot 1.
-    private readonly (uint Face, uint Body, uint Limb)?[] _colors = new (uint, uint, uint)?[3];
+    private readonly (uint Face, uint Body, uint Limb)?[] _colors = new (uint, uint, uint)?[4];
 
     /// <summary>Colours a Don: the texture's green channel is the face, red the body, blue the limbs.</summary>
     public void SetColors(int playerIndex, (uint Face, uint Body, uint Limb)? colors)
@@ -125,6 +129,32 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
 
     /// <summary>Draw slot 2 (the entry's card dialog Don).</summary>
     public bool DialogVisible { get; set; }
+
+    /// <summary>The slot drawn for <see cref="PreviewCaptured"/>: a Don nobody sees on screen.</summary>
+    public const int PreviewSlot = 3;
+    private const uint PreviewPixels = 512;
+    // After everything on screen (ImGui is 19): the preview's model and post passes, then its copy for the CPU.
+    private const ushort PreviewModelView = 20, PreviewBlitView = 22;
+
+    /// <summary>Draw <see cref="PreviewSlot"/> and read it back: frames arrive in <see cref="PreviewCaptured"/>.</summary>
+    public bool PreviewActive { get; set; }
+
+    /// <summary>The folder the Don's data comes from (don3d).</summary>
+    public string AssetRoot => _assetRoot;
+
+    /// <summary>Holds the preview's motion at a point (0-1 of it), or plays it (null).</summary>
+    public void HoldPreview(double? position) => _players[PreviewSlot].Hold = position;
+
+    /// <summary>The preview's face frame (0-11 of the face atlas) instead of the motion's; null: the motion's.</summary>
+    public int? PreviewExpression { get; set; }
+
+    /// <summary>A preview frame: RGBA, premultiplied, 512x512, top row first (owning SDL thread).</summary>
+    public Action<byte[], int, int>? PreviewCaptured { get; set; }
+
+    private bgfx.TextureHandle _readback = new() { idx = ushort.MaxValue };
+    private byte* _readbackPixels;
+    private uint? _readbackFrame; // the frame the read in flight lands in
+    private long _previewDrawn; // Stopwatch timestamp of the last preview drawn: at most 30 a second
     private bool _disposed;
 
     internal SdlDonRenderer(RenderDevice compositor, string assetRoot)
@@ -186,6 +216,7 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
         SetCostume(0, null, 0, 0, 0);
         SetCostume(1, null, 0, 0, 0);
         SetCostume(2, null, 0, 0, 0);
+        SetCostume(PreviewSlot, null, 0, 0, 0);
         for (var index = 0; index < _targets.Length; index++)
             _targets[index] = createTarget((600, 600));
         var idle = loadMotion("don_select_loop");
@@ -285,6 +316,12 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
         {
             if (index == 2 && !DialogVisible)
                 continue;
+            if (index == PreviewSlot)
+            {
+                if (PreviewActive)
+                    recordPreview();
+                continue;
+            }
             // Not on screen this frame (attract, an absent second player): skip its two passes. The
             // first record creates the texture the scene's surface resolves to, so it always runs.
             if (_targets[index].TextureId.Value != 0 && !_compositor.Draws(_targets[index].TextureId))
@@ -294,10 +331,56 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
         }
     }
 
+    private void recordPreview()
+    {
+        // A read lands a frame or two after it is asked for; one at a time, so frames come as fast as it allows.
+        if (_readbackFrame is { } ready)
+        {
+            if (BgfxSupport.CurrentFrame < ready)
+                return;
+            _readbackFrame = null;
+            var pixels = new byte[PreviewPixels * PreviewPixels * 4];
+            new ReadOnlySpan<byte>(_readbackPixels, pixels.Length).CopyTo(pixels);
+            if (bgfx.get_caps()->originBottomLeft != 0) // GL targets start at the bottom
+            {
+                var row = (int)PreviewPixels * 4;
+                var swap = new byte[row];
+                for (var top = 0; top < PreviewPixels / 2; top++)
+                {
+                    var a = pixels.AsSpan(top * row, row);
+                    var b = pixels.AsSpan(((int)PreviewPixels - 1 - top) * row, row);
+                    a.CopyTo(swap);
+                    b.CopyTo(a);
+                    swap.CopyTo(b);
+                }
+            }
+            PreviewCaptured?.Invoke(pixels, (int)PreviewPixels, (int)PreviewPixels);
+        }
+        if (System.Diagnostics.Stopwatch.GetElapsedTime(_previewDrawn) < TimeSpan.FromSeconds(1 / 30.0))
+            return;
+        _previewDrawn = System.Diagnostics.Stopwatch.GetTimestamp();
+        resizeTarget(PreviewSlot, (PreviewPixels, PreviewPixels));
+        recordPlayer(PreviewSlot);
+        if (!_readback.Valid)
+        {
+            _readback = bgfx.create_texture_2d((ushort)PreviewPixels, (ushort)PreviewPixels, false, 1, bgfx.TextureFormat.RGBA8,
+                (ulong)(bgfx.TextureFlags.BlitDst | bgfx.TextureFlags.ReadBack), null, 0);
+            _readbackPixels = (byte*)NativeMemory.Alloc(PreviewPixels * PreviewPixels * 4);
+        }
+        var destination = new bgfx.TextureRegion { handle = _readback };
+        var source = new bgfx.TextureRegion { handle = bgfx.get_texture(_targets[PreviewSlot].Post, 0) };
+        bgfx.blit(PreviewBlitView, &destination, &source);
+        _readbackFrame = bgfx.read_texture(&destination, _readbackPixels);
+    }
+
     public void Dispose()
     {
         if (_disposed)
             return;
+        if (_readback.Valid)
+            bgfx.destroy_texture(_readback);
+        if (_readbackPixels != null)
+            NativeMemory.Free(_readbackPixels); // ponytail: a read still in flight at exit writes freed memory
         _compositor.RemovePrepass(this);
         foreach (var target in _targets)
             if (target.TextureId.Value != 0)
@@ -333,13 +416,20 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
             camera.M31 = -camera.M31;
             camera.M41 = -camera.M41;
         }
+        // The preview is the menu view filled by the Don: zoomed about the image's centre (its puchi zooms with it).
+        if (playerIndex == PreviewSlot)
+            camera *= Matrix4x4.CreateScale(1.6f, 1.6f, 1);
         matrices[0] = camera;
         var turn = _modelTurns[playerIndex];
-        var turned = _layouts[playerIndex] == DonCameraLayout.Gameplay && turn != Vector3.Zero
-            ? Matrix4x4.CreateTranslation(-TurnCentre)
+        var turned = (_layouts[playerIndex] == DonCameraLayout.Gameplay || playerIndex == PreviewSlot) && turn != Vector3.Zero
+            ? Matrix4x4.CreateTranslation(-(playerIndex == PreviewSlot ? PreviewPivot : TurnCentre))
                 * Matrix4x4.CreateFromYawPitchRoll(turn.X * MathF.PI / 180, turn.Y * MathF.PI / 180, turn.Z * MathF.PI / 180)
-                * Matrix4x4.CreateTranslation(TurnCentre)
+                * Matrix4x4.CreateTranslation(playerIndex == PreviewSlot ? PreviewPivot : TurnCentre)
             : Matrix4x4.Identity;
+        // The preview follows the body bone (1): a jump or bop moves the limbs and face but keeps the body
+        // centred, so a frozen pose saves as a centred picture.
+        if (playerIndex == PreviewSlot && animatedWorld.Length > BodyBone)
+            turned = Matrix4x4.CreateTranslation(_bindWorld[BodyBone].Translation - animatedWorld[BodyBone].Translation) * turned;
         for (var index = 0; index < PaletteSize; index++)
         {
             if (index < animatedWorld.Length && Matrix4x4.Invert(_bindWorld[index], out var inverseBind))
@@ -363,7 +453,7 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
         var accessoryMeshes = accessory?.Pose(_accessoryTicks[playerIndex], matrices[1], accessoryCamera,
             MemoryMarshal.Cast<float, Matrix4x4>(_accessoryUniforms.AsSpan()));
 
-        var modelView = (ushort)(playerIndex * 2);
+        var modelView = playerIndex == PreviewSlot ? PreviewModelView : (ushort)(playerIndex * 2);
         var postView = (ushort)(modelView + 1);
         var (pixelWidth, pixelHeight) = ((ushort)target.Pixels.Width, (ushort)target.Pixels.Height);
         bgfx.set_view_frame_buffer(modelView, target.Model);
@@ -373,7 +463,7 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
         bgfx.set_view_mode(modelView, bgfx.ViewMode.Sequential);
         bgfx.touch(modelView);
 
-        var expression = _skeleton.GetExpression(frame);
+        var expression = playerIndex == PreviewSlot && PreviewExpression is { } held ? held : _skeleton.GetExpression(frame);
         var face = _faceTextures[playerIndex].TryGetValue((uint)expression, out var faceTexture) ? faceTexture : _whiteTexture;
         var replaceRed = _colors[playerIndex] is { } own ? rgb(own.Body)
             : playerIndex != 1 ? color(0x6C, 0xC3, 0xC6) : color(0xF9, 0x4C, 0x2C);
@@ -771,8 +861,16 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
             else if (Motion != loop) Set(loop, loop);
         }
 
+        /// <summary>A point of the motion (0-1) it stays at instead of playing.</summary>
+        public double? Hold { get; set; }
+
         public void Advance(double frames)
         {
+            if (Hold is { } held)
+            {
+                (_frame, _lastStep) = (held * (Motion.FrameCount - 1), 0);
+                return;
+            }
             _lastStep = frames;
             _frame += frames;
             if (_frame < Motion.FrameCount)

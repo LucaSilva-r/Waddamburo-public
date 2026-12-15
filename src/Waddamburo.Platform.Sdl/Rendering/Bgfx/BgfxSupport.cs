@@ -262,8 +262,12 @@ namespace Waddamburo.Platform.Sdl.Rendering
                     return; // the window is gone (Android, in the background): nothing may render
                 s_pendingFrames++;
             }
-            _ = bgfx.frame(0);
+            CurrentFrame = bgfx.frame(0);
         }
+
+        /// <summary>The number bgfx gave the last frame handed over: a texture read (<c>read_texture</c>) is in its
+        /// buffer once this reaches the frame number the read returned.</summary>
+        public static uint CurrentFrame { get; private set; }
 
         private static bool s_surfaceGone;
 

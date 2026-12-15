@@ -349,6 +349,7 @@ internal sealed partial class GameShell
     // The skin's overlay movies (notices, settings) every tick, whoever takes the input: a menu holds the scene, not them.
     private void advanceSkinOverlays()
     {
+        _assetBridge?.Tick(Application, DonRenderer, Options.DonRoot);
         _notices?.Movie?.Advance();
         _cardMovie?.Advance();
         if (Modal.IsOpen) return;

@@ -9,9 +9,10 @@ namespace Waddamburo.App.Sync;
 /// Serves the player's own Green costume art to TaikOnline's pages on http://localhost:8382, so the website never
 /// hosts the game's art (TaikOnline's lib/waddamburo-bridge). Loopback only. <c>GET /health</c> answers the
 /// TaikOnline origins (CORS) with the versions it has; <c>GET /icons/green/&lt;slot&gt;/&lt;id&gt;.png</c> is one
-/// icon, slot kigurumi, head, body, face (make) or puchi, by in-game id.
+/// icon, slot kigurumi, head, body, face (make) or puchi, by in-game id. <c>/don/*</c> is the Don-chan preview
+/// (AssetBridge.Don.cs).
 /// </summary>
-internal sealed class AssetBridge : IDisposable
+internal sealed partial class AssetBridge : IDisposable
 {
     public const int Port = 8382;
 
@@ -82,6 +83,17 @@ internal sealed class AssetBridge : IDisposable
                 response.AddHeader("Cache-Control", "no-cache");
                 write(response, "image/png", png);
             }
+            else if (path is ["puchi", var puchiId, var frameFile] && int.TryParse(puchiId, out var puchi) && puchi is > 0 and < 1000
+                && frameFile is "0.png" or "1.png"
+                && _icons.GetOrAdd($"puchi-frame/{puchi}/{frameFile[0]}", _ => PuchiFrame(puchi, frameFile[0] - '0')) is { } frame)
+            {
+                // The avatar editor's 2D puchi: one of its sprite's two frames, whole (256 px).
+                response.AddHeader("Cache-Control", "no-cache");
+                write(response, "image/png", frame);
+            }
+            else if (path is ["don", var what] && don(context, what))
+            {
+            }
             else
             {
                 response.StatusCode = 404;
@@ -122,6 +134,19 @@ internal sealed class AssetBridge : IDisposable
         "face" => texture(Path.Combine("don3d", "parts", "paint", $"paint_{id:000}000.nut"), 4) is { } paint ? Png(Make(paint)) : null,
         _ => null,
     };
+
+    private byte[]? PuchiFrame(int id, int frame)
+    {
+        if (texture(Path.Combine("don3d", "parts", "acc", $"acc_{id:000}000.nut"), 0) is not { Width: > 16 } sprite)
+            return null;
+        using (sprite)
+        {
+            var two = sprite.Width == 2 * sprite.Height;
+            var cell = new SKBitmap(sprite.Height, sprite.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+            return sprite.ExtractSubset(cell, SKRectI.Create(two ? frame * sprite.Height : 0, 0, sprite.Height, sprite.Height))
+                ? Png(cell.Copy()) : null;
+        }
+    }
 
     private byte[]? packed(string kind, int id)
     {
