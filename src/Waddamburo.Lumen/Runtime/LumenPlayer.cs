@@ -207,13 +207,6 @@ public sealed partial class LumenPlayer : IAvm1Host
     /// <summary>9-sliced shapes by character id: insets from each side, in the shape's units (a package's "slice").</summary>
     public IReadOnlyDictionary<uint, (float Left, float Top, float Right, float Bottom)>? ShapeSlices { get; init; }
 
-    /// <summary>
-    /// Textures with a clear margin round their art (a package's SVGs; fractions of the texture, by index): shapes map
-    /// their UVs inside it and their drawn quads grow over it where they show the texture's edge, so the art's smoothed
-    /// edge is drawn. Bounds stay the shape's.
-    /// </summary>
-    public IReadOnlyDictionary<int, (float U, float V)>? TextureMargins { get; init; }
-
     /// <summary>Where the scene holds this movie (its layer's anchor): its clips' anchors are kept to the stage's edges.</summary>
     public Rendering.LumenAnchor SceneAnchor { get; set; }
 
@@ -3374,15 +3367,9 @@ public sealed partial class LumenPlayer : IAvm1Host
                     continue;
                 }
 
-                var margin = TextureMargins is { Count: > 0 } margins && margins.TryGetValue((int)geometry.TextureIndex, out var found) ? found : default;
                 if (instance.SliceDrawing is { } slice)
                 {
-                    appendSliced(geometry, slice, margin, instance.Transform, transform, color, blend, maskDepth, quads);
-                    continue;
-                }
-                if (margin != default)
-                {
-                    appendSliced(geometry, default, margin, instance.Transform, transform, color, blend, maskDepth, quads, whole: true);
+                    appendSliced(geometry, slice, instance.Transform, transform, color, blend, maskDepth, quads);
                     continue;
                 }
                 quads.Add(new LumenRenderQuad(
@@ -3706,11 +3693,8 @@ public sealed partial class LumenPlayer : IAvm1Host
     // columns marked (LumenRenderQuad.Slice) so a stretch moves the corners and caps and widens only the middle.
     // A 9-sliced shape: its corners and caps keep their size when the shape itself is scaled (as Flash's scale9Grid; a
     // parent's scale scales them too), and when a stretch anchor widens it (stretch).
-    // A 9-sliced shape (or, whole, one quad) with its texture's clear margin: the outer ring of quads grows over the margin
-    // where the shape shows the texture's edge, by the margin's share of the drawn corner (unscaled, as the corners).
-    private static void appendSliced(LmbShapeGeometry geometry, (float Left, float Top, float Right, float Bottom) slice, (float U, float V) margin,
-        LumenMatrix own, LumenMatrix transform, ColorState color, LumenRenderBlend blend, byte maskDepth, ImmutableArray<LumenRenderQuad>.Builder quads,
-        bool whole = false)
+    private static void appendSliced(LmbShapeGeometry geometry, (float Left, float Top, float Right, float Bottom) slice, LumenMatrix own,
+        LumenMatrix transform, ColorState color, LumenRenderBlend blend, byte maskDepth, ImmutableArray<LumenRenderQuad>.Builder quads)
     {
         // Drawn insets shrink by the shape's own scale; the texture's stay as authored (the corners sample the whole cap).
         var drawn = slice;
@@ -3738,46 +3722,16 @@ public sealed partial class LumenPlayer : IAvm1Host
         float v(float y) => topLeft.V + (bottomRight.V - topLeft.V) * (y - y0) / height;
         float[] us = [u(x0), u(x0 + Math.Min(slice.Left, width / 2)), u(x1 - Math.Min(slice.Right, width / 2)), u(x1)];
         float[] vs = [v(y0), v(y0 + Math.Min(slice.Top, height / 2)), v(y1 - Math.Min(slice.Bottom, height / 2)), v(y1)];
-        if (margin != default)
-        {
-            // UVs into the art inside the margin; an edge that shows the texture's edge moves out over the margin by
-            // its share in texture units, made drawn units the way the corners are (drawn / authored).
-            float inU = 1 - 2 * margin.U, inV = 1 - 2 * margin.V;
-            float perU = MathF.Abs(bottomRight.U - topLeft.U) is > 0 and var spanU ? width / spanU : 0;
-            float perV = MathF.Abs(bottomRight.V - topLeft.V) is > 0 and var spanV ? height / spanV : 0;
-            float shrinkX = whole ? 1 : ratio(drawn.Left, slice.Left, drawn.Right, slice.Right);
-            float shrinkY = whole ? 1 : ratio(drawn.Top, slice.Top, drawn.Bottom, slice.Bottom);
-            float growX = margin.U / inU * perU * shrinkX, growY = margin.V / inV * perV * shrinkY;
-            for (var index = 0; index < 4; index++)
-            {
-                (us[index], vs[index]) = (margin.U + us[index] * inU, margin.V + vs[index] * inV);
-            }
-            if (edge(us[0], margin.U)) (xs[0], us[0]) = (xs[0] - growX, Math.Min(us[0], us[3]) == us[0] ? 0 : 1);
-            if (edge(us[3], margin.U)) (xs[3], us[3]) = (xs[3] + growX, Math.Max(us[0], us[3]) == us[3] ? 1 : 0);
-            if (edge(vs[0], margin.V)) (ys[0], vs[0]) = (ys[0] - growY, Math.Min(vs[0], vs[3]) == vs[0] ? 0 : 1);
-            if (edge(vs[3], margin.V)) (ys[3], vs[3]) = (ys[3] + growY, Math.Max(vs[0], vs[3]) == vs[3] ? 1 : 0);
-        }
         LumenRenderVertex at(int column, int row)
         {
             var (px, py) = transform.Transform(xs[column], ys[row]);
             return new LumenRenderVertex(px, py, us[column], vs[row]);
-        }
-        if (whole)
-        {
-            quads.Add(new LumenRenderQuad(geometry.TextureIndex, at(0, 0), at(3, 0), at(3, 3), at(0, 3),
-                color.Multiply, color.Add, blend, MaskDepth: maskDepth));
-            return;
         }
         for (var row = 0; row < 3; row++)
             for (var column = 0; column < 3; column++)
                 quads.Add(new LumenRenderQuad(geometry.TextureIndex,
                     at(column, row), at(column + 1, row), at(column + 1, row + 1), at(column, row + 1),
                     color.Multiply, color.Add, blend, MaskDepth: maskDepth) { Slice = (byte)(column + 1) });
-
-        // At the margin's inner edge: the shape shows the texture to its edge on that side.
-        static bool edge(float uv, float inset) => MathF.Abs(uv - inset) < 1e-4f || MathF.Abs(uv - (1 - inset)) < 1e-4f;
-        static float ratio(float drawnA, float authoredA, float drawnB, float authoredB) =>
-            authoredA > 0 ? drawnA / authoredA : authoredB > 0 ? drawnB / authoredB : 1;
     }
 
     private static LumenRenderVertex transformVertex(LmbVertex vertex, LumenMatrix transform)

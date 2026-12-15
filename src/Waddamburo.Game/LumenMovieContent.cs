@@ -137,18 +137,12 @@ public sealed class LumenMovieContent
         }
         var textures = ImmutableArray.CreateBuilder<LumenTextureContent>(assembled.TextureFiles.Length);
         var textureNames = decodeSized is null ? [] : textureNamesOf(json);
-        var margins = new Dictionary<int, (float U, float V)>();
         foreach (var file in assembled.TextureFiles)
         {
             var bytes = read(file);
-            var svg = file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase);
-            // An SVG gets a clear margin, so its edge stays smooth where its art touches the edge of the image.
-            (float U, float V) margin = default;
-            if (svg && PadSvg(bytes) is { } padded)
-                (bytes, margin, margins[textures.Count]) = (padded.Svg, padded.Margin, padded.Margin);
-            var sized = decodeSized is not null && svg
+            var sized = decodeSized is not null && file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)
                 && textures.Count < textureNames.Length && shownAt.TryGetValue(textureNames[textures.Count], out var shown)
-                ? (shown.Width / (1 - 2 * margin.U), shown.Height / (1 - 2 * margin.V)) : ((float Width, float Height)?)null;
+                ? shown : ((float Width, float Height)?)null;
             var image = (sized is { } units
                     ? decodeSized!(bytes, SvgPixels(units.Width, pixelsPerUnit), SvgPixels(units.Height, pixelsPerUnit))
                     : null)
@@ -168,7 +162,6 @@ public sealed class LumenMovieContent
         {
             PackageDirectory = directory,
             ClipAnchors = assembled.Anchors.ToDictionary(static each => (each.Sprite, (long)each.Depth), static each => Lumen.Rendering.LumenStage.Parse(each.Anchor)),
-            TextureMargins = margins,
             ShapeSlices = assembled.Slices.ToDictionary(static each => each.Shape, static each => (each.Left, each.Top, each.Right, each.Bottom)),
             Layouts = assembled.Layouts.ToDictionary(static each => each.Sprite, static each => each.Layout),
             Items = assembled.Items.ToDictionary(static each => (each.Sprite, (long)each.Depth), static each => each.Item),
@@ -196,39 +189,6 @@ public sealed class LumenMovieContent
 
     /// <summary>The pixels an SVG shown <paramref name="units"/> long is drawn with, at this many pixels a unit.</summary>
     public static int SvgPixels(float units, float pixelsPerUnit) => (int)Math.Clamp(MathF.Ceiling(units * pixelsPerUnit), 1, MaxSvgSide);
-
-    // Clear pixels around an SVG's art at the size it says it is drawn at (its width and height).
-    private const float SvgMarginPixels = 2;
-
-    /// <summary>
-    /// The SVG with a clear margin around its view box (two pixels at its own size, as many units at any other), and
-    /// that margin as a fraction of the new image. Art that touches the image's edge (a ring's stroke) otherwise ends
-    /// in a hard line where the quad does: its smoothing is cut off. The player widens the drawn quads by the margin
-    /// (LumenPlayer.TextureMargins), so shapes keep their size and bounds. Null when the SVG has no view box.
-    /// </summary>
-    public static (byte[] Svg, (float U, float V) Margin)? PadSvg(byte[] svg)
-    {
-        ArgumentNullException.ThrowIfNull(svg);
-        var text = System.Text.Encoding.UTF8.GetString(svg);
-        var tag = System.Text.RegularExpressions.Regex.Match(text, "<svg\\b[^>]*>");
-        var box = System.Text.RegularExpressions.Regex.Match(tag.Value, "viewBox=\"([^\"]*)\"");
-        var numbers = box.Success ? box.Groups[1].Value.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries) : [];
-        if (numbers.Length != 4 || !numbers.All(static n => float.TryParse(n, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _)))
-            return null;
-        var (x, y, w, h) = (parse(numbers[0]), parse(numbers[1]), parse(numbers[2]), parse(numbers[3]));
-        if (w <= 0 || h <= 0)
-            return null;
-        float? attribute(string name) => System.Text.RegularExpressions.Regex.Match(tag.Value, $"\\s{name}=\"([0-9.]+)(px)?\"") is { Success: true } found ? parse(found.Groups[1].Value) : null;
-        var (width, height) = (attribute("width") ?? w, attribute("height") ?? h);
-        var (mx, my) = (SvgMarginPixels * w / width, SvgMarginPixels * h / height);
-        var padded = System.Text.RegularExpressions.Regex.Replace(tag.Value, "\\s(viewBox|width|height)=\"[^\"]*\"", "");
-        padded = padded.Insert(4, FormattableString.Invariant(
-            $" viewBox=\"{x - mx} {y - my} {w + 2 * mx} {h + 2 * my}\" width=\"{width + 2 * SvgMarginPixels}\" height=\"{height + 2 * SvgMarginPixels}\""));
-        var result = text[..tag.Index] + padded + text[(tag.Index + tag.Length)..];
-        return (System.Text.Encoding.UTF8.GetBytes(result), (mx / (w + 2 * mx), my / (h + 2 * my)));
-
-        static float parse(string value) => float.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
-    }
 
     // movie.json with each SVG texture shown at more than one size split into one texture per size ("dot@26x26"),
     // the shapes pointed at theirs; shownAt gets each SVG texture's size in units (a shape's rect).
@@ -312,7 +272,7 @@ public sealed class LumenMovieContent
         ILumenHostBinding? hostBinding = null,
         Func<string, LumenLoadedMovie?>? movieLoader = null,
         Action<LumenPlayer>? beforeFirstFrame = null) =>
-        new(Definition, stageWidth, stageHeight, hostBinding: hostBinding, movieLoader: movieLoader, beforeFirstFrame: beforeFirstFrame) { Name = Name, StandIn = IsStandIn, ClipAnchors = ClipAnchors, ShapeSlices = ShapeSlices, TextureMargins = TextureMargins, Layouts = Layouts, Items = Items,
+        new(Definition, stageWidth, stageHeight, hostBinding: hostBinding, movieLoader: movieLoader, beforeFirstFrame: beforeFirstFrame) { Name = Name, StandIn = IsStandIn, ClipAnchors = ClipAnchors, ShapeSlices = ShapeSlices, Layouts = Layouts, Items = Items,
             Shows = Shows, Ons = Ons, Tints = Tints, Wheels = Wheels };
 
     /// <summary>A package's clips anchored to a stage edge (by sprite id and depth; MoviePackage.Assembled.Anchors).</summary>
@@ -323,9 +283,6 @@ public sealed class LumenMovieContent
 
     /// <summary>A package's 9-sliced shapes (by character id; MoviePackage.Assembled.Slices).</summary>
     public IReadOnlyDictionary<uint, (float Left, float Top, float Right, float Bottom)>? ShapeSlices { get; private init; }
-
-    /// <summary>The clear margin of a package's SVG textures (PadSvg), as a fraction of the texture, by texture index.</summary>
-    public IReadOnlyDictionary<int, (float U, float V)>? TextureMargins { get; private init; }
 
     /// <summary>A package's layers sized by their row or fitted to the stage (MoviePackage.Assembled.Items).</summary>
     public IReadOnlyDictionary<(uint Sprite, long Depth), Waddamburo.Formats.Package.MovieItem>? Items { get; private init; }

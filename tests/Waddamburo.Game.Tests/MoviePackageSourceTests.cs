@@ -90,18 +90,4 @@ public sealed class MoviePackageSourceTests
             Directory.Delete(root, recursive: true);
         }
     }
-
-    [Fact]
-    public void PadSvgAddsTwoPixelsOfClearMarginAroundTheViewBox()
-    {
-        var svg = System.Text.Encoding.UTF8.GetBytes("""<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13.5"/></svg>""");
-        var (padded, margin) = LumenMovieContent.PadSvg(svg)!.Value;
-        var text = System.Text.Encoding.UTF8.GetString(padded);
-
-        Assert.Contains("viewBox=\"-1 -1 32 32\"", text, StringComparison.Ordinal);
-        Assert.Contains("width=\"64\" height=\"64\"", text, StringComparison.Ordinal);
-        Assert.Contains("<circle", text, StringComparison.Ordinal);
-        Assert.Equal(1f / 32, margin.U, 5);
-        Assert.Null(LumenMovieContent.PadSvg(System.Text.Encoding.UTF8.GetBytes("<svg width=\"4\" height=\"4\"/>")));
-    }
 }
