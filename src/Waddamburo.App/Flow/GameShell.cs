@@ -1316,6 +1316,8 @@ internal sealed partial class GameShell : IDisposable
             Match = new OnlineMatch(this);
             CustomUploadPrompt = new CustomUploadPrompt(this, options.ServiceFontPath ?? options.FontPath);
             DeviceTransfer = new DeviceTransfer(this, _libraries.SyncLibraries(dataRoot, Modcharts));
+            // TaikOnline's pages draw costume icons from here, never from the website (lives as long as the game).
+            Waddamburo.App.Sync.AssetBridge.Start(dataRoot);
             _inputOverlays = [_search, _scores, OnlineMode.Overlay, CustomUploadPrompt, .. _notices is null ? (IInputOverlay[])[] : [_notices], Modal];
             Reload = new SongSelectReload(this);
             if (Environment.GetCommandLineArgs().FirstOrDefault(arg => arg.StartsWith("--attach=", StringComparison.Ordinal)) is { } attach
