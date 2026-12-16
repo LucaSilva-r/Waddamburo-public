@@ -21,7 +21,9 @@ public static class LumenInputAdapter
             return LumenInputSnapshot.Empty;
         if (mode != LumenInputMode.AuthoredControls)
             throw new ArgumentOutOfRangeException(nameof(mode));
-        return new LumenInputSnapshot(keyboard.PressedKeys.SelectMany(mapKey));
+        // A key tapped since the last tick counts as down for this one: movies poll Key.isDown, and a tap that went
+        // down and up between two ticks (slow frames, a quick tap) would otherwise never be seen.
+        return new LumenInputSnapshot(keyboard.PressedKeys.Concat(keyboard.Presses.Select(static press => press.Key)).SelectMany(mapKey));
     }
 
     private static IEnumerable<int> mapKey(SdlKeyboardKey key) => key switch
