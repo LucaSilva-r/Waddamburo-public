@@ -496,7 +496,7 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
         var accessoryMeshes = accessory?.Pose(playerIndex == PreviewSlot ? 0 : _accessoryTicks[playerIndex], placement, accessoryCamera,
             MemoryMarshal.Cast<float, Matrix4x4>(_accessoryUniforms.AsSpan()), playerIndex == PreviewSlot ? PreviewPuchiFrame : null);
         if (playerIndex == PreviewSlot)
-            PreviewPuchiArea = accessory is null ? default : puchiArea(accessory.Bounds, camera, PreviewPuchi.Scale);
+            PreviewPuchiArea = accessory is null ? default : puchiArea(accessory.Bounds, camera);
 
         var modelView = playerIndex == PreviewSlot ? PreviewModelView : (ushort)(playerIndex * 2);
         var postView = (ushort)(modelView + 1);
@@ -677,7 +677,11 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
             .Select(static world => Matrix4x4.Invert(world, out var inverse) ? inverse : Matrix4x4.Identity).ToArray();
         var frames = sprites == 2 ? new[] { loadModel(basePath + ".nud"), loadModel(basePath + ".nud", uShift: 0.5f) }
             : [loadModel(basePath + ".nud")];
-        return new Accessory(frames, skeleton, inverseBind, loop);
+        // Its vertices on the CPU too: the picture's drag needs where the sprite shows, not its bones (the root sits far below).
+        var points = NudFile.Parse(File.ReadAllBytes(resolveAsset(basePath + ".nud"))).Objects
+            .SelectMany(static item => item.Polygons).SelectMany(static polygon => polygon.Vertices)
+            .Select(static vertex => (vertex.Position, vertex.BoneWeights, vertex.BoneIndices)).ToArray();
+        return new Accessory(frames, skeleton, inverseBind, loop, points);
     }
 
     /// <summary>Whether the data has a shop costume's model: kigurumi 3, body 4, head 5, puchi 7.</summary>
@@ -968,24 +972,24 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
     }
 
     /// <summary>A puchi chara: its sprite frames' meshes and its own two-bone loop.</summary>
-    // The puchi's bones' span on the picture, padded: its bones sit at its feet, the sprite stands about 20 units over them
-    // and 10 across (ponytail: measured by eye on one puchi; the meshes' own bounds if some reach further).
-    private static (float, float, float, float, float) puchiArea((Vector3 Min, Vector3 Max) bounds, Matrix4x4 camera, float scale)
+    // The puchi's skinned vertices' span on the picture (the sprite's quad: its clear margin counts too).
+    private static (float, float, float, float, float) puchiArea((Vector3 Min, Vector3 Max) bounds, Matrix4x4 camera)
     {
         static Vector2 share(Vector3 point, Matrix4x4 camera)
         {
             var clip = Vector4.Transform(new Vector4(point, 1), camera);
             return new Vector2((clip.X / clip.W + 1) / 2, (1 - clip.Y / clip.W) / 2);
         }
-        var a = share(bounds.Min - new Vector3(6, 2, 0) * scale, camera);
-        var b = share(bounds.Max + new Vector3(6, 22, 0) * scale, camera);
+        var a = share(bounds.Min, camera);
+        var b = share(bounds.Max, camera);
         var unit = share(Vector3.UnitX, camera).X - share(Vector3.Zero, camera).X;
         return (Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Abs(b.X - a.X), Math.Abs(b.Y - a.Y), unit == 0 ? 0 : 1 / Math.Abs(unit));
     }
 
-    private sealed record Accessory(List<GpuMesh>[] Frames, DonSkeleton Skeleton, Matrix4x4[] InverseBind, DonAnimationFile Loop)
+    private sealed record Accessory(List<GpuMesh>[] Frames, DonSkeleton Skeleton, Matrix4x4[] InverseBind, DonAnimationFile Loop,
+        (Vector3 Position, Vector4 Weights, Vector4 Bones)[] Points)
     {
-        /// <summary>The last pose's bones, placed: their span in model units.</summary>
+        /// <summary>The last pose's vertices, skinned and placed: their span in model units.</summary>
         public (Vector3 Min, Vector3 Max) Bounds { get; private set; }
 
         // ponytail: the game sets the sprite step at runtime (shiftuv); _info.bin's 0.02 read as one
@@ -1009,15 +1013,21 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
             Span<Matrix4x4> world = stackalloc Matrix4x4[Skeleton.Channels.Length];
             Skeleton.EvaluateWorld(frame, world);
             uniforms[0] = camera;
-            var (min, max) = (new Vector3(float.MaxValue), new Vector3(float.MinValue));
-            foreach (var placed in world)
-            {
-                var at = (placed * donPlacement).Translation;
-                (min, max) = (Vector3.Min(min, at), Vector3.Max(max, at));
-            }
-            Bounds = world.Length > 0 ? (min, max) : default;
             for (var bone = 0; bone < PaletteSize; bone++)
                 uniforms[bone + 1] = bone < world.Length ? InverseBind[bone] * world[bone] * donPlacement : Matrix4x4.Identity;
+            if (sprite is not null) // the preview's only: its drag
+            {
+                var (min, max) = (new Vector3(float.MaxValue), new Vector3(float.MinValue));
+                foreach (var (point, weights, bones) in Points)
+                {
+                    var at = Vector3.Zero;
+                    for (var i = 0; i < 4; i++)
+                        if (weights[i] > 0 && (int)bones[i] is var bone and >= 0 and < PaletteSize)
+                            at += Vector3.Transform(point, uniforms[bone + 1]) * weights[i];
+                    (min, max) = (Vector3.Min(min, at), Vector3.Max(max, at));
+                }
+                Bounds = Points.Length > 0 ? (min, max) : default;
+            }
             return Frames[(sprite ?? (int)(ticks / TicksPerSprite)) % Frames.Length];
         }
     }
