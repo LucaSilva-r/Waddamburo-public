@@ -55,6 +55,12 @@ _global.FOLDER_BORDER_SCALE = 100 / (52 / 651);
 _global.FOLDER_SIDE_SCALE = 76 / (52 / 651);
 _global.SIDE_LABELS_OPEN = ["init", "open02", "open03", "open04", "open05", "open06"];
 _global.SIDE_LABELS_CLOSE = ["init", "close02", "close03", "close04", "close05", "close06"];
+// A folder side's edge for its end board d from the centre slot (as the side's rest levels place it: the box
+// edge at 378 for the centre, then the board's spacing; level 5, 878, at most).
+_global.sideEdge = function(d) {
+    if (d < 0) d = 0;
+    return Math.min(878, d >= 250 ? 228 + d : 378 + 100 * d / 250);
+};
 
 _global.wrap = function(i, n) { return ((i % n) + n) % n; };
 _global.isStock = function(style) {
@@ -398,7 +404,7 @@ class GreenListLogic {
     var mKind; var mDepth; var mOpen; var mCount; var mStyle; var mLevels;
     var entries; var cur; var dir; var lib; var lastPos; var pending; var t; var skipLock;
     var dmy0; var home; var side0; var sideDone; var bgLabel; var bgFade; var detailFade;
-    var sync; var syncX0; var edge0; var widened;
+    var sync; var widened;
 
     function GreenListLogic(root) {
         this.root = root;
@@ -793,14 +799,15 @@ class GreenListLogic {
         g.expand_.song_name_detail._visible = song;
     }
 
-    // A move inside an open folder: its frame's edges ride with the second board each side while they show (the
-    // folder's end is near); leaving the folder, its frame goes and each board shows its own piece of it.
+    // A move inside an open folder: each side of its frame keeps its edge just past the folder's end board (the
+    // back board) as that board slides, closing on the centre box when it becomes the centre; leaving the folder,
+    // its frame goes and each board shows its own piece of it.
     // ponytail: the pieces don't stretch across the gap as the game's do when the centre crosses a folder's end.
     function syncStart() {
         var c = this.centre();
         var n = this.entry(this.dir);
         var f = this.clip().genreFolder_;
-        this.sync = [-1, -1];
+        this.sync = undefined;
         if (c.folder < 0) return;
         if (n.folder != c.folder) {
             f._visible = false;
@@ -810,28 +817,20 @@ class GreenListLogic {
             }
             return;
         }
-        var near = [c.pos, c.size - 1 - c.pos];
-        var limit = this.dir < 0 ? [5, 4] : [4, 5];
-        var slots = [CENTER - 2, CENTER + 2];
-        var sides = [f.left_, f.right_];
-        this.syncX0 = [0, 0];
-        this.edge0 = [0, 0];
-        for (var s = 0; s < 2; s++) {
-            if (near[s] > limit[s]) continue;
-            this.sync[s] = slots[s];
-            this.syncX0[s] = this.slot(slots[s])._x;
-            this.edge0[s] = sides[s].edge();
-        }
+        // The slots showing the folder's first and last boards (off the 13 slots: -1).
+        var first = CENTER - c.pos;
+        var last = CENTER + c.size - 1 - c.pos;
+        this.sync = [first >= 0 ? first : -1, last < SLOTS.length ? last : -1];
     }
 
     function syncTick() {
         if (this.sync == undefined) return;
         var f = this.clip().genreFolder_;
         var sides = [f.left_, f.right_];
+        var mid = this.home[CENTER];
         for (var s = 0; s < 2; s++) {
-            if (this.sync[s] < 0) continue;
-            var moved = this.slot(this.sync[s])._x - this.syncX0[s];
-            sides[s].setEdge(this.edge0[s] + (s == 0 ? -moved : moved));
+            var d = this.sync[s] < 0 ? 1000 : (s == 0 ? mid - this.slot(this.sync[s])._x : this.slot(this.sync[s])._x - mid);
+            sides[s].setEdge(sideEdge(d));
         }
     }
 
@@ -1219,13 +1218,13 @@ class GreenSide extends MovieClip {
         this.folder_.body_.gotoAndStop(style);
     }
 
-    // How far its edge is from the centre (the left side is mirrored).
-    function edge() { return this._name == "left_" ? -this.folder_.edge_._x : this.folder_.edge_._x; }
+    // How far its edge is from the centre (the left side clip is itself mirrored).
+    function edge() { return this.folder_.edge_._x; }
 
     // Its edge moved there, its body stretched to meet it (the body's art is 8 wide).
     function setEdge(x) {
         var e = this.folder_.edge_;
-        e._x = this._name == "left_" ? -x : x;
+        e._x = x;
         this.folder_.body_._xscale = 100 * (e._x - this.folder_.body_._x) / 8;
     }
 
