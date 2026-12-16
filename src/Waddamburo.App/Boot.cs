@@ -274,7 +274,7 @@ public static class Boot
             accounts,
             Path.Combine(layout.Home, Waddamburo.Services.Scores.ScoreStore.FileName),
             a.Autoplay,
-            arcade.Fullscreen,
+            arcade.Fullscreen && !a.Raw.Contains("--windowed"),
             layout.ServiceFontPath,
             a.RecordPerformance,
             a.Benchmark,
