@@ -97,6 +97,11 @@ public static class GreenScenes
         // The online lobby (the entry's Online board): Green's own lobby movie (skins/green/online/lobby).
         new SceneDefinition(SceneDefinition.CurrentVersion, Online, [
             new SceneLayerDefinition("online/packeddata.ddp", "lobby/lobby.lm", LumenMatrix.Identity, "online-lobby"),
+            new SceneLayerDefinition("indicator/packeddata.ddp", "indicator/indicator.lm", LumenMatrix.Identity, "online-guide"),
+            new SceneLayerDefinition("indicator/packeddata.ddp", "player_name/player_name.lm",
+                LumenMatrix.Identity with { X = 60, Y = 638 }, "online-board-0"),
+            new SceneLayerDefinition("indicator/packeddata.ddp", "player_name/player_name.lm",
+                LumenMatrix.Identity with { X = 948, Y = 638 }, "online-board-1"),
         ]),
         // The Don-chan room (the lobby's TaikOnline button): the costume editor (skins/green/online/don).
         new SceneDefinition(SceneDefinition.CurrentVersion, FlowScenes.DonRoom, [

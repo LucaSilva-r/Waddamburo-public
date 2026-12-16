@@ -91,7 +91,8 @@ public sealed class LumenMovieContent
         Func<byte[], (int Width, int Height, byte[] Rgba)?> decodeImage, ParserLimits? limits = null,
         ICollection<Formats.Package.ActionScriptException>? scriptErrors = null, string? movieJson = null,
         Func<string, byte[]>? readFile = null,
-        Func<byte[], int, int, (int Width, int Height, byte[] Rgba)?>? decodeSized = null, float pixelsPerUnit = 2)
+        Func<byte[], int, int, (int Width, int Height, byte[] Rgba)?>? decodeSized = null, float pixelsPerUnit = 2,
+        Func<string, int, LumenTextureContent?>? resolveTexture = null)
     {
         ArgumentNullException.ThrowIfNull(directory);
         ArgumentNullException.ThrowIfNull(decodeImage);
@@ -139,6 +140,11 @@ public sealed class LumenMovieContent
         var textureNames = decodeSized is null ? [] : textureNamesOf(json);
         foreach (var file in assembled.TextureFiles)
         {
+            if (resolveTexture?.Invoke(file, textures.Count) is { } installed)
+            {
+                textures.Add(installed);
+                continue;
+            }
             var bytes = read(file);
             var sized = decodeSized is not null && file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)
                 && textures.Count < textureNames.Length && shownAt.TryGetValue(textureNames[textures.Count], out var shown)

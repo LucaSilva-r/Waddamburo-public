@@ -1,7 +1,4 @@
-// online lobby in Green's look (Waddamburo's Green frontend): a cream board on a sunburst, its tab saying the page.
-// Home: this player's card and four big buttons, TaikOnline's under them, the connection switch. A room: both players' cards facing each
-// other, the code and the host's settings, the song button. Course pick, public rooms and the rest: a list of rows
-// (a course's colour, words, stars) that scrolls. Generated from the approved mockup; scripts/main.as says what shows.
+// Online lobby. The festival is the home page, the shared board holds rooms, lists and prompts.
 {
  "format": 2,
  "frameRate": 60,
@@ -19,7 +16,25 @@
   "i_key": "textures/i_key.svg",
   "i_lock": "textures/i_lock.svg",
   "i_wdb": "textures/i_wdb.svg",
-  "bg": "textures/bg.svg"
+  "bg": "textures/bg.svg",
+  "dusk": "textures/dusk.svg",
+  "leftStall": "textures/leftStall.svg",
+  "rightStall": "textures/rightStall.svg",
+  "players": "textures/players.svg",
+  "lanterns": "textures/lanterns.svg",
+  "market": "textures/market.svg",
+  "blue": "textures/blue.svg",
+  "orange": "textures/orange.svg",
+  "green": "textures/green.svg",
+  "purple": "textures/purple.svg",
+  "pink": "textures/pink.svg",
+  "wide": "textures/wide.svg",
+  "prev": "textures/prev.svg",
+  "flash": "textures/flash.svg",
+  "standLeft": "textures/standLeft.svg",
+  "standRight": "textures/standRight.svg",
+  "tent": "textures/tent.svg",
+  "crowd": "textures/crowd.svg"
  },
  "shapes": {
   "bg": {
@@ -108,37 +123,37 @@
   "i_bolt": {
    "texture": "i_bolt",
    "rect": [
-    -17,
-    -17,
-    34,
-    34
+    -96,
+    -180,
+    192,
+    360
    ]
   },
   "i_home": {
    "texture": "i_home",
    "rect": [
-    -17,
-    -17,
-    34,
-    34
+    -96,
+    -180,
+    192,
+    360
    ]
   },
   "i_find": {
    "texture": "i_find",
    "rect": [
-    -17,
-    -17,
-    34,
-    34
+    -96,
+    -180,
+    192,
+    360
    ]
   },
   "i_key": {
    "texture": "i_key",
    "rect": [
-    -17,
-    -17,
-    34,
-    34
+    -96,
+    -180,
+    192,
+    360
    ]
   },
   "i_lock": {
@@ -153,10 +168,186 @@
   "i_wdb": {
    "texture": "i_wdb",
    "rect": [
-    -17,
-    -17,
-    34,
-    34
+    -96,
+    -180,
+    192,
+    360
+   ]
+  },
+  "dusk": {
+   "texture": "dusk",
+   "rect": [
+    0,
+    0,
+    1280,
+    640
+   ]
+  },
+  "leftStall": {
+   "texture": "leftStall",
+   "rect": [
+    0,
+    0,
+    512,
+    640
+   ]
+  },
+  "rightStall": {
+   "texture": "rightStall",
+   "rect": [
+    0,
+    0,
+    512,
+    640
+   ]
+  },
+  "players": {
+   "texture": "players",
+   "rect": [
+    0,
+    0,
+    1280,
+    152
+   ]
+  },
+  "mascot": {
+   "rect": [
+    0,
+    0,
+    600,
+    600
+   ]
+  },
+  "lanterns": {
+   "texture": "lanterns",
+   "rect": [
+    0,
+    0,
+    1280,
+    512
+   ]
+  },
+  "market": {
+   "texture": "market",
+   "rect": [
+    0,
+    0,
+    1280,
+    128
+   ]
+  },
+  "blue": {
+   "texture": "blue",
+   "rect": [
+    0,
+    0,
+    304,
+    420
+   ]
+  },
+  "orange": {
+   "texture": "orange",
+   "rect": [
+    0,
+    0,
+    304,
+    420
+   ]
+  },
+  "green": {
+   "texture": "green",
+   "rect": [
+    0,
+    0,
+    304,
+    420
+   ]
+  },
+  "purple": {
+   "texture": "purple",
+   "rect": [
+    0,
+    0,
+    304,
+    420
+   ]
+  },
+  "pink": {
+   "texture": "pink",
+   "rect": [
+    0,
+    0,
+    304,
+    420
+   ]
+  },
+  "wide": {
+   "texture": "wide",
+   "rect": [
+    0,
+    0,
+    304,
+    420
+   ],
+   "slice": [
+    16,
+    16,
+    16,
+    16
+   ]
+  },
+  "prev": {
+   "texture": "prev",
+   "rect": [
+    -33,
+    -33,
+    66,
+    66
+   ]
+  },
+  "flash": {
+   "texture": "flash",
+   "rect": [
+    0,
+    0,
+    304,
+    420
+   ]
+  },
+  "standLeft": {
+   "texture": "standLeft",
+   "rect": [
+    0,
+    0,
+    320,
+    256
+   ]
+  },
+  "standRight": {
+   "texture": "standRight",
+   "rect": [
+    0,
+    0,
+    320,
+    256
+   ]
+  },
+  "tent": {
+   "texture": "tent",
+   "rect": [
+    0,
+    0,
+    320,
+    160
+   ]
+  },
+  "crowd": {
+   "texture": "crowd",
+   "rect": [
+    0,
+    0,
+    512,
+    96
    ]
   }
  },
@@ -168,7 +359,7 @@
     700,
     48
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 32,
    "align": "left",
    "fit": "clip",
@@ -191,7 +382,7 @@
     228,
     44
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 34,
    "align": "left",
    "fit": "shrink",
@@ -214,7 +405,7 @@
     600,
     36
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 28,
    "align": "center",
    "fit": "shrink",
@@ -237,7 +428,7 @@
     260,
     22
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 16,
    "align": "left",
    "fit": "ellipsis",
@@ -252,7 +443,7 @@
     80,
     28
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 22,
    "align": "left",
    "fit": "clip",
@@ -275,7 +466,7 @@
     80,
     56
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 44,
    "align": "center",
    "fit": "shrink",
@@ -298,7 +489,7 @@
     280,
     34
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 26,
    "align": "center",
    "fit": "shrink",
@@ -313,7 +504,7 @@
     200,
     20
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 14,
    "align": "left",
    "fit": "clip",
@@ -328,7 +519,7 @@
     160,
     24
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 18,
    "align": "left",
    "fit": "clip",
@@ -343,7 +534,7 @@
     80,
     52
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 36,
    "align": "center",
    "fit": "shrink",
@@ -366,7 +557,7 @@
     260,
     20
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 15,
    "align": "center",
    "fit": "clip",
@@ -381,7 +572,7 @@
     260,
     52
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 46,
    "align": "center",
    "fit": "shrink",
@@ -397,7 +588,7 @@
     160,
     24
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 17,
    "align": "left",
    "fit": "clip",
@@ -412,7 +603,7 @@
     110,
     24
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 19,
    "align": "center",
    "fit": "shrink",
@@ -435,7 +626,7 @@
     420,
     30
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 22,
    "align": "left",
    "fit": "ellipsis",
@@ -450,7 +641,7 @@
     160,
     22
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 16,
    "align": "right",
    "fit": "shrink",
@@ -465,7 +656,7 @@
     60,
     28
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 24,
    "align": "right",
    "fit": "clip",
@@ -488,7 +679,7 @@
     560,
     40
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 32,
    "align": "left",
    "fit": "shrink",
@@ -503,7 +694,7 @@
     560,
     20
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 15,
    "align": "left",
    "fit": "ellipsis",
@@ -518,7 +709,7 @@
     120,
     18
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 14,
    "align": "left",
    "fit": "clip",
@@ -533,7 +724,7 @@
     900,
     220
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 20,
    "align": "left",
    "fit": "wrap",
@@ -549,15 +740,24 @@
     1000,
     26
    ],
-   "font": "green-menu",
-   "size": 18,
+   "font": "game",
+   "size": 21,
    "align": "center",
    "fit": "shrink",
    "text": "",
    "valign": "center",
-   "color": "#6b5a3a",
    "bind": "lobby.status",
-   "empty": ""
+   "empty": "",
+   "layers": [
+    {
+     "grow": 4,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
   },
   "keysText": {
    "rect": [
@@ -566,7 +766,7 @@
     600,
     22
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 17,
    "align": "left",
    "fit": "clip",
@@ -581,7 +781,7 @@
     600,
     24
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 20,
    "align": "center",
    "fit": "shrink",
@@ -596,7 +796,7 @@
     60,
     64
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 52,
    "align": "center",
    "fit": "clip",
@@ -611,7 +811,7 @@
     500,
     44
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 30,
    "align": "left",
    "fit": "shrink",
@@ -626,7 +826,7 @@
     600,
     20
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 15,
    "align": "center",
    "fit": "shrink",
@@ -643,7 +843,7 @@
     140,
     24
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 18,
    "align": "left",
    "fit": "clip",
@@ -658,13 +858,115 @@
     120,
     20
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 15,
    "align": "center",
    "fit": "clip",
    "text": "",
    "valign": "center",
    "color": "#ffffff"
+  },
+  "festivalTitle": {
+   "rect": [
+    0,
+    -40,
+    438,
+    80
+   ],
+   "font": "game",
+   "size": 51,
+   "align": "left",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 11,
+     "color": "#181010"
+    },
+    {
+     "grow": 8,
+     "color": "#ef2815"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "expanded": {
+   "rect": [
+    -137,
+    -36,
+    274,
+    72
+   ],
+   "font": "game",
+   "size": 37,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 4,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "statusHome": {
+   "rect": [
+    -265,
+    -22,
+    530,
+    44
+   ],
+   "font": "game",
+   "size": 23,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "bind": "lobby.status",
+   "empty": "",
+   "layers": [
+    {
+     "grow": 4,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "letter": {
+   "rect": [
+    -42,
+    -34,
+    84,
+    68
+   ],
+   "font": "game",
+   "size": 46,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 6,
+     "color": "#151010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
   }
  },
  "sprites": {
@@ -709,64 +1011,8 @@
      ]
     },
     {
-     "name": "iconDisc",
-     "character": "parts:disc",
-     "keys": [
-      {
-       "frame": 0,
-       "scaleX": 1.5,
-       "scaleY": 1.5
-      }
-     ]
-    },
-    {
-     "name": "i_bolt",
-     "character": "i_bolt",
-     "keys": [
-      {
-       "frame": 0
-      }
-     ]
-    },
-    {
-     "name": "i_home",
-     "character": "i_home",
-     "keys": [
-      {
-       "frame": 0
-      }
-     ]
-    },
-    {
-     "name": "i_find",
-     "character": "i_find",
-     "keys": [
-      {
-       "frame": 0
-      }
-     ]
-    },
-    {
-     "name": "i_key",
-     "character": "i_key",
-     "keys": [
-      {
-       "frame": 0
-      }
-     ]
-    },
-    {
      "name": "i_lock",
      "character": "i_lock",
-     "keys": [
-      {
-       "frame": 0
-      }
-     ]
-    },
-    {
-     "name": "i_wdb",
-     "character": "i_wdb",
      "keys": [
       {
        "frame": 0
@@ -2028,6 +2274,50 @@
      "anchor": "stretch"
     },
     {
+     "name": "festival",
+     "character": "festival",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "mascot",
+     "character": "mascot",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -45,
+       "y": 320
+      }
+     ]
+    },
+    {
+     "name": "festivalTitle",
+     "character": "festivalTitle",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 22,
+       "y": 44
+      }
+     ]
+    },
+    {
+     "name": "statusHome",
+     "character": "statusHome",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 960,
+       "y": 669
+      }
+     ]
+    },
+    {
      "name": "board",
      "character": "parts:board",
      "keys": [
@@ -2092,6 +2382,28 @@
      "keys": [
       {
        "frame": 0
+      }
+     ]
+    },
+    {
+     "name": "leftArrow",
+     "character": "prev",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 342,
+       "scaleX": 1
+      }
+     ]
+    },
+    {
+     "name": "rightArrow",
+     "character": "prev",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 342,
+       "scaleX": -1
       }
      ]
     },
@@ -2330,6 +2642,440 @@
     }
    ],
    "export": "more"
+  },
+  "festival": {
+   "frames": 1,
+   "layers": [
+    {
+     "name": "dusk",
+     "character": "dusk",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "tent",
+     "character": "tent",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 480,
+       "y": 196
+      }
+     ]
+    },
+    {
+     "name": "market",
+     "character": "market",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 298
+      }
+     ]
+    },
+    {
+     "name": "crowd",
+     "character": "crowd",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 400,
+       "y": 326
+      }
+     ]
+    },
+    {
+     "name": "leftStall",
+     "character": "leftStall",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "rightStall",
+     "character": "rightStall",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 768,
+       "y": -2
+      }
+     ]
+    },
+    {
+     "name": "lanterns",
+     "character": "lanterns",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -7.5,
+       "y": -17.6
+      }
+     ],
+     "blend": "add"
+    },
+    {
+     "name": "standLeft",
+     "character": "standLeft",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -10,
+       "y": 495
+      }
+     ]
+    },
+    {
+     "name": "standRight",
+     "character": "standRight",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 970,
+       "y": 495
+      }
+     ]
+    },
+    {
+     "name": "players",
+     "character": "players",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 575
+      }
+     ]
+    }
+   ]
+  },
+  "tile": {
+   "frames": 1,
+   "export": "tile",
+   "layers": [
+    {
+     "name": "windowMask",
+     "character": "parts:px",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ],
+     "masks": 5
+    },
+    {
+     "name": "blue",
+     "character": "blue",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "orange",
+     "character": "orange",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "green",
+     "character": "green",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "purple",
+     "character": "purple",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "pink",
+     "character": "pink",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "wide",
+     "character": "wide",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "i_bolt",
+     "character": "i_bolt",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "i_home",
+     "character": "i_home",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "i_find",
+     "character": "i_find",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "i_key",
+     "character": "i_key",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "i_wdb",
+     "character": "i_wdb",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "choice",
+     "character": "column",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "expanded",
+     "character": "expanded",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "flash",
+     "character": "flash",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "name": "hit",
+     "character": "parts:px",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   ]
+  },
+  "column": {
+   "frames": 1,
+   "layers": [
+    {
+     "name": "g0",
+     "character": "letter",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "g1",
+     "character": "letter",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "g2",
+     "character": "letter",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "g3",
+     "character": "letter",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "g4",
+     "character": "letter",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "g5",
+     "character": "letter",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "g6",
+     "character": "letter",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "g7",
+     "character": "letter",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "g8",
+     "character": "letter",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "g9",
+     "character": "letter",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "g10",
+     "character": "letter",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "g11",
+     "character": "letter",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   ]
   }
  }
 }

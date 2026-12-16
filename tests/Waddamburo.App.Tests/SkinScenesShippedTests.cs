@@ -7,6 +7,94 @@ namespace Waddamburo.App.Tests;
 
 public sealed class SkinScenesShippedTests
 {
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void GreenLobbyFollowsTheJoinedSideAndMovesThroughAllFiveChoices(int side)
+    {
+        var folder = Path.Combine(Path.GetDirectoryName(Movies())!, "skins", "green", "online", "lobby");
+        var art = new Waddamburo.Skins.Green.LobbyArtwork().ForPackage(folder, "online/packeddata.ddp", "lobby/lobby.lm");
+        Assert.NotNull(art);
+        // No archive in this folder. All optional textures must fall back to the authored skin.
+        var content = Waddamburo.Game.LumenMovieContent.LoadPackage(folder, static _ => (1, 1, new byte[4]), resolveTexture: art);
+        var player = content.CreatePlayer();
+        player.Publish("lobby.page", LumenHostValue.FromString("home"));
+        player.Publish("player.side", LumenHostValue.FromNumber(side));
+        player.Advance();
+        Assert.True(player.TryGetInstanceTransform("mascot", out var mascot));
+        Assert.Equal(side == 1, mascot.X > 640);
+        Assert.True(player.IsInstanceVisible("festival/lanterns"));
+        Assert.True(player.TryGetInstanceTransform("festival/players", out var banner));
+        Assert.Equal(1f, banner.M22);
+        Assert.Equal(575f, banner.Y);
+        Assert.Equal(side == 0, player.IsInstanceVisible("festival/standLeft"));
+        Assert.Equal(side == 1, player.IsInstanceVisible("festival/standRight"));
+        Assert.False(player.IsInstanceVisible("keys"));
+        string[] artNames = ["bolt", "home", "find", "key", "wdb"];
+        void CheckCentre()
+        {
+            Assert.True(player.TryGetInstanceTransform("buttons/b0", out var left));
+            Assert.True(player.TryGetInstanceTransform("buttons/b4/hit", out var right));
+            Assert.Equal(640f, (left.X + right.X + 4 * right.M11) / 2, 1);
+        }
+        CheckCentre();
+        for (var tick = 0; tick < 8; tick++) player.Advance();
+        for (var i = 0; i < 5; i++)
+        {
+            for (var tileIndex = 0; tileIndex < artNames.Length; tileIndex++)
+            {
+                var path = $"buttons/b{tileIndex}/";
+                Assert.Equal(tileIndex == i, player.IsInstanceVisible(path + "i_" + artNames[tileIndex]));
+                Assert.Equal(tileIndex == i, player.IsInstanceVisible(path + "expanded"));
+                Assert.Equal(tileIndex != i, player.IsInstanceVisible(path + "choice"));
+            }
+            Assert.Equal(i > 0, player.IsInstanceVisible("leftArrow"));
+            Assert.Equal(i < 4, player.IsInstanceVisible("rightArrow"));
+            Assert.True(player.IsInstanceVisible($"buttons/b{i}/wide"));
+            player.EmitFor(side + 1, "drum.hit", LumenHostValue.FromString("right"), LumenHostValue.FromString("ka"));
+            player.Advance();
+            CheckCentre();
+            if (i < 4)
+            {
+                Assert.False(player.IsInstanceVisible("leftArrow"));
+                Assert.False(player.IsInstanceVisible($"buttons/b{i + 1}/flash"));
+                Assert.True(player.TryGetInstanceTransform($"buttons/b{i + 1}", out var moving));
+                for (var tick = 1; tick < 8; tick++) player.Advance();
+                Assert.True(player.TryGetInstanceTransform($"buttons/b{i + 1}", out var settled));
+                Assert.True(settled.X < moving.X);
+                Assert.False(player.IsInstanceVisible("rightArrow"));
+                player.Advance();
+                Assert.True(player.IsInstanceVisible($"buttons/b{i + 1}/flash"));
+            }
+        }
+        Assert.True(player.IsInstanceVisible("conn/tick"));
+        Assert.False(player.IsInstanceVisible("leftArrow"));
+        // A short synthetic track exercises the installed-motion path without game content.
+        Assert.True(player.TryWriteScriptValue("entryMotion.start", 1d));
+        foreach (var (key, values) in new Dictionary<string, double[]>
+        {
+            ["width"] = [0, 0.25, 1], ["border"] = [1, 0], ["travel"] = [0, -4, -11], ["opacity"] = [1, 0.5, 0]
+        })
+            for (var n = 0; n < values.Length; n++)
+                Assert.True(player.TryWriteScriptValue($"entryMotion.{key}.{n}", values[n]));
+        player.EmitFor(side + 1, "drum.hit", LumenHostValue.FromString("left"), LumenHostValue.FromString("ka"));
+        for (var tick = 0; tick < 3; tick++) player.Advance();
+        Assert.False(player.IsInstanceVisible("leftArrow"));
+        player.Advance();
+        Assert.True(player.IsInstanceVisible("leftArrow"));
+        Assert.True(player.TryGetInstanceTransform("leftArrow", out var arrow));
+        Assert.True(player.TryGetInstanceTransform("buttons/b4", out var tile));
+        Assert.Equal(tile.X - 12, arrow.X, 1);
+        player.Advance();
+        Assert.True(player.TryGetInstanceTransform("leftArrow", out var next));
+        Assert.Equal(arrow.X - 7, next.X, 1);
+        player.Publish("lobby.page", LumenHostValue.FromString("rooms"));
+        player.Advance();
+        Assert.False(player.IsInstanceVisible("festival"));
+        Assert.False(player.IsInstanceVisible("mascot"));
+        Assert.True(player.IsInstanceVisible("board"));
+    }
+
     [Fact]
     public void DrumheadHidesOnlyTheDecorativeRingsForFullScreenVideos()
     {

@@ -259,6 +259,7 @@ internal sealed partial class GameShell : IDisposable
     public TaikoGameplayPresentation Gameplay { get; }
     public GameplaySkinResolver Skins { get; }
 
+    public Waddamburo.Skins.Green.LobbyArtwork LobbyArt { get; } = new();
     public DirectoryLumenMovieContentSource MovieContent { get; }
 
     /// <summary>The active scene's textures and the frame held across a scene switch.</summary>
@@ -1241,6 +1242,8 @@ internal sealed partial class GameShell : IDisposable
             MovieContent.PixelsPerUnit = static () => GameMovieContent.PixelsPerUnit;
             GameMovieContent.PixelsPerUnit = GameMovieContent.PixelsPerUnitFor(Application.GetPixelSize().Height);
             MovieContent.BundledRoot = Waddamburo.Game.Scenes.InstalledSkins.Bundled;
+            if (Frontend.GameMovies)
+                MovieContent.FrontendTextures = LobbyArt.ForPackage;
             MovieContent.FrontendRoot = Frontend.GameMovies ? Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays : null;
             // Waddamburo's screens: the skin's scenes.json (the user's movies folder before the bundled one) over the built-in ones.
             Frontends.WaddamburoScreens.Instance.Skin = Waddamburo.Game.Scenes.SkinScenes.Find([MovieContent.PackageRoot, MovieContent.BundledRoot],
