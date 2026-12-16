@@ -1335,7 +1335,7 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
             var index = (int)current.AsNumber();
             if (index == _speedShown[player])
                 continue;
-            _speedBox ??= labelBox($"{selector}/in_");
+            _speedBox ??= SpeedText.LabelBox(_player, $"{selector}/in_");
             var leaving = _speedShown[player];
             _speedShown[player] = index;
             _player.SetInstanceOverlay($"{selector}/in_", SpeedText.Key(index, _speedBox.Value), _speedBox.Value, replace: true);
@@ -1343,19 +1343,6 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
             // or Green's art for the item stayed (a reopened 1.1x read ふつう; reported on Discord).
             _player.SetInstanceOverlay($"{selector}/out_", SpeedText.Key(leaving < 0 ? index : leaving, _speedBox.Value), _speedBox.Value, replace: true);
         }
-    }
-
-    // A name tag's lettering (NameText.Box's proportions) centred on the label art, in
-    // its clip's own coordinates (measured once, before any text covers it).
-    private LumenNativeSurfacePlacement labelBox(string clip)
-    {
-        // A third larger than a name tag: the board's pill is drawn smaller than the name boards.
-        var (width, height) = (NameText.Box.Width * 1.3f, NameText.Box.Height * 1.3f);
-        if (_player!.TryGetInstanceBounds(clip, out var bounds) && _player.TryGetInstanceTransform(clip, out var transform)
-            && transform.M11 != 0 && transform.M22 != 0)
-            return new((bounds.X + bounds.Width / 2 - transform.X) / transform.M11 - width / 2,
-                (bounds.Y + bounds.Height / 2 - transform.Y) / transform.M22 - height / 2, width, height);
-        return new(-width / 2, -height / 2, width, height); // ponytail: centred on the clip when the art cannot be measured
     }
 
     private LumenPlayer requirePlayer() =>

@@ -111,6 +111,7 @@ public sealed class GreenScreenHosts(
                 for (var side = 0; side < 2; side++)
                     parts.SetIndicator(side, sides.Contains(side) ? 2 : 0);
             }
+            if (screen == FlowScenes.SongSelect) _selectPanels?.Poll();
             if (screen == FlowScenes.DaniSelect)
                 DaniSelect?.Poll();
         }
@@ -284,6 +285,7 @@ public sealed class GreenScreenHosts(
     // Green's rewritten song select (GreenSongSelectRewrite): the provider's session in place of SongSelect.
     private ProviderSongSelect? _rewritten;
     private IndicatorParts? _pendingSelectParts;
+    private GreenSelectPanels? _selectPanels;
 
     /// <summary>The loaded Waiwai results' host (null for normal results).</summary>
     public WaiwaiResultHostBinding? WaiwaiResult { get; private set; }
@@ -430,6 +432,7 @@ public sealed class GreenScreenHosts(
     {
         SongSelect = null;
         _rewritten = null;
+        _selectPanels = null;
         _pendingSelectParts = null;
         if (GreenSongSelectRewrite.Script is not null && !Credit.Waiwai && !Credit.AiBattle)
         {
@@ -440,7 +443,11 @@ public sealed class GreenScreenHosts(
                 own.Session.CountdownStarted += parts.StartCountdown;
                 own.Session.CountdownStopped += parts.StopCountdown;
             }
-            return new LumenLayerHost(own, own.Attach);
+            return new LumenLayerHost(own, movie =>
+            {
+                own.Attach(movie);
+                _selectPanels = new GreenSelectPanels(movie, _parts, Credit.TwoPlayers, Credit.PlayerSide);
+            });
         }
         var binding = SongSelect = new SongSelectHostBinding(
             createSelectSession(_parts?.Countdown ?? true),

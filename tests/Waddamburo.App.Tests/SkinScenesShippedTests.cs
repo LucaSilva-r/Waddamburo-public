@@ -3,6 +3,7 @@ using Waddamburo.Formats.Lmb;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.App.Frontends;
 using Waddamburo.Game.Scenes;
+using Waddamburo.Game.Gameplay;
 
 namespace Waddamburo.App.Tests;
 
@@ -143,7 +144,83 @@ public sealed class SkinScenesShippedTests
         Assert.Equal("course", player.ReadScriptValue("ready"));
     }
 
-    private static LumenPlayer RunGreenList(string scenario)
+    [Theory]
+    [InlineData(0, -1, 14)]
+    [InlineData(14, 1, 0)]
+    [InlineData(1, 1, 2)]
+    [InlineData(10, 1, 11)]
+    public void GreenPanelCommitsTheExactSpeedOnlyForItsDrum(int initial, int direction, int expected)
+    {
+        const string scenario = """
+            var panel = new GreenSessionPanel();
+            panel.setup(1);
+            panel.open();
+            panel.FinishTween("slidein_end");
+            panel.next();
+            panel.move(_root.direction);
+            _root.previewSpeed = panel.values[1];
+            _root.beforeCommit = panel.saved[1];
+            panel.FinishTween("right_end");
+            panel.next();
+            panel.next();
+            panel.next();
+            panel.next();
+            stop();
+            """;
+        var options = TaikoPlayOptions.None with { SpeedIndex = initial };
+        var player = RunGreenList(scenario, movie =>
+        {
+            for (var i = 0; i < TaikoPlayOptions.Speeds.Length; i++)
+                movie.PublishItem("options.speeds", i, LumenHostValue.FromNumber(TaikoPlayOptions.Speeds[i]));
+            movie.Publish("player.speedIndex", LumenHostValue.FromNumber(initial), 2);
+            movie.RequestHandler = (name, args) =>
+            {
+                Assert.Equal("options.step", name);
+                Assert.Equal("speed", args[0].AsString());
+                Assert.Equal(2d, args[2].AsNumber());
+                options = options.Step(args[0].AsString(), (int)args[1].AsNumber())!.Value;
+                return null;
+            };
+        }, direction);
+        Assert.Equal((double)expected, player.ReadScriptValue("previewSpeed"));
+        Assert.Equal((double)initial, player.ReadScriptValue("beforeCommit"));
+        Assert.Equal(expected, options.SpeedIndex);
+    }
+
+    [Fact]
+    public void GreenTonePanelsSkipLockedSoundsAndConfirmOnlyTheChoosingDrum()
+    {
+        const string scenario = """
+            var left = new GreenTonePanel();
+            var right = new GreenTonePanel();
+            left.setup(0);
+            right.setup(1);
+            left.move(1);
+            right.move(-1);
+            right.FinishTween("left_end");
+            right.decide();
+            stop();
+            """;
+        var calls = new List<(string, int, int)>();
+        RunGreenList(scenario, movie =>
+        {
+            movie.Publish("tone.count", LumenHostValue.FromNumber(17));
+            for (var drum = 1; drum <= 2; drum++)
+                for (var i = 0; i < 17; i++)
+                    movie.PublishItem("tone.available", i, LumenHostValue.FromBoolean(drum != 1 || i != 2), drum);
+            movie.Publish("player.tone", LumenHostValue.FromNumber(1), 1);
+            movie.Publish("player.tone", LumenHostValue.FromNumber(0), 2);
+            movie.RequestHandler = (name, args) =>
+            {
+                calls.Add((name, (int)args[0].AsNumber(), (int)args[1].AsNumber()));
+                if (name == "tone.choose") Assert.False(args[2].AsBoolean());
+                return null;
+            };
+        });
+        Assert.Equal([("tone.preview", 3, 1), ("tone.preview", 16, 2), ("tone.choose", 16, 2)], calls);
+    }
+
+    private static LumenPlayer RunGreenList(string scenario, Action<LumenPlayer>? configure = null, int direction = 0)
     {
         const string movie = """
             {
@@ -159,7 +236,11 @@ public sealed class SkinScenesShippedTests
         var script = File.ReadAllText(Path.Combine(Path.GetDirectoryName(Movies())!, "skins", "green", "song_select", "main.as"));
         var data = MoviePackage.Assemble(movie, _ => "stop();");
         var definition = LmbSemanticReader.Read(LmbFile.Parse(data.Lmb), validationContext: new LmbSemanticValidationContext(1)).Value;
+        // The first frame runs in the constructor, before providers attach.
+        if (configure is not null)
+            scenario = $"this.onEnterFrame = function() {{ _root.direction = {direction};\n" + scenario + "\n}; stop();";
         var player = new LumenPlayer(MovieRescript.Apply(definition, script + "\n" + scenario, "main.as"), 1280, 720);
+        configure?.Invoke(player);
         player.Advance();
         return player;
     }

@@ -26,8 +26,8 @@ _global.SESSION_ITEMS = [["しない", "する_真打"], ["ふつう", "ばい�
 _global.SESSION_FRAMES = ["4項", "4項", "3項", "2項", "1項"]; // the panel's frame by 5 - row count
 // The song the course select is for: stars per course index (ura in 7, 0 = none). Set when a song is decided.
 _global.SONG = {stars: []};
-// ponytail: a made-up drum sound count until the engine gives them.
-_global.TONE_COUNT = 6;
+_global.OPTION_KEYS = ["shinuchi", "speed", "doron", "abekobe", "random"];
+_global.OPTION_VOICES = ["shinuchi", "speed", "doron", "abekobe", "kimagure"];
 // The course a course index plays (select.course): 0-3 top faces, 7 ura.
 _global.COURSES = ["easy", "normal", "hard", "oni", "easy", "normal", "hard", "ura"];
 
@@ -79,7 +79,7 @@ _global.copy = function(list) {
 
 class GreenSongSelect extends MovieClip {
     var held; var cursor; var state; var cursorState; var moving; var from; var bumpWait; var presses;
-    var maniaOpen; var unlocked; var rowBusy; var trigger; var switching; var fade; var options; var tones; var started;
+    var maniaOpen; var unlocked; var rowBusy; var trigger; var switching; var fade; var started;
     var mode; var list; var chosen; var courseFade; var titleHold;
 
     function onEnterFrame() {
@@ -137,10 +137,12 @@ class GreenSongSelect extends MovieClip {
     // Back from the course select: the list again, its boards coming back.
     function closeCourse() {
         this.mode = "list";
+        this.state = ["out", "out"];
         this.gotoAndStop("music");
         this.modeTitle_._visible = true;
         this.modeTitle_.gotoAndPlay("fadein");
         this.list.back();
+        this.refreshIcons();
     }
 
     // The back button (Backspace, a controller's B): out of the course select, else a step back in the list.
@@ -151,6 +153,28 @@ class GreenSongSelect extends MovieClip {
 
     // A drum's player is in (no session, a test start: both).
     function joined(p) { return Wd.get("player.joined", p + 1) != false; }
+
+    // The bottom bar shows committed choices, even after returning to the list.
+    function refreshIcons() {
+        for (var p = 0; p < 2; p++) {
+            var d = p + 1;
+            var bar = this.playerBoard_["icon_" + d + "p"];
+            var joined = this.joined(p);
+            this.playerBoard_["shinuchi_icon_" + d + "p"]._visible = joined && Wd.get("player.shinuchi", d) == true;
+            var labels = [];
+            var speed = Wd.get("player.speed", d);
+            if (speed > 1) labels.push(SESSION_ITEMS[1][speed <= 2 ? 1 : speed <= 3 ? 2 : 3]);
+            if (Wd.get("player.doron", d)) labels.push(SESSION_ITEMS[2][1]);
+            if (Wd.get("player.abekobe", d)) labels.push(SESSION_ITEMS[3][1]);
+            var random = Wd.get("player.random", d);
+            if (random > 0) labels.push(SESSION_ITEMS[4][random]);
+            bar._visible = joined && labels.length > 0;
+            if (bar._visible) {
+                bar.gotoAndStop("_" + labels.length);
+                for (var i = 0; i < labels.length; i++) bar["item" + i].gotoAndStop(labels[i]);
+            }
+        }
+    }
 
     function courseFrame() {
         // The oni board fading in, the cursors kept on their boards while the row slides.
@@ -165,7 +189,7 @@ class GreenSongSelect extends MovieClip {
             this.switching = false;
             this.rowBusy = false;
         }
-        for (var p = 0; p < 2; p++) this.player(p);
+        for (var p = 0; p < 2 && this.mode == "course"; p++) this.player(p);
     }
 
     function showOni() {
@@ -187,9 +211,8 @@ class GreenSongSelect extends MovieClip {
         this.rowBusy = false;
         this.switching = false;
         this.fade = 0;
-        if (this.options == undefined) this.options = [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]];
-        if (this.tones == undefined) this.tones = [0, 0];
         this.gotoAndStop("course");
+        this.refreshIcons();
         // The list's and the by-difficulty scene's clips stay out of the course select.
         this.genreSelect_._visible = false;
         this.cursor_._visible = false;
@@ -219,8 +242,8 @@ class GreenSongSelect extends MovieClip {
             this.cursorClip(p)._visible = this.state[p] != "out";
             this.cursorClip(p).type = undefined;
             this.cursorClip(p)._x = this.cursorX(this.cursor[p]);
-            this["option_" + (p + 1) + "p_"].setup(p, this.options[p]);
-            this["toneChange_" + (p + 1) + "p_"].setup(p, this.tones[p]);
+            this["option_" + (p + 1) + "p_"].setup(p);
+            this["toneChange_" + (p + 1) + "p_"].setup(p);
             if (this.state[p] == "out") this["courseBG_" + (p + 1) + "p_"]._visible = false;
             else this.glow(p);
         }
@@ -296,6 +319,7 @@ class GreenSongSelect extends MovieClip {
         if (this.state[p] == "session") return this.sessionInput(p, left, right, don);
         if (this.state[p] == "tone") return this.toneInput(p, left, right, don);
         if (this.state[p] != "course" || this.rowBusy) return;
+        if (don || left || right) Wd.request("sound.play", don ? "ui.don" : "ui.ka", p + 1);
         if (don) this.decide(p);
         else if (left) this.moveLeft(p);
         else if (right) this.moveRight(p);
@@ -378,7 +402,6 @@ class GreenSongSelect extends MovieClip {
             c.gotoAndPlay(c.type + "_decided");
             this.shapeCursors();
             this["courseBG_" + (p + 1) + "p_"].decide();
-            trace("p" + (p + 1) + " decided course " + this.page(p) + " options " + this.options[p].join(",") + " tone " + this.tones[p]);
             this.startWhenAllDecided();
             return;
         }
@@ -386,11 +409,11 @@ class GreenSongSelect extends MovieClip {
         c.gotoAndPlay(c.type + "_secret_decided");
         if (index == 0) return this.back();
         this.state[p] = index == 1 ? "session" : "tone";
+        Wd.request("sound.play", index == 1 ? "select.options" : "select.tone", p + 1);
         this[(index == 1 ? "option_" : "toneChange_") + (p + 1) + "p_"].open();
     }
 
     // Every playing drum has its course: the song starts with them.
-    // ponytail: the options and drum sounds stay ours until options.step / tone.choose carry them to the engine.
     function startWhenAllDecided() {
         for (var p = 0; p < 2; p++) if (this.state[p] != "end" && this.state[p] != "out") return;
         for (var q = 0; q < 2; q++) if (this.state[q] == "end") Wd.request("select.course", COURSES[this.page(q)], q + 1);
@@ -402,6 +425,7 @@ class GreenSongSelect extends MovieClip {
 
     // A panel slid out: its player's cursor is back on the boards.
     function panelClosed(p) {
+        if (this.state[p] == "session") this.refreshIcons();
         this.state[p] = "course";
         this.cursorState[p] = "undecided";
         var c = this.cursorClip(p);
@@ -412,6 +436,7 @@ class GreenSongSelect extends MovieClip {
         var panel = this["option_" + (p + 1) + "p_"];
         if (panel.busy) return;
         if (panel.closed) return this.panelClosed(p);
+        if (don || left || right) Wd.request("sound.play", don ? "ui.don" : "ui.ka", p + 1);
         if (don) panel.next();
         else if (left) panel.move(-1);
         else if (right) panel.move(1);
@@ -421,8 +446,10 @@ class GreenSongSelect extends MovieClip {
         var panel = this["toneChange_" + (p + 1) + "p_"];
         if (panel.busy) return;
         if (panel.closed) return this.panelClosed(p);
-        if (don) panel.decide();
-        else if (left) panel.move(-1);
+        if (don) {
+            Wd.request("sound.play", "ui.don", p + 1);
+            panel.decide();
+        } else if (left) panel.move(-1);
         else if (right) panel.move(1);
     }
 
@@ -766,6 +793,7 @@ class GreenListLogic {
         this.build();
         if (this.entries.length == 0) return; // ponytail: no songs at all; the engine's notices say where songs go
         if (then == "start") {
+            this.root.refreshIcons();
             this.cur = this.entryOf(Wd.get("selected.row"));
             this.dressAll();
             this.ls = "idle";
@@ -1466,12 +1494,19 @@ class GreenCourseEffect extends MovieClip {
 // The play options panel (option_1p_ / _2p_): slides in, each row decided in turn (ka changes its value, don goes to
 // the next row), the last don saves and slides it out.
 class GreenSessionPanel extends MovieClip {
-    var values; var row; var busy; var closed; var player; var saved;
+    var values; var row; var busy; var closed; var player; var saved; var speeds;
 
-    function setup(p, saved) {
+    function setup(p) {
         this.player = p;
-        this.saved = saved;
-        this.values = copy(saved);
+        var d = p + 1;
+        this.saved = [Wd.get("player.shinuchi", d) ? 1 : 0, Wd.get("player.speedIndex", d),
+            Wd.get("player.doron", d) ? 1 : 0, Wd.get("player.abekobe", d) ? 1 : 0, Wd.get("player.random", d)];
+        if (this.saved[1] == undefined) this.saved[1] = 0;
+        if (this.saved[4] == undefined) this.saved[4] = 0;
+        this.speeds = [];
+        while (Wd.has("options.speeds", this.speeds.length)) this.speeds.push(Wd.get("options.speeds", this.speeds.length));
+        if (this.speeds.length == 0) this.speeds.push(1);
+        this.values = copy(this.saved);
         this.row = -1;
         this.busy = false;
         this.closed = false;
@@ -1487,7 +1522,13 @@ class GreenSessionPanel extends MovieClip {
         this.labels();
     }
 
-    function label(i, value) { return SESSION_ITEMS[i][value]; }
+    // The movie has four speed icons. The selector text shows the exact multiplier.
+    function speedIcon(index) {
+        var speed = this.speeds[index];
+        return speed <= 1 ? 0 : speed <= 2 ? 1 : speed <= 3 ? 2 : 3;
+    }
+
+    function label(i, value) { return SESSION_ITEMS[i][i == 1 ? this.speedIcon(value) : value]; }
 
     function labels() {
         for (var i = 0; i < SESSION_NAMES.length; i++) {
@@ -1513,7 +1554,13 @@ class GreenSessionPanel extends MovieClip {
             this.frame_["cursor" + this.row + "_"].stop();
         }
         if (this.row >= SESSION_NAMES.length - 1) {
-            for (var i = 0; i < this.values.length; i++) this.saved[i] = this.values[i];
+            // Commit only a completed panel. A wrap on the speed selector crosses several engine steps.
+            for (var i = 0; i < this.values.length; i++) {
+                var delta = this.values[i] - this.saved[i];
+                var step = delta < 0 ? -1 : 1;
+                for (var n = 0; n < Math.abs(delta); n++) Wd.request("options.step", OPTION_KEYS[i], step, this.player + 1);
+                this.saved[i] = this.values[i];
+            }
             this.busy = true;
             this.gotoAndPlay("slideout");
             return;
@@ -1526,7 +1573,7 @@ class GreenSessionPanel extends MovieClip {
     }
 
     function move(step) {
-        var count = SESSION_ITEMS[this.row].length;
+        var count = this.row == 1 ? this.speeds.length : SESSION_ITEMS[this.row].length;
         var item = this.frame_["item" + this.row + "_"];
         item.gotoAndPlay(step < 0 ? "左カツ" : "右カツ");
         item.out_.gotoAndStop(this.label(this.row, this.values[this.row]));
@@ -1534,7 +1581,12 @@ class GreenSessionPanel extends MovieClip {
         item.in_.gotoAndStop(this.label(this.row, this.values[this.row]));
         this.frame_["icon" + this.row + "_"].gotoAndStop(this.label(this.row, this.values[this.row]));
         this.busy = true;
-        trace("voice option " + this.label(this.row, this.values[this.row]));
+        var value = this.values[this.row];
+        if (value == 0) return;
+        var cue = OPTION_VOICES[this.row];
+        if (this.row == 1) cue = "speed" + (this.speedIcon(value) + 1);
+        if (this.row == 4 && value == 2) cue = "detarame";
+        Wd.request("sound.play", "select." + cue, this.player + 1);
     }
 
     function Startup(label) {
@@ -1556,13 +1608,28 @@ class GreenSessionPanel extends MovieClip {
 }
 
 // The drum sound panel (toneChange_1p_ / _2p_): ka cycles the sounds, don keeps one and slides it out.
-// ponytail: the sound names are fill slots the engine draws; blank until it does.
+// Number only the tones available to this drum. The provider and native name art use the actual tone id.
 class GreenTonePanel extends MovieClip {
-    var index; var busy; var closed; var player;
+    var index; var busy; var closed; var player; var choices; var tone;
 
-    function setup(p, index) {
+    function nameSlot(clip, part) {
+        var fill = clip.attachMovie("ToneNameFillrect", "tone_name_" + part + this.player, clip.getNextHighestDepth());
+        fill._x = 100;
+        fill._y = 175;
+    }
+
+    function setup(p) {
         this.player = p;
-        this.index = index;
+        this.choices = [];
+        this.index = 0;
+        var selected = Wd.get("player.tone", p + 1);
+        var count = Wd.get("tone.count");
+        for (var i = 0; i < count; i++) {
+            if (Wd.get("tone.available", i, p + 1) == false) continue;
+            if (selected == i) this.index = this.choices.length;
+            this.choices.push(i);
+        }
+        this.tone = this.choices[this.index];
         this.busy = false;
         this.closed = false;
         this._visible = false;
@@ -1570,8 +1637,10 @@ class GreenTonePanel extends MovieClip {
         this.frame_.cursor_._visible = false;
         this.frame_.cursor_.stop();
         this.frame_.tone_.gotoAndStop(1); // the sound selector rests on its first frame
-        this.number(this.frame_.number_.numerator0, this.frame_.number_.numerator1, index + 1);
-        this.number(this.frame_.number_.denominator1, this.frame_.number_.denominator0, TONE_COUNT);
+        this.nameSlot(this.frame_.tone_.out_, "out_");
+        this.nameSlot(this.frame_.tone_.in_, "in_");
+        this.number(this.frame_.number_.numerator0, this.frame_.number_.numerator1, this.index + 1);
+        this.number(this.frame_.number_.denominator1, this.frame_.number_.denominator0, this.choices.length);
     }
 
     // A one- or two-digit count: ones on the first clip, tens on the second.
@@ -1590,15 +1659,17 @@ class GreenTonePanel extends MovieClip {
     }
 
     function move(step) {
+        if (this.choices.length < 2) return;
         this.busy = true;
         this.frame_.tone_.gotoAndPlay(step < 0 ? "左カツ" : "右カツ");
-        this.index = (this.index + step + TONE_COUNT) % TONE_COUNT;
+        this.index = wrap(this.index + step, this.choices.length);
+        this.tone = this.choices[this.index];
         this.number(this.frame_.number_.numerator0, this.frame_.number_.numerator1, this.index + 1);
-        trace("se tone preview " + this.index);
+        Wd.request("tone.preview", this.tone, this.player + 1);
     }
 
     function decide() {
-        this._parent.tones[this.player] = this.index;
+        if (this.tone != undefined) Wd.request("tone.choose", this.tone, this.player + 1, false);
         this.frame_.cursor_._visible = false;
         this.frame_.cursor_.gotoAndStop(1);
         this.busy = true;

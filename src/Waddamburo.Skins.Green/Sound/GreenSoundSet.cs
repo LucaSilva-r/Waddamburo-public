@@ -24,8 +24,9 @@ public sealed class GreenSoundSet : ISoundSet
         _catalog = new(() => NuSoundBankCatalog.Load(Path.Combine(root, "config", "nuSound2BankStr.bin")));
     }
 
-    /// <summary>Green's drum sounds (音色 0-5; Waiwai has its own, 100).</summary>
-    public IReadOnlyList<string> Tones { get; } = ["太鼓", "お祭り", "いぬねこ", "豪華な太鼓", "ドラム", "タンバリン"];
+    /// <summary>Green's drum sounds in bank order. Waiwai has its own, 100.</summary>
+    public IReadOnlyList<string> Tones { get; } = ["太鼓", "お祭り", "いぬねこ", "豪華な太鼓", "ドラム", "タンバリン",
+        "和田どん", "手拍子", "コンガ", "8ビット太鼓", "ソイヤ", "メカドン", "ふなっしー", "ラップ", "細貝さん", "朱美ちゃん", "シンセドラム"];
 
     public bool TryGetBankName(int bankId, out string name) => _catalog.Value.TryGetName(bankId, out name);
 
@@ -95,6 +96,16 @@ public sealed class GreenSoundSet : ISoundSet
             "coin.insert" => [new(Cue("SE_COM", 9), SoundBus.Coin)],
             "coin.service" => [new(Cue("SE_COM", 10), SoundBus.Coin)],
             // A player joining from song select (as on the cabinet); song select ending into the dan dojo (traced session30).
+            "select.options" => [cue("VO_SELECT", 51 + (request.Side ?? 0))],
+            "select.tone" => [cue("VO_SELECT", 53 + (request.Side ?? 0))],
+            "select.shinuchi" => [cue("VO_SELECT", 55 + (request.Side ?? 0))],
+            "select.speed2" => [cue("VO_SELECT", 37 + (request.Side ?? 0))],
+            "select.speed3" => [cue("VO_SELECT", 39 + (request.Side ?? 0))],
+            "select.speed4" => [cue("VO_SELECT", 41 + (request.Side ?? 0))],
+            "select.doron" => [cue("VO_SELECT", 43 + (request.Side ?? 0))],
+            "select.abekobe" => [cue("VO_SELECT", 45 + (request.Side ?? 0))],
+            "select.kimagure" => [cue("VO_SELECT", 47 + (request.Side ?? 0))],
+            "select.detarame" => [cue("VO_SELECT", 49 + (request.Side ?? 0))],
             "select.join" => [cue("SE_SELECT", 0)],
             "select.dan" => [cue("SE_SELECT", 7)],
             // Screens' music (traced: each bgm/nub track opened as its screen loads).

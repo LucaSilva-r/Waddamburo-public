@@ -38,6 +38,14 @@ timelines and labels are read from the player's install at runtime.
 - Course select (both players): settings boards (back, play options, drum sound), options panel (rows decided in
   turn), drum sound panel, oni opening on the row's animation, ura flip, per-player glow pages, cursor shapes.
   The list passes the selected row’s levels to the course boards.
+- Play options and tones are available to both joined drums, including guests. Each drum edits a separate
+  panel. The last confirmation commits the options through `options.step`. The selector reads the actual
+  multipliers from `options.speeds` and uses `player.speedIndex` for its initial position.
+- The tone panel filters `tone.available` per drum and numbers the remaining choices. It passes the original
+  tone ID to `tone.preview` while browsing and `tone.choose` on confirmation. Green draws the installed name
+  art and routes previews to the matching side in two-player mode.
+- For a local two-player check, `--start-scene=song-select-2p` joins both drums directly on the standard list.
+  Normal two-player entry still opens Waiwai first.
 
 ## Decisions
 
@@ -60,6 +68,5 @@ timelines and labels are read from the player's install at runtime.
 1. Compare folder boundary crossings, rapid reversals and input timing against the reference. The folder
    frame pieces still need to span the gap when the centre moves past an end board.
 2. Course select on real data (`chart.*`), paging for more than four charts, sounds (`sound.play`), crowns.
-3. Options and drum sounds from the engine (`options.step`, `tone.choose`, `player.*`).
-4. Switch on by default; retire `SongSelectHostBinding` and the Bandai-code patches for song select.
-5. Online two-player on top (both cursors, partner dropped into the chosen song).
+3. Switch on by default; retire `SongSelectHostBinding` and the Bandai-code patches for song select.
+4. Online two-player on top (both cursors, partner dropped into the chosen song).

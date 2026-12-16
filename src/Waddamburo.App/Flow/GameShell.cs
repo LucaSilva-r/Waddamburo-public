@@ -1711,7 +1711,7 @@ internal sealed partial class GameShell : IDisposable
             StartScene.Boot => FlowScenes.Boot,
             StartScene.Attract => FlowScenes.Logo,
             StartScene.Entry => FlowScenes.Entry,
-            StartScene.SongSelect or StartScene.AiSongSelect => FlowScenes.SongSelect,
+            StartScene.SongSelect or StartScene.SongSelect2P or StartScene.AiSongSelect => FlowScenes.SongSelect,
             StartScene.DaniSelect => FlowScenes.DaniSelect,
             StartScene.ResultFail or StartScene.ResultAlmost or StartScene.ResultClear or StartScene.WaiwaiResult
                 or StartScene.DaniResultFail or StartScene.DaniResultClear => FlowScenes.Result,
@@ -1758,8 +1758,16 @@ internal sealed partial class GameShell : IDisposable
             }
         }
         if (Options.StartScene == StartScene.WaiwaiTutorial) Credit.Waiwai = true;
-        // Song Select straight away skips the entry, where player 1 joins: joined here, its drum drives the screen.
-        if (Options.StartScene is StartScene.SongSelect && Players.JoinedSides.Count == 0)
+        // Direct song select skips entry, so join the requested drums here.
+        if (Options.StartScene == StartScene.SongSelect2P)
+        {
+            Players.Join(0);
+            Players.Join(1);
+            // Exercise the standard two-player course boards directly, bypassing Waiwai entry.
+            Credit.Waiwai = false;
+            Catalog.Replace(Screens.SongSelect(Players.SongSelectSides, false, false));
+        }
+        else if (Options.StartScene is StartScene.SongSelect && Players.JoinedSides.Count == 0)
             Players.Join(0);
         if (Options.StartScene is StartScene.AiSongSelect or StartScene.AiTutorial)
             Players.ChooseMode(aiBattle: true);

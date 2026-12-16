@@ -1,0 +1,48 @@
+using Waddamburo.Lumen.Rendering;
+using Waddamburo.Lumen.Runtime;
+
+namespace Waddamburo.Skins.Green;
+
+// The installed movie needs native surfaces for its selectors. Choices and previews go through
+// the song-select provider. Only the presentation of the two panels belongs here.
+internal sealed class GreenSelectPanels(LumenPlayer movie, IndicatorParts? parts, bool two, int side)
+{
+    private readonly string?[] _open = new string?[2];
+    private readonly int[] _current = [-1, -1];
+    private LumenNativeSurfacePlacement? _speedBox;
+
+    public void Poll()
+    {
+        for (var drum = 0; drum < 2; drum++)
+        {
+            if (!two && drum != side) continue;
+            var state = movie.ReadScriptValue(drum == 0 ? "_global.SS.state.0" : "_global.SS.state.1") as string;
+            var panel = state is "session" or "tone" ? state : null;
+            if (panel != _open[drum])
+            {
+                parts?.FadeSongSelectName(two ? drum : 0, visible: panel is null);
+                _open[drum] = panel;
+                _current[drum] = -1;
+            }
+            if (panel is null) continue;
+            var tone = panel == "tone";
+            var path = tone ? $"toneChange_{drum + 1}p_.tone" : $"option_{drum + 1}p_.values.1";
+            if (movie.ReadScriptValue("_global.SS." + path) is not double value || value == _current[drum]) continue;
+            var index = (int)value;
+            var previous = _current[drum] < 0 ? index : _current[drum];
+            _current[drum] = index;
+            if (tone)
+            {
+                movie.SetNativeFill($"tone_name_out_{drum}", ToneSurfaces.Name(previous));
+                movie.SetNativeFill($"tone_name_in_{drum}", ToneSurfaces.Name(index));
+            }
+            else
+            {
+                var selector = $"option_{drum + 1}p_/frame_/item1_";
+                var box = _speedBox ??= SpeedText.LabelBox(movie, $"{selector}/in_");
+                movie.SetInstanceOverlay($"{selector}/out_", SpeedText.Key(previous, box), box, replace: true);
+                movie.SetInstanceOverlay($"{selector}/in_", SpeedText.Key(index, box), box, replace: true);
+            }
+        }
+    }
+}

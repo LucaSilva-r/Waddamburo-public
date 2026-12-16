@@ -529,14 +529,22 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     private LibraryRows? _songRows;
     private const int SongSelectSeconds = 100; // the game's song select asks StartTimer(100)
 
-    // A drum's player takes a drum sound for the session and hears it once.
-    private string? chooseTone(int side, int tone)
+    private static bool toneAvailable(int side, int tone) =>
+        tone == 0 || TaikoGuest.Profiles[side]?.Locked?.Tones?.Contains(tone) != true;
+
+    private string? chooseTone(int side, int tone, bool preview, bool play)
     {
-        if (tone < 0 || tone >= (Shell.Sounds?.Set.Tones.Count ?? 0))
-            return $"there is no drum sound {tone}";
-        TaikoGuest.Tones[side] = tone;
-        _songMovie?.Publish("player.tone", LumenHostValue.FromNumber(tone), side + 1);
-        Shell.Sounds?.Play(new SoundRequest("drum.don", side, tone));
+        if (tone < 0 || tone >= (Shell.Sounds?.Set.Tones.Count ?? 0) || !toneAvailable(side, tone))
+            return $"drum {side + 1} cannot use drum sound {tone}";
+        if (!preview)
+        {
+            TaikoGuest.Tones[side] = tone;
+            _songMovie?.Publish("player.tone", LumenHostValue.FromNumber(tone), side + 1);
+        }
+        if (preview && Shell.GreenSounds is { } green)
+            green.Frontend.PreviewTone(tone, Shell.Credit.TwoPlayers ? side : null);
+        else if (play)
+            Shell.Sounds?.Play(new SoundRequest("drum.don", side, tone));
         return null;
     }
 
@@ -557,6 +565,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     {
         var options = TaikoGuest.Options[side];
         var to = drum ?? side + 1;
+        movie.Publish("player.speedIndex", LumenHostValue.FromNumber(options.SpeedIndex), to);
         movie.Publish("player.speed", LumenHostValue.FromNumber(options.ScrollSpeed), to);
         movie.Publish("player.doron", LumenHostValue.FromBoolean(options.Doron), to);
         movie.Publish("player.abekobe", LumenHostValue.FromBoolean(options.Abekobe), to);
@@ -599,19 +608,29 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 .Handle("scores.show", _ => Shell.OpenScores() ? null : "no leaderboard here (off a song, or two players)")
                 .Handle("search.open", _ => Shell.OpenSearch() ? null : "the search can't open now (a song starting, or it is open)")
                 .Handle("favourite.toggle", _ => toggleFavourite())
+                .Handle("tone.preview", arguments => at(arguments, 0) is { } tone && at(arguments, 1) is { } drum and (1 or 2)
+                    ? chooseTone(drum - 1, tone, preview: true, play: true) : "tone.preview takes a tone and a drum (1 or 2)")
                 .Handle("tone.choose", arguments => at(arguments, 0) is { } tone && at(arguments, 1) is { } drum and (1 or 2)
-                    ? chooseTone(drum - 1, tone) : "tone.choose takes a tone and a drum (1 or 2)")
+                    && (arguments.Length == 2 || arguments.Length == 3 && arguments[2].Kind == LumenHostValueKind.Boolean)
+                    ? chooseTone(drum - 1, tone, preview: false, play: arguments.Length == 2 || arguments[2].AsBoolean())
+                    : "tone.choose takes a tone, a drum (1 or 2) and optionally whether to play it")
                 .Handle("options.step", arguments => arguments.Length > 0 && arguments[0].Kind == LumenHostValueKind.Text
                     && at(arguments, 1) is { } step && at(arguments, 2) is { } drum and (1 or 2)
                     ? stepOption(movie, drum - 1, arguments[0].AsString(), step) : "options.step takes an option, a step and a drum (1 or 2)")
                 .Install(Shell.Active.Player.Layers.Select(static layer => layer.Player));
-            // The drum sounds a player can choose, and each drum's choice.
+            for (var index = 0; index < TaikoPlayOptions.Speeds.Length; index++)
+                movie.PublishItem("options.speeds", index, LumenHostValue.FromNumber(TaikoPlayOptions.Speeds[index]));
+            // A stable tone id across players, even when each has unlocked a different set.
             var tones = Shell.Sounds?.Set.Tones ?? [];
             movie.Publish("tone.count", LumenHostValue.FromNumber(tones.Count));
             for (var index = 0; index < tones.Count; index++)
                 movie.PublishItem("tone.name", index, LumenHostValue.FromString(tones[index]));
             for (var side = 0; side < 2; side++)
             {
+                for (var index = 0; index < tones.Count; index++)
+                    movie.PublishItem("tone.available", index, LumenHostValue.FromBoolean(toneAvailable(side, index)), side + 1);
+                if (tones.Count > 0 && (TaikoGuest.Tones[side] >= tones.Count || !toneAvailable(side, TaikoGuest.Tones[side])))
+                    TaikoGuest.Tones[side] = 0;
                 movie.Publish("player.tone", LumenHostValue.FromNumber(TaikoGuest.Tones[side]), side + 1);
                 movie.Publish("player.showOni", LumenHostValue.FromBoolean(Shell.Arcade.ShowOni || TaikoGuest.Mania[side]), side + 1);
                 movie.Publish("player.lastCourse", TaikoGuest.LastCourse[side] is { } course

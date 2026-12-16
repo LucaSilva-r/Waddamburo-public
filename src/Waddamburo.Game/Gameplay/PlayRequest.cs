@@ -40,7 +40,7 @@ public static class TaikoGuest
     /// <summary>Each drum's last play options, offered again on its next song (a credit starts with none).</summary>
     public static TaikoPlayOptions[] Options { get; } = new TaikoPlayOptions[2];
 
-    /// <summary>Each drum's drum sound (音色, 0-5: SE_GAME_NEIRO_00n), chosen on Song Select's tone board.</summary>
+    /// <summary>Each drum's drum sound (音色, 0-16), chosen on Song Select's tone board.</summary>
     public static int[] Tones { get; } = new int[2];
 
     /// <summary>Song Select's timer (whole seconds, as shown) when the last song was picked; null with the countdown off.</summary>
