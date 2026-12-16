@@ -1,0 +1,27 @@
+// The gallery's widgets, filled in so the editor (and a screenshot) shows them as screens use them.
+var self = this;
+self.wButton.setSize(190, 56);
+self.wButton.setLabel("Wear");
+self.wButtonOn.setSize(190, 56);
+self.wButtonOn.setLabel("Buy");
+self.wButtonOn.setColour(0xef3d2b, 0xffffff);
+self.wButtonOn.setFocus(true);
+self.wItem.setSize(140, 140);
+self.wItem.setItem("Festival Happi");
+self.wItem.setTag("Wearing", 0x4cb6c6, 0xffffff);
+self.wItem.setSelected(true);
+self.wItem.setFocus(true);
+self.wItemLocked.setSize(140, 140);
+self.wItemLocked.setItem("Ninja");
+self.wItemLocked.setTag("300", 0x1a1a1a, 0xffffff);
+self.wItemLocked.setLocked(true);
+self.wCurrency.setValue("1,240");
+self.wProgress.setSize(220, 22);
+self.wProgress.setValue(0.6);
+self.wHints.setSize(800, 56);
+self.wHints.setHints([["A", "Wear"], ["B", "Back"], ["LB", "Section"], ["LT", "Category"], ["Y", "Presets"]]);
+self.wDialog._xscale = self.wDialog._yscale = 35;
+self.wDialog.setText("Buy?", "Festival Happi for 300 Katsu Medals");
+self.wDialog.setChoices("Buy", "Cancel");
+self.wDialog.setFocus(0);
+stop();

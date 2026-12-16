@@ -368,7 +368,10 @@ game's arrangement, so parts of ours and the game's mix; our movies are authored
 `samples/movie-package/bounce`):
 
 - `format` (2; 1 still loads), `frameRate`, `root`, `textures` (name → PNG or SVG file; an SVG is drawn once at load
-  at its own size: author it at twice the shown size).
+  at its own size: author it at twice the shown size). Leave two clear pixels round soft-edged art inside the
+  viewBox: art that touches the image edge loses its smoothing there (a flat side on a circle). Art meant to fill its
+  image and be stretched (a flat square, a background) fills it to the edge. Lint warns about the first kind. Clear
+  pixels take the art's colour when drawn (SvgTextures.Bleed), so light art gets no dark fringe.
 - `texts`: name → `rect`, `size`, `align`, `color`: a box a script fills, drawn by the engine's text renderer.
 - `shapes`: name → `rect`, `texture`, optional `uv`. One textured quad; without a texture a slot the host draws into.
   A shape and a sprite cannot share a name.
@@ -509,6 +512,18 @@ The default selection still checks the existing `USRDIR/waddamburo/movies/` over
   field's box; borders and shadows draw out of it. Drawn by the native styled text renderer
   (`waddamburo_text_context_render_styled_rgba8`, native/text/README.md); `--skin-dev` draws everything again when
   text.json or a font changes. Checked by the problems panel (unknown style, a bind that is no state, a missing font).
+- `parts/` (`Formats/Package/MovieParts.cs`, 2026-12-15): the skin's shared parts, an ordinary movie package
+  (`parts/movie.json` + its textures). Any other movie of the skin places one as `"character": "parts:pillShape"`; at
+  load the engine copies the part, and the parts, textures and scripts it uses, into the movie under those `parts:`
+  names (after the movie's own characters), so the player and scripts see one ordinary movie. Only what a movie places
+  is copied. Inside `parts/` the names are plain (`pillShape`); its root sprite (`gallery`) only shows them all in the
+  editor. A movie's own names never start with `parts:`. Additive: no contract change. Green overlays use it
+  (skins/green/parts: the panels' px, glow, pill, close button, tabs, rows). Widgets: a part sprite with an
+  `export` (written `"parts:button"` in parts/movie.json) whose class the parts' `classes` register; a movie that
+  copies one gets those classes too. A part only a script attaches is listed in the movie's `"uses": ["parts:button"]`.
+  Green's (`parts/scripts/widgets.as`: button, itemCard, currency, progress, hints, dialog) are methods only (setSize,
+  setLabel, setFocus, ...): methods work right after attachMovie, a constructor runs later. ponytail: the editor shows parts on stage
+  but does not list them in its library or offer them when placing yet; lint does not warn about a part no movie uses.
 
 ## Screen shapes and anchors (2026-11-27)
 

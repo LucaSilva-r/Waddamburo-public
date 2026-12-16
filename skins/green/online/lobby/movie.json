@@ -1,5 +1,5 @@
 // online lobby in Green's look (Waddamburo's Green frontend): a cream board on a sunburst, its tab saying the page.
-// Home: this player's card and four big buttons, the connection switch. A room: both players' cards facing each
+// Home: this player's card and four big buttons, TaikOnline's under them, the connection switch. A room: both players' cards facing each
 // other, the code and the host's settings, the song button. Course pick, public rooms and the rest: a list of rows
 // (a course's colour, words, stars) that scrolls. Generated from the approved mockup; scripts/main.as says what shows.
 {
@@ -7,45 +7,21 @@
  "frameRate": 60,
  "root": "main",
  "textures": {
-  "px": "textures/px.svg",
-  "board": "textures/board.svg",
-  "fill": "textures/fill.svg",
-  "rim": "textures/rim.svg",
-  "drop": "textures/drop.svg",
-  "glow": "textures/glow.svg",
   "band": "textures/band.svg",
-  "row": "textures/row.svg",
-  "rowSel": "textures/rowSel.svg",
   "rowTab": "textures/rowTab.svg",
-  "pill": "textures/pill.svg",
-  "chip": "textures/chip.svg",
-  "disc": "textures/disc.svg",
   "discRim": "textures/discRim.svg",
-  "dot": "textures/dot.svg",
   "arrow": "textures/arrow.svg",
   "chev": "textures/chev.svg",
-  "closeDot": "textures/closeDot.svg",
   "vs": "textures/vs.svg",
-  "ribbon": "textures/ribbon.svg",
   "i_bolt": "textures/i_bolt.svg",
   "i_home": "textures/i_home.svg",
   "i_find": "textures/i_find.svg",
   "i_key": "textures/i_key.svg",
   "i_lock": "textures/i_lock.svg",
-  "bg": "textures/bg.svg",
-  "track": "textures/track.svg",
-  "thumb": "textures/thumb.svg"
+  "i_wdb": "textures/i_wdb.svg",
+  "bg": "textures/bg.svg"
  },
  "shapes": {
-  "px": {
-   "texture": "px",
-   "rect": [
-    0,
-    0,
-    4,
-    4
-   ]
-  },
   "bg": {
    "texture": "bg",
    "rect": [
@@ -53,81 +29,6 @@
     0,
     1280,
     720
-   ]
-  },
-  "board": {
-   "texture": "board",
-   "rect": [
-    0,
-    0,
-    64,
-    72
-   ],
-   "slice": [
-    30,
-    30,
-    30,
-    38
-   ]
-  },
-  "fill": {
-   "texture": "fill",
-   "rect": [
-    0,
-    0,
-    48,
-    52
-   ],
-   "slice": [
-    20,
-    20,
-    20,
-    20
-   ]
-  },
-  "rim": {
-   "texture": "rim",
-   "rect": [
-    0,
-    0,
-    48,
-    52
-   ],
-   "slice": [
-    20,
-    20,
-    20,
-    20
-   ]
-  },
-  "drop": {
-   "texture": "drop",
-   "rect": [
-    0,
-    0,
-    48,
-    52
-   ],
-   "slice": [
-    20,
-    20,
-    20,
-    20
-   ]
-  },
-  "glow": {
-   "texture": "glow",
-   "rect": [
-    0,
-    0,
-    48,
-    48
-   ],
-   "slice": [
-    22,
-    22,
-    22,
-    22
    ]
   },
   "band": {
@@ -145,36 +46,6 @@
     4
    ]
   },
-  "rowLine": {
-   "texture": "row",
-   "rect": [
-    0,
-    0,
-    48,
-    46
-   ],
-   "slice": [
-    16,
-    16,
-    16,
-    16
-   ]
-  },
-  "rowSel": {
-   "texture": "rowSel",
-   "rect": [
-    0,
-    0,
-    48,
-    46
-   ],
-   "slice": [
-    16,
-    16,
-    16,
-    16
-   ]
-  },
   "rowTab": {
    "texture": "rowTab",
    "rect": [
@@ -190,45 +61,6 @@
     16
    ]
   },
-  "pill": {
-   "texture": "pill",
-   "rect": [
-    0,
-    0,
-    40,
-    40
-   ],
-   "slice": [
-    19,
-    19,
-    19,
-    19
-   ]
-  },
-  "chip": {
-   "texture": "chip",
-   "rect": [
-    0,
-    0,
-    40,
-    40
-   ],
-   "slice": [
-    19,
-    19,
-    19,
-    19
-   ]
-  },
-  "disc": {
-   "texture": "disc",
-   "rect": [
-    -30,
-    -30,
-    60,
-    60
-   ]
-  },
   "discRim": {
    "texture": "discRim",
    "rect": [
@@ -236,15 +68,6 @@
     -30,
     60,
     60
-   ]
-  },
-  "dot": {
-   "texture": "dot",
-   "rect": [
-    0,
-    -7,
-    14,
-    14
    ]
   },
   "arrow": {
@@ -265,15 +88,6 @@
     12
    ]
   },
-  "closeDot": {
-   "texture": "closeDot",
-   "rect": [
-    -17,
-    -17,
-    34,
-    34
-   ]
-  },
   "vs": {
    "texture": "vs",
    "rect": [
@@ -281,21 +95,6 @@
     -60,
     120,
     120
-   ]
-  },
-  "ribbon": {
-   "texture": "ribbon",
-   "rect": [
-    0,
-    0,
-    48,
-    40
-   ],
-   "slice": [
-    16,
-    16,
-    16,
-    18
    ]
   },
   "avatar": {
@@ -351,34 +150,13 @@
     34
    ]
   },
-  "trackBar": {
-   "texture": "track",
+  "i_wdb": {
+   "texture": "i_wdb",
    "rect": [
-    0,
-    0,
-    18,
-    40
-   ],
-   "slice": [
-    0,
-    9,
-    0,
-    9
-   ]
-  },
-  "thumbBar": {
-   "texture": "thumb",
-   "rect": [
-    0,
-    0,
-    10,
-    40
-   ],
-   "slice": [
-    0,
-    5,
-    0,
-    5
+    -17,
+    -17,
+    34,
+    34
    ]
   }
  },
@@ -405,21 +183,6 @@
      "color": "#ffffff"
     }
    ]
-  },
-  "backLabel": {
-   "rect": [
-    0,
-    -14,
-    90,
-    28
-   ],
-   "font": "green-menu",
-   "size": 20,
-   "align": "left",
-   "fit": "clip",
-   "text": "",
-   "valign": "center",
-   "color": "#1a1a1a"
   },
   "bigLabel": {
    "rect": [
@@ -905,16 +668,12 @@
   }
  },
  "sprites": {
-  "holder": {
-   "frames": 1,
-   "layers": []
-  },
   "button": {
    "frames": 1,
    "layers": [
     {
      "name": "tick",
-     "character": "glow",
+     "character": "parts:glow",
      "keys": [
       {
        "frame": 0
@@ -923,16 +682,17 @@
     },
     {
      "name": "drop",
-     "character": "drop",
+     "character": "parts:solid",
      "keys": [
       {
        "frame": 0
       }
-     ]
+     ],
+     "tint": "#1a1a1a"
     },
     {
      "name": "fill",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0
@@ -941,7 +701,7 @@
     },
     {
      "name": "rim",
-     "character": "rim",
+     "character": "parts:rim",
      "keys": [
       {
        "frame": 0
@@ -950,10 +710,12 @@
     },
     {
      "name": "iconDisc",
-     "character": "disc",
+     "character": "parts:disc",
      "keys": [
       {
-       "frame": 0
+       "frame": 0,
+       "scaleX": 1.5,
+       "scaleY": 1.5
       }
      ]
     },
@@ -1003,6 +765,15 @@
      ]
     },
     {
+     "name": "i_wdb",
+     "character": "i_wdb",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
      "name": "label",
      "character": "bigLabel",
      "keys": [
@@ -1022,7 +793,7 @@
     },
     {
      "name": "subBack",
-     "character": "pill",
+     "character": "parts:round",
      "keys": [
       {
        "frame": 0
@@ -1049,7 +820,7 @@
     },
     {
      "name": "hit",
-     "character": "px",
+     "character": "parts:px",
      "keys": [
       {
        "frame": 0
@@ -1064,24 +835,25 @@
    "layers": [
     {
      "name": "drop",
-     "character": "drop",
+     "character": "parts:solid",
      "keys": [
       {
        "frame": 0,
-       "y": 6,
+       "y": 6.0,
        "scaleX": 6.25,
-       "scaleY": 7.3076923076923075
+       "scaleY": 7.307692
       }
-     ]
+     ],
+     "tint": "#1a1a1a"
     },
     {
      "name": "fill",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
        "scaleX": 6.25,
-       "scaleY": 7.3076923076923075
+       "scaleY": 7.307692
       }
      ]
     },
@@ -1109,14 +881,14 @@
     },
     {
      "name": "disc",
-     "character": "disc",
+     "character": "parts:disc",
      "keys": [
       {
        "frame": 0,
-       "x": 150,
-       "y": 112,
-       "scaleX": 1.8333333333333333,
-       "scaleY": 1.8333333333333333
+       "x": 150.0,
+       "y": 112.0,
+       "scaleX": 2.75,
+       "scaleY": 2.75
       }
      ]
     },
@@ -1170,12 +942,11 @@
     },
     {
      "name": "titleBack",
-     "character": "pill",
+     "character": "parts:round",
      "keys": [
       {
        "frame": 0,
-       "y": 222,
-       "scaleX": 1,
+       "y": 222.0,
        "scaleY": 0.7
       }
      ]
@@ -1192,12 +963,11 @@
     },
     {
      "name": "danBack",
-     "character": "pill",
+     "character": "parts:round",
      "keys": [
       {
        "frame": 0,
-       "y": 222,
-       "scaleX": 1,
+       "y": 222.0,
        "scaleY": 0.7
       }
      ]
@@ -1214,12 +984,11 @@
     },
     {
      "name": "noteBack",
-     "character": "pill",
+     "character": "parts:round",
      "keys": [
       {
        "frame": 0,
-       "y": 262,
-       "scaleX": 1,
+       "y": 262.0,
        "scaleY": 0.7
       }
      ]
@@ -1236,17 +1005,18 @@
     },
     {
      "name": "ribbon",
-     "character": "ribbon",
+     "character": "parts:card",
      "keys": [
       {
        "frame": 0,
-       "x": 170,
-       "y": -24,
+       "x": 170.0,
+       "y": -24.0,
        "scaleX": 3.2,
-       "scaleY": 1,
+       "scaleY": 0.769231,
        "rotation": 6
       }
-     ]
+     ],
+     "tint": "#ffd21a"
     },
     {
      "name": "ribbonText",
@@ -1267,100 +1037,121 @@
    "layers": [
     {
      "name": "d0",
-     "character": "dot",
+     "character": "parts:disc",
      "keys": [
       {
-       "frame": 0
+       "frame": 0,
+       "x": 7.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
       }
      ]
     },
     {
      "name": "d1",
-     "character": "dot",
+     "character": "parts:disc",
      "keys": [
       {
        "frame": 0,
-       "x": 16
+       "x": 23.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
       }
      ]
     },
     {
      "name": "d2",
-     "character": "dot",
+     "character": "parts:disc",
      "keys": [
       {
        "frame": 0,
-       "x": 32
+       "x": 39.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
       }
      ]
     },
     {
      "name": "d3",
-     "character": "dot",
+     "character": "parts:disc",
      "keys": [
       {
        "frame": 0,
-       "x": 48
+       "x": 55.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
       }
      ]
     },
     {
      "name": "d4",
-     "character": "dot",
+     "character": "parts:disc",
      "keys": [
       {
        "frame": 0,
-       "x": 64
+       "x": 71.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
       }
      ]
     },
     {
      "name": "d5",
-     "character": "dot",
+     "character": "parts:disc",
      "keys": [
       {
        "frame": 0,
-       "x": 80
+       "x": 87.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
       }
      ]
     },
     {
      "name": "d6",
-     "character": "dot",
+     "character": "parts:disc",
      "keys": [
       {
        "frame": 0,
-       "x": 96
+       "x": 103.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
       }
      ]
     },
     {
      "name": "d7",
-     "character": "dot",
+     "character": "parts:disc",
      "keys": [
       {
        "frame": 0,
-       "x": 112
+       "x": 119.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
       }
      ]
     },
     {
      "name": "d8",
-     "character": "dot",
+     "character": "parts:disc",
      "keys": [
       {
        "frame": 0,
-       "x": 128
+       "x": 135.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
       }
      ]
     },
     {
      "name": "d9",
-     "character": "dot",
+     "character": "parts:disc",
      "keys": [
       {
        "frame": 0,
-       "x": 144
+       "x": 151.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
       }
      ]
     }
@@ -1371,25 +1162,26 @@
    "layers": [
     {
      "name": "line",
-     "character": "rowLine",
+     "character": "parts:solid",
      "keys": [
       {
        "frame": 0,
        "scaleX": 17.5,
-       "scaleY": 1.3478260869565217
+       "scaleY": 1.192308
       }
      ]
     },
     {
      "name": "tick",
-     "character": "rowSel",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
        "scaleX": 17.5,
-       "scaleY": 1.3478260869565217
+       "scaleY": 1.192308
       }
-     ]
+     ],
+     "tint": "#ffe680"
     },
     {
      "name": "tab",
@@ -1437,12 +1229,11 @@
     },
     {
      "name": "hostBack",
-     "character": "chip",
+     "character": "parts:capsule",
      "keys": [
       {
        "frame": 0,
-       "y": 14,
-       "scaleX": 1,
+       "y": 14.0,
        "scaleY": 0.85
       }
      ]
@@ -1492,7 +1283,7 @@
     },
     {
      "name": "hit",
-     "character": "px",
+     "character": "parts:px",
      "keys": [
       {
        "frame": 0,
@@ -1509,12 +1300,12 @@
    "layers": [
     {
      "name": "fill",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
        "scaleX": 17.5,
-       "scaleY": 1.6153846153846154
+       "scaleY": 1.615385
       }
      ]
     },
@@ -1542,12 +1333,11 @@
     },
     {
      "name": "countBack",
-     "character": "pill",
+     "character": "parts:round",
      "keys": [
       {
        "frame": 0,
-       "y": 25,
-       "scaleX": 1,
+       "y": 25.0,
        "scaleY": 0.85
       }
      ]
@@ -1564,12 +1354,11 @@
     },
     {
      "name": "fromBack",
-     "character": "pill",
+     "character": "parts:round",
      "keys": [
       {
        "frame": 0,
-       "y": 25,
-       "scaleX": 1,
+       "y": 25.0,
        "scaleY": 0.85
       }
      ]
@@ -1591,25 +1380,25 @@
    "layers": [
     {
      "name": "tick",
-     "character": "glow",
+     "character": "parts:glow",
      "keys": [
       {
        "frame": 0,
-       "x": -6,
-       "y": -6,
-       "scaleX": 6.291666666666667,
-       "scaleY": 1.2083333333333333
+       "x": -6.0,
+       "y": -6.0,
+       "scaleX": 6.291667,
+       "scaleY": 1.208333
       }
      ]
     },
     {
      "name": "fill",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 6.041666666666667,
-       "scaleY": 0.8846153846153846
+       "scaleX": 6.041667,
+       "scaleY": 0.884615
       }
      ]
     },
@@ -1626,12 +1415,11 @@
     },
     {
      "name": "valueBack",
-     "character": "pill",
+     "character": "parts:round",
      "keys": [
       {
        "frame": 0,
-       "y": 8,
-       "scaleX": 1,
+       "y": 8.0,
        "scaleY": 0.75
       }
      ]
@@ -1648,7 +1436,7 @@
     },
     {
      "name": "hit",
-     "character": "px",
+     "character": "parts:px",
      "keys": [
       {
        "frame": 0,
@@ -1665,12 +1453,12 @@
    "layers": [
     {
      "name": "fill",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 6.041666666666667,
-       "scaleY": 1.8461538461538463
+       "scaleX": 6.041667,
+       "scaleY": 1.846154
       }
      ]
     },
@@ -1703,25 +1491,23 @@
    "layers": [
     {
      "name": "tick",
-     "character": "glow",
+     "character": "parts:glow",
      "keys": [
       {
        "frame": 0,
-       "x": -6,
-       "y": -6,
-       "scaleX": 1,
+       "x": -6.0,
+       "y": -6.0,
        "scaleY": 1.25
       }
      ]
     },
     {
      "name": "fill",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 1,
-       "scaleY": 0.9230769230769231
+       "scaleY": 0.923077
       }
      ]
     },
@@ -1738,12 +1524,12 @@
     },
     {
      "name": "track",
-     "character": "pill",
+     "character": "parts:round",
      "keys": [
       {
        "frame": 0,
-       "x": 140,
-       "y": 7,
+       "x": 140.0,
+       "y": 7.0,
        "scaleX": 5.55,
        "scaleY": 0.85
       }
@@ -1751,12 +1537,12 @@
     },
     {
      "name": "on",
-     "character": "pill",
+     "character": "parts:round",
      "keys": [
       {
        "frame": 0,
-       "x": 142,
-       "y": 9,
+       "x": 142.0,
+       "y": 9.0,
        "scaleX": 2.7,
        "scaleY": 0.75
       }
@@ -1786,12 +1572,11 @@
     },
     {
      "name": "hit",
-     "character": "px",
+     "character": "parts:px",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 1,
-       "scaleY": 12
+       "scaleY": 12.0
       }
      ]
     }
@@ -1802,13 +1587,13 @@
    "layers": [
     {
      "name": "box0",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
-       "x": -234,
+       "x": -234.0,
        "scaleX": 1.375,
-       "scaleY": 1.6923076923076923
+       "scaleY": 1.692308
       }
      ]
     },
@@ -1825,13 +1610,13 @@
     },
     {
      "name": "box1",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
-       "x": -156,
+       "x": -156.0,
        "scaleX": 1.375,
-       "scaleY": 1.6923076923076923
+       "scaleY": 1.692308
       }
      ]
     },
@@ -1848,13 +1633,13 @@
     },
     {
      "name": "box2",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
-       "x": -78,
+       "x": -78.0,
        "scaleX": 1.375,
-       "scaleY": 1.6923076923076923
+       "scaleY": 1.692308
       }
      ]
     },
@@ -1871,12 +1656,12 @@
     },
     {
      "name": "box3",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
        "scaleX": 1.375,
-       "scaleY": 1.6923076923076923
+       "scaleY": 1.692308
       }
      ]
     },
@@ -1893,13 +1678,13 @@
     },
     {
      "name": "box4",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
-       "x": 78,
+       "x": 78.0,
        "scaleX": 1.375,
-       "scaleY": 1.6923076923076923
+       "scaleY": 1.692308
       }
      ]
     },
@@ -1916,13 +1701,13 @@
     },
     {
      "name": "box5",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
-       "x": 156,
+       "x": 156.0,
        "scaleX": 1.375,
-       "scaleY": 1.6923076923076923
+       "scaleY": 1.692308
       }
      ]
     },
@@ -1939,12 +1724,12 @@
     },
     {
      "name": "caret",
-     "character": "px",
+     "character": "parts:px",
      "keys": [
       {
        "frame": 0,
-       "y": 70,
-       "scaleX": 9,
+       "y": 70.0,
+       "scaleX": 9.0,
        "scaleY": 1.5
       }
      ]
@@ -1956,53 +1741,51 @@
    "layers": [
     {
      "name": "veil",
-     "character": "px",
+     "character": "parts:px",
      "keys": [
       {
        "frame": 0,
-       "x": -640,
-       "y": -360,
-       "scaleX": 320,
-       "scaleY": 180
+       "x": -640.0,
+       "y": -360.0,
+       "scaleX": 320.0,
+       "scaleY": 180.0
       }
      ]
     },
     {
      "name": "board",
-     "character": "board",
+     "character": "parts:board",
      "keys": [
       {
        "frame": 0,
-       "x": -350,
-       "y": -190,
+       "x": -350.0,
+       "y": -190.0,
        "scaleX": 10.9375,
-       "scaleY": 5.277777777777778
+       "scaleY": 5.277778
       }
      ]
     },
     {
      "name": "tabFill",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
-       "x": -314,
-       "y": -220,
-       "scaleX": 1,
-       "scaleY": 1.2307692307692308
+       "x": -314.0,
+       "y": -220.0,
+       "scaleY": 1.230769
       }
      ]
     },
     {
      "name": "tabRim",
-     "character": "rim",
+     "character": "parts:rim",
      "keys": [
       {
        "frame": 0,
-       "x": -314,
-       "y": -220,
-       "scaleX": 1,
-       "scaleY": 1.2307692307692308
+       "x": -314.0,
+       "y": -220.0,
+       "scaleY": 1.230769
       }
      ]
     },
@@ -2039,14 +1822,14 @@
     },
     {
      "name": "fieldBox",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
-       "x": -280,
-       "y": -60,
-       "scaleX": 11.666666666666666,
-       "scaleY": 1.3461538461538463
+       "x": -280.0,
+       "y": -60.0,
+       "scaleX": 11.666667,
+       "scaleY": 1.346154
       }
      ]
     },
@@ -2100,54 +1883,55 @@
    "layers": [
     {
      "name": "tick",
-     "character": "glow",
+     "character": "parts:glow",
      "keys": [
       {
        "frame": 0,
-       "x": -6,
-       "y": -6,
-       "scaleX": 2.9583333333333335,
+       "x": -6.0,
+       "y": -6.0,
+       "scaleX": 2.958333,
        "scaleY": 1.375
       }
      ]
     },
     {
      "name": "drop",
-     "character": "drop",
+     "character": "parts:solid",
      "keys": [
       {
        "frame": 0,
-       "y": 5,
-       "scaleX": 2.7083333333333335,
-       "scaleY": 1.0384615384615385
+       "y": 5.0,
+       "scaleX": 2.708333,
+       "scaleY": 1.038462
       }
-     ]
+     ],
+     "tint": "#1a1a1a"
     },
     {
      "name": "fill",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 2.7083333333333335,
-       "scaleY": 1.0384615384615385
+       "scaleX": 2.708333,
+       "scaleY": 1.038462
       }
      ]
     },
     {
      "name": "dot",
-     "character": "closeDot",
+     "character": "parts:closeDot",
      "keys": [
       {
        "frame": 0,
-       "x": 30,
-       "y": 27
+       "x": 30.0,
+       "y": 27.0
       }
      ]
     },
     {
      "name": "label",
-     "character": "backLabel",
+     "character": "parts:closeLabel",
      "keys": [
       {
        "frame": 0,
@@ -2158,7 +1942,7 @@
     },
     {
      "name": "hit",
-     "character": "px",
+     "character": "parts:px",
      "keys": [
       {
        "frame": 0,
@@ -2174,25 +1958,24 @@
    "layers": [
     {
      "name": "back",
-     "character": "pill",
+     "character": "parts:round",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 1,
        "scaleY": 1.1
       }
      ]
     },
     {
      "name": "rimDot",
-     "character": "disc",
+     "character": "parts:disc",
      "keys": [
       {
        "frame": 0,
-       "x": 22,
-       "y": 22,
-       "scaleX": 0.5333333333333333,
-       "scaleY": 0.5333333333333333
+       "x": 22.0,
+       "y": 22.0,
+       "scaleX": 0.8,
+       "scaleY": 0.8
       }
      ]
     },
@@ -2209,13 +1992,13 @@
     },
     {
      "name": "faceDot",
-     "character": "disc",
+     "character": "parts:disc",
      "keys": [
       {
        "frame": 0,
-       "y": 22,
-       "scaleX": 0.5333333333333333,
-       "scaleY": 0.5333333333333333
+       "y": 22.0,
+       "scaleX": 0.8,
+       "scaleY": 0.8
       }
      ]
     },
@@ -2246,40 +2029,38 @@
     },
     {
      "name": "board",
-     "character": "board",
+     "character": "parts:board",
      "keys": [
       {
        "frame": 0,
-       "x": 80,
-       "y": 56,
+       "x": 80.0,
+       "y": 56.0,
        "scaleX": 17.5,
-       "scaleY": 8.38888888888889
+       "scaleY": 8.388889
       }
      ]
     },
     {
      "name": "tabFill",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
-       "x": 116,
-       "y": 26,
-       "scaleX": 1,
-       "scaleY": 1.2307692307692308
+       "x": 116.0,
+       "y": 26.0,
+       "scaleY": 1.230769
       }
      ]
     },
     {
      "name": "tabRim",
-     "character": "rim",
+     "character": "parts:rim",
      "keys": [
       {
        "frame": 0,
-       "x": 116,
-       "y": 26,
-       "scaleX": 1,
-       "scaleY": 1.2307692307692308
+       "x": 116.0,
+       "y": 26.0,
+       "scaleY": 1.230769
       }
      ]
     },
@@ -2307,7 +2088,7 @@
     },
     {
      "name": "buttons",
-     "character": "holder",
+     "character": "parts:holder",
      "keys": [
       {
        "frame": 0
@@ -2321,7 +2102,7 @@
       {
        "frame": 0,
        "x": 452,
-       "y": 452
+       "y": 548
       }
      ]
     },
@@ -2360,7 +2141,7 @@
     },
     {
      "name": "settings",
-     "character": "holder",
+     "character": "parts:holder",
      "keys": [
       {
        "frame": 0,
@@ -2371,7 +2152,7 @@
     },
     {
      "name": "actions",
-     "character": "holder",
+     "character": "parts:holder",
      "keys": [
       {
        "frame": 0
@@ -2402,7 +2183,7 @@
     },
     {
      "name": "moreUp",
-     "character": "holder",
+     "character": "parts:holder",
      "keys": [
       {
        "frame": 0,
@@ -2413,7 +2194,7 @@
     },
     {
      "name": "list",
-     "character": "holder",
+     "character": "parts:holder",
      "keys": [
       {
        "frame": 0,
@@ -2424,7 +2205,7 @@
     },
     {
      "name": "moreDown",
-     "character": "holder",
+     "character": "parts:holder",
      "keys": [
       {
        "frame": 0,
@@ -2435,27 +2216,26 @@
     },
     {
      "name": "track",
-     "character": "trackBar",
+     "character": "parts:round",
      "keys": [
       {
        "frame": 0,
-       "x": 1104,
-       "y": 222,
-       "scaleX": 1,
+       "x": 1104.0,
+       "y": 222.0,
+       "scaleX": 0.45,
        "scaleY": 9.5
       }
      ]
     },
     {
      "name": "thumb",
-     "character": "thumbBar",
+     "character": "parts:round",
      "keys": [
       {
        "frame": 0,
-       "x": 1108,
-       "y": 226,
-       "scaleX": 1,
-       "scaleY": 1
+       "x": 1108.0,
+       "y": 226.0,
+       "scaleX": 0.25
       }
      ]
     },

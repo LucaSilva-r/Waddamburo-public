@@ -8,84 +8,10 @@
  "frameRate": 60,
  "root": "main",
  "textures": {
-  "px": "textures/px.svg",
-  "cardCream": "textures/cardCream.svg",
-  "track": "textures/track.svg",
-  "barBlue": "textures/barBlue.svg",
-  "tabGreen": "textures/tabGreen.svg",
   "artCard": "textures/artCard.svg",
   "plaque": "textures/plaque.svg"
  },
  "shapes": {
-  "px": {
-   "texture": "px",
-   "rect": [
-    0,
-    0,
-    4,
-    4
-   ]
-  },
-  "panel": {
-   "texture": "cardCream",
-   "rect": [
-    0,
-    0,
-    48,
-    52
-   ],
-   "slice": [
-    20,
-    20,
-    20,
-    24
-   ]
-  },
-  "track": {
-   "texture": "track",
-   "rect": [
-    0,
-    0,
-    48,
-    22
-   ],
-   "slice": [
-    11,
-    10,
-    11,
-    10
-   ]
-  },
-  "fill": {
-   "texture": "barBlue",
-   "rect": [
-    0,
-    0,
-    12,
-    12
-   ],
-   "slice": [
-    6,
-    6,
-    6,
-    6
-   ]
-  },
-  "tab": {
-   "texture": "tabGreen",
-   "rect": [
-    0,
-    0,
-    64,
-    58
-   ],
-   "slice": [
-    22,
-    22,
-    22,
-    22
-   ]
-  },
   "artCard": {
    "texture": "artCard",
    "rect": [
@@ -338,7 +264,7 @@
    "frames": 1,
    "layers": [
     {
-     "character": "px",
+     "character": "parts:px",
      "name": "veil",
      "keys": [
       {
@@ -350,28 +276,43 @@
      "anchor": "stretch"
     },
     {
-     "character": "panel",
+     "character": "parts:card",
      "name": "box",
      "keys": [
       {
        "frame": 0,
-       "x": 230,
-       "y": 150,
-       "scaleX": 17.083333333333332,
-       "scaleY": 8.23076923076923
+       "x": 230.0,
+       "y": 150.0,
+       "scaleX": 17.083333,
+       "scaleY": 8.230769
       }
-     ]
+     ],
+     "tint": "#fff6e0"
     },
     {
-     "character": "tab",
+     "character": "parts:box",
      "name": "tab",
      "keys": [
       {
        "frame": 0,
-       "x": 266,
-       "y": 120,
-       "scaleX": 4.25,
-       "scaleY": 1.103448275862069
+       "x": 266.0,
+       "y": 120.0,
+       "scaleX": 5.666667,
+       "scaleY": 1.230769
+      }
+     ],
+     "tint": "#86c23d"
+    },
+    {
+     "character": "parts:rim",
+     "name": "tabRim",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 266.0,
+       "y": 120.0,
+       "scaleX": 5.666667,
+       "scaleY": 1.230769
       }
      ]
     },
@@ -464,30 +405,32 @@
      ]
     },
     {
-     "character": "track",
+     "character": "parts:capsule",
      "name": "track",
      "keys": [
       {
        "frame": 0,
-       "x": 582,
-       "y": 486,
-       "scaleX": 7.708333333333333,
-       "scaleY": 1
+       "x": 582.0,
+       "y": 486.0,
+       "scaleX": 9.25,
+       "scaleY": 0.55
       }
-     ]
+     ],
+     "tint": "#fdeccb"
     },
     {
-     "character": "fill",
+     "character": "parts:round",
      "name": "fill",
      "keys": [
       {
        "frame": 0,
-       "x": 587,
-       "y": 491,
-       "scaleX": 30.0,
-       "scaleY": 1
+       "x": 587.0,
+       "y": 491.0,
+       "scaleX": 9.0,
+       "scaleY": 0.3
       }
-     ]
+     ],
+     "tint": "#4cb6c6"
     },
     {
      "character": "count",

@@ -226,9 +226,25 @@ public sealed partial class MovieDocument
     {
         if (_names is not null)
             return _names.GetValueOrDefault(id);
-        using var document = JsonDocument.Parse(_text, MoviePackage.ReadOptions);
-        var names = MoviePackage.CharacterNames(document.RootElement);
+        var names = assembledNames();
         return id >= 1 && id <= names.Count ? names[(int)id - 1] : null;
+    }
+
+    // The ids as the movie is assembled: the skin's parts ("parts:name") it places come in after the groups' own entries.
+    private IReadOnlyList<string> assembledNames()
+    {
+        var parts = MovieParts.FolderOf(System.IO.Path.GetDirectoryName(Path)!);
+        string text;
+        try
+        {
+            text = MovieParts.Resolve(_text, () => parts is null ? null : File.ReadAllText(System.IO.Path.Combine(parts, MoviePackage.FileName)));
+        }
+        catch (Exception error) when (error is FormatException or JsonException or IOException)
+        {
+            text = _text; // A part that does not resolve: the movie does not assemble either, lint says why.
+        }
+        using var document = JsonDocument.Parse(text, MoviePackage.ReadOptions);
+        return MoviePackage.CharacterNames(document.RootElement);
     }
 
     /// <summary>A character's id in the assembled movie by its name.</summary>
@@ -236,7 +252,7 @@ public sealed partial class MovieDocument
     {
         if (_names is not null)
             return _names.FirstOrDefault(pair => pair.Value == name) is { Value: not null } found ? found.Key : null;
-        string[] all = [.. CharacterGroups.SelectMany(each => group(each).Select(static entry => entry.Key))];
+        string[] all = [.. assembledNames()];
         return Array.IndexOf(all, name) is >= 0 and var index ? (uint)index + 1 : null;
     }
 

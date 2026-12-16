@@ -47,11 +47,13 @@ function pressable(clip, index) {
 
 // --- the parts, made once ---
 var homeButtons = [];
-var ICONS = ["bolt", "home", "find", "key"];
+var ICONS = ["bolt", "home", "find", "key", "wdb"];
 for (var b = 0; b < 4; b++) {
     var btn = self.buttons.attachMovie("button", "b" + b, b);
     homeButtons.push(btn);
 }
+// TaikOnline's button, centred under the four: the Don-chan room now, the shops and events later.
+var webBtn = self.buttons.attachMovie("button", "web", 4);
 var chooseBtn = self.actions.attachMovie("button", "choose", 0);
 var leaveBtn = self.actions.attachMovie("button", "leave", 1);
 var settingClips = [];
@@ -112,7 +114,7 @@ function homeButton(btn, icon, label, sub, colour) {
     btn.iconDisc._visible = true;
     btn.iconDisc._x = 50;
     btn.iconDisc._y = 56;
-    btn.iconDisc._xscale = btn.iconDisc._yscale = 62 / 60 * 100;
+    btn.iconDisc._xscale = btn.iconDisc._yscale = 62 / 40 * 100;
     for (var i = 0; i < ICONS.length; i++) {
         var ic = btn["i_" + ICONS[i]];
         ic._visible = ICONS[i] == icon;
@@ -140,7 +142,7 @@ function wordButton(btn, w, h, word, colour) {
     size(btn, w, h);
     Wd.tint(btn.fill, colour);
     btn.iconDisc._visible = btn.label._visible = btn.sub._visible = btn.subBack._visible = false;
-    btn.i_bolt._visible = btn.i_home._visible = btn.i_find._visible = btn.i_key._visible = btn.i_lock._visible = false;
+    btn.i_bolt._visible = btn.i_home._visible = btn.i_find._visible = btn.i_key._visible = btn.i_lock._visible = btn.i_wdb._visible = false;
     btn.mid._visible = true;
     btn.mid._x = w / 2;
     btn.mid._y = h / 2;
@@ -249,6 +251,7 @@ function build(p) {
         list.push(item("button", "Host a room", function() { ask("room.host"); }));
         list.push(item("button", "Find a room", function() { ask("rooms.show", true); }));
         list.push(item("button", "Join with code", function() { ask("room.joinCode"); }));
+        list.push(item("button", "TaikOnline", function() { ask("lobby.donRoom"); }));
         list.push(item("conn", "", function() { ask("lobby.connect", Wd.get("lobby.connection") == "relay" ? "direct" : "relay"); }));
         list.push(item("back", "", function() { ask("lobby.back"); }));
     } else if (p == "warning") {
@@ -376,9 +379,13 @@ function showHome(page, live) {
     self.conn.fill._xscale = 380 / 48 * 100;
     self.conn.tick._xscale = 392 / 48 * 100;
     self.conn.hit._xscale = 380 / 4 * 100;
-    self.conn.tick._visible = live && cursor == 4;
-    pressable(self.conn, 4);
-    self.backBtn.tick._visible = live && cursor == 5;
+    homeButton(webBtn, "wdb", page.items[4].label, "Shops, events & more", PURPLE);
+    webBtn._x = 653;
+    pressable(webBtn, 4);
+    focusButton(webBtn, live && cursor == 4, 404);
+    self.conn.tick._visible = live && cursor == 5;
+    pressable(self.conn, 5);
+    self.backBtn.tick._visible = live && cursor == 6;
     showCard(self.me, "1P", Wd.get("lobby.name"), Wd.get("lobby.title"), Wd.get("lobby.dan"), undefined,
         Wd.get("lobby.avatar") == true, undefined, true);
     self.me._x = 116;

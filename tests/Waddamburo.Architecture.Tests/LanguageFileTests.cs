@@ -13,7 +13,10 @@ public sealed partial class LanguageFileTests
     private static HashSet<string> referenced(HashSet<string> english)
     {
         var prefixes = english.Select(static key => key[..(key.IndexOf('.') + 1)]).ToHashSet();
-        return [.. Directory.EnumerateFiles(Path.Combine(FindRoot(), "src", "Waddamburo.App"), "*.cs", SearchOption.AllDirectories)
+        // SettingsCatalog.visualRows builds labels from the keys in ArcadeSettings.GreenVisualOptions.
+        var visuals = File.ReadAllText(Path.Combine(FindRoot(), "src", "Waddamburo.Game", "Flow", "GreenVisual.cs"));
+        return [.. VisualKey().Matches(visuals).Select(static match => "settings." + match.Groups[1].Value),
+            .. Directory.EnumerateFiles(Path.Combine(FindRoot(), "src", "Waddamburo.App"), "*.cs", SearchOption.AllDirectories)
             .Where(static path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
             .SelectMany(static path => KeyLiteral().Matches(File.ReadAllText(path)).Select(static match => match.Groups[1].Value))
             // ponytail: file names share the shape ("favourites.txt"); add extensions here as they turn up.
@@ -64,6 +67,9 @@ public sealed partial class LanguageFileTests
 
     [GeneratedRegex("\"([a-z_]+(?:\\.[a-z_0-9]+)+)\"")]
     private static partial Regex KeyLiteral();
+
+    [GeneratedRegex("\"(green_show_[a-z_]+)\"")]
+    private static partial Regex VisualKey();
 
     private static string FindRoot()
     {

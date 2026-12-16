@@ -129,6 +129,7 @@ internal sealed partial class GameShell
     public RenderTextureId? ResolveSurface(LumenNativeSurfaceKey surface) =>
         _attract.Movie?.Resolve(surface) ?? _gameplay.ResolveVideo(surface) ?? Don?.Resolve(surface)
         ?? _art.Resolve(surface)
+        ?? DonRoom.Resolve(surface)
         ?? _songBackgrounds.Resolve(surface)
         ?? Titles.Resolve(surface);
 

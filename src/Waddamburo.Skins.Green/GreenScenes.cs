@@ -98,6 +98,13 @@ public static class GreenScenes
         new SceneDefinition(SceneDefinition.CurrentVersion, Online, [
             new SceneLayerDefinition("online/packeddata.ddp", "lobby/lobby.lm", LumenMatrix.Identity, "online-lobby"),
         ]),
+        // The Don-chan room (the lobby's TaikOnline button): the costume editor (skins/green/online/don).
+        new SceneDefinition(SceneDefinition.CurrentVersion, FlowScenes.DonRoom, [
+            new SceneLayerDefinition("online/packeddata.ddp", "don/don.lm", LumenMatrix.Identity, "don-room"),
+            // The player's own name board, the game's, under Don-chan in the left panel.
+            new SceneLayerDefinition("indicator/packeddata.ddp", "player_name/player_name.lm",
+                LumenMatrix.Identity with { X = 92, Y = 530 }, "don-room-board"),
+        ]),
         .. gameplayAndResults,
         // Traced end of a credit: the revival drum roll after a failed first song, then game over.
         new SceneDefinition(SceneDefinition.CurrentVersion, Retry, [

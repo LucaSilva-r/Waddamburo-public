@@ -25,15 +25,52 @@ internal static class SvgTextures
         if (ownWidth > MaxSide || ownHeight > MaxSide)
             throw new InvalidDataException($"An SVG texture of {ownWidth} x {ownHeight} is too large ({MaxSide} at most).");
         if (ownWidth == width && ownHeight == height)
-            return (width, height, SvgRaster.Render(svg, width, height));
+            return (width, height, render(svg, width, height));
         // Probe at a small size first when the document's own size is small; large drawings rasterize straight at target.
         if (ownWidth <= 256 && ownHeight <= 256)
         {
-            var own = SvgRaster.Render(svg, ownWidth, ownHeight);
+            var own = render(svg, ownWidth, ownHeight);
             if (flat(own))
                 return (ownWidth, ownHeight, own);
         }
-        return (width, height, SvgRaster.Render(svg, width, height));
+        return (width, height, render(svg, width, height));
+    }
+
+    private static byte[] render(byte[] svg, int width, int height) => Bleed(SvgRaster.Render(svg, width, height), width, height);
+
+    /// <summary>
+    /// Gives clear pixels next to the art the colour of their drawn neighbours (alpha stays 0): a smoothed texture blends
+    /// a clear pixel's colour into the edge, and a clear black one drew a dark ring round light art.
+    /// </summary>
+    public static byte[] Bleed(byte[] rgba, int width, int height)
+    {
+        // ponytail: two rings are enough for linear filtering (no mipmaps); more if mipmaps come.
+        for (var pass = 0; pass < 2; pass++)
+        {
+            var source = (byte[])rgba.Clone();
+            for (var y = 0; y < height; y++)
+                for (var x = 0; x < width; x++)
+                {
+                    var at = (y * width + x) * 4;
+                    if (source[at + 3] != 0 || (pass > 0 && (source[at] | source[at + 1] | source[at + 2]) != 0))
+                        continue;
+                    int r = 0, g = 0, b = 0, count = 0;
+                    for (var dy = -1; dy <= 1; dy++)
+                        for (var dx = -1; dx <= 1; dx++)
+                        {
+                            int nx = x + dx, ny = y + dy;
+                            if (nx < 0 || ny < 0 || nx >= width || ny >= height)
+                                continue;
+                            var near = (ny * width + nx) * 4;
+                            if (source[near + 3] == 0 && (pass == 0 || (source[near] | source[near + 1] | source[near + 2]) == 0))
+                                continue;
+                            (r, g, b, count) = (r + source[near], g + source[near + 1], b + source[near + 2], count + 1);
+                        }
+                    if (count > 0)
+                        (rgba[at], rgba[at + 1], rgba[at + 2]) = ((byte)(r / count), (byte)(g / count), (byte)(b / count));
+                }
+        }
+        return rgba;
     }
 
     private static bool flat(byte[] rgba)
@@ -54,6 +91,6 @@ internal static class SvgTextures
         var height = (int)MathF.Ceiling(documentHeight * scale);
         if (width > MaxSide || height > MaxSide)
             throw new InvalidDataException($"An SVG texture of {width} x {height} is too large ({MaxSide} at most).");
-        return (width, height, SvgRaster.Render(svg, width, height));
+        return (width, height, render(svg, width, height));
     }
 }

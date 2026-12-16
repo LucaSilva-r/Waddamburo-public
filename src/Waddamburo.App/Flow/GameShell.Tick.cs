@@ -139,6 +139,12 @@ internal sealed partial class GameShell
             else if (scene is OnlineFlow online)
                 online.Back();
         }
+        // The Don-chan room is a page of the lobby: Escape (B, Backspace) goes back to it, not to the pause menu.
+        if (scene is DonRoomFlow room && escape && !overlayOpen)
+        {
+            room.Back();
+            escape = false;
+        }
         escape |= _menuAsked;
         _menuAsked = false;
         // Focus is followed whichever overlay takes the keys (the mute in background).
@@ -328,7 +334,7 @@ internal sealed partial class GameShell
         var builtIn = Modal.IsOpen || menu || _service is { IsOpen: true } || _search.IsOpen || Room.IsOpen || _scores.IsOpen || _notices is { Open: true }
             || _playerSetup is { SignInOpen: true };
         // Green's own movies (the online lobby) have buttons: clicks go to them, not to the old mouse's don.
-        Application.PointerInput = builtIn || Frontend.GameMovies && Active.Id == FlowScenes.Online
+        Application.PointerInput = builtIn || Frontend.GameMovies && (Active.Id == FlowScenes.Online || Active.Id == FlowScenes.DonRoom)
             || !Frontend.GameMovies && !Scenes.OnLane && Active.Id != FlowScenes.Boot
             && Active.Id != FlowScenes.Logo && Active.Id != FlowScenes.Title && Active.Id != FlowScenes.Caution && Active.Id != FlowScenes.Movie;
         // A skinned overlay up takes it: the menus' movie, or the leaderboard's.
@@ -349,6 +355,7 @@ internal sealed partial class GameShell
     // The skin's overlay movies (notices, settings) every tick, whoever takes the input: a menu holds the scene, not them.
     private void advanceSkinOverlays()
     {
+        _assetBridge?.Tick(Application, DonRenderer, Options.DonRoot);
         _notices?.Movie?.Advance();
         _cardMovie?.Advance();
         if (Modal.IsOpen) return;

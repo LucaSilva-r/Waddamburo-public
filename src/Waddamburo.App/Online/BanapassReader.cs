@@ -264,7 +264,7 @@ internal sealed class BanapassReader : IDisposable
         Span<byte> tail = stackalloc byte[8];
         var used = uid[Math.Max(0, uid.Length - 8)..];
         used.CopyTo(tail[(8 - used.Length)..]);
-        return "0009" + (System.Buffers.Binary.BinaryPrimitives.ReadUInt64BigEndian(tail) % 10_000_000_000_000_000UL).ToString("D16");
+        return "0009" + (System.Buffers.Binary.BinaryPrimitives.ReadUInt64BigEndian(tail) % 10_000_000_000_000_000UL).ToString("D16", System.Globalization.CultureInfo.InvariantCulture);
     }
 
     // One command: the reply's body after D5 <command+1>, or null (rejected, or no reply in time: then cancelled).
@@ -368,7 +368,7 @@ internal sealed class BanapassReader : IDisposable
     /// <summary>A non-Amusement-IC FeliCa card's access code: "0008" then its IDm in decimal (low 16 digits), like
     /// the arcade's own handling of plain FeliCa cards. The IDm is fixed per card, so the code is too.</summary>
     internal static string FelicaAccessCode(ReadOnlySpan<byte> idm) =>
-        "0008" + (System.Buffers.Binary.BinaryPrimitives.ReadUInt64BigEndian(idm) % 10_000_000_000_000_000UL).ToString("D16");
+        "0008" + (System.Buffers.Binary.BinaryPrimitives.ReadUInt64BigEndian(idm) % 10_000_000_000_000_000UL).ToString("D16", System.Globalization.CultureInfo.InvariantCulture);
 
     internal static string? DecodeAccessCode(ReadOnlySpan<byte> block)
     {

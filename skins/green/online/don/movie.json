@@ -1,0 +1,539 @@
+// TaikOnline's screen (the online lobby's TaikOnline button): the Don-chan room's costumes, the profile picture and the shops (Katsu Medals, the event's tickets), in Green's look. See scripts/main.as.
+{
+ "format": 2,
+ "frameRate": 60,
+ "root": "main",
+ "uses": [
+  "parts:button",
+  "parts:dialog",
+  "parts:itemCard"
+ ],
+ "textures": {
+  "bar": "textures/bar.svg",
+  "circle": "textures/circle.svg",
+  "dot": "textures/dot.svg"
+ },
+ "shapes": {
+  "preview": {
+   "rect": [
+    0,
+    0,
+    100,
+    100
+   ]
+  },
+  "bar": {
+   "texture": "bar",
+   "rect": [
+    0,
+    0,
+    12,
+    40
+   ],
+   "slice": [
+    6,
+    6,
+    6,
+    6
+   ]
+  },
+  "circle": {
+   "texture": "circle",
+   "rect": [
+    0,
+    0,
+    366,
+    366
+   ]
+  },
+  "dot": {
+   "texture": "dot",
+   "rect": [
+    0,
+    0,
+    40,
+    40
+   ]
+  }
+ },
+ "texts": {
+  "message": {
+   "rect": [
+    -360,
+    -60,
+    720,
+    120
+   ],
+   "font": "green-menu",
+   "size": 22,
+   "align": "center",
+   "fit": "wrap",
+   "text": "",
+   "color": "#1a1a1a",
+   "valign": "center"
+  },
+  "detailName": {
+   "rect": [
+    -170,
+    -20,
+    340,
+    40
+   ],
+   "font": "green-menu",
+   "size": 26,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "color": "#1a1a1a",
+   "valign": "center"
+  },
+  "detailNote": {
+   "rect": [
+    -170,
+    -14,
+    340,
+    28
+   ],
+   "font": "green-menu",
+   "size": 17,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "color": "#6b5a3a",
+   "valign": "center"
+  },
+  "eventLine": {
+   "rect": [
+    0,
+    -22,
+    760,
+    44
+   ],
+   "font": "green-menu",
+   "size": 22,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "color": "#1a1a1a",
+   "valign": "center"
+  }
+ },
+ "sprites": {
+  "holder": {
+   "frames": 1,
+   "layers": []
+  },
+  "main": {
+   "frames": 1,
+   "scripts": {
+    "0": "scripts/main.as"
+   },
+   "layers": [
+    {
+     "character": "parts:px",
+     "name": "veil",
+     "keys": [
+      {
+       "frame": 0,
+       "scaleX": 320,
+       "scaleY": 180
+      }
+     ],
+     "tint": "#ffc94d"
+    },
+    {
+     "character": "parts:box",
+     "name": "headTab",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 28,
+       "y": 20,
+       "scaleX": 5.416666666666667,
+       "scaleY": 1.1538461538461537
+      }
+     ],
+     "tint": "#7a3fd0"
+    },
+    {
+     "character": "parts:rim",
+     "name": "headRim",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 28,
+       "y": 20,
+       "scaleX": 5.416666666666667,
+       "scaleY": 1.1538461538461537
+      }
+     ]
+    },
+    {
+     "character": "parts:heading",
+     "name": "heading",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 52,
+       "y": 48
+      }
+     ]
+    },
+    {
+     "name": "sections",
+     "character": "holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 306,
+       "y": 24
+      }
+     ]
+    },
+    {
+     "character": "parts:closeButton",
+     "name": "close",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 1120,
+       "y": 22
+      }
+     ]
+    },
+    {
+     "character": "parts:card",
+     "name": "leftCard",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 28,
+       "y": 104,
+       "scaleX": 8.333333333333334,
+       "scaleY": 10.384615384615385
+      }
+     ],
+     "tint": "#fff6e0"
+    },
+    {
+     "character": "parts:solid",
+     "name": "well",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 46,
+       "y": 122,
+       "scaleX": 7.583333333333333,
+       "scaleY": 7.3076923076923075
+      }
+     ],
+     "tint": "#fdeccb"
+    },
+    {
+     "character": "preview",
+     "name": "preview",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 46,
+       "y": 130,
+       "scaleX": 3.64,
+       "scaleY": 3.64
+      }
+     ]
+    },
+    {
+     "character": "circle",
+     "name": "circle",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 45,
+       "y": 129
+      }
+     ]
+    },
+    {
+     "name": "presets",
+     "character": "holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 58,
+       "y": 134
+      }
+     ]
+    },
+    {
+     "character": "detailName",
+     "name": "detailName",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 228,
+       "y": 412
+      }
+     ]
+    },
+    {
+     "character": "detailNote",
+     "name": "detailNote",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 228,
+       "y": 440
+      }
+     ]
+    },
+    {
+     "character": "holder",
+     "name": "detail",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 58,
+       "y": 458
+      }
+     ]
+    },
+    {
+     "character": "parts:card",
+     "name": "rightCard",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 452,
+       "y": 104,
+       "scaleX": 16.666666666666668,
+       "scaleY": 10.384615384615385
+      }
+     ],
+     "tint": "#fff6e0"
+    },
+    {
+     "character": "holder",
+     "name": "tabs",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 472,
+       "y": 122
+      }
+     ]
+    },
+    {
+     "character": "holder",
+     "name": "grid",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 472,
+       "y": 192
+      }
+     ]
+    },
+    {
+     "name": "slots",
+     "character": "holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 472,
+       "y": 192
+      }
+     ]
+    },
+    {
+     "name": "palette",
+     "character": "holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 478,
+       "y": 266
+      }
+     ]
+    },
+    {
+     "name": "rows",
+     "character": "holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 472,
+       "y": 192
+      }
+     ]
+    },
+    {
+     "character": "eventLine",
+     "name": "eventLine",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 852,
+       "y": 218
+      }
+     ]
+    },
+    {
+     "name": "barTrack",
+     "character": "bar",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 1234,
+       "y": 192,
+       "scaleX": 1,
+       "scaleY": 10.6
+      }
+     ],
+     "tint": "#e6d9bd"
+    },
+    {
+     "name": "barThumb",
+     "character": "bar",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 1234,
+       "y": 192,
+       "scaleX": 1,
+       "scaleY": 0.8
+      }
+     ],
+     "tint": "#1a1a1a"
+    },
+    {
+     "name": "actions",
+     "character": "holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "character": "holder",
+     "name": "wallet",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 24
+      }
+     ]
+    },
+    {
+     "character": "message",
+     "name": "message",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 852,
+       "y": 374
+      }
+     ]
+    },
+    {
+     "character": "parts:hints",
+     "name": "hints",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 664
+      }
+     ]
+    },
+    {
+     "character": "holder",
+     "name": "ask",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   ]
+  },
+  "swatch": {
+   "export": "swatch",
+   "layers": [
+    {
+     "name": "focus",
+     "character": "dot",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -8,
+       "y": -8,
+       "scaleX": 1.5,
+       "scaleY": 1.5
+      }
+     ],
+     "tint": "#ffd21a"
+    },
+    {
+     "name": "worn",
+     "character": "dot",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -5,
+       "y": -5,
+       "scaleX": 1.35,
+       "scaleY": 1.35
+      }
+     ],
+     "tint": "#1a1a1a"
+    },
+    {
+     "name": "gap",
+     "character": "dot",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -3,
+       "y": -3,
+       "scaleX": 1.25,
+       "scaleY": 1.25
+      }
+     ],
+     "tint": "#ffffff"
+    },
+    {
+     "name": "ring",
+     "character": "dot",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -1.5,
+       "y": -1.5,
+       "scaleX": 1.175,
+       "scaleY": 1.175
+      }
+     ],
+     "tint": "#1a1a1a"
+    },
+    {
+     "name": "fill",
+     "character": "dot",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0,
+       "scaleX": 1.1,
+       "scaleY": 1.1
+      }
+     ]
+    }
+   ]
+  }
+ }
+}
