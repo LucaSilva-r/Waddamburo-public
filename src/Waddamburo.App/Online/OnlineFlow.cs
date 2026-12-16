@@ -67,7 +67,10 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
                 _guideSide = -2;
                 Shell.LobbyArt.InstallMotion(movies[0]);
                 if (Shell.Don is { } don)
+                {
                     movies[0].SetNativeFill("mascot", don.GetSurface(side()));
+                    movies[0].SetNativeFill("mascotPartner", don.GetSurface(1 - side()));
+                }
             }
             _asking = movies;
         }
@@ -80,14 +83,24 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
     }
 
     // The festival pages (home, Find a room, a room before a song is picked): the movie draws them on the entry scene.
-    private bool festive => lobby.Page is LobbyPage.Home or LobbyPage.Rooms
-        || lobby.Page == LobbyPage.Room && Shell.Match.TheirSong is null && !Shell.Match.WaitingForTheirCourse;
+    // A prompt counts as the page it's typed over.
+    private LobbyPage shownPage => lobby.Page == LobbyPage.Prompt ? lobby.Under : lobby.Page;
+
+    private bool festive => shownPage is LobbyPage.Home or LobbyPage.Rooms or LobbyPage.Searching
+        || shownPage == LobbyPage.Room && Shell.Match.TheirSong is null && !Shell.Match.WaitingForTheirCourse;
 
     private void updateEntryIndicators(LumenPlayer[] movies)
     {
         var active = festive ? side() : -1;
-        var partner = active >= 0 && lobby.Page == LobbyPage.Room && lobby.PartnerConnected ? lobby.Current?.Partner : null;
+        var partner = active >= 0 && shownPage == LobbyPage.Room && lobby.PartnerConnected ? lobby.Current?.Partner : null;
         if (_guideSide == active && _partnerShown == partner?.DisplayName) return;
+        // The partner's Don-chan on the other drum, dressed as their profile has it.
+        if (_partnerShown != partner?.DisplayName && Shell.Don is { } don && active >= 0)
+        {
+            don.SetLook(1 - active, partner?.Look);
+            if (partner is not null)
+                don.SetIdle(1 - active, "don_entry_loop");
+        }
         for (var i = 0; i < movies.Length; i++)
         {
             var player = movies[i];
@@ -287,6 +300,7 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
         var page = lobby.Page;
         movie.Publish("player.side", LumenHostValue.FromNumber(side()));
         movie.Publish("lobby.page", text(page.ToString().ToLowerInvariant()));
+        movie.Publish("lobby.under", text(lobby.Under.ToString().ToLowerInvariant()));
         movie.Publish("lobby.status", text(lobby.Status()));
         movie.Publish("lobby.connection", text(lobby.RelayOnly ? "relay" : "direct"));
         var (line, hint) = lobby.PromptText();
@@ -299,6 +313,7 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
         movie.Publish("lobby.field", text(lobby.Typing ? line : null));
         movie.Publish("lobby.fieldHint", text(lobby.Typing ? hint : null));
         movie.Publish("lobby.typed", text(lobby.Typed));
+        movie.Publish("lobby.cancelChosen", LumenHostValue.FromBoolean(lobby.Typing && lobby.CancelChosen));
 
         var session = lobby.Current;
         var room = session?.Room;

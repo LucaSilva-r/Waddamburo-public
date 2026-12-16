@@ -123,6 +123,22 @@ public sealed class SkinScenesShippedTests
         Assert.True(player.IsInstanceVisible("setList/s2"));
         Assert.True(player.IsInstanceVisible("setList/s0/pointer"));
         Assert.False(player.IsInstanceVisible("setList/s3"));
+        // The connection question: the entry's information board over the festival, its two answers in a row.
+        player.Publish("lobby.page", LumenHostValue.FromString("warning"));
+        player.Advance();
+        Assert.True(player.IsInstanceVisible("festival"));
+        Assert.True(player.IsInstanceVisible("infoDialog/a1"));
+        Assert.False(player.IsInstanceVisible("infoDialog/a2"));
+        Assert.True(player.IsInstanceVisible("infoDialog/a0/pointer"));
+        Assert.False(player.IsInstanceVisible("board"));
+        // A password: dani select's question box, OK carrying the arrow.
+        player.Publish("lobby.page", LumenHostValue.FromString("prompt"));
+        player.Publish("lobby.prompt", LumenHostValue.FromString("password"));
+        player.Advance();
+        Assert.False(player.IsInstanceVisible("infoDialog"));
+        Assert.True(player.IsInstanceVisible("modal/fieldBox"));
+        Assert.True(player.IsInstanceVisible("modal/ok/pointer"));
+        Assert.False(player.IsInstanceVisible("modal/cancel/pointer"));
     }
 
     [Fact]

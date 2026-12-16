@@ -21,6 +21,7 @@ public sealed class LobbyArtwork
         var entry = source("entry");
         var songs = source("song_select");
         var dani = source("dani_select");
+        var info = source("entry_info");
         return (file, index) =>
         {
             var (scene, slot, width, height) = file switch
@@ -53,6 +54,9 @@ public sealed class LobbyArtwork
                 // A room: its code on dani select's light dan plaque, song select's split VS badge.
                 "textures/plankLight.svg" => (dani, 133, 312, 120),
                 "textures/vsBadge.svg" => (songs, 181, 104, 104),
+                // Questions: dani select's question box; long texts: the entry's information board (first play, shop).
+                "textures/qBox.svg" => (dani, 15, 768, 240),
+                "textures/infoBox.svg" => (info, 0, 1280, 480),
                 _ => (entry, -1, 0, 0)
             };
             if (slot < 0)

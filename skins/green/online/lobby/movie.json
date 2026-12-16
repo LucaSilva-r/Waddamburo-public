@@ -39,7 +39,9 @@
   "barRed": "textures/barRed.svg",
   "lock": "textures/lock.svg",
   "plankLight": "textures/plankLight.svg",
-  "vsBadge": "textures/vsBadge.svg"
+  "vsBadge": "textures/vsBadge.svg",
+  "qBox": "textures/qBox.svg",
+  "infoBox": "textures/infoBox.svg"
  },
  "shapes": {
   "bg": {
@@ -410,6 +412,44 @@
     -44,
     88,
     88
+   ]
+  },
+  "qBox": {
+   "texture": "qBox",
+   "rect": [
+    0,
+    0,
+    768,
+    240
+   ],
+   "slice": [
+    28,
+    28,
+    28,
+    28
+   ]
+  },
+  "infoBox": {
+   "texture": "infoBox",
+   "rect": [
+    0,
+    0,
+    1280,
+    480
+   ],
+   "slice": [
+    64,
+    64,
+    64,
+    64
+   ]
+  },
+  "mascotPartner": {
+   "rect": [
+    0,
+    0,
+    600,
+    600
    ]
   }
  },
@@ -845,21 +885,6 @@
    "valign": "center",
    "color": "#ffffff"
   },
-  "modalLine": {
-   "rect": [
-    -300,
-    -12,
-    600,
-    24
-   ],
-   "font": "game",
-   "size": 20,
-   "align": "center",
-   "fit": "shrink",
-   "text": "",
-   "valign": "center",
-   "color": "#6b5a3a"
-  },
   "codeChar": {
    "rect": [
     -30,
@@ -1136,6 +1161,109 @@
    "text": "",
    "valign": "center",
    "layers": [
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "answerText": {
+   "rect": [
+    -140,
+    -26,
+    280,
+    52
+   ],
+   "font": "game",
+   "size": 32,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 5,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "modalQuestion": {
+   "rect": [
+    -360,
+    -24,
+    720,
+    48
+   ],
+   "font": "game",
+   "size": 34,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 5,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "infoHeading": {
+   "style": "red-1",
+   "rect": [
+    -460,
+    -32,
+    920,
+    64
+   ],
+   "font": "game",
+   "size": 40,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center"
+  },
+  "infoBody": {
+   "rect": [
+    -440,
+    -110,
+    880,
+    220
+   ],
+   "font": "game",
+   "size": 25,
+   "align": "left",
+   "fit": "wrap",
+   "text": "",
+   "valign": "top",
+   "color": "#3a2a1a",
+   "lineHeight": 1.25
+  },
+  "linkNote": {
+   "rect": [
+    -200,
+    -20,
+    400,
+    40
+   ],
+   "font": "game",
+   "size": 24,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 4,
+     "color": "#161010"
+    },
     {
      "grow": 0,
      "color": "#ffffff"
@@ -2174,14 +2302,13 @@
     },
     {
      "name": "board",
-     "character": "parts:board",
+     "character": "qBox",
      "keys": [
       {
        "frame": 0,
-       "x": -350.0,
-       "y": -190.0,
-       "scaleX": 10.9375,
-       "scaleY": 5.277778
+       "x": -384,
+       "y": -170,
+       "scaleY": 1.4166666666666667
       }
      ]
     },
@@ -2222,11 +2349,11 @@
     },
     {
      "name": "line",
-     "character": "modalLine",
+     "character": "modalQuestion",
      "keys": [
       {
        "frame": 0,
-       "y": -110
+       "y": -112
       }
      ]
     },
@@ -2236,7 +2363,7 @@
      "keys": [
       {
        "frame": 0,
-       "y": -70
+       "y": -40
       }
      ]
     },
@@ -2247,7 +2374,7 @@
       {
        "frame": 0,
        "x": -280.0,
-       "y": -60.0,
+       "y": -70,
        "scaleX": 11.666667,
        "scaleY": 1.346154
       }
@@ -2260,29 +2387,29 @@
       {
        "frame": 0,
        "x": -256,
-       "y": -25
+       "y": -35
       }
      ]
     },
     {
      "name": "ok",
-     "character": "button",
+     "character": "answer",
      "keys": [
       {
        "frame": 0,
-       "x": -216,
-       "y": 62
+       "x": -324,
+       "y": 58
       }
      ]
     },
     {
      "name": "cancel",
-     "character": "button",
+     "character": "answer",
      "keys": [
       {
        "frame": 0,
-       "x": 16,
-       "y": 62
+       "x": 20,
+       "y": 58
       }
      ]
     },
@@ -2292,7 +2419,7 @@
      "keys": [
       {
        "frame": 0,
-       "y": 154
+       "y": 146
       }
      ]
     }
@@ -2470,6 +2597,17 @@
      ]
     },
     {
+     "name": "mascotPartner",
+     "character": "mascotPartner",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 830,
+       "y": 125
+      }
+     ]
+    },
+    {
      "name": "festivalTitle",
      "character": "festivalTitle",
      "keys": [
@@ -2487,6 +2625,17 @@
       {
        "frame": 0,
        "x": 960,
+       "y": 669
+      }
+     ]
+    },
+    {
+     "name": "linkNote",
+     "character": "linkNote",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 640,
        "y": 669
       }
      ]
@@ -2840,6 +2989,17 @@
        720
       ]
      }
+    },
+    {
+     "name": "infoDialog",
+     "character": "infoDialog",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 640,
+       "y": 360
+      }
+     ]
     },
     {
      "name": "modal",
@@ -3442,6 +3602,145 @@
       {
        "frame": 0,
        "y": 12
+      }
+     ]
+    }
+   ]
+  },
+  "answer": {
+   "frames": 1,
+   "layers": [
+    {
+     "name": "barYellow",
+     "character": "barYellow",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "name": "barRed",
+     "character": "barRed",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "name": "label",
+     "character": "answerText",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 152,
+       "y": 36
+      }
+     ]
+    },
+    {
+     "name": "pointer",
+     "character": "prev",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -38,
+       "y": 36,
+       "scaleX": -1
+      }
+     ]
+    },
+    {
+     "name": "hit",
+     "character": "parts:px",
+     "keys": [
+      {
+       "frame": 0,
+       "scaleX": 76,
+       "scaleY": 18
+      }
+     ]
+    }
+   ],
+   "export": "answer"
+  },
+  "infoDialog": {
+   "frames": 1,
+   "layers": [
+    {
+     "name": "veil",
+     "character": "parts:px",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -640,
+       "y": -360,
+       "scaleX": 320,
+       "scaleY": 180
+      }
+     ]
+    },
+    {
+     "name": "box",
+     "character": "infoBox",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -500,
+       "y": -250,
+       "scaleX": 0.78125,
+       "scaleY": 0.9583333333333334
+      }
+     ]
+    },
+    {
+     "name": "heading",
+     "character": "infoHeading",
+     "keys": [
+      {
+       "frame": 0,
+       "y": -178
+      }
+     ]
+    },
+    {
+     "name": "body",
+     "character": "infoBody",
+     "keys": [
+      {
+       "frame": 0,
+       "y": -28
+      }
+     ]
+    },
+    {
+     "name": "a0",
+     "character": "answer",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 112
+      }
+     ]
+    },
+    {
+     "name": "a1",
+     "character": "answer",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 112
+      }
+     ]
+    },
+    {
+     "name": "a2",
+     "character": "answer",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 112
       }
      ]
     }

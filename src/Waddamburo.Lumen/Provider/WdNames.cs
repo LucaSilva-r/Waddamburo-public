@@ -469,6 +469,8 @@ public static class WdNames
         new("lobby.prompt", WdKind.State, "text", "online", "What the prompt types: name (a new room's), password or code (a room's, 6 letters and digits); no value while none is up.", "code"),
         new("lobby.field", WdKind.State, "text", "online", "The prompt's line as typed, with its label and (blinking) cursor; the engine does the typing. No value while no prompt is up.", "Room code: AB12__"),
         new("lobby.fieldHint", WdKind.State, "text", "online", "What the prompt's keys do, in the player's language.", "Enter: OK · Esc: cancel"),
+        new("lobby.cancelChosen", WdKind.State, "bool", "online", "The prompt's Cancel is chosen (Up, Down or Tab switch; Enter answers the chosen one).", "false"),
+        new("lobby.under", WdKind.State, "text", "online", "The page a prompt is typed over (home, rooms, searching or room), to draw beneath it; while no prompt is up, lobby.page's own.", "room"),
         new("lobby.typed", WdKind.State, "text", "online", "The prompt's text alone, a password as stars (for a movie's own field or code boxes); no value while no prompt is up.", "AB12"),
         new("lobby.title", WdKind.State, "text", "online", "This player's name board title; no value for none.", "Drum master"),
         new("lobby.dan", WdKind.State, "number", "online", "This player's dan nameplate, 1 (Beginner) to 25 (Tatsujin); no value for none.", "16"),

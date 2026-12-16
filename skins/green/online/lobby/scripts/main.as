@@ -103,33 +103,9 @@ self.conn.direct.text = "Direct";
 self.conn.relay.text = "Relay only";
 Wd.tint(self.modal.veil, 0x000000);
 self.modal.veil._alpha = 45;
+Wd.tint(self.infoDialog.veil, 0x000000);
+self.infoDialog.veil._alpha = 45;
 Wd.tint(self.modal.tabFill, GREEN);
-
-// A button w by h: its drop, fill and rim, the focus glow around it, the box the pointer takes.
-function size(btn, w, h) {
-    btn.tick._x = btn.tick._y = -7;
-    btn.tick._xscale = (w + 14) / 48 * 100;
-    btn.tick._yscale = (h + 14) / 48 * 100;
-    btn.drop._y = 6;
-    btn.drop._xscale = btn.fill._xscale = btn.rim._xscale = w / 48 * 100;
-    btn.drop._yscale = btn.fill._yscale = btn.rim._yscale = h / 52 * 100;
-    btn.hit._xscale = w / 4 * 100;
-    btn.hit._yscale = h / 4 * 100;
-    btn.w = w;
-    btn.h = h;
-}
-
-// A button with one centred word.
-function wordButton(btn, w, h, word, colour) {
-    size(btn, w, h);
-    Wd.tint(btn.fill, colour);
-    btn.label._visible = btn.sub._visible = btn.subBack._visible = false;
-    btn.i_lock._visible = false;
-    btn.mid._visible = true;
-    btn.mid._x = w / 2;
-    btn.mid._y = h / 2;
-    btn.mid.text = word;
-}
 
 // A chip under a name: a pill as wide as its words.
 function chip(card, back, field, word, fill, ink) {
@@ -149,6 +125,23 @@ function setTab(word, colour) {
     var w = self.heading.textWidth + 64;
     self.tabFill._xscale = self.tabRim._xscale = w / 48 * 100;
     Wd.tint(self.tabFill, colour);
+}
+
+// The entry's arrow beside a chosen bar: its travel and fade (installed track, else a plain 30-frame loop).
+function pointAt(pointer, x) {
+    var t = entryMotion.travel;
+    var at = t.length > 0 ? (entryMotion.start + clock) % t.length : clock % 30;
+    pointer._x = x + (t.length > 0 ? t[at] : -at);
+    pointer._alpha = (t.length > 0 ? entryMotion.opacity[at] : 1 - at / 29) * 100;
+}
+
+// An answer: dani select's bar, red and lifted with the arrow when chosen.
+function answer(btn, label, on, y) {
+    btn.barRed._visible = btn.pointer._visible = on;
+    btn.barYellow._visible = !on;
+    btn.label.text = label;
+    btn._y = y - (on ? 6 : 0);
+    if (on) pointAt(btn.pointer, -38);
 }
 
 // --- the pages ---
@@ -189,14 +182,16 @@ function build(p) {
         list.push(item("button", "Join with code", function() { ask("room.joinCode"); }));
         list.push(item("button", "TaikOnline", function() { ask("lobby.donRoom"); }));
     } else if (p == "warning") {
+        page.layout = "dialog";
         page.tab = "How online play connects";
         page.colour = KA;
         page.body = "Direct: your game connects straight to the other player's. Fastest, but they can see your IP address.\n\n"
             + "Relay only: everything goes through the server, so neither of you sees the other's address. Hits arrive a little later.\n\nYou can change this later in Settings › Network.";
         list.push(item("action", "Connect directly", function() { ask("lobby.connect", "direct"); }));
-        list.push(item("action", "Relay only (private)", function() { ask("lobby.connect", "relay"); }));
-        list.push(item("action", "Not now", function() { ask("lobby.answer", false); }));
+        list.push(item("action", "Relay only", function() { ask("lobby.connect", "relay"); }));
+        // No "Not now": opening online means answering; Escape and the back button still leave.
     } else if (p == "share") {
+        page.layout = "dialog";
         page.tab = "Share your song";
         page.colour = KA;
         page.body = "When the other player doesn't have your custom song, its chart and audio are sent to them.\n\n"
@@ -216,9 +211,10 @@ function build(p) {
         if (n == 0) page.body = "No rooms are open right now.";
         // Back is Escape or the round back button.
     } else if (p == "searching") {
+        // A room still looking for its partner: the festival, both drums, no settings; Escape or back stops searching.
+        page.layout = "room";
+        page.searching = true;
         page.tab = "Quick play";
-        page.body = "Looking for a player…";
-        list.push(item("action", "Stop searching", function() { ask("room.leave"); }));
     } else if (p == "room" && Wd.get("pick.title") != undefined) {
         // Their song came: this player's chart for it, then the play options.
         page.tab = "Pick your course";
@@ -452,7 +448,14 @@ function showRoom(page) {
     var link = Wd.get("partner.link");
     var ping = Wd.get("partner.ping");
     self.partnerNote._x = right ? 150 : 1130;
-    self.partnerNote.text = !partner ? "Waiting..." : link == undefined ? "Ready!"
+    // Above the empty drum until the partner's Don-chan stands on it; the link then in the banner's middle.
+    self.partnerNote._visible = !partner;
+    self.partnerNote.text = page.searching ? "Searching..." : "Waiting...";
+    self.mascotPartner._visible = partner;
+    self.mascotPartner._x = right ? -150 : 830;
+    self.mascotPartner._y = 125;
+    self.linkNote._visible = partner;
+    self.linkNote.text = link == undefined ? "Ready!"
         : (link == "relayed" ? "Relayed" : "Direct") + (ping == undefined ? "" : " · " + ping + " ms");
     var code = Wd.get("room.code");
     self.codePlaque._visible = code != undefined;
@@ -567,6 +570,24 @@ function showList(page) {
     }
 }
 
+// A long question on the entry's information board over the festival: the heading, the text, the answers in a row.
+var dialogAnswers = [self.infoDialog.a0, self.infoDialog.a1, self.infoDialog.a2];
+function showDialog(page) {
+    var d = self.infoDialog;
+    d.heading.text = page.tab;
+    d.body.text = page.body;
+    var n = Math.min(3, items.length);
+    var x = -(n * 304 + (n - 1) * 24) / 2;
+    for (var i = 0; i < 3; i++) {
+        var a = dialogAnswers[i];
+        a._visible = i < n;
+        if (i >= n) continue;
+        a._x = x + i * 328;
+        answer(a, items[i].label, cursor == i, 112);
+        pressable(a, i);
+    }
+}
+
 function showModal(p) {
     var up = p == "prompt" || Wd.get("lobby.field") != undefined;
     self.modal._visible = up;
@@ -575,8 +596,7 @@ function showModal(p) {
     var typed = Wd.get("lobby.typed");
     if (typed == undefined) typed = "";
     var m = self.modal;
-    m.title.text = kind == "code" ? "Join with code" : kind == "name" ? "Room name" : "Password";
-    m.tabFill._xscale = m.tabRim._xscale = (m.title.textWidth + 64) / 48 * 100;
+    m.title._visible = m.tabFill._visible = m.tabRim._visible = false; // the question says it
     m.line.text = kind == "code" ? "Type your friend's room code" : kind == "name" ? "Name your room" : "Type the password";
     m.codes._visible = kind == "code";
     m.fieldBox._visible = m.field._visible = kind != "code";
@@ -591,9 +611,12 @@ function showModal(p) {
     } else {
         m.field.text = typed + "|";
     }
-    wordButton(m.ok, 200, 60, kind == "code" ? "Join" : "OK", RED);
-    wordButton(m.cancel, 200, 60, "Cancel", WHITE);
-    m.ok.tick._visible = m.cancel.tick._visible = m.ok.arrow._visible = m.cancel.arrow._visible = false;
+    Wd.tint(m.fieldBox, 0xfff6e0);
+    // Enter answers OK, Escape cancels: OK carries the arrow.
+    var cancelOn = Wd.get("lobby.cancelChosen") == true;
+    answer(m.ok, kind == "code" ? "Join" : "OK", !cancelOn, 58);
+    answer(m.cancel, "Cancel", cancelOn, 58);
+    m.hint._visible = false;
 }
 self.modal.ok.hit._visible = self.modal.cancel.hit._visible = false;
 self.modal.ok.hitArea = self.modal.ok.hit;
@@ -615,6 +638,9 @@ function showKeys() {
 
 self.onEnterFrame = function() {
     var p = Wd.get("lobby.page");
+    // A prompt is drawn over the page it was asked from (the room for its password).
+    var prompting = p == "prompt";
+    if (prompting && Wd.get("lobby.under") != undefined) p = Wd.get("lobby.under");
     var page = build(p);
     items = page.items;
     var key = p + "|" + page.layout + "|" + Wd.get("pick.title");
@@ -628,8 +654,9 @@ self.onEnterFrame = function() {
     if (page.layout == "home") homeCursor = cursor; // back from the rooms: on Find a room again
     setTab(page.tab, page.colour);
     var home = page.layout == "home", rooms = page.layout == "rooms", room = page.layout == "room", list = page.layout == "list";
+    var dialog = page.layout == "dialog";
     // The festival pages: the cards fade out into the rooms and back in (about a sixth of a second).
-    var festive = home || rooms || room;
+    var festive = home || rooms || room || dialog;
     fade = Math.max(0, Math.min(1, fade + (home ? 0.1 : -0.1)));
     if (!festive) fade = 1;
     self.buttons._visible = festive && fade > 0;
@@ -639,8 +666,10 @@ self.onEnterFrame = function() {
     self.backBtn._visible = false; // Escape and the round back button leave
     self.me._visible = self.them._visible = self.vs._visible = self.vsText._visible = false; // ponytail: the old room cards stay in the movie unused
     self.codeCard._visible = self.settings._visible = self.actions._visible = false;
+    self.infoDialog._visible = dialog;
     self.setList._visible = self.codePlaque._visible = self.vsBadge._visible = self.partnerNote._visible = room;
     self.festival._visible = self.festivalTitle._visible = self.mascot._visible = festive;
+    if (!room) self.mascotPartner._visible = self.linkNote._visible = false;
     self.festivalTitle.text = rooms ? "Find a room" : room ? page.tab : "Online Play";
     self.bg._visible = self.board._visible = self.heading._visible = !festive;
     self.tabFill._visible = self.tabRim._visible = !festive;
@@ -654,11 +683,12 @@ self.onEnterFrame = function() {
     self.list._visible = list;
     if (!list) self.plate._visible = self.body._visible = self.moreUp._visible = self.moreDown._visible = self.track._visible = self.thumb._visible = false;
     if (!home) self.leftArrow._visible = self.rightArrow._visible = false;
-    if (festive) showHome(page, home && p != "prompt", home ? cursor : homeCursor);
+    if (festive) showHome(page, home && !prompting, home ? cursor : homeCursor);
     if (rooms) showRooms(page, (1 - fade) * 100);
     else if (room) showRoom(page);
+    else if (dialog) showDialog(page);
     else if (!home) showList(page);
-    showModal(p);
+    showModal(prompting ? "prompt" : p);
     if (festive) self.keys._visible = false;
     else showKeys();
 };
