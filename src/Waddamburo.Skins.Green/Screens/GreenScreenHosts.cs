@@ -268,7 +268,10 @@ public sealed class GreenScreenHosts(
     /// <summary>The loaded song select's host (its mode switch).</summary>
     public SongSelectHostBinding? SongSelect { get; private set; }
 
-    ISongSelectScreen? IScreenHosts.SongSelect => SongSelect;
+    ISongSelectScreen? IScreenHosts.SongSelect => (ISongSelectScreen?)_rewritten ?? SongSelect;
+
+    // Green's rewritten song select (GreenSongSelectRewrite): the provider's session in place of SongSelect.
+    private ProviderSongSelect? _rewritten;
 
     /// <summary>The loaded Waiwai results' host (null for normal results).</summary>
     public WaiwaiResultHostBinding? WaiwaiResult { get; private set; }
@@ -413,6 +416,13 @@ public sealed class GreenScreenHosts(
 
     private LumenLayerHost songSelectHost()
     {
+        SongSelect = null;
+        _rewritten = null;
+        if (GreenSongSelectRewrite.Script is not null && !Credit.Waiwai && !Credit.AiBattle)
+        {
+            var own = _rewritten = new ProviderSongSelect(createSelectSession(_parts?.Countdown ?? true));
+            return new LumenLayerHost(own, own.Attach);
+        }
         var binding = SongSelect = new SongSelectHostBinding(
             createSelectSession(_parts?.Countdown ?? true),
             songSelectSounds,
