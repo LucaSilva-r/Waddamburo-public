@@ -398,6 +398,7 @@ class GreenListLogic {
     var mKind; var mDepth; var mOpen; var mCount; var mStyle; var mLevels;
     var entries; var cur; var dir; var lib; var lastPos; var pending; var t; var skipLock;
     var dmy0; var home; var side0; var sideDone; var bgLabel; var bgFade; var detailFade;
+    var sync; var syncX0; var edge0; var widened;
 
     function GreenListLogic(root) {
         this.root = root;
@@ -537,12 +538,14 @@ class GreenListLogic {
     function posKey(folder) { return this.lib + "/" + folder; }
     function reopenPos(folder, size) {
         var p = this.lastPos[this.posKey(folder)];
-        return p == undefined || p >= size ? 1 : p;
+        return p == undefined || p >= size ? 0 : p; // the game opens a folder on its first back board
     }
 
     // ---- Drawing the boards. ----
 
     function dressAll() {
+        var keep = this.widened;
+        this.widened = false;
         var c = this.centre();
         for (var i = 0; i < SLOTS.length; i++) {
             var b = this.slot(i);
@@ -553,7 +556,7 @@ class GreenListLogic {
             var e = this.entry(i - CENTER);
             b.dress(e, i, this.styleOf(e), e.folder >= 0 && e.folder == c.folder);
         }
-        this.showCentre(true);
+        this.showCentre(!keep);
         this.frameFolder();
         this.headers();
         this.background();
@@ -574,8 +577,9 @@ class GreenListLogic {
         f.right_.rest(Math.min(c.size - 1 - c.pos, 5), style);
     }
 
-    function headers() {
-        var c = this.centre();
+    function headers() { this.headersFor(this.centre()); }
+
+    function headersFor(c) {
         var g = this.clip();
         var style = this.styleOf(c);
         var inFolder = c.folder >= 0;
@@ -624,7 +628,12 @@ class GreenListLogic {
 
     // The centre widened: a song's on the list's expand_ board and the detail, a folder's on its own board.
     function showCentre(fade) {
-        var c = this.centre();
+        this.dressDetail(this.centre(), fade);
+    }
+
+    // The song detail (and the list's expand_ board) for a centre: fade, it fades in from nothing; else it is left
+    // as a move's widening left it.
+    function dressDetail(c, fade) {
         var g = this.clip();
         var b = this.slot(CENTER);
         b.expand(true);
@@ -635,7 +644,7 @@ class GreenListLogic {
             return;
         }
         g.expand_._alpha = 100;
-        g.expand_.gotoAndStop("end");
+        if (fade) g.expand_.gotoAndStop("end");
         var song = c.kind == "song";
         g.expand_.song_name_center._visible = song;
         g.expand_.song_name_detail._visible = song;
@@ -644,8 +653,10 @@ class GreenListLogic {
             Wd.request("row.art", c.row, "song_name_detail", "banner");
         }
         detail._visible = true;
-        detail._alpha = fade ? 0 : 100;
-        this.detailFade = fade ? DETAIL_FADE : 0;
+        if (fade) {
+            detail._alpha = 0;
+            this.detailFade = DETAIL_FADE;
+        }
         if (!song) {
             detail.gotoAndStop("もどるの挿絵");
             return;
@@ -738,6 +749,7 @@ class GreenListLogic {
 
     function moveTick(left, right, don) {
         this.follow();
+        this.syncTick();
         // From the skip frame on, another ka finishes this move at once and starts the next.
         if (this.skipLock) return;
         if (left && right) return;
@@ -760,8 +772,72 @@ class GreenListLogic {
         }
     }
 
+    // The board arriving in the centre widens: a folder's own box opens, a song's (or a back board's) on the list's
+    // expand_ board.
+    function widen(e, b) {
+        var g = this.clip();
+        this.widened = true;
+        if (e.kind == "genre") {
+            b.accessory_._alpha = 0;
+            b.base_.expand_._visible = true;
+            b.base_.expand_.gotoAndPlay("start");
+            return;
+        }
+        b.base_.expand_._visible = false;
+        b.backword_._alpha = 0;
+        b.base_.backboard_._alpha = 0;
+        g.expand_._alpha = 100;
+        g.expand_.gotoAndPlay("start");
+        var song = e.kind == "song";
+        g.expand_.song_name_center._visible = song;
+        g.expand_.song_name_detail._visible = song;
+    }
+
+    // A move inside an open folder: its frame's edges ride with the second board each side while they show (the
+    // folder's end is near); leaving the folder, its frame goes and each board shows its own piece of it.
+    // ponytail: the pieces don't stretch across the gap as the game's do when the centre crosses a folder's end.
+    function syncStart() {
+        var c = this.centre();
+        var n = this.entry(this.dir);
+        var f = this.clip().genreFolder_;
+        this.sync = [-1, -1];
+        if (c.folder < 0) return;
+        if (n.folder != c.folder) {
+            f._visible = false;
+            for (var i = 0; i < SLOTS.length; i++) {
+                var e = this.entry(i - CENTER);
+                if (e.folder == c.folder && i != CENTER) this.slot(i).pieces(e, false);
+            }
+            return;
+        }
+        var near = [c.pos, c.size - 1 - c.pos];
+        var limit = this.dir < 0 ? [5, 4] : [4, 5];
+        var slots = [CENTER - 2, CENTER + 2];
+        var sides = [f.left_, f.right_];
+        this.syncX0 = [0, 0];
+        this.edge0 = [0, 0];
+        for (var s = 0; s < 2; s++) {
+            if (near[s] > limit[s]) continue;
+            this.sync[s] = slots[s];
+            this.syncX0[s] = this.slot(slots[s])._x;
+            this.edge0[s] = sides[s].edge();
+        }
+    }
+
+    function syncTick() {
+        if (this.sync == undefined) return;
+        var f = this.clip().genreFolder_;
+        var sides = [f.left_, f.right_];
+        for (var s = 0; s < 2; s++) {
+            if (this.sync[s] < 0) continue;
+            var moved = this.slot(this.sync[s])._x - this.syncX0[s];
+            sides[s].setEdge(this.edge0[s] + (s == 0 ? -moved : moved));
+        }
+    }
+
     // The boards' contents step by one and go back to their places (where the move left the next ones).
     function finishMove() {
+        this.sync = undefined;
         this.cur = wrap(this.cur + this.dir, this.entries.length);
         this.dressAll();
         this.ls = "idle";
@@ -778,14 +854,23 @@ class GreenListLogic {
             this.slot(CENTER).expand(false);
             this.slot(CENTER + this.dir).icon(false);
             this.slot(CENTER).icon(true);
-            if (this.centre().folder >= 0 && this.entry(this.dir).folder != this.centre().folder) g.genreFolder_._visible = false;
+            this.syncStart();
         } else if (label == "skip_right" || label == "skip_left") {
             this.skipLock = false;
+            this.headersFor(this.entry(this.dir));
+        } else if (label == "appear_mbs_right_before" || label == "appear_mbs_left_before") {
+            var coming = this.entry(this.dir);
+            if (coming.kind == "song") {
+                Wd.request("row.art", coming.row, "song_name_center", "spine");
+                Wd.request("row.art", coming.row, "song_name_detail", "banner");
+            }
         } else if (label == "appear_mbs_right" || label == "appear_mbs_left") {
             var next = this.entry(this.dir);
             if (next.kind != "back" && next.kind != "top") Wd.request("select.row", next.row);
+            this.widen(next, this.slot(CENTER + this.dir));
         } else if (label == "appear_md_right" || label == "appear_md_left") {
-            // ponytail: the new centre widens when the move ends (finishMove), not from here.
+            var shown = this.entry(this.dir);
+            if (shown.kind != "genre") this.dressDetail(shown, true);
         }
     }
 
@@ -887,7 +972,7 @@ class GreenListLogic {
         for (var i = 0; i < SLOTS.length; i++) {
             if (this.entry(i - CENTER).folder == c.folder) this.slot(i)._alpha = a;
         }
-        this.clip().expand_._alpha = c.kind == "song" ? a : 0;
+        this.clip().expand_._alpha = c.kind == "genre" ? 0 : a;
         this.clip().musicDetail_._alpha = a;
         if (this.t < FADE_TIME) return;
         if (this.ls == "fadein") {
@@ -1137,6 +1222,13 @@ class GreenSide extends MovieClip {
     // How far its edge is from the centre (the left side is mirrored).
     function edge() { return this._name == "left_" ? -this.folder_.edge_._x : this.folder_.edge_._x; }
 
+    // Its edge moved there, its body stretched to meet it (the body's art is 8 wide).
+    function setEdge(x) {
+        var e = this.folder_.edge_;
+        e._x = this._name == "left_" ? -x : x;
+        this.folder_.body_._xscale = 100 * (e._x - this.folder_.body_._x) / 8;
+    }
+
     function rest(level, style) {
         this.gotoAndStop(SIDE_LABELS_CLOSE[level]);
         this.folder_.gotoAndStop("start_close");
@@ -1146,15 +1238,15 @@ class GreenSide extends MovieClip {
     function open(level, style) {
         this.gotoAndStop(SIDE_LABELS_OPEN[level]);
         this.paint(style);
+        if (level == 0) return this.FinishTween("end_open"); // nothing to open this side
         this.folder_.gotoAndPlay("start_open");
-        if (level == 0) this.FinishTween("end_open");
     }
 
     function close(level, style) {
         this.gotoAndStop(SIDE_LABELS_CLOSE[level]);
         this.paint(style);
+        if (level == 0) return this.FinishTween("end_close"); // nothing to close this side
         this.folder_.gotoAndPlay("start_close");
-        if (level == 0) this.FinishTween("end_close");
     }
 
     function Startup(label) {}

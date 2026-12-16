@@ -304,6 +304,10 @@ internal sealed partial class GameShell : IDisposable
     /// <summary>Headless (--screenshot): time follows ticks, not the clock.</summary>
     public bool Headless => Options.ScreenshotPath is not null;
 
+    private static readonly (long First, long Every, long Last, string Folder)? s_shots =
+        Environment.GetEnvironmentVariable("WADDAMBURO_SHOTS")?.Split(':', 4) is [var first, var every, var last, var folder]
+            ? (long.Parse(first), long.Parse(every), long.Parse(last), folder) : null;
+
     public int Tick { get; private set; }
     public LumenGameSceneInstance Active => Scenes.Active;
 
@@ -1814,6 +1818,13 @@ internal sealed partial class GameShell : IDisposable
                             Console.WriteLine($"[input] {press.Key}@{Tick + 1}");
                     keyboard = Editor.Frame(keyboard);
                     _input.Frame(keyboard);
+                    // ponytail: WADDAMBURO_SHOTS=first:every:last:folder saves a screenshot every few ticks (frame
+                    // sequences to compare two movies' animations headless).
+                    if (s_shots is { } shots && Tick >= shots.First && Tick <= shots.Last && (Tick - shots.First) % shots.Every == 0)
+                    {
+                        var at = Tick;
+                        Application.CaptureNextFrame = capture => ScreenshotWriter.Write(Path.Combine(shots.Folder, $"t{at:00000}.png"), capture);
+                    }
                     if (_gameplay.Reviewing && !keyboard.Presses.IsEmpty && !GameActions.Pressed(keyboard, GameAction.Screenshot))
                         _reviewBar.Poke();
                     if (GameActions.Pressed(keyboard, GameAction.Screenshot))
