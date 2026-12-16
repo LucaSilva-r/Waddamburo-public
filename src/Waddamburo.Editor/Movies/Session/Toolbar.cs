@@ -5,6 +5,9 @@ namespace Waddamburo.Editor;
 public sealed partial class MovieInspectorSession
 {
     private bool _scriptsEnabled = true;
+
+    /// <summary>The keyboard goes to the movie, none to the editor (the menu bar's "Keys → movie"; Esc or a click on the editor ends it).</summary>
+    public bool KeysToMovie => _layer.KeysToMovie;
     private string? _windowTitle;
 
     private float menuBar()
@@ -29,6 +32,9 @@ public sealed partial class MovieInspectorSession
             ImGui.EndMenu();
         }
         skinMenu();
+        // The keyboard to the movie (the drum layout: D F J K player 1, Z X C V player 2), none to the editor.
+        if (ImGui.MenuItem(KeysToMovie ? "Keys -> movie (Esc to stop)" : "Keys -> movie", null, KeysToMovie))
+            _layer.KeysToMovie = !KeysToMovie;
         ImGui.TextDisabled(_title + (_document?.IsDirty == true ? " *" : "") + (_gameData ? " (read-only)" : ""));
         if (_notice is not null || ScriptErrors.Count > 0)
         {

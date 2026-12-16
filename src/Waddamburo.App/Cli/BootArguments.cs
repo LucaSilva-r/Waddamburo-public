@@ -21,6 +21,9 @@ internal sealed record BootArguments(string[] Raw)
     /// <summary>--package=: a movie.json package in the viewer.</summary>
     public string? PackagePath { get; init; }
 
+    /// <summary>--rescript: with --archive/--movie, our script runs on the movie in place of its own code (MovieRescript).</summary>
+    public string? RescriptPath { get; init; }
+
     /// <summary>--skin[=folder]: the movie editor on a whole skin (its home page); bare: the skin found from here.</summary>
     public string? SkinPath { get; init; }
 
@@ -106,6 +109,7 @@ internal sealed record BootArguments(string[] Raw)
             ArchivePath = option(args, "--archive="),
             MovieName = option(args, "--movie="),
             PackagePath = option(args, "--package="),
+            RescriptPath = option(args, "--rescript="),
             SkinPath = option(args, "--skin=") ?? (args.Contains("--skin") ? "" : null),
             TranslatePath = option(args, "--translate=") ?? (args.Contains("--translate") ? "" : null),
             LintSkinPath = option(args, "--lint-skin=") ?? (args.Contains("--lint-skin") ? "" : null),

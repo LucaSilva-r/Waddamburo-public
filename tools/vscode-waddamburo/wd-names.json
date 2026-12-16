@@ -2514,6 +2514,430 @@
       "sample": ""
     },
     {
+      "name": "don.revision",
+      "kind": "state",
+      "type": "number",
+      "scope": "don",
+      "description": "Bumped when what shows changed: draw, then answer don.drawn.",
+      "sample": "3"
+    },
+    {
+      "name": "don.drawn",
+      "kind": "request",
+      "type": "revision: number",
+      "scope": "don",
+      "description": "The revision drawn (nothing waits for it: the room is a screen of its own).",
+      "sample": "3"
+    },
+    {
+      "name": "don.title",
+      "kind": "state",
+      "type": "text",
+      "scope": "don",
+      "description": "The screen's heading (TaikOnline).",
+      "sample": "TaikOnline"
+    },
+    {
+      "name": "don.message",
+      "kind": "state",
+      "type": "text",
+      "scope": "don",
+      "description": "A line over the room while it can't be used (loading, no connection); undefined otherwise.",
+      "sample": "Loading..."
+    },
+    {
+      "name": "don.playerName",
+      "kind": "state",
+      "type": "text",
+      "scope": "don",
+      "description": "The player's name.",
+      "sample": "DONCHAN-01"
+    },
+    {
+      "name": "don.playerTitle",
+      "kind": "state",
+      "type": "text",
+      "scope": "don",
+      "description": "The player's name-board title (empty: none).",
+      "sample": "Rhythm Apprentice"
+    },
+    {
+      "name": "don.sectionCount",
+      "kind": "state",
+      "type": "number",
+      "scope": "don",
+      "description": "How many sections the screen has (the Don-chan room, the profile picture): the length of don.sectionName.",
+      "sample": "2"
+    },
+    {
+      "name": "don.sectionName",
+      "kind": "list",
+      "type": "text",
+      "scope": "don",
+      "description": "A section's label, in the player's language.",
+      "sample": "Picture"
+    },
+    {
+      "name": "don.section",
+      "kind": "state",
+      "type": "number",
+      "scope": "don",
+      "description": "The section shown: 0 the costumes, 1 the profile picture (any parts, a pose tab, saved by don.press save).",
+      "sample": "0"
+    },
+    {
+      "name": "don.picture",
+      "kind": "state",
+      "type": "bool",
+      "scope": "don",
+      "description": "The profile picture section shows: the preview is the picture as it will be saved.",
+      "sample": "false"
+    },
+    {
+      "name": "don.shop",
+      "kind": "state",
+      "type": "bool",
+      "scope": "don",
+      "description": "A shop section shows (Katsu Shop, Event): the left panel shows the good under the cursor (the preview fill slot gets its picture), the cards carry don.itemTag.",
+      "sample": "false"
+    },
+    {
+      "name": "don.wallet",
+      "kind": "state",
+      "type": "text",
+      "scope": "don",
+      "description": "In a shop: what the player has to spend, with its currency.",
+      "sample": "8800 Katsu Medals"
+    },
+    {
+      "name": "don.event",
+      "kind": "state",
+      "type": "text",
+      "scope": "don",
+      "description": "In the event's section: its name and the days it runs.",
+      "sample": "Idol event  Dec 7 - Dec 20"
+    },
+    {
+      "name": "don.itemTag",
+      "kind": "list",
+      "type": "text",
+      "scope": "don",
+      "description": "In a shop: a card's tag, the price or Owned (empty: shown only). don.itemState says sale, dear (too dear), owned or info.",
+      "sample": "500"
+    },
+    {
+      "name": "don.detailName",
+      "kind": "state",
+      "type": "text",
+      "scope": "don",
+      "description": "In a shop: the good under the cursor's name.",
+      "sample": "Rin Shibuya"
+    },
+    {
+      "name": "don.detailNote",
+      "kind": "state",
+      "type": "text",
+      "scope": "don",
+      "description": "In a shop: a line about the good (its edition, how it is earned).",
+      "sample": "Blue edition"
+    },
+    {
+      "name": "don.detailAction",
+      "kind": "state",
+      "type": "text",
+      "scope": "don",
+      "description": "In a shop: the buy button's words (the price, Owned, not enough).",
+      "sample": "Buy for 500 Katsu Medals"
+    },
+    {
+      "name": "don.detailCanBuy",
+      "kind": "state",
+      "type": "bool",
+      "scope": "don",
+      "description": "In a shop: the good under the cursor can be bought now (don.press buy asks).",
+      "sample": "true"
+    },
+    {
+      "name": "don.asking",
+      "kind": "state",
+      "type": "bool",
+      "scope": "don",
+      "description": "A purchase is being asked: a question (don.askTitle, don.askBody) with two answers; don.press answer 0 buys, 1 does not.",
+      "sample": "false"
+    },
+    {
+      "name": "don.askTitle",
+      "kind": "state",
+      "type": "text",
+      "scope": "don",
+      "description": "The purchase question's title.",
+      "sample": "Buy this?"
+    },
+    {
+      "name": "don.askBody",
+      "kind": "state",
+      "type": "text",
+      "scope": "don",
+      "description": "The purchase question: the good and its price.",
+      "sample": "Rin Shibuya\nfor 500 Katsu Medals"
+    },
+    {
+      "name": "don.askYes",
+      "kind": "state",
+      "type": "text",
+      "scope": "don",
+      "description": "The purchase question's yes.",
+      "sample": "Buy"
+    },
+    {
+      "name": "don.askNo",
+      "kind": "state",
+      "type": "text",
+      "scope": "don",
+      "description": "The purchase question's no.",
+      "sample": "Cancel"
+    },
+    {
+      "name": "don.askAnswer",
+      "kind": "state",
+      "type": "number",
+      "scope": "don",
+      "description": "The purchase question's answer the cursor is on: 0 yes, 1 no.",
+      "sample": "0"
+    },
+    {
+      "name": "don.settings",
+      "kind": "state",
+      "type": "bool",
+      "scope": "don",
+      "description": "The picture's pose tab shows: its items are setting rows (don.itemName the label, don.itemValue the value; don.press less or more changes one).",
+      "sample": "false"
+    },
+    {
+      "name": "don.locked",
+      "kind": "state",
+      "type": "bool",
+      "scope": "don",
+      "description": "A pose row is taken (a face hit): the rims change its value.",
+      "sample": "false"
+    },
+    {
+      "name": "don.puchiArea",
+      "kind": "list",
+      "type": "number",
+      "scope": "don",
+      "description": "The picture's puchi on the preview, as shares of it: left, top, width, height (items 0-3); a drag there sends don.puchi.",
+      "sample": "0.6"
+    },
+    {
+      "name": "don.itemValue",
+      "kind": "list",
+      "type": "text",
+      "scope": "don",
+      "description": "On the pose tab, a row's value.",
+      "sample": "select loop"
+    },
+    {
+      "name": "don.saving",
+      "kind": "state",
+      "type": "bool",
+      "scope": "don",
+      "description": "The picture is being saved.",
+      "sample": "false"
+    },
+    {
+      "name": "don.partCount",
+      "kind": "state",
+      "type": "number",
+      "scope": "don",
+      "description": "How many tabs there are: the length of don.partName.",
+      "sample": "6"
+    },
+    {
+      "name": "don.partName",
+      "kind": "list",
+      "type": "text",
+      "scope": "don",
+      "description": "A tab's label, in the player's language (kigurumi, head, body, make, puchi, then the colours).",
+      "sample": "Head"
+    },
+    {
+      "name": "don.part",
+      "kind": "state",
+      "type": "number",
+      "scope": "don",
+      "description": "The part shown: a place in don.partName.",
+      "sample": "1"
+    },
+    {
+      "name": "don.onTabs",
+      "kind": "state",
+      "type": "bool",
+      "scope": "don",
+      "description": "The cursor is on the part tabs (left and right change the part); false: on the items, at don.cursor.",
+      "sample": "false"
+    },
+    {
+      "name": "don.cursor",
+      "kind": "state",
+      "type": "number",
+      "scope": "don",
+      "description": "The item under the cursor: a place in the item lists.",
+      "sample": "4"
+    },
+    {
+      "name": "don.itemCount",
+      "kind": "state",
+      "type": "number",
+      "scope": "don",
+      "description": "How many items the part has: the length of the item lists. Item 0 is none (no kigurumi, make or puchi; the plain head and body).",
+      "sample": "40"
+    },
+    {
+      "name": "don.itemName",
+      "kind": "list",
+      "type": "text",
+      "scope": "don",
+      "description": "An item's name.",
+      "sample": "Crown"
+    },
+    {
+      "name": "don.itemState",
+      "kind": "list",
+      "type": "text",
+      "scope": "don",
+      "description": "An item's state: worn (in the set worn now), owned, or locked (not unlocked yet: it can't be worn).",
+      "sample": "owned"
+    },
+    {
+      "name": "don.colours",
+      "kind": "state",
+      "type": "bool",
+      "scope": "don",
+      "description": "The colours tab shows (the last): its items are the palette's colours (don.itemColour), under the slot row.",
+      "sample": "false"
+    },
+    {
+      "name": "don.itemColour",
+      "kind": "list",
+      "type": "text",
+      "scope": "don",
+      "description": "On the colours tab, an item's colour (#rrggbb).",
+      "sample": "#f94729"
+    },
+    {
+      "name": "don.onSlots",
+      "kind": "state",
+      "type": "bool",
+      "scope": "don",
+      "description": "On the colours tab, the cursor is on the slot row (left and right pick the slot).",
+      "sample": "false"
+    },
+    {
+      "name": "don.slot",
+      "kind": "state",
+      "type": "number",
+      "scope": "don",
+      "description": "The colour slot the palette colours: a place in the slot lists (face, body, limbs).",
+      "sample": "0"
+    },
+    {
+      "name": "don.slotCount",
+      "kind": "state",
+      "type": "number",
+      "scope": "don",
+      "description": "How many colour slots there are: the length of the slot lists.",
+      "sample": "3"
+    },
+    {
+      "name": "don.slotName",
+      "kind": "list",
+      "type": "text",
+      "scope": "don",
+      "description": "A colour slot's label, in the player's language.",
+      "sample": "Face"
+    },
+    {
+      "name": "don.slotColour",
+      "kind": "list",
+      "type": "text",
+      "scope": "don",
+      "description": "A colour slot's colour now (#rrggbb).",
+      "sample": "#f94729"
+    },
+    {
+      "name": "don.presetCount",
+      "kind": "state",
+      "type": "number",
+      "scope": "don",
+      "description": "How many costume sets the player has (the number keys pick one).",
+      "sample": "3"
+    },
+    {
+      "name": "don.preset",
+      "kind": "state",
+      "type": "number",
+      "scope": "don",
+      "description": "The set worn and edited: 0 the first.",
+      "sample": "0"
+    },
+    {
+      "name": "don.hintCount",
+      "kind": "state",
+      "type": "number",
+      "scope": "don",
+      "description": "How many control hints show: the length of the hint lists.",
+      "sample": "3"
+    },
+    {
+      "name": "don.hintKey",
+      "kind": "list",
+      "type": "text",
+      "scope": "don",
+      "description": "A hint's input, for the device used last (Enter, A, Tap...).",
+      "sample": "Enter"
+    },
+    {
+      "name": "don.hintText",
+      "kind": "list",
+      "type": "text",
+      "scope": "don",
+      "description": "What a hint's input does, in the player's language.",
+      "sample": "Wear"
+    },
+    {
+      "name": "don.press",
+      "kind": "request",
+      "type": "part: text, index: number",
+      "scope": "don",
+      "description": "The pointer: close (back to the lobby), tab (a tab's place), item (an item's place: worn if it can be), slot (a colour slot), preset (a set to wear), section (a section's place), less or more (a pose row's place: its value a step down or up), save (the picture), buy (a shop's good under the cursor), answer (0 buy, 1 not).",
+      "sample": "\"item\", 4"
+    },
+    {
+      "name": "don.turn",
+      "kind": "request",
+      "type": "across: number, down: number",
+      "scope": "don",
+      "description": "Turns Don-chan about his middle by degrees (a drag over him), and tilts the picture's (the costumes' only turns).",
+      "sample": "12, -4"
+    },
+    {
+      "name": "don.puchi",
+      "kind": "request",
+      "type": "across: number, down: number",
+      "scope": "don",
+      "description": "Moves the picture's puchi (a drag over it), by shares of the preview's width and height.",
+      "sample": "0.05, -0.02"
+    },
+    {
+      "name": "don.window",
+      "kind": "request",
+      "type": "first: number, count: number",
+      "scope": "don",
+      "description": "The items the movie's cards show: card clip c<i> shows item first + i. Its fill slot art (c<i>/art) gets the item's picture.",
+      "sample": "10, 15"
+    },
+    {
       "name": "search.open",
       "kind": "request",
       "type": "",
@@ -3010,6 +3434,22 @@
       "sample": "Enter: OK · Esc: cancel"
     },
     {
+      "name": "lobby.cancelChosen",
+      "kind": "state",
+      "type": "bool",
+      "scope": "online",
+      "description": "The prompt's Cancel is chosen (Up, Down or Tab switch; Enter answers the chosen one).",
+      "sample": "false"
+    },
+    {
+      "name": "lobby.under",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "The page a prompt is typed over (home, rooms, searching or room), to draw beneath it; while no prompt is up, lobby.page's own.",
+      "sample": "room"
+    },
+    {
       "name": "lobby.typed",
       "kind": "state",
       "type": "text",
@@ -3112,6 +3552,14 @@
       "scope": "online",
       "description": "A public room has a password (room.join opens the prompt).",
       "sample": "false"
+    },
+    {
+      "name": "rooms.host",
+      "kind": "list",
+      "type": "text",
+      "scope": "online",
+      "description": "A public room's host: their name.",
+      "sample": "Don-chan"
     },
     {
       "name": "partner.joined",
@@ -3367,6 +3815,14 @@
       "type": "",
       "scope": "online",
       "description": "A step back: the prompt, the share question, the rooms page, the room, then to the entry (as the back button).",
+      "sample": ""
+    },
+    {
+      "name": "lobby.donRoom",
+      "kind": "request",
+      "type": "",
+      "scope": "online",
+      "description": "Opens the Don-chan room (the signed-in player's costumes; Green), out of a room.",
       "sample": ""
     },
     {

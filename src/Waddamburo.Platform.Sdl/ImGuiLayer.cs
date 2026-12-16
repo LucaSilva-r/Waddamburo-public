@@ -72,6 +72,12 @@ public sealed unsafe class ImGuiLayer : IDisposable
     public Func<ImGuiKey, bool>? CaptureKey { get; set; }
     public bool CaptureControlShortcuts { get; set; }
 
+    /// <summary>
+    /// Every key goes to what's under the UI (a movie playing in the editor) and none to the UI; Escape or a click on
+    /// the UI turns it off again.
+    /// </summary>
+    public bool KeysToMovie { get; set; }
+
     /// <summary>A file dragged from the desktop was dropped on the window (its path).</summary>
     public Action<string>? FileDropped { get; set; }
 
@@ -124,6 +130,9 @@ public sealed unsafe class ImGuiLayer : IDisposable
                 return io.WantCaptureMouse;
             case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN:
             case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP:
+                // A click on the UI ends it; a click on the movie (focusing the window) does not.
+                if (e.type == (uint)SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN && io.WantCaptureMouse)
+                    KeysToMovie = false;
                 var button = e.button.button switch { 1 => 0, 2 => 2, 3 => 1, 4 => 3, 5 => 4, _ => -1 };
                 if (button >= 0)
                     io.AddMouseButtonEvent(button, e.type == (uint)SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN);
@@ -135,6 +144,15 @@ public sealed unsafe class ImGuiLayer : IDisposable
             case SDL_EventType.SDL_EVENT_KEY_DOWN:
             case SDL_EventType.SDL_EVENT_KEY_UP:
                 var down = e.type == (uint)SDL_EventType.SDL_EVENT_KEY_DOWN;
+                if (KeysToMovie)
+                {
+                    if (down && Key(e.key.scancode) == ImGuiKey.Escape)
+                    {
+                        KeysToMovie = false;
+                        return true;
+                    }
+                    return false;
+                }
                 io.AddKeyEvent(ImGuiKey.ModCtrl, (e.key.mod & SDL_Keymod.SDL_KMOD_CTRL) != 0);
                 io.AddKeyEvent(ImGuiKey.ModShift, (e.key.mod & SDL_Keymod.SDL_KMOD_SHIFT) != 0);
                 io.AddKeyEvent(ImGuiKey.ModAlt, (e.key.mod & SDL_Keymod.SDL_KMOD_ALT) != 0);
@@ -144,6 +162,8 @@ public sealed unsafe class ImGuiLayer : IDisposable
                 return io.WantCaptureKeyboard || CaptureKey?.Invoke(key) == true
                     || CaptureControlShortcuts && (e.key.mod & SDL_Keymod.SDL_KMOD_CTRL) != 0;
             case SDL_EventType.SDL_EVENT_TEXT_INPUT:
+                if (KeysToMovie)
+                    return false;
                 io.AddInputCharactersUTF8(e.text.GetText());
                 return io.WantTextInput || io.WantCaptureKeyboard;
             case SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST:

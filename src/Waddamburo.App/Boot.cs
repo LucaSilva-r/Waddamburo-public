@@ -477,7 +477,8 @@ public static class Boot
                 a.TickLimit,
                 a.ScreenshotPath,
                 a.Callbacks,
-                a.InputTimeline);
+                a.InputTimeline,
+                a.RescriptPath);
             return 0;
         }
         if (a.SeekFrame is not null)

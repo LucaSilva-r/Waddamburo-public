@@ -72,7 +72,8 @@ internal static class MovieViewer
         int? tickLimit,
         string? screenshotPath,
         ImmutableArray<CallbackInvocation> callbackInvocations,
-        SdlKeyboardTimeline inputTimeline)
+        SdlKeyboardTimeline inputTimeline,
+        string? rescriptPath = null)
     {
         var archiveLength = new FileInfo(archivePath).Length;
         if (archiveLength > ParserLimits.Default.MaxFileBytes)
@@ -82,7 +83,11 @@ internal static class MovieViewer
         }
         var archiveBytes = File.ReadAllBytes(archivePath);
         var archive = DdpArchive.Open(archiveBytes);
-        return run(LumenMovieContent.Load(archive.OpenMovie(movieName)), windowWidth, windowHeight, seekFrame, frameLimit, tickLimit,
+        var content = LumenMovieContent.Load(archive.OpenMovie(movieName));
+        if (rescriptPath is not null)
+            content = content.WithDefinition(Waddamburo.Formats.Package.MovieRescript.Apply(content.Definition,
+                File.ReadAllText(rescriptPath), Path.GetFileName(rescriptPath)));
+        return run(content, windowWidth, windowHeight, seekFrame, frameLimit, tickLimit,
             screenshotPath, callbackInvocations, inputTimeline);
     }
 

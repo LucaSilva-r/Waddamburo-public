@@ -32,6 +32,9 @@ public sealed class LumenMovieContent
 
     public ImmutableArray<LumenTextureContent> Textures { get; private set; }
 
+    /// <summary>The same movie (textures shared) with another definition: a rescripted one (MovieRescript).</summary>
+    public LumenMovieContent WithDefinition(LmbMovieDefinition definition) => new(Name, definition, Textures, Diagnostics);
+
     public ImmutableArray<ParseDiagnostic> Diagnostics { get; }
 
     /// <param name="movie">The movie in its archive.</param>

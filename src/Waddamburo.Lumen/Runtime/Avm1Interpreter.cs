@@ -192,6 +192,7 @@ internal static class Avm1Interpreter
     // Math.cos(x), Math.min(a, b) and the like: a plain object's own native function of one or two numbers, called with
     // numbers, computed from the stack (no host call, no argument array). The general path gives the same result: it
     // converts numbers as they are. Anything else (other arguments, a member written in this action) goes that way.
+    private static readonly bool s_asTrace = DiagnosticSwitches.AsTrace;
     private static readonly bool s_hostTrace = DiagnosticSwitches.HostTrace; // traced calls take the host's path
 
     private static bool tryNumberCall(Avm1Stack stack, Avm1ExecutionContext context)
@@ -527,9 +528,11 @@ internal static class Avm1Interpreter
         Avm1Value left, right;
         switch (instruction.Opcode)
         {
-            case 0x26: // Trace: authored debug output; the value is discarded
-                if (!tryPop(stack, out _))
+            case 0x26: // Trace: authored debug output; printed with WADDAMBURO_AS_TRACE=1, else discarded
+                if (!tryPop(stack, out left))
                     return Avm1ExecutionStatus.StackUnderflow;
+                if (s_asTrace)
+                    Console.WriteLine("[trace] " + left);
                 break;
             case 0x18: // ToInteger (truncate toward zero)
                 if (!tryPop(stack, out left))
