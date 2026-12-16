@@ -90,4 +90,20 @@ public sealed class CostumeEditorTests
         Assert.False(costumes.PickPreset(3));
         Assert.True(costumes.Dirty);
     }
+
+    [Fact]
+    public void APictureMayUseAnyPartAndHasAPoseTab()
+    {
+        var picture = new CostumeEditor(new DonRoomState(0, [new(0, 0, 0, 0, 0)], new(0, 1, 3), ["#000000"],
+                new() { ["head"] = [5] }, true, []),
+            new Dictionary<string, int[]> { ["head"] = [5, 6], ["kigurumi"] = [CostumeEditor.DanCostume] }, picture: true);
+        Assert.Equal(7, picture.TabCount);
+        Assert.Equal(CostumeItemState.Owned, picture.State(1, 5)); // locked for costumes, fine for a picture
+        Assert.Equal(CostumeItemState.Owned, picture.State(0, CostumeEditor.DanCostume));
+        picture.ShowPart(CostumeEditor.PoseTab);
+        Assert.Equal(CostumeEditor.PoseRows, picture.Items(CostumeEditor.PoseTab).Count);
+        picture.Move(0, 1, columns: 1);
+        Assert.Equal(1, picture.Cursor); // the rows, one column
+        Assert.False(picture.Choose()); // the frontend changes a row's value
+    }
 }

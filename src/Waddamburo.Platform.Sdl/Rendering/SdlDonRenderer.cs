@@ -141,6 +141,32 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
     /// <summary>Draw <see cref="PreviewSlot"/> and read it back: frames arrive in <see cref="PreviewCaptured"/>.</summary>
     public bool PreviewActive { get; set; }
 
+    /// <summary>Draw <see cref="PreviewSlot"/> every frame for the screen (its texture: <see cref="GetTexture"/>), no read back.</summary>
+    public bool PreviewShown { get; set; }
+
+    private Action<byte[], int, int>? _captureOnce;
+
+    /// <summary>Reads the next preview frame back once (RGBA, premultiplied, 512x512, top row first), on the SDL thread.</summary>
+    public void CapturePreview(Action<byte[], int, int> captured) => _captureOnce = captured;
+
+    /// <summary>
+    /// The preview's puchi: moved by (X, Y) in the model's units (Don-chan is about 30 tall) and scaled, not turned
+    /// with Don-chan.
+    /// </summary>
+    public (float X, float Y, float Scale) PreviewPuchi { get; set; } = (0, 0, 1);
+
+    /// <summary>The preview's puchi picture (of its two, or more); it stays still there, neither floating nor flipping.</summary>
+    public int PreviewPuchiFrame { get; set; }
+
+    /// <summary>
+    /// Where the preview's puchi shows, as shares of the picture (left, top, width, height; its bones' span, padded), and
+    /// how far a share of the picture's width moves it in model units: for a drag. Empty before it was drawn.
+    /// </summary>
+    public (float X, float Y, float Width, float Height, float UnitsPerShare) PreviewPuchiArea { get; private set; }
+
+    /// <summary>Where the preview's motion is now (0-1 of it): <see cref="HoldPreview"/> it there to freeze it.</summary>
+    public double PreviewPosition => _players[PreviewSlot].Position;
+
     /// <summary>The folder the Don's data comes from (don3d).</summary>
     public string AssetRoot => _assetRoot;
 
@@ -320,7 +346,7 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
                 continue;
             if (index == PreviewSlot)
             {
-                if (PreviewActive)
+                if (PreviewActive || PreviewShown || _captureOnce is not null)
                     recordPreview();
                 continue;
             }
@@ -357,12 +383,18 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
                 }
             }
             PreviewCaptured?.Invoke(pixels, (int)PreviewPixels, (int)PreviewPixels);
+            var once = _captureOnce;
+            _captureOnce = null;
+            once?.Invoke(pixels, (int)PreviewPixels, (int)PreviewPixels);
         }
-        if (System.Diagnostics.Stopwatch.GetElapsedTime(_previewDrawn) < TimeSpan.FromSeconds(1 / 30.0))
+        if (!PreviewShown && System.Diagnostics.Stopwatch.GetElapsedTime(_previewDrawn) < TimeSpan.FromSeconds(1 / 30.0))
             return;
         _previewDrawn = System.Diagnostics.Stopwatch.GetTimestamp();
         resizeTarget(PreviewSlot, (PreviewPixels, PreviewPixels));
         recordPlayer(PreviewSlot);
+        // On screen only: no read back (a read is in flight while one is wanted).
+        if (!PreviewActive && _captureOnce is null || _readbackFrame is not null)
+            return;
         if (!_readback.Valid)
         {
             _readback = bgfx.create_texture_2d((ushort)PreviewPixels, (ushort)PreviewPixels, false, 1, bgfx.TextureFormat.RGBA8,
@@ -456,8 +488,15 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
             accessoryCamera.M32 = -accessoryCamera.M32;
             accessoryCamera.M42 = -accessoryCamera.M42;
         }
-        var accessoryMeshes = accessory?.Pose(_accessoryTicks[playerIndex], matrices[1], accessoryCamera,
-            MemoryMarshal.Cast<float, Matrix4x4>(_accessoryUniforms.AsSpan()));
+        // The preview's puchi stands where the picture puts it, still as Don turns or bops (PreviewPuchi).
+        var placement = playerIndex == PreviewSlot
+            ? Matrix4x4.CreateScale(PreviewPuchi.Scale) * Matrix4x4.CreateTranslation(PreviewPuchi.X, PreviewPuchi.Y, 0)
+            : matrices[1];
+        // Still in the preview: its motion's first frame, the sprite the picture picked.
+        var accessoryMeshes = accessory?.Pose(playerIndex == PreviewSlot ? 0 : _accessoryTicks[playerIndex], placement, accessoryCamera,
+            MemoryMarshal.Cast<float, Matrix4x4>(_accessoryUniforms.AsSpan()), playerIndex == PreviewSlot ? PreviewPuchiFrame : null);
+        if (playerIndex == PreviewSlot)
+            PreviewPuchiArea = accessory is null ? default : puchiArea(accessory.Bounds, camera, PreviewPuchi.Scale);
 
         var modelView = playerIndex == PreviewSlot ? PreviewModelView : (ushort)(playerIndex * 2);
         var postView = (ushort)(modelView + 1);
@@ -567,7 +606,8 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
     /// default one) or divided parts (parts/head, parts/body, parts/paint). Player 2 uses an "r"
     /// face variant when one exists, otherwise the Katsu recolour (as the game looks them up).
     /// </summary>
-    public void SetCostume(int playerIndex, int? whole, int head, int body, int paint, int variant = 0)
+    /// <param name="paintOverWhole">A make (paint above 0) replaces a whole costume's own face too: profile pictures.</param>
+    public void SetCostume(int playerIndex, int? whole, int head, int body, int paint, int variant = 0, bool paintOverWhole = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentOutOfRangeException.ThrowIfNegative(playerIndex);
@@ -584,8 +624,9 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
         if (whole is { } costume)
         {
             meshes.AddRange(model($"full/cos/cos_{costume:000}{variant:000}.nud"));
-            face = assetExists($"full/face/face_{costume:000}000.nut")
-                ? $"full/face/face_{costume:000}000.nut" : "full/face/face_000000.nut";
+            face = paintOverWhole && paint > 0 && assetExists($"parts/paint/paint_{paint:000}000.nut")
+                ? $"parts/paint/paint_{paint:000}000.nut"
+                : assetExists($"full/face/face_{costume:000}000.nut") ? $"full/face/face_{costume:000}000.nut" : "full/face/face_000000.nut";
         }
         else
         {
@@ -781,10 +822,12 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
     {
         var (width, height) = ((ushort)pixels.Width, (ushort)pixels.Height);
         var attachments = stackalloc bgfx.TextureHandle[2];
-        attachments[0] = bgfx.create_texture_2d(width, height, false, 1, bgfx.TextureFormat.RGBA8, (ulong)bgfx.TextureFlags.Rt, null, 0);
+        // Clamped: the outline pass reads round each pixel, and a wrap brought a part at one edge to the other.
+        const ulong clamped = (ulong)bgfx.TextureFlags.Rt | (ulong)(bgfx.SamplerFlags.UClamp | bgfx.SamplerFlags.VClamp);
+        attachments[0] = bgfx.create_texture_2d(width, height, false, 1, bgfx.TextureFormat.RGBA8, clamped, null, 0);
         attachments[1] = bgfx.create_texture_2d(width, height, false, 1, BgfxSupport.DepthFormat(), (ulong)bgfx.TextureFlags.RtWriteOnly, null, 0);
         var model = bgfx.create_frame_buffer_from_handles(2, attachments, true);
-        var final = bgfx.create_texture_2d(width, height, false, 1, bgfx.TextureFormat.RGBA8, (ulong)bgfx.TextureFlags.Rt, null, 0);
+        var final = bgfx.create_texture_2d(width, height, false, 1, bgfx.TextureFormat.RGBA8, clamped, null, 0);
         var post = bgfx.create_frame_buffer_from_handles(1, &final, true);
         if (!model.Valid || !post.Valid)
             throw new InvalidOperationException($"bgfx could not create a {width}x{height} Don target.");
@@ -870,6 +913,9 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
         /// <summary>A point of the motion (0-1) it stays at instead of playing.</summary>
         public double? Hold { get; set; }
 
+        /// <summary>Where the motion is (0-1 of it).</summary>
+        public double Position => Motion.FrameCount > 1 ? Math.Clamp(_frame / (Motion.FrameCount - 1), 0, 1) : 0;
+
         public void Advance(double frames)
         {
             if (Hold is { } held)
@@ -922,8 +968,26 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
     }
 
     /// <summary>A puchi chara: its sprite frames' meshes and its own two-bone loop.</summary>
+    // The puchi's bones' span on the picture, padded: its bones sit at its feet, the sprite stands about 20 units over them
+    // and 10 across (ponytail: measured by eye on one puchi; the meshes' own bounds if some reach further).
+    private static (float, float, float, float, float) puchiArea((Vector3 Min, Vector3 Max) bounds, Matrix4x4 camera, float scale)
+    {
+        static Vector2 share(Vector3 point, Matrix4x4 camera)
+        {
+            var clip = Vector4.Transform(new Vector4(point, 1), camera);
+            return new Vector2((clip.X / clip.W + 1) / 2, (1 - clip.Y / clip.W) / 2);
+        }
+        var a = share(bounds.Min - new Vector3(6, 2, 0) * scale, camera);
+        var b = share(bounds.Max + new Vector3(6, 22, 0) * scale, camera);
+        var unit = share(Vector3.UnitX, camera).X - share(Vector3.Zero, camera).X;
+        return (Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Abs(b.X - a.X), Math.Abs(b.Y - a.Y), unit == 0 ? 0 : 1 / Math.Abs(unit));
+    }
+
     private sealed record Accessory(List<GpuMesh>[] Frames, DonSkeleton Skeleton, Matrix4x4[] InverseBind, DonAnimationFile Loop)
     {
+        /// <summary>The last pose's bones, placed: their span in model units.</summary>
+        public (Vector3 Min, Vector3 Max) Bounds { get; private set; }
+
         // ponytail: the game sets the sprite step at runtime (shiftuv); _info.bin's 0.02 read as one
         // step per 50 ticks. Retune if it flips too fast or slow next to the game.
         private const double TicksPerSprite = 50;
@@ -932,7 +996,7 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
         /// Writes the camera and the accessory palette (its bones on top of Don's placement bone) and
         /// returns the current sprite's meshes.
         /// </summary>
-        public List<GpuMesh> Pose(double ticks, Matrix4x4 donPlacement, Matrix4x4 camera, Span<Matrix4x4> uniforms)
+        public List<GpuMesh> Pose(double ticks, Matrix4x4 donPlacement, Matrix4x4 camera, Span<Matrix4x4> uniforms, int? sprite = null)
         {
             var position = ticks % Loop.FrameCount;
             var index = (int)position;
@@ -945,9 +1009,16 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
             Span<Matrix4x4> world = stackalloc Matrix4x4[Skeleton.Channels.Length];
             Skeleton.EvaluateWorld(frame, world);
             uniforms[0] = camera;
+            var (min, max) = (new Vector3(float.MaxValue), new Vector3(float.MinValue));
+            foreach (var placed in world)
+            {
+                var at = (placed * donPlacement).Translation;
+                (min, max) = (Vector3.Min(min, at), Vector3.Max(max, at));
+            }
+            Bounds = world.Length > 0 ? (min, max) : default;
             for (var bone = 0; bone < PaletteSize; bone++)
                 uniforms[bone + 1] = bone < world.Length ? InverseBind[bone] * world[bone] * donPlacement : Matrix4x4.Identity;
-            return Frames[(int)(ticks / TicksPerSprite) % Frames.Length];
+            return Frames[(sprite ?? (int)(ticks / TicksPerSprite)) % Frames.Length];
         }
     }
 

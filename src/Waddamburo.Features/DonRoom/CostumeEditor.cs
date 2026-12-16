@@ -22,8 +22,11 @@ public sealed class CostumeEditor
     /// <summary>The colours tab, after the parts: its items are the palette's indices.</summary>
     public static readonly int ColoursTab = Parts.Length;
 
-    /// <summary>Tabs: the parts, then the colours.</summary>
-    public static readonly int TabCount = Parts.Length + 1;
+    /// <summary>A picture's pose tab, after the colours: its items are setting rows (<see cref="PoseRows"/>) the frontend keeps.</summary>
+    public static readonly int PoseTab = Parts.Length + 1;
+
+    /// <summary>The pose tab's rows: motion, play, frame, face, turn, tilt, puchi across, puchi up, puchi size, puchi picture.</summary>
+    public const int PoseRows = 10;
 
     private readonly DonRoomState _state;
     private readonly int[][] _items;
@@ -31,9 +34,12 @@ public sealed class CostumeEditor
 
     /// <param name="state">The player's costumes as TaikOnline has them.</param>
     /// <param name="available">The ids this install can draw, by part (the game files' models); none for a part: only 0.</param>
-    public CostumeEditor(DonRoomState state, IReadOnlyDictionary<string, int[]> available)
+    /// <param name="picture">A profile picture's editor instead: nothing is locked, and a pose tab of settings.</param>
+    public CostumeEditor(DonRoomState state, IReadOnlyDictionary<string, int[]> available, bool picture = false)
     {
         _state = state;
+        Picture = picture;
+        TabCount = Parts.Length + (Picture ? 2 : 1);
         _presets = [.. state.Presets];
         ActivePreset = Math.Clamp(state.ActivePreset, 0, Math.Max(0, _presets.Length - 1));
         Colors = state.Colors;
@@ -41,11 +47,18 @@ public sealed class CostumeEditor
         // first, then the locked ones, each by id.
         _items = [.. Parts.Select((part, index) => (int[])[0, .. (available.TryGetValue(part, out var ids) ? ids : []).Where(static id => id > 0).Distinct()
                 .OrderBy(id => State(index, id) == CostumeItemState.Locked).ThenBy(static id => id)]),
-            [.. Enumerable.Range(0, state.Palette.Count)]];
+            [.. Enumerable.Range(0, state.Palette.Count)], [.. Enumerable.Range(0, picture ? PoseRows : 0)]];
         Cursor = Math.Max(0, Array.IndexOf(_items[0], Of(Worn, 0)));
     }
 
     public int ActivePreset { get; private set; }
+
+    /// <summary>A profile picture's editor: nothing locked, a pose tab.</summary>
+    public bool Picture { get; }
+
+    /// <summary>Tabs: the parts, the colours, and a picture's pose.</summary>
+    public int TabCount { get; }
+
 
     /// <summary>Don-chan's colours (ids into the palette), shared by every set.</summary>
     public DonColors Colors { get; private set; }
@@ -79,14 +92,15 @@ public sealed class CostumeEditor
     public IReadOnlyList<int> Items(int part) => _items[part];
 
     /// <summary>An item's name (TaikOnline's list), or its number when there is none.</summary>
-    public string Name(int part, int id) => part == ColoursTab ? "" :
+    public string Name(int part, int id) => part == ColoursTab ? "" : part == PoseTab ? "" :
         _state.Names.TryGetValue(Parts[part], out var names) && names.TryGetValue(id.ToString(System.Globalization.CultureInfo.InvariantCulture), out var name)
             && name.Length > 0 ? name : $"#{id}";
 
     public CostumeItemState State(int part, int id) =>
         part == ColoursTab ? ColourOf(ColourSlot) == id ? CostumeItemState.Worn : CostumeItemState.Owned
+        : part == PoseTab ? CostumeItemState.Owned
         : Of(Worn, part) == id ? CostumeItemState.Worn
-        : id != 0 && (_state.Locked.TryGetValue(Parts[part], out var locked) && locked.Contains(id)
+        : !Picture && id != 0 && (_state.Locked.TryGetValue(Parts[part], out var locked) && locked.Contains(id)
             || part == 0 && id == DanCostume && _state.DanCostumeLocked) ? CostumeItemState.Locked
         : CostumeItemState.Owned;
 
@@ -114,7 +128,7 @@ public sealed class CostumeEditor
     {
         Category = Math.Clamp(part, 0, TabCount - 1);
         OnSlots = false;
-        Cursor = Math.Max(0, Array.IndexOf(_items[Category], Category == ColoursTab ? ColourOf(ColourSlot) : Of(Worn, Category)));
+        Cursor = Math.Max(0, Array.IndexOf(_items[Category], Category == ColoursTab ? ColourOf(ColourSlot) : Category == PoseTab ? 0 : Of(Worn, Category)));
     }
 
     /// <summary>Wears another of the sets (the pointer, or a key): the parts and the cursor follow it.</summary>
@@ -197,6 +211,8 @@ public sealed class CostumeEditor
         var id = _items[Category][Cursor];
         if (State(Category, id) != CostumeItemState.Owned)
             return false;
+        if (Category == PoseTab)
+            return false; // the frontend's settings
         if (Category == ColoursTab)
             Colors = ColourSlot switch { 0 => Colors with { Face = id }, 1 => Colors with { Body = id }, _ => Colors with { Limb = id } };
         else

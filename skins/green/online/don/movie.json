@@ -1,4 +1,4 @@
-// The Don-chan room (the online lobby's TaikOnline button): the costume editor in Green's look. See scripts/main.as.
+// TaikOnline's screen (the online lobby's TaikOnline button): the Don-chan room's costumes and the profile picture, in Green's look. See scripts/main.as.
 {
  "format": 2,
  "frameRate": 60,
@@ -8,7 +8,9 @@
   "parts:itemCard"
  ],
  "textures": {
-  "bar": "textures/bar.svg"
+  "bar": "textures/bar.svg",
+  "circle": "textures/circle.svg",
+  "dot": "textures/dot.svg"
  },
  "shapes": {
   "preview": {
@@ -32,6 +34,24 @@
     6,
     6,
     6
+   ]
+  },
+  "circle": {
+   "texture": "circle",
+   "rect": [
+    0,
+    0,
+    366,
+    366
+   ]
+  },
+  "dot": {
+   "texture": "dot",
+   "rect": [
+    0,
+    0,
+    40,
+    40
    ]
   }
  },
@@ -87,7 +107,7 @@
        "scaleY": 1.1538461538461537
       }
      ],
-     "tint": "#ef3d2b"
+     "tint": "#7a3fd0"
     },
     {
      "character": "parts:rim",
@@ -110,6 +130,17 @@
        "frame": 0,
        "x": 52,
        "y": 48
+      }
+     ]
+    },
+    {
+     "name": "sections",
+     "character": "holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 306,
+       "y": 24
       }
      ]
     },
@@ -162,6 +193,17 @@
        "y": 130,
        "scaleX": 3.64,
        "scaleY": 3.64
+      }
+     ]
+    },
+    {
+     "character": "circle",
+     "name": "circle",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 45,
+       "y": 129
       }
      ]
     },
@@ -235,6 +277,17 @@
      ]
     },
     {
+     "name": "rows",
+     "character": "holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 472,
+       "y": 192
+      }
+     ]
+    },
+    {
      "name": "barTrack",
      "character": "bar",
      "keys": [
@@ -261,6 +314,17 @@
       }
      ],
      "tint": "#1a1a1a"
+    },
+    {
+     "name": "actions",
+     "character": "holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
     },
     {
      "character": "message",
@@ -290,7 +354,7 @@
    "layers": [
     {
      "name": "focus",
-     "character": "parts:round",
+     "character": "dot",
      "keys": [
       {
        "frame": 0,
@@ -304,7 +368,7 @@
     },
     {
      "name": "worn",
-     "character": "parts:round",
+     "character": "dot",
      "keys": [
       {
        "frame": 0,
@@ -318,7 +382,7 @@
     },
     {
      "name": "gap",
-     "character": "parts:round",
+     "character": "dot",
      "keys": [
       {
        "frame": 0,
@@ -332,7 +396,7 @@
     },
     {
      "name": "ring",
-     "character": "parts:round",
+     "character": "dot",
      "keys": [
       {
        "frame": 0,
@@ -346,7 +410,7 @@
     },
     {
      "name": "fill",
-     "character": "parts:round",
+     "character": "dot",
      "keys": [
       {
        "frame": 0,
