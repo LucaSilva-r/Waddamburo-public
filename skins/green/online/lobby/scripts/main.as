@@ -1,7 +1,8 @@
 // The online lobby in Green's look. The engine says which page the lobby is on (lobby.page) and how the room stands
 // (room.*, partner.*, match.*, pick.*); this draws the page and keeps a cursor over its choices: rims move it, DON
-// picks, each choice asks the engine (Wd.request). Three layouts: home (five festival cards;
-// the connection is chosen in Settings › Network), a room (both cards facing each other, the code and the host's settings, the song button) and a
+// picks, each choice asks the engine (Wd.request). Four layouts: home (five festival cards;
+// the connection is chosen in Settings › Network), the public rooms (the festival stays, the cards fade out and the
+// rooms come in as dani select's bars), a room (both cards facing each other, the code and the host's settings, the song button) and a
 // list (their pick's charts, the public rooms, a question), which scrolls. The prompt is a modal; its typing and the
 // Escape key are the engine's.
 var self = this;
@@ -66,6 +67,14 @@ for (var r = 0; r < MAX_ROWS; r++) {
     rw._y = r * ROW;
     rw.slot = r;
     rows.push(rw);
+}
+// Find a room's rows, in place of the cards.
+var ROOM_ROWS = 5, ROOM_STEP = 86, ROOM_W = 860;
+var roomRows = [];
+for (var q = 0; q < ROOM_ROWS; q++) {
+    var rr = self.roomList.attachMovie("roomRow", "q" + q, q);
+    rr._y = q * ROOM_STEP;
+    roomRows.push(rr);
 }
 var upMark = self.moreUp.attachMovie("more", "m", 0);
 var downMark = self.moreDown.attachMovie("more", "m", 0);
@@ -236,18 +245,17 @@ function build(p) {
         list.push(item("action", "Share it", function() { ask("lobby.answer", true); }));
         list.push(item("action", "Don't share", function() { ask("lobby.answer", false); }));
     } else if (p == "rooms") {
-        page.tab = "Find a room";
-        page.colour = ORANGE;
+        page.layout = "rooms";
         var n = Wd.get("rooms.count");
+        if (n == undefined) n = 0;
         for (var k = 0; k < n; k++) {
             var room = item("room", Wd.get("rooms.name", k), joinRoom(k));
-            room.tab = "" + (k + 1);
-            room.colour = ORANGE;
-            if (Wd.get("rooms.locked", k) == true) room.right = "Password";
+            room.locked = Wd.get("rooms.locked", k) == true;
+            room.host = Wd.get("rooms.host", k);
             list.push(room);
         }
         if (n == 0) page.body = "No rooms are open right now.";
-        list.push(item("action", "Back", function() { ask("rooms.show", false); }));
+        // Back is Escape or the round back button.
     } else if (p == "searching") {
         page.tab = "Quick play";
         page.body = "Looking for a player…";
@@ -330,6 +338,8 @@ function pick() {
 // --- drawing ---
 var clock = 0;
 var focus = -1;
+var fade = 1;        // 1: the home cards, 0: Find a room's rows
+var homeCursor = 0;  // the card the cursor was on, for coming back
 var focusFrame = 0;
 var spread = [1, 0, 0, 0, 0];
 var startSpread = [];
@@ -360,13 +370,13 @@ function fillColumn(column, label) {
     }
 }
 
-function showHome(page, live) {
+function showHome(page, live, at) {
     var right = Wd.get("player.side") == 1;
-    var selected = cursor < 5 ? cursor : 0;
+    var selected = at < 5 ? at : 0;
     var x = (1280 - (304 + 4 * 116 + 4 * 31)) / 2;
     // A second rim hit starts from the widths on screen, even during expansion.
-    if (focus != cursor) {
-        focus = cursor;
+    if (focus != at) {
+        focus = at;
         focusFrame = 0;
         for (var n = 0; n < 5; n++) startSpread[n] = spread[n];
     }
@@ -378,9 +388,9 @@ function showHome(page, live) {
     var arrow = installed ? (entryMotion.start + focusFrame) % entryMotion.travel.length : focusFrame % 30;
     var offset = installed ? entryMotion.travel[arrow] : -arrow;
     var opacity = installed ? entryMotion.opacity[arrow] : 1 - arrow / 29;
-    var showArrows = live && cursor < homeButtons.length && hold >= 0;
-    self.leftArrow._visible = showArrows && cursor > 0;
-    self.rightArrow._visible = showArrows && cursor < homeButtons.length - 1;
+    var showArrows = live && at < homeButtons.length && hold >= 0;
+    self.leftArrow._visible = showArrows && at > 0;
+    self.rightArrow._visible = showArrows && at < homeButtons.length - 1;
     self.leftArrow._alpha = self.rightArrow._alpha = opacity * 100;
     focusFrame++;
     var glow = entryMotion.glow;
@@ -393,7 +403,7 @@ function showHome(page, live) {
     for (var i = 0; i < 5; i++) {
         var btn = homeButtons[i];
         var open = selected == i;
-        var on = live && cursor == i;
+        var on = live && at == i;
         var target = open ? 1 : 0;
         var amount = startSpread[i] + (target - startSpread[i]) * amountIn;
         spread[i] = amount;
@@ -431,9 +441,48 @@ function showHome(page, live) {
         art._alpha = btn.expanded._alpha = 100 * reveal;
         btn.choice._visible = amount < 0.5;
         btn.choice._alpha = Math.max(0, 100 - amount * 200);
-        pressable(btn, i);
+        pressable(btn, page.layout == "home" ? i : undefined); // fading out behind the rooms: not pressable
         x += w + 31;
     }
+}
+
+// Find a room: a bar per room (red and lifted under the cursor, the entry's arrow beside it), a lock at the left when it
+// has a password, the name and the host; the note when none are open.
+function showRooms(page, alpha) {
+    self.roomList._alpha = alpha;
+    var entries = [];
+    var offset = page.body != "" ? 1 : 0;
+    if (offset > 0) entries.push({kind: "note", label: page.body});
+    for (var i = 0; i < items.length; i++) entries.push(items[i]);
+    var firstRow = Math.max(0, Math.min(cursor + offset - 2, entries.length - ROOM_ROWS));
+    var t = entryMotion.travel;
+    var arrow = t.length > 0 ? (entryMotion.start + clock) % t.length : clock % 30;
+    for (var r = 0; r < ROOM_ROWS; r++) {
+        var rw = roomRows[r];
+        var e = entries[firstRow + r];
+        rw._visible = e != undefined;
+        if (!rw._visible) continue;
+        var index = firstRow + r - offset;
+        var on = e.kind != "note" && index == cursor;
+        var w = ROOM_W + (on ? 20 : 0);
+        rw._x = on ? -10 : 0;
+        rw.barYellow._visible = !on;
+        rw.barRed._visible = on;
+        rw.barYellow._xscale = rw.barRed._xscale = w / 304 * 100;
+        var room = e.kind == "room";
+        rw.lock._visible = room && e.locked;
+        rw.name.text = e.label; // cut with an ellipsis before the host
+        rw.host._visible = room && e.host != undefined;
+        rw.host.text = e.host == undefined ? "" : e.host;
+        rw.host._x = w - 20;
+        rw.pointer._visible = on;
+        rw.pointer._x = -38 + (t.length > 0 ? t[arrow] : -arrow);
+        rw.pointer._alpha = (t.length > 0 ? entryMotion.opacity[arrow] : 1 - arrow / 29) * 100;
+        rw.hit._xscale = w / 4 * 100;
+        rw.hit._yscale = 72 / 4 * 100;
+        pressable(rw, e.kind == "note" ? undefined : index);
+    }
+    // ponytail: no more-above/below marks yet; the window follows the cursor. Add the entry's arrows if lists get long.
 }
 
 function showRoom(page) {
@@ -627,22 +676,29 @@ self.onEnterFrame = function() {
     if (key != shownKey) {
         shownKey = key;
         editing = -1;
-        cursor = startCursor();
+        cursor = page.layout == "home" ? homeCursor : startCursor();
     }
     if (cursor >= items.length) cursor = items.length - 1;
     if (cursor < 0) cursor = 0;
+    if (page.layout == "home") homeCursor = cursor; // back from the rooms: on Find a room again
     setTab(page.tab, page.colour);
-    var home = page.layout == "home", room = page.layout == "room", list = page.layout == "list";
-    self.buttons._visible = home;
+    var home = page.layout == "home", rooms = page.layout == "rooms", room = page.layout == "room", list = page.layout == "list";
+    // The festival pages: the cards fade out into the rooms and back in (about a sixth of a second).
+    var festive = home || rooms;
+    fade = Math.max(0, Math.min(1, fade + (home ? 0.1 : -0.1)));
+    if (!festive) fade = 1;
+    self.buttons._visible = festive && fade > 0;
+    self.buttons._alpha = fade * 100;
+    self.roomList._visible = rooms;
     self.conn._visible = false; // ponytail: the switch stays in the movie unused; drop it when the lobby is redrawn
-    self.backBtn._visible = p == "rooms"; // home leaves by the round back button
+    self.backBtn._visible = false; // Escape and the round back button leave
     self.me._visible = room;
-    self.festival._visible = self.festivalTitle._visible = self.mascot._visible = home;
-    self.bg._visible = self.board._visible = self.heading._visible = !home;
-    self.tabFill._visible = self.tabRim._visible = !home;
-    self.backBtn._x = 1050;
-    self.status._visible = !home;
-    self.statusHome._visible = home;
+    self.festival._visible = self.festivalTitle._visible = self.mascot._visible = festive;
+    self.festivalTitle.text = rooms ? "Find a room" : "Online Play";
+    self.bg._visible = self.board._visible = self.heading._visible = !festive;
+    self.tabFill._visible = self.tabRim._visible = !festive;
+    self.status._visible = !festive;
+    self.statusHome._visible = festive;
     self.statusHome._x = Wd.get("player.side") == 1 ? 320 : 960;
     self.keys._y = home ? 579 : 668;
     self.them._visible = self.vs._visible = self.vsText._visible = room;
@@ -650,11 +706,12 @@ self.onEnterFrame = function() {
     self.list._visible = list;
     if (!list) self.plate._visible = self.body._visible = self.moreUp._visible = self.moreDown._visible = self.track._visible = self.thumb._visible = false;
     if (!home) self.leftArrow._visible = self.rightArrow._visible = false;
-    if (home) showHome(page, p != "prompt");
+    if (festive) showHome(page, home && p != "prompt", home ? cursor : homeCursor);
+    if (rooms) showRooms(page, (1 - fade) * 100);
     else if (room) showRoom(page);
-    else showList(page);
+    else if (!home) showList(page);
     showModal(p);
-    if (home) self.keys._visible = false;
+    if (festive) self.keys._visible = false;
     else showKeys();
 };
 

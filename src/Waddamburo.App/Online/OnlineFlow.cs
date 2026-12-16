@@ -154,6 +154,17 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
     }
 
     // True when the picture is there (downloaded), else the slot is emptied.
+    // WADDAMBURO_FAKE_ROOMS: what Find a room shows without a server (layout checks only).
+    private static readonly Waddamburo.Services.Online.ListedRoom[] s_fakeRooms =
+    [
+        new("FAKE01", "Senbonzakura ura only", "LAWN Red", false),
+        new("FAKE02", "Chill dons", "Kiko", true),
+        new("FAKE03", "A room name that goes on and on and on well past the edge of its bar", "[LAWN] Red", true),
+        new("FAKE04", "Practice partners", "Testing", false),
+        new("FAKE05", "千本桜 裏 のみ", "どんちゃん", false),
+        new("FAKE06", "Seventh row: the list scrolls", "katsu", true),
+    ];
+
     private bool avatar(Waddamburo.Lumen.Runtime.LumenPlayer movie, string slot, Waddamburo.Game.Scores.ScoreProfile? profile)
     {
         if (Shell.AvatarOf(profile) is { } picture)
@@ -292,11 +303,12 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
         movie.Publish("room.locked", room is null ? LumenHostValue.Undefined : flag(room.HasPassword));
         movie.Publish("room.choice", text(room is null ? null : Shell.Match.Choice.ToString().ToLowerInvariant()));
 
-        var rooms = page == LobbyPage.Rooms ? lobby.Rooms : [];
+        var rooms = page != LobbyPage.Rooms ? [] : DiagnosticSwitches.FakeRooms ? s_fakeRooms : lobby.Rooms;
         for (var i = 0; i < Math.Max(rooms.Count, _roomsShown); i++)
         {
             movie.PublishItem("rooms.name", i, i < rooms.Count ? text(rooms[i].Name) : LumenHostValue.Undefined);
             movie.PublishItem("rooms.locked", i, i < rooms.Count ? flag(rooms[i].HasPassword) : LumenHostValue.Undefined);
+            movie.PublishItem("rooms.host", i, i < rooms.Count ? text(rooms[i].Host) : LumenHostValue.Undefined);
         }
         movie.Publish("rooms.count", LumenHostValue.FromNumber(rooms.Count));
         _roomsShown = rooms.Count;

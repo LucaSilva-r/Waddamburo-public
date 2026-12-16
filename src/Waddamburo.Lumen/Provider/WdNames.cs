@@ -482,6 +482,7 @@ public static class WdNames
         new("rooms.count", WdKind.State, "number", "online", "How many public rooms are listed (while lobby.page is rooms): the length of rooms.*.", "3"),
         new("rooms.name", WdKind.List, "text", "online", "A public room's name.", "Don's room"),
         new("rooms.locked", WdKind.List, "bool", "online", "A public room has a password (room.join opens the prompt).", "false"),
+        new("rooms.host", WdKind.List, "text", "online", "A public room's host: their name.", "Don-chan"),
         new("partner.joined", WdKind.State, "bool", "online", "The other player is in the room and linked.", "true"),
         new("partner.name", WdKind.State, "text", "online", "The other player's name; no value without one.", "Katsu"),
         new("partner.title", WdKind.State, "text", "online", "The other player's name board title; no value for none.", "Drum master"),

@@ -76,6 +76,9 @@ internal static class DiagnosticSwitches
     /// <summary>WADDAMBURO_ONLINE_LOCAL: 1: online play between games on this machine, no server or account (eng/online-local.sh).</summary>
     public static bool OnlineLocal => Environment.GetEnvironmentVariable("WADDAMBURO_ONLINE_LOCAL") == "1";
 
+    /// <summary>WADDAMBURO_FAKE_ROOMS: 1: Find a room lists sample rooms (long names, passwords) to look at; they can't be joined.</summary>
+    public static bool FakeRooms => Environment.GetEnvironmentVariable("WADDAMBURO_FAKE_ROOMS") == "1";
+
     /// <summary>WADDAMBURO_ONLINE_RELAY_ONLY: 1: online play through the server's relay only, no direct link.</summary>
     public static bool OnlineRelayOnly => Environment.GetEnvironmentVariable("WADDAMBURO_ONLINE_RELAY_ONLY") == "1";
 

@@ -90,11 +90,27 @@ public sealed class SkinScenesShippedTests
         player.Advance();
         Assert.True(player.TryGetInstanceTransform("leftArrow", out var next));
         Assert.Equal(arrow.X - 7, next.X, 1);
+        // Find a room keeps the festival: the cards fade out and the rooms' rows (here only the note) come in.
         player.Publish("lobby.page", LumenHostValue.FromString("rooms"));
         player.Advance();
-        Assert.False(player.IsInstanceVisible("festival"));
-        Assert.False(player.IsInstanceVisible("mascot"));
-        Assert.True(player.IsInstanceVisible("board"));
+        Assert.True(player.IsInstanceVisible("festival"));
+        Assert.True(player.IsInstanceVisible("mascot"));
+        Assert.False(player.IsInstanceVisible("board"));
+        Assert.True(player.IsInstanceVisible("buttons"));
+        for (var tick = 0; tick < 10; tick++) player.Advance();
+        Assert.False(player.IsInstanceVisible("buttons"));
+        Assert.True(player.IsInstanceVisible("roomList/q0"));
+        Assert.False(player.IsInstanceVisible("roomList/q0/pointer"));
+        Assert.False(player.IsInstanceVisible("roomList/q1"));
+        // A room with a password: the lock at its left; the cursor on it.
+        player.Publish("rooms.count", LumenHostValue.FromNumber(1));
+        player.PublishItem("rooms.name", 0, LumenHostValue.FromString(new string('W', 80)));
+        player.PublishItem("rooms.locked", 0, LumenHostValue.FromBoolean(true));
+        player.PublishItem("rooms.host", 0, LumenHostValue.FromString("Don"));
+        player.Advance();
+        Assert.True(player.IsInstanceVisible("roomList/q0/lock"));
+        Assert.True(player.IsInstanceVisible("roomList/q0/pointer"));
+        Assert.False(player.IsInstanceVisible("roomList/q1"));
     }
 
     [Fact]

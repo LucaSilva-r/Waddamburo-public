@@ -20,6 +20,7 @@ public sealed class LobbyArtwork
             File.ReadAllBytes(Path.Combine(root, scene, "packeddata.ddp"))).OpenMovie($"{scene}/{scene}.lm"));
         var entry = source("entry");
         var songs = source("song_select");
+        var dani = source("dani_select");
         return (file, index) =>
         {
             var (scene, slot, width, height) = file switch
@@ -46,6 +47,9 @@ public sealed class LobbyArtwork
                 "textures/i_find.svg" => (songs, 534, 192, 360),
                 "textures/i_key.svg" => (songs, 515, 192, 360),
                 "textures/i_wdb.svg" => (songs, 523, 192, 360),
+                // Find a room's rows: dani select's bevelled bars (decline, challenge).
+                "textures/barYellow.svg" => (dani, 19, 304, 72),
+                "textures/barRed.svg" => (dani, 18, 304, 72),
                 _ => (entry, -1, 0, 0)
             };
             if (slot < 0)
