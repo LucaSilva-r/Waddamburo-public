@@ -17,10 +17,11 @@ public static class GreenSongSelectRewrite
     public static string? Script { get; set; }
 
     /// <summary>Our script in place of the movie's code, when the rewrite is on and this is Green's song select.</summary>
-    public static void Apply(LumenMovieContent content)
+    public static bool Apply(LumenMovieContent content)
     {
         if (Script is not { } path || content.Name != Movie)
-            return;
+            return false;
         content.Replace(MovieRescript.Apply(content.Definition, File.ReadAllText(path), Path.GetFileName(path)), content.Textures);
+        return true;
     }
 }

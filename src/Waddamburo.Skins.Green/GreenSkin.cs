@@ -68,10 +68,12 @@ public sealed class GreenSkin : ISkin
                 made(pixels);
             return;
         }
+        // None of the movie's code at all: our script on its timelines (the genre art patch below still applies; the
+        // patches that hook the movie's own code don't).
+        var rewritten = GreenSongSelectRewrite.Apply(content);
         // Right-ka presses on a song with Oni and Ura switch to Ura (see SongSelectHostBinding's course restrictions).
-        Patching.SongSelectCoursePatch.Apply(content);
-        // Or none of the movie's code at all: our script on its timelines (the art patches below still apply).
-        GreenSongSelectRewrite.Apply(content);
+        if (!rewritten)
+            Patching.SongSelectCoursePatch.Apply(content);
         // The mode select's Online board.
         Patching.EntryOnlinePatch.Apply(content);
         // The layout check comes first: upscales change the texture sizes it matches by.
@@ -83,8 +85,11 @@ public sealed class GreenSkin : ISkin
         // The genre patch decodes only the textures it recolours (song_select decoded whole was 343 MiB, 337 ms).
         var own = content.Textures.Length;
         SongSelectGenrePatch.Apply(content);
-        Patching.SongSelectSpinePatch.Apply(content);
-        Patching.SongSelectRankingPatch.Apply(content);
+        if (!rewritten)
+        {
+            Patching.SongSelectSpinePatch.Apply(content);
+            Patching.SongSelectRankingPatch.Apply(content);
+        }
         for (var index = own; index < content.Textures.Length; index++)
             if (System.Runtime.InteropServices.ImmutableCollectionsMarshal.AsArray(content.Textures[index].Rgba8) is { } pixels)
                 made(pixels);

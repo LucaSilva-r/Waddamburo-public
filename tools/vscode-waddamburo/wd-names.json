@@ -674,6 +674,22 @@
       "sample": "Anime"
     },
     {
+      "name": "row.style",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "A row's art style: Green's genre art label of the folder it is (or is in), such as アニメ or おすすめ; no value for a row without one (a library).",
+      "sample": "アニメ"
+    },
+    {
+      "name": "row.art",
+      "kind": "request",
+      "type": "row: number, fill: text, form: text (spine or banner)",
+      "scope": "select",
+      "description": "Draws a row's title into the movie's fill slot of that name, as Green's boards draw it: spine (vertical, a board's) or banner (the song detail's).",
+      "sample": "12, \"song_name3\", \"spine\""
+    },
+    {
       "name": "selected.row",
       "kind": "state",
       "type": "number",

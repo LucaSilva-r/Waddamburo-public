@@ -582,6 +582,10 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 .Handle("select.row", arguments => at(arguments, 0) is { } row ? rows(loaded => selectSongRow(loaded, host.Session, row)) : "select.row takes a row")
                 .Handle("row.open", arguments => at(arguments, 0) is { } row ? rows(loaded => opened(loaded, openSongRow(loaded, host.Session, row))) : "row.open takes a row")
                 .Handle("row.close", arguments => at(arguments, 0) is { } row ? rows(loaded => closeSongRow(loaded, host.Session, row)) : "row.close takes a row")
+                .Handle("row.art", arguments => at(arguments, 0) is { } row && arguments.Length > 2
+                    && arguments[1].Kind == LumenHostValueKind.Text && arguments[2].Kind == LumenHostValueKind.Text
+                    ? rows(loaded => drawRowArt(loaded, host.Session, movie, row, arguments[1].AsString(), arguments[2].AsString()))
+                    : "row.art takes a row, a fill slot and spine or banner")
                 .Handle("song.start", _ => rows(loaded => startSong(loaded, host.Session)))
                 .Handle("select.course", chooseCourse)
                 .Handle("select.chart", chooseChart)
@@ -750,7 +754,27 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         _crowns.Clear();
         var catalog = session.Catalog;
         loaded.Crown = node => node.Tag is SongTag tag ? crownOf(catalog, tag) : null;
+        loaded.Style = node => node.Tag switch
+        {
+            FolderTag folder => catalog.Categories.ElementAtOrDefault(folder.Folder)?.AuthoredLabel,
+            SongTag song => catalog.Categories.ElementAtOrDefault(song.Folder)?.AuthoredLabel,
+            _ => null,
+        };
         return loaded;
+    }
+
+    // row.art: a row's title drawn as Green's boards draw it (spine: vertical, banner: the detail's) into a fill slot.
+    private static string? drawRowArt(LibraryRows rows, SongSelectSession session, LumenPlayer movie, int row, string fill, string form)
+    {
+        if ((uint)row >= (uint)rows.Rows.Count)
+            return $"no row {row}";
+        if (form is not ("spine" or "banner"))
+            return "row.art draws a spine or a banner";
+        var kind = form == "spine" ? SongBoardTextureKind.Compact : SongBoardTextureKind.Expanded;
+        var node = rows.Rows[row].Node;
+        movie.SetNativeFill(fill, node.Tag is SongTag song && session.Catalog.TryGetSong(song.Folder, song.Song, out _)
+            ? session.GetBoardTexture(song.Folder, song.Song, kind) : session.GetFolderName(node.Title, kind));
+        return null;
     }
 
     // The cursor on a folder of the catalog (its library opened), or on a song in it (the folder opened too); false

@@ -114,6 +114,8 @@ public static class WdNames
         new("row.rank", WdKind.List, "number", "select", "A dan course's rank, as dan.rank numbers it (0 the lowest kyu, 11 the first dan, 21 to 24 the four masters, 29 a challenge course); no value for other rows.", "12"),
         new("row.medal", WdKind.List, "text", "select", "A dan course's best pass for the player (1P's, else the one playing): red or gold; no value for a course never passed or another row.", "gold"),
         new("row.folder", WdKind.List, "text", "select", "The name of the top row a row is under (a top row's own): its genre or folder, however far the row is from it.", "Anime"),
+        new("row.style", WdKind.List, "text", "select", "A row's art style: Green's genre art label of the folder it is (or is in), such as アニメ or おすすめ; no value for a row without one (a library).", "アニメ"),
+        new("row.art", WdKind.Request, "row: number, fill: text, form: text (spine or banner)", "select", "Draws a row's title into the movie's fill slot of that name, as Green's boards draw it: spine (vertical, a board's) or banner (the song detail's).", "12, \"song_name3\", \"spine\""),
         new("selected.row", WdKind.State, "number", "select", "The row under the cursor.", "3"),
         new("selected.kind", WdKind.State, "text", "select", "The kind of node under the cursor.", "course"),
         new("selected.title", WdKind.State, "text", "select", "The title of the node under the cursor.", "六段"),

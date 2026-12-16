@@ -239,6 +239,9 @@ public sealed class LibraryRows
         _dirty = _rowsStale = true;
     }
 
+    /// <summary>A row's art style for row.style (Green's genre art label); null for none.</summary>
+    public Func<LibraryNode, string?>? Style { get; set; }
+
     /// <summary>
     /// A row's crown for row.crown / row.crownCourse: the player's best crown (none, clear, fullCombo, dondaful) and the
     /// course it is on; null for a row never played (the host's score store answers, Library knows no scores).
@@ -327,6 +330,7 @@ public sealed class LibraryRows
             movie.PublishItem("row.rank", index, node.Tag is Waddamburo.Game.Dan.DanCourseStatus course
                 ? LumenHostValue.FromNumber(course.Course.Rank) : LumenHostValue.Undefined);
             movie.PublishItem("row.medal", index, text(Medal?.Invoke(node)));
+            movie.PublishItem("row.style", index, text(Style?.Invoke(node)));
             _published.Add(index);
         }
         SelectionChanged = false;
