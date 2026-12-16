@@ -1,7 +1,7 @@
 // The online lobby in Green's look. The engine says which page the lobby is on (lobby.page) and how the room stands
 // (room.*, partner.*, match.*, pick.*); this draws the page and keeps a cursor over its choices: rims move it, DON
-// picks, each choice asks the engine (Wd.request). Three layouts: home (five festival cards, the
-// connection switch), a room (both cards facing each other, the code and the host's settings, the song button) and a
+// picks, each choice asks the engine (Wd.request). Three layouts: home (five festival cards;
+// the connection is chosen in Settings › Network), a room (both cards facing each other, the code and the host's settings, the song button) and a
 // list (their pick's charts, the public rooms, a question), which scrolls. The prompt is a modal; its typing and the
 // Escape key are the engine's.
 var self = this;
@@ -220,13 +220,11 @@ function build(p) {
         list.push(item("button", "Find a room", function() { ask("rooms.show", true); }));
         list.push(item("button", "Join with code", function() { ask("room.joinCode"); }));
         list.push(item("button", "TaikOnline", function() { ask("lobby.donRoom"); }));
-        list.push(item("conn", "", function() { ask("lobby.connect", Wd.get("lobby.connection") == "relay" ? "direct" : "relay"); }));
-        list.push(item("back", "", function() { ask("lobby.back"); }));
     } else if (p == "warning") {
         page.tab = "How online play connects";
         page.colour = KA;
         page.body = "Direct: your game connects straight to the other player's. Fastest, but they can see your IP address.\n\n"
-            + "Relay only: everything goes through the server, so neither of you sees the other's address. Hits arrive a little later.\n\nYou can change this later from the online menu.";
+            + "Relay only: everything goes through the server, so neither of you sees the other's address. Hits arrive a little later.\n\nYou can change this later in Settings › Network.";
         list.push(item("action", "Connect directly", function() { ask("lobby.connect", "direct"); }));
         list.push(item("action", "Relay only (private)", function() { ask("lobby.connect", "relay"); }));
         list.push(item("action", "Not now", function() { ask("lobby.answer", false); }));
@@ -422,7 +420,7 @@ function showHome(page, live) {
             }
         }
         // Keep the paper at full size and reveal it symmetrically through the moving frame.
-        btn[papers[i]]._x = (w - 304) / 2;
+        btn[papers[i]]._x = (w - 373.33) / 2; // the song-select paper at its own 640:720, as tall as the card
         var art = btn["i_" + ICONS[i]];
         var reveal = Math.max(0, Math.min(1, (amount - 0.32) / 0.68));
         art._x = btn.choice._x = btn.expanded._x = w / 2;
@@ -436,18 +434,6 @@ function showHome(page, live) {
         pressable(btn, i);
         x += w + 31;
     }
-    self.conn._x = 515;
-    self.conn._y = 30;
-    var relay = Wd.get("lobby.connection") == "relay";
-    self.conn.on._x = relay ? 252 : 142;
-    Wd.tint(self.conn.direct, relay ? WHITE : INK);
-    Wd.tint(self.conn.relay, relay ? INK : WHITE);
-    self.conn.fill._xscale = 380 / 48 * 100;
-    self.conn.tick._xscale = 392 / 48 * 100;
-    self.conn.hit._xscale = 380 / 4 * 100;
-    self.conn.tick._visible = live && cursor == 5;
-    pressable(self.conn, 5);
-    self.backBtn.tick._visible = live && cursor == 6;
 }
 
 function showRoom(page) {
@@ -647,13 +633,14 @@ self.onEnterFrame = function() {
     if (cursor < 0) cursor = 0;
     setTab(page.tab, page.colour);
     var home = page.layout == "home", room = page.layout == "room", list = page.layout == "list";
-    self.buttons._visible = self.conn._visible = home;
-    self.backBtn._visible = home || p == "rooms";
+    self.buttons._visible = home;
+    self.conn._visible = false; // ponytail: the switch stays in the movie unused; drop it when the lobby is redrawn
+    self.backBtn._visible = p == "rooms"; // home leaves by the round back button
     self.me._visible = room;
     self.festival._visible = self.festivalTitle._visible = self.mascot._visible = home;
     self.bg._visible = self.board._visible = self.heading._visible = !home;
     self.tabFill._visible = self.tabRim._visible = !home;
-    self.backBtn._x = home ? 951 : 1050;
+    self.backBtn._x = 1050;
     self.status._visible = !home;
     self.statusHome._visible = home;
     self.statusHome._x = Wd.get("player.side") == 1 ? 320 : 960;

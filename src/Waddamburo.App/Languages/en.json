@@ -140,6 +140,8 @@
   "song_select.no_music": "No music installed for this song (add an older game version that has it)",
   "settings.upload_banner": "Upload Disabled Banner",
   "settings.upload_banner.hint": "Shows a line at the top when scores are not uploaded: custom songs with uploads off, blocked charts, Auto Play.",
+  "settings.online_relay_only": "Online: Relay Only",
+  "settings.online_relay_only.hint": "Online songs go through the server, so the other player never sees your IP address. Hits arrive a little later. Off: connect directly (fastest).",
   "settings.notifications": "Notifications",
   "settings.notifications.hint": "New notices and running tasks (a score being submitted) pop up on screen. Off: nothing shows or plays; new notices still wait behind the bell.",
   "section.green_visuals": "Gameplay visuals",

@@ -139,10 +139,14 @@ internal sealed partial class GameShell
             else if (scene is OnlineFlow online)
                 online.Back();
         }
-        // The Don-chan room is a page of the lobby: Escape (B, Backspace) goes back to it, not to the pause menu.
-        if (scene is DonRoomFlow room && escape && !overlayOpen)
+        // The Don-chan room is a page of the lobby: Escape (B, Backspace) goes back to it, not to the pause menu. The
+        // Green lobby likewise steps back (a page, out of the room, then to the entry): it has no back control of its own.
+        if (escape && !overlayOpen && (scene is DonRoomFlow || scene is OnlineFlow && !freeMovies))
         {
-            room.Back();
+            if (scene is DonRoomFlow room)
+                room.Back();
+            else
+                ((OnlineFlow)scene).Back();
             escape = false;
         }
         escape |= _menuAsked;

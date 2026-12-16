@@ -67,7 +67,9 @@ public sealed class SkinScenesShippedTests
                 Assert.True(player.IsInstanceVisible($"buttons/b{i + 1}/flash"));
             }
         }
-        Assert.True(player.IsInstanceVisible("conn/tick"));
+        // Past the last card the cursor wraps to the first: home has no Connection or Back controls of its own.
+        Assert.False(player.IsInstanceVisible("conn"));
+        Assert.False(player.IsInstanceVisible("backBtn"));
         Assert.False(player.IsInstanceVisible("leftArrow"));
         // A short synthetic track exercises the installed-motion path without game content.
         Assert.True(player.TryWriteScriptValue("entryMotion.start", 1d));

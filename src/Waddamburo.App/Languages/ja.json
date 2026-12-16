@@ -140,6 +140,8 @@
   "song_select.no_music": "この曲の音源がありません（音源のある旧バージョンを追加してください）",
   "settings.upload_banner": "スコア送信無効の表示",
   "settings.upload_banner.hint": "スコアが送信されないとき画面上部に表示します（アップロードがオフのカスタム曲、送信しない譜面、オート）。",
+  "settings.online_relay_only": "オンライン：中継のみ",
+  "settings.online_relay_only.hint": "オンライン対戦をサーバー経由にし、相手にIPアドレスが見えないようにします。判定の到着が少し遅れます。オフ：直接接続（最速）。",
   "settings.notifications": "おしらせ表示",
   "settings.notifications.hint": "新しいおしらせや実行中の作業（スコア送信など）を画面に表示します。オフ：何も表示されず、おしらせはベルの中に届きます。",
   "section.green_visuals": "演奏中の表示設定",

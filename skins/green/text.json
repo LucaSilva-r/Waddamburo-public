@@ -2,5 +2,56 @@
   "format": 1,
   "fonts": {
     "green-menu": "fonts/MPLUSRounded1c-Black.ttf"
+  },
+  "styles": {
+    "red-1": {
+      "size": 32,
+      "layers": [
+        {
+          "grow": 4.3,
+          "offset": [
+            6.2,
+            7.6
+          ],
+          "blur": 4,
+          "color": "#00000090"
+        },
+        {
+          "grow": 10,
+          "color": "#000000"
+        },
+        {
+          "grow": 4,
+          "color": "#d27e7e",
+          "offset": [
+            -1.8,
+            -1.8
+          ]
+        },
+        {
+          "grow": 4,
+          "color": "#000000",
+          "offset": [
+            1.2,
+            1.8
+          ]
+        },
+        {
+          "grow": 4,
+          "color": "#981818",
+          "offset": [
+            1.8,
+            1.8
+          ]
+        },
+        {
+          "grow": 4,
+          "color": "#fb0505"
+        },
+        {
+          "color": "#ffffff"
+        }
+      ]
+    }
   }
 }

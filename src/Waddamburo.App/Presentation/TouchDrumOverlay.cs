@@ -56,7 +56,7 @@ internal static class TouchDrumOverlay
         };
     }
 
-    // The buttons in the Taiko look (Green's art): a black outline, a white inner rim, a chunky drop under it; a press
+    // The buttons in the Taiko look (Green's art): a black outline, a white inner rim, a gradient fill; a press
     // sinks the button and brightens it. Icons are white lines outlined in black, drawn in a 40-unit box.
     private static readonly (byte, byte, byte) Ink = (26, 26, 26), White = (255, 255, 255), Red = (239, 61, 43),
         Blue = (76, 182, 198), Yellow = (255, 210, 26), Pink = (255, 111, 165), Purple = (164, 111, 214), Cap = (43, 43, 43);
@@ -70,12 +70,16 @@ internal static class TouchDrumOverlay
         float pressed, Action<VectorCanvas, Func<float, float, (float X, float Y)>, float> icon)
     {
         var step = MathF.Round(pressed * 4) / 4; // a few drawings per button, not one per frame of the press
-        return painter.Canvas(("touch-round", kind, size, step), x, y, size, size + Drop, canvas =>
+        return painter.Canvas(("touch-round", kind, size, step), x, y, size + Drop, size + Drop, canvas =>
         {
-            float sink = step * (Drop - 1), unit = size / 78f;
-            canvas.RoundedRect(0, Drop, size, size, size / 2, Ink, 0);
-            canvas.RoundedRect(0, sink, size, size, size / 2, lighter(fill, .2f * step), 5 * unit, Ink);
-            canvas.Ring(5 * unit, sink + 5 * unit, size - 10 * unit, size - 10 * unit, (size - 10 * unit) / 2, Rim * unit, White);
+            // A soft shadow down and right, as under Green's screen titles (a press brightens the button and nudges it down).
+            float sink = step * 2, unit = size / 78f;
+            canvas.RoundedRect(2, 3, size, size, size / 2, Ink, 0, alpha: .56f, blur: 4);
+            // As Green's own round buttons (the gasha and shop discs): a thin black edge, a white ring, and a fill from
+            // near white at the top down to the full colour.
+            var face = lighter(fill, .2f * step);
+            canvas.RoundedRect(0, sink, size, size, size / 2, face, 3 * unit, Ink, lighter(face, .8f));
+            canvas.Ring(3 * unit, sink + 3 * unit, size - 6 * unit, size - 6 * unit, (size - 6 * unit) / 2, Rim * unit, White);
             icon(canvas, (px, py) => (size / 2 + (px - 20) * unit, sink + size / 2 + (py - 20) * unit), unit);
         });
     }

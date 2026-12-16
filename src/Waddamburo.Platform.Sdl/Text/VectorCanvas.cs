@@ -14,9 +14,13 @@ public sealed class VectorCanvas(int width, int height, int scale, string fontPa
     public int PixelHeight { get; } = height * scale;
     public byte[] Pixels { get; } = new byte[width * scale * height * scale * 4];
 
-    /// <summary>A rounded rectangle (stage units) filled with <paramref name="fill"/> inside an outline.</summary>
+    /// <summary>
+    /// A rounded rectangle (stage units) filled with <paramref name="fill"/> inside an outline; with
+    /// <paramref name="fillTop"/> the fill is a vertical gradient from it at the top to <paramref name="fill"/> at the bottom;
+    /// <paramref name="alpha"/> makes the whole shape see-through and <paramref name="blur"/> (stage units) softens its edge (a shadow).
+    /// </summary>
     public void RoundedRect(float x, float y, float w, float h, float radius, (byte R, byte G, byte B) fill,
-        float outline = 3, (byte R, byte G, byte B)? outlineColour = null)
+        float outline = 3, (byte R, byte G, byte B)? outlineColour = null, (byte R, byte G, byte B)? fillTop = null, float alpha = 1, float blur = 0)
     {
         float s = Scale;
         int x0 = Math.Max(0, (int)(x * s) - 1), x1 = Math.Min(PixelWidth, (int)((x + w) * s) + 1);
@@ -28,11 +32,17 @@ public sealed class VectorCanvas(int width, int height, int scale, string fontPa
                 // Distance to a rounded box: the inner box grown by the radius.
                 float dx = Math.Max(Math.Abs(px + 0.5f - cx) - hx, 0), dy = Math.Max(Math.Abs(py + 0.5f - cy) - hy, 0);
                 var distance = MathF.Sqrt(dx * dx + dy * dy) - radius * s;
+                if (blur > 0)
+                    distance /= blur * s; // ponytail: a linear ramp over the blur width, not a true gaussian
                 if (outline > 0)
-                    Blend(px, py, outlineColour ?? (0, 0, 0), Coverage(distance));
-                Blend(px, py, fill, Coverage(distance + outline * s));
+                    Blend(px, py, outlineColour ?? (0, 0, 0), alpha * Coverage(distance));
+                Blend(px, py, fillTop is { } top ? mix(top, fill, Math.Clamp((py + 0.5f - y * s) / (h * s), 0, 1)) : fill,
+                    alpha * Coverage(distance + outline * s));
             }
     }
+
+    private static (byte R, byte G, byte B) mix((byte R, byte G, byte B) a, (byte R, byte G, byte B) b, float t) =>
+        ((byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
 
     /// <summary>A filled triangle (stage units), e.g. a choice arrow.</summary>
     public void Triangle((float X, float Y) a, (float X, float Y) b, (float X, float Y) c, (byte R, byte G, byte B) colour)
