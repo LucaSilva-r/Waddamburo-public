@@ -638,11 +638,11 @@ class GreenListLogic {
     }
 
     // The song detail (and the list's expand_ board) for a centre: fade, it fades in from nothing; else it is left
-    // as a move's widening left it.
-    function dressDetail(c, fade) {
+    // as a move's widening left it. moving: mid-move, where the widening plays on and the centre slot still holds the
+    // board leaving.
+    function dressDetail(c, fade, moving) {
         var g = this.clip();
-        var b = this.slot(CENTER);
-        b.expand(true);
+        if (!moving) this.slot(CENTER).expand(true);
         var detail = g.musicDetail_;
         if (c.kind == "genre") {
             g.expand_._alpha = 0;
@@ -650,11 +650,11 @@ class GreenListLogic {
             return;
         }
         g.expand_._alpha = 100;
-        if (fade) g.expand_.gotoAndStop("end");
+        if (fade && !moving) g.expand_.gotoAndStop("end");
         var song = c.kind == "song";
         g.expand_.song_name_center._visible = song;
         g.expand_.song_name_detail._visible = song;
-        if (song) {
+        if (song && !moving) {
             Wd.request("row.art", c.row, "song_name_center", "spine");
             Wd.request("row.art", c.row, "song_name_detail", "banner");
         }
@@ -785,6 +785,7 @@ class GreenListLogic {
         this.widened = true;
         if (e.kind == "genre") {
             b.accessory_._alpha = 0;
+            b.fill._alpha = 0;
             b.base_.expand_._visible = true;
             b.base_.expand_.gotoAndPlay("start");
             return;
@@ -869,7 +870,7 @@ class GreenListLogic {
             this.widen(next, this.slot(CENTER + this.dir));
         } else if (label == "appear_md_right" || label == "appear_md_left") {
             var shown = this.entry(this.dir);
-            if (shown.kind != "genre") this.dressDetail(shown, true);
+            if (shown.kind != "genre") this.dressDetail(shown, true, true);
         }
     }
 

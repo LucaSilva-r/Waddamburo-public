@@ -1805,6 +1805,8 @@ internal sealed partial class GameShell : IDisposable
             _boot = null;
 
             ApplyRecording();
+            if (s_shots is not null)
+                Application.OneTickPerFrame = true;
             var result = Application.Run(
                 interpolation => countFrame(interpolation),
                 tick,
