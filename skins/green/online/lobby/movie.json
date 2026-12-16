@@ -37,7 +37,9 @@
   "crowd": "textures/crowd.svg",
   "barYellow": "textures/barYellow.svg",
   "barRed": "textures/barRed.svg",
-  "lock": "textures/lock.svg"
+  "lock": "textures/lock.svg",
+  "plankLight": "textures/plankLight.svg",
+  "vsBadge": "textures/vsBadge.svg"
  },
  "shapes": {
   "bg": {
@@ -391,6 +393,24 @@
     44,
     44
    ]
+  },
+  "plankLight": {
+   "texture": "plankLight",
+   "rect": [
+    -172,
+    -66,
+    343,
+    132
+   ]
+  },
+  "vsBadge": {
+   "texture": "vsBadge",
+   "rect": [
+    -44,
+    -44,
+    88,
+    88
+   ]
   }
  },
  "texts": {
@@ -594,18 +614,27 @@
   },
   "codeCaption": {
    "rect": [
-    -130,
-    -10,
-    260,
-    20
+    -150,
+    -14,
+    300,
+    28
    ],
    "font": "game",
-   "size": 15,
+   "size": 20,
    "align": "center",
-   "fit": "clip",
-   "text": "",
+   "fit": "shrink",
+   "text": "ROOM CODE",
    "valign": "center",
-   "color": "#6b5a3a"
+   "layers": [
+    {
+     "grow": 4,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
   },
   "code": {
    "rect": [
@@ -1039,6 +1068,74 @@
      "grow": 4,
      "color": "#161010"
     },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "codeValue": {
+   "rect": [
+    -150,
+    -34,
+    300,
+    68
+   ],
+   "font": "game",
+   "size": 54,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 6,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "partnerNote": {
+   "rect": [
+    -160,
+    -22,
+    320,
+    44
+   ],
+   "font": "game",
+   "size": 30,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 5,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "rowValue": {
+   "rect": [
+    -70,
+    -16,
+    140,
+    32
+   ],
+   "font": "game",
+   "size": 22,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
     {
      "grow": 0,
      "color": "#ffffff"
@@ -2474,6 +2571,61 @@
      ]
     },
     {
+     "name": "codePlaque",
+     "character": "codePlaque",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 640,
+       "y": 146
+      }
+     ]
+    },
+    {
+     "name": "vsBadge",
+     "character": "vsBadge",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 640,
+       "y": 254
+      }
+     ]
+    },
+    {
+     "name": "roomStatus",
+     "character": "statusHome",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 640,
+       "y": 306
+      }
+     ]
+    },
+    {
+     "name": "partnerNote",
+     "character": "partnerNote",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 1130,
+       "y": 470
+      }
+     ]
+    },
+    {
+     "name": "setList",
+     "character": "parts:holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 370,
+       "y": 330
+      }
+     ]
+    },
+    {
      "name": "leftArrow",
      "character": "prev",
      "keys": [
@@ -3220,6 +3372,24 @@
      ]
     },
     {
+     "name": "valueBack",
+     "character": "parts:capsule",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "name": "value",
+     "character": "rowValue",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
      "name": "pointer",
      "character": "prev",
      "keys": [
@@ -3242,6 +3412,40 @@
     }
    ],
    "export": "roomRow"
+  },
+  "codePlaque": {
+   "frames": 1,
+   "layers": [
+    {
+     "name": "plank",
+     "character": "plankLight",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "name": "caption",
+     "character": "codeCaption",
+     "keys": [
+      {
+       "frame": 0,
+       "y": -34
+      }
+     ]
+    },
+    {
+     "name": "code",
+     "character": "codeValue",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 12
+      }
+     ]
+    }
+   ]
   }
  }
 }

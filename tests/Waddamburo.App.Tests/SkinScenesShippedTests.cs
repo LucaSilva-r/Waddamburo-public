@@ -111,6 +111,18 @@ public sealed class SkinScenesShippedTests
         Assert.True(player.IsInstanceVisible("roomList/q0/lock"));
         Assert.True(player.IsInstanceVisible("roomList/q0/pointer"));
         Assert.False(player.IsInstanceVisible("roomList/q1"));
+        // A room the player hosts, nobody else in it yet: still the festival, the code on its plaque, the three settings.
+        player.Publish("lobby.page", LumenHostValue.FromString("room"));
+        player.Publish("room.isHost", LumenHostValue.FromBoolean(true));
+        player.Publish("room.code", LumenHostValue.FromString("ABC123"));
+        player.Advance();
+        Assert.True(player.IsInstanceVisible("festival"));
+        Assert.False(player.IsInstanceVisible("board"));
+        Assert.True(player.IsInstanceVisible("codePlaque"));
+        Assert.True(player.IsInstanceVisible("partnerNote"));
+        Assert.True(player.IsInstanceVisible("setList/s2"));
+        Assert.True(player.IsInstanceVisible("setList/s0/pointer"));
+        Assert.False(player.IsInstanceVisible("setList/s3"));
     }
 
     [Fact]

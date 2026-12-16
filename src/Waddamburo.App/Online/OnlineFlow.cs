@@ -18,6 +18,7 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
     private LumenPlayer[] _asking = [];
     private AudioPlaybackHandle? _bgm;
     private int _guideSide = -2;
+    private string? _partnerShown; // the partner whose name board is up (festival room)
     private int _roomsShown;
     private int _chartsShown;
 
@@ -78,10 +79,15 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
         base.Advance(input);
     }
 
+    // The festival pages (home, Find a room, a room before a song is picked): the movie draws them on the entry scene.
+    private bool festive => lobby.Page is LobbyPage.Home or LobbyPage.Rooms
+        || lobby.Page == LobbyPage.Room && Shell.Match.TheirSong is null && !Shell.Match.WaitingForTheirCourse;
+
     private void updateEntryIndicators(LumenPlayer[] movies)
     {
-        var active = lobby.Page == LobbyPage.Home ? side() : -1;
-        if (_guideSide == active) return;
+        var active = festive ? side() : -1;
+        var partner = active >= 0 && lobby.Page == LobbyPage.Room && lobby.PartnerConnected ? lobby.Current?.Partner : null;
+        if (_guideSide == active && _partnerShown == partner?.DisplayName) return;
         for (var i = 0; i < movies.Length; i++)
         {
             var player = movies[i];
@@ -101,16 +107,17 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
             }
             else if (role is "online-board-0" or "online-board-1")
             {
-                if (active == (role == "online-board-0" ? 0 : 1))
-                {
-                    var profile = lobby.Me;
-                    Waddamburo.Skins.Green.GuestNameBoard.Show(player, active, profile.DisplayName, profile: profile);
-                }
+                var board = role == "online-board-0" ? 0 : 1;
+                // This player's board on their side; in a room the partner's on the other.
+                var profile = active == board ? lobby.Me : active == 1 - board ? partner : null;
+                if (profile is not null)
+                    Waddamburo.Skins.Green.GuestNameBoard.Show(player, board, profile.DisplayName, profile: profile);
                 else
                     player.TryInvokeCallback("SetVisible", [LumenHostValue.FromBoolean(false)]);
             }
         }
         _guideSide = active;
+        _partnerShown = partner?.DisplayName;
     }
 
     /// <summary>The back button: a page back, out of the room, then to the entry.</summary>
