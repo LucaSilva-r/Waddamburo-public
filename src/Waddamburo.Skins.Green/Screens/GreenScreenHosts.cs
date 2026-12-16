@@ -100,6 +100,17 @@ public sealed class GreenScreenHosts(
             if (screen == FlowScenes.WaiwaiTutorial || screen == FlowScenes.AiTutorial)
                 ModeTutorial?.Poll();
             SongSelect?.Poll();
+            // The provider movie has no native init callback. Wait for the companion movies here.
+            if (screen == FlowScenes.SongSelect && _pendingSelectParts is { } parts && parts.PollReady())
+            {
+                _pendingSelectParts = null;
+                int[] sides = Credit.TwoPlayers ? [0, 1] : [Credit.PlayerSide];
+                if (Credit.PartnerSide is { } partner && !sides.Contains(partner))
+                    sides = [.. sides, partner];
+                parts.ShowGuestNames(sides);
+                for (var side = 0; side < 2; side++)
+                    parts.SetIndicator(side, sides.Contains(side) ? 2 : 0);
+            }
             if (screen == FlowScenes.DaniSelect)
                 DaniSelect?.Poll();
         }
@@ -272,6 +283,7 @@ public sealed class GreenScreenHosts(
 
     // Green's rewritten song select (GreenSongSelectRewrite): the provider's session in place of SongSelect.
     private ProviderSongSelect? _rewritten;
+    private IndicatorParts? _pendingSelectParts;
 
     /// <summary>The loaded Waiwai results' host (null for normal results).</summary>
     public WaiwaiResultHostBinding? WaiwaiResult { get; private set; }
@@ -418,9 +430,16 @@ public sealed class GreenScreenHosts(
     {
         SongSelect = null;
         _rewritten = null;
+        _pendingSelectParts = null;
         if (GreenSongSelectRewrite.Script is not null && !Credit.Waiwai && !Credit.AiBattle)
         {
             var own = _rewritten = new ProviderSongSelect(createSelectSession(_parts?.Countdown ?? true));
+            if (_parts is { } parts)
+            {
+                _pendingSelectParts = parts;
+                own.Session.CountdownStarted += parts.StartCountdown;
+                own.Session.CountdownStopped += parts.StopCountdown;
+            }
             return new LumenLayerHost(own, own.Attach);
         }
         var binding = SongSelect = new SongSelectHostBinding(

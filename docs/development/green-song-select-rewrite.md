@@ -24,11 +24,20 @@ timelines and labels are read from the player's install at runtime.
 - In the viewer: `--archive=<song_select ddp> --movie=song_select/song_select.lm --rescript=<script>`, with
   **Keys -> movie** on. `WADDAMBURO_AS_TRACE=1` prints `trace()`.
 
-## Done
+## Implemented
 
+- The 13-board list reads provider rows and requests spine and detail art. The movie drives slides, widening
+  and folder opening. Library changes replace the list.
+- The skip callback brings the cursor back and allows another move. Chaining shifts the spines and folder
+  edges. Only a completed stop starts the genre background transition. A synthetic movie test covers this
+  distinction. The list requests `tween.cut` when it assigns the spines to new rows.
+- Choosing a song fades its detail and folder title over eight ticks while the list moves apart. The music
+  title and widening panel each finish their own timeline before the course row fades in over ten ticks.
+  The course title then plays, followed by a 30-tick input hold. The provider supplies `player.showOni`
+  and `player.lastCourse` per drum. Ranking and character layers still need integration.
 - Course select (both players): settings boards (back, play options, drum sound), options panel (rows decided in
   turn), drum sound panel, oni opening on the row's animation, ura flip, per-player glow pages, cursor shapes.
-  Made-up song data until the list hands it the real one.
+  The list passes the selected row’s levels to the course boards.
 
 ## Decisions
 
@@ -48,8 +57,8 @@ timelines and labels are read from the player's install at runtime.
 
 ## Next
 
-1. The list: 13 boards on the movie's move/skip labels, folders opening in place (`SideFrame` levels), song
-   titles on the spines (engine-drawn fills), song detail, backgrounds per genre.
+1. Compare folder boundary crossings, rapid reversals and input timing against the reference. The folder
+   frame pieces still need to span the gap when the centre moves past an end board.
 2. Course select on real data (`chart.*`), paging for more than four charts, sounds (`sound.play`), crowns.
 3. Options and drum sounds from the engine (`options.step`, `tone.choose`, `player.*`).
 4. Switch on by default; retire `SongSelectHostBinding` and the Bandai-code patches for song select.

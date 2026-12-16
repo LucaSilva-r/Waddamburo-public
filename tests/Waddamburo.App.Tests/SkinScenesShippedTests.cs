@@ -1,3 +1,4 @@
+using Waddamburo.Formats.Package;
 using Waddamburo.Formats.Lmb;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.App.Frontends;
@@ -7,6 +8,162 @@ namespace Waddamburo.App.Tests;
 
 public sealed class SkinScenesShippedTests
 {
+    [Fact]
+    public void GreenListChainedMoveOnlyFadesToTheGenreWhereItStops()
+    {
+        const string scenario = """
+            var l = new GreenListLogic({cursor_: {}, genreSelect_: {}, backGround_behind_: {}});
+            l.entries = [{row:0}, {row:1}, {row:2}];
+            l.mStyle = ["a", "b", "c"];
+            l.bgLabel = "a";
+            l.home = [];
+            l.slot = function(i) { return {}; };
+            l.follow = function() {};
+            l.headersFor = function(c) {};
+            l.frameFolder = function() {};
+            l.showCentre = function(fade) { _root.rested = this.bgLabel; };
+            l.startMove(1);
+            l.moveTick(false, true);
+            _root.locked = l.centre().row;
+            l.listStartup("skip_right");
+            _root.cursor = l.root.cursor_._visible;
+            l.moveTick(false, true);
+            _root.passing = l.centre().row;
+            _root.background = l.bgLabel;
+            _root.early = _root.rested != undefined;
+            l.listStartup("skip_right");
+            l.listFinish("right_stopped");
+            _root.finalGenre = l.bgLabel;
+            stop();
+            """;
+        var player = RunGreenList(scenario);
+        Assert.Equal(0d, player.ReadScriptValue("locked"));
+        Assert.Equal(true, player.ReadScriptValue("cursor"));
+        Assert.Equal(1d, player.ReadScriptValue("passing"));
+        Assert.Equal("a", player.ReadScriptValue("background"));
+        Assert.Equal(false, player.ReadScriptValue("early"));
+        Assert.Equal("a", player.ReadScriptValue("rested"));
+        Assert.Equal("c", player.ReadScriptValue("finalGenre"));
+    }
+
+    [Fact]
+    public void GreenFolderKeepsItsFrameBehindTheTitleUntilCancelEnds()
+    {
+        const string scenario = """
+            var frame = {center_: {}, left_: {}, right_: {}, _visible:false};
+            var board = {_visible:true};
+            var l = new GreenListLogic({cursor_: {}, genreSelect_: {genreFolder_:frame}});
+            l.slot = function(i) { return board; };
+            l.mStyle = ["a"];
+            l.entries = [{row:0, kind:"genre", folder:-1}];
+            l.mCount = [1];
+            l.decide();
+            _root.opening = frame._visible && !board._visible;
+            l.dressAll = function() { frame._visible = false; board._visible = true; };
+            l.closed();
+            _root.closing = frame._visible && board._visible;
+            l.listFinish("cancel_end");
+            _root.finished = !frame._visible && board._visible;
+            stop();
+            """;
+        var player = RunGreenList(scenario);
+        Assert.Equal(true, player.ReadScriptValue("opening"));
+        Assert.Equal(true, player.ReadScriptValue("closing"));
+        Assert.Equal(true, player.ReadScriptValue("finished"));
+    }
+
+    [Fact]
+    public void GreenSpineInterpolatesSlidesButNeverSlidesBackWhenReassigned()
+    {
+        const string scenario = """
+            _root.list = new GreenListLogic({});
+            _root.list.entries = [{row:0, folder:-1}];
+            _root.list.mStyle = ["a"];
+            _root.list.home = [100];
+            _root.list.slot = function(i) { return i == 0 ? _root.spine : {}; };
+            _root.spine.dress = function() {};
+            _root.list.step = 0;
+            _root.onEnterFrame = function() {
+                if (this.list.step == 1) this.list.dressSlots();
+                if (this.list.step == 2) this.spine._x = 80;
+            };
+            stop();
+            """;
+        var player = RunGreenList(scenario);
+        float X(float fraction) => Assert.Single(player.CreateRenderSnapshot(fraction).Quads).TopLeft.X;
+        Assert.Equal(0f, X(1));
+        Assert.True(player.TryWriteScriptValue("list.step", 1d));
+        player.Advance();
+        Assert.Equal(100f, X(1));
+        Assert.Equal(100f, X(0.5f));
+        Assert.True(player.TryWriteScriptValue("list.step", 2d));
+        player.Advance();
+        Assert.Equal(90f, X(0.5f));
+    }
+
+    [Fact]
+    public void GreenCourseOpeningWaitsForThePanelThenFadesTheRowBeforeTheTitle()
+    {
+        const string scenario = """
+            var root = new GreenSongSelect();
+            _global.SS = root;
+            root.started = true;
+            root.modeTitle_ = new GreenMusicTitle();
+            root.coursePanel_ = new GreenCoursePanel();
+            root.courseSelect_ = {modeTitle_: new GreenCourseTitle()};
+            root.openCourse("3,4,5,7,9");
+            _root.stage1 = root.mode;
+            root.modeTitle_.FinishTween("fadeout");
+            _root.stage2 = root.mode;
+            root.coursePanel_.FinishTween("大オープン");
+            _root.stage3 = root.mode;
+            root.onEnterFrame();
+            _root.hidden = root.courseSelect_._alpha;
+            for (var i = 0; i < 5; i++) root.onEnterFrame();
+            _root.halfway = root.courseSelect_._alpha;
+            for (var j = 0; j < 5; j++) root.onEnterFrame();
+            _root.shown = root.courseSelect_._alpha;
+            _root.stage4 = root.mode;
+            root.courseSelect_.modeTitle_.FinishTween("fadein");
+            for (var k = 0; k < 29; k++) root.onEnterFrame();
+            _root.holding = root.mode;
+            root.onEnterFrame();
+            _root.ready = root.mode;
+            stop();
+            """;
+        var player = RunGreenList(scenario);
+        Assert.Equal("musicTitle", player.ReadScriptValue("stage1"));
+        Assert.Equal("panel", player.ReadScriptValue("stage2"));
+        Assert.Equal("panelReady", player.ReadScriptValue("stage3"));
+        Assert.Equal(0d, player.ReadScriptValue("hidden"));
+        Assert.Equal(50d, player.ReadScriptValue("halfway"));
+        Assert.Equal(100d, player.ReadScriptValue("shown"));
+        Assert.Equal("courseTitle", player.ReadScriptValue("stage4"));
+        Assert.Equal("courseHold", player.ReadScriptValue("holding"));
+        Assert.Equal("course", player.ReadScriptValue("ready"));
+    }
+
+    private static LumenPlayer RunGreenList(string scenario)
+    {
+        const string movie = """
+            {
+              "format":2, "root":"main", "textures":{"t":"t.png"},
+              "shapes":{"rect":{"texture":"t","rect":[0,0,20,40]}},
+              "sprites":{
+                "board":{"frames":1,"layers":[{"character":"rect","keys":[{"frame":0}]}]},
+                "main":{"frames":1,"scripts":{"0":"main.as"},
+                        "layers":[{"character":"board","name":"spine","keys":[{"frame":0}]}]}
+              }
+            }
+            """;
+        var script = File.ReadAllText(Path.Combine(Path.GetDirectoryName(Movies())!, "skins", "green", "song_select", "main.as"));
+        var data = MoviePackage.Assemble(movie, _ => "stop();");
+        var definition = LmbSemanticReader.Read(LmbFile.Parse(data.Lmb), validationContext: new LmbSemanticValidationContext(1)).Value;
+        var player = new LumenPlayer(MovieRescript.Apply(definition, script + "\n" + scenario, "main.as"), 1280, 720);
+        player.Advance();
+        return player;
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]

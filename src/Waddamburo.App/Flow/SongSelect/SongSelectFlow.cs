@@ -611,7 +611,12 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             for (var index = 0; index < tones.Count; index++)
                 movie.PublishItem("tone.name", index, LumenHostValue.FromString(tones[index]));
             for (var side = 0; side < 2; side++)
+            {
                 movie.Publish("player.tone", LumenHostValue.FromNumber(TaikoGuest.Tones[side]), side + 1);
+                movie.Publish("player.showOni", LumenHostValue.FromBoolean(Shell.Arcade.ShowOni || TaikoGuest.Mania[side]), side + 1);
+                movie.Publish("player.lastCourse", TaikoGuest.LastCourse[side] is { } course
+                    ? LumenHostValue.FromNumber(course) : LumenHostValue.Undefined, side + 1);
+            }
             for (var side = 0; side < 2; side++)
                 publishOptions(movie, side);
             // No songs yet: the screen says where they go.

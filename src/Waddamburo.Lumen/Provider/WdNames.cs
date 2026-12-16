@@ -94,6 +94,8 @@ public static class WdNames
         new("player.abekobe", WdKind.State, "bool", "play", "The swapped notes option is on.", "false"),
         new("player.random", WdKind.State, "number", "play", "The shuffled notes option: 0 off, 1 a little, 2 a lot.", "0"),
         new("player.shinuchi", WdKind.State, "bool", "play", "The true-score option is on.", "false"),
+        new("player.showOni", WdKind.State, "bool", "select", "Whether this drum starts with Oni revealed.", "true"),
+        new("player.lastCourse", WdKind.State, "number", "select", "This drum's last course column, 0 (Easy) to 3 (Oni), undefined before a choice.", "0"),
         new("player.tone", WdKind.State, "number", "session", "This drum's sound: an index of the tone.name list (the game's six: taiko, festival, dogs and cats, deluxe taiko, drum kit, tambourine). Read it with the drum's number outside a drum's own movie.", "0"),
         new("player.support", WdKind.State, "bool", "play", "The helping-hand option (papa-mama support) is on. Always false for now: the engine does not have it yet.", "false"),
         new("songs.total", WdKind.State, "number", "select", "How many songs every library holds together: 0 when there are none yet (no game data, nothing added), so the screen says how to add some.", "0"),
