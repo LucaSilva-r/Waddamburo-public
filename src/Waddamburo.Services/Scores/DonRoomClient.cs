@@ -56,5 +56,64 @@ public sealed class DonRoomClient(HttpClient http)
         return response.IsSuccessStatusCode;
     }
 
+    /// <summary>The Katsu Medal shop: earlier editions' goods and the medals the player has.</summary>
+    public Task<KatsuShopState> KatsuShopAsync(bool japanese, CancellationToken cancellationToken = default) =>
+        get(japanese ? "api/wdb/katsu-shop?lang=ja" : "api/wdb/katsu-shop", ScoreJson.Default.KatsuShopState, cancellationToken);
+
+    /// <summary>Buys a Katsu shop good (its type and id).</summary>
+    public Task<ShopAnswer> BuyKatsuAsync(int type, int id, CancellationToken cancellationToken = default) =>
+        post("api/wdb/katsu-shop/purchase", new KatsuPurchase(type, id), ScoreJson.Default.KatsuPurchase, cancellationToken);
+
+    /// <summary>The running event: its songs, the puchi sold for its tickets and given for playing.</summary>
+    public Task<EventShopState> EventShopAsync(bool japanese, CancellationToken cancellationToken = default) =>
+        get(japanese ? "api/wdb/event/shop?lang=ja" : "api/wdb/event/shop", ScoreJson.Default.EventShopState, cancellationToken);
+
+    /// <summary>Buys an event puchi with tickets.</summary>
+    public Task<ShopAnswer> BuyEventAsync(int id, CancellationToken cancellationToken = default) =>
+        post("api/wdb/event/purchase", new EventPurchase(id), ScoreJson.Default.EventPurchase, cancellationToken);
+
+    private async Task<T> get<T>(string path, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type, CancellationToken cancellationToken)
+    {
+        using var response = await http.GetAsync(path, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync(type, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    // A purchase's answer: ok, owned, short (409) or unknown (404) all come with the wallet.
+    private async Task<ShopAnswer> post<T>(string path, T body, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type, CancellationToken cancellationToken)
+    {
+        using var response = await http.PostAsJsonAsync(path, body, type, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode is not (HttpStatusCode.OK or HttpStatusCode.Conflict or HttpStatusCode.NotFound))
+            response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync(ScoreJson.Default.ShopAnswer, cancellationToken).ConfigureAwait(false))!;
+    }
+
     internal sealed record SaveRequest(int ActivePreset, List<DonPreset> Presets, DonColors Colors);
+
+    internal sealed record KatsuPurchase(int Type, int Id);
+
+    internal sealed record EventPurchase(int Id);
 }
+
+/// <summary>A Katsu shop good: type 1 song, 2 drum sound, 3 kigurumi, 4 body, 5 head, 6 make, 7 puchi; the edition it is from.</summary>
+public sealed record KatsuGood(int Type, int Id, string Name, int Price, bool Owned, string Version, string? MusicId = null);
+
+public sealed record KatsuShopState(int Medals, int PerCredit, List<KatsuGood> Goods);
+
+/// <summary>The running event: its name, when it runs (ISO times) and its songs (musicids).</summary>
+public sealed record EventInfo(string Key, string Name, string StartsAt, string EndsAt, List<string> MusicIds);
+
+public sealed record EventPuchi(int Id, string Name, int Price, bool Owned);
+
+/// <summary>A puchi given for playing a song (its musicid).</summary>
+public sealed record EventPlay(int Id, string Name, string MusicId, bool Owned);
+
+/// <summary>
+/// The event's exchange: <paramref name="Played"/> counts the plays that earned tickets, <paramref name="Titles"/> names
+/// its songs, both by musicid.
+/// </summary>
+public sealed record EventShopState(EventInfo Event, int Tickets, List<EventPuchi> Puchi, List<EventPlay> Plays, Dictionary<string, int> Played,
+    Dictionary<string, string>? Titles = null);
+
+/// <summary>A purchase's answer: ok, owned, short or unknown, with the wallet after it (medals or tickets).</summary>
+public sealed record ShopAnswer(string Result, int? Medals = null, int? Tickets = null);

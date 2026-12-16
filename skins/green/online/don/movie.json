@@ -1,10 +1,11 @@
-// TaikOnline's screen (the online lobby's TaikOnline button): the Don-chan room's costumes and the profile picture, in Green's look. See scripts/main.as.
+// TaikOnline's screen (the online lobby's TaikOnline button): the Don-chan room's costumes, the profile picture and the shops (Katsu Medals, the event's tickets), in Green's look. See scripts/main.as.
 {
  "format": 2,
  "frameRate": 60,
  "root": "main",
  "uses": [
   "parts:button",
+  "parts:dialog",
   "parts:itemCard"
  ],
  "textures": {
@@ -67,6 +68,51 @@
    "size": 22,
    "align": "center",
    "fit": "wrap",
+   "text": "",
+   "color": "#1a1a1a",
+   "valign": "center"
+  },
+  "detailName": {
+   "rect": [
+    -170,
+    -20,
+    340,
+    40
+   ],
+   "font": "green-menu",
+   "size": 26,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "color": "#1a1a1a",
+   "valign": "center"
+  },
+  "detailNote": {
+   "rect": [
+    -170,
+    -14,
+    340,
+    28
+   ],
+   "font": "green-menu",
+   "size": 17,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "color": "#6b5a3a",
+   "valign": "center"
+  },
+  "eventLine": {
+   "rect": [
+    0,
+    -22,
+    760,
+    44
+   ],
+   "font": "green-menu",
+   "size": 22,
+   "align": "center",
+   "fit": "shrink",
    "text": "",
    "color": "#1a1a1a",
    "valign": "center"
@@ -219,6 +265,39 @@
      ]
     },
     {
+     "character": "detailName",
+     "name": "detailName",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 228,
+       "y": 412
+      }
+     ]
+    },
+    {
+     "character": "detailNote",
+     "name": "detailNote",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 228,
+       "y": 440
+      }
+     ]
+    },
+    {
+     "character": "holder",
+     "name": "detail",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 58,
+       "y": 458
+      }
+     ]
+    },
+    {
      "character": "parts:card",
      "name": "rightCard",
      "keys": [
@@ -288,6 +367,17 @@
      ]
     },
     {
+     "character": "eventLine",
+     "name": "eventLine",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 852,
+       "y": 218
+      }
+     ]
+    },
+    {
      "name": "barTrack",
      "character": "bar",
      "keys": [
@@ -327,6 +417,17 @@
      ]
     },
     {
+     "character": "holder",
+     "name": "wallet",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 24
+      }
+     ]
+    },
+    {
      "character": "message",
      "name": "message",
      "keys": [
@@ -344,6 +445,17 @@
       {
        "frame": 0,
        "y": 664
+      }
+     ]
+    },
+    {
+     "character": "holder",
+     "name": "ask",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
       }
      ]
     }

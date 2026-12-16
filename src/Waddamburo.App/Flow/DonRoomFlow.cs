@@ -24,7 +24,7 @@ namespace Waddamburo.App.Flow;
 /// picture (drawn on screen as it will be saved, any parts). The skin's movie draws the page (scope don). The worn
 /// sets are saved to TaikOnline on the way out; the picture when the player saves it.
 /// </summary>
-internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
+internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
 {
     // The movie's grid width: the arrows move by whole rows. ponytail: Green's 5; a skin could say its own.
     private const int Columns = 5;
@@ -39,7 +39,7 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
 
     private static readonly string[] PartLabels = [T("don.part.kigurumi"), T("don.part.head"), T("don.part.body"), T("don.part.make"), T("don.part.puchi"), T("don.part.colours"), T("don.part.pose")];
     private static readonly string[] SlotLabels = [T("don.slot.face"), T("don.slot.body"), T("don.slot.limb")];
-    private static readonly string[] SectionLabels = [T("don.section.costume"), T("don.section.picture")];
+    private static readonly string[] SectionLabels = [T("don.section.costume"), T("don.section.picture"), T("don.section.katsu"), T("don.section.event")];
 
     private Task<DonRoomState>? _loading;
     private CostumeEditor? _costumes, _picture;
@@ -55,6 +55,7 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
     private object? _posed; // the picture's look last given the renderer
     private bool _saving;
     private LumenNativeSurfaceKey? _fill;
+    private bool _fillSet;
     private ScoreProfile? _player;
     private (string Part, int Index)? _pressed;
     private (int First, int Count) _window;
@@ -88,7 +89,7 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
     public override void Prepare(SceneId scene, LumenPlayer movie)
     {
         movie.SetNativeFill("preview", DonSurface);
-        _fill = DonSurface;
+        (_fill, _fillSet) = (DonSurface, true);
         publish(movie);
     }
 
@@ -112,6 +113,7 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
             _loading = Task.FromException<DonRoomState>(new InvalidOperationException("not signed in"));
         Shell.DonRenderer?.SetCameraLayout(Slot, DonCameraLayout.Room);
         _turn = 0;
+        loadShops();
     }
 
     // The way out saves a changed set, in the background (the server tells the player's games to read the profile again).
@@ -127,6 +129,7 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
             }, TaskScheduler.Default);
         }
         (_costumes, _picture) = (null, null);
+        previewSong(null);
         if (Shell.DonRenderer is { } renderer)
         {
             renderer.SetModelRotation(Slot, 0, 0, 0);
@@ -141,6 +144,8 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
     /// <summary>Back to the online lobby (Escape, B, the close button).</summary>
     public string? Back()
     {
+        if (shopBack())
+            return null;
         if (Shell.Reload.Busy || Shell.Coordinator.Flow.State != GameFlowState.Active)
             return "the screen is already changing";
         Shell.Reload.Start(static () => { }, FlowScenes.Online, Shell.Screens.Fade);
@@ -151,22 +156,36 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
     {
         if (_costumes is null && _loading is { IsCompletedSuccessfully: true } loaded)
             start(loaded.Result);
+        while (_answers.TryDequeue(out var answer))
+            answer();
+        startShops();
         var movies = Shell.Active.Player.Layers.Select(static layer => layer.Player).ToArray();
         if (!movies.SequenceEqual(_asking))
         {
             requests().Install(movies);
             _asking = movies;
         }
-        var fill = _section == PictureSection ? PictureSurface : DonSurface;
+        // The left panel: Don-chan, the picture, or a shop's good under the cursor.
+        var fill = _section == PictureSection ? PictureSurface
+            : !shopShown || tryOn(_shop?.Current) is not null ? DonSurface : goodArt(_shop?.Current);
+        previewSong(_shop?.Current);
         foreach (var movie in movies)
             if (movie.UsesProvider)
             {
-                if (fill != _fill)
-                    movie.SetNativeFill("preview", fill);
+                if (fill != _fill || !_fillSet)
+                {
+                    if (fill is { } surface)
+                        movie.SetNativeFill("preview", surface);
+                    else
+                        movie.RemoveNativeFill("preview");
+                }
                 publish(movie);
-                fillArt(movie);
+                if (shopShown)
+                    fillShopArt(movie);
+                else
+                    fillArt(movie);
             }
-        _fill = fill;
+        (_fill, _fillSet) = (fill, true);
         dress();
         pose();
         base.Advance(input); // the movies, and Don-chan
@@ -181,19 +200,24 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
             Back();
             return;
         }
-        if (_editor is not { } editor)
-            return;
         var keys = input.Keys;
         if (pressed is ("section", var section))
         {
             showSection(section);
             return;
         }
-        if (keys.IsDown(SdlKeyboardKey.Q) || keys.IsDown(SdlKeyboardKey.E))
+        if ((keys.IsDown(SdlKeyboardKey.Q) || keys.IsDown(SdlKeyboardKey.E)) && _shop?.Asking is null)
         {
-            showSection((_section + 1) % SectionLabels.Length);
+            showSection((_section + (keys.IsDown(SdlKeyboardKey.Q) ? SectionLabels.Length - 1 : 1)) % SectionLabels.Length);
             return;
         }
+        if (shopShown)
+        {
+            shopTick(pressed, keys);
+            return;
+        }
+        if (_editor is not { } editor)
+            return;
         if (_section == PictureSection && (pressed is ("save", _) || keys.IsDown(SdlKeyboardKey.S)))
         {
             savePicture();
@@ -236,7 +260,7 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
 
     private void showSection(int section)
     {
-        if (section is < 0 or > PictureSection || section == _section)
+        if (section < 0 || section >= SectionLabels.Length || section == _section)
             return;
         _section = section;
         if (Shell.DonRenderer is { } renderer)
@@ -437,8 +461,8 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
         .Handle("don.press", arguments =>
         {
             if (arguments is not [{ Kind: LumenHostValueKind.Text } part, ..]
-                || part.AsString() is not ("close" or "tab" or "item" or "slot" or "preset" or "section" or "less" or "more" or "save"))
-                return "don.press takes close, tab, item, slot, preset, section, less, more or save (and an index)";
+                || part.AsString() is not ("close" or "tab" or "item" or "slot" or "preset" or "section" or "less" or "more" or "save" or "buy" or "answer"))
+                return "don.press takes close, tab, item, slot, preset, section, less, more, save, buy or answer (and an index)";
             _pressed = (part.AsString(), arguments is [_, { Kind: LumenHostValueKind.Number } index] ? (int)index.AsNumber() : 0);
             return null;
         })
@@ -482,6 +506,11 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
     // What shows, published when it changed (don.revision bumped with it).
     private void publish(LumenPlayer movie)
     {
+        if (shopShown)
+        {
+            publishShop(movie, _shop is not null ? null : shopLoading is { IsFaulted: true } ? T("don.offline") : T("don.loading"));
+            return;
+        }
         var editor = _editor;
         var message = editor is not null ? null : _loading is { IsFaulted: true } ? T("don.offline") : T("don.loading");
         var part = editor?.Category ?? 0;
@@ -505,15 +534,9 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
         var shown = $"{message}|{_section}|{string.Join('/', rows)}|{_locked}|{_saving}|{part}|{editor?.OnTabs}|{editor?.OnSlots}|{editor?.ColourSlot}|{editor?.Colors}|{editor?.ActivePreset}|{editor?.Cursor}|{items.Length}|{_player?.Title}|{string.Join('|', items.Select(static item => item.State))}";
         if (shown != _shown)
             (_shown, _revision) = (shown, _revision + 1);
-        movie.Publish("don.revision", LumenHostValue.FromNumber(_revision));
-        movie.Publish("don.title", LumenHostValue.FromString(T("don.title")));
-        movie.Publish("don.message", message is null ? LumenHostValue.Undefined : LumenHostValue.FromString(message));
-        movie.Publish("don.playerName", LumenHostValue.FromString(_player?.DisplayName ?? ""));
-        movie.Publish("don.playerTitle", LumenHostValue.FromString(_player?.Title ?? ""));
-        movie.Publish("don.sectionCount", LumenHostValue.FromNumber(SectionLabels.Length));
-        for (var index = 0; index < SectionLabels.Length; index++)
-            movie.PublishItem("don.sectionName", index, LumenHostValue.FromString(SectionLabels[index]));
-        movie.Publish("don.section", LumenHostValue.FromNumber(_section));
+        publishCommon(movie, message, hints);
+        movie.Publish("don.shop", LumenHostValue.FromBoolean(false));
+        movie.Publish("don.asking", LumenHostValue.FromBoolean(false));
         movie.Publish("don.picture", LumenHostValue.FromBoolean(picture));
         movie.Publish("don.settings", LumenHostValue.FromBoolean(settings));
         movie.Publish("don.locked", LumenHostValue.FromBoolean(settings && _locked));
@@ -551,6 +574,29 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
         }
         movie.Publish("don.presetCount", LumenHostValue.FromNumber(picture ? 0 : editor?.Presets.Count ?? 0));
         movie.Publish("don.preset", LumenHostValue.FromNumber(editor?.ActivePreset ?? 0));
+    }
+
+    // What every section shows: the heading, the sections, the player, the message, the hints.
+    private void publishCommon(LumenPlayer movie, string? message, (string Key, string Text)[] hints)
+    {
+        movie.Publish("don.revision", LumenHostValue.FromNumber(_revision));
+        movie.Publish("don.title", LumenHostValue.FromString(T("don.title")));
+        movie.Publish("don.message", message is null ? LumenHostValue.Undefined : LumenHostValue.FromString(message));
+        movie.Publish("don.playerName", LumenHostValue.FromString(_player?.DisplayName ?? ""));
+        movie.Publish("don.playerTitle", LumenHostValue.FromString(_player?.Title ?? ""));
+        movie.Publish("don.sectionCount", LumenHostValue.FromNumber(SectionLabels.Length));
+        for (var index = 0; index < SectionLabels.Length; index++)
+            movie.PublishItem("don.sectionName", index, LumenHostValue.FromString(SectionLabels[index]));
+        movie.Publish("don.section", LumenHostValue.FromNumber(_section));
+        if (shopShown)
+        {
+            movie.Publish("don.picture", LumenHostValue.FromBoolean(false));
+            movie.Publish("don.settings", LumenHostValue.FromBoolean(false));
+            movie.Publish("don.locked", LumenHostValue.FromBoolean(false));
+            movie.Publish("don.colours", LumenHostValue.FromBoolean(false));
+            movie.Publish("don.onSlots", LumenHostValue.FromBoolean(false));
+            movie.Publish("don.presetCount", LumenHostValue.FromNumber(0));
+        }
         movie.Publish("don.hintCount", LumenHostValue.FromNumber(hints.Length));
         for (var index = 0; index < hints.Length; index++)
         {
@@ -583,14 +629,16 @@ internal sealed class DonRoomFlow(GameShell shell) : FlowScene(shell)
     }
 
     // Don-chan in the worn set, in the player's colours, dancing his song select loop.
+    // In a shop, a costume good on a plain Don-chan in his own colours (tryOn).
     private void dress()
     {
-        if (Shell.DonRenderer is not { } renderer || _costumes is not { } editor || editor.Worn == _dressed && editor.Colors == _coloured)
+        if (Shell.DonRenderer is not { } renderer || _costumes is not { } editor)
             return;
-        var worn = editor.Worn;
+        var (worn, colors) = tryOn(_shop?.Current) is { } trying && shopShown ? (trying, PlainColours) : (editor.Worn, editor.Colors);
+        if (worn == _dressed && colors == _coloured)
+            return;
         renderer.SetCostume(Slot, worn.Kigurumi > 0 ? worn.Kigurumi : null, worn.Head, worn.Body, worn.Make);
         renderer.SetAccessory(Slot, worn.Puchi);
-        var colors = editor.Colors;
         renderer.SetColors(Slot, colours(colors));
         if (_dressed is null)
         {

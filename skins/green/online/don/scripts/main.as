@@ -29,6 +29,16 @@ for (var n = 0; n < 4; n++) {
 var saveBtn = self.actions.attachMovie("parts:button", "save", 0);
 saveBtn.onRelease = function() { Wd.request("don.press", "save"); };
 
+// The shops: the wallet beside Back, the good's buy button under its picture, the purchase question over everything.
+var walletPill = self.wallet.attachMovie("parts:button", "pill", 0);
+var buyBtn = self.detail.attachMovie("parts:button", "buy", 0);
+buyBtn.setSize(340, 40);
+buyBtn.onRelease = function() { Wd.request("don.press", "buy"); };
+var ask = self.ask.attachMovie("parts:dialog", "question", 0);
+ask._visible = false;
+ask.yes.onRelease = function() { Wd.request("don.press", "answer", 0); };
+ask.no.onRelease = function() { Wd.request("don.press", "answer", 1); };
+
 // The pose tab's rows: a label, then the value between a step down and up.
 var rowClips = [];
 for (var r = 0; r < SETTINGS; r++) {
@@ -118,9 +128,10 @@ function hex(text) { return text == undefined ? WHITE : parseInt(text.substr(1),
 function settingsShown() { return Wd.get("don.settings") == true && Wd.get("don.message") == undefined; }
 function perRow() { return settingsShown() ? 1 : COLUMNS; }
 function viewRows() { return settingsShown() ? SETTING_VIEW : ROWS; }
-// Under the picture's save bar the cards are shorter, three rows still fitting.
-function cardHeight() { return Wd.get("don.picture") == true ? 116 : CARD_H; }
-function cardGap() { return Wd.get("don.picture") == true ? 10 : GAP; }
+// Under the picture's save bar (the event's dates) the cards are shorter, three rows still fitting.
+function shifted() { return Wd.get("don.message") == undefined && (Wd.get("don.picture") == true || Wd.get("don.shop") == true && Wd.get("don.event") != ""); }
+function cardHeight() { return shifted() ? 116 : CARD_H; }
+function cardGap() { return shifted() ? 10 : GAP; }
 function rowStep() { return settingsShown() ? ROW_H : cardHeight() + cardGap(); }
 function listHeight() { return viewRows() * rowStep() - (settingsShown() ? ROW_H - 46 : cardGap()); }
 var laidHeight = CARD_H;
@@ -150,12 +161,13 @@ function draw() {
         sec.setSize(sw, 52);
         sec._x = sx;
         sx += sw + 8;
-        sec.setColour(n == section ? PURPLE : CREAM, n == section ? WHITE : INK);
+        sec.setColour(n == section ? RED : CREAM, n == section ? WHITE : INK);
         sec.setFocus(false);
     }
     var picture = Wd.get("don.picture") == true && note == undefined;
     saveBtn._visible = self.circle._visible = picture; // the circle TaikOnline shows the picture in
-    var top = picture ? SAVE_ROOM : 0;
+    var top = shifted() ? SAVE_ROOM : 0;
+    showShop(Wd.get("don.shop") == true && note == undefined);
     self.grid._y = self.rows._y = self.slots._y = self.barTrack._y = 192 + top;
     self.palette._y = 266 + top;
     if (picture) {
@@ -240,6 +252,40 @@ function showRows(count, cursor, onTabs) {
         showBar(count);
 }
 
+// A shop: the good's picture smaller, its name, a line about it and the buy button under it; the wallet; the question.
+function showShop(shop) {
+    // The wallet on top, the good (or Don-chan wearing it) under it, then its name, a line and the buy button.
+    self.preview._x = shop ? 121 : 46;
+    self.preview._y = shop ? 180 : 130;
+    self.preview._xscale = self.preview._yscale = shop ? 214 : 364;
+    self.detailName._visible = self.detailNote._visible = self.detail._visible = self.wallet._visible = shop;
+    var line = shop ? Wd.get("don.event") : "";
+    self.eventLine._visible = line != "";
+    self.eventLine.text = line;
+    var asking = Wd.get("don.asking") == true;
+    ask._visible = asking;
+    if (asking) {
+        ask.setText(Wd.get("don.askTitle"), Wd.get("don.askBody"));
+        ask.setChoices(Wd.get("don.askYes"), Wd.get("don.askNo"));
+        ask.setFocus(Wd.get("don.askAnswer"));
+    }
+    if (!shop) return;
+    self.detailName.text = Wd.get("don.detailName");
+    self.detailNote.text = Wd.get("don.detailNote");
+    var action = Wd.get("don.detailAction");
+    buyBtn._visible = action != "";
+    buyBtn.setLabel(action);
+    var can = Wd.get("don.detailCanBuy") == true;
+    buyBtn.setColour(can ? RED : CREAM, can ? WHITE : INK);
+    buyBtn.setFocus(false);
+    var width = walletPill.setLabel(Wd.get("don.wallet")) + 40;
+    walletPill.setSize(width, 40);
+    walletPill._x = 228 - width / 2;
+    walletPill._y = 134 - self.wallet._y;
+    walletPill.setColour(0xffe680, INK);
+    walletPill.setFocus(false);
+}
+
 function showColours(count, cursor, onTabs) {
     var onSlots = Wd.get("don.onSlots") == true;
     var slot = Wd.get("don.slot");
@@ -296,7 +342,10 @@ function showCards(count, cursor, onTabs, note) {
         if (!card._visible) continue;
         var state = Wd.get("don.itemState", index);
         card.setItem(Wd.get("don.itemName", index));
-        card.setTag("", CREAM);
+        // A shop's price or Owned: yellow to buy, grey too dear, blue owned.
+        var tag = Wd.get("don.shop") == true ? Wd.get("don.itemTag", index) : "";
+        if (tag == undefined) tag = "";
+        card.setTag(tag, state == "owned" ? KA : state == "dear" ? 0xdddddd : 0xffe680, state == "owned" ? WHITE : INK);
         card.setLocked(state == "locked");
         var on = !onTabs && index == cursor;
         card.setFocus(on);
@@ -315,6 +364,7 @@ var turnX = undefined, turnY = undefined, movingPuchi = false;
 var PREVIEW_X = 46, PREVIEW_Y = 130, PREVIEW_SIZE = 364; // the preview's square (its layer in movie.json)
 var turner = {};
 turner.onMouseDown = function() {
+    if (Wd.get("don.shop") == true) return;
     var x = (self._xmouse - PREVIEW_X) / PREVIEW_SIZE, y = (self._ymouse - PREVIEW_Y) / PREVIEW_SIZE;
     if (x < 0 || x > 1 || y < 0 || y > 1) return;
     turnX = self._xmouse;
