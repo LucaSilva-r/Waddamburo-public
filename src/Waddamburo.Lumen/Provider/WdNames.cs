@@ -150,6 +150,7 @@ public static class WdNames
         new("chart.name", WdKind.List, "text", "select", "A chart's name: its course (Oni) or its difficulty (an osu! chart's, Inner Oni).", "Inner Oni"),
         new("chart.course", WdKind.List, "text", "select", "A chart's course: easy, normal, hard, oni or ura (an osu! chart: oni, its judgement).", "oni"),
         new("chart.stars", WdKind.List, "number", "select", "A chart's stars.", "9"),
+        new("chart.art", WdKind.Request, "chart: number, fill: text", "select", "Draws a chart's name (its index in chart.*) into a script clip of that name, made with createEmptyMovieClip: Green's course board label, 54x145 from the clip's origin.", "5, \"chart_label0\""),
         new("select.chart", WdKind.Request, "chart: number, drum: number (optional, 1 or 2)", "select", "The chart (its index in chart.*) of the song under the cursor that song.start plays, and scores.* are for; with a drum, that drum's only (two players). Leaving the song forgets it.", "2"),
         new("select.course", WdKind.Request, "course: text (easy, normal, hard, oni, ura), drum: number (optional, 1 or 2)", "select", "The course the movie shows: scores.* are the song under the cursor's for it, and song.start on a song plays it. With a drum, that drum's course only (two players may play different courses); without, both.", "\"oni\""),
         new("select.support", WdKind.Request, "level: number", "select", "AI battle support level chosen for the upcoming song (0 normal chart, 1 to 3 simplified).", "0"),

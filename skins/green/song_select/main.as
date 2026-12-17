@@ -27,6 +27,14 @@ _global.SESSION_ITEMS = [["しない", "する_真打"], ["ふつう", "ばい�
 _global.SESSION_FRAMES = ["4項", "4項", "3項", "2項", "1項"]; // the panel's frame by 5 - row count
 // The song the course select is for: stars per course index (ura in 7, 0 = none). Set when a song is decided.
 _global.SONG = {stars: []};
+_global.PAGE_SIZE = 4; // charts a page of an osu! set's course select shows (one per course board)
+// The page's charts on the four boards (no ura faces).
+_global.pageStars = function() {
+    for (var c = 0; c < 8; c++) {
+        var chart = SONG.page * PAGE_SIZE + c;
+        SONG.stars[c] = c < PAGE_SIZE && chart < SONG.charts.length ? SONG.charts[chart] : 0;
+    }
+};
 _global.OPTION_KEYS = ["shinuchi", "speed", "doron", "abekobe", "random"];
 _global.OPTION_VOICES = ["shinuchi", "speed", "doron", "abekobe", "kimagure"];
 // The course a course index plays (select.course): 0-3 top faces, 7 ura.
@@ -174,6 +182,7 @@ _global.slidePanel = function(panel, opening) {
 class GreenSongSelect extends MovieClip {
     var countdownReady; var backLocked; var settingsLocked; var expiring; var decisionWait;
     var held; var cursor; var state; var cursorState; var moving; var from; var bumpWait; var presses;
+    var chartPick;
     var maniaOpen; var unlocked; var rowBusy; var trigger; var switching; var fade; var started;
     var mode; var list; var ranks; var chosen; var courseFade; var titleHold; var confirmTicks; var announceList;
     var supportCourse; var supportLevel; var ai;
@@ -285,7 +294,8 @@ class GreenSongSelect extends MovieClip {
                 this.courseSelect_.modeTitle_.gotoAndPlay("fadein");
             }
         } else if (this.mode == "course") this.courseFrame();
-        if (this.ranks.courseMode) this.ranks.show(0, 100 * this.courseFade / COURSE_FADE);
+        // ponytail: an osu! set's charts have no rankings here yet (they are per course).
+        if (this.ranks.courseMode && !SONG.paged) this.ranks.show(0, 100 * this.courseFade / COURSE_FADE);
     }
 
     // The title normally starts the clock. A quick pick can interrupt that animation.
@@ -304,6 +314,25 @@ class GreenSongSelect extends MovieClip {
         SONG.crowns = this.list.centre().crowns;
         SONG.badges = this.list.centre().badges;
         SONG.support = this.list.mSupport[this.list.centre().row];
+        // A song whose charts share a course (an osu! set's difficulties, all oni) lists its charts instead: the four
+        // boards show PAGE_SIZE at a time, named and starred, and the course row's ends turn the page.
+        SONG.paged = false;
+        SONG.charts = [];
+        var count = Wd.get("chart.count");
+        var seen = {};
+        for (var k = 0; k < count; k++) {
+            var course = Wd.get("chart.course", k);
+            if (seen[course]) SONG.paged = true;
+            seen[course] = true;
+            SONG.charts.push(Math.max(1, Math.min(10, Math.round(Number(Wd.get("chart.stars", k))))));
+        }
+        if (SONG.paged) {
+            SONG.crowns = undefined;
+            SONG.badges = undefined;
+            SONG.support = undefined;
+            SONG.page = 0;
+            pageStars();
+        }
         this.mode = "musicTitle";
         this.gotoAndStop("trans_course");
         // AI battle has no music title: the next tick hands off (the panel just placed runs its own
@@ -528,6 +557,7 @@ class GreenSongSelect extends MovieClip {
         this.decisionWait = [0, 0];
         this.supportCourse = [-1, -1];
         this.supportLevel = [0, 0];
+        this.chartPick = [0, 0];
         Wd.request("sound.play", "select.course");
         this.ensureCourseTime();
         this.mode = "courseFade";
@@ -543,6 +573,7 @@ class GreenSongSelect extends MovieClip {
         this.presses = [0, 0];
         this.maniaOpen = this.showOni();
         for (var k = 0; k < 4; k++) if (SONG.stars[k] == 0) this.maniaOpen = true;
+        if (SONG.paged) this.maniaOpen = true;
         this.rowBusy = false;
         this.switching = false;
         this.fade = 0;
@@ -569,7 +600,8 @@ class GreenSongSelect extends MovieClip {
             cs["board_setting" + i]._visible = true;
             cs["board_setting" + i].shadow._visible = i == 0 && this.backLocked == true;
         }
-        for (var c = 0; c < 4; c++) cs["board_course" + c].dress(c);
+        this.oniBoards(cs);
+        for (var c = 0; c < 4; c++) this.board(SETTINGS + c).dress(c);
         cs.board_course3._visible = this.maniaOpen;
         for (var p = 0; p < 2; p++) {
             if (!this.joined(p)) this.state[p] = "out";
@@ -601,7 +633,26 @@ class GreenSongSelect extends MovieClip {
     function cursorClip(p) { return this.courseSelect_["cursor_" + (p + 1) + "p_"]; }
 
     function board(index) {
-        return index < SETTINGS ? this.courseSelect_["board_setting" + index] : this.courseSelect_["board_course" + (index - SETTINGS)];
+        if (index < SETTINGS) return this.courseSelect_["board_setting" + index];
+        var c = index - SETTINGS;
+        return SONG.paged && c < 3 ? this.courseSelect_["board_oni" + c] : this.courseSelect_["board_course" + c];
+    }
+
+    // An osu! set's charts are all oni: copies of the oni board stand in for the first three (made once, swapped into
+    // their depths so the cursors stay on top), shown only while a set is paged.
+    function oniBoards(cs) {
+        for (var c = 0; c < 3; c++) {
+            var course = cs["board_course" + c];
+            var oni = cs["board_oni" + c];
+            if (oni == undefined) {
+                oni = cs.board_course3.duplicateMovieClip("board_oni" + c, 300 + c);
+                oni.swapDepths(course);
+            }
+            oni._x = course._x;
+            oni._y = course._y;
+            oni._visible = SONG.paged;
+            course._visible = !SONG.paged;
+        }
     }
 
     function cursorX(index) { return this.board(index)._x - (index < SETTINGS ? SETTING_SHIFT : 0); }
@@ -615,7 +666,10 @@ class GreenSongSelect extends MovieClip {
     }
 
     // The course glow behind a player's cursor (the movie's CourseEffect clip, ours below).
-    function glow(p) { this["courseBG_" + (p + 1) + "p_"].select(this.page(p)); }
+    function glow(p) {
+        var pg = this.page(p);
+        this["courseBG_" + (p + 1) + "p_"].select(SONG.paged && pg >= 0 ? 3 : pg);
+    }
 
     // The half (duet) shape only while both players are undecided on the same board; the whole (solo) shape otherwise.
     // A decided cursor keeps its shape. The border is the settings one on a settings board.
@@ -722,6 +776,7 @@ class GreenSongSelect extends MovieClip {
     function moveLeft(p) {
         this.presses[p] = 0;
         var limit = this.settingsLocked ? SETTINGS : this.backLocked ? 1 : 0;
+        if (SONG.paged && this.cursor[p] == SETTINGS && SONG.page > 0) return this.turnPage(p, -1);
         var index = this.cursor[p] - 1;
         while (index >= SETTINGS && !(SONG.stars[index - SETTINGS] > 0)) index--;
         if (index >= limit) this.move(p, index);
@@ -732,6 +787,11 @@ class GreenSongSelect extends MovieClip {
         var index = this.cursor[p] + 1;
         while (index >= SETTINGS && index <= last && !(SONG.stars[index - SETTINGS] > 0)) index++;
         if (index <= last) return this.move(p, index);
+        if (SONG.paged) {
+            if ((SONG.page + 1) * PAGE_SIZE < SONG.charts.length) this.turnPage(p, 1);
+            else this.bumpWait[p] = BUMP_WAIT;
+            return;
+        }
         // At the end: SECRET_PRESSES right ka open oni, then each further SECRET_PRESSES switch the ura boards.
         if (++this.presses[p] < SECRET_PRESSES) {
             this.bumpWait[p] = BUMP_WAIT;
@@ -779,8 +839,29 @@ class GreenSongSelect extends MovieClip {
         trace("se select_ura");
     }
 
+    // Another page of an osu! set's charts, with the ura flip's light sweep: the turner's cursor lands on its first
+    // board (forward) or last (back); the other cursor stays on its board, or the last one the page fills.
+    function turnPage(p, step) {
+        if (this.moving[0] > 0 || this.moving[1] > 0) return;
+        SONG.page += step;
+        pageStars();
+        for (var c = 0; c < 4; c++) this.board(SETTINGS + c).turn();
+        var last = SETTINGS;
+        while (last < SETTINGS + 3 && SONG.stars[last + 1 - SETTINGS] > 0) last++;
+        for (var q = 0; q < 2; q++) {
+            if (this.cursorState[q] == "decided" || this.state[q] != "course" || this.cursor[q] < SETTINGS) continue;
+            var to = q == p ? (step > 0 ? SETTINGS : last) : Math.min(this.cursor[q], last);
+            if (to != this.cursor[q]) this.move(q, to);
+            else this.glow(q);
+        }
+        this.presses = [0, 0];
+        this.rowBusy = true;
+        this.switching = true;
+        Wd.request("sound.play", "ui.ka", p + 1);
+    }
+
     function boardsSwitching() {
-        for (var c = 0; c < 4; c++) if (this.courseSelect_["board_course" + c].busy) return true;
+        for (var c = 0; c < 4; c++) if (this.board(SETTINGS + c).busy) return true;
         return false;
     }
 
@@ -789,6 +870,8 @@ class GreenSongSelect extends MovieClip {
         var index = this.cursor[p];
         if (index >= SETTINGS) {
             var pg = this.page(p);
+            // The chart itself: the other player may still turn the page.
+            if (SONG.paged) this.chartPick[p] = SONG.page * PAGE_SIZE + pg;
             this.cursorState[p] = "decided";
             c.gotoAndPlay(c.type + "_decided");
             this.shapeCursors();
@@ -830,7 +913,8 @@ class GreenSongSelect extends MovieClip {
         for (var q = 0; q < 2; q++) {
             if (this.state[q] != "end") continue;
             var course = this.supportCourse != undefined && this.supportCourse[q] >= 0 ? this.supportCourse[q] : this.page(q);
-            Wd.request("select.course", COURSES[course], q + 1);
+            if (SONG.paged) Wd.request("select.chart", this.chartPick[q], q + 1);
+            else Wd.request("select.course", COURSES[course], q + 1);
             if (SONG.support != undefined) Wd.request("select.support", this.supportLevel != undefined ? this.supportLevel[q] : 0);
         }
         Wd.request("sound.play", "select.begin");
@@ -2471,7 +2555,7 @@ class GreenCourseRow extends MovieClip {
 
 // A course board: stars on both faces, the ura flip (top2back / back2top on its light).
 class GreenCourseBoard extends MovieClip {
-    var course; var face; var busy;
+    var course; var face; var busy; var label;
 
     function dress(c) {
         this.course = c;
@@ -2482,6 +2566,12 @@ class GreenCourseBoard extends MovieClip {
         this.gotoAndStop("top");
         this.light._visible = false;
         this.icon._visible = false;
+        // The chart's name over the baked course name (osu! sets): a script clip the host draws chart.art into.
+        if (this.label == undefined) {
+            this.label = this.body_top.createEmptyMovieClip("chart_label" + c, 100);
+            this.label._x = 25;
+            this.label._y = 70;
+        }
         this.dressFace(this.body_top, c);
         this.dressFace(this.body_back, c + 4);
         this.body_top._visible = true;
@@ -2497,6 +2587,19 @@ class GreenCourseBoard extends MovieClip {
         face.mania._visible = page != 7;
         face.extreme._visible = page == 7;
         face.dark._visible = stars == 0 && SONG.stars[page < 4 ? page : page - 4] == 0;
+        if (page < 4) {
+            this.label._visible = SONG.paged && stars > 0;
+            if (this.label._visible) Wd.request("chart.art", SONG.page * PAGE_SIZE + page, "chart_label" + this.course);
+        }
+    }
+
+    // An osu! set's next page: the top face redressed under the light sweep.
+    function turn() {
+        this.busy = true;
+        this._visible = true;
+        this.dressFace(this.body_top, this.course);
+        this.light._visible = true;
+        this.light.gotoAndPlay("top2back");
     }
 
     // Top to ura when the song has one, ura back to top; false when there is nothing to switch.

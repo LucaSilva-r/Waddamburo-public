@@ -16,6 +16,7 @@ internal sealed class NativeArt(SdlApplication application, string fontPath, str
     private readonly NutData _nut = new(texture => SceneTextures.UploadOne(application, texture), dataRoot);
     private readonly TextFieldTextures _textFields = new(application, fontPath);
     private readonly NameTextTextures _nameTexts = new(application, fontPath);
+    private readonly CourseLabelTextures _courseLabels = new(application, fontPath);
     private ToneArt? _tones;
     private CostumeIconTextures? _costumeIcons;
     private DanChallengeArt? _danArt;
@@ -55,12 +56,13 @@ internal sealed class NativeArt(SdlApplication application, string fontPath, str
         if ((danArt.Resolve(surface) ?? seasonArt.Resolve(surface) ?? copyright.Resolve(surface) ?? featureBoards.Resolve(surface)
             ?? costumeIcons.Resolve(surface) ?? waiwaiResults.Resolve(surface) ?? aiRewards.Resolve(surface) ?? tones.Resolve(surface)) is { } art)
             return _art[surface] = art;
-        return _textFields.Resolve(surface) ?? _nameTexts.Resolve(surface);
+        return _textFields.Resolve(surface) ?? _nameTexts.Resolve(surface) ?? _courseLabels.Resolve(surface);
     }
 
     public void Dispose()
     {
         _textFields.Dispose();
         _nameTexts.Dispose();
+        _courseLabels.Dispose();
     }
 }

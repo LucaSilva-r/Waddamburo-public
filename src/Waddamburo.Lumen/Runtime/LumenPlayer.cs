@@ -3352,6 +3352,20 @@ public sealed partial class LumenPlayer : IAvm1Host
             8 => LumenRenderBlend.Add,
             _ => parentBlend,
         };
+        // A script's empty clip (createEmptyMovieClip) with a placed fill of its name: the host's surface at that
+        // rectangle of the clip (a label drawn over art that has no placeholder of its own).
+        if (instance.CharacterId == uint.MaxValue && instance.Name.Length > 0
+            && _nativeFills.TryGetValue(instance.Name, out var emptyFill) && emptyFill.Placement is { } area)
+        {
+            LumenRenderVertex corner(float u, float v)
+            {
+                var at = transform.Transform(area.X + u * area.Width, area.Y + v * area.Height);
+                return new LumenRenderVertex(at.X, at.Y, u, v);
+            }
+            quads.Add(new LumenRenderQuad(0, corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1),
+                color.Multiply, color.Add, blend, NativeSurface: emptyFill.Surface, MaskDepth: maskDepth,
+                Source: Inspect ? describe(instance, $"native fill '{instance.Name}'") : null));
+        }
         resolveDrawing(instance);
         if (instance.TextDrawing is { } textField)
             appendText(instance, textField, transform, color, blend, maskDepth, quads);

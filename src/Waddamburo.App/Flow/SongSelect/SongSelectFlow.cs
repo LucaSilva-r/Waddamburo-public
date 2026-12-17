@@ -661,6 +661,8 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 .Handle("select.support", arguments => at(arguments, 0) is { } level and >= 0 and <= 3
                     ? chooseSupport(host, level) : "select.support takes a support level (0 to 3)")
                 .Handle("select.chart", chooseChart)
+                .Handle("chart.art", arguments => at(arguments, 0) is { } chart && arguments.Length > 1 && arguments[1].Kind == LumenHostValueKind.Text
+                    ? drawChartArt(movie, chart, arguments[1].AsString()) : "chart.art takes a chart and a fill")
                 .Handle("select.join", joinFromSongs)
                 .Handle("select.menu", _ =>
                 {
@@ -1287,6 +1289,16 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
 
     private int[] supportCountsFor(Waddamburo.Catalog.SongDescriptor song) =>
         (Shell.Hosts.SongSelect as ProviderSongSelect)?.SupportCounts?.Invoke(song) ?? [0, 0, 0, 0];
+
+    private string? drawChartArt(LumenPlayer movie, int index, string fill)
+    {
+        if (_songRows?.Selected is not { Kind: LibraryNodeKind.Song } song)
+            return "the cursor is not on a song";
+        if ((uint)index >= (uint)song.Children.Count)
+            return $"the song has no chart {index} ({song.Children.Count} charts)";
+        movie.SetNativeFill(fill, Presentation.CourseLabelTextures.Key(song.Children[index].Title), Presentation.CourseLabelTextures.Placement);
+        return null;
+    }
 
     // Each drum's chart picked from the song's list (select.chart): the song it was picked on and its index there.
     private readonly LibraryNode?[] _chartSong = new LibraryNode?[2];

@@ -52,6 +52,14 @@
           "color": "#ffffff"
         }
       ]
+    },
+    "black": {
+      "size": 32,
+      "layers": [
+        {
+          "color": "#000000"
+        }
+      ]
     }
   }
 }
