@@ -1872,6 +1872,11 @@ public sealed partial class LumenPlayer : IAvm1Host
         }
         if (target.Object is DisplayInstance depthInstance && name == "getDepth")
             return new Avm1Lookup(true, (double)depthInstance.Depth);
+        // Unlike Flash, any child (a shape too): a script can reach a clip's unnamed parts.
+        if (target.Object is DisplayInstance depthParent && name == "getInstanceAtDepth"
+            && arguments.Count > 0 && tryAvmDepth(arguments[0], out var lookupDepth))
+            return new Avm1Lookup(true, depthParent.Children.TryGetValue(lookupDepth, out var atDepth) && !atDepth.Removed
+                ? atDepth : Avm1Value.Undefined);
         if (target.Object is DisplayInstance swapInstance
             && name == "swapDepths"
             && arguments.Count > 0)

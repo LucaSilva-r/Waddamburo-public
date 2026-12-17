@@ -1779,6 +1779,9 @@ internal sealed partial class GameShell : IDisposable
             Players.Join(0);
         if (Options.StartScene is StartScene.AiSongSelect or StartScene.AiTutorial or StartScene.AiStory)
             Players.ChooseMode(aiBattle: true);
+        // Diagnostic: start Song Select on one song (headless runs reach its course select with one decide).
+        if (DiagnosticSwitches.FocusSong?.Split(':', 2) is [var source, var id] && Enum.TryParse<Waddamburo.Catalog.SongSourceKind>(source, out var kind))
+            Select.FocusSong(new Waddamburo.Catalog.SongKey(kind, id));
         _boot?.Begin("SYSTEM SETUP");
         try
         {

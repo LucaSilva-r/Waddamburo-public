@@ -14,23 +14,26 @@ namespace Waddamburo.App.Presentation;
 internal sealed class CourseLabelTextures(SdlApplication application, string fontPath) : IDisposable
 {
     private const string Prefix = "course-label:";
+    // The song box's Oni column (the list's detail): its orange in place of the board's white.
+    private const string DetailPrefix = "course-label-detail:";
     private const int Scale = 2;
     private const int MaxLetters = 12; // longer: the first 11 and an ellipsis
 
     /// <summary>The label's size in board pixels, from the top left of the script's clip (placed at 25,70 of the board art).</summary>
     public static readonly LumenNativeSurfacePlacement Placement = new(0, 0, 54, 145);
 
-    public static LumenNativeSurfaceKey Key(string name) => new(Prefix + name);
+    public static LumenNativeSurfaceKey Key(string name, bool detail = false) => new((detail ? DetailPrefix : Prefix) + name);
 
     private readonly Dictionary<string, RenderTextureId> _uploaded = [];
 
     public RenderTextureId? Resolve(LumenNativeSurfaceKey key)
     {
-        if (!key.Value.StartsWith(Prefix, StringComparison.Ordinal))
+        var detail = key.Value.StartsWith(DetailPrefix, StringComparison.Ordinal);
+        if (!detail && !key.Value.StartsWith(Prefix, StringComparison.Ordinal))
             return null;
         if (_uploaded.TryGetValue(key.Value, out var known))
             return known;
-        var name = key.Value[Prefix.Length..].Replace('[', '(').Replace(']', ')'); // ponytail: no rich-text escape
+        var name = key.Value[(detail ? DetailPrefix : Prefix).Length..].Replace('[', '(').Replace(']', ')'); // ponytail: no rich-text escape
         // Squeezed past MaxLetters the type stops being legible (user, 2026-12-17: "Nanomachines" is the limit).
         var letters = System.Globalization.StringInfo.ParseCombiningCharacters(name); // where each letter starts
         if (letters.Length > MaxLetters)
@@ -40,7 +43,7 @@ internal sealed class CourseLabelTextures(SdlApplication application, string fon
         var text = System.Text.Json.JsonSerializer.Serialize($"[look=black][size={28 * Scale}]{name}[/size][/look]");
         var layout = JsonNode.Parse($$$"""
             {"Boxes":[
-              {"Kind":"rectangle","X":{{{Scale}}},"Y":0,"Width":{{{50 * Scale}}},"Height":{{{height}}},"Linear":[1,0,0,1],"Fill":{"Type":"solid","Color":"#ffffff"}},
+              {"Kind":"rectangle","X":{{{Scale}}},"Y":0,"Width":{{{50 * Scale}}},"Height":{{{height}}},"Linear":[1,0,0,1],"Fill":{"Type":"solid","Color":"{{{(detail ? "#ffa218" : "#ffffff")}}}"}},
               {"Text":{{{text}}},"RichText":true,"Id":"t1","X":0,"Y":0,"Width":{{{width}}},"Height":{{{height}}},"Padding":[0,{{{5 * Scale}}},0,{{{5 * Scale}}}],
                "Linear":[1,0,0,1],"Settings":{"align":"left","valign":"center","vertical":true,"fit":"squeeze"}}]}
             """);

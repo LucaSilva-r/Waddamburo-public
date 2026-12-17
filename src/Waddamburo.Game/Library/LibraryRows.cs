@@ -274,6 +274,9 @@ public sealed class LibraryRows
         }
     }
 
+    /// <summary>A chart node's earned crown (clear, fullCombo, dondaful) for a zero-based player side.</summary>
+    public Func<LibraryNode, int, string?>? ChartCrown { get; set; }
+
     /// <summary>Earned crowns by course for a row and zero-based player side.</summary>
     public Func<LibraryNode, int, string?>? CourseCrowns
     {
@@ -392,6 +395,9 @@ public sealed class LibraryRows
                 movie.PublishItem("chart.name", count, LumenHostValue.FromString(chart.Title));
                 movie.PublishItem("chart.course", count, chart.Course is { } course ? LumenHostValue.FromString(course) : LumenHostValue.Undefined);
                 movie.PublishItem("chart.stars", count, chart.Stars is { } stars ? LumenHostValue.FromNumber(stars) : LumenHostValue.Undefined);
+                for (var side = 0; side < 2; side++)
+                    movie.PublishItem("chart.crown", count, ChartCrown?.Invoke(chart, side) is { } crown
+                        ? LumenHostValue.FromString(crown) : LumenHostValue.Undefined, side + 1);
                 count++;
             }
         }
@@ -401,6 +407,8 @@ public sealed class LibraryRows
             movie.PublishItem("chart.name", index, LumenHostValue.Undefined);
             movie.PublishItem("chart.course", index, LumenHostValue.Undefined);
             movie.PublishItem("chart.stars", index, LumenHostValue.Undefined);
+            for (var drum = 1; drum <= 2; drum++)
+                movie.PublishItem("chart.crown", index, LumenHostValue.Undefined, drum);
         }
         _chartsShown = count;
     }

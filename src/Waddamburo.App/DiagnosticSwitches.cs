@@ -52,6 +52,9 @@ internal static class DiagnosticSwitches
     /// <summary>WADDAMBURO_DRUM_TRACE: 1: every drum hit's judgement on the console.</summary>
     public static bool DrumTrace => Environment.GetEnvironmentVariable("WADDAMBURO_DRUM_TRACE") == "1";
 
+    /// <summary>WADDAMBURO_FOCUS_SONG: Song Select opens on this song (its key as the logs print it, Source:id).</summary>
+    public static string? FocusSong => Environment.GetEnvironmentVariable("WADDAMBURO_FOCUS_SONG");
+
     /// <summary>WADDAMBURO_DUMP_TREE: The active scene's display lists printed at this tick.</summary>
     public static string? DumpTree => Environment.GetEnvironmentVariable("WADDAMBURO_DUMP_TREE");
 

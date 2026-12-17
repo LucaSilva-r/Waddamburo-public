@@ -28,12 +28,35 @@ _global.SESSION_FRAMES = ["4項", "4項", "3項", "2項", "1項"]; // the panel'
 // The song the course select is for: stars per course index (ura in 7, 0 = none). Set when a song is decided.
 _global.SONG = {stars: []};
 _global.PAGE_SIZE = 4; // charts a page of an osu! set's course select shows (one per course board)
+// The page arrows: each triangle's middle from the row's, and their size (percent of the list's).
+_global.ARROW_GAP = 239;
+_global.ARROW_SCALE = 70;
 // The page's charts on the four boards (no ura faces).
 _global.pageStars = function() {
     for (var c = 0; c < 8; c++) {
         var chart = SONG.page * PAGE_SIZE + c;
         SONG.stars[c] = c < PAGE_SIZE && chart < SONG.charts.length ? SONG.charts[chart] : 0;
     }
+};
+// The charts of the song under the cursor (chart.*): their stars (1-10), and whether they list instead of the
+// courses (a song whose charts share a course: an osu! set's difficulties, all oni).
+_global.readCharts = function() {
+    var set = {paged: false, stars: []};
+    var count = Wd.get("chart.count");
+    var seen = {};
+    for (var k = 0; k < count; k++) {
+        var course = Wd.get("chart.course", k);
+        if (seen[course]) set.paged = true;
+        seen[course] = true;
+        set.stars.push(Math.max(1, Math.min(10, Math.round(Number(Wd.get("chart.stars", k))))));
+    }
+    return set;
+};
+// One chart's crowns in drawCrowns' shape (per drum, wins by course), at the course its board draws.
+_global.chartWins = function(chart, course) {
+    var wins = [[], []];
+    for (var p = 0; p < 2; p++) wins[p][course] = Wd.get("chart.crown", chart, p + 1);
+    return wins;
 };
 _global.OPTION_KEYS = ["shinuchi", "speed", "doron", "abekobe", "random"];
 _global.OPTION_VOICES = ["shinuchi", "speed", "doron", "abekobe", "kimagure"];
@@ -182,7 +205,7 @@ _global.slidePanel = function(panel, opening) {
 class GreenSongSelect extends MovieClip {
     var countdownReady; var backLocked; var settingsLocked; var expiring; var decisionWait;
     var held; var cursor; var state; var cursorState; var moving; var from; var bumpWait; var presses;
-    var chartPick;
+    var chartPick; var arrowHome; var arrowsOn;
     var maniaOpen; var unlocked; var rowBusy; var trigger; var switching; var fade; var started;
     var mode; var list; var ranks; var chosen; var courseFade; var titleHold; var confirmTicks; var announceList;
     var supportCourse; var supportLevel; var ai;
@@ -293,7 +316,10 @@ class GreenSongSelect extends MovieClip {
                 this.courseSelect_.modeTitle_._visible = true;
                 this.courseSelect_.modeTitle_.gotoAndPlay("fadein");
             }
-        } else if (this.mode == "course") this.courseFrame();
+        } else if (this.mode == "course") {
+            this.courseFrame();
+            this.placeArrows();
+        }
         // ponytail: an osu! set's charts have no rankings here yet (they are per course).
         if (this.ranks.courseMode && !SONG.paged) this.ranks.show(0, 100 * this.courseFade / COURSE_FADE);
     }
@@ -316,16 +342,9 @@ class GreenSongSelect extends MovieClip {
         SONG.support = this.list.mSupport[this.list.centre().row];
         // A song whose charts share a course (an osu! set's difficulties, all oni) lists its charts instead: the four
         // boards show PAGE_SIZE at a time, named and starred, and the course row's ends turn the page.
-        SONG.paged = false;
-        SONG.charts = [];
-        var count = Wd.get("chart.count");
-        var seen = {};
-        for (var k = 0; k < count; k++) {
-            var course = Wd.get("chart.course", k);
-            if (seen[course]) SONG.paged = true;
-            seen[course] = true;
-            SONG.charts.push(Math.max(1, Math.min(10, Math.round(Number(Wd.get("chart.stars", k))))));
-        }
+        var set = readCharts();
+        SONG.paged = set.paged;
+        SONG.charts = set.stars;
         if (SONG.paged) {
             SONG.crowns = undefined;
             SONG.badges = undefined;
@@ -360,6 +379,7 @@ class GreenSongSelect extends MovieClip {
 
     // Back from the course select: the list again, its boards coming back.
     function closeCourse() {
+        this.pageArrows(false);
         Wd.request("sound.play", "ui.cancel");
         this.mode = "courseClosing";
         this.state = ["out", "out"];
@@ -582,6 +602,7 @@ class GreenSongSelect extends MovieClip {
         // The list's and the by-difficulty scene's clips stay out of the course select.
         this.genreSelect_._visible = false;
         this.cursor_._visible = false;
+        this.pageArrows(SONG.paged && SONG.charts.length > PAGE_SIZE);
         this.courseStar_._visible = false;
         this.coursestarView_._visible = false;
         this.scoreView_._visible = false;
@@ -602,7 +623,7 @@ class GreenSongSelect extends MovieClip {
         }
         this.oniBoards(cs);
         for (var c = 0; c < 4; c++) this.board(SETTINGS + c).dress(c);
-        cs.board_course3._visible = this.maniaOpen;
+        cs.board_course3._visible = this.maniaOpen && (!SONG.paged || SONG.stars[3] > 0);
         for (var p = 0; p < 2; p++) {
             if (!this.joined(p)) this.state[p] = "out";
             var last = Wd.get("player.lastCourse", p + 1);
@@ -752,7 +773,10 @@ class GreenSongSelect extends MovieClip {
             return;
         }
         if (this.state[p] == "support") return this.supportTap(p, x, y);
-        if (this.state[p] != "course" || y > 200) return;
+        if (this.state[p] != "course") return;
+        var arrow = this.arrowAt(x, y);
+        if (arrow != 0) return this.turnPage(p, arrow);
+        if (y > 200) return;
         for (var i = 0; i < SETTINGS + (this.maniaOpen ? 4 : 3); i++) {
             if (Math.abs(x - this.cursorX(i) - 48) > (i < SETTINGS ? 34 : 45)) continue;
             if (i < SETTINGS && (this.settingsLocked || (i == 0 && this.backLocked) || y > 60)) return;
@@ -788,7 +812,7 @@ class GreenSongSelect extends MovieClip {
         while (index >= SETTINGS && index <= last && !(SONG.stars[index - SETTINGS] > 0)) index++;
         if (index <= last) return this.move(p, index);
         if (SONG.paged) {
-            if ((SONG.page + 1) * PAGE_SIZE < SONG.charts.length) this.turnPage(p, 1);
+            if (SONG.charts.length > PAGE_SIZE) this.turnPage(p, 1);
             else this.bumpWait[p] = BUMP_WAIT;
             return;
         }
@@ -843,7 +867,8 @@ class GreenSongSelect extends MovieClip {
     // board (forward) or last (back); the other cursor stays on its board, or the last one the page fills.
     function turnPage(p, step) {
         if (this.moving[0] > 0 || this.moving[1] > 0) return;
-        SONG.page += step;
+        var pages = Math.ceil(SONG.charts.length / PAGE_SIZE);
+        SONG.page = (SONG.page + step + pages) % pages; // past the last, the first: the arrows always lead somewhere
         pageStars();
         for (var c = 0; c < 4; c++) this.board(SETTINGS + c).turn();
         var last = SETTINGS;
@@ -858,6 +883,66 @@ class GreenSongSelect extends MovieClip {
         this.rowBusy = true;
         this.switching = true;
         Wd.request("sound.play", "ui.ka", p + 1);
+    }
+
+    // The list's blue arrows (cursor_: both triangles in one clip) around the course row while a set has pages: a tap
+    // on one turns the page. Their list place is kept and given back.
+    function pageArrows(on) {
+        var c = this.cursor_;
+        if (this.arrowHome == undefined) this.arrowHome = {x: c._x, y: c._y, depth: c.getDepth()};
+        if (!on) {
+            if (this.arrowsOn) {
+                c.swapDepths(this.arrowHome.depth);
+                c._x = this.arrowHome.x;
+                c._y = this.arrowHome.y;
+                this.spreadArrows(235, 100);
+                c.stop();
+                c._visible = false;
+            }
+            this.arrowsOn = false;
+            return;
+        }
+        var cs = this.courseSelect_;
+        var first = cs.board_course0;
+        // Centred on the row as drawn (the boards' art is wider than they look: measured on frames), the triangles
+        // 60 down in the clip, level with the drums (beside the boards they would cover the tone board).
+        c._x = cs._x + (first._x + cs.board_course3._x + 104) / 2 - 51 - 52;
+        c._y = cs._y + first._y + 398;
+        // The list's arrows sit under the course panel: above everything while the row shows.
+        if (!this.arrowsOn) c.swapDepths(this.getNextHighestDepth());
+        c._visible = true;
+        c.gotoAndPlay(1);
+        this.arrowsOn = true;
+    }
+
+    // Each course frame: the arrows hide while a player has options or tones open, and the clip's two triangles
+    // (shapes, there a tick after it plays) are pulled out to the row's sides at a smaller size.
+    function placeArrows() {
+        if (!this.arrowsOn) return;
+        var shown = true;
+        for (var q = 0; q < 2; q++) if (this.state[q] == "session" || this.state[q] == "tone") shown = false;
+        this.cursor_._visible = shown;
+        this.spreadArrows(ARROW_GAP, ARROW_SCALE);
+    }
+
+    // The triangles sit symmetric about x 52 in the clip (at -183 and +287, full size in the list).
+    function spreadArrows(gap, scale) {
+        // Timeline depths count from -16384 (Flash).
+        for (var d = -16384; d < -16364; d++) {
+            var t = this.cursor_.getInstanceAtDepth(d);
+            if (t == undefined) continue;
+            t._x = t._x > 52 ? 52 + gap : 52 - gap;
+            t._xscale = t._xscale < 0 ? -scale : scale;
+            t._yscale = scale;
+        }
+    }
+
+    // Which arrow a tap (main's coordinates) is on: -1 left, 1 right, 0 neither.
+    function arrowAt(x, y) {
+        if (!this.arrowsOn || !this.cursor_._visible || Math.abs(y - this.cursor_._y - 60) > 40) return 0;
+        if (Math.abs(x - this.cursor_._x - 52 + ARROW_GAP) <= 40) return -1;
+        if (Math.abs(x - this.cursor_._x - 52 - ARROW_GAP) <= 40) return 1;
+        return 0;
     }
 
     function boardsSwitching() {
@@ -910,6 +995,7 @@ class GreenSongSelect extends MovieClip {
 
     function beginSong() {
         this.mode = "starting";
+        this.pageArrows(false);
         for (var q = 0; q < 2; q++) {
             if (this.state[q] != "end") continue;
             var course = this.supportCourse != undefined && this.supportCourse[q] >= 0 ? this.supportCourse[q] : this.page(q);
@@ -1458,6 +1544,10 @@ class GreenListLogic {
             Wd.request("row.art", c.row, "song_name_detail", "banner");
         }
         detail._visible = true;
+        // An osu! set's Oni copies (dressSetDetail) belong to no other row.
+        for (var i = 0; i < 3; i++) detail["set_oni" + i]._visible = false;
+        detail.mania.detail_label3._visible = false;
+        this.detailWait = undefined;
         if (fade) {
             detail._alpha = 0;
             this.detailFade = DETAIL_FADE;
@@ -1466,6 +1556,10 @@ class GreenListLogic {
             detail.gotoAndStop("もどるの挿絵");
             return;
         }
+        // chart.* follows the host's cursor, told with select.row: a tick late when the list just moved.
+        this.detailWait = Wd.get("selected.row") == c.row ? undefined : c.row;
+        var set = this.detailWait == undefined ? readCharts() : {paged: false};
+        if (set.paged) return this.dressSetDetail(detail, set, c);
         var oni = this.root.showOni();
         detail.gotoAndStop(oni ? "おに開放時" : "init");
         var levels = String(this.mLevels[c.row]).split(",");
@@ -1473,6 +1567,37 @@ class GreenListLogic {
         for (var i = 0; i < 3; i++) rows[i].show(Number(levels[i]), c, i);
         detail.mania._visible = oni;
         if (oni) detail.mania.show(Number(levels[3]), c, 3);
+        showBadge(detail.icon, c.badges == undefined ? undefined : c.badges.detail, 0);
+    }
+
+    // An osu! set's song box: its first four charts on Oni columns (copies of the oni one), named and starred.
+    function dressSetDetail(detail, set, c) {
+        detail.gotoAndStop("おに開放時");
+        var rows = [detail.easy, detail.normal, detail.hard, detail.mania];
+        for (var i = 0; i < 4; i++) {
+            var column = detail.mania;
+            if (i < 3) {
+                rows[i]._visible = false;
+                column = detail["set_oni" + i];
+                if (column == undefined) column = detail.mania.duplicateMovieClip("set_oni" + i, 200 + i);
+                column._x = rows[i]._x;
+                column._y = detail.mania._y;
+            }
+            column._visible = i < set.stars.length;
+            if (!column._visible) continue;
+            column.show(set.stars[i], {crowns: chartWins(i, 3)}, 3);
+            // The name over the column's baked おに (scaled from the board label, measured on frames).
+            var name = "detail_label" + i;
+            var label = column[name];
+            if (label == undefined) {
+                label = column.createEmptyMovieClip(name, 100);
+                label._x = 16;
+                label._y = 43;
+                label._xscale = label._yscale = 76;
+            }
+            label._visible = true;
+            Wd.request("chart.art", i, name, "detail");
+        }
         showBadge(detail.icon, c.badges == undefined ? undefined : c.badges.detail, 0);
     }
 
@@ -1512,6 +1637,12 @@ class GreenListLogic {
     // ---- Each frame. ----
 
     function tick(left, right, don) {
+        if (this.detailWait != undefined && Wd.get("selected.row") == this.detailWait) {
+            var waited = this.detailWait;
+            this.detailWait = undefined;
+            var set = readCharts();
+            if (set.paged && this.centre().row == waited) this.dressSetDetail(this.clip().musicDetail_, set, this.centre());
+        }
         // Resume after the slot reset's queued stop actions have run.
         if (this.resumeFrame != undefined) {
             this.slot(CENTER).base_.expand_.gotoAndPlay(this.resumeFrame);
@@ -2562,7 +2693,7 @@ class GreenCourseBoard extends MovieClip {
         this.face = "top";
         this.busy = false;
         this._alpha = 100;
-        this._visible = true;
+        this._visible = !SONG.paged || SONG.stars[c] > 0; // a set's last page: no board where it has no chart
         this.gotoAndStop("top");
         this.light._visible = false;
         this.icon._visible = false;
@@ -2582,7 +2713,8 @@ class GreenCourseBoard extends MovieClip {
         var stars = SONG.stars[page];
         if (stars > 0) face.gotoAndStop("_" + stars);
         var course = page == 7 ? 4 : page;
-        drawCrowns(face.crown, stars > 0 ? SONG.crowns : undefined, course);
+        var crowns = SONG.paged ? chartWins(SONG.page * PAGE_SIZE + page, course) : SONG.crowns;
+        drawCrowns(face.crown, stars > 0 ? crowns : undefined, course);
         branchMark(face.effect, SONG.badges, course, stars);
         face.mania._visible = page != 7;
         face.extreme._visible = page == 7;
@@ -2595,8 +2727,10 @@ class GreenCourseBoard extends MovieClip {
 
     // An osu! set's next page: the top face redressed under the light sweep.
     function turn() {
-        this.busy = true;
-        this._visible = true;
+        this._visible = SONG.stars[this.course] > 0;
+        // A hidden board plays no sweep (nothing would end it).
+        this.busy = this._visible;
+        if (!this.busy) return;
         this.dressFace(this.body_top, this.course);
         this.light._visible = true;
         this.light.gotoAndPlay("top2back");

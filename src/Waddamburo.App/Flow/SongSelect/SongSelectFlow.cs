@@ -672,7 +672,8 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                     ? chooseSupport(host, level) : "select.support takes a support level (0 to 3)")
                 .Handle("select.chart", chooseChart)
                 .Handle("chart.art", arguments => at(arguments, 0) is { } chart && arguments.Length > 1 && arguments[1].Kind == LumenHostValueKind.Text
-                    ? drawChartArt(movie, chart, arguments[1].AsString()) : "chart.art takes a chart and a fill")
+                    ? drawChartArt(movie, chart, arguments[1].AsString(), arguments.Length > 2 && arguments[2].Kind == LumenHostValueKind.Text
+                        && arguments[2].AsString() == "detail") : "chart.art takes a chart, a fill and optionally \"detail\"")
                 .Handle("select.join", joinFromSongs)
                 .Handle("select.menu", _ =>
                 {
@@ -908,6 +909,11 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 _ => "",
             }));
         };
+        loaded.ChartCrown = (node, side) => node.Tag is ChartTag tag && earned[side] is { Count: > 0 } crowns
+            && catalog.TryGetSong(tag.Folder, tag.Song, out var song) && (uint)tag.Chart < (uint)song.Descriptor.Charts.Length
+            && crowns.TryGetValue(song.Descriptor.Charts[tag.Chart].Key.ToString(), out var crown)
+                ? crown switch { TaikoCrown.Clear => "clear", TaikoCrown.FullCombo => "fullCombo", TaikoCrown.Dondaful => "dondaful", _ => null }
+                : null;
         loaded.Crown = node => node.Tag is SongTag tag ? crownOf(catalog, tag) : null;
         loaded.Support = Shell.Credit.AiBattle
             ? node => node.Tag is SongTag tag && catalog.TryGetSong(tag.Folder, tag.Song, out var song)
@@ -1300,13 +1306,13 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     private int[] supportCountsFor(Waddamburo.Catalog.SongDescriptor song) =>
         (Shell.Hosts.SongSelect as ProviderSongSelect)?.SupportCounts?.Invoke(song) ?? [0, 0, 0, 0];
 
-    private string? drawChartArt(LumenPlayer movie, int index, string fill)
+    private string? drawChartArt(LumenPlayer movie, int index, string fill, bool detail)
     {
         if (_songRows?.Selected is not { Kind: LibraryNodeKind.Song } song)
             return "the cursor is not on a song";
         if ((uint)index >= (uint)song.Children.Count)
             return $"the song has no chart {index} ({song.Children.Count} charts)";
-        movie.SetNativeFill(fill, Presentation.CourseLabelTextures.Key(song.Children[index].Title), Presentation.CourseLabelTextures.Placement);
+        movie.SetNativeFill(fill, Presentation.CourseLabelTextures.Key(song.Children[index].Title, detail), Presentation.CourseLabelTextures.Placement);
         return null;
     }
 
