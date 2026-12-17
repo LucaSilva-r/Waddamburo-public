@@ -122,7 +122,8 @@ _global.featureSlot = function(clip, part) {
 // The folder art with its name baked in (the game's genres); any other style gets its name drawn by the engine.
 _global.STOCK_STYLES = ["あそびかた説明", "J-POP", "アニメ", "ボーカロイド", "童謡", "バラエティ", "クラシック",
     "ゲームミュージック", "ナムコオリジナル", "おすすめ", "お気に入り", "最近あそんだ曲", "段位道場", "段位道場＿選択不可",
-    "日替わり道場", "日替わり道場＿選択不可", "目指せ合格！！太鼓塾", "むずかしさから曲をえらぶ", "特訓モード説明", "通常とワイワイ移動"];
+    "日替わり道場", "日替わり道場＿選択不可", "目指せ合格！！太鼓塾", "むずかしさから曲をえらぶ", "特訓モード説明",
+    "通常とワイワイ移動", "ワイワイあそびかた"];
 // A board's open-folder pieces (base_.folder_ left_ / center_ / right_), as the movie lays them out.
 _global.FOLDER_RATIO = 52 / 651; // the centre piece's width per _xscale
 _global.FOLDER_SIDE_X = [11, 87];
@@ -917,6 +918,10 @@ class GreenListLogic {
         this.root.scoreView_._visible = false;
         this.root.rankingView_._visible = false;
         this.root.backGround_behind_._visible = false;
+        if (this.root.msg1st != undefined) {
+            this.root.msg1st._visible = false;
+            this.root.msg1st.stop();
+        }
     }
 
     function begin() {
@@ -1171,6 +1176,7 @@ class GreenListLogic {
     // The genre background behind the list, cross-fading to the centre's.
     function background() {
         var style = this.folderStyleOf(this.centre());
+        if (style == "ワイワイあそびかた") style = "あそびかた説明";
         if (style == this.bgLabel) return;
         var top = this.root.backGround_;
         var behind = this.root.backGround_behind_;
@@ -2159,8 +2165,10 @@ class GreenBoard extends MovieClip {
             showBadge(this.accessory_.icon_, badges == undefined ? undefined : badges.spine, 0);
             drawCrowns(this.accessory_.crown_, e.crowns, -1);
         }
-        this.folderaccessory_.icon_._visible = genre && style == EVENT_STYLE;
+        var waiwaiSwitch = genre && style == "通常とワイワイ移動" && _global.SS.msg1st != undefined;
+        this.folderaccessory_.icon_._visible = (genre && style == EVENT_STYLE) || waiwaiSwitch;
         if (genre && style == EVENT_STYLE) this.folderaccessory_.icon_.gotoAndStop("feature");
+        else if (waiwaiSwitch) this.folderaccessory_.icon_.gotoAndStop("always");
         this.backword_._alpha = back ? 100 : 0;
         this.base_.backboard_._alpha = back ? 100 : 0;
         if (back) this.accessory_._visible = false;
@@ -2200,7 +2208,8 @@ class GreenBoard extends MovieClip {
 
     // Widened as the centre (a folder's own wide face; a song's shows on the list's expand_), or a plain board.
     function expand(on) {
-        if (this.state == "genre" && this.style == EVENT_STYLE) this.folderaccessory_.icon_._visible = !on;
+        if (this.state == "genre" && (this.style == EVENT_STYLE || (this.style == "通常とワイワイ移動" && _global.SS.msg1st != undefined)))
+            this.folderaccessory_.icon_._visible = !on;
         var back = this.entry.kind == "back" || this.entry.kind == "top";
         if (on) {
             this.accessory_._alpha = 0;
@@ -2692,6 +2701,7 @@ Object.registerClass("CourseBoardBase[Course_Easy]", GreenQuiet);
 Object.registerClass("CourseBoardBase[Course_Normal]", GreenQuiet);
 Object.registerClass("CourseBoardBase[Course_Hard]", GreenQuiet);
 Object.registerClass("CourseBoardBase[Course_Mania]", GreenQuiet);
+Object.registerClass("Msg1st", GreenQuiet);
 
 Wd.on("select.back", function() { SS.backPressed(); });
 Wd.on("rows.rebuilt", function(replace, openAfter) { SS.list.rebuilt(replace, openAfter); });

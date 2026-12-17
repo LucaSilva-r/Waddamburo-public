@@ -453,7 +453,7 @@ public sealed class GreenScreenHosts(
         _selectPanels = null;
         _selectDeparted = false;
         _pendingSelectParts = null;
-        if (GreenSongSelectRewrite.Script is not null && !Credit.Waiwai && !Credit.AiBattle)
+        if (GreenSongSelectRewrite.Script is not null && !Credit.AiBattle)
         {
             var own = _rewritten = new ProviderSongSelect(createSelectSession(_parts?.Countdown ?? true)) { WaitForTitle = true };
             own.Session.CountdownStarted += _ =>

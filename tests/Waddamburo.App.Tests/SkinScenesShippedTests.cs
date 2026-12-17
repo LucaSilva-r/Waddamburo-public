@@ -449,6 +449,70 @@ public sealed class SkinScenesShippedTests
     }
 
     [Fact]
+    public void GreenWaiwaiHidesMsg1stMapsTutorialBackgroundAndShowsSwitchBadge()
+    {
+        var player = RunGreenList("""
+            var screen = new GreenSongSelect();
+            screen.courseSelect_ = {};
+            screen.courseStar_ = {};
+            screen.coursestarView_ = {};
+            screen.scoreView_ = {};
+            screen.rankingView_ = {};
+            screen.backGround_ = { genre_: { gotoAndStop: function(label) { _root.bg = label; } } };
+            screen.backGround_behind_ = { genre_: { gotoAndStop: function(label) { _root.bgBehind = label; } } };
+            screen.msg1st = { _visible: true, stop: function() { _root.msg1stStopped = true; } };
+            _global.SS = screen;
+
+            var list = new GreenListLogic(screen);
+            list.hideOtherLayers();
+            _root.msg1stVisible = screen.msg1st._visible;
+            _root.hasWaiwaiArt = _global.hasGenreArt("ワイワイあそびかた");
+            list.mStyle = ["ワイワイあそびかた"];
+            list.entries = [{kind: "genre", row: 0, folder: -1}];
+            list.cur = 0;
+            list.background();
+
+            function makeBoard() {
+                var b = new GreenBoard();
+                b.gotoAndStop = function(label) {};
+                b.base_ = {
+                    gotoAndStop: function(label) {},
+                    expand_: { _visible: false, gotoAndStop: function(label) {} },
+                    backboard_: { _alpha: 100 },
+                    folder_: { left_: {}, right_: {}, center_: {} }
+                };
+                b.accessory_ = { gotoAndStop: function(label) {}, _visible: false, _alpha: 100 };
+                b.folderaccessory_ = { icon_: { _visible: false, gotoAndStop: function(label) { this.label = label; } } };
+                b.backword_ = { _alpha: 0 };
+                b.fill = { _alpha: 0 };
+                return b;
+            }
+
+            // Waiwai (msg1st present): To Normal spine shows the "always" badge until expanded.
+            var waiwaiBoard = makeBoard();
+            waiwaiBoard.dress({kind: "genre", row: 0, folder: -1}, 0, "通常とワイワイ移動", "通常とワイワイ移動", false);
+            _root.waiwaiIconVisible = waiwaiBoard.folderaccessory_.icon_._visible;
+            _root.waiwaiIconLabel = waiwaiBoard.folderaccessory_.icon_.label;
+            waiwaiBoard.expand(true);
+            _root.waiwaiIconExpanded = waiwaiBoard.folderaccessory_.icon_._visible;
+
+            // Normal (no msg1st): To Waiwai spine does not request the Waiwai-only "always" label.
+            screen.msg1st = undefined;
+            var normalBoard = makeBoard();
+            normalBoard.dress({kind: "genre", row: 0, folder: -1}, 0, "通常とワイワイ移動", "通常とワイワイ移動", false);
+            _root.normalIconVisible = normalBoard.folderaccessory_.icon_._visible;
+            """);
+        Assert.Equal(false, player.ReadScriptValue("msg1stVisible"));
+        Assert.Equal(true, player.ReadScriptValue("msg1stStopped"));
+        Assert.Equal(true, player.ReadScriptValue("hasWaiwaiArt"));
+        Assert.Equal("あそびかた説明", player.ReadScriptValue("bg"));
+        Assert.Equal(true, player.ReadScriptValue("waiwaiIconVisible"));
+        Assert.Equal("always", player.ReadScriptValue("waiwaiIconLabel"));
+        Assert.Equal(false, player.ReadScriptValue("waiwaiIconExpanded"));
+        Assert.Equal(false, player.ReadScriptValue("normalIconVisible"));
+    }
+
+    [Fact]
     public void GreenMovieToolsFollowTheBoardAndReserveSpaceForPerformance()
     {
         var requests = new List<string>();

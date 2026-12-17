@@ -98,7 +98,7 @@ public sealed class FrontendSounds(GreenSounds bank) : ISongSelectSoundControlle
             "Anime" => 5,
             "Children and Folk" or "Kids" => 6,
             "Vocaloid" => 7,
-            "How to Play" => 12, // the tutorial folder (traced session22)
+            "How to Play" or "Waiwai Tutorial" => 12, // the tutorial folder (traced session22)
             "Dan Dojo" => 11, // traced session30
             "Difficulty" => 59, // the by-difficulty folder (traced session36)
             "Favourites" => 9, // traced session38

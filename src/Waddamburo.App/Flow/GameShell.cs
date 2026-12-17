@@ -1572,7 +1572,7 @@ internal sealed partial class GameShell : IDisposable
                 return "sound.play takes a sound's name";
             int? drum = arguments.Length > 1 && arguments[1].Kind == LumenHostValueKind.Number && arguments[1].AsNumber() is 1 or 2
                 ? (int)arguments[1].AsNumber() - 1 : null;
-            sounds.Play(new SoundRequest(name.AsString(), drum, drum is { } side ? TaikoGuest.Tones[side] : 0));
+            sounds.Play(new SoundRequest(name.AsString(), drum, drum is { } side ? TaikoGuest.Tones[side] : 0, Mode: Credit.Waiwai ? "waiwai" : null));
             _skinSounds++;
             return null;
         }).Handle("notices.open", _ =>

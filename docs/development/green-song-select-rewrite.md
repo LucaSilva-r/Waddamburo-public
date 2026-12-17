@@ -125,6 +125,11 @@ timelines and labels are read from the player's install at runtime.
   `row.exitsList`. Top-level exit folders play `ジャンル決定（終了）` and hand off to the engine
   on `genre_decide_finish_end`; Dan Dojo series spines hand off directly. Tutorial and normal <->
   Waiwai mode switches transition behind the plain rainbow at normal speed.
+- Waiwai song select (`waiwai_song_select/waiwai_song_select.lm`) uses the same rewritten script
+  and provider host (`ProviderSongSelect`): filtered Waiwai song list, `JINGLE_WAIGENRE` music,
+  `ワイワイあそびかた` tutorial folder (using the tutorial background), the `always` badge on the
+  `To Normal` spine, `Msg1st` hidden, `VO_SELECT` cue 67 (`SELECT_WAI_BEGIN`) and 91-tick rainbow
+  lead-in into Waiwai gameplay.
 - For a local two-player check, `--start-scene=song-select-2p` joins both drums directly on the standard list.
   Normal two-player entry still opens Waiwai first.
 

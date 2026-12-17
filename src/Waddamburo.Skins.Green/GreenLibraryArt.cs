@@ -16,7 +16,8 @@ public static class GreenLibraryArt
     {
         var styles = new Dictionary<int, string>();
         if (GreenSongSelectRewrite.Script is not { } script) return styles;
-        var colours = SongSelectGenrePatch.Colours(SongSelectGenrePatch.MovieNames[0]);
+        var movieName = SongSelectGenrePatch.MovieNames[session.Catalog.Mode == SongSelectMode.Waiwai ? 1 : 0];
+        var colours = SongSelectGenrePatch.Colours(movieName);
         if (colours.Count == 0) return styles;
         var librariesRoot = Path.Combine(Path.GetDirectoryName(script)!, "libraries");
         var nextCustom = CustomStart;

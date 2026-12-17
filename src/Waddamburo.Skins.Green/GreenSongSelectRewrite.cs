@@ -11,7 +11,8 @@ namespace Waddamburo.Skins.Green;
 /// </summary>
 public static class GreenSongSelectRewrite
 {
-    private const string Movie = "song_select/song_select.lm";
+    private static readonly string[] Movies =
+        ["song_select/song_select.lm", "waiwai_song_select/waiwai_song_select.lm"];
 
     // Diagnostic: WADDAMBURO_ICON_GALLERY=1 gives the n-th song of a folder the n-th frame label of the
     // board icon clip (mod their count), to see every icon the boards can show.
@@ -29,10 +30,10 @@ public static class GreenSongSelectRewrite
     /// <summary>Our script's path when the rewrite is on, else null (Bandai's song select).</summary>
     public static string? Script { get; set; }
 
-    /// <summary>Our script in place of the movie's code, when the rewrite is on and this is Green's song select.</summary>
+    /// <summary>Our script in place of the movie's code, when the rewrite is on and this is Green's song select (normal or Waiwai).</summary>
     public static bool Apply(LumenMovieContent content)
     {
-        if (Script is not { } path || content.Name != Movie)
+        if (Script is not { } path || !Movies.Contains(content.Name, StringComparer.Ordinal))
             return false;
         content.Replace(MovieRescript.Apply(content.Definition, File.ReadAllText(path), Path.GetFileName(path)), content.Textures);
         return true;

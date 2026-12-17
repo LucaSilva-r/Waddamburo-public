@@ -116,7 +116,7 @@ public sealed class SongSelectCatalogView
     /// <summary>The how-to-play folder (GenreResource id 0): deciding it plays the tutorial movie.</summary>
     public const string TutorialLabel = "あそびかた説明";
 
-    public const string WaiwaiTutorialLabel = "ワイワイ演奏説明";
+    public const string WaiwaiTutorialLabel = "ワイワイあそびかた";
 
     /// <summary>The dan dojo folder (GenreResource id 13): deciding it opens the course list.</summary>
     public const string DanLabel = "段位道場";
