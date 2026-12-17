@@ -68,13 +68,18 @@ public static class SongSelectSpinePatch
         """;
 
     /// <summary>Patches a song select movie <paramref name="content"/> that has Green's boards.</summary>
-    public static void Apply(LumenMovieContent content)
+    public static void Apply(LumenMovieContent content, bool includeScript = true)
     {
         ArgumentNullException.ThrowIfNull(content);
         var editor = new LumenMovieEditor(content);
         if (!editor.InsertPlacementCopy("base_", "backword_", "spine_"))
         {
             Console.Error.WriteLine($"Warning LUMEN_PATCH: {content.Name} has no song board; search results keep the folder's colour.");
+            return;
+        }
+        if (!includeScript)
+        {
+            editor.Commit();
             return;
         }
         // MusicBoard's class record: the one defining BackBoardDisp and FeatureIconSet.

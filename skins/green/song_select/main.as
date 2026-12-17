@@ -1086,7 +1086,7 @@ class GreenListLogic {
                 e.crowns = this.mCrowns[e.row];
                 e.badges = this.mBadges[e.row];
             }
-            b.dress(e, i, this.styleOf(e), e.folder >= 0 && e.folder == c.folder);
+            b.dress(e, i, this.styleOf(e), this.folderStyleOf(e), e.folder >= 0 && e.folder == c.folder);
             if (e.kind == "song") this.dressRank(b.accessory_.rank_, e);
         }
     }
@@ -1606,6 +1606,7 @@ class GreenListLogic {
             return;
         }
         b.base_.expand_._visible = false;
+        if (b.spine_ != undefined) b.spine_.expand_._visible = false;
         b.backword_._alpha = 0;
         b.base_.backboard_._alpha = 0;
         g.expand_._alpha = 100;
@@ -1930,7 +1931,7 @@ class GreenListLogic {
         }
         // Restore the centre border under the title while the provider refreshes the outside rows.
         var b = this.slot(CENTER);
-        b.dress({kind:"genre", row:c.folder, folder:-1}, CENTER, style, false);
+        b.dress({kind:"genre", row:c.folder, folder:-1}, CENTER, style, style, false);
         b.expand(true);
         b._alpha = 100;
         b._visible = true;
@@ -2090,9 +2091,10 @@ class GreenList extends MovieClip {
 class GreenBoard extends MovieClip {
     function FeatureNameTateSet() { featureSlot(this.accessory_, "tate"); }
     function FeatureIconSet() { featureSlot(this.folderaccessory_.icon_, "icon"); }
-    var entry; var fill; var state; var style;
+    var entry; var fill; var state; var style; var split;
 
-    function dress(e, slot, style, inCentreFolder) {
+    function dress(e, slot, style, folderStyle, inCentreFolder) {
+        if (folderStyle == undefined) folderStyle = style;
         this.entry = e;
         this.style = style;
         if (this.fill == undefined) {
@@ -2104,7 +2106,19 @@ class GreenBoard extends MovieClip {
         var back = e.kind == "back" || e.kind == "top";
         this.state = genre ? "genre" : "music";
         this.gotoAndStop(this.state);
-        this.base_.gotoAndStop(style);
+        // Keep the folder backing strip (base_.folder_) in the parent folder's style while drawing
+        // a mixed-source song's own spine colour on the patched spine_ layer above it.
+        this.split = !genre && !back && style != folderStyle && this.spine_ != undefined;
+        this.base_.gotoAndStop(this.split ? folderStyle : style);
+        this.base_.expand_._alpha = this.split ? 0 : 100;
+        if (this.spine_ != undefined) {
+            this.spine_._visible = this.split;
+            if (this.split) {
+                this.spine_.gotoAndStop(style);
+                this.spine_.folder_._visible = false;
+                this.spine_.backboard_._visible = false;
+            }
+        }
         this.fill._alpha = 0;
         if (genre) {
             this.accessory_.gotoAndStop(style);
@@ -2176,6 +2190,7 @@ class GreenBoard extends MovieClip {
             if (this.state == "music") {
                 this.fill._alpha = 0;
                 this.base_.expand_._visible = false;
+                if (this.split) this.spine_.expand_._visible = false;
             } else {
                 this.base_.expand_._visible = true;
                 this.base_.expand_.gotoAndStop("end");
@@ -2190,6 +2205,10 @@ class GreenBoard extends MovieClip {
         this.accessory_._alpha = 100;
         this.base_.expand_._visible = true;
         this.base_.expand_.gotoAndStop("wait");
+        if (this.split) {
+            this.spine_.expand_._visible = true;
+            this.spine_.expand_.gotoAndStop("wait");
+        }
         if (this.state == "music" && !back) this.fill._alpha = 100;
         if (this.state == "genre" && this.style != EVENT_STYLE && !hasGenreArt(this.style)) this.fill._alpha = 100;
         if (back) {

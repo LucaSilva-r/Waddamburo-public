@@ -253,6 +253,66 @@ public sealed class SkinScenesShippedTests
     }
 
     [Fact]
+    public void GreenBoardKeepsFolderBackingStyleOnMixedSourceSongsWhenScrolledOutside()
+    {
+        var player = RunGreenList("""
+            var board = new GreenBoard();
+            board.fill = { _alpha: 0 };
+            board.gotoAndStop = function(s) { _root.boardState = s; };
+            board.base_ = {
+                gotoAndStop: function(s) { _root.baseStyle = s; },
+                expand_: { _alpha: 100, _visible: true, gotoAndStop: function(s) {} },
+                backboard_: { _alpha: 0 },
+                folder_: {
+                    _alpha: 0,
+                    left_: { _alpha: 100, _x: 0 },
+                    right_: { _alpha: 100, _x: 0 },
+                    center_: { _xscale: 100, _x: 0 }
+                }
+            };
+            board.spine_ = {
+                _visible: false,
+                gotoAndStop: function(s) { _root.spineStyle = s; },
+                expand_: { _visible: true, gotoAndStop: function(s) {} },
+                folder_: { _visible: true },
+                backboard_: { _visible: true }
+            };
+            board.accessory_ = { _visible: false, _alpha: 100, gotoAndStop: function(s) {}, icon_: { _visible: false }, crown_: {} };
+            board.folderaccessory_ = { icon_: { _visible: false, gotoAndStop: function(s) {} } };
+            board.backword_ = { _alpha: 0 };
+
+            // Song inside Search (folder wd:07) with source colour J-POP, viewed while cursor is outside Search.
+            board.dress({ kind: "song", row: 1, folder: 0, pos: 1, size: 3 }, 2, "J-POP", "wd:07", false);
+            _root.splitBase = _root.baseStyle;
+            _root.splitSpine = _root.spineStyle;
+            _root.splitBaseExpandAlpha = board.base_.expand_._alpha;
+            _root.splitSpineVisible = board.spine_._visible;
+            _root.splitSpineFolderVisible = board.spine_.folder_._visible;
+            _root.splitBaseFolderAlpha = board.base_.folder_._alpha;
+
+            // Widening hides both base_.expand_ and spine_.expand_.
+            board.expand(true);
+            _root.expandedSpineVisible = board.spine_.expand_._visible;
+
+            // Ordinary same-style song disables split and restores base_.expand_.
+            board.dress({ kind: "song", row: 4, folder: 3, pos: 1, size: 3 }, 2, "J-POP", "J-POP", false);
+            _root.normalBase = _root.baseStyle;
+            _root.normalBaseExpandAlpha = board.base_.expand_._alpha;
+            _root.normalSpineVisible = board.spine_._visible;
+            """);
+        Assert.Equal("wd:07", player.ReadScriptValue("splitBase"));
+        Assert.Equal("J-POP", player.ReadScriptValue("splitSpine"));
+        Assert.Equal(0d, player.ReadScriptValue("splitBaseExpandAlpha"));
+        Assert.Equal(true, player.ReadScriptValue("splitSpineVisible"));
+        Assert.Equal(false, player.ReadScriptValue("splitSpineFolderVisible"));
+        Assert.Equal(100d, player.ReadScriptValue("splitBaseFolderAlpha"));
+        Assert.Equal(false, player.ReadScriptValue("expandedSpineVisible"));
+        Assert.Equal("J-POP", player.ReadScriptValue("normalBase"));
+        Assert.Equal(100d, player.ReadScriptValue("normalBaseExpandAlpha"));
+        Assert.Equal(false, player.ReadScriptValue("normalSpineVisible"));
+    }
+
+    [Fact]
     public void GreenMovieToolsFollowTheBoardAndReserveSpaceForPerformance()
     {
         var requests = new List<string>();
