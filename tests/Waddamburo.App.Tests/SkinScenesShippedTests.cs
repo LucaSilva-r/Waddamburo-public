@@ -15,7 +15,8 @@ public sealed class SkinScenesShippedTests
     public void GreenLibraryArtExistsAndDecodesForEveryDestination(int scale)
     {
         var root = Path.Combine(Path.GetDirectoryName(Movies())!, "skins", "green", "song_select", "libraries");
-        foreach (var source in Enum.GetNames<Waddamburo.Catalog.SongSourceKind>())
+        var folders = Enum.GetNames<Waddamburo.Catalog.SongSourceKind>().Concat(["Search", "Group", "Sort"]);
+        foreach (var source in folders)
         {
             var dir = Path.Combine(root, source);
             var patternSvg = File.ReadAllBytes(Path.Combine(dir, "pattern.svg"));
@@ -150,6 +151,105 @@ public sealed class SkinScenesShippedTests
         Assert.Equal("swap", player.ReadScriptValue("link"));
         Assert.Equal("swap", player.ReadScriptValue("state"));
         Assert.Equal(1d, player.ReadScriptValue("target"));
+    }
+
+    [Fact]
+    public void GreenSearchRebuildsInPlaceOpensFirstResultAndKeepsFolderStyle()
+    {
+        var opened = new List<int>();
+        var selected = new List<int>();
+        var player = RunGreenList("""
+            var screen = new GreenSongSelect();
+            screen.mode = "list";
+            var list = new GreenListLogic(screen);
+            list.home = [];
+            list.boards = [];
+            for (var i = 0; i < SLOTS.length; i++) {
+                list.home.push(i * 100);
+                list.boards.push({_x:0, _y:0, _alpha:100, _visible:true});
+            }
+            list.slot = function(i) { return this.boards[i]; };
+            list.layers = {
+                _y:0, _visible:true,
+                stop: function() {},
+                gotoAndPlay: function(label) { _root.played = label; },
+                genreFolder_: {
+                    _visible: false,
+                    center_: { gotoAndStop: function(s) { _root.frameCenter = s; } },
+                    left_: { rest: function(n, s) { _root.frameLeft = s; }, open: function(n, s) {}, edge: function() { return 0; } },
+                    right_: { rest: function(n, s) { _root.frameRight = s; }, open: function(n, s) {}, edge: function() { return 0; } }
+                },
+                expand_: { _alpha: 0 },
+                musicDetail_: { _visible: false, _alpha: 0 }
+            };
+            list.clip = function() { return this.layers; };
+            list.cursorShown = function(on) { _root.cursor = on; };
+            list.dressAll = function() { _root.dressedRow = this.centre().row; };
+
+            // Dynamic search rebuild (replace=false, openAfter=true) jumps to Search (row 0) and opens it.
+            list.rebuilt(false, true);
+            _root.afterTrigger = list.ls;
+            list.rowCount = 2;
+            list.mKind = ["folder", "folder"];
+            list.mOpen = [false, false];
+            list.mDepth = [0, 0];
+            list.mReplace = [false, false];
+            list.mCount = [2, 5];
+            list.mStyle = ["wd:07", "J-POP"];
+            list.scanned();
+            _root.stateAfterOpenTrigger = list.ls;
+            _root.savedPos = list.lastPos[list.posKey(0)];
+
+            // Simulate the Search folder now open with two songs of different source styles.
+            list.rowCount = 4;
+            list.mKind = ["folder", "song", "song", "folder"];
+            list.mOpen = [true, false, false, false];
+            list.mDepth = [0, 1, 1, 0];
+            list.mReplace = [false, false, false, false];
+            list.mCount = [2, 0, 0, 5];
+            list.mStyle = ["wd:07", "J-POP", "バラエティ", "J-POP"];
+            list.scanThen = "open";
+            list.t = true;
+            list.scanned();
+            list.opened();
+            var c = list.centre();
+            _root.openedKind = c.kind;
+            _root.openedRow = c.row;
+            _root.songStyle = list.styleOf(c);
+            _root.folderStyle = list.folderStyleOf(c);
+
+            // Empty search (0 results) stays on the closed Search folder without opening.
+            list.rebuilt(false, true);
+            list.rowCount = 2;
+            list.mKind = ["folder", "folder"];
+            list.mOpen = [false, false];
+            list.mDepth = [0, 0];
+            list.mCount = [0, 5];
+            list.mStyle = ["wd:07", "J-POP"];
+            list.scanned();
+            _root.emptyState = list.ls;
+            """, movie =>
+        {
+            movie.Publish("selected.row", LumenHostValue.FromNumber(0));
+            movie.RequestHandler = (name, args) =>
+            {
+                if (name == "row.open") opened.Add((int)args[0].AsNumber());
+                if (name == "select.row") selected.Add((int)args[0].AsNumber());
+                return null;
+            };
+        });
+        Assert.Equal("wait", player.ReadScriptValue("afterTrigger"));
+        Assert.Equal("genre", player.ReadScriptValue("stateAfterOpenTrigger"));
+        Assert.Equal("ジャンル決定（通常）", player.ReadScriptValue("played"));
+        Assert.Equal(1d, player.ReadScriptValue("savedPos"));
+        Assert.Equal([0], opened);
+        Assert.Equal("song", player.ReadScriptValue("openedKind"));
+        Assert.Equal(1d, player.ReadScriptValue("openedRow"));
+        Assert.Equal([1], selected);
+        Assert.Equal("J-POP", player.ReadScriptValue("songStyle"));
+        Assert.Equal("wd:07", player.ReadScriptValue("folderStyle"));
+        Assert.Equal("wd:07", player.ReadScriptValue("frameCenter"));
+        Assert.Equal("idle", player.ReadScriptValue("emptyState"));
     }
 
     [Fact]

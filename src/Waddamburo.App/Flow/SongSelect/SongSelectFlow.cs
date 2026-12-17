@@ -488,7 +488,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     internal void ShowSearch(SongSearchResults results)
     {
         if (Shell.Frontend.GameMovies && HasSongProvider)
-            rebuild(() => Shell.SelectMemory.Search = results);
+            rebuild(() => Shell.SelectMemory.Search = results, openSearch: true);
         else
             Shell.Reload.Start(() => Shell.SelectMemory.Search = results);
     }
@@ -873,10 +873,18 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         loaded.Style = node => node.Tag switch
         {
             FolderTag folder => libraryStyles?.GetValueOrDefault(folder.Folder) ?? catalog.Categories.ElementAtOrDefault(folder.Folder)?.AuthoredLabel,
-            SongTag song => catalog.Categories.ElementAtOrDefault(song.Folder)?.AuthoredLabel,
+            SongTag song => songStyle(catalog, libraryStyles, song),
             _ => null,
         };
         return loaded;
+    }
+
+    private static string? songStyle(SongSelectCatalogView catalog, Dictionary<int, string>? customStyles, SongTag song)
+    {
+        var category = catalog.Categories.ElementAtOrDefault(song.Folder);
+        if (category?.Key == SongSelectCatalogView.SearchKey && catalog.TryGetSong(song.Folder, song.Song, out var entry))
+            return SongSelectCatalogView.SourceLabel(entry.Descriptor.Key.Source);
+        return customStyles?.GetValueOrDefault(song.Folder) ?? category?.AuthoredLabel;
     }
 
     // row.art: a row's title drawn as Green's boards draw it (spine: vertical, banner: the detail's) into a fill slot.
@@ -1116,14 +1124,14 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
 
     // Keep the current boards on screen while the next catalog and its rows are built.
     private Task<(SongSelectCatalogView View, List<LibraryNode> Tree)>? _rebuilding;
-    private (SongBrowseControl? Control, SongSourceKind? Library) _rebuildAt;
+    private (SongBrowseControl? Control, SongSourceKind? Library, bool OpenSearch) _rebuildAt;
 
-    private void rebuild(Action change, SongBrowseControl? control = null)
+    private void rebuild(Action change, SongBrowseControl? control = null, bool openSearch = false)
     {
         if (_rebuilding is not null)
             return;
         change();
-        _rebuildAt = (control, _openLibrary);
+        _rebuildAt = (control, _openLibrary, openSearch);
         _rebuilding = Task.Run(() =>
         {
             var view = Shell.Select.CreateView();
@@ -1150,7 +1158,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         session.Close();
         session.Catalog = view;
         var rows = songRows(session, tree);
-        var (control, library) = _rebuildAt;
+        var (control, library, openSearch) = _rebuildAt;
         var folder = Shell.SelectMemory.Start(view, null).Category;
         if (control is not null && library is not null)
             folder = view.Categories.ToList().FindIndex(category => category.Control == control && category.Library == library);
@@ -1159,7 +1167,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         rows.TakeClosedOthers();
         rows.Window(shown.First, shown.Count);
         rows.Publish(movie);
-        movie.Emit("rows.rebuilt", LumenHostValue.FromBoolean(true));
+        movie.Emit("rows.rebuilt", LumenHostValue.FromBoolean(!openSearch), LumenHostValue.FromBoolean(openSearch));
     }
 
     private static string? closeSongRow(LibraryRows rows, SongSelectSession session, int row)

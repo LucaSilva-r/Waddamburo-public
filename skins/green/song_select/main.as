@@ -1051,6 +1051,14 @@ class GreenListLogic {
         return style == undefined ? EVENT_STYLE : style;
     }
 
+    // Open-folder frame, tab and backdrop follow the parent folder even when mixed-library songs
+    // (such as Search results) colour their own boards by source.
+    function folderStyleOf(e) {
+        var row = e.folder != undefined && e.folder >= 0 ? e.folder : e.row;
+        var style = e.kind == "top" ? undefined : this.mStyle[row];
+        return style == undefined ? EVENT_STYLE : style;
+    }
+
     function posKey(folder) { return this.lib + "/" + folder; }
     function reopenPos(folder, size) {
         var p = this.lastPos[this.posKey(folder)];
@@ -1115,7 +1123,7 @@ class GreenListLogic {
             f._visible = false;
             return;
         }
-        var style = this.styleOf(c);
+        var style = this.folderStyleOf(c);
         f._visible = true;
         f.center_.gotoAndStop(style);
         f.left_.rest(Math.min(c.pos, 5), style);
@@ -1126,7 +1134,7 @@ class GreenListLogic {
 
     function headersFor(c) {
         var g = this.clip();
-        var style = this.styleOf(c);
+        var style = this.folderStyleOf(c);
         var inFolder = c.folder >= 0;
         g.genreName_._visible = !inFolder;
         g.tab_._visible = !inFolder;
@@ -1160,7 +1168,7 @@ class GreenListLogic {
 
     // The genre background behind the list, cross-fading to the centre's.
     function background() {
-        var style = this.styleOf(this.centre());
+        var style = this.folderStyleOf(this.centre());
         if (style == this.bgLabel) return;
         var top = this.root.backGround_;
         var behind = this.root.backGround_behind_;
@@ -1533,6 +1541,16 @@ class GreenListLogic {
             this.cur = this.entryOf(Wd.get("selected.row"));
             this.dressAll();
             this.ls = "idle";
+        } else if (then == "openRow") {
+            this.cur = this.entryOf(Wd.get("selected.row"));
+            this.dressAll();
+            this.ls = "idle";
+            this.cursorShown(true);
+            var target = this.centre();
+            if (target.kind == "genre" && this.mCount[target.row] > 0) {
+                this.lastPos[this.posKey(target.row)] = 1;
+                this.decide();
+            }
         }
     }
 
@@ -1644,7 +1662,7 @@ class GreenListLogic {
             var tab = this.clip().genreFolderTab;
             tab._visible = true;
             tab.tab._visible = true;
-            tab.tab.gotoAndStop(this.styleOf(this.entry(this.dir)));
+            tab.tab.gotoAndStop(this.folderStyleOf(this.entry(this.dir)));
             if (x.tabY == undefined) {
                 x.tabY = tab.tab._y;
                 x.tabScale = tab.tab._yscale;
@@ -1807,7 +1825,7 @@ class GreenListLogic {
     // The folded frame carries the coloured tab through both title tweens.
     function folderCentre(c) {
         var f = this.clip().genreFolder_;
-        var style = this.styleOf(c);
+        var style = this.folderStyleOf(c);
         this.slot(CENTER)._visible = false;
         f.center_.gotoAndStop(style);
         f.left_.rest(0, style);
@@ -1819,7 +1837,7 @@ class GreenListLogic {
     function openFrames() {
         var c = this.centre();
         var f = this.clip().genreFolder_;
-        var style = this.styleOf(c);
+        var style = this.folderStyleOf(c);
         this.slot(CENTER)._visible = false;
         this.hideCentre();
         f._visible = true;
@@ -1855,6 +1873,7 @@ class GreenListLogic {
     function opened() {
         this.dressAll();
         var c = this.centre();
+        if (c.kind == "song") Wd.request("select.row", c.row);
         for (var i = 0; i < SLOTS.length; i++) {
             if (this.entry(i - CENTER).folder == c.folder) this.slot(i)._alpha = 0;
         }
@@ -1902,7 +1921,7 @@ class GreenListLogic {
     function closeFrames() {
         var c = this.centre();
         var f = this.clip().genreFolder_;
-        var style = this.styleOf(c);
+        var style = this.folderStyleOf(c);
         this.ls = "close";
         this.sideDone = 0;
         this.side0 = [f.left_.edge(), f.right_.edge()];
@@ -2031,7 +2050,27 @@ class GreenListLogic {
         if (Wd.request("select.title")) Wd.request("sound.play", "ui.cancel");
     }
 
-    function rebuilt(replace) {
+    function rebuilt(replace, openAfter) {
+        if (this.root.mode != "list") {
+            this.root.mode = "list";
+            this.root.gotoAndStop("music");
+            this.root.ranks.hide();
+            this.root.showMusicTitle();
+            this.clip()._visible = true;
+        }
+        if (openAfter) {
+            this.clip().stop();
+            if (this.swapY != undefined) this.clip()._y = this.swapY;
+            this.clip().genreFolder_._visible = false;
+            this.hideCentre();
+            this.crossing = undefined;
+            this.sync = undefined;
+            this.pending = -1;
+            this.ls = "wait";
+            this.cursorShown(false);
+            this.scan("openRow");
+            return;
+        }
         if (replace && this.ls != "swap") {
             this.cursorShown(false);
             this.swapStart(-1);
@@ -2619,7 +2658,7 @@ Object.registerClass("CourseBoardBase[Course_Hard]", GreenQuiet);
 Object.registerClass("CourseBoardBase[Course_Mania]", GreenQuiet);
 
 Wd.on("select.back", function() { SS.backPressed(); });
-Wd.on("rows.rebuilt", function(replace) { SS.list.rebuilt(replace); });
+Wd.on("rows.rebuilt", function(replace, openAfter) { SS.list.rebuilt(replace, openAfter); });
 
 // Main's origin is the centre of the stage. Ignore the top strip reserved for overlays.
 var pointer = new Object();

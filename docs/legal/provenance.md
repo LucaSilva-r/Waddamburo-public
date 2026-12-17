@@ -357,6 +357,7 @@ Kosugi Maru Regular is distributed unmodified under Apache License 2.0, copyrigh
 The `OsuLazer` and `OsuStable` library illustrations use the official osu!lazer
 and osu!stable marks from ppy/osu-web, under `public/images/layout/` (see
 THIRD_PARTY_NOTICES.md for links and usage terms). Stock uses the installed Normal-mode artwork at runtime.
-The remaining library
-illustrations (`Nijiiro`, `Tja`, `Wii`, `WiiU`) and all `pattern.svg`
-background patterns are original project-authored assets.
+The remaining library and
+utility folder illustrations (`Nijiiro`, `Tja`, `Wii`, `WiiU`,
+`Search`, `Group`, `Sort`) and all `pattern.svg` background patterns are
+original project-authored assets.

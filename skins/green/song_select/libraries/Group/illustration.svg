@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="360" viewBox="0 0 192 360">
+  <!-- Squared-off stacked folders / grouping icon -->
+  <g transform="translate(0, 8)">
+    <!-- Back folder -->
+    <path d="M44 114 H92 L104 128 H166 V226 H44 Z"
+          fill="#CFE2FF" stroke="#141414" stroke-width="6" stroke-linejoin="miter"/>
+    <!-- Front folder -->
+    <path d="M26 142 H76 L88 156 H150 V254 H26 Z"
+          fill="#FFFFFF" stroke="#141414" stroke-width="6" stroke-linejoin="miter"/>
+    <!-- Clean horizontal divider band on front folder -->
+    <rect x="44" y="182" width="88" height="12" fill="#4D8EE8"/>
+    <rect x="44" y="206" width="62" height="12" fill="#9BBDF2"/>
+  </g>
+</svg>

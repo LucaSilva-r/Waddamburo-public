@@ -120,33 +120,38 @@ timelines and labels are read from the player's install at runtime.
 - For a local two-player check, `--start-scene=song-select-2p` joins both drums directly on the standard list.
   Normal two-player entry still opens Waiwai first.
 
-## Library artwork
+## Library and utility folder artwork
 
-Each destination has a directory under `skins/green/song_select/libraries/` named for its
-`SongSourceKind`. The return link to Original uses `Stock` and loads
+Each library destination (`Stock`, `Nijiiro`, `Tja`, `OsuLazer`, `OsuStable`, `Wii`, `WiiU`) and
+built-in utility folder (`Search`, `Group`, `Sort`) has a directory under
+`skins/green/song_select/libraries/`. The return link to Original uses `Stock` and loads
 its illustration from the player's installed Normal-mode artwork. No Stock illustration ships
-in the skin. `pattern.svg` (or `.png`,
-460 × 448 aspect) overlays a subtle gradient and motif across the opening folder front so
-library links stand apart from regular genre categories. An optional transparent
-`illustration.png` (or `.svg`, 192 × 360 aspect) occupies the left panel.
-The catalog supplies the localized description, spine title and tab title separately.
-Relaunch with `--skin-dev=skins/green` to preview edits. For the osu! marks see
-[third-party notices](../../THIRD_PARTY_NOTICES.md).
+in the skin. `pattern.svg`
+(or `.png`, 460 × 448 aspect) overlays a subtle gradient and motif across the opening folder front
+so these folders stand apart from regular genre categories. `illustration.png` or `illustration.svg`
+(192 × 360 aspect) occupies the left panel. The catalog supplies the localized description, spine
+title and tab title separately. Relaunch with `--skin-dev=skins/green` to preview edits. For the
+osu! marks see [third-party notices](../../THIRD_PARTY_NOTICES.md).
 
-`GreenLibraryArt` assigns a stable genre slot and tint per destination. Missing assets or an
-unsupported movie layout leave the existing named folder in place. The title cache loads
-8-bit PNGs directly and rasterizes SVGs at the current display scale. The standard genre
-timelines still drive movement.
+`GreenLibraryArt` assigns stable genre slots and tints for the library links, `Search`, `Group`,
+and `Sort`, and binds remaining custom non-stock categories (TJA `box.def` folders, osu! grouped
+folders, Wii per-game folders) to dynamic patched genre slots without patterns. Missing assets or
+an unsupported movie layout leave the existing named folder in place. The title cache loads 8-bit
+PNGs directly and rasterizes SVGs at the current display scale. The standard genre timelines still
+drive movement.
 
 ## Decisions
 
 - **Rows, not Bandai's model.** The list reads the engine's library rows: no songs-per-folder limit, any number
   of charts per song (an osu! set's `chart.count`).
 - **Library changes** keep the Green scene running. Library links and Group or Sort options set
-  `row.replacesList`. Deciding one sends `row.open` even when the row has no songs. Search results
-  use the same background rebuild. On `rows.rebuilt(true)` the old boards drop from the edges inward,
-  then the new list rises from the centre outward. The cursor lands on the return link, the chosen
-  control or the search folder. Ordinary genre folders still open in place.
+  `row.replacesList`. Deciding one sends `row.open` even when the row has no songs. On
+  `rows.rebuilt(true)` the old boards drop from the edges inward, then the new list rises from the
+  centre outward. Search updates dynamically in place without dropping the list (`rows.rebuilt(false, true)`),
+  moves the cursor directly to the Search folder, and opens it onto the first match (or stops on
+  the folder when nothing matched). Mixed-library search results colour each song board by its
+  source library while the open folder frame, tab and backdrop stay in Search's style. Ordinary
+  genre folders still open in place.
 - **Many charts** (user, 2026-12-16): the four course boards show four charts at a time; right ka past the last
   turns the page with the ura flip's light sweep, left past the first turns back. Each board shows the chart's
   name and stars.

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="448" viewBox="0 0 460 448">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7EB6FF"/>
+      <stop offset="100%" stop-color="#2A62C4"/>
+    </linearGradient>
+    <pattern id="tiles" width="60" height="48" patternUnits="userSpaceOnUse">
+      <rect x="6" y="6" width="22" height="16" fill="#FFFFFF" fill-opacity="0.16"/>
+      <rect x="34" y="6" width="20" height="16" fill="#FFFFFF" fill-opacity="0.10"/>
+      <rect x="6" y="28" width="20" height="16" fill="#FFFFFF" fill-opacity="0.10"/>
+      <rect x="32" y="28" width="22" height="16" fill="#FFFFFF" fill-opacity="0.16"/>
+    </pattern>
+  </defs>
+  <rect width="460" height="448" fill="url(#bg)"/>
+  <rect width="460" height="448" fill="url(#tiles)"/>
+</svg>
