@@ -58,6 +58,9 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
 
     public override void Exit(SceneId scene)
     {
+        // A search lasts one visit: the next Song Select (after the song, a new credit) lists no search folder.
+        if (scene == FlowScenes.SongSelect)
+            Shell.SelectMemory.Search = null;
         if (scene == FlowScenes.Tutorial || scene == FlowScenes.WaiwaiTutorial || scene == FlowScenes.AiTutorial || scene == FlowScenes.AiStory
             || scene == FlowScenes.DaniSelect)
             Shell.Audio?.Mixer.StopBus(AudioBus.Bgm, TimeSpan.FromMilliseconds(300));
@@ -509,8 +512,15 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
 
     internal void ShowSearch(SongSearchResults results)
     {
+        // Nothing found: no folder (and the last search's goes too).
+        if (results.Songs.Count == 0)
+        {
+            if (Shell.SelectMemory.Search is null)
+                return;
+            results = null!;
+        }
         if (Shell.Frontend.GameMovies && HasSongProvider)
-            rebuild(() => Shell.SelectMemory.Search = results, openSearch: true);
+            rebuild(() => Shell.SelectMemory.Search = results, openSearch: results is not null);
         else
             Shell.Reload.Start(() => Shell.SelectMemory.Search = results);
     }

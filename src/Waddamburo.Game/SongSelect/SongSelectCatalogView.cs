@@ -211,16 +211,17 @@ public sealed class SongSelectCatalogView
                 .Where(category => category.Key.StableId.StartsWith("release:", StringComparison.Ordinal) == (byGame && wii(source)))
                 .Select(category => (category.Key, category.Name, Songs: category.Songs.Select(key => snapshot.Songs[key]),
                     Descriptor: (SongCategoryDescriptor?)category)));
-        var searchFolder = search is null ? [] : new[]
+        // The search's songs this mode lists (Waiwai: those with a composition); a search with none (nothing matched,
+        // or a single player's search Waiwai can't play, kept when a second drum joins) is not listed at all.
+        var found = search is null ? [] : search.Songs.Where(snapshot.Songs.ContainsKey).Select(key => snapshot.Songs[key])
+            .Where(song => mode == SongSelectMode.Normal || song.WaiwaiComposition is not null).ToArray();
+        var searchFolder = search is null || found.Length == 0 ? [] : new[]
         {
             new SongSelectCategory(SearchKey, $"Search: {search.Query}", FeatureLabel, SongCategoryPresentation.AlwaysVisible,
-                boardStyle(""), [.. search.Songs.Where(snapshot.Songs.ContainsKey).Select(key => snapshot.Songs[key])
-                    .Where(song => mode == SongSelectMode.Normal || song.WaiwaiComposition is not null)
-                    .SelectMany(entriesOf)])
+                boardStyle(""), [.. found.SelectMany(entriesOf)])
             {
                 Tint = (255, 200, 40),
-                Art = new FolderArt(FolderArtStyle.Search, $"Search: {search.Query}",
-                    $"Results for\n{search.Query}\n{searchLines(snapshot, search)}"),
+                Art = new FolderArt(FolderArtStyle.Search, $"Search: {search.Query}", $"Results for\n{search.Query}\n{songs(found.Length)}"),
             },
         };
         var genres = listed
@@ -546,6 +547,15 @@ public sealed class SongSelectCatalogView
         return position < 0 ? null : (index, position);
     }
 
+    /// <summary>The first folder listing <paramref name="song"/> (a song picked from a search folder that is gone).</summary>
+    public (int Category, int Song)? FindAnywhere(SongKey song)
+    {
+        for (var index = 0; index < Categories.Length; index++)
+            if (Categories[index].Songs.ToList().FindIndex(entry => entry.Descriptor.Key == song) is var position and >= 0)
+                return (index, position);
+        return null;
+    }
+
     private static string songs(int count) => count == 1 ? "1 song" : $"{count} songs";
 
     // The library folders' slogans: one column per line, short enough for a column (about 9 characters).
@@ -566,13 +576,6 @@ public sealed class SongSelectCatalogView
             Japanese ? "Wii Uの\n曲で\nあそぼう!!" : "Play the\nWii U\nsongs!!"),
         _ => null,
     };
-
-    // The search's count.
-    private static string searchLines(SongCatalogSnapshot snapshot, SongSearchResults search)
-    {
-        var found = search.Songs.Where(snapshot.Songs.ContainsKey).ToArray();
-        return songs(found.Length);
-    }
 
     /// <summary>The root folders (libraries) in Japanese; the app sets it from the language setting.</summary>
     // ponytail: a static flag, set once at start like the app's Strings; the Game layer has no string table.

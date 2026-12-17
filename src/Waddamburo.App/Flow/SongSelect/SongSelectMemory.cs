@@ -93,7 +93,7 @@ internal sealed class SongSelectMemory(SongCatalogSnapshot catalog, Func<ArcadeS
             start = Math.Max(view.Categories.ToList().FindIndex(category => category.Control == control), 0);
         else if (_libraryLeft is { } left)
             start = Math.Max(view.LinkCategory(left), 0);
-        else if (_lastPick is { } pick && view.Find(pick.Category, pick.Song) is { } found)
+        else if (_lastPick is { } pick && (view.Find(pick.Category, pick.Song) ?? view.FindAnywhere(pick.Song)) is { } found)
             (start, startSong) = found;
         _libraryLeft = null;
         _browseLeft = null;

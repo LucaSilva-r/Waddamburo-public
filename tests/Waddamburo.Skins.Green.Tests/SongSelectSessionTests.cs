@@ -498,6 +498,24 @@ public sealed class SongSelectSessionTests
     }
 
     [Fact]
+    public async Task ASearchWithNothingToPlayIsNotListed()
+    {
+        using var catalog = new GlobalSongCatalog([new SyntheticProvider()]);
+        var snapshot = await catalog.RefreshAsync();
+        var song = new SongSelectCatalogView(snapshot).Categories[0].Songs[0].Descriptor;
+        Assert.Null(song.WaiwaiComposition);
+        var search = new SongSearchResults("it has to be", [song.Key]);
+        // A single player's search, kept when a second drum joins (Waiwai): no composition, so no folder there.
+        Assert.Contains(new SongSelectCatalogView(snapshot, search: search).Categories,
+            static category => category.Key == SongSelectCatalogView.SearchKey && category.Songs.Length == 1);
+        Assert.DoesNotContain(new SongSelectCatalogView(snapshot, SongSelectMode.Waiwai, search: search).Categories,
+            static category => category.Key == SongSelectCatalogView.SearchKey);
+        // Nothing matched: no folder either.
+        Assert.DoesNotContain(new SongSelectCatalogView(snapshot, search: new SongSearchResults("nothing", [])).Categories,
+            static category => category.Key == SongSelectCatalogView.SearchKey);
+    }
+
+    [Fact]
     public async Task FavouritesFolderComesFirstPerLibraryAndPersists()
     {
         using var catalog = new GlobalSongCatalog([new SyntheticProvider()]);
