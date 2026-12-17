@@ -131,7 +131,26 @@ internal sealed partial class GameShell
         ?? _art.Resolve(surface)
         ?? DonRoom.Resolve(surface)
         ?? _songBackgrounds.Resolve(surface)
-        ?? Titles.Resolve(surface);
+        ?? songTool(surface) ?? Titles.Resolve(surface);
+
+    private RenderTextureId? songTool(LumenNativeSurfaceKey surface)
+    {
+        if (!surface.Value.StartsWith("songTool", StringComparison.Ordinal))
+            return null;
+        var hits = Application.TouchHits;
+        var now = SdlApplication.TicksNs;
+        return surface.Value switch
+        {
+            "songTool_scores.show" => TouchDrumOverlay.ScoresQuad(Painter, SongSelectFlow.GreenSongFocused && !Credit.TwoPlayers).Texture,
+            "songTool_search.open" => TouchDrumOverlay.SearchQuad(Painter, hits, now).Texture,
+            "songTool_favourite.toggle" => TouchDrumOverlay.FavouriteQuad(Painter, hits, now,
+                marked: SongSelectFlow.Cursor() is { } cursor && Select.Favourites?.Contains(cursor.Song.Descriptor.Key) == true,
+                enabled: SongSelectFlow.GreenSongFocused, movie: true).Texture,
+            "songTool_notices.open" => TouchDrumOverlay.NoticesQuad(Painter, hits, now).Texture,
+            "songTool_app.back" => TouchDrumOverlay.BackQuad(Painter, hits, now).Texture,
+            _ => null
+        };
+    }
 
     // One displayed frame. Depth order (traced): scene, msg_coins (-950), intermission (-2000),
     // network/card (-3000); then Waddamburo's own overlays and the home menu over everything.
@@ -419,7 +438,8 @@ internal sealed partial class GameShell
         // The startup screens (boot to title) of a skin: a touch anywhere goes on to the entry, no buttons of ours either.
         var startup = Active.Id == FlowScenes.Boot || Active.Id == FlowScenes.Logo || Active.Id == FlowScenes.Title
             || Active.Id == FlowScenes.Caution || Active.Id == FlowScenes.Movie;
-        var skinButtons = !Frontend.GameMovies && (Application.PointerInput && (!Application.OverlayOpen || _skinOverlay) || startup && !Application.OverlayOpen);
+        var movieTools = greenListActive() && !Application.OverlayOpen;
+        var skinButtons = movieTools || !Frontend.GameMovies && (Application.PointerInput && (!Application.OverlayOpen || _skinOverlay) || startup && !Application.OverlayOpen);
         // Over a lane: the skin's own buttons (a pause button) take their touches, and Green's back button goes while it
         // has any. ponytail: whether it has any is looked at once a second (a drawing pass), not every frame.
         var lane = Scenes.OnLane && !Frontend.GameMovies && !Application.OverlayOpen;
@@ -453,7 +473,7 @@ internal sealed partial class GameShell
         TouchDrum.BackCentred = Scenes.OnLane;
         TouchDrum.RowRight = Frontend.GameMovies && Application.TouchKeys is [{ Y: < .05f } corner, ..] ? corner.X - 4 / 1280f : 1;
         TouchDrum.TopTaken = TouchDrum.TopRightRow && buttons
-            && (Application.TouchBack || Application.TouchSearch || Application.TouchNotices) ? 80 : 0;
+            && (movieTools || Application.TouchBack || Application.TouchSearch || Application.TouchNotices) ? 80 : 0;
         // A review's lane drags (not while practice plays live: the drum is played there).
         Application.TouchDragArea = _gameplay.Reviewing && !_gameplay.Attempting && !Application.OverlayOpen
             ? new System.Drawing.RectangleF(0, 150f / 720, 1, 200f / 720) : null;

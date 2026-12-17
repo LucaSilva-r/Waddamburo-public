@@ -402,6 +402,10 @@ internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenM
 
     public void Dispose()
     {
+        // Finish the outstanding texture decode before the renderer and its dependencies shut down.
+        // A failed speculative load has no scene left to report it to.
+        if (_warming is { } warming)
+            ((Task)warming.Content).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing).GetAwaiter().GetResult();
         SceneTextures.Release(application, _textures.Concat(_heldTextures).Concat(_kept.Values.SelectMany(static kept => kept.Textures)));
         releaseUploadedAhead();
         dropWarming();

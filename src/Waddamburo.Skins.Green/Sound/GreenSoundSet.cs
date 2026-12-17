@@ -91,6 +91,7 @@ public sealed class GreenSoundSet : ISoundSet
             "player.refused" => [cue("SE_COM", 12)],
             // The engine's own menus (settings, search, overlays): the drum feedback of the game's menus.
             "ui.don" => [new(Cue("SE_COM", 0), SoundBus.Drum)],
+            "ui.cancel" => [new(Cue("SE_COM", 6), SoundBus.Drum)],
             "ui.ka" => [new(Cue("SE_COM", 3), SoundBus.Drum)],
             // SE_COM's coin cue (traced per credited coin) and its service credit cue (traced session-service-coin).
             "coin.insert" => [new(Cue("SE_COM", 9), SoundBus.Coin)],

@@ -120,17 +120,18 @@ internal sealed partial class GameShell
         var freeMovies = !Frontend.GameMovies || Arcade.FreeMovies;
         var overlayOpen = _home.MenuOpen || _inputOverlays.Any(static overlay => overlay.IsOpen);
         var typingOrCapturing = _search.IsOpen || Room.Typing || DeviceTransfer.Typing || _home.CapturingBinding;
-        // Home: on Green, Backspace is Escape too (a Tatacon's B button), except while editing text or capturing a
-        // binding. On the free movie skins it is Back only (closes an overlay, or steps back on the screen) and never
+        // Home: on legacy Green screens, Backspace is Escape too, except while editing text or capturing a
+        // binding. On provider song select and the free movie skins it is Back only (closes an overlay, or steps back on the screen) and never
         // opens the pause menu — Escape / Start does.
-        var backAsEscape = Arcade.Home && !typingOrCapturing && (!freeMovies || overlayOpen);
+        var greenList = greenListActive();
+        var backAsEscape = Arcade.Home && !typingOrCapturing && (!(freeMovies || greenList) || overlayOpen);
         var escape = _input.EscapePressed(keys, menuKey: backAsEscape ? GameActions.Key(GameAction.Menu) : null);
         // The drum's back button: a quick rim trill (left-right-left-right-left, either side first), off the lane or over a menu.
         var drumBack = drumBackGesture(pulses) && !typingOrCapturing && (!Scenes.OnLane || overlayOpen);
         escape |= drumBack && overlayOpen;
         // The back button (Backspace, a controller's B) steps back in our Entry, Song Select and Dan Select screens.
-        if (freeMovies && !typingOrCapturing && !overlayOpen && !keys.IsDown(SdlKeyboardKey.Escape)
-            && (GameActions.Down(keys, GameAction.Menu) || drumBack))
+        if ((freeMovies || greenList) && !typingOrCapturing && !overlayOpen && !keys.IsDown(SdlKeyboardKey.Escape)
+            && (GameActions.Down(keys, GameAction.Menu) || freeMovies && drumBack))
         {
             if (scene is SongSelect.SongSelectFlow select)
                 select.Back();
@@ -187,6 +188,17 @@ internal sealed partial class GameShell
             return;
         if (!Scenes.OnLane)
             menuDrumHits(keys);
+        if (greenList)
+        {
+            // Movies normally receive one pulse per hit. Keep that path intact and expose sustained input separately.
+            bool rim(int index) => held.IsDown(SdlInputBindings.Pads[index]);
+            var right = rim(3) || rim(7) || held.IsDown(SdlKeyboardKey.Right) || held.IsDown(SdlKeyboardKey.Down);
+            var left = rim(0) || rim(4) || held.IsDown(SdlKeyboardKey.Left) || held.IsDown(SdlKeyboardKey.Up);
+            int direction = (right ? 1 : 0) - (left ? 1 : 0);
+            var tools = pointerFree && (PlatformInfo.IsMobile || Application.TouchActive || Arcade.GreenMouseButtons);
+            SongSelectFlow.PublishNavigation(pointerFree ? direction : 0, pointerFree,
+                tools ? (_performance.Visible ? 1152 : 1280) : 0);
+        }
         publishAppState(scene);
         // The pointer's events reach the movies before their tick, as Flash's do between frames.
         // The notices' toasts sit over the scene: one under the pointer takes it from the scene.
@@ -325,6 +337,9 @@ internal sealed partial class GameShell
         Application.SetCursor(Arcade.Home, overButton);
     }
 
+    private bool greenListActive() => Arcade.Home && Frontend.GameMovies && Active.Id == FlowScenes.SongSelect
+        && SongSelectFlow.HasSongProvider;
+
     // Who takes the pointer now (PointerInput: the screen; OverlayPointer: the open overlay), and whether the skin's
     // leaderboard or notices panel is that overlay. Again when a frame is drawn: a menu opened since the tick shows no
     // touch buttons of Green's for a frame.
@@ -338,7 +353,12 @@ internal sealed partial class GameShell
         var builtIn = Modal.IsOpen || menu || _service is { IsOpen: true } || _search.IsOpen || Room.IsOpen || _scores.IsOpen || _notices is { Open: true }
             || _playerSetup is { SignInOpen: true };
         // Green's own movies (the online lobby) have buttons: clicks go to them, not to the old mouse's don.
-        Application.PointerInput = builtIn || Frontend.GameMovies && (Active.Id == FlowScenes.Online || Active.Id == FlowScenes.DonRoom)
+        var greenList = greenListActive();
+        Application.BackInMenus = !Frontend.GameMovies || Arcade.FreeMovies || greenList;
+        Application.RightClickBack = greenList && !builtIn;
+        // A held direction already plays one Ka per passing board. SDL repeats would add unrelated hits.
+        Application.ContinuousNavigation = greenList && !builtIn && SongSelectFlow.BrowsingGreenList;
+        Application.PointerInput = builtIn || greenList || Frontend.GameMovies && (Active.Id == FlowScenes.Online || Active.Id == FlowScenes.DonRoom)
             || !Frontend.GameMovies && !Scenes.OnLane && Active.Id != FlowScenes.Boot
             && Active.Id != FlowScenes.Logo && Active.Id != FlowScenes.Title && Active.Id != FlowScenes.Caution && Active.Id != FlowScenes.Movie;
         // A skinned overlay up takes it: the menus' movie, or the leaderboard's.

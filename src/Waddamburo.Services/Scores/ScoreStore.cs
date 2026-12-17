@@ -1356,7 +1356,12 @@ public sealed class ScoreStore : IDisposable
         }
     }
 
-    public void Dispose() => _connection.Dispose();
+    public void Dispose()
+    {
+        // A background sync can still be completing a transaction during shutdown.
+        lock (_connection)
+            _connection.Dispose();
+    }
 
     private void migrate()
     {

@@ -27,6 +27,8 @@ public sealed class LibraryNode(LibraryNodeKind kind, string title)
     public bool Playable { get; init; } = true;
     /// <summary>What the engine knows it by (a course's status, a chart's key).</summary>
     public object? Tag { get; init; }
+    public bool ReplacesList { get; init; }
+
     /// <summary>A folder of folders (a library): row.folder names the folder under it, not it.</summary>
     public bool Group { get; init; }
     private readonly List<LibraryNode> _children = [];
@@ -332,6 +334,7 @@ public sealed class LibraryRows
             movie.PublishItem("row.opened", index, LumenHostValue.FromBoolean(_open.Contains(node)));
             movie.PublishItem("row.title", index, LumenHostValue.FromString(node.Title));
             movie.PublishItem("row.subtitle", index, text(node.Subtitle));
+            movie.PublishItem("row.replacesList", index, LumenHostValue.FromBoolean(node.ReplacesList));
             movie.PublishItem("row.count", index, node.Count > 0 ? LumenHostValue.FromNumber(node.Count) : LumenHostValue.Undefined);
             movie.PublishItem("row.stars", index, node.Stars is { } stars ? LumenHostValue.FromNumber(stars) : LumenHostValue.Undefined);
             movie.PublishItem("row.course", index, text(node.Course));
@@ -407,7 +410,7 @@ public sealed class LibraryRows
             movie.PublishItem("row.crowns", index, LumenHostValue.Undefined, drum);
     }
 
-    private static readonly string[] Names = ["row.kind", "row.depth", "row.opened", "row.title", "row.subtitle", "row.count",
+    private static readonly string[] Names = ["row.kind", "row.depth", "row.opened", "row.title", "row.subtitle", "row.count", "row.replacesList",
         "row.stars", "row.course", "row.playable", "row.levels", "row.icons", "row.songRank", "row.branches",
         "row.crown", "row.crownCourse", "row.folder", "row.rank", "row.medal"];
 

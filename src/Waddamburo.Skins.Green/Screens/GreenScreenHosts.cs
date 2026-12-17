@@ -477,7 +477,7 @@ public sealed class GreenScreenHosts(
             {
                 own.Attach(movie);
                 if (don is not null) DonLumenBinding.Attach(movie, don);
-                _selectPanels = new GreenSelectPanels(movie, _parts, Credit.TwoPlayers, Credit.PlayerSide);
+                _selectPanels = new GreenSelectPanels(movie, _parts, don, Credit.TwoPlayers, Credit.PlayerSide);
             });
         }
         var binding = SongSelect = new SongSelectHostBinding(

@@ -333,6 +333,10 @@ public sealed unsafe partial class SdlApplication
                 }
                 else if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_TEXT_INPUT)
                     _typed.Append(currentEvent.text.GetText());
+                else if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN && RightClickBack
+                    && currentEvent.button.button is SDL_BUTTON_RIGHT or SDL_BUTTON_X1 && windowFocused
+                    && !_capturing && !_inspecting && currentEvent.button.which != SDL_TOUCH_MOUSEID)
+                    pendingPresses.Add(new SdlKeyPress(SdlKeyboardKey.Backspace, TimeSpan.FromTicks(checked((long)(currentEvent.button.timestamp / 100)))));
                 // The mouse's back button (the side button) is Escape where the screen takes the pointer: back, or the menu.
                 else if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN && currentEvent.button.button == SDL_BUTTON_X1
                     && PointerInput && !_capturing && currentEvent.button.which != SDL_TOUCH_MOUSEID)

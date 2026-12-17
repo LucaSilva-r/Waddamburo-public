@@ -9,6 +9,407 @@ namespace Waddamburo.App.Tests;
 
 public sealed class SkinScenesShippedTests
 {
+    [Fact]
+    public void GreenLibrarySwapCarriesTheOpenFolderAndReplacesBoardsOnlyBelowTheScreen()
+    {
+        var player = RunGreenList("""
+            var list = new GreenListLogic(new GreenSongSelect());
+            list.entries = [{kind:"genre", row:4}, {kind:"genre", row:7}];
+            list.boards = [];
+            for (var i = 0; i < SLOTS.length; i++) list.boards.push({_y:0});
+            list.slot = function(i) { return this.boards[i]; };
+            list.layers = {_y:10, genreFolder_:{_y:12}, genreName_:{_y:25}, genreDetail_:{_y:40}};
+            list.clip = function() { return this.layers; };
+            list.cursorShown = function(on) { _root.cursor = on; };
+            list.dressAll = function() {
+                _root.changedAt = this.clip()._y + this.slot(CENTER)._y;
+                _root.row = this.centre().row;
+            };
+            list.swapStart(7);
+            list.swapTick();
+            _root.edgesFirst = list.slot(0)._y > list.slot(CENTER)._y;
+            for (var frame = 1; frame < SWAP_TIME + CENTER * SWAP_STAGGER; frame++) list.swapTick();
+            _root.folder = list.layers.genreFolder_._y;
+            _root.detail = list.layers.genreDetail_._y;
+            _root.midTitle = list.layers.genreName_._y;
+            list.layers.genreName_._y = 31;
+            list.swapTick();
+            _root.centreFirst = list.slot(CENTER)._y < list.slot(0)._y;
+            for (var tick = 0; tick < 60 && list.ls == "swap"; tick++) list.swapTick();
+            _root.title = list.layers.genreName_._y;
+            _root.parentY = list.layers._y;
+            _root.state = list.ls;
+            """);
+        Assert.Equal(true, player.ReadScriptValue("edgesFirst"));
+        Assert.Equal(610d, player.ReadScriptValue("changedAt"));
+        Assert.Equal(7d, player.ReadScriptValue("row"));
+        Assert.Equal(12d, player.ReadScriptValue("folder"));
+        Assert.Equal(40d, player.ReadScriptValue("detail"));
+        Assert.Equal(25d, player.ReadScriptValue("midTitle"));
+        Assert.Equal(10d, player.ReadScriptValue("parentY"));
+        Assert.Equal(true, player.ReadScriptValue("centreFirst"));
+        Assert.Equal(31d, player.ReadScriptValue("title"));
+        Assert.Equal(true, player.ReadScriptValue("cursor"));
+        Assert.Equal("idle", player.ReadScriptValue("state"));
+    }
+
+    [Fact]
+    public void GreenLibraryLinksAndBrowseOptionsRequestNewRowsWithoutOpeningCourses()
+    {
+        var opened = new List<int>();
+        var player = RunGreenList("""
+            var list = new GreenListLogic(new GreenSongSelect());
+            list.rowCount = 3;
+            list.mKind = ["folder", "folder", "folder"];
+            list.mOpen = [true, false, false];
+            list.mDepth = [0, 1, 0];
+            list.mReplace = [false, true, true];
+            list.mCount = [1];
+            list.build();
+            _root.library = list.lib;
+            list.cur = 1;
+            list.decide();
+            _root.option = list.ls;
+            list.cur = 3;
+            list.tapDecide();
+            _root.link = list.ls;
+            list.rebuilt(true);
+            list.mKind = ["folder", "folder"];
+            list.mDepth = [0, 0];
+            list.rowCount = 2;
+            list.scanned();
+            _root.state = list.ls;
+            _root.target = list.pending;
+            """, movie =>
+        {
+            movie.Publish("selected.row", LumenHostValue.FromNumber(1));
+            movie.RequestHandler = (name, args) =>
+            {
+                if (name == "row.open") opened.Add((int)args[0].AsNumber());
+                return null;
+            };
+        });
+        Assert.Equal([1, 2], opened);
+        Assert.Equal(-1d, player.ReadScriptValue("library"));
+        Assert.Equal("swap", player.ReadScriptValue("option"));
+        Assert.Equal("swap", player.ReadScriptValue("link"));
+        Assert.Equal("swap", player.ReadScriptValue("state"));
+        Assert.Equal(1d, player.ReadScriptValue("target"));
+    }
+
+    [Fact]
+    public void GreenMovieToolsFollowTheBoardAndReserveSpaceForPerformance()
+    {
+        var requests = new List<string>();
+        var player = RunGreenList("""
+            _global.SS = _root;
+            var screen = new GreenSongSelect();
+            _root.updateToolbar = screen.updateToolbar;
+            _root.toolAt = screen.toolAt;
+            _root.joined = function(p) { return p == 0; };
+            _root.mode = "list";
+            _root.list = new GreenListLogic(_root);
+            list.entries = [{kind:"back"}, {kind:"song"}, {kind:"genre"}];
+            list.cur = 0;
+            list.ls = "idle";
+            _root.onEnterFrame = function() {
+                list.cur = Wd.get("select.held");
+                _root.updateToolbar();
+                _root.hit = _root.toolAt();
+            };
+            """);
+        player.RequestHandler = (name, _) => { requests.Add(name); return null; };
+        player.Publish("select.pointer", LumenHostValue.FromBoolean(true));
+        player.Publish("select.toolbar", LumenHostValue.FromNumber(1152));
+        void click(int row, int x)
+        {
+            player.Publish("select.held", LumenHostValue.FromNumber(row));
+            player.Advance();
+            player.SendPointer(new(LumenPointerKind.Down, x - 640, -320));
+            player.SendPointer(new(LumenPointerKind.Up, x - 640, -320));
+            player.Advance();
+        }
+        click(0, 1112);
+        click(2, 952);
+        click(1, 1240);
+        Assert.Empty(requests);
+        click(1, 1112);
+        click(1, 952);
+        click(0, 1032);
+        Assert.Equal(["scores.show", "favourite.toggle", "search.open"], requests);
+        // These two requests go to the app, outside the scene handler.
+        click(2, 872);
+        Assert.Equal("notices.open", player.ReadScriptValue("hit"));
+        click(2, 792);
+        Assert.Equal("app.back", player.ReadScriptValue("hit"));
+    }
+
+    [Fact]
+    public void GreenEventArtFollowsTheFolderIncludingInsideItsSongList()
+    {
+        var requests = new List<(int Row, string Fill, string Form)>();
+        var player = RunGreenList("""
+            var detail = new GreenGenreDetail();
+            detail.type_ = {feature_board_image_00:{_visible:false}, feature_board_image_01:{_visible:true}};
+            detail.FeatureImageSet();
+            _root.picture = detail.type_.feature_board_image_00._visible;
+            _root.extra = detail.type_.feature_board_image_01._visible;
+            var list = new GreenListLogic(new GreenSongSelect());
+            list.mStyle = [EVENT_STYLE, EVENT_STYLE];
+            list.mCount = [1];
+            list.headersFor({kind:"genre", row:0, folder:-1});
+            list.headersFor({kind:"song", row:1, folder:0});
+            var board = new GreenBoard();
+            board.dress({kind:"genre", row:0, folder:-1}, CENTER + 1, EVENT_STYLE, false);
+            """, movie => movie.RequestHandler = (name, args) =>
+        {
+            if (name == "row.art")
+                requests.Add(((int)args[0].AsNumber(), args[1].AsString(), args[2].AsString()));
+            return null;
+        });
+        Assert.Equal(true, player.ReadScriptValue("picture"));
+        Assert.Equal(false, player.ReadScriptValue("extra"));
+        Assert.Equal([
+            (0, "feature_board_yoko_00", "banner"), (0, "feature_board_image_00", "image"),
+            (0, "feature_board_yoko_00", "banner"), (0, "feature_board_image_00", "image"),
+            (0, "musicBoard_right1_/feature_board_tate_00", "spine"),
+            (0, "musicBoard_right1_/feature_board_icon_00", "icon")
+        ], requests);
+    }
+
+    [Fact]
+    public void GreenBackPlaysCancelOnlyForAcceptedTransitions()
+    {
+        var player = RunGreenList("""
+            _root.cancels = 0;
+            Wd.request = function(name, cue) {
+                if (name == "sound.play" && cue == "ui.cancel") _root.cancels++;
+            };
+            var root = new GreenSongSelect();
+            root.mode = "course";
+            root.state = ["course", "out"];
+            root.backLocked = true;
+            root.backPressed();
+            _root.blocked = _root.cancels;
+            root.backLocked = false;
+            root.backPressed();
+            root.backPressed();
+            _root.course = _root.cancels;
+            root.mode = "list";
+            root.list = new GreenListLogic(root);
+            root.list.ls = "idle";
+            root.list.entries = [{kind:"song", folder:1, pos:2}];
+            root.backPressed();
+            root.backPressed();
+            """);
+        Assert.Equal(0d, player.ReadScriptValue("blocked"));
+        Assert.Equal(1d, player.ReadScriptValue("course"));
+        Assert.Equal(2d, player.ReadScriptValue("cancels"));
+    }
+
+    [Fact]
+    public void GreenPointerUsesTheJoinedDrumAndMovesItsMascotWithThePanel()
+    {
+        var player = RunGreenList("""
+            _root.cues = "";
+            Wd.request = function(name, cue, drum) {
+                if (name == "sound.play") _root.cues += cue + (drum == undefined ? "" : "/" + drum) + " ";
+            };
+            var root = new GreenSongSelect();
+            root.joined = function(p) { return p == 1; };
+            var list = new GreenListLogic(root);
+            list.entries = [{kind:"song"}];
+            list.ls = "idle";
+            list.decide = function() {};
+            list.tap(0);
+            root.state = ["out", "course"];
+            root.cursor = [3, 3];
+            root.cursorState = ["undecided", "undecided"];
+            root.moving = root.bumpWait = [0, 0];
+            root.cursorClip = function(p) { return _root.spine; };
+            root.cursorX = function(i) { return i * 100; };
+            root.move = function(p, i) { this.cursor[p] = i; };
+            root.don_2p = {gotoAndPlay:function(label) { _root.motion = label; }};
+            var panel = new GreenTonePanel();
+            root.toneChange_2p_ = panel;
+            root.courseTap(248, 0);
+            _root.raised = _root.motion;
+            root.courseTap(420, 120);
+            panel.busy = false;
+            root.toneInput = function(p, left, right, don) {};
+            root.courseTap(510, 120);
+            root.courseTap(420, 120);
+            root.cancelPanel(1, panel);
+            """);
+        Assert.Equal("ui.don/2 ui.don/2 select.tone/2 ui.ka/2 ui.don/2 ui.cancel ", player.ReadScriptValue("cues"));
+        Assert.Equal("option5_up", player.ReadScriptValue("raised"));
+        Assert.Equal("option5_down", player.ReadScriptValue("motion"));
+    }
+
+    [Fact]
+    public void GreenBackWaitsForPanelMotionAndCancelsWithoutConfirming()
+    {
+        var player = RunGreenList("""
+            var root = new GreenSongSelect();
+            root.mode = "course";
+            root.state = ["tone", "out"];
+            var panel = {busy:true, closed:false, frame_:{cursor_:{}}};
+            root.toneChange_1p_ = panel;
+            panel.gotoAndPlay = function(label) { _root.action = label; };
+            panel.decide = function() { _root.action = "saved"; };
+            root.backPressed();
+            root.toneInput(0, false, false, false);
+            _root.waited = _root.action == undefined;
+            panel.busy = false;
+            root.toneInput(0, false, false, true);
+            """);
+        Assert.Equal(true, player.ReadScriptValue("waited"));
+        Assert.Equal("slideout", player.ReadScriptValue("action"));
+    }
+
+    [Fact]
+    public void GreenPointerCancelsADragWithoutTappingAndCountsWheelNotches()
+    {
+        var player = RunGreenList("""
+            _global.SS = _root;
+            _root.mode = "list";
+            _root.list = new GreenListLogic(_root);
+            list.ls = "idle";
+            list.travel = 0;
+            list.startScroll = function() { return true; };
+            list.scrollBy = function(dx) { _root.distance = dx; };
+            list.tap = function(x) { _root.tapped = true; };
+            _root.tapped = false;
+            _root.onEnterFrame = function() {
+                _root.dragging = list.dragging;
+                _root.travel = list.travel;
+            };
+            """);
+        player.Publish("select.pointer", LumenHostValue.FromBoolean(true));
+        player.SendPointer(new(LumenPointerKind.Down, 150, 100));
+        player.SendPointer(new(LumenPointerKind.Move, 25, 100));
+        player.Advance();
+        Assert.Equal(true, player.ReadScriptValue("dragging"));
+        Assert.Equal(1.25d, player.ReadScriptValue("distance"));
+        player.SendPointer(new(LumenPointerKind.Leave, 25, 100));
+        player.SendPointer(new(LumenPointerKind.Up, 25, 100));
+        player.SendPointer(new(LumenPointerKind.Wheel, 25, 100, -2));
+        player.Advance();
+        Assert.Equal(false, player.ReadScriptValue("dragging"));
+        Assert.Equal(false, player.ReadScriptValue("tapped"));
+        Assert.Equal(2d, player.ReadScriptValue("travel"));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public void GreenScrollFollowsTheCentreCurveAndWidensOnlyOnRelease(int direction)
+    {
+        var player = RunGreenList("""
+            var list = new GreenListLogic(new GreenSongSelect());
+            list.entries = [{kind:"genre"}, {kind:"genre"}, {kind:"genre"}];
+            list.home = [-600,-500,-400,-300,-200,-100,150,400,500,600,700,800,900];
+            list.ls = "scroll";
+            list.offset = 0;
+            list.velocity = 0;
+            list.travel = _root.direction;
+            list.boards = [];
+            for (var i = 0; i < 13; i++) list.boards.push({icon:function(on) {}});
+            list.slot = function(i) { return this.boards[i]; };
+            list.syncStart = function() {};
+            list.dressAll = function(passing) {
+                for (var i = 0; i < 13; i++) this.slot(i)._x = this.home[i];
+            };
+            list.cursorShown = function(on) {};
+            _root.titles = 0;
+            list.headers = function() { _root.titles++; };
+            list.frameFolder = function() {};
+            list.widen = function(e, board) { _root.atWiden = _root.titles; };
+            list.clip = function() { return {genreFolderTab:{}, gotoAndPlay:function(label) { _root.label = label; }}; };
+            for (var i = 0; i < 4; i++) list.scrollTick(0);
+            _root.outgoing = list.slot(6)._x;
+            _root.incoming = list.slot(6 + _root.direction)._x;
+            _root.outside = list.slot(2)._x;
+            for (var j = 0; j < 5; j++) list.scrollTick(0);
+            _root.finalRow = list.cur;
+            _root.landing = list.ls;
+            for (var k = 0; k < 6; k++) list.tick(false, false, false);
+            _root.beforeWiden = _root.titles;
+            list.listStartup(_root.label);
+            """, _ => { }, direction);
+        Assert.Equal(0d, player.ReadScriptValue("beforeWiden"));
+        Assert.Equal(1d, player.ReadScriptValue("atWiden"));
+        Assert.Equal(150d - direction * 187.5, player.ReadScriptValue("outgoing"));
+        Assert.Equal(150d + direction * 62.5, player.ReadScriptValue("incoming"));
+        Assert.Equal(-400d - direction * 75, player.ReadScriptValue("outside"));
+        Assert.Equal(direction == 1 ? 1d : 2d, player.ReadScriptValue("finalRow"));
+        Assert.Equal("landing", player.ReadScriptValue("landing"));
+        Assert.Equal(direction == 1 ? "appear_mbs_right" : "appear_mbs_left", player.ReadScriptValue("label"));
+    }
+
+    [Fact]
+    public void GreenFastDragVisitsEveryCentreAndCanReverseMidSlide()
+    {
+        var player = RunGreenList("""
+            _root.ka = 0;
+            Wd.request = function(name, cue) {
+                if (name == "sound.play" && cue == "ui.ka") _root.ka++;
+            };
+            var list = new GreenListLogic(new GreenSongSelect());
+            list.entries = [{}, {}, {}, {}];
+            list.ls = "scroll";
+            list.offset = list.travel = list.velocity = 0;
+            list.dragging = true;
+            list.slot = function(i) { return {icon:function(on) {}}; };
+            list.syncStart = function() {};
+            list.slidePhase = function(t) {};
+            list.dressAll = function(passing) {};
+            list.scrollBy(3);
+            _root.visits = "";
+            for (var i = 0; i < 9; i++) {
+                list.scrollTick(0);
+                if (list.offset == 0) _root.visits += list.cur;
+            }
+            list.scrollBy(0.25);
+            list.scrollTick(0);
+            list.scrollBy(-0.25);
+            list.scrollTick(0);
+            _root.reversed = list.cur == 3 && list.offset == 0;
+            """);
+        Assert.Equal(3d, player.ReadScriptValue("ka"));
+        Assert.Equal("123", player.ReadScriptValue("visits"));
+        Assert.Equal(true, player.ReadScriptValue("reversed"));
+    }
+
+    [Fact]
+    public void GreenHoldPreservesTheFirstHitAndDrumInterruptsScrolling()
+    {
+        var player = RunGreenList("""
+            var list = new GreenListLogic(new GreenSongSelect());
+            list.ls = "idle";
+            list.rotateBadges = function() {};
+            list.startMove = function(d) { _root.hit = d; };
+            list.startScroll = function() { this.ls = "scroll"; };
+            list.scrollTick = function(d) { _root.directionHeld = d; };
+            list.settle = function(activate) { this.ls = "idle"; _root.activated = activate; };
+            list.tick(false, true, false);
+            _root.first = _root.hit;
+            for (var i = 1; i < 17; i++) list.tick(false, false, false);
+            _root.beforeHold = list.ls;
+            list.tick(false, false, false);
+            list.tick(true, false, false);
+            """, movie =>
+        {
+            movie.Publish("select.pointer", LumenHostValue.FromBoolean(true));
+            movie.Publish("select.held", LumenHostValue.FromNumber(1));
+        });
+        Assert.Equal(1d, player.ReadScriptValue("first"));
+        Assert.Equal("idle", player.ReadScriptValue("beforeHold"));
+        Assert.Equal(1d, player.ReadScriptValue("directionHeld"));
+        Assert.Equal(false, player.ReadScriptValue("activated"));
+        Assert.Equal(-1d, player.ReadScriptValue("hit"));
+    }
+
     [Theory]
     [InlineData("song", 0, "pick")]
     [InlineData("genre", 3, "pick")]
@@ -411,6 +812,29 @@ public sealed class SkinScenesShippedTests
         Assert.Equal(false, player.ReadScriptValue("overflow"));
     }
 
+    [Theory]
+    [InlineData(0, 1, true)]
+    [InlineData(1, 0, true)]
+    [InlineData(1, -1, false)]
+    public void GreenDragRestoresOnlyTheOpenFolderTitleBeforeRelease(int start, int direction, bool visible)
+    {
+        var player = RunGreenList($$$"""
+            var tab = {_visible:false, name:{_visible:false}, tab:{}};
+            var list = new GreenListLogic({genreSelect_:{genreFolderTab:tab}});
+            list.entries = [{kind:"genre", folder:-1, row:0}, {kind:"back", folder:1, row:1}];
+            list.mStyle = ["a", "b"];
+            list.cur = {{{start}}};
+            list.dir = {{{direction}}};
+            list.ls = "scroll";
+            list.dragging = true;
+            list.crossing = {entering:list.cur == 0};
+            list.dressAll = function(passing) {};
+            list.shiftBoards(true);
+            _root.visibleTitle = tab._visible && tab.name._visible;
+            """);
+        Assert.Equal(visible, player.ReadScriptValue("visibleTitle"));
+    }
+
     [Fact]
     public void GreenFolderEndBridgesTheGapAndWidensOutward()
     {
@@ -728,16 +1152,21 @@ public sealed class SkinScenesShippedTests
         const string scenario = """
             var left = new GreenTonePanel();
             var right = new GreenTonePanel();
+            var digit = function(label) { this.label = label; };
+            var n = {numerator0:{gotoAndStop:digit}, numerator1:{gotoAndStop:digit},
+                     denominator0:{gotoAndStop:digit}, denominator1:{gotoAndStop:digit}};
+            right.frame_ = {number_:n};
             left.setup(0);
             right.setup(1);
             left.move(1);
             right.move(-1);
+            _root.counter = n.numerator1.label + n.numerator0.label + "/" + n.denominator1.label + n.denominator0.label;
             right.FinishTween("left_end");
             right.decide();
             stop();
             """;
         var calls = new List<(string, int, int)>();
-        RunGreenList(scenario, movie =>
+        var player = RunGreenList(scenario, movie =>
         {
             movie.Publish("tone.count", LumenHostValue.FromNumber(17));
             for (var drum = 1; drum <= 2; drum++)
@@ -752,6 +1181,7 @@ public sealed class SkinScenesShippedTests
                 return null;
             };
         });
+        Assert.Equal("_1_7/_1_7", player.ReadScriptValue("counter"));
         Assert.Equal([("tone.preview", 3, 1), ("tone.preview", 16, 2), ("tone.choose", 16, 2)], calls);
     }
 

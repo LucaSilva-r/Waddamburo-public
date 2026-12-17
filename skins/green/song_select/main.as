@@ -108,10 +108,17 @@ _global.BACK_INTERVAL = 15; // a back board after every this many songs in a fol
 _global.FADE_TIME = 8; // frames a folder's boards fade in or out
 _global.DETAIL_FADE = 5; // frames the song detail fades in
 _global.BG_FADE = 15; // frames the background cross-fades to a new genre
+_global.SWAP_DISTANCE = 600; // clear the title tab before changing artwork
 _global.SWAP_TIME = 14; // frames a board drops or rises when a library swaps the list
 _global.SWAP_STAGGER = 2; // frames between neighbouring boards' drops
 _global.SCAN_ROWS = 200; // rows read per window (rows.window's limit)
-_global.EVENT_STYLE = "イベント"; // the art of a folder without a genre's (its name drawn by the engine)
+_global.EVENT_STYLE = "イベント"; // feature art or a generated folder name
+// Each visible board has its own scoped native fills. Use just the first
+// of the movie's ten feature slots, including after a timeline resets them.
+_global.featureSlot = function(clip, part) {
+    var prefix = "feature_board_" + part + "_0";
+    for (var i = 0; i < 10; i++) clip[prefix + i]._visible = i == 0;
+};
 // The folder art with its name baked in (the game's genres); any other style gets its name drawn by the engine.
 _global.STOCK_STYLES = ["あそびかた説明", "J-POP", "アニメ", "ボーカロイド", "童謡", "バラエティ", "クラシック",
     "ゲームミュージック", "ナムコオリジナル", "おすすめ", "お気に入り", "最近あそんだ曲", "段位道場", "段位道場＿選択不可",
@@ -145,11 +152,61 @@ _global.copy = function(list) {
     return out;
 };
 
+// Both panels use the full-height five-row layout. The corresponding Don
+// timeline lifts only the owner and returns with the panel on every exit.
+_global.slidePanel = function(panel, opening) {
+    panel.busy = true;
+    if (panel.mascot != undefined) {
+        // Cue the model motion when the installed timeline asks for it.
+        panel.mascot.SetUpMotion = function() { this.raised = true; };
+        panel.mascot.SetDownMotion = function() { this.raised = false; };
+        panel.mascot.gotoAndPlay(opening ? "option5_up" : "option5_down");
+    }
+    panel.gotoAndPlay(opening ? "slidein" : "slideout");
+};
+
 class GreenSongSelect extends MovieClip {
     var countdownReady; var backLocked; var settingsLocked; var expiring; var decisionWait;
     var held; var cursor; var state; var cursorState; var moving; var from; var bumpWait; var presses;
     var maniaOpen; var unlocked; var rowBusy; var trigger; var switching; var fade; var started;
     var mode; var list; var ranks; var chosen; var courseFade; var titleHold; var confirmTicks; var announceList;
+
+    var toolbar; var songFocused;
+
+    function updateToolbar() {
+        var l = this.list;
+        this.songFocused = this.mode == "course" || (this.mode == "list" && !l.scanning &&
+            (l.ls == "idle" || l.ls == "landing") && l.entries.length > 0 && l.centre().kind == "song" && !l.mReplace[l.centre().row]);
+        var right = Wd.get("select.toolbar");
+        if (!right) {
+            if (this.toolbar != undefined) this.toolbar._visible = false;
+            return;
+        }
+        if (this.toolbar == undefined) {
+            this.toolbar = this.createEmptyMovieClip("songTools", 12000);
+            var actions = ["scores.show", "search.open", "favourite.toggle", "notices.open", "app.back"];
+            this.toolbar.actions = actions;
+            for (var i = 0; i < actions.length; i++) {
+                var button = this.toolbar.createEmptyMovieClip("songTool_" + actions[i], i + 1);
+                button._x = -40 - 80 * i;
+            }
+            this.toolbar._y = -320;
+        }
+        this.toolbar._visible = true;
+        this.toolbar._x = right - 640;
+    }
+
+    function toolAt() {
+        var bar = this.toolbar;
+        if (bar == undefined || !bar._visible || !Wd.get("select.toolbar")) return undefined;
+        var i = Math.floor(-bar._xmouse / 80);
+        if (i < 0 || i >= bar.actions.length) return undefined;
+        var action = bar.actions[i];
+        if ((action == "scores.show" || action == "favourite.toggle") && !this.songFocused) return undefined;
+        if (action == "scores.show" && this.joined(0) && this.joined(1)) return undefined;
+        if (Math.abs(bar._ymouse) > 39) return undefined;
+        return action;
+    }
 
     function onEnterFrame() {
         if (!this.started) {
@@ -179,9 +236,11 @@ class GreenSongSelect extends MovieClip {
             }
             this.list.tick(left, right, don);
             this.ranks.browse(this.list);
+            this.updateToolbar();
             return;
         }
         // Change root pages on the tick after the widening panel finishes.
+        this.updateToolbar();
         if (this.mode == "confirm") {
             if (--this.confirmTicks == 0) this.beginSong();
             return;
@@ -244,6 +303,7 @@ class GreenSongSelect extends MovieClip {
 
     // Back from the course select: the list again, its boards coming back.
     function closeCourse() {
+        Wd.request("sound.play", "ui.cancel");
         this.mode = "courseClosing";
         this.state = ["out", "out"];
         this.ranks.hide();
@@ -263,7 +323,16 @@ class GreenSongSelect extends MovieClip {
     function backPressed() {
         var seconds = Wd.get("timer.left");
         if (this.expiring || (seconds != undefined && seconds == 0)) return;
-        if (this.mode == "course" && this.backLocked) return;
+        if (this.mode == "course") {
+            for (var p = 0; p < 2; p++) {
+                if (this.state[p] != "session" && this.state[p] != "tone") continue;
+                var panel = this[(this.state[p] == "session" ? "option_" : "toneChange_") + (p + 1) + "p_"];
+                panel.cancelPending = true;
+                return;
+            }
+            if (this.backLocked) return;
+        }
+        if (this.mode == "list" && (this.list.ls == "scroll" || this.list.ls == "landing")) this.list.settle(false);
         if (this.mode == "list") this.list.backPressed();
         else if (this.mode == "course" && (this.state[0] == "course" || this.state[1] == "course")) this.closeCourse();
     }
@@ -335,8 +404,7 @@ class GreenSongSelect extends MovieClip {
                 return;
             }
             // Close without committing unfinished edits.
-            panel.busy = true;
-            panel.gotoAndPlay("slideout");
+            slidePanel(panel, false);
             return;
         }
         if (state != "course" || this.rowBusy) return;
@@ -526,6 +594,42 @@ class GreenSongSelect extends MovieClip {
         else if (right) this.moveRight(p);
     }
 
+    function courseTap(x, y) {
+        if (this.expiring || this.rowBusy || Wd.get("timer.left") == 0) return;
+        var p = this.state[0] == "out" || this.state[0] == "end" ? 1 : 0;
+        if (this.moving[p] > 0 || this.bumpWait[p] > 0) return;
+        if (this.state[p] == "session" || this.state[p] == "tone") {
+            var local = x + (p == 0 ? 420 : -420);
+            if (Math.abs(local) > 205 || y < 0) return this.backPressed();
+            var panel = this[(this.state[p] == "session" ? "option_" : "toneChange_") + (p + 1) + "p_"];
+            if (panel.busy || panel.closed || panel.cancelPending) return;
+            if (this.state[p] == "session") {
+                var row = Math.floor((y - 85) / 50);
+                if (row < 0 || row >= SESSION_NAMES.length) return;
+                if (panel.row != row) panel.focusRow(row);
+                var confirm = local >= 45 && local <= 140;
+                Wd.request("sound.play", confirm ? "ui.don" : "ui.ka", p + 1);
+                this.sessionInput(p, local < 45, local > 140, confirm);
+            } else {
+                var choose = Math.abs(local) <= 60;
+                Wd.request("sound.play", choose ? "ui.don" : "ui.ka", p + 1);
+                this.toneInput(p, local < -60, local > 60, choose);
+            }
+            return;
+        }
+        if (this.state[p] != "course" || y > 200) return;
+        for (var i = 0; i < SETTINGS + (this.maniaOpen ? 4 : 3); i++) {
+            if (Math.abs(x - this.cursorX(i) - 48) > (i < SETTINGS ? 34 : 45)) continue;
+            if (i < SETTINGS && (this.settingsLocked || (i == 0 && this.backLocked) || y > 60)) return;
+            if (i >= SETTINGS && !(SONG.stars[i - SETTINGS + (this.board(i).face == "back" ? 4 : 0)] > 0)) return;
+            if (i != 0) Wd.request("sound.play", "ui.don", p + 1);
+            this.move(p, i);
+            this.moving[p] = 0;
+            this.cursorClip(p)._x = this.cursorX(i);
+            return this.decide(p);
+        }
+    }
+
     function move(p, index) {
         this.from[p] = this.cursorClip(p)._x;
         this.cursor[p] = index;
@@ -617,7 +721,9 @@ class GreenSongSelect extends MovieClip {
         if (index == 0) return this.back();
         this.state[p] = index == 1 ? "session" : "tone";
         Wd.request("sound.play", index == 1 ? "select.options" : "select.tone", p + 1);
-        this[(index == 1 ? "option_" : "toneChange_") + (p + 1) + "p_"].open();
+        var panel = this[(index == 1 ? "option_" : "toneChange_") + (p + 1) + "p_"];
+        panel.mascot = this["don_" + (p + 1) + "p"];
+        panel.open();
     }
 
     // Every playing drum has its course: the song starts with them.
@@ -647,10 +753,24 @@ class GreenSongSelect extends MovieClip {
         c.gotoAndPlay(c.type + "_undecided");
     }
 
+    // Finish a slide or value change before closing. Discard edits without
+    // running the final confirmation that publishes them to the session.
+    function cancelPanel(p, panel) {
+        Wd.request("sound.play", "ui.cancel");
+        panel.cancelPending = false;
+        if (this.state[p] == "session") {
+            panel.frame_["selected" + panel.row + "_"]._visible = false;
+            panel.frame_["cursor" + panel.row + "_"]._visible = false;
+            panel.frame_["cursor" + panel.row + "_"].stop();
+        } else panel.frame_.cursor_._visible = false;
+        slidePanel(panel, false);
+    }
+
     function sessionInput(p, left, right, don) {
         var panel = this["option_" + (p + 1) + "p_"];
         if (panel.busy) return;
         if (panel.closed) return this.panelClosed(p);
+        if (panel.cancelPending) return this.cancelPanel(p, panel);
         if (don) panel.next();
         else if (left) panel.move(-1);
         else if (right) panel.move(1);
@@ -660,6 +780,7 @@ class GreenSongSelect extends MovieClip {
         var panel = this["toneChange_" + (p + 1) + "p_"];
         if (panel.busy) return;
         if (panel.closed) return this.panelClosed(p);
+        if (panel.cancelPending) return this.cancelPanel(p, panel);
         if (don) {
             panel.decide();
         } else if (left) panel.move(-1);
@@ -764,7 +885,7 @@ class GreenRankings {
 // The list's logic (state kept here, not on the movie's clips, which the root's frames may make again).
 class GreenListLogic {
     var root; var ls; var scanning; var scanNext; var scanWait; var scanThen; var rowCount;
-    var mKind; var mDepth; var mOpen; var mCount; var mStyle; var mLevels; var mCrowns;
+    var mKind; var mReplace; var mDepth; var mOpen; var mCount; var mStyle; var mLevels; var mCrowns;
     var mBadges; var badgeTicks; var newRanks; var rankWait;
     var entries; var cur; var dir; var lib; var lastPos; var pending; var t; var nextStep;
     var dmy0; var home; var side0; var sideDone; var bgLabel; var bgFade; var detailFade;
@@ -814,12 +935,17 @@ class GreenListLogic {
     // ---- The rows: read whole (a window at a time) after each change; boards and folders follow them. ----
 
     function scan(then) {
+        this.dragging = false;
+        if (this.ls == "scroll" || this.ls == "landing") {
+            this.clip().stop();
+            this.ls = "wait";
+        }
         this.hits = [];
         this.scanning = true;
         this.scanThen = then;
         this.scanNext = 0;
         this.scanWait = 2; // the engine shows a change from its next publish
-        this.mKind = []; this.mDepth = []; this.mOpen = []; this.mCount = []; this.mStyle = []; this.mLevels = []; this.mCrowns = [];
+        this.mKind = []; this.mReplace = []; this.mDepth = []; this.mOpen = []; this.mCount = []; this.mStyle = []; this.mLevels = []; this.mCrowns = [];
         this.mBadges = [];
         Wd.request("rows.window", 0, SCAN_ROWS);
     }
@@ -841,6 +967,7 @@ class GreenListLogic {
         var end = Math.min(n, first + SCAN_ROWS);
         for (var r = first; r < end; r++) {
             this.mKind[r] = Wd.get("row.kind", r);
+            this.mReplace[r] = Wd.get("row.replacesList", r) == true;
             this.mDepth[r] = Wd.get("row.depth", r);
             this.mOpen[r] = Wd.get("row.opened", r) == true;
             this.mCount[r] = Wd.get("row.count", r);
@@ -874,7 +1001,7 @@ class GreenListLogic {
         this.lib = -1;
         for (var r = 0; r + 1 < n; r++) {
             if (this.mDepth[r] == 0 && this.mOpen[r] && this.mKind[r] == "folder" && this.mDepth[r + 1] == 1
-                && this.mKind[r + 1] == "folder") {
+                && this.mKind[r + 1] == "folder" && !this.mReplace[r + 1]) {
                 this.lib = r;
                 break;
             }
@@ -1013,6 +1140,11 @@ class GreenListLogic {
         tab.tab._visible = false;
         tab.name._visible = inFolder;
         tab.name.gotoAndStop(style);
+        if (style == EVENT_STYLE) {
+            var folder = inFolder ? c.folder : c.row;
+            Wd.request("row.art", folder, "feature_board_yoko_00", "banner");
+            Wd.request("row.art", folder, "feature_board_image_00", "image");
+        }
     }
 
     function songCount(counter, count) {
@@ -1150,6 +1282,27 @@ class GreenListLogic {
             this.scanning = false;
             this.scanned();
         }
+        var held = Wd.get("select.held");
+        if (held == undefined || this.scanning) held = 0;
+        this.heldTicks = held != 0 && held == this.heldDir ? this.heldTicks + 1 : 1;
+        this.heldDir = held;
+        // SDL repeats menu keys after 400 ms. Once a hold owns the scroll,
+        // only a new direction or a don should interrupt it.
+        if (this.heldTicks >= 18 && held < 0) left = false;
+        if (this.heldTicks >= 18 && held > 0) right = false;
+        if (!left && !right && !don && this.heldTicks >= 18 && this.ls == "idle") this.startScroll();
+        if (this.ls == "scroll") {
+            if (!left && !right && !don && Wd.get("timer.left") != 0 && Wd.get("select.pointer"))
+                return this.scrollTick(this.heldTicks >= 18 ? held : 0);
+            this.settle(false);
+        }
+        if (this.ls == "landing") {
+            if (left || right || don) this.settle(false);
+            else {
+                if (this.holdTicks > 0 && --this.holdTicks == 0) this.clip().gotoAndPlay(this.expandLabel);
+                return;
+            }
+        }
         if (this.ls == "move" || this.ls == "idle") {
             var seconds = Wd.get("timer.left");
             if (seconds != undefined && seconds == 0) {
@@ -1179,6 +1332,148 @@ class GreenListLogic {
         else this.startMove(1);
     }
 
+    // One unit of phase is one authored slide. The two spines crossing the
+    // middle travel farther than their neighbours, with the same ease-out.
+    var holdTicks; var expandLabel; var offset; var travel; var velocity; var dragging; var heldDir; var heldTicks; var openAfter;
+
+    function startScroll() {
+        if (this.ls == "scroll") return true;
+        if ((this.ls != "idle" && this.ls != "landing") || this.scanning) return false;
+        this.hits = [];
+        this.ls = "scroll";
+        this.offset = this.travel = this.velocity = 0;
+        this.openAfter = false;
+        this.widened = false;
+        this.resumeFrame = undefined;
+        this.clip().stop();
+        this.hideCentre();
+        this.cursorShown(false);
+        var g = this.clip();
+        g.genreDetail_._visible = g.genreName_._visible = g.tab_._visible = false;
+        this.slot(CENTER).expand(false);
+        return true;
+    }
+
+    function scrollBy(amount) {
+        // Queue large pointer deltas. Even a flick shows every centre crossing.
+        this.travel += amount;
+    }
+
+    function slidePhase(phase) {
+        var t = Math.abs(phase);
+        var progress = t * (2 - t);
+        var step = phase < 0 ? -1 : 1;
+        for (var i = 1; i < SLOTS.length - 1; i++) {
+            var from = this.home[i];
+            this.slot(i)._x = from + (this.home[i - step] - from) * progress;
+        }
+        // The outermost slots have no further neighbour.
+        this.slot(0)._x = this.home[0] - step * 100 * progress;
+        var last = SLOTS.length - 1;
+        this.slot(last)._x = this.home[last] - step * 100 * progress;
+    }
+
+    function advanceScroll(amount) {
+        if (this.offset == 0) {
+            this.dir = amount < 0 ? -1 : 1;
+            this.slot(CENTER + this.dir).icon(false);
+            this.slot(CENTER).icon(true);
+            this.syncStart();
+        }
+        this.offset += amount;
+        if (this.offset == 0) {
+            // Reversed back to the original row. Restore its folder edges and badges.
+            this.dir = 0;
+            this.shiftBoards(true);
+        } else if (Math.abs(this.offset) >= 0.99999) {
+            Wd.request("sound.play", "ui.ka", this.root.joined(0) ? 1 : 2);
+            this.shiftBoards(true);
+            this.offset = 0;
+        } else {
+            this.slidePhase(this.offset);
+            this.syncTick();
+        }
+    }
+
+    function settle(activate) {
+        this.dragging = false;
+        if (!activate) {
+            this.heldTicks = 0;
+            if (Math.abs(this.offset) < 0.293) this.dir = 0;
+            this.clip().stop();
+            this.shiftBoards(false);
+            this.ls = "idle";
+            this.cursorShown(true);
+            return;
+        }
+        // The row is already assigned. Resume at the movie's centre hold,
+        // letting its callbacks time the art, widening and detail fade.
+        var e = this.centre();
+        if (e.kind == "song") Wd.request("select.row", e.row);
+        this.ls = "landing";
+        this.expandLabel = this.dir < 0 ? "appear_mbs_left" : "appear_mbs_right";
+        this.dir = 0;
+        this.holdTicks = 6; // The arrival tick already held the centred spine once.
+        this.cursorShown(true);
+        // The stopped list still has the previous title's final transform.
+        // Reveal a category only at appear_mbs, when its entrance starts.
+        if (e.kind == "genre") this.clip().genreFolderTab._visible = false;
+        else this.headers();
+        this.frameFolder();
+        this.prepareCentre(e);
+    }
+
+    function scrollTick(direction) {
+        if (direction != 0 && !this.dragging) {
+            this.travel = this.velocity = 0;
+            this.openAfter = false;
+            var speed = Math.min(1 / 3, 0.125 + (this.heldTicks - 18) * 0.004);
+            this.travel = direction * speed;
+        } else if (this.dragging) this.velocity *= 0.75;
+        else if (Math.abs(this.velocity) > 0.025) {
+            this.travel += this.velocity;
+            this.velocity *= 0.84;
+        }
+
+        var distance = Math.abs(this.travel);
+        if (distance > 0.00001) {
+            var sign = this.travel < 0 ? -1 : 1;
+            var remaining = this.offset * sign < 0 ? Math.abs(this.offset) : 1 - Math.abs(this.offset);
+            // A single wheel notch takes eight ticks. Longer queues shorten
+            // the interval, but never skip the point where a spine centres.
+            var limit = this.dragging || direction != 0 ? 1 / 3 : Math.min(1 / 3, Math.max(0.125, distance / 8));
+            var step = sign * Math.min(distance, Math.min(remaining, limit));
+            this.travel -= step;
+            if (Math.abs(this.travel) < 0.00001) this.travel = 0;
+            return this.advanceScroll(step);
+        }
+        if (this.dragging) return;
+        var phase = Math.abs(this.offset);
+        if (phase > 0) {
+            // Half the visible distance on the quadratic is at 1 - sqrt(0.5).
+            if (phase >= 0.293) return this.advanceScroll(this.dir * Math.min(0.125, 1 - phase));
+            if (phase > 0.005) return this.advanceScroll(-this.offset * 0.5);
+            this.advanceScroll(-this.offset);
+        }
+        this.settle(true);
+    }
+
+    function tapDecide() {
+        var c = this.centre();
+        if (c.kind == "genre" && !this.mReplace[c.row] && !(this.mCount[c.row] > 0)) return;
+        if (c.kind == "song" || c.kind == "genre") Wd.request("sound.play", "ui.don", this.root.joined(0) ? 1 : 2);
+        this.decide();
+    }
+
+    function tap(x) {
+        if (this.ls != "idle" || this.scanning) return;
+        if (Math.abs(x) < 200) return this.tapDecide();
+        var steps = Math.floor((Math.abs(x) - 200) / 100) + 1;
+        if (!this.startScroll()) return;
+        this.travel = x < 0 ? -steps : steps;
+        this.openAfter = true;
+    }
+
     // Only the scrolling list buffers hits. A waiting Don belongs to the
     // incoming spine, so a later Ka must not skip past it.
     function browseInput(left, right, don) {
@@ -1200,6 +1495,7 @@ class GreenListLogic {
         if (next == "left" || next == "right") return this.startMove(next == "left" ? -1 : 1);
         this.hits = [];
         if (next == "back") return this.closeFolder();
+        if (next == "tap") return this.tapDecide();
         this.decide();
     }
 
@@ -1228,6 +1524,10 @@ class GreenListLogic {
             this.dressSlots();
             this.slot(CENTER).expand(true);
             this.side0 = [sideEdge(0), sideEdge(0)];
+        } else if (then == "replace") {
+            this.lastPos = {};
+            this.pending = Wd.get("selected.row");
+            if (this.t == SWAP_TIME + CENTER * SWAP_STAGGER) this.swapBoards();
         } else if (then == "rebuilt") {
             this.cur = this.entryOf(Wd.get("selected.row"));
             this.dressAll();
@@ -1279,6 +1579,7 @@ class GreenListLogic {
         var g = this.clip();
         this.widened = true;
         if (e.kind == "genre") {
+            b.folderaccessory_.icon_._visible = false;
             b.accessory_._alpha = 0;
             b.fill._alpha = 0;
             b.base_.expand_._visible = true;
@@ -1367,6 +1668,9 @@ class GreenListLogic {
 
     // The boards' contents step by one and go back to their places (where the move left the next ones).
     function shiftBoards(passing) {
+        // A drag can cross into a folder or reverse out of a partial exit.
+        // Restore its title with the frame, even while the pointer stays down.
+        var crossed = this.ls == "scroll" && this.crossing != undefined;
         this.sync = undefined;
         if (this.crossing != undefined && this.crossing.tabY != undefined) {
             var tab = this.clip().genreFolderTab;
@@ -1384,6 +1688,7 @@ class GreenListLogic {
         }
         this.cur = wrap(this.cur + this.dir, this.entries.length);
         this.dressAll(passing);
+        if (passing && crossed && this.centre().folder >= 0) this.headers();
     }
 
     function finishMove() {
@@ -1394,6 +1699,12 @@ class GreenListLogic {
         this.shiftBoards(false);
         this.ls = "idle";
         this.cursorShown(true);
+    }
+
+    function prepareCentre(coming) {
+        if (coming.kind != "song") return;
+        Wd.request("row.art", coming.row, "song_name_center", "spine");
+        Wd.request("row.art", coming.row, "song_name_detail", "banner");
     }
 
     function listStartup(label) {
@@ -1416,13 +1727,10 @@ class GreenListLogic {
             this.headersFor(this.entry(this.dir));
             if (this.crossing != undefined) this.clip().genreFolderTab._visible = false;
         } else if (label == "appear_mbs_right_before" || label == "appear_mbs_left_before") {
-            var coming = this.entry(this.dir);
-            if (coming.kind == "song") {
-                Wd.request("row.art", coming.row, "song_name_center", "spine");
-                Wd.request("row.art", coming.row, "song_name_detail", "banner");
-            }
+            this.prepareCentre(this.entry(this.dir));
         } else if (label == "appear_mbs_right" || label == "appear_mbs_left") {
             var next = this.entry(this.dir);
+            if (this.ls == "landing") this.headers();
             if (next.kind == "genre") Wd.request("select.row", next.row);
             this.widen(next, this.slot(CENTER + this.dir));
         } else if (label == "appear_md_right" || label == "appear_md_left") {
@@ -1434,8 +1742,18 @@ class GreenListLogic {
     function listFinish(label) {
         if (label == "right_stopped" || label == "left_stopped") {
             if (this.ls == "move") this.finishMove();
+            else if (this.ls == "landing") {
+                // No slot swap here. The board is already in its final slot
+                // and its own widening timeline can finish in place.
+                this.ls = "idle";
+                this.widened = false;
+                if (this.centre().kind != "genre") this.slot(CENTER).expand(true);
+                this.background();
+                if (this.openAfter && this.centre().kind == "genre")
+                    this.hits.push({action:"tap", expires:this.inputTick + LIST_INPUT_TICKS});
+            }
         } else if (label == "genre_decide_end") {
-            this.t = true;
+            if (this.ls == "genre") this.t = true;
             if (this.ls == "decided") this.openFrames();
         } else if (label == "cancel_end") {
             this.clip().genreFolder_._visible = false;
@@ -1456,6 +1774,13 @@ class GreenListLogic {
 
     function decide() {
         var c = this.centre();
+        if (this.mReplace[c.row] && c.kind != "back") {
+            if (Wd.request("row.open", c.row)) {
+                this.cursorShown(false);
+                this.swapStart(-1);
+            }
+            return;
+        }
         if (c.kind == "song") {
             this.ls = "decide";
             this.t = 0;
@@ -1565,6 +1890,7 @@ class GreenListLogic {
     function closeFolder() {
         var c = this.centre();
         if (c.folder < 0) return;
+        Wd.request("sound.play", "ui.cancel");
         this.cursorShown(false);
         this.lastPos[this.posKey(c.folder)] = c.pos;
         this.pending = c.folder;
@@ -1604,6 +1930,7 @@ class GreenListLogic {
     // ---- Libraries: their own list, the boards dropping away and the new ones rising. ----
 
     function leaveLibrary() {
+        Wd.request("sound.play", "ui.cancel");
         this.cursorShown(false);
         this.ls = "wait";
         this.pending = this.lib;
@@ -1611,35 +1938,45 @@ class GreenListLogic {
         this.scan("close");
     }
 
+    var swapY;
+
     function swapStart(row) {
         this.ls = "swap";
         this.slot(CENTER)._visible = true;
         this.t = 0;
         this.pending = row;
-        this.hideCentre();
-        this.clip().genreFolder_._visible = false;
+        // A script transform permanently overrides a clip's timeline. Move the list
+        // parent so the title, count and folder keep their authored tweens.
+        this.swapY = this.clip()._y;
+    }
+
+    function swapBoards() {
+        this.cur = this.entryOf(this.pending);
+        this.dressAll();
+    }
+
+    function swapOffset(away, half) {
+        var k;
+        if (this.t <= half) k = (this.t - (CENTER - away) * SWAP_STAGGER) / SWAP_TIME;
+        else k = 1 - (this.t - half - away * SWAP_STAGGER) / SWAP_TIME;
+        k = Math.max(0, Math.min(1, k));
+        return k * k * SWAP_DISTANCE;
     }
 
     // Drop: edges first; then the new boards rise, centre first.
     function swapTick() {
-        this.t++;
         var half = SWAP_TIME + CENTER * SWAP_STAGGER;
+        // A large catalog may still be building when the last board leaves.
+        if (this.t == half && this.pending < 0) return;
+        this.t++;
+        var offset = this.swapOffset(0, half);
+        this.clip()._y = this.swapY + offset;
         for (var i = 0; i < SLOTS.length; i++) {
             var away = i < CENTER ? CENTER - i : i - CENTER;
-            var k;
-            if (this.t <= half) k = (this.t - (CENTER - away) * SWAP_STAGGER) / SWAP_TIME;
-            else k = 1 - (this.t - half - away * SWAP_STAGGER) / SWAP_TIME;
-            k = Math.max(0, Math.min(1, k));
-            this.slot(i)._y = k * k * 500;
+            this.slot(i)._y = this.swapOffset(away, half) - offset;
         }
-        if (this.t == half) {
-            this.cur = this.entryOf(this.pending);
-            this.dressAll();
-            this.hideCentre();
-            for (var j = 0; j < SLOTS.length; j++) this.slot(j)._y = 500;
-        }
+        if (this.t == half && this.pending >= 0) this.swapBoards();
         if (this.t < half * 2) return;
-        this.showCentre(true);
         this.ls = "idle";
         this.cursorShown(true);
     }
@@ -1690,20 +2027,29 @@ class GreenListLogic {
         if (this.ls != "idle") return;
         if (this.centre().folder >= 0) return this.closeFolder();
         if (this.lib >= 0) return this.leaveLibrary();
-        Wd.request("select.title");
+        if (Wd.request("select.title")) Wd.request("sound.play", "ui.cancel");
     }
 
-    function rebuilt() { this.scan("rebuilt"); }
+    function rebuilt(replace) {
+        if (replace && this.ls != "swap") {
+            this.cursorShown(false);
+            this.swapStart(-1);
+        }
+        this.scan(replace ? "replace" : "rebuilt");
+    }
 }
 
 // The list clip (genreSelect_): its timeline's calls go to the list's logic.
 class GreenList extends MovieClip {
+    function FeatureNameYokoSet() { featureSlot(this.genreName_, "yoko"); }
     function Startup(label) { if (SS.list != undefined) SS.list.listStartup(label); }
     function FinishTween(label) { if (SS.list != undefined) SS.list.listFinish(label); }
 }
 
 // One of the list's 13 boards: a folder's spine (genre), a song's, or a back board, with its open-folder pieces.
 class GreenBoard extends MovieClip {
+    function FeatureNameTateSet() { featureSlot(this.accessory_, "tate"); }
+    function FeatureIconSet() { featureSlot(this.folderaccessory_.icon_, "icon"); }
     var entry; var fill; var state; var style;
 
     function dress(e, slot, style, inCentreFolder) {
@@ -1722,10 +2068,13 @@ class GreenBoard extends MovieClip {
         this.fill._alpha = 0;
         if (genre) {
             this.accessory_.gotoAndStop(style);
-            // A folder without a genre's art (or an event's): its name drawn by the engine over the plain spine.
-            var named = isStock(style);
-            this.accessory_._visible = named;
-            if (!named) {
+            // Scope the shared feature fills to the board so adjacent event
+            // and library folders can use different artwork at the same time.
+            this.accessory_._visible = isStock(style) || style == EVENT_STYLE;
+            if (style == EVENT_STYLE) {
+                Wd.request("row.art", e.row, SLOTS[slot] + "/feature_board_tate_00", "spine");
+                Wd.request("row.art", e.row, SLOTS[slot] + "/feature_board_icon_00", "icon");
+            } else if (!isStock(style)) {
                 Wd.request("row.art", e.row, "song_name" + slot, "spine");
                 this.fill._alpha = 100;
             }
@@ -1739,7 +2088,8 @@ class GreenBoard extends MovieClip {
             showBadge(this.accessory_.icon_, badges == undefined ? undefined : badges.spine, 0);
             drawCrowns(this.accessory_.crown_, e.crowns, -1);
         }
-        this.folderaccessory_.icon_._visible = false;
+        this.folderaccessory_.icon_._visible = genre && style == EVENT_STYLE;
+        if (genre && style == EVENT_STYLE) this.folderaccessory_.icon_.gotoAndStop("feature");
         this.backword_._alpha = back ? 100 : 0;
         this.base_.backboard_._alpha = back ? 100 : 0;
         if (back) this.accessory_._visible = false;
@@ -1779,6 +2129,7 @@ class GreenBoard extends MovieClip {
 
     // Widened as the centre (a folder's own wide face; a song's shows on the list's expand_), or a plain board.
     function expand(on) {
+        if (this.state == "genre" && this.style == EVENT_STYLE) this.folderaccessory_.icon_._visible = !on;
         var back = this.entry.kind == "back" || this.entry.kind == "top";
         if (on) {
             this.accessory_._alpha = 0;
@@ -1800,7 +2151,7 @@ class GreenBoard extends MovieClip {
         this.base_.expand_._visible = true;
         this.base_.expand_.gotoAndStop("wait");
         if (this.state == "music" && !back) this.fill._alpha = 100;
-        if (this.state == "genre" && !isStock(this.style)) this.fill._alpha = 100;
+        if (this.state == "genre" && this.style != EVENT_STYLE && !isStock(this.style)) this.fill._alpha = 100;
         if (back) {
             this.backword_._alpha = 100;
             this.base_.backboard_._alpha = 100;
@@ -2038,19 +2389,21 @@ class GreenSessionPanel extends MovieClip {
     function open() {
         this.values = copy(this.saved);
         this.row = -1;
-        this.busy = true;
         this.closed = false;
+        this.cancelPending = false;
         this._visible = true;
-        this.gotoAndPlay("slidein");
+        slidePanel(this, true);
     }
 
-    function next() {
+    function next() { this.focusRow(this.row + 1); }
+
+    function focusRow(index) {
         if (this.row >= 0) {
             this.frame_["selected" + this.row + "_"]._visible = false;
             this.frame_["cursor" + this.row + "_"]._visible = false;
             this.frame_["cursor" + this.row + "_"].stop();
         }
-        if (this.row >= SESSION_NAMES.length - 1) {
+        if (index >= SESSION_NAMES.length) {
             // Commit only a completed panel. A wrap on the speed selector crosses several engine steps.
             for (var i = 0; i < this.values.length; i++) {
                 var delta = this.values[i] - this.saved[i];
@@ -2058,11 +2411,10 @@ class GreenSessionPanel extends MovieClip {
                 for (var n = 0; n < Math.abs(delta); n++) Wd.request("options.step", OPTION_KEYS[i], step, this.player + 1);
                 this.saved[i] = this.values[i];
             }
-            this.busy = true;
-            this.gotoAndPlay("slideout");
+            slidePanel(this, false);
             return;
         }
-        this.row++;
+        this.row = index;
         this.frame_["selected" + this.row + "_"]._visible = true;
         this.frame_["cursor" + this.row + "_"]._visible = true;
         this.frame_["cursor" + this.row + "_"].play();
@@ -2137,7 +2489,7 @@ class GreenTonePanel extends MovieClip {
         this.nameSlot(this.frame_.tone_.out_, "out_");
         this.nameSlot(this.frame_.tone_.in_, "in_");
         this.number(this.frame_.number_.numerator0, this.frame_.number_.numerator1, this.index + 1);
-        this.number(this.frame_.number_.denominator1, this.frame_.number_.denominator0, this.choices.length);
+        this.number(this.frame_.number_.denominator0, this.frame_.number_.denominator1, this.choices.length);
     }
 
     // A one- or two-digit count: ones on the first clip, tens on the second.
@@ -2149,10 +2501,10 @@ class GreenTonePanel extends MovieClip {
     }
 
     function open() {
-        this.busy = true;
         this.closed = false;
+        this.cancelPending = false;
         this._visible = true;
-        this.gotoAndPlay("slidein");
+        slidePanel(this, true);
     }
 
     function move(step) {
@@ -2169,8 +2521,7 @@ class GreenTonePanel extends MovieClip {
         if (this.tone != undefined) Wd.request("tone.choose", this.tone, this.player + 1, false);
         this.frame_.cursor_._visible = false;
         this.frame_.cursor_.gotoAndStop(1);
-        this.busy = true;
-        this.gotoAndPlay("slideout");
+        slidePanel(this, false);
     }
 
     function FinishTween(label) {
@@ -2217,6 +2568,18 @@ class GreenCourseTitle extends MovieClip {
     }
 }
 
+class GreenGenreDetail extends MovieClip {
+    function FeatureImageSet() { featureSlot(this.type_, "image"); }
+    function Startup(label) {}
+    function FinishTween(label) {}
+}
+
+class GreenFolderTab extends MovieClip {
+    function FeatureNameYokoSet() { featureSlot(this.name, "yoko"); }
+    function Startup(label) {}
+    function FinishTween(label) {}
+}
+
 class GreenQuiet extends MovieClip {
     function Startup(label) {}
     function FinishTween(label) {}
@@ -2228,8 +2591,8 @@ Object.registerClass("MusicBoard", GreenBoard);
 Object.registerClass("SideFrame", GreenSide);
 Object.registerClass("GenreFolder", GreenQuiet);
 Object.registerClass("CenterFrame", GreenQuiet);
-Object.registerClass("GenreFolderTab", GreenQuiet);
-Object.registerClass("GenreDetail", GreenQuiet);
+Object.registerClass("GenreFolderTab", GreenFolderTab);
+Object.registerClass("GenreDetail", GreenGenreDetail);
 Object.registerClass("MusicDetail", GreenQuiet);
 Object.registerClass("BackGround", GreenQuiet);
 Object.registerClass("ModeTitle[Music]", GreenMusicTitle);
@@ -2255,4 +2618,79 @@ Object.registerClass("CourseBoardBase[Course_Hard]", GreenQuiet);
 Object.registerClass("CourseBoardBase[Course_Mania]", GreenQuiet);
 
 Wd.on("select.back", function() { SS.backPressed(); });
-Wd.on("rows.rebuilt", function() { SS.list.rebuilt(); });
+Wd.on("rows.rebuilt", function(replace) { SS.list.rebuilt(replace); });
+
+// Main's origin is the centre of the stage. Ignore the top strip reserved for overlays.
+var pointer = new Object();
+pointer.onMouseDown = function() {
+    this.mode = undefined;
+    this.tool = undefined;
+    if (!Wd.get("select.pointer")) return;
+    if (SS._ymouse < -280) {
+        this.tool = SS.toolAt();
+        if (this.tool != undefined) SS.toolbar["songTool_" + this.tool]._y = 3;
+        return;
+    }
+    if (SS.mode == "list" && (SS._ymouse > 210 || SS.list.scanning ||
+        (SS.list.ls != "idle" && SS.list.ls != "scroll" && SS.list.ls != "landing"))) return;
+    this.mode = SS.mode;
+    this.x = SS._xmouse;
+    this.y = SS._ymouse;
+    this.drag = false;
+    if (SS.mode == "list" && SS.list.ls == "scroll") {
+        this.drag = true;
+        SS.list.dragging = true;
+        SS.list.openAfter = false;
+        SS.list.velocity = SS.list.travel = 0;
+    }
+};
+pointer.onMouseMove = function() {
+    if (this.mode != "list" || SS.mode != "list" || !Wd.get("select.pointer")) return;
+    var dx = this.x - SS._xmouse;
+    if (dx == 0 || (!this.drag && Math.abs(dx) < 10)) return;
+    var list = SS.list;
+    if (!list.startScroll()) return;
+    this.drag = true;
+    list.dragging = true;
+    this.x = SS._xmouse;
+    list.velocity = Math.max(-0.45, Math.min(0.45, dx / 100));
+    list.scrollBy(dx / 100);
+};
+pointer.onMouseUp = function() {
+    var tool = this.tool;
+    if (tool != undefined) SS.toolbar["songTool_" + tool]._y = 0;
+    this.tool = undefined;
+    if (tool != undefined && Wd.get("select.pointer") && tool == SS.toolAt()) {
+        if (Wd.request(tool) && tool != "app.back") Wd.request("sound.play", "ui.don", SS.joined(0) ? 1 : 2);
+        return;
+    }
+    var mode = this.mode;
+    this.mode = undefined;
+    if (mode == undefined || SS.mode != mode || !Wd.get("select.pointer")) return;
+    if (mode == "list") {
+        SS.list.dragging = false;
+        // A controlled one-board slide should stop where the finger lifts.
+        if (Math.abs(SS.list.velocity) <= 0.125) SS.list.velocity = 0;
+    }
+    if (this.drag || Math.abs(this.y - SS._ymouse) > 15 || Math.abs(this.x - SS._xmouse) > 15) return;
+    if (mode == "list" && SS._ymouse < 210) {
+        if (SS.list.ls == "landing") SS.list.settle(false);
+        SS.list.tap(SS._xmouse);
+    }
+    if (mode == "course") SS.courseTap(SS._xmouse, SS._ymouse);
+};
+pointer.onMouseLeave = function() {
+    if (this.tool != undefined) SS.toolbar["songTool_" + this.tool]._y = 0;
+    this.tool = undefined;
+    if (this.mode == "list") SS.list.dragging = false;
+    this.mode = undefined;
+};
+pointer.onMouseWheel = function(delta) {
+    if (!Wd.get("select.pointer") || delta == 0) return;
+    if (SS.mode == "list" && !SS.list.dragging && SS.list.startScroll()) {
+        SS.list.velocity = 0;
+        SS.list.openAfter = false;
+        SS.list.travel -= delta;
+    }
+};
+Mouse.addListener(pointer);

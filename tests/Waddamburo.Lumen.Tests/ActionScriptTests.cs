@@ -7,6 +7,14 @@ namespace Waddamburo.Lumen.Tests;
 /// <summary>Scripts are compiled, run by the interpreter, and judged by what they report to the host.</summary>
 public sealed class ActionScriptTests
 {
+    [Fact]
+    public void OnlyFunctionBodiesHaveSixteenBitLengths()
+    {
+        var body = string.Concat(Enumerable.Repeat("x = 1;", 8000));
+        Assert.True(ActionScript.Compile(body, "main.as", _ => 0).Length > ushort.MaxValue);
+        Assert.Throws<ActionScriptException>(() => ActionScript.Compile("function huge() {" + body + "}", "main.as", _ => 0));
+    }
+
     private const string Movie = """
         {
           "format": 1, "root": "main",

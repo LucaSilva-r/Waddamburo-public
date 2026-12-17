@@ -244,7 +244,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         // P marks the song under the cursor (or in course select) favourite, or unmarks it; the heart button shows
         // which (no notice). The keys are one-tick pulses.
         if (GameActions.Down(input.Keys, GameAction.Favourite) && Shell.Hosts.SongSelect is { } select
-            && (Shell.Frontend.GameMovies ? select.ToggleFavourite() is null : toggleFavourite() is not null))
+            && (Shell.Frontend.GameMovies && !HasSongProvider ? select.ToggleFavourite() is null : toggleFavourite() is not null))
             Console.WriteLine("Favourite: the cursor is on no song.");
         // H copies the song's charts as custom dan dojo entries ({ "hash": ... } per course) for the Dani folder's files.
         // ponytail: a plain keyboard key, not a bindable button; hashing an unhashed chart blocks for its parse.
@@ -473,11 +473,24 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     {
         if (Shell.Hosts.SongSelect?.Session.LibraryRequested is not { } library)
             return false;
-        if (!Shell.Arcade.CustomUploadNoticeSeen && library is SongSourceKind.Tja or SongSourceKind.OsuLazer or SongSourceKind.OsuStable)
-            Shell.CustomUploadPrompt.Open(() => Shell.Reload.Start(() => Shell.SelectMemory.Library = library));
-        else
-            Shell.Reload.Start(() => Shell.SelectMemory.Library = library);
+        enterLibrary(library, () => Shell.Reload.Start(() => Shell.SelectMemory.Library = library));
         return true;
+    }
+
+    private void enterLibrary(SongSourceKind library, Action enter)
+    {
+        if (!Shell.Arcade.CustomUploadNoticeSeen && library is SongSourceKind.Tja or SongSourceKind.OsuLazer or SongSourceKind.OsuStable)
+            Shell.CustomUploadPrompt.Open(enter);
+        else
+            enter();
+    }
+
+    internal void ShowSearch(SongSearchResults results)
+    {
+        if (Shell.Frontend.GameMovies && HasSongProvider)
+            rebuild(() => Shell.SelectMemory.Search = results);
+        else
+            Shell.Reload.Start(() => Shell.SelectMemory.Search = results);
     }
 
     // The audio calibration (asked for in the settings): the plain rainbow covers the screen and the
@@ -527,6 +540,19 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     private const int BackEvery = 10;
     // The library open last: the next Song Select opens it (when it starts on no song).
     private SongSourceKind? _openLibrary;
+    internal bool HasSongProvider => _songMovie is not null && _songRows is not null && ReferenceEquals(_songScene, Shell.Active);
+
+    internal bool BrowsingGreenList => _songMovie?.ReadScriptValue("_global.SS.mode") is "list";
+
+    internal bool GreenSongFocused => _songMovie?.ReadScriptValue("_global.SS.songFocused") is true;
+
+    internal void PublishNavigation(int direction, bool enabled, int toolbarRight)
+    {
+        _songMovie?.Publish("select.toolbar", LumenHostValue.FromNumber(toolbarRight));
+        _songMovie?.Publish("select.pointer", LumenHostValue.FromBoolean(enabled));
+        _songMovie?.Publish("select.held", LumenHostValue.FromNumber(direction));
+    }
+
     private LumenPlayer? _songMovie;
     private LibraryRows? _songRows;
     private const int SongSelectSeconds = 100; // the game's song select asks StartTimer(100)
@@ -582,8 +608,14 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             // Another showing of the screen starts its list again; the same one with its movie swapped (a skin's
             // package saved while it is up) keeps it: the new movie has the rows already (LumenGameSceneInstance.Swap).
             if (!ReferenceEquals(_songScene, Shell.Active))
-                _songRows = null;
+                (_songRows, _rebuilding) = (null, null);
             (_songMovie, _songScene) = (movie, Shell.Active);
+            if (Shell.Frontend.GameMovies && Shell.Arcade.Home)
+                foreach (var action in new[] { "scores.show", "search.open", "favourite.toggle", "notices.open", "app.back" })
+                {
+                    var name = "songTool_" + action;
+                    movie.SetInstanceOverlay(name, new(name), new(-33, -33, 70, 70));
+                }
             string? rows(Func<LibraryRows, string?> act) => _songRows is { } loaded ? act(loaded) : "the list is not set up yet";
             static int? at(LumenHostValue[] arguments, int index) =>
                 arguments.Length > index && arguments[index].Kind == LumenHostValueKind.Number ? (int)arguments[index].AsNumber() : null;
@@ -596,7 +628,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 .Handle("row.art", arguments => at(arguments, 0) is { } row && arguments.Length > 2
                     && arguments[1].Kind == LumenHostValueKind.Text && arguments[2].Kind == LumenHostValueKind.Text
                     ? rows(loaded => drawRowArt(loaded, host.Session, movie, row, arguments[1].AsString(), arguments[2].AsString()))
-                    : "row.art takes a row, a fill slot and spine or banner")
+                    : "row.art takes a row, a fill slot and an art form")
                 .Handle("song.start", _ => rows(loaded => startSong(loaded, host.Session)))
                 .Handle("select.ready", _ =>
                 {
@@ -675,7 +707,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             else if (start.Item1 < 0)
                 selectSongRow(loaded, host.Session, 0);
         }
-        finishRegroup(movie, host.Session);
+        finishRebuild(movie, host.Session);
         var shown = _songRows!; // a regroup swaps the rows
         shown.Publish(movie);
         Shell.Match.Browsing(shown);
@@ -684,17 +716,15 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         movie.Publish("select.timeLeft", host.Session.TimeLeft is { } left ? LumenHostValue.FromNumber(left) : LumenHostValue.Undefined);
     }
 
-    private SongSelectSong? _cursorSong;
-
     // Our screens' heart (favourite.toggle) and P: marks or unmarks the song under the cursor (song.favourite shows it).
     // ponytail: the favourites folder itself changes when Song Select next loads.
     private string? toggleFavourite()
     {
         if (Shell.Select.Favourites is not { } favourites)
             return "no favourites here (a cabinet)";
-        if (_cursorSong is not { } song)
+        if ((Shell.Frontend.GameMovies && !GreenSongFocused) || Cursor() is not { } cursor)
             return "the cursor is on no song";
-        favourites.Toggle(song.Descriptor.Key);
+        favourites.Toggle(cursor.Song.Descriptor.Key);
         return null;
     }
 
@@ -728,7 +758,6 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         var song = picked is not null && session.Catalog.TryGetSong(picked.Folder, picked.Song, out var found) ? found : null;
         // The heart: whether the song under the cursor is a favourite (false off a song, so it doesn't flicker while
         // scrolling; no value without favourites: a cabinet).
-        _cursorSong = song;
         movie.Publish("song.favourite", Shell.Select.Favourites is { } favourites
             ? LumenHostValue.FromBoolean(song is not null && favourites.Contains(song.Descriptor.Key)) : LumenHostValue.Undefined);
         var descriptor = song is not null && (uint)picked!.Chart < (uint)song.Descriptor.Charts.Length ? song.Descriptor.Charts[picked.Chart] : null;
@@ -851,12 +880,22 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     {
         if ((uint)row >= (uint)rows.Rows.Count)
             return $"no row {row}";
-        if (form is not ("spine" or "banner"))
-            return "row.art draws a spine or a banner";
-        var kind = form == "spine" ? SongBoardTextureKind.Compact : SongBoardTextureKind.Expanded;
         var node = rows.Rows[row].Node;
-        movie.SetNativeFill(fill, node.Tag is SongTag song && session.Catalog.TryGetSong(song.Folder, song.Song, out _)
-            ? session.GetBoardTexture(song.Folder, song.Song, kind) : session.GetFolderName(node.Title, kind));
+        var category = node.Tag is FolderTag folder ? session.Catalog.Categories.ElementAtOrDefault(folder.Folder) : null;
+        var part = form switch { "spine" => "v", "banner" => "h", "icon" or "image" => form, _ => null };
+        if (part is null)
+            return "row.art draws a spine, banner, icon or image";
+        if (category?.FeatureArt is { } art)
+            movie.SetNativeFill(fill, SongSelectEvent.FeatureBoard(part, art));
+        else if (form is "icon" or "image")
+            // Recycled event slots must not retain the last folder's picture.
+            movie.RemoveNativeFill(fill);
+        else
+        {
+            var kind = form == "spine" ? SongBoardTextureKind.Compact : SongBoardTextureKind.Expanded;
+            movie.SetNativeFill(fill, node.Tag is SongTag song && session.Catalog.TryGetSong(song.Folder, song.Song, out _)
+                ? session.GetBoardTexture(song.Folder, song.Song, kind) : session.GetFolderName(node.Title, kind));
+        }
         return null;
     }
 
@@ -935,6 +974,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             var folder = new LibraryNode(LibraryNodeKind.Folder, category.Name)
             {
                 Tag = new FolderTag(categoryIndex, choice),
+                ReplacesList = category.Link is not null,
                 InitialCount = choice ? 0 : category.Songs.Length,
                 Populate = choice ? null : children => populateFolder(category, categoryIndex, children),
             };
@@ -965,6 +1005,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             }
             var song = new LibraryNode(option ? LibraryNodeKind.Folder : LibraryNodeKind.Song, title.English ?? title.Primary)
             {
+                ReplacesList = option,
                 Subtitle = entry.Descriptor.Subtitle,
                 Artist = entry.Descriptor.Artist,
                 Tag = new SongTag(categoryIndex, songIndex),
@@ -1050,9 +1091,12 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             // A Group or Sort choice: applied in place, the list regrouped (no reload), the cursor on that folder.
             case SongTag song when session.Catalog.TryGetSong(song.Folder, song.Song, out var option)
                 && SongSelectCatalogView.BrowseOptionOf(option.Descriptor.Key) is (var control, var value):
-                regroup(session, control, value);
+                rebuild(() => pickBrowse(control, value), control);
                 return null;
-            // A library, the dojo, the tutorial: the flow takes over (a reload, another screen).
+            case FolderTag link when session.Catalog.Categories[link.Folder].Link is { } source:
+                enterLibrary(source, () => rebuild(() => Shell.SelectMemory.Library = source));
+                return null;
+            // The dojo, the tutorial: the flow takes over (a reload, another screen).
             case FolderTag { Choice: true } choice:
                 session.Choose(choice.Folder);
                 return null;
@@ -1066,37 +1110,33 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         return rows.Open(row);
     }
 
-    // Our tree after a Group or Sort choice: the catalog listed again, the rows rebuilt, the cursor on the Group (or Sort)
-    // folder of the library it was in.
-    // The list being built again in the background (a whole library regrouped takes a moment), and what to put the
-    // cursor on when it is there.
-    private Task<(SongSelectCatalogView View, List<LibraryNode> Tree)>? _regrouping;
-    private (SongBrowseControl Control, SongSourceKind? Library) _regroupAt;
+    // Keep the current boards on screen while the next catalog and its rows are built.
+    private Task<(SongSelectCatalogView View, List<LibraryNode> Tree)>? _rebuilding;
+    private (SongBrowseControl? Control, SongSourceKind? Library) _rebuildAt;
 
-    private void regroup(SongSelectSession session, SongBrowseControl control, string value)
+    private void rebuild(Action change, SongBrowseControl? control = null)
     {
-        if (_regrouping is not null)
+        if (_rebuilding is not null)
             return;
-        pickBrowse(control, value);
-        _regroupAt = (control, _songRows?.Rows.Select(static row => row.Node.Tag).OfType<LibraryTag>()
-            .FirstOrDefault(tag => tag.Library == _openLibrary)?.Library);
-        _regrouping = Task.Run(() =>
+        change();
+        _rebuildAt = (control, _openLibrary);
+        _rebuilding = Task.Run(() =>
         {
             var view = Shell.Select.CreateView();
             return (view, songTree(view));
         });
     }
 
-    // The regrouped list is ready: it replaces the rows, the cursor on the Group (or Sort) folder chosen from, the rows
-    // the movie shows told before it hears rows.rebuilt (else it dresses its spokes with the old rows' values).
-    private void finishRegroup(LumenPlayer movie, SongSelectSession session)
+    // Publish the replacement before the movie reads its cursor and requests its first window.
+    private void finishRebuild(LumenPlayer movie, SongSelectSession session)
     {
-        if (_regrouping is not { IsCompleted: true } done)
+        if (_rebuilding is not { IsCompleted: true } done)
             return;
-        _regrouping = null;
+        _rebuilding = null;
         if (!done.IsCompletedSuccessfully)
         {
-            Console.Error.WriteLine($"Song Select regroup failed: {done.Exception?.GetBaseException().Message}");
+            Console.Error.WriteLine($"Song Select rebuild failed: {done.Exception?.GetBaseException().Message}");
+            movie.Emit("rows.rebuilt", LumenHostValue.FromBoolean(true));
             return;
         }
         var (view, tree) = done.Result;
@@ -1106,15 +1146,16 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         session.Close();
         session.Catalog = view;
         var rows = songRows(session, tree);
-        var (control, library) = _regroupAt;
-        var folder = view.Categories.ToList().FindIndex(category => category.Control == control
-            && (library is null || category.Library == library));
+        var (control, library) = _rebuildAt;
+        var folder = Shell.SelectMemory.Start(view, null).Category;
+        if (control is not null && library is not null)
+            folder = view.Categories.ToList().FindIndex(category => category.Control == control && category.Library == library);
         if (!placeCursor(rows, session, folder, -1))
             selectSongRow(rows, session, 0);
         rows.TakeClosedOthers();
         rows.Window(shown.First, shown.Count);
         rows.Publish(movie);
-        movie.Emit("rows.rebuilt");
+        movie.Emit("rows.rebuilt", LumenHostValue.FromBoolean(true));
     }
 
     private static string? closeSongRow(LibraryRows rows, SongSelectSession session, int row)

@@ -1,12 +1,14 @@
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
+using Waddamburo.Skins.Green.Don;
 
 namespace Waddamburo.Skins.Green;
 
 // The installed movie needs native surfaces for its selectors. Choices and previews go through
 // the song-select provider. Only the presentation of the two panels belongs here.
-internal sealed class GreenSelectPanels(LumenPlayer movie, IndicatorParts? parts, bool two, int side)
+internal sealed class GreenSelectPanels(LumenPlayer movie, IndicatorParts? parts, IDonPresentationController? don, bool two, int side)
 {
+    private readonly bool[] _raised = new bool[2];
     private readonly string?[] _open = new string?[2];
     private readonly int[] _current = [-1, -1];
     private LumenNativeSurfacePlacement? _speedBox;
@@ -16,6 +18,12 @@ internal sealed class GreenSelectPanels(LumenPlayer movie, IndicatorParts? parts
         for (var drum = 0; drum < 2; drum++)
         {
             if (!two && drum != side) continue;
+            if (don is not null && movie.ReadScriptValue(drum == 0 ? "_global.SS.don_1p.raised" : "_global.SS.don_2p.raised") is bool raised
+                && raised != _raised[drum])
+            {
+                _raised[drum] = raised;
+                don.SetMotion(new(drum, raised ? "don_select_panelup" : "don_select_paneldown", "don_select_loop"));
+            }
             var state = movie.ReadScriptValue(drum == 0 ? "_global.SS.state.0" : "_global.SS.state.1") as string;
             var panel = state is "session" or "tone" ? state : null;
             if (panel != _open[drum])

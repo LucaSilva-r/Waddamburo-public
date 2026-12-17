@@ -287,6 +287,10 @@ public sealed unsafe partial class SdlApplication
     /// mouse (a click is a don) and the touch drum.
     /// </summary>
     public bool PointerInput { get; set; }
+    public bool RightClickBack { get; set; }
+
+    /// <summary>A menu driving continuous movement from held directions supplies its own repeat timing.</summary>
+    public bool ContinuousNavigation { get; set; }
 
     /// <summary>The open overlay takes the pointer (a settings or pause menu): touches and clicks go to it, not to the
     /// menu buttons or a don (set by the host each tick).</summary>
@@ -481,7 +485,7 @@ public sealed unsafe partial class SdlApplication
         var now = SDL_GetTicksNS();
         foreach (var key in _textInput ? RepeatingTextKeys : RepeatingKeys)
         {
-            if (!_menuInput || _capturing || !_pressedKeys.Contains(key))
+            if (!_menuInput || _capturing || (ContinuousNavigation && !OverlayOpen) || !_pressedKeys.Contains(key))
             {
                 _repeatAt.Remove(key);
                 continue;

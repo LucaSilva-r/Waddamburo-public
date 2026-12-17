@@ -2217,7 +2217,8 @@ internal sealed partial class GameShell : IDisposable
     public bool OpenScores() => _scores.Open();
 
     /// <summary>The leaderboard's song: our song select's cursor row (and its shown chart), else the host's song.</summary>
-    internal (SongSelectSong Song, int Chart)? ScoreCursor() => flowOf(Active.Id) is SongSelect.SongSelectFlow select && select.Cursor() is { } cursor
+    internal (SongSelectSong Song, int Chart)? ScoreCursor() => greenListActive() && !SongSelectFlow.GreenSongFocused
+        ? null : flowOf(Active.Id) is SongSelect.SongSelectFlow select && select.Cursor() is { } cursor
         ? cursor : Hosts.SongSelect?.SongUnderCursor is { } song ? (song, -1) : null;
 
     // The skin's card prompt (a cabinet's): none, or one that does not load, leaves the built-in pairing pill.

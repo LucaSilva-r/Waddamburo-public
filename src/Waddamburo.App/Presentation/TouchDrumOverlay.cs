@@ -162,10 +162,26 @@ internal static class TouchDrumOverlay
             canvas.Stroke([at(24, 24), at(31, 31)], 5 * unit, White);
         });
 
+    private static readonly (byte, byte, byte) Disabled = (144, 144, 144), Mint = (70, 199, 144);
+
+    public static RenderQuad ScoresQuad(OverlayPainter painter, bool enabled) =>
+        round(painter, enabled ? "scores" : "scores-off", 0, 0, cornerSize, enabled ? Purple : Disabled, 0,
+            (canvas, at, unit) =>
+            {
+                foreach (var outline in Outlines)
+                {
+                    blob(canvas, at, unit, 3, 15, 10, 19, 2, outline);
+                    blob(canvas, at, unit, 15, 5, 10, 29, 2, outline);
+                    blob(canvas, at, unit, 27, 21, 10, 13, 2, outline);
+                }
+            });
+
     /// <summary>The favourite button (P): a heart, under the search button; pink while the song under the cursor is a
     /// favourite (<paramref name="marked"/>), dark otherwise.</summary>
-    public static RenderQuad FavouriteQuad(OverlayPainter painter, ulong[] hits, ulong now, float? x = null, bool marked = false) =>
-        round(painter, marked ? "favourite-on" : "favourite", x ?? StageWidth - 8 - cornerSize, x is null ? TouchDrum.SearchSize * StageHeight + 6 : 6, cornerSize, marked ? Pink : Cap,
+    public static RenderQuad FavouriteQuad(OverlayPainter painter, ulong[] hits, ulong now, float? x = null, bool marked = false, bool enabled = true, bool movie = false) =>
+        round(painter, !enabled ? "favourite-off" : marked ? "favourite-on" : movie ? "favourite-ready" : "favourite",
+            x ?? StageWidth - 8 - cornerSize, x is null ? TouchDrum.SearchSize * StageHeight + 6 : 6,
+            cornerSize, !enabled ? Disabled : marked ? Pink : movie ? Mint : Cap,
             flash(hits[TouchDrum.Favourite], now), (canvas, at, unit) =>
             {
                 foreach (var outline in Outlines)
