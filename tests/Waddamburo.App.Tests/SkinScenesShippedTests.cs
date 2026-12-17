@@ -9,6 +9,61 @@ namespace Waddamburo.App.Tests;
 
 public sealed class SkinScenesShippedTests
 {
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void GreenLibraryArtExistsAndDecodesForEveryDestination(int scale)
+    {
+        var root = Path.Combine(Path.GetDirectoryName(Movies())!, "skins", "green", "song_select", "libraries");
+        foreach (var source in Enum.GetNames<Waddamburo.Catalog.SongSourceKind>())
+        {
+            var dir = Path.Combine(root, source);
+            var patternSvg = File.ReadAllBytes(Path.Combine(dir, "pattern.svg"));
+            var pattern = Presentation.SvgTextures.Decode(patternSvg, scale);
+            Assert.True(pattern.HasValue, source);
+            Assert.Equal((460 * scale, 448 * scale), (pattern.Value.Width, pattern.Value.Height));
+
+            var pngPath = Path.Combine(dir, "illustration.png");
+            var svgPath = Path.Combine(dir, "illustration.svg");
+            if (source == "Stock")
+            {
+                Assert.False(File.Exists(pngPath));
+                Assert.False(File.Exists(svgPath));
+                continue;
+            }
+            Assert.True(File.Exists(pngPath) || File.Exists(svgPath), source);
+
+            if (File.Exists(pngPath))
+            {
+                var (width, height, pixels) = Waddamburo.Upscale.PngFile.Read(pngPath);
+                Assert.Equal(width * 360u, height * 192u);
+                var painted = 0;
+                for (var i = 3; i < pixels.Length; i += 4)
+                    if (pixels[i] != 0) painted++;
+                Assert.InRange(painted, pixels.Length / 100, pixels.Length / 4 - 1);
+                if (source is "OsuStable" or "OsuLazer")
+                {
+                    var centre = ((int)(height / 2) * (int)width + (int)(width / 2)) * 4;
+                    var white = 0;
+                    for (var i = centre - (int)(width / 4) * 4; i < centre + (int)(width / 4) * 4; i += 4)
+                        if (pixels[i + 1] > 245 && pixels[i + 3] > 245) white++;
+                    Assert.True(white > 10, source);
+                }
+            }
+            else
+            {
+                var image = Presentation.SvgTextures.Decode(File.ReadAllBytes(svgPath), scale);
+                Assert.True(image.HasValue, source);
+                Assert.Equal((192 * scale, 360 * scale), (image.Value.Width, image.Value.Height));
+                var pixels = image.Value.Rgba;
+                var painted = 0;
+                for (var i = 3; i < pixels.Length; i += 4)
+                    if (pixels[i] != 0) painted++;
+                Assert.InRange(painted, pixels.Length / 100, pixels.Length / 4 - 1);
+            }
+        }
+    }
+
     [Fact]
     public void GreenLibrarySwapCarriesTheOpenFolderAndReplacesBoardsOnlyBelowTheScreen()
     {

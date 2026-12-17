@@ -610,6 +610,8 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             if (!ReferenceEquals(_songScene, Shell.Active))
                 (_songRows, _rebuilding) = (null, null);
             (_songMovie, _songScene) = (movie, Shell.Active);
+            if (_songRows is not null && Shell.Frontend.GameMovies)
+                GreenLibraryArt.Bind(movie, host.Session);
             if (Shell.Frontend.GameMovies && Shell.Arcade.Home)
                 foreach (var action in new[] { "scores.show", "search.open", "favourite.toggle", "notices.open", "app.back" })
                 {
@@ -866,9 +868,11 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             }));
         };
         loaded.Crown = node => node.Tag is SongTag tag ? crownOf(catalog, tag) : null;
+        var libraryStyles = Shell.Frontend.GameMovies && _songMovie is { } movie
+            ? GreenLibraryArt.Bind(movie, session) : null;
         loaded.Style = node => node.Tag switch
         {
-            FolderTag folder => catalog.Categories.ElementAtOrDefault(folder.Folder)?.AuthoredLabel,
+            FolderTag folder => libraryStyles?.GetValueOrDefault(folder.Folder) ?? catalog.Categories.ElementAtOrDefault(folder.Folder)?.AuthoredLabel,
             SongTag song => catalog.Categories.ElementAtOrDefault(song.Folder)?.AuthoredLabel,
             _ => null,
         };

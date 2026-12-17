@@ -76,7 +76,7 @@ internal sealed class SongTitleTextureCache : ISongBoardTextureService, IDisposa
         return key;
     }
 
-    /// <summary>A picture file, as it is (8-bit RGB/RGBA PNG; anything else fails to load and draws nothing).</summary>
+    /// <summary>A PNG or a vector illustration rasterized at the current title scale.</summary>
     public LumenNativeSurfaceKey GetImage(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -258,6 +258,12 @@ internal sealed class SongTitleTextureCache : ISongBoardTextureService, IDisposa
     {
         if (request.Kind == TitleTextureKind.Image)
         {
+            if (request.Text.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+            {
+                var image = SvgTextures.Decode(File.ReadAllBytes(request.Text), rasterScale)
+                    ?? throw new InvalidDataException("Invalid folder SVG.");
+                return new RgbaTextSurface((uint)image.Width, (uint)image.Height, image.Rgba);
+            }
             // ponytail: the repo's own PNG reader (8-bit RGB/RGBA, no palette/16-bit); a real decoder when users hit it.
             var (width, height, rgba) = Waddamburo.Upscale.PngFile.Read(request.Text);
             return new RgbaTextSurface(width, height, rgba);

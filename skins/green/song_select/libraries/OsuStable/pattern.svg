@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="448" viewBox="0 0 460 448">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFB8D8"/>
+      <stop offset="100%" stop-color="#D64B8C"/>
+    </linearGradient>
+    <pattern id="tri" width="128" height="108" patternUnits="userSpaceOnUse">
+      <polygon points="32,8 6,52 58,52" fill="#FFFFFF" fill-opacity="0.18"/>
+      <polygon points="96,16 74,52 118,52" fill="#FFFFFF" fill-opacity="0.11"/>
+      <polygon points="64,54 36,102 92,102" fill="#FFFFFF" fill-opacity="0.24"/>
+      <polygon points="0,62 -22,100 22,100" fill="#FFFFFF" fill-opacity="0.14"/>
+      <polygon points="128,62 106,100 150,100" fill="#FFFFFF" fill-opacity="0.14"/>
+    </pattern>
+  </defs>
+  <rect width="460" height="448" fill="url(#bg)"/>
+  <rect width="460" height="448" fill="url(#tri)"/>
+</svg>

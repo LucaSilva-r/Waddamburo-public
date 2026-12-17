@@ -140,7 +140,8 @@ _global.sideEdge = function(d) {
 };
 
 _global.wrap = function(i, n) { return ((i % n) + n) % n; };
-_global.isStock = function(style) {
+_global.hasGenreArt = function(style) {
+    if (style.substr(0, 3) == "wd:") return true;
     for (var i = 0; i < STOCK_STYLES.length; i++) if (STOCK_STYLES[i] == style) return true;
     return false;
 };
@@ -2070,11 +2071,11 @@ class GreenBoard extends MovieClip {
             this.accessory_.gotoAndStop(style);
             // Scope the shared feature fills to the board so adjacent event
             // and library folders can use different artwork at the same time.
-            this.accessory_._visible = isStock(style) || style == EVENT_STYLE;
+            this.accessory_._visible = hasGenreArt(style) || style == EVENT_STYLE;
             if (style == EVENT_STYLE) {
                 Wd.request("row.art", e.row, SLOTS[slot] + "/feature_board_tate_00", "spine");
                 Wd.request("row.art", e.row, SLOTS[slot] + "/feature_board_icon_00", "icon");
-            } else if (!isStock(style)) {
+            } else if (!hasGenreArt(style)) {
                 Wd.request("row.art", e.row, "song_name" + slot, "spine");
                 this.fill._alpha = 100;
             }
@@ -2151,7 +2152,7 @@ class GreenBoard extends MovieClip {
         this.base_.expand_._visible = true;
         this.base_.expand_.gotoAndStop("wait");
         if (this.state == "music" && !back) this.fill._alpha = 100;
-        if (this.state == "genre" && this.style != EVENT_STYLE && !isStock(this.style)) this.fill._alpha = 100;
+        if (this.state == "genre" && this.style != EVENT_STYLE && !hasGenreArt(this.style)) this.fill._alpha = 100;
         if (back) {
             this.backword_._alpha = 100;
             this.base_.backboard_._alpha = 100;

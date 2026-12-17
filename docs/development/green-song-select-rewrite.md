@@ -120,6 +120,24 @@ timelines and labels are read from the player's install at runtime.
 - For a local two-player check, `--start-scene=song-select-2p` joins both drums directly on the standard list.
   Normal two-player entry still opens Waiwai first.
 
+## Library artwork
+
+Each destination has a directory under `skins/green/song_select/libraries/` named for its
+`SongSourceKind`. The return link to Original uses `Stock` and loads
+its illustration from the player's installed Normal-mode artwork. No Stock illustration ships
+in the skin. `pattern.svg` (or `.png`,
+460 × 448 aspect) overlays a subtle gradient and motif across the opening folder front so
+library links stand apart from regular genre categories. An optional transparent
+`illustration.png` (or `.svg`, 192 × 360 aspect) occupies the left panel.
+The catalog supplies the localized description, spine title and tab title separately.
+Relaunch with `--skin-dev=skins/green` to preview edits. For the osu! marks see
+[third-party notices](../../THIRD_PARTY_NOTICES.md).
+
+`GreenLibraryArt` assigns a stable genre slot and tint per destination. Missing assets or an
+unsupported movie layout leave the existing named folder in place. The title cache loads
+8-bit PNGs directly and rasterizes SVGs at the current display scale. The standard genre
+timelines still drive movement.
+
 ## Decisions
 
 - **Rows, not Bandai's model.** The list reads the engine's library rows: no songs-per-folder limit, any number
