@@ -31,10 +31,25 @@ timelines and labels are read from the player's install at runtime.
 - The skip callback brings the cursor back and allows another move. Chaining shifts the spines and folder
   edges. Only a completed stop starts the genre background transition. A synthetic movie test covers this
   distinction. The list requests `tween.cut` when it assigns the spines to new rows.
+- The centre board resumes the incoming genre’s widening animation when the list stops. The folder
+  counter reads `row.count` and hides counts above 999 because the movie has three digits.
+- When crossing a folder boundary, the end board stretches its frame to the next board. On re-entry
+  the frame widens over eight ticks and the folder title fades back in. The rising tab uses an
+  approximation of the original motion.
 - Choosing a song fades its detail and folder title over eight ticks while the list moves apart. The music
   title and widening panel each finish their own timeline before the course row fades in over ten ticks.
   The course title then plays, followed by a 30-tick input hold. The provider supplies `player.showOni`
-  and `player.lastCourse` per drum. Ranking and character layers still need integration.
+  and `player.lastCourse` per drum. Character layers and personal bests still need integration.
+- The online top three fade in over ten ticks, starting 120 ticks after the list stops on a song.
+  The first drum hit towards a song starts its preview and ranking lookup. A late reply restarts
+  the wait once while the panel is hidden. A visible panel updates in place.
+  The list cycles through available difficulties. In course select each panel follows its own cursor
+  and hides on settings boards. The provider publishes `ranking.count` by course and `ranking.name`
+  and `ranking.score` at `course * 3 + place`, both zero-based. Browsing these results leaves the
+  gameplay chart selection alone. Missing ranks show a blank name and zero points.
+- Each joined drum reads its own `row.crowns` in course order. A spine shows the hardest cleared
+  course. The song detail and difficulty boards show each course separately, including the ura face.
+  A clear earns silver. Full combos and Dondaful earn gold.
 - Course select (both players): settings boards (back, play options, drum sound), options panel (rows decided in
   turn), drum sound panel, oni opening on the row's animation, ura flip, per-player glow pages, cursor shapes.
   The list passes the selected row’s levels to the course boards.
@@ -65,8 +80,7 @@ timelines and labels are read from the player's install at runtime.
 
 ## Next
 
-1. Compare folder boundary crossings, rapid reversals and input timing against the reference. The folder
-   frame pieces still need to span the gap when the centre moves past an end board.
-2. Course select on real data (`chart.*`), paging for more than four charts, sounds (`sound.play`), crowns.
+1. Compare rapid reversals and input timing at both folder ends against the reference.
+2. Course select on real data (`chart.*`), paging for more than four charts, sounds (`sound.play`).
 3. Switch on by default; retire `SongSelectHostBinding` and the Bandai-code patches for song select.
 4. Online two-player on top (both cursors, partner dropped into the chosen song).

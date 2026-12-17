@@ -10,6 +10,201 @@ namespace Waddamburo.App.Tests;
 public sealed class SkinScenesShippedTests
 {
     [Fact]
+    public void GreenCrownsUseEachDrumsHardestClearAndEachChartsOwnMedal()
+    {
+        var player = RunGreenList("""
+            var list = new GreenListLogic({});
+            list.scan("start");
+            list.scanWait = 0;
+            list.scanTick();
+            var wins = list.mCrowns[0];
+            var frame = function(label) { this.label = label; };
+            var clip = {gotoAndStop:frame, player0:{gotoAndStop:frame}, player1:{gotoAndStop:frame}};
+            drawCrowns(clip, wins, -1);
+            _root.spine = clip.label + "/" + clip.player0.label + "/" + clip.player1.label;
+            drawCrowns(clip, wins, 1);
+            _root.normal = clip.player0.label + "/" + clip.player1.label;
+            _root.outline = clip.player1._visible;
+            drawCrowns(clip, wins, 4);
+            _root.ura = clip.player1.label;
+            drawCrowns(clip, undefined, -1);
+            _root.stale = clip.player0._visible || clip.player1._visible;
+            stop();
+            """, movie =>
+        {
+            movie.Publish("rows.count", LumenHostValue.FromNumber(1));
+            movie.PublishItem("row.kind", 0, LumenHostValue.FromString("song"));
+            movie.Publish("player.joined", LumenHostValue.FromBoolean(true), 1);
+            movie.Publish("player.joined", LumenHostValue.FromBoolean(true), 2);
+            movie.PublishItem("row.crowns", 0, LumenHostValue.FromString(",fullCombo,,clear,"), 1);
+            movie.PublishItem("row.crowns", 0, LumenHostValue.FromString("clear,,,,dondaful"), 2);
+        });
+        Assert.Equal("duet/silver_mania/gold_extreme", player.ReadScriptValue("spine"));
+        Assert.Equal("gold/none", player.ReadScriptValue("normal"));
+        Assert.Equal(true, player.ReadScriptValue("outline"));
+        Assert.Equal("gold", player.ReadScriptValue("ura"));
+        Assert.Equal(false, player.ReadScriptValue("stale"));
+    }
+
+    [Fact]
+    public void GreenLateRankingsRestartTheHoverDelayOnce()
+    {
+        var player = RunGreenList("""
+            _root.hover = new GreenRankings({rankingView_:{}});
+            _root.hover.show = function(course, alpha) { _root.opacity = alpha; };
+            _root.song = {ls:"idle", mLevels:["2"], centre:function() { return {kind:"song", row:0}; }};
+            _root.onEnterFrame = function() { this.hover.browse(this.song); };
+            stop();
+            """);
+        for (var tick = 0; tick < 60; tick++) player.Advance();
+        player.PublishItem("ranking.count", 0, LumenHostValue.FromNumber(1));
+        for (var tick = 0; tick < 120; tick++) player.Advance();
+        Assert.Null(player.ReadScriptValue("opacity"));
+        player.Advance();
+        Assert.Equal(10d, player.ReadScriptValue("opacity"));
+    }
+
+    [Fact]
+    public void GreenRankingsWaitFadeRotateAndFollowEachCursor()
+    {
+        var player = RunGreenList("""
+            var label = function(frame) { this.label = frame; };
+            var digits = function() {
+                var clip = {};
+                for (var d = 0; d < 7; d++) clip["digit" + d] = {gotoAndStop:label};
+                return clip;
+            };
+            var panel = function() {
+                return {gotoAndStop:label, rank1name:{}, rank1score:digits(), rank2score:digits(), rank3score:digits()};
+            };
+            var left = panel();
+            var right = panel();
+            var view = {rankingPanel_1p_:left, rankingPanel_2p_:right};
+            var root = {rankingView_:view, joined:function(p) { return true; }, page:function(p) { return p == 0 ? 7 : 0; }};
+            var ranks = new GreenRankings(root);
+            var list = {ls:"idle", mLevels:["2,4,0"], centre:function() { return {kind:"song", row:0}; }};
+            for (var i = 0; i < 120; i++) ranks.browse(list);
+            _root.waiting = view._visible;
+            ranks.browse(list);
+            _root.first = view._alpha;
+            _root.name1 = left.rank1name.text;
+            _root.digits = left.rank1score.digit1.label + left.rank1score.digit0.label;
+            _root.leading = left.rank1score.digit2._visible;
+            _root.empty = left.rank2score.digit0.label;
+            ranks.age = 239;
+            ranks.browse(list);
+            _root.next = left.label;
+            _root.cleared = left.rank1name.text;
+            list.ls = "move";
+            ranks.browse(list);
+            _root.hidden = view._visible;
+            ranks.courseMode = true;
+            ranks.show(0, 100);
+            _root.courses = left.label + "/" + right.label;
+            _root.names = left.rank1name.text + "/" + right.rank1name.text;
+            stop();
+            """, movie =>
+        {
+            movie.PublishItem("ranking.count", 0, LumenHostValue.FromNumber(1));
+            movie.PublishItem("ranking.name", 0, LumenHostValue.FromString("Red"));
+            movie.PublishItem("ranking.score", 0, LumenHostValue.FromNumber(40));
+            movie.PublishItem("ranking.count", 4, LumenHostValue.FromNumber(1));
+            movie.PublishItem("ranking.name", 12, LumenHostValue.FromString("Blue"));
+            movie.PublishItem("ranking.score", 12, LumenHostValue.FromNumber(200));
+        });
+        Assert.Equal(false, player.ReadScriptValue("waiting"));
+        Assert.Equal(10d, player.ReadScriptValue("first"));
+        Assert.Equal("Red", player.ReadScriptValue("name1"));
+        Assert.Equal("_4_0", player.ReadScriptValue("digits"));
+        Assert.Equal(false, player.ReadScriptValue("leading"));
+        Assert.Equal("_0", player.ReadScriptValue("empty"));
+        Assert.Equal("normal", player.ReadScriptValue("next"));
+        Assert.Equal("", player.ReadScriptValue("cleared"));
+        Assert.Equal(false, player.ReadScriptValue("hidden"));
+        Assert.Equal("mania_ura/easy", player.ReadScriptValue("courses"));
+        Assert.Equal("Blue/Red", player.ReadScriptValue("names"));
+    }
+
+    [Fact]
+    public void GreenGenreContinuesWideningAfterTheListStops()
+    {
+        var player = RunGreenList("""
+            var l = new GreenListLogic({cursor_:{}});
+            var face = {gotoAndPlay:function(frame) { _root.resumed = frame; }};
+            var incoming = {base_:{expand_:{_currentframe:13}}};
+            var centre = {base_:{expand_:face}};
+            l.slot = function(i) { return i == CENTER ? centre : incoming; };
+            l.entry = function(d) { return {kind:"genre"}; };
+            l.shiftBoards = function(passing) { incoming.base_.expand_._currentframe = 1; };
+            l.widened = true;
+            l.dir = -1;
+            l.finishMove();
+            l.tick(false, false, false);
+            _root.pending = l.resumeFrame != undefined;
+            stop();
+            """);
+        Assert.Equal(13d, player.ReadScriptValue("resumed"));
+        Assert.Equal(false, player.ReadScriptValue("pending"));
+    }
+
+    [Fact]
+    public void GreenGenreUsesTheSongCountLayoutAndDecimalDigits()
+    {
+        var player = RunGreenList("""
+            var l = new GreenListLogic({});
+            var set = function(label) { this.label = label; };
+            var n = {gotoAndStop:set, digit0:{gotoAndStop:set}, digit1:{gotoAndStop:set}, digit2:{gotoAndStop:set}};
+            l.songCount(n, 105);
+            _root.three = n.label + n.digit2.label + n.digit1.label + n.digit0.label;
+            l.songCount(n, 27);
+            _root.two = n.label + n.digit1.label + n.digit0.label;
+            l.songCount(n, 0);
+            _root.one = n.label + n.digit0.label;
+            l.songCount(n, 1000);
+            _root.overflow = n._visible;
+            stop();
+            """);
+        Assert.Equal("num3_1_0_5", player.ReadScriptValue("three"));
+        Assert.Equal("num2_2_7", player.ReadScriptValue("two"));
+        Assert.Equal("num1_0", player.ReadScriptValue("one"));
+        Assert.Equal(false, player.ReadScriptValue("overflow"));
+    }
+
+    [Fact]
+    public void GreenFolderEndBridgesTheGapAndWidensOutward()
+    {
+        const string scenario = """
+            var tab = {tab:{_y:0, _yscale:100}, name:{}};
+            var l = new GreenListLogic({genreSelect_: {genreFolderTab:tab}});
+            l.entry = function(i) { return {}; };
+            l.styleOf = function(e) { return "a"; };
+            var f = {center_:{}, left_:{}, right_:{}};
+            l.slot = function(i) { return {_x:i * 250, base_:{folder_:f}}; };
+            l.crossing = {index:6, inward:1, entering:true, step:-1};
+            l.syncTick();
+            _root.startX = f.center_._x;
+            l.widened = true;
+            l.syncTick();
+            _root.firstEdge = f.left_._x;
+            for (var i = 0; i < 8; i++) l.syncTick();
+            _root.leftEdge = f.left_._x;
+            _root.titleAlpha = tab.name._alpha;
+            l.crossing = {index:6, inward:-1, entering:true, step:-1};
+            for (var j = 0; j < 9; j++) l.syncTick();
+            _root.rightEdge = f.right_._x;
+            _root.endX = f.center_._x;
+            stop();
+            """;
+        var player = RunGreenList(scenario);
+        Assert.Equal(136d, player.ReadScriptValue("startX"));
+        Assert.Equal(11d, player.ReadScriptValue("firstEdge"));
+        Assert.Equal(-139d, player.ReadScriptValue("leftEdge"));
+        Assert.Equal(100d, player.ReadScriptValue("titleAlpha"));
+        Assert.Equal(237d, player.ReadScriptValue("rightEdge"));
+        Assert.Equal(37d, player.ReadScriptValue("endX"));
+    }
+
+    [Fact]
     public void GreenListChainedMoveOnlyFadesToTheGenreWhereItStops()
     {
         const string scenario = """

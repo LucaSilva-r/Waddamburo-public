@@ -15,6 +15,25 @@ public sealed class LibraryRowsTests
     private static LibraryNode chart(string name) => new(LibraryNodeKind.Chart, name) { Stars = 7 };
 
     [Fact]
+    public void CourseCrownsAreScopedToTheDrumAndPublishedWindow()
+    {
+        var rows = new LibraryRows([new LibraryNode(LibraryNodeKind.Song, "A"), new LibraryNode(LibraryNodeKind.Song, "B")])
+        {
+            CourseCrowns = (_, side) => side == 0 ? "clear,,,," : ",fullCombo,,,",
+        };
+        var movie = FreeMovies.Load("song_select/song_select");
+        Assert.Null(rows.Window(0, 1));
+        rows.Publish(movie);
+        Assert.Equal("clear,,,,", movie.ProvidedItem("row.crowns", 0, 1).AsString());
+        Assert.Equal(",fullCombo,,,", movie.ProvidedItem("row.crowns", 0, 2).AsString());
+        Assert.Null(rows.Window(1, 1));
+        rows.Publish(movie);
+        Assert.Equal(LumenHostValueKind.Undefined, movie.ProvidedItem("row.crowns", 0, 2).Kind);
+        rows.Forget(movie);
+        Assert.Equal(LumenHostValueKind.Undefined, movie.ProvidedItem("row.crowns", 1, 1).Kind);
+    }
+
+    [Fact]
     public void FoldersOpenInPlaceAndTheCursorStaysOnItsNode()
     {
         var rows = new LibraryRows([folder("Green", folder("六段", chart("a"), chart("b"))), folder("Blue")]);

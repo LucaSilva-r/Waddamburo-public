@@ -256,6 +256,17 @@ public sealed class LibraryRows
         }
     }
 
+    /// <summary>Earned crowns by course for a row and zero-based player side.</summary>
+    public Func<LibraryNode, int, string?>? CourseCrowns
+    {
+        get;
+        set
+        {
+            field = value;
+            _dirty = _rowsStale = true;
+        }
+    }
+
     /// <summary>A dan course's best pass for row.medal: red or gold; null for none (the host's score store answers).</summary>
     public Func<LibraryNode, string?>? Medal
     {
@@ -304,7 +315,7 @@ public sealed class LibraryRows
                 _stale.Add(index);
         foreach (var index in _stale)
         {
-            foreach (var name in Names) movie.PublishItem(name, index, LumenHostValue.Undefined);
+            clearRow(movie, index);
             _published.Remove(index);
         }
         for (var index = _window.First; index < end; index++)
@@ -324,6 +335,8 @@ public sealed class LibraryRows
             movie.PublishItem("row.playable", index, LumenHostValue.FromBoolean(node.Playable));
             movie.PublishItem("row.levels", index, text(node.LevelsText));
             movie.PublishItem("row.folder", index, LumenHostValue.FromString(_rows[_tops[index]].Node.Title));
+            for (var side = 0; side < 2; side++)
+                movie.PublishItem("row.crowns", index, text(CourseCrowns?.Invoke(node, side)), side + 1);
             var crown = Crown?.Invoke(node);
             movie.PublishItem("row.crown", index, text(crown?.Crown));
             movie.PublishItem("row.crownCourse", index, text(crown?.Course));
@@ -374,10 +387,16 @@ public sealed class LibraryRows
     {
         ArgumentNullException.ThrowIfNull(movie);
         foreach (var index in _published)
-            foreach (var name in Names)
-                movie.PublishItem(name, index, LumenHostValue.Undefined);
+            clearRow(movie, index);
         _published.Clear();
         _dirty = _rowsStale = true;
+    }
+
+    private static void clearRow(LumenPlayer movie, int index)
+    {
+        foreach (var name in Names) movie.PublishItem(name, index, LumenHostValue.Undefined);
+        for (var drum = 1; drum <= 2; drum++)
+            movie.PublishItem("row.crowns", index, LumenHostValue.Undefined, drum);
     }
 
     private static readonly string[] Names = ["row.kind", "row.depth", "row.opened", "row.title", "row.subtitle", "row.count",

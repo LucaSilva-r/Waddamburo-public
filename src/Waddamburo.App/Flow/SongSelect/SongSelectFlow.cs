@@ -5,6 +5,7 @@ using Waddamburo.Game.Flow;
 using Waddamburo.Game.Gameplay;
 using Waddamburo.Game.Library;
 using Waddamburo.Game.Sound;
+using Waddamburo.Game.Scores;
 using Waddamburo.Lumen.Provider;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Game.SongSelect;
@@ -666,6 +667,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         shown.Publish(movie);
         Shell.Match.Browsing(shown);
         publishScores(movie, host.Session, shown);
+        publishRankings(movie, host.Session, shown);
         movie.Publish("select.timeLeft", host.Session.TimeLeft is { } left ? LumenHostValue.FromNumber(left) : LumenHostValue.Undefined);
     }
 
@@ -681,6 +683,28 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             return "the cursor is on no song";
         favourites.Toggle(song.Descriptor.Key);
         return null;
+    }
+
+    // A rotating leaderboard must not change either player's selected chart. Use the same
+    // ranking cache as scores.*, including replies that arrive while the song is on screen.
+    private void publishRankings(LumenPlayer movie, SongSelectSession session, LibraryRows rows)
+    {
+        var song = rows.Selected?.Tag is SongTag tag && session.Catalog.TryGetSong(tag.Folder, tag.Song, out var found)
+            ? found : null;
+        var boards = song is null ? null : Shell.Rankings?.For(song);
+        for (var course = 0; course < CourseNames.Length; course++)
+        {
+            var board = boards?[course];
+            var count = Math.Min(3, board?.Count ?? 0);
+            movie.PublishItem("ranking.count", course, board is null ? LumenHostValue.Undefined : LumenHostValue.FromNumber(count));
+            for (var place = 0; place < 3; place++)
+            {
+                var entry = place < count ? board![place] : null;
+                var index = course * 3 + place;
+                movie.PublishItem("ranking.name", index, entry is null ? LumenHostValue.Undefined : LumenHostValue.FromString(entry.Name));
+                movie.PublishItem("ranking.score", index, entry is null ? LumenHostValue.Undefined : LumenHostValue.FromNumber(entry.Score));
+            }
+        }
     }
 
     // The chart under the cursor's online ranks (Rankings), as scores.*: none off a chart or before they arrive.
@@ -777,6 +801,28 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         Array.Fill(_bestPlayer, long.MinValue);
         _crowns.Clear();
         var catalog = session.Catalog;
+        // Snapshot each player's earned crowns once, including local guest plays in home mode.
+        var earned = new[] { Shell.Crowns(0), Shell.Crowns(1) };
+        loaded.CourseCrowns = (node, side) =>
+        {
+            if (node.Tag is not SongTag tag || earned[side] is not { Count: > 0 } crowns
+                || !catalog.TryGetSong(tag.Folder, tag.Song, out var song)) return null;
+            TaikoCrown[]? levels = null;
+            foreach (var chart in song.Descriptor.Charts)
+            {
+                if (chart.Course is not { } course || (uint)course >= CourseNames.Length
+                    || !crowns.TryGetValue(chart.Key.ToString(), out var crown)) continue;
+                levels ??= new TaikoCrown[CourseNames.Length];
+                if (crown > levels[(int)course]) levels[(int)course] = crown;
+            }
+            return levels is null ? null : string.Join(",", levels.Select(static crown => crown switch
+            {
+                TaikoCrown.Clear => "clear",
+                TaikoCrown.FullCombo => "fullCombo",
+                TaikoCrown.Dondaful => "dondaful",
+                _ => "",
+            }));
+        };
         loaded.Crown = node => node.Tag is SongTag tag ? crownOf(catalog, tag) : null;
         loaded.Style = node => node.Tag switch
         {
