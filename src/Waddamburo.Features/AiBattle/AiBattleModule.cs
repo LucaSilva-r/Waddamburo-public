@@ -63,7 +63,10 @@ public sealed class AiBattleModule(CreditState credit, Func<bool> home, Func<Sco
         SectionBest = store.AiSectionBest(profile.Baid, sha);
         var rank = ranks.RankOf(before.Points);
         Numbers = new(rank, ranks.RankOf(before.Points + award.Points), ranks.PointsIntoRank(before.Points),
-            award.Points, award.FirstWin, award.HighLevel, ranks.StepSize(rank), before.Wins, AiBattleRanks.NextRewardWins(before.Wins));
+            award.Points, award.FirstWin, award.HighLevel, ranks.StepSize(rank), before.Wins, AiBattleRanks.NextRewardWins(before.Wins))
+        {
+            PointsToNextRankAfter = ranks.PointsToNextRank(before.Points + award.Points),
+        };
         return new AiBattlePlay(outcome.Won, string.Concat(outcome.Sections.Select(static section => section.Won ? 'W' : 'L')),
             supportLevel, award.Points)
         {

@@ -23,6 +23,7 @@ internal sealed class NativeArt(SdlApplication application, string fontPath, str
     private FeatureBoardArt? _featureBoards;
     private SeasonArt? _seasonArt;
     private WaiwaiResultTextures? _waiwaiResults;
+    private AiRewardTextures? _aiRewards;
 
     private ToneArt tones => _tones ??= new ToneArt(_nut);
     private CostumeIconTextures costumeIcons => _costumeIcons ??= new CostumeIconTextures(application, _nut, dataRoot);
@@ -31,6 +32,7 @@ internal sealed class NativeArt(SdlApplication application, string fontPath, str
     private FeatureBoardArt featureBoards => _featureBoards ??= new FeatureBoardArt(_nut);
     private SeasonArt seasonArt => _seasonArt ??= new SeasonArt(_nut);
     private WaiwaiResultTextures waiwaiResults => _waiwaiResults ??= new WaiwaiResultTextures(_nut);
+    private AiRewardTextures aiRewards => _aiRewards ??= new AiRewardTextures(_nut);
 
     /// <summary>How many costumes Green has in a set (0 kigurumi, 1 head, 2 body).</summary>
     public int CostumeCount(int type) => costumeIcons.Count(type);
@@ -51,7 +53,7 @@ internal sealed class NativeArt(SdlApplication application, string fontPath, str
         if (_art.TryGetValue(surface, out var known))
             return known;
         if ((danArt.Resolve(surface) ?? seasonArt.Resolve(surface) ?? copyright.Resolve(surface) ?? featureBoards.Resolve(surface)
-            ?? costumeIcons.Resolve(surface) ?? waiwaiResults.Resolve(surface) ?? tones.Resolve(surface)) is { } art)
+            ?? costumeIcons.Resolve(surface) ?? waiwaiResults.Resolve(surface) ?? aiRewards.Resolve(surface) ?? tones.Resolve(surface)) is { } art)
             return _art[surface] = art;
         return _textFields.Resolve(surface) ?? _nameTexts.Resolve(surface);
     }

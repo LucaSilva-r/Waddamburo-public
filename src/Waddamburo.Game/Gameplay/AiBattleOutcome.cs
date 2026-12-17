@@ -49,6 +49,9 @@ public sealed record AiResultNumbers(int RankBefore, int RankAfter, int PointsIn
 
     /// <summary>False: an unranked battle (no server setup, autoplay): no rank points shown as gained.</summary>
     public bool ShowProgress { get; init; } = true;
+
+    /// <summary>Points still needed for the rank after the battle's next (rankup's SetNextRankNumber; 0 at the top).</summary>
+    public int PointsToNextRankAfter { get; init; }
 }
 
 /// <summary>An AI battle song's sections, for its results.</summary>

@@ -54,6 +54,7 @@ internal static class ScreenGraph
             initial(FlowScenes.Retry),
             shell.Arcade.Home ? Waddamburo.Skins.Green.GreenScenes.NormalGameOver : Waddamburo.Skins.Green.GreenScenes.RewardGameOver,
             .. credit.AiBattle && !shell.Arcade.Home ? [initial(FlowScenes.AiRemind)] : Array.Empty<SceneDefinition>(),
+            .. credit.AiBattle ? [initial(FlowScenes.AiRankUp), initial(FlowScenes.AiReward)] : Array.Empty<SceneDefinition>(),
         ];
         IEnumerable<SceneDefinition> afterDan() =>
             [shell.Screens.DaniResults, shell.Arcade.Home ? shell.Screens.DaniSelect(credit.PlayerSide) : Waddamburo.Skins.Green.GreenScenes.DaniGameOver];
@@ -85,7 +86,7 @@ internal static class ScreenGraph
             return shell.Gameplay.Dan is not null ? [.. afterDan(), songSelect()] : [.. afterSong(), songSelect()];
         if (from == FlowScenes.Result)
             return shell.Dan.Result is not null ? [.. afterDan(), songSelect()] : [songSelect(), .. afterSong().Skip(1)];
-        if (from == FlowScenes.Retry || from == FlowScenes.AiRemind)
+        if (from == FlowScenes.Retry || from == FlowScenes.AiRemind || from == FlowScenes.AiRankUp || from == FlowScenes.AiReward)
             return [songSelect(), .. afterSong().Skip(2)];
         if (from == FlowScenes.GameOver)
             return [initial(FlowScenes.Logo)];

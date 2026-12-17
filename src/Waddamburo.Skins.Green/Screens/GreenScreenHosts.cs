@@ -52,8 +52,8 @@ public sealed class GreenScreenHosts(
             return ai.Outcome is not null
                 ? AiSectionResult is { } sections && (sections.Ended || sections.Played && RetryGameHostBinding.IsEnd(movies[1]))
                 : WaiwaiResult is { } waiwai ? waiwai.Ended : RetryGameHostBinding.IsEnd(movies[0]);
-        if (screen == FlowScenes.AiRemind)
-            return RetryGameHostBinding.IsEnd(movies[1]); // remind, over its backdrop
+        if (screen == FlowScenes.AiRemind || screen == FlowScenes.AiRankUp || screen == FlowScenes.AiReward)
+            return RetryGameHostBinding.IsEnd(movies[1]); // remind, rankup or reward, over their backdrop
         if (screen == FlowScenes.Retry)
             return RetryGameHostBinding.IsEnd(movies.Single());
         if (screen == FlowScenes.Tutorial)
@@ -80,8 +80,8 @@ public sealed class GreenScreenHosts(
                 DaniResult?.Poll();
             AiSectionResult?.Poll();
         }
-        else if (screen == FlowScenes.AiRemind)
-            AiRemind?.Poll();
+        else if (screen == FlowScenes.AiRemind || screen == FlowScenes.AiRankUp || screen == FlowScenes.AiReward)
+            AiStanding?.Poll();
         else if (screen == FlowScenes.GameOver)
             RewardShop?.Tick(); // the medal screen over it
         else if (screen == FlowScenes.RewardShop)
@@ -169,7 +169,7 @@ public sealed class GreenScreenHosts(
     public void TimeOut(SceneId screen)
     {
         if (screen == FlowScenes.AiRemind)
-            AiRemind?.Exit();
+            AiStanding?.Exit();
     }
 
     public DanSelectChoice? DanSelectChoice => DaniSelect is { Terminated: true } list ? new(list.Back, list.Selected) : null;
@@ -397,7 +397,9 @@ public sealed class GreenScreenHosts(
             "result" => resultHost(),
             "ai-result" => aiResultHost(),
             "ai-result-section" => aiSectionResultHost(),
-            "ai-remind" => aiRemindHost(),
+            "ai-remind" => standingHost(AiStandingBinding.Remind(aiPanels(), playCue)),
+            "ai-rankup" => standingHost(AiStandingBinding.RankUp(ai.Numbers ?? AiResultNumbers.NewPlayer, playCue)),
+            "ai-reward" => standingHost(AiStandingBinding.Reward((ai.Numbers?.WinsBefore ?? 0) + 1, playCue)),
             "ai-remind-bg" => new LumenLayerHost(null),
             // Traced SetWinTotalFlag(false) after a lost battle.
             "ai-result-bg" => aiResultBackgroundHost(),
@@ -537,14 +539,16 @@ public sealed class GreenScreenHosts(
         return new LumenLayerHost(binding, binding.Attach);
     }
 
-    private LumenLayerHost aiRemindHost()
+    private Action<string, int>? playCue => sounds is null ? null : sounds.Frontend.PlayCue;
+
+    private LumenLayerHost standingHost(AiStandingBinding binding)
     {
-        var binding = AiRemind = new AiRemindBinding(aiPanels(), sounds is null ? null : sounds.Frontend.PlayCue);
+        AiStanding = binding;
         return new LumenLayerHost(binding, binding.Attach);
     }
 
-    /// <summary>AI battle's farewell, while it is on stage.</summary>
-    public AiRemindBinding? AiRemind { get; private set; }
+    /// <summary>AI battle's farewell, rank-up or reward, while one is on stage.</summary>
+    public AiStandingBinding? AiStanding { get; private set; }
 
     // Traced SetWinTotalFlag(false) after a lost battle; sent with the section results' setup (once callbacks exist).
     private LumenLayerHost aiResultBackgroundHost() => new(null, player => AiResultBackground = player);

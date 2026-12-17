@@ -135,6 +135,15 @@ public static class GreenScenes
             new SceneLayerDefinition("ghost/common_bg/packeddata.ddp", "common_bg/common_bg.lm", LumenMatrix.Identity, "ai-remind-bg"),
             new SceneLayerDefinition("ghost/remind/packeddata.ddp", "remind/remind.lm", LumenMatrix.Identity, "ai-remind"),
         ]),
+        // After a battle's results (traced session-ai-battle-10: rankup over common_bg; -4 and -9: reward over it).
+        new SceneDefinition(SceneDefinition.CurrentVersion, AiRankUp, [
+            new SceneLayerDefinition("ghost/common_bg/packeddata.ddp", "common_bg/common_bg.lm", LumenMatrix.Identity, "ai-remind-bg"),
+            new SceneLayerDefinition("ghost/rankup/packeddata.ddp", "rankup/rankup.lm", LumenMatrix.Identity, "ai-rankup"),
+        ]),
+        new SceneDefinition(SceneDefinition.CurrentVersion, AiReward, [
+            new SceneLayerDefinition("ghost/common_bg/packeddata.ddp", "common_bg/common_bg.lm", LumenMatrix.Identity, "ai-remind-bg"),
+            new SceneLayerDefinition("ghost/reward/packeddata.ddp", "reward/reward.lm", LumenMatrix.Identity, "ai-reward"),
+        ]),
     ];
 
     /// <summary>

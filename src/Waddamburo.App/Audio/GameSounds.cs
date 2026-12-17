@@ -78,7 +78,7 @@ internal sealed class GameSounds
     public void PreloadMusic()
     {
         foreach (var name in new[] { "music.entry", "music.result", "music.roll", "music.gameover", "music.shop",
-            "music.result.waiwai", "music.result.ai", "music.remind", "music.dan" })
+            "music.result.waiwai", "music.result.ai", "music.remind", "music.rankup.ai", "music.reward.ai", "music.dan" })
             if (Set.Describe(new(name)) is [var first, ..])
                 Bank.PreloadMusic(first.Source);
     }

@@ -124,6 +124,9 @@ public sealed class GreenSoundSet : ISoundSet
             "music.result.ai" => [new(Music("JINGLE_AIBTL_RSLT"), SoundBus.Music)],
             // AI battle's farewell (remind): not in the trace (it logs no music); the bank's name says it.
             "music.remind" => [new(Music("JINGLE_AIBTL_REMIND"), SoundBus.Music)],
+            // Its rank-up and reward (ごほうび) screens: untraced as well, named by their banks.
+            "music.rankup.ai" => [new(Music("JINGLE_AIBTL_RANKUP"), SoundBus.Music)],
+            "music.reward.ai" => [new(Music("JINGLE_AIBTL_GOHOBI"), SoundBus.Music)],
             // A drum hit leaving the attract loop (traced SE_COM cue 1 at the title).
             "attract.exit" => [new(Cue("SE_COM", 1), SoundBus.Menu)],
             // The audio calibration's clicks: a drum tone's cues (BIP bap bap bap).

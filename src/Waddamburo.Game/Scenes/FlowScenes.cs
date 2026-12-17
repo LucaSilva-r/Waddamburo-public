@@ -21,6 +21,10 @@ public static class FlowScenes
     public static readonly SceneId Retry = new("retry");
     public static readonly SceneId GameOver = new("gameover");
     public static readonly SceneId AiRemind = new("ai-remind");
+    /// <summary>AI battle's rank-up, after the results of a battle that took the rank up.</summary>
+    public static readonly SceneId AiRankUp = new("ai-rankup");
+    /// <summary>AI battle's reward, after the results of the win a reward comes at.</summary>
+    public static readonly SceneId AiReward = new("ai-reward");
     public static readonly SceneId Tutorial = new("tutorial");
     public static readonly SceneId WaiwaiTutorial = new("waiwai-tutorial");
     public static readonly SceneId AiTutorial = new("ai-tutorial");
