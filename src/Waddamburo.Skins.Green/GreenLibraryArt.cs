@@ -12,11 +12,11 @@ public static class GreenLibraryArt
     // and 10..Slots-1 host custom categories (TJA box.def folders, osu! groups, Wii discs).
     private const int SearchSlot = 7, GroupSlot = 8, SortSlot = 9, CustomStart = 10;
 
-    public static Dictionary<int, string> Bind(LumenPlayer movie, SongSelectSession session)
+    public static Dictionary<int, string> Bind(LumenPlayer movie, SongSelectSession session, bool aiBattle = false)
     {
         var styles = new Dictionary<int, string>();
         if (GreenSongSelectRewrite.Script is not { } script) return styles;
-        var movieName = SongSelectGenrePatch.MovieNames[session.Catalog.Mode == SongSelectMode.Waiwai ? 1 : 0];
+        var movieName = SongSelectGenrePatch.MovieNames[aiBattle ? 2 : session.Catalog.Mode == SongSelectMode.Waiwai ? 1 : 0];
         var colours = SongSelectGenrePatch.Colours(movieName);
         if (colours.Count == 0) return styles;
         var librariesRoot = Path.Combine(Path.GetDirectoryName(script)!, "libraries");

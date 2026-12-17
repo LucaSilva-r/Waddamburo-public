@@ -130,6 +130,16 @@ timelines and labels are read from the player's install at runtime.
   `ワイワイあそびかた` tutorial folder (using the tutorial background), the `always` badge on the
   `To Normal` spine, `Msg1st` hidden, `VO_SELECT` cue 67 (`SELECT_WAI_BEGIN`) and 91-tick rainbow
   lead-in into Waiwai gameplay.
+- AI Battle song select (`ghost_song_select/ghost_song_select.lm`) also uses the same rewritten
+  script and `ProviderSongSelect`: `row.support` publishes per-course support-level counts
+  (`easy,normal,hard,oni`), `GreenSupportMenu` (`support_menu`) previews and selects levels 1–13
+  with `support_gray_filter`, `select.extend("support")` (10-second floor), and `select.support`
+  feeding `ChartSimplifier` and AI Battle setup (Ura skips the support drawer), while `VO_AIBTL_SEL`
+  cues 0, 1 and 2 announce list entry, the `課題曲` challenge folder, and song start.
+  ghost_song_select has no music or course title clips (`modeTitle_`): the script notes that at init
+  (`aiBattle()`) and hands off without waiting for their fades, and frames in both Dons (the other is AI-don).
+  Differences kept on purpose: at home, back (B, Backspace, a tap outside) leaves the support level choice, which
+  the original never allowed; `app.arcade` turns that off on a cabinet.
 - For a local two-player check, `--start-scene=song-select-2p` joins both drums directly on the standard list.
   Normal two-player entry still opens Waiwai first.
 

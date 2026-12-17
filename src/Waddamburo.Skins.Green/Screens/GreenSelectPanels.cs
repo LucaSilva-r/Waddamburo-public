@@ -10,6 +10,7 @@ internal sealed class GreenSelectPanels(LumenPlayer movie, IndicatorParts? parts
 {
     private readonly bool[] _raised = new bool[2];
     private readonly string?[] _open = new string?[2];
+    private readonly bool[] _drawer = new bool[2];
     private readonly int[] _current = [-1, -1];
     private LumenNativeSurfacePlacement? _speedBox;
 
@@ -26,9 +27,12 @@ internal sealed class GreenSelectPanels(LumenPlayer movie, IndicatorParts? parts
             }
             var state = movie.ReadScriptValue(drum == 0 ? "_global.SS.state.0" : "_global.SS.state.1") as string;
             var panel = state is "session" or "tone" ? state : null;
-            if (panel != _open[drum])
+            // AI battle's support drawer fades the name board too (ghost_song_select's SetOptionMode(p, true, 0)).
+            var drawer = movie.ReadScriptValue(drum == 0 ? "_global.SS.support_menu_1p.shown" : "_global.SS.support_menu_2p.shown") is true;
+            if (panel != _open[drum] || drawer != _drawer[drum])
             {
-                parts?.FadeSongSelectName(two ? drum : 0, visible: panel is null);
+                parts?.FadeSongSelectName(two ? drum : 0, visible: panel is null && !drawer);
+                _drawer[drum] = drawer;
                 _open[drum] = panel;
                 _current[drum] = -1;
             }

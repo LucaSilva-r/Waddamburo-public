@@ -12,7 +12,7 @@ namespace Waddamburo.Skins.Green;
 public static class GreenSongSelectRewrite
 {
     private static readonly string[] Movies =
-        ["song_select/song_select.lm", "waiwai_song_select/waiwai_song_select.lm"];
+        ["song_select/song_select.lm", "waiwai_song_select/waiwai_song_select.lm", "ghost_song_select/ghost_song_select.lm"];
 
     // Diagnostic: WADDAMBURO_ICON_GALLERY=1 gives the n-th song of a folder the n-th frame label of the
     // board icon clip (mod their count), to see every icon the boards can show.

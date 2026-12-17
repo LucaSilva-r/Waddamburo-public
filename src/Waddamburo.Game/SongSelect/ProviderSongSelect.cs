@@ -33,9 +33,12 @@ public sealed class ProviderSongSelect(SongSelectSession session) : ISongSelectS
     public SongSelectSong? SongUnderCursor => session.CourseSelectSong
         ?? (session.Catalog.TryGetSong(session.StartCategory, session.StartSong, out var song) ? song : null);
 
-    public int SupportLevel => 0;
+    public int SupportLevel { get; set; }
 
-    public int[] ShownSupportCounts => [0, 0, 0, 0];
+    public int[] ShownSupportCounts { get; set; } = [0, 0, 0, 0];
+
+    /// <summary>AI battle intermediate level counts per song (below Easy, Normal, Hard, Oni); null outside AI battle.</summary>
+    public Func<Waddamburo.Catalog.SongDescriptor, int[]>? SupportCounts { get; init; }
 
     public bool Reloading { get; set; }
 

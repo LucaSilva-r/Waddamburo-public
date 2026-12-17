@@ -453,9 +453,13 @@ public sealed class GreenScreenHosts(
         _selectPanels = null;
         _selectDeparted = false;
         _pendingSelectParts = null;
-        if (GreenSongSelectRewrite.Script is not null && !Credit.AiBattle)
+        if (GreenSongSelectRewrite.Script is not null)
         {
-            var own = _rewritten = new ProviderSongSelect(createSelectSession(_parts?.Countdown ?? true)) { WaitForTitle = true };
+            var own = _rewritten = new ProviderSongSelect(createSelectSession(_parts?.Countdown ?? true))
+            {
+                WaitForTitle = true,
+                SupportCounts = Credit.AiBattle ? SupportCounts : null,
+            };
             own.Session.CountdownStarted += _ =>
             {
                 _selectCues.Reset();
@@ -465,7 +469,12 @@ public sealed class GreenScreenHosts(
             {
                 var folders = own.Session.Catalog.Categories;
                 if ((uint)index < (uint)folders.Length)
-                    songSelectSounds.SelectCategoryVoice(folders[index].Name, folders[index].FeatureArt);
+                {
+                    if (folders[index].Key == SongSelectCatalogView.AiChallengeKey)
+                        sounds?.Frontend.PlayCue("VO_AIBTL_SEL", 1);
+                    else
+                        songSelectSounds.SelectCategoryVoice(folders[index].Name, folders[index].FeatureArt);
+                }
             };
             if (_parts is { } parts)
             {

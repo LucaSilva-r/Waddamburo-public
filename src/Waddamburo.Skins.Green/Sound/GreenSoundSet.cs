@@ -97,9 +97,10 @@ public sealed class GreenSoundSet : ISoundSet
             "coin.insert" => [new(Cue("SE_COM", 9), SoundBus.Coin)],
             "coin.service" => [new(Cue("SE_COM", 10), SoundBus.Coin)],
             // A player joining from song select (as on the cabinet); song select ending into the dan dojo (traced session30).
-            "select.song" => [cue("VO_SELECT", 32)],
+            "select.song" => [cue(request.Mode == "ai" ? "VO_AIBTL_SEL" : "VO_SELECT", request.Mode == "ai" ? 0 : 32)],
             "select.course" => [cue("VO_SELECT", 33)],
-            "select.begin" => [cue("VO_SELECT", request.Mode == "waiwai" ? 67 : 34)],
+            "select.begin" => [cue(request.Mode == "ai" ? "VO_AIBTL_SEL" : "VO_SELECT",
+                request.Mode == "ai" ? 2 : request.Mode == "waiwai" ? 67 : 34)],
             "select.options" => [cue("VO_SELECT", 51 + (request.Side ?? 0))],
             "select.tone" => [cue("VO_SELECT", 53 + (request.Side ?? 0))],
             "select.shinuchi" => [cue("VO_SELECT", 55 + (request.Side ?? 0))],

@@ -623,6 +623,7 @@ internal sealed partial class GameShell : IDisposable
             var movie = movies[m];
             movie.Publish("screen.name", screen);
             movie.Publish("app.platform", s_platform);
+            movie.Publish("app.arcade", LumenHostValue.FromBoolean(!Arcade.Home));
             movie.Publish("screen.from", text(screenFrom));
             movie.Publish("seat.open", LumenHostValue.FromBoolean(Setup?.IsOpen == true));
             movie.Publish("stage.width", LumenHostValue.FromNumber(Waddamburo.Lumen.Rendering.LumenStage.Width));
@@ -1572,7 +1573,8 @@ internal sealed partial class GameShell : IDisposable
                 return "sound.play takes a sound's name";
             int? drum = arguments.Length > 1 && arguments[1].Kind == LumenHostValueKind.Number && arguments[1].AsNumber() is 1 or 2
                 ? (int)arguments[1].AsNumber() - 1 : null;
-            sounds.Play(new SoundRequest(name.AsString(), drum, drum is { } side ? TaikoGuest.Tones[side] : 0, Mode: Credit.Waiwai ? "waiwai" : null));
+            sounds.Play(new SoundRequest(name.AsString(), drum, drum is { } side ? TaikoGuest.Tones[side] : 0,
+                Mode: Credit.AiBattle ? "ai" : Credit.Waiwai ? "waiwai" : null));
             _skinSounds++;
             return null;
         }).Handle("notices.open", _ =>
@@ -1767,7 +1769,7 @@ internal sealed partial class GameShell : IDisposable
             Credit.Waiwai = false;
             Catalog.Replace(Screens.SongSelect(Players.SongSelectSides, false, false));
         }
-        else if (Options.StartScene is StartScene.SongSelect && Players.JoinedSides.Count == 0)
+        else if (Options.StartScene is StartScene.SongSelect or StartScene.AiSongSelect && Players.JoinedSides.Count == 0)
             Players.Join(0);
         if (Options.StartScene is StartScene.AiSongSelect or StartScene.AiTutorial)
             Players.ChooseMode(aiBattle: true);

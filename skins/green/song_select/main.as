@@ -31,6 +31,10 @@ _global.OPTION_KEYS = ["shinuchi", "speed", "doron", "abekobe", "random"];
 _global.OPTION_VOICES = ["shinuchi", "speed", "doron", "abekobe", "kimagure"];
 // The course a course index plays (select.course): 0-3 top faces, 7 ura.
 _global.COURSES = ["easy", "normal", "hard", "oni", "easy", "normal", "hard", "ura"];
+// AI battle support-level mapping per course (0 easy .. 3 oni) and offered count (0..3).
+_global.SUPPORT_BASE = [0, 4, 8, 12];
+_global.SUPPORT_LOCAL = [[0, 0, 0, 0], [1, 0, 0, 0], [2, 1, 0, 0], [3, 2, 1, 0]];
+_global.SUPPORT_LV = [[0, 0, 0, 0], [-2, 0, 0, 0], [-3, -2, 0, 0], [-3, -2, -1, 0]];
 
 // A spine shows the hardest cleared course. The detail and course boards show
 // that course's own crown. Green uses gold for both kinds of full combo.
@@ -172,6 +176,7 @@ class GreenSongSelect extends MovieClip {
     var held; var cursor; var state; var cursorState; var moving; var from; var bumpWait; var presses;
     var maniaOpen; var unlocked; var rowBusy; var trigger; var switching; var fade; var started;
     var mode; var list; var ranks; var chosen; var courseFade; var titleHold; var confirmTicks; var announceList;
+    var supportCourse; var supportLevel; var ai;
 
     var toolbar; var songFocused;
 
@@ -218,6 +223,7 @@ class GreenSongSelect extends MovieClip {
             this.held = [0, 0];
             this.mode = "list";
             this.gotoAndStop("music");
+            this.ai = this.modeTitle_ == undefined;
             this.list = new GreenListLogic(this);
             this.list.begin();
             this.ranks = new GreenRankings(this);
@@ -261,6 +267,7 @@ class GreenSongSelect extends MovieClip {
             }
             return;
         }
+        if (this.mode == "musicTitle" && this.aiBattle()) return this.musicTitleDone("fadeout");
         if (this.mode == "panelReady") return this.beginCourse();
         if (this.mode == "courseHold") {
             this.titleHold--;
@@ -270,7 +277,9 @@ class GreenSongSelect extends MovieClip {
         if (this.mode == "courseFade") {
             this.courseFade++;
             this.courseSelect_._alpha = 100 * this.courseFade / COURSE_FADE;
-            if (this.courseFade == COURSE_FADE) {
+            // AI battle has no course title either: straight to the choice.
+            if (this.courseFade == COURSE_FADE && this.aiBattle()) this.mode = "course";
+            else if (this.courseFade == COURSE_FADE) {
                 this.mode = "courseTitle";
                 this.courseSelect_.modeTitle_._visible = true;
                 this.courseSelect_.modeTitle_.gotoAndPlay("fadein");
@@ -294,14 +303,30 @@ class GreenSongSelect extends MovieClip {
         SONG.stars = stars;
         SONG.crowns = this.list.centre().crowns;
         SONG.badges = this.list.centre().badges;
+        SONG.support = this.list.mSupport[this.list.centre().row];
         this.mode = "musicTitle";
         this.gotoAndStop("trans_course");
-        this.modeTitle_.gotoAndPlay("fadeout");
+        // AI battle has no music title: the next tick hands off (the panel just placed runs its own
+        // stop() first), as the movie's own script does.
+        if (!this.aiBattle()) this.modeTitle_.gotoAndPlay("fadeout");
     }
 
     function showMusicTitle() {
+        if (this.aiBattle()) return this.musicTitleDone("fadein");
         this.modeTitle_._visible = true;
         this.modeTitle_.gotoAndPlay("fadein");
+    }
+
+    // The music title's fade finished (or there is none): the list's boards return, or the course panel opens.
+    function musicTitleDone(label) {
+        if (label == "fadein" && this.mode == "list") {
+            this.ready();
+            return this.list.returnBoards();
+        }
+        if (label != "fadeout" || this.mode != "musicTitle") return;
+        this.modeTitle_._visible = false;
+        this.mode = "panel";
+        this.coursePanel_.gotoAndPlay("大オープン");
     }
 
     // Back from the course select: the list again, its boards coming back.
@@ -309,6 +334,7 @@ class GreenSongSelect extends MovieClip {
         Wd.request("sound.play", "ui.cancel");
         this.mode = "courseClosing";
         this.state = ["out", "out"];
+        this.hideSupport();
         this.ranks.hide();
         this.courseSelect_.modeTitle_.gotoAndPlay("fadeout");
     }
@@ -328,6 +354,22 @@ class GreenSongSelect extends MovieClip {
         if (this.expiring || (seconds != undefined && seconds == 0)) return;
         if (this.mode == "course") {
             for (var p = 0; p < 2; p++) {
+                if (this.state[p] == "support") {
+                    var menu = this.supportMenuFor(p);
+                    // Home only: the original has no way back from the level choice, so arcade keeps it that way.
+                    if (menu.busy || menu.phase != "select" || Wd.get("app.arcade") == true) return;
+                    Wd.request("sound.play", "ui.cancel");
+                    menu.cancel();
+                    if (this.support_gray_filter != undefined) this.support_gray_filter.gotoAndStop("sleep");
+                    this.state[p] = "course";
+                    this.cursorState[p] = "undecided";
+                    var cur = this.cursorClip(p);
+                    cur._visible = true;
+                    cur.gotoAndPlay(cur.type + "_undecided");
+                    this.shapeCursors();
+                    this.glow(p);
+                    return;
+                }
                 if (this.state[p] != "session" && this.state[p] != "tone") continue;
                 var panel = this[(this.state[p] == "session" ? "option_" : "toneChange_") + (p + 1) + "p_"];
                 panel.cancelPending = true;
@@ -343,10 +385,15 @@ class GreenSongSelect extends MovieClip {
     // A drum's player is in (no session, a test start: both).
     function joined(p) { return Wd.get("player.joined", p + 1) != false; }
 
+    // ghost_song_select (AI battle) is the one song select movie without a music title.
+    // ponytail: told by the movie; a select.* state from the engine if another movie needs it.
+    function aiBattle() { return this.ai == true; }
+
     function showDons() {
         for (var p = 0; p < 2; p++) {
             var mascot = this["don_" + (p + 1) + "p"];
-            mascot._visible = this.joined(p);
+            // AI battle frames in both, as ghost_song_select's own script: the other drum's Don is AI-don.
+            mascot._visible = this.joined(p) || this.aiBattle();
             if (mascot._visible) mascot.gotoAndPlay("フレームイン");
         }
     }
@@ -391,6 +438,16 @@ class GreenSongSelect extends MovieClip {
         for (var p = 0; p < 2 && this.mode == "course"; p++) {
             if (this.decisionWait[p] > 0) this.decisionWait[p]--;
             if (this.state[p] == "extend" && this.moving[p] == 0) this.state[p] = "ready";
+            // The drawer follows the cursor every frame, as the movie's own: off a course (or into the
+            // options / tone panels) it slides out, even if it was still sliding in.
+            if (this.hasSupport(p) && (this.state[p] == "course" || this.state[p] == "session" || this.state[p] == "tone"))
+                this.supportMenuFor(p).preview(this.state[p] == "course" ? this.page(p) : -1, this.maniaOpen);
+            if (this.state[p] == "supportDecide" && this.supportMenuFor(p).decideDone) {
+                this.supportMenuFor(p).toLevelSelect(this.page(p));
+                if (this.support_gray_filter != undefined) this.support_gray_filter.gotoAndPlay("start");
+                if (Wd.request("select.extend", "support")) this.expiring = false;
+                this.state[p] = "support";
+            }
             this.player(p);
         }
         if (this.expiring && this.mode == "course") this.finishTimeout();
@@ -409,6 +466,12 @@ class GreenSongSelect extends MovieClip {
             // Close without committing unfinished edits.
             slidePanel(panel, false);
             return;
+        }
+        if (state == "support") {
+            var menu = this.supportMenuFor(p);
+            if (menu.busy || menu.phase != "select") return;
+            Wd.request("sound.play", "ui.don", p + 1);
+            return this.decideSupport(p);
         }
         if (state != "course" || this.rowBusy) return;
         for (var q = 0; q < 2; q++) {
@@ -439,7 +502,7 @@ class GreenSongSelect extends MovieClip {
             else if (this.state[p] != "end") return;
         }
         if (!pending) return;
-        Wd.request("select.extend", "options");
+        Wd.request("select.extend", this.aiBattle() ? "aiOptions" : "options");
         this.expiring = false;
         for (var q = 0; q < 2; q++) if (this.state[q] == "ready") this.state[q] = "course";
     }
@@ -463,6 +526,8 @@ class GreenSongSelect extends MovieClip {
         this.settingsLocked = false;
         this.expiring = false;
         this.decisionWait = [0, 0];
+        this.supportCourse = [-1, -1];
+        this.supportLevel = [0, 0];
         Wd.request("sound.play", "select.course");
         this.ensureCourseTime();
         this.mode = "courseFade";
@@ -490,6 +555,7 @@ class GreenSongSelect extends MovieClip {
         this.coursestarView_._visible = false;
         this.scoreView_._visible = false;
         this.rankingView_._visible = false;
+        if (this.support_gray_filter != undefined) this.support_gray_filter.gotoAndStop("sleep");
         var cs = this.courseSelect_;
         cs.gotoAndStop(this.maniaOpen ? "option_ok_mania_open_end" : "option_ok");
         cs._alpha = 0;
@@ -516,10 +582,20 @@ class GreenSongSelect extends MovieClip {
             this.cursorClip(p)._x = this.cursorX(this.cursor[p]);
             this["option_" + (p + 1) + "p_"].setup(p);
             this["toneChange_" + (p + 1) + "p_"].setup(p);
+            if (this.supportMenuFor(p) != undefined) this.supportMenuFor(p).setup(p);
             if (this.state[p] == "out") this["courseBG_" + (p + 1) + "p_"]._visible = false;
             else this.glow(p);
         }
         this.shapeCursors();
+    }
+
+    function supportMenuFor(p) { return this["support_menu_" + (p + 1) + "p"]; }
+    function hasSupport(p) { return this.supportMenuFor(p) != undefined && SONG.support != undefined; }
+
+    function hideSupport() {
+        if (this.support_menu_1p != undefined) this.support_menu_1p.hide();
+        if (this.support_menu_2p != undefined) this.support_menu_2p.hide();
+        if (this.support_gray_filter != undefined) this.support_gray_filter.gotoAndStop("sleep");
     }
 
     function cursorClip(p) { return this.courseSelect_["cursor_" + (p + 1) + "p_"]; }
@@ -591,6 +667,7 @@ class GreenSongSelect extends MovieClip {
         if (this.expiring) return this.timeoutPlayer(p);
         if (this.state[p] == "session") return this.sessionInput(p, left, right, don);
         if (this.state[p] == "tone") return this.toneInput(p, left, right, don);
+        if (this.state[p] == "support") return this.supportInput(p, left, right, don);
         if (this.state[p] != "course" || this.rowBusy) return;
         if (don) this.decide(p);
         else if (left) this.moveLeft(p);
@@ -620,6 +697,7 @@ class GreenSongSelect extends MovieClip {
             }
             return;
         }
+        if (this.state[p] == "support") return this.supportTap(p, x, y);
         if (this.state[p] != "course" || y > 200) return;
         for (var i = 0; i < SETTINGS + (this.maniaOpen ? 4 : 3); i++) {
             if (Math.abs(x - this.cursorX(i) - 48) > (i < SETTINGS ? 34 : 45)) continue;
@@ -710,12 +788,21 @@ class GreenSongSelect extends MovieClip {
         var c = this.cursorClip(p);
         var index = this.cursor[p];
         if (index >= SETTINGS) {
+            var pg = this.page(p);
             this.cursorState[p] = "decided";
-            this.state[p] = "end";
-            this.decisionWait[p] = 60;
             c.gotoAndPlay(c.type + "_decided");
             this.shapeCursors();
             this["courseBG_" + (p + 1) + "p_"].decide();
+            if (this.hasSupport(p) && pg >= 0 && pg < 4) {
+                this.state[p] = "supportDecide";
+                this.supportMenuFor(p).decideCourse(pg, this.maniaOpen);
+                return;
+            }
+            if (this.supportMenuFor(p) != undefined) this.supportMenuFor(p).hide();
+            if (this.supportCourse != undefined) this.supportCourse[p] = -1;
+            if (this.supportLevel != undefined) this.supportLevel[p] = 0;
+            this.state[p] = "end";
+            this.decisionWait[p] = 60;
             this.startWhenAllDecided();
             return;
         }
@@ -725,7 +812,8 @@ class GreenSongSelect extends MovieClip {
         this.state[p] = index == 1 ? "session" : "tone";
         Wd.request("sound.play", index == 1 ? "select.options" : "select.tone", p + 1);
         var panel = this[(index == 1 ? "option_" : "toneChange_") + (p + 1) + "p_"];
-        panel.mascot = this["don_" + (p + 1) + "p"];
+        // AI battle's movie never lifts Don-chan for its panels.
+        panel.mascot = this.aiBattle() ? undefined : this["don_" + (p + 1) + "p"];
         panel.open();
     }
 
@@ -739,9 +827,64 @@ class GreenSongSelect extends MovieClip {
 
     function beginSong() {
         this.mode = "starting";
-        for (var q = 0; q < 2; q++) if (this.state[q] == "end") Wd.request("select.course", COURSES[this.page(q)], q + 1);
+        for (var q = 0; q < 2; q++) {
+            if (this.state[q] != "end") continue;
+            var course = this.supportCourse != undefined && this.supportCourse[q] >= 0 ? this.supportCourse[q] : this.page(q);
+            Wd.request("select.course", COURSES[course], q + 1);
+            if (SONG.support != undefined) Wd.request("select.support", this.supportLevel != undefined ? this.supportLevel[q] : 0);
+        }
         Wd.request("sound.play", "select.begin");
         Wd.request("song.start");
+    }
+
+    function supportInput(p, left, right, don) {
+        var menu = this.supportMenuFor(p);
+        if (menu.busy || menu.phase != "select") return;
+        if (don) return this.decideSupport(p);
+        // Every rim hit sounds, even at the ends (the movie's CursorToLeft/Right).
+        if (left || right) Wd.request("sound.play", "ui.ka", p + 1);
+        if (left && menu.move(-1)) this.syncSupportGlow(p);
+        else if (right && menu.move(1)) this.syncSupportGlow(p);
+    }
+
+    // A tap on the support drawer: a level picks it, an arrow scrolls, anywhere else steps back.
+    function supportTap(p, x, y) {
+        var menu = this.supportMenuFor(p);
+        if (menu.busy || menu.phase != "select") return;
+        var hit = menu.hitAt(x + 640, y + 360);
+        if (hit == undefined) return this.backPressed();
+        if (hit == "left" || hit == "right") {
+            var to = hit == "left" ? menu.topDraw - 1 : menu.topDraw + 4;
+            if (menu.move(to - menu.selected)) {
+                Wd.request("sound.play", "ui.ka", p + 1);
+                this.syncSupportGlow(p);
+            }
+            return;
+        }
+        Wd.request("sound.play", "ui.don", p + 1);
+        if (menu.topDraw + hit != menu.selected) {
+            menu.move(menu.topDraw + hit - menu.selected);
+            this.syncSupportGlow(p);
+        }
+        this.decideSupport(p);
+    }
+
+    function syncSupportGlow(p) {
+        var entry = this.supportMenuFor(p).selectedEntry();
+        if (entry != undefined) this["courseBG_" + (p + 1) + "p_"].select(entry.course);
+    }
+
+    function decideSupport(p) {
+        var entry = this.supportMenuFor(p).selectedEntry();
+        if (entry != undefined) {
+            this.supportCourse[p] = entry.course;
+            this.supportLevel[p] = entry.localLv;
+            this["courseBG_" + (p + 1) + "p_"].select(entry.course);
+            this["courseBG_" + (p + 1) + "p_"].decide();
+        }
+        this.state[p] = "end";
+        this.decisionWait[p] = 60;
+        this.startWhenAllDecided();
     }
 
     // The back board: both players go back to the list.
@@ -889,7 +1032,7 @@ class GreenRankings {
 class GreenListLogic {
     var root; var ls; var scanning; var scanNext; var scanWait; var scanThen; var rowCount;
     var mKind; var mReplace; var mExit; var mDepth; var mOpen; var mCount; var mStyle; var mLevels; var mCrowns;
-    var mBadges; var badgeTicks; var newRanks; var rankWait;
+    var mBadges; var mSupport; var badgeTicks; var newRanks; var rankWait;
     var entries; var cur; var dir; var lib; var lastPos; var pending; var t; var nextStep;
     var dmy0; var home; var side0; var sideDone; var bgLabel; var bgFade; var detailFade;
     var hits; var inputTick; var timedOut; var autoWait;
@@ -922,6 +1065,7 @@ class GreenListLogic {
             this.root.msg1st._visible = false;
             this.root.msg1st.stop();
         }
+        this.root.hideSupport();
     }
 
     function begin() {
@@ -953,7 +1097,7 @@ class GreenListLogic {
         this.scanNext = 0;
         this.scanWait = 2; // the engine shows a change from its next publish
         this.mKind = []; this.mReplace = []; this.mExit = []; this.mDepth = []; this.mOpen = []; this.mCount = []; this.mStyle = []; this.mLevels = []; this.mCrowns = [];
-        this.mBadges = [];
+        this.mBadges = []; this.mSupport = [];
         Wd.request("rows.window", 0, SCAN_ROWS);
     }
 
@@ -983,6 +1127,7 @@ class GreenListLogic {
             this.mLevels[r] = Wd.get("row.levels", r);
             if (this.mKind[r] == "song") {
                 this.mBadges[r] = songBadges(r);
+                this.mSupport[r] = Wd.get("row.support", r);
                 for (var side = 0; side < 2; side++) {
                     var wins = Wd.get("row.crowns", r, side + 1);
                     if (wins == undefined) continue;
@@ -2626,16 +2771,7 @@ class GreenTonePanel extends MovieClip {
 
 // Each timeline hands off to the next once its own animation finishes.
 class GreenMusicTitle extends MovieClip {
-    function FinishTween(label) {
-        if (label == "fadein" && SS.mode == "list") {
-            SS.ready();
-            return SS.list.returnBoards();
-        }
-        if (label != "fadeout" || SS.mode != "musicTitle") return;
-        this._visible = false;
-        SS.mode = "panel";
-        SS.coursePanel_.gotoAndPlay("大オープン");
-    }
+    function FinishTween(label) { SS.musicTitleDone(label); }
 }
 
 class GreenCoursePanel extends MovieClip {
@@ -2670,6 +2806,272 @@ class GreenQuiet extends MovieClip {
     function FinishTween(label) {}
 }
 
+// AI battle support-level drawer (support_menu_1p / _2p): previews available intermediate levels
+// during course browsing, then selects one after a regular course is decided.
+class GreenSupportMenu extends MovieClip {
+    var player; var phase; var busy; var entries; var topDraw; var selected;
+    var shownCourse; var shownMania; var decideDone; var shown;
+
+    function setup(p) {
+        this.player = p;
+        this.phase = "sleep";
+        this.busy = false;
+        this.decideDone = false;
+        this.entries = [];
+        this.topDraw = 0;
+        this.selected = 0;
+        this.shownCourse = -1;
+        this.shownMania = undefined;
+        this.shown = false; // out (preview or level select): the engine fades the name board meanwhile
+        this._visible = SS.joined(p);
+        this.gotoAndStop("sleep");
+        this.support_selected.gotoAndStop("unsel");
+        this.support_selected.support_course.support_mode.gotoAndStop("preview");
+        this.support_selected.support_course.support_mode.player_mark.gotoAndStop(p == 0 ? "1P" : "2P");
+        this.updateArrows(false);
+    }
+
+    function extract(maniaOpen) {
+        var counts = [0, 0, 0, 0];
+        if (SONG.support != undefined) {
+            var parts = String(SONG.support).split(",");
+            for (var c = 0; c < 4; c++) {
+                var n = Number(parts[c]);
+                if (n > 0) counts[c] = n > 3 ? 3 : n;
+            }
+        }
+        this.entries = [];
+        for (var course = 0; course < 4; course++) {
+            if (course == 3 && !maniaOpen) continue;
+            if (!(SONG.stars[course] > 0)) continue;
+            var offered = counts[course];
+            var bunki = SONG.badges != undefined && (SONG.badges.branches & (1 << course)) != 0;
+            for (var i = 0; i <= offered; i++) {
+                this.entries.push({
+                    course: course,
+                    localLv: SUPPORT_LOCAL[offered][i],
+                    lv: SUPPORT_BASE[course] + SUPPORT_LV[offered][i],
+                    isDefault: i == offered,
+                    bunki: bunki
+                });
+            }
+        }
+        this.shownMania = maniaOpen;
+    }
+
+    function defaultIndex(course) {
+        for (var i = 0; i < this.entries.length; i++) {
+            if (this.entries[i].course == course && this.entries[i].isDefault) return i;
+        }
+        return 0;
+    }
+
+    function updateKanban() {
+        var sc = this.support_selected.support_course;
+        var slots = this.entries.length < 4 ? 3 : 4;
+        sc.gotoAndStop(slots == 3 ? "panel3" : "panel4");
+        sc.support_mode.player_mark.gotoAndStop(this.player == 0 ? "1P" : "2P");
+        for (var i = 0; i < slots; i++) {
+            var k = sc["kanban" + i];
+            var idx = this.topDraw + i;
+            if (idx >= this.entries.length) {
+                k._visible = false;
+                continue;
+            }
+            k._visible = true;
+            var e = this.entries[idx];
+            k.gotoAndStop(1 + e.lv);
+            if (e.bunki) k.bunki.gotoAndPlay("loop");
+            else k.bunki.gotoAndStop("sleep");
+        }
+    }
+
+    function updateArrows(show) {
+        var arrows = this.support_selected.support_arrows;
+        arrows.arrowL._visible = show && this.entries.length > 4 && this.topDraw > 0;
+        arrows.arrowR._visible = show && this.entries.length > 4 && this.topDraw + 4 < this.entries.length;
+    }
+
+    function syncPreview(course) {
+        if (this.entries.length == 0) return;
+        var def = this.defaultIndex(course);
+        var top = course == 0 ? 0 : (course == 1 || course == 2 ? def - 2 : def - 3);
+        if (top + 3 > this.entries.length - 1) top = this.entries.length - 4;
+        if (top < 0) top = 0;
+        this.topDraw = top;
+        this.updateKanban();
+        this.updateArrows(false);
+    }
+
+    function preview(course, maniaOpen) {
+        var want = course >= 0 && course < 4 && SONG.support != undefined;
+        if (!want) {
+            if (this.phase == "preview" && !this.busy) {
+                this.phase = "out";
+                this.busy = true;
+                this.shown = false;
+                this.gotoAndPlay("out");
+            }
+            return;
+        }
+        if (this.phase == "sleep" && !this.busy) {
+            this.extract(maniaOpen);
+            if (this.entries.length == 0) return;
+            this.shownCourse = course;
+            this.phase = "in";
+            this.busy = true;
+            this.shown = true;
+            this._visible = true;
+            this.support_selected.gotoAndStop("unsel");
+            this.support_selected.support_course.support_mode.gotoAndStop("preview");
+            this.gotoAndPlay("in");
+            this.syncPreview(course);
+            return;
+        }
+        if (this.phase == "preview") {
+            if (this.shownMania != maniaOpen) {
+                this.extract(maniaOpen);
+                this.shownCourse = -1;
+            }
+            if (this.shownCourse != course) {
+                this.shownCourse = course;
+                this.syncPreview(course);
+            }
+        }
+    }
+
+    function decideCourse(course, maniaOpen) {
+        this.extract(maniaOpen);
+        this.shownCourse = course;
+        this.decideDone = false;
+        this.phase = "decide";
+        this.busy = true;
+        this.shown = true;
+        this._visible = true;
+        this.gotoAndStop("main");
+        this.syncPreview(course);
+        this.support_selected.gotoAndPlay("decide_course");
+    }
+
+    function toLevelSelect(course) {
+        this.phase = "toSelect";
+        this.busy = true;
+        this.selected = this.defaultIndex(course);
+        this.support_selected.gotoAndPlay("to_select_lv");
+        this.support_selected.support_course.support_mode.gotoAndStop("select");
+        this.support_selected.support_course.support_mode.player_mark.gotoAndStop(this.player == 0 ? "1P" : "2P");
+    }
+
+    function enterSelect() {
+        this.phase = "select";
+        this.busy = false;
+        this.updateKanban();
+        this.updateArrows(true);
+        var sc = this.support_selected.support_course;
+        var active = this.selected - this.topDraw;
+        var slots = this.entries.length < 4 ? 3 : 4;
+        for (var i = 0; i < slots; i++) {
+            var cur = sc["kanban" + i].cursor;
+            if (i == active) cur.gotoAndPlay("on");
+            else cur.gotoAndStop("off");
+        }
+    }
+
+    function move(step) {
+        if (this.busy || this.phase != "select") return false;
+        var next = this.selected + step;
+        if (next < 0 || next >= this.entries.length) return false;
+        var oldSlot = this.selected - this.topDraw;
+        this.selected = next;
+        var scrolled = false;
+        if (this.selected < this.topDraw) {
+            this.topDraw = this.selected;
+            scrolled = true;
+        } else if (this.selected > this.topDraw + 3) {
+            this.topDraw = this.selected - 3;
+            scrolled = true;
+        }
+        if (scrolled) {
+            this.updateKanban();
+            this.updateArrows(true);
+        }
+        var sc = this.support_selected.support_course;
+        var newSlot = this.selected - this.topDraw;
+        if (!scrolled && oldSlot != newSlot) sc["kanban" + oldSlot].cursor.gotoAndStop("off");
+        sc["kanban" + newSlot].cursor.gotoAndPlay("on");
+        this.busy = true;
+        return true;
+    }
+
+    function cancel() {
+        this.phase = "preview";
+        this.busy = false;
+        this.decideDone = false;
+        var sc = this.support_selected.support_course;
+        var slots = this.entries.length < 4 ? 3 : 4;
+        for (var i = 0; i < slots; i++) sc["kanban" + i].cursor.gotoAndStop("off");
+        this.updateArrows(false);
+        sc.support_mode.gotoAndStop("preview");
+        this.support_selected.gotoAndPlay("to_unsel");
+    }
+
+    function hide() {
+        this.phase = "sleep";
+        this.busy = false;
+        this.shown = false;
+        this.decideDone = false;
+        this.gotoAndStop("sleep");
+        this.support_selected.gotoAndStop("unsel");
+        this.updateArrows(false);
+    }
+
+    function selectedEntry() { return this.entries[this.selected]; }
+
+    // What a point (movie coordinates) is on: "left" / "right" for a visible arrow, a board slot 0-3, else undefined.
+    function hitAt(x, y) {
+        var arrows = this.support_selected.support_arrows;
+        if (arrows.arrowL._visible && arrows.arrowL.hitTest(x, y)) return "left";
+        if (arrows.arrowR._visible && arrows.arrowR.hitTest(x, y)) return "right";
+        var sc = this.support_selected.support_course;
+        var slots = this.entries.length < 4 ? 3 : 4;
+        for (var i = 0; i < slots; i++) {
+            var k = sc["kanban" + i];
+            if (k._visible && this.topDraw + i < this.entries.length && k.hitTest(x, y)) return i;
+        }
+        return undefined;
+    }
+
+    function StartUp(label) {
+        if (label == "init") {
+            this.phase = "sleep";
+            this.busy = false;
+            this.gotoAndStop("sleep");
+        } else if (label == "sleep") {
+            this.phase = "sleep";
+            this.busy = false;
+        } else if (label == "main") {
+            if (this.phase == "in") {
+                this.phase = "preview";
+                this.busy = false;
+                this.syncPreview(this.shownCourse);
+            }
+        } else if (label == "select_lv") {
+            this.enterSelect();
+        }
+    }
+
+    function Startup(label) { this.StartUp(label); }
+
+    function FinishTween(label) {
+        if (label == "decide_course") {
+            this.busy = false;
+            this.decideDone = true;
+        } else if (label == "select_lv" || label == "cursor_on_end") {
+            this.busy = false;
+        }
+    }
+}
+
 Object.registerClass("Main", GreenSongSelect);
 Object.registerClass("MusicSelect", GreenList);
 Object.registerClass("MusicBoard", GreenBoard);
@@ -2702,6 +3104,7 @@ Object.registerClass("CourseBoardBase[Course_Normal]", GreenQuiet);
 Object.registerClass("CourseBoardBase[Course_Hard]", GreenQuiet);
 Object.registerClass("CourseBoardBase[Course_Mania]", GreenQuiet);
 Object.registerClass("Msg1st", GreenQuiet);
+Object.registerClass("support_menu", GreenSupportMenu);
 
 Wd.on("select.back", function() { SS.backPressed(); });
 Wd.on("rows.rebuilt", function(replace, openAfter) { SS.list.rebuilt(replace, openAfter); });

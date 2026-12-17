@@ -616,7 +616,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 (_songRows, _rebuilding) = (null, null);
             (_songMovie, _songScene) = (movie, Shell.Active);
             if (_songRows is not null && Shell.Frontend.GameMovies)
-                GreenLibraryArt.Bind(movie, host.Session);
+                GreenLibraryArt.Bind(movie, host.Session, Shell.Credit.AiBattle);
             if (Shell.Frontend.GameMovies && Shell.Arcade.Home)
                 foreach (var action in new[] { "scores.show", "search.open", "favourite.toggle", "notices.open", "app.back" })
                 {
@@ -649,6 +649,8 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 .Handle("select.extend", arguments => arguments is [{ Kind: LumenHostValueKind.Text } phase]
                     && host.Session.ExtendCountdown(phase.AsString()) ? null : "no extension due for this phase")
                 .Handle("select.course", chooseCourse)
+                .Handle("select.support", arguments => at(arguments, 0) is { } level and >= 0 and <= 3
+                    ? chooseSupport(host, level) : "select.support takes a support level (0 to 3)")
                 .Handle("select.chart", chooseChart)
                 .Handle("select.join", joinFromSongs)
                 .Handle("select.menu", _ =>
@@ -886,8 +888,12 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             }));
         };
         loaded.Crown = node => node.Tag is SongTag tag ? crownOf(catalog, tag) : null;
+        loaded.Support = Shell.Credit.AiBattle
+            ? node => node.Tag is SongTag tag && catalog.TryGetSong(tag.Folder, tag.Song, out var song)
+                ? string.Join(",", supportCountsFor(song.Descriptor).Take(4)) : null
+            : null;
         var libraryStyles = Shell.Frontend.GameMovies && _songMovie is { } movie
-            ? GreenLibraryArt.Bind(movie, session) : null;
+            ? GreenLibraryArt.Bind(movie, session, Shell.Credit.AiBattle) : null;
         loaded.Style = node => node.Tag switch
         {
             FolderTag folder => libraryStyles?.GetValueOrDefault(folder.Folder) ?? catalog.Categories.ElementAtOrDefault(folder.Folder)?.AuthoredLabel,
@@ -1147,6 +1153,12 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 session.Open(folder.Folder);
                 return null;
             case SongTag song when rows.Open(row) is null:
+                if (Shell.Hosts.SongSelect is ProviderSongSelect provider)
+                {
+                    provider.SupportLevel = 0;
+                    provider.ShownSupportCounts = Shell.Credit.AiBattle && session.Catalog.TryGetSong(song.Folder, song.Song, out var openedSong)
+                        ? supportCountsFor(openedSong.Descriptor) : [0, 0, 0, 0];
+                }
                 session.BeginCourses(song.Folder, song.Song);
                 return null;
         }
@@ -1256,6 +1268,16 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         if (drum != 1) _drumCourses[1] = (int)course;
         return null;
     }
+
+    private static string? chooseSupport(ISongSelectScreen host, int level)
+    {
+        if (host is ProviderSongSelect provider)
+            provider.SupportLevel = level;
+        return null;
+    }
+
+    private int[] supportCountsFor(Waddamburo.Catalog.SongDescriptor song) =>
+        (Shell.Hosts.SongSelect as ProviderSongSelect)?.SupportCounts?.Invoke(song) ?? [0, 0, 0, 0];
 
     // Each drum's chart picked from the song's list (select.chart): the song it was picked on and its index there.
     private readonly LibraryNode?[] _chartSong = new LibraryNode?[2];

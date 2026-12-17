@@ -134,6 +134,10 @@ public sealed class SongSelectSession
         {
             "course" when left < 30 => 30,
             "options" when left == 0 => 10,
+            // AI battle (ghost_song_select's TIME table): the support drawer opens with at least 15 seconds, and
+            // its option panels get 30 when the clock runs out.
+            "support" when left < 15 => 15,
+            "aiOptions" when left == 0 => 30,
             _ => 0,
         };
         if (seconds == 0)

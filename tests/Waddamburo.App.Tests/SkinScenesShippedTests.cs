@@ -513,6 +513,204 @@ public sealed class SkinScenesShippedTests
     }
 
     [Fact]
+    public void GreenAiBattleSupportMenuDrivesLevelsNavigationCancelAndStart()
+    {
+        var requests = new List<string>();
+        var player = RunGreenList("""
+            function makeSupportMenu() {
+                var m = new GreenSupportMenu();
+                m.gotoAndStop = function(label) { this.label = label; };
+                m.gotoAndPlay = function(label) { this.label = label; };
+                var sc = {
+                    gotoAndStop: function(label) { this.panel = label; },
+                    support_mode: {
+                        gotoAndStop: function(label) { this.mode = label; },
+                        player_mark: { gotoAndStop: function(label) { this.mark = label; } }
+                    }
+                };
+                for (var i = 0; i < 4; i++) {
+                    sc["kanban" + i] = {
+                        _visible: true,
+                        gotoAndStop: function(frame) { this.frame = frame; },
+                        bunki: {
+                            gotoAndPlay: function(label) { this.state = label; },
+                            gotoAndStop: function(label) { this.state = label; }
+                        },
+                        cursor: {
+                            gotoAndPlay: function(label) { this.state = label; },
+                            gotoAndStop: function(label) { this.state = label; }
+                        }
+                    };
+                }
+                m.support_selected = {
+                    gotoAndStop: function(label) { this.label = label; },
+                    gotoAndPlay: function(label) { this.label = label; },
+                    support_course: sc,
+                    support_arrows: { arrowL: { _visible: false }, arrowR: { _visible: false } }
+                };
+                return m;
+            }
+
+            var screen = new GreenSongSelect();
+            _global.SS = screen;
+            screen.joined = function(p) { return p == 0; };
+            screen.mode = "course";
+            screen.state = ["course", "out"];
+            screen.cursorState = ["undecided", "undecided"];
+            screen.cursor = [SETTINGS + 3, SETTINGS];
+            screen.moving = [0, 0];
+            screen.bumpWait = [0, 0];
+            screen.decisionWait = [0, 0];
+            screen.supportCourse = [-1, -1];
+            screen.supportLevel = [0, 0];
+            screen.maniaOpen = true;
+            screen.courseSelect_ = {
+                board_course0: { face: "top", _x: 0 },
+                board_course1: { face: "top", _x: 100 },
+                board_course2: { face: "top", _x: 200 },
+                board_course3: { face: "top", _x: 300 },
+                cursor_1p_: {
+                    _visible: true, type: "solo",
+                    gotoAndPlay: function(label) { this.label = label; },
+                    border: { gotoAndStop: function(l) {} },
+                    effect: { body: { gotoAndStop: function(l) {} } }
+                },
+                cursor_2p_: {
+                    _visible: false, type: "solo",
+                    gotoAndPlay: function(label) { this.label = label; },
+                    border: { gotoAndStop: function(l) {} },
+                    effect: { body: { gotoAndStop: function(l) {} } }
+                }
+            };
+            screen.courseBG_1p_ = {
+                select: function(c) { this.selected = c; },
+                decide: function() { this.decided = this.selected; }
+            };
+            screen.courseBG_2p_ = { select: function(c) {}, decide: function() {} };
+            screen.support_gray_filter = {
+                gotoAndStop: function(label) { this.label = label; },
+                gotoAndPlay: function(label) { this.label = label; }
+            };
+            var menu = makeSupportMenu();
+            screen.support_menu_1p = menu;
+            SONG.stars = [3, 5, 7, 9, 0, 0, 0, 10];
+            SONG.badges = { branches: 4 }; // Hard has branches
+            SONG.support = "0,3,3,2";
+            menu.setup(0);
+
+            // Extract with mania closed vs open, and check panel3 when < 4 entries.
+            menu.extract(false);
+            _root.closedCount = menu.entries.length; // 1 + 4 + 4 = 9
+            SONG.support = "0,0,0,0";
+            menu.extract(false);
+            menu.syncPreview(0);
+            _root.smallPanel = menu.support_selected.support_course.panel; // panel3
+            SONG.support = "0,3,3,2";
+
+            // Preview Oni with mania open: window shows frames 9 (Hard), 10, 11, 13 (Oni).
+            menu.preview(3, true);
+            menu.StartUp("main");
+            var sc = menu.support_selected.support_course;
+            _root.previewPanel = sc.panel;
+            _root.previewFrames = sc.kanban0.frame + "," + sc.kanban1.frame + "," + sc.kanban2.frame + "," + sc.kanban3.frame;
+            _root.previewBunki = sc.kanban0.bunki.state + "," + sc.kanban1.bunki.state;
+            _root.previewArrows = menu.support_selected.support_arrows.arrowL._visible + "," + menu.support_selected.support_arrows.arrowR._visible;
+
+            // Decide Oni -> decide_course -> FinishTween -> courseFrame -> to_select_lv + gray filter + extend.
+            screen.decide(0);
+            _root.afterDecideState = screen.state[0];
+            menu.FinishTween("decide_course");
+            screen.courseFrame();
+            _root.selectState = screen.state[0];
+            _root.grayFilter = screen.support_gray_filter.label;
+            menu.StartUp("select_lv");
+            _root.selectArrows = menu.support_selected.support_arrows.arrowL._visible + "," + menu.support_selected.support_arrows.arrowR._visible;
+            _root.initialCursor = sc.kanban3.cursor.state;
+            menu.FinishTween("cursor_on_end");
+
+            // Move left 3 times: Oni lv1 -> Oni lv2 -> Hard lv0 (crosses into Hard and updates glow).
+            screen.supportInput(0, true, false, false);
+            menu.FinishTween("cursor_on_end");
+            _root.lvAfter1 = menu.selectedEntry().localLv;
+            screen.supportInput(0, true, false, false);
+            menu.FinishTween("cursor_on_end");
+            _root.lvAfter2 = menu.selectedEntry().localLv;
+            screen.supportInput(0, true, false, false);
+            menu.FinishTween("cursor_on_end");
+            _root.courseAfter3 = menu.selectedEntry().course;
+            _root.glowAfter3 = screen.courseBG_1p_.selected;
+
+            // Backspace cancels support back to course selection and restores cursor visibility.
+            screen.courseSelect_.cursor_1p_._visible = false;
+            screen.backPressed();
+            _root.afterCancelState = screen.state[0];
+            _root.afterCancelCursorVisible = screen.courseSelect_.cursor_1p_._visible;
+            _root.afterCancelGray = screen.support_gray_filter.label;
+
+            // Re-decide Oni, move left once (localLv = 1), confirm, and start song.
+            screen.decide(0);
+            menu.FinishTween("decide_course");
+            screen.courseFrame();
+            menu.StartUp("select_lv");
+            menu.FinishTween("cursor_on_end");
+            screen.supportInput(0, true, false, false);
+            menu.FinishTween("cursor_on_end");
+            screen.supportInput(0, false, false, true);
+            screen.beginSong();
+
+            // Ura bypasses support menu and sends support level 0.
+            screen.mode = "course";
+            screen.state = ["course", "out"];
+            screen.courseSelect_.board_course3.face = "back";
+            screen.decide(0);
+            _root.uraState = screen.state[0];
+            _root.uraSupport = screen.supportLevel[0];
+            screen.beginSong();
+            """, movie => movie.RequestHandler = (name, args) =>
+        {
+            var argText = string.Join(",", args.Select(static a => a.Kind switch
+            {
+                LumenHostValueKind.Text => a.AsString(),
+                LumenHostValueKind.Number => a.AsNumber().ToString(System.Globalization.CultureInfo.InvariantCulture),
+                LumenHostValueKind.Boolean => a.AsBoolean() ? "true" : "false",
+                _ => ""
+            }));
+            requests.Add(argText.Length == 0 ? name : $"{name}({argText})");
+            return null;
+        });
+        Assert.Equal(9d, player.ReadScriptValue("closedCount"));
+        Assert.Equal("panel3", player.ReadScriptValue("smallPanel"));
+        Assert.Equal("panel4", player.ReadScriptValue("previewPanel"));
+        Assert.Equal("9,10,11,13", player.ReadScriptValue("previewFrames"));
+        Assert.Equal("loop,sleep", player.ReadScriptValue("previewBunki"));
+        Assert.Equal("false,false", player.ReadScriptValue("previewArrows"));
+        Assert.Equal("supportDecide", player.ReadScriptValue("afterDecideState"));
+        Assert.Equal("support", player.ReadScriptValue("selectState"));
+        Assert.Equal("start", player.ReadScriptValue("grayFilter"));
+        Assert.Equal("true,false", player.ReadScriptValue("selectArrows"));
+        Assert.Equal("on", player.ReadScriptValue("initialCursor"));
+        Assert.Equal(1d, player.ReadScriptValue("lvAfter1"));
+        Assert.Equal(2d, player.ReadScriptValue("lvAfter2"));
+        Assert.Equal(2d, player.ReadScriptValue("courseAfter3"));
+        Assert.Equal(2d, player.ReadScriptValue("glowAfter3"));
+        Assert.Equal("course", player.ReadScriptValue("afterCancelState"));
+        Assert.Equal(true, player.ReadScriptValue("afterCancelCursorVisible"));
+        Assert.Equal("sleep", player.ReadScriptValue("afterCancelGray"));
+        Assert.Equal("end", player.ReadScriptValue("uraState"));
+        Assert.Equal(0d, player.ReadScriptValue("uraSupport"));
+        Assert.Equal([
+            "select.extend(support)",
+            "select.extend(support)",
+            "select.course(oni,1)",
+            "select.support(1)",
+            "song.start",
+            "select.course(ura,1)",
+            "select.support(0)",
+            "song.start"
+        ], requests);
+    }
+
+    [Fact]
     public void GreenMovieToolsFollowTheBoardAndReserveSpaceForPerformance()
     {
         var requests = new List<string>();

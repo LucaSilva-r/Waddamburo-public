@@ -108,4 +108,21 @@ public sealed class LibraryRowsTests
         Assert.Equal(LumenHostValueKind.Undefined, movie.ProvidedItem("row.title", 0).Kind);
         Assert.Equal("C", movie.ProvidedItem("row.title", 2).AsString());
     }
+
+    [Fact]
+    public void RowSupportIsPublishedInWindowAndClearedOutside()
+    {
+        var rows = new LibraryRows([chart("a"), chart("b")])
+        {
+            Support = node => node.Title == "a" ? "0,3,3,2" : null,
+        };
+        var movie = FreeMovies.Load("song_select/song_select");
+        Assert.Null(rows.Window(0, 2));
+        rows.Publish(movie);
+        Assert.Equal("0,3,3,2", movie.ProvidedItem("row.support", 0).AsString());
+        Assert.Equal(LumenHostValueKind.Undefined, movie.ProvidedItem("row.support", 1).Kind);
+        Assert.Null(rows.Window(1, 1));
+        rows.Publish(movie);
+        Assert.Equal(LumenHostValueKind.Undefined, movie.ProvidedItem("row.support", 0).Kind);
+    }
 }

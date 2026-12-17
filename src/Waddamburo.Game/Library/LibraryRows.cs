@@ -247,6 +247,17 @@ public sealed class LibraryRows
     }
 
     /// <summary>A row's art style for row.style (Green's genre art label); null for none.</summary>
+    /// <summary>Optional AI battle support level counts ("e,n,h,m") published as row.support.</summary>
+    public Func<LibraryNode, string?>? Support
+    {
+        get;
+        set
+        {
+            field = value;
+            _dirty = _rowsStale = true;
+        }
+    }
+
     public Func<LibraryNode, string?>? Style { get; set; }
 
     /// <summary>
@@ -348,6 +359,7 @@ public sealed class LibraryRows
                 ? LumenHostValue.FromNumber(node.SongRank.Value) : LumenHostValue.Undefined);
             movie.PublishItem("row.branches", index, node.BranchCourses == 0
                 ? LumenHostValue.Undefined : LumenHostValue.FromNumber(node.BranchCourses));
+            movie.PublishItem("row.support", index, text(Support?.Invoke(node)));
             movie.PublishItem("row.folder", index, LumenHostValue.FromString(_rows[_tops[index]].Node.Title));
             for (var side = 0; side < 2; side++)
                 movie.PublishItem("row.crowns", index, text(CourseCrowns?.Invoke(node, side)), side + 1);
@@ -414,7 +426,7 @@ public sealed class LibraryRows
     }
 
     private static readonly string[] Names = ["row.kind", "row.depth", "row.opened", "row.title", "row.subtitle", "row.count", "row.replacesList", "row.exitsList",
-        "row.stars", "row.course", "row.playable", "row.levels", "row.icons", "row.songRank", "row.branches",
+        "row.stars", "row.course", "row.playable", "row.levels", "row.icons", "row.songRank", "row.branches", "row.support",
         "row.crown", "row.crownCourse", "row.folder", "row.rank", "row.medal"];
 
     /// <summary>row.levels' text: each course's stars, easy to ura, comma separated, empty where there is none ("3,5,6,7,").</summary>

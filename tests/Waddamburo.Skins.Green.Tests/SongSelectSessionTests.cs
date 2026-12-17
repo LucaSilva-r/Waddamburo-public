@@ -15,6 +15,9 @@ public sealed class SongSelectSessionTests
     [InlineData(true, 55, "course", 0)]
     [InlineData(true, 0, "options", 10)]
     [InlineData(true, 1, "options", 0)]
+    [InlineData(true, 14, "support", 15)]
+    [InlineData(true, 15, "support", 0)]
+    [InlineData(true, 0, "aiOptions", 30)]
     [InlineData(false, 0, "course", 0)]
     [InlineData(false, 0, "options", 0)]
     public async Task CourseTimerOnlyRestartsWhenDue(bool counting, int remaining, string phase, int extension)
