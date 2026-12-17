@@ -18,6 +18,9 @@ public sealed class LibraryNode(LibraryNodeKind kind, string title)
     public string? Course { get; init; }
     /// <summary>A song's stars for each course, easy to ura (null: no chart of that course); published as row.levels.</summary>
     public int?[]? Levels { get; init; }
+    public string? SongIcons { get; init; }
+    public int? SongRank { get; init; }
+    public int BranchCourses { get; init; }
     /// <summary>A song's (or its chart's) tempo, for selected.bpm.</summary>
     public double? Bpm { get; init; }
     /// <summary>A course whose songs are all in the library, a chart that can be played.</summary>
@@ -334,6 +337,11 @@ public sealed class LibraryRows
             movie.PublishItem("row.course", index, text(node.Course));
             movie.PublishItem("row.playable", index, LumenHostValue.FromBoolean(node.Playable));
             movie.PublishItem("row.levels", index, text(node.LevelsText));
+            movie.PublishItem("row.icons", index, text(node.SongIcons));
+            movie.PublishItem("row.songRank", index, node.SongRank is >= 1 and <= 10
+                ? LumenHostValue.FromNumber(node.SongRank.Value) : LumenHostValue.Undefined);
+            movie.PublishItem("row.branches", index, node.BranchCourses == 0
+                ? LumenHostValue.Undefined : LumenHostValue.FromNumber(node.BranchCourses));
             movie.PublishItem("row.folder", index, LumenHostValue.FromString(_rows[_tops[index]].Node.Title));
             for (var side = 0; side < 2; side++)
                 movie.PublishItem("row.crowns", index, text(CourseCrowns?.Invoke(node, side)), side + 1);
@@ -400,7 +408,8 @@ public sealed class LibraryRows
     }
 
     private static readonly string[] Names = ["row.kind", "row.depth", "row.opened", "row.title", "row.subtitle", "row.count",
-        "row.stars", "row.course", "row.playable", "row.levels", "row.crown", "row.crownCourse", "row.folder", "row.rank", "row.medal"];
+        "row.stars", "row.course", "row.playable", "row.levels", "row.icons", "row.songRank", "row.branches",
+        "row.crown", "row.crownCourse", "row.folder", "row.rank", "row.medal"];
 
     /// <summary>row.levels' text: each course's stars, easy to ura, comma separated, empty where there is none ("3,5,6,7,").</summary>
     public static string Levels(IReadOnlyList<int?> levels) => string.Join(",", levels.Select(static level => level?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? ""));

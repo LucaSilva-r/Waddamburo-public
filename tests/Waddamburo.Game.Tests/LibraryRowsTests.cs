@@ -15,6 +15,29 @@ public sealed class LibraryRowsTests
     private static LibraryNode chart(string name) => new(LibraryNodeKind.Chart, name) { Stars = 7 };
 
     [Fact]
+    public void SongBadgesAreIndependentOfDanRankAndClearedWithTheirRow()
+    {
+        var song = new LibraryNode(LibraryNodeKind.Song, "Badges")
+        {
+            SongIcons = "time_new,officialcup", SongRank = 10, BranchCourses = 20,
+        };
+        var rows = new LibraryRows([song, new LibraryNode(LibraryNodeKind.Song, "Plain") { SongRank = 11 }]);
+        Assert.Null(rows.Window(0, 2));
+        var movie = FreeMovies.Load("song_select/song_select");
+        rows.Publish(movie);
+        Assert.Equal("time_new,officialcup", movie.ProvidedItem("row.icons", 0).AsString());
+        Assert.Equal(10d, movie.ProvidedItem("row.songRank", 0).AsNumber());
+        Assert.Equal(20d, movie.ProvidedItem("row.branches", 0).AsNumber());
+        Assert.Equal(LumenHostValueKind.Undefined, movie.ProvidedItem("row.rank", 0).Kind);
+        string[] fields = ["row.icons", "row.songRank", "row.branches"];
+        foreach (var field in fields)
+            Assert.Equal(LumenHostValueKind.Undefined, movie.ProvidedItem(field, 1).Kind);
+        rows.Forget(movie);
+        foreach (var field in fields)
+            Assert.Equal(LumenHostValueKind.Undefined, movie.ProvidedItem(field, 0).Kind);
+    }
+
+    [Fact]
     public void CourseCrownsAreScopedToTheDrumAndPublishedWindow()
     {
         var rows = new LibraryRows([new LibraryNode(LibraryNodeKind.Song, "A"), new LibraryNode(LibraryNodeKind.Song, "B")])

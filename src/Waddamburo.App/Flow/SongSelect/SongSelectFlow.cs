@@ -1,3 +1,4 @@
+using Waddamburo.Skins.Green;
 using Waddamburo.Skins.Green.Art;
 using Waddamburo.Catalog;
 using Waddamburo.Game.Dan;
@@ -597,6 +598,17 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                     ? rows(loaded => drawRowArt(loaded, host.Session, movie, row, arguments[1].AsString(), arguments[2].AsString()))
                     : "row.art takes a row, a fill slot and spine or banner")
                 .Handle("song.start", _ => rows(loaded => startSong(loaded, host.Session)))
+                .Handle("select.ready", _ =>
+                {
+                    if (host is ProviderSongSelect { WaitForTitle: true } provider)
+                    {
+                        provider.WaitForTitle = false;
+                        provider.Session.StartCountdown(SongSelectSeconds);
+                    }
+                    return null;
+                })
+                .Handle("select.extend", arguments => arguments is [{ Kind: LumenHostValueKind.Text } phase]
+                    && host.Session.ExtendCountdown(phase.AsString()) ? null : "no extension due for this phase")
                 .Handle("select.course", chooseCourse)
                 .Handle("select.chart", chooseChart)
                 .Handle("select.join", joinFromSongs)
@@ -648,7 +660,8 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             if (!host.OwnReady())
                 return;
             var loaded = songRows(host.Session);
-            host.Session.StartCountdown(SongSelectSeconds);
+            if (host is not ProviderSongSelect { WaitForTitle: true })
+                host.Session.StartCountdown(SongSelectSeconds);
             // Where the cursor starts: a folder, or a song inside it (back from a song); else the library open last.
             var startKey = host.Catalog.Categories.ElementAtOrDefault(host.Session.StartCategory)?.Key;
             var start = host.Session.StartSong >= 0 || _openLibrary is null || startKey == SongSelectCatalogView.SearchKey
@@ -943,15 +956,23 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             for (var c = 0; c < AllCourses.Length; c++)
                 levels[c] = entry.HasCourse(AllCourses[c]) ? entry.Level(AllCourses[c]) ?? 1 : null;
             var chartCount = 0;
-            for (var c = 0; c < entry.Descriptor.Charts.Length; c++)
-                if (entry.Descriptor.Charts[c].Course is not null)
-                    chartCount++;
+            var branches = 0;
+            foreach (var chart in entry.Descriptor.Charts)
+            {
+                if (chart.Course is not { } course) continue;
+                chartCount++;
+                if (chart.HasBranches) branches |= 1 << (int)course;
+            }
             var song = new LibraryNode(option ? LibraryNodeKind.Folder : LibraryNodeKind.Song, title.English ?? title.Primary)
             {
                 Subtitle = entry.Descriptor.Subtitle,
                 Artist = entry.Descriptor.Artist,
                 Tag = new SongTag(categoryIndex, songIndex),
                 Levels = levels,
+                BranchCourses = branches,
+                SongRank = option ? null : GreenSongSelectRewrite.GalleryRank(position) ?? entry.SongRank,
+                SongIcons = option ? null : GreenSongSelectRewrite.GalleryIcon(position)
+                    ?? (entry.Icons.IsDefaultOrEmpty ? null : string.Join(",", entry.Icons)),
                 Bpm = entry.Descriptor.Bpm,
                 InitialCount = chartCount,
                 Populate = chartCount == 0 ? null : list => populateCharts(entry, categoryIndex, songIndex, list),

@@ -9,6 +9,247 @@ namespace Waddamburo.App.Tests;
 
 public sealed class SkinScenesShippedTests
 {
+    [Theory]
+    [InlineData("song", 0, "pick")]
+    [InlineData("genre", 3, "pick")]
+    [InlineData("genre", 0, "right")]
+    [InlineData("back", 0, "right")]
+    [InlineData("top", 0, "right")]
+    public void GreenListExpiryOverridesBufferedInputAndUsesCurrentBoard(string kind, int count, string expected)
+    {
+        var player = RunGreenList($$"""
+            var list = new GreenListLogic(new GreenSongSelect());
+            list.entries = [{kind:"{{kind}}", row:0}];
+            list.mCount = [{{count}}];
+            list.ls = "idle";
+            list.hits = [{action:"left", expires:20}];
+            list.decide = function() { _root.action = "pick"; };
+            list.startMove = function(d) { _root.action = d == 1 ? "right" : "left"; };
+            list.tick(true, false, false);
+            _root.early = _root.action == undefined;
+            list.tick(false, false, true);
+            _root.queued = list.hits.length;
+            """, movie => movie.Publish("timer.left", LumenHostValue.FromNumber(0)));
+        Assert.Equal(true, player.ReadScriptValue("early"));
+        Assert.Equal(expected, player.ReadScriptValue("action"));
+        Assert.Equal(0d, player.ReadScriptValue("queued"));
+    }
+
+    [Theory]
+    [InlineData(-1, false)]
+    [InlineData(30, false)]
+    [InlineData(29, true)]
+    [InlineData(0, true)]
+    public void GreenOnlyLocksBackWhenCourseTimeIsExtended(int seconds, bool locked)
+    {
+        var requests = new List<string>();
+        var player = RunGreenList("""
+            var root = new GreenSongSelect();
+            root.ensureCourseTime();
+            root.cursor = [1, 3];
+            root.presses = [0, 0];
+            root.move = function(p, index) { this.cursor[p] = index; };
+            root.moveLeft(0);
+            _root.cursor = root.cursor[0];
+            _root.locked = root.backLocked == true;
+            """, movie =>
+        {
+            if (seconds >= 0) movie.Publish("timer.left", LumenHostValue.FromNumber(seconds));
+            movie.RequestHandler = (name, args) =>
+            {
+                requests.Add(name + "/" + args[0].AsString());
+                return null;
+            };
+        });
+        Assert.Equal(locked, player.ReadScriptValue("locked"));
+        Assert.Equal(locked ? 1d : 0d, player.ReadScriptValue("cursor"));
+        if (locked) Assert.Equal("select.extend/course", Assert.Single(requests));
+        else Assert.Empty(requests);
+    }
+
+    [Fact]
+    public void GreenSettingsExpiryWaitsForPartnerAndMovesToFirstPlayableCourse()
+    {
+        var requests = new List<string>();
+        var player = RunGreenList("""
+            var root = new GreenSongSelect();
+            SONG.stars = [0, 0, 5, 6];
+            root.state = ["course", "end"];
+            root.cursor = [2, 6];
+            root.decisionWait = [0, 12];
+            root.moving = [0, 0];
+            root.bumpWait = [0, 0];
+            root.held = [0, 0];
+            root.mode = "course";
+            root.move = function(p, index) { this.cursor[p] = index; this.moving[p] = 5; };
+            root.board = function(index) { return {shadow:{}}; };
+            for (var i = 0; i < 11; i++) root.courseFrame();
+            _root.waiting = root.state[0];
+            root.courseFrame();
+            _root.settingsLocked = root.settingsLocked;
+            _root.resumed = root.state[0];
+            _root.first = root.cursor[0];
+            _root.partner = root.state[1];
+            """, movie =>
+        {
+            movie.Publish("timer.left", LumenHostValue.FromNumber(0));
+            movie.RequestHandler = (name, args) =>
+            {
+                requests.Add(name + "/" + args[0].AsString());
+                return null;
+            };
+        });
+        Assert.Equal("ready", player.ReadScriptValue("waiting"));
+        Assert.Equal("course", player.ReadScriptValue("resumed"));
+        Assert.Equal("end", player.ReadScriptValue("partner"));
+        Assert.Equal(5d, player.ReadScriptValue("first"));
+        Assert.Equal(true, player.ReadScriptValue("settingsLocked"));
+        Assert.Equal("select.extend/options", Assert.Single(requests));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void GreenSongSelectBringsInOnlyJoinedDons(bool left, bool right)
+    {
+        var player = RunGreenList("""
+            var root = new GreenSongSelect();
+            root.don_1p = {gotoAndPlay:function(label) { _root.leftEntry = label; }};
+            root.don_2p = {gotoAndPlay:function(label) { _root.rightEntry = label; }};
+            root.showDons();
+            _root.leftShown = root.don_1p._visible;
+            _root.rightShown = root.don_2p._visible;
+            """, movie =>
+        {
+            movie.Publish("player.joined", LumenHostValue.FromBoolean(left), 1);
+            movie.Publish("player.joined", LumenHostValue.FromBoolean(right), 2);
+        });
+        Assert.Equal(left, player.ReadScriptValue("leftShown"));
+        Assert.Equal(right, player.ReadScriptValue("rightShown"));
+        Assert.Equal(left ? "フレームイン" : null, player.ReadScriptValue("leftEntry"));
+        Assert.Equal(right ? "フレームイン" : null, player.ReadScriptValue("rightEntry"));
+    }
+
+    [Fact]
+    public void GreenConfirmationWaitsForBothDrumsAndStartsOnce()
+    {
+        var requests = new List<string>();
+        var player = RunGreenList("""
+            var root = new GreenSongSelect();
+            root.started = true;
+            root.mode = "course";
+            root.state = ["end", "course"];
+            root.cursor = [3, 4];
+            root.startWhenAllDecided();
+            _root.waiting = root.mode;
+            root.state[1] = "end";
+            root.startWhenAllDecided();
+            for (var i = 0; i < 58; i++) root.onEnterFrame();
+            _root.before = root.mode;
+            root.onEnterFrame();
+            _root.after = root.mode;
+            root.onEnterFrame();
+            """, movie => movie.RequestHandler = (name, args) =>
+        {
+            requests.Add(name == "song.start" ? name : name + "/" + args[0].AsString());
+            return null;
+        });
+        Assert.Equal("course", player.ReadScriptValue("waiting"));
+        Assert.Equal("confirm", player.ReadScriptValue("before"));
+        Assert.Equal("starting", player.ReadScriptValue("after"));
+        Assert.Equal(["select.course/easy", "select.course/normal", "song.start"], requests);
+    }
+
+    [Fact]
+    public void GreenSongIconsRotateAndRecycledBadgesClear()
+    {
+        var player = RunGreenList("""
+            var frame = function(label) { this.label = label; };
+            var icon = {gotoAndStop:frame};
+            var spine = {gotoAndStop:frame};
+            var l = new GreenListLogic({genreSelect_:{musicDetail_:{icon:icon}}});
+            var badges = songBadges(0);
+            l.entries = [{badges:badges}];
+            l.slot = function(i) { return {accessory_:{icon_:spine}}; };
+            showBadge(icon, badges.detail, 0);
+            l.badgeTicks = 58;
+            l.rotateBadges();
+            _root.first = icon.label;
+            l.rotateBadges();
+            _root.detail = icon.label;
+            _root.spineIcon = spine.label;
+            var rank = {gotoAndStop:frame, gotoAndPlay:frame, body_:{gotoAndStop:frame}};
+            l.newRanks = [];
+            l.dressRank(rank, {badges:badges, rankFrame:42});
+            _root.badge = rank.body_.label;
+            _root.phase = rank.label;
+            l.dressRank(rank, {});
+            showBadge(icon, undefined, 0);
+            _root.stale = rank._visible || icon._visible;
+            stop();
+            """, movie =>
+        {
+            movie.PublishItem("row.icons", 0, LumenHostValue.FromString("time_new,entry2players,officialcup"));
+            movie.PublishItem("row.songRank", 0, LumenHostValue.FromNumber(10));
+        });
+        Assert.Equal("time_new", player.ReadScriptValue("first"));
+        Assert.Equal("officialcup", player.ReadScriptValue("detail"));
+        Assert.Equal("entry2players", player.ReadScriptValue("spineIcon"));
+        Assert.Equal("_10", player.ReadScriptValue("badge"));
+        Assert.Equal(42d, player.ReadScriptValue("phase"));
+        Assert.Equal(false, player.ReadScriptValue("stale"));
+    }
+
+    [Fact]
+    public void GreenBranchMarkDistinguishesOniFromUraAndResetsForMissingCharts()
+    {
+        var player = RunGreenList("""
+            var frame = function(label) { this.label = label; };
+            var effect = {gotoAndStop:frame, gotoAndPlay:frame};
+            var badges = songBadges(0);
+            branchMark(effect, badges, 2, 6);
+            _root.hard = effect.label;
+            branchMark(effect, badges, 3, 8);
+            _root.oni = effect.label;
+            branchMark(effect, badges, 4, 9);
+            _root.ura = effect.label;
+            branchMark(effect, badges, 4, 0);
+            _root.empty = effect.label;
+            stop();
+            """, movie => movie.PublishItem("row.branches", 0, LumenHostValue.FromNumber(20)));
+        Assert.Equal("分岐", player.ReadScriptValue("hard"));
+        Assert.Equal("なし", player.ReadScriptValue("oni"));
+        Assert.Equal("分岐", player.ReadScriptValue("ura"));
+        Assert.Equal("なし", player.ReadScriptValue("empty"));
+    }
+
+    [Theory]
+    [InlineData(true, false, 24, 44)]
+    [InlineData(false, true, 4, 24)]
+    [InlineData(true, true, 4, 44)]
+    public void GreenSpineCentresEitherSoloCrownWithoutDrifting(bool left, bool right, int x0, int x1)
+    {
+        var player = RunGreenList("""
+            var clip = {player0:{_x:4}, player1:{_x:44}};
+            var wins = [["clear"], ["fullCombo"]];
+            drawCrowns(clip, wins, -1);
+            drawCrowns(clip, wins, -1);
+            _root.x0 = clip.player0._x;
+            _root.x1 = clip.player1._x;
+            _root.visible0 = clip.player0._visible;
+            _root.visible1 = clip.player1._visible;
+            """, movie =>
+        {
+            movie.Publish("player.joined", LumenHostValue.FromBoolean(left), 1);
+            movie.Publish("player.joined", LumenHostValue.FromBoolean(right), 2);
+        });
+        Assert.Equal((double)x0, player.ReadScriptValue("x0"));
+        Assert.Equal((double)x1, player.ReadScriptValue("x1"));
+        Assert.Equal(left, player.ReadScriptValue("visible0"));
+        Assert.Equal(right, player.ReadScriptValue("visible1"));
+    }
+
     [Fact]
     public void GreenCrownsUseEachDrumsHardestClearAndEachChartsOwnMedal()
     {
@@ -204,6 +445,63 @@ public sealed class SkinScenesShippedTests
         Assert.Equal(37d, player.ReadScriptValue("endX"));
     }
 
+    [Theory]
+    [InlineData(9, 1)]
+    [InlineData(8, 0)]
+    public void GreenListKeepsDonForFifteenTicksIncludingTheHit(int hit, int decisions)
+    {
+        var player = RunGreenList($$"""
+            var l = new GreenListLogic({});
+            l.ls = "move";
+            l.moveTick = function() {};
+            l.rotateBadges = function() {};
+            _root.decisions = 0;
+            l.decide = function() { _root.decisions++; };
+            for (var t = 1; t < 23; t++) l.tick(false, false, t == {{hit}});
+            _root.early = _root.decisions;
+            l.ls = "idle";
+            l.tick(false, false, false);
+            l.tick(false, false, false);
+            """);
+        Assert.Equal(0d, player.ReadScriptValue("early"));
+        Assert.Equal((double)decisions, player.ReadScriptValue("decisions"));
+    }
+
+    [Fact]
+    public void GreenListQueuesRimsInOrderAndDoesNotSkipPastDon()
+    {
+        var player = RunGreenList("""
+            var l = new GreenListLogic({});
+            l.ls = "move";
+            l.nextStep = 5;
+            _root.events = "";
+            l.moveTick = function(left, right) {
+                if (left) _root.events += "L";
+                if (right) _root.events += "R";
+            };
+            l.rotateBadges = function() {};
+            l.decide = function() { _root.events += "D"; };
+            l.tick(false, true, false);
+            l.tick(true, false, false);
+            _root.locked = _root.events;
+            l.tick(false, false, false);
+            l.tick(false, false, false);
+            _root.beforeStep = _root.events;
+            l.tick(false, false, true);
+            l.tick(false, true, false);
+            l.tick(false, false, false);
+            _root.moving = _root.events;
+            l.ls = "idle";
+            l.tick(false, false, false);
+            _root.remaining = l.hits.length;
+            """);
+        Assert.Equal("", player.ReadScriptValue("locked"));
+        Assert.Equal("", player.ReadScriptValue("beforeStep"));
+        Assert.Equal("RL", player.ReadScriptValue("moving"));
+        Assert.Equal("RLD", player.ReadScriptValue("events"));
+        Assert.Equal(0d, player.ReadScriptValue("remaining"));
+    }
+
     [Fact]
     public void GreenListChainedMoveOnlyFadesToTheGenreWhereItStops()
     {
@@ -295,6 +593,48 @@ public sealed class SkinScenesShippedTests
         Assert.True(player.TryWriteScriptValue("list.step", 2d));
         player.Advance();
         Assert.Equal(90f, X(0.5f));
+    }
+
+    [Fact]
+    public void GreenMusicTitleEntersOnceAndReturnsAfterTheCoursePanelCloses()
+    {
+        var player = RunGreenList("""
+            var root = new GreenSongSelect();
+            _global.SS = root;
+            root.started = true;
+            root.mode = "list";
+            root.list = {returnBoards:function() { _root.boards = true; }};
+            root.announceList = true;
+            _root.entries = 0;
+            root.modeTitle_ = {gotoAndPlay:function(label) { if (label == "fadein") _root.entries++; }};
+            root.onEnterFrame();
+            root.onEnterFrame();
+            _root.initial = _root.entries;
+            root.coursePanel_ = new GreenCoursePanel();
+            root.courseSelect_ = {modeTitle_:{}};
+            root.courseFade = 10;
+            root.closeCourse();
+            for (var i = 0; i < 11; i++) root.onEnterFrame();
+            _root.closing = root.mode;
+            _root.hidden = root.modeTitle_._visible;
+            root.coursePanel_.FinishTween("大クローズ");
+            _root.before = _root.entries;
+            root.onEnterFrame();
+            _root.shown = root.modeTitle_._visible;
+            _root.returned = root.mode;
+            _root.early = _root.boards == true;
+            var title = new GreenMusicTitle();
+            title.FinishTween("fadein");
+            """);
+        Assert.Equal(false, player.ReadScriptValue("early"));
+        Assert.Equal(true, player.ReadScriptValue("boards"));
+        Assert.Equal(1d, player.ReadScriptValue("initial"));
+        Assert.Equal("panelClosing", player.ReadScriptValue("closing"));
+        Assert.Equal(false, player.ReadScriptValue("hidden"));
+        Assert.Equal(1d, player.ReadScriptValue("before"));
+        Assert.Equal(2d, player.ReadScriptValue("entries"));
+        Assert.Equal(true, player.ReadScriptValue("shown"));
+        Assert.Equal("list", player.ReadScriptValue("returned"));
     }
 
     [Fact]

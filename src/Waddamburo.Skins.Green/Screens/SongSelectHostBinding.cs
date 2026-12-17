@@ -623,23 +623,16 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
     // detail). The authored labels are time_new, time_limited, character_0. Favourites get none: the only spare
     // icons are the game's tournament cups, which mean something else (the heart button shows a favourite).
 
-    // Diagnostic: WADDAMBURO_ICON_GALLERY=1 gives the n-th song of a folder the n-th frame label of the
-    // board icon clip (mod their count), to see every icon the boards can show.
-    private static readonly string[]? IconGallery = DiagnosticSwitches.IconGallery
-        ? ["time_new", "present_1P", "present_2P", "present", "usercup_1P", "usercup_2P", "usercup", "officialcup_1P",
-            "officialcup_2P", "officialcup", "vs_1P", "vs_2P", "vs", "time_limited", "character_1", "feature", "entry2players"]
-        : null;
-
     private void installIconGallery()
     {
-        foreach (var (label, bit) in IconGallery?.Select(static (label, bit) => (label, bit)) ?? [])
+        foreach (var (label, bit) in GreenSongSelectRewrite.IconGallery?.Select(static (label, bit) => (label, bit)) ?? [])
             if (!requirePlayer().TryWriteScriptValue($"_global.MusicInfo.LABEL_M_ICON.{bit}", label))
                 Console.Error.WriteLine("Song Select has no MusicInfo.LABEL_M_ICON; the icon gallery shows nothing.");
     }
 
     private static int musicBits(int songIndex, SongSelectSong song)
     {
-        if (IconGallery is not { } gallery)
+        if (GreenSongSelectRewrite.IconGallery is not { } gallery)
             return 0;
         Console.WriteLine($"Icon gallery: {song.Descriptor.Title.English ?? song.Descriptor.Title.Primary} -> {gallery[songIndex % gallery.Length]}.");
         return 1 << (songIndex % gallery.Length);
@@ -648,7 +641,7 @@ public sealed class SongSelectHostBinding : ILumenHostBinding, IDisposable, Wadd
     private LumenHostValue publishMusicInfo(LumenHostCall call)
     {
         var found = _session.Catalog.TryGetSong(integer(call, 0), integer(call, 1), out var song);
-        invoke("SetMusicData", LumenHostValue.FromNumber(0),
+        invoke("SetMusicData", LumenHostValue.FromNumber(found ? GreenSongSelectRewrite.GalleryRank(integer(call, 1)) ?? 0 : 0),
             LumenHostValue.FromNumber(found ? musicBits(integer(call, 1), song) : 0));
         invoke("SetPlayerBits", LumenHostValue.FromNumber(0), LumenHostValue.FromNumber(0));
         if (!found)

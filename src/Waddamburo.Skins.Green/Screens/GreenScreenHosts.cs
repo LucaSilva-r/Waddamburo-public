@@ -111,7 +111,22 @@ public sealed class GreenScreenHosts(
                 for (var side = 0; side < 2; side++)
                     parts.SetIndicator(side, sides.Contains(side) ? 2 : 0);
             }
-            if (screen == FlowScenes.SongSelect) _selectPanels?.Poll();
+            if (screen == FlowScenes.SongSelect)
+            {
+                _selectPanels?.Poll();
+                if (_rewritten?.Session.TimeLeft is { } seconds && seconds != _lastSelectSecond)
+                {
+                    _lastSelectSecond = seconds;
+                    foreach (var (bank, cue) in _selectCues.Advance(seconds))
+                        sounds?.Frontend.PlayCue(bank, cue);
+                }
+                if (!_selectDeparted && _rewritten?.Session.Selection is { } pick && don is not null)
+                {
+                    _selectDeparted = true;
+                    if (pick.PlayerOneChart is not null) don.SetMotion(new(0, "don_select1P_out", null));
+                    if (pick.PlayerTwoChart is not null) don.SetMotion(new(1, "don_select2P_out", null));
+                }
+            }
             if (screen == FlowScenes.DaniSelect)
                 DaniSelect?.Poll();
         }
@@ -286,6 +301,9 @@ public sealed class GreenScreenHosts(
     private ProviderSongSelect? _rewritten;
     private IndicatorParts? _pendingSelectParts;
     private GreenSelectPanels? _selectPanels;
+    private bool _selectDeparted;
+    private readonly CountdownCues _selectCues = new();
+    private int? _lastSelectSecond;
 
     /// <summary>The loaded Waiwai results' host (null for normal results).</summary>
     public WaiwaiResultHostBinding? WaiwaiResult { get; private set; }
@@ -433,10 +451,22 @@ public sealed class GreenScreenHosts(
         SongSelect = null;
         _rewritten = null;
         _selectPanels = null;
+        _selectDeparted = false;
         _pendingSelectParts = null;
         if (GreenSongSelectRewrite.Script is not null && !Credit.Waiwai && !Credit.AiBattle)
         {
-            var own = _rewritten = new ProviderSongSelect(createSelectSession(_parts?.Countdown ?? true));
+            var own = _rewritten = new ProviderSongSelect(createSelectSession(_parts?.Countdown ?? true)) { WaitForTitle = true };
+            own.Session.CountdownStarted += _ =>
+            {
+                _selectCues.Reset();
+                _lastSelectSecond = null;
+            };
+            own.Session.FolderCursorMoved += index =>
+            {
+                var folders = own.Session.Catalog.Categories;
+                if ((uint)index < (uint)folders.Length)
+                    songSelectSounds.SelectCategoryVoice(folders[index].Name, folders[index].FeatureArt);
+            };
             if (_parts is { } parts)
             {
                 _pendingSelectParts = parts;
@@ -446,6 +476,7 @@ public sealed class GreenScreenHosts(
             return new LumenLayerHost(own, movie =>
             {
                 own.Attach(movie);
+                if (don is not null) DonLumenBinding.Attach(movie, don);
                 _selectPanels = new GreenSelectPanels(movie, _parts, Credit.TwoPlayers, Credit.PlayerSide);
             });
         }

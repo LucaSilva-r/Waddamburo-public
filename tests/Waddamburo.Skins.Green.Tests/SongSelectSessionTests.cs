@@ -8,6 +8,31 @@ namespace Waddamburo.Skins.Green.Tests;
 
 public sealed class SongSelectSessionTests
 {
+    [Theory]
+    [InlineData(true, 0, "course", 30)]
+    [InlineData(true, 29, "course", 30)]
+    [InlineData(true, 30, "course", 0)]
+    [InlineData(true, 55, "course", 0)]
+    [InlineData(true, 0, "options", 10)]
+    [InlineData(true, 1, "options", 0)]
+    [InlineData(false, 0, "course", 0)]
+    [InlineData(false, 0, "options", 0)]
+    public async Task CourseTimerOnlyRestartsWhenDue(bool counting, int remaining, string phase, int extension)
+    {
+        using var catalog = new GlobalSongCatalog([new SyntheticProvider()]);
+        var session = new SongSelectSession(new SongSelectCatalogView(await catalog.RefreshAsync()),
+            new RecordingTextureService(), new RecordingPreviewController(), new PlayRequestState()) { Counting = counting };
+        session.StartCountdown(remaining);
+        var starts = new List<double>();
+        session.CountdownStarted += starts.Add;
+        Assert.Equal(extension != 0, session.ExtendCountdown(phase));
+        Assert.False(session.ExtendCountdown(phase));
+        if (extension == 0) Assert.Empty(starts);
+        else Assert.Equal(extension, Assert.Single(starts));
+        session.StopCountdown();
+        Assert.False(session.ExtendCountdown("course"));
+    }
+
     [Fact]
     public void DanBoardsResolveEmbeddedTitlesWithoutSongSelectFolders()
     {

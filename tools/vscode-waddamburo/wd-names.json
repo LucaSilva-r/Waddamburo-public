@@ -514,11 +514,27 @@
       "sample": "false"
     },
     {
+      "name": "player.showOni",
+      "kind": "state",
+      "type": "bool",
+      "scope": "select",
+      "description": "Whether this drum starts with Oni revealed.",
+      "sample": "true"
+    },
+    {
+      "name": "player.lastCourse",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "This drum's last course column, 0 (Easy) to 3 (Oni), undefined before a choice.",
+      "sample": "0"
+    },
+    {
       "name": "player.tone",
       "kind": "state",
       "type": "number",
       "scope": "session",
-      "description": "This drum's sound: an index of the tone.name list (the game's six: taiko, festival, dogs and cats, deluxe taiko, drum kit, tambourine). Read it with the drum's number outside a drum's own movie.",
+      "description": "This drum's sound: an index of the tone.name list. Read it with the drum's number outside a drum's own movie.",
       "sample": "0"
     },
     {
@@ -626,12 +642,44 @@
       "sample": "true"
     },
     {
+      "name": "row.icons",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "Song icon labels in display order, comma separated. Undefined without icons.",
+      "sample": "time_new,time_limited"
+    },
+    {
+      "name": "row.songRank",
+      "kind": "list",
+      "type": "number",
+      "scope": "select",
+      "description": "Top-ten position of the song, 1 to 10. Undefined if unranked.",
+      "sample": "3"
+    },
+    {
+      "name": "row.branches",
+      "kind": "list",
+      "type": "number",
+      "scope": "select",
+      "description": "Branching courses, bits 0 through 4 for easy through ura. Undefined without branching.",
+      "sample": "8"
+    },
+    {
       "name": "row.levels",
       "kind": "list",
       "type": "text",
       "scope": "select",
       "description": "A song's stars for each course, easy, normal, hard, oni, ura, comma separated, empty where the song has no chart of that course; no value for other rows.",
       "sample": "3,5,6,7,"
+    },
+    {
+      "name": "row.crowns",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "Per drum, comma-separated crowns from easy to ura. Each place is empty, clear, fullCombo or dondaful. Undefined without earned crowns.",
+      "sample": "clear,,fullCombo,,"
     },
     {
       "name": "row.crown",
@@ -744,6 +792,30 @@
       "scope": "select",
       "description": "The open folder beside the cursor's row (same level): opening the cursor's row closes it, so a movie can close it first to show that; no value when there is none.",
       "sample": "7"
+    },
+    {
+      "name": "ranking.count",
+      "kind": "list",
+      "type": "number",
+      "scope": "select",
+      "description": "Online places available per course of the highlighted song (0 easy through 4 ura), up to three. Undefined while unavailable.",
+      "sample": "3"
+    },
+    {
+      "name": "ranking.name",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "Player name at course * 3 + place (zero-based, best first).",
+      "sample": "Don"
+    },
+    {
+      "name": "ranking.score",
+      "kind": "list",
+      "type": "number",
+      "scope": "select",
+      "description": "Score at course * 3 + place (zero-based, best first).",
+      "sample": "1002340"
     },
     {
       "name": "scores.count",
@@ -922,6 +994,22 @@
       "sample": ""
     },
     {
+      "name": "select.ready",
+      "kind": "request",
+      "type": "",
+      "scope": "select",
+      "description": "Starts a deferred countdown after the song list entrance. Repeated calls leave it alone.",
+      "sample": ""
+    },
+    {
+      "name": "select.extend",
+      "kind": "request",
+      "type": "phase: text",
+      "scope": "select",
+      "description": "Raise a running countdown to 30 seconds for course selection (course), or give 10 seconds after options expire (options).",
+      "sample": "\"course\""
+    },
+    {
       "name": "select.timeLeft",
       "kind": "state",
       "type": "number",
@@ -1062,8 +1150,8 @@
       "kind": "state",
       "type": "number",
       "scope": "select",
-      "description": "How many drum sounds a player can choose from: the length of the tone.name list.",
-      "sample": "6"
+      "description": "Length of tone.name, including tones unavailable to a drum. See tone.available.",
+      "sample": "17"
     },
     {
       "name": "tone.name",
@@ -1074,12 +1162,44 @@
       "sample": "Taiko"
     },
     {
-      "name": "tone.choose",
+      "name": "tone.available",
+      "kind": "list",
+      "type": "bool",
+      "scope": "select",
+      "description": "Whether this drum can use a tone, by its index in tone.name.",
+      "sample": "true"
+    },
+    {
+      "name": "tone.preview",
       "kind": "request",
       "type": "tone: number, drum: number (1 left, 2 right)",
       "scope": "select",
-      "description": "This drum's player takes that drum sound (player.tone follows) and hears it once.",
+      "description": "Preview this tone without changing the drum's choice.",
       "sample": "2, 1"
+    },
+    {
+      "name": "tone.choose",
+      "kind": "request",
+      "type": "tone: number, drum: number (1 left, 2 right), play: bool (optional)",
+      "scope": "select",
+      "description": "Choose a tone for this drum. Pass false to skip playing a tone already previewed.",
+      "sample": "2, 1"
+    },
+    {
+      "name": "player.speedIndex",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "The drum's current index in options.speeds.",
+      "sample": "0"
+    },
+    {
+      "name": "options.speeds",
+      "kind": "list",
+      "type": "number",
+      "scope": "select",
+      "description": "Scroll multipliers in the order options.step visits them.",
+      "sample": "1.1"
     },
     {
       "name": "player.join",

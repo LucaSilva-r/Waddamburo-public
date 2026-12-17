@@ -37,6 +37,12 @@ public sealed record SongSelectSong(
     SongCourseBits AvailableCourses,
     ImmutableArray<int?> Levels)
 {
+    /// <summary>Optional song badges, in display order.</summary>
+    public ImmutableArray<string> Icons { get; init; } = [];
+
+    /// <summary>Song's place in a top-ten list, independent of player scores.</summary>
+    public int? SongRank { get; init; }
+
     public bool HasCourse(TaikoCourse course) => (AvailableCourses & bit(course)) != 0;
 
     public int? Level(TaikoCourse course) => Levels[(int)course];

@@ -11,6 +11,9 @@ public sealed class ProviderSongSelect(SongSelectSession session) : ISongSelectS
 {
     private bool _attached;
 
+    /// <summary>A movie with an entrance animation signals select.ready after its title appears.</summary>
+    public bool WaitForTitle { get; set; }
+
     public SongSelectSession Session => session;
 
     public SongSelectCatalogView Catalog => session.Catalog;

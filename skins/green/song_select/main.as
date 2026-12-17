@@ -51,6 +51,15 @@ _global.drawCrowns = function(clip, crowns, course) {
     var left = Wd.get("player.joined", 1) == true;
     var right = Wd.get("player.joined", 2) == true;
     clip.gotoAndStop(left && right ? "duet" : "solo");
+    // The spine's solo frame retains both duet anchors. Keep their original
+    // positions across redraws so either drum can occupy the midpoint alone.
+    if (course < 0) {
+        if (clip.crownSlots == undefined) clip.crownSlots = [clip.player0._x, clip.player1._x];
+        var slots = clip.crownSlots;
+        var middle = (slots[0] + slots[1]) / 2;
+        clip.player0._x = left && !right ? middle : slots[0];
+        clip.player1._x = right && !left ? middle : slots[1];
+    }
     for (var p = 0; p < 2; p++) {
         var label = crowns == undefined ? "none" : crownLabel(crowns[p], course);
         var icon = clip["player" + p];
@@ -59,11 +68,42 @@ _global.drawCrowns = function(clip, crowns, course) {
     }
 };
 
+// The spine also has two labels that the wide detail clip does not.
+_global.songBadges = function(row) {
+    var labels = Wd.get("row.icons", row);
+    var rank = Wd.get("row.songRank", row);
+    var branches = Wd.get("row.branches", row);
+    if (labels == undefined && rank == undefined && branches == undefined) return undefined;
+    var badges = {rank:rank, branches:branches, spine:[], detail:[]};
+    if (labels == undefined) return badges;
+    var icons = String(labels).split(",");
+    for (var i = 0; i < icons.length; i++) {
+        var label = icons[i];
+        if (!label || label == "none") continue;
+        badges.spine.push(label);
+        if (label != "feature" && label != "entry2players") badges.detail.push(label);
+    }
+    return badges;
+};
+
+_global.branchMark = function(effect, badges, course, stars) {
+    if (stars > 0 && badges != undefined && (badges.branches & (1 << course)) != 0)
+        effect.gotoAndPlay("分岐");
+    else effect.gotoAndStop("なし");
+};
+
+_global.showBadge = function(clip, labels, index) {
+    clip._visible = labels != undefined && labels.length > 0;
+    if (clip._visible) clip.gotoAndStop(labels[index % labels.length]);
+};
+
 // The list: its 13 board clips, left to right, the centre in the middle.
 _global.SLOTS = ["musicBoard_left6_", "musicBoard_left5_", "musicBoard_left4_", "musicBoard_left3_", "musicBoard_left2_",
     "musicBoard_left1_", "musicBoard_center_", "musicBoard_right1_", "musicBoard_right2_", "musicBoard_right3_",
     "musicBoard_right4_", "musicBoard_right5_", "musicBoard_right6_"];
 _global.CENTER = 6;
+_global.LIST_STEP_TICKS = 5; // minimum spacing of consecutive Ka moves
+_global.LIST_INPUT_TICKS = 15; // includes the hit tick
 _global.BACK_INTERVAL = 15; // a back board after every this many songs in a folder (and at both ends)
 _global.FADE_TIME = 8; // frames a folder's boards fade in or out
 _global.DETAIL_FADE = 5; // frames the song detail fades in
@@ -106,9 +146,10 @@ _global.copy = function(list) {
 };
 
 class GreenSongSelect extends MovieClip {
+    var countdownReady; var backLocked; var settingsLocked; var expiring; var decisionWait;
     var held; var cursor; var state; var cursorState; var moving; var from; var bumpWait; var presses;
     var maniaOpen; var unlocked; var rowBusy; var trigger; var switching; var fade; var started;
-    var mode; var list; var ranks; var chosen; var courseFade; var titleHold;
+    var mode; var list; var ranks; var chosen; var courseFade; var titleHold; var confirmTicks; var announceList;
 
     function onEnterFrame() {
         if (!this.started) {
@@ -120,6 +161,12 @@ class GreenSongSelect extends MovieClip {
             this.list = new GreenListLogic(this);
             this.list.begin();
             this.ranks = new GreenRankings(this);
+            this.announceList = true;
+        } else if (this.announceList) {
+            this.announceList = false;
+            this.showDons();
+            this.showMusicTitle();
+            Wd.request("sound.play", "select.song");
         }
         if (this.mode == "list") {
             var left = false;
@@ -135,6 +182,23 @@ class GreenSongSelect extends MovieClip {
             return;
         }
         // Change root pages on the tick after the widening panel finishes.
+        if (this.mode == "confirm") {
+            if (--this.confirmTicks == 0) this.beginSong();
+            return;
+        }
+        if (this.mode == "listReady") return this.returnToList();
+        if (this.mode == "courseClosing") {
+            if (this.courseFade > 0) {
+                this.courseFade--;
+                this.courseSelect_._alpha = 100 * this.courseFade / COURSE_FADE;
+            } else {
+                this.mode = "panelClosing";
+                this.gotoAndStop("trans_course");
+                this.modeTitle_._visible = false;
+                this.coursePanel_.gotoAndPlay("大クローズ");
+            }
+            return;
+        }
         if (this.mode == "panelReady") return this.beginCourse();
         if (this.mode == "courseHold") {
             this.titleHold--;
@@ -153,39 +217,67 @@ class GreenSongSelect extends MovieClip {
         if (this.ranks.courseMode) this.ranks.show(0, 100 * this.courseFade / COURSE_FADE);
     }
 
-    // A song decided in the list (its boards gone): the course select for it.
+    // The title normally starts the clock. A quick pick can interrupt that animation.
+    function ready() {
+        if (this.countdownReady) return;
+        this.countdownReady = Wd.request("select.ready");
+    }
+
     function openCourse(levels) {
+        this.ready();
         var stars = [0, 0, 0, 0, 0, 0, 0, 0];
         var parts = String(levels).split(",");
         for (var i = 0; i < 4; i++) if (parts[i] != undefined && parts[i] != "") stars[i] = Number(parts[i]);
         if (parts[4] != undefined && parts[4] != "") stars[7] = Number(parts[4]);
         SONG.stars = stars;
         SONG.crowns = this.list.centre().crowns;
+        SONG.badges = this.list.centre().badges;
         this.mode = "musicTitle";
         this.gotoAndStop("trans_course");
         this.modeTitle_.gotoAndPlay("fadeout");
     }
 
-    // Back from the course select: the list again, its boards coming back.
-    function closeCourse() {
-        this.mode = "list";
-        this.state = ["out", "out"];
-        this.gotoAndStop("music");
+    function showMusicTitle() {
         this.modeTitle_._visible = true;
         this.modeTitle_.gotoAndPlay("fadein");
+    }
+
+    // Back from the course select: the list again, its boards coming back.
+    function closeCourse() {
+        this.mode = "courseClosing";
+        this.state = ["out", "out"];
         this.ranks.hide();
+        this.courseSelect_.modeTitle_.gotoAndPlay("fadeout");
+    }
+
+    function returnToList() {
+        this.mode = "list";
+        this.gotoAndStop("music");
+        this.showMusicTitle();
         this.list.back();
+        Wd.request("sound.play", "select.song");
         this.refreshIcons();
     }
 
     // The back button (Backspace, a controller's B): out of the course select, else a step back in the list.
     function backPressed() {
+        var seconds = Wd.get("timer.left");
+        if (this.expiring || (seconds != undefined && seconds == 0)) return;
+        if (this.mode == "course" && this.backLocked) return;
         if (this.mode == "list") this.list.backPressed();
         else if (this.mode == "course" && (this.state[0] == "course" || this.state[1] == "course")) this.closeCourse();
     }
 
     // A drum's player is in (no session, a test start: both).
     function joined(p) { return Wd.get("player.joined", p + 1) != false; }
+
+    function showDons() {
+        for (var p = 0; p < 2; p++) {
+            var mascot = this["don_" + (p + 1) + "p"];
+            mascot._visible = this.joined(p);
+            if (mascot._visible) mascot.gotoAndPlay("フレームイン");
+        }
+    }
 
     // The bottom bar shows committed choices, even after returning to the list.
     function refreshIcons() {
@@ -222,14 +314,86 @@ class GreenSongSelect extends MovieClip {
             this.switching = false;
             this.rowBusy = false;
         }
-        for (var p = 0; p < 2 && this.mode == "course"; p++) this.player(p);
+        var seconds = Wd.get("timer.left");
+        if (seconds != undefined && seconds == 0) this.expiring = true;
+        for (var p = 0; p < 2 && this.mode == "course"; p++) {
+            if (this.decisionWait[p] > 0) this.decisionWait[p]--;
+            if (this.state[p] == "extend" && this.moving[p] == 0) this.state[p] = "ready";
+            this.player(p);
+        }
+        if (this.expiring && this.mode == "course") this.finishTimeout();
+    }
+
+    function timeoutPlayer(p) {
+        var state = this.state[p];
+        if (state == "session" || state == "tone") {
+            var panel = this[(state == "session" ? "option_" : "toneChange_") + (p + 1) + "p_"];
+            if (panel.busy) return;
+            if (panel.closed) {
+                this.panelClosed(p);
+                this.bumpWait[p] = 1;
+                return;
+            }
+            // Close without committing unfinished edits.
+            panel.busy = true;
+            panel.gotoAndPlay("slideout");
+            return;
+        }
+        if (state != "course" || this.rowBusy) return;
+        for (var q = 0; q < 2; q++) {
+            if (this.state[q] == "course" && this.cursor[q] == 0) {
+                Wd.request("sound.play", "ui.don", q + 1);
+                this.expiring = false;
+                return this.closeCourse();
+            }
+        }
+        if (this.cursor[p] >= SETTINGS) {
+            Wd.request("sound.play", "ui.don", p + 1);
+            return this.decide(p);
+        }
+        this.settingsLocked = true;
+        this.backLocked = true;
+        for (var i = 0; i < SETTINGS; i++) this.board(i).shadow._visible = true;
+        this.move(p, this.firstCourse());
+        this.state[p] = "extend";
+    }
+
+    // Wait for both cursors, including a partner's confirmation animation.
+    function finishTimeout() {
+        var pending = false;
+        for (var p = 0; p < 2; p++) {
+            if (this.state[p] == "out") continue;
+            if (this.decisionWait[p] > 0 || this.moving[p] > 0) return;
+            if (this.state[p] == "ready") pending = true;
+            else if (this.state[p] != "end") return;
+        }
+        if (!pending) return;
+        Wd.request("select.extend", "options");
+        this.expiring = false;
+        for (var q = 0; q < 2; q++) if (this.state[q] == "ready") this.state[q] = "course";
     }
 
     function showOni() {
         return this.unlocked == true || Wd.get("player.showOni", 1) == true || Wd.get("player.showOni", 2) == true;
     }
 
+    // The host owns elapsed time. Only an actual extension locks the Back board.
+    function ensureCourseTime() {
+        var seconds = Wd.get("timer.left");
+        if (seconds != undefined && seconds < 30 && Wd.request("select.extend", "course")) this.backLocked = true;
+    }
+
+    function firstCourse() {
+        for (var c = 0; c < 4; c++) if (SONG.stars[c] > 0) return SETTINGS + c;
+        return SETTINGS;
+    }
+
     function beginCourse() {
+        this.settingsLocked = false;
+        this.expiring = false;
+        this.decisionWait = [0, 0];
+        Wd.request("sound.play", "select.course");
+        this.ensureCourseTime();
         this.mode = "courseFade";
         this.ranks.hide();
         this.ranks.courseMode = true;
@@ -266,14 +430,16 @@ class GreenSongSelect extends MovieClip {
         cs.board_setting2.gotoAndStop("tone");
         for (var i = 0; i < 3; i++) {
             cs["board_setting" + i]._visible = true;
-            cs["board_setting" + i].shadow._visible = false;
+            cs["board_setting" + i].shadow._visible = i == 0 && this.backLocked == true;
         }
         for (var c = 0; c < 4; c++) cs["board_course" + c].dress(c);
         cs.board_course3._visible = this.maniaOpen;
         for (var p = 0; p < 2; p++) {
             if (!this.joined(p)) this.state[p] = "out";
             var last = Wd.get("player.lastCourse", p + 1);
-            if (last != undefined && last <= (this.maniaOpen ? 3 : 2)) this.cursor[p] = SETTINGS + last;
+            this.cursor[p] = this.firstCourse();
+            if (last != undefined && last >= 0 && last <= (this.maniaOpen ? 3 : 2) && SONG.stars[last] > 0)
+                this.cursor[p] = SETTINGS + last;
             this.cursorClip(p)._visible = this.state[p] != "out";
             this.cursorClip(p).type = undefined;
             this.cursorClip(p)._x = this.cursorX(this.cursor[p]);
@@ -351,10 +517,10 @@ class GreenSongSelect extends MovieClip {
             this.bumpWait[p]--;
             return;
         }
+        if (this.expiring) return this.timeoutPlayer(p);
         if (this.state[p] == "session") return this.sessionInput(p, left, right, don);
         if (this.state[p] == "tone") return this.toneInput(p, left, right, don);
         if (this.state[p] != "course" || this.rowBusy) return;
-        if (don || left || right) Wd.request("sound.play", don ? "ui.don" : "ui.ka", p + 1);
         if (don) this.decide(p);
         else if (left) this.moveLeft(p);
         else if (right) this.moveRight(p);
@@ -370,12 +536,17 @@ class GreenSongSelect extends MovieClip {
 
     function moveLeft(p) {
         this.presses[p] = 0;
-        if (this.cursor[p] > 0) this.move(p, this.cursor[p] - 1);
+        var limit = this.settingsLocked ? SETTINGS : this.backLocked ? 1 : 0;
+        var index = this.cursor[p] - 1;
+        while (index >= SETTINGS && !(SONG.stars[index - SETTINGS] > 0)) index--;
+        if (index >= limit) this.move(p, index);
     }
 
     function moveRight(p) {
         var last = SETTINGS + (this.maniaOpen ? 3 : 2);
-        if (this.cursor[p] < last) return this.move(p, this.cursor[p] + 1);
+        var index = this.cursor[p] + 1;
+        while (index >= SETTINGS && index <= last && !(SONG.stars[index - SETTINGS] > 0)) index++;
+        if (index <= last) return this.move(p, index);
         // At the end: SECRET_PRESSES right ka open oni, then each further SECRET_PRESSES switch the ura boards.
         if (++this.presses[p] < SECRET_PRESSES) {
             this.bumpWait[p] = BUMP_WAIT;
@@ -434,6 +605,7 @@ class GreenSongSelect extends MovieClip {
         if (index >= SETTINGS) {
             this.cursorState[p] = "decided";
             this.state[p] = "end";
+            this.decisionWait[p] = 60;
             c.gotoAndPlay(c.type + "_decided");
             this.shapeCursors();
             this["courseBG_" + (p + 1) + "p_"].decide();
@@ -451,7 +623,15 @@ class GreenSongSelect extends MovieClip {
     // Every playing drum has its course: the song starts with them.
     function startWhenAllDecided() {
         for (var p = 0; p < 2; p++) if (this.state[p] != "end" && this.state[p] != "out") return;
+        // The confirmation animation lasts 60 ticks including the final hit.
+        this.mode = "confirm";
+        this.confirmTicks = 59;
+    }
+
+    function beginSong() {
+        this.mode = "starting";
         for (var q = 0; q < 2; q++) if (this.state[q] == "end") Wd.request("select.course", COURSES[this.page(q)], q + 1);
+        Wd.request("sound.play", "select.begin");
         Wd.request("song.start");
     }
 
@@ -471,7 +651,6 @@ class GreenSongSelect extends MovieClip {
         var panel = this["option_" + (p + 1) + "p_"];
         if (panel.busy) return;
         if (panel.closed) return this.panelClosed(p);
-        if (don || left || right) Wd.request("sound.play", don ? "ui.don" : "ui.ka", p + 1);
         if (don) panel.next();
         else if (left) panel.move(-1);
         else if (right) panel.move(1);
@@ -482,7 +661,6 @@ class GreenSongSelect extends MovieClip {
         if (panel.busy) return;
         if (panel.closed) return this.panelClosed(p);
         if (don) {
-            Wd.request("sound.play", "ui.don", p + 1);
             panel.decide();
         } else if (left) panel.move(-1);
         else if (right) panel.move(1);
@@ -587,12 +765,16 @@ class GreenRankings {
 class GreenListLogic {
     var root; var ls; var scanning; var scanNext; var scanWait; var scanThen; var rowCount;
     var mKind; var mDepth; var mOpen; var mCount; var mStyle; var mLevels; var mCrowns;
-    var entries; var cur; var dir; var lib; var lastPos; var pending; var t; var skipLock;
+    var mBadges; var badgeTicks; var newRanks; var rankWait;
+    var entries; var cur; var dir; var lib; var lastPos; var pending; var t; var nextStep;
     var dmy0; var home; var side0; var sideDone; var bgLabel; var bgFade; var detailFade;
+    var hits; var inputTick; var timedOut; var autoWait;
     var sync; var crossing; var widened; var resumeFrame;
 
     function GreenListLogic(root) {
         this.root = root;
+        this.hits = [];
+        this.inputTick = 0;
         this.lastPos = {};
         this.entries = [];
         this.cur = 0;
@@ -605,6 +787,15 @@ class GreenListLogic {
     function clip() { return this.root.genreSelect_; }
     function slot(i) { return this.root.genreSelect_[SLOTS[i]]; }
 
+    function hideOtherLayers() {
+        this.root.courseSelect_._visible = false;
+        this.root.courseStar_._visible = false;
+        this.root.coursestarView_._visible = false;
+        this.root.scoreView_._visible = false;
+        this.root.rankingView_._visible = false;
+        this.root.backGround_behind_._visible = false;
+    }
+
     function begin() {
         var g = this.clip();
         g._visible = true;
@@ -614,12 +805,7 @@ class GreenListLogic {
         g.dmyL1_._visible = false;
         g.dmyC_._visible = false;
         g.dmyR1_._visible = false;
-        this.root.courseSelect_._visible = false;
-        this.root.courseStar_._visible = false;
-        this.root.coursestarView_._visible = false;
-        this.root.scoreView_._visible = false;
-        this.root.rankingView_._visible = false;
-        this.root.backGround_behind_._visible = false;
+        this.hideOtherLayers();
         for (var j = 0; j < SLOTS.length; j++) this.slot(j)._visible = false;
         this.hideCentre();
         this.scan("start");
@@ -628,11 +814,13 @@ class GreenListLogic {
     // ---- The rows: read whole (a window at a time) after each change; boards and folders follow them. ----
 
     function scan(then) {
+        this.hits = [];
         this.scanning = true;
         this.scanThen = then;
         this.scanNext = 0;
         this.scanWait = 2; // the engine shows a change from its next publish
         this.mKind = []; this.mDepth = []; this.mOpen = []; this.mCount = []; this.mStyle = []; this.mLevels = []; this.mCrowns = [];
+        this.mBadges = [];
         Wd.request("rows.window", 0, SCAN_ROWS);
     }
 
@@ -659,6 +847,7 @@ class GreenListLogic {
             this.mStyle[r] = Wd.get("row.style", r);
             this.mLevels[r] = Wd.get("row.levels", r);
             if (this.mKind[r] == "song") {
+                this.mBadges[r] = songBadges(r);
                 for (var side = 0; side < 2; side++) {
                     var wins = Wd.get("row.crowns", r, side + 1);
                     if (wins == undefined) continue;
@@ -746,6 +935,10 @@ class GreenListLogic {
         // The slots now represent different rows. Never tween their new art back from the old positions.
         Wd.request("tween.cut");
         var c = this.centre();
+        this.badgeTicks = 0;
+        this.newRanks = [];
+        // Opening a folder places its boards one tick earlier in the fade.
+        this.rankWait = this.ls == "open" ? 6 : 5;
         for (var i = 0; i < SLOTS.length; i++) {
             var b = this.slot(i);
             b._x = this.home[i];
@@ -753,9 +946,25 @@ class GreenListLogic {
             b._alpha = 100;
             b._visible = true;
             var e = this.entry(i - CENTER);
-            if (e.kind == "song") e.crowns = this.mCrowns[e.row];
+            if (e.kind == "song") {
+                e.crowns = this.mCrowns[e.row];
+                e.badges = this.mBadges[e.row];
+            }
             b.dress(e, i, this.styleOf(e), e.folder >= 0 && e.folder == c.folder);
+            if (e.kind == "song") this.dressRank(b.accessory_.rank_, e);
         }
+    }
+
+    function dressRank(clip, e) {
+        var rank = e.badges == undefined ? undefined : e.badges.rank;
+        clip._visible = rank != undefined && rank >= 1 && rank <= 10;
+        if (clip._visible && e.rankFrame > 1) clip.gotoAndPlay(e.rankFrame);
+        else {
+            clip.gotoAndStop("init");
+            if (clip._visible) this.newRanks.push(clip);
+        }
+        if (clip._visible) clip.body_.gotoAndStop("_" + rank);
+        e.rankFrame = undefined;
     }
 
     function dressAll(passing) {
@@ -883,10 +1092,23 @@ class GreenListLogic {
         detail.gotoAndStop(oni ? "おに開放時" : "init");
         var levels = String(this.mLevels[c.row]).split(",");
         var rows = [detail.easy, detail.normal, detail.hard];
-        for (var i = 0; i < 3; i++) rows[i].show(Number(levels[i]), c.crowns, i);
+        for (var i = 0; i < 3; i++) rows[i].show(Number(levels[i]), c, i);
         detail.mania._visible = oni;
-        if (oni) detail.mania.show(Number(levels[3]), c.crowns, 3);
-        detail.icon._visible = false;
+        if (oni) detail.mania.show(Number(levels[3]), c, 3);
+        showBadge(detail.icon, c.badges == undefined ? undefined : c.badges.detail, 0);
+    }
+
+    function rotateBadges() {
+        this.badgeTicks++;
+        if (this.badgeTicks % 60 != 0) return;
+        var index = this.badgeTicks / 60;
+        for (var i = 0; i < SLOTS.length; i++) {
+            var badges = this.entry(i - CENTER).badges;
+            if (badges == undefined) continue;
+            if (i == CENTER) {
+                if (badges.detail.length > 1) showBadge(this.clip().musicDetail_.icon, badges.detail, index);
+            } else if (badges.spine.length > 1) showBadge(this.slot(i).accessory_.icon_, badges.spine, index);
+        }
     }
 
     function hideCentre() {
@@ -917,22 +1139,68 @@ class GreenListLogic {
             this.slot(CENTER).base_.expand_.gotoAndPlay(this.resumeFrame);
             this.resumeFrame = undefined;
         }
+        // Newly placed badges run their own stop action first. Start the shine
+        // after the initial hold, without restarting badges carried across a move.
+        if (this.rankWait > 0 && --this.rankWait == 0) {
+            for (var k = 0; k < this.newRanks.length; k++) this.newRanks[k].gotoAndPlay("start");
+        }
         this.backgroundTick();
         this.detailTick();
         if (this.scanning && this.scanTick()) {
             this.scanning = false;
             this.scanned();
         }
-        if (this.ls == "move") return this.moveTick(left, right);
+        if (this.ls == "move" || this.ls == "idle") {
+            var seconds = Wd.get("timer.left");
+            if (seconds != undefined && seconds == 0) {
+                var ready = this.timedOut;
+                this.timedOut = true;
+                this.hits = [];
+                if (this.ls == "move") return this.moveTick(false, false);
+                if (this.autoWait > 0) this.autoWait--;
+                else if (ready) this.pickOnTimeout();
+                return;
+            }
+            this.timedOut = false;
+            return this.browseInput(left, right, don);
+        }
         if (this.ls == "open" || this.ls == "close") return this.followFolder();
         if (this.ls == "fadein" || this.ls == "fadeout") return this.fadeTick();
         if (this.ls == "decide" || this.ls == "cancel") return this.spreadTick();
         if (this.ls == "swap") return this.swapTick();
-        if (this.ls != "idle") return;
-        if (left && right) return this.closeFolder();
-        if (don) return this.decide();
-        if (left) return this.startMove(-1);
-        if (right) return this.startMove(1);
+    }
+
+    // Use normal board transitions, advancing right past Back and empty folders.
+    function pickOnTimeout() {
+        var c = this.centre();
+        var pick = c.kind == "song" || (c.kind == "genre" && this.mCount[c.row] > 0);
+        Wd.request("sound.play", pick ? "ui.don" : "ui.ka", this.root.joined(0) ? 1 : 2);
+        if (pick) this.decide();
+        else this.startMove(1);
+    }
+
+    // Only the scrolling list buffers hits. A waiting Don belongs to the
+    // incoming spine, so a later Ka must not skip past it.
+    function browseInput(left, right, don) {
+        this.inputTick++;
+        while (this.hits.length && this.hits[0].expires <= this.inputTick) this.hits.shift();
+        if (left || right || don) {
+            var action = left && right ? "back" : don ? "decide" : left ? "left" : "right";
+            this.hits.push({action:action, expires:this.inputTick + LIST_INPUT_TICKS});
+        }
+        var next = this.hits.length ? this.hits[0].action : undefined;
+        if (this.ls == "move") {
+            if (this.inputTick < this.nextStep || (next != "left" && next != "right")) return this.moveTick(false, false);
+            this.hits.shift();
+            return this.moveTick(next == "left", next == "right");
+        }
+        this.rotateBadges();
+        if (next == undefined) return;
+        this.hits.shift();
+        if (next == "left" || next == "right") return this.startMove(next == "left" ? -1 : 1);
+        this.hits = [];
+        if (next == "back") return this.closeFolder();
+        this.decide();
     }
 
     // A scan finished: what it was for goes on.
@@ -975,7 +1243,7 @@ class GreenListLogic {
         if (target.kind == "song") Wd.request("select.row", target.row);
         this.dir = d;
         this.ls = "move";
-        this.skipLock = true;
+        this.nextStep = this.inputTick + LIST_STEP_TICKS;
         this.cursorShown(false);
         this.clip().gotoAndPlay(d > 0 ? "カーソル右" : "カーソル左");
     }
@@ -983,8 +1251,8 @@ class GreenListLogic {
     function moveTick(left, right) {
         this.follow();
         this.syncTick();
-        // From the skip frame on, another ka finishes this move at once and starts the next.
-        if (this.skipLock) return;
+        // A rapid Ka can advance before the cursor reappears on the skip label.
+        if (this.inputTick < this.nextStep) return;
         if (left && right) return;
         if (left || right) {
             this.shiftBoards(true);
@@ -1108,6 +1376,12 @@ class GreenListLogic {
             tab.name._alpha = 100;
         }
         this.crossing = undefined;
+        // The shine belongs to the song, including while its spine is in the centre.
+        for (var i = 0; i < SLOTS.length; i++) {
+            var old = this.entry(i - CENTER);
+            if (old.badges != undefined && old.badges.rank > 0 && i - this.dir >= 0 && i - this.dir < SLOTS.length)
+                old.rankFrame = this.slot(i).accessory_.rank_._currentframe;
+        }
         this.cur = wrap(this.cur + this.dir, this.entries.length);
         this.dressAll(passing);
     }
@@ -1125,8 +1399,11 @@ class GreenListLogic {
     function listStartup(label) {
         var g = this.clip();
         if (label == "カーソル右" || label == "カーソル左" || label == "曲決定" || label == "曲キャンセル") {
+            // Cancel starts with the dummies apart. Measure from their resting
+            // positions saved on the outward move.
+            if (label == "曲キャンセル") return;
             this.dmy0 = [g.dmyL1_._x, g.dmyC_._x, g.dmyR1_._x];
-            if (label == "曲決定" || label == "曲キャンセル") return;
+            if (label == "曲決定") return;
             // The centre narrows back into a board; the one coming in will widen.
             this.hideCentre();
             this.slot(CENTER).expand(false);
@@ -1134,7 +1411,7 @@ class GreenListLogic {
             this.slot(CENTER).icon(true);
             this.syncStart();
         } else if (label == "skip_right" || label == "skip_left") {
-            this.skipLock = false;
+            this.nextStep = this.inputTick;
             this.cursorShown(true);
             this.headersFor(this.entry(this.dir));
             if (this.crossing != undefined) this.clip().genreFolderTab._visible = false;
@@ -1259,6 +1536,8 @@ class GreenListLogic {
         // The illustration is already present beneath the fading boards when the frame opens.
         this.detailFade = 0;
         this.clip().musicDetail_._alpha = 100;
+        // Let the opened folder settle before the automatic rim hit.
+        if (this.timedOut) this.autoWait = 31;
         this.ls = "fadein";
         this.t = 0;
     }
@@ -1385,15 +1664,26 @@ class GreenListLogic {
     }
 
     function back() {
+        this.hideOtherLayers();
+        this.bgLabel = undefined;
         var g = this.clip();
         g._visible = true;
         this.dressAll();
-        this.ls = "cancel";
+        this.ls = "returnTitle";
+        for (var i = 0; i < SLOTS.length; i++) if (i != CENTER) this.slot(i)._visible = false;
         this.t = 0;
         this.detailFade = 0;
         g.musicDetail_._alpha = 0;
         g.genreFolderTab._alpha = 0;
-        g.gotoAndPlay("曲キャンセル");
+    }
+
+    function returnBoards() {
+        if (this.ls != "returnTitle") return;
+        this.root.ensureCourseTime();
+        this.timedOut = false;
+        this.ls = "cancel";
+        for (var i = 0; i < SLOTS.length; i++) if (i != CENTER) this.slot(i)._visible = true;
+        this.clip().gotoAndPlay("曲キャンセル");
     }
 
     function backPressed() {
@@ -1445,9 +1735,9 @@ class GreenBoard extends MovieClip {
             this.fill._alpha = 100;
             // A recycled incoming slot may still be parked at frame_out_end.
             this.accessory_.gotoAndStop("init");
-            this.accessory_.icon_.gotoAndStop("none");
+            var badges = e.badges;
+            showBadge(this.accessory_.icon_, badges == undefined ? undefined : badges.spine, 0);
             drawCrowns(this.accessory_.crown_, e.crowns, -1);
-            this.accessory_.rank_._visible = false;
         }
         this.folderaccessory_.icon_._visible = false;
         this.backword_._alpha = back ? 100 : 0;
@@ -1574,14 +1864,18 @@ class GreenSide extends MovieClip {
 
 // A course row of the song detail (musicDetail_.easy / normal / hard / mania): its stars.
 class GreenDetailRow extends MovieClip {
-    function show(stars, crowns, course) {
+    function show(stars, song, course) {
         this._visible = true;
         if (stars >= 1 && stars <= 10) this.gotoAndStop("_" + stars);
         this.mania._visible = true;
         this.extreme._visible = false;
         this.dark._visible = !(stars >= 1);
-        drawCrowns(this.crown, crowns, course);
-        this.effect.gotoAndStop("なし");
+        drawCrowns(this.crown, song.crowns, course);
+        branchMark(this.effect, song.badges, course, stars);
+    }
+    function SetSeparateBackground() {
+        this.effect.back_normal._visible = true;
+        this.effect.back_extreme._visible = false;
     }
     function Startup(label) {}
     function FinishTween(label) {}
@@ -1616,7 +1910,9 @@ class GreenCourseBoard extends MovieClip {
     function dressFace(face, page) {
         var stars = SONG.stars[page];
         if (stars > 0) face.gotoAndStop("_" + stars);
-        drawCrowns(face.crown, stars > 0 ? SONG.crowns : undefined, page == 7 ? 4 : page);
+        var course = page == 7 ? 4 : page;
+        drawCrowns(face.crown, stars > 0 ? SONG.crowns : undefined, course);
+        branchMark(face.effect, SONG.badges, course, stars);
         face.mania._visible = page != 7;
         face.extreme._visible = page == 7;
         face.dark._visible = stars == 0 && SONG.stars[page < 4 ? page : page - 4] == 0;
@@ -1895,6 +2191,10 @@ class GreenTonePanel extends MovieClip {
 // Each timeline hands off to the next once its own animation finishes.
 class GreenMusicTitle extends MovieClip {
     function FinishTween(label) {
+        if (label == "fadein" && SS.mode == "list") {
+            SS.ready();
+            return SS.list.returnBoards();
+        }
         if (label != "fadeout" || SS.mode != "musicTitle") return;
         this._visible = false;
         SS.mode = "panel";
@@ -1904,6 +2204,7 @@ class GreenMusicTitle extends MovieClip {
 
 class GreenCoursePanel extends MovieClip {
     function FinishTween(label) {
+        if (label == "大クローズ" && SS.mode == "panelClosing") SS.mode = "listReady";
         if (label == "大オープン" && SS.mode == "panel") SS.mode = "panelReady";
     }
 }

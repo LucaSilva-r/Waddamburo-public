@@ -125,6 +125,23 @@ public sealed class SongSelectSession
         CountdownStarted?.Invoke(seconds);
     }
 
+    /// <summary>Keep the remaining credit time unless the course transition needs a minimum.</summary>
+    public bool ExtendCountdown(string phase)
+    {
+        if (TimeLeft is not { } left)
+            return false;
+        var seconds = phase switch
+        {
+            "course" when left < 30 => 30,
+            "options" when left == 0 => 10,
+            _ => 0,
+        };
+        if (seconds == 0)
+            return false;
+        StartCountdown(seconds);
+        return true;
+    }
+
     public void StopCountdown()
     {
         Timer.Stop();

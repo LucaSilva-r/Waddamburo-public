@@ -26,9 +26,24 @@ timelines and labels are read from the player's install at runtime.
 
 ## Implemented
 
+- With the arcade countdown enabled, the title's entrance starts 100 seconds through
+  `select.ready`. Green reads `timer.left` before each frame. At zero, the list finishes
+  the current move, opens the highlighted folder or song, and moves right past empty
+  folders and back boards. Home and frozen countdowns stay untimed.
+- Entering difficulty with fewer than 30 seconds remaining raises the clock to 30 and
+  locks Back. At expiry each undecided drum confirms its highlighted difficulty.
+  Back, when available, returns to the list with a 30-second minimum.
+- Unfinished settings close without committing edits. Once both drums settle, players
+  still choosing move to the first playable course and get 10 seconds with settings
+  locked. A partner's confirmed course stays selected. Both extensions use `select.extend`.
+
 - The 13-board list reads provider rows and requests spine and detail art. The movie drives slides, widening
   and folder opening. Library changes replace the list.
-- The skip callback brings the cursor back and allows another move. Chaining shifts the spines and folder
+- While scrolling, the list keeps hits in order for 15 ticks including the hit tick. Consecutive
+  Ka moves start at least five ticks apart. Don waits for the incoming row to settle. On a
+  23-tick move, Don at offset 8 expires and Don at offset 9 confirms. A new scan or confirmation
+  clears the queue. Folder transitions and difficulty selection keep their own input locks.
+- The skip callback brings the cursor back. Chaining shifts the spines and folder
   edges. Only a completed stop starts the genre background transition. A synthetic movie test covers this
   distinction. The list requests `tween.cut` when it assigns the spines to new rows.
 - The centre board resumes the incoming genre’s widening animation when the list stops. The folder
@@ -39,7 +54,7 @@ timelines and labels are read from the player's install at runtime.
 - Choosing a song fades its detail and folder title over eight ticks while the list moves apart. The music
   title and widening panel each finish their own timeline before the course row fades in over ten ticks.
   The course title then plays, followed by a 30-tick input hold. The provider supplies `player.showOni`
-  and `player.lastCourse` per drum. Character layers and personal bests still need integration.
+  and `player.lastCourse` per drum. Character layers still need integration.
 - The online top three fade in over ten ticks, starting 120 ticks after the list stops on a song.
   The first drum hit towards a song starts its preview and ranking lookup. A late reply restarts
   the wait once while the panel is hidden. A visible panel updates in place.
@@ -47,12 +62,31 @@ timelines and labels are read from the player's install at runtime.
   and hides on settings boards. The provider publishes `ranking.count` by course and `ranking.name`
   and `ranking.score` at `course * 3 + place`, both zero-based. Browsing these results leaves the
   gameplay chart selection alone. Missing ranks show a blank name and zero points.
+- Song icons come from `row.icons` and cycle every 60 idle ticks. The spine supports the installed
+  movie's icon labels. The detail omits the spine-only `entry2players` and `feature` labels.
+  The latter needs separate event artwork. The popularity badge uses `row.songRank` (1–10).
+  Its shine follows the song between slots. Icons and ranks are optional. Set
+  `WADDAMBURO_ICON_GALLERY=1` to preview them with sample values in both versions.
+- The song detail and difficulty boards play the branching indicator for charts with
+  `HasBranches`. The bits in `row.branches` follow course order from easy (0) to ura (4).
+  The hidden face of the Oni board reads the ura bit independently.
 - Each joined drum reads its own `row.crowns` in course order. A spine shows the hardest cleared
-  course. The song detail and difficulty boards show each course separately, including the ura face.
+  course. A solo spine centres the crown between the two drum slots. The song detail and
+  difficulty boards show each course separately, including the ura face.
   A clear earns silver. Full combos and Dondaful earn gold.
 - Course select (both players): settings boards (back, play options, drum sound), options panel (rows decided in
   turn), drum sound panel, oni opening on the row's animation, ura flip, per-player glow pages, cursor shapes.
   The list passes the selected row’s levels to the course boards.
+- The song selection title enters with the list announcement. Returning from difficulty
+  selection fades the course row, closes the panel, then brings the title back. Its fade-in
+  completion starts the side boards moving back into place.
+- Joined drums use Green’s native Don surfaces and the movie’s entrance animation. The right
+  camera faces inward. Once the session accepts a song, each drum with a selected chart
+  plays its own exit motion once under the rainbow cover.
+- The engine plays menu drum hits. Green announces the list on entry and return, the folder
+  when scrolling settles, and the course choice when the boards begin fading in. The last
+  joined drum's confirmation starts a 60-tick animation including the hit. The start voice
+  and gameplay request follow together on its final tick.
 - Play options and tones are available to both joined drums, including guests. Each drum edits a separate
   panel. The last confirmation commits the options through `options.step`. The selector reads the actual
   multipliers from `options.speeds` and uses `player.speedIndex` for its initial position.
@@ -75,12 +109,28 @@ timelines and labels are read from the player's install at runtime.
   name and stars.
 - Kept from the game: back boards inside a folder every 15 songs and at its ends, double ka closes a folder, fast
   scrolling as chained skipped moves.
-- Dropped: the by-difficulty scene, the arcade timer's in-movie handling (the engine's), same-frame input drop
-  for player 1.
+- Dropped: the by-difficulty scene and the same-frame input drop for player 1.
+
+## Verification
+
+Run these checks from the public repository after changing the script or row providers.
+
+```sh
+dotnet test tests/Waddamburo.App.Tests --no-restore --filter FullyQualifiedName~SkinScenesShippedTests
+dotnet test tests/Waddamburo.Game.Tests --no-restore --filter FullyQualifiedName~LibraryRowsTests
+```
+
+The regular catalog supplies branching flags. Song icons and popularity ranks currently require
+metadata from a caller or the diagnostic gallery. The gallery leaves branching flags unchanged.
+Check ordinary rows with the gallery off as well, since reused slots must clear missing badges.
 
 ## Next
 
-1. Compare rapid reversals and input timing at both folder ends against the reference.
-2. Course select on real data (`chart.*`), paging for more than four charts, sounds (`sound.play`).
-3. Switch on by default; retire `SongSelectHostBinding` and the Bandai-code patches for song select.
-4. Online two-player on top (both cursors, partner dropped into the chosen song).
+1. Finish the standard presentation. Check custom folder artwork. Listen for drum balance and voice overlap during rapid navigation.
+2. Compare rapid reversals and input timing at both folder ends. Chained skips work. Green's
+   fast scrolling still needs a dedicated comparison.
+3. Drive course select from `chart.*` and add paging for more than four charts. Verify the
+   return from gameplay and selection restoration for both drums.
+4. Switch on by default and retire `SongSelectHostBinding` and the song select patches once
+   the replacement covers the required behaviour.
+5. Add online two-player selection with both cursors and the partner joining the chosen song.
