@@ -313,6 +313,142 @@ public sealed class SkinScenesShippedTests
     }
 
     [Fact]
+    public void GreenReturnFromSongStartsOnClosedFolderAndOpensToRememberedSong()
+    {
+        var selected = new List<int>();
+        var player = RunGreenList("""
+            var screen = new GreenSongSelect();
+            screen.refreshIcons = function() {};
+            var list = new GreenListLogic(screen);
+            list.home = [];
+            list.boards = [];
+            for (var i = 0; i < SLOTS.length; i++) {
+                list.home.push(i * 100);
+                list.boards.push({_x:0, _y:0, _alpha:100, _visible:true});
+            }
+            list.slot = function(i) { return this.boards[i]; };
+            list.layers = {
+                _y:0, _visible:true,
+                gotoAndPlay: function(label) {},
+                genreFolder_: {
+                    _visible: false,
+                    center_: { gotoAndStop: function(s) {} },
+                    left_: { rest: function(n, s) {}, open: function(n, s) {}, edge: function() { return 0; } },
+                    right_: { rest: function(n, s) {}, open: function(n, s) {}, edge: function() { return 0; } }
+                },
+                expand_: { _alpha: 0 },
+                musicDetail_: { _visible: false, _alpha: 0 }
+            };
+            list.clip = function() { return this.layers; };
+            list.cursorShown = function(on) {};
+            list.dressAll = function() {};
+
+            // Start on closed folder row 1 with remembered song index 16 (after the 15-song mid-folder Back board).
+            list.scanThen = "start";
+            list.rowCount = 2;
+            list.mKind = ["folder", "folder"];
+            list.mOpen = [false, false];
+            list.mDepth = [0, 0];
+            list.mReplace = [false, false];
+            list.mExit = [false, false];
+            list.mCount = [5, 20];
+            list.mStyle = ["J-POP", "アニメ"];
+            list.scanned();
+            _root.startKind = list.centre().kind;
+            _root.startRow = list.centre().row;
+            _root.rememberedPos = list.lastPos[list.posKey(1)];
+
+            // Opening folder 1 should land directly on song index 16 (row 18 = 1 + 1 + 16).
+            list.decide();
+            list.rowCount = 22;
+            list.mKind = ["folder", "folder"];
+            list.mOpen = [false, true];
+            list.mDepth = [0, 0];
+            list.mReplace = [false, false];
+            list.mExit = [false, false];
+            list.mCount = [5, 20];
+            list.mStyle = ["J-POP", "アニメ"];
+            for (var s = 0; s < 20; s++) {
+                list.mKind.push("song");
+                list.mOpen.push(false);
+                list.mDepth.push(1);
+                list.mReplace.push(false);
+                list.mExit.push(false);
+                list.mCount.push(0);
+                list.mStyle.push("アニメ");
+            }
+            list.scanThen = "open";
+            list.t = true;
+            list.scanned();
+            list.opened();
+            _root.openedKind = list.centre().kind;
+            _root.openedRow = list.centre().row;
+            _root.openedPos = list.centre().pos;
+            """, movie =>
+        {
+            movie.Publish("selected.row", LumenHostValue.FromNumber(1));
+            movie.Publish("select.startFolder", LumenHostValue.FromNumber(1));
+            movie.Publish("select.startSong", LumenHostValue.FromNumber(16));
+            movie.RequestHandler = (name, args) =>
+            {
+                if (name == "select.row") selected.Add((int)args[0].AsNumber());
+                return null;
+            };
+        });
+        Assert.Equal("genre", player.ReadScriptValue("startKind"));
+        Assert.Equal(1d, player.ReadScriptValue("startRow"));
+        Assert.Equal(18d, player.ReadScriptValue("rememberedPos"));
+        Assert.Equal("song", player.ReadScriptValue("openedKind"));
+        Assert.Equal(18d, player.ReadScriptValue("openedRow"));
+        Assert.Equal(18d, player.ReadScriptValue("openedPos"));
+        Assert.Equal([18], selected);
+    }
+
+    [Fact]
+    public void GreenExitFoldersPlayFinishTweenBeforeOpeningTutorialOrModeSwitch()
+    {
+        var opened = new List<int>();
+        var player = RunGreenList("""
+            var screen = new GreenSongSelect();
+            var list = new GreenListLogic(screen);
+            list.layers = { gotoAndPlay: function(label) { _root.played = label; } };
+            list.clip = function() { return this.layers; };
+            list.cursorShown = function(on) { _root.cursor = on; };
+            list.rowCount = 3;
+            list.mKind = ["folder", "folder", "folder"];
+            list.mOpen = [false, false, false];
+            list.mDepth = [0, 0, 0];
+            list.mReplace = [false, false, false];
+            list.mExit = [true, true, false];
+            list.mCount = [0, 0, 5];
+            list.build();
+
+            // Tutorial (row 0, mExit=true, mCount=0) plays finish animation, then requests row.open at end.
+            list.cur = 0;
+            list.decide();
+            _root.state = list.ls;
+            _root.openedBeforeEnd = _root.played;
+            list.listFinish("genre_decide_finish_end");
+
+            // Mode switch (row 1) also works via tapDecide.
+            list.ls = "idle";
+            list.cur = 1;
+            list.tapDecide();
+            list.listFinish("genre_decide_finish_end");
+            """, movie =>
+        {
+            movie.RequestHandler = (name, args) =>
+            {
+                if (name == "row.open") opened.Add((int)args[0].AsNumber());
+                return null;
+            };
+        });
+        Assert.Equal("exit", player.ReadScriptValue("state"));
+        Assert.Equal("ジャンル決定（終了）", player.ReadScriptValue("played"));
+        Assert.Equal([0, 1], opened);
+    }
+
+    [Fact]
     public void GreenMovieToolsFollowTheBoardAndReserveSpaceForPerformance()
     {
         var requests = new List<string>();

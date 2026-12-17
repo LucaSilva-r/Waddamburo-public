@@ -48,9 +48,12 @@ public sealed class ProviderSongSelect(SongSelectSession session) : ISongSelectS
     {
     }
 
+    /// <summary>The song currently highlighted in the list (for RememberCurrentSong outside course select).</summary>
+    public (int Category, int Song)? ListSong { get; set; }
+
     public void RememberCurrentSong()
     {
-        if (SongUnderCursor is not null && session.CourseSelect is { } at)
+        if ((session.CourseSelectSong is not null ? session.CourseSelect : ListSong) is { } at)
             session.Remember(at.Category, at.Song);
     }
 

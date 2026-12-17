@@ -40,9 +40,13 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             if (Shell.Arcade.Home && !Shell.Arcade.CustomUploadNoticeSeen
                 && Shell.Select.Memory.Library is SongSourceKind.Tja or SongSourceKind.OsuLazer or SongSourceKind.OsuStable)
                 Shell.CustomUploadPrompt.Open(static () => { });
+            syncProvider();
         }
         else if (scene == FlowScenes.DaniSelect) // traced session30: bgm/nub/JINGLE_DANI opened as it loads
+        {
             Shell.Sounds?.PlayMusic("music.dan", loop: true);
+            syncProvider();
+        }
         else if (scene == FlowScenes.WaiwaiTutorial)
             Shell.Sounds?.PrepareMusic("music.tutorial.waiwai", loop: true)?.Invoke();
         else if (scene == FlowScenes.AiTutorial)
@@ -107,6 +111,23 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             keepWheel: Shell.Hosts.SongSelect?.Session.LeavingCourseSelect == true) ?? input);
         scroll?.After();
         Shell.Hosts.Poll(Shell.Active.Id);
+        // Keep provider state and request handlers synced even while an intermission or overlay owns input
+        // (so a newly revealed Song Select / Dan Select finishes scanning behind the opening rainbow).
+        syncProvider();
+    }
+
+    private void syncProvider()
+    {
+        if (Shell.Active.Id == FlowScenes.DaniSelect)
+        {
+            if (Shell.Active.Player.Layers.Select(static layer => layer.Player).FirstOrDefault(static movie => movie.UsesProvider) is { } ours)
+                tellDanSelect(ours);
+        }
+        else if (Shell.Active.Id == FlowScenes.SongSelect && Shell.Hosts.SongSelect is { } host
+            && Shell.Active.Player.Layers.Select(static layer => layer.Player).FirstOrDefault(static movie => movie.UsesProvider) is { } own)
+        {
+            tellSongSelect(own, host);
+        }
     }
 
     private SongKey? _titled;
@@ -116,23 +137,15 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         // Song Select's "New rewards" fades out to the reward animation (GameShell.ShowRewards).
         if (Shell.Scenes.FinishFade())
             return;
-        // Traced: the tutorial cuts in and out (its movie fades itself); Song Select comes back
-        // without the folder, the cursor on the first genre.
-        if (Shell.Active.Id == FlowScenes.WaiwaiTutorial || Shell.Active.Id == FlowScenes.AiTutorial)
-        {
-            if (input.Escape || Shell.ScreenEnded) showSongSelect();
-            return;
-        }
-        if (Shell.Active.Id == FlowScenes.Tutorial)
+        // Leaving the tutorial: return to Song Select under the plain rainbow (without the tutorial folder).
+        if (Shell.Active.Id == FlowScenes.WaiwaiTutorial || Shell.Active.Id == FlowScenes.AiTutorial || Shell.Active.Id == FlowScenes.Tutorial)
         {
             if (input.Escape || Shell.ScreenEnded)
-                showSongSelect();
+                Shell.Reload.Start(static () => { }, quick: false, keepMusic: false);
             return;
         }
         if (Shell.Active.Id == FlowScenes.DaniSelect)
         {
-            if (Shell.Active.Player.Layers.Select(static layer => layer.Player).FirstOrDefault(static movie => movie.UsesProvider) is { } ours)
-                tellDanSelect(ours);
             if (input.Escape || Shell.Hosts.DanSelectChoice is { Back: true })
             {
                 Shell.Reload.Start(static () => { }, FlowScenes.SongSelect, Shell.Screens.DanExitCover); // traced session31
@@ -144,9 +157,6 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 coverForGameplay(course);
             return;
         }
-        if (Shell.Active.Id == FlowScenes.SongSelect && Shell.Hosts.SongSelect is { } host
-            && Shell.Active.Player.Layers.Select(static layer => layer.Player).FirstOrDefault(static movie => movie.UsesProvider) is { } own)
-            tellSongSelect(own, host);
         // A second player joins from Song Select (arcade; one player in, the other drum's join paid for or
         // free play): back to the entry, which joins them (traced session28: SE_SELECT 0 as Song Select
         // stops, then the entry with the first player in, SetPrevious(SCENE_SONGSELECT, that drum)), under
@@ -190,23 +200,23 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         }
         if (Shell.Hosts.SongSelect?.Session.TutorialRequested == true)
         {
-            if (Shell.Credit.Waiwai)
+            var next = Shell.Credit.Waiwai ? FlowScenes.WaiwaiTutorial
+                : Shell.Credit.AiBattle ? FlowScenes.AiTutorial
+                : FlowScenes.Tutorial;
+            Shell.Reload.Start(() =>
             {
-                Shell.Credit.WaiwaiTutorialSeen = true;
-                Shell.Scenes.Show(FlowScenes.WaiwaiTutorial);
-                return;
-            }
-            if (Shell.Credit.AiBattle)
-            {
-                Shell.Credit.AiTutorialSeen = true;
-                Shell.Scenes.Show(FlowScenes.AiTutorial);
-                return;
-            }
-            Shell.Credit.TutorialSeen = true;
-            // Home: once is enough (Green offers it every credit until watched; a PC has one endless credit).
-            if (Shell.Arcade.Home && !Shell.Arcade.TutorialSeen)
-                Shell.SaveArcade(Shell.Arcade with { TutorialSeen = true });
-            Shell.Scenes.Show(FlowScenes.Tutorial);
+                if (Shell.Credit.Waiwai)
+                    Shell.Credit.WaiwaiTutorialSeen = true;
+                else if (Shell.Credit.AiBattle)
+                    Shell.Credit.AiTutorialSeen = true;
+                else
+                {
+                    Shell.Credit.TutorialSeen = true;
+                    // Home: once is enough (Green offers it every credit until watched; a PC has one endless credit).
+                    if (Shell.Arcade.Home && !Shell.Arcade.TutorialSeen)
+                        Shell.SaveArcade(Shell.Arcade with { TutorialSeen = true });
+                }
+            }, next, quick: false);
             return;
         }
         if (Shell.Hosts.SongSelect?.Session.DanRequested == true)
@@ -226,11 +236,14 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             _ = Shell.Titles.Resolve(Shell.Titles.GetTransitionTitle(picked));
         }
         finishComposing();
-        // The mode-switch folder: reload as the other song select (normal <-> Waiwai).
+        // The mode-switch folder: reload as the other song select (normal <-> Waiwai) under the rainbow.
         if (Shell.Hosts.SongSelect?.Session.ModeSwitchRequested == true)
         {
-            Shell.Credit.Waiwai = !Shell.Credit.Waiwai;
-            showSongSelect();
+            var waiwai = !Shell.Credit.Waiwai;
+            Shell.Reload.Start(() => Shell.Credit.Waiwai = waiwai,
+                quick: false,
+                keepMusic: false,
+                scene: Shell.Screens.SongSelect(Shell.Players.SongSelectSides, waiwai, Shell.Credit.AiBattle));
             return;
         }
         if (switchLibrary() || calibrate())
@@ -519,14 +532,6 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         return true;
     }
 
-    private void showSongSelect()
-    {
-        // A launch straight into Song Select joined nobody: keep the player's own board.
-        Shell.Catalog.Replace(Shell.Screens.SongSelect(
-            Shell.Players.JoinedSides.Count > 0 ? [.. Shell.Players.JoinedSides] : [Shell.Credit.PlayerSide], Shell.Credit.Waiwai, Shell.Credit.AiBattle));
-        Shell.Scenes.Show(FlowScenes.SongSelect);
-    }
-
     private DanCourseStatus? _course;
 
     // Our song select (it reads the provider): the catalog as library rows (its folders, their songs, a chart per
@@ -697,17 +702,30 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             if (host is not ProviderSongSelect { WaitForTitle: true })
                 host.Session.StartCountdown(SongSelectSeconds);
             // Where the cursor starts: a folder, or a song inside it (back from a song); else the library open last.
+            // Green's original song select returns on the closed category folder and opens onto the remembered song.
             var startKey = host.Catalog.Categories.ElementAtOrDefault(host.Session.StartCategory)?.Key;
             var start = host.Session.StartSong >= 0 || _openLibrary is null || startKey == SongSelectCatalogView.SearchKey
                 ? (host.Session.StartCategory, host.Session.StartSong) : (-1, -1);
-            if (!placeCursor(loaded, host.Session, start.Item1, start.Item2)
-                && loaded.Top.FirstOrDefault(node => node.Tag is LibraryTag tag && tag.Library == _openLibrary) is { } library)
+            var greenFolderReturn = Shell.Frontend.GameMovies && start.Item1 >= 0 && start.Item2 >= 0
+                && Shell.SelectMemory.OnlineSong is null;
+            if (greenFolderReturn && placeCursor(loaded, host.Session, start.Item1, -1))
             {
-                openSongRow(loaded, host.Session, loaded.IndexOf(library));
-                selectSongRow(loaded, host.Session, loaded.IndexOf(library));
+                movie.Publish("select.startFolder", LumenHostValue.FromNumber(loaded.Cursor));
+                movie.Publish("select.startSong", LumenHostValue.FromNumber(start.Item2));
             }
-            else if (start.Item1 < 0)
-                selectSongRow(loaded, host.Session, 0);
+            else
+            {
+                movie.Publish("select.startFolder", LumenHostValue.Undefined);
+                movie.Publish("select.startSong", LumenHostValue.Undefined);
+                if (!placeCursor(loaded, host.Session, start.Item1, start.Item2)
+                    && loaded.Top.FirstOrDefault(node => node.Tag is LibraryTag tag && tag.Library == _openLibrary) is { } library)
+                {
+                    openSongRow(loaded, host.Session, loaded.IndexOf(library));
+                    selectSongRow(loaded, host.Session, loaded.IndexOf(library));
+                }
+                else if (start.Item1 < 0)
+                    selectSongRow(loaded, host.Session, 0);
+            }
         }
         finishRebuild(movie, host.Session);
         var shown = _songRows!; // a regroup swaps the rows
@@ -987,6 +1005,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             {
                 Tag = new FolderTag(categoryIndex, choice),
                 ReplacesList = category.Link is not null,
+                ExitsList = choice && category.Link is null,
                 InitialCount = choice ? 0 : category.Songs.Length,
                 Populate = choice ? null : children => populateFolder(category, categoryIndex, children),
             };
@@ -1002,8 +1021,10 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             var songIndex = position;
             var entry = category.Songs[position];
             var title = entry.Descriptor.Title;
-            // A Group or Sort choice decides like a folder (row.open applies it), not like a song.
+            // A Group/Sort choice or Dan Dojo series spine decides like a folder (row.open applies it), not like a song.
             var option = SongSelectCatalogView.BrowseOptionOf(entry.Descriptor.Key) is not null;
+            var danSeries = SongSelectCatalogView.DanSeriesOf(entry.Descriptor.Key) is not null;
+            var spine = option || danSeries;
             var levels = new int?[AllCourses.Length];
             for (var c = 0; c < AllCourses.Length; c++)
                 levels[c] = entry.HasCourse(AllCourses[c]) ? entry.Level(AllCourses[c]) ?? 1 : null;
@@ -1015,16 +1036,17 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 chartCount++;
                 if (chart.HasBranches) branches |= 1 << (int)course;
             }
-            var song = new LibraryNode(option ? LibraryNodeKind.Folder : LibraryNodeKind.Song, title.English ?? title.Primary)
+            var song = new LibraryNode(spine ? LibraryNodeKind.Folder : LibraryNodeKind.Song, title.English ?? title.Primary)
             {
                 ReplacesList = option,
+                ExitsList = danSeries,
                 Subtitle = entry.Descriptor.Subtitle,
                 Artist = entry.Descriptor.Artist,
                 Tag = new SongTag(categoryIndex, songIndex),
                 Levels = levels,
                 BranchCourses = branches,
-                SongRank = option ? null : GreenSongSelectRewrite.GalleryRank(position) ?? entry.SongRank,
-                SongIcons = option ? null : GreenSongSelectRewrite.GalleryIcon(position)
+                SongRank = spine ? null : GreenSongSelectRewrite.GalleryRank(position) ?? entry.SongRank,
+                SongIcons = spine ? null : GreenSongSelectRewrite.GalleryIcon(position)
                     ?? (entry.Icons.IsDefaultOrEmpty ? null : string.Join(",", entry.Icons)),
                 Bpm = entry.Descriptor.Bpm,
                 InitialCount = chartCount,
@@ -1062,9 +1084,13 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         switch (rows.Selected?.Tag)
         {
             case FolderTag folder:
+                if (Shell.Hosts.SongSelect is ProviderSongSelect providerOnFolder)
+                    providerOnFolder.ListSong = null;
                 session.MoveFolderCursor(folder.Folder); // the folder's voice
                 break;
             case SongTag song:
+                if (Shell.Hosts.SongSelect is ProviderSongSelect providerOnSong)
+                    providerOnSong.ListSong = (song.Folder, song.Song);
                 // The song's score windows are fetched now, its preview starts.
                 if (session.Catalog.TryGetSong(song.Folder, song.Song, out var selected))
                     Shell.Rankings?.Want(selected);
@@ -1107,6 +1133,11 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 return null;
             case FolderTag link when session.Catalog.Categories[link.Folder].Link is { } source:
                 enterLibrary(source, () => rebuild(() => Shell.SelectMemory.Library = source));
+                return null;
+            // A Dan Dojo series spine inside the dojo folder: enters Dan Select for that series.
+            case SongTag song when session.Catalog.TryGetSong(song.Folder, song.Song, out var dan)
+                && SongSelectCatalogView.DanSeriesOf(dan.Descriptor.Key) is not null:
+                session.BeginCourses(song.Folder, song.Song);
                 return null;
             // The dojo, the tutorial: the flow takes over (a reload, another screen).
             case FolderTag { Choice: true } choice:

@@ -117,6 +117,14 @@ timelines and labels are read from the player's install at runtime.
 - The tone panel filters `tone.available` per drum and numbers the remaining choices. It passes the original
   tone ID to `tone.preview` while browsing and `tone.choose` on confirmation. Green draws the installed name
   art and routes previews to the matching side in two-player mode.
+- Returning from gameplay lands on top of the closed category folder (matching Green's original
+  flow) via `select.startFolder` / `select.startSong`, pre-seeding that folder's reopened position
+  so opening it goes straight to the played song and starts its preview. `ProviderSongSelect.RememberCurrentSong`
+  tracks both list hover and course select.
+- Screen-exit folders (`Tutorial`, `Mode Switch` to Waiwai, and `Dan Dojo` / series spines) publish
+  `row.exitsList`. Top-level exit folders play `ジャンル決定（終了）` and hand off to the engine
+  on `genre_decide_finish_end`; Dan Dojo series spines hand off directly. Tutorial and normal <->
+  Waiwai mode switches transition behind the plain rainbow at normal speed.
 - For a local two-player check, `--start-scene=song-select-2p` joins both drums directly on the standard list.
   Normal two-player entry still opens Waiwai first.
 

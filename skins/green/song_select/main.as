@@ -177,7 +177,8 @@ class GreenSongSelect extends MovieClip {
     function updateToolbar() {
         var l = this.list;
         this.songFocused = this.mode == "course" || (this.mode == "list" && !l.scanning &&
-            (l.ls == "idle" || l.ls == "landing") && l.entries.length > 0 && l.centre().kind == "song" && !l.mReplace[l.centre().row]);
+            (l.ls == "idle" || l.ls == "landing") && l.entries.length > 0 && l.centre().kind == "song"
+            && !l.mReplace[l.centre().row] && !l.mExit[l.centre().row]);
         var right = Wd.get("select.toolbar");
         if (!right) {
             if (this.toolbar != undefined) this.toolbar._visible = false;
@@ -886,7 +887,7 @@ class GreenRankings {
 // The list's logic (state kept here, not on the movie's clips, which the root's frames may make again).
 class GreenListLogic {
     var root; var ls; var scanning; var scanNext; var scanWait; var scanThen; var rowCount;
-    var mKind; var mReplace; var mDepth; var mOpen; var mCount; var mStyle; var mLevels; var mCrowns;
+    var mKind; var mReplace; var mExit; var mDepth; var mOpen; var mCount; var mStyle; var mLevels; var mCrowns;
     var mBadges; var badgeTicks; var newRanks; var rankWait;
     var entries; var cur; var dir; var lib; var lastPos; var pending; var t; var nextStep;
     var dmy0; var home; var side0; var sideDone; var bgLabel; var bgFade; var detailFade;
@@ -946,7 +947,7 @@ class GreenListLogic {
         this.scanThen = then;
         this.scanNext = 0;
         this.scanWait = 2; // the engine shows a change from its next publish
-        this.mKind = []; this.mReplace = []; this.mDepth = []; this.mOpen = []; this.mCount = []; this.mStyle = []; this.mLevels = []; this.mCrowns = [];
+        this.mKind = []; this.mReplace = []; this.mExit = []; this.mDepth = []; this.mOpen = []; this.mCount = []; this.mStyle = []; this.mLevels = []; this.mCrowns = [];
         this.mBadges = [];
         Wd.request("rows.window", 0, SCAN_ROWS);
     }
@@ -969,6 +970,7 @@ class GreenListLogic {
         for (var r = first; r < end; r++) {
             this.mKind[r] = Wd.get("row.kind", r);
             this.mReplace[r] = Wd.get("row.replacesList", r) == true;
+            this.mExit[r] = Wd.get("row.exitsList", r) == true;
             this.mDepth[r] = Wd.get("row.depth", r);
             this.mOpen[r] = Wd.get("row.opened", r) == true;
             this.mCount[r] = Wd.get("row.count", r);
@@ -1002,7 +1004,7 @@ class GreenListLogic {
         this.lib = -1;
         for (var r = 0; r + 1 < n; r++) {
             if (this.mDepth[r] == 0 && this.mOpen[r] && this.mKind[r] == "folder" && this.mDepth[r + 1] == 1
-                && this.mKind[r + 1] == "folder" && !this.mReplace[r + 1]) {
+                && this.mKind[r + 1] == "folder" && !this.mReplace[r + 1] && !this.mExit[r + 1]) {
                 this.lib = r;
                 break;
             }
@@ -1335,7 +1337,7 @@ class GreenListLogic {
     // Use normal board transitions, advancing right past Back and empty folders.
     function pickOnTimeout() {
         var c = this.centre();
-        var pick = c.kind == "song" || (c.kind == "genre" && this.mCount[c.row] > 0);
+        var pick = c.kind == "song" || (c.kind == "genre" && (this.mExit[c.row] || this.mCount[c.row] > 0));
         Wd.request("sound.play", pick ? "ui.don" : "ui.ka", this.root.joined(0) ? 1 : 2);
         if (pick) this.decide();
         else this.startMove(1);
@@ -1469,7 +1471,7 @@ class GreenListLogic {
 
     function tapDecide() {
         var c = this.centre();
-        if (c.kind == "genre" && !this.mReplace[c.row] && !(this.mCount[c.row] > 0)) return;
+        if (c.kind == "genre" && !this.mReplace[c.row] && !this.mExit[c.row] && !(this.mCount[c.row] > 0)) return;
         if (c.kind == "song" || c.kind == "genre") Wd.request("sound.play", "ui.don", this.root.joined(0) ? 1 : 2);
         this.decide();
     }
@@ -1516,6 +1518,11 @@ class GreenListLogic {
         if (this.entries.length == 0) return; // ponytail: no songs at all; the engine's notices say where songs go
         if (then == "start") {
             this.root.refreshIcons();
+            var startFolder = Wd.get("select.startFolder");
+            var startSong = Wd.get("select.startSong");
+            if (startFolder != undefined && startSong != undefined && startSong >= 0) {
+                this.lastPos[this.posKey(startFolder)] = 1 + startSong + Math.floor(startSong / BACK_INTERVAL);
+            }
             this.cur = this.entryOf(Wd.get("selected.row"));
             this.dressAll();
             this.ls = "idle";
@@ -1775,6 +1782,8 @@ class GreenListLogic {
         } else if (label == "genre_decide_end") {
             if (this.ls == "genre") this.t = true;
             if (this.ls == "decided") this.openFrames();
+        } else if (label == "genre_decide_finish_end") {
+            if (this.ls == "exit") Wd.request("row.open", this.pending);
         } else if (label == "cancel_end") {
             this.clip().genreFolder_._visible = false;
             this.slot(CENTER)._visible = true;
@@ -1799,6 +1808,14 @@ class GreenListLogic {
                 this.cursorShown(false);
                 this.swapStart(-1);
             }
+            return;
+        }
+        if (this.mExit[c.row] && c.kind != "back") {
+            this.cursorShown(false);
+            this.pending = c.row;
+            this.ls = "exit";
+            if (c.folder >= 0) Wd.request("row.open", c.row);
+            else this.clip().gotoAndPlay("ジャンル決定（終了）");
             return;
         }
         if (c.kind == "song") {

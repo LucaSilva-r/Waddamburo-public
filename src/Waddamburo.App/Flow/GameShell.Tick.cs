@@ -157,6 +157,12 @@ internal sealed partial class GameShell
         // Song Select's search field takes the keyboard while open (its Escape closes it, not the menu).
         if (Reload.Tick() || !_home.MenuOpen && overlaysTake(keys, escape))
         {
+            scene = flowOf(Active.Id);
+            if (greenListActive())
+                SongSelectFlow.PublishNavigation(0, false,
+                    (PlatformInfo.IsMobile || Application.TouchActive || Arcade.GreenMouseButtons)
+                        ? (_performance.Visible ? 1152 : 1280) : 0);
+            publishAppState(scene);
             advance(scene, SdlKeyboardSnapshot.Empty);
             return;
         }
