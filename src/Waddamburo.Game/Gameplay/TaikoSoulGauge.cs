@@ -18,10 +18,10 @@ public sealed class TaikoSoulGauge
     // Each route's amounts as a share of the normal route's: normal combo ÷ the route's combo.
     private readonly double[] _routeScale = [1, 1, 1];
     private readonly int _scale = 1;
-    private int _great;
-    private int _good;
-    private int _miss;
-    private readonly (TimeSpan Start, int Great, int Good, int Miss)[] _songs = [];
+    private double _great;
+    private double _good;
+    private double _miss;
+    private readonly (TimeSpan Start, double Great, double Good, double Miss)[] _songs = [];
 
     public TaikoSoulGauge(TaikoCourse course, int? level, int noteCount)
     {
@@ -55,7 +55,8 @@ public sealed class TaikoSoulGauge
         _songs = [.. songs.Select(song =>
         {
             var (great, good, miss) = rates(song.Course, Math.Clamp(song.Source.Level ?? 10, 1, 10), song.Source.NoteCount);
-            return exact ? (song.Start, great, good, miss) : (song.Start, great / 3, good / 3, miss / 3);
+            return exact ? (song.Start, great, good, miss)
+                : (song.Start, Math.Truncate(great / 3), Math.Truncate(good / 3), Math.Truncate(miss / 3));
         })];
         (_great, _good, _miss) = (_songs[0].Great, _songs[0].Good, _songs[0].Miss);
     }
@@ -96,10 +97,27 @@ public sealed class TaikoSoulGauge
         return Value != previous;
     }
 
-    private static (int Great, int Good, int Miss) rates(TaikoCourse course, int stars, int notes)
+    // A row of the table that every band still reads as an official chart's (Oni 9-10: 10/5/-20, full at 80%).
+    private const int ReferenceNotes = 1250;
+
+    /// <summary>
+    /// Per-note amounts. The table's integers stop filling the gauge on long charts (Oni 9-10 from 2124 notes: 2339
+    /// notes give +2 each, 47% at best) and it ends at 2500. There the reference row's amounts are spread over the
+    /// chart as fractions, so a long chart fills like a 1250-note one.
+    /// </summary>
+    private static (double Great, double Good, double Miss) rates(TaikoCourse course, int stars, int notes)
     {
-        // Outside the table (and its all-zero last row) charts keep the fumen header defaults.
-        if (notes is < 1 or >= 2500) return (10, 5, -20);
+        if (notes < 1) return (10, 5, -20);
+        // Short charts never fill (one note: +1003); only the long tail is replaced.
+        if (notes <= ReferenceNotes || (notes < 2500 && row(course, stars, notes) is var table && table.Great * notes >= Max))
+            return row(course, stars, notes);
+        var (great, good, miss) = row(course, stars, ReferenceNotes);
+        var scale = (double)ReferenceNotes / notes;
+        return (great * scale, good * scale, miss * scale);
+    }
+
+    private static (int Great, int Good, int Miss) row(TaikoCourse course, int stars, int notes)
+    {
         var band = course switch
         {
             TaikoCourse.Easy => "Easy-" + (stars switch { 1 => "1", 2 or 3 => "23", _ => "45" }),
@@ -111,7 +129,7 @@ public sealed class TaikoSoulGauge
             ?? throw new InvalidOperationException("Soul gauge rate table is missing.");
         using var reader = new StreamReader(stream);
         var columns = reader.ReadLine()!.Split(',');
-        for (var row = 1; row < notes; row++) reader.ReadLine();
+        for (var line = 1; line < notes; line++) reader.ReadLine();
         var values = reader.ReadLine()!.Split(',');
         int value(string kind) => int.Parse(values[Array.IndexOf(columns, $"{kind}_{band}")],
             System.Globalization.CultureInfo.InvariantCulture);
