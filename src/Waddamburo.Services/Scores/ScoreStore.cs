@@ -847,6 +847,21 @@ public sealed class ScoreStore : IDisposable
         }
     }
 
+    /// <summary>The player has an AI battle saved (here or on the server), won or not.</summary>
+    public bool HasAiPlay(long baid)
+    {
+        lock (_connection)
+        {
+            using var command = _connection.CreateCommand();
+            command.CommandText = """
+                SELECT EXISTS (SELECT 1 FROM plays WHERE baid = $baid AND mode = 'ai_battle')
+                    OR EXISTS (SELECT 1 FROM remote_ai_plays WHERE baid = $baid)
+                """;
+            command.Parameters.AddWithValue("$baid", baid);
+            return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture) != 0;
+        }
+    }
+
     /// <summary>The player has won an AI battle on this chart before (here or on the server).</summary>
     public bool HasAiWin(long baid, string sha256)
     {

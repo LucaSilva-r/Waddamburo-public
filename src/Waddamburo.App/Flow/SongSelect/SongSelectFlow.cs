@@ -23,7 +23,7 @@ namespace Waddamburo.App.Flow.SongSelect;
 internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, CalibrationFlow calibration) : FlowScene(shell)
 {
     public override ScreenKind ScreenFor(SceneId scene) =>
-        (scene == FlowScenes.Tutorial || scene == FlowScenes.WaiwaiTutorial || scene == FlowScenes.AiTutorial) ? ScreenKind.Tutorial
+        (scene == FlowScenes.Tutorial || scene == FlowScenes.WaiwaiTutorial || scene == FlowScenes.AiTutorial || scene == FlowScenes.AiStory) ? ScreenKind.Tutorial
             : scene == FlowScenes.DaniSelect ? ScreenKind.DanSelect : ScreenKind.Select;
 
     public override void Enter(SceneId scene)
@@ -51,13 +51,15 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             Shell.Sounds?.PrepareMusic("music.tutorial.waiwai", loop: true)?.Invoke();
         else if (scene == FlowScenes.AiTutorial)
             Shell.Sounds?.PrepareMusic("music.tutorial.ai", loop: true)?.Invoke();
+        else if (scene == FlowScenes.AiStory) { } // its own SetBGM (JINGLE_AIBTL_PROLOGUE)
         else // the tutorial's music (traced: bgm/nub/JINGLE_DOJO opened as it loads)
             Shell.Sounds?.PlayMusic("music.tutorial", loop: true);
     }
 
     public override void Exit(SceneId scene)
     {
-        if (scene == FlowScenes.Tutorial || scene == FlowScenes.WaiwaiTutorial || scene == FlowScenes.AiTutorial || scene == FlowScenes.DaniSelect)
+        if (scene == FlowScenes.Tutorial || scene == FlowScenes.WaiwaiTutorial || scene == FlowScenes.AiTutorial || scene == FlowScenes.AiStory
+            || scene == FlowScenes.DaniSelect)
             Shell.Audio?.Mixer.StopBus(AudioBus.Bgm, TimeSpan.FromMilliseconds(300));
     }
 
@@ -138,6 +140,13 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         if (Shell.Scenes.FinishFade())
             return;
         // Leaving the tutorial: return to Song Select under the plain rainbow (without the tutorial folder).
+        // The story cuts to the tutorial (traced: tutorial loads as story's out ends).
+        if (Shell.Active.Id == FlowScenes.AiStory)
+        {
+            if (input.Escape || Shell.ScreenEnded)
+                Shell.Scenes.Show(FlowScenes.AiTutorial);
+            return;
+        }
         if (Shell.Active.Id == FlowScenes.WaiwaiTutorial || Shell.Active.Id == FlowScenes.AiTutorial || Shell.Active.Id == FlowScenes.Tutorial)
         {
             if (input.Escape || Shell.ScreenEnded)

@@ -32,6 +32,13 @@ public sealed class AiBattleModule(CreditState credit, Func<bool> home, Func<Sco
     /// <summary>The playing drum's standing.</summary>
     public AiProgress Standing() => Standing(credit.PlayerSide);
 
+    /// <summary>
+    /// The playing drum's player has never had an AI battle saved: Green opens AI battle with its story and tutorial then
+    /// (release info 1: clear in getghostdata until the first battle's play result sets it, traced session-ai-battle-9
+    /// and -10). Nobody to keep it for (an arcade guest): never.
+    /// </summary>
+    public bool IntroDue() => Player(credit.PlayerSide) is { } profile && scores() is { } store && !store.HasAiPlay(profile.Baid);
+
     /// <summary>The battle the next results show; null: not a battle.</summary>
     public AiBattleOutcome? Outcome { get; set; }
 

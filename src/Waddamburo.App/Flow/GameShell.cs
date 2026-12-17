@@ -1623,6 +1623,7 @@ internal sealed partial class GameShell : IDisposable
         [FlowScenes.Tutorial] = songSelect,
         [FlowScenes.WaiwaiTutorial] = songSelect,
         [FlowScenes.AiTutorial] = songSelect,
+        [FlowScenes.AiStory] = songSelect,
         [FlowScenes.DaniSelect] = songSelect,
         [FlowScenes.Gameplay] = gameplay,
         [FlowScenes.Calibration] = calibration,
@@ -1727,6 +1728,7 @@ internal sealed partial class GameShell : IDisposable
             StartScene.RewardShop or StartScene.RewardShop2P => FlowScenes.RewardShop,
             StartScene.WaiwaiTutorial => FlowScenes.WaiwaiTutorial,
             StartScene.AiTutorial => FlowScenes.AiTutorial,
+            StartScene.AiStory => FlowScenes.AiStory,
             StartScene.Online => FlowScenes.Online,
             _ => throw new ArgumentOutOfRangeException(nameof(Options.StartScene)),
         };
@@ -1775,7 +1777,7 @@ internal sealed partial class GameShell : IDisposable
         }
         else if (Options.StartScene is StartScene.SongSelect or StartScene.AiSongSelect && Players.JoinedSides.Count == 0)
             Players.Join(0);
-        if (Options.StartScene is StartScene.AiSongSelect or StartScene.AiTutorial)
+        if (Options.StartScene is StartScene.AiSongSelect or StartScene.AiTutorial or StartScene.AiStory)
             Players.ChooseMode(aiBattle: true);
         _boot?.Begin("SYSTEM SETUP");
         try

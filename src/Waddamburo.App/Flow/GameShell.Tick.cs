@@ -224,7 +224,17 @@ internal sealed partial class GameShell
         if (Sounds?.Bank.IsVoicePlaying == true)
             return;
         if (Active.Id == FlowScenes.Entry && Coordinator.Flow.PendingTransition is { } request)
+        {
             Players.ChooseMode(aiBattle: request.SceneNumber == 10);
+            // A player's first AI battle opens with its story and tutorial (Green's release info 1), then Song Select.
+            if (request.SceneNumber == 10 && Catalog.Contains(FlowScenes.AiStory) && AiBattle.IntroDue())
+            {
+                Coordinator.Flow.CancelPendingTransition();
+                Credit.AiTutorialSeen = true; // Song Select's tutorial folder: just seen
+                _home.FadeThen(() => Scenes.Show(FlowScenes.AiStory));
+                return;
+            }
+        }
         // The entry and Song Select fade to black first, as the menu's Restart, Song Select and Title do;
         // not under an intermission (the rainbow into a song covers its own switch), nor where the skin's next screen
         // opens from this one's last picture itself (scenes.json opensFrom: the Drumhead wheel from the entry's drum).

@@ -122,6 +122,11 @@ public static class GreenScenes
         new SceneDefinition(SceneDefinition.CurrentVersion, WaiwaiTutorial, [
             new SceneLayerDefinition("waiwai_tutorial/packeddata.ddp", "waiwai_tutorial/waiwai_tutorial.lm", LumenMatrix.Identity, "waiwai-tutorial"),
         ]),
+        // A player's first AI battle (traced session-ai-battle-9): story over common_bg, then the tutorial.
+        new SceneDefinition(SceneDefinition.CurrentVersion, AiStory, [
+            new SceneLayerDefinition("ghost/common_bg/packeddata.ddp", "common_bg/common_bg.lm", LumenMatrix.Identity, "ai-remind-bg"),
+            new SceneLayerDefinition("ghost/tutorial/packeddata.ddp", "story/story.lm", LumenMatrix.Identity, "ai-story"),
+        ]),
         new SceneDefinition(SceneDefinition.CurrentVersion, AiTutorial, [
             new SceneLayerDefinition("ghost/common_bg/packeddata.ddp", "common_bg/common_bg.lm", LumenMatrix.Identity, "ai-remind-bg"),
             new SceneLayerDefinition("ghost/tutorial/packeddata.ddp", "tutorial/tutorial.lm", LumenMatrix.Identity, "ai-tutorial"),

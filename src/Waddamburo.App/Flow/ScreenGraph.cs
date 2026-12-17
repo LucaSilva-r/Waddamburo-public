@@ -74,7 +74,7 @@ internal static class ScreenGraph
             return [shell.Screens.SongSelect([0]),
                 .. shell.Frontend.Rewards ? [Waddamburo.Skins.Green.GreenScenes.RewardShopVisit] : Array.Empty<SceneDefinition>(),
                 .. shell.Frontend.Waiwai ? [Waddamburo.Skins.Green.GreenScenes.SongSelectScene([0], waiwai: true)] : Array.Empty<SceneDefinition>(),
-                .. shell.Frontend.AiBattle ? [Waddamburo.Skins.Green.GreenScenes.SongSelectScene([0], aiBattle: true)] : Array.Empty<SceneDefinition>()];
+                .. shell.Frontend.AiBattle ? [Waddamburo.Skins.Green.GreenScenes.SongSelectScene([0], aiBattle: true), initial(FlowScenes.AiStory)] : Array.Empty<SceneDefinition>()];
         if (from == FlowScenes.SongSelect)
             return [gameplayParts(shell, dan: false), .. afterSong(),
                 initial(credit.AiBattle ? FlowScenes.AiTutorial : credit.Waiwai ? FlowScenes.WaiwaiTutorial : FlowScenes.Tutorial),
@@ -90,6 +90,8 @@ internal static class ScreenGraph
             return [songSelect(), .. afterSong().Skip(2)];
         if (from == FlowScenes.GameOver)
             return [initial(FlowScenes.Logo)];
+        if (from == FlowScenes.AiStory)
+            return [initial(FlowScenes.AiTutorial)];
         if (from == FlowScenes.RewardShop || from == FlowScenes.Tutorial || from == FlowScenes.WaiwaiTutorial
             || from == FlowScenes.AiTutorial || from == FlowScenes.Calibration || from == FlowScenes.Benchmark)
             return [songSelect()];

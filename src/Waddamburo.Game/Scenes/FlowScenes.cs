@@ -28,6 +28,8 @@ public static class FlowScenes
     public static readonly SceneId Tutorial = new("tutorial");
     public static readonly SceneId WaiwaiTutorial = new("waiwai-tutorial");
     public static readonly SceneId AiTutorial = new("ai-tutorial");
+    /// <summary>AI battle's story, before its tutorial on a player's first AI battle.</summary>
+    public static readonly SceneId AiStory = new("ai-story");
     public static readonly SceneId DaniSelect = new("dani-select");
     public static readonly SceneId RewardShop = new("reward-shop");
     /// <summary>The online lobby: online play as a mode (Waddamburo's frontend).</summary>

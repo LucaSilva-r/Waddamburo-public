@@ -58,7 +58,7 @@ public sealed class GreenScreenHosts(
             return RetryGameHostBinding.IsEnd(movies.Single());
         if (screen == FlowScenes.Tutorial)
             return RetryGameHostBinding.IsEnd(movies[0]);
-        if (screen == FlowScenes.WaiwaiTutorial || screen == FlowScenes.AiTutorial)
+        if (screen == FlowScenes.WaiwaiTutorial || screen == FlowScenes.AiTutorial || screen == FlowScenes.AiStory)
             return ModeTutorial?.Finished == true;
         if (screen == FlowScenes.Boot)
             return AttractHostBinding.IsBootEnd(movies.Single());
@@ -97,7 +97,7 @@ public sealed class GreenScreenHosts(
         else
         {
             // Song Select's flow: its tutorials and the course list too.
-            if (screen == FlowScenes.WaiwaiTutorial || screen == FlowScenes.AiTutorial)
+            if (screen == FlowScenes.WaiwaiTutorial || screen == FlowScenes.AiTutorial || screen == FlowScenes.AiStory)
                 ModeTutorial?.Poll();
             SongSelect?.Poll();
             // The provider movie has no native init callback. Wait for the companion movies here.
@@ -414,6 +414,8 @@ public sealed class GreenScreenHosts(
             "tutorial" => tutorialHost(),
             "waiwai-tutorial" => modeTutorialHost(false),
             "ai-tutorial" => modeTutorialHost(true),
+            // The story speaks the AI tutorial's protocol (SetPlayerJoin, Start each frame, SetBGM/PlayStream, isAllEnd).
+            "ai-story" => modeTutorialHost(true),
             "ai-tutorial-timer" => new LumenLayerHost(null, movie => ModeTutorial?.AttachTimer(movie)),
             "dani-select" => daniSelectHost(),
             "gameover" => gameOverHost(),
