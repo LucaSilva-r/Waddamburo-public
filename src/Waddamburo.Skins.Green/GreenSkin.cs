@@ -28,6 +28,9 @@ public sealed class GreenSkin : ISkin
 
         public void Reveal(LumenPlayer movie, bool title) => GameIntermissions.Reveal(movie, title);
 
+        // The game's fade takes 1 s (traced): twice as fast here, on purpose (the user's choice, not the original's).
+        public int Speed(SceneDefinition intermission) => ReferenceEquals(intermission, GreenScenes.Fade) ? 2 : 1;
+
         public void ShowTitle(LumenPlayer movie, Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey title) => GameIntermissions.ShowTitle(movie, title);
 
         public bool TitleShown(LumenPlayer movie) => GameIntermissions.TitleShown(movie);

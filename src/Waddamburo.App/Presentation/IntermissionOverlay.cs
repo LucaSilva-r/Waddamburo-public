@@ -42,6 +42,7 @@ internal sealed class IntermissionOverlay(SdlApplication application, LumenGameS
             _scene = (LumenGameSceneInstance)loader.LoadAsync(definition, CancellationToken.None).AsTask().GetAwaiter().GetResult();
             _textures = SceneTextures.Upload(application, _scene);
         }
+        Speed = skin.Transitions.Speed(definition);
         // A kept movie starts each showing without a phase: a cover after its last cover is still told.
         Player!.Publish("transition.phase", LumenHostValue.Undefined);
         return Player!;
@@ -84,7 +85,7 @@ internal sealed class IntermissionOverlay(SdlApplication application, LumenGameS
         _scene = null;
     }
 
-    /// <summary>Ticks the intermission advances per game tick (a quick rainbow for search results).</summary>
+    /// <summary>Ticks the intermission advances per game tick: the skin's, set by <see cref="Show"/> (a quick rainbow for search results).</summary>
     public int Speed { get; set; } = 1;
 
     public void Advance()

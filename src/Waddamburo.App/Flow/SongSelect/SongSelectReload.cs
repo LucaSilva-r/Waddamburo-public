@@ -46,8 +46,9 @@ internal sealed class SongSelectReload(GameShell shell)
             shell.Scenes.Prefetch(_scene);
         shell.Overlay.Show(cover ?? shell.Screens.Rainbow);
         shell.Overlay.Cover();
-        // Quick reloads hurry the plain rainbow; authored scene switches and other covers play at normal speed.
-        shell.Overlay.Speed = cover is null && quick ? Speed : 1;
+        // Quick reloads hurry the plain rainbow; authored scene switches and other covers play at the skin's speed.
+        if (cover is null && quick)
+            shell.Overlay.Speed = Speed;
         _stage = Stage.Covering;
         _startTick = shell.Tick;
     }
@@ -90,7 +91,6 @@ internal sealed class SongSelectReload(GameShell shell)
             return true;
         }
         shell.Overlay.Clear();
-        shell.Overlay.Speed = 1;
         _stage = Stage.None;
         return true;
     }

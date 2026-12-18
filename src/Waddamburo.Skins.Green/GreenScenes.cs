@@ -62,7 +62,7 @@ public static class GreenScenes
     ]);
 
     // Traced: leaving the results or the revival (except results -> revival, which opens on its own
-    // shutter) plays the intermission fade's "in" (1 s to black), swaps scenes under it, then
+    // shutter) plays the intermission fade's "in" (1 s to black; GreenSkin plays it at double speed), swaps scenes under it, then
     // resets the fade to "wait" (transparent).
     public static SceneDefinition Fade { get; } = new(SceneDefinition.CurrentVersion, new SceneId("fade"), [
         new SceneLayerDefinition("intermission/packeddata.ddp", "scene_change_fade/scene_change_fade.lm",

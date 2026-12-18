@@ -76,7 +76,7 @@ internal sealed class SceneSwitcher(
         presenter.Want(ScreenGraph.Reachable(Active.Id, shell, shell.Arcade.UpscaleTextures && shell.Application.ShowUpscaled ? 1 : int.MaxValue));
     }
 
-    /// <summary>Fades to black (the intermission fade's "in", 1 s), then shows <paramref name="scene"/>.</summary>
+    /// <summary>Fades to black (the intermission fade's "in", 1 s at normal speed), then shows <paramref name="scene"/>.</summary>
     public void FadeTo(SceneId scene)
     {
         if (_fadeTarget is not null) return;
@@ -97,7 +97,7 @@ internal sealed class SceneSwitcher(
     public bool FinishFade()
     {
         if (_fadeTarget is not { } target) return false;
-        if (shell.Tick - _fadeStartTick < 60) return true;
+        if (shell.Tick - _fadeStartTick < 60 / shell.Overlay.Speed) return true;
         // Black on screen first: the switch (loading, the clean-up) draws nothing, so the screen kept the fade's last
         // frame, not quite black.
         if (!presenter.HoldShown)

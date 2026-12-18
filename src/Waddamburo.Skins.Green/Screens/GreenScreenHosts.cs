@@ -89,11 +89,11 @@ public sealed class GreenScreenHosts(
         else if (screen == FlowScenes.RewardShop)
         {
             RewardShop?.Tick();
-            // Home's reward animation: its medal music fades out with the picture (the fade takes a second).
+            // Home's reward animation: its medal music fades out with the picture (the fade takes half a second).
             if (RewardShop?.Ended == true && medals.Showing is not null && !_medalMusicFading)
             {
                 _medalMusicFading = true;
-                sounds?.GameOver.StopGameOverMusic(TimeSpan.FromSeconds(1));
+                sounds?.GameOver.StopGameOverMusic(TimeSpan.FromSeconds(0.5));
             }
         }
         else
