@@ -68,6 +68,7 @@ internal sealed class SceneSwitcher(
         PerformanceRecorder.Scene = Active.Id.ToString();
         shell.Application.SetWindowTitle($"{Waddamburo.App.Hosting.SelfUpdate.WindowTitle} — {Active.Id}");
         presenter.Activate(Active);
+        shell.SelectMemory.Entered(Active.Id);
         flowOf(Active.Id).Enter(Active.Id);
         // Every screen there is room for (the texture budget decides); with upscaled textures only the next screens
         // (an upscale is 9x the bytes: the whole graph would fill a GPU's memory).

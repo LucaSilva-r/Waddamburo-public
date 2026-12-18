@@ -1,5 +1,6 @@
 using Waddamburo.Catalog;
 using Waddamburo.Game.Flow;
+using Waddamburo.Game.Scenes;
 using Waddamburo.Game.SongSelect;
 
 namespace Waddamburo.App.Flow.SongSelect;
@@ -68,6 +69,19 @@ internal sealed class SongSelectMemory(SongCatalogSnapshot catalog, Func<ArcadeS
         set => (_search, _searchShown) = (value, value is not null);
     }
     private SongSearchResults? _search;
+
+    /// <summary>
+    /// A scene shows: the search stays through a song and back (its screens up to the next Song Select), and goes
+    /// anywhere else (the entry, the lobby, the credit's end).
+    /// </summary>
+    public void Entered(SceneId scene)
+    {
+        if (!SongScenes.Contains(scene))
+            Search = null;
+    }
+    private static readonly HashSet<SceneId> SongScenes = [FlowScenes.SongSelect, FlowScenes.Gameplay, FlowScenes.Result,
+        FlowScenes.AiRankUp, FlowScenes.AiReward, FlowScenes.Retry];
+
     private bool _searchShown;
     private (CategoryKey Category, SongKey Song)? _lastPick;
 

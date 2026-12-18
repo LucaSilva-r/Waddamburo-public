@@ -58,9 +58,6 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
 
     public override void Exit(SceneId scene)
     {
-        // A search lasts one visit: the next Song Select (after the song, a new credit) lists no search folder.
-        if (scene == FlowScenes.SongSelect)
-            Shell.SelectMemory.Search = null;
         if (scene == FlowScenes.Tutorial || scene == FlowScenes.WaiwaiTutorial || scene == FlowScenes.AiTutorial || scene == FlowScenes.AiStory
             || scene == FlowScenes.DaniSelect)
             Shell.Audio?.Mixer.StopBus(AudioBus.Bgm, TimeSpan.FromMilliseconds(300));
