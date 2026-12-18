@@ -34,7 +34,8 @@ timelines and labels are read from the player's install at runtime.
 - With the arcade countdown enabled, the title's entrance starts 100 seconds through
   `select.ready`. Green reads `timer.left` before each frame. At zero, the list finishes
   the current move, opens the highlighted folder or song, and moves right past empty
-  folders and back boards. Home and frozen countdowns stay untimed.
+  folders and back boards. For guests alone it also passes the folders the game only lists with a card
+  (by-difficulty, favourites, recently played) and おすすめ; we show those to guests on purpose. Home and frozen countdowns stay untimed.
 - Entering difficulty with fewer than 30 seconds remaining raises the clock to 30 and
   locks Back. At expiry each undecided drum confirms its highlighted difficulty.
   Back, when available, returns to the list with a 30-second minimum.

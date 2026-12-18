@@ -1090,6 +1090,34 @@ public sealed class SkinScenesShippedTests
         Assert.Equal(0d, player.ReadScriptValue("queued"));
     }
 
+    [Theory]
+    [InlineData("むずかしさから曲をえらぶ", true, "right")]
+    [InlineData("むずかしさから曲をえらぶ", false, "pick")]
+    [InlineData("おすすめ", true, "right")]
+    [InlineData("J-POP", true, "pick")]
+    public void GreenListExpiryKeepsGuestsOutOfCardFolders(string style, bool guest, string expected)
+    {
+        var player = RunGreenList($$"""
+            var list = new GreenListLogic(new GreenSongSelect());
+            list.entries = [{kind:"genre", row:0}];
+            list.mCount = [3];
+            list.mStyle = ["{{style}}"];
+            list.ls = "idle";
+            list.decide = function() { _root.action = "pick"; };
+            list.startMove = function(d) { _root.action = d == 1 ? "right" : "left"; };
+            list.tick(false, false, false);
+            list.tick(false, false, false);
+            """, movie =>
+        {
+            movie.Publish("timer.left", LumenHostValue.FromNumber(0));
+            movie.Publish("player.joined", LumenHostValue.FromBoolean(true), 1);
+            movie.Publish("player.joined", LumenHostValue.FromBoolean(false), 2);
+            movie.Publish("player.guest", LumenHostValue.FromBoolean(guest), 1);
+            movie.Publish("player.guest", LumenHostValue.FromBoolean(true), 2);
+        });
+        Assert.Equal(expected, player.ReadScriptValue("action"));
+    }
+
     [Fact]
     public void GreenOnlineGuestOpensTheHostsSongWithoutACountdown()
     {

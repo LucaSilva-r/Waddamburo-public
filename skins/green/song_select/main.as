@@ -2295,10 +2295,20 @@ class GreenListLogic {
         return c.kind == "genre" && !this.mReplace[c.row] && !this.mExit[c.row] && !(this.mCount[c.row] > 0) && !this.isStars(c);
     }
 
-    // Use normal board transitions, advancing right past Back and empty folders.
+    // Folders the game only has with a card (おすすめ: never). Guests see ours, but the time running out
+    // must not take them somewhere the game could not.
+    function needsCard(c) {
+        if (Wd.get("select.forced") == true) return false;
+        for (var p = 0; p < 2; p++) if (this.root.joined(p) && Wd.get("player.guest", p + 1) != true) return false;
+        var style = this.styleOf(c);
+        return style == STAR_STYLE || style == "おすすめ" || style == "お気に入り" || style == "最近あそんだ曲";
+    }
+
+    // Use normal board transitions, advancing right past Back, empty folders and those a guest lacks.
     function pickOnTimeout() {
         var c = this.centre();
-        var pick = c.kind == "song" || (c.kind == "genre" && (this.mExit[c.row] || this.mCount[c.row] > 0 || this.isStars(c)));
+        var pick = c.kind == "song" || (c.kind == "genre" && !this.needsCard(c)
+            && (this.mExit[c.row] || this.mCount[c.row] > 0 || this.isStars(c)));
         Wd.request("sound.play", pick ? "ui.don" : "ui.ka", this.root.joined(0) ? 1 : 2);
         if (pick) this.decide();
         else this.startMove(1);
