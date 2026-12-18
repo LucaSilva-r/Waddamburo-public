@@ -33,6 +33,9 @@ internal sealed class GameplaySounds(SoundBank bank, ISoundSet set)
     /// <summary>Silent (the attract's demo play under the menu).</summary>
     public bool Muted { get; set; }
 
+    /// <summary>The song's own drum hits, on top of the drum volume (the attract's demo play: the attract volume).</summary>
+    public float DrumVolume { get; set; } = 1;
+
     // A lane's request: its side when two players' sounds are kept apart, its player's tone.
     private SoundRequest request(string name, int? lane, int variant = 0) =>
         new(name, Panning && _silentLane is null ? lane : null, Tones.ElementAtOrDefault(lane ?? 0), variant, Waiwai ? "waiwai" : null);
@@ -47,7 +50,7 @@ internal sealed class GameplaySounds(SoundBank bank, ISoundSet set)
     private void play(SoundRequest request)
     {
         foreach (var cue in describe(request))
-            bank.Play(cue);
+            bank.Play(cue, cue.Bus == SoundBus.Drum ? DrumVolume : 1);
     }
 
     public void PrepareDrums(bool twoPlayers = false, int? silentLane = null)

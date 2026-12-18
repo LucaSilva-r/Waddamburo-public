@@ -43,11 +43,15 @@ internal sealed class SoundBank : ISoundPlayer
     public void Play(SoundCue cue, bool loop = false, bool? trace = null) =>
         play(cue.Source, BusOf(cue.Bus), loop, trace ?? cue.Bus != SoundBus.Drum);
 
+    /// <summary>Plays a skin's sound at a level of its own, on top of its bus's.</summary>
+    public void Play(SoundCue cue, float volume) =>
+        play(cue.Source, BusOf(cue.Bus), loop: false, trace: cue.Bus != SoundBus.Drum, volume: volume);
+
     private static SoundHandle handle(AudioPlaybackHandle value) => new(value.Value);
 
     private static AudioPlaybackHandle? handle(SoundHandle? value) => value is { } some ? new AudioPlaybackHandle(some.Value) : null;
 
-    private void play(SoundSource source, AudioBus bus, bool loop, bool trace, long request = 0)
+    private void play(SoundSource source, AudioBus bus, bool loop, bool trace, long request = 0, float volume = 1)
     {
         var key = source.Key;
         if (request == 0)
@@ -59,7 +63,7 @@ internal sealed class SoundBank : ISoundPlayer
             if (!_reportedFailures.Contains(key))
             {
                 decodeAhead(source);
-                _deferred.Add((key, bus, request, () => play(source, bus, loop, trace, request)));
+                _deferred.Add((key, bus, request, () => play(source, bus, loop, trace, request, volume)));
             }
             return;
         }
@@ -84,7 +88,7 @@ internal sealed class SoundBank : ISoundPlayer
             // on rpcs3 (60 hits/s), where 3 ms sounded thin; other cues keep a few milliseconds.
             if (!loop && _lastPlayed.TryGetValue(key, out var previous))
                 _audio.Mixer.Stop(previous, TimeSpan.FromMilliseconds(bus == AudioBus.DrumHit ? 20 : 3));
-            var handle = _audio.Mixer.Play(clip, bus, loop: loop);
+            var handle = _audio.Mixer.Play(clip, bus, volume, loop);
             if (!loop)
                 _lastPlayed[key] = handle;
             if (bus == AudioBus.Voice)

@@ -332,7 +332,7 @@ public sealed partial record ArcadeSettings
         """,
         """
         # attract_volume (also in the Settings menu, percent): the attract loop and its demo plays, on top of the master
-        # volume. The menu volume covers the entry and song select.
+        # volume; coins and the player's own drum hits keep theirs. The menu volume covers the entry and song select.
         attract_volume = 100
 
         """,

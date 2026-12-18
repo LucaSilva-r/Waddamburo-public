@@ -134,8 +134,9 @@ public sealed class GreenSoundSet : ISoundSet
             // Its rank-up and reward (ごほうび) screens: untraced as well, named by their banks.
             "music.rankup.ai" => [new(Music("JINGLE_AIBTL_RANKUP"), SoundBus.Music)],
             "music.reward.ai" => [new(Music("JINGLE_AIBTL_GOHOBI"), SoundBus.Music)],
-            // A drum hit leaving the attract loop (traced SE_COM cue 1 at the title).
-            "attract.exit" => [new(Cue("SE_COM", 1), SoundBus.Menu)],
+            // A drum hit leaving the attract loop (traced SE_COM cue 1 at the title): the player's hit, so at the
+            // drum volume, not the attract's.
+            "attract.exit" => [new(Cue("SE_COM", 1), SoundBus.Drum)],
             // The audio calibration's clicks: a drum tone's cues (BIP bap bap bap).
             "click.accent" => [new(Cue("SE_GAME_NEIRO_018_C", 0), SoundBus.Drum)],
             "click.beat" => [new(Cue("SE_GAME_NEIRO_018_C", 1), SoundBus.Drum)],
