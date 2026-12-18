@@ -70,6 +70,7 @@ public static class GreenLibraryArt
 
             // 4. Custom non-stock folders (TJA folders, osu! grouped folders, Wii discs, artless events)
             if (category.AuthoredLabel == SongSelectCatalogView.FeatureLabel && category.FeatureArt is null
+                && category.Key != SongSelectCatalogView.RollKey // the event's own frame, as the movie's roll board has
                 && nextCustom < colours.Count)
             {
                 var slot = nextCustom++;

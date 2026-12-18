@@ -324,6 +324,10 @@ public sealed class SongSelectSession
         return _textures.GetSongTitle(selected, Catalog.BoardStyle(category, selected), kind);
     }
 
+    /// <summary>The random board's title of a song it rolls past.</summary>
+    public LumenNativeSurfaceKey GetRollingTitle(SongSelectSong song, SongBoardTextureKind kind) =>
+        _textures.GetSongTitle(song, Catalog.BoardStyle(Catalog.RollCategory, song), kind);
+
     public LumenNativeSurfaceKey GetFolderName(string name, SongBoardTextureKind kind, uint outlineRgb = 0) =>
         _textures.GetFolderName(name, kind, outlineRgb);
 

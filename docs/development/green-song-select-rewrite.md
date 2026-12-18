@@ -49,6 +49,8 @@ timelines and labels are read from the player's install at runtime.
   is up it moves right to the first course and ★ with songs and confirms them. Deciding a board or ★ without songs, or
   an empty folder, plays the error sound in place of the drum's. The panels beside it also show in the list after two
   seconds at rest inside the folder.
+- `random_song_folder` is one rolling song board at the top of the list (`row.rolls`), not a folder: other titles and
+  stars every frame, no preview, ranking or favourite until the course select shows the song it stopped on.
 - The 13-board list reads provider rows and requests spine and detail art. The movie drives slides, widening
   and folder opening. Library changes replace the list.
 - At home, a tap starts the usual slide. Hold an arrow, D-pad direction or rim for 18 ticks

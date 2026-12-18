@@ -228,7 +228,7 @@ class GreenSongSelect extends MovieClip {
         var l = this.list;
         this.songFocused = this.mode == "course" || (this.mode == "list" && !l.scanning &&
             (l.ls == "idle" || l.ls == "landing") && l.entries.length > 0 && l.centre().kind == "song"
-            && !l.mReplace[l.centre().row] && !l.mExit[l.centre().row]);
+            && !l.mReplace[l.centre().row] && !l.mExit[l.centre().row] && !l.mRolls[l.centre().row]);
         var right = Wd.get("select.toolbar");
         if (!right) {
             if (this.toolbar != undefined) this.toolbar._visible = false;
@@ -289,6 +289,7 @@ class GreenSongSelect extends MovieClip {
                 if (this.pressed(q, DON, 4)) don = true;
             }
             this.list.tick(left, right, don);
+            this.list.roll();
             if (!this.announceList) this.showPartner();
             this.ranks.browse(this.list);
             this.stars.browse(this.list);
@@ -1191,7 +1192,7 @@ class GreenRankings {
     }
 
     function browse(list) {
-        if (list.ls != "idle" || list.centre().kind != "song") {
+        if (list.ls != "idle" || list.centre().kind != "song" || list.mRolls[list.centre().row]) {
             if (this.row != undefined || this.courseMode) this.hide();
             return;
         }
@@ -1743,7 +1744,7 @@ class GreenStarBoards extends MovieClip {
 class GreenListLogic {
     var root; var ls; var scanning; var scanNext; var scanWait; var scanThen; var rowCount;
     var mKind; var mReplace; var mExit; var mDepth; var mOpen; var mCount; var mStyle; var mLevels; var mCrowns;
-    var mBadges; var mSupport; var badgeTicks; var newRanks; var rankWait;
+    var mBadges; var mSupport; var mRolls; var badgeTicks; var newRanks; var rankWait;
     var entries; var cur; var dir; var lib; var lastPos; var pending; var t; var nextStep;
     var dmy0; var home; var side0; var sideDone; var bgLabel; var bgFade; var detailFade;
     var hits; var inputTick; var timedOut; var autoWait;
@@ -1808,7 +1809,7 @@ class GreenListLogic {
         this.scanNext = 0;
         this.scanWait = 2; // the engine shows a change from its next publish
         this.mKind = []; this.mReplace = []; this.mExit = []; this.mDepth = []; this.mOpen = []; this.mCount = []; this.mStyle = []; this.mLevels = []; this.mCrowns = [];
-        this.mBadges = []; this.mSupport = [];
+        this.mBadges = []; this.mSupport = []; this.mRolls = [];
         Wd.request("rows.window", 0, SCAN_ROWS);
     }
 
@@ -1836,7 +1837,8 @@ class GreenListLogic {
             this.mCount[r] = Wd.get("row.count", r);
             this.mStyle[r] = Wd.get("row.style", r);
             this.mLevels[r] = Wd.get("row.levels", r);
-            if (this.mKind[r] == "song") {
+            this.mRolls[r] = Wd.get("row.rolls", r) == true;
+            if (this.mKind[r] == "song" && !this.mRolls[r]) {
                 this.mBadges[r] = songBadges(r);
                 this.mSupport[r] = Wd.get("row.support", r);
                 for (var side = 0; side < 2; side++) {
@@ -1877,6 +1879,8 @@ class GreenListLogic {
             if (this.mDepth[k] < base) break;
             if (this.mDepth[k] != base || this.mKind[k] == "back") continue;
             if (this.mKind[k] == "folder" && this.mOpen[k]) this.pushFolder(e, k, base);
+            // The random song: an open folder of that one board, with no back boards to close it by.
+            else if (this.mRolls[k]) e.push({kind: "song", row: k, folder: k, pos: 0, size: 1, rolls: true});
             else e.push({kind: this.mKind[k] == "folder" ? "genre" : "song", row: k, folder: -1});
         }
         this.entries = e;
@@ -2011,13 +2015,13 @@ class GreenListLogic {
         var tab = g.genreFolderTab;
         tab._visible = inFolder;
         tab.tab._visible = false;
-        tab.name._visible = inFolder;
+        tab.name._visible = inFolder && !this.mRolls[c.folder];
         tab.name.gotoAndStop(style);
         if (inFolder && style == STAR_STYLE) {
             tab.name.gotoAndStop("難易度★");
             tab.name.sub.gotoAndStop(this.root.stars.label());
         }
-        if (style == EVENT_STYLE) {
+        if (style == EVENT_STYLE && !this.mRolls[c.row]) {
             var folder = inFolder ? c.folder : c.row;
             Wd.request("row.art", folder, "feature_board_yoko_00", "banner");
             Wd.request("row.art", folder, "feature_board_image_00", "image");
@@ -2085,10 +2089,7 @@ class GreenListLogic {
         var song = c.kind == "song";
         g.expand_.song_name_center._visible = song;
         g.expand_.song_name_detail._visible = song;
-        if (song && !moving) {
-            Wd.request("row.art", c.row, "song_name_center", "spine");
-            Wd.request("row.art", c.row, "song_name_detail", "banner");
-        }
+        if (song && !moving) this.prepareCentre(c);
         detail._visible = true;
         // An osu! set's Oni copies (dressSetDetail) belong to no other row.
         for (var i = 0; i < 3; i++) detail["set_oni" + i]._visible = false;
@@ -2102,6 +2103,12 @@ class GreenListLogic {
             detail.gotoAndStop("もどるの挿絵");
             return;
         }
+        if (this.mRolls[c.row]) {
+            detail.gotoAndStop(this.root.showOni() ? "おに開放時" : "init");
+            detail.mania._visible = this.root.showOni();
+            showBadge(detail.icon, undefined, 0);
+            return this.rollStars(c);
+        }
         // chart.* follows the host's cursor, told with select.row: a tick late when the list just moved.
         this.detailWait = Wd.get("selected.row") == c.row ? undefined : c.row;
         var set = this.detailWait == undefined ? readCharts() : {paged: false};
@@ -2114,6 +2121,25 @@ class GreenListLogic {
         detail.mania._visible = oni;
         if (oni) detail.mania.show(Number(levels[3]), c, 3);
         showBadge(detail.icon, c.badges == undefined ? undefined : c.badges.detail, 0);
+    }
+
+    // The random song's board: other titles and stars on every frame, until the course select takes over.
+    function roll() {
+        if (this.scanning || this.entries.length == 0) return;
+        for (var i = 0; i < SLOTS.length; i++) {
+            var e = this.entry(i - CENTER);
+            if (e.kind == "song" && this.mRolls[e.row]) Wd.request("row.art", e.row, "song_name" + i, "rollingSpine");
+        }
+        var c = this.centre();
+        if (c.kind != "song" || !this.mRolls[c.row] || this.ls == "move" || this.ls == "scroll") return;
+        this.prepareCentre(c);
+        this.rollStars(c);
+    }
+
+    function rollStars(c) {
+        var detail = this.clip().musicDetail_;
+        var rows = [detail.easy, detail.normal, detail.hard, detail.mania];
+        for (var i = 0; i < (this.root.showOni() ? 4 : 3); i++) rows[i].show(1 + Math.floor(Math.random() * 10), c, i);
     }
 
     // An osu! set's song box: its first four charts on Oni columns (copies of the oni one), named and starred.
@@ -2650,8 +2676,9 @@ class GreenListLogic {
 
     function prepareCentre(coming) {
         if (coming.kind != "song") return;
-        Wd.request("row.art", coming.row, "song_name_center", "spine");
-        Wd.request("row.art", coming.row, "song_name_detail", "banner");
+        var rolls = this.mRolls[coming.row];
+        Wd.request("row.art", coming.row, "song_name_center", rolls ? "rollingSpine" : "spine");
+        Wd.request("row.art", coming.row, "song_name_detail", rolls ? "rollingBanner" : "banner");
     }
 
     function listStartup(label) {
@@ -2711,6 +2738,11 @@ class GreenListLogic {
             this.cursorShown(true);
         } else if (label == "music_decide_end") {
             this.clip()._visible = false;
+            if (this.mRolls[this.centre().row]) {
+                // What it stopped on.
+                Wd.request("row.art", this.centre().row, "song_name_detail", "banner");
+                Wd.request("song.preview");
+            }
             this.root.openCourse(this.mLevels[this.centre().row]);
         } else if (label == "music_cancel_end") {
             for (var i = 0; i < SLOTS.length; i++) this.slot(i)._x = this.home[i];
@@ -2869,7 +2901,7 @@ class GreenListLogic {
     // Back board, double ka, the back button: the folder the centre is in fades out and closes.
     function closeFolder() {
         var c = this.centre();
-        if (c.folder < 0) return;
+        if (c.folder < 0 || this.mRolls[c.folder]) return;
         Wd.request("sound.play", "ui.cancel");
         this.cursorShown(false);
         this.lastPos[this.posKey(c.folder)] = c.pos;
@@ -3006,7 +3038,7 @@ class GreenListLogic {
 
     function backPressed() {
         if (this.ls != "idle") return;
-        if (this.centre().folder >= 0) return this.closeFolder();
+        if (this.centre().folder >= 0 && !this.mRolls[this.centre().folder]) return this.closeFolder();
         if (this.lib >= 0) return this.leaveLibrary();
         if (Wd.request("select.title")) Wd.request("sound.play", "ui.cancel");
     }
@@ -3095,7 +3127,7 @@ class GreenBoard extends MovieClip {
             }
         } else if (!back) {
             this.accessory_._visible = true;
-            Wd.request("row.art", e.row, "song_name" + slot, "spine");
+            Wd.request("row.art", e.row, "song_name" + slot, e.rolls ? "rollingSpine" : "spine");
             this.fill._alpha = 100;
             // A recycled incoming slot may still be parked at frame_out_end.
             this.accessory_.gotoAndStop("init");
@@ -3129,6 +3161,7 @@ class GreenBoard extends MovieClip {
             return;
         }
         f._alpha = 100;
+        if (e.size == 1) return; // the random song's: both ends
         if (e.pos == 0) {
             f.center_._xscale = FOLDER_SIDE_SCALE;
             f.center_._x = FOLDER_CENTER_X + 12;

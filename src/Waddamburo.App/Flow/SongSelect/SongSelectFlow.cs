@@ -657,6 +657,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                     : "row.art takes a row, a fill slot and an art form")
                 .Handle("stars.choose", arguments => at(arguments, 0) is { } stars and >= 0 and < 40
                     ? rows(loaded => chooseStars(loaded, host.Session.Catalog, stars)) : "stars.choose takes an index of stars.songs (0 to 39)")
+                .Handle("song.preview", _ => rows(loaded => previewSong(loaded, host.Session)))
                 .Handle("song.start", _ => rows(loaded => startSong(loaded, host.Session)))
                 .Handle("select.ready", _ =>
                 {
@@ -956,7 +957,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     // The list of what the session's catalog holds, rows built and crowns hooked up.
     private LibraryRows songRows(SongSelectSession session, List<LibraryNode>? tree = null)
     {
-        var loaded = _songRows = new LibraryRows(tree ?? songTree(session.Catalog), oneOpen: true);
+        var loaded = _songRows = new LibraryRows(tree ?? songTree(session.Catalog, Shell.Frontend.GameMovies), oneOpen: true);
         Array.Fill(_bestChartKey, null); // read the bests again: a song may have been played since
         Array.Fill(_bestPlayer, long.MinValue);
         _crowns.Clear();
@@ -1019,9 +1020,19 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             return $"no row {row}";
         var node = rows.Rows[row].Node;
         var category = node.Tag is FolderTag folder ? session.Catalog.Categories.ElementAtOrDefault(folder.Folder) : null;
+        if (form is "rollingSpine" or "rollingBanner")
+        {
+            // ponytail: the first 64 of the shuffled songs; their titles stay cached, and nobody can read more at this speed.
+            var pool = session.Catalog.RollPool;
+            if (pool.IsEmpty)
+                return "there are no songs to roll";
+            movie.SetNativeFill(fill, session.GetRollingTitle(pool[Random.Shared.Next(Math.Min(pool.Length, 64))],
+                form == "rollingSpine" ? SongBoardTextureKind.Compact : SongBoardTextureKind.Expanded));
+            return null;
+        }
         var part = form switch { "spine" => "v", "banner" => "h", "icon" or "image" => form, _ => null };
         if (part is null)
-            return "row.art draws a spine, banner, icon or image";
+            return "row.art draws a spine, banner, icon, image, rollingSpine or rollingBanner";
         if (category?.FeatureArt is { } art)
             movie.SetNativeFill(fill, SongSelectEvent.FeatureBoard(part, art));
         else if (form is "icon" or "image")
@@ -1045,6 +1056,11 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         LibraryNode? library = null, folder = null;
         foreach (var node in rows.Top)
         {
+            if (node.Rolls && node.Tag is SongTag rolling && rolling.Folder == category)
+            {
+                selectSongRow(rows, session, rows.IndexOf(node));
+                return true;
+            }
             if (node.Tag is FolderTag top && top.Folder == category)
                 folder = node;
             else if (node.Group && node.Children.FirstOrDefault(child => child.Tag is FolderTag inner && inner.Folder == category) is { } found)
@@ -1067,7 +1083,8 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     // of its genres (or osu! groups) when there are more than one. Inside a folder, a back row every BackEvery songs
     // (drums close the folder without the trill), never first or last: opening another folder closes this one
     // (LibraryRows.OneOpen), and the back key closes it.
-    private static List<LibraryNode> songTree(SongSelectCatalogView catalog)
+    // rollBoard: the random folder is one rolling song board at the top, as Green's movie has it, not a folder.
+    private static List<LibraryNode> songTree(SongSelectCatalogView catalog, bool rollBoard)
     {
         var top = new List<LibraryNode>();
         var libraries = new Dictionary<SongSourceKind, LibraryNode>();
@@ -1075,6 +1092,11 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         foreach (var folder in songFolders(catalog))
         {
             var category = catalog.Categories[((FolderTag)folder.Tag!).Folder];
+            if (rollBoard && (category.Presentation & SongCategoryPresentation.Roll) != 0)
+            {
+                top.AddRange(folder.Children);
+                continue;
+            }
             if (grouped && category.Library is { } source)
             {
                 if (!libraries.TryGetValue(source, out var library))
@@ -1152,6 +1174,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 Tag = new SongTag(categoryIndex, songIndex),
                 Levels = levels,
                 BranchCourses = branches,
+                Rolls = (category.Presentation & SongCategoryPresentation.Roll) != 0,
                 SongRank = spine ? null : GreenSongSelectRewrite.GalleryRank(position) ?? entry.SongRank,
                 SongIcons = spine ? null : GreenSongSelectRewrite.GalleryIcon(position)
                     ?? (entry.Icons.IsDefaultOrEmpty ? null : string.Join(",", entry.Icons)),
@@ -1201,9 +1224,20 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 // The song's score windows are fetched now, its preview starts.
                 if (session.Catalog.TryGetSong(song.Folder, song.Song, out var selected))
                     Shell.Rankings?.Want(selected);
-                session.Preview(song.Folder, song.Song);
+                if (rows.Selected.Rolls)
+                    session.StopPreview(); // it would tell the song: the movie asks for it once decided (song.preview)
+                else
+                    session.Preview(song.Folder, song.Song);
                 break;
         }
+        return null;
+    }
+
+    private static string? previewSong(LibraryRows rows, SongSelectSession session)
+    {
+        if (rows.Selected?.Tag is not SongTag song)
+            return "the cursor is not on a song";
+        session.Preview(song.Folder, song.Song);
         return null;
     }
 
@@ -1279,7 +1313,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         _rebuilding = Task.Run(() =>
         {
             var view = Shell.Select.CreateView();
-            return (view, songTree(view));
+            return (view, songTree(view, Shell.Frontend.GameMovies));
         });
     }
 

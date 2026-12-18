@@ -634,6 +634,14 @@
       "sample": "false"
     },
     {
+      "name": "row.rolls",
+      "kind": "list",
+      "type": "bool",
+      "scope": "select",
+      "description": "The random song board: its song is secret until decided, so draw it with the rolling forms of row.art.",
+      "sample": "false"
+    },
+    {
       "name": "row.count",
       "kind": "list",
       "type": "number",
@@ -764,9 +772,9 @@
     {
       "name": "row.art",
       "kind": "request",
-      "type": "row: number, fill: text, form: text (spine, banner, icon or image)",
+      "type": "row: number, fill: text, form: text (spine, banner, icon, image, rollingSpine or rollingBanner)",
       "scope": "select",
-      "description": "Draws a row's vertical spine or banner into a named fill. Event folders also provide an icon and image. Missing pictures clear the fill.",
+      "description": "Draws a row's vertical spine or banner into a named fill. Event folders also provide an icon and image. Missing pictures clear the fill. The rolling forms draw another random song's title on every call.",
       "sample": "12, \"song_name3\", \"spine\""
     },
     {
@@ -928,6 +936,14 @@
       "scope": "select",
       "description": "Closes the open row.",
       "sample": "3"
+    },
+    {
+      "name": "song.preview",
+      "kind": "request",
+      "type": "",
+      "scope": "select",
+      "description": "Plays the preview of the song under the cursor. Only a board that rolls (row.rolls) needs it: the others play by themselves.",
+      "sample": ""
     },
     {
       "name": "stars.songs",
