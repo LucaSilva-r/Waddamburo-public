@@ -162,8 +162,8 @@ public sealed class SongSelectCatalogView
     /// <paramref name="mode"/> Waiwai lists only the songs with a Waiwai layout (empty genres dropped).
     /// <paramref name="modeSwitch"/> appends the folder to the other song select, which the game shows
     /// with two players (traced last in both selects).
-    /// <paramref name="favourites"/> lists the marked songs of the shown library in a folder first
-    /// (where the game assigns お気に入り, after おすすめ); see <see cref="RefreshFavourites"/>.
+    /// <paramref name="favourites"/> lists the marked songs of the shown library in a folder after the
+    /// genres and the dan dojo (where the game assigns お気に入り); see <see cref="RefreshFavourites"/>.
     /// <paramref name="tutorial"/> puts the how-to-play folder first (traced: normal select, until watched).
     /// <paramref name="search"/> lists a search's songs (any library) in a folder before the others.
     /// <paramref name="browse"/> (the osu!lazer library only) groups its songs into folders and sorts
@@ -283,7 +283,8 @@ public sealed class SongSelectCatalogView
         // ponytail: the game's recommend asked the server (player age/gender); random here, as TaikOnline answers it.
         random ??= Random.Shared;
         var shuffled = _courseStarPool.OrderBy(_ => random.Next()).ToArray();
-        var extraFolders = shuffled.Length == 0 ? [] : new[]
+        SongSelectCategory[] extraFolders = [];
+        var recommendFolder = shuffled.Length == 0 ? [] : new[]
         {
             new SongSelectCategory(RecommendKey, "Recommended", RecommendLabel, SongCategoryPresentation.None, boardStyle(""),
                 [.. shuffled.Take(RecommendSongs)]),
@@ -321,7 +322,10 @@ public sealed class SongSelectCatalogView
                     Tint = hasAiChallengeArt ? null : (178, 69, 220),
                 }, .. extraFolders];
         }
-        var categories = searchFolder.Concat(tutorialFolder).Concat(courseStarFolder).Concat(extraFolders).Concat(favouriteFolder).Concat(historyFolder).Concat(genres)
+        // The player's own folders come last, as the game assigns them (traced with a card: genres, dan dojo, お気に入り,
+        // 最近あそんだ曲; おすすめ, which it never lists, before them as in the movie's developer set). Our tree has them first.
+        var own = recommendFolder.Concat(favouriteFolder).Concat(historyFolder).ToArray();
+        var categories = searchFolder.Concat(tutorialFolder).Concat(courseStarFolder).Concat(extraFolders).Concat(everyLibrary ? own : []).Concat(genres)
             .Concat(danDojo && mode == SongSelectMode.Normal && library is null or SongSourceKind.Stock ? new[]
             {
                 // At home a folder of series, one spine each; a cabinet's one series opens straight away.
@@ -329,6 +333,7 @@ public sealed class SongSelectCatalogView
                     danSeries is { Count: > 0 } ? SongCategoryPresentation.AlwaysVisible : SongCategoryPresentation.FolderEnd,
                     boardStyle(""), [.. (danSeries ?? []).Select(static series => danSeriesSong(series.Id, series.Name))]),
             } : [])
+            .Concat(everyLibrary ? [] : own)
             .Concat(sources.OfType<SongSourceKind>().Where(static source => source.IsOsu()).SelectMany(browsing => browse is null ? [] : new[]
             {
                 control(browsing, SongBrowseControl.Group, $"Group: {SongBrowse.Name(browse.Group)}",

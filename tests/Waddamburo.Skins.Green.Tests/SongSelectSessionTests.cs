@@ -259,11 +259,11 @@ public sealed class SongSelectSessionTests
 
         view.SelectCourseStar((int)TaikoCourse.Oni, 8);
         var song = Assert.Single(view.Categories[folder].Songs);
-        var genre = view.Categories[^1]; // after おすすめ and the random pick
+        var genre = view.Categories[^2]; // after the random pick, before おすすめ
         Assert.Equal("Anime", genre.Name);
         Assert.Equal(genre.Key, view.HomeOf(folder, song.Descriptor.Key));
         Assert.Equal(genre.BoardStyle, view.BoardStyle(folder, song)); // the genre's title outline
-        Assert.Equal(SongSelectCatalogView.RecommendLabel, view.Categories[1].AuthoredLabel);
+        Assert.Equal(SongSelectCatalogView.RecommendLabel, view.Categories[^1].AuthoredLabel);
         Assert.Equal(16 | 2 | 1, (int)view.Categories[view.RollCategory].Presentation); // FLAG_ROLL_MUSIC, as the developer setup
         Assert.Single(view.Categories[view.RollCategory].Songs);
         view.SelectCourseStar((int)TaikoCourse.Easy, 3);
@@ -280,12 +280,29 @@ public sealed class SongSelectSessionTests
 
         Assert.Single(new SongSelectCatalogView(snapshot).Categories); // no history, no folder (the movie drops an empty one)
         var view = new SongSelectCatalogView(snapshot, recentCharts: [key("oni"), "gone", key("easy")]);
-        var history = view.Categories[0];
+        var history = view.Categories[1]; // after the genre
         Assert.Equal(SongSelectCatalogView.HistoryLabel, history.AuthoredLabel);
         Assert.Equal(SongCategoryPresentation.None, history.Presentation); // traced AssignMusic_GenreID(11, 20, 0)
         Assert.Single(history.Songs);
         Assert.Equal(((int)TaikoCourse.Oni, 8), view.LastCourseStar);
-        Assert.Equal(view.Categories[1].Key, view.HomeOf(0, song.Descriptor.Key));
+        Assert.Equal(view.Categories[0].Key, view.HomeOf(1, song.Descriptor.Key));
+    }
+
+    [Fact]
+    public async Task ThePlayersOwnFoldersComeLastAsOnTheGameAndFirstInOurTree()
+    {
+        using var catalog = new GlobalSongCatalog([new SyntheticProvider()]);
+        var snapshot = await catalog.RefreshAsync();
+        var song = new SongSelectCatalogView(snapshot).Categories[0].Songs[0].Descriptor;
+        string[] order(bool tree) => [.. new SongSelectCatalogView(snapshot, tutorial: true, courseStar: true, danDojo: true, everyLibrary: tree,
+            links: [SongSourceKind.OsuLazer], favourites: [song.Key], recentCharts: [song.Charts[0].Key.ToString()])
+            .Categories.Select(static category => category.Link is null ? category.AuthoredLabel : "link")];
+
+        // Traced with a card: 0, 18, the genres, 13 (or 14), 10, 11; おすすめ and the libraries are ours.
+        Assert.Equal([SongSelectCatalogView.TutorialLabel, SongSelectCatalogView.CourseStarLabel, "アニメ", SongSelectCatalogView.DanLabel,
+            SongSelectCatalogView.RecommendLabel, SongSelectCatalogView.FavouritesLabel, SongSelectCatalogView.HistoryLabel, "link"], order(tree: false));
+        Assert.Equal([SongSelectCatalogView.TutorialLabel, SongSelectCatalogView.CourseStarLabel, SongSelectCatalogView.RecommendLabel,
+            SongSelectCatalogView.FavouritesLabel, SongSelectCatalogView.HistoryLabel, "アニメ", SongSelectCatalogView.DanLabel, "link"], order(tree: true));
     }
 
     [Fact]
@@ -518,7 +535,7 @@ public sealed class SongSelectSessionTests
     }
 
     [Fact]
-    public async Task FavouritesFolderComesFirstPerLibraryAndPersists()
+    public async Task FavouritesFolderFollowsTheGenresPerLibraryAndPersists()
     {
         using var catalog = new GlobalSongCatalog([new SyntheticProvider()]);
         var snapshot = await catalog.RefreshAsync();
@@ -531,10 +548,10 @@ public sealed class SongSelectSessionTests
             Assert.Equal([song], new SongFavourites(path).Songs);
 
             var view = new SongSelectCatalogView(snapshot, library: song.Source, favourites: favourites.Songs);
-            Assert.Equal(SongSelectCatalogView.FavouritesLabel, view.Categories[0].AuthoredLabel);
-            Assert.Equal(song, view.Categories[0].Songs.Single().Descriptor.Key);
+            Assert.Equal(SongSelectCatalogView.FavouritesLabel, view.Categories[1].AuthoredLabel);
+            Assert.Equal(song, view.Categories[1].Songs.Single().Descriptor.Key);
             var other = song.Source == SongSourceKind.Stock ? SongSourceKind.Tja : SongSourceKind.Stock;
-            Assert.Empty(new SongSelectCatalogView(snapshot, library: other, favourites: favourites.Songs).Categories[0].Songs);
+            Assert.Empty(new SongSelectCatalogView(snapshot, library: other, favourites: favourites.Songs).Categories[^1].Songs);
 
             Assert.False(favourites.Toggle(song));
             Assert.Empty(new SongFavourites(path).Songs);
