@@ -259,6 +259,9 @@ internal sealed class HomeControls : IDisposable
     /// <summary>The menu is open over the attract or its demo play, which go on under it (muted).</summary>
     public bool AttractUnderMenu => _menu.IsOpen && (AttractScenes.Contains(active) || active == FlowScenes.Gameplay && _gameplay.Demo);
 
+    /// <summary>The attract goes silent while it plays on under the fade into the entry.</summary>
+    public void MuteAttract(bool muted) => _audio.MuteAttract(muted);
+
     /// <summary>
     /// The service menu resets the game: the menu, its fades and the quick restart are dropped, the menus' music is
     /// let go and the output is back at full volume (a fade to black leaves it silent).

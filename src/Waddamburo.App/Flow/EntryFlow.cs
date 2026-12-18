@@ -19,6 +19,7 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
 
     public override void Enter(SceneId scene)
     {
+        Shell.MuteAttract(false);
         // Song Select comes next: its ~1,400 textures decode and upload in the background meanwhile
         // (loading it at the switch froze the game ~0.7 s). Its movies are the same for either side.
         Shell.Scenes.Prefetch(Shell.Screens.SongSelect([0]));

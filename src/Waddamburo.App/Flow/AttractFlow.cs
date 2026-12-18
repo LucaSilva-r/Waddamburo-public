@@ -216,6 +216,10 @@ internal sealed class AttractFlow(GameShell shell, GameplayFlow gameplay, string
         }
         else
             return false;
+        // The attract's movie plays on under the fade, and would start its next voices (the safety warning's) over the
+        // entry; the entry lets the sound go again.
+        if (Shell.Scenes.FadePending)
+            Shell.MuteAttract(true);
         if (!Shell.Arcade.Home)
             Shell.Book.CountCredit(free: Shell.Coins is null);
         return true;

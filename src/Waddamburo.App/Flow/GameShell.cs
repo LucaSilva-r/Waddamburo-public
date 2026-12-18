@@ -1951,6 +1951,9 @@ internal sealed partial class GameShell : IDisposable
     /// <summary>Fades picture and sound out, runs <paramref name="action"/> under the black, fades the new scene in.</summary>
     public void FadeThen(Action action) => _home.FadeThen(action);
 
+    /// <summary>The attract (or its demo play) is leaving for the entry: its movies and music start nothing more to hear.</summary>
+    public void MuteAttract(bool muted) => _home.MuteAttract(muted);
+
     /// <summary>Back to the attract loop now (false when a song or boot is on: nothing happens).</summary>
     public bool GoToAttract() => backToAttract(true);
 
