@@ -854,9 +854,9 @@ public sealed class SkinScenesShippedTests
             root.courseTap(420, 120);
             root.cancelPanel(1, panel);
             """);
-        Assert.Equal("ui.don/2 ui.don/2 select.tone/2 ui.ka/2 ui.don/2 ui.cancel ", player.ReadScriptValue("cues"));
-        Assert.Equal("option5_up", player.ReadScriptValue("raised"));
-        Assert.Equal("option5_down", player.ReadScriptValue("motion"));
+        Assert.Equal("ui.don/2 ui.don/2 select.tone/2 ui.cancel ", player.ReadScriptValue("cues"));
+        Assert.Equal("option4_up", player.ReadScriptValue("raised"));
+        Assert.Equal("option4_down", player.ReadScriptValue("motion"));
     }
 
     [Fact]
@@ -958,6 +958,47 @@ public sealed class SkinScenesShippedTests
         Assert.Equal(direction == 1 ? 1d : 2d, player.ReadScriptValue("finalRow"));
         Assert.Equal("landing", player.ReadScriptValue("landing"));
         Assert.Equal(direction == 1 ? "appear_mbs_right" : "appear_mbs_left", player.ReadScriptValue("label"));
+    }
+
+    // As the game's: a drum sounds only where its hit does something, a rim in course select even at the row's end.
+    [Fact]
+    public void GreenDrumsSoundOnlyWhereAHitDoesSomething()
+    {
+        var player = RunGreenList("""
+            _root.cues = "";
+            Wd.request = function(name, cue, side) {
+                if (name == "sound.play") _root.cues += cue + (side == undefined ? "" : "/" + side) + " ";
+            };
+            var root = new GreenSongSelect();
+            root.joined = function(p) { return true; };
+            var list = new GreenListLogic(root);
+            list.hits = [];
+            list.inputTick = 0;
+            list.ls = "idle";
+            list.rotateBadges = function() {};
+            list.startMove = function(d) { this.ls = "move"; this.nextStep = this.inputTick + 5; };
+            list.moveTick = function(left, right) {};
+            list.entries = [{kind:"genre", row:0, folder:-1}];
+            list.mCount = []; list.mReplace = []; list.mExit = []; list.mRolls = []; list.mStyle = ["x"];
+            list.hitter = 1;
+            list.browseInput(true, true, false);     // no folder to close
+            list.browseInput(false, false, true);    // an empty folder
+            list.browseInput(false, true, false);    // moves
+            list.hitter = 0;
+            list.browseInput(false, true, false);    // waits for the move
+            _root.cues += "| ";
+            for (var i = 0; i < 5; i++) list.browseInput(false, false, false);
+            root.state = ["course", "session"];
+            root.moving = root.bumpWait = [0, 0];
+            root.pressed = function(p, codes, bit) { return bit == 1; };
+            root.moveLeft = function(p) {};
+            root.option_2p_ = {busy:true};
+            root.player(0);
+            root.player(1);                          // the panel is still sliding in
+            root.rowBusy = true;
+            root.player(0);
+            """);
+        Assert.Equal("ui.error ui.ka/2 | ui.ka/1 ui.ka/1 ", player.ReadScriptValue("cues"));
     }
 
     [Fact]
@@ -1181,6 +1222,7 @@ public sealed class SkinScenesShippedTests
             root.onEnterFrame();
             """, movie => movie.RequestHandler = (name, args) =>
         {
+            if (name == "drum.sounds") return null;
             requests.Add(name == "song.start" ? name : name + "/" + args[0].AsString());
             return null;
         });

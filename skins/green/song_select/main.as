@@ -201,15 +201,15 @@ _global.copy = function(list) {
     return out;
 };
 
-// Both panels use the full-height five-row layout. The corresponding Don
-// timeline lifts only the owner and returns with the panel on every exit.
+// The Don timeline for the panel's height (its rows: five options, the tones' four)
+// lifts only the owner and returns with the panel on every exit.
 _global.slidePanel = function(panel, opening) {
     panel.busy = true;
     if (panel.mascot != undefined) {
         // Cue the model motion when the installed timeline asks for it.
         panel.mascot.SetUpMotion = function() { this.raised = true; };
         panel.mascot.SetDownMotion = function() { this.raised = false; };
-        panel.mascot.gotoAndPlay(opening ? "option5_up" : "option5_down");
+        panel.mascot.gotoAndPlay("option" + panel.lift + (opening ? "_up" : "_down"));
     }
     panel.gotoAndPlay(opening ? "slidein" : "slideout");
 };
@@ -222,7 +222,7 @@ class GreenSongSelect extends MovieClip {
     var mode; var list; var ranks; var chosen; var courseFade; var titleHold; var confirmTicks; var announceList;
     var supportCourse; var supportLevel; var ai;
 
-    var toolbar; var songFocused; var stars;
+    var toolbar; var songFocused; var stars; var drums;
 
     function updateToolbar() {
         var l = this.list;
@@ -279,14 +279,21 @@ class GreenSongSelect extends MovieClip {
             this.showMusicTitle();
             Wd.request("sound.play", "select.song");
         }
+        // The engine plays a menu's drums on every hit; the game only where one does something, so we play them.
+        if (!this.drums) this.drums = Wd.request("drum.sounds", false);
         if (this.mode == "list") {
             var left = false;
             var right = false;
             var don = false;
             for (var q = 0; q < 2; q++) {
-                if (this.pressed(q, LEFT, 1)) left = true;
-                if (this.pressed(q, RIGHT, 2)) right = true;
-                if (this.pressed(q, DON, 4)) don = true;
+                var l = this.pressed(q, LEFT, 1);
+                var r = this.pressed(q, RIGHT, 2);
+                var d = this.pressed(q, DON, 4);
+                if (!this.joined(q) || !(l || r || d)) continue;
+                if (l) left = true;
+                if (r) right = true;
+                if (d) don = true;
+                this.list.hitter = q;
             }
             this.list.tick(left, right, don);
             this.list.roll();
@@ -393,12 +400,6 @@ class GreenSongSelect extends MovieClip {
     function starsClosed() {
         this.mode = "list";
         this.showMusicTitle();
-    }
-
-    // A don on something that can't be decided: the error sound replaces the drum's own.
-    function refuses(p) {
-        if (this.mode == "stars") return this.stars.refuses(p);
-        return this.mode == "list" && this.list.ls == "idle" && !this.list.scanning && this.list.isEmpty(this.list.centre());
     }
 
     // The music title's fade finished (or there is none): the list's boards return, or the course panel opens.
@@ -809,6 +810,7 @@ class GreenSongSelect extends MovieClip {
         if (this.state[p] == "tone") return this.toneInput(p, left, right, don);
         if (this.state[p] == "support") return this.supportInput(p, left, right, don);
         if (this.state[p] != "course" || this.rowBusy) return;
+        if (don || left || right) Wd.request("sound.play", don ? "ui.don" : "ui.ka", p + 1); // a rim at the end too
         if (don) this.decide(p);
         else if (left) this.moveLeft(p);
         else if (right) this.moveRight(p);
@@ -828,11 +830,9 @@ class GreenSongSelect extends MovieClip {
                 if (row < 0 || row >= SESSION_NAMES.length) return;
                 if (panel.row != row) panel.focusRow(row);
                 var confirm = local >= 45 && local <= 140;
-                Wd.request("sound.play", confirm ? "ui.don" : "ui.ka", p + 1);
                 this.sessionInput(p, local < 45, local > 140, confirm);
             } else {
                 var choose = Math.abs(local) <= 60;
-                Wd.request("sound.play", choose ? "ui.don" : "ui.ka", p + 1);
                 this.toneInput(p, local < -60, local > 60, choose);
             }
             return;
@@ -840,7 +840,10 @@ class GreenSongSelect extends MovieClip {
         if (this.state[p] == "support") return this.supportTap(p, x, y);
         if (this.state[p] != "course") return;
         var arrow = this.arrowAt(x, y);
-        if (arrow != 0) return this.turnPage(p, arrow);
+        if (arrow != 0) {
+            Wd.request("sound.play", "ui.ka", p + 1);
+            return this.turnPage(p, arrow);
+        }
         if (y > 200) return;
         for (var i = 0; i < SETTINGS + (this.maniaOpen ? 4 : 3); i++) {
             if (Math.abs(x - this.cursorX(i) - 48) > (i < SETTINGS ? 34 : 45)) continue;
@@ -947,7 +950,6 @@ class GreenSongSelect extends MovieClip {
         this.presses = [0, 0];
         this.rowBusy = true;
         this.switching = true;
-        Wd.request("sound.play", "ui.ka", p + 1);
     }
 
     // The list's blue arrows (cursor_: both triangles in one clip) around the course row while a set has pages: a tap
@@ -1046,6 +1048,7 @@ class GreenSongSelect extends MovieClip {
         Wd.request("sound.play", index == 1 ? "select.options" : "select.tone", p + 1);
         var panel = this[(index == 1 ? "option_" : "toneChange_") + (p + 1) + "p_"];
         // AI battle's movie never lifts Don-chan for its panels.
+        panel.lift = index == 1 ? SESSION_NAMES.length : 4;
         panel.mascot = this.aiBattle() ? undefined : this["don_" + (p + 1) + "p"];
         panel.open();
     }
@@ -1075,7 +1078,10 @@ class GreenSongSelect extends MovieClip {
     function supportInput(p, left, right, don) {
         var menu = this.supportMenuFor(p);
         if (menu.busy || menu.phase != "select") return;
-        if (don) return this.decideSupport(p);
+        if (don) {
+            Wd.request("sound.play", "ui.don", p + 1);
+            return this.decideSupport(p);
+        }
         // Every rim hit sounds, even at the ends (the movie's CursorToLeft/Right).
         if (left || right) Wd.request("sound.play", "ui.ka", p + 1);
         if (left && menu.move(-1)) this.syncSupportGlow(p);
@@ -1152,6 +1158,7 @@ class GreenSongSelect extends MovieClip {
         if (panel.busy) return;
         if (panel.closed) return this.panelClosed(p);
         if (panel.cancelPending) return this.cancelPanel(p, panel);
+        if (don || left || right) Wd.request("sound.play", don ? "ui.don" : "ui.ka", p + 1);
         if (don) panel.next();
         else if (left) panel.move(-1);
         else if (right) panel.move(1);
@@ -1162,7 +1169,9 @@ class GreenSongSelect extends MovieClip {
         if (panel.busy) return;
         if (panel.closed) return this.panelClosed(p);
         if (panel.cancelPending) return this.cancelPanel(p, panel);
+        // A rim sounds the tone it moves to (tone.preview) and no drum.
         if (don) {
+            Wd.request("sound.play", "ui.don", p + 1);
             panel.decide();
         } else if (left) panel.move(-1);
         else if (right) panel.move(1);
@@ -1392,8 +1401,8 @@ class GreenStars {
         if (this.timeUp()) return this.auto();
         for (var q = 0; q < 2; q++) {
             if (hits[q] == 2) {
-                if (this.lock == 0) this.decide(q);
-            } else if (hits[q] != 0) this.move(hits[q]);
+                if (this.lock == 0) this.hit(q);
+            } else if (hits[q] != 0 && this.move(hits[q])) Wd.request("sound.play", "ui.ka", q + 1);
             if (hits[q] != 0) return;
         }
     }
@@ -1642,7 +1651,12 @@ class GreenStars {
         var p = this.root.joined(0) ? 0 : 1;
         if (this.phase == "boards" && !this.valid(p, this.types[this.at]) && this.root.joined(1)) p = 1;
         this.wait = 0;
-        Wd.request("sound.play", this.refuses(p) ? "ui.error" : "ui.don", p + 1);
+        this.hit(p);
+    }
+
+    function hit(p) {
+        if (this.refuses(p)) Wd.request("sound.play", "ui.error");
+        else Wd.request("sound.play", "ui.don", p + 1);
         this.decide(p);
     }
 
@@ -1743,6 +1757,7 @@ class GreenStarBoards extends MovieClip {
 // The list's logic (state kept here, not on the movie's clips, which the root's frames may make again).
 class GreenListLogic {
     var root; var ls; var scanning; var scanNext; var scanWait; var scanThen; var rowCount;
+    var hitter = 0;
     var mKind; var mReplace; var mExit; var mDepth; var mOpen; var mCount; var mStyle; var mLevels; var mCrowns;
     var mBadges; var mSupport; var mRolls; var badgeTicks; var newRanks; var rankWait;
     var entries; var cur; var dir; var lib; var lastPos; var pending; var t; var nextStep;
@@ -2418,8 +2433,13 @@ class GreenListLogic {
     function tapDecide() {
         var c = this.centre();
         if (this.isEmpty(c)) return Wd.request("sound.play", "ui.error");
-        if (c.kind == "song" || c.kind == "genre") Wd.request("sound.play", "ui.don", this.root.joined(0) ? 1 : 2);
+        if (c.kind == "song" || c.kind == "genre") this.drum("ui.don");
         this.decide();
+    }
+
+    // The sound of the drum that hit last (a tap: the player's).
+    function drum(name) {
+        Wd.request("sound.play", name, (this.root.joined(this.hitter) ? this.hitter : 1 - this.hitter) + 1);
     }
 
     function tap(x) {
@@ -2438,22 +2458,26 @@ class GreenListLogic {
         while (this.hits.length && this.hits[0].expires <= this.inputTick) this.hits.shift();
         if (left || right || don) {
             var action = left && right ? "back" : don ? "decide" : left ? "left" : "right";
-            this.hits.push({action:action, expires:this.inputTick + LIST_INPUT_TICKS});
+            this.hits.push({action:action, by:this.hitter, expires:this.inputTick + LIST_INPUT_TICKS});
         }
         var next = this.hits.length ? this.hits[0].action : undefined;
         if (this.ls == "move") {
             if (this.inputTick < this.nextStep || (next != "left" && next != "right")) return this.moveTick(false, false);
-            this.hits.shift();
+            this.hitter = this.hits.shift().by;
+            this.drum("ui.ka");
             return this.moveTick(next == "left", next == "right");
         }
         this.rotateBadges();
         if (next == undefined) return;
-        this.hits.shift();
-        if (next == "left" || next == "right") return this.startMove(next == "left" ? -1 : 1);
+        var by = this.hits.shift().by;
+        if (by != undefined) this.hitter = by;
+        if (next == "left" || next == "right") {
+            this.drum("ui.ka");
+            return this.startMove(next == "left" ? -1 : 1);
+        }
         this.hits = [];
         if (next == "back") return this.closeFolder();
-        if (next == "tap") return this.tapDecide();
-        this.decide();
+        this.tapDecide();
     }
 
     // A scan finished: what it was for goes on.
@@ -3961,9 +3985,6 @@ Object.registerClass("SelectStar", GreenStarBoards);
 Object.registerClass("WhichDialog", GreenStarBoards);
 
 Wd.on("select.back", function() { SS.backPressed(); });
-Wd.on("drum.hit", function(side, kind, drum) {
-    if (kind == "don" && SS.refuses(drum - 1)) Wd.request("sound.play", "ui.error");
-});
 Wd.on("rows.rebuilt", function(replace, openAfter) { SS.list.rebuilt(replace, openAfter); });
 
 // Main's origin is the centre of the stage. Ignore the top strip reserved for overlays.

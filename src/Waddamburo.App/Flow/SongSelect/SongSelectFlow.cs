@@ -58,6 +58,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
 
     public override void Exit(SceneId scene)
     {
+        Shell.OwnDrumSounds = null;
         if (scene == FlowScenes.Tutorial || scene == FlowScenes.WaiwaiTutorial || scene == FlowScenes.AiTutorial || scene == FlowScenes.AiStory
             || scene == FlowScenes.DaniSelect)
             Shell.Audio?.Mixer.StopBus(AudioBus.Bgm, TimeSpan.FromMilliseconds(300));
@@ -667,6 +668,11 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 })
                 .Handle("select.extend", arguments => arguments is [{ Kind: LumenHostValueKind.Text } phase]
                     && host.Session.ExtendCountdown(phase.AsString()) ? null : "no extension due for this phase")
+                .Handle("drum.sounds", arguments =>
+                {
+                    Shell.OwnDrumSounds = arguments is [{ Kind: LumenHostValueKind.Boolean } on] && !on.AsBoolean() ? movie : null;
+                    return null;
+                })
                 .Handle("select.course", chooseCourse)
                 .Handle("select.support", arguments => at(arguments, 0) is { } level and >= 0 and <= 3
                     ? chooseSupport(host, level) : "select.support takes a support level (0 to 3)")

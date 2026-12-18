@@ -111,7 +111,10 @@ timelines and labels are read from the player's install at runtime.
 - Joined drums use Green’s native Don surfaces and the movie’s entrance animation. The right
   camera faces inward. Once the session accepts a song, each drum with a selected chart
   plays its own exit motion once under the rainbow cover.
-- The engine plays physical menu drum hits. Continuous scrolling plays one KA per board
+- The movie plays its players' drums itself (`drum.sounds`), as the game does: a hit that does nothing is silent.
+  In the list and the panels a KA sounds only when something moves, and the tone panel's rims play the tone alone; in
+  course select every rim sounds, at the row's ends too. A drum nobody has joined on keeps the engine's sound and
+  moves nothing. Continuous scrolling plays one KA per board
   crossing and suppresses SDL direction repeats while browsing. Pointer confirmations
   play DON, and panel arrows play KA on the choosing player's side. Back plays `ui.cancel`
   once when a panel, course selection or folder closes. Green announces the list on entry and return, the folder
@@ -119,7 +122,7 @@ timelines and labels are read from the player's install at runtime.
   joined drum's confirmation starts a 60-tick animation including the hit. The start voice
   and gameplay request follow together on its final tick.
 - Play options and tones are available to both joined drums, including guests. Each drum edits a separate
-  panel. The owner's Don moves above it during slide-in and returns during slide-out,
+  panel. The owner's Don moves above it (five rows up for options, four for tones) during slide-in and returns during slide-out,
   including cancellation and timeout. The movie cues the matching model motions.
   The last confirmation commits the options through `options.step`. The selector reads the actual
   multipliers from `options.speeds` and uses `player.speedIndex` for its initial position.
@@ -193,7 +196,7 @@ drive movement.
 - Kept from the game: back boards inside a folder every 15 songs and at its ends, double ka closes a folder, fast
   scrolling as chained skipped moves.
 - The original's behaviour is the standard (user, 2026-12-18: 1 to 1), except where a line above says otherwise.
-  The one thing left out on purpose is player 1's input being lost when both drums hit in the same frame.
+  The one thing left out on purpose is 2P's hit being lost when both drums hit in the same frame.
 
 ## Verification
 
