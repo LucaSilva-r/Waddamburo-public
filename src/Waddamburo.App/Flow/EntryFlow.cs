@@ -164,8 +164,8 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
         {
             _ready = true;
             host.InitInfo();
-            // Our menu plays the libraries' songs (the music player) instead of the entry's jingle.
-            if (Shell.PlayerSetup is null && Shell.Jukebox is { Active: false } jukebox && Shell.Options.JinglePath is null)
+            // Our menu plays the libraries' songs (the music player) instead of the entry's jingle; Green keeps its jingle.
+            if (!Shell.Frontend.GameMovies && Shell.Jukebox is { Active: false } jukebox && Shell.Options.JinglePath is null)
             {
                 if (_bgm is { } bgm)
                     Shell.Audio?.Mixer.Stop(bgm, TimeSpan.FromMilliseconds(20));

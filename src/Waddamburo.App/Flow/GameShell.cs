@@ -1258,7 +1258,7 @@ internal sealed partial class GameShell : IDisposable
             static string? greenScript(string scene) =>
                 new[] { SkinDevReload.Folder, InstalledSkins.GreenOverlays }.OfType<string>()
                     .Select(folder => Path.Combine(folder, scene, "main.as")).FirstOrDefault(File.Exists);
-            GreenSkin.EntryScript = Frontend.GameMovies && Arcade.Home
+            GreenSkin.EntryScript = Frontend.GameMovies
                 && Environment.GetEnvironmentVariable("WADDAMBURO_GREEN_ENTRY") == "1" ? greenScript("entry") : null;
             // Green's song select runs our script (the --skin-dev folder's first, so edits need no build).
             // ponytail: WADDAMBURO_GREEN_SONG_SELECT=0 goes back to the movie's own code until that host is removed.
@@ -1535,6 +1535,7 @@ internal sealed partial class GameShell : IDisposable
             },
             CardDialog = open => _indicators?.CardDialog(open),
             ReturnToAttract = () => _returnToAttract = true,
+            PaidDrums = Players.JoinedSides,
             EntryJoined = side =>
             {
                 Players.Join(side);

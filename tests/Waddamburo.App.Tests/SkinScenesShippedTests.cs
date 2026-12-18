@@ -2109,6 +2109,102 @@ public sealed class SkinScenesShippedTests
         Assert.Equal(9, movie.ProvidedItem("costume.whole", 2, 2).AsNumber());
     }
 
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    public void GreenArcadeWaitsForCreditBeforeAskingForADrum(int missing, int requests)
+    {
+        var joins = new List<double>();
+        RunGreenScript("entry", """
+            arcade = true;
+            hit("left", "don", 2);
+            """, movie =>
+        {
+            movie.Publish("credits.toJoin", LumenHostValue.FromNumber(missing));
+            movie.RequestHandler = (name, args) =>
+            {
+                if (name == "player.join") joins.Add(args[0].AsNumber());
+                return null;
+            };
+        });
+        Assert.Equal(requests, joins.Count);
+        Assert.All(joins, drum => Assert.Equal(2, drum));
+    }
+
+    [Fact]
+    public void GreenCardReadHasItsOwnClockAndBlocksOtherReads()
+    {
+        var movie = RunGreenScript("entry", "stop();", null);
+        var host = new EntrySceneHost(new IndicatorParts(IndicatorPartsScene.Entry, countdown: true), new Game.Flow.EntrySession())
+        {
+            Arcade = true,
+        };
+        host.AttachEntry(movie);
+        Assert.True(host.InsertCard(new(1, "Alice")));
+        Assert.False(host.InsertCard(new(2, "Bob")));
+        host.Advance();
+        Assert.Equal(-1, movie.Provided("card.dialog").AsNumber());
+        for (var i = 0; i < 68; i++) host.Advance();
+        Assert.Equal(20, movie.Provided("card.dialog").AsNumber());
+        for (var i = 0; i < 1200; i++) host.Advance();
+        Assert.Equal(0, movie.Provided("card.dialog").AsNumber());
+        Assert.Null(host.Session.TimeLeft);
+    }
+
+    [Theory]
+    [InlineData(true, 30)]
+    [InlineData(false, 50)]
+    public void GreenArcadeKeepsThePaidDrumOnReturn(bool fromSongs, int seconds)
+    {
+        var movie = RunGreenScript("entry", "stop();", null);
+        var session = new Game.Flow.EntrySession();
+        session.PreJoin(1);
+        var host = new EntrySceneHost(new IndicatorParts(IndicatorPartsScene.Entry, countdown: false), session)
+        {
+            Arcade = true,
+            PreJoined = fromSongs ? 1 : null,
+            PlayerName = side => side == 1 ? "Alice" : null,
+            ShopAvailable = () => true,
+            AiBattleAvailable = true,
+        };
+        host.AttachEntry(movie);
+        host.InitInfo();
+        Assert.Equal(seconds, session.TimeLeft);
+        Assert.True(session.IsJoined(1));
+        Assert.False(session.IsJoined(0));
+        Assert.Equal("open", movie.Provided("entry.shop").AsString());
+        Assert.True(movie.Provided("entry.battle").AsBoolean());
+        Assert.True(movie.Provided("costume.body.count", 2).AsNumber() > 0);
+    }
+
+    [Fact]
+    public void GreenArcadeCardChoiceAndConfirmationAreSeparate()
+    {
+        var movie = RunGreenScript("entry", """
+            arcade = true;
+            reading = true;
+            hit("left", "don", 1);
+            _root.question = confirming;
+            hit("left", "don", 1);
+            hit("right", "ka", 1);
+            _root.choice = cardSide;
+            """, m => m.Publish("card.dialog", LumenHostValue.FromNumber(10)));
+        Assert.Equal(true, movie.ReadScriptValue("question"));
+        Assert.Equal(1d, movie.ReadScriptValue("choice"));
+    }
+
+    [Fact]
+    public void GreenArcadeTimeoutClosesBothCostumePanels()
+    {
+        var movie = RunGreenScript("entry", """
+            choosing = true;
+            openPanels();
+            cabinet();
+            _root.finished = leaving && !dressing && selected == 0;
+            """, m => m.Publish("entry.timeLeft", LumenHostValue.FromNumber(0)));
+        Assert.Equal(true, movie.ReadScriptValue("finished"));
+    }
+
     [Fact]
     public void GreenEntryWaitsForBothCostumeChoices()
     {

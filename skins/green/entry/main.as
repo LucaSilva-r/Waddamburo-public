@@ -1,7 +1,8 @@
-// Home entry. The stands preview seats; only confirmation joins the players.
+// Home and cabinet entry. At home, the stands preview seats; only confirmation joins the players.
 class EntryPart extends MovieClip {
     function Startup(label) {}
     function Command(label) {}
+    function UpdateCenterArrow() {}
     function FinishTween(label) {}
     function Notify_FinishedTween(label) {}
 }
@@ -19,6 +20,7 @@ Object.registerClass("CostumeChangeEffect", EntryPart);
 Object.registerClass("ModeTitle [player entry]", EntryPart);
 Object.registerClass("Main", EntryPart);
 Object.registerClass("Timer", EntryPart);
+Object.registerClass("CardDialog_Select", EntryPart);
 stop();
 _global.entryScreen = this;
 var stands = [];
@@ -31,6 +33,104 @@ var fadeOut = 0;
 var reveal = 0;
 var started = false;
 var choosing = false;
+
+var arcade = false;
+var reading = false;
+var cardSide = 0;
+var confirming = false;
+var useCard = true;
+var claimed = [];
+var seated = [];
+var revealAt = 0;
+
+function joinDrum(d, part) {
+    if (arcade && Wd.get("credits.toJoin") > 0) return;
+    if (Wd.request("player.join", d)) Lumen.RequestSystemSE(d - 1, part == "don" ? 0 : 1);
+}
+
+function finishCard(d) {
+    if (d == 0) Lumen.NotifyDataSelect(0);
+    else {
+        Lumen.EntryData(d - 1);
+        claimed[d] = true;
+        if (!joined(d)) joinDrum(d, "don");
+        if (choosing && !dressing) {
+            selected = 0;
+            showModes();
+        }
+    }
+    entryScreen.cardDialog._visible = false;
+    reading = false;
+    if (choosing) Lumen.ResumeTimer();
+}
+
+function cardHit(side, part, d) {
+    if (Wd.get("card.dialog") <= 0) return;
+    Lumen.RequestSystemSE(d - 1, part == "don" ? 0 : 1);
+    if (part != "don") {
+        if (confirming) useCard = side == "left";
+        else cardSide = Math.max(-1, Math.min(1, cardSide + (side == "left" ? -1 : 1)));
+    } else if (confirming) {
+        if (useCard) confirming = false;
+        else finishCard(0);
+    } else if (cardSide == 0) {
+        confirming = true;
+        useCard = true;
+    } else finishCard(cardSide < 0 ? 1 : 2);
+}
+
+function paintCard(dialog, left) {
+    dialog._visible = true;
+    dialog.NewCardMsg._visible = false;
+    dialog.select._visible = !confirming;
+    dialog.confirm._visible = confirming;
+    if (confirming) dialog.confirm.gotoAndStop(useCard ? "use" : "not_use");
+    else {
+        dialog.select.gotoAndStop(cardSide == 0 ? "not_use" : (cardSide < 0 ? "player_left" : "player_right"));
+        dialog.select.bncoin_bar._visible = false;
+        dialog.select.panel.gotoAndStop("small");
+        dialog.select.shadow_left._visible = false;
+        dialog.select.shadow_right._visible = false;
+    }
+    var counter = dialog.localtimer.counter;
+    counter.digit2._visible = false;
+    counter.digit0_effect._visible = false;
+    counter.digit1._visible = left >= 10;
+    counter.digit1.gotoAndStop("_" + Math.floor(left / 10));
+    counter.digit0.gotoAndStop("_" + left % 10);
+}
+
+function cabinet() {
+    var left = Wd.get("card.dialog");
+    var dialog = entryScreen.cardDialog;
+    if (left != undefined) {
+        if (!reading) {
+            reading = true;
+            cardSide = 0;
+            confirming = false;
+            Lumen.PauseTimer();
+        }
+        if (left == 0) finishCard(0);
+        else if (left > 0) paintCard(dialog, left);
+        return;
+    }
+    dialog._visible = false;
+    if (reading) {
+        reading = false;
+        if (choosing) Lumen.ResumeTimer();
+    }
+    if (!choosing || leaving || Wd.get("entry.timeLeft") != 0) return;
+    if (dressing) {
+        for (var d = 1; d <= 2; d++) panels[d].box._visible = false;
+        dressing = false;
+        leaving = true;
+        selected = 0;
+        fadeOut = 1;
+    } else {
+        selected = 0;
+        decide(joined(1) ? 1 : 2);
+    }
+}
 
 function joined(d) {
     return Wd.get("player.joined", d) == true;
@@ -47,7 +147,7 @@ function openEntry() {
     this.gotoAndStop("entry");
     stands = [null, this.taiko_1p, this.taiko_2p];
     this.modeSelect._visible = false;
-    this.name_bg.gotoAndStop("1p_2p_on");
+    this.name_bg.gotoAndStop(arcade ? 1 : "1p_2p_on");
     this.name_bg.touch_msg_1p._visible = false;
     this.name_bg.touch_msg_2p._visible = false;
     this.titlePlayer.gotoAndPlay("fadein");
@@ -120,13 +220,18 @@ function paintPanel(d) {
     p.dirty = false;
 }
 
+function resumeDress() {
+    if (Wd.get("entry.timeLeft") < 15) Lumen.StartTimer(15);
+    Lumen.ResumeTimer();
+}
+
 function openPanels() {
     dressing = true;
     leaving = false;
     fadeOut = 0;
     for (var d = 1; d <= 2; d++) {
         var box = entryScreen["costume_" + d + "p"];
-        var initial = Wd.get("player.guest", d) == false ? 1 : 0;
+        var initial = claimed[d] || Wd.get("player.guest", d) == false ? 1 : 0;
         panels[d] = {box:box, cursor:initial, part:"", count:7, done:!joined(d), wait:92};
         if (joined(d)) Lumen.EntryDress(d - 1);
     }
@@ -171,7 +276,7 @@ function pick(d, delta) {
 }
 
 Wd.on("entry.back", function() {
-    if (!dressing) return;
+    if (arcade || !dressing) return;
     Wd.request("entry.consumeBack");
     for (var d = 1; d <= 2; d++) {
         panels[d].box._visible = false;
@@ -206,6 +311,7 @@ function focus() {
 }
 
 function showModes() {
+    if (arcade && !choosing) Lumen.RequestSE(4, 47);
     choosing = true;
     modes = availableModes();
     var row = this.modeSelect;
@@ -233,19 +339,30 @@ function decide(d) {
         return;
     }
     Lumen.RequestSystemSE(d - 1, 0);
+    if (arcade && mode.id == "dress") Lumen.PauseTimer();
     if (mode.voice != undefined) Lumen.RequestSE(4, mode.voice);
     this.modeSelect["board" + selected].gotoAndPlay(modes.length <= 3 ? "決定_wide" : "決定");
     leaving = true;
 }
 
 function hit(side, part, d) {
+    if (arcade && !leaving) {
+        if (reading) {
+            cardHit(side, part, d);
+            return;
+        }
+        if (!joined(d)) {
+            if (!dressing) joinDrum(d, part);
+            return;
+        }
+    }
     if (!choosing || leaving) return;
     if (dressing) {
         pick(d, part == "don" ? 0 : (side == "left" ? -1 : 1));
         return;
     }
     if (!joined(d)) {
-        if (Wd.request("player.join", d)) Lumen.RequestSystemSE(d - 1, part == "don" ? 0 : 1);
+        joinDrum(d, part);
         return;
     }
     if (part == "don") decide(d);
@@ -309,18 +426,39 @@ this.onEnterFrame = function() {
     if (!started) {
         if (Wd.get("entry.setup") == undefined) return;
         Wd.request("drum.sounds", false);
+        arcade = Wd.get("app.arcade") == true;
         openEntry();
     }
     age++;
-    if (age == 150 && !choosing) Lumen.RequestSE(4, 55);
-    if (age == 52) Lumen.RequestSE(4, 47);
+    if (arcade) cabinet();
+    if (arcade && revealAt > 0 && age == revealAt + 98 && !leaving && !dressing && !reading) Lumen.RequestSE(4, 55);
+    if (!arcade && age == 150 && !choosing) Lumen.RequestSE(4, 55);
+    if (!arcade && age == 52) Lumen.RequestSE(4, 47);
     // Back from Online the players are already in: new boards run their own first frame before they can be played.
-    if (age > 2 && !choosing && !Wd.get("entry.setup") && (joined(1) || joined(2))) showModes();
+    if (age > 2 && !choosing && !Wd.get("entry.setup") && (joined(1) || joined(2))) {
+        if (arcade && revealAt == 0) revealAt = age + 84;
+        if (!arcade || age >= revealAt) showModes();
+    }
     for (var d = 1; d <= 2; d++) {
         var stand = stands[d];
-        if (age == 52) stand.gotoAndStop("wait");
-        stand._visible = !choosing || joined(d);
-        stand.body["don" + d + "pM"]._visible = choosing || Wd.get("seat.model", d) == true;
+        if (arcade) {
+            stand._visible = joined(d);
+            if (joined(d) && !seated[d]) {
+                seated[d] = age;
+                stand.gotoAndPlay("entry");
+                this.name_bg.gotoAndStop(joined(1) && joined(2) ? "1p_2p_on" : d + "p_on");
+                if (choosing) {
+                    selected = 0;
+                    showModes();
+                }
+            }
+            if (age == seated[d] + 52) stand.gotoAndStop("wait");
+            this.name_bg["touch_msg_" + d + "p"]._visible = !claimed[d];
+        } else {
+            if (age == 52) stand.gotoAndStop("wait");
+            stand._visible = !choosing || joined(d);
+        }
+        stand.body["don" + d + "pM"]._visible = arcade || choosing || Wd.get("seat.model", d) == true;
         if (stand.smoke > 0) stand.smoke--;
         stand.body.effect._visible = stand.smoke > 0;
     }
@@ -331,6 +469,7 @@ this.onEnterFrame = function() {
             if (p.wait > 0) p.wait--;
             // The Don changes pose before the panel slides onto the stand.
             if (p.wait == 20) {
+                if (arcade && (side == 1 || !joined(1))) resumeDress();
                 if (side == 1 || !joined(1)) Lumen.RequestSE(4, 53);
                 p.box._visible = true;
                 p.box.gotoAndPlay("start");
@@ -347,6 +486,7 @@ Wd.on("drum.hit", hit, 2);
 
 var pointer = new Object();
 pointer.onMouseDown = function() {
+    if (arcade) return;
     var x = entryScreen._xmouse;
     var y = entryScreen._ymouse;
     if (dressing) {

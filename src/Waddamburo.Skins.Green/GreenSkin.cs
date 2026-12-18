@@ -52,7 +52,7 @@ public sealed class GreenSkin : ISkin
     /// <summary>Optional original archive beside an entry movie modified by an older menu patch.</summary>
     public string? EntryBackup { get; set; }
 
-    /// <summary>Home entry on the installed timelines. Null keeps the installed script.</summary>
+    /// <summary>Entry on the installed timelines. Null keeps the installed script.</summary>
     public string? EntryScript { get; set; }
 
     public void Decoded(string archive, LumenMovieContent content, Action applyUpscales, Action<byte[]> made)

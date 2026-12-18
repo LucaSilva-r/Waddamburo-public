@@ -289,6 +289,9 @@ public sealed class GreenScreenHosts(
     /// <summary>Called when a player joins at entry (coin mode updates the indicator panel).</summary>
     public Action<int>? EntryJoined { get; init; }
 
+    /// <summary>Drums already paid for on this credit, including on return from Online.</summary>
+    public IReadOnlySet<int>? PaidDrums { get; init; }
+
     /// <summary>Called with each layer's host id as a scene loads (the flow scopes per-scene state).</summary>
     public Action<string>? LayerLoading { get; init; }
 
@@ -358,6 +361,7 @@ public sealed class GreenScreenHosts(
                 OwnedCostumes = (side, set) => OwnedCostumes?.Invoke(side, set),
                 PlayerName = side => PlayerName?.Invoke(side),
                 CardDialog = open => CardDialog?.Invoke(open),
+                Arcade = !arcade.Home,
                 PreJoined = Credit.EntryRejoined,
                 Starter = Credit.EntryTrigger,
                 // Green always offers the shop (traced IsAvailableShop 1) and greys it itself for a drum without card
@@ -443,6 +447,12 @@ public sealed class GreenScreenHosts(
         {
             initializeEntry(player);
             entry.AttachEntry(player);
+            if (player.UsesProvider && entry.Arcade && entry.PreJoined is null && PaidDrums is { Count: > 0 })
+            {
+                foreach (var side in PaidDrums)
+                    entry.Session.PreJoin(side);
+                Credit.EntryTrigger = 3; // no new drum on the way back from Online
+            }
         });
 
     private void initializeEntry(LumenPlayer player) => EntrySceneHost.Prepare(player, don, _entryPrevious, Credit.EntryTrigger);

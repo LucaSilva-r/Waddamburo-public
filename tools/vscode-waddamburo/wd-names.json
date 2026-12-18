@@ -1962,6 +1962,14 @@
       "sample": "Don-chan"
     },
     {
+      "name": "card.dialog",
+      "kind": "state",
+      "type": "number",
+      "scope": "entry",
+      "description": "Seconds left to choose a drum for a card. Negative while reading or refusing, absent outside the dialog.",
+      "sample": "20"
+    },
+    {
       "name": "revival.norma",
       "kind": "state",
       "type": "number",

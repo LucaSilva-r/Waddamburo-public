@@ -117,6 +117,7 @@ public sealed class EntrySceneHost : IEntryScreen
         if (Card is not null || _refuseAt >= 0 || _entry is not { } entry)
             return false;
         _refuseAt = _ticks;
+        if (Arcade && entry.UsesProvider) CardDialog?.Invoke(true);
         call(entry, "InputCardReader");
         Parts.ShowCardBand(IndicatorParts.CardBand.AlreadyRead);
         PlayCue?.Invoke("SE_COM", 12);
@@ -191,6 +192,8 @@ public sealed class EntrySceneHost : IEntryScreen
     /// side whether its Don and name board show.
     /// </summary>
     public bool SetupMode { get => Session.SetupMode; set => Session.SetupMode = value; }
+
+    public bool Arcade { get; init; }
 
     /// <summary>
     /// Back from Song Select to join the other drum: this drum's player is already in (traced session28:
@@ -329,6 +332,13 @@ public sealed class EntrySceneHost : IEntryScreen
             }
             _costumeEffectPending.Clear();
             _costumeCuePending.Clear();
+            if (Arcade)
+            {
+                if (!Parts.Countdown) Session.PauseCountdown();
+                advanceCabinet(_entry);
+                var left = _dialogAt >= 0 ? number(dialogSeconds) : CardBusy ? number(-1) : LumenHostValue.Undefined;
+                _entry.Publish("card.dialog", left);
+            }
             return;
         }
         if (SetupMode)
@@ -369,6 +379,13 @@ public sealed class EntrySceneHost : IEntryScreen
         for (var player = 0; player < 2; player++)
             if (_costumeEffectUntil[player] == _ticks)
                 stopCostumeEffect(player);
+        advanceCabinet(_entry);
+    }
+
+    private int dialogSeconds => Math.Max(0, CardDialogSeconds - (_ticks - _dialogAt) / 60);
+
+    private void advanceCabinet(LumenPlayer entry)
+    {
         if (_rejectOnLoad && Parts.PollReady())
         {
             _rejectOnLoad = false;
@@ -383,11 +400,13 @@ public sealed class EntrySceneHost : IEntryScreen
         if (Session.CountdownSet && Parts.Countdown)
             play(_timerCues.Advance(Session.RemainingSeconds));
         if (_dialogAt >= 0)
-            play(_dialogCues.Advance((int)Math.Ceiling(Math.Max(0, CardDialogSeconds - (_ticks - _dialogAt) / 60d))));
+            play(_dialogCues.Advance(dialogSeconds));
+        if (entry.UsesProvider && Card is not null && _cardReadAt < 0 && _dialogAt < 0)
+            beginRead();
         if (_refuseAt >= 0 && _ticks - _refuseAt == RefuseReplyTicks)
         {
             _refuseAt = -1;
-            call(_entry, "ReplyServer", LumenHostValue.FromBoolean(false));
+            call(entry, "ReplyServer", LumenHostValue.FromBoolean(false));
             Parts.HideCardBand();
             CardDialog?.Invoke(false);
         }
@@ -397,7 +416,7 @@ public sealed class EntrySceneHost : IEntryScreen
             if (since == DialogDonTicks)
             {
                 Don?.SetDialogDon(true);
-                call(_entry, "FinishCostumeLoad", number(2));
+                call(entry, "FinishCostumeLoad", number(2));
             }
             else if (since == BandOkTicks)
             {
@@ -408,7 +427,9 @@ public sealed class EntrySceneHost : IEntryScreen
             {
                 _cardReadAt = -1;
                 Parts.HideCardBand();
-                call(_entry, "ReplyServer", LumenHostValue.FromBoolean(true));
+                call(entry, "ReplyServer", LumenHostValue.FromBoolean(true));
+                if (entry.UsesProvider && Card is not null)
+                    openCardDialog();
             }
         }
         if (Coins is null || Session.JoinedCount != 0)
@@ -512,7 +533,8 @@ public sealed class EntrySceneHost : IEntryScreen
 
     private void publishModes(LumenPlayer movie)
     {
-        var account = Enumerable.Range(0, 2).Any(side => Session.IsJoined(side) && PlayerLook?.Invoke(side) is not null);
+        var account = Enumerable.Range(0, 2).Any(side => Session.IsJoined(side)
+            && (PlayerLook?.Invoke(side) is not null || Arcade && PlayerName?.Invoke(side) is { Length: > 0 }));
         movie.Publish("entry.battle", LumenHostValue.FromBoolean(account && AiBattleAvailable));
         movie.Publish("entry.shop", LumenHostValue.FromString(ShopAvailable?.Invoke() != true ? "absent" : account ? "open" : "locked"));
     }
@@ -524,7 +546,20 @@ public sealed class EntrySceneHost : IEntryScreen
         if (entry.UsesProvider)
         {
             publishModes(entry);
-            if (Starter is 0 or 1)
+            if (Arcade && Session.JoinedCount > 0)
+            {
+                for (var side = 0; side < 2; side++)
+                {
+                    if (!Session.IsJoined(side)) continue;
+                    Parts.SetIndicator(side, PreJoined.HasValue ? 4 : 2);
+                    if (PlayerName?.Invoke(side) is { Length: > 0 } name)
+                        Parts.ShowEntryName(side, name, joined: true);
+                    assignCostumes(entry, side, PlayerLook?.Invoke(side));
+                }
+                Session.StartCountdown(PreJoined.HasValue ? 30 : EntrySeconds);
+                if (Parts.Countdown) Session.ResumeCountdown();
+            }
+            if (!Arcade && Starter is 0 or 1)
                 PlayJoinVoice(Starter);
             for (var side = 0; side < 2; side++)
                 Don?.SetMotion(new(side, "don_entry_in", "don_entry_loop"));
@@ -617,9 +652,7 @@ public sealed class EntrySceneHost : IEntryScreen
             if (Card is not null && call.Arguments.Length > 0 && call.Arguments[0] is var waiting
                 && (waiting.Kind == LumenHostValueKind.Boolean ? waiting.AsBoolean() : waiting.AsNumber() != 0))
             {
-                Parts.FadeInCardName();
-                _dialogAt = _ticks;
-                _dialogCues.Reset();
+                openCardDialog();
             }
             // 0: no card choice is open. The movie also sends it right after ReplyServer, before the dialog opens
             // (traced session-freeplay-card, free play); the card is only given up when an open dialog closes
@@ -639,20 +672,7 @@ public sealed class EntrySceneHost : IEntryScreen
         // joined as a guest takes the card as it is (the movie offers it; the replace is untraced).
         lumen.RegisterMethod("Wait_AccessServer", _ =>
         {
-            // A refused card: the coin message goes while the band is up (traced SetVisibieMsg(false)).
-            if (_refuseAt >= 0)
-                CardDialog?.Invoke(true);
-            _cardUnread = false;
-            if (Card is { } card && _entry is { } entry)
-            {
-                var no = LumenHostValue.FromBoolean(false);
-                CardDialog?.Invoke(true);
-                Parts.ShowCardBand(IndicatorParts.CardBand.Reading);
-                call(entry, "SetCardInfo", number(2), number(0), no, no);
-                Parts.ShowCardName(TaikoPlayerName(card), card);
-                Don?.SetLook(2, card.Look); // the dialog's Don, before its costume "loads"
-                _cardReadAt = _ticks; // Advance: dialog Don, green band, ReplyServer
-            }
+            beginRead();
             return LumenHostValue.Undefined;
         });
         lumen.RegisterMethod("EntryData", request =>
@@ -660,7 +680,9 @@ public sealed class EntrySceneHost : IEntryScreen
             if (Card is { } card && request.Arguments.Length > 0 && (int)request.Arguments[0].AsNumber() is var side and (0 or 1))
             {
                 Session.ClaimCard(side); // the drum's Don takes the card player's look (constructor)
-                Parts.ShowEntryName(side, TaikoPlayerName(card), Session.IsJoined(side));
+                Parts.ShowEntryName(side, TaikoPlayerName(card), Session.IsJoined(side), Arcade && _entry?.UsesProvider == true ? card : null);
+                if (Arcade && _entry is { UsesProvider: true } movie)
+                    publishModes(movie);
                 _cardNames[side] = TaikoPlayerName(card);
                 closeCardDialog();
                 // Costume slots, then FinishCostumeLoad (traced).
@@ -731,7 +753,13 @@ public sealed class EntrySceneHost : IEntryScreen
         if (entry.UsesProvider)
         {
             Parts.SetIndicator(player, 2);
-            if (!_boardShown[player])
+            if (Arcade)
+            {
+                PlayJoinVoice(player);
+                if (_cardNames.Remove(player, out var name))
+                    Parts.UncoverEntryName(player, name);
+            }
+            else if (!_boardShown[player])
                 Parts.ShowEntryName(player, "", joined: true);
             publishModes(entry);
             assignCostumes(entry, player, PlayerLook?.Invoke(player));
@@ -763,9 +791,36 @@ public sealed class EntrySceneHost : IEntryScreen
         assignCostumes(entry, player, PlayerLook?.Invoke(player));
     }
 
+    private void beginRead()
+    {
+        // A refused card: the coin message goes while the band is up (traced SetVisibieMsg(false)).
+        if (_refuseAt >= 0)
+            CardDialog?.Invoke(true);
+        _cardUnread = false;
+        if (Card is { } card && _entry is { } entry)
+        {
+            var no = LumenHostValue.FromBoolean(false);
+            CardDialog?.Invoke(true);
+            Parts.ShowCardBand(IndicatorParts.CardBand.Reading);
+            call(entry, "SetCardInfo", number(2), number(0), no, no);
+            Parts.ShowCardName(TaikoPlayerName(card), card);
+            Don?.SetLook(2, card.Look); // the dialog's Don, before its costume "loads"
+            _cardReadAt = _ticks; // Advance: dialog Don, green band, ReplyServer
+        }
+    }
+
+    private void openCardDialog()
+    {
+        Parts.FadeInCardName();
+        _dialogAt = _ticks;
+        _dialogCues.Reset();
+    }
+
     private void closeCardDialog()
     {
         _dialogAt = -1;
+        if (Arcade && _entry is { UsesProvider: true } movie)
+            movie.Publish("card.dialog", LumenHostValue.Undefined);
         Don?.SetDialogDon(false);
         CardDialog?.Invoke(false);
     }

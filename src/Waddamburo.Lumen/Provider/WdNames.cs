@@ -275,6 +275,7 @@ public static class WdNames
         new("card.linking", WdKind.State, "text", "app", "The name of a player linking a card on the website: the next card read replaces their linked card. No value otherwise.", "Don-chan"),
         new("card.linkSeconds", WdKind.State, "number", "app", "Seconds left to tap the card being linked (card.linking); no value otherwise.", "43"),
         new("card.player", WdKind.State, "text", "app", "The name of a player whose card was paired and waits for the credit to start; no value when none waits.", "Don-chan"),
+        new("card.dialog", WdKind.State, "number", "entry", "Seconds left to choose a drum for a card. Negative while reading or refusing, absent outside the dialog.", "20"),
         new("revival.norma", WdKind.State, "number", "retry", "The revival drum roll: the hits it asks for.", "40"),
         new("revival.hits", WdKind.State, "number", "retry", "The revival drum roll: the player's hits so far (any part of their drum).", "12"),
         new("revival.timeLeft", WdKind.State, "number", "retry", "The revival drum roll: seconds left; no value before it starts.", "6.5"),
