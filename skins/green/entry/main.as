@@ -64,12 +64,130 @@ function openEntry() {
     started = true;
 }
 
+var dressing = false;
+var panels = [];
+
+function outfit(d, slot, field) {
+    return Wd.get("costume.outfit", slot * 5 + field, d);
+}
+
+function dressDon(d, whole, head, body, slot) {
+    if (whole > 0) Lumen.ChangeCostume(d - 1, whole);
+    else Lumen.ChangeDivideCostume(d - 1, head, body, outfit(d, slot, 3));
+    Lumen.ChangeAccessory(d - 1, outfit(d, slot, 4), 0);
+}
+
+function preview(d) {
+    var p = panels[d];
+    var slot = p.cursor <= 4 && p.part == "" ? p.cursor : 0;
+    var whole = outfit(d, slot, 0);
+    var head = outfit(d, slot, 1);
+    var body = outfit(d, slot, 2);
+    if (p.part != "") {
+        var id = Wd.get("costume." + p.part, p.cursor, d);
+        whole = p.part == "whole" ? id : 0;
+        if (p.part == "body") body = id;
+        if (p.part == "head") {
+            head = id;
+            body = Wd.get("costume.body", p.body, d);
+        }
+    } else if (p.cursor == 0) {
+        Lumen.ChangeDivideCostume(d - 1, 0, 0, 0);
+        Lumen.ChangeAccessory(d - 1, 0, 0);
+        return;
+    } else if (p.cursor > 4) return;
+    dressDon(d, whole, head, body, slot);
+}
+
+function paintPanel(d) {
+    var p = panels[d];
+    var box = p.box;
+    var rootPage = p.part == "";
+    box.title_.gotoAndStop(rootPage ? "category" : (p.part == "whole" ? "kigurumi" : p.part));
+    box.root_icons._visible = rootPage;
+    if (rootPage) box.root_icons.gotoAndStop("cos_" + p.cursor);
+    var suffix = d == 1 ? "L" : "R";
+    box["name_" + suffix]._visible = !rootPage;
+    for (var i = 0; i < 5; i++) box["icon_" + i + suffix]._visible = !rootPage;
+    if (rootPage || !p.dirty) return;
+    var kind = p.part == "whole" ? 0 : (p.part == "head" ? 1 : 2);
+    for (var j = 0; j < 5; j++) {
+        var index = (p.cursor + j - 2 + p.count * 2) % p.count;
+        var id = Wd.get("costume." + p.part, index, d);
+        Lumen.UpdateFillrect((d - 1) * 5 + j, id, kind);
+        if (j == 2) Lumen.UpdateFillrect(9 + d, id, kind);
+    }
+    p.dirty = false;
+}
+
+function openPanels() {
+    dressing = true;
+    leaving = false;
+    fadeOut = 0;
+    for (var d = 1; d <= 2; d++) {
+        var box = entryScreen["costume_" + d + "p"];
+        var initial = Wd.get("player.guest", d) == false ? 1 : 0;
+        panels[d] = {box:box, cursor:initial, part:"", count:7, done:!joined(d), wait:92};
+        if (joined(d)) Lumen.EntryDress(d - 1);
+    }
+}
+
+function category(d, part) {
+    var p = panels[d];
+    p.part = part;
+    p.count = Wd.get("costume." + part + ".count", d);
+    p.cursor = 0;
+    p.dirty = true;
+    p.box.gotoAndPlay("fadein");
+    p.wait = 12;
+    Lumen.RequestSE(4, (part == "whole" ? 24 : (part == "body" ? 26 : 28)) + d - 1);
+    preview(d);
+}
+
+function pick(d, delta) {
+    var p = panels[d];
+    if (p.done || p.wait > 0) return;
+    Lumen.RequestSystemSE(d - 1, delta == 0 ? 0 : 1);
+    if (delta != 0) {
+        p.cursor = (p.cursor + delta + p.count) % p.count;
+        p.wait = 6;
+        p.dirty = true;
+        preview(d);
+    } else if (p.part == "" && p.cursor >= 5) {
+        category(d, p.cursor == 5 ? "body" : "whole");
+    } else if (p.part == "body") {
+        p.body = p.cursor;
+        category(d, "head");
+    } else {
+        p.done = true;
+        p.box._visible = false;
+        if (panels[1].done && panels[2].done) {
+            dressing = false;
+            leaving = true;
+            selected = 0;
+            fadeOut = 1;
+        }
+    }
+}
+
+Wd.on("entry.back", function() {
+    if (!dressing) return;
+    Wd.request("entry.consumeBack");
+    for (var d = 1; d <= 2; d++) {
+        panels[d].box._visible = false;
+        if (joined(d)) dressDon(d, outfit(d, 0, 0), outfit(d, 0, 1), outfit(d, 0, 2), 0);
+    }
+    dressing = false;
+    showModes();
+});
+
 function availableModes() {
     var list = [{id:"normal", art:"演奏ゲーム", voice:49}];
     if (Wd.get("entry.battle")) {
         var pair = joined(1) && joined(2);
         list.push({id:"ai", art:pair ? "演奏バトルグレー" : "演奏バトル", voice:60, locked:pair});
     }
+    list.push({id:"dress", art:"着せ替え", voice:48});
     var shop = Wd.get("entry.shop");
     if (shop == "open" || shop == "locked")
         list.push({id:"shop", art:"ごほうびショップ", voice:54, locked:shop == "locked"});
@@ -122,6 +240,10 @@ function decide(d) {
 
 function hit(side, part, d) {
     if (!choosing || leaving) return;
+    if (dressing) {
+        pick(d, part == "don" ? 0 : (side == "left" ? -1 : 1));
+        return;
+    }
     if (!joined(d)) {
         if (Wd.request("player.join", d)) Lumen.RequestSystemSE(d - 1, part == "don" ? 0 : 1);
         return;
@@ -169,7 +291,12 @@ function drawModes() {
     }
     // FinishDecide ends the flash. Fade the row before the players jump off the stands.
     if (fadeOut > 0) {
-        if (fadeOut == 1) this.titlePlayer.gotoAndPlay("fadeout");
+        if (fadeOut == 10 && modes[selected].id == "dress") {
+            row._visible = false;
+            openPanels();
+            return;
+        }
+        if (fadeOut == 1 && modes[selected].id != "dress") this.titlePlayer.gotoAndPlay("fadeout");
         if (fadeOut <= 10) row._alpha = 100 - fadeOut * 10;
         if (fadeOut == 10) row._visible = false;
         if (fadeOut == 12) depart();
@@ -197,7 +324,20 @@ this.onEnterFrame = function() {
         if (stand.smoke > 0) stand.smoke--;
         stand.body.effect._visible = stand.smoke > 0;
     }
-    if (choosing) drawModes();
+    if (dressing) {
+        for (var side = 1; side <= 2; side++) {
+            var p = panels[side];
+            if (p.done) continue;
+            if (p.wait > 0) p.wait--;
+            // The Don changes pose before the panel slides onto the stand.
+            if (p.wait == 20) {
+                if (side == 1 || !joined(1)) Lumen.RequestSE(4, 53);
+                p.box._visible = true;
+                p.box.gotoAndPlay("start");
+            }
+            if (p.wait < 21) paintPanel(side);
+        }
+    } else if (choosing) drawModes();
 };
 
 Wd.on("seat.change", function() { change(1); }, 1);
@@ -209,6 +349,13 @@ var pointer = new Object();
 pointer.onMouseDown = function() {
     var x = entryScreen._xmouse;
     var y = entryScreen._ymouse;
+    if (dressing) {
+        var side = x < 640 ? 1 : 2;
+        var dx = x - (side == 1 ? 330 : 950);
+        if (y >= 105 && y <= 330 && Math.abs(dx) < 210)
+            pick(side, Math.max(-2, Math.min(2, Math.round(dx / 76))));
+        return;
+    }
     if (!started || y < 150 || y > 710) return;
     if (!choosing) {
         var d = x < 640 ? 1 : 2;

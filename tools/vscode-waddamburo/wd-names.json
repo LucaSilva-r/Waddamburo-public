@@ -1434,6 +1434,70 @@
       "sample": "true"
     },
     {
+      "name": "costume.whole",
+      "kind": "list",
+      "type": "number",
+      "scope": "entry",
+      "description": "Selectable whole ids for this drum.",
+      "sample": "0"
+    },
+    {
+      "name": "costume.whole.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "entry",
+      "description": "Number of selectable whole ids.",
+      "sample": "4"
+    },
+    {
+      "name": "costume.head",
+      "kind": "list",
+      "type": "number",
+      "scope": "entry",
+      "description": "Selectable head ids for this drum.",
+      "sample": "0"
+    },
+    {
+      "name": "costume.head.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "entry",
+      "description": "Number of selectable head ids.",
+      "sample": "4"
+    },
+    {
+      "name": "costume.body",
+      "kind": "list",
+      "type": "number",
+      "scope": "entry",
+      "description": "Selectable body ids for this drum.",
+      "sample": "0"
+    },
+    {
+      "name": "costume.body.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "entry",
+      "description": "Number of selectable body ids.",
+      "sample": "4"
+    },
+    {
+      "name": "costume.outfit",
+      "kind": "list",
+      "type": "number",
+      "scope": "entry",
+      "description": "Per drum, groups of five ids (whole, head, body, paint, accessory) for the current look, three presets and surprise.",
+      "sample": "0"
+    },
+    {
+      "name": "entry.consumeBack",
+      "kind": "request",
+      "type": "",
+      "scope": "entry",
+      "description": "Handle the current entry.back inside the movie without reopening setup.",
+      "sample": ""
+    },
+    {
       "name": "entry.shop",
       "kind": "state",
       "type": "text",

@@ -73,6 +73,7 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
     private LumenPlayer? _ours;
     private LumenGameSceneInstance? _oursScene;
     private bool _ready;
+    private bool _backHandled;
     private const int EntrySeconds = 50; // the game's entry asks StartTimer(50)
 
     /// <summary>The back button on Entry: our movie hears entry.back and steps back out of its mode dial.</summary>
@@ -80,8 +81,10 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
     {
         if (_ours is not { } movie || !ReferenceEquals(_oursScene, Shell.Active))
             return false;
+        _backHandled = false;
         movie.Emit("entry.back");
-        Shell.PlayerSetup?.Back();
+        if (!_backHandled)
+            Shell.PlayerSetup?.Back();
         return true;
     }
 
@@ -131,6 +134,7 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
         if (!movies.SequenceEqual(_asking))
         {
             new WdRequests("entry").Handle("session.start", startMode).Handle("player.join", join)
+                .Handle("entry.consumeBack", _ => { _backHandled = true; return null; })
                 .Handle("drum.sounds", arguments =>
                 {
                     Shell.OwnDrumSounds = arguments is [{ Kind: LumenHostValueKind.Boolean } on] && !on.AsBoolean() ? Shell.Hosts.Entry?.Movie : null;

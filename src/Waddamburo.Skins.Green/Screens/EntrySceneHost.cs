@@ -546,6 +546,15 @@ public sealed class EntrySceneHost : IEntryScreen
     public void Register(LumenHostObject lumen)
     {
         ArgumentNullException.ThrowIfNull(lumen);
+        lumen.RegisterMethod("EntryDress", call =>
+        {
+            if (call.Arguments is [var drum] && drum.AsNumber() is 0 or 1)
+            {
+                var side = (int)drum.AsNumber();
+                Don?.SetMotion(new(side, $"don_entry{side + 1}P_cosch_in", "don_entry_loop"));
+            }
+            return LumenHostValue.Undefined;
+        });
         lumen.RegisterMethod("EntryDeparture", _ =>
         {
             for (var side = 0; side < 2; side++)
@@ -725,6 +734,7 @@ public sealed class EntrySceneHost : IEntryScreen
             if (!_boardShown[player])
                 Parts.ShowEntryName(player, "", joined: true);
             publishModes(entry);
+            assignCostumes(entry, player, PlayerLook?.Invoke(player));
             return;
         }
         if (_standHidden[player])
@@ -790,11 +800,39 @@ public sealed class EntrySceneHost : IEntryScreen
                 .OrderBy(set => set != wornLook)] // the worn set first: the movie puts on slot 0
             : look is not null ? [wornLook, (0, 21, 20, 0), (0, 10, 2, 0)]
             : [(0, 22, 21, 0), (0, 21, 20, 0), (0, 10, 2, 0)];
-        call(entry, "ReleaseCostume", p);
         IEnumerable<int> owned(int set, int[] guest) => look is not null && OwnedCostumes?.Invoke(player, set) is { } ids ? ids : guest;
-        foreach (var id in owned(0, [0, 4, 7, 14]).Append(wornLook.Whole).Concat(slots.Select(static s => s.Whole)).Distinct()) call(entry, "AssignCostume", p, number(id));
-        foreach (var id in owned(1, [0, 10, 21, 22]).Append(wornLook.Head).Concat(slots.Select(static s => s.Head)).Distinct()) call(entry, "AssignCosHead", p, number(id));
-        foreach (var id in owned(2, [0, 2, 20, 21]).Append(wornLook.Body).Concat(slots.Select(static s => s.Body)).Distinct()) call(entry, "AssignCosBody", p, number(id));
+        void choices(string part, string callback, IEnumerable<int> ids)
+        {
+            var count = 0;
+            foreach (var id in ids)
+                if (entry.UsesProvider)
+                    entry.PublishItem("costume." + part, count++, number(id), player + 1);
+                else
+                    call(entry, callback, p, number(id));
+            if (entry.UsesProvider)
+                entry.Publish("costume." + part + ".count", number(count), player + 1);
+        }
+
+        if (!entry.UsesProvider)
+            call(entry, "ReleaseCostume", p);
+        choices("whole", "AssignCostume", owned(0, [0, 4, 7, 14]).Append(wornLook.Whole).Concat(slots.Select(static s => s.Whole)).Distinct());
+        choices("head", "AssignCosHead", owned(1, [0, 10, 21, 22]).Append(wornLook.Head).Concat(slots.Select(static s => s.Head)).Distinct());
+        choices("body", "AssignCosBody", owned(2, [0, 2, 20, 21]).Append(wornLook.Body).Concat(slots.Select(static s => s.Body)).Distinct());
+
+        if (entry.UsesProvider)
+        {
+            void outfit(int index, (int Whole, int Head, int Body, int Puchi) set, int make)
+            {
+                var offset = index * 5;
+                foreach (var id in new[] { set.Whole, set.Head, set.Body, make, set.Puchi })
+                    entry.PublishItem("costume.outfit", offset++, number(id), player + 1);
+            }
+            outfit(0, wornLook, paint);
+            for (var i = 0; i < slots.Length; i++)
+                outfit(i + 1, slots[i], paint);
+            outfit(4, (0, 5, 21, 0), 7);
+            return;
+        }
         for (var slot = 0; slot < slots.Length; slot++)
         {
             call(entry, "AssignSlotCostume", p, number(slot), number(slots[slot].Whole));

@@ -3,6 +3,7 @@ using Waddamburo.Formats.Lmb;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.App.Frontends;
 using Waddamburo.Game.Scenes;
+using Waddamburo.Skins.Green;
 using Waddamburo.Game.Gameplay;
 
 namespace Waddamburo.App.Tests;
@@ -2048,9 +2049,9 @@ public sealed class SkinScenesShippedTests
     }
 
     [Theory]
-    [InlineData(false, "absent", false, "normal")]
-    [InlineData(false, "locked", false, "normal,shop")]
-    [InlineData(true, "open", true, "normal,ai,shop,online")]
+    [InlineData(false, "absent", false, "normal,dress")]
+    [InlineData(false, "locked", false, "normal,dress,shop")]
+    [InlineData(true, "open", true, "normal,ai,dress,shop,online")]
     public void GreenEntryBuildsOnlyAvailableModes(bool battle, string shop, bool online, string expected)
     {
         var player = RunGreenScript("entry", """
@@ -2082,6 +2083,60 @@ public sealed class SkinScenesShippedTests
         Assert.Equal(-(double)focused, player.ReadScriptValue("left"));
         Assert.Equal((double)outer, player.ReadScriptValue("last"));
         Assert.Equal(-(double)outer, player.ReadScriptValue("first"));
+    }
+
+    [Fact]
+    public void GreenEntryPublishesOwnedItemsAndWornPresetOnTheirOwnDrum()
+    {
+        var movie = RunGreenScript("entry", "stop();", null);
+        var look = new Game.Scores.DonLook([0, 7, 8, 3, 4], "#ffffff", "#ffffff", "#ffffff")
+        {
+            Presets = [[0, 2, 1, 0], [0, 7, 8, 4], [9, 0, 0, 0]],
+        };
+        var host = new EntrySceneHost(new IndicatorParts(IndicatorPartsScene.Entry, countdown: false), new Game.Flow.EntrySession())
+        {
+            PlayerLook = side => side == 1 ? look : null,
+            OwnedCostumes = (_, _) => [0, 2],
+        };
+        host.AttachEntry(movie);
+        Assert.True(host.TryJoin(1));
+        Assert.Equal(3, movie.Provided("costume.head.count", 2).AsNumber());
+        Assert.Equal(7, movie.ProvidedItem("costume.head", 2, 2).AsNumber());
+        Assert.Equal(7, movie.ProvidedItem("costume.outfit", 6, 2).AsNumber());
+        Assert.Equal(4, movie.ProvidedItem("costume.outfit", 9, 2).AsNumber());
+        Assert.True(host.TryJoin(0));
+        Assert.Equal(4, movie.Provided("costume.whole.count", 1).AsNumber());
+        Assert.Equal(9, movie.ProvidedItem("costume.whole", 2, 2).AsNumber());
+    }
+
+    [Fact]
+    public void GreenEntryWaitsForBothCostumeChoices()
+    {
+        var player = RunGreenScript("entry", """
+            openPanels();
+            panels[1].wait = 0;
+            panels[2].wait = 0;
+            pick(1, -1);
+            _root.wrap = panels[1].cursor;
+            pick(2, 0);
+            _root.waiting = dressing && panels[2].done;
+            panels[1].wait = 0;
+            pick(1, 0);
+            _root.items = panels[1].count;
+            panels[1].wait = 0;
+            pick(1, 0);
+            _root.finished = leaving && !dressing;
+            """, movie =>
+        {
+            for (var drum = 1; drum <= 2; drum++)
+                movie.Publish("player.joined", LumenHostValue.FromBoolean(true), drum);
+            movie.Publish("costume.whole.count", LumenHostValue.FromNumber(3), 1);
+            movie.PublishItem("costume.whole", 0, LumenHostValue.FromNumber(0), 1);
+        });
+        Assert.Equal(6d, player.ReadScriptValue("wrap"));
+        Assert.Equal(true, player.ReadScriptValue("waiting"));
+        Assert.Equal(3d, player.ReadScriptValue("items"));
+        Assert.Equal(true, player.ReadScriptValue("finished"));
     }
 
     [Fact]
@@ -2128,6 +2183,34 @@ public sealed class SkinScenesShippedTests
     }
 
     [Fact]
+    public void GreenEntryPointerChoosesOnRightAndBackCancelsBothPanels()
+    {
+        var requests = new List<string>();
+        var player = RunGreenScript("entry", """
+            choosing = true;
+            openPanels();
+            panels[1].wait = 0;
+            panels[2].wait = 0;
+            """, movie =>
+        {
+            for (var drum = 1; drum <= 2; drum++)
+            {
+                movie.Publish("player.joined", LumenHostValue.FromBoolean(true), drum);
+                movie.Publish("player.guest", LumenHostValue.FromBoolean(true), drum);
+            }
+            movie.RequestHandler = (name, _) => { requests.Add(name); return null; };
+        });
+        player.SendPointer(new(LumenPointerKind.Down, 1026, 215));
+        player.SendPointer(new(LumenPointerKind.Up, 1026, 215));
+        Assert.Equal(0d, player.ReadScriptValue("panels.1.cursor"));
+        Assert.Equal(1d, player.ReadScriptValue("panels.2.cursor"));
+        player.Emit("entry.back");
+        Assert.Equal(["entry.consumeBack"], requests);
+        Assert.Equal(false, player.ReadScriptValue("dressing"));
+        Assert.Equal(true, player.ReadScriptValue("choosing"));
+    }
+
+    [Fact]
     public void GreenEntryPointerChoosesOnEachStand()
     {
         var requests = new List<string>();
@@ -2164,6 +2247,8 @@ public sealed class SkinScenesShippedTests
             hit("left", "ka", 1);
             hit("right", "ka", 1);
             slide = 0;
+            hit("right", "ka", 1);
+            slide = 0;
             hit("left", "don", 1);
             _root.cursor = selected;
             _root.decided = leaving;
@@ -2179,7 +2264,7 @@ public sealed class SkinScenesShippedTests
             };
         });
         Assert.Equal(["player.join"], requests);
-        Assert.Equal(1d, player.ReadScriptValue("cursor"));
+        Assert.Equal(2d, player.ReadScriptValue("cursor"));
         Assert.Equal(false, player.ReadScriptValue("decided"));
     }
 

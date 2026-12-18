@@ -12,8 +12,16 @@ Confirmation joins the chosen drums in EntrySession. The script reads `player.jo
 
 The entry takes the pointer directly. Tap beside a stand to change its profile, or on its character or name to confirm. Tap another board to move and the highlighted board to decide. A hit on an unjoined drum reopens setup. Tab and Back from modes reopen the current choices. Back from setup returns to attract, or restores the previous players and song list when cancelling a join from there. Escape opens pause.
 
+## Dress-up
+
+The dress-up board follows AI battle and precedes the shop. Every joined drum gets a panel on its own side. Rims browse and Don accepts. Tap a neighbouring icon to move or the centre to accept. Choose a preset, remove the costume, take the surprise outfit, choose a whole costume, or pick a body followed by a head. The stand previews changes under smoke.
+
+Each confirmation closes one panel. After the last one the players depart for ordinary play, including Waiwai for two. Back while a panel is open cancels both choices and restores the looks from entry. The movie uses `entry.consumeBack` during `entry.back` to keep setup closed.
+
+Green publishes the same choices it supplies to the installed entry. The per-drum `costume.whole`, `costume.body` and `costume.head` lists include the worn and preset items alongside the guest or account selection. The `costume.outfit` list supplies the starting look, presets and surprise. Entry changes the active Don for play. Persistent account editing remains in the Don room.
+
 ## Remaining work
 
-Dress-up and its costume picker are deferred. With the shop offline a solo guest can therefore have just Play. Layout and board rules were compared with one and two signed-in players; cue timing was not checked by ear. Coins, countdowns and cards remain on the existing arcade path.
+Cue timing has not been checked by ear. Coins, countdowns and cards remain on the existing arcade path.
 
 For verification, run the shipped skin tests in Waddamburo.App.Tests and compare muted captures with the switch off and on. Use the same profile configuration, server availability and drum inputs. Compare the board and stand animations from the deciding hit. The final scene switch also waits for real-time voice playback, so its tick can vary with rendering speed.
