@@ -198,6 +198,8 @@ public sealed class EntrySceneHost : IEntryScreen
     /// </summary>
     public int? PreJoined { get; init; }
 
+    internal int Starter { get; init; }
+
     private readonly bool[] _donHidden = new bool[2], _boardShown = new bool[2];
     private bool _setupSecondJoined;
     // Home: a drum nobody plays after the setup; its stand (taiko_Np) goes as before any join (the movie starts it hidden).
@@ -220,6 +222,17 @@ public sealed class EntrySceneHost : IEntryScreen
     /// </summary>
     public void SetSetupSide(int side, bool don, bool board)
     {
+        if (_entry is { UsesProvider: true } movie && side is 0 or 1)
+        {
+            movie.Publish("seat.model", LumenHostValue.FromBoolean(don), side + 1);
+            if (board && !_boardShown[side] && _ticks >= 16 && Parts.PollReady())
+            {
+                Parts.SetIndicator(side, 2);
+                Parts.ShowEntryName(side, "", joined: true, _setupProfiles[side] ?? ScoreProfile.LocalGuest);
+                _boardShown[side] = true;
+            }
+            return;
+        }
         if (_entry is not { } entry || side is not (0 or 1) || !Session.IsJoined(side))
             return;
         // The Don clip's alpha is only forced while hidden; showing it again hands it back to the movie.
@@ -236,10 +249,6 @@ public sealed class EntrySceneHost : IEntryScreen
         _boardShown[side] = board;
     }
 
-    // The movie is one of ours: the home player setup is told to it as entry.setup, so nothing below reaches into it;
-    // the game's entry is driven through its script objects instead.
-    private bool _ownSetup;
-
     private const int ModeSelectFadeTicks = 15;
     private int _modeSelectFade = -1;
 
@@ -254,20 +263,19 @@ public sealed class EntrySceneHost : IEntryScreen
         if (!SetupMode || _entry is not { } entry)
             return;
         SetupMode = false;
-        if (_ownSetup)
+        if (entry.UsesProvider)
         {
-            // Told who plays before the movie hears it: it may ask for the next scene inside WdSetupDone.
+            // The stands preview choices without joining either drum.
             for (var side = 0; side < 2; side++)
             {
                 if (!playing[side])
                 {
-                    Session.Leave(side);
+                    Parts.SetEntryBoardVisible(side, false);
                     Parts.SetIndicator(side, 0);
                     continue;
                 }
-                Session.Enter(side);
+                Session.TryJoin(side);
             }
-            CoinsChanged();
             return;
         }
         _modeSelectFade = 0;
@@ -312,6 +320,17 @@ public sealed class EntrySceneHost : IEntryScreen
         _ticks++;
         if (_cardUnread && Card is not null)
             call(_entry, "InputCardReader");
+        if (_entry.UsesProvider)
+        {
+            foreach (var side in _costumeEffectPending)
+            {
+                _entry.EmitFor(side + 1, "seat.change");
+                PlayCue?.Invoke("SE_COM", 19 + side);
+            }
+            _costumeEffectPending.Clear();
+            _costumeCuePending.Clear();
+            return;
+        }
         if (SetupMode)
         {
             _entry.TrySetInstanceAlpha("modeSelect", 0);
@@ -486,15 +505,31 @@ public sealed class EntrySceneHost : IEntryScreen
     public void CoinsChanged()
     {
         // Both drums joined: nothing left to pay for; the game sends no more (traced session9, session13).
-        if (_entry is not { } entry || Session.JoinedCount >= 2) return;
+        if (_entry is not { UsesProvider: false } entry || Session.JoinedCount >= 2) return;
         var flag = number(Coins is null || Coins.Missing(Session.JoinedCount) == 0 ? -1 : 1);
         call(entry, "UpdateCoins", flag, flag);
     }
 
-    /// <summary>InitInfo: the game resets both players' entry panels and the coin state (traced).</summary>
+    private void publishModes(LumenPlayer movie)
+    {
+        var account = Enumerable.Range(0, 2).Any(side => Session.IsJoined(side) && PlayerLook?.Invoke(side) is not null);
+        movie.Publish("entry.battle", LumenHostValue.FromBoolean(account && Session.JoinedCount == 1 && AiBattleAvailable));
+        movie.Publish("entry.shop", LumenHostValue.FromString(ShopAvailable?.Invoke() != true ? "absent" : account ? "open" : "locked"));
+    }
+
+    /// <summary>Set up the two entry panels and the opening prompt.</summary>
     public void InitInfo()
     {
         if (_entry is not { } entry) return;
+        if (entry.UsesProvider)
+        {
+            publishModes(entry);
+            if (Starter is 0 or 1)
+                PlayJoinVoice(Starter);
+            for (var side = 0; side < 2; side++)
+                Don?.SetMotion(new(side, "don_entry_in", "don_entry_loop"));
+            return;
+        }
         var no = LumenHostValue.FromBoolean(false);
         if (Card is not null)
             call(entry, "InputCardReader");
@@ -502,7 +537,6 @@ public sealed class EntrySceneHost : IEntryScreen
         foreach (var side in new[] { 0, 1 })
             call(entry, "SetPlayer", number(side), side == PreJoined ? yes : no, side == PreJoined ? yes : no, side == PreJoined ? yes : no);
         call(entry, "BnCoinInit", number(0), no, no, no);
-        _ownSetup = SetupMode && entry.UsesProvider; // ours reads entry.setup and player.joined
     }
 
     /// <summary>The entry's IsReady poll; the game answers 0 until its parts are set up.</summary>
@@ -512,6 +546,13 @@ public sealed class EntrySceneHost : IEntryScreen
     public void Register(LumenHostObject lumen)
     {
         ArgumentNullException.ThrowIfNull(lumen);
+        lumen.RegisterMethod("EntryDeparture", _ =>
+        {
+            for (var side = 0; side < 2; side++)
+                if (Session.IsJoined(side))
+                    Don?.SetMotion(new(side, $"don_entry{side + 1}P_out", null));
+            return LumenHostValue.Undefined;
+        });
         lumen.RegisterMethod("IsTimeStarted", _ => LumenHostValue.FromBoolean(Session.CountdownSet));
         lumen.RegisterMethod("StartTimer", call =>
         {
@@ -677,14 +718,14 @@ public sealed class EntrySceneHost : IEntryScreen
     {
         if (_entry is not { } entry)
             return;
-        // One of ours (it asks the engine): the indicator shows the drum as joined, the card choice closes on the first
-        // join (NotifyDataSelect(false), as the game's entry sends it).
+        // A confirmed seat keeps its name board.
         if (entry.UsesProvider)
         {
-            if (Session.JoinedCount == 1)
-                Parts.HideNameBoards(); // the flow gives the waiting card to the joining drum: none is left
-
             Parts.SetIndicator(player, 2);
+            if (!_boardShown[player])
+                Parts.ShowEntryName(player, "", joined: true);
+            publishModes(entry);
+            return;
         }
         if (_standHidden[player])
         {

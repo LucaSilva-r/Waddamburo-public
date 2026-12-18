@@ -359,6 +359,7 @@ public sealed class GreenScreenHosts(
                 PlayerName = side => PlayerName?.Invoke(side),
                 CardDialog = open => CardDialog?.Invoke(open),
                 PreJoined = Credit.EntryRejoined,
+                Starter = Credit.EntryTrigger,
                 // Green always offers the shop (traced IsAvailableShop 1) and greys it itself for a drum without card
                 // data. Fixed for the scene: an answer that changes rebuilds the boards (the shop popped in late).
                 ShopAvailable = ServerOnline?.Invoke() == true ? static () => true : static () => false,

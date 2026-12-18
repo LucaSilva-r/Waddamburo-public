@@ -2,6 +2,8 @@ using Waddamburo.App.Presentation;
 using Waddamburo.Game.Gameplay;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Game.Scores;
+using Waddamburo.Game.Sound;
+using Waddamburo.Lumen.Runtime;
 using Waddamburo.Platform.Sdl;
 using Waddamburo.Platform.Sdl.Rendering;
 
@@ -30,6 +32,11 @@ internal sealed class PlayerSetupController : IDisposable
         _flow = new PlayerSetupFlow(accounts, Online.UpdateGate.Server(shell.Arcade), shell.Arcade.ServerInsecure, shell.Sync.ClientFor,
             Path.Combine(Path.GetDirectoryName(scoresPath) ?? ".", "avatars"));
         _flow.Confirmed += joinSetupPlayers;
+        _flow.Hit += (side, don) =>
+        {
+            if (shell.Hosts.Entry?.Movie?.UsesProvider == true)
+                shell.Sounds?.Play(new SoundRequest(don ? "ui.don" : "ui.ka", side));
+        };
         _flow.Refused += () => shell.Sounds?.Play("player.refused");
         _flow.Cancelled += () =>
         {
@@ -41,6 +48,43 @@ internal sealed class PlayerSetupController : IDisposable
     /// <summary>The player setup is showing (it takes the controls).</summary>
     public bool IsOpen => _flow.IsOpen;
 
+    public void Feed(LumenPlayer movie) =>
+        Frontends.WaddamburoSetup.FeedSeats(movie, _flow, "modes", shell);
+
+    public string? Press(LumenHostValue[] arguments) =>
+        Frontends.WaddamburoSetup.PressSeat(_flow, arguments);
+
+    public void Back()
+    {
+        if (SignInOpen)
+        {
+            _flow.CancelSignIn();
+            return;
+        }
+        if (CancelRejoin())
+            return;
+        if (IsOpen)
+        {
+            Close();
+            shell.ReturnToAttract();
+        }
+        else
+            Reopen();
+    }
+
+    public void Reopen(int? joining = null)
+    {
+        ScoreProfile?[] profiles = [.. TaikoGuest.Profiles];
+        int[] joined = [.. shell.Players.JoinedSides];
+        shell.FadeThen(() =>
+        {
+            if (_flow.IsOpen || shell.Active.Id != FlowScenes.Entry)
+                return;
+            beginSetup(joined.Length > 0 ? joined[0] : 0);
+            _flow.Reopen(profiles, joining is { } side ? [.. joined, side] : joined);
+        });
+    }
+
     /// <summary>
     /// One tick, before the scene: Tab in the entry reopens the setup with the current players (true:
     /// the tick stops there). While open the setup takes the drums: <paramref name="keys"/> comes back empty.
@@ -49,15 +93,7 @@ internal sealed class PlayerSetupController : IDisposable
     {
         if (!_flow.IsOpen && shell.Active.Id == FlowScenes.Entry && keys.IsDown(SdlKeyboardKey.Tab))
         {
-            ScoreProfile?[] profiles = [.. TaikoGuest.Profiles];
-            int[] joined = [.. shell.Players.JoinedSides];
-            shell.FadeThen(() =>
-            {
-                if (_flow.IsOpen || shell.Active.Id != FlowScenes.Entry)
-                    return;
-                beginSetup(joined.Length > 0 ? joined[0] : 0);
-                _flow.Reopen(profiles, joined);
-            });
+            Reopen();
             return true;
         }
         var open = _flow.IsOpen;
@@ -291,7 +327,7 @@ internal sealed class PlayerSetupController : IDisposable
         // text only once the smoke has burst.
         var live = _flow is { IsOpen: true } setup && shell.Hosts.Entry is { SetupMode: true } ? setup.Columns() : null;
         // Our entry shows the names itself (player.name); the tags over the boards are for the game's.
-        if (live is null && shell.Active.Player.Layers.Any(static layer => layer.Player.UsesProvider))
+        if (live is null && shell.Hosts.Entry?.Movie?.UsesProvider != true && shell.Active.Player.Layers.Any(static layer => layer.Player.UsesProvider))
             return [];
         var columns = live?.Select((column, side) => column with { Choice = _shownChoice[side] ?? column.Choice }).ToArray();
         bool[] standVisible = [shell.Tick >= _revealAt[0], shell.Tick >= _revealAt[1]];

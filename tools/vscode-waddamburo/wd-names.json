@@ -1133,7 +1133,7 @@
       "name": "drum.sounds",
       "kind": "request",
       "type": "engine: bool",
-      "scope": "select",
+      "scope": "select entry",
       "description": "Pass false and the engine stops playing ui.don and ui.ka on the drums' hits: the movie plays them itself, only where a hit does something. Ask again until it answers true.",
       "sample": "false"
     },
@@ -1426,6 +1426,38 @@
       "sample": "false"
     },
     {
+      "name": "entry.battle",
+      "kind": "state",
+      "type": "bool",
+      "scope": "entry",
+      "description": "AI battle can be chosen by the current players.",
+      "sample": "true"
+    },
+    {
+      "name": "entry.shop",
+      "kind": "state",
+      "type": "text",
+      "scope": "entry",
+      "description": "Reward shop availability (open, locked or absent).",
+      "sample": "open"
+    },
+    {
+      "name": "seat.change",
+      "kind": "event",
+      "type": "",
+      "scope": "entry",
+      "description": "Start the costume change on this drum's stand.",
+      "sample": ""
+    },
+    {
+      "name": "seat.model",
+      "kind": "state",
+      "type": "bool",
+      "scope": "entry",
+      "description": "The stand shows the player's model, including during costume changes.",
+      "sample": "true"
+    },
+    {
       "name": "entry.back",
       "kind": "event",
       "type": "",
@@ -1564,7 +1596,7 @@
     {
       "name": "session.start",
       "kind": "request",
-      "type": "mode: text (normal, dan)",
+      "type": "mode: text (normal, dan, online, ai, shop)",
       "scope": "entry",
       "description": "The players have joined: start the game in this mode. normal goes to song select, dan to the dan dojo's course select.",
       "sample": "dan"

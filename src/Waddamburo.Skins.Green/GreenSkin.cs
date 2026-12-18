@@ -1,3 +1,4 @@
+using Waddamburo.Formats.Package;
 using Waddamburo.Game;
 using Waddamburo.Game.Gameplay;
 using Waddamburo.Game.Flow;
@@ -51,6 +52,9 @@ public sealed class GreenSkin : ISkin
     /// <summary>Optional original archive beside an entry movie modified by an older menu patch.</summary>
     public string? EntryBackup { get; set; }
 
+    /// <summary>Home entry on the installed timelines. Null keeps the installed script.</summary>
+    public string? EntryScript { get; set; }
+
     public void Decoded(string archive, LumenMovieContent content, Action applyUpscales, Action<byte[]> made)
     {
         if (archive == "entry/packeddata.ddp" && EntryBackup is { } backup)
@@ -78,7 +82,13 @@ public sealed class GreenSkin : ISkin
         if (!rewritten)
             Patching.SongSelectCoursePatch.Apply(content);
         // The mode select's Online board.
-        Patching.EntryOnlinePatch.Apply(content);
+        if (EntryScript is { } path && content.Name == "entry/entry.lm")
+        {
+            EntryOnlinePatch.Apply(content, artOnly: true);
+            content.Replace(MovieRescript.Apply(content.Definition, File.ReadAllText(path), Path.GetFileName(path)), content.Textures);
+        }
+        else
+            EntryOnlinePatch.Apply(content);
         // The layout check comes first: upscales change the texture sizes it matches by.
         var patching = SongSelectGenrePatch.AppliesTo(content);
         PixelArt.EnlargeSingle(content, made); // before the upscales, which then leave them be

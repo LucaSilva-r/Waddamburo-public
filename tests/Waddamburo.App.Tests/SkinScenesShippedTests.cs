@@ -2047,7 +2047,86 @@ public sealed class SkinScenesShippedTests
         Assert.Equal("normal_3,true", player.ReadScriptValue("result"));
     }
 
+    [Theory]
+    [InlineData(false, "absent", false, "normal")]
+    [InlineData(false, "locked", false, "normal,shop")]
+    [InlineData(true, "open", true, "normal,ai,shop,online")]
+    public void GreenEntryBuildsOnlyAvailableModes(bool battle, string shop, bool online, string expected)
+    {
+        var player = RunGreenScript("entry", """
+            var choices = availableModes();
+            var names = choices[0].id;
+            for (var i = 1; i < choices.length; i++) names += "," + choices[i].id;
+            _root.result = names;
+            """, movie =>
+        {
+            movie.Publish("entry.battle", LumenHostValue.FromBoolean(battle));
+            movie.Publish("entry.shop", LumenHostValue.FromString(shop));
+            movie.Publish("lobby.available", LumenHostValue.FromBoolean(online));
+        });
+        Assert.Equal(expected, player.ReadScriptValue("result"));
+    }
+
+    [Fact]
+    public void GreenEntryPointerChoosesOnEachStand()
+    {
+        var requests = new List<string>();
+        var player = RunGreenScript("entry", "started = true;", movie =>
+        {
+            movie.RequestHandler = (name, args) =>
+            {
+                requests.Add($"{name} {args[0].AsNumber()} {args[1].AsString()}");
+                return null;
+            };
+        });
+        void tap(int x, int y)
+        {
+            player.SendPointer(new(LumenPointerKind.Down, x, y));
+            player.SendPointer(new(LumenPointerKind.Up, x, y));
+        }
+        tap(300, 430);
+        tap(980, 430);
+        tap(640, 430);
+        tap(150, 475);
+        tap(1105, 680);
+        Assert.Equal(["seat.press 1 right", "seat.press 2 left", "seat.press 1 don", "seat.press 2 don"], requests);
+    }
+
+    [Fact]
+    public void GreenEntryOnlyJoinsFromModesAndSkipsLockedDecisions()
+    {
+        var requests = new List<string>();
+        var player = RunGreenScript("entry", """
+            modes = availableModes();
+            hit("left", "don", 2);
+            choosing = true;
+            hit("left", "don", 2);
+            hit("left", "ka", 1);
+            hit("right", "ka", 1);
+            slide = 0;
+            hit("left", "don", 1);
+            _root.cursor = selected;
+            _root.decided = leaving;
+            """, movie =>
+        {
+            movie.Publish("entry.shop", LumenHostValue.FromString("locked"));
+            movie.Publish("player.joined", LumenHostValue.FromBoolean(true), 1);
+            movie.RequestHandler = (name, args) =>
+            {
+                requests.Add(name);
+                Assert.Equal(2d, args[0].AsNumber());
+                return null;
+            };
+        });
+        Assert.Equal(["player.join"], requests);
+        Assert.Equal(1d, player.ReadScriptValue("cursor"));
+        Assert.Equal(false, player.ReadScriptValue("decided"));
+    }
+
     private static LumenPlayer RunGreenList(string scenario, Action<LumenPlayer>? configure = null, int direction = 0)
+        => RunGreenScript("song_select", scenario, configure, direction);
+
+    private static LumenPlayer RunGreenScript(string screen, string scenario, Action<LumenPlayer>? configure, int direction = 0)
     {
         const string movie = """
             {
@@ -2060,7 +2139,7 @@ public sealed class SkinScenesShippedTests
               }
             }
             """;
-        var script = File.ReadAllText(Path.Combine(Path.GetDirectoryName(Movies())!, "skins", "green", "song_select", "main.as"));
+        var script = File.ReadAllText(Path.Combine(Path.GetDirectoryName(Movies())!, "skins", "green", screen, "main.as"));
         var data = MoviePackage.Assemble(movie, _ => "stop();");
         var definition = LmbSemanticReader.Read(LmbFile.Parse(data.Lmb), validationContext: new LmbSemanticValidationContext(1)).Value;
         // The first frame runs in the constructor, before providers attach.

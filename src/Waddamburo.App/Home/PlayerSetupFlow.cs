@@ -101,6 +101,9 @@ internal sealed class PlayerSetupFlow : IDisposable
     /// <summary>A drum tried to lock in the account the other stand shows (the card error sound).</summary>
     public event Action? Refused;
 
+    /// <summary>A rim or centre accepted by the setup, including a pointer press.</summary>
+    public event Action<int, bool>? Hit;
+
     /// <summary>Escape: back to the title.</summary>
     public event Action? Cancelled;
 
@@ -231,6 +234,7 @@ internal sealed class PlayerSetupFlow : IDisposable
         var side = _sides[index];
         if (left || right)
         {
+            Hit?.Invoke(index, false);
             side.Touched = true;
             if (side.Ready)
             {
@@ -256,6 +260,7 @@ internal sealed class PlayerSetupFlow : IDisposable
             Refused?.Invoke();
             return;
         }
+        Hit?.Invoke(index, true);
         switch (current(index).Kind)
         {
             case SetupChoiceKind.Guest:

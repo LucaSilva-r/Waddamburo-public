@@ -124,13 +124,14 @@ internal sealed partial class GameShell
         // binding. On provider song select and the free movie skins it is Back only (closes an overlay, or steps back on the screen) and never
         // opens the pause menu — Escape / Start does.
         var greenList = greenListActive();
-        var backAsEscape = Arcade.Home && !typingOrCapturing && (!(freeMovies || greenList) || overlayOpen);
+        var movieBack = freeMovies || greenList || providerEntry();
+        var backAsEscape = Arcade.Home && !typingOrCapturing && (!movieBack || overlayOpen);
         var escape = _input.EscapePressed(keys, menuKey: backAsEscape ? GameActions.Key(GameAction.Menu) : null);
         // The drum's back button: a quick rim trill (left-right-left-right-left, either side first), off the lane or over a menu.
         var drumBack = drumBackGesture(pulses) && !typingOrCapturing && (!Scenes.OnLane || overlayOpen);
         escape |= drumBack && overlayOpen;
         // The back button (Backspace, a controller's B) steps back in our Entry, Song Select and Dan Select screens.
-        if ((freeMovies || greenList) && !typingOrCapturing && !overlayOpen && !keys.IsDown(SdlKeyboardKey.Escape)
+        if (movieBack && !typingOrCapturing && !overlayOpen && !keys.IsDown(SdlKeyboardKey.Escape)
             && (GameActions.Down(keys, GameAction.Menu) || freeMovies && drumBack))
         {
             if (scene is SongSelect.SongSelectFlow select)
@@ -151,7 +152,7 @@ internal sealed partial class GameShell
             escape = false;
         }
         // A second player's join from Song Select: back goes to the songs, not to the pause menu.
-        if (escape && !overlayOpen && _playerSetup?.CancelRejoin() == true)
+        if (escape && !overlayOpen && !providerEntry() && _playerSetup?.CancelRejoin() == true)
             escape = false;
         escape |= _menuAsked;
         _menuAsked = false;
@@ -356,6 +357,8 @@ internal sealed partial class GameShell
         Application.SetCursor(Arcade.Home, overButton);
     }
 
+    private bool providerEntry() => Active.Id == FlowScenes.Entry && _playerSetup is not null && Hosts.Entry?.Movie?.UsesProvider == true;
+
     private bool greenListActive() => Arcade.Home && Frontend.GameMovies && Active.Id == FlowScenes.SongSelect
         && SongSelectFlow.HasSongProvider;
 
@@ -373,11 +376,12 @@ internal sealed partial class GameShell
             || _playerSetup is { SignInOpen: true };
         // Green's own movies (the online lobby) have buttons: clicks go to them, not to the old mouse's don.
         var greenList = greenListActive();
-        Application.BackInMenus = !Frontend.GameMovies || Arcade.FreeMovies || greenList;
-        Application.RightClickBack = greenList && !builtIn;
+        var pointer = greenList || providerEntry();
+        Application.BackInMenus = !Frontend.GameMovies || Arcade.FreeMovies || pointer;
+        Application.RightClickBack = pointer && !builtIn;
         // A held direction already plays one Ka per passing board. SDL repeats would add unrelated hits.
         Application.ContinuousNavigation = greenList && !builtIn && SongSelectFlow.BrowsingGreenList;
-        Application.PointerInput = builtIn || greenList || Frontend.GameMovies && (Active.Id == FlowScenes.Online || Active.Id == FlowScenes.DonRoom)
+        Application.PointerInput = builtIn || pointer || Frontend.GameMovies && (Active.Id == FlowScenes.Online || Active.Id == FlowScenes.DonRoom)
             || !Frontend.GameMovies && !Scenes.OnLane && Active.Id != FlowScenes.Boot
             && Active.Id != FlowScenes.Logo && Active.Id != FlowScenes.Title && Active.Id != FlowScenes.Caution && Active.Id != FlowScenes.Movie;
         // A skinned overlay up takes it: the menus' movie, or the leaderboard's.

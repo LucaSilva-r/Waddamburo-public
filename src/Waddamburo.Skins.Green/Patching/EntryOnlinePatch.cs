@@ -128,13 +128,13 @@ public static class EntryOnlinePatch
     }
 
     /// <summary>Patches entry movie <paramref name="content"/> (no-op for other movies).</summary>
-    public static void Apply(LumenMovieContent content)
+    public static void Apply(LumenMovieContent content, bool artOnly = false)
     {
         ArgumentNullException.ThrowIfNull(content);
         if (content.Name != Movie && !content.Name.EndsWith("/" + Movie, StringComparison.Ordinal))
             return;
         var editor = new LumenMovieEditor(content);
-        if (!editor.AddPlacementCopy("board3", "board4"))
+        if (!artOnly && !editor.AddPlacementCopy("board3", "board4"))
         {
             Console.Error.WriteLine($"Warning LUMEN_PATCH: {content.Name} has no board3; no Online board.");
             return;
@@ -149,6 +149,11 @@ public static class EntryOnlinePatch
             // The tall art is the vertical text; the rest of the training frame (its BanaCoin badge) goes.
             editor.CloneLabel(sprite, "特訓", "online", texture => editor.TextureSize(texture) is var (width, height) && height > width * 2
                 ? new TextureRule.Text(text(style)) : new TextureRule.Hide());
+        }
+        if (artOnly)
+        {
+            editor.Commit();
+            return;
         }
         var trainingEnable = editor.AddString("TrainingEnable");
         var code = ActionScript.Compile(Script, "entry-online.as", value => checked((ushort)editor.AddString(value)));

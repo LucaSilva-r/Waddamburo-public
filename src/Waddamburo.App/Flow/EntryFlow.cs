@@ -31,6 +31,7 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
 
     public override void Exit(SceneId scene)
     {
+        Shell.OwnDrumSounds = null;
         if (Shell.Jukebox is { Active: true } jukebox)
             jukebox.Stop(keepPlaying: false);
         if (_bgm is { } bgm)
@@ -44,12 +45,17 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
     private string? startMode(LumenHostValue[] arguments) => arguments is [{ Kind: LumenHostValueKind.Text } mode]
         ? mode.AsString() switch
         {
+            "ai" => startScene(10),
+            "shop" => startScene(3),
             "dan" => Shell.StartDanDojo(),
             "online" => Shell.StartOnline(),
-            "normal" => Shell.Coordinator.Flow.TryRequestTransition(new LumenSceneRequest(1, 0, 0)) ? playOn() : "the entry is not the active screen",
-            var other => $"there is no mode '{other}' (normal, dan, online)",
+            "normal" => startScene(1) ?? playOn(),
+            var other => $"there is no mode '{other}' (normal, dan, online, ai, shop)",
         }
         : "session.start takes the mode's name";
+
+    private string? startScene(int scene) => Shell.Coordinator.Flow.TryRequestTransition(new LumenSceneRequest(scene, 0, 0))
+        ? null : "the entry cannot start that mode";
 
     // Play: the menu's song comes along to Song Select, playing, the cursor on it.
     private string? playOn()
@@ -75,6 +81,7 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
         if (_ours is not { } movie || !ReferenceEquals(_oursScene, Shell.Active))
             return false;
         movie.Emit("entry.back");
+        Shell.PlayerSetup?.Back();
         return true;
     }
 
@@ -90,6 +97,11 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
         if (Shell.Setup is { IsOpen: false } setup && session.JoinedCount > 0 && !session.IsJoined(side))
         {
             setup.Rejoin(side, toSongs: false);
+            return null;
+        }
+        if (Shell.PlayerSetup is { IsOpen: false } home && session.JoinedCount > 0 && !session.IsJoined(side))
+        {
+            home.Reopen(side);
             return null;
         }
         return join(session, side);
@@ -119,8 +131,15 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
         if (!movies.SequenceEqual(_asking))
         {
             new WdRequests("entry").Handle("session.start", startMode).Handle("player.join", join)
+                .Handle("drum.sounds", arguments =>
+                {
+                    Shell.OwnDrumSounds = arguments is [{ Kind: LumenHostValueKind.Boolean } on] && !on.AsBoolean() ? Shell.Hosts.Entry?.Movie : null;
+                    return null;
+                })
                 .Handle("account.pick", arguments => Shell.AccountPicker is { } picker ? picker.Pick(arguments) : "this frontend has no account choice")
-                .Handle("seat.press", arguments => Shell.Setup is { } setup ? setup.Press(arguments) : "this frontend has no player setup").Install(movies);
+                .Handle("seat.press", arguments => Shell.Setup is { } setup ? setup.Press(arguments)
+                    : Shell.PlayerSetup is { } home ? home.Press(arguments) : "this frontend has no player setup")
+                .Install(movies);
             _asking = movies;
         }
         tellOurs();
@@ -142,7 +161,7 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
             _ready = true;
             host.InitInfo();
             // Our menu plays the libraries' songs (the music player) instead of the entry's jingle.
-            if (Shell.Jukebox is { Active: false } jukebox && Shell.Options.JinglePath is null)
+            if (Shell.PlayerSetup is null && Shell.Jukebox is { Active: false } jukebox && Shell.Options.JinglePath is null)
             {
                 if (_bgm is { } bgm)
                     Shell.Audio?.Mixer.Stop(bgm, TimeSpan.FromMilliseconds(20));
@@ -151,7 +170,7 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
             }
             // The drum that brought the players here joins at once (the attract's trigger: 0 the left drum, 1 the
             // right, 2 both; 3 a coin and 4 none join nobody).
-            var trigger = Shell.Credit.EntryTrigger;
+            var trigger = Shell.PlayerSetup is not null && host.SetupMode ? -1 : Shell.Credit.EntryTrigger;
             if (trigger is 0 or 2) join(host.Session, 0);
             if (trigger is 1 or 2) join(host.Session, 1);
         }
@@ -161,5 +180,6 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
         movie.Publish("lobby.available", LumenHostValue.FromBoolean(Shell.Lobby.Available));
         movie.Publish("entry.setup", LumenHostValue.FromBoolean(host.Session.SetupMode || Shell.Setup?.IsOpen == true));
         Shell.Setup?.Feed(movie);
+        Shell.PlayerSetup?.Feed(movie);
     }
 }
