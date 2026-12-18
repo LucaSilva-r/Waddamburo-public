@@ -1258,10 +1258,11 @@ internal sealed partial class GameShell : IDisposable
             static string? greenScript(string scene) =>
                 new[] { SkinDevReload.Folder, InstalledSkins.GreenOverlays }.OfType<string>()
                     .Select(folder => Path.Combine(folder, scene, "main.as")).FirstOrDefault(File.Exists);
+            // Green's player entry and song select run our scripts (the --skin-dev folder's first, so edits need no build).
+            // ponytail: WADDAMBURO_GREEN_ENTRY=0 and WADDAMBURO_GREEN_SONG_SELECT=0 go back to the movies' own code
+            // until their hosts are removed.
             GreenSkin.EntryScript = Frontend.GameMovies
-                && Environment.GetEnvironmentVariable("WADDAMBURO_GREEN_ENTRY") == "1" ? greenScript("entry") : null;
-            // Green's song select runs our script (the --skin-dev folder's first, so edits need no build).
-            // ponytail: WADDAMBURO_GREEN_SONG_SELECT=0 goes back to the movie's own code until that host is removed.
+                && Environment.GetEnvironmentVariable("WADDAMBURO_GREEN_ENTRY") != "0" ? greenScript("entry") : null;
             Waddamburo.Skins.Green.GreenSongSelectRewrite.Script = Frontend.GameMovies
                 && Environment.GetEnvironmentVariable("WADDAMBURO_GREEN_SONG_SELECT") != "0"
                 ? greenScript("song_select") : null;
