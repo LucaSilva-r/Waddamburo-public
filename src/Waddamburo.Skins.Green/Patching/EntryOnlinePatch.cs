@@ -134,7 +134,7 @@ public static class EntryOnlinePatch
         if (content.Name != Movie && !content.Name.EndsWith("/" + Movie, StringComparison.Ordinal))
             return;
         var editor = new LumenMovieEditor(content);
-        if (!artOnly && !editor.AddPlacementCopy("board3", "board4"))
+        if (!editor.AddPlacementCopy("board3", "board4"))
         {
             Console.Error.WriteLine($"Warning LUMEN_PATCH: {content.Name} has no board3; no Online board.");
             return;

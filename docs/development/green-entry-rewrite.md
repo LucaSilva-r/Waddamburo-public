@@ -4,7 +4,7 @@ Set `WADDAMBURO_GREEN_ENTRY=1` to try the new entry in home mode. It is off by d
 
 ## How it runs
 
-GreenSkin uses MovieRescript to replace the first-frame program of the player's installed entry movie in memory. The timelines and their callbacks stay. Green reuses the Online text artwork from EntryOnlinePatch, skipping its extra board and script hooks. The four existing board clips suffice for this step.
+GreenSkin uses MovieRescript to replace the first-frame program of the player's installed entry movie in memory. The timelines and their callbacks stay. Green reuses the Online text artwork from EntryOnlinePatch, skipping its extra board and script hooks. A copied placement gives the row its fifth board.
 
 PlayerSetupFlow owns profile choices, readiness and pairing. Both home frontends publish the same per-drum `seat.*` values and accept `seat.press`. Green keeps its name boards, animated arrows and native overlay for arbitrary account names, codes and status text. The script runs the stands and costume smoke. The host publishes `seat.model` at the look swap and emits `seat.change` when the smoke starts. Previewing a profile never joins a player.
 
@@ -14,6 +14,6 @@ The entry takes the pointer directly. Tap beside a stand to change its profile, 
 
 ## Remaining work
 
-Dress-up and its costume picker are deferred. With the shop offline a solo guest can therefore have just Play. The layout and cue timing still need comparison with signed-in players. Coins, countdowns and cards remain on the existing arcade path.
+Dress-up and its costume picker are deferred. With the shop offline a solo guest can therefore have just Play. Layout and board rules were compared with one and two signed-in players; cue timing was not checked by ear. Coins, countdowns and cards remain on the existing arcade path.
 
 For verification, run the shipped skin tests in Waddamburo.App.Tests and compare muted captures with the switch off and on. Use the same profile configuration, server availability and drum inputs. Compare the board and stand animations from the deciding hit. The final scene switch also waits for real-time voice playback, so its tick can vary with rendering speed.

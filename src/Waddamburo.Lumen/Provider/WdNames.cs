@@ -208,7 +208,7 @@ public static class WdNames
         new("player.joined", WdKind.State, "bool", "session", "This drum's player is in the session (read with the drum's number: Wd.get(\"player.joined\", 2)).", "true"),
         new("entry.timeLeft", WdKind.State, "number", "entry", "Seconds left on the entry's countdown, which starts with the first join; no value while none runs. At 0 a movie starts the session as it is.", "42"),
         new("entry.setup", WdKind.State, "bool", "entry", "The home player setup is open over the entry: it has the drums. When it closes, player.joined says who plays.", "false"),
-        new("entry.battle", WdKind.State, "bool", "entry", "AI battle can be chosen by the current players.", "true"),
+        new("entry.battle", WdKind.State, "bool", "entry", "Show AI battle. With two players its board is disabled.", "true"),
         new("entry.shop", WdKind.State, "text", "entry", "Reward shop availability (open, locked or absent).", "open"),
         new("seat.change", WdKind.Event, "", "entry", "Start the costume change on this drum's stand.", ""),
         new("seat.model", WdKind.State, "bool", "entry", "The stand shows the player's model, including during costume changes.", "true"),

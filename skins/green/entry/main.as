@@ -66,7 +66,10 @@ function openEntry() {
 
 function availableModes() {
     var list = [{id:"normal", art:"演奏ゲーム", voice:49}];
-    if (Wd.get("entry.battle")) list.push({id:"ai", art:"演奏バトル", voice:60});
+    if (Wd.get("entry.battle")) {
+        var pair = joined(1) && joined(2);
+        list.push({id:"ai", art:pair ? "演奏バトルグレー" : "演奏バトル", voice:60, locked:pair});
+    }
     var shop = Wd.get("entry.shop");
     if (shop == "open" || shop == "locked")
         list.push({id:"shop", art:"ごほうびショップ", voice:54, locked:shop == "locked"});
@@ -92,7 +95,7 @@ function showModes() {
     row._visible = true;
     reveal = 15;
     row.msgpanel._visible = false;
-    for (var i = 0; i < 4; i++) row["board" + i]._visible = i < modes.length;
+    for (var i = 0; i < 5; i++) row["board" + i]._visible = i < modes.length;
     focus();
 }
 
@@ -132,6 +135,15 @@ function depart() {
     for (var d = 1; d <= 2; d++) if (joined(d)) stands[d].body.gotoAndPlay("gamestart");
 }
 
+// Board centres relative to the row. The focused board expands into the gaps on both sides.
+function boardX(i, cursor, count) {
+    var spacing = 276 - 20 * count;
+    var x = (i - (count - 1) / 2) * spacing;
+    var extra = count <= 3 ? 106 : (count == 4 ? 54 : 35);
+    if (i == cursor) return x;
+    return x + (i < cursor ? -extra : extra);
+}
+
 function drawModes() {
     var row = this.modeSelect;
     if (reveal > 0) {
@@ -141,9 +153,7 @@ function drawModes() {
     if (slide > 0) slide--;
     for (var i = 0; i < modes.length; i++) {
         var b = row["board" + i];
-        var spacing = modes.length > 3 ? 174 : 210;
-        var x = (i - (modes.length - 1) / 2) * spacing;
-        if (i != selected) x += i < selected ? -100 : 100;
+        var x = boardX(i, selected, modes.length);
         b._x = slide > 0 ? b._x + (x - b._x) / (slide + 1) : x;
         var art = modes[i].art;
         b.name.gotoAndStop(art);
@@ -152,7 +162,7 @@ function drawModes() {
             b.namegray.gotoAndStop(art);
             b.namegray.balloon.gotoAndStop("banapass");
         }
-        b.explain.gotoAndStop(art);
+        b.explain.gotoAndStop(modes[i].id == "ai" ? "演奏バトル" : art);
         if (art == "演奏ゲーム") b.explain.msg2player._visible = true;
         b.arrowL._visible = selected > 0;
         b.arrowR._visible = selected + 1 < modes.length;
@@ -177,7 +187,8 @@ this.onEnterFrame = function() {
     age++;
     if (age == 150 && !choosing) Lumen.RequestSE(4, 55);
     if (age == 52) Lumen.RequestSE(4, 47);
-    if (!choosing && !Wd.get("entry.setup") && (joined(1) || joined(2))) showModes();
+    // Back from Online the players are already in: new boards run their own first frame before they can be played.
+    if (age > 2 && !choosing && !Wd.get("entry.setup") && (joined(1) || joined(2))) showModes();
     for (var d = 1; d <= 2; d++) {
         var stand = stands[d];
         if (age == 52) stand.gotoAndStop("wait");

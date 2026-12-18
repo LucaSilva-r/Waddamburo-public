@@ -49,7 +49,7 @@ internal sealed class PlayerSetupController : IDisposable
     public bool IsOpen => _flow.IsOpen;
 
     public void Feed(LumenPlayer movie) =>
-        Frontends.WaddamburoSetup.FeedSeats(movie, _flow, "modes", shell);
+        Frontends.WaddamburoSetup.FeedSeats(movie, _flow, _rejoining is null ? "modes" : "songs", shell);
 
     public string? Press(LumenHostValue[] arguments) =>
         Frontends.WaddamburoSetup.PressSeat(_flow, arguments);

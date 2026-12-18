@@ -2067,6 +2067,66 @@ public sealed class SkinScenesShippedTests
         Assert.Equal(expected, player.ReadScriptValue("result"));
     }
 
+    [Theory]
+    [InlineData(2, 118, 224)]
+    [InlineData(3, 216, 322)]
+    [InlineData(4, 294, 348)]
+    [InlineData(5, 352, 387)]
+    public void GreenEntrySpacesBoardsAroundTheCursor(int count, int focused, int outer)
+    {
+        var player = RunGreenScript("entry", $$"""
+            _root.left = boardX(0, 0, {{count}});
+            _root.last = boardX({{count - 1}}, 0, {{count}});
+            _root.first = boardX(0, {{count - 1}}, {{count}});
+            """, null);
+        Assert.Equal(-(double)focused, player.ReadScriptValue("left"));
+        Assert.Equal((double)outer, player.ReadScriptValue("last"));
+        Assert.Equal(-(double)outer, player.ReadScriptValue("first"));
+    }
+
+    [Fact]
+    public void GreenEntryShowsDisabledBattleOnBothDrums()
+    {
+        var player = RunGreenScript("entry", """
+            modes = availableModes();
+            selected = 1;
+            _root.board = modes[selected].art;
+            decide(1);
+            decide(2);
+            _root.decided = leaving;
+            """, movie =>
+        {
+            movie.Publish("entry.battle", LumenHostValue.FromBoolean(true));
+            movie.Publish("player.joined", LumenHostValue.FromBoolean(true), 1);
+            movie.Publish("player.joined", LumenHostValue.FromBoolean(true), 2);
+            movie.RequestHandler = (_, _) => throw new InvalidOperationException();
+        });
+        Assert.Equal("演奏バトルグレー", player.ReadScriptValue("board"));
+        Assert.Equal(false, player.ReadScriptValue("decided"));
+    }
+
+    [Fact]
+    public void GreenEntryOnlineStartsDirectlyWithoutBoardDeparture()
+    {
+        var requests = new List<string>();
+        var player = RunGreenScript("entry", """
+            modes = availableModes();
+            selected = modes.length - 1;
+            decide(1);
+            _root.decided = leaving;
+            """, movie =>
+        {
+            movie.Publish("lobby.available", LumenHostValue.FromBoolean(true));
+            movie.RequestHandler = (name, args) =>
+            {
+                requests.Add(name + "/" + args[0].AsString());
+                return null;
+            };
+        });
+        Assert.Equal(["session.start/online"], requests);
+        Assert.Equal(false, player.ReadScriptValue("decided"));
+    }
+
     [Fact]
     public void GreenEntryPointerChoosesOnEachStand()
     {

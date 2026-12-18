@@ -1430,7 +1430,7 @@
       "kind": "state",
       "type": "bool",
       "scope": "entry",
-      "description": "AI battle can be chosen by the current players.",
+      "description": "Show AI battle. With two players its board is disabled.",
       "sample": "true"
     },
     {

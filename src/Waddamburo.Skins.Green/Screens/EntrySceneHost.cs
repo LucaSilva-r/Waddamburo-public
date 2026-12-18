@@ -513,7 +513,7 @@ public sealed class EntrySceneHost : IEntryScreen
     private void publishModes(LumenPlayer movie)
     {
         var account = Enumerable.Range(0, 2).Any(side => Session.IsJoined(side) && PlayerLook?.Invoke(side) is not null);
-        movie.Publish("entry.battle", LumenHostValue.FromBoolean(account && Session.JoinedCount == 1 && AiBattleAvailable));
+        movie.Publish("entry.battle", LumenHostValue.FromBoolean(account && AiBattleAvailable));
         movie.Publish("entry.shop", LumenHostValue.FromString(ShopAvailable?.Invoke() != true ? "absent" : account ? "open" : "locked"));
     }
 
