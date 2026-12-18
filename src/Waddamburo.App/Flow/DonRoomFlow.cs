@@ -10,7 +10,6 @@ using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.Platform.Sdl;
 using Waddamburo.Platform.Sdl.Rendering;
-using Waddamburo.Services.Scores;
 using Waddamburo.Skins.Green.Art;
 using static Waddamburo.App.Strings;
 

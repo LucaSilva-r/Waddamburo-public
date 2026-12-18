@@ -22,6 +22,8 @@ namespace Waddamburo.Skins.Green;
 /// Creates each scene layer's host by its host id: the game's bindings, which also serve our movies on the provider.
 /// The flow sets the credit's state before a scene loads and asks the loaded screens through <see cref="IScreenHosts"/>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA1001:Types that own disposable fields should be disposable",
+    Justification = "The rewritten song select is its layer's host: the layer disposes it.")]
 public sealed class GreenScreenHosts(
     CreditState credit,
     ShopModule shop,

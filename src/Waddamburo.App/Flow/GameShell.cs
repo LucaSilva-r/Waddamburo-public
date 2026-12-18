@@ -306,7 +306,7 @@ internal sealed partial class GameShell : IDisposable
 
     private static readonly (long First, long Every, long Last, string Folder)? s_shots =
         Environment.GetEnvironmentVariable("WADDAMBURO_SHOTS")?.Split(':', 4) is [var first, var every, var last, var folder]
-            ? (long.Parse(first), long.Parse(every), long.Parse(last), folder) : null;
+            ? (long.Parse(first, CultureInfo.InvariantCulture), long.Parse(every, CultureInfo.InvariantCulture), long.Parse(last, CultureInfo.InvariantCulture), folder) : null;
     private long _nextShot;
 
     public int Tick { get; private set; }

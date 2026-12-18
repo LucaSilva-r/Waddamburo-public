@@ -79,7 +79,7 @@ public static class MovieParts
         {
             var own = (movie["classes"] ??= new JsonArray()).AsArray();
             foreach (var file in partClasses)
-                own.Add(Prefix + file!.GetValue<string>());
+                own.Add((JsonNode)(Prefix + file!.GetValue<string>())); // the node overload: Add<T> is not trim-safe
         }
         return movie.ToJsonString();
     }

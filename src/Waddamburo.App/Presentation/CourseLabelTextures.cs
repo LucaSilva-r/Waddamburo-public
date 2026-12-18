@@ -40,7 +40,7 @@ internal sealed class CourseLabelTextures(SdlApplication application, string fon
             name = name[..letters[MaxLetters - 1]] + "…";
         int width = (int)Placement.Width * Scale, height = (int)Placement.Height * Scale;
         // As the translation's .override files are written (parsed from text: the reader takes numbers as floats).
-        var text = System.Text.Json.JsonSerializer.Serialize($"[look=black][size={28 * Scale}]{name}[/size][/look]");
+        var text = JsonValue.Create($"[look=black][size={28 * Scale}]{name}[/size][/look]").ToJsonString();
         var layout = JsonNode.Parse($$$"""
             {"Boxes":[
               {"Kind":"rectangle","X":{{{Scale}}},"Y":0,"Width":{{{50 * Scale}}},"Height":{{{height}}},"Linear":[1,0,0,1],"Fill":{"Type":"solid","Color":"{{{(detail ? "#ffa218" : "#ffffff")}}}"}},

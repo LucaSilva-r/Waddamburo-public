@@ -92,7 +92,7 @@ internal sealed partial class AssetBridge
         System.Runtime.InteropServices.Marshal.Copy(rgba, 0, bitmap.GetPixels(), rgba.Length);
         using var pixmap = bitmap.PeekPixels();
         // Fast over small: it only crosses this computer.
-        using var png = pixmap.Encode(new SKPngEncoderOptions(SKPngEncoderFilterFlags.NoFilters, 1));
+        using var png = pixmap.Encode(new SKPngEncoderOptions(SKPngEncoderFilterFlags.NoFilters, 1))!;
         lock (_frameLock)
         {
             _frame = png.ToArray();

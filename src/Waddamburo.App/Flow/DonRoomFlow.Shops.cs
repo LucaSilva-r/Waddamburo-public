@@ -3,12 +3,9 @@ using Waddamburo.Catalog;
 using Waddamburo.App.Presentation;
 using System.Globalization;
 using Waddamburo.Features.DonRoom;
-using Waddamburo.Game.Scores;
-using Waddamburo.Lumen.Provider;
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.Platform.Sdl;
-using Waddamburo.Services.Scores;
 using Waddamburo.Skins.Green.Art;
 using static Waddamburo.App.Strings;
 
@@ -72,16 +69,16 @@ internal sealed partial class DonRoomFlow
             {
                 new ShopTab(T("shop.tab.exchange"), [.. state.Puchi.Select(static puchi => new ShopGood("puchi", puchi.Id, puchi.Name, puchi.Price, puchi.Owned))]),
                 new ShopTab(T("shop.tab.rewards"), [.. state.Plays.Select(play => new ShopGood("puchi", play.Id, play.Name, 0, play.Owned,
-                    string.Format(CultureInfo.InvariantCulture, T("shop.reward_note"), songTitle(play.MusicId)), ForSale: false))]),
+                    T("shop.reward_note", songTitle(play.MusicId)), ForSale: false))]),
                 new ShopTab(T("shop.tab.event_songs"), [.. state.Event.MusicIds.Select(id => new ShopGood("song", 0, songTitle(id), 0, false,
-                    string.Format(CultureInfo.InvariantCulture, T("shop.played"), state.Played.GetValueOrDefault(id)), ForSale: false, Song: id))]),
+                    T("shop.played", state.Played.GetValueOrDefault(id)), ForSale: false, Song: id))]),
             }.Where(static tab => tab.Goods.Count > 0), state.Tickets);
         }
     }
 
 
     private static string edition(string version) =>
-        version.Length == 0 ? "" : string.Format(CultureInfo.InvariantCulture, T("shop.edition"), char.ToUpperInvariant(version[0]) + version[1..]);
+        version.Length == 0 ? "" : T("shop.edition", char.ToUpperInvariant(version[0]) + version[1..]);
 
     /// <summary>Escape in a shop: a purchase being asked is not made (true: taken).</summary>
     private bool shopBack()
@@ -148,7 +145,7 @@ internal sealed partial class DonRoomFlow
                 if (answer?.Result == "ok" && wallet is { } left)
                 {
                     shop.Bought(good, left);
-                    Shell.Sync.Notices.AddLocal(string.Format(CultureInfo.InvariantCulture, T("shop.bought"), good.Name), NoticeSeverity.Info);
+                    Shell.Sync.Notices.AddLocal(T("shop.bought", good.Name), NoticeSeverity.Info);
                 }
                 else
                 {
@@ -223,7 +220,7 @@ internal sealed partial class DonRoomFlow
         string tag(ShopGood good) => good.Owned ? T("shop.owned") : good.ForSale ? $"{good.Price}" : "";
         string state(ShopGood good) => good.Owned ? "owned" : !good.ForSale ? "info" : shop!.Affordable(good) ? "sale" : "dear";
         var action = current is null ? "" : current.Owned ? T("shop.owned") : !current.ForSale ? "" : shop!.Affordable(current)
-            ? string.Format(CultureInfo.InvariantCulture, T("shop.buy_for"), current.Price, currency) : T("shop.too_dear");
+            ? T("shop.buy_for", current.Price, currency) : T("shop.too_dear");
         var heading = !katsu && _eventLoading is { IsCompletedSuccessfully: true } loaded ? loaded.Result.Event : null;
         var eventLine = heading is null ? "" : $"{heading.Name}  {day(heading.StartsAt)} - {day(heading.EndsAt, last: true)}";
         (string Key, string Text)[] hints = asking is not null
@@ -257,8 +254,7 @@ internal sealed partial class DonRoomFlow
         if (asking is { } question)
         {
             movie.Publish("don.askTitle", LumenHostValue.FromString(T("shop.ask_title")));
-            movie.Publish("don.askBody", LumenHostValue.FromString(string.Format(CultureInfo.InvariantCulture, T("shop.ask_body"),
-                question.Good.Name, question.Good.Price, currency)));
+            movie.Publish("don.askBody", LumenHostValue.FromString(T("shop.ask_body", question.Good.Name, question.Good.Price, currency)));
             movie.Publish("don.askYes", LumenHostValue.FromString(T("shop.ask_yes")));
             movie.Publish("don.askNo", LumenHostValue.FromString(T("shop.ask_no")));
             movie.Publish("don.askAnswer", LumenHostValue.FromNumber(question.Answer));

@@ -234,8 +234,9 @@ internal sealed partial class AssetBridge : IDisposable
             const int size = 128;
             var icon = new SKBitmap(size, size, SKColorType.Rgba8888, SKAlphaType.Premul);
             using var canvas = new SKCanvas(icon);
-            using var clip = new SKPath();
-            clip.AddOval(SKRect.Create(1, 1, 126, 126));
+            using var oval = new SKPathBuilder();
+            oval.AddOval(SKRect.Create(1, 1, 126, 126));
+            using var clip = oval.Detach();
             canvas.ClipPath(clip, antialias: true);
             using var paint = new SKPaint { IsAntialias = true };
             paint.Color = new SKColor(248, 240, 220);

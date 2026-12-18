@@ -1,5 +1,4 @@
 using Waddamburo.App.Flow.SongSelect;
-using Waddamburo.Catalog;
 using Waddamburo.Game.Flow;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Game.SongSelect;

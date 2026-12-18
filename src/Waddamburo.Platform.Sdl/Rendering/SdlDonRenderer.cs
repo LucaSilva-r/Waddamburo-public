@@ -605,8 +605,8 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
     /// Dresses a player: a whole costume (full/cos/cos_NNN000 with its full/face atlas, or the
     /// default one) or divided parts (parts/head, parts/body, parts/paint). Player 2 uses an "r"
     /// face variant when one exists, otherwise the Katsu recolour (as the game looks them up).
+    /// With paintOverWhole a make (paint above 0) replaces a whole costume's own face too: profile pictures.
     /// </summary>
-    /// <param name="paintOverWhole">A make (paint above 0) replaces a whole costume's own face too: profile pictures.</param>
     public void SetCostume(int playerIndex, int? whole, int head, int body, int paint, int variant = 0, bool paintOverWhole = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);

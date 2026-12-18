@@ -2,7 +2,6 @@ using Waddamburo.Catalog;
 using Waddamburo.Game.SongSelect;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.Skins.Green.Patching;
-using Waddamburo.Skins.Green.Screens;
 
 namespace Waddamburo.Skins.Green;
 

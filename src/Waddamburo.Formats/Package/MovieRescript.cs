@@ -7,7 +7,7 @@ namespace Waddamburo.Formats.Package;
 /// from their install, never written anywhere); only its code changes, in memory:
 /// <list type="bullet">
 /// <item>The root timeline's first-frame scripts, where Lumen compiled every class definition and registerClass
-/// (#initclip), become empty, and the last of them runs <paramref name="source"/> instead: our classes register under the
+/// (#initclip), become empty, and the last of them runs our source instead: our classes register under the
 /// movie's own linkage names, and our code runs as the root's frame script.</item>
 /// <item>Every other timeline script is kept: the timelines' own stop() calls and the callbacks they make when an
 /// animation reaches a label (FinishTween("slidein_end") and the like) then land in our classes.</item>

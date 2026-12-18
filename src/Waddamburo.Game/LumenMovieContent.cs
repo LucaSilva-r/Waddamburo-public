@@ -90,6 +90,7 @@ public sealed class LumenMovieContent
     /// mipmaps: one drawing shown much smaller than it was drawn aliases). Null: every texture at its own size.
     /// </param>
     /// <param name="pixelsPerUnit">How many pixels a shape unit gets when SVG textures are drawn for their size.</param>
+    /// <param name="resolveTexture">Given: the texture to use for a file of the package (and its index), as one the player's install has; null: the package's own file.</param>
     public static LumenMovieContent LoadPackage(string directory,
         Func<byte[], (int Width, int Height, byte[] Rgba)?> decodeImage, ParserLimits? limits = null,
         ICollection<Formats.Package.ActionScriptException>? scriptErrors = null, string? movieJson = null,

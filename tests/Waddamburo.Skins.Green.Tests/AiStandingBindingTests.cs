@@ -5,7 +5,7 @@ namespace Waddamburo.Skins.Green.Tests;
 public sealed class AiStandingBindingTests
 {
     private static string calls(AiStandingBinding binding) => string.Join(" ", binding.Setup.Select(static call =>
-        $"{call.Name}({string.Join(",", call.Arguments.Select(static value => value.Kind == Waddamburo.Lumen.Runtime.LumenHostValueKind.Boolean ? value.AsBoolean().ToString() : value.AsNumber().ToString()))})"));
+        $"{call.Name}({string.Join(",", call.Arguments.Select(static value => value.Kind == Waddamburo.Lumen.Runtime.LumenHostValueKind.Boolean ? value.AsBoolean().ToString() : value.AsNumber().ToString(System.Globalization.CultureInfo.InvariantCulture)))})"));
 
     [Fact]
     public void RankUpSendsTheTracedNumbers()
