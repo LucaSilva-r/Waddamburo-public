@@ -117,8 +117,7 @@ timelines and labels are read from the player's install at runtime.
   (`PlayerSetupController.Rejoin`). Escape or back there returns to the songs. Not in an online room or AI battle.
 - The movie plays its players' drums itself (`drum.sounds`), as the game does: a hit that does nothing is silent, as is a drum nobody joined on (its join sounds alone).
   In the list and the panels a KA sounds only when something moves, and the tone panel's rims play the tone alone; in
-  course select every rim sounds, at the row's ends too. A drum nobody has joined on keeps the engine's sound and
-  moves nothing. Continuous scrolling plays one KA per board
+  course select every rim sounds, at the row's ends too. Continuous scrolling plays one KA per board
   crossing and suppresses SDL direction repeats while browsing. Pointer confirmations
   play DON, and panel arrows play KA on the choosing player's side. Back plays `ui.cancel`
   once when a panel, course selection or folder closes. Green announces the list on entry and return, the folder

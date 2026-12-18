@@ -64,10 +64,11 @@ public static class EntryOnlinePatch
                 this.Tween_Move();
             };
             p.wdBaseDecide = p.Decide;
-            p.Decide = function()
+            // pid: the drum that decided; its don sounds by it.
+            p.Decide = function(pid)
             {
                 if (this.mcBoard[this.currentIndex].label != "online")
-                    return this.wdBaseDecide();
+                    return this.wdBaseDecide(pid);
                 if (!this.isWait && !this.isFinish && Lumen.NotifyOnline())
                     this.isWait = true;
                 return false;
