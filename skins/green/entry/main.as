@@ -355,6 +355,7 @@ function focus() {
         b.name.gotoAndStop(art);
         b.nameon.gotoAndStop(art);
         if (b.namegray != undefined) {
+            b.namegray._visible = i != selected; // An open board has its own title.
             b.namegray.gotoAndStop(art);
             b.namegray.balloon.gotoAndStop("banapass");
         }
