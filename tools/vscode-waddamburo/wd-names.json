@@ -1134,7 +1134,7 @@
       "kind": "request",
       "type": "engine: bool",
       "scope": "select",
-      "description": "Pass false and the engine stops playing ui.don and ui.ka on the players' hits: the movie plays them itself, only where a hit does something. Ask again until it answers true.",
+      "description": "Pass false and the engine stops playing ui.don and ui.ka on the drums' hits: the movie plays them itself, only where a hit does something. Ask again until it answers true.",
       "sample": "false"
     },
     {

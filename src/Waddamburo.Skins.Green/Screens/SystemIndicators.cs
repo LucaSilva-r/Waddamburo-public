@@ -125,6 +125,10 @@ public sealed class SystemIndicators : ISystemIndicators
             // Coin mode (traced session2-coins): coin type 0 (1 for service credits, CoinsChanged), the credit
             // count, and per side the credits still missing (-1 once joined). The split panel only comes with a join.
             CoinsChanged();
+            // Both drums already in: a second player back from Song Select joins on the entry's first tick, before this
+            // runs, so the panel closes again (it stayed up asking for coins).
+            if (scene == ScreenKind.Entry && TwoPlayers)
+                EntryJoined();
             return;
         }
         // In Song Select the joined player has no prompt (-1); the unjoined drum uses
@@ -207,6 +211,7 @@ public sealed class SystemIndicators : ISystemIndicators
         }
         // The second player: the panel closes on both sides.
         Rejoin = false;
+        _joined = true;
         _messageDelay = -1;
         call(_coins, "SetScene", LumenHostValue.FromNumber(4));
         call(_coins, "SetVisibleSplitPanel", LumenHostValue.FromBoolean(false), LumenHostValue.FromBoolean(false));

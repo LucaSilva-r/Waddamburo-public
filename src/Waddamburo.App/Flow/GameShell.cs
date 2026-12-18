@@ -724,7 +724,7 @@ internal sealed partial class GameShell : IDisposable
 
     // A menu screen of ours hears every drum's hits (drum.hit, per drum: a cursor per player), and the engine plays
     // their feedback (ui.don, ui.ka), as it plays the drums in a song. The game's menus play their own.
-    // OwnDrumSounds: a movie that plays its players' itself (drum.sounds); a drum nobody joined on keeps the engine's.
+    // OwnDrumSounds: a movie that plays them itself (drum.sounds); a drum nobody joined on is silent, as on the game.
     public LumenPlayer? OwnDrumSounds { get; set; }
 
     private void menuDrumHits(SdlKeyboardSnapshot keys)
@@ -744,7 +744,7 @@ internal sealed partial class GameShell : IDisposable
                 movie.EmitFor(drum, "drum.hit", LumenHostValue.FromString(place < 2 ? "left" : "right"),
                     LumenHostValue.FromString(don ? "don" : "ka"), LumenHostValue.FromNumber(drum));
             // A press the movie answered with a sound of its own (sound.play) has no tick of the engine's.
-            if (played == _skinSounds && !(ours.Contains(OwnDrumSounds) && Players.JoinedSides.Contains(drum - 1)))
+            if (played == _skinSounds && !ours.Contains(OwnDrumSounds))
                 Sounds?.Play(new SoundRequest(don ? "ui.don" : "ui.ka", drum - 1), trace: false);
         }
     }

@@ -171,7 +171,7 @@ public static class WdNames
         new("select.title", WdKind.Request, "", "select", "Returns to the title / entry screen (a movie's select.back with nothing to step back from).", ""),
         new("select.ready", WdKind.Request, "", "select", "Starts a deferred countdown after the song list entrance. Repeated calls leave it alone.", ""),
         new("select.extend", WdKind.Request, "phase: text", "select", "Raise a running countdown to 30 seconds for course selection (course), give 10 seconds after options expire (options), or in AI battle at least 15 for the support drawer (support) and 30 after options expire (aiOptions).", "\"course\""),
-        new("drum.sounds", WdKind.Request, "engine: bool", "select", "Pass false and the engine stops playing ui.don and ui.ka on the players' hits: the movie plays them itself, only where a hit does something. Ask again until it answers true.", "false"),
+        new("drum.sounds", WdKind.Request, "engine: bool", "select", "Pass false and the engine stops playing ui.don and ui.ka on the drums' hits: the movie plays them itself, only where a hit does something. Ask again until it answers true.", "false"),
         new("select.toolbar", WdKind.State, "number", "select", "Right edge of Green's home buttons in stage pixels, or zero when hidden.", "1280"),
         new("select.pointer", WdKind.State, "bool", "select", "Green home song select receives pointer navigation while overlays are closed.", "true"),
         new("select.held", WdKind.State, "number", "select", "Held rim direction on Green home song select. Left is -1, right is 1 and neutral is 0.", "0"),
