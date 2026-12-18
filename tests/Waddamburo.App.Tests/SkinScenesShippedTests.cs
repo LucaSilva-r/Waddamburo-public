@@ -2117,6 +2117,7 @@ public sealed class SkinScenesShippedTests
         var joins = new List<double>();
         RunGreenScript("entry", """
             arcade = true;
+            hit("left", "ka", 2); // A rim never joins or spends a credit.
             hit("left", "don", 2);
             """, movie =>
         {
@@ -2146,7 +2147,11 @@ public sealed class SkinScenesShippedTests
         Assert.Equal(-1, movie.Provided("card.dialog").AsNumber());
         for (var i = 0; i < 68; i++) host.Advance();
         Assert.Equal(20, movie.Provided("card.dialog").AsNumber());
-        for (var i = 0; i < 1200; i++) host.Advance();
+        for (var i = 0; i < 73; i++) host.Advance();
+        Assert.Equal(20, movie.Provided("card.dialog").AsNumber());
+        host.Advance();
+        Assert.Equal(19, movie.Provided("card.dialog").AsNumber());
+        for (var i = 0; i < 1140; i++) host.Advance();
         Assert.Equal(0, movie.Provided("card.dialog").AsNumber());
         Assert.Null(host.Session.TimeLeft);
     }
@@ -2193,6 +2198,20 @@ public sealed class SkinScenesShippedTests
         Assert.Equal(1d, movie.ReadScriptValue("choice"));
     }
 
+    [Theory]
+    [InlineData(10, false, "num2")]
+    [InlineData(9, false, "num1")]
+    [InlineData(5, true, "num1")]
+    public void GreenCardCounterUsesTheMovieLayout(int seconds, bool confirm, string layout)
+    {
+        var movie = RunGreenScript("entry", $$"""
+            confirming = {{(confirm ? "true" : "false")}};
+            var digits = {gotoAndStop:function(label) { _root.layout = label; } };
+            paintCard({localtimer:{counter:digits} }, {{seconds}});
+            """, null);
+        Assert.Equal(layout, movie.ReadScriptValue("layout"));
+    }
+
     [Fact]
     public void GreenArcadeTimeoutClosesBothCostumePanels()
     {
@@ -2217,6 +2236,10 @@ public sealed class SkinScenesShippedTests
             pick(2, 0);
             _root.waiting = dressing && panels[2].done;
             panels[1].wait = 0;
+            smoke[1] = true;
+            pick(1, 0);
+            _root.refused = panels[1].part == "";
+            smoke[1] = false;
             pick(1, 0);
             _root.items = panels[1].count;
             panels[1].wait = 0;
@@ -2231,6 +2254,7 @@ public sealed class SkinScenesShippedTests
         });
         Assert.Equal(6d, player.ReadScriptValue("wrap"));
         Assert.Equal(true, player.ReadScriptValue("waiting"));
+        Assert.Equal(true, player.ReadScriptValue("refused"));
         Assert.Equal(3d, player.ReadScriptValue("items"));
         Assert.Equal(true, player.ReadScriptValue("finished"));
     }

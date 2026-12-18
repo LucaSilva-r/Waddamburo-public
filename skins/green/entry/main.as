@@ -1,10 +1,27 @@
 // Home and cabinet entry. At home, the stands preview seats; only confirmation joins the players.
 class EntryPart extends MovieClip {
+    // Startup and the digit pulse have no follow-up action in provider mode.
     function Startup(label) {}
-    function Command(label) {}
-    function UpdateCenterArrow() {}
-    function FinishTween(label) {}
     function Notify_FinishedTween(label) {}
+    function Command(label) { _root.panelReached(this, label); }
+    function UpdateCenterArrow() {
+        this.arrow_center_left._visible = true;
+        this.arrow_center_right._visible = true;
+        this.arrow_center_left.play();
+        this.arrow_center_right.play();
+    }
+    function FinishTween(label) {
+        if (label == "fadeout") _root.depart();
+        if (label == "effect_end") {
+            this.gotoAndStop("init");
+            for (var d = 1; d <= 2; d++) if (this == _root.stands[d].body.effect) _root.smoke[d] = false;
+        }
+        if (label == "entry" && this == _root.taiko_1p && !_root.arcade) Lumen.RequestSE(4, 47);
+        if (label == "gamestart" && _root.fadeOut > 0) {
+            _root.fadeOut = 0;
+            Wd.request("session.start", _root.modes[_root.selected].id);
+        }
+    }
 }
 
 class EntryModes extends MovieClip {
@@ -36,6 +53,7 @@ var choosing = false;
 
 var arcade = false;
 var reading = false;
+var dialogAge = 0;
 var cardSide = 0;
 var confirming = false;
 var useCard = true;
@@ -43,9 +61,11 @@ var claimed = [];
 var seated = [];
 var revealAt = 0;
 
+// Only the face joins: a stray rim never spends a credit.
 function joinDrum(d, part) {
+    if (part != "don") return;
     if (arcade && Wd.get("credits.toJoin") > 0) return;
-    if (Wd.request("player.join", d)) Lumen.RequestSystemSE(d - 1, part == "don" ? 0 : 1);
+    if (Wd.request("player.join", d)) Lumen.RequestSystemSE(d - 1, 0);
 }
 
 function finishCard(d) {
@@ -53,6 +73,7 @@ function finishCard(d) {
     else {
         Lumen.EntryData(d - 1);
         claimed[d] = true;
+        change(d);
         if (!joined(d)) joinDrum(d, "don");
         if (choosing && !dressing) {
             selected = 0;
@@ -71,32 +92,38 @@ function cardHit(side, part, d) {
         if (confirming) useCard = side == "left";
         else cardSide = Math.max(-1, Math.min(1, cardSide + (side == "left" ? -1 : 1)));
     } else if (confirming) {
+        dialogAge = 0;
         if (useCard) confirming = false;
         else finishCard(0);
     } else if (cardSide == 0) {
+        dialogAge = 0;
         confirming = true;
         useCard = true;
     } else finishCard(cardSide < 0 ? 1 : 2);
 }
 
 function paintCard(dialog, left) {
+    // The card container has one frame. It fades under the band and closes on the hit.
     dialog._visible = true;
+    var page = confirming ? dialog.confirm : dialog.select;
+    page._alpha = Math.min(100, ++dialogAge * 100 / 16);
     dialog.NewCardMsg._visible = false;
     dialog.select._visible = !confirming;
     dialog.confirm._visible = confirming;
     if (confirming) dialog.confirm.gotoAndStop(useCard ? "use" : "not_use");
     else {
-        dialog.select.gotoAndStop(cardSide == 0 ? "not_use" : (cardSide < 0 ? "player_left" : "player_right"));
+        if (dialog.lastSide != cardSide) {
+            dialog.select.gotoAndStop(cardSide == 0 ? "not_use" : (cardSide < 0 ? "player_left" : "player_right"));
+            dialog.lastSide = cardSide;
+        }
         dialog.select.bncoin_bar._visible = false;
         dialog.select.panel.gotoAndStop("small");
         dialog.select.shadow_left._visible = false;
         dialog.select.shadow_right._visible = false;
     }
     var counter = dialog.localtimer.counter;
-    counter.digit2._visible = false;
-    counter.digit0_effect._visible = false;
-    counter.digit1._visible = left >= 10;
-    counter.digit1.gotoAndStop("_" + Math.floor(left / 10));
+    counter.gotoAndStop(left < 10 ? "num1" : "num2");
+    if (left >= 10) counter.digit1.gotoAndStop("_" + Math.floor(left / 10));
     counter.digit0.gotoAndStop("_" + left % 10);
 }
 
@@ -106,6 +133,8 @@ function cabinet() {
     if (left != undefined) {
         if (!reading) {
             reading = true;
+            dialogAge = 1;
+            dialog.lastSide = 2;
             cardSide = 0;
             confirming = false;
             Lumen.PauseTimer();
@@ -115,19 +144,13 @@ function cabinet() {
         return;
     }
     dialog._visible = false;
-    if (reading) {
-        reading = false;
-        if (choosing) Lumen.ResumeTimer();
-    }
+    if (reading && choosing) Lumen.ResumeTimer();
+    reading = false;
     if (!choosing || leaving || Wd.get("entry.timeLeft") != 0) return;
+    selected = 0;
     if (dressing) {
-        for (var d = 1; d <= 2; d++) panels[d].box._visible = false;
-        dressing = false;
-        leaving = true;
-        selected = 0;
-        fadeOut = 1;
+        leaveDress();
     } else {
-        selected = 0;
         decide(joined(1) ? 1 : 2);
     }
 }
@@ -136,11 +159,11 @@ function joined(d) {
     return Wd.get("player.joined", d) == true;
 }
 
+var smoke = [];
+
 function change(d) {
-    var smoke = stands[d].body.effect;
-    smoke._visible = true;
-    smoke.gotoAndPlay("effect_start");
-    stands[d].smoke = 68;
+    smoke[d] = true;
+    stands[d].body.effect.gotoAndPlay("effect_start");
 }
 
 function openEntry() {
@@ -148,18 +171,13 @@ function openEntry() {
     stands = [null, this.taiko_1p, this.taiko_2p];
     this.modeSelect._visible = false;
     this.name_bg.gotoAndStop(arcade ? 1 : "1p_2p_on");
-    this.name_bg.touch_msg_1p._visible = false;
-    this.name_bg.touch_msg_2p._visible = false;
     this.titlePlayer.gotoAndPlay("fadein");
     this.cardDialog._visible = false;
     this.mobileDialog._visible = false;
-    this.dondialog_1p._visible = false;
-    this.dondialog_2p._visible = false;
-    this.costume_1p._visible = false;
-    this.costume_2p._visible = false;
     for (var d = 1; d <= 2; d++) {
-        stands[d].gotoAndPlay("entry");
-        stands[d].body.effect._visible = false;
+        this["dondialog_" + d + "p"]._visible = false;
+        this["costume_" + d + "p"]._visible = false;
+        if (!arcade) stands[d].gotoAndPlay("entry");
     }
     started = true;
 }
@@ -171,45 +189,32 @@ function outfit(d, slot, field) {
     return Wd.get("costume.outfit", slot * 5 + field, d);
 }
 
-function dressDon(d, whole, head, body, slot) {
+function dressDon(d, whole, head, body, paint, puchi) {
     if (whole > 0) Lumen.ChangeCostume(d - 1, whole);
-    else Lumen.ChangeDivideCostume(d - 1, head, body, outfit(d, slot, 3));
-    Lumen.ChangeAccessory(d - 1, outfit(d, slot, 4), 0);
+    else Lumen.ChangeDivideCostume(d - 1, head, body, paint);
+    Lumen.ChangeAccessory(d - 1, puchi, 0);
 }
 
+function dressSet(d, slot) {
+    dressDon(d, outfit(d, slot, 0), outfit(d, slot, 1), outfit(d, slot, 2), outfit(d, slot, 3), outfit(d, slot, 4));
+}
+
+// A set (1 to 4) puts on everything; separate parts and whole costumes go on a bare Don.
 function preview(d) {
     var p = panels[d];
-    var slot = p.cursor <= 4 && p.part == "" ? p.cursor : 0;
-    var whole = outfit(d, slot, 0);
-    var head = outfit(d, slot, 1);
-    var body = outfit(d, slot, 2);
-    if (p.part != "") {
-        var id = Wd.get("costume." + p.part, p.cursor, d);
-        whole = p.part == "whole" ? id : 0;
-        if (p.part == "body") body = id;
-        if (p.part == "head") {
-            head = id;
-            body = Wd.get("costume.body", p.body, d);
-        }
-    } else if (p.cursor == 0) {
-        Lumen.ChangeDivideCostume(d - 1, 0, 0, 0);
-        Lumen.ChangeAccessory(d - 1, 0, 0);
-        return;
-    } else if (p.cursor > 4) return;
-    dressDon(d, whole, head, body, slot);
+    var id = p.part == "" ? 0 : Wd.get("costume." + p.part, p.cursor, d);
+    if (p.part == "" && p.cursor >= 1 && p.cursor <= 4) dressSet(d, p.cursor);
+    else if (p.part == "head") dressDon(d, 0, id, Wd.get("costume.body", p.body, d), 0, 0);
+    else if (p.part == "body") dressDon(d, 0, 0, id, 0, 0);
+    else dressDon(d, id, 0, 0, 0, 0);
 }
 
-function paintPanel(d) {
+function paintIcons(d) {
     var p = panels[d];
-    var box = p.box;
-    var rootPage = p.part == "";
-    box.title_.gotoAndStop(rootPage ? "category" : (p.part == "whole" ? "kigurumi" : p.part));
-    box.root_icons._visible = rootPage;
-    if (rootPage) box.root_icons.gotoAndStop("cos_" + p.cursor);
-    var suffix = d == 1 ? "L" : "R";
-    box["name_" + suffix]._visible = !rootPage;
-    for (var i = 0; i < 5; i++) box["icon_" + i + suffix]._visible = !rootPage;
-    if (rootPage || !p.dirty) return;
+    if (p.part == "") {
+        p.box.root_icons.gotoAndStop("cos_" + p.cursor);
+        return;
+    }
     var kind = p.part == "whole" ? 0 : (p.part == "head" ? 1 : 2);
     for (var j = 0; j < 5; j++) {
         var index = (p.cursor + j - 2 + p.count * 2) % p.count;
@@ -217,22 +222,56 @@ function paintPanel(d) {
         Lumen.UpdateFillrect((d - 1) * 5 + j, id, kind);
         if (j == 2) Lumen.UpdateFillrect(9 + d, id, kind);
     }
-    p.dirty = false;
 }
 
-function resumeDress() {
-    if (Wd.get("entry.timeLeft") < 15) Lumen.StartTimer(15);
-    Lumen.ResumeTimer();
+function panelTitle(p) {
+    return p.part == "" ? "category" : (p.part == "whole" ? "kigurumi" : p.part);
+}
+
+// The box slides in with its title, grows, then the choices fade in over it.
+function slideIn(p) {
+    p.wait = -1; // Locked until the panel reports fadein_end.
+    p.box._visible = true;
+    p.box.effect_.title_.gotoAndStop(panelTitle(p));
+    p.box.gotoAndPlay("start");
+}
+
+// The labels the panel's timeline reports.
+function panelReached(box, label) {
+    var d = box == entryScreen.costume_1p ? 1 : 2;
+    var p = panels[d];
+    if (!dressing || p.done) return;
+    if (label == "slidein_end") {
+        if (p.part != "") Lumen.RequestSE(4, (p.part == "whole" ? 24 : (p.part == "body" ? 26 : 28)) + d - 1);
+        else if (d == 1 || !joined(1)) Lumen.RequestSE(4, 53);
+    } else if (label == "expand_effect") {
+        box.effect_.gotoAndPlay("start");
+    } else if (label == "fadein") {
+        var rootPage = p.part == "";
+        var suffix = d == 1 ? "L" : "R";
+        box.title_.gotoAndStop(panelTitle(p));
+        box.root_icons._visible = rootPage;
+        box["name_" + suffix]._visible = !rootPage;
+        for (var i = 0; i < 5; i++) box["icon_" + i + suffix]._visible = !rootPage;
+        paintIcons(d);
+    } else if (label == "fadein_end") {
+        box.effect_.gotoAndStop("init");
+        p.wait = 0;
+        if (!arcade || p.part != "" || (d == 2 && joined(1))) return;
+        if (Wd.get("entry.timeLeft") < 15) Lumen.StartTimer(15);
+        Lumen.ResumeTimer();
+    }
 }
 
 function openPanels() {
+    if (arcade) Lumen.PauseTimer();
     dressing = true;
     leaving = false;
     fadeOut = 0;
     for (var d = 1; d <= 2; d++) {
         var box = entryScreen["costume_" + d + "p"];
         var initial = claimed[d] || Wd.get("player.guest", d) == false ? 1 : 0;
-        panels[d] = {box:box, cursor:initial, part:"", count:7, done:!joined(d), wait:92};
+        panels[d] = {box:box, cursor:initial, part:"", count:7, done:!joined(d), wait:74};
         if (joined(d)) Lumen.EntryDress(d - 1);
     }
 }
@@ -242,21 +281,17 @@ function category(d, part) {
     p.part = part;
     p.count = Wd.get("costume." + part + ".count", d);
     p.cursor = 0;
-    p.dirty = true;
-    p.box.gotoAndPlay("fadein");
-    p.wait = 12;
-    Lumen.RequestSE(4, (part == "whole" ? 24 : (part == "body" ? 26 : 28)) + d - 1);
-    preview(d);
+    slideIn(p);
 }
 
 function pick(d, delta) {
     var p = panels[d];
-    if (p.done || p.wait > 0) return;
+    if (p.done || p.wait != 0 || (delta == 0 && smoke[d])) return;
     Lumen.RequestSystemSE(d - 1, delta == 0 ? 0 : 1);
     if (delta != 0) {
         p.cursor = (p.cursor + delta + p.count) % p.count;
-        p.wait = 6;
-        p.dirty = true;
+        p.wait = 5;
+        paintIcons(d);
         preview(d);
     } else if (p.part == "" && p.cursor >= 5) {
         category(d, p.cursor == 5 ? "body" : "whole");
@@ -266,13 +301,19 @@ function pick(d, delta) {
     } else {
         p.done = true;
         p.box._visible = false;
-        if (panels[1].done && panels[2].done) {
-            dressing = false;
-            leaving = true;
-            selected = 0;
-            fadeOut = 1;
-        }
+        Lumen.SetIndicator(d - 1, 0); // No more hints for a drum that is done.
+        if (panels[1].done && panels[2].done) leaveDress();
     }
+}
+
+// The last choice leaves at once for ordinary play.
+function leaveDress() {
+    for (var d = 1; d <= 2; d++) panels[d].box._visible = false;
+    dressing = false;
+    leaving = true;
+    selected = 0;
+    fadeOut = 11; // The board row is already gone.
+    this.titlePlayer.gotoAndPlay("fadeout");
 }
 
 Wd.on("entry.back", function() {
@@ -280,7 +321,10 @@ Wd.on("entry.back", function() {
     Wd.request("entry.consumeBack");
     for (var d = 1; d <= 2; d++) {
         panels[d].box._visible = false;
-        if (joined(d)) dressDon(d, outfit(d, 0, 0), outfit(d, 0, 1), outfit(d, 0, 2), 0);
+        if (joined(d)) {
+            dressSet(d, 0);
+            Lumen.SetIndicator(d - 1, 2);
+        }
     }
     dressing = false;
     showModes();
@@ -307,10 +351,24 @@ function focus() {
         if (i == selected) page = (modes[i].locked ? "グレーアウト_" : "") + "オンカーソルin" + (modes.length <= 3 ? "_wide" : "");
         if (i == selected) b.gotoAndPlay(page);
         else b.gotoAndStop(page);
+        var art = modes[i].art;
+        b.name.gotoAndStop(art);
+        b.nameon.gotoAndStop(art);
+        if (b.namegray != undefined) {
+            b.namegray.gotoAndStop(art);
+            b.namegray.balloon.gotoAndStop("banapass");
+        }
+        b.explain.gotoAndStop(modes[i].id == "ai" ? "演奏バトル" : art);
+        if (art == "演奏ゲーム") b.explain.msg2player._visible = true;
     }
 }
 
+function paintFloor() {
+    this.name_bg.gotoAndStop(joined(1) && joined(2) ? "1p_2p_on" : (joined(1) ? "1p_on" : "2p_on"));
+}
+
 function showModes() {
+    paintFloor();
     if (arcade && !choosing) Lumen.RequestSE(4, 47);
     choosing = true;
     modes = availableModes();
@@ -339,7 +397,6 @@ function decide(d) {
         return;
     }
     Lumen.RequestSystemSE(d - 1, 0);
-    if (arcade && mode.id == "dress") Lumen.PauseTimer();
     if (mode.voice != undefined) Lumen.RequestSE(4, mode.voice);
     this.modeSelect["board" + selected].gotoAndPlay(modes.length <= 3 ? "決定_wide" : "決定");
     leaving = true;
@@ -392,33 +449,19 @@ function drawModes() {
     if (slide > 0) slide--;
     for (var i = 0; i < modes.length; i++) {
         var b = row["board" + i];
-        var x = boardX(i, selected, modes.length);
-        b._x = slide > 0 ? b._x + (x - b._x) / (slide + 1) : x;
-        var art = modes[i].art;
-        b.name.gotoAndStop(art);
-        b.nameon.gotoAndStop(art);
-        if (b.namegray != undefined) {
-            b.namegray.gotoAndStop(art);
-            b.namegray.balloon.gotoAndStop("banapass");
-        }
-        b.explain.gotoAndStop(modes[i].id == "ai" ? "演奏バトル" : art);
-        if (art == "演奏ゲーム") b.explain.msg2player._visible = true;
+        // Cursor and decision frames replace the arrows.
         b.arrowL._visible = selected > 0;
         b.arrowR._visible = selected + 1 < modes.length;
+        var x = boardX(i, selected, modes.length);
+        b._x = slide > 0 ? b._x + (x - b._x) / (slide + 1) : x;
     }
-    // FinishDecide ends the flash. Fade the row before the players jump off the stands.
-    if (fadeOut > 0) {
-        if (fadeOut == 10 && modes[selected].id == "dress") {
-            row._visible = false;
-            openPanels();
-            return;
-        }
-        if (fadeOut == 1 && modes[selected].id != "dress") this.titlePlayer.gotoAndPlay("fadeout");
-        if (fadeOut <= 10) row._alpha = 100 - fadeOut * 10;
-        if (fadeOut == 10) row._visible = false;
-        if (fadeOut == 12) depart();
-        if (fadeOut == 39) Wd.request("session.start", modes[selected].id);
-        fadeOut++;
+    // The variable board row has no fade timeline. The title takes over at the end.
+    if (fadeOut > 0 && fadeOut <= 10) {
+        row._alpha = 100 - fadeOut * 10;
+        if (fadeOut++ < 10) return;
+        row._visible = false;
+        if (modes[selected].id == "dress") openPanels();
+        else this.titlePlayer.gotoAndPlay("fadeout");
     }
 }
 
@@ -431,9 +474,9 @@ this.onEnterFrame = function() {
     }
     age++;
     if (arcade) cabinet();
+    // Voice delays and board reveal are independent of the stand animation.
     if (arcade && revealAt > 0 && age == revealAt + 98 && !leaving && !dressing && !reading) Lumen.RequestSE(4, 55);
     if (!arcade && age == 150 && !choosing) Lumen.RequestSE(4, 55);
-    if (!arcade && age == 52) Lumen.RequestSE(4, 47);
     // Back from Online the players are already in: new boards run their own first frame before they can be played.
     if (age > 2 && !choosing && !Wd.get("entry.setup") && (joined(1) || joined(2))) {
         if (arcade && revealAt == 0) revealAt = age + 84;
@@ -441,40 +484,28 @@ this.onEnterFrame = function() {
     }
     for (var d = 1; d <= 2; d++) {
         var stand = stands[d];
-        if (arcade) {
-            stand._visible = joined(d);
-            if (joined(d) && !seated[d]) {
-                seated[d] = age;
-                stand.gotoAndPlay("entry");
-                this.name_bg.gotoAndStop(joined(1) && joined(2) ? "1p_2p_on" : d + "p_on");
-                if (choosing) {
-                    selected = 0;
-                    showModes();
-                }
+        stand._visible = (!arcade && !choosing) || joined(d);
+        if (arcade && joined(d) && !seated[d]) {
+            seated[d] = true;
+            stand.gotoAndPlay("entry");
+            paintFloor();
+            if (choosing) {
+                selected = 0;
+                showModes();
             }
-            if (age == seated[d] + 52) stand.gotoAndStop("wait");
-            this.name_bg["touch_msg_" + d + "p"]._visible = !claimed[d];
-        } else {
-            if (age == 52) stand.gotoAndStop("wait");
-            stand._visible = !choosing || joined(d);
         }
+        this.name_bg["touch_msg_" + d + "p"]._visible = arcade && !claimed[d] && !dressing && (!leaving || this.modeSelect._visible);
         stand.body["don" + d + "pM"]._visible = arcade || choosing || Wd.get("seat.model", d) == true;
-        if (stand.smoke > 0) stand.smoke--;
-        stand.body.effect._visible = stand.smoke > 0;
     }
     if (dressing) {
         for (var side = 1; side <= 2; side++) {
             var p = panels[side];
             if (p.done) continue;
-            if (p.wait > 0) p.wait--;
-            // The Don changes pose before the panel slides onto the stand.
-            if (p.wait == 20) {
-                if (arcade && (side == 1 || !joined(1))) resumeDress();
-                if (side == 1 || !joined(1)) Lumen.RequestSE(4, 53);
-                p.box._visible = true;
-                p.box.gotoAndPlay("start");
+            // The first wait: the Don changes pose before the panel slides onto the stand.
+            if (p.wait > 0 && --p.wait == 0 && !p.started) {
+                p.started = true;
+                slideIn(p);
             }
-            if (p.wait < 21) paintPanel(side);
         }
     } else if (choosing) drawModes();
 };

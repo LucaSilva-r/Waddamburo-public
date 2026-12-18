@@ -812,7 +812,7 @@ public sealed class EntrySceneHost : IEntryScreen
     private void openCardDialog()
     {
         Parts.FadeInCardName();
-        _dialogAt = _ticks;
+        _dialogAt = _ticks + (Arcade && _entry?.UsesProvider == true ? 14 : 0); // The provider first paints two ticks into the 16-tick fade.
         _dialogCues.Reset();
     }
 
