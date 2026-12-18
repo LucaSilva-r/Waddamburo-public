@@ -655,6 +655,8 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                     && arguments[1].Kind == LumenHostValueKind.Text && arguments[2].Kind == LumenHostValueKind.Text
                     ? rows(loaded => drawRowArt(loaded, host.Session, movie, row, arguments[1].AsString(), arguments[2].AsString()))
                     : "row.art takes a row, a fill slot and an art form")
+                .Handle("stars.choose", arguments => at(arguments, 0) is { } stars and >= 0 and < 40
+                    ? rows(loaded => chooseStars(loaded, host.Session.Catalog, stars)) : "stars.choose takes an index of stars.songs (0 to 39)")
                 .Handle("song.start", _ => rows(loaded => startSong(loaded, host.Session)))
                 .Handle("select.ready", _ =>
                 {
@@ -723,6 +725,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             if (!host.OwnReady())
                 return;
             var loaded = songRows(host.Session);
+            publishStars(movie, host.Session.Catalog);
             if (host is not ProviderSongSelect { WaitForTitle: true })
                 host.Session.StartCountdown(SongSelectSeconds);
             // Where the cursor starts: a folder, or a song inside it (back from a song); else the library open last.
@@ -795,6 +798,59 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 movie.PublishItem("ranking.score", index, entry is null ? LumenHostValue.Undefined : LumenHostValue.FromNumber(entry.Score));
             }
         }
+    }
+
+    // The by-difficulty scene's numbers (stars.*): songs per course and ★, each player's crowns among them, and the
+    // course and ★ for its 前回 (the last play) and おすすめ boards.
+    private void publishStars(LumenPlayer movie, SongSelectCatalogView catalog)
+    {
+        var listed = catalog.CourseStarCategory >= 0;
+        var songs = catalog.CourseStarCounts();
+        void publish(string name, int[]? counts, int drum = 0)
+        {
+            for (var index = 0; index < songs.Length; index++)
+                movie.PublishItem(name, index, counts is null || !listed ? LumenHostValue.Undefined : LumenHostValue.FromNumber(counts[index]), drum);
+        }
+        publish("stars.songs", songs);
+        for (var side = 0; side < 2; side++)
+        {
+            var crowns = listed && Shell.Players.JoinedSides.Contains(side) ? Shell.Crowns(side) : null;
+            bool won(SongSelectSong song, int course, TaikoCrown least) =>
+                song.Descriptor.Charts.FirstOrDefault(chart => chart.Course == (TaikoCourse)course) is { } chart
+                && crowns!.TryGetValue(chart.Key.ToString(), out var crown) && crown >= least;
+            var clears = crowns is null ? null : catalog.CourseStarCounts((song, course) => won(song, course, TaikoCrown.Clear));
+            publish("stars.clears", clears, side + 1);
+            publish("stars.fullCombos", crowns is null ? null
+                : catalog.CourseStarCounts((song, course) => won(song, course, TaikoCrown.FullCombo)), side + 1);
+            // This run's last play, else the play history's newest (the only player's).
+            var last = TaikoGuest.LastCourseStar[side]
+                ?? (Shell.Players.JoinedSides is { Count: 1 } only && only.Contains(side) ? catalog.LastCourseStar : null);
+            int? lastIndex = last is { } played && listed ? played.Course * 10 + played.Star - 1 : null;
+            // おすすめ: on that course, the lowest ★ from the last one up that still has a song without a clear.
+            // ponytail: the game's own rule is untraced (it recommended easy ★3 to a carded player).
+            var recommended = lastIndex;
+            for (var index = lastIndex ?? 40; index < 40 && (index % 10 != 0 || index == lastIndex); index++)
+                if (songs[index] > (clears?[index] ?? 0))
+                {
+                    recommended = index;
+                    break;
+                }
+            movie.Publish("stars.last", lastIndex is { } l ? LumenHostValue.FromNumber(l) : LumenHostValue.Undefined, side + 1);
+            movie.Publish("stars.recommended", recommended is { } r ? LumenHostValue.FromNumber(r) : LumenHostValue.Undefined, side + 1);
+        }
+    }
+
+    private string? chooseStars(LibraryRows rows, SongSelectCatalogView catalog, int stars)
+    {
+        var folder = catalog.CourseStarCategory;
+        if (folder < 0 || rows.Rows.FirstOrDefault(row => row.Node.Tag is FolderTag tag && tag.Folder == folder).Node is not { } node)
+            return "the by-difficulty folder is not listed";
+        catalog.SelectCourseStar(stars / 10, stars % 10 + 1);
+        var category = catalog.Categories[folder];
+        // Its songs' crowns are kept by place in the folder.
+        foreach (var stale in _crowns.Keys.Where(key => key.Song.Folder == folder).ToArray())
+            _crowns.Remove(stale);
+        return rows.Refill(node, category.Songs.Length, children => populateFolder(category, folder, children));
     }
 
     // Where each drum's last chart sits in the list of the song under the cursor (player.lastChart).
@@ -1246,6 +1302,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         session.Close();
         session.Catalog = view;
         var rows = songRows(session, tree);
+        publishStars(movie, view);
         var (control, library, openSearch) = _rebuildAt;
         var folder = Shell.SelectMemory.Start(view, null).Category;
         if (control is not null && library is not null)

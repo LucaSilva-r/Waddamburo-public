@@ -148,6 +148,18 @@ _global.SWAP_TIME = 14; // frames a board drops or rises when a library swaps th
 _global.SWAP_STAGGER = 2; // frames between neighbouring boards' drops
 _global.SCAN_ROWS = 200; // rows read per window (rows.window's limit)
 _global.EVENT_STYLE = "イベント"; // feature art or a generated folder name
+// The by-difficulty folder and its scene. A pick is an index of the engine's stars.songs: course * 10 + ★ - 1.
+_global.STAR_STYLE = "むずかしさから曲をえらぶ";
+_global.STAR_PAGES = ["easy", "normal", "hard", "mania"];
+_global.STAR_MOST = [5, 7, 8, 10]; // the ★ scale's end per course
+_global.STAR_PICK = "★の数をえらんでね";
+_global.STAR_CONFIRM = "このむずかしさでいいカッ？";
+_global.STAR_LOCK = 30; // frames a new step ignores a don
+_global.STAR_WAIT = 4; // frames a move holds the next one
+_global.STAR_AUTO = 60; // the same once the time is up
+_global.STAR_BACK = -1; // board types: back, 0-3 the courses, then the two boards that decide at once
+_global.STAR_RECOMMENDED = 4;
+_global.STAR_LAST = 5;
 // Each visible board has its own scoped native fills. Use just the first
 // of the movie's ten feature slots, including after a timeline resets them.
 _global.featureSlot = function(clip, part) {
@@ -210,7 +222,7 @@ class GreenSongSelect extends MovieClip {
     var mode; var list; var ranks; var chosen; var courseFade; var titleHold; var confirmTicks; var announceList;
     var supportCourse; var supportLevel; var ai;
 
-    var toolbar; var songFocused;
+    var toolbar; var songFocused; var stars;
 
     function updateToolbar() {
         var l = this.list;
@@ -257,6 +269,7 @@ class GreenSongSelect extends MovieClip {
             this.gotoAndStop("music");
             this.ai = this.modeTitle_ == undefined;
             this.list = new GreenListLogic(this);
+            this.stars = new GreenStars(this);
             this.list.begin();
             this.ranks = new GreenRankings(this);
             this.announceList = true;
@@ -278,11 +291,13 @@ class GreenSongSelect extends MovieClip {
             this.list.tick(left, right, don);
             if (!this.announceList) this.showPartner();
             this.ranks.browse(this.list);
+            this.stars.browse(this.list);
             this.updateToolbar();
             return;
         }
         // Change root pages on the tick after the widening panel finishes.
         this.updateToolbar();
+        if (this.mode == "stars") return this.stars.frame();
         if (this.mode == "confirm") {
             if (--this.confirmTicks == 0) this.beginSong();
             return;
@@ -366,6 +381,25 @@ class GreenSongSelect extends MovieClip {
         this.modeTitle_.gotoAndPlay("fadein");
     }
 
+    // The by-difficulty folder was decided: its scene opens over the list, and closes back onto it.
+    function openStars() {
+        this.mode = "stars";
+        this.ranks.hide();
+        this.modeTitle_.gotoAndPlay("fadeout");
+        this.stars.start();
+    }
+
+    function starsClosed() {
+        this.mode = "list";
+        this.showMusicTitle();
+    }
+
+    // A don on something that can't be decided: the error sound replaces the drum's own.
+    function refuses(p) {
+        if (this.mode == "stars") return this.stars.refuses(p);
+        return this.mode == "list" && this.list.ls == "idle" && !this.list.scanning && this.list.isEmpty(this.list.centre());
+    }
+
     // The music title's fade finished (or there is none): the list's boards return, or the course panel opens.
     function musicTitleDone(label) {
         if (label == "fadein" && this.mode == "list") {
@@ -402,6 +436,7 @@ class GreenSongSelect extends MovieClip {
     function backPressed() {
         var seconds = Wd.get("timer.left");
         if (this.expiring || (seconds != undefined && seconds == 0)) return;
+        if (this.mode == "stars") return this.stars.back();
         if (this.mode == "course") {
             for (var p = 0; p < 2; p++) {
                 if (this.state[p] == "support") {
@@ -1227,6 +1262,483 @@ class GreenRankings {
     }
 }
 
+// The by-difficulty scene (courseStar_ over the list): a course board, its ★ count, then "this one?". The おすすめ and
+// 前回 boards decide at once, after "whose?" when both players have one. The numbers beside it (coursestarView_) also
+// show in the list while the cursor rests in the opened folder.
+class GreenStars {
+    var root; var phase; var lock; var wait; var tween; var step;
+    var clip; var boards; var types; var at; var by; var outer; var baseY; var shown; var fade;
+    var type; var course; var star; var filled; // the pick, kept for the next time; filled: what the folder lists
+    var rest; var restAt; var fresh;
+
+    function GreenStars(root) {
+        this.root = root;
+        this.type = STAR_BACK;
+        this.course = 0;
+        this.star = 1;
+        this.fade = 0;
+        this.rest = 0;
+    }
+
+    function pick() { return this.course * 10 + this.star - 1; }
+    function label() { return STAR_PAGES[this.course] + "_" + this.star; }
+    function timeUp() { return Wd.get("timer.left") == 0; }
+
+    // Songs of a course at a ★ (0: of every ★), or a drum's crowns among them.
+    function count(name, drum, course, star) {
+        var sum = 0;
+        for (var s = star > 0 ? star : 1; s <= (star > 0 ? star : 10); s++) {
+            var n = drum > 0 ? Wd.get(name, course * 10 + s - 1, drum) : Wd.get(name, course * 10 + s - 1);
+            if (n > 0) sum += n;
+        }
+        return Math.min(999, sum);
+    }
+
+    // What a drum's おすすめ or 前回 board picks; undefined without one, or without songs there.
+    function boardPick(p, type) {
+        var index = this.root.joined(p) ? Wd.get(type == STAR_LAST ? "stars.last" : "stars.recommended", p + 1) : undefined;
+        return index != undefined && Wd.get("stars.songs", index) > 0 ? index : undefined;
+    }
+
+    function valid(p, type) {
+        if (type == STAR_BACK) return true;
+        return type < STAR_RECOMMENDED ? this.count("stars.songs", 0, type, 0) > 0 : this.boardPick(p, type) != undefined;
+    }
+
+    function refuses(p) {
+        if (this.tween != 0 || this.lock > 1 || this.wait > 1 || this.timeUp() || !this.root.joined(p)) return false;
+        if (this.phase == "boards") return this.by < 0 && !this.valid(p, this.types[this.at]);
+        return this.phase == "pick" && this.count("stars.songs", 0, this.course, this.shown) == 0;
+    }
+
+    // ---- The scene. ----
+
+    function start() {
+        var cs = this.root.courseStar_;
+        cs._visible = true;
+        cs.modeTitle_.gotoAndPlay("fadein");
+        cs.backshadow_._alpha = 0;
+        this.hideNumbers();
+        this.toCourses();
+    }
+
+    function hide() {
+        this.root.courseStar_._visible = false;
+        this.hideNumbers();
+    }
+
+    function voice(name) { if (!this.timeUp()) Wd.request("sound.play", name); }
+    function tick(name) { Wd.request("sound.play", name, this.root.joined(0) ? 1 : 2); }
+
+    function open() {
+        var panel = this.root.courseStar_.backpanel_;
+        panel._xscale = 40;
+        panel._yscale = 20;
+        this.clip._alpha = 0;
+        this.tween = 1;
+    }
+
+    function leave() {
+        var cs = this.root.courseStar_;
+        cs.modeTitle_.gotoAndPlay("fadeout");
+        cs.backpanel_._xscale = cs.backpanel_._yscale = 100;
+        this.hideNumbers();
+        this.phase = "closed";
+        this.tween = -1;
+    }
+
+    function tweenTick() {
+        var panel = this.root.courseStar_.backpanel_;
+        var shadow = this.root.courseStar_.backshadow_;
+        if (this.tween > 0) {
+            panel._xscale = Math.min(100, panel._xscale + 5);
+            panel._yscale = Math.min(100, panel._yscale + 5);
+            shadow._alpha = Math.min(70, shadow._alpha + 5);
+            this.clip._alpha = Math.min(100, this.clip._alpha + 4);
+            if (panel._xscale < 100 || panel._yscale < 100) return;
+            this.clip._alpha = 100;
+            shadow._alpha = 70;
+        } else {
+            panel._xscale = Math.max(0, panel._xscale - 5);
+            panel._yscale = Math.max(0, panel._yscale - 8);
+            shadow._alpha = Math.max(0, shadow._alpha - 5);
+            this.clip._alpha = Math.max(0, this.clip._alpha - 10);
+            if (panel._xscale > 0 || panel._yscale > 0) return;
+        }
+        this.tween = 0;
+    }
+
+    // Each frame: one hit moves or decides, whoever's it is.
+    function frame() {
+        var hits = [];
+        for (var p = 0; p < 2; p++) {
+            var left = this.root.pressed(p, LEFT, 1);
+            var right = this.root.pressed(p, RIGHT, 2);
+            var don = this.root.pressed(p, DON, 4);
+            hits[p] = !this.root.joined(p) || (left && right) ? 0 : don ? 2 : left ? -1 : right ? 1 : 0;
+        }
+        this.numbersTick();
+        if (this.tween != 0) return this.tweenTick();
+        if (this.phase == "closed") {
+            this.root.courseStar_._visible = false;
+            return this.root.starsClosed();
+        }
+        if (this.phase == "whichOpening" || this.phase == "whichClosing") return this.whichTween();
+        if (this.lock > 0) this.lock--;
+        if (this.phase == "confirm") this.bounce();
+        if (this.wait > 0 && --this.wait > 0) return;
+        if (this.by >= 0) return this.decided();
+        if (this.timeUp()) return this.auto();
+        for (var q = 0; q < 2; q++) {
+            if (hits[q] == 2) {
+                if (this.lock == 0) this.decide(q);
+            } else if (hits[q] != 0) this.move(hits[q]);
+            if (hits[q] != 0) return;
+        }
+    }
+
+    function move(step) {
+        if (this.phase == "pick") return this.showStar(this.shown + step);
+        return this.select(this.at + step);
+    }
+
+    // The time is up: the boards right to the first that has songs (from the end, left), then yes to everything.
+    function auto() {
+        var ready = this.phase == "boards" ? this.at > 0 && (this.valid(0, this.types[this.at]) || this.valid(1, this.types[this.at]))
+            : this.phase == "which" ? this.at != 1
+            : this.phase == "confirm" || this.count("stars.songs", 0, this.course, this.shown) > 0;
+        if (ready) {
+            this.tick("ui.don");
+            this.decide(this.phase == "boards" && !this.valid(0, this.types[this.at]) ? 1 : 0);
+        } else if (this.move(this.phase == "which" ? -1 : this.step)) this.tick("ui.ka");
+        else this.step = -this.step;
+    }
+
+    function decide(p) {
+        if (this.phase == "pick") {
+            if (this.count("stars.songs", 0, this.course, this.shown) > 0) this.toConfirm();
+            return;
+        }
+        if (this.phase == "boards" && !this.valid(p, this.types[this.at])) return;
+        this.by = p;
+        this.holder().decided = false;
+        this.boards[this.at].gotoAndPlay("decide");
+    }
+
+    // The clip whose boards are up: they tell it when their decide animation ends (BoardDecided).
+    function holder() { return this.phase == "which" ? this.clip.whichdialog_ : this.clip; }
+
+    function decided() {
+        if (!this.holder().decided) return;
+        var p = this.by;
+        this.by = -1;
+        if (this.phase == "which") {
+            this.phase = "whichClosing";
+            return;
+        }
+        if (this.phase == "confirm") {
+            if (this.at == 1 || this.timeUp()) return this.leave();
+            if (this.at == 2) return this.toCourses();
+            return this.toPick();
+        }
+        var type = this.types[this.at];
+        if (type == STAR_BACK) {
+            this.type = type;
+            return this.leave();
+        }
+        if (type < STAR_RECOMMENDED) {
+            this.type = type;
+            if (this.course != type) this.star = 1;
+            this.course = type;
+            this.root.courseStar_.gotoAndStop("star");
+            this.clip = this.root.courseStar_.selectstar_;
+            this.star = Math.max(1, Math.min(STAR_MOST[type], this.star));
+            this.shown = this.star;
+            this.step = 1;
+            this.toPick();
+            return this.open();
+        }
+        if (this.boardPick(0, type) != undefined && this.boardPick(1, type) != undefined) return this.openWhich();
+        this.take(p, type);
+    }
+
+    // おすすめ or 前回: that player's course and ★, at once.
+    function take(p, type) {
+        var index = this.boardPick(p, type);
+        this.type = type;
+        this.course = Math.floor(index / 10);
+        this.star = index % 10 + 1;
+        this.leave();
+    }
+
+    // Moves the cursor to a board; false past the ends.
+    function select(index) {
+        if (index < 0 || index >= this.boards.length) return false;
+        var board = this.boards[index];
+        if (index != this.at) this.boards[this.at].gotoAndStop("normal");
+        board.gotoAndPlay("select");
+        if (this.phase != "boards") {
+            board.arrows.arrowL._visible = index > 0;
+            board.arrows.arrowR._visible = index < this.boards.length - 1;
+            if (index != this.at) board.swapDepths(this.boards[this.at]);
+        }
+        this.at = index;
+        this.wait = this.timeUp() ? STAR_AUTO : STAR_WAIT;
+        if (this.phase == "boards") this.boardNumbers();
+        return true;
+    }
+
+    // ---- Its steps. ----
+
+    function toCourses() {
+        var cs = this.root.courseStar_;
+        cs.gotoAndStop("course");
+        this.clip = cs.selection_;
+        var oni = this.root.showOni();
+        this.clip.gotoAndStop(oni ? "おに出現" : "通常");
+        this.clip.whichdialog_._visible = false;
+        this.boards = [this.clip.board_setting0];
+        this.types = [STAR_BACK];
+        for (var c = 0; c < (oni ? 4 : 3); c++) {
+            this.boards.push(this.clip["board_course" + c]);
+            this.types.push(c);
+        }
+        this.boards.push(this.clip.board_course_rec);
+        this.types.push(STAR_RECOMMENDED);
+        this.boards.push(this.clip.board_course_his);
+        this.types.push(STAR_LAST);
+        this.at = 0;
+        for (var i = 0; i < this.boards.length; i++) {
+            if (this.types[i] == this.type) this.at = i;
+        }
+        // The cursor's board goes straight to its highlight: a "normal" first would leave its stop() queued.
+        for (var j = 0; j < this.boards.length; j++) if (j != this.at) this.boards[j].gotoAndStop("normal");
+        this.clip.board_setting0.shadow._visible = false;
+        this.phase = "boards";
+        this.by = -1;
+        this.step = 1;
+        this.select(this.at);
+        this.wait = 0;
+        this.lock = STAR_LOCK;
+        this.voice("select.stars");
+        this.open();
+    }
+
+    function toPick() {
+        this.clip.gotoAndStop(STAR_PICK);
+        this.phase = "pick";
+        this.by = -1;
+        this.lock = STAR_LOCK;
+        this.showStar(this.shown);
+        this.voice("select.stars.pick");
+    }
+
+    function showStar(star) {
+        if (star < 1 || star > STAR_MOST[this.course]) return false;
+        this.shown = star;
+        this.clip.stararrow.arrowL._visible = star > 1;
+        this.clip.stararrow.arrowR._visible = star < STAR_MOST[this.course];
+        this.clip.starpanel.gotoAndStop(STAR_PAGES[this.course] + "_" + star);
+        this.clip.starpanel.nomusic._visible = this.count("stars.songs", 0, this.course, star) == 0;
+        this.wait = this.timeUp() ? STAR_AUTO : STAR_WAIT;
+        for (var p = 0; p < 2; p++) this.numbers(p, "なし", this.course, star);
+        return true;
+    }
+
+    function toConfirm() {
+        this.star = this.shown;
+        this.clip.gotoAndStop(STAR_CONFIRM);
+        this.boards = [this.clip.board_star, this.clip.board_decide, this.clip.board_course];
+        this.boards[0].gotoAndStop("normal");
+        this.boards[1].gotoAndStop("select");
+        this.boards[2].gotoAndStop("normal");
+        this.baseY = this.boards[0]._y;
+        this.at = 1;
+        this.phase = "confirm";
+        this.lock = STAR_LOCK;
+        this.wait = STAR_WAIT * (this.timeUp() ? 8 : 2);
+        this.voice("select.stars.confirm");
+    }
+
+    // The confirm boards hop twice as they come, the second time lower.
+    function bounce() {
+        var t = this.lock / STAR_LOCK;
+        var y = this.baseY - Math.abs(Math.sin(t * 2 * Math.PI)) * t * 40;
+        for (var i = 0; i < 3; i++) this.boards[i]._y = y;
+    }
+
+    // "Whose?": 1P, back, 2P, over the course boards.
+    function openWhich() {
+        var dialog = this.clip.whichdialog_;
+        this.outer = {boards: this.boards, at: this.at};
+        this.boards = [dialog.board0, dialog.board1, dialog.board2];
+        for (var i = 0; i < 3; i++) this.boards[i].gotoAndStop(i == 1 ? "select" : "normal");
+        this.at = 1;
+        dialog._xscale = 40;
+        dialog._yscale = 20;
+        dialog._alpha = 0;
+        dialog._visible = true;
+        this.phase = "whichOpening";
+        this.lock = STAR_LOCK;
+        this.voice("select.stars.player");
+    }
+
+    function whichTween() {
+        var dialog = this.clip.whichdialog_;
+        if (this.phase == "whichOpening") {
+            if (this.lock > 0) this.lock--;
+            dialog._xscale = Math.min(100, dialog._xscale + 8);
+            dialog._yscale = Math.min(100, dialog._yscale + 8);
+            dialog._alpha = Math.min(100, dialog._alpha + 8);
+            if (dialog._yscale < 100) return;
+            dialog._alpha = 100;
+            this.phase = "which";
+            this.select(1);
+            return;
+        }
+        dialog._xscale = Math.max(0, dialog._xscale - 8);
+        dialog._yscale = Math.max(0, dialog._yscale - 8);
+        dialog._alpha = Math.max(0, dialog._alpha - 8);
+        if (dialog._xscale > 0) return;
+        dialog._visible = false;
+        var player = this.at;
+        this.boards = this.outer.boards;
+        this.at = this.outer.at;
+        this.phase = "boards";
+        if (player != 1) return this.take(player == 0 ? 0 : 1, this.types[this.at]);
+        this.select(this.at);
+        this.wait = 0;
+    }
+
+    // The back button: one step back.
+    function back() {
+        if (this.tween != 0 || this.by >= 0 || this.phase == "closed" || this.phase == "whichOpening" || this.phase == "whichClosing") return;
+        Wd.request("sound.play", "ui.cancel");
+        if (this.phase == "boards") {
+            this.type = STAR_BACK;
+            this.leave();
+        } else if (this.phase == "which") {
+            this.select(1);
+            this.phase = "whichClosing";
+        } else if (this.phase == "pick") this.toCourses();
+        else this.toPick();
+    }
+
+    // A tap or click decides the board under it; on the ★ count, its sides change it and its middle decides.
+    function tap(x, y) {
+        if (this.tween != 0 || this.by >= 0 || this.lock > 0 || this.timeUp()) return;
+        if (this.phase == "pick") {
+            if (Math.abs(x) > 150) {
+                if (this.move(x < 0 ? -1 : 1)) this.tick("ui.ka");
+                return;
+            }
+        } else if (this.phase == "boards" || this.phase == "which" || this.phase == "confirm") {
+            var hit = -1;
+            for (var i = 0; i < this.boards.length; i++) if (this.boards[i].hitTest(this.root._x + x, this.root._y + y)) hit = i;
+            if (hit < 0) return;
+            if (hit != this.at) this.select(hit);
+        } else return;
+        var p = this.root.joined(0) ? 0 : 1;
+        if (this.phase == "boards" && !this.valid(p, this.types[this.at]) && this.root.joined(1)) p = 1;
+        this.wait = 0;
+        Wd.request("sound.play", this.refuses(p) ? "ui.error" : "ui.don", p + 1);
+        this.decide(p);
+    }
+
+    // ---- The numbers beside it, a panel per player. ----
+
+    function hideNumbers() {
+        this.root.coursestarView_._visible = false;
+        this.rest = 0;
+    }
+
+    function fadeNumbers() {
+        var view = this.root.coursestarView_;
+        if (view._visible) return;
+        view._alpha = 0;
+        view._visible = true;
+        this.fade = 0;
+    }
+
+    function numbersTick() {
+        if (this.fade >= 10) return;
+        this.fade++;
+        this.root.coursestarView_._alpha = this.fade * 10;
+    }
+
+    function boardNumbers() {
+        var type = this.types[this.at];
+        if (type == STAR_BACK || (!this.valid(0, type) && !this.valid(1, type))) return this.hideNumbers();
+        for (var p = 0; p < 2; p++) {
+            var index = type < STAR_RECOMMENDED ? type * 10 : this.boardPick(p, type);
+            if (type < STAR_RECOMMENDED) this.numbers(p, "なし", type, 0);
+            else this.numbers(p, this.titleOf(type), Math.floor(index / 10), index == undefined ? undefined : index % 10 + 1);
+        }
+        this.fadeNumbers();
+    }
+
+    function titleOf(type) { return type == STAR_RECOMMENDED ? "おすすめ" : type == STAR_LAST ? "前回" : "なし"; }
+
+    // A player's panel: the songs of a course at a ★ (0: all of them) and that player's crowns on them. A chosen course
+    // needs score records; おすすめ and 前回 need that player's pick.
+    function numbers(p, title, course, star) {
+        var panel = this.root.coursestarView_["panel_" + (p + 1) + "p_"];
+        panel._visible = this.root.joined(p) && (title == "なし" ? Wd.get("stars.clears", course * 10, p + 1) != undefined : star != undefined);
+        if (!panel._visible) return;
+        panel.gotoAndStop(1);
+        panel.panel.gotoAndStop(p == 0 ? "_1P" : "_2P");
+        panel.title.gotoAndStop(title);
+        panel.courseicon.gotoAndStop(STAR_PAGES[course]);
+        panel.staricon._visible = star > 0;
+        this.digits(panel, "starnum", 2, star > 0 ? star : undefined);
+        var songs = this.count("stars.songs", 0, course, star);
+        this.digits(panel, "songnum", 3, songs);
+        this.digits(panel, "goldnumall", 3, songs);
+        this.digits(panel, "silvernumall", 3, songs);
+        this.digits(panel, "goldnum", 3, this.count("stars.fullCombos", p + 1, course, star));
+        this.digits(panel, "silvernum", 3, this.count("stars.clears", p + 1, course, star));
+    }
+
+    function digits(panel, name, places, value) {
+        var unit = 1;
+        for (var i = 0; i < places; i++) {
+            var blank = value == undefined || (i > 0 && value < unit);
+            panel[name + "x" + unit].gotoAndStop(blank ? "nothing" : "_" + Math.floor(value / unit) % 10);
+            unit *= 10;
+        }
+    }
+
+    // In the list: the cursor at rest in the opened folder brings them up after two seconds (on a back board only
+    // where the folder has just opened).
+    function browse(list) {
+        if (list.ls == "fadein") this.fresh = true;
+        else if (list.ls != "idle") this.fresh = false;
+        var c = list.entries.length > 0 ? list.centre() : undefined;
+        var here = list.ls == "idle" && !list.scanning && c.folder >= 0 && list.folderStyleOf(c) == STAR_STYLE
+            && (c.kind == "song" || this.fresh);
+        if (!here || this.restAt != list.cur) {
+            if (this.rest > 0) this.hideNumbers();
+            this.restAt = list.cur;
+            this.rest = 0;
+            if (!here) return;
+        }
+        this.rest++;
+        if (this.rest == 121) {
+            for (var p = 0; p < 2; p++) this.numbers(p, this.titleOf(this.type), this.course, this.star);
+            this.fadeNumbers();
+        }
+        this.numbersTick();
+    }
+}
+
+// The scene's clips that hold boards: a board's decide animation calls BoardDecided on them.
+class GreenStarBoards extends MovieClip {
+    var decided;
+    function BoardDecided() { this.decided = true; }
+    function Startup(label) {}
+    function FinishTween(label) {}
+}
+
 // The list's logic (state kept here, not on the movie's clips, which the root's frames may make again).
 class GreenListLogic {
     var root; var ls; var scanning; var scanNext; var scanWait; var scanThen; var rowCount;
@@ -1493,13 +2005,18 @@ class GreenListLogic {
         g.tab_.gotoAndStop(style);
         g.genreDetail_._visible = !inFolder && c.kind == "genre";
         g.genreDetail_.type_.gotoAndStop(style);
-        if (c.kind == "genre") this.songCount(g.genreDetail_.musicNumber_, this.mCount[c.row]);
+        // The by-difficulty folder holds its last pick only, so it shows no count.
+        if (c.kind == "genre") this.songCount(g.genreDetail_.musicNumber_, this.isStars(c) ? undefined : this.mCount[c.row]);
         g.genreDetail_.jukuLevel_._alpha = 0;
         var tab = g.genreFolderTab;
         tab._visible = inFolder;
         tab.tab._visible = false;
         tab.name._visible = inFolder;
         tab.name.gotoAndStop(style);
+        if (inFolder && style == STAR_STYLE) {
+            tab.name.gotoAndStop("難易度★");
+            tab.name.sub.gotoAndStop(this.root.stars.label());
+        }
         if (style == EVENT_STYLE) {
             var folder = inFolder ? c.folder : c.row;
             Wd.request("row.art", folder, "feature_board_yoko_00", "banner");
@@ -1730,10 +2247,17 @@ class GreenListLogic {
         if (this.ls == "swap") return this.swapTick();
     }
 
+    function isStars(c) { return c.kind == "genre" && this.styleOf(c) == STAR_STYLE; }
+
+    // A folder with nothing in it and nothing else to do.
+    function isEmpty(c) {
+        return c.kind == "genre" && !this.mReplace[c.row] && !this.mExit[c.row] && !(this.mCount[c.row] > 0) && !this.isStars(c);
+    }
+
     // Use normal board transitions, advancing right past Back and empty folders.
     function pickOnTimeout() {
         var c = this.centre();
-        var pick = c.kind == "song" || (c.kind == "genre" && (this.mExit[c.row] || this.mCount[c.row] > 0));
+        var pick = c.kind == "song" || (c.kind == "genre" && (this.mExit[c.row] || this.mCount[c.row] > 0 || this.isStars(c)));
         Wd.request("sound.play", pick ? "ui.don" : "ui.ka", this.root.joined(0) ? 1 : 2);
         if (pick) this.decide();
         else this.startMove(1);
@@ -1867,7 +2391,7 @@ class GreenListLogic {
 
     function tapDecide() {
         var c = this.centre();
-        if (c.kind == "genre" && !this.mReplace[c.row] && !this.mExit[c.row] && !(this.mCount[c.row] > 0)) return;
+        if (this.isEmpty(c)) return Wd.request("sound.play", "ui.error");
         if (c.kind == "song" || c.kind == "genre") Wd.request("sound.play", "ui.don", this.root.joined(0) ? 1 : 2);
         this.decide();
     }
@@ -2225,7 +2749,29 @@ class GreenListLogic {
         }
         if (c.kind == "back") return this.closeFolder();
         if (c.kind == "top") return this.leaveLibrary();
-        if (!(this.mCount[c.row] > 0)) return; // ponytail: the movie's error sound
+        if (this.isStars(c)) {
+            this.ls = "stars";
+            return this.root.openStars();
+        }
+        if (this.isEmpty(c)) return;
+        this.openFolder(c);
+    }
+
+    // The by-difficulty scene closed and the title is back: the folder opens on the pick's songs.
+    function starsBack() {
+        this.ls = "idle";
+        this.hits = [];
+        var stars = this.root.stars;
+        var c = this.centre();
+        if (stars.type == STAR_BACK || !Wd.request("stars.choose", stars.pick())) return;
+        if (stars.filled != stars.pick()) this.lastPos[this.posKey(c.row)] = undefined;
+        stars.filled = stars.pick();
+        // The decide's own sound: no drum was hit for it.
+        Wd.request("sound.play", "ui.don", this.root.joined(0) ? 1 : 2);
+        this.openFolder(c);
+    }
+
+    function openFolder(c) {
         this.cursorShown(false);
         this.pending = c.row;
         this.t = false;
@@ -2449,6 +2995,7 @@ class GreenListLogic {
     }
 
     function returnBoards() {
+        if (this.ls == "stars") return this.starsBack();
         if (this.ls != "returnTitle") return;
         this.root.ensureCourseTime();
         this.timedOut = false;
@@ -2465,6 +3012,7 @@ class GreenListLogic {
     }
 
     function rebuilt(replace, openAfter) {
+        this.root.stars.hide();
         if (this.root.mode != "list") {
             this.root.mode = "list";
             this.root.gotoAndStop("music");
@@ -3372,8 +3920,17 @@ Object.registerClass("CourseBoardBase[Course_Hard]", GreenQuiet);
 Object.registerClass("CourseBoardBase[Course_Mania]", GreenQuiet);
 Object.registerClass("Msg1st", GreenQuiet);
 Object.registerClass("support_menu", GreenSupportMenu);
+Object.registerClass("CourseStar", GreenQuiet);
+Object.registerClass("CourseStarPanel", GreenQuiet);
+Object.registerClass("CourseStarView", GreenQuiet);
+Object.registerClass("SelectCourse", GreenStarBoards);
+Object.registerClass("SelectStar", GreenStarBoards);
+Object.registerClass("WhichDialog", GreenStarBoards);
 
 Wd.on("select.back", function() { SS.backPressed(); });
+Wd.on("drum.hit", function(side, kind, drum) {
+    if (kind == "don" && SS.refuses(drum - 1)) Wd.request("sound.play", "ui.error");
+});
 Wd.on("rows.rebuilt", function(replace, openAfter) { SS.list.rebuilt(replace, openAfter); });
 
 // Main's origin is the centre of the stage. Ignore the top strip reserved for overlays.
@@ -3434,6 +3991,7 @@ pointer.onMouseUp = function() {
         SS.list.tap(SS._xmouse);
     }
     if (mode == "course") SS.courseTap(SS._xmouse, SS._ymouse);
+    if (mode == "stars") SS.stars.tap(SS._xmouse, SS._ymouse);
 };
 pointer.onMouseLeave = function() {
     if (this.tool != undefined) SS.toolbar["songTool_" + this.tool]._y = 0;

@@ -930,6 +930,54 @@
       "sample": "3"
     },
     {
+      "name": "stars.songs",
+      "kind": "list",
+      "type": "number",
+      "scope": "select",
+      "description": "The by-difficulty folder: how many songs a course has at a ★, by index course * 10 + ★ - 1 (course 0 Easy to 3 Oni); undefined without that folder.",
+      "sample": "12"
+    },
+    {
+      "name": "stars.clears",
+      "kind": "list",
+      "type": "number",
+      "scope": "select",
+      "description": "Per drum, how many of stars.songs its player cleared, by the same index; undefined without score records.",
+      "sample": "7"
+    },
+    {
+      "name": "stars.fullCombos",
+      "kind": "list",
+      "type": "number",
+      "scope": "select",
+      "description": "Per drum, how many of stars.songs its player has a full combo on, by the same index; undefined without score records.",
+      "sample": "3"
+    },
+    {
+      "name": "stars.last",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "The course and ★ this drum played last (read with the drum's number), as an index of stars.songs; undefined before a play.",
+      "sample": "37"
+    },
+    {
+      "name": "stars.recommended",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "The course and ★ recommended to this drum (read with the drum's number), as an index of stars.songs; undefined before a play.",
+      "sample": "38"
+    },
+    {
+      "name": "stars.choose",
+      "kind": "request",
+      "type": "index: number",
+      "scope": "select",
+      "description": "Fills the closed by-difficulty folder with the songs of that course and ★ (an index of stars.songs), for row.open.",
+      "sample": "37"
+    },
+    {
       "name": "song.start",
       "kind": "request",
       "type": "",

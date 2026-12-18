@@ -254,6 +254,8 @@ public sealed class SongSelectSessionTests
         Assert.Empty(view.Categories[folder].Songs);
         Assert.Equal(1, view.CourseStarCount((int)TaikoCourse.Oni, 8));
         Assert.Equal(0, view.CourseStarCount((int)TaikoCourse.Oni, 7));
+        Assert.Equal(1, view.CourseStarCounts()[(int)TaikoCourse.Oni * 10 + 7]);
+        Assert.Equal(0, view.CourseStarCounts(static (_, course) => course != (int)TaikoCourse.Oni)[(int)TaikoCourse.Oni * 10 + 7]);
 
         view.SelectCourseStar((int)TaikoCourse.Oni, 8);
         var song = Assert.Single(view.Categories[folder].Songs);
@@ -266,15 +268,6 @@ public sealed class SongSelectSessionTests
         Assert.Single(view.Categories[view.RollCategory].Songs);
         view.SelectCourseStar((int)TaikoCourse.Easy, 3);
         Assert.Empty(view.Categories[folder].Songs);
-    }
-
-    [Fact]
-    public async Task WithoutADifficultyScreenOnlyItsFolderGoes()
-    {
-        using var catalog = new GlobalSongCatalog([new SyntheticProvider()]);
-        var view = new SongSelectCatalogView(await catalog.RefreshAsync(), courseStar: true, courseStarFolder: false);
-        Assert.DoesNotContain(view.Categories, static category => category.Key == SongSelectCatalogView.CourseStarKey);
-        Assert.Contains(view.Categories, static category => category.Key == SongSelectCatalogView.RecommendKey);
     }
 
     [Fact]

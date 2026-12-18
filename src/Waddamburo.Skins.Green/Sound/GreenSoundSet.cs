@@ -89,6 +89,8 @@ public sealed class GreenSoundSet : ISoundSet
             "dan.finished" => [cue("VO_RESULT", 19), cue("SE_GAME", 15)],
             // The home player setup refused a player (SE_COM_COM_CARD_ERROR).
             "player.refused" => [cue("SE_COM", 12)],
+            // A board that can't be decided (the same cue, traced session37).
+            "ui.error" => [cue("SE_COM", 12)],
             // The engine's own menus (settings, search, overlays): the drum feedback of the game's menus.
             "ui.don" => [new(Cue("SE_COM", 0), SoundBus.Drum)],
             "ui.cancel" => [new(Cue("SE_COM", 6), SoundBus.Drum)],
@@ -101,6 +103,11 @@ public sealed class GreenSoundSet : ISoundSet
             "select.course" => [cue("VO_SELECT", 33)],
             "select.begin" => [cue(request.Mode == "ai" ? "VO_AIBTL_SEL" : "VO_SELECT",
                 request.Mode == "ai" ? 2 : request.Mode == "waiwai" ? 67 : 34)],
+            // The by-difficulty scene: its course board, ★ count, confirmation and "whose?" dialog.
+            "select.stars" => [cue("VO_SELECT", 60)],
+            "select.stars.pick" => [cue("VO_SELECT", 61)],
+            "select.stars.confirm" => [cue("VO_SELECT", 62)],
+            "select.stars.player" => [cue("VO_SELECT", 63)],
             "select.options" => [cue("VO_SELECT", 51 + (request.Side ?? 0))],
             "select.tone" => [cue("VO_SELECT", 53 + (request.Side ?? 0))],
             "select.shinuchi" => [cue("VO_SELECT", 55 + (request.Side ?? 0))],

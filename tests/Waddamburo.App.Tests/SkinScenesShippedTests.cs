@@ -1845,6 +1845,138 @@ public sealed class SkinScenesShippedTests
         Assert.Equal([("tone.preview", 3, 1), ("tone.preview", 16, 2), ("tone.choose", 16, 2)], calls);
     }
 
+    // The by-difficulty scene on stand-in clips: songs on Normal ★3 (4) and Oni ★8 (2) only; hits are played by frame.
+    private const string GreenStarsScene = """
+        var clip = function() {
+            var c = {_visible:false, _alpha:100, _xscale:100, _yscale:100, _y:0};
+            c.gotoAndStop = function(label) { this.at = label; };
+            c.gotoAndPlay = function(label) {
+                this.at = label;
+                if (label == "decide") this.owner.decided = true;
+            };
+            c.swapDepths = function() {};
+            return c;
+        };
+        var holder = function(names) {
+            var h = clip();
+            for (var i = 0; i < names.length; i++) {
+                var b = clip();
+                b.owner = h;
+                b.arrows = {arrowL:{}, arrowR:{}};
+                h[names[i]] = b;
+            }
+            return h;
+        };
+        var scene = clip();
+        scene.modeTitle_ = clip();
+        scene.backpanel_ = clip();
+        scene.backshadow_ = clip();
+        scene.selection_ = holder(["board_setting0", "board_course0", "board_course1", "board_course2", "board_course3",
+            "board_course_rec", "board_course_his"]);
+        scene.selection_.board_setting0.shadow = {};
+        scene.selection_.whichdialog_ = holder(["board0", "board1", "board2"]);
+        scene.selectstar_ = holder(["board_star", "board_decide", "board_course"]);
+        scene.selectstar_.stararrow = {arrowL:{}, arrowR:{}};
+        scene.selectstar_.starpanel = clip();
+        scene.selectstar_.starpanel.nomusic = {};
+        var view = clip();
+        view.panel_1p_ = holder(["panel", "title", "courseicon", "staricon"]);
+        view.panel_2p_ = holder(["panel", "title", "courseicon", "staricon"]);
+        var root = {courseStar_:scene, coursestarView_:view, closed:0, hit:undefined};
+        root.joined = function(p) { return Wd.get("player.joined", p + 1) == true; };
+        root.showOni = function() { return true; };
+        root.starsClosed = function() { this.closed++; };
+        root.pressed = function(p, codes, bit) { return this.hit == bit && p == this.hitter; };
+        _global.stars = new GreenStars(root);
+        stars.start();
+        // A hit once the scene is at rest, then its animations.
+        var hit = function(p, bit) {
+            for (var i = 0; i < 60; i++) stars.frame(); // what opened takes no don at first
+            root.hitter = p;
+            root.hit = bit;
+            stars.frame();
+            root.hit = undefined;
+            for (var k = 0; k < 60; k++) stars.frame();
+        };
+        """;
+
+    private static LumenPlayer RunGreenStars(string scenario, bool twoPlayers = false, double? timeLeft = null) =>
+        RunGreenList(GreenStarsScene + scenario + "\nstop(); this.onEnterFrame = undefined;", movie =>
+        {
+            for (var index = 0; index < 40; index++)
+            {
+                movie.PublishItem("stars.songs", index, LumenHostValue.FromNumber(index switch { 12 => 4, 37 => 2, _ => 0 }));
+                movie.PublishItem("stars.clears", index, LumenHostValue.FromNumber(index == 12 ? 1 : 0), 1);
+            }
+            for (var drum = 1; drum <= 2; drum++)
+            {
+                movie.Publish("player.joined", LumenHostValue.FromBoolean(drum == 1 || twoPlayers), drum);
+                movie.Publish("stars.last", LumenHostValue.FromNumber(drum == 1 ? 12 : 37), drum);
+            }
+            if (timeLeft is { } left)
+                movie.Publish("timer.left", LumenHostValue.FromNumber(left));
+            movie.RequestHandler = static (_, _) => null;
+        });
+
+    [Fact]
+    public void GreenStarsPicksACourseThenAStarWithSongs()
+    {
+        var player = RunGreenStars("""
+            hit(0, 2);                                 // Easy: no songs
+            _root.refused = stars.refuses(0) + "," + stars.refuses(1);
+            hit(0, 4);
+            _root.stayed = stars.phase + stars.types[stars.at];
+            hit(0, 2);                                 // Normal
+            hit(0, 4);
+            _root.pick = stars.phase + stars.shown + stars.refuses(0);
+            hit(0, 2); hit(0, 2);                      // ★3
+            _root.three = stars.refuses(0);
+            _root.songs = view.panel_1p_._visible + "," + view.panel_2p_._visible;
+            hit(0, 4);
+            _root.confirm = stars.phase + stars.at;
+            hit(0, 1); hit(0, 4);                      // ★ again: back on ★3
+            _root.again = stars.phase + stars.shown;
+            hit(0, 4); hit(0, 4);                      // yes
+            for (var i = 0; i < 30; i++) stars.frame();
+            _root.result = stars.pick() + "," + stars.label() + "," + stars.type + "," + (root.closed > 0) + "," + scene._visible;
+            """);
+        Assert.Equal("true,false", player.ReadScriptValue("refused"));
+        Assert.Equal("boards0", player.ReadScriptValue("stayed"));
+        Assert.Equal("pick1true", player.ReadScriptValue("pick"));
+        Assert.Equal(false, player.ReadScriptValue("three"));
+        Assert.Equal("true,false", player.ReadScriptValue("songs"));
+        Assert.Equal("confirm1", player.ReadScriptValue("confirm"));
+        Assert.Equal("pick3", player.ReadScriptValue("again"));
+        Assert.Equal("12,normal_3,1,true,false", player.ReadScriptValue("result"));
+    }
+
+    [Fact]
+    public void GreenStarsAsksWhoseLastPlayWithTwoPlayers()
+    {
+        var player = RunGreenStars("""
+            hit(1, 1);                                 // nothing left of Back
+            for (var i = 0; i < 6; i++) hit(1, 2);     // 前回
+            hit(0, 4);
+            hit(1, 2);                                 // the right player's
+            _root.asked = stars.phase + stars.at;
+            hit(0, 4);
+            for (var k = 0; k < 60; k++) stars.frame();
+            _root.result = stars.pick() + "," + stars.type + "," + (root.closed > 0);
+            """, twoPlayers: true);
+        Assert.Equal("which2", player.ReadScriptValue("asked"));
+        Assert.Equal("37,5,true", player.ReadScriptValue("result"));
+    }
+
+    [Fact]
+    public void GreenStarsChoosesByItselfOnceTheTimeIsUp()
+    {
+        var player = RunGreenStars("""
+            for (var i = 0; i < 2000 && root.closed == 0; i++) stars.frame();
+            _root.result = stars.label() + "," + (root.closed > 0);
+            """, timeLeft: 0);
+        Assert.Equal("normal_3,true", player.ReadScriptValue("result"));
+    }
+
     private static LumenPlayer RunGreenList(string scenario, Action<LumenPlayer>? configure = null, int direction = 0)
     {
         const string movie = """

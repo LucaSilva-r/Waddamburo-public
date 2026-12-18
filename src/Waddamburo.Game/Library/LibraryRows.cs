@@ -55,6 +55,13 @@ public sealed class LibraryNode(LibraryNodeKind kind, string title)
         }
     }
 
+    /// <summary>Other children than before (the by-difficulty folder, per pick), filled in when it opens.</summary>
+    internal void Refill(int count, Action<List<LibraryNode>> populate)
+    {
+        _children.Clear();
+        (_count, _populate) = (count, populate);
+    }
+
     internal string? LevelsText => Levels is null ? null : _levelsText ??= LibraryRows.Levels(Levels);
     private string? _levelsText;
 
@@ -196,6 +203,17 @@ public sealed class LibraryRows
             _closedOthers |= _open.RemoveWhere(open => !above.Contains(open)) > 0;
         }
         if (_open.Add(node) || _closedOthers) rebuild();
+        return null;
+    }
+
+    /// <summary>Gives a closed folder other children (<see cref="LibraryNode.Count"/> of them, populated when it opens).</summary>
+    public string? Refill(LibraryNode node, int count, Action<List<LibraryNode>> populate)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        if (_open.Contains(node))
+            return $"{node.Title} is open";
+        node.Refill(count, populate);
+        _dirty = _rowsStale = true;
         return null;
     }
 

@@ -38,6 +38,28 @@ public sealed class LibraryRowsTests
     }
 
     [Fact]
+    public void RefillGivesAClosedFolderOtherRowsUnderTheSameCursor()
+    {
+        static LibraryNode song(string title) => new(LibraryNodeKind.Song, title);
+        var picks = new LibraryNode(LibraryNodeKind.Folder, "By difficulty");
+        var rows = new LibraryRows([song("First"), picks]);
+        rows.Select(1);
+        Assert.NotNull(rows.Open(1)); // nothing picked yet
+
+        Assert.Null(rows.Refill(picks, 2, static children => children.AddRange([song("A"), song("B")])));
+        Assert.Equal(2, picks.Count);
+        Assert.Null(rows.Open(1));
+        Assert.Equal(["First", "By difficulty", "A", "B"], rows.Rows.Select(static row => row.Node.Title));
+        Assert.NotNull(rows.Refill(picks, 0, static _ => { })); // open: its rows are shown
+
+        Assert.Null(rows.Close(1));
+        Assert.Null(rows.Refill(picks, 1, static children => children.Add(song("C"))));
+        Assert.Null(rows.Open(1));
+        Assert.Equal(["First", "By difficulty", "C"], rows.Rows.Select(static row => row.Node.Title));
+        Assert.Same(picks, rows.Selected);
+    }
+
+    [Fact]
     public void CourseCrownsAreScopedToTheDrumAndPublishedWindow()
     {
         var rows = new LibraryRows([new LibraryNode(LibraryNodeKind.Song, "A"), new LibraryNode(LibraryNodeKind.Song, "B")])

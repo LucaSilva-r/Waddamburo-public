@@ -148,9 +148,7 @@ internal sealed class SongSelectSetup(
                 && InOnlineRoom?.Invoke() != true,
             danSeries: arcade.Home ? Dan?.AllSeries : null,
             onlySong: memory.OnlineSong, received: Received,
-            // Our script has no by-difficulty screen: its folder would do nothing.
-            courseStar: !tree && memory.OnlineSong is null, courseStarFolder: Waddamburo.Skins.Green.GreenSongSelectRewrite.Script is null,
-            rollFolder: RandomSongFolder?.Invoke() == true,
+            courseStar: !tree && memory.OnlineSong is null, rollFolder: RandomSongFolder?.Invoke() == true,
             hasAiChallengeArt: Credit.AiBattle && HasAiChallengeArt?.Invoke() == true,
             aiChallenge: Credit.AiBattle && memory.OnlineSong is null ? AiChallenge?.Invoke() : null,
             eventFolder: memory.OnlineSong is null ? Event?.Invoke() : null, byGame: memory.WiiByGame,

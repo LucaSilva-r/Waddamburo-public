@@ -42,6 +42,13 @@ timelines and labels are read from the player's install at runtime.
   still choosing move to the first playable course and get 10 seconds with settings
   locked. A partner's confirmed course stays selected. Both extensions use `select.extend`.
 
+- The by-difficulty folder opens its own scene (`GreenStars` on the movie's `courseStar_`): a course, its ★ count,
+  "this one?", or the おすすめ and 前回 boards, which decide at once (after "whose?" when both players have one).
+  `stars.*` gives the counts, crowns and both boards' picks by index `course * 10 + ★ - 1`. `stars.choose` fills the
+  closed folder, then the list opens it like any other. The scene shows on every decide of the folder. When the time
+  is up it moves right to the first course and ★ with songs and confirms them. Deciding a board or ★ without songs, or
+  an empty folder, plays the error sound in place of the drum's. The panels beside it also show in the list after two
+  seconds at rest inside the folder.
 - The 13-board list reads provider rows and requests spine and detail art. The movie drives slides, widening
   and folder opening. Library changes replace the list.
 - At home, a tap starts the usual slide. Hold an arrow, D-pad direction or rim for 18 ticks
@@ -183,7 +190,8 @@ drive movement.
   name and stars.
 - Kept from the game: back boards inside a folder every 15 songs and at its ends, double ka closes a folder, fast
   scrolling as chained skipped moves.
-- Dropped: the by-difficulty scene (its folder is not listed) and the same-frame input drop for player 1.
+- The original's behaviour is the standard (user, 2026-12-18: 1 to 1), except where a line above says otherwise.
+  The one thing left out on purpose is player 1's input being lost when both drums hit in the same frame.
 
 ## Verification
 

@@ -177,7 +177,7 @@ public sealed class SongSelectCatalogView
         IEnumerable<SongKey>? favourites = null, bool tutorial = false, SongBrowse? browse = null,
         SongSearchResults? search = null, bool danDojo = false,
         IReadOnlyList<(string Id, string Name)>? danSeries = null, SongKey? onlySong = null,
-        Func<SongKey, SongDescriptor?>? received = null, bool courseStar = false, bool courseStarFolder = true, IReadOnlyList<string>? recentCharts = null, Random? random = null, bool rollFolder = false,
+        Func<SongKey, SongDescriptor?>? received = null, bool courseStar = false, IReadOnlyList<string>? recentCharts = null, Random? random = null, bool rollFolder = false,
         SongSelectEvent? eventFolder = null, bool byGame = false, bool everyLibrary = false, int? folderLimit = null,
         Func<SongDescriptor, IEnumerable<SongDescriptor>>? entries = null, IReadOnlyList<string>? aiChallenge = null,
         bool hasAiChallengeArt = false)
@@ -259,7 +259,7 @@ public sealed class SongSelectCatalogView
         foreach (var genre in genres)
             foreach (var song in genre.Songs)
                 _homeStyles.TryAdd(song.Descriptor.Key, genre.BoardStyle);
-        var difficultyFolder = _courseStarPool.IsEmpty || !courseStarFolder ? [] : new[]
+        var courseStarFolder = _courseStarPool.IsEmpty ? [] : new[]
         {
             new SongSelectCategory(CourseStarKey, "Difficulty", CourseStarLabel,
                 SongCategoryPresentation.AlwaysVisible | SongCategoryPresentation.HideSongCount | SongCategoryPresentation.CourseStar,
@@ -321,7 +321,7 @@ public sealed class SongSelectCatalogView
                     Tint = hasAiChallengeArt ? null : (178, 69, 220),
                 }, .. extraFolders];
         }
-        var categories = searchFolder.Concat(tutorialFolder).Concat(difficultyFolder).Concat(extraFolders).Concat(favouriteFolder).Concat(historyFolder).Concat(genres)
+        var categories = searchFolder.Concat(tutorialFolder).Concat(courseStarFolder).Concat(extraFolders).Concat(favouriteFolder).Concat(historyFolder).Concat(genres)
             .Concat(danDojo && mode == SongSelectMode.Normal && library is null or SongSourceKind.Stock ? new[]
             {
                 // At home a folder of series, one spine each; a cabinet's one series opens straight away.
@@ -485,7 +485,24 @@ public sealed class SongSelectCatalogView
 
     // A course's ★ as the panel counts it (1-10). ponytail: Oni only on the おに board; Ura charts are left out.
     private static int? star(SongSelectSong song, int course) =>
-        (uint)course < 4 && song.Level((TaikoCourse)course) is { } level ? Math.Clamp(level, 1, 10) : null;
+        (uint)course < 4 && song.Level((TaikoCourse)course) is { } level ? Math.Clamp(level, 1, MostStars[course]) : null;
+
+    // The screen's ★ scale ends here for each course: a custom chart above it counts as the last ★.
+    private static readonly int[] MostStars = [5, 7, 8, 10];
+
+    /// <summary>
+    /// How many listed songs each course has at each ★ (index course * 10 + ★ - 1), or only those
+    /// <paramref name="counts"/> picks for a course.
+    /// </summary>
+    public int[] CourseStarCounts(Func<SongSelectSong, int, bool>? counts = null)
+    {
+        var totals = new int[40];
+        foreach (var song in _courseStarPool)
+            for (var course = 0; course < 4; course++)
+                if (star(song, course) is { } stars && counts?.Invoke(song, course) != false)
+                    totals[course * 10 + stars - 1]++;
+        return totals;
+    }
 
     /// <summary>How many listed songs have <paramref name="course"/> (0 easy..3 oni) at <paramref name="stars"/>.</summary>
     public int CourseStarCount(int course, int stars) => _courseStarPool.Count(song => star(song, course) == stars);
