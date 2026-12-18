@@ -463,6 +463,7 @@ public sealed class GreenScreenHosts(
             {
                 WaitForTitle = true,
                 SupportCounts = Credit.AiBattle ? SupportCounts : null,
+                PartnerChanged = () => _pendingSelectParts = _parts, // Poll shows the name boards with them
             };
             own.Session.CountdownStarted += _ =>
             {

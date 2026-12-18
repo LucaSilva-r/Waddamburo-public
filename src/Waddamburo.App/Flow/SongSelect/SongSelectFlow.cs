@@ -755,8 +755,11 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         var shown = _songRows!; // a regroup swaps the rows
         shown.Publish(movie);
         Shell.Match.Browsing(shown);
+        publishLastCharts(movie, host.Session, shown);
         publishScores(movie, host.Session, shown);
         publishRankings(movie, host.Session, shown);
+        movie.Publish("select.partner", Shell.Credit.PartnerSide is { } partner ? LumenHostValue.FromNumber(partner + 1) : LumenHostValue.Undefined);
+        movie.Publish("select.forced", LumenHostValue.FromBoolean(host.Session.ForcePick));
         movie.Publish("select.timeLeft", host.Session.TimeLeft is { } left ? LumenHostValue.FromNumber(left) : LumenHostValue.Undefined);
     }
 
@@ -791,6 +794,21 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 movie.PublishItem("ranking.name", index, entry is null ? LumenHostValue.Undefined : LumenHostValue.FromString(entry.Name));
                 movie.PublishItem("ranking.score", index, entry is null ? LumenHostValue.Undefined : LumenHostValue.FromNumber(entry.Score));
             }
+        }
+    }
+
+    // Where each drum's last chart sits in the list of the song under the cursor (player.lastChart).
+    private static void publishLastCharts(LumenPlayer movie, SongSelectSession session, LibraryRows rows)
+    {
+        var song = rows.Selected?.Tag is SongTag tag && session.Catalog.TryGetSong(tag.Folder, tag.Song, out var found) ? found : null;
+        for (var side = 0; side < 2; side++)
+        {
+            var index = -1;
+            if (song is not null && TaikoGuest.LastChart[side] is { } last)
+                for (var child = 0; index < 0 && child < rows.Selected!.Children.Count; child++)
+                    if (rows.Selected.Children[child].Tag is ChartTag chart && song.Descriptor.Charts[chart.Chart].Key == last)
+                        index = child;
+            movie.Publish("player.lastChart", index < 0 ? LumenHostValue.Undefined : LumenHostValue.FromNumber(index), side + 1);
         }
     }
 
@@ -1391,6 +1409,9 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         SongChartDescriptor? descriptor(int side) => charts[side] is { } picked ? song.Descriptor.Charts[picked.Chart] : null;
         session.SelectCharts(chart.Folder, chart.Song, descriptor(0), descriptor(1), TaikoGuest.Options);
         session.RecordLastCourses(chart.Folder, chart.Song, course(0), course(1));
+        for (var side = 0; side < 2; side++)
+            if (descriptor(side) is { } played)
+                TaikoGuest.LastChart[side] = played.Key;
         session.StopCountdown();
         session.Choose(chart.Folder);
         return null;

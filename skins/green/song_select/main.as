@@ -203,7 +203,7 @@ _global.slidePanel = function(panel, opening) {
 };
 
 class GreenSongSelect extends MovieClip {
-    var countdownReady; var backLocked; var settingsLocked; var expiring; var decisionWait;
+    var partner; var countdownReady; var backLocked; var settingsLocked; var expiring; var decisionWait;
     var held; var cursor; var state; var cursorState; var moving; var from; var bumpWait; var presses;
     var chartPick; var arrowHome; var arrowsOn;
     var maniaOpen; var unlocked; var rowBusy; var trigger; var switching; var fade; var started;
@@ -276,6 +276,7 @@ class GreenSongSelect extends MovieClip {
                 if (this.pressed(q, DON, 4)) don = true;
             }
             this.list.tick(left, right, don);
+            if (!this.announceList) this.showPartner();
             this.ranks.browse(this.list);
             this.updateToolbar();
             return;
@@ -349,7 +350,7 @@ class GreenSongSelect extends MovieClip {
             SONG.crowns = undefined;
             SONG.badges = undefined;
             SONG.support = undefined;
-            SONG.page = 0;
+            SONG.page = this.lastPage();
             pageStars();
         }
         this.mode = "musicTitle";
@@ -445,6 +446,17 @@ class GreenSongSelect extends MovieClip {
             mascot._visible = this.joined(p) || this.aiBattle();
             if (mascot._visible) mascot.gotoAndPlay("フレームイン");
         }
+        this.partner = undefined;
+    }
+
+    // An online partner's Don comes in beside this game's player whenever they arrive.
+    function showPartner() {
+        var drum = Wd.get("select.partner");
+        if (drum == this.partner) return;
+        this.partner = drum;
+        if (drum == undefined || this.joined(drum - 1) || this.aiBattle()) return;
+        this["don_" + drum + "p"]._visible = true;
+        this["don_" + drum + "p"].gotoAndPlay("フレームイン");
     }
 
     // The bottom bar shows committed choices, even after returning to the list.
@@ -571,6 +583,26 @@ class GreenSongSelect extends MovieClip {
         return SETTINGS;
     }
 
+    // An osu! set played last opens on that chart's page (both drums share it: the first drum with one decides).
+    function lastPage() {
+        for (var p = 0; p < 2; p++) {
+            var chart = Wd.get("player.lastChart", p + 1);
+            if (this.joined(p) && chart != undefined) return Math.floor(chart / PAGE_SIZE);
+        }
+        return 0;
+    }
+
+    // Where a drum's cursor starts: its last chart of this osu! set, or its last course; else the first board.
+    function startBoard(p) {
+        if (SONG.paged) {
+            var chart = Wd.get("player.lastChart", p + 1);
+            return chart != undefined && Math.floor(chart / PAGE_SIZE) == SONG.page ? SETTINGS + chart % PAGE_SIZE : this.firstCourse();
+        }
+        var last = Wd.get("player.lastCourse", p + 1);
+        return last != undefined && last >= 0 && last <= (this.maniaOpen ? 3 : 2) && SONG.stars[last] > 0
+            ? SETTINGS + last : this.firstCourse();
+    }
+
     function beginCourse() {
         this.settingsLocked = false;
         this.expiring = false;
@@ -626,10 +658,7 @@ class GreenSongSelect extends MovieClip {
         cs.board_course3._visible = this.maniaOpen && (!SONG.paged || SONG.stars[3] > 0);
         for (var p = 0; p < 2; p++) {
             if (!this.joined(p)) this.state[p] = "out";
-            var last = Wd.get("player.lastCourse", p + 1);
-            this.cursor[p] = this.firstCourse();
-            if (last != undefined && last >= 0 && last <= (this.maniaOpen ? 3 : 2) && SONG.stars[last] > 0)
-                this.cursor[p] = SETTINGS + last;
+            this.cursor[p] = this.startBoard(p);
             this.cursorClip(p)._visible = this.state[p] != "out";
             this.cursorClip(p).type = undefined;
             this.cursorClip(p)._x = this.cursorX(this.cursor[p]);
@@ -1682,7 +1711,8 @@ class GreenListLogic {
         }
         if (this.ls == "move" || this.ls == "idle") {
             var seconds = Wd.get("timer.left");
-            if (seconds != undefined && seconds == 0) {
+            // An online guest goes to the host's song as if the time had run out, then picks a course.
+            if ((seconds != undefined && seconds == 0) || Wd.get("select.forced") == true) {
                 var ready = this.timedOut;
                 this.timedOut = true;
                 this.hits = [];

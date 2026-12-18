@@ -19,7 +19,7 @@ timelines and labels are read from the player's install at runtime.
 - In the game: `GreenSongSelectRewrite` (Skins.Green) applies it when Green decodes `song_select.lm`, and
   `GreenScreenHosts` gives the layer a `ProviderSongSelect` (the provider's `SongSelectSession`) instead of
   `SongSelectHostBinding`. The flow then serves `select.*`, `rows.*`, `row.*`, `chart.*`, `player.*` as it does
-  for any skin. Developer switch until the list is done: `WADDAMBURO_GREEN_SONG_SELECT=1` (the `--skin-dev`
+  for any skin. On by default since 2026-12-18; `WADDAMBURO_GREEN_SONG_SELECT=0` runs the movie's own code instead (the `--skin-dev`
   folder's script is used first, so edits need no build).
 - In the viewer: `--archive=<song_select ddp> --movie=song_select/song_select.lm --rescript=<script>`, with
   **Keys -> movie** on. `WADDAMBURO_AS_TRACE=1` prints `trace()`.
@@ -121,6 +121,9 @@ timelines and labels are read from the player's install at runtime.
   flow) via `select.startFolder` / `select.startSong`, pre-seeding that folder's reopened position
   so opening it goes straight to the played song and starts its preview. `ProviderSongSelect.RememberCurrentSong`
   tracks both list hover and course select.
+- Course select starts each drum on its last course (`player.lastCourse`), or in an osu! set on its last chart
+  (`player.lastChart`): the set opens on that chart's page, the first drum's when the two differ. The end of a
+  cabinet credit forgets the last song, courses and charts (`PlayerSession.ForgetLastPlay`).
 - Screen-exit folders (`Tutorial`, `Mode Switch` to Waiwai, and `Dan Dojo` / series spines) publish
   `row.exitsList`. Top-level exit folders play `ジャンル決定（終了）` and hand off to the engine
   on `genre_decide_finish_end`; Dan Dojo series spines hand off directly. Tutorial and normal <->
@@ -180,7 +183,7 @@ drive movement.
   name and stars.
 - Kept from the game: back boards inside a folder every 15 songs and at its ends, double ka closes a folder, fast
   scrolling as chained skipped moves.
-- Dropped: the by-difficulty scene and the same-frame input drop for player 1.
+- Dropped: the by-difficulty scene (its folder is not listed) and the same-frame input drop for player 1.
 
 ## Verification
 
@@ -200,8 +203,6 @@ Check ordinary rows with the gallery off as well, since reused slots must clear 
 1. Finish the standard presentation. Check custom folder artwork. Listen for drum balance and voice overlap during rapid navigation.
 2. Compare rapid reversals and input timing at both folder ends. Chained skips work. Green's
    fast scrolling still needs a dedicated comparison.
-3. Drive course select from `chart.*` and add paging for more than four charts. Verify the
-   return from gameplay and selection restoration for both drums.
-4. Switch on by default and retire `SongSelectHostBinding` and the song select patches once
-   the replacement covers the required behaviour.
-5. Add online two-player selection with both cursors and the partner joining the chosen song.
+3. Retire `SongSelectHostBinding`, the song select patches that hook the movie's code and the
+   `WADDAMBURO_GREEN_SONG_SELECT=0` way back.
+4. Add online two-player selection with both cursors and the partner joining the chosen song.

@@ -265,6 +265,8 @@ internal sealed class CreditEndFlow(GameShell shell, GameplayFlow gameplay) : Fl
                 return;
             // Traced: the credit's end returns to the attract loop at logo_namco.
             Shell.Credit.SongsPlayed = 0;
+            if (!Shell.Arcade.Home)
+                Shell.Players.ForgetLastPlay();
             Shell.Scenes.Show(FlowScenes.Logo);
         }
     }

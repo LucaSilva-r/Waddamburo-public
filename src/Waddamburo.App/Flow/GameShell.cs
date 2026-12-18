@@ -1251,11 +1251,12 @@ internal sealed partial class GameShell : IDisposable
             if (Frontend.GameMovies)
                 MovieContent.FrontendTextures = LobbyArt.ForPackage;
             MovieContent.FrontendRoot = Frontend.GameMovies ? Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays : null;
-            // ponytail: Green's rewritten song select behind a developer switch until its list is done (the --skin-dev
-            // folder's script first, so edits need no build).
+            // Green's song select runs our script (the --skin-dev folder's first, so edits need no build).
+            // ponytail: WADDAMBURO_GREEN_SONG_SELECT=0 goes back to the movie's own code until that host is removed.
             Waddamburo.Skins.Green.GreenSongSelectRewrite.Script = Frontend.GameMovies
-                && Environment.GetEnvironmentVariable("WADDAMBURO_GREEN_SONG_SELECT") == "1"
-                ? Path.Combine(SkinDevReload.Folder ?? Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays, "song_select", "main.as") : null;
+                && Environment.GetEnvironmentVariable("WADDAMBURO_GREEN_SONG_SELECT") != "0"
+                ? new[] { SkinDevReload.Folder, Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays }.OfType<string>()
+                    .Select(static folder => Path.Combine(folder, "song_select", "main.as")).FirstOrDefault(File.Exists) : null;
             // Waddamburo's screens: the skin's scenes.json (the user's movies folder before the bundled one) over the built-in ones.
             Frontends.WaddamburoScreens.Instance.Skin = Waddamburo.Game.Scenes.SkinScenes.Find([MovieContent.PackageRoot, MovieContent.BundledRoot],
                 static problem => Console.Error.WriteLine($"Skin scenes ignored: {problem}"));

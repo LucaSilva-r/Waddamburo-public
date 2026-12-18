@@ -1049,6 +1049,21 @@ public sealed class SkinScenesShippedTests
         Assert.Equal(0d, player.ReadScriptValue("queued"));
     }
 
+    [Fact]
+    public void GreenOnlineGuestOpensTheHostsSongWithoutACountdown()
+    {
+        var player = RunGreenList("""
+            var list = new GreenListLogic(new GreenSongSelect());
+            list.entries = [{kind:"song", row:0}];
+            list.mCount = [0];
+            list.ls = "idle";
+            list.decide = function() { _root.action = "pick"; };
+            list.tick(false, false, false);
+            list.tick(false, false, false);
+            """, movie => movie.Publish("select.forced", LumenHostValue.FromBoolean(true)));
+        Assert.Equal("pick", player.ReadScriptValue("action"));
+    }
+
     [Theory]
     [InlineData(-1, false)]
     [InlineData(30, false)]
@@ -1173,6 +1188,38 @@ public sealed class SkinScenesShippedTests
         Assert.Equal("confirm", player.ReadScriptValue("before"));
         Assert.Equal("starting", player.ReadScriptValue("after"));
         Assert.Equal(["select.course/easy", "select.course/normal", "song.start"], requests);
+    }
+
+    [Theory]
+    [InlineData(5, null, 1, 4, 3)] // the first drum's chart picks the page
+    [InlineData(null, 6, 1, 3, 5)]
+    [InlineData(5, 2, 1, 4, 3)] // a partner's chart on another page: their cursor starts on the first board
+    [InlineData(null, null, 0, 3, 3)] // another set played last: its first chart, not the last course's column
+    public void GreenPagedSetReopensOnEachDrumsLastChart(int? left, int? right, int page, int leftBoard, int rightBoard)
+    {
+        var player = RunGreenList("""
+            var root = new GreenSongSelect();
+            root.joined = function(p) { return true; };
+            root.maniaOpen = true;
+            SONG.paged = true;
+            SONG.charts = [1, 2, 3, 4, 5, 6, 7];
+            SONG.page = root.lastPage();
+            pageStars();
+            _root.page = SONG.page;
+            _root.left = root.startBoard(0);
+            _root.right = root.startBoard(1);
+            """, movie =>
+        {
+            for (var drum = 1; drum <= 2; drum++)
+            {
+                movie.Publish("player.lastCourse", LumenHostValue.FromNumber(3), drum);
+                movie.Publish("player.lastChart", (drum == 1 ? left : right) is { } chart
+                    ? LumenHostValue.FromNumber(chart) : LumenHostValue.Undefined, drum);
+            }
+        });
+        Assert.Equal((double)page, player.ReadScriptValue("page"));
+        Assert.Equal((double)leftBoard, player.ReadScriptValue("left"));
+        Assert.Equal((double)rightBoard, player.ReadScriptValue("right"));
     }
 
     [Fact]

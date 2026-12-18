@@ -51,13 +51,16 @@ public static class TaikoGuest
 
     /// <summary>
     /// Each drum's last course (0 easy..3 oni) and ★: the by-difficulty panel's 前回あそんだむずかしさ board.
-    /// ponytail: kept for the app's run only (the game keeps it on the card).
+    /// ponytail: kept for the app's run at home, for the credit on a cabinet (the game keeps it on the card).
     /// </summary>
     public static (int Course, int Star)?[] LastCourseStar { get; } = new (int, int)?[2];
 
     /// <summary>Each drum's last course board (0 easy..3 oni/ura): the course select cursor starts there, as on the cabinet.
     /// Kept for the app's run, or the credit (PlayerSession.Reset clears it with Mania).</summary>
     public static int?[] LastCourse { get; } = new int?[2];
+
+    /// <summary>Each drum's last chart: an osu! set's charts share a course, so its course select starts on the chart itself.</summary>
+    public static ChartKey?[] LastChart { get; } = new ChartKey?[2];
 
     /// <summary>
     /// Green's drum sounds (its tone_name textures): 太鼓, お祭り, いぬねこ, 豪華な太鼓, ドラム, タンバリン, 和田どん, 手拍子, コンガ,

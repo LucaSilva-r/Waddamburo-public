@@ -42,9 +42,10 @@ public sealed class ProviderSongSelect(SongSelectSession session) : ISongSelectS
 
     public bool Reloading { get; set; }
 
-    public void ShowPartner(int? side)
-    {
-    }
+    /// <summary>An online partner came or left: the frontend shows its name boards again.</summary>
+    public Action? PartnerChanged { get; init; }
+
+    public void ShowPartner(int? side) => PartnerChanged?.Invoke();
 
     // Our movie's options are the engine's already (TaikoGuest.Options).
     public void KeepOptions()

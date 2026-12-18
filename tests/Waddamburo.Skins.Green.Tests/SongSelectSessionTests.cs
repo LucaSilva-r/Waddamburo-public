@@ -269,6 +269,15 @@ public sealed class SongSelectSessionTests
     }
 
     [Fact]
+    public async Task WithoutADifficultyScreenOnlyItsFolderGoes()
+    {
+        using var catalog = new GlobalSongCatalog([new SyntheticProvider()]);
+        var view = new SongSelectCatalogView(await catalog.RefreshAsync(), courseStar: true, courseStarFolder: false);
+        Assert.DoesNotContain(view.Categories, static category => category.Key == SongSelectCatalogView.CourseStarKey);
+        Assert.Contains(view.Categories, static category => category.Key == SongSelectCatalogView.RecommendKey);
+    }
+
+    [Fact]
     public async Task RecentlyPlayedFolderListsHistorySongsOnceAndGivesTheLastCourseStar()
     {
         using var catalog = new GlobalSongCatalog([new SyntheticProvider()]);

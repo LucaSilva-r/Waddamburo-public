@@ -530,6 +530,14 @@
       "sample": "0"
     },
     {
+      "name": "player.lastChart",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "The chart this drum played last, when it is one of the song under the cursor: an index of the chart.* lists. Undefined otherwise.",
+      "sample": "0"
+    },
+    {
       "name": "player.tone",
       "kind": "state",
       "type": "number",
@@ -610,6 +618,22 @@
       "sample": "Kurousa-P"
     },
     {
+      "name": "row.replacesList",
+      "kind": "list",
+      "type": "bool",
+      "scope": "select",
+      "description": "Opening this row replaces the list. Wait for rows.rebuilt before reading the new rows.",
+      "sample": "false"
+    },
+    {
+      "name": "row.exitsList",
+      "kind": "list",
+      "type": "bool",
+      "scope": "select",
+      "description": "Deciding this row leaves Song Select for another screen (tutorial, mode switch, dan dojo).",
+      "sample": "false"
+    },
+    {
       "name": "row.count",
       "kind": "list",
       "type": "number",
@@ -664,6 +688,14 @@
       "scope": "select",
       "description": "Branching courses, bits 0 through 4 for easy through ura. Undefined without branching.",
       "sample": "8"
+    },
+    {
+      "name": "row.support",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "AI battle support-level counts per course (easy, normal, hard, oni), comma separated. Undefined outside AI battle or off a song.",
+      "sample": "0,3,3,2"
     },
     {
       "name": "row.levels",
@@ -732,9 +764,9 @@
     {
       "name": "row.art",
       "kind": "request",
-      "type": "row: number, fill: text, form: text (spine or banner)",
+      "type": "row: number, fill: text, form: text (spine, banner, icon or image)",
       "scope": "select",
-      "description": "Draws a row's title into the movie's fill slot of that name, as Green's boards draw it: spine (vertical, a board's) or banner (the song detail's).",
+      "description": "Draws a row's vertical spine or banner into a named fill. Event folders also provide an icon and image. Missing pictures clear the fill.",
       "sample": "12, \"song_name3\", \"spine\""
     },
     {
@@ -938,6 +970,22 @@
       "sample": "9"
     },
     {
+      "name": "chart.crown",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "Per drum, a chart's earned crown: clear, fullCombo or dondaful; undefined without one.",
+      "sample": "fullCombo"
+    },
+    {
+      "name": "chart.art",
+      "kind": "request",
+      "type": "chart: number, fill: text, style: text",
+      "scope": "select",
+      "description": "Draws a chart's name (its index in chart.*) into a script clip of that name, made with createEmptyMovieClip: Green's course board label, 54x145 from the clip's origin (style \"detail\": on the song box's orange Oni column).",
+      "sample": "5, \"chart_label0\""
+    },
+    {
       "name": "select.chart",
       "kind": "request",
       "type": "chart: number, drum: number (optional, 1 or 2)",
@@ -954,6 +1002,14 @@
       "sample": "\"oni\""
     },
     {
+      "name": "select.support",
+      "kind": "request",
+      "type": "level: number",
+      "scope": "select",
+      "description": "AI battle support level chosen for the upcoming song (0 normal chart, 1 to 3 simplified).",
+      "sample": "0"
+    },
+    {
       "name": "select.join",
       "kind": "request",
       "type": "drum: number (1 left, 2 right)",
@@ -966,7 +1022,7 @@
       "kind": "event",
       "type": "",
       "scope": "select",
-      "description": "The list was built again (an osu! Group or Sort choice): every row's index changed; a movie lets go of its rows and lays them out anew from selected.row.",
+      "description": "Read the rows again from selected.row. The optional first argument is true for a whole list replacement (library, Group, Sort or search).",
       "sample": ""
     },
     {
@@ -1006,8 +1062,32 @@
       "kind": "request",
       "type": "phase: text",
       "scope": "select",
-      "description": "Raise a running countdown to 30 seconds for course selection (course), or give 10 seconds after options expire (options).",
+      "description": "Raise a running countdown to 30 seconds for course selection (course), give 10 seconds after options expire (options), or in AI battle at least 15 for the support drawer (support) and 30 after options expire (aiOptions).",
       "sample": "\"course\""
+    },
+    {
+      "name": "select.toolbar",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "Right edge of Green's home buttons in stage pixels, or zero when hidden.",
+      "sample": "1280"
+    },
+    {
+      "name": "select.pointer",
+      "kind": "state",
+      "type": "bool",
+      "scope": "select",
+      "description": "Green home song select receives pointer navigation while overlays are closed.",
+      "sample": "true"
+    },
+    {
+      "name": "select.held",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "Held rim direction on Green home song select. Left is -1, right is 1 and neutral is 0.",
+      "sample": "0"
     },
     {
       "name": "select.timeLeft",
@@ -1016,6 +1096,38 @@
       "scope": "select",
       "description": "Seconds left to choose; no value while no countdown runs (at home). At 0 a movie picks what it can.",
       "sample": "37"
+    },
+    {
+      "name": "select.partner",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "The drum (1 or 2) an online partner is shown on beside this game's player; undefined without one.",
+      "sample": "2"
+    },
+    {
+      "name": "select.forced",
+      "kind": "state",
+      "type": "bool",
+      "scope": "select",
+      "description": "The song under the cursor is already chosen (an online guest, on the host's song): the movie opens its courses by itself.",
+      "sample": "false"
+    },
+    {
+      "name": "select.startFolder",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "Row index of the closed category folder to pre-seed with select.startSong when returning from gameplay; undefined when none.",
+      "sample": "4"
+    },
+    {
+      "name": "select.startSong",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "Zero-based song index inside select.startFolder to land on when that folder is opened; undefined when none.",
+      "sample": "16"
     },
     {
       "name": "course.start",
@@ -1536,6 +1648,14 @@
       "scope": "app",
       "description": "Stage pixels at the top that the engine's own touch buttons take now (0 when none show): an overlay's toasts start below.",
       "sample": "80"
+    },
+    {
+      "name": "app.arcade",
+      "kind": "state",
+      "type": "bool",
+      "scope": "app",
+      "description": "Arcade mode (a cabinet): screens keep the original game's rules, such as no stepping back where it had none.",
+      "sample": "false"
     },
     {
       "name": "app.platform",

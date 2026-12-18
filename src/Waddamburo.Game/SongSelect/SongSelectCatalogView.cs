@@ -177,7 +177,7 @@ public sealed class SongSelectCatalogView
         IEnumerable<SongKey>? favourites = null, bool tutorial = false, SongBrowse? browse = null,
         SongSearchResults? search = null, bool danDojo = false,
         IReadOnlyList<(string Id, string Name)>? danSeries = null, SongKey? onlySong = null,
-        Func<SongKey, SongDescriptor?>? received = null, bool courseStar = false, IReadOnlyList<string>? recentCharts = null, Random? random = null, bool rollFolder = false,
+        Func<SongKey, SongDescriptor?>? received = null, bool courseStar = false, bool courseStarFolder = true, IReadOnlyList<string>? recentCharts = null, Random? random = null, bool rollFolder = false,
         SongSelectEvent? eventFolder = null, bool byGame = false, bool everyLibrary = false, int? folderLimit = null,
         Func<SongDescriptor, IEnumerable<SongDescriptor>>? entries = null, IReadOnlyList<string>? aiChallenge = null,
         bool hasAiChallengeArt = false)
@@ -259,7 +259,7 @@ public sealed class SongSelectCatalogView
         foreach (var genre in genres)
             foreach (var song in genre.Songs)
                 _homeStyles.TryAdd(song.Descriptor.Key, genre.BoardStyle);
-        var courseStarFolder = _courseStarPool.IsEmpty ? [] : new[]
+        var difficultyFolder = _courseStarPool.IsEmpty || !courseStarFolder ? [] : new[]
         {
             new SongSelectCategory(CourseStarKey, "Difficulty", CourseStarLabel,
                 SongCategoryPresentation.AlwaysVisible | SongCategoryPresentation.HideSongCount | SongCategoryPresentation.CourseStar,
@@ -321,7 +321,7 @@ public sealed class SongSelectCatalogView
                     Tint = hasAiChallengeArt ? null : (178, 69, 220),
                 }, .. extraFolders];
         }
-        var categories = searchFolder.Concat(tutorialFolder).Concat(courseStarFolder).Concat(extraFolders).Concat(favouriteFolder).Concat(historyFolder).Concat(genres)
+        var categories = searchFolder.Concat(tutorialFolder).Concat(difficultyFolder).Concat(extraFolders).Concat(favouriteFolder).Concat(historyFolder).Concat(genres)
             .Concat(danDojo && mode == SongSelectMode.Normal && library is null or SongSourceKind.Stock ? new[]
             {
                 // At home a folder of series, one spine each; a cabinet's one series opens straight away.

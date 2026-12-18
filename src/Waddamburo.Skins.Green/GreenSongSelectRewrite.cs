@@ -6,8 +6,7 @@ namespace Waddamburo.Skins.Green;
 /// <summary>
 /// Green's song select rewritten: the installed song_select.lm's timelines driven by our script
 /// (skins/green/song_select/main.as) on the engine's song-select providers instead of the movie's own code.
-/// ponytail: a developer switch while the list is being written (WADDAMBURO_GREEN_SONG_SELECT=1); it becomes the
-/// only song select once the list is done.
+/// ponytail: the movie's own code still runs with WADDAMBURO_GREEN_SONG_SELECT=0, until SongSelectHostBinding goes.
 /// </summary>
 public static class GreenSongSelectRewrite
 {
