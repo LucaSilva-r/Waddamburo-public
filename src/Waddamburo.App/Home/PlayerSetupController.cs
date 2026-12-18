@@ -124,6 +124,40 @@ internal sealed class PlayerSetupController : IDisposable
         setup.Open(side);
     }
 
+    // The players before a join from Song Select: back calls it off, to the songs with them. Null: no such join.
+    private (ScoreProfile?[] Profiles, int[] Joined)? _rejoining;
+
+    /// <summary>
+    /// A second player's drum joins from Song Select: the setup again, the player already in on their profile and the
+    /// joining drum on Guest. Called under the cover; the caller shows the entry.
+    /// </summary>
+    public void Rejoin(int joining)
+    {
+        var before = (Profiles: TaikoGuest.Profiles.ToArray(), Joined: shell.Players.JoinedSides.ToArray());
+        prepareSetup(before.Joined[0], keepChoices: true);
+        _rejoining = before;
+        _flow.Reopen(before.Profiles, [.. before.Joined, joining]);
+    }
+
+    /// <summary>Escape or back while a second player's join chooses: back to the songs as they were (false: no such join).</summary>
+    public bool CancelRejoin()
+    {
+        if (!_flow.IsOpen || _rejoining is not var (profiles, joined) || SignInOpen || shell.Active.Id != FlowScenes.Entry)
+            return false;
+        Close();
+        shell.Reload.Start(() =>
+        {
+            shell.Players.Reset(keepChoices: true);
+            foreach (var side in joined)
+            {
+                TaikoGuest.Profiles[side] = profiles[side];
+                shell.Don?.SetLook(side, profiles[side]?.Look);
+                shell.Players.Join(side);
+            }
+        }, FlowScenes.SongSelect);
+        return true;
+    }
+
     // The player setup is the entry itself: both stands up (DON_BOTH), nobody joined yet, the menus
     // hidden (EntrySceneHost.SetupMode). Confirming joins the chosen players in place (FinishSetup).
     private const int SetupIntroTicks = 90; // 1.5 s: the Don's entry motion (traced 0.85 s) and the boards
@@ -133,21 +167,27 @@ internal sealed class PlayerSetupController : IDisposable
     // joins the other stand right after, the movie's way for a drum press (no greeting).
     private void beginSetup(int side)
     {
-        _setupShownTicks = 0;
-        shell.Players.Reset();
+        prepareSetup(side, keepChoices: false);
         shell.Credit.SongsPlayed = 0;
-        Array.Clear(_shownChoice);
-        Array.Fill(_swapAt, -1);
-        Array.Fill(_revealAt, -1);
-        shell.Credit.EntrySetup = true;
-        shell.Credit.EntryTrigger = side;
-        shell.ResetIndicatorScene();
         // From the attract loop: a fade. Tab in the entry (Tick) is already black under its menu fade, and an entry to
         // entry fade never switched (the screen stayed black).
         if (shell.Active.Id == FlowScenes.Entry)
             shell.Scenes.Show(FlowScenes.Entry);
         else
             shell.Scenes.FadeTo(FlowScenes.Entry);
+    }
+
+    private void prepareSetup(int side, bool keepChoices)
+    {
+        _setupShownTicks = 0;
+        _rejoining = null;
+        shell.Players.Reset(keepChoices);
+        Array.Clear(_shownChoice);
+        Array.Fill(_swapAt, -1);
+        Array.Fill(_revealAt, -1);
+        shell.Credit.EntrySetup = true;
+        shell.Credit.EntryTrigger = side;
+        shell.ResetIndicatorScene();
     }
 
     // Each side's choice on its stand: its Don in the chosen look (options show as text instead) and

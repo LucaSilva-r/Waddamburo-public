@@ -11,6 +11,7 @@ using Waddamburo.Lumen.Provider;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Game.SongSelect;
 using Waddamburo.Lumen.Runtime;
+using Waddamburo.Platform.Sdl;
 using Waddamburo.Platform.Sdl.Media;
 
 namespace Waddamburo.App.Flow.SongSelect;
@@ -167,10 +168,11 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 coverForGameplay(course);
             return;
         }
-        // A second player joins from Song Select (arcade; one player in, the other drum's join paid for or
+        // A second player joins from Song Select (one player in, the other drum's join paid for or
         // free play): back to the entry, which joins them (traced session28: SE_SELECT 0 as Song Select
         // stops, then the entry with the first player in, SetPrevious(SCENE_SONGSELECT, that drum)), under
-        // the plain rainbow a folder change uses (seen on the cabinet).
+        // the plain rainbow a folder change uses (seen on the cabinet). At home the entry opens on its player setup,
+        // where both choose a profile; Enter is the player's own (menuKeys), and an online room stays one player's.
         // At home in Waddamburo's frontend a hit of the other drum joins its player (a guest) right here: Song Select
         // comes back for two on the same song. With "who's playing?" our movie asks (select.join) once its exit played.
         if (Shell.Arcade.Home && !Shell.Frontend.GameMovies && Shell.Setup is null && Shell.Players.JoinedSides.Count == 1 && input.DrumSide is { } guest
@@ -190,7 +192,8 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                 Shell.Reload.Start(() => Shell.Players.Join(guest), FlowScenes.SongSelect);
             return;
         }
-        if (!Shell.Arcade.Home && Shell.Players.JoinedSides.Count == 1 && input.DrumSide is { } joining
+        if ((!Shell.Arcade.Home || Shell.Frontend.GameMovies && Shell.Room.Session is null && !input.Keys.IsDown(SdlKeyboardKey.Enter))
+            && Shell.Players.JoinedSides.Count == 1 && input.DrumSide is { } joining
             && !Shell.Players.JoinedSides.Contains(joining) && Shell.PlayRequests.Pending is null
             && (Shell.Coins is null || Shell.Coins.Missing(1) == 0))
         {
@@ -201,6 +204,8 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             var first = Shell.Players.JoinedSides.Min;
             Shell.Reload.Start(() =>
             {
+                if (Shell.RejoinPlayerSetup(joining))
+                    return;
                 Shell.Credit.EntryTrigger = joining; // SCENE_TRIGGER_DON_1P / _2P
                 Shell.Credit.EntryRejoined = first;
                 if (Shell.Indicators is Waddamburo.Skins.Green.Screens.SystemIndicators indicators)

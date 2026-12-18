@@ -112,6 +112,9 @@ timelines and labels are read from the player's install at runtime.
 - Joined drums use Green’s native Don surfaces and the movie’s entrance animation. The right
   camera faces inward. Once the session accepts a song, each drum with a selected chart
   plays its own exit motion once under the rainbow cover.
+- The other drum's hit joins a second player: back to the entry under the rainbow. In the arcade it joins them there; at
+  home the entry opens on the player setup, the first player on their profile and the new drum on Guest
+  (`PlayerSetupController.Rejoin`). Escape or back there returns to the songs. Not in an online room or AI battle.
 - The movie plays its players' drums itself (`drum.sounds`), as the game does: a hit that does nothing is silent.
   In the list and the panels a KA sounds only when something moves, and the tone panel's rims play the tone alone; in
   course select every rim sounds, at the row's ends too. A drum nobody has joined on keeps the engine's sound and

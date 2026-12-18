@@ -150,6 +150,9 @@ internal sealed partial class GameShell
                 ((OnlineFlow)scene).Back();
             escape = false;
         }
+        // A second player's join from Song Select: back goes to the songs, not to the pause menu.
+        if (escape && !overlayOpen && _playerSetup?.CancelRejoin() == true)
+            escape = false;
         escape |= _menuAsked;
         _menuAsked = false;
         // Focus is followed whichever overlay takes the keys (the mute in background).

@@ -2033,6 +2033,13 @@ internal sealed partial class GameShell : IDisposable
     /// <summary>Back to the title from the menu: an open player setup closes.</summary>
     public void ClosePlayerSetup() => _playerSetup?.Close();
 
+    /// <summary>Home: the entry about to show opens on the player setup, the other drum joining (false: no setup here).</summary>
+    public bool RejoinPlayerSetup(int joining)
+    {
+        _playerSetup?.Rejoin(joining);
+        return _playerSetup is not null;
+    }
+
     public void ReportDiagnostics()
     {
         foreach (var layer in Active.Layers.Select((loaded, index) => (loaded, index)))

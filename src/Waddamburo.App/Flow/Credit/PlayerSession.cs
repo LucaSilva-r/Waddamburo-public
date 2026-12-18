@@ -37,8 +37,11 @@ internal sealed class PlayerSession(GameShell shell)
         Array.Clear(TaikoGuest.LastCourseStar);
     }
 
-    /// <summary>A new credit: guests on every side (cards and the home account attach as players join), nobody joined.</summary>
-    public void Reset()
+    /// <summary>
+    /// A new credit: guests on every side (cards and the home account attach as players join), nobody joined.
+    /// <paramref name="keepChoices"/>: the same players choose their profiles again, each drum's options, tone and last chart stay.
+    /// </summary>
+    public void Reset(bool keepChoices = false)
     {
         StopWatching();
         shell.Room?.Leave();
@@ -47,11 +50,14 @@ internal sealed class PlayerSession(GameShell shell)
         if (!shell.Arcade.Home)
             ForgetLastPlay();
         Array.Clear(TaikoGuest.Profiles);
-        Array.Clear(TaikoGuest.Options);
-        Array.Clear(TaikoGuest.Tones);
-        Array.Clear(TaikoGuest.Mania);
-        Array.Clear(TaikoGuest.LastCourse);
-        Array.Clear(TaikoGuest.LastChart);
+        if (!keepChoices)
+        {
+            Array.Clear(TaikoGuest.Options);
+            Array.Clear(TaikoGuest.Tones);
+            Array.Clear(TaikoGuest.Mania);
+            Array.Clear(TaikoGuest.LastCourse);
+            Array.Clear(TaikoGuest.LastChart);
+        }
         shell.Sync.RefreshProfiles();
         for (var slot = 0; slot < 3; slot++)
             shell.Don?.SetLook(slot, null);
