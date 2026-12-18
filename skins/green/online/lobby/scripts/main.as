@@ -35,7 +35,12 @@ function pressable(clip, index) {
     clip.onPress = function() { dragY = _root._ymouse; dragged = false; };
     clip.onRelease = function() {
         if (dragged || this.index == undefined || this.index >= items.length) return;
-        cursor = this.index;
+        // As the entry's boards: the first press moves the cursor here, a second acts.
+        if (cursor != this.index) {
+            cursor = this.index;
+            Wd.request("sound.play", "ui.ka");
+            return;
+        }
         var it = items[cursor];
         if (it.step != undefined) {
             editing = -1;

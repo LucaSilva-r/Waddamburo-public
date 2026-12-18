@@ -72,6 +72,34 @@ public sealed class DonRoomClient(HttpClient http)
     public Task<ShopAnswer> BuyEventAsync(int id, CancellationToken cancellationToken = default) =>
         post("api/wdb/event/purchase", new EventPurchase(id), ScoreJson.Default.EventPurchase, cancellationToken);
 
+    /// <summary>The title parts gacha and builder: banners, connectors, the parts the player drew, the title worn.</summary>
+    public Task<GachaState> GachaAsync(CancellationToken cancellationToken = default) =>
+        get("api/wdb/gacha", ScoreJson.Default.GachaState, cancellationToken);
+
+    /// <summary>Pulls a banner once or five times: the parts drawn, or short (409) with the wallet.</summary>
+    public async Task<GachaAnswer> PullAsync(string banner, int count, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsJsonAsync("api/wdb/gacha/pull", new GachaPull(banner, count), ScoreJson.Default.GachaPull,
+            cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode is not (HttpStatusCode.OK or HttpStatusCode.Conflict))
+            response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync(ScoreJson.Default.GachaAnswer, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Wears a title built from owned parts (keys; null: that side empty) and a connector (index), on a plate: the title as
+    /// the server composed it (empty: none), or null when it refused a part.
+    /// </summary>
+    public async Task<string?> WearTitleAsync(string? first, int connector, string? second, int plate, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PutAsJsonAsync("api/wdb/title", new TitleRequest(first, connector, second, plate), ScoreJson.Default.TitleRequest,
+            cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.UnprocessableEntity)
+            return null;
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync(ScoreJson.Default.GachaAnswer, cancellationToken).ConfigureAwait(false))!.Title ?? "";
+    }
+
     private async Task<T> get<T>(string path, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type, CancellationToken cancellationToken)
     {
         using var response = await http.GetAsync(path, cancellationToken).ConfigureAwait(false);
@@ -93,6 +121,10 @@ public sealed class DonRoomClient(HttpClient http)
     internal sealed record KatsuPurchase(int Type, int Id);
 
     internal sealed record EventPurchase(int Id);
+
+    internal sealed record GachaPull(string Banner, int Count);
+
+    internal sealed record TitleRequest(string? First, int Connector, string? Second, int TitlePlate);
 }
 
 /// <summary>A Katsu shop good: type 1 song, 2 drum sound, 3 kigurumi, 4 body, 5 head, 6 make, 7 puchi; the edition it is from.</summary>
@@ -117,3 +149,22 @@ public sealed record EventShopState(EventInfo Event, int Tickets, List<EventPuch
 
 /// <summary>A purchase's answer: ok, owned, short or unknown, with the wallet after it (medals or tickets).</summary>
 public sealed record ShopAnswer(string Result, int? Medals = null, int? Tickets = null);
+
+/// <summary>A title parts gacha: its key, name and how many parts it draws from.</summary>
+public sealed record GachaBanner(string Key, string Name, int Parts);
+
+/// <summary>A title part the player drew: its key ("banner:index"), text and banner.</summary>
+public sealed record TitlePart(string Key, string Text, string Banner);
+
+/// <summary>
+/// The gacha and builder: the medals, a pull's price, the banners, the connectors (index 0 none, 1 a space), the parts
+/// owned, the title worn and its plate.
+/// </summary>
+public sealed record GachaState(int Medals, int Price, List<GachaBanner> Banners, List<string> Connectors, List<TitlePart> Owned,
+    string? Title, int TitlePlate);
+
+/// <summary>A part drawn, and whether the player did not have it yet.</summary>
+public sealed record GachaDraw(string Key, string Text, bool New);
+
+/// <summary>A pull's (ok or short, with the medals left) or a worn title's answer.</summary>
+public sealed record GachaAnswer(string Result, List<GachaDraw>? Drawn = null, int? Medals = null, string? Title = null);

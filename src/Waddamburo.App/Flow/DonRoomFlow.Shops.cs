@@ -31,27 +31,29 @@ internal sealed partial class DonRoomFlow
     // Purchases' answers, applied on the game's thread (Advance).
     private readonly System.Collections.Concurrent.ConcurrentQueue<Action> _answers = new();
 
-    private bool shopShown => _section is KatsuSection or EventSection;
+    private bool shopShown => _section is KatsuSection or EventSection or TitleSection;
 
-    private ShopBrowser? _shop => _section switch { KatsuSection => _katsu, EventSection => _event, _ => null };
+    private ShopBrowser? _shop => _section switch { KatsuSection => _katsu, EventSection => _event, TitleSection => _titles, _ => null };
 
-    private Task? shopLoading => _section == KatsuSection ? _katsuLoading : _eventLoading;
+    private Task? shopLoading => _section switch { KatsuSection => _katsuLoading, EventSection => _eventLoading, _ => _gachaLoading };
 
     private DonRoomClient? client() => Online.UpdateGate.Server(Shell.Arcade) is { } server && _player?.Token is { } token
         ? new DonRoomClient(ScoreClient.CreateHttp(server, Shell.Arcade.ServerInsecure, token)) : null;
 
     private void loadShops()
     {
-        (_katsu, _event, _buying) = (null, null, false);
+        (_katsu, _event, _titles, _buying) = (null, null, null, false);
         if (client() is { } shops)
         {
             var japanese = Language == "ja";
             _katsuLoading = Task.Run(() => shops.KatsuShopAsync(japanese));
             _eventLoading = Task.Run(() => shops.EventShopAsync(japanese));
+            _gachaLoading = Task.Run(() => shops.GachaAsync());
         }
         else
-            (_katsuLoading, _eventLoading) = (Task.FromException<KatsuShopState>(new InvalidOperationException("not signed in")),
-                Task.FromException<EventShopState>(new InvalidOperationException("not signed in")));
+            (_katsuLoading, _eventLoading, _gachaLoading) = (Task.FromException<KatsuShopState>(new InvalidOperationException("not signed in")),
+                Task.FromException<EventShopState>(new InvalidOperationException("not signed in")),
+                Task.FromException<GachaState>(new InvalidOperationException("not signed in")));
     }
 
     // The shops, once TaikOnline answered.
@@ -74,6 +76,7 @@ internal sealed partial class DonRoomFlow
                     T("shop.played", state.Played.GetValueOrDefault(id)), ForSale: false, Song: id))]),
             }.Where(static tab => tab.Goods.Count > 0), state.Tickets);
         }
+        startTitles();
     }
 
 
@@ -93,6 +96,8 @@ internal sealed partial class DonRoomFlow
     private void shopTick((string Part, int Index)? pressed, SdlKeyboardSnapshot keys)
     {
         if (_shop is not { } shop || _buying)
+            return;
+        if (shop == _titles && titleTick(shop, pressed, keys))
             return;
         if (pressed is ("answer", var answer))
             buy(shop, shop.Confirm(answer));
@@ -211,22 +216,25 @@ internal sealed partial class DonRoomFlow
     private void publishShop(LumenPlayer movie, string? message)
     {
         var shop = _shop;
-        var katsu = _section == KatsuSection;
+        var katsu = _section != EventSection;
+        var titles = _section == TitleSection;
         var goods = shop?.Goods ?? [];
         var current = shop?.Current;
         var asking = shop?.Asking;
         var currency = T(katsu ? "shop.medals" : "shop.tickets");
         var walletText = shop is null ? "" : string.Format(CultureInfo.InvariantCulture, "{0} {1}", shop.Wallet, currency);
         string tag(ShopGood good) => good.Owned ? T("shop.owned") : good.ForSale ? $"{good.Price}" : "";
-        string state(ShopGood good) => good.Owned ? "owned" : !good.ForSale ? "info" : shop!.Affordable(good) ? "sale" : "dear";
-        var action = current is null ? "" : current.Owned ? T("shop.owned") : !current.ForSale ? "" : shop!.Affordable(current)
+        string state(ShopGood good) => titles && worn(good) ? "worn" : good.Owned ? "owned" : !good.ForSale ? "info" : shop!.Affordable(good) ? "sale" : "dear";
+        var action = current is null ? "" : titles && current.Kind != "banner" ? T(worn(current) ? "title.wearing" : "title.wear")
+            : titles ? (shop!.Affordable(current) ? T("title.pull_for", current.Price, currency) : T("shop.too_dear"))
+            : current.Owned ? T("shop.owned") : !current.ForSale ? "" : shop!.Affordable(current)
             ? T("shop.buy_for", current.Price, currency) : T("shop.too_dear");
         var heading = !katsu && _eventLoading is { IsCompletedSuccessfully: true } loaded ? loaded.Result.Event : null;
         var eventLine = heading is null ? "" : $"{heading.Name}  {day(heading.StartsAt)} - {day(heading.EndsAt, last: true)}";
         (string Key, string Text)[] hints = asking is not null
             ? [("←→", T("don.hint.move")), ("Enter / A", T("don.hint.choose")), ("Esc / B", T("shop.hint.cancel"))]
-            : [("↑↓←→", T("don.hint.move")), ("Enter / A", T("shop.hint.buy")), ("Q E", T("don.hint.section")), ("Esc / B", T("don.hint.back"))];
-        var shown = $"{message}|{_section}|{shop?.Category}|{shop?.OnTabs}|{shop?.Cursor}|{asking}|{shop?.Wallet}|{_buying}|{goods.Count}|{string.Join('|', goods.Select(state))}";
+            : [("↑↓←→", T("don.hint.move")), ("Enter / A", T(titles ? "don.hint.choose" : "shop.hint.buy")), ("Q E", T("don.hint.section")), ("Esc / B", T("don.hint.back"))];
+        var shown = $"{message}|{_section}|{_wearing}|{shop?.Category}|{shop?.OnTabs}|{shop?.Cursor}|{asking}|{shop?.Wallet}|{_buying}|{goods.Count}|{string.Join('|', goods.Select(state))}";
         if (shown != _shown)
             (_shown, _revision) = (shown, _revision + 1);
         publishCommon(movie, message, hints);
@@ -247,11 +255,14 @@ internal sealed partial class DonRoomFlow
             movie.PublishItem("don.itemTag", index, LumenHostValue.FromString(tag(goods[index])));
         }
         movie.Publish("don.detailName", LumenHostValue.FromString(current?.Name ?? ""));
-        movie.Publish("don.detailNote", LumenHostValue.FromString(current?.Note ?? ""));
+        movie.Publish("don.detailNote", LumenHostValue.FromString(titles ? titleNote(current) : current?.Note ?? ""));
         movie.Publish("don.detailAction", LumenHostValue.FromString(_buying ? T("shop.buying") : action));
-        movie.Publish("don.detailCanBuy", LumenHostValue.FromBoolean(!_buying && current is not null && shop!.Affordable(current)));
+        movie.Publish("don.detailCanBuy", LumenHostValue.FromBoolean(!_buying && current is not null
+            && (titles && current.Kind != "banner" ? !worn(current) : shop!.Affordable(current))));
         movie.Publish("don.asking", LumenHostValue.FromBoolean(asking is not null));
-        if (asking is { } question)
+        if (asking is { } pulling && titles)
+            publishPull(movie, pulling.Good, pulling.Answer, currency);
+        else if (asking is { } question)
         {
             movie.Publish("don.askTitle", LumenHostValue.FromString(T("shop.ask_title")));
             movie.Publish("don.askBody", LumenHostValue.FromString(T("shop.ask_body", question.Good.Name, question.Good.Price, currency)));

@@ -38,7 +38,7 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
 
     private static readonly string[] PartLabels = [T("don.part.kigurumi"), T("don.part.head"), T("don.part.body"), T("don.part.make"), T("don.part.puchi"), T("don.part.colours"), T("don.part.pose")];
     private static readonly string[] SlotLabels = [T("don.slot.face"), T("don.slot.body"), T("don.slot.limb")];
-    private static readonly string[] SectionLabels = [T("don.section.costume"), T("don.section.picture"), T("don.section.katsu"), T("don.section.event")];
+    private static readonly string[] SectionLabels = [T("don.section.costume"), T("don.section.picture"), T("don.section.katsu"), T("don.section.event"), T("don.section.titles")];
 
     private Task<DonRoomState>? _loading;
     private CostumeEditor? _costumes, _picture;
@@ -166,7 +166,7 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         }
         // The left panel: Don-chan, the picture, or a shop's good under the cursor.
         var fill = _section == PictureSection ? PictureSurface
-            : !shopShown || tryOn(_shop?.Current) is not null ? DonSurface : goodArt(_shop?.Current);
+            : !shopShown || _section == TitleSection || tryOn(_shop?.Current) is not null ? DonSurface : goodArt(_shop?.Current);
         previewSong(_shop?.Current);
         foreach (var movie in movies)
             if (movie.UsesProvider)

@@ -126,6 +126,14 @@ public sealed class ShopBrowser
                 _tabs[tab] = _tabs[tab] with { Goods = [.. goods.Select(item => item == good ? item with { Owned = true } : item)] };
     }
 
+    /// <summary>A tab's goods replaced (the title parts after a pull); the cursor stays where it can.</summary>
+    public void SetGoods(int tab, IReadOnlyList<ShopGood> goods)
+    {
+        _tabs[tab] = _tabs[tab] with { Goods = order(goods) };
+        if (tab == Category)
+            Cursor = Math.Min(Cursor, Math.Max(0, goods.Count - 1));
+    }
+
     /// <summary>The wallet as the server says (a purchase refused, another game spent).</summary>
     public void SetWallet(int wallet) => Wallet = wallet;
 

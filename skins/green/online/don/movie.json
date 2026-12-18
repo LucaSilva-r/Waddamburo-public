@@ -191,17 +191,6 @@
      ]
     },
     {
-     "character": "parts:closeButton",
-     "name": "close",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 1120,
-       "y": 22
-      }
-     ]
-    },
-    {
      "character": "parts:card",
      "name": "leftCard",
      "keys": [

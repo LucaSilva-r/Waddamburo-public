@@ -158,7 +158,10 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
     private string? donRoom()
     {
         if (!Shell.DonRoom.Available)
+        {
+            Shell.Sync.Notices.AddLocal(Strings.T("don.sign_in_first"), NoticeSeverity.Info);
             return "the Don-chan room needs one player signed in (and Green's movies)";
+        }
         if (Shell.Reload.Busy || Shell.Coordinator.Flow.State != GameFlowState.Active)
             return "the screen is already changing";
         Shell.Reload.Start(static () => { }, FlowScenes.DonRoom, Shell.Screens.Fade);

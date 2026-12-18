@@ -12,15 +12,13 @@ var drawn = -1;
 var firstRow = 0;
 var dragY = undefined, dragged = false;
 
-self.close.label.text = "Back";
-self.close.onRelease = function() { Wd.request("don.press", "close"); };
 self.hints.setSize(1280, 56);
 
 var HEAD_WIDTH = 260; // the heading's bar (its layer's scale in movie.json)
 
 // The sections, pills beside the heading; the picture's save bar over its lists.
 var sectionClips = [];
-for (var n = 0; n < 4; n++) {
+for (var n = 0; n < 5; n++) {
     var sec = self.sections.attachMovie("parts:button", "n" + n, n);
     sec.slot = n;
     sec.onRelease = function() { Wd.request("don.press", "section", this.slot); };
