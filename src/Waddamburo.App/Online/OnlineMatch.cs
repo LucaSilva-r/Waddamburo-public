@@ -101,7 +101,7 @@ internal sealed class OnlineMatch(GameShell shell)
         : _packing is not null || _sending ? T("online.sending", name(session), percent(session.Transfer.SendProgress))
         // Both picked, the song not loading yet: already waiting, so the banner doesn't drop back to the round trip for a moment.
         : InSong && !_go || !InSong && _mine is not null && _theirs is not null ? T("online.waiting_ready")
-        : _mine is not null && _theirs is null ? T("online.waiting_pick", name(session)) + " " + T("online.esc_cancel")
+        : _mine is not null && _theirs is null ? T("online.waiting_pick", name(session)) + (shell.OnlineMode.EscapeCancelsWait ? " " + T("online.esc_cancel") : "")
         : _mine is null && _theirs is { } theirs && !MyTurn ? T("online.partner_picked", name(session), title(theirs.Song))
         : _mine is null && MyTurn ? T("online.you_pick")
         : _mine is null && _theirs is null ? T("online.host_choosing", name(session))
@@ -300,6 +300,12 @@ internal sealed class OnlineMatch(GameShell shell)
     /// <summary>The course the other player picked for their song.</summary>
     public TaikoCourse? TheirCourse => TheirSong is null ? null : _theirs?.Course;
 
+    /// <summary>The chart the other player picked for their song (its id: an osu! set has many Oni charts).</summary>
+    public string? TheirChart => TheirSong is null ? null : _theirs?.Chart;
+
+    /// <summary>The play options the other player picked their song with.</summary>
+    public TaikoPlayOptions? TheirOptions => TheirSong is null || _theirs is not { } theirs ? null : TaikoPlayOptions.FromBits(theirs.Options);
+
     /// <summary>
     /// This player's chart (by its index in <see cref="TheirSong"/>'s charts) of the other player's song: it plays as a pick
     /// on Song Select would (the rainbow, then both lanes). Null when it does, else why not.
@@ -322,6 +328,9 @@ internal sealed class OnlineMatch(GameShell shell)
 
     /// <summary>The chooser is under the rainbow waiting for the other's pick (Escape gives up: <see cref="Cancel"/>).</summary>
     public bool WaitingForPartner => _mine is not null && !InSong && MyTurn;
+
+    /// <summary>This player picked a song or course and the song has not started.</summary>
+    public bool Picked => _mine is not null && !InSong;
 
     /// <summary>The chooser picked and the other player's course hasn't come yet (the lobby shows the wait).</summary>
     public bool WaitingForTheirCourse => WaitingForPartner && _theirs is null;

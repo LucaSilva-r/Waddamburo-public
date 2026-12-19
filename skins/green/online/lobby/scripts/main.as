@@ -34,7 +34,8 @@ function pressable(clip, index) {
     clip.index = index;
     clip.onPress = function() { dragY = _root._ymouse; dragged = false; };
     clip.onRelease = function() {
-        if (dragged || this.index == undefined || this.index >= items.length) return;
+        // The prompt is modal: only its OK and Cancel take the pointer.
+        if (dragged || self.modal._visible || this.index == undefined || this.index >= items.length) return;
         // As the entry's boards: the first press moves the cursor here, a second acts.
         if (cursor != this.index) {
             cursor = this.index;
@@ -55,6 +56,8 @@ function pressable(clip, index) {
 // --- the parts, made once ---
 var homeButtons = [];
 var ICONS = ["bolt", "home", "find", "key", "wdb"];
+// The cards' names, fixed: the cards also stand behind the first-time questions, whose items are their answers.
+var HOME_LABELS = ["Quick play", "Host a room", "Find a room", "Join with code", "TaikOnline"];
 for (var b = 0; b < 5; b++) {
     var btn = self.buttons.attachMovie("tile", "b" + b, b);
     homeButtons.push(btn);
@@ -181,11 +184,11 @@ function build(p) {
     var list = page.items;
     if (p == "home" || p == "prompt") {
         page.layout = "home";
-        list.push(item("button", "Quick play", function() { ask("lobby.quickPlay"); }));
-        list.push(item("button", "Host a room", function() { ask("room.host"); }));
-        list.push(item("button", "Find a room", function() { ask("rooms.show", true); }));
-        list.push(item("button", "Join with code", function() { ask("room.joinCode"); }));
-        list.push(item("button", "TaikOnline", function() { ask("lobby.donRoom"); }));
+        list.push(item("button", HOME_LABELS[0], function() { ask("lobby.quickPlay"); }));
+        list.push(item("button", HOME_LABELS[1], function() { ask("room.host"); }));
+        list.push(item("button", HOME_LABELS[2], function() { ask("rooms.show", true); }));
+        list.push(item("button", HOME_LABELS[3], function() { ask("room.joinCode"); }));
+        list.push(item("button", HOME_LABELS[4], function() { ask("lobby.donRoom"); }));
     } else if (p == "warning") {
         page.layout = "dialog";
         page.tab = "How online play connects";
@@ -378,7 +381,7 @@ function showHome(page, live, at) {
             self.rightArrow._x = x + w + 7 - offset;
         }
         if (btn.caption == undefined) {
-            btn.caption = page.items[i].label;
+            btn.caption = HOME_LABELS[i];
             fillColumn(btn.choice, btn.caption.toUpperCase());
             btn.expanded.text = btn.caption;
             btn.expanded._y = 363;
@@ -732,7 +735,7 @@ wheel.onMouseWheel = function(delta) {
 };
 // A finger dragging the list: a row's height moves the cursor a row.
 wheel.onMouseMove = function() {
-    if (dragY == undefined) return;
+    if (dragY == undefined || self.modal._visible) return;
     var dy = _root._ymouse - dragY;
     if (Math.abs(dy) < ROW) return;
     dragged = true;

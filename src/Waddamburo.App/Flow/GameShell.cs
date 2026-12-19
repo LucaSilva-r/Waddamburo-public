@@ -625,6 +625,7 @@ internal sealed partial class GameShell : IDisposable
             movie.Publish("screen.name", screen);
             movie.Publish("app.platform", s_platform);
             movie.Publish("app.arcade", LumenHostValue.FromBoolean(!Arcade.Home));
+            movie.Publish("allow.scores", LumenHostValue.FromBoolean(ScoresAllowed));
             movie.Publish("screen.from", text(screenFrom));
             movie.Publish("seat.open", LumenHostValue.FromBoolean(Setup?.IsOpen == true || _playerSetup?.IsOpen == true && movie == Hosts.Entry?.Movie));
             movie.Publish("stage.width", LumenHostValue.FromNumber(Waddamburo.Lumen.Rendering.LumenStage.Width));
@@ -1786,7 +1787,7 @@ internal sealed partial class GameShell : IDisposable
             Credit.Waiwai = false;
             Catalog.Replace(Screens.SongSelect(Players.SongSelectSides, false, false));
         }
-        else if (Options.StartScene is StartScene.SongSelect or StartScene.AiSongSelect && Players.JoinedSides.Count == 0)
+        else if (Options.StartScene is StartScene.SongSelect or StartScene.AiSongSelect or StartScene.Online && Players.JoinedSides.Count == 0)
             Players.Join(0);
         if (Options.StartScene is StartScene.AiSongSelect or StartScene.AiTutorial or StartScene.AiStory)
             Players.ChooseMode(aiBattle: true);
@@ -2257,6 +2258,12 @@ internal sealed partial class GameShell : IDisposable
 
     /// <summary>Opens the leaderboard on the song under the cursor (the song select's crest); false when it can't.</summary>
     public bool OpenScores() => _scores.Open();
+
+    /// <summary>
+    /// The scores and replays may open (allow.scores): at home, one player, not in Waiwai or an online room (a replay
+    /// there would leave the partner waiting). Their button, shortcut and requests all ask this.
+    /// </summary>
+    public bool ScoresAllowed => Arcade.Home && !Credit.TwoPlayers && !Credit.Waiwai && Room.Session is null;
 
     /// <summary>The leaderboard's song: our song select's cursor row (and its shown chart), else the host's song.</summary>
     internal (SongSelectSong Song, int Chart)? ScoreCursor() => greenListActive() && !SongSelectFlow.GreenSongFocused

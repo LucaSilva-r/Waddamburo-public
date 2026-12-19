@@ -543,6 +543,8 @@
   "online.password_on": "Password: On",
   "online.password_off": "Password: Off",
   "online.leave": "Leave room",
+  "online.leave_title": "Leave the room?",
+  "online.leave_confirm": "You go back to the online lobby.",
   "online.starting": "Getting the room ready...",
   "online.room_code": "Room code: {0}",
   "online.locked": "password",

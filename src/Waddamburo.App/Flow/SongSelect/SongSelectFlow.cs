@@ -311,8 +311,11 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     public void CancelCover()
     {
         AbandonCover();
-        // The online lobby (a guest's course pick) stays as it is under the rainbow.
-        if (Shell.Active.Id != FlowScenes.Online)
+        // The online lobby (a guest's course pick) stays as it is under the rainbow. Song Select starts over: its movie
+        // stood still on the decided course.
+        if (Shell.Active.Id == FlowScenes.SongSelect && !Shell.Reload.Busy)
+            Shell.Reload.Start(static () => { }, FlowScenes.SongSelect, Shell.Screens.Fade);
+        else if (Shell.Active.Id != FlowScenes.Online)
             Shell.Scenes.Show(FlowScenes.SongSelect);
     }
 
@@ -619,10 +622,11 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     }
 
     // player.speed and the others, as gameplay tells them (drum: the player's number; 0 a drum's own movie, a name board).
-    internal static void publishOptions(LumenPlayer movie, int side, int? drum = null)
+    internal static void publishOptions(LumenPlayer movie, int side, int? drum = null) =>
+        publishOptions(movie, TaikoGuest.Options[side], drum ?? side + 1);
+
+    private static void publishOptions(LumenPlayer movie, TaikoPlayOptions options, int to)
     {
-        var options = TaikoGuest.Options[side];
-        var to = drum ?? side + 1;
         movie.Publish("player.speedIndex", LumenHostValue.FromNumber(options.SpeedIndex), to);
         movie.Publish("player.speed", LumenHostValue.FromNumber(options.ScrollSpeed), to);
         movie.Publish("player.doron", LumenHostValue.FromBoolean(options.Doron), to);
@@ -775,6 +779,13 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         publishRankings(movie, host.Session, shown);
         movie.Publish("select.partner", Shell.Credit.PartnerSide is { } partner ? LumenHostValue.FromNumber(partner + 1) : LumenHostValue.Undefined);
         movie.Publish("select.forced", LumenHostValue.FromBoolean(host.Session.ForcePick));
+        // Online, the other player's song: their decided course and options, shown as their drum's.
+        movie.Publish("select.partnerCourse", Shell.Match.TheirCourse is { } theirCourse && Shell.Credit.PartnerSide is not null
+            ? LumenHostValue.FromNumber((int)theirCourse) : LumenHostValue.Undefined);
+        movie.Publish("select.partnerChart", partnerChart(host.Session, shown) is { } theirChart
+            ? LumenHostValue.FromNumber(theirChart) : LumenHostValue.Undefined);
+        if (Shell.Match.TheirOptions is { } theirOptions && Shell.Credit.PartnerSide is { } partnerSide)
+            publishOptions(movie, theirOptions, partnerSide + 1);
         movie.Publish("select.timeLeft", host.Session.TimeLeft is { } left ? LumenHostValue.FromNumber(left) : LumenHostValue.Undefined);
     }
 
@@ -866,6 +877,18 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     }
 
     // Where each drum's last chart sits in the list of the song under the cursor (player.lastChart).
+    // The other player's chart of the song under the cursor, by its index there (an osu! set's page and board).
+    private int? partnerChart(SongSelectSession session, LibraryRows rows)
+    {
+        if (Shell.Match.TheirChart is not { } id || Shell.Credit.PartnerSide is null
+            || rows.Selected?.Tag is not SongTag tag || !session.Catalog.TryGetSong(tag.Folder, tag.Song, out var song))
+            return null;
+        for (var child = 0; child < rows.Selected.Children.Count; child++)
+            if (rows.Selected.Children[child].Tag is ChartTag chart && song.Descriptor.Charts[chart.Chart].Key.StableId == id)
+                return child;
+        return null;
+    }
+
     private static void publishLastCharts(LumenPlayer movie, SongSelectSession session, LibraryRows rows)
     {
         var song = rows.Selected?.Tag is SongTag tag && session.Catalog.TryGetSong(tag.Folder, tag.Song, out var found) ? found : null;

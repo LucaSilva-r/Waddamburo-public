@@ -115,7 +115,7 @@ internal sealed class RoomOverlay(GameShell shell, OverlayPainter painter) : IIn
         if (!IsOpen)
         {
             // The host under the rainbow, the guest not picking: Escape stops waiting.
-            if (!escape || !shell.Match.WaitingForPartner)
+            if (!escape || !shell.Match.WaitingForPartner || !shell.OnlineMode.EscapeCancelsWait)
                 return false;
             shell.Match.Cancel();
             return true;
@@ -146,7 +146,10 @@ internal sealed class RoomOverlay(GameShell shell, OverlayPainter painter) : IIn
         var quads = new List<RenderQuad>();
         if (IsOpen && !movieDraws)
             quads.AddRange(menu().Quads());
-        else if (lobby.Banner() is { } text && (shell.Active.Id == FlowScenes.SongSelect || shell.Match.HoldsReveal && shell.Active.Id == FlowScenes.Gameplay))
+        // In Song Select only once this player picked (the song going over, waiting for the partner): choosing needs no
+        // line, and a partner leaving takes the player out of Song Select.
+        else if (lobby.Banner() is { } text && (shell.Active.Id == FlowScenes.SongSelect && shell.Match.Picked
+            || shell.Match.HoldsReveal && shell.Active.Id == FlowScenes.Gameplay))
         {
             // Over the free play line, between the name boards.
             float x = (OverlayPainter.StageWidth - BannerWidth) / 2;

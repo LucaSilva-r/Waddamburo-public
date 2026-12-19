@@ -249,9 +249,8 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
     // R on a song: its playable difficulties, starting on the highest the player has a crown on (else Oni).
     private bool open()
     {
-        // Replays are one player's: not in two-player, duet or Waiwai.
-        if (!shell.Arcade.Home || shell.Credit.TwoPlayers || shell.Credit.Waiwai
-            || shell.Active.Id != FlowScenes.SongSelect || shell.PlayRequests.Pending is not null
+        // Replays are one player's, at home and off line (GameShell.ScoresAllowed).
+        if (!shell.ScoresAllowed || shell.Active.Id != FlowScenes.SongSelect || shell.PlayRequests.Pending is not null
             || shell.ScoreCursor() is not { } cursor)
             return false;
         var (song, shownChart) = cursor;

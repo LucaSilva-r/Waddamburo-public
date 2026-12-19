@@ -4,6 +4,7 @@ using Waddamburo.Game.Flow;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Platform.Sdl;
 using Waddamburo.Platform.Sdl.Rendering;
+using static Waddamburo.App.Strings;
 
 namespace Waddamburo.App.Online;
 
@@ -24,9 +25,22 @@ internal class OnlineFrontend(GameShell shell)
     /// <summary>Song Select's way out while in a room: back to the lobby. Null when it goes, else why not.</summary>
     public virtual string? LeaveSongSelect()
     {
-        Shell.Reload.Start(static () => { }, FlowScenes.Online, Shell.Screens.Fade);
+        ToLobby();
         return null;
     }
+
+    /// <summary>The lobby again (the room stays), without asking.</summary>
+    protected void ToLobby() => Shell.Reload.Start(static () => { }, FlowScenes.Online, Shell.Screens.Fade);
+
+    /// <summary>The pause menu's Leave room off a song: out of the room, Song Select lays itself out again.</summary>
+    public virtual void LeaveRoom()
+    {
+        Shell.Room.Leave();
+        Shell.SelectMemory.ShowOnlineSong(null);
+    }
+
+    /// <summary>Escape gives up the wait for the other player's course (the pick taken back).</summary>
+    public virtual bool EscapeCancelsWait => true;
 
     /// <summary>
     /// The other player went: a player picking on Song Select goes back to the lobby, and so does one whose pick is made
@@ -46,10 +60,13 @@ internal class OnlineFrontend(GameShell shell)
         {
             Shell.Match.Cancel();
             Shell.PlayRequests.CancelPending();
-            LeaveSongSelect();
+            ToLobby();
         }
         else if (Shell.Active.Id == FlowScenes.SongSelect && Shell.PlayRequests.Pending is null)
-            LeaveSongSelect();
+        {
+            Shell.SelectMemory.ShowOnlineSong(null);
+            ToLobby();
+        }
     }
 
     /// <summary>Where a song left early goes: the lobby while in a room, else Song Select.</summary>
@@ -103,11 +120,50 @@ internal class OnlineFrontend(GameShell shell)
 }
 
 /// <summary>
-/// Green's frontend: online play works as on Waddamburo's (the lobby screen, the host choosing on Song Select, the other
-/// player's course in the lobby), entered from the entry's Online board (EntryOnlinePatch). Its <see cref="RoomOverlay"/>
-/// shows the partner's Don-chan and name board on the game's screens.
+/// Green's frontend: the lobby screen, entered from the entry's Online board (EntryOnlinePatch), and the song agreed on in
+/// Song Select itself: the chooser's decided course stays on screen while the other player is dropped into the course select
+/// of that song (the chooser's cursor and options shown as the second drum's); when both have decided, the rainbow. Back
+/// out of Song Select leaves the room, once confirmed. Its <see cref="RoomOverlay"/> shows the partner's Don-chan and name
+/// board on the game's screens.
 /// </summary>
 internal sealed class GreenOnlineFrontend(GameShell shell) : OnlineFrontend(shell)
 {
     public override IInputOverlay Overlay => Shell.Room;
+
+    // The chooser's song: straight into its course select (a one-song list that decides itself, select.forced).
+    // ponytail: a reload already under way (rare: a fade from the results) drops it; the lobby still shows the song.
+    public override void TheirSongArrived(SongKey song)
+    {
+        Shell.SelectMemory.ShowOnlineSong(song);
+        if (!Shell.Reload.Busy)
+            Shell.Reload.Start(static () => { }, FlowScenes.SongSelect, Shell.Screens.Fade);
+    }
+
+    // The chooser waits where they decided: Song Select stays still (the drum's back trill opens the pause menu).
+    public override bool WaitsInLobby() => Shell.Match.WaitingForTheirCourse;
+
+    public override bool EscapeCancelsWait => false;
+
+    public override string? LeaveSongSelect()
+    {
+        Shell.Modal.Open(T("online.leave_title"), T("online.leave_confirm"),
+            (T("online.leave"), LeaveRoom), (T("menu.cancel"), static () => { }));
+        return null;
+    }
+
+    // Out of the room, to the lobby's first page (a pick waiting in Song Select goes with it).
+    public override void LeaveRoom()
+    {
+        Shell.Room.Leave();
+        Shell.PlayRequests.CancelPending();
+        Shell.SelectMemory.ShowOnlineSong(null);
+        ToLobby();
+    }
+
+    // The chooser took the pick back: off its course select.
+    public override void TheirPickTakenBack()
+    {
+        if (Shell.Active.Id == FlowScenes.SongSelect)
+            ToLobby();
+    }
 }

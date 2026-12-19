@@ -148,8 +148,14 @@ internal sealed partial class GameShell
         if (!typingOrCapturing && !overlayOpen && !keys.IsDown(SdlKeyboardKey.Escape)
             && (movieBack && GameActions.Down(keys, GameAction.Menu) || drumBack))
         {
+            // A pick waiting for the other player's course holds Song Select still: back is the pause menu (Leave room).
             if (scene is SongSelect.SongSelectFlow select)
-                select.Back();
+            {
+                if (Match.Picked)
+                    OpenMenu();
+                else
+                    select.Back();
+            }
             else if (scene is EntryFlow entry)
                 entry.Back();
             else if (scene is OnlineFlow online)
@@ -183,6 +189,11 @@ internal sealed partial class GameShell
                     (PlatformInfo.IsMobile || Application.TouchActive || Arcade.GreenMouseButtons)
                         ? (_performance.Visible ? 1152 : 1280) : 0);
             publishAppState(scene);
+            // An overlay that only types (the lobby's prompt, which the lobby movie draws) leaves the pointer to the
+            // screen: its OK and Cancel are the movie's buttons.
+            if (Application.PointerInput && !Application.OverlayOpen)
+                foreach (var pointerEvent in Application.PointerEvents)
+                    Active.Player.SendPointer(pointerEvent, noticeMovie() is { } toasts && toasts.SendPointer(pointerEvent));
             advance(scene, SdlKeyboardSnapshot.Empty);
             return;
         }

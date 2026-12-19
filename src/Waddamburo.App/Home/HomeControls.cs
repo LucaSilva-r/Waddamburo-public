@@ -605,8 +605,7 @@ internal sealed class HomeControls : IDisposable
                 break;
             // Song Select lays itself out again once the partner's gone (RoomOverlay.showPartner).
             case HomeMenuAction.LeaveRoom:
-                _shell.Room.Leave();
-                _shell.SelectMemory.ShowOnlineSong(null);
+                _shell.OnlineMode.LeaveRoom();
                 break;
             case HomeMenuAction.Entry:
                 _shell.BackToEntry();

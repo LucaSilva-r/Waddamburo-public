@@ -220,6 +220,7 @@ class GreenSongSelect extends MovieClip {
     var chartPick; var arrowHome; var arrowsOn;
     var maniaOpen; var unlocked; var rowBusy; var trigger; var switching; var fade; var started;
     var mode; var list; var ranks; var chosen; var courseFade; var titleHold; var confirmTicks; var announceList;
+    var remoteKey; var remoteTurned;
     var supportCourse; var supportLevel; var ai;
 
     var toolbar; var songFocused; var stars; var drums;
@@ -238,24 +239,31 @@ class GreenSongSelect extends MovieClip {
             this.toolbar = this.createEmptyMovieClip("songTools", 12000);
             var actions = ["scores.show", "search.open", "favourite.toggle", "notices.open", "app.back"];
             this.toolbar.actions = actions;
-            for (var i = 0; i < actions.length; i++) {
-                var button = this.toolbar.createEmptyMovieClip("songTool_" + actions[i], i + 1);
-                button._x = -40 - 80 * i;
-            }
+            for (var i = 0; i < actions.length; i++)
+                this.toolbar.createEmptyMovieClip("songTool_" + actions[i], i + 1);
             this.toolbar._y = -320;
         }
-        this.toolbar._visible = true;
-        this.toolbar._x = right - 640;
+        // The buttons the engine allows now, packed from the right (no scores in an online room or two-player).
+        var bar = this.toolbar;
+        bar.shown = [];
+        for (var k = 0; k < bar.actions.length; k++) {
+            var button = bar["songTool_" + bar.actions[k]];
+            button._visible = bar.actions[k] != "scores.show" || Wd.get("allow.scores") == true;
+            if (!button._visible) continue;
+            button._x = -40 - 80 * bar.shown.length;
+            bar.shown.push(bar.actions[k]);
+        }
+        bar._visible = true;
+        bar._x = right - 640;
     }
 
     function toolAt() {
         var bar = this.toolbar;
         if (bar == undefined || !bar._visible || !Wd.get("select.toolbar")) return undefined;
         var i = Math.floor(-bar._xmouse / 80);
-        if (i < 0 || i >= bar.actions.length) return undefined;
-        var action = bar.actions[i];
+        if (i < 0 || i >= bar.shown.length) return undefined;
+        var action = bar.shown[i];
         if ((action == "scores.show" || action == "favourite.toggle") && !this.songFocused) return undefined;
-        if (action == "scores.show" && this.joined(0) && this.joined(1)) return undefined;
         if (Math.abs(bar._ymouse) > 39) return undefined;
         return action;
     }
@@ -279,6 +287,7 @@ class GreenSongSelect extends MovieClip {
             this.showMusicTitle();
             Wd.request("sound.play", "select.song");
         }
+        if (!this.announceList) this.showPartner();
         // The engine plays a menu's drums on every hit; the game only where one does something, so we play them.
         if (!this.drums) this.drums = Wd.request("drum.sounds", false);
         if (this.mode == "list") {
@@ -297,7 +306,6 @@ class GreenSongSelect extends MovieClip {
             }
             this.list.tick(left, right, don);
             this.list.roll();
-            if (!this.announceList) this.showPartner();
             this.ranks.browse(this.list);
             this.stars.browse(this.list);
             this.updateToolbar();
@@ -325,6 +333,8 @@ class GreenSongSelect extends MovieClip {
         }
         if (this.mode == "musicTitle" && this.aiBattle()) return this.musicTitleDone("fadeout");
         if (this.mode == "panelReady") return this.beginCourse();
+        if (this.mode == "courseFade" || this.mode == "courseTitle" || this.mode == "courseHold" || this.mode == "course")
+            this.syncRemote();
         if (this.mode == "courseHold") {
             this.titleHold--;
             if (this.titleHold == 0) this.mode = "course";
@@ -466,11 +476,40 @@ class GreenSongSelect extends MovieClip {
         }
         if (this.mode == "list" && (this.list.ls == "scroll" || this.list.ls == "landing")) this.list.settle(false);
         if (this.mode == "list") this.list.backPressed();
-        else if (this.mode == "course" && (this.state[0] == "course" || this.state[1] == "course")) this.closeCourse();
+        else if (this.mode == "course" && (this.state[0] == "course" || this.state[1] == "course") && !this.leaveForced()) this.closeCourse();
     }
 
     // A drum's player is in (no session, a test start: both).
     function joined(p) { return Wd.get("player.joined", p + 1) != false; }
+
+    // Online: the drum of the other player, who decided their course for this song already (select.partnerCourse).
+    function remote(p) {
+        return !this.joined(p) && Wd.get("select.partner") == p + 1 && Wd.get("select.partnerCourse") != undefined;
+    }
+
+    // The other player's chart on an osu! set: its page, and its board there.
+    function remotePage() { return Math.floor(Wd.get("select.partnerChart") / PAGE_SIZE); }
+    function remoteBoard() {
+        var chart = Wd.get("select.partnerChart");
+        return SETTINGS + (SONG.paged && chart != undefined ? chart % PAGE_SIZE : Math.min(3, Wd.get("select.partnerCourse")));
+    }
+
+    // Their cursor and glow show on their chart's page only.
+    function showRemote() {
+        for (var q = 0; q < 2; q++) {
+            if (!this.remote(q)) continue;
+            var here = !SONG.paged || Wd.get("select.partnerChart") == undefined || this.remotePage() == SONG.page;
+            this.cursorClip(q)._visible = here;
+            this["courseBG_" + (q + 1) + "p_"]._visible = here;
+        }
+    }
+
+    // Online, back from the other player's song leaves the room (the engine asks first): it has no list to go to.
+    function leaveForced() {
+        if (Wd.get("select.forced") != true) return false;
+        Wd.request("select.title");
+        return true;
+    }
 
     // ghost_song_select (AI battle) is the one song select movie without a music title.
     // ponytail: told by the movie; a select.* state from the engine if another movie needs it.
@@ -501,7 +540,7 @@ class GreenSongSelect extends MovieClip {
         for (var p = 0; p < 2; p++) {
             var d = p + 1;
             var bar = this.playerBoard_["icon_" + d + "p"];
-            var joined = this.joined(p);
+            var joined = this.joined(p) || this.remote(p);
             this.playerBoard_["shinuchi_icon_" + d + "p"]._visible = joined && Wd.get("player.shinuchi", d) == true;
             var labels = [];
             var speed = Wd.get("player.speed", d);
@@ -622,6 +661,8 @@ class GreenSongSelect extends MovieClip {
 
     // An osu! set played last opens on that chart's page (both drums share it: the first drum with one decides).
     function lastPage() {
+        // Online, on the other player's set: the page of their chart.
+        for (var q = 0; q < 2; q++) if (this.remote(q) && Wd.get("select.partnerChart") != undefined) return this.remotePage();
         for (var p = 0; p < 2; p++) {
             var chart = Wd.get("player.lastChart", p + 1);
             if (this.joined(p) && chart != undefined) return Math.floor(chart / PAGE_SIZE);
@@ -698,6 +739,7 @@ class GreenSongSelect extends MovieClip {
             this.cursor[p] = this.startBoard(p);
             this.cursorClip(p)._visible = this.state[p] != "out";
             this.cursorClip(p).type = undefined;
+            this.cursorClip(p).keep = false;
             this.cursorClip(p)._x = this.cursorX(this.cursor[p]);
             this["option_" + (p + 1) + "p_"].setup(p);
             this["toneChange_" + (p + 1) + "p_"].setup(p);
@@ -706,6 +748,38 @@ class GreenSongSelect extends MovieClip {
             else this.glow(p);
         }
         this.shapeCursors();
+        this.remoteKey = [undefined, undefined];
+        this.remoteTurned = false;
+        this.syncRemote();
+    }
+
+    // Online, the other player's decided course: their cursor stands decided on it. Their pick travels, so it can land
+    // after the course select opened: this runs every course tick and places it once it is here (again if it changes).
+    function syncRemote() {
+        for (var q = 0; q < 2; q++) {
+            if (!this.remote(q)) continue;
+            var key = Wd.get("select.partnerCourse") + ":" + Wd.get("select.partnerChart");
+            if (this.remoteKey[q] != key) {
+                this.remoteKey[q] = key;
+                this.state[q] = "end";
+                this.cursorState[q] = "decided"; // first: the duet shape is for two undecided cursors
+                this.cursor[q] = this.remoteBoard();
+                var c = this.cursorClip(q);
+                c.type = undefined; // shapeCursors gives the decided shape
+                c.keep = true;
+                c._x = this.cursorX(this.cursor[q]);
+                this.glow(q);
+                this["courseBG_" + (q + 1) + "p_"].decide();
+                this.shapeCursors();
+            }
+            // An osu! set opens on their chart's page (once: then the pages are this player's to turn).
+            if (!this.remoteTurned && SONG.paged && Wd.get("select.partnerChart") != undefined && this.mode == "course"
+                && this.moving[0] == 0 && this.moving[1] == 0) {
+                this.remoteTurned = true;
+                if (this.remotePage() != SONG.page) this.turnPage(1 - q, this.remotePage() - SONG.page);
+            }
+        }
+        this.showRemote();
     }
 
     function supportMenuFor(p) { return this["support_menu_" + (p + 1) + "p"]; }
@@ -761,11 +835,18 @@ class GreenSongSelect extends MovieClip {
     // The half (duet) shape only while both players are undecided on the same board; the whole (solo) shape otherwise.
     // A decided cursor keeps its shape. The border is the settings one on a settings board.
     function shapeCursors() {
-        var shared = this.cursorState[0] != "decided" && this.cursorState[1] != "decided" && this.cursor[0] == this.cursor[1]
-            && this.state[0] != "out" && this.state[1] != "out";
+        // An online partner's decided cursor counts as undecided here: it stays, so it shares a board it is on.
+        var shared = (this.cursorState[0] != "decided" || this.cursorClip(0).keep) && (this.cursorState[1] != "decided"
+            || this.cursorClip(1).keep) && this.cursor[0] == this.cursor[1] && this.state[0] != "out" && this.state[1] != "out";
         for (var p = 0; p < 2; p++) {
             var c = this.cursorClip(p);
-            if (this.cursorState[p] != "decided") {
+            if (this.cursorState[p] == "decided" && c.keep) {
+                var held = shared ? "duet" : "solo";
+                if (c.type != held) {
+                    c.type = held;
+                    c.gotoAndPlay(held + "_decided");
+                }
+            } else if (this.cursorState[p] != "decided") {
                 var type = shared ? "duet" : "solo";
                 if (c.type != type) {
                     c.type = type;
@@ -947,6 +1028,7 @@ class GreenSongSelect extends MovieClip {
             if (to != this.cursor[q]) this.move(q, to);
             else this.glow(q);
         }
+        this.showRemote();
         this.presses = [0, 0];
         this.rowBusy = true;
         this.switching = true;
@@ -1041,6 +1123,7 @@ class GreenSongSelect extends MovieClip {
             this.startWhenAllDecided();
             return;
         }
+        if (index == 0 && this.leaveForced()) return;
         this.cursorState[p] = "secret_decided";
         c.gotoAndPlay(c.type + "_secret_decided");
         if (index == 0) return this.back();
@@ -1065,7 +1148,7 @@ class GreenSongSelect extends MovieClip {
         this.mode = "starting";
         this.pageArrows(false);
         for (var q = 0; q < 2; q++) {
-            if (this.state[q] != "end") continue;
+            if (this.state[q] != "end" || !this.joined(q)) continue;
             var course = this.supportCourse != undefined && this.supportCourse[q] >= 0 ? this.supportCourse[q] : this.page(q);
             if (SONG.paged) Wd.request("select.chart", this.chartPick[q], q + 1);
             else Wd.request("select.course", COURSES[course], q + 1);
@@ -3412,19 +3495,24 @@ class GreenCourseBoard extends MovieClip {
 
 // A cursor: hidden once its decided animation has played (as the game does).
 class GreenCourseCursor extends MovieClip {
-    var type;
+    var type; var keep;
 
+    // An online partner's cursor stays on the course they decided.
+    // ponytail: held on the decided animation's first frame (its last is empty: the game hides a decided cursor).
     function FinishTween(label) {
-        if (label == "solo_decided" || label == "duet_decided") this._visible = false;
+        if (label != "solo_decided" && label != "duet_decided") return;
+        if (this.keep) this.gotoAndStop(label);
+        else this._visible = false;
     }
 }
 
 // A player's course glow (courseBG_1p_ / _2p_): a page per course, its bg_<page> playing カーソルオン (cursor
 // arrived), 開放アニメ (oni opened) or 難易度決定 (decided). Each page's frame calls Startup(page).
 class GreenCourseEffect extends MovieClip {
-    var current; var opening;
+    var current; var opening; var decided;
 
     function select(index) {
+        this.decided = false;
         if (index < 0) {
             this._visible = false;
             return;
@@ -3442,7 +3530,11 @@ class GreenCourseEffect extends MovieClip {
         this.select(3);
     }
 
-    function decide() { this["bg_" + this.current].gotoAndPlay("難易度決定"); }
+    // Decided right as the page arrives (an online partner's), its Startup plays the decision, not the arrival.
+    function decide() {
+        this.decided = true;
+        this["bg_" + this.current].gotoAndPlay("難易度決定");
+    }
 
     function Startup(label) {
         if (label != this.current) return;
@@ -3451,7 +3543,7 @@ class GreenCourseEffect extends MovieClip {
             this.bg_mania.gotoAndPlay("開放アニメ");
             return;
         }
-        this["bg_" + label].gotoAndPlay("カーソルオン");
+        this["bg_" + label].gotoAndPlay(this.decided ? "難易度決定" : "カーソルオン");
     }
 
     function FinishTween(label) {}

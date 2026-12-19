@@ -543,6 +543,8 @@
   "online.password_on": "パスワード: あり",
   "online.password_off": "パスワード: なし",
   "online.leave": "ルームを出る",
+  "online.leave_title": "ルームを出ますか？",
+  "online.leave_confirm": "オンラインロビーにもどります。",
   "online.starting": "ルームを準備しています...",
   "online.room_code": "ルームコード: {0}",
   "online.locked": "パスワード",

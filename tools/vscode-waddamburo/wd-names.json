@@ -1178,6 +1178,22 @@
       "sample": "2"
     },
     {
+      "name": "select.partnerCourse",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "Online, on the other player's song: the course they decided (0 easy to 4 ura), shown as their drum's decided cursor; their options come as player.* on that drum. No value otherwise.",
+      "sample": "3"
+    },
+    {
+      "name": "select.partnerChart",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "Online, on the other player's song: their chart by its index in the song's charts (as select.chart takes it), for an osu! set's page and board. No value otherwise.",
+      "sample": "5"
+    },
+    {
       "name": "select.forced",
       "kind": "state",
       "type": "bool",
@@ -1824,6 +1840,14 @@
       "scope": "app",
       "description": "Arcade mode (a cabinet): screens keep the original game's rules, such as no stepping back where it had none.",
       "sample": "false"
+    },
+    {
+      "name": "allow.scores",
+      "kind": "state",
+      "type": "bool",
+      "scope": "app",
+      "description": "The scores and replays may open now (scores.show answers true): at home, one player, not in Waiwai or an online room. A skin hides its scores button while false.",
+      "sample": "true"
     },
     {
       "name": "app.platform",

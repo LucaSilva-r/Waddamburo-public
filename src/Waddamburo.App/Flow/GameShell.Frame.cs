@@ -141,7 +141,7 @@ internal sealed partial class GameShell
         var now = SdlApplication.TicksNs;
         return surface.Value switch
         {
-            "songTool_scores.show" => TouchDrumOverlay.ScoresQuad(Painter, SongSelectFlow.GreenSongFocused && !Credit.TwoPlayers).Texture,
+            "songTool_scores.show" => TouchDrumOverlay.ScoresQuad(Painter, SongSelectFlow.GreenSongFocused && ScoresAllowed).Texture,
             "songTool_search.open" => TouchDrumOverlay.SearchQuad(Painter, hits, now).Texture,
             "songTool_favourite.toggle" => TouchDrumOverlay.FavouriteQuad(Painter, hits, now,
                 marked: SongSelectFlow.Cursor() is { } cursor && Select.Favourites?.Contains(cursor.Song.Descriptor.Key) == true,

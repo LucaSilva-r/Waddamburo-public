@@ -735,6 +735,7 @@ public sealed class SkinScenesShippedTests
         player.RequestHandler = (name, _) => { requests.Add(name); return null; };
         player.Publish("select.pointer", LumenHostValue.FromBoolean(true));
         player.Publish("select.toolbar", LumenHostValue.FromNumber(1152));
+        player.Publish("allow.scores", LumenHostValue.FromBoolean(true));
         void click(int row, int x)
         {
             player.Publish("select.held", LumenHostValue.FromNumber(row));
@@ -756,6 +757,10 @@ public sealed class SkinScenesShippedTests
         Assert.Equal("notices.open", player.ReadScriptValue("hit"));
         click(2, 792);
         Assert.Equal("app.back", player.ReadScriptValue("hit"));
+        // No scores (an online room, two players): the others pack to the right.
+        player.Publish("allow.scores", LumenHostValue.FromBoolean(false));
+        click(1, 1112);
+        Assert.Equal("search.open", player.ReadScriptValue("hit"));
     }
 
     [Fact]
