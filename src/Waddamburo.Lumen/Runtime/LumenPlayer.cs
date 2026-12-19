@@ -597,6 +597,13 @@ public sealed partial class LumenPlayer : IAvm1Host
 
     public void Stop() => _root.Playing = false;
 
+    /// <summary>Keep the movie's exports and scripts for a layer that supplies its own stage.</summary>
+    public void ClearStage()
+    {
+        Stop();
+        clearChildren(_root);
+    }
+
     /// <summary>Seeks an explicitly named child path without exposing runtime objects.</summary>
     public bool TryGotoLabel(string instancePath, string label, bool play = true)
     {

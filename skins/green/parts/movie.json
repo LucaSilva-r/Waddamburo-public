@@ -224,7 +224,7 @@
     90,
     28
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 20,
    "align": "left",
    "fit": "clip",
@@ -239,7 +239,7 @@
     500,
     48
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 32,
    "align": "left",
    "fit": "clip",
@@ -262,7 +262,7 @@
     600,
     32
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 22,
    "align": "center",
    "fit": "clip",
@@ -277,7 +277,7 @@
     160,
     40
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 16,
    "align": "center",
    "fit": "shrink",
@@ -292,7 +292,7 @@
     300,
     22
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 13,
    "align": "center",
    "fit": "clip",
@@ -307,7 +307,7 @@
     300,
     28
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 18,
    "align": "left",
    "fit": "clip",
@@ -322,7 +322,7 @@
     80,
     26
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 15,
    "align": "center",
    "fit": "clip",
@@ -337,7 +337,7 @@
     300,
     28
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 16,
    "align": "left",
    "fit": "clip",
@@ -352,7 +352,7 @@
     500,
     44
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 26,
    "align": "center",
    "fit": "clip",
@@ -376,7 +376,7 @@
     440,
     100
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 20,
    "align": "center",
    "fit": "wrap",

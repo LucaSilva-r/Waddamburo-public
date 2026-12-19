@@ -282,7 +282,7 @@ internal sealed partial class GameShell
             if (_notices.Open && !onLane)
                 frosted = quads.Count;
             _notices.Toasts = Arcade.Notifications;
-            quads.AddRange(Fitted(_notices.Quads(onLane)));
+            quads.AddRange(Fitted(_notices.Quads(onLane, Active.Id == FlowScenes.DonRoom ? "F8" : null)));
             // The skin's notices movie places itself on the stage (its anchors), as the indicators do.
             if (_notices.Movie is { } noticeMovie)
                 quads.AddRange(Unsqueezed(noticeMovie.Quads(interpolation)));
@@ -457,6 +457,8 @@ internal sealed partial class GameShell
         Application.TouchSearch = !skinButtons && !Application.OverlayOpen && Active.Id == FlowScenes.SongSelect;
         Application.TouchFavourite = Application.TouchSearch && Arcade.Home; // favourites are home only
         // As the notices key: not over a lane (the attract's demo excepted), nor while search takes the letters.
+        // E belongs to page navigation inside TaikOnline.
+        Application.TouchNoticesKey = Active.Id == FlowScenes.DonRoom ? SdlKeyboardKey.F8 : GameActions.Key(GameAction.Notices);
         Application.TouchNotices = !skinButtons && !attract && !Application.OverlayOpen && _notices is not null && !Scenes.OnLane && !_search.IsOpen;
         Application.TouchKeyboard = PlatformInfo.IsMobile && _search.IsOpen && !_search.Skinned; // the skin's is in the field
         // Green at home: its buttons show on a desktop too, clicked with the mouse (an arcade cabinet has its own); not
@@ -516,7 +518,7 @@ internal sealed partial class GameShell
             if (!Application.OverlayOpen)
                 top.AddRange(TouchDrumOverlay.KeyQuads(Painter, Application.TouchKeys, hits, now));
             if (Application.TouchBack)
-                top.Add(TouchDrumOverlay.BackQuad(Painter, hits, now, at(TouchDrum.Back)));
+                top.Add(TouchDrumOverlay.BackQuad(Painter, hits, now, at(TouchDrum.Back), Active.Id == FlowScenes.DonRoom && DonRoom.BackFocused));
             if (Application.TouchNotices)
                 top.Add(TouchDrumOverlay.NoticesQuad(Painter, hits, now, at(TouchDrum.Notices)));
         }

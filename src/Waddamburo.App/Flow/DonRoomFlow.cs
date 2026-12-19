@@ -53,6 +53,10 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
     private float _yaw, _pitch;
     private object? _posed; // the picture's look last given the renderer
     private bool _saving;
+    private bool _saveFocus;
+    private int _presetFocus = -1;
+    private (string Part, int Index)? _pendingTap;
+    private int? _page; // the keys' cursor on the page strip (SectionLabels.Length: the back button); null: below it
     private LumenNativeSurfaceKey? _fill;
     private bool _fillSet;
     private ScoreProfile? _player;
@@ -63,6 +67,7 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
     private DonColors? _coloured;
     private DonPartIcons? _icons;
     private LumenPlayer[] _asking = [];
+    private string? _boardTitle;
     private int _revision;
     private float _turn;
     private string _shown = "";
@@ -96,12 +101,17 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
     {
         (_costumes, _picture, _dressed, _coloured, _filled, _pressed, _asking, _window) = (null, null, null, null, null, null, [], default);
         (_section, _posed, _saving, _hold, _expression, _yaw, _pitch, _motion, _puchi) = (CostumeSection, null, false, null, null, 0, 0, 0, (0, 0, 1));
+        _saveFocus = _locked = false;
+        _presetFocus = -1;
+        _previewPage = -1;
         _puchiFrame = 0;
         // The Don's own motions (not the bind pose), named for the pose tab.
         _motions = donRoot is { } root && Directory.Exists(Path.Combine(root, "ani"))
             ? [.. Directory.EnumerateFiles(Path.Combine(root, "ani"), "don_*.bin").Select(static file => Path.GetFileNameWithoutExtension(file))
                 .Where(static name => name != "don_bind").Order(StringComparer.Ordinal)]
             : [IdleMotion];
+        _pendingTap = null;
+        _page = CostumeSection; // the keys start at the top
         _player = signedIn();
         if (_player is not null && Online.UpdateGate.Server(Shell.Arcade) is { } server)
         {
@@ -147,6 +157,7 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
             return null;
         if (Shell.Reload.Busy || Shell.Coordinator.Flow.State != GameFlowState.Active)
             return "the screen is already changing";
+        feedback("back");
         Shell.Reload.Start(static () => { }, FlowScenes.Online, Shell.Screens.Fade);
         return null;
     }
@@ -163,14 +174,34 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         {
             requests().Install(movies);
             _asking = movies;
+            _boardTitle = null;
+            _filled = null;
+            _fillSet = false;
+        }
+        var title = _section == TitleSection && _titles?.Current is { Kind: not "banner" } piece
+            ? compose(replaced(piece)) : _player?.Title ?? "";
+        if (_boardTitle != title && _player is { } profile
+            && movies.FirstOrDefault(m => m.Name == "player_name/player_name.lm") is { } board)
+        {
+            _boardTitle = title;
+            Waddamburo.Skins.Green.GuestNameBoard.Show(board, Shell.Credit.PlayerSide, profile: profile with { Title = title });
         }
         // The left panel: Don-chan, the picture, or a shop's good under the cursor.
         var fill = _section == PictureSection ? PictureSurface
             : !shopShown || _section == TitleSection || tryOn(_shop?.Current) is not null ? DonSurface : goodArt(_shop?.Current);
         previewSong(_shop?.Current);
+        var costume = _section == PictureSection ? (_saveFocus ? _picture?.Worn : _picture?.Preview)
+            : _section == CostumeSection ? (_presetFocus >= 0 ? _costumes?.Worn : _costumes?.Preview) : _section == KatsuSection ? tryOn(_shop?.Current) : null;
+        var waiting = settle(costume);
         foreach (var movie in movies)
             if (movie.UsesProvider)
             {
+                if (movie.Name == "entry/entry.lm")
+                {
+                    movie.Publish("don.puff", LumenHostValue.FromNumber(_puff));
+                    movie.Publish("don.section", LumenHostValue.FromNumber(_section));
+                    continue;
+                }
                 if (fill != _fill || !_fillSet)
                 {
                     if (fill is { } surface)
@@ -185,8 +216,11 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
                     fillArt(movie);
             }
         (_fill, _fillSet) = (fill, true);
-        dress();
-        pose();
+        if (!waiting)
+        {
+            dress();
+            pose();
+        }
         base.Advance(input); // the movies, and Don-chan
     }
 
@@ -200,16 +234,25 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
             return;
         }
         var keys = input.Keys;
-        if (pressed is ("section", var section))
+        if (pressed is ("section", var section) && _shop?.Asking is null)
         {
+            // Page capsules act at once (don), like every tab: no select-first tap.
+            feedback("section");
+            _pendingTap = null;
             showSection(section);
+            _page = focusTabs() ? null : section;
             return;
         }
+        if (pressed is not null)
+            _page = null; // the pointer took the cursor somewhere below the strip
         if ((keys.IsDown(SdlKeyboardKey.Q) || keys.IsDown(SdlKeyboardKey.E)) && _shop?.Asking is null)
         {
+            feedback("section");
             showSection((_section + (keys.IsDown(SdlKeyboardKey.Q) ? SectionLabels.Length - 1 : 1)) % SectionLabels.Length);
             return;
         }
+        if (pressed is null && _shop?.Asking is null && pageNavigation(keys))
+            return;
         if (shopShown)
         {
             shopTick(pressed, keys);
@@ -217,30 +260,26 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         }
         if (_editor is not { } editor)
             return;
-        if (_section == PictureSection && (pressed is ("save", _) || keys.IsDown(SdlKeyboardKey.S)))
-        {
-            savePicture();
-            return;
-        }
         var settings = _section == PictureSection && editor.Category == CostumeEditor.PoseTab;
+        if (editorInput(pressed, keys, editor, settings))
+            return;
         if (!settings || editor.OnTabs)
             _locked = false;
         if (settings && settingKeys(pressed, keys, editor))
             return;
         var columns = editor.Category == CostumeEditor.ColoursTab ? PaletteColumns : settings ? 1 : Columns;
-        if (pressed is ("tab", var tab))
-            editor.PickPart(tab);
-        else if (pressed is ("slot", var slot))
-            editor.PickSlot(slot);
-        else if (pressed is ("preset", var preset))
-            sound(editor.PickPreset(preset));
-        else if (_section == CostumeSection && presetKey(keys, editor.Presets.Count) is { } keyed)
-            sound(editor.PickPreset(keyed));
+        if (_section == CostumeSection && presetKey(keys, editor.Presets.Count) is { } keyed)
+        {
+            _pendingTap = null;
+            feedback("preset");
+            _presetFocus = -1;
+            editor.PickPreset(keyed);
+        }
         else if (pressed is ("item", var item))
-            sound(editor.Choose(item));
+            editor.Choose(item);
         // The menus' keys are drum hits too (GameShell.menuKeys: arrows rims, Enter a face), and every hit already
         // sounds as the drum's (menuDrumHits): no sound of our own here. The arrows move in two directions; a drum
-        // alone steps through the items, a rim each way (left from the first item goes up to the tabs), a face wears.
+        // alone steps through the items, a rim each way (left from the first item goes up a row), a face wears.
         else if (keys.IsDown(SdlKeyboardKey.Enter))
             editor.Choose();
         else if ((keys.IsDown(SdlKeyboardKey.Right) ? 1 : 0) - (keys.IsDown(SdlKeyboardKey.Left) ? 1 : 0) is var dx
@@ -257,18 +296,202 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         }
     }
 
+    // The keys and drum go top to bottom: the page strip (the pages, then the back button), the page's categories, its
+    // action row (presets, Save), its grid. Up, or a left rim on the first category, reaches the strip; a face or down
+    // on a page opens it and goes down to its categories.
+    private bool pageNavigation(SdlKeyboardSnapshot keys)
+    {
+        var hit = drum(keys);
+        var up = keys.IsDown(SdlKeyboardKey.Up);
+        var left = keys.IsDown(SdlKeyboardKey.Left);
+        if (_page is { } page)
+        {
+            if (up)
+                return true;
+            var down = keys.IsDown(SdlKeyboardKey.Down);
+            if (page == SectionLabels.Length && !down && (keys.IsDown(SdlKeyboardKey.Enter) || hit == 0))
+            {
+                Back();
+                return true;
+            }
+            if (down || keys.IsDown(SdlKeyboardKey.Enter) || hit == 0)
+            {
+                showSection(page == SectionLabels.Length ? _section : page);
+                // ponytail: a page still loading keeps the strip; the next press goes down.
+                if (focusTabs())
+                    _page = null;
+            }
+            else if (left || keys.IsDown(SdlKeyboardKey.Right) || hit is not null)
+                _page = (page + (left || hit == -1 ? -1 : 1) + SectionLabels.Length + 1) % (SectionLabels.Length + 1);
+            return true;
+        }
+        if (_saveFocus || _presetFocus >= 0 || (shopShown ? _shop?.OnTabs : _editor?.OnTabs) != true)
+            return false;
+        if (!up && (left || hit != -1 || (shopShown ? _shop?.Category : _editor?.Category) > 0))
+            return false;
+        _page = _section;
+        return true;
+    }
+
+    /// <summary>
+    /// Backspace, B or the drum's back trill (as every screen's back): up one row of the screen, from the grid to the
+    /// action row, the categories, the page strip; from the strip out. A question being asked closes.
+    /// </summary>
+    public void StepBack()
+    {
+        if (shopBack())
+            return;
+        if (_page is not null)
+        {
+            Back();
+            return;
+        }
+        feedback("cancel");
+        (_pendingTap, _locked) = (null, false);
+        if (_saveFocus || _presetFocus >= 0)
+            focusTabs();
+        else if (shopShown ? _shop?.OnTabs != false : _editor?.OnTabs != false)
+            _page = _section;
+        else if (!shopShown && _editor is { } editor && (editor.Picture || editor.Presets.Count > 0))
+            (_saveFocus, _presetFocus) = (editor.Picture, editor.Picture ? -1 : editor.ActivePreset);
+        else
+            focusTabs();
+    }
+
+    /// <summary>The keyboard focus on the back button (the page strip's last stop).</summary>
+    public bool BackFocused => _page == SectionLabels.Length;
+
+    // The page's category tabs take the cursor (false: the page is still loading).
+    private bool focusTabs()
+    {
+        _saveFocus = false;
+        _presetFocus = -1;
+        if (shopShown)
+        {
+            if (_shop is not { } shop)
+                return false;
+            shop.PickTab(shop.Category);
+            return true;
+        }
+        if (_editor is not { } editor)
+            return false;
+        editor.PickPart(editor.Category);
+        return true;
+    }
+
+    private bool editorInput((string Part, int Index)? pressed, SdlKeyboardSnapshot keys, CostumeEditor editor, bool settings)
+    {
+        if (pressed is { } tap)
+        {
+            _presetFocus = -1;
+            feedback(tap.Part, _pendingTap == tap);
+            if (tap.Part == "preset" && !editor.Picture)
+            {
+                _pendingTap = null;
+                editor.PickPreset(tap.Index);
+                return true;
+            }
+            _saveFocus = tap.Part == "save";
+            if (_pendingTap != tap)
+            {
+                _pendingTap = tap;
+                if (tap.Part != "item" || editor.Cursor != tap.Index)
+                    _locked = false;
+                switch (tap.Part)
+                {
+                    case "tab": editor.PickPart(tap.Index); break;
+                    case "slot": editor.PickSlot(tap.Index); break;
+                    case "item" or "less" or "more": editor.FocusItem(tap.Index); break;
+                }
+                return true;
+            }
+            _pendingTap = null;
+            if (tap.Part == "save")
+                savePicture();
+            else if (tap.Part is "tab" or "slot")
+                editor.Choose();
+            else if (settings && tap.Part == "item")
+                _locked = !_locked;
+            else
+                return false;
+            return true;
+        }
+
+        var hit = drum(keys);
+        var confirm = keys.IsDown(SdlKeyboardKey.Enter) || hit == 0;
+        var up = keys.IsDown(SdlKeyboardKey.Up);
+        if (!confirm && !up && hit is null && !keys.IsDown(SdlKeyboardKey.Down) && !keys.IsDown(SdlKeyboardKey.Left)
+            && !keys.IsDown(SdlKeyboardKey.Right) && !keys.IsDown(SdlKeyboardKey.S))
+            return false;
+        _pendingTap = null;
+        if (editor.Picture && keys.IsDown(SdlKeyboardKey.S))
+        {
+            if (!confirm)
+                feedback("save");
+            _locked = false;
+            savePicture();
+            return true;
+        }
+        if (_locked && settings)
+            return false;
+
+        var down = keys.IsDown(SdlKeyboardKey.Down);
+        var left = keys.IsDown(SdlKeyboardKey.Left);
+        var right = keys.IsDown(SdlKeyboardKey.Right);
+        var previous = hit == -1 && !left && !up;
+        var next = hit == 1 && !right && !down;
+        if (_saveFocus || _presetFocus >= 0)
+        {
+            if (confirm && _saveFocus)
+                savePicture();
+            else if (confirm)
+            {
+                // A set picked: down to its parts.
+                editor.PickPreset(_presetFocus);
+                _presetFocus = -1;
+                editor.PickPart(editor.Category);
+                editor.Choose();
+            }
+            else if (up || down || previous && _presetFocus <= 0 || next && (_saveFocus || _presetFocus == editor.Presets.Count - 1))
+            {
+                _saveFocus = false;
+                _presetFocus = -1;
+                editor.PickPart(editor.Category);
+                if (down || next)
+                    editor.Choose();
+            }
+            else if (!_saveFocus && (left || right || previous || next))
+                _presetFocus = (_presetFocus + (left || previous ? -1 : 1) + editor.Presets.Count) % editor.Presets.Count;
+            return true;
+        }
+
+        // Colour slots sit between the swatches and the action row.
+        var firstRow = editor.OnSlots ? up || previous && editor.ColourSlot == 0
+            : editor.Category != CostumeEditor.ColoursTab && (up && editor.Cursor < (settings ? 1 : Columns)
+                || previous && editor.Cursor == 0);
+        if (!(editor.OnTabs ? down || confirm : firstRow) || !editor.Picture && editor.Presets.Count == 0)
+            return false;
+        _saveFocus = editor.Picture;
+        _presetFocus = editor.Picture ? -1 : editor.ActivePreset;
+        return true;
+    }
+
     private void showSection(int section)
     {
         if (section < 0 || section >= SectionLabels.Length || section == _section)
             return;
+        _pendingTap = null;
+        _saveFocus = _locked = false;
+        _presetFocus = -1;
+        if (!shopShown && _editor is { } editor && (editor.Preview != editor.Worn || editor.PreviewColors != editor.Colors))
+            editor.PickPart(editor.Category);
         _section = section;
         if (Shell.DonRenderer is { } renderer)
             renderer.PreviewShown = section == PictureSection;
-        play("ui.don");
     }
 
     // The pose tab's rows, as the game's settings: a face (Enter) locks onto the row, then the rims (left, right) change
-    // its value and a face lets go; unlocked, the rims move between rows. The pointer's < > change a row at once.
+    // its value and a face lets go; unlocked, the rims move between rows. The second tap on an arrow changes the value.
     private bool settingKeys((string Part, int Index)? pressed, SdlKeyboardSnapshot keys, CostumeEditor editor)
     {
         if (pressed is ("less" or "more", var index))
@@ -379,14 +602,15 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
     {
         if (Shell.DonRenderer is not { } renderer || _picture is not { } picture || _section != PictureSection)
             return;
-        var look = (picture.Worn, picture.Colors, _motion, _hold, _expression, _yaw, _pitch, _puchi, _puchiFrame);
+        var worn = _saveFocus ? picture.Worn : picture.Preview;
+        var colors = _saveFocus ? picture.Colors : picture.PreviewColors;
+        var look = (worn, colors, _motion, _hold, _expression, _yaw, _pitch, _puchi, _puchiFrame);
         if (Equals(look, _posed))
             return;
         var last = _posed as (DonPreset, DonColors, int, double?, int?, float, float, (float, float, float), int)?;
-        var worn = picture.Worn;
         renderer.SetCostume(PictureSlot, worn.Kigurumi > 0 ? worn.Kigurumi : null, worn.Head, worn.Body, worn.Make, paintOverWhole: true);
         renderer.SetAccessory(PictureSlot, worn.Puchi);
-        renderer.SetColors(PictureSlot, colours(picture.Colors));
+        renderer.SetColors(PictureSlot, colours(colors));
         if (last?.Item3 != _motion && _motion < _motions.Length)
             try
             {
@@ -410,6 +634,11 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         if (_saving || Shell.DonRenderer is not { } renderer || _picture is not { } picture || _player?.Token is not { } token
             || Online.UpdateGate.Server(Shell.Arcade) is not { } server)
             return;
+        // A first tap can be trying a different part. Capture only the confirmed set.
+        _saveFocus = true;
+        _locked = false;
+        _previewPage = -1;
+        pose();
         _saving = true;
         var worn = picture.Worn;
         var avatar = new DonAvatar(null, worn.Kigurumi, worn.Head, worn.Body, worn.Make, worn.Puchi, picture.Colors,
@@ -452,7 +681,14 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         return null;
     }
 
-    private void sound(bool taken) => play(taken ? "ui.don" : "ui.ka");
+    public void NoticesPressed() => feedback("notices");
+
+    // Pointer presses and shortcuts only. GameShell.menuDrumHits already sounds faces and rims.
+    private void feedback(string part, bool confirming = false)
+    {
+        var move = part is "less" or "more" or "cancel" || (part is "item" or "answer") && !confirming;
+        play(move ? "ui.ka" : "ui.don");
+    }
 
     private void play(string sound) => Shell.Sounds?.Play(new SoundRequest(sound, 0), trace: false);
 
@@ -462,6 +698,8 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
             if (arguments is not [{ Kind: LumenHostValueKind.Text } part, ..]
                 || part.AsString() is not ("close" or "tab" or "item" or "slot" or "preset" or "section" or "less" or "more" or "save" or "buy" or "answer"))
                 return "don.press takes close, tab, item, slot, preset, section, less, more, save, buy or answer (and an index)";
+            if ((_shop?.Asking is not null) != (part.AsString() == "answer"))
+                return null;
             _pressed = (part.AsString(), arguments is [_, { Kind: LumenHostValueKind.Number } index] ? (int)index.AsNumber() : 0);
             return null;
         })
@@ -469,7 +707,13 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         {
             if (arguments is not [{ Kind: LumenHostValueKind.Number } first, { Kind: LumenHostValueKind.Number } count] || count.AsNumber() is < 0 or > 64)
                 return "don.window takes the first item shown and how many cards show (up to 64)";
-            _window = ((int)first.AsNumber(), (int)count.AsNumber());
+            _window = (Math.Max(0, (int)first.AsNumber()), (int)count.AsNumber());
+            // The skin may scroll during Advance. Bind the new window before this frame is drawn.
+            if (_asking.FirstOrDefault(m => m.Name == "don/don.lm") is { } movie)
+            {
+                if (shopShown) fillShopArt(movie);
+                else fillArt(movie);
+            }
             return null;
         })
         .Handle("don.turn", arguments =>
@@ -520,17 +764,19 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
             _ => "owned",
         })).ToArray();
         var picture = _section == PictureSection;
+        var editingPose = picture && part == CostumeEditor.PoseTab && editor?.OnTabs == false && !_saveFocus;
+        var confirm = _saveFocus ? "don.hint.save" : !editingPose ? "don.hint.choose" : _locked ? "don.hint.unlock" : "don.hint.lock";
         (string Key, string Text)[] hints = picture
-            ? [("↑↓←→", T("don.hint.move")), ("Enter / A", T("don.hint.choose")), ("S", T("don.hint.save")),
+            ? [(editingPose && _locked ? "←→" : "↑↓←→", T(editingPose && _locked ? "don.hint.change" : "don.hint.move")), ("Enter / A", T(confirm)), ("S", T("don.hint.save")),
                 ("Q E", T("don.hint.section")), ("Esc / B", T("don.hint.back"))]
-            : [("↑↓←→", T("don.hint.move")), ("Enter / A", T("don.hint.wear")), ("1 2 3", T("don.hint.preset")),
+            : [("↑↓←→", T("don.hint.move")), ("Enter / A", T(_presetFocus >= 0 ? "don.hint.preset" : "don.hint.wear")), ("1 2 3", T("don.hint.preset")),
                 ("Q E", T("don.hint.section")), ("Esc / B", T("don.hint.back"))];
         var colours = part == CostumeEditor.ColoursTab;
         var settings = picture && part == CostumeEditor.PoseTab;
         var rows = settings ? poseRows() : [];
         var palette = _loading is { IsCompletedSuccessfully: true } loaded ? loaded.Result.Palette : [];
         string hex(int index) => index >= 0 && index < palette.Count ? palette[index] : "#ffffff";
-        var shown = $"{message}|{_section}|{string.Join('/', rows)}|{_locked}|{_saving}|{part}|{editor?.OnTabs}|{editor?.OnSlots}|{editor?.ColourSlot}|{editor?.Colors}|{editor?.ActivePreset}|{editor?.Cursor}|{items.Length}|{_player?.Title}|{string.Join('|', items.Select(static item => item.State))}";
+        var shown = $"{message}|{_section}|{_pendingTap}|{_page}|{_saveFocus}|{_presetFocus}|{string.Join('/', rows)}|{_locked}|{_saving}|{part}|{editor?.OnTabs}|{editor?.OnSlots}|{editor?.ColourSlot}|{editor?.Colors}|{editor?.ActivePreset}|{editor?.Cursor}|{items.Length}|{_player?.Title}|{string.Join('|', items.Select(static item => item.State))}";
         if (shown != _shown)
             (_shown, _revision) = (shown, _revision + 1);
         publishCommon(movie, message, hints);
@@ -546,6 +792,10 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         movie.PublishItem("don.puchiArea", 3, LumenHostValue.FromNumber(area.Height));
         for (var index = 0; index < rows.Length; index++)
             movie.PublishItem("don.itemValue", index, LumenHostValue.FromString(rows[index].Value));
+        movie.Publish("don.pageFocus", LumenHostValue.FromNumber(_page ?? -1));
+        movie.Publish("don.presetFocus", LumenHostValue.FromNumber(_presetFocus));
+        movie.Publish("don.saveFocus", LumenHostValue.FromBoolean(_saveFocus));
+        movie.Publish("don.saveLabel", LumenHostValue.FromString(T(_saving ? "don.saving" : "don.save")));
         movie.Publish("don.saving", LumenHostValue.FromBoolean(_saving));
         movie.Publish("don.partCount", LumenHostValue.FromNumber(editor?.TabCount ?? CostumeEditor.Parts.Length + 1));
         for (var index = 0; index < PartLabels.Length; index++)
@@ -618,7 +868,8 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         {
             var id = part >= CostumeEditor.ColoursTab || first + card >= items.Count ? -1 : items[first + card];
             LumenNativeSurfaceKey? art = id < 0 ? null
-                : part <= 2 ? (part > 0 || id > 0) && id < Shell.Art.CostumeCount(part) ? CostumeIconTextures.Centred(part, id) : null
+                : id == 0 ? CostumeIconTextures.Centred(1, 0)
+                : part <= 2 ? id < Shell.Art.CostumeCount(part) ? CostumeIconTextures.Centred(part, id) : null
                 : id > 0 ? DonPartIcons.Key(part == 3 ? "make" : "puchi", id) : null;
             if (art is { } surface)
                 movie.SetNativeFill($"c{card}/art", surface);
@@ -627,13 +878,47 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         }
     }
 
+    private const int SettleTicks = 15; // 250 ms at 60 Hz
+    private const int CoverTicks = 12; // entry setup swaps on the same frame
+    private int _previewPage = -1, _stableTicks, _puff, _sequence;
+    private DonPreset? _candidate, _displayed;
+
+    // Delay only the renderer. Selection, confirmation and saving use the current editor state.
+    private bool settle(DonPreset? costume)
+    {
+        if (!shopShown && (_editor?.OnTabs == true || _saveFocus) || _previewPage != _section || costume is null || _displayed is null || _shop?.Asking is not null)
+        {
+            _previewPage = _section;
+            _displayed = _candidate = costume;
+            _puff = _stableTicks = 0;
+            return false;
+        }
+        if (_candidate != costume)
+        {
+            _candidate = costume;
+            _stableTicks = 0;
+        }
+        if (costume == _displayed)
+            return false;
+        if (++_stableTicks == SettleTicks)
+        {
+            _puff = ++_sequence;
+            play("ui.costume");
+        }
+        if (_stableTicks < SettleTicks + CoverTicks)
+            return true;
+        _displayed = costume;
+        return false;
+    }
+
     // Don-chan in the worn set, in the player's colours, dancing his song select loop.
     // In a shop, a costume good on a plain Don-chan in his own colours (tryOn).
     private void dress()
     {
         if (Shell.DonRenderer is not { } renderer || _costumes is not { } editor)
             return;
-        var (worn, colors) = tryOn(_shop?.Current) is { } trying && shopShown ? (trying, PlainColours) : (editor.Worn, editor.Colors);
+        var (worn, colors) = _section == CostumeSection ? (editor.Preview, editor.PreviewColors)
+            : tryOn(_shop?.Current) is { } trying ? (trying, PlainColours) : (editor.Worn, editor.Colors);
         if (worn == _dressed && colors == _coloured)
             return;
         renderer.SetCostume(Slot, worn.Kigurumi > 0 ? worn.Kigurumi : null, worn.Head, worn.Body, worn.Make);

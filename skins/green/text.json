@@ -60,6 +60,19 @@
           "color": "#000000"
         }
       ]
+    },
+    "shop-category": {
+      "font": "game",
+      "size": 22,
+      "layers": [
+        {
+          "grow": 3,
+          "color": "#201009"
+        },
+        {
+          "color": "#ffffff"
+        }
+      ]
     }
   }
 }

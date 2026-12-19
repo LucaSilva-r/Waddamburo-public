@@ -14,6 +14,7 @@ class EntryPart extends MovieClip {
         if (label == "fadeout") _root.depart();
         if (label == "effect_end") {
             this.gotoAndStop("init");
+            if (this == _root.roomSmoke) return;
             for (var d = 1; d <= 2; d++) if (this == _root.stands[d].body.effect) _root.smoke[d] = false;
         }
         if (label == "entry" && this == _root.taiko_1p && !_root.arcade) Lumen.RequestSE(4, 47);
@@ -466,7 +467,25 @@ function drawModes() {
     }
 }
 
+// In the Don room only the installed smoke timeline is needed.
+var puffId = 0;
+var cloud = undefined;
 this.onEnterFrame = function() {
+    var nextPuff = Wd.get("don.puff");
+    if (nextPuff != undefined) {
+        if (cloud == undefined) cloud = this.attachMovie("CostumeChangeEffect", "roomSmoke", 900);
+        if (nextPuff != puffId) {
+            puffId = nextPuff;
+            // The cloud's centre sits about 105 pixels from the symbol origin.
+            var shopPreview = Wd.get("don.section") == 2;
+            cloud._xscale = cloud._yscale = shopPreview ? 105 : 115;
+            cloud._x = shopPreview ? 118 : 107;
+            cloud._y = shopPreview ? 220 : 191;
+            if (puffId == 0) cloud.gotoAndStop("init");
+            else cloud.gotoAndPlay("effect_start");
+        }
+        return;
+    }
     if (!started) {
         if (Wd.get("entry.setup") == undefined) return;
         Wd.request("drum.sounds", false);

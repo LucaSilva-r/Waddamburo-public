@@ -228,7 +228,7 @@ public sealed class SongSelectCatalogView
             .Select(category =>
             {
                 // A declared genre (box.def #GENRE) picks the game's own art first, then the folder's name.
-                var label = genreLabel(category.Descriptor?.Genre) ?? authoredLabel(category.Name);
+                var label = genreLabel(category.Descriptor?.Genre) ?? JapaneseGenre(category.Name) ?? FeatureLabel;
                 return new SongSelectCategory(
                     category.Key,
                     category.Name,
@@ -691,7 +691,7 @@ public sealed class SongSelectCatalogView
         _ => null,
     };
 
-    private static string authoredLabel(string category) => category switch
+    public static string? JapaneseGenre(string category) => category switch
     {
         "Pop" or "J-POP" => "J-POP",
         "Anime" => "アニメ",
@@ -701,7 +701,7 @@ public sealed class SongSelectCatalogView
         "Classical" => "クラシック",
         "Game Music" => "ゲームミュージック",
         "Namco Original" => "ナムコオリジナル",
-        _ => FeatureLabel,
+        _ => null,
     };
 
     private static SongBoardTextureStyle boardStyle(string category) => new(category switch

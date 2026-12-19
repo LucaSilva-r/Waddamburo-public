@@ -88,8 +88,9 @@ internal sealed partial class DonRoomFlow
     {
         if (!shopShown || _shop?.Asking is null)
             return false;
+        _pendingTap = null;
         _shop.Cancel();
-        play("ui.ka");
+        feedback("cancel");
         return true;
     }
 
@@ -97,6 +98,33 @@ internal sealed partial class DonRoomFlow
     {
         if (_shop is not { } shop || _buying)
             return;
+        var columns = _section == TitleSection ? 3 : Columns;
+        if (pressed is null && (drum(keys) is not null || keys.IsDown(SdlKeyboardKey.Enter) || keys.IsDown(SdlKeyboardKey.Left)
+            || keys.IsDown(SdlKeyboardKey.Right) || keys.IsDown(SdlKeyboardKey.Up) || keys.IsDown(SdlKeyboardKey.Down)))
+            _pendingTap = null;
+        if (pressed is { } tap)
+        {
+            if (tap.Part == "buy" || (shop.Asking is not null) != (tap.Part == "answer"))
+                return;
+            feedback(tap.Part, _pendingTap == tap);
+            if (_pendingTap != tap)
+            {
+                _pendingTap = tap;
+                if (tap.Part == "item")
+                    shop.FocusGood(tap.Index);
+                else if (tap.Part == "answer")
+                    shop.FocusAnswer(tap.Index);
+                else if (tap.Part == "tab")
+                    shop.PickTab(tap.Index);
+                return;
+            }
+            _pendingTap = null;
+            if (tap.Part == "tab")
+            {
+                shop.Choose();
+                return;
+            }
+        }
         if (shop == _titles && titleTick(shop, pressed, keys))
             return;
         if (pressed is ("answer", var answer))
@@ -104,9 +132,9 @@ internal sealed partial class DonRoomFlow
         else if (pressed is ("tab", var tab))
             shop.PickTab(tab);
         else if (pressed is ("item", var item))
-            sound(shop.Choose(item));
+            shop.Choose(item);
         else if (pressed is ("buy", _))
-            sound(shop.Choose());
+            shop.Choose();
         else if (keys.IsDown(SdlKeyboardKey.Enter) || drum(keys) == 0)
         {
             if (shop.Asking is not null)
@@ -116,13 +144,13 @@ internal sealed partial class DonRoomFlow
         }
         else if ((keys.IsDown(SdlKeyboardKey.Right) ? 1 : 0) - (keys.IsDown(SdlKeyboardKey.Left) ? 1 : 0) is var dx
             && (keys.IsDown(SdlKeyboardKey.Down) ? 1 : 0) - (keys.IsDown(SdlKeyboardKey.Up) ? 1 : 0) is var dy && (dx != 0 || dy != 0))
-            shop.Move(dx, dy, Columns);
+            shop.Move(dx, dy, columns);
         else if (drum(keys) is { } hit)
         {
             if (hit < 0 && !shop.OnTabs && shop.Asking is null && shop.Cursor == 0)
-                shop.Move(0, -1, Columns);
+                shop.Move(0, -1, columns);
             else
-                shop.Move(hit, 0, Columns);
+                shop.Move(hit, 0, columns);
         }
     }
 
@@ -183,20 +211,47 @@ internal sealed partial class DonRoomFlow
     };
 
     private string? _previewing;
-    private Dictionary<string, SongDescriptor>? _stockSongs;
+    private Dictionary<string, (SongDescriptor Song, string Genre)>? _stockSongs;
+
+    private string[] _songInfo = ["", "", "", ""];
+
+    private string[] songInfo(ShopGood? good)
+    {
+        if (good?.Song is not { } id || _stockSongs is null || !_stockSongs.TryGetValue(id, out var item))
+            return ["", "", "", ""];
+        string level(TaikoCourse course)
+        {
+            var stars = item.Song.Charts.FirstOrDefault(chart => chart.Course == course)?.Level;
+            return stars is null ? "" : T(course switch
+            {
+                TaikoCourse.Easy => "shop.course.easy",
+                TaikoCourse.Normal => "shop.course.normal",
+                TaikoCourse.Hard => "shop.course.hard",
+                TaikoCourse.Oni => "shop.course.oni",
+                _ => "shop.course.ura",
+            }, stars);
+        }
+        string line(params TaikoCourse[] courses) => string.Join("    ", courses.Select(level).Where(s => s.Length > 0));
+        var genre = Language == "ja" ? SongSelectCatalogView.JapaneseGenre(item.Genre) ?? item.Genre : item.Genre;
+        return [genre, item.Song.Subtitle ?? item.Song.Artist ?? "",
+            line(TaikoCourse.Easy, TaikoCourse.Normal, TaikoCourse.Hard), line(TaikoCourse.Oni, TaikoCourse.Ura)];
+    }
 
     // A song good under the cursor plays its preview, as Song Select's; anything else is quiet.
     private void previewSong(ShopGood? good)
     {
         var song = shopShown ? good?.Song : null;
-        if (song == _previewing || Shell.Previews is not { } previews)
+        if (song == _previewing)
             return;
         _previewing = song;
-        _stockSongs ??= Shell.SongCatalog.Categories.SelectMany(static category => category.Songs)
+        _stockSongs ??= Shell.SongCatalog.Categories.SelectMany(static category => category.Songs.Select(entry => (entry.Descriptor, category.Name)))
             .Where(static entry => entry.Descriptor.Key.Source == SongSourceKind.Stock)
             .GroupBy(static entry => entry.Descriptor.Key.StableId, StringComparer.Ordinal)
-            .ToDictionary(static group => group.Key, static group => group.First().Descriptor, StringComparer.Ordinal);
-        if (song is not null && _stockSongs.TryGetValue(song, out var descriptor) && descriptor.AudioAsset is { } audio)
+            .ToDictionary(static group => group.Key, static group => group.First(), StringComparer.Ordinal);
+        _songInfo = songInfo(good);
+        if (Shell.Previews is not { } previews)
+            return;
+        if (song is not null && _stockSongs.TryGetValue(song, out var item) && item.Song is { } descriptor && descriptor.AudioAsset is { } audio)
             previews.SetPreview(new SongPreviewRequest(descriptor.Key, audio, descriptor.PreviewStart ?? TimeSpan.Zero));
         else
             previews.Silence();
@@ -233,12 +288,25 @@ internal sealed partial class DonRoomFlow
         var eventLine = heading is null ? "" : $"{heading.Name}  {day(heading.StartsAt)} - {day(heading.EndsAt, last: true)}";
         (string Key, string Text)[] hints = asking is not null
             ? [("←→", T("don.hint.move")), ("Enter / A", T("don.hint.choose")), ("Esc / B", T("shop.hint.cancel"))]
-            : [("↑↓←→", T("don.hint.move")), ("Enter / A", T(titles ? "don.hint.choose" : "shop.hint.buy")), ("Q E", T("don.hint.section")), ("Esc / B", T("don.hint.back"))];
-        var shown = $"{message}|{_section}|{_wearing}|{shop?.Category}|{shop?.OnTabs}|{shop?.Cursor}|{asking}|{shop?.Wallet}|{_buying}|{goods.Count}|{string.Join('|', goods.Select(state))}";
+            : _section == EventSection && current is { ForSale: false } && !shop!.OnTabs
+            ? [("↑↓←→", T("don.hint.move")), ("Q E", T("don.hint.section")), ("Esc / B", T("don.hint.back"))]
+            : [("↑↓←→", T("don.hint.move")), ("Enter / A", T(titles ? "don.hint.choose" : _section == KatsuSection ? "shop.hint.confirm" : "shop.hint.buy")), ("Q E", T("don.hint.section")), ("Esc / B", T("don.hint.back"))];
+        var pageFocus = _page ?? -1;
+        var answerFocus = _pendingTap is ("answer", _);
+        var shown = $"{message}|{_section}|{pageFocus}|{answerFocus}|{_wearing}|{shop?.Category}|{shop?.OnTabs}|{shop?.Cursor}|{asking}|{shop?.Wallet}|{_buying}|{goods.Count}|{string.Join('|', goods.Select(state))}";
         if (shown != _shown)
             (_shown, _revision) = (shown, _revision + 1);
         publishCommon(movie, message, hints);
         movie.Publish("don.shop", LumenHostValue.FromBoolean(true));
+        if (current?.Kind == "song")
+        {
+            for (var i = 0; i < _songInfo.Length; i++)
+                movie.PublishItem("don.songInfo", i, LumenHostValue.FromString(_songInfo[i]));
+        }
+        movie.Publish("don.goodKind", LumenHostValue.FromString(current?.Kind ?? ""));
+        movie.Publish("don.pageFocus", LumenHostValue.FromNumber(pageFocus));
+        movie.Publish("don.medalCount", LumenHostValue.FromString((shop?.Wallet ?? 0).ToString(CultureInfo.InvariantCulture)));
+        movie.Publish("don.currency", LumenHostValue.FromString(currency));
         movie.Publish("don.wallet", LumenHostValue.FromString(walletText));
         movie.Publish("don.event", LumenHostValue.FromString(eventLine));
         movie.Publish("don.partCount", LumenHostValue.FromNumber(shop?.Tabs.Count ?? 0));
@@ -259,6 +327,8 @@ internal sealed partial class DonRoomFlow
         movie.Publish("don.detailAction", LumenHostValue.FromString(_buying ? T("shop.buying") : action));
         movie.Publish("don.detailCanBuy", LumenHostValue.FromBoolean(!_buying && current is not null
             && (titles && current.Kind != "banner" ? !worn(current) : shop!.Affordable(current))));
+        movie.Publish("don.answerFocus", LumenHostValue.FromBoolean(answerFocus));
+        movie.Publish("don.presetFocus", LumenHostValue.FromNumber(-1));
         movie.Publish("don.asking", LumenHostValue.FromBoolean(asking is not null));
         if (asking is { } pulling && titles)
             publishPull(movie, pulling.Good, pulling.Answer, currency);

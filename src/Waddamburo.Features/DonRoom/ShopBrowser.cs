@@ -115,6 +115,19 @@ public sealed class ShopBrowser
         return (answer ?? asking.Answer) == 0 ? asking.Good : null;
     }
 
+    /// <summary>A first tap focuses a good or answer. Repeat the tap to act.</summary>
+    public void FocusGood(int index)
+    {
+        if (Asking is null && index >= 0 && index < Goods.Count)
+            (OnTabs, Cursor) = (false, index);
+    }
+
+    public void FocusAnswer(int answer)
+    {
+        if (Asking is { } asking && answer is 0 or 1)
+            Asking = (asking.Good, answer);
+    }
+
     public void Cancel() => Asking = null;
 
     /// <summary>The server sold it: owned now, the wallet as the server has it.</summary>

@@ -1867,7 +1867,8 @@ internal sealed partial class GameShell : IDisposable
                         _presence.Pressed();
                     // The notice sidebar (live presses only reach this callback; not over a lane, nor while the
                     // search field takes the letters). The attract's demo play is not a song being played.
-                    if (_notices is not null && (!Scenes.OnLane || _gameplay.Demo) && !_search.IsOpen && !Room.Typing && GameActions.Pressed(keyboard, GameAction.Notices))
+                    if (_notices is not null && (!Scenes.OnLane || _gameplay.Demo) && !_search.IsOpen && !Room.Typing
+                        && Active.Id != FlowScenes.DonRoom && GameActions.Pressed(keyboard, GameAction.Notices))
                         _notices.Toggle();
                     // Arcade: a card shortcut's button inserts its card (card_1p / card_2p) as if read.
                     if (Sync.Pairing is { } cards)
@@ -1963,6 +1964,15 @@ internal sealed partial class GameShell : IDisposable
 
     /// <summary>Back to the attract loop now (false when a song or boot is on: nothing happens).</summary>
     public bool GoToAttract() => backToAttract(true);
+
+    /// <summary>Song Select's way back (the top of its list, its pause menu): the player entry, the players still in.</summary>
+    public string? BackToEntry()
+    {
+        if (Reload.Busy || Coordinator.Flow.State != GameFlowState.Active)
+            return "the screen is already changing";
+        Reload.Start(static () => { }, FlowScenes.Entry, Screens.Fade);
+        return null;
+    }
 
     /// <summary>
     /// Where a session starts and ends: Green's attract loop, or on Waddamburo's frontend (no attract) the entry with

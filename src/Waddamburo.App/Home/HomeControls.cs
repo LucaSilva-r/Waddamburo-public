@@ -608,6 +608,9 @@ internal sealed class HomeControls : IDisposable
                 _shell.Room.Leave();
                 _shell.SelectMemory.ShowOnlineSong(null);
                 break;
+            case HomeMenuAction.Entry:
+                _shell.BackToEntry();
+                break;
             case HomeMenuAction.Title:
                 _shell.ClosePlayerSetup();
                 FadeThen(() => _shell.GoToAttract());

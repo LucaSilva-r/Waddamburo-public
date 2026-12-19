@@ -89,6 +89,7 @@ public sealed class GreenSoundSet : ISoundSet
             "dan.finished" => [cue("VO_RESULT", 19), cue("SE_GAME", 15)],
             // The home player setup refused a player (SE_COM_COM_CARD_ERROR).
             "player.refused" => [cue("SE_COM", 12)],
+            "ui.costume" => [cue("SE_COM", 19)],
             // A board that can't be decided (the same cue, traced session37).
             "ui.error" => [cue("SE_COM", 12)],
             // The engine's own menus (settings, search, overlays): the drum feedback of the game's menus.

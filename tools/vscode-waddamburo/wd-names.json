@@ -3034,6 +3034,30 @@
       "sample": "false"
     },
     {
+      "name": "don.pageFocus",
+      "kind": "state",
+      "type": "number",
+      "scope": "don",
+      "description": "The keys' cursor on the page strip: a section, don.sectionCount for the back button after them, or -1 (below the strip).",
+      "sample": "-1"
+    },
+    {
+      "name": "don.medalCount",
+      "kind": "state",
+      "type": "text",
+      "scope": "don",
+      "description": "Shop balance in decimal digits.",
+      "sample": "8800"
+    },
+    {
+      "name": "don.currency",
+      "kind": "state",
+      "type": "text",
+      "scope": "don",
+      "description": "Current shop currency.",
+      "sample": "Katsu Medals"
+    },
+    {
       "name": "don.wallet",
       "kind": "state",
       "type": "text",
@@ -3048,6 +3072,30 @@
       "scope": "don",
       "description": "In the event's section: its name and the days it runs.",
       "sample": "Idol event  Dec 7 - Dec 20"
+    },
+    {
+      "name": "don.puff",
+      "kind": "state",
+      "type": "number",
+      "scope": "don",
+      "description": "Costume change animation sequence, zero when hidden.",
+      "sample": "0"
+    },
+    {
+      "name": "don.songInfo",
+      "kind": "list",
+      "type": "text",
+      "scope": "don",
+      "description": "Song genre, subtitle and difficulty lines.",
+      "sample": ""
+    },
+    {
+      "name": "don.goodKind",
+      "kind": "state",
+      "type": "text",
+      "scope": "don",
+      "description": "Kind of good on the current shop tab.",
+      "sample": "song"
     },
     {
       "name": "don.itemTag",
@@ -3168,6 +3216,38 @@
       "scope": "don",
       "description": "On the pose tab, a row's value.",
       "sample": "select loop"
+    },
+    {
+      "name": "don.presetFocus",
+      "kind": "state",
+      "type": "number",
+      "scope": "don",
+      "description": "The keys' cursor on a preset button (the action row), or -1.",
+      "sample": "-1"
+    },
+    {
+      "name": "don.answerFocus",
+      "kind": "state",
+      "type": "bool",
+      "scope": "don",
+      "description": "A tap selected the current answer.",
+      "sample": "false"
+    },
+    {
+      "name": "don.saveFocus",
+      "kind": "state",
+      "type": "bool",
+      "scope": "don",
+      "description": "The keys' cursor is on Save picture (the action row).",
+      "sample": "false"
+    },
+    {
+      "name": "don.saveLabel",
+      "kind": "state",
+      "type": "text",
+      "scope": "don",
+      "description": "Save picture button label.",
+      "sample": ""
     },
     {
       "name": "don.saving",

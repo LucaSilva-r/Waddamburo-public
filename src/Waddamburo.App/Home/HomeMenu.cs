@@ -26,6 +26,8 @@ internal enum HomeMenuAction
     Report,
     SongSelect,
     Title,
+    /// <summary>Song Select's: back to the player entry (the entry's own menu goes on to the title).</summary>
+    Entry,
     /// <summary>Close the game (home menus outside a song, the attract's demo play included).</summary>
     Quit,
     /// <summary>Leave the online room, back to the usual Song Select.</summary>
@@ -211,6 +213,8 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
             _choices = [.. _choices[..^1], "online.leave", _choices[^1]];
         else if (inRoom)
             _choices = ["menu.resume", "menu.settings", "online.leave"];
+        if (songSelect && !gameplay)
+            _choices = [.. _choices.Select(static choice => choice == "menu.return_to_title" ? "menu.return_to_entry" : choice)];
         if (quit && !gameplay && !PlatformInfo.IsMobile)
             _choices = [.. _choices, "menu.quit_game"];
         // A phone's files (config.cfg, logs, custom songs) in the system's file screen, which MIUI and others hide.
@@ -344,6 +348,7 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
             case "menu.song_select": return close(HomeMenuAction.SongSelect);
             case "menu.new_rewards": return close(HomeMenuAction.Rewards);
             case "menu.return_to_title": return close(HomeMenuAction.Title);
+            case "menu.return_to_entry": return close(HomeMenuAction.Entry);
             case "menu.quit_game":
                 _quitPrompt = true;
                 _pauseChoices = _choices;

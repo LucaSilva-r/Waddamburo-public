@@ -469,12 +469,15 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         return true;
     }
 
+    // Back from the top of the list: the player entry (its pause menu goes on to the title).
     private string? backToTitle()
     {
         if (Shell.Room.Session is not null)
             return Shell.OnlineMode.LeaveSongSelect();
-        Shell.GoToAttract();
-        return null;
+        // A cabinet's credit only goes forward (the original has no way back from its list): back stops at the top.
+        if (!Shell.Arcade.Home)
+            return "an arcade's Song Select has no way back";
+        return Shell.BackToEntry();
     }
 
     // A Group or Sort choice: kept for the next Song Select and saved in config.cfg.

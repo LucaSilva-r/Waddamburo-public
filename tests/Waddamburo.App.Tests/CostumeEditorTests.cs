@@ -16,6 +16,53 @@ public sealed class CostumeEditorTests
         });
 
     [Fact]
+    public void MovingPreviewsPartsAndReturningToTabsRestoresThePreset()
+    {
+        var costumes = editor();
+        var chosen = costumes.Worn;
+        costumes.Move(1, 0, 5);
+        Assert.Equal(1, costumes.Preview.Kigurumi);
+        Assert.Equal(chosen, costumes.Worn);
+        costumes.Move(0, -1, 5);
+        Assert.Equal(chosen, costumes.Preview);
+        costumes.PickPart(1);
+        costumes.FocusItem(7);
+        Assert.Equal(5, costumes.Preview.Head);
+        Assert.False(costumes.Choose());
+        Assert.False(costumes.Dirty);
+        costumes.PickPart(2);
+        Assert.Equal(chosen, costumes.Preview);
+    }
+
+    [Fact]
+    public void PreviewColourLeavesSavedPaletteUntouched()
+    {
+        var costumes = editor();
+        costumes.PickSlot(0);
+        costumes.FocusItem(2);
+        Assert.Equal(2, costumes.PreviewColors.Face);
+        Assert.Equal(0, costumes.Colors.Face);
+        costumes.PickPart(1);
+        Assert.Equal(costumes.Colors, costumes.PreviewColors);
+        Assert.False(costumes.Dirty);
+    }
+
+    [Fact]
+    public void FocusDoesNotWearTheItemUntilConfirmed()
+    {
+        var costumes = editor();
+        costumes.PickPart(1);
+        var before = costumes.Worn;
+        costumes.FocusItem(0);
+        Assert.False(costumes.OnTabs);
+        Assert.Equal(before, costumes.Worn);
+        Assert.Equal(0, costumes.Preview.Head);
+        Assert.False(costumes.Dirty);
+        Assert.True(costumes.Choose());
+        Assert.Equal(0, costumes.Worn.Head);
+    }
+
+    [Fact]
     public void ListsNoneFirstThenTheFilesItemsAndNamesThem()
     {
         var costumes = editor();

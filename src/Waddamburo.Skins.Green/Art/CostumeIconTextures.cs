@@ -74,15 +74,15 @@ public sealed class CostumeIconTextures(SdlApplication application, NutData nutD
                 return icon;
             var (sourceWidth, sourceHeight, source) = ((int)textures[index].Width, (int)textures[index].Height, NutTextureDecoder.DecodeRgba8(textures[index]));
             if (centred)
-                (sourceWidth, sourceHeight, source) = Squared(sourceWidth, sourceHeight, source);
+                (sourceWidth, sourceHeight, source) = Squared(sourceWidth, sourceHeight, source, minimumSide: 96);
             var (width, height, pixels) = PixelArt.Enlarge(sourceWidth, sourceHeight, source);
             return _icons[(type, id, centred)] = application.UploadRgba8((uint)width, (uint)height, pixels);
         }
         return null;
     }
 
-    /// <summary>RGBA cut to its drawn pixels (alpha above 0) and centred in a clear square as large as its longer side.</summary>
-    public static (int Width, int Height, byte[] Rgba) Squared(int width, int height, byte[] rgba)
+    /// <summary>RGBA cut to its drawn pixels (alpha above 0) and centred in a clear square at least as large as its longer side.</summary>
+    public static (int Width, int Height, byte[] Rgba) Squared(int width, int height, byte[] rgba, int minimumSide = 0)
     {
         int left = width, top = height, right = -1, bottom = -1;
         for (var y = 0; y < height; y++)
@@ -92,7 +92,7 @@ public sealed class CostumeIconTextures(SdlApplication application, NutData nutD
         if (right < 0)
             return (width, height, rgba);
         var (drawnWidth, drawnHeight) = (right - left + 1, bottom - top + 1);
-        var side = Math.Max(drawnWidth, drawnHeight);
+        var side = Math.Max(minimumSide, Math.Max(drawnWidth, drawnHeight));
         var (offsetX, offsetY) = ((side - drawnWidth) / 2, (side - drawnHeight) / 2);
         var square = new byte[side * side * 4];
         for (var y = 0; y < drawnHeight; y++)

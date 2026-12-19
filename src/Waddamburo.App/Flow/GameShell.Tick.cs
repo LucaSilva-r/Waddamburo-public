@@ -80,6 +80,11 @@ internal sealed partial class GameShell
         if (Waddamburo.Lumen.Runtime.LumenScriptWatchdog.Take() is { } hang)
             throw new SkinLockedException(skinName(), hang);
         var keys = Options.InputTimeline.Apply(Tick, keyboard);
+        if (Active.Id == FlowScenes.DonRoom && _notices is not null && keys.Presses.Any(static press => press.Key == SdlKeyboardKey.F8))
+        {
+            DonRoom.NoticesPressed();
+            _notices.Toggle();
+        }
         _benchmark?.Tick();
         _skinDev?.Tick();
         _editorLink?.Tick();
@@ -124,15 +129,24 @@ internal sealed partial class GameShell
         // binding. On provider song select and the free movie skins it is Back only (closes an overlay, or steps back on the screen) and never
         // opens the pause menu — Escape / Start does.
         var greenList = greenListActive();
-        var movieBack = freeMovies || greenList || providerEntry();
+        var movieBack = freeMovies || greenList || providerEntry() || scene is DonRoomFlow;
         var backAsEscape = Arcade.Home && !typingOrCapturing && (!movieBack || overlayOpen);
         var escape = _input.EscapePressed(keys, menuKey: backAsEscape ? GameActions.Key(GameAction.Menu) : null);
         // The drum's back button: a quick rim trill (left-right-left-right-left, either side first), off the lane or over a menu.
         var drumBack = drumBackGesture(pulses) && !typingOrCapturing && (!Scenes.OnLane || overlayOpen);
         escape |= drumBack && overlayOpen;
-        // The back button (Backspace, a controller's B) steps back in our Entry, Song Select and Dan Select screens.
-        if (movieBack && !typingOrCapturing && !overlayOpen && !keys.IsDown(SdlKeyboardKey.Escape)
-            && (GameActions.Down(keys, GameAction.Menu) || freeMovies && drumBack))
+        // The trill's last rim is not a move: its moves (left, right, left, right) cancel out, and back finds the cursor
+        // where the trill started (in the folder it closes).
+        if (drumBack)
+        {
+            static bool rim(SdlKeyboardKey key) => key == SdlInputBindings.Pads[0] || key == SdlInputBindings.Pads[3]
+                || key == SdlInputBindings.Pads[4] || key == SdlInputBindings.Pads[7];
+            keys = new SdlKeyboardSnapshot(keys.PressedKeys.Where(static key => !rim(key)), keys.Presses.Where(static press => !rim(press.Key)), keys.Timestamp);
+        }
+        // The back button (Backspace, a controller's B) steps back in our Entry, Song Select and Dan Select screens, the
+        // lobby and TaikOnline's screen; the drum's back trill is the same button on all of them, every skin.
+        if (!typingOrCapturing && !overlayOpen && !keys.IsDown(SdlKeyboardKey.Escape)
+            && (movieBack && GameActions.Down(keys, GameAction.Menu) || drumBack))
         {
             if (scene is SongSelect.SongSelectFlow select)
                 select.Back();
@@ -140,6 +154,8 @@ internal sealed partial class GameShell
                 entry.Back();
             else if (scene is OnlineFlow online)
                 online.Back();
+            else if (scene is DonRoomFlow room)
+                room.StepBack();
         }
         // The Don-chan room is a page of the lobby: Escape (B, Backspace) goes back to it, not to the pause menu. The
         // Green lobby likewise steps back (a page, out of the room, then to the entry): it has no back control of its own.

@@ -106,6 +106,7 @@ public static class GreenScenes
         // The Don-chan room (the lobby's TaikOnline button): the costume editor (skins/green/online/don).
         new SceneDefinition(SceneDefinition.CurrentVersion, FlowScenes.DonRoom, [
             new SceneLayerDefinition("online/packeddata.ddp", "don/don.lm", LumenMatrix.Identity, "don-room"),
+            new SceneLayerDefinition("entry/packeddata.ddp", "entry/entry.lm", LumenMatrix.Identity, "don-room-effect"),
             // The player's own name board, the game's, under Don-chan in the left panel.
             new SceneLayerDefinition("indicator/packeddata.ddp", "player_name/player_name.lm",
                 LumenMatrix.Identity with { X = 92, Y = 530 }, "don-room-board"),

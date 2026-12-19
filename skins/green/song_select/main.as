@@ -2486,6 +2486,7 @@ class GreenListLogic {
             return this.startMove(next == "left" ? -1 : 1);
         }
         this.hits = [];
+        if (next == "return") return this.root.backPressed(); // its locks (the time up) again
         if (next == "back") return this.closeFolder();
         this.tapDecide();
     }
@@ -3071,6 +3072,11 @@ class GreenListLogic {
     }
 
     function backPressed() {
+        // Back while the list still steps through queued hits (the drum's back trill): after them.
+        if (this.ls == "move" || this.hits.length) {
+            this.hits.push({action:"return", by:this.hitter, expires:this.inputTick + 60});
+            return;
+        }
         if (this.ls != "idle") return;
         if (this.centre().folder >= 0 && !this.mRolls[this.centre().folder]) return this.closeFolder();
         if (this.lib >= 0) return this.leaveLibrary();

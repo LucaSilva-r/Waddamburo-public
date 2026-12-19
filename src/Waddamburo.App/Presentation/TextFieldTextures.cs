@@ -1,3 +1,4 @@
+using Waddamburo.Formats.Text;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Platform.Sdl;
@@ -16,6 +17,68 @@ namespace Waddamburo.App.Presentation;
 /// a worker with the previous text kept on screen, as the song titles do, if a busy screen drops frames.</remarks>
 internal sealed class TextFieldTextures : IDisposable
 {
+    private readonly LabelRenderer _labels = new();
+
+    internal sealed class LabelRenderer
+    {
+        // Measure one cap and one ideograph, never the label itself. The settings id identifies
+        // the authored style (including outlines). Neither the word nor its width belongs in the key.
+        private readonly Dictionary<(string Font, int Settings, float Size, int Scale), int> _baselines = [];
+
+        private static int referenceOffset(string font, TextStyle style, int scale, byte[]? buffer = null)
+        {
+            // Leave room for both glyphs even when the real field is narrow or wraps.
+            var side = (int)Math.Ceiling((style.Size * 2 + style.Reach * 2 + 4) * scale);
+            var width = side * 2;
+            var sample = NativeVerticalTextRasterizer.RenderStyled(font, "H国", style, scale, (uint)width, (uint)side, buffer: buffer);
+            var stride = width * 4;
+            var pixels = sample.Pixels.AsSpan(0, stride * side);
+            var first = 3;
+            while (first < pixels.Length && pixels[first] == 0)
+                first += 4;
+            if (first >= pixels.Length)
+                return 0;
+            var last = pixels.Length - 1;
+            while (pixels[last] == 0)
+                last -= 4;
+            return (side - 1 - last / stride - first / stride) / 2;
+        }
+
+        private static void shiftRows(Span<byte> pixels, int width, int rows)
+        {
+            if (rows == 0 || Math.Abs(rows) >= pixels.Length / (width * 4))
+                return;
+            var shift = rows * width * 4;
+            if (shift > 0)
+            {
+                pixels[..^shift].CopyTo(pixels[shift..]);
+                pixels[..shift].Clear();
+            }
+            else if (shift < 0)
+            {
+                pixels[(-shift)..].CopyTo(pixels);
+                pixels[(pixels.Length + shift)..].Clear();
+            }
+        }
+
+        public void Clear() => _baselines.Clear();
+
+        public RgbaTextSurface Render(string path, string text, TextStyle style, int settings, int scale,
+            uint width, uint height, byte[]? buffer = null)
+        {
+            var offset = 0;
+            if (!style.Vertical && style.VerticalAlign == TextAlign.Center)
+            {
+                var band = (path, settings, style.Size, scale);
+                if (!_baselines.TryGetValue(band, out offset))
+                    _baselines[band] = offset = referenceOffset(path, style, scale, buffer);
+            }
+            var surface = NativeVerticalTextRasterizer.RenderStyled(path, text, style, scale, width, height, buffer: buffer);
+            shiftRows(surface.Pixels.AsSpan(0, checked((int)(width * height * 4))), (int)width, offset);
+            return surface;
+        }
+    }
+
     private const int Kept = 256;
     private readonly SdlApplication application;
     private readonly string fontPath;
@@ -119,9 +182,9 @@ internal sealed class TextFieldTextures : IDisposable
         RgbaTextSurface surface;
         try
         {
-            // Into one buffer kept for all (the upload copies it): a title's ~150 KB would otherwise be a large object each.
-            surface = NativeVerticalTextRasterizer.RenderStyled(font is not null && fontExists(font) ? font : fontPath, text, style, scale, w, h,
-                buffer: _scratch ??= new byte[1 << 20]);
+            var path = font is not null && fontExists(font) ? font : fontPath;
+            // Reuse the scratch buffer for both the reference and the label. The upload copies it.
+            surface = _labels.Render(path, text, style, settings, scale, w, h, _scratch ??= new byte[1 << 20]);
         }
         catch (Exception error) when (error is InvalidOperationException or FileNotFoundException or DllNotFoundException or EntryPointNotFoundException)
         {
@@ -178,6 +241,7 @@ internal sealed class TextFieldTextures : IDisposable
         foreach (var (texture, _, _, _) in _uploaded.Values)
             application.ReleaseTexture(texture);
         _uploaded.Clear();
+        _labels.Clear();
     }
 
     // A stat on the Switch's SD card costs milliseconds: each font path is checked once.

@@ -12,7 +12,7 @@ class GreenButton extends MovieClip {
         this.glow._xscale = (width + 14) / 62 * 100;
         this.glow._yscale = (height + 10) / 62 * 100;
         this.label._x = width / 2;
-        this.label._y = (height - 4) / 2;
+        this.label._y = height / 2;
         this.hit._xscale = width / 4 * 100;
         this.hit._yscale = height / 4 * 100;
         this.hitArea = this.hit;
@@ -168,7 +168,7 @@ class GreenDialog extends MovieClip {
         this.tab._xscale = this.tabRim._xscale = tabWidth / 48 * 100;
         this.tab._yscale = this.tabRim._yscale = 54 / 52 * 100;
         this.title._x = 640;
-        this.title._y = top - 3;
+        this.title._y = top - 1;
         this.body.text = body;
         this.body._x = 640;
         this.body._y = top + 92;

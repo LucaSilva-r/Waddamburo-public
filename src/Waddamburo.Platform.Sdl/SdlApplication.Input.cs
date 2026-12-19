@@ -54,6 +54,7 @@ public sealed unsafe partial class SdlApplication
 
     /// <summary>The notices button beside the back button answers touches (outside songs and menus).</summary>
     public bool TouchNotices { get; set; }
+    public SdlKeyboardKey TouchNoticesKey { get; set; } = SdlKeyboardKey.E;
 
     /// <summary>Song Select (home): the favourite button under the search button marks the song under the cursor.</summary>
     public bool TouchFavourite { get; set; }
@@ -607,7 +608,7 @@ public sealed unsafe partial class SdlApplication
             TouchDrum.Back => SdlKeyboardKey.Escape,
             TouchDrum.Search => SdlKeyboardKey.Tab,
             TouchDrum.Favourite => SdlKeyboardKey.P, // ponytail: GameAction.Favourite's default key, as Search presses Tab
-            TouchDrum.Notices => SdlKeyboardKey.E,
+            TouchDrum.Notices => TouchNoticesKey,
             >= TouchDrum.KeyBase => input.Code - TouchDrum.KeyBase < TouchKeys.Count ? TouchKeys[input.Code - TouchDrum.KeyBase].Key : null,
             _ => SdlInputBindings.Pads[input.Code],
         }

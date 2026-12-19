@@ -432,6 +432,7 @@ public sealed class GreenScreenHosts(
             "boot" => new LumenLayerHost(null, bootCredits),
             "online-guide" or "online-board-0" or "online-board-1" => new LumenLayerHost(null),
             "online-lobby" => new LumenLayerHost(null), // provider-driven (OnlineFlow publishes online.*)
+            "don-room-effect" => new LumenLayerHost(null, static movie => movie.ClearStage()),
             "don-room" => new LumenLayerHost(null), // provider-driven (DonRoomFlow publishes don.*)
             "don-room-board" => new LumenLayerHost(null, board => GuestNameBoard.Show(board, Credit.PlayerSide)),
             _ => throw new KeyNotFoundException($"No Lumen host is configured for '{layer.HostId}'."),

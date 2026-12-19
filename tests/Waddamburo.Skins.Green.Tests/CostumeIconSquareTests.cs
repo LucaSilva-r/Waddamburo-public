@@ -5,6 +5,17 @@ namespace Waddamburo.Skins.Green.Tests;
 public sealed class CostumeIconSquareTests
 {
     [Fact]
+    public void PaddingPreservesTheDrawingAtNativeSize()
+    {
+        var rgba = new byte[3 * 3 * 4];
+        rgba[3] = 255;
+        var (width, height, square) = CostumeIconTextures.Squared(3, 3, rgba, minimumSide: 5);
+        Assert.Equal((5, 5), (width, height));
+        Assert.Equal(255, square[(2 * width + 2) * 4 + 3]);
+        Assert.Single(square, value => value != 0);
+    }
+
+    [Fact]
     public void CutsToTheDrawingAndCentresItInASquare()
     {
         // 6x4, drawn 2x1 at (0, 2): a clear margin to the right and above.

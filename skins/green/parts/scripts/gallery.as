@@ -1,5 +1,7 @@
 // The gallery's widgets, filled in so the editor (and a screenshot) shows them as screens use them.
 var self = this;
+self.heading.text = "TaikOnline";
+self.closeButton.label.text = "Close";
 self.wButton.setSize(190, 56);
 self.wButton.setLabel("Wear");
 self.wButtonOn.setSize(190, 56);

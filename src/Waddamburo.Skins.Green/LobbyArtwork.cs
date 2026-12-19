@@ -13,11 +13,12 @@ public sealed class LobbyArtwork
 
     public Func<string, int, LumenTextureContent?>? ForPackage(string root, string archive, string movie)
     {
-        if (archive != "online/packeddata.ddp" || movie != "lobby/lobby.lm")
+        if (archive != "online/packeddata.ddp" || movie is not ("lobby/lobby.lm" or "don/don.lm"))
             return null;
 
         Lazy<DdpMovieView> source(string scene) => new(() => DdpArchive.Open(
             File.ReadAllBytes(Path.Combine(root, scene, "packeddata.ddp"))).OpenMovie($"{scene}/{scene}.lm"));
+        var rewards = source("reward_shop");
         var entry = source("entry");
         var songs = source("song_select");
         var dani = source("dani_select");
@@ -57,6 +58,25 @@ public sealed class LobbyArtwork
                 // Questions: dani select's question box; long texts: the entry's information board (first play, shop).
                 "textures/qBox.svg" => (dani, 15, 768, 240),
                 "textures/infoBox.svg" => (info, 0, 1280, 480),
+                "textures/board.svg" => (rewards, 0, 300, 140),
+                "textures/medal0.svg" => (rewards, 74, 50, 60),
+                "textures/medal1.svg" => (rewards, 75, 50, 60),
+                "textures/medal2.svg" => (rewards, 76, 50, 60),
+                "textures/medal3.svg" => (rewards, 77, 50, 60),
+                "textures/medal4.svg" => (rewards, 78, 50, 60),
+                "textures/medal5.svg" => (rewards, 79, 50, 60),
+                "textures/medal6.svg" => (rewards, 80, 50, 60),
+                "textures/medal7.svg" => (rewards, 81, 50, 60),
+                "textures/medal8.svg" => (rewards, 82, 50, 60),
+                "textures/medal9.svg" => (rewards, 83, 50, 60),
+                "textures/shopgold.svg" => (rewards, 24, 100, 100),
+                "textures/shopsilver.svg" => (rewards, 42, 100, 100),
+                "textures/shopcursor.svg" => (rewards, 11, 100, 100),
+                "textures/shopcoin.svg" => (rewards, 45, 60, 60),
+                "textures/shopdisc.svg" => (rewards, 88, 100, 100),
+                "textures/shopsound.svg" => (rewards, 89, 100, 100),
+                "textures/shopmint.svg" => (rewards, 34, 100, 100),
+                "textures/shopsun.svg" => (rewards, 112, 1280, 720),
                 _ => (entry, -1, 0, 0)
             };
             if (slot < 0)

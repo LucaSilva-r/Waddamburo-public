@@ -190,6 +190,31 @@ public sealed class CostumeEditor
         OnTabs = true;
     }
 
+    /// <summary>The cursor can try a part without changing the saved preset or its ownership.</summary>
+    public DonPreset Preview => OnTabs || Category >= ColoursTab || _items[Category].Length == 0
+        ? Worn : with(PreviewBase, Category, _items[Category][Cursor]);
+
+    // Whole models hide separate meshes and the regular editor's face paint.
+    private DonPreset PreviewBase => Category is 1 or 2 || Category == 3 && !Picture
+        ? Worn with { Kigurumi = 0 } : Worn;
+
+    private DonColors recolour(int id) => ColourSlot switch
+    {
+        0 => Colors with { Face = id },
+        1 => Colors with { Body = id },
+        _ => Colors with { Limb = id },
+    };
+
+    public DonColors PreviewColors => Category == ColoursTab && !OnTabs && !OnSlots && _items[Category].Length > 0
+        ? recolour(_items[Category][Cursor]) : Colors;
+
+    /// <summary>Select a grid cell or pose row without applying it.</summary>
+    public void FocusItem(int index)
+    {
+        (OnTabs, OnSlots) = (false, false);
+        Cursor = Math.Clamp(index, 0, Math.Max(0, _items[Category].Length - 1));
+    }
+
     /// <summary>
     /// Confirm on the cursor (or the pointer on item <paramref name="index"/>): a tab goes down to its grid; an item is
     /// worn. False when nothing changed (a locked item, one already worn).
@@ -197,10 +222,7 @@ public sealed class CostumeEditor
     public bool Choose(int? index = null)
     {
         if (index is { } picked)
-        {
-            (OnTabs, OnSlots) = (false, false);
-            Cursor = Math.Clamp(picked, 0, _items[Category].Length - 1);
-        }
+            FocusItem(picked);
         else if (OnTabs || OnSlots)
         {
             (OnTabs, OnSlots) = (false, OnTabs && Category == ColoursTab);
@@ -214,7 +236,7 @@ public sealed class CostumeEditor
         if (Category == PoseTab)
             return false; // the frontend's settings
         if (Category == ColoursTab)
-            Colors = ColourSlot switch { 0 => Colors with { Face = id }, 1 => Colors with { Body = id }, _ => Colors with { Limb = id } };
+            Colors = recolour(id);
         else
             _presets[ActivePreset] = with(Worn, Category, id);
         Dirty = true;

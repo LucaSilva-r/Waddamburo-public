@@ -185,8 +185,9 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
     private NoticeMovie? movie => Movie is { Failed: false } working ? working : null;
 
     /// <summary><paramref name="onLane"/>: a song or the calibration is on screen; nothing is drawn and toasts wait.</summary>
-    public IEnumerable<RenderQuad> Quads(bool onLane)
+    public IEnumerable<RenderQuad> Quads(bool onLane, string? closeKey = null)
     {
+        closeKey ??= Waddamburo.App.Flow.GameActions.Name(Waddamburo.App.Flow.GameAction.Notices);
         if (Movie is not null)
             Movie.Hidden = onLane;
         if (onLane)
@@ -202,12 +203,12 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
             {
                 var listed = _notices.Current.Take(Listed).ToList();
                 panel.Show(true, T("notices.title"), Waddamburo.Platform.Sdl.PlatformInfo.IsMobile ? T("notices.close_hint_touch")
-                    : T("notices.close_hint", Waddamburo.App.Flow.GameActions.Name(Waddamburo.App.Flow.GameAction.Notices)),
+                    : T("notices.close_hint", closeKey),
                     T("notices.empty"), [.. listed.Select(card)], [], [.. _jobs.Visible.Select(task)], _selected, T("notices.clear_all"));
                 report(listed);
                 return [];
             }
-            sidebar(quads);
+            sidebar(quads, closeKey);
             return quads;
         }
         lock (_toasts)
@@ -274,13 +275,13 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
         return $"{source} · {at}";
     }
 
-    private void sidebar(List<RenderQuad> quads)
+    private void sidebar(List<RenderQuad> quads, string closeKey)
     {
         var x = Stage - PanelWidth;
         quads.Add(_painter.Rect(0, 0, Stage, StageHeight, new RenderColor(0, 0, 0, 0.35f)));
         quads.Add(_painter.Rect(x, 0, PanelWidth, StageHeight, new RenderColor(0.07f, 0.07f, 0.09f, 0.94f)));
         quads.Add(_painter.Text(T("notices.title"), x + Margin, 35, PanelWidth - 2 * Margin, 30, anchor: 0));
-        quads.Add(_painter.Text(T("notices.close_hint", Waddamburo.App.Flow.GameActions.Name(Waddamburo.App.Flow.GameAction.Notices)), Stage - Margin, 37, PanelWidth - 2 * Margin, 18, anchor: 1));
+        quads.Add(_painter.Text(T("notices.close_hint", closeKey), Stage - Margin, 37, PanelWidth - 2 * Margin, 18, anchor: 1));
         var y = 70f;
 
         foreach (var job in _jobs.Visible)
