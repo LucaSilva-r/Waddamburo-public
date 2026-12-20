@@ -149,8 +149,14 @@ internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenM
     public void Want(IEnumerable<(SceneDefinition Scene, int Depth)> screens)
     {
         var seen = new HashSet<(string ArchiveId, string MovieId)>();
-        _wanted = [.. screens.SelectMany(screen => keys(screen.Scene.Layers).Select(key => new Wanted(key, screen.Scene.Id, screen.Depth)))
+        Wanted[] wanted = [.. screens.SelectMany(screen => keys(screen.Scene.Layers).Select(key => new Wanted(key, screen.Scene.Id, screen.Depth)))
             .Where(wanted => seen.Add(wanted.Key))];
+        // An archive's movies together (at its first place, each depth on its own): the decode keeps one archive read,
+        // so interleaved archives were read again and again (Green: 452 MiB read for 244 MiB of archives).
+        var first = new Dictionary<(int, string), int>();
+        for (var i = 0; i < wanted.Length; i++)
+            first.TryAdd((wanted[i].Depth, wanted[i].Key.ArchiveId), i);
+        _wanted = [.. wanted.OrderBy(wanted => first[(wanted.Depth, wanted.Key.ArchiveId)])];
         _protected = [.. _wanted.Where(static wanted => wanted.Depth == 1).Select(static wanted => wanted.Key)];
         _skipped = [];
         _depthLimit = int.MaxValue;
