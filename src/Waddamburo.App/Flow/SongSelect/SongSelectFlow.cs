@@ -176,16 +176,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         {
             Shell.Hosts.SongSelect?.RememberCurrentSong();
             Shell.Sounds?.Play("select.join");
-            // The entry's "who's playing?" with the players in and that drum choosing (an account, a code, Sign in);
-            // the songs come back once it is chosen.
-            if (Shell.Setup is { } setup)
-            {
-                Shell.Credit.EntryTrigger = 3;
-                setup.Rejoin(guest, toSongs: true);
-                Shell.Scenes.FadeTo(FlowScenes.Entry);
-            }
-            else
-                Shell.Reload.Start(() => Shell.Players.Join(guest), FlowScenes.SongSelect);
+            Shell.Reload.Start(() => Shell.Players.Join(guest), FlowScenes.SongSelect);
             return;
         }
         if ((!Shell.Arcade.Home || Shell.Frontend.GameMovies && Shell.Room.Session is null && !input.Keys.IsDown(SdlKeyboardKey.Enter))

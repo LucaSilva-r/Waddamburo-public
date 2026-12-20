@@ -183,9 +183,7 @@ internal sealed partial class GameShell
         {
             scene = flowOf(Active.Id);
             if (greenListActive())
-                SongSelectFlow.PublishNavigation(0, false,
-                    (PlatformInfo.IsMobile || Application.TouchActive || Arcade.GreenMouseButtons)
-                        ? (_performance.Visible ? 1152 : 1280) : 0);
+                SongSelectFlow.PublishNavigation(0, false, toolbarEdge(true));
             publishAppState(scene);
             // An overlay that only types (the lobby's prompt, which the lobby movie draws) leaves the pointer to the
             // screen: its OK and Cancel are the movie's buttons.
@@ -216,9 +214,6 @@ internal sealed partial class GameShell
         var pointerFree = (Application.PointerInput || Scenes.OnLane && !Frontend.GameMovies) && !Application.OverlayOpen;
         if (Setup?.Tick(keys) == true)
             keys = SdlKeyboardSnapshot.Empty; // the pointer still reaches the entry: its seats ask for seat.press
-        // Waddamburo's account picker takes the drums while it is up; the entry under it waits.
-        if (_accountPicker?.Tick(keys) == true)
-            (keys, pointerFree) = (SdlKeyboardSnapshot.Empty, false);
         if (_home.QuickRestart(held))
             return;
         if (!Scenes.OnLane)
@@ -230,9 +225,7 @@ internal sealed partial class GameShell
             var right = rim(3) || rim(7) || held.IsDown(SdlKeyboardKey.Right) || held.IsDown(SdlKeyboardKey.Down);
             var left = rim(0) || rim(4) || held.IsDown(SdlKeyboardKey.Left) || held.IsDown(SdlKeyboardKey.Up);
             int direction = (right ? 1 : 0) - (left ? 1 : 0);
-            var tools = pointerFree && (PlatformInfo.IsMobile || Application.TouchActive || Arcade.GreenMouseButtons);
-            SongSelectFlow.PublishNavigation(pointerFree ? direction : 0, pointerFree,
-                tools ? (_performance.Visible ? 1152 : 1280) : 0);
+            SongSelectFlow.PublishNavigation(pointerFree ? direction : 0, pointerFree, toolbarEdge(pointerFree));
         }
         publishAppState(scene);
         // The pointer's events reach the movies before their tick, as Flash's do between frames.

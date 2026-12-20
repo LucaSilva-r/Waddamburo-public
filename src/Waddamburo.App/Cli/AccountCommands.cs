@@ -5,7 +5,7 @@ namespace Waddamburo.App.Cli;
 
 /// <summary>
 /// --login / --logout for headless setups: a TaikOnline account asked for in the terminal and added
-/// to the PC's accounts (accounts.json; the game's own way is the account picker's device code), or
+/// to the PC's accounts (accounts.json; the game's own way is the player setup's device code), or
 /// every stored account logged out.
 /// </summary>
 internal static class AccountCommands

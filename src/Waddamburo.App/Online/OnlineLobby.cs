@@ -435,7 +435,7 @@ internal sealed class OnlineLobby(GameShell shell) : IDisposable
             || DiagnosticSwitches.OnlineLocal)
             return;
         _listedAt = Stopwatch.GetTimestamp();
-        _listing = new RoomClient(ScoreClient.CreateHttp(server()!, insecureServer(), token())).ListAsync();
+        _listing = new RoomClient(ScoreClient.SharedHttp(server()!, insecureServer(), token())).ListAsync();
     }
 
     private void save(Waddamburo.Game.Flow.ArcadeSettings settings)

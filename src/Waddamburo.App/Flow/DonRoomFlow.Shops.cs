@@ -38,7 +38,7 @@ internal sealed partial class DonRoomFlow
     private Task? shopLoading => _section switch { KatsuSection => _katsuLoading, EventSection => _eventLoading, _ => _gachaLoading };
 
     private DonRoomClient? client() => Online.UpdateGate.Server(Shell.Arcade) is { } server && _player?.Token is { } token
-        ? new DonRoomClient(ScoreClient.CreateHttp(server, Shell.Arcade.ServerInsecure, token)) : null;
+        ? new DonRoomClient(ScoreClient.SharedHttp(server, Shell.Arcade.ServerInsecure, token)) : null;
 
     private void loadShops()
     {
@@ -102,9 +102,17 @@ internal sealed partial class DonRoomFlow
         if (pressed is null && (drum(keys) is not null || keys.IsDown(SdlKeyboardKey.Enter) || keys.IsDown(SdlKeyboardKey.Left)
             || keys.IsDown(SdlKeyboardKey.Right) || keys.IsDown(SdlKeyboardKey.Up) || keys.IsDown(SdlKeyboardKey.Down)))
             _pendingTap = null;
-        if (pressed is { } tap)
+        // A buy button acts at once (no first tap to select): the good under the cursor is asked about, as Enter does.
+        if (pressed is ("buy", _))
         {
-            if (tap.Part == "buy" || (shop.Asking is not null) != (tap.Part == "answer"))
+            if (shop.Asking is not null)
+                return;
+            feedback("buy");
+            _pendingTap = null;
+        }
+        else if (pressed is { } tap)
+        {
+            if ((shop.Asking is not null) != (tap.Part == "answer"))
                 return;
             feedback(tap.Part, _pendingTap == tap);
             if (_pendingTap != tap)

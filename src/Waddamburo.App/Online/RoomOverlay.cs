@@ -16,9 +16,9 @@ namespace Waddamburo.App.Online;
 /// </summary>
 internal sealed class RoomOverlay(GameShell shell, OverlayPainter painter) : IInputOverlay, IDisposable
 {
-    private enum Action { QuickPlay, Host, Rooms, Code, Join, Back, ChooseSong, Choice, Visibility, Password, Leave, Accept, Refuse, Direct, Relay }
+    private enum Action { Back, ChooseSong, Choice, Visibility, Password, Leave, Accept, Refuse, Direct, Relay }
 
-    private sealed record Row(string Text, Action Action, ListedRoom? Room = null);
+    private sealed record Row(string Text, Action Action);
 
     private const int BannerWidth = 520, BannerHeight = 50, BannerTop = 658;
 
@@ -49,13 +49,11 @@ internal sealed class RoomOverlay(GameShell shell, OverlayPainter painter) : IIn
         return _menu;
     }
 
-    // Escape: out of the share question (refused), the public rooms, then the lobby (not while the other player picks).
+    // Escape: out of the share question (refused), then the lobby (not while the other player picks).
     private void back()
     {
         if (lobby.Share is not null)
             answer(false);
-        else if (lobby.Browsing && !lobby.InRoom)
-            lobby.Browse(false);
         else if (!shell.Match.WaitingForTheirPick)
             ClosePanel();
     }
@@ -90,9 +88,6 @@ internal sealed class RoomOverlay(GameShell shell, OverlayPainter painter) : IIn
     /// <summary>The player is typing: the keyboard's letters and Backspace aren't shortcuts now.</summary>
     public bool Typing => lobby.Typing;
 
-    /// <summary>Whether this player can play online: alone at home, with an account, and a server to meet on.</summary>
-    public bool Available => lobby.Available;
-
     private void decide() => shell.Sounds?.Menu(don: true);
 
     private void step() => shell.Sounds?.Menu(don: false);
@@ -113,13 +108,7 @@ internal sealed class RoomOverlay(GameShell shell, OverlayPainter painter) : IIn
         if (!IsOpen && shell.Match.WaitingForTheirPick && shell.Active.Id == FlowScenes.SongSelect && !shell.Reload.Busy)
             (_panel, _shownPage) = (true, null);
         if (!IsOpen)
-        {
-            // The host under the rainbow, the guest not picking: Escape stops waiting.
-            if (!escape || !shell.Match.WaitingForPartner || !shell.OnlineMode.EscapeCancelsWait)
-                return false;
-            shell.Match.Cancel();
-            return true;
-        }
+            return false;
         if (lobby.Typing)
         {
             lobby.Type(keys, escape);
@@ -166,17 +155,9 @@ internal sealed class RoomOverlay(GameShell shell, OverlayPainter painter) : IIn
         if (lobby.Warning)
             return lobby.Share is null ? [new(T("online.connect_direct"), Action.Direct), new(T("online.connect_relay"), Action.Relay), new(T("online.refuse"), Action.Refuse)]
                 : [new(T("online.share_accept"), Action.Accept), new(T("online.share_refuse"), Action.Refuse)];
+        // Out of the room (the lobby screen has its own menu): only a way out of the panel.
         if (lobby.Current is not { } session)
-        {
-            if (!lobby.Browsing)
-                return [new(T("online.quick_play"), Action.QuickPlay), new(T("online.host"), Action.Host), new(T("online.rooms"), Action.Rooms),
-                    new(T("online.join_code"), Action.Code),
-                    lobby.RelayOnly ? new(T("online.connection_relay"), Action.Direct) : new(T("online.connection_direct"), Action.Relay),
-                    new(T("menu.back"), Action.Back)];
-            List<Row> rooms = [.. lobby.Rooms.Select(room => new Row(room.HasPassword ? $"{room.Name} ({T("online.locked")})" : room.Name, Action.Join, room))];
-            rooms.Add(new(T("menu.back"), Action.Back));
-            return rooms;
-        }
+            return [new(T("menu.back"), Action.Back)];
         // Quick play still looking: only a way out.
         if (lobby.QuickPlaying && !lobby.PartnerConnected)
             return [new(T("online.stop_search"), Action.Leave)];
@@ -207,24 +188,6 @@ internal sealed class RoomOverlay(GameShell shell, OverlayPainter painter) : IIn
     {
         switch (row.Action)
         {
-            case Action.QuickPlay:
-                lobby.QuickPlay();
-                break;
-            case Action.Host:
-                lobby.Host();
-                break;
-            case Action.Rooms:
-                lobby.Browse(true);
-                break;
-            case Action.Back when lobby.Browsing && !lobby.InRoom:
-                lobby.Browse(false);
-                break;
-            case Action.Code:
-                lobby.JoinByCode();
-                break;
-            case Action.Join when row.Room is { } room:
-                lobby.Join(room);
-                break;
             case Action.Visibility:
                 lobby.TogglePublic();
                 break;
@@ -235,7 +198,8 @@ internal sealed class RoomOverlay(GameShell shell, OverlayPainter painter) : IIn
                 lobby.SetPassword();
                 break;
             case Action.Leave:
-                Leave();
+                ClosePanel();
+                shell.OnlineMode.LeaveRoom(); // Green's: out of the room, to the lobby's first page
                 break;
             case Action.Accept or Action.Refuse when lobby.Share is not null:
                 answer(row.Action == Action.Accept);

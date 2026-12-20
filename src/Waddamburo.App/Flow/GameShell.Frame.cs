@@ -237,8 +237,6 @@ internal sealed partial class GameShell
             quads.AddRange(_reviewBar.Quads(review, _gameplay.Training, _gameplay.AutoplayReview && _gameplay.Training is null));
         if (_playerSetup is not null)
             quads.AddRange(Fitted(_playerSetup.Quads(interpolation), centred: true));
-        if (_accountPicker is not null)
-            quads.AddRange(Fitted(_accountPicker.Quads(), centred: true));
         quads.AddRange(indicatorQuads(false));
         quads.AddRange(Overlay.Quads(interpolation, ResolveSurface));
         // The online lobby shades (frosts) Song Select, all but its Don-chans and name boards: those come again over it.
@@ -554,8 +552,8 @@ internal sealed partial class GameShell
     }
 
     // The touch buttons for what a keyboard does here that the drum can't (each presses the key the scene already reads):
-    // song select's scores list and its navigation, a replay's and practice's play controls (their lane drags: TouchDragArea).
-    // None under an overlay.
+    // song select's scores list, a replay's and practice's play controls (their lane drags: TouchDragArea). None under an
+    // overlay (the open scores list draws its own).
     private int _laneButtonsTick = -60;
 
     private TouchKey[] touchKeys()
@@ -565,16 +563,9 @@ internal sealed partial class GameShell
         // In stage pixels (1280x720).
         static TouchKey key(SdlKeyboardKey key, string label, float x, float y, float width = 140, float height = 70) =>
             new(key, label, x / 1280, y / 720, width / 1280, height / 720);
-        // A column: at the right edge in song select (its list is centred), at the left over a lane (notes come from the right).
-        static TouchKey[] column(float x, params (SdlKeyboardKey Key, string Label)[] keys) =>
-            [.. keys.Select((entry, row) => key(entry.Key, entry.Label, x, 100 + row * 80))];
         // A row along the top, right of the back button: over a lane (its notes and drag are below).
         static TouchKey[] row(params (SdlKeyboardKey Key, string Label)[] keys) =>
             [.. keys.Select((entry, index) => key(entry.Key, entry.Label, 100 + index * 150, 8, 140, 63))];
-        if (Active.Id == FlowScenes.SongSelect && _scores.IsOpen)
-            return column(1132, (SdlKeyboardKey.Up, "^"), (SdlKeyboardKey.Down, "v"), (GameActions.Key(GameAction.Confirm), Strings.T("score_list.replay")),
-                (SdlKeyboardKey.Left, "<"), (SdlKeyboardKey.Right, ">"), (GameActions.Key(GameAction.Leaderboard), Strings.T("touch.board")),
-                (GameActions.Key(GameAction.Scores), Strings.T("touch.close")));
         if (Active.Id == FlowScenes.SongSelect && !_search.IsOpen)
             return [key(GameActions.Key(GameAction.Scores), Strings.T("touch.scores"), Frontend.GameMovies ? 1122 : 1052, 8, 150, 63)];
         if (_gameplay.Reviewing && _gameplay.Training is not null)
@@ -629,7 +620,7 @@ internal sealed partial class GameShell
     {
         var pairing = Sync.Pairing;
         if (pairing is null && _cardReplay is null)
-            return _pill.Quads(); // home: the account picker shows and hides it
+            return _pill.Quads(); // home: the player setup shows and hides it
         // The game takes cards in the attract loop (its demo play too) and in entry (not from song select on), one at
         // a time.
         var entry = flowOf(Active.Id) is EntryFlow;

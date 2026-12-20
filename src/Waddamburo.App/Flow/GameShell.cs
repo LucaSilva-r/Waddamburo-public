@@ -226,11 +226,8 @@ internal sealed partial class GameShell : IDisposable
     private readonly PlayerSetupController? _playerSetup;
     internal PlayerSetupController? PlayerSetup => _playerSetup;
 
-    // Waddamburo's frontend: who plays (Guest or a stored account), as a session starts.
-    private readonly Frontends.AccountPicker? _accountPicker;
-
-    /// <summary>Waddamburo's "who's playing?" (none on Green's frontend).</summary>
-    internal Frontends.AccountPicker? AccountPicker => _accountPicker;
+    // Waddamburo's frontend: the players' avatar pictures (none on Green's frontend).
+    private readonly Frontends.AvatarCache? _avatars;
 
     /// <summary>Waddamburo's "who's playing?" at home (each drum chooses; friends join with a code; Sign in adds accounts).</summary>
     internal Frontends.WaddamburoSetup? Setup { get; private set; }
@@ -483,7 +480,7 @@ internal sealed partial class GameShell : IDisposable
 
     /// <summary>A profile's account picture as a surface, once downloaded; null for none (a guest, a picture not yet here).</summary>
     internal Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey? AvatarOf(Waddamburo.Game.Scores.ScoreProfile? profile) =>
-        _accountPicker?.AvatarFile(profile) is { } avatar ? Titles.GetImage(avatar) : null;
+        _avatars?.AvatarFile(profile) is { } avatar ? Titles.GetImage(avatar) : null;
 
     private string? _screenName, _screenFrom; // screen.name now and the one before it (screen.from)
 
@@ -719,7 +716,7 @@ internal sealed partial class GameShell : IDisposable
                         SongSelect.SongSelectFlow.publishOptions(movie, optionSide, 0);
                 }
                 // Our boards show the player's avatar in their "avatar" slot (Waddamburo's accounts; a guest has none).
-                if (side is { } player && joined.Contains(player) && _accountPicker?.AvatarFile(TaikoGuest.Profiles[player]) is { } avatar)
+                if (side is { } player && joined.Contains(player) && _avatars?.AvatarFile(TaikoGuest.Profiles[player]) is { } avatar)
                 {
                     if (_boardAvatarPath[player] != avatar)
                     {
@@ -1225,7 +1222,7 @@ internal sealed partial class GameShell : IDisposable
                 ? support.GetValueOrDefault(song.Key.StableId) ?? [0, 0, 0, 0]
                 : [.. Enumerable.Range(0, 4).Select(course => course > 0 && song.Charts.Any(chart => chart.Course == (TaikoCourse)course) ? 3 : 0)]);
             if (!Frontend.Attract)
-                _accountPicker = new Frontends.AccountPicker(Application, options.FontPath, Options.Accounts,
+                _avatars = new Frontends.AvatarCache(Options.Accounts,
                     Path.Combine(Path.GetDirectoryName(options.ScoresPath) ?? ".", "avatars"),
                     Online.UpdateGate.Server(Arcade) is { } avatarServer ? Waddamburo.Services.Scores.ScoreClient.CreateHttp(avatarServer, Arcade.ServerInsecure) : null);
             if (!Frontend.Attract && Arcade.Home && Options.Accounts is { } waddamburoBook)
@@ -1987,32 +1984,9 @@ internal sealed partial class GameShell : IDisposable
         if (Frontend.Attract)
             return FlowScenes.Logo;
         Credit.EntryTrigger = 3; // nobody joined: the entry waits for the picker's player
-        _accountPicker?.Preload();
-        if (Setup is { } setup)
-            setup.Open(0);
-        else
-            _accountPicker?.Open(seat);
+        _avatars?.Preload();
+        Setup?.Open(0);
         return FlowScenes.Entry;
-    }
-
-    // The picker's player takes the left drum; they join (its mode select next).
-    private void seat(Waddamburo.Game.Scores.ScoreProfile? profile)
-    {
-        Players.Reset();
-        Credit.SongsPlayed = 0;
-        TaikoGuest.Profiles[0] = profile;
-        if (profile is not null)
-        {
-            Sync.RefreshBests(profile);
-            RefreshPlayer(0);
-        }
-        Console.WriteLine($"Account picker: {(profile is null ? "guest" : $"{profile.Name} (baid {profile.Baid})")}.");
-        // A movie that showed the choice joins the player itself (player.join), on the screen as it is; the engine's list
-        // starts the entry again with them in (reloading the screen: a stutter ours avoids).
-        if (_accountPicker?.Delegated == true)
-            return;
-        Credit.EntryTrigger = 0;
-        Scenes.Show(FlowScenes.Entry);
     }
 
     /// <summary>
@@ -2186,7 +2160,6 @@ internal sealed partial class GameShell : IDisposable
         }
         Editor?.Close();
         _playerSetup?.Dispose();
-        _accountPicker?.Dispose();
         Setup?.Dispose();
         _art?.Dispose();
         Painter.Dispose();
@@ -2307,9 +2280,13 @@ internal sealed partial class GameShell : IDisposable
             foreach (var action in new[] { "notices.open", "app.back" })
                 movie.SetInstanceOverlay("songTool_" + action, new("songTool_" + action), new(-33, -33, 70, 70));
         }
-        var shown = Arcade.Home && (PlatformInfo.IsMobile || Application.TouchActive || Arcade.GreenMouseButtons);
-        movie.Publish("entry.toolbar", LumenHostValue.FromNumber(shown ? (_performance.Visible ? 1152 : 1280) : 0));
+        movie.Publish("entry.toolbar", LumenHostValue.FromNumber(toolbarEdge(Arcade.Home)));
     }
+
+    // Green's top-right buttons (song select, entry): the stage x their row ends at (left of the FPS box when it shows),
+    // 0 when they're hidden. They show on touch, on mobile and with green_mouse_buttons.
+    private int toolbarEdge(bool allowed) =>
+        allowed && (PlatformInfo.IsMobile || Application.TouchActive || Arcade.GreenMouseButtons) ? _performance.Visible ? 1152 : 1280 : 0;
 }
 
 

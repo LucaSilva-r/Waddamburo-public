@@ -140,15 +140,12 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
                     Shell.OwnDrumSounds = arguments is [{ Kind: LumenHostValueKind.Boolean } on] && !on.AsBoolean() ? Shell.Hosts.Entry?.Movie : null;
                     return null;
                 })
-                .Handle("account.pick", arguments => Shell.AccountPicker is { } picker ? picker.Pick(arguments) : "this frontend has no account choice")
                 .Handle("seat.press", arguments => Shell.Setup is { } setup ? setup.Press(arguments)
                     : Shell.PlayerSetup is { } home ? home.Press(arguments) : "this frontend has no player setup")
                 .Install(movies);
             _asking = movies;
         }
         tellOurs();
-        if (Shell.AccountPicker is { } picker && Shell.Hosts.Entry is { Movie: { UsesProvider: true } entryMovie })
-            picker.Feed(entryMovie, Shell.Titles.GetImage);
         Shell.Active.Player.Advance(input);
         Shell.Hosts.Poll(FlowScenes.Entry);
         Shell.DonRenderer?.Advance();

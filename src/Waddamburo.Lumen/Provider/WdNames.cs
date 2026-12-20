@@ -23,6 +23,7 @@ public static class WdNames
     /// <summary>
     /// Bump when a movie name is removed or changes meaning. Adding names preserves the contract. Frozen at 2 with the
     /// skin system's first release (2026-12-08): before then names changed freely; from then on skins rely on them.
+    /// Dropping a name the engine had already stopped publishing (account.*, 2026-12-20) is no bump: old skins run as before.
     /// </summary>
     public const int Contract = 2;
 
@@ -232,11 +233,6 @@ public static class WdNames
         new("seat.change", WdKind.Event, "", "entry", "Start the costume change on this drum's stand.", ""),
         new("seat.model", WdKind.State, "bool", "entry", "The stand shows the player's model, including during costume changes.", "true"),
         new("entry.back", WdKind.Event, "", "entry", "The back button was pressed (Backspace, a controller's B): the entry movie steps back (e.g. out of its mode choice).", ""),
-        new("account.picking", WdKind.State, "bool", "entry", "Waddamburo's \"who's playing?\" is up: the left drum's player is chosen from Guest and the stored accounts (account.pick). A movie that listens to it shows the choice itself; else the engine draws its own list over the entry. The avatar of account i fills the clip acct<i>/avatar (a shape without a texture inside a clip named acct0, acct1, ...).", "true"),
-        new("account.count", WdKind.State, "number", "entry", "How many stored accounts there are (Guest not counted): the length of account.name.", "2"),
-        new("account.name", WdKind.List, "text", "entry", "A stored account's name, for the choice.", "Don"),
-        new("account.default", WdKind.State, "number", "entry", "The account to start the choice on; no value: Guest.", "0"),
-        new("account.pick", WdKind.Request, "account: number (-1 Guest)", "entry", "The left drum's player is this account (or a guest): the choice closes; the movie then joins them (player.join 1).", "0"),
         new("seat.open", WdKind.State, "bool", "app", "Waddamburo's \"who's playing?\" is up: each drum chooses on its own (the engine reads the drums), the movie shows each drum's seat.* (read with the drum's number). The chosen players then join (player.joined).", "true"),
         new("seat.next", WdKind.State, "text", "entry", "What follows the choice: modes (a new session) or songs (a second player joined from song select: back to the songs).", "modes"),
         new("seat.choice", WdKind.State, "text", "entry", "What this drum shows: guest, account, code (join with a code from a phone), friend (a player who joined with a code), signIn (add a TaikOnline account).", "account"),

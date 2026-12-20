@@ -115,7 +115,7 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         _player = signedIn();
         if (_player is not null && Online.UpdateGate.Server(Shell.Arcade) is { } server)
         {
-            var client = new DonRoomClient(ScoreClient.CreateHttp(server, Shell.Arcade.ServerInsecure, _player.Token));
+            var client = new DonRoomClient(ScoreClient.SharedHttp(server, Shell.Arcade.ServerInsecure, _player.Token));
             _loading = Task.Run(() => client.GetAsync(Language == "ja"));
         }
         else
@@ -130,7 +130,7 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
     {
         if (_costumes is { Dirty: true } editor && Online.UpdateGate.Server(Shell.Arcade) is { } server && _player?.Token is { } token)
         {
-            var client = new DonRoomClient(ScoreClient.CreateHttp(server, Shell.Arcade.ServerInsecure, token));
+            var client = new DonRoomClient(ScoreClient.SharedHttp(server, Shell.Arcade.ServerInsecure, token));
             _ = Task.Run(() => client.SaveAsync(editor.ActivePreset, editor.Presets, editor.Colors)).ContinueWith(task =>
             {
                 if (!task.IsCompletedSuccessfully || !task.Result)
@@ -644,7 +644,7 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         var avatar = new DonAvatar(null, worn.Kigurumi, worn.Head, worn.Body, worn.Make, worn.Puchi, picture.Colors,
             _motion < _motions.Length ? _motions[_motion] : null, _hold ?? renderer.PreviewPosition, _expression,
             Math.IEEERemainder(_yaw, 360), Math.Clamp(_pitch, -60, 60), PuchiX: _puchi.X, PuchiY: _puchi.Y, PuchiScale: _puchi.Scale, PuchiFrame: _puchiFrame);
-        var client = new DonRoomClient(ScoreClient.CreateHttp(server, Shell.Arcade.ServerInsecure, token));
+        var client = new DonRoomClient(ScoreClient.SharedHttp(server, Shell.Arcade.ServerInsecure, token));
         renderer.CapturePreview((rgba, width, height) => _ = Task.Run(async () =>
         {
             var saved = false;

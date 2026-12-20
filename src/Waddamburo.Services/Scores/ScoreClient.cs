@@ -106,6 +106,15 @@ public sealed class ScoreClient(HttpClient http)
     /// A client for <paramref name="server"/>. <paramref name="insecure"/> skips certificate checks
     /// (a local server's self-signed certificate); anyone on the network can then read the token.
     /// </summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(Uri, bool, string?), HttpClient> s_shared = new();
+
+    /// <summary>
+    /// One long-lived client per server, certificate rule and token, for callers that ask often (the room list every few
+    /// seconds, each Don room action). Never disposed. ponytail: grows by one per token seen; evict if accounts churn.
+    /// </summary>
+    public static HttpClient SharedHttp(Uri server, bool insecure, string? token = null) =>
+        s_shared.GetOrAdd((server, insecure, token), static key => CreateHttp(key.Item1, key.Item2, key.Item3));
+
     public static HttpClient CreateHttp(Uri server, bool insecure, string? token = null)
     {
         ArgumentNullException.ThrowIfNull(server);

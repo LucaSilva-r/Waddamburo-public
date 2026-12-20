@@ -3,7 +3,7 @@ using System.Globalization;
 namespace Waddamburo.Platform.Sdl.Text;
 
 /// <summary>
-/// An RGBA buffer the host's own UI (pairing pill, account picker) is drawn into at the window's
+/// An RGBA buffer the host's own UI (pairing pill, player setup) is drawn into at the window's
 /// scale: anti-aliased shapes from signed distances, the game's outlined title font, and images.
 /// Coordinates are stage units (1280x720); <see cref="Scale"/> maps them to pixels.
 /// </summary>
