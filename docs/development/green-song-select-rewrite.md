@@ -17,10 +17,10 @@ timelines and labels are read from the player's install at runtime.
   classes in our script, registered on the movie's linkage names (`CourseBoard[Easy]`, `CourseEffect`,
   `SessionOption`, …), take those calls.
 - In the game: `GreenSongSelectRewrite` (Skins.Green) applies it when Green decodes `song_select.lm`, and
-  `GreenScreenHosts` gives the layer a `ProviderSongSelect` (the provider's `SongSelectSession`) instead of
-  `SongSelectHostBinding`. The flow then serves `select.*`, `rows.*`, `row.*`, `chart.*`, `player.*` as it does
-  for any skin. On by default since 2026-12-18; `WADDAMBURO_GREEN_SONG_SELECT=0` runs the movie's own code instead (the `--skin-dev`
-  folder's script is used first, so edits need no build).
+  `GreenScreenHosts` gives the layer a `ProviderSongSelect` (the provider's `SongSelectSession`). The flow then
+  serves `select.*`, `rows.*`, `row.*`, `chart.*`, `player.*` as it does for any skin. The only song select since
+  2026-12-20 (the old host and the movie's own code are gone; the `--skin-dev` folder's script is used first, so
+  edits need no build).
 - In the viewer: `--archive=<song_select ddp> --movie=song_select/song_select.lm --rescript=<script>`, with
   **Keys -> movie** on. `WADDAMBURO_AS_TRACE=1` prints `trace()`.
 
@@ -219,6 +219,5 @@ Check ordinary rows with the gallery off as well, since reused slots must clear 
 1. Finish the standard presentation. Check custom folder artwork. Listen for drum balance and voice overlap during rapid navigation.
 2. Compare rapid reversals and input timing at both folder ends. Chained skips work. Green's
    fast scrolling still needs a dedicated comparison.
-3. Retire `SongSelectHostBinding`, the song select patches that hook the movie's code and the
-   `WADDAMBURO_GREEN_SONG_SELECT=0` way back.
+3. Done 2026-12-20: `SongSelectHostBinding`, `SongSelectScroll` and the patches that hooked the movie's code are removed.
 4. Add online two-player selection with both cursors and the partner joining the chosen song.

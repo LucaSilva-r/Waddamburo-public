@@ -101,7 +101,6 @@ public sealed class GreenScreenHosts(
             // Song Select's flow: its tutorials and the course list too.
             if (screen == FlowScenes.WaiwaiTutorial || screen == FlowScenes.AiTutorial || screen == FlowScenes.AiStory)
                 ModeTutorial?.Poll();
-            SongSelect?.Poll();
             // The provider movie has no native init callback. Wait for the companion movies here.
             if (screen == FlowScenes.SongSelect && _pendingSelectParts is { } parts && parts.PollReady())
             {
@@ -187,12 +186,9 @@ public sealed class GreenScreenHosts(
     private ArcadeSettings arcade => arcadeSettings();
 
     private EntrySceneHost? _entry;
-    private int _entryPrevious;
 
     /// <summary>The cabinet's coins (null on free play); replaced when the service menu changes the coin settings.</summary>
     public CoinBank? Coins { get; set; } = coins;
-
-    public void EntryCoinsChanged() => _entry?.CoinsChanged();
 
     /// <summary>A drum's player's crowns by chart key, read as Song Select loads (null: a guest).</summary>
     public Func<int, IReadOnlyDictionary<string, TaikoCrown>?>? Crowns { get; init; }
@@ -298,12 +294,9 @@ public sealed class GreenScreenHosts(
 
     // --- The loaded hosts the flow polls ---
 
-    /// <summary>The loaded song select's host (its mode switch).</summary>
-    public SongSelectHostBinding? SongSelect { get; private set; }
+    ISongSelectScreen? IScreenHosts.SongSelect => _rewritten;
 
-    ISongSelectScreen? IScreenHosts.SongSelect => (ISongSelectScreen?)_rewritten ?? SongSelect;
-
-    // Green's rewritten song select (GreenSongSelectRewrite): the provider's session in place of SongSelect.
+    // Green's song select (GreenSongSelectRewrite: our script on its timelines), on the provider's session.
     private ProviderSongSelect? _rewritten;
     private IndicatorParts? _pendingSelectParts;
     private GreenSelectPanels? _selectPanels;
@@ -372,7 +365,6 @@ public sealed class GreenScreenHosts(
                 OnlineAvailable = OnlineAvailable,
                 StartOnline = StartOnline,
             };
-            _entryPrevious = Credit.EntryRejoined is null ? 0 : 1; // SCENE_ATTRACT / SCENE_SONGSELECT
             Credit.EntryRejoined = null;
             Credit.EntryCard = null;
             if (Credit.EntryCardRejected)
@@ -457,79 +449,53 @@ public sealed class GreenScreenHosts(
             }
         });
 
-    private void initializeEntry(LumenPlayer player) => EntrySceneHost.Prepare(player, don, _entryPrevious, Credit.EntryTrigger);
+    private void initializeEntry(LumenPlayer player) => EntrySceneHost.Prepare(player, don);
 
     private static LumenLayerHost partHost(IndicatorParts parts, string movie) =>
         new(null, player => parts.Attach(movie, player));
 
-    // The song select movie of the mode (GreenScenes.SongSelectScene), whose patched genres the host fills.
-    private string songSelectMovie => Patching.SongSelectGenrePatch.MovieNames[Credit.AiBattle ? 2 : Credit.Waiwai ? 1 : 0];
-
     private LumenLayerHost songSelectHost()
     {
-        SongSelect = null;
         _rewritten = null;
         _selectPanels = null;
         _selectDeparted = null;
         _pendingSelectParts = null;
-        if (GreenSongSelectRewrite.Script is not null)
+        if (GreenSongSelectRewrite.Script is null)
+            throw new InvalidOperationException("Green's song select script (skins/green/song_select/main.as) is missing.");
+        var own = _rewritten = new ProviderSongSelect(createSelectSession(_parts?.Countdown ?? true))
         {
-            var own = _rewritten = new ProviderSongSelect(createSelectSession(_parts?.Countdown ?? true))
-            {
-                WaitForTitle = true,
-                SupportCounts = Credit.AiBattle ? SupportCounts : null,
-                PartnerChanged = () => _pendingSelectParts = _parts, // Poll shows the name boards with them
-            };
-            own.Session.CountdownStarted += _ =>
-            {
-                _selectCues.Reset();
-                _lastSelectSecond = null;
-            };
-            own.Session.FolderCursorMoved += index =>
-            {
-                var folders = own.Session.Catalog.Categories;
-                if ((uint)index < (uint)folders.Length)
-                {
-                    if (folders[index].Key == SongSelectCatalogView.AiChallengeKey)
-                        sounds?.Frontend.PlayCue("VO_AIBTL_SEL", 1);
-                    else
-                        songSelectSounds.SelectCategoryVoice(folders[index].Name, folders[index].FeatureArt);
-                }
-            };
-            if (_parts is { } parts)
-            {
-                _pendingSelectParts = parts;
-                own.Session.CountdownStarted += parts.StartCountdown;
-                own.Session.CountdownStopped += parts.StopCountdown;
-            }
-            return new LumenLayerHost(own, movie =>
-            {
-                own.Attach(movie);
-                if (don is not null) DonLumenBinding.Attach(movie, don);
-                _selectPanels = new GreenSelectPanels(movie, _parts, don, Credit.TwoPlayers, Credit.PlayerSide, () => Credit.PartnerSide);
-            });
-        }
-        var binding = SongSelect = new SongSelectHostBinding(
-            createSelectSession(_parts?.Countdown ?? true),
-            songSelectSounds,
-            don,
-            parts: _parts,
-            side: Credit.PlayerSide,
-            twoPlayers: Credit.TwoPlayers,
-            crowns: [Crowns?.Invoke(0), Crowns?.Invoke(1)],
-            partner: Credit.PartnerSide)
-        {
-            Favourites = Favourites,
-            ShowOni = ShowOni?.Invoke() == true,
-            PatchedGenres = Patching.SongSelectGenrePatch.Applied(songSelectMovie),
-            GenreColours = Patching.SongSelectGenrePatch.Colours(songSelectMovie),
-            PlayCue = sounds is null ? null : sounds.Frontend.PlayCue,
-            RankingWanted = RankingWanted,
-            Rankings = Rankings,
-            AiBattle = Credit.AiBattle,
-            SupportCounts = SupportCounts,
+            WaitForTitle = true,
+            SupportCounts = Credit.AiBattle ? SupportCounts : null,
+            PartnerChanged = () => _pendingSelectParts = _parts, // Poll shows the name boards with them
         };
-        return new LumenLayerHost(binding, binding.Attach);
+        own.Session.CountdownStarted += _ =>
+        {
+            _selectCues.Reset();
+            _lastSelectSecond = null;
+        };
+        own.Session.FolderCursorMoved += index =>
+        {
+            var folders = own.Session.Catalog.Categories;
+            if ((uint)index < (uint)folders.Length)
+            {
+                if (folders[index].Key == SongSelectCatalogView.AiChallengeKey)
+                    sounds?.Frontend.PlayCue("VO_AIBTL_SEL", 1);
+                else
+                    songSelectSounds.SelectCategoryVoice(folders[index].Name, folders[index].FeatureArt);
+            }
+        };
+        if (_parts is { } parts)
+        {
+            _pendingSelectParts = parts;
+            own.Session.CountdownStarted += parts.StartCountdown;
+            own.Session.CountdownStopped += parts.StopCountdown;
+        }
+        return new LumenLayerHost(own, movie =>
+        {
+            own.Attach(movie);
+            if (don is not null) DonLumenBinding.Attach(movie, don);
+            _selectPanels = new GreenSelectPanels(movie, _parts, don, Credit.TwoPlayers, Credit.PlayerSide, () => Credit.PartnerSide);
+        });
     }
 
     /// <summary>AI battle's intermediate levels per song (below かんたん, ふつう, むずかしい, おに).</summary>

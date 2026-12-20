@@ -59,122 +59,6 @@ public sealed class SongSelectSessionTests
         Assert.Null(DaniSelectBoards.Title([null], 0, textures));
     }
 
-    [Theory]
-    [InlineData(0, TaikoCourse.Easy)]
-    [InlineData(1, TaikoCourse.Normal)]
-    [InlineData(2, TaikoCourse.Hard)]
-    [InlineData(3, TaikoCourse.Oni)]
-    [InlineData(7, TaikoCourse.Ura)]
-    public void AuthoredCourseSlotsAreTranslatedAtTheHostBoundary(int slot, TaikoCourse course)
-        => Assert.Equal((int)course, AuthoredSongSelectionRequest.ToCatalogCourse(slot));
-
-    [Theory]
-    [InlineData(-1)]
-    [InlineData(4)]
-    [InlineData(5)]
-    [InlineData(6)]
-    [InlineData(8)]
-    public void UnsupportedAuthoredCourseSlotsAreNotSilentlyReinterpreted(int slot)
-        => Assert.Throws<ArgumentOutOfRangeException>(() => AuthoredSongSelectionRequest.ToCatalogCourse(slot));
-
-    [Fact]
-    public void AuthoredOnePlayerSelectionAcceptsNonFinitePlayerTwoSentinel()
-    {
-        var request = AuthoredSongSelectionRequest.FromHostCall(new LumenHostCall([
-            LumenHostValue.FromNumber(2),
-            LumenHostValue.FromNumber(7),
-            LumenHostValue.FromNumber(3),
-            LumenHostValue.FromNumber(double.NaN),
-        ]));
-
-        Assert.Equal(new AuthoredSongSelectionRequest(2, 7, 3, null), request);
-    }
-
-    [Fact]
-    public void AuthoredSoloRightDrumSelectionHasAnEmptyPlayerOneCourse()
-    {
-        // Traced NotifyEndCourseSelect(2, 1, '', 3) for a player on the right drum alone.
-        var request = AuthoredSongSelectionRequest.FromHostCall(new LumenHostCall([
-            LumenHostValue.FromNumber(2),
-            LumenHostValue.FromNumber(1),
-            LumenHostValue.FromString(""),
-            LumenHostValue.FromNumber(3),
-        ]));
-
-        Assert.Equal(new AuthoredSongSelectionRequest(2, 1, null, 3), request);
-    }
-
-    [Fact]
-    public void AuthoredSelectionKeepsRequiredFieldsStrict()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            AuthoredSongSelectionRequest.FromHostCall(new LumenHostCall([
-                LumenHostValue.FromNumber(0),
-                LumenHostValue.FromNumber(0),
-                LumenHostValue.FromNumber(double.NaN),
-            ])));
-    }
-
-    [Fact]
-    public void OsuSongsMarkMissingCoursesInvalidSoOniShowsAtOnce()
-    {
-        var key = new SongKey(SongSourceKind.OsuLazer, "osu-set");
-        var descriptor = new SongDescriptor(key, new SongTitle("osu"), null,
-        [
-            new SongChartDescriptor(new ChartKey(key, "hard"), "Muzukashii",
-                new CatalogAssetKey(new CatalogProviderId("synthetic"), "hard"), TaikoCourse.Hard, 5),
-            new SongChartDescriptor(new ChartKey(key, "oni"), "Oni",
-                new CatalogAssetKey(new CatalogProviderId("synthetic"), "oni"), TaikoCourse.Oni, 7),
-        ]);
-        var song = new SongSelectSong(descriptor, SongCourseBits.Hard | SongCourseBits.Oni, [null, null, 5, 7, null]);
-
-        Assert.Equal(AuthoredSongCourseBits.All & ~(AuthoredSongCourseBits.Hard | AuthoredSongCourseBits.Oni),
-            SongSelectCoursePresentation.FromSong(song).SelectionRestrictions);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void MissingCoursesRestrictSelectionAndOniShowsBeforeUra(bool hasUra)
-    {
-        var key = new SongKey(SongSourceKind.Tja, "course-projection");
-        var descriptor = new SongDescriptor(
-            key,
-            new SongTitle("Projection"),
-            null,
-            [
-                new SongChartDescriptor(
-                    new ChartKey(key, "oni"),
-                    "Oni",
-                    new CatalogAssetKey(new CatalogProviderId("synthetic"), "oni"),
-                    TaikoCourse.Oni,
-                    8),
-                .. hasUra ? new[] { new SongChartDescriptor(
-                    new ChartKey(key, "ura"),
-                    "Ura",
-                    new CatalogAssetKey(new CatalogProviderId("synthetic"), "ura"),
-                    TaikoCourse.Ura,
-                    12) } : Array.Empty<SongChartDescriptor>(),
-            ]);
-        var song = new SongSelectSong(
-            descriptor,
-            SongCourseBits.Oni | (hasUra ? SongCourseBits.Ura : SongCourseBits.None),
-            [null, null, null, 8, hasUra ? 12 : null]);
-
-        var presentation = SongSelectCoursePresentation.FromSong(song);
-
-        // Ura stays marked invalid so the restricted board shows Oni; its stars let right-ka switch to it.
-        Assert.Equal(AuthoredSongCourseBits.All & ~AuthoredSongCourseBits.Oni, presentation.SelectionRestrictions);
-        Assert.Equal(8, presentation.OniStars);
-        Assert.Equal(hasUra ? 10 : 0, presentation.HiddenOniStars); // a custom 12 shows as the board's 10
-        Assert.Equal(0, presentation.EasyStars);
-        Assert.Equal(0, presentation.NormalStars);
-        Assert.Equal(0, presentation.HardStars);
-        Assert.Equal(0, presentation.HiddenEasyStars);
-        Assert.Equal(0, presentation.HiddenNormalStars);
-        Assert.Equal(0, presentation.HiddenHardStars);
-    }
-
     [Fact]
     public async Task CatalogViewPublishesCourseBitsLevelsAndAuthoredCategoryLabel()
     {
@@ -427,19 +311,12 @@ public sealed class SongSelectSessionTests
         var view = new SongSelectCatalogView(snapshot);
         var session = new SongSelectSession(view, new RecordingTextureService(),
             new RecordingPreviewController(), pending);
-        Assert.True(view.TryGetSong(0, 0, out var song));
-        var presentation = SongSelectCoursePresentation.FromSong(song);
-        Assert.True(presentation.SelectionRestrictions.HasFlag(AuthoredSongCourseBits.HiddenOni));
-        Assert.Equal(8, presentation.OniStars);
-        Assert.Equal(9, presentation.HiddenOniStars);
-        foreach (var authoredCourse in new[] { 3, 7 })
+        foreach (var course in new[] { TaikoCourse.Oni, TaikoCourse.Ura })
         {
-            var course = AuthoredSongSelectionRequest.ToCatalogCourse(authoredCourse);
-            session.Select(0, 0, course, -1);
-            Assert.Equal((TaikoCourse)course, Assert.Single(pending.ActivatePending().Players).Course);
+            session.Select(0, 0, (int)course, -1);
+            Assert.Equal(course, Assert.Single(pending.ActivatePending().Players).Course);
             pending.ClearActive();
         }
-        Assert.Equal(0, presentation.HardStars);
         // The movie still offers Hard: its nearest course plays, rather than a failed handoff leaving Song Select waiting.
         session.Select(0, 0, (int)TaikoCourse.Hard, -1);
         Assert.Equal(TaikoCourse.Oni, Assert.Single(pending.ActivatePending().Players).Course);

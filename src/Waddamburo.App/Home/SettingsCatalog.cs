@@ -349,7 +349,6 @@ internal static class SettingsCatalog
             int.MaxValue, Hint: T("settings.texture_language.hint")), Shown: static s => !s.WaddamburoFrontend && TextureLanguages.Count > 1),
         new(SettingsPage.SongSelect),
         new(Setting: toggle("settings.show_oni", static s => s.ShowOni, static (s, v) => s with { ShowOni = v })),
-        new(Setting: toggle("settings.fast_song_scroll", static s => s.FastSongScroll, static (s, v) => s with { FastSongScroll = v })),
         new(SettingsPage.GreenVisuals),
         new(Setting: new(T("settings.gameplay_skin"), skinIndex,
             static (s, v) => s with { GameplaySkin = (v = Math.Min(v, Skins.Count + 1)) switch { 0 => "auto", 1 => "original", _ => Skins[v - 2] } },

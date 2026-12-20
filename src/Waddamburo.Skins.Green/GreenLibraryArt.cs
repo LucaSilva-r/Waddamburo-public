@@ -101,10 +101,26 @@ public static class GreenLibraryArt
         return true;
     }
 
+    // Colours for folders that bring none (no box.def colour): picked by name, so a folder keeps its colour.
+    private static readonly (byte R, byte G, byte B)[] Palette =
+    [
+        (60, 170, 240), (130, 210, 60), (255, 102, 171), (170, 110, 255), (255, 150, 30),
+        (40, 200, 170), (230, 70, 70), (210, 170, 20), (90, 120, 230), (240, 110, 200),
+    ];
+
+    /// <summary>A folder's default colour, stable for its name.</summary>
+    public static (byte R, byte G, byte B) PaletteColour(string name)
+    {
+        var hash = 2166136261u;
+        foreach (var character in name)
+            hash = (hash ^ character) * 16777619u;
+        return Palette[hash % (uint)Palette.Length];
+    }
+
     private static void bindCustom(LumenPlayer movie, SongSelectSession session, IReadOnlyList<uint> colours,
         int slot, SongSelectCategory category)
     {
-        var colour = category.Tint ?? SongSelectHostBinding.PaletteColour(category.Name);
+        var colour = category.Tint ?? PaletteColour(category.Name);
         movie.SetColorTransform(colours[slot], new(colour.R / 255f, colour.G / 255f, colour.B / 255f, 1));
         var outline = category.Outline ?? ((uint)(colour.R * 2 / 5) << 16 | (uint)(colour.G * 2 / 5) << 8 | (uint)(colour.B * 2 / 5));
         string fill(string part) => SongSelectGenrePatch.Slot(part, slot);

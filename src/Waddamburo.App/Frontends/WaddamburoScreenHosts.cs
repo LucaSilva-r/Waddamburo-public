@@ -90,10 +90,6 @@ internal sealed class WaddamburoScreenHosts(CreditState credit, Func<bool, SongS
     {
     }
 
-    public void EntryCoinsChanged()
-    {
-    }
-
     public bool InsertEntryCard(ScoreProfile card) => false;
 
     public void RejectEntryCard()

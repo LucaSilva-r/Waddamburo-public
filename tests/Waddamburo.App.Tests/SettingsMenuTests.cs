@@ -44,7 +44,7 @@ public sealed class SettingsMenuTests
         if (!native)
         {
             var visuals = child(root, Page.GreenVisuals);
-            Assert.Equal(4, child(game, Page.SongSelect).Rows().Count(r => r.Step != null));
+            Assert.Equal(3, child(game, Page.SongSelect).Rows().Count(r => r.Step != null));
             Assert.Equal(29, new[] { Page.Stage, Page.Lane, Page.Hud }.Sum(p => child(visuals, p).Rows().Count(r => r.Step != null)));
         }
         if (!home)

@@ -1268,13 +1268,8 @@ internal sealed partial class GameShell : IDisposable
                 new[] { SkinDevReload.Folder, InstalledSkins.GreenOverlays }.OfType<string>()
                     .Select(folder => Path.Combine(folder, scene, "main.as")).FirstOrDefault(File.Exists);
             // Green's player entry and song select run our scripts (the --skin-dev folder's first, so edits need no build).
-            // ponytail: WADDAMBURO_GREEN_ENTRY=0 and WADDAMBURO_GREEN_SONG_SELECT=0 go back to the movies' own code
-            // until their hosts are removed.
-            GreenSkin.EntryScript = Frontend.GameMovies
-                && Environment.GetEnvironmentVariable("WADDAMBURO_GREEN_ENTRY") != "0" ? greenScript("entry") : null;
-            Waddamburo.Skins.Green.GreenSongSelectRewrite.Script = Frontend.GameMovies
-                && Environment.GetEnvironmentVariable("WADDAMBURO_GREEN_SONG_SELECT") != "0"
-                ? greenScript("song_select") : null;
+            GreenSkin.EntryScript = Frontend.GameMovies ? greenScript("entry") : null;
+            Waddamburo.Skins.Green.GreenSongSelectRewrite.Script = Frontend.GameMovies ? greenScript("song_select") : null;
             // Waddamburo's screens: the skin's scenes.json (the user's movies folder before the bundled one) over the built-in ones.
             Frontends.WaddamburoScreens.Instance.Skin = Waddamburo.Game.Scenes.SkinScenes.Find([MovieContent.PackageRoot, MovieContent.BundledRoot],
                 static problem => Console.Error.WriteLine($"Skin scenes ignored: {problem}"));

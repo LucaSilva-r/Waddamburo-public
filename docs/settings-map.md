@@ -27,7 +27,7 @@ In Sidebar, use left and right when you aren't editing a value to jump between s
 
 | Path | What you can change or check |
 | --- | --- |
-| Gameplay → Song Select | Random Song Spine, Show Oni, Fast Song Scrolling, Hide tutorial folders |
+| Gameplay → Song Select | Random Song Spine, Show Oni, Hide tutorial folders |
 | Gameplay → Background Video | Playback, dimming, scaling, bottom lane, lane opacity, UI opacity and video frame rate |
 | Gameplay → Lyrics | Enable lyrics, position X and Y, scale, outline RGB and background, with live preview |
 | Controls → Controller | In Menus, Vibration, First Controller |

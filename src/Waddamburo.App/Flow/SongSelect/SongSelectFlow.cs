@@ -107,13 +107,9 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         });
     }
 
-    // The list's fast scrolling (when set) sees the tick's input before the movie and what it did after.
     public override void Advance(LumenInputSnapshot input)
     {
-        var scroll = Shell.Arcade.FastSongScroll && Shell.Active.Id == FlowScenes.SongSelect ? Shell.Hosts.SongSelect?.Scroll : null;
-        base.Advance(scroll?.Before(input, listActive: Shell.Hosts.SongSelect?.Session.CourseSelectSong is null,
-            keepWheel: Shell.Hosts.SongSelect?.Session.LeavingCourseSelect == true) ?? input);
-        scroll?.After();
+        base.Advance(input);
         Shell.Hosts.Poll(Shell.Active.Id);
         // Keep provider state and request handlers synced even while an intermission or overlay owns input
         // (so a newly revealed Song Select / Dan Select finishes scanning behind the opening rainbow).
@@ -271,8 +267,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         }
         // P marks the song under the cursor (or in course select) favourite, or unmarks it; the heart button shows
         // which (no notice). The keys are one-tick pulses.
-        if (GameActions.Down(input.Keys, GameAction.Favourite) && Shell.Hosts.SongSelect is { } select
-            && (Shell.Frontend.GameMovies && !HasSongProvider ? select.ToggleFavourite() is null : toggleFavourite() is not null))
+        if (GameActions.Down(input.Keys, GameAction.Favourite) && Shell.Hosts.SongSelect is not null && toggleFavourite() is not null)
             Console.WriteLine("Favourite: the cursor is on no song.");
         // H copies the song's charts as custom dan dojo entries ({ "hash": ... } per course) for the Dani folder's files.
         // ponytail: a plain keyboard key, not a bindable button; hashing an unhashed chart blocks for its parse.
@@ -563,7 +558,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     private DanCourseStatus? _course;
 
     // Our song select (it reads the provider): the catalog as library rows (its folders, their songs, a chart per
-    // course), each request doing what the game's call for that step does (SongSelectHostBinding.Own…).
+    // course), each request doing what the game's call for that step does (as the old SongSelectHostBinding did).
     private sealed record FolderTag(int Folder, bool Choice);
     private sealed record SongTag(int Folder, int Song);
     // A chart: its index in its song's Charts, and its course (an osu! set's many charts are all Oni).

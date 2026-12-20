@@ -28,8 +28,6 @@ public sealed class ProviderSongSelect(SongSelectSession session) : ISongSelectS
 
     public bool OwnReady() => _attached;
 
-    public ISongSelectScroll? Scroll => null;
-
     public SongSelectSong? SongUnderCursor => session.CourseSelectSong
         ?? (session.Catalog.TryGetSong(session.StartCategory, session.StartSong, out var song) ? song : null);
 
@@ -61,7 +59,6 @@ public sealed class ProviderSongSelect(SongSelectSession session) : ISongSelectS
             session.Remember(at.Category, at.Song);
     }
 
-    public (SongSelectSong Song, bool Added)? ToggleFavourite() => null;
 
     public void Dispose()
     {

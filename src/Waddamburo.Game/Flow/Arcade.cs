@@ -500,7 +500,9 @@ public sealed partial record ArcadeSettings
     /// <summary>A performance report is being written (logs/performance-*.txt).</summary>
     public bool RecordPerformance { get; init; }
 
-    /// <summary>Song select's list keeps up with quick rim hits and the wheel, and skips ten songs at a time.</summary>
+    /// <summary>Song select's list kept up with quick rim hits (the old song select host's).</summary>
+    /// ponytail: read by nothing since that host went (the rewritten song select always keeps up); kept so the
+    /// fast_song_scroll key in existing configs stays known. Drop it with the next config clean-up.
     public bool FastSongScroll { get; init; } = true;
 
     /// <summary>Song select shows Oni at once instead of after repeated right-rim hits (the original).</summary>

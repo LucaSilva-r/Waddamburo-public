@@ -68,17 +68,10 @@ public sealed class LumenFrontendHostBinding(
                 return LumenHostValue.Undefined;
             });
             lumen.RegisterMethod("IsStartLumen", _ => LumenHostValue.FromBoolean(_services.IsStartLumen));
-            // EntryCoin(player, side): the entry scene host performs the join (coins, costume lists).
-            lumen.RegisterMethod("EntryCoin", call => LumenHostValue.FromBoolean(_entry is not null
-                ? _entry.TryJoin(call.Arguments.Length > 0 ? (int)call.Arguments[0].AsNumber() : 0)
-                : _services.TryEnterPlayer()));
+            lumen.RegisterMethod("EntryCoin", _ => LumenHostValue.FromBoolean(_services.TryEnterPlayer()));
             _entry?.Register(lumen);
             lumen.RegisterMethod("IsFreePlay", _ => LumenHostValue.FromBoolean(_services.IsFreePlay));
-            lumen.RegisterMethod("RequestSE", call =>
-            {
-                _entry?.ObserveCostumeCue(call.Arguments);
-                return requestSound(LumenFrontendSoundRequestKind.Effect, call);
-            });
+            lumen.RegisterMethod("RequestSE", call => requestSound(LumenFrontendSoundRequestKind.Effect, call));
             lumen.RegisterMethod("RequestSystemSE", call => requestSound(LumenFrontendSoundRequestKind.SystemEffect, call));
             lumen.RegisterMethod("NotifyPlayLoopVO", call => requestSound(LumenFrontendSoundRequestKind.LoopVoice, call));
             // Traced StopVoice(35) right after a mode's voice: it names one voice and must not cut

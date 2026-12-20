@@ -2104,12 +2104,12 @@ public sealed class SkinScenesShippedTests
             OwnedCostumes = (_, _) => [0, 2],
         };
         host.AttachEntry(movie);
-        Assert.True(host.TryJoin(1));
+        Assert.True(host.Session.TryJoin(1));
         Assert.Equal(3, movie.Provided("costume.head.count", 2).AsNumber());
         Assert.Equal(7, movie.ProvidedItem("costume.head", 2, 2).AsNumber());
         Assert.Equal(7, movie.ProvidedItem("costume.outfit", 6, 2).AsNumber());
         Assert.Equal(4, movie.ProvidedItem("costume.outfit", 9, 2).AsNumber());
-        Assert.True(host.TryJoin(0));
+        Assert.True(host.Session.TryJoin(0));
         Assert.Equal(4, movie.Provided("costume.whole.count", 1).AsNumber());
         Assert.Equal(9, movie.ProvidedItem("costume.whole", 2, 2).AsNumber());
     }

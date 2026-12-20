@@ -6,7 +6,6 @@ namespace Waddamburo.Skins.Green;
 /// <summary>
 /// Green's song select rewritten: the installed song_select.lm's timelines driven by our script
 /// (skins/green/song_select/main.as) on the engine's song-select providers instead of the movie's own code.
-/// ponytail: the movie's own code still runs with WADDAMBURO_GREEN_SONG_SELECT=0, until SongSelectHostBinding goes.
 /// </summary>
 public static class GreenSongSelectRewrite
 {
@@ -26,7 +25,7 @@ public static class GreenSongSelectRewrite
     /// <summary>Exercise the ten song rank badges alongside the diagnostic icons.</summary>
     public static int? GalleryRank(int position) => IconGallery is null ? null : position % 10 + 1;
 
-    /// <summary>Our script's path when the rewrite is on, else null (Bandai's song select).</summary>
+    /// <summary>Our script's path (Green only; null on other frontends).</summary>
     public static string? Script { get; set; }
 
     /// <summary>Our script in place of the movie's code, when the rewrite is on and this is Green's song select (normal or Waiwai).</summary>

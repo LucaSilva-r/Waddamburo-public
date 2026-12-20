@@ -1,6 +1,6 @@
 # Green entry
 
-Green's player entry, in home and arcade mode. On by default since 2026-12-18; `WADDAMBURO_GREEN_ENTRY=0` runs the movie's own code instead, until that host is removed. With `--skin-dev=skins/green`, the next load reads `skins/green/entry/main.as` from the working tree. Otherwise Green uses the installed skin script. A missing script leaves the old entry in place.
+Green's player entry, in home and arcade mode. The only entry since 2026-12-20 (the movie's own code and its host paths are gone). With `--skin-dev=skins/green`, the next load reads `skins/green/entry/main.as` from the working tree. Otherwise Green uses the installed skin script.
 
 ## How it runs
 
@@ -30,6 +30,6 @@ The pairing service and the host handle acceptance, rejected reads, duplicate ca
 
 ## Remaining work
 
-Remove the old path: the home setup on the movie's own code, the Online board patch's script hooks and the `WADDAMBURO_GREEN_ENTRY=0` way back. Still to check: cue timing by ear, real cabinet pairing and removal, live shop and Online transitions. Name registration, mobile registration, campaign panels and stored-value payment are outside the current entry flow.
+The old path is removed (2026-12-20). Still to check: cue timing by ear, real cabinet pairing and removal, live shop and Online transitions. Name registration, mobile registration, campaign panels and stored-value payment are outside the current entry flow.
 
 For verification, run the shipped skin tests in Waddamburo.App.Tests and compare muted captures with the switch off and on. Use the same profile configuration, server availability and drum inputs. Compare the board and stand animations from the deciding hit. The final scene switch also waits for real-time voice playback, so its tick can vary with rendering speed.

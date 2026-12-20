@@ -52,7 +52,7 @@ public sealed class GreenSkin : ISkin
     /// <summary>Optional original archive beside an entry movie modified by an older menu patch.</summary>
     public string? EntryBackup { get; set; }
 
-    /// <summary>Entry on the installed timelines. Null keeps the installed script.</summary>
+    /// <summary>Our entry script for the installed timelines (Green only; null on other frontends).</summary>
     public string? EntryScript { get; set; }
 
     public void Decoded(string archive, LumenMovieContent content, Action applyUpscales, Action<byte[]> made)
@@ -77,18 +77,13 @@ public sealed class GreenSkin : ISkin
         }
         // None of the movie's code at all: our script on its timelines (the genre art patch below still applies; the
         // patches that hook the movie's own code don't).
-        var rewritten = GreenSongSelectRewrite.Apply(content);
-        // Right-ka presses on a song with Oni and Ura switch to Ura (see SongSelectHostBinding's course restrictions).
-        if (!rewritten)
-            Patching.SongSelectCoursePatch.Apply(content);
+        GreenSongSelectRewrite.Apply(content);
         // The mode select's Online board.
         if (EntryScript is { } path && content.Name == "entry/entry.lm")
         {
-            EntryOnlinePatch.Apply(content, artOnly: true);
+            EntryOnlinePatch.Apply(content);
             content.Replace(MovieRescript.Apply(content.Definition, File.ReadAllText(path), Path.GetFileName(path)), content.Textures);
         }
-        else
-            EntryOnlinePatch.Apply(content);
         // The layout check comes first: upscales change the texture sizes it matches by.
         var patching = SongSelectGenrePatch.AppliesTo(content);
         PixelArt.EnlargeSingle(content, made); // before the upscales, which then leave them be
@@ -98,9 +93,7 @@ public sealed class GreenSkin : ISkin
         // The genre patch decodes only the textures it recolours (song_select decoded whole was 343 MiB, 337 ms).
         var own = content.Textures.Length;
         SongSelectGenrePatch.Apply(content);
-        Patching.SongSelectSpinePatch.Apply(content, includeScript: !rewritten);
-        if (!rewritten)
-            Patching.SongSelectRankingPatch.Apply(content);
+        Patching.SongSelectSpinePatch.Apply(content);
         for (var index = own; index < content.Textures.Length; index++)
             if (System.Runtime.InteropServices.ImmutableCollectionsMarshal.AsArray(content.Textures[index].Rgba8) is { } pixels)
                 made(pixels);
