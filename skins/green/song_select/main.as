@@ -2278,6 +2278,7 @@ class GreenListLogic {
         detail._visible = true;
         // An osu! set's Oni copies (dressSetDetail) belong to no other row.
         for (var i = 0; i < 3; i++) detail["set_oni" + i]._visible = false;
+        detail.easy._visible = detail.normal._visible = detail.hard._visible = true; // a set or a dan course hid them
         detail.mania.detail_label3._visible = false;
         this.detailWait = undefined;
         if (fade) {
@@ -2302,9 +2303,15 @@ class GreenListLogic {
         detail.gotoAndStop(oni ? "おに開放時" : "init");
         var levels = String(this.mLevels[c.row]).split(",");
         var rows = [detail.easy, detail.normal, detail.hard];
-        for (var i = 0; i < 3; i++) rows[i].show(Number(levels[i]), c, i);
-        detail.mania._visible = oni;
-        if (oni) detail.mania.show(Number(levels[3]), c, 3);
+        // A board without a chart on any course (a Dan Dojo series, a dan course: their songs carry them): no course columns.
+        var dan = true;
+        for (var k = 0; k < levels.length; k++) if (Number(levels[k]) > 0) dan = false;
+        for (var i = 0; i < 3; i++) {
+            rows[i]._visible = !dan;
+            if (!dan) rows[i].show(Number(levels[i]), c, i);
+        }
+        detail.mania._visible = oni && !dan;
+        if (oni && !dan) detail.mania.show(Number(levels[3]), c, 3);
         showBadge(detail.icon, c.badges == undefined ? undefined : c.badges.detail, 0);
     }
 
