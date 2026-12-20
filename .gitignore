@@ -25,6 +25,8 @@ crashdumps/
 *.tja
 !samples/*/*.tja
 *.ttf
+# A skin's own fonts ship with it (OFL, licence beside them).
+!skins/*/fonts/*.ttf
 *.otf
 *.bmp
 *.wav

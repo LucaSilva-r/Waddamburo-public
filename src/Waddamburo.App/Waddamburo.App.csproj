@@ -34,8 +34,9 @@
   <ItemGroup>
     <Content Include="../../movies/**/*" Exclude="../../movies/.*;../../movies/.*/**;../../movies/README.md;../../movies/LICENSE" LinkBase="movies" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../skins/starter/**/*" Exclude="../../skins/starter/.*;../../skins/starter/.*/**" LinkBase="skins/starter" CopyToOutputDirectory="PreserveNewest" />
-    <!-- The Green frontend's own overlays (leaderboard, notices…) in Green's look: not a skin to choose. -->
-    <Content Include="../../skins/green/**/*" Exclude="../../skins/green/.*;../../skins/green/.*/**" LinkBase="skins/green" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The Green frontend's own overlays (leaderboard, notices…) in Green's look: not a skin to choose. Not its waddamburo/
+         (a run with the skin folder as the game root leaves its downloaded fonts and logs there: 17 MB). -->
+    <Content Include="../../skins/green/**/*" Exclude="../../skins/green/.*;../../skins/green/.*/**;../../skins/green/waddamburo/**" LinkBase="skins/green" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- Bundled fonts (SIL OFL 1.1; BundledFonts.cs, THIRD_PARTY_NOTICES.md), gzipped. -->
