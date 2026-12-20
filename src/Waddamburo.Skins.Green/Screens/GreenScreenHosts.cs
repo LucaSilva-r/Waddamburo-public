@@ -122,9 +122,10 @@ public sealed class GreenScreenHosts(
                     foreach (var (bank, cue) in _selectCues.Advance(seconds))
                         sounds?.Frontend.PlayCue(bank, cue);
                 }
-                if (!_selectDeparted && _rewritten?.Session.Selection is { } pick && don is not null)
+                // By reference: a pick taken back and made again (online) jumps again.
+                if (_rewritten?.Session.Selection is { } pick && !ReferenceEquals(pick, _selectDeparted) && don is not null)
                 {
-                    _selectDeparted = true;
+                    _selectDeparted = pick;
                     if (pick.PlayerOneChart is not null) don.SetMotion(new(0, "don_select1P_out", null));
                     if (pick.PlayerTwoChart is not null) don.SetMotion(new(1, "don_select2P_out", null));
                 }
@@ -306,7 +307,7 @@ public sealed class GreenScreenHosts(
     private ProviderSongSelect? _rewritten;
     private IndicatorParts? _pendingSelectParts;
     private GreenSelectPanels? _selectPanels;
-    private bool _selectDeparted;
+    private object? _selectDeparted;
     private readonly CountdownCues _selectCues = new();
     private int? _lastSelectSecond;
 
@@ -469,7 +470,7 @@ public sealed class GreenScreenHosts(
         SongSelect = null;
         _rewritten = null;
         _selectPanels = null;
-        _selectDeparted = false;
+        _selectDeparted = null;
         _pendingSelectParts = null;
         if (GreenSongSelectRewrite.Script is not null)
         {
@@ -505,7 +506,7 @@ public sealed class GreenScreenHosts(
             {
                 own.Attach(movie);
                 if (don is not null) DonLumenBinding.Attach(movie, don);
-                _selectPanels = new GreenSelectPanels(movie, _parts, don, Credit.TwoPlayers, Credit.PlayerSide);
+                _selectPanels = new GreenSelectPanels(movie, _parts, don, Credit.TwoPlayers, Credit.PlayerSide, () => Credit.PartnerSide);
             });
         }
         var binding = SongSelect = new SongSelectHostBinding(

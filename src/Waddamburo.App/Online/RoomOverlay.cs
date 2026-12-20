@@ -290,7 +290,7 @@ internal sealed class RoomOverlay(GameShell shell, OverlayPainter painter) : IIn
             (_relayout, _partnerLeft) = (true, true);
     }
 
-    // In a room Song Select has no dan dojo (a course is played alone): it lays itself out again on joining and leaving.
+    // In a room Song Select has no dan dojo or How to Play (both are played alone): it lays itself out again on joining and leaving.
     // Not under the lobby (its rainbow would cover the lobby, Don-chan and the name boards): once the lobby goes, as the
     // host goes to choose a song. A reload for anything else (the guest's coming to the host's song) lays it out too.
     private bool _roomListed;

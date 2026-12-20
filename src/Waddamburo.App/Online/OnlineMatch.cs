@@ -15,13 +15,15 @@ namespace Waddamburo.App.Online;
 /// </summary>
 internal sealed class OnlineMatch(GameShell shell)
 {
-    // Chart: the picked course's chart id, by which a guest finds their own copy of a custom song kept elsewhere.
-    private sealed record Pick(SongKey Song, TaikoCourse Course, int Options, int Seed, string? Chart = null);
+    // Chart: the picked course's chart id, by which a guest finds their own copy of a custom song kept elsewhere. Proposed: the
+    // chooser's song only (Green asks "Select this song?"), both players choosing their courses on it now.
+    private sealed record Pick(SongKey Song, TaikoCourse Course, int Options, int Seed, string? Chart = null, bool Proposed = false);
 
     private static readonly TimeSpan ReadyTimeout = TimeSpan.FromSeconds(20);
 
     private Pick? _mine;
     private Pick? _theirs;
+    private SongKey? _proposed; // the song this chooser asked the other player onto (their course select is up with ours)
     private bool _theirReady;
     private bool _partnerMissing;
     private bool _go;
@@ -100,8 +102,8 @@ internal sealed class OnlineMatch(GameShell shell)
         : _awaiting is not null ? T("online.receiving", name(session), percent(session.Transfer.ReceiveProgress))
         : _packing is not null || _sending ? T("online.sending", name(session), percent(session.Transfer.SendProgress))
         // Both picked, the song not loading yet: already waiting, so the banner doesn't drop back to the round trip for a moment.
-        : InSong && !_go || !InSong && _mine is not null && _theirs is not null ? T("online.waiting_ready")
-        : _mine is not null && _theirs is null ? T("online.waiting_pick", name(session)) + (shell.OnlineMode.EscapeCancelsWait ? " " + T("online.esc_cancel") : "")
+        : InSong && !_go || !InSong && _mine is not null && _theirs is { Proposed: false } ? T("online.waiting_ready")
+        : _mine is not null ? T("online.waiting_pick", name(session)) + (shell.OnlineMode.EscapeCancelsWait ? " " + T("online.esc_cancel") : "")
         : _mine is null && _theirs is { } theirs && !MyTurn ? T("online.partner_picked", name(session), title(theirs.Song))
         : _mine is null && MyTurn ? T("online.you_pick")
         : _mine is null && _theirs is null ? T("online.host_choosing", name(session))
@@ -178,6 +180,55 @@ internal sealed class OnlineMatch(GameShell shell)
         return field("title") is { } title ? new Browse(kind, title, field("subtitle"), field("levels"), field("path")) : null;
     }
 
+    /// <summary>A player's course select cursor (its board, an osu! set's page, decided) and options, live.</summary>
+    internal readonly record struct Hover(int Board, int Page, bool Decided, int Options);
+
+    private (int Board, int Page, bool Decided, int Side)? _hovering;
+    private Hover? _hoverSent;
+
+    /// <summary>The other player's course select cursor and options while they choose (null off it).</summary>
+    public Hover? TheirHover { get; private set; }
+
+    /// <summary>This player's course select cursor (Song Select's select.hover), or null off the course select.</summary>
+    public void Hovering(int board, int page, bool decided, int side) => _hovering = (board, page, decided, side);
+
+    public void NotHovering()
+    {
+        _hovering = null;
+        withdraw();
+    }
+
+    // Their options change under a cursor that stays: what goes is worked out each tick.
+    private void sendHover(OnlineSession session)
+    {
+        Hover? now = _hovering is { } at ? new Hover(at.Board, at.Page, at.Decided, TaikoGuest.Options[at.Side].Bits) : null;
+        if (now == _hoverSent)
+            return;
+        _hoverSent = now;
+        session.Messages.Send(writer =>
+        {
+            writer.WriteString("kind", "hover");
+            if (now is not { } hover)
+                return;
+            writer.WriteNumber("board", hover.Board);
+            writer.WriteNumber("page", hover.Page);
+            writer.WriteBoolean("decided", hover.Decided);
+            writer.WriteNumber("options", hover.Options);
+        });
+    }
+
+    // Their cursor: small numbers only (they could send anything); no board means off the course select.
+    private static Hover? hover(JsonElement message)
+    {
+        int? number(string name, int max) => message.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number
+            && value.TryGetInt32(out var n) && n >= 0 && n <= max ? n : null;
+        if (number("board", 16) is not { } board)
+            return null;
+        var options = message.TryGetProperty("options", out var bits) && bits.ValueKind == JsonValueKind.Number && bits.TryGetInt32(out var o) ? o : 0;
+        return new Hover(board, number("page", 9999) ?? 0,
+            message.TryGetProperty("decided", out var decided) && decided.ValueKind == JsonValueKind.True, options);
+    }
+
     /// <summary>Each tick: sends what's due, and takes the other player's messages.</summary>
     public void Tick()
     {
@@ -192,8 +243,10 @@ internal sealed class OnlineMatch(GameShell shell)
         {
             due(null);
             _browsed = (null, -1);
+            _hovering = null;
         }
         sendPreview(session);
+        sendHover(session);
         session.Pump();
         while (session.Messages.TryTake(out var message))
             handle(session, message);
@@ -278,8 +331,9 @@ internal sealed class OnlineMatch(GameShell shell)
     {
         if (request.Players.Length != 1 || _mine is null || connected() is not { } session || _partnerMissing)
             return request;
-        if (_theirs is not { } theirs || theirs.Song != request.Song)
+        if (_theirs is not { Proposed: false } theirs || theirs.Song != request.Song)
             return null;
+        _proposed = null;
         if (together(request, theirs, session.IsHost ? _mine.Seed : theirs.Seed) is not { } play)
         {
             shell.Sync.Notices.AddLocal(T("online.no_course"), NoticeSeverity.Warning);
@@ -298,13 +352,58 @@ internal sealed class OnlineMatch(GameShell shell)
         ? shell.FindSong(theirs.Song) : null;
 
     /// <summary>The course the other player picked for their song.</summary>
-    public TaikoCourse? TheirCourse => TheirSong is null ? null : _theirs?.Course;
+    public TaikoCourse? TheirCourse => theirPick?.Course;
+
+    // Their course pick on the song here: theirs waiting for this player's course, or (the chooser) on the song agreed on;
+    // a lobby partner (Drumhead) sends no live cursor, so this is all the chooser sees of them.
+    private Pick? theirPick => _theirs is { Proposed: false } theirs && (TheirSong is not null || MyTurn && Agreed) ? theirs : null;
 
     /// <summary>The chart the other player picked for their song (its id: an osu! set has many Oni charts).</summary>
-    public string? TheirChart => TheirSong is null ? null : _theirs?.Chart;
+    public string? TheirChart => theirPick?.Chart;
 
     /// <summary>The play options the other player picked their song with.</summary>
-    public TaikoPlayOptions? TheirOptions => TheirSong is null || _theirs is not { } theirs ? null : TaikoPlayOptions.FromBits(theirs.Options);
+    public TaikoPlayOptions? TheirOptions => theirPick is { } theirs ? TaikoPlayOptions.FromBits(theirs.Options) : null;
+
+    /// <summary>A song is agreed on, or picked by one of the two: their course select cursor shows on this player's.</summary>
+    public bool Agreed => connected() is not null && !InSong && (_proposed is not null || _mine is not null || _theirs is not null);
+
+    /// <summary>This player chooses the next song and hasn't asked the other onto one yet (Green's "Select this song?").</summary>
+    public bool MayPropose => connected() is not null && MyTurn && !InSong && _mine is null && _proposed is null;
+
+    /// <summary>
+    /// The chooser's song, before any course: the other player's game comes to its course select now, and both choose there
+    /// (<see cref="TheirHover"/>); the song starts once both have decided. <paramref name="chart"/>: any of its charts' ids,
+    /// by which the other finds their own copy of a custom song.
+    /// </summary>
+    public void Propose(SongKey song, string? chart)
+    {
+        if (!MayPropose || connected() is not { } session)
+            return;
+        _proposed = song;
+        session.Messages.Send(writer =>
+        {
+            writer.WriteString("kind", "song");
+            writer.WriteString("source", song.Source.ToString());
+            writer.WriteString("song", song.StableId);
+            if (chart is not null) writer.WriteString("chart", chart);
+        });
+    }
+
+    // The chooser left the course select of the song they asked about (back to the list): the other player's goes too.
+    private void withdraw()
+    {
+        if (_proposed is null || _mine is not null || InSong || connected() is not { } session)
+            return;
+        session.Messages.Send(static writer => writer.WriteString("kind", "cancel"));
+        reset();
+    }
+
+    /// <summary>
+    /// The other player's options as their course select shows them now (live), else as they picked their song; null with no
+    /// song agreed on by either.
+    /// </summary>
+    public TaikoPlayOptions? PartnerOptions => Agreed && TheirHover is { } live
+        ? TaikoPlayOptions.FromBits(live.Options) : TheirOptions;
 
     /// <summary>
     /// This player's chart (by its index in <see cref="TheirSong"/>'s charts) of the other player's song: it plays as a pick
@@ -333,14 +432,43 @@ internal sealed class OnlineMatch(GameShell shell)
     public bool Picked => _mine is not null && !InSong;
 
     /// <summary>The chooser picked and the other player's course hasn't come yet (the lobby shows the wait).</summary>
-    public bool WaitingForTheirCourse => WaitingForPartner && _theirs is null;
+    public bool WaitingForTheirCourse => _mine is not null && !InSong && _theirs is not { Proposed: false };
 
     /// <summary>This player's own pick while it waits for the other's (the song and course), else null.</summary>
     public (SongSelectSong? Song, TaikoCourse Course)? MyPick => _mine is { } mine && !InSong ? (shell.FindSong(mine.Song), mine.Course) : null;
 
+    /// <summary>
+    /// The chooser takes back their decided pick, staying on its course select (Green: the back button while they wait); the
+    /// other player is told and leaves its course select. False with no pick waiting for the other's course.
+    /// </summary>
+    public bool Unpick()
+    {
+        if (!WaitingForTheirCourse || connected() is not { } session)
+            return false;
+        shell.SongSelectFlow.AbandonCover();
+        // On a song agreed on, only this player's course goes: both stay on its course select.
+        if (_proposed is not null || _theirs is { Proposed: true })
+        {
+            session.Messages.Send(static writer => writer.WriteString("kind", "undecide"));
+            _mine = null;
+            return true;
+        }
+        session.Messages.Send(static writer => writer.WriteString("kind", "cancel"));
+        reset();
+        return true;
+    }
+
     /// <summary>The chooser stops waiting: back to Song Select, still in the room, and the other's song goes too.</summary>
     public void Cancel()
     {
+        // On a song the chooser proposed (Green), only this player's course goes: the song stays agreed on.
+        if (_theirs is { Proposed: true } && !InSong)
+        {
+            shell.Room.Session?.Messages.Send(static writer => writer.WriteString("kind", "undecide"));
+            _mine = null;
+            shell.SongSelectFlow.CancelCover();
+            return;
+        }
         shell.Room.Session?.Messages.Send(static writer => writer.WriteString("kind", "cancel"));
         reset();
         shell.SongSelectFlow.CancelCover();
@@ -422,6 +550,8 @@ internal sealed class OnlineMatch(GameShell shell)
         (_mine, _theirs, _theirReady, _go, InSong, _partnerMissing, _readySince, _goAt) = (null, null, false, false, false, false, 0, 0);
         (_chooserSong, _awaiting, _packing, _unpacking, _sending) = (null, null, null, null, false);
         (TheirBrowse, _previewSent, _previewDue, _browsed) = (null, null, null, (null, -1));
+        TheirHover = null;
+        _proposed = null;
         shell.Room.Session?.Transfer.Cancel();
         shell.SelectMemory.ShowOnlineSong(null);
     }
@@ -434,8 +564,10 @@ internal sealed class OnlineMatch(GameShell shell)
         {
             case "pick" when pick(message) is { } theirs:
                 TheirBrowse = null;
-                if (MyTurn || _mine is not null)
-                    _theirs = theirs;
+                // Their course on a song agreed on (or this player's own pick waiting): the song is the one here.
+                if (MyTurn || _mine is not null || _theirs is { Proposed: true })
+                    _theirs = _chooserSong is { } chooserKey && theirs.Song == chooserKey && _theirs is { } agreed
+                        ? theirs with { Song = agreed.Song } : theirs;
                 else if (local(session, theirs) is { } playable)
                 {
                     _theirs = playable;
@@ -485,6 +617,22 @@ internal sealed class OnlineMatch(GameShell shell)
                 break;
             case "preview":
                 TheirBrowse = MyTurn ? null : browse(message);
+                break;
+            case "hover":
+                TheirHover = hover(message);
+                break;
+            // The chooser's song, no course yet: this player's game goes to its course select (as their pick, on its own).
+            case "song" when !MyTurn && !InSong && _mine is null && proposal(message) is { } proposed:
+                TheirBrowse = null;
+                if (local(session, proposed) is { } here)
+                {
+                    _theirs = here;
+                    comeToSong(here.Song);
+                }
+                break;
+            // They took their course back: on the song agreed on, they choose again.
+            case "undecide" when !InSong:
+                _theirs = _theirs is { } decided && !MyTurn ? decided with { Proposed = true } : null;
                 break;
             case "go":
                 _go = true;
@@ -589,6 +737,18 @@ internal sealed class OnlineMatch(GameShell shell)
         int[] counts = [number("great"), number("good"), number("miss"), number("combo"), number("rolls"), number("gauge")];
         return counts.Any(static count => count < 0) ? null
             : new TaikoPlayResult(TaikoCourse.Oni, score, counts[0], counts[1], counts[2], counts[3], counts[4], counts[5], clearedValue.GetBoolean());
+    }
+
+    // The chooser's song from the other player (Green's "Select this song?"): anything in it may be nonsense.
+    private static Pick? proposal(JsonElement message)
+    {
+        if (!message.TryGetProperty("source", out var source) || source.ValueKind != JsonValueKind.String
+            || !Enum.TryParse<SongSourceKind>(source.GetString(), out var kind) || !Enum.IsDefined(kind)
+            || !message.TryGetProperty("song", out var id) || id.ValueKind != JsonValueKind.String || id.GetString() is not { Length: > 0 and <= 256 } stableId)
+            return null;
+        var chart = message.TryGetProperty("chart", out var chartId) && chartId.ValueKind == JsonValueKind.String
+            && chartId.GetString() is { Length: > 0 and <= 256 } found ? found : null;
+        return new Pick(new SongKey(kind, stableId), TaikoCourse.Oni, 0, 0, chart, Proposed: true);
     }
 
     // A pick from the other player: anything in it may be nonsense.

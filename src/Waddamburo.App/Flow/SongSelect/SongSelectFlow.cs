@@ -625,7 +625,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
     internal static void publishOptions(LumenPlayer movie, int side, int? drum = null) =>
         publishOptions(movie, TaikoGuest.Options[side], drum ?? side + 1);
 
-    private static void publishOptions(LumenPlayer movie, TaikoPlayOptions options, int to)
+    internal static void publishOptions(LumenPlayer movie, TaikoPlayOptions options, int to)
     {
         movie.Publish("player.speedIndex", LumenHostValue.FromNumber(options.SpeedIndex), to);
         movie.Publish("player.speed", LumenHostValue.FromNumber(options.ScrollSpeed), to);
@@ -669,6 +669,17 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
                     ? rows(loaded => chooseStars(loaded, host.Session.Catalog, stars)) : "stars.choose takes an index of stars.songs (0 to 39)")
                 .Handle("song.preview", _ => rows(loaded => previewSong(loaded, host.Session)))
                 .Handle("song.start", _ => rows(loaded => startSong(loaded, host.Session)))
+                .Handle("select.propose", _ => rows(loaded => proposeSong(loaded, host.Session, movie)))
+                .Handle("select.unpick", _ => Shell.Match.Unpick() ? null : "no pick of this player's waits for the other's course")
+                .Handle("select.hover", arguments =>
+                {
+                    if (at(arguments, 0) is not { } board)
+                        Shell.Match.NotHovering();
+                    else
+                        Shell.Match.Hovering(board, at(arguments, 1) ?? 0, arguments.Length > 2 && arguments[2].Kind == LumenHostValueKind.Boolean
+                            && arguments[2].AsBoolean(), at(arguments, 3) is 2 ? 1 : 0);
+                    return null;
+                })
                 .Handle("select.ready", _ =>
                 {
                     if (host is ProviderSongSelect { WaitForTitle: true } provider)
@@ -784,9 +795,49 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             ? LumenHostValue.FromNumber((int)theirCourse) : LumenHostValue.Undefined);
         movie.Publish("select.partnerChart", partnerChart(host.Session, shown) is { } theirChart
             ? LumenHostValue.FromNumber(theirChart) : LumenHostValue.Undefined);
-        if (Shell.Match.TheirOptions is { } theirOptions && Shell.Credit.PartnerSide is { } partnerSide)
+        // Their course select cursor, live, once a song is agreed on by one of the two (the chooser waiting, or their song here).
+        var hover = Shell.Credit.PartnerSide is not null && Shell.Match.Agreed ? Shell.Match.TheirHover : null;
+        // Green, online, this player's song to choose: deciding one asks "Select this song?" first (select.propose).
+        movie.Publish("select.asks", LumenHostValue.FromBoolean(Shell.OnlineMode.ProposesSong && Shell.Match.MayPropose));
+        // The question went without an answer (the modal's own back): the movie's list goes on.
+        if (_asking && !Shell.Modal.IsOpen)
+        {
+            _asking = false;
+            movie.Emit("select.answer", LumenHostValue.FromBoolean(false));
+        }
+        movie.Publish("select.partnerBoard", hover is { } live ? LumenHostValue.FromNumber(live.Board) : LumenHostValue.Undefined);
+        movie.Publish("select.partnerPage", hover is { } on ? LumenHostValue.FromNumber(on.Page) : LumenHostValue.Undefined);
+        movie.Publish("select.partnerDecided", LumenHostValue.FromBoolean(hover?.Decided == true));
+        if (Shell.Match.PartnerOptions is { } theirOptions && Shell.Credit.PartnerSide is { } partnerSide)
             publishOptions(movie, theirOptions, partnerSide + 1);
         movie.Publish("select.timeLeft", host.Session.TimeLeft is { } left ? LumenHostValue.FromNumber(left) : LumenHostValue.Undefined);
+    }
+
+    private bool _asking;
+
+    // Online, the chooser decided a song in the list: asked first; yes takes the other player to its course select with
+    // this one (select.answer tells the movie either way).
+    private string? proposeSong(LibraryRows rows, SongSelectSession session, LumenPlayer movie)
+    {
+        if (!Shell.OnlineMode.ProposesSong || !Shell.Match.MayPropose || _asking)
+            return "not choosing a song for an online room";
+        if (rows.Selected?.Tag is not SongTag tag || !session.Catalog.TryGetSong(tag.Folder, tag.Song, out var song))
+            return "the cursor is not on a song";
+        var descriptor = song.Descriptor;
+        _asking = true;
+        Shell.Modal.Open(Strings.T("online.propose_title"), Strings.T("online.propose_confirm", descriptor.Title.Primary),
+            (Strings.T("online.propose_yes"), () =>
+            {
+                _asking = false;
+                Shell.Match.Propose(descriptor.Key, descriptor.Charts.FirstOrDefault(static chart => chart.Course is not null)?.Key.StableId);
+                movie.Emit("select.answer", LumenHostValue.FromBoolean(true));
+            }),
+            (Strings.T("menu.cancel"), () =>
+            {
+                _asking = false;
+                movie.Emit("select.answer", LumenHostValue.FromBoolean(false));
+            }));
+        return null;
     }
 
     // Our screens' heart (favourite.toggle) and P: marks or unmarks the song under the cursor (song.favourite shows it).

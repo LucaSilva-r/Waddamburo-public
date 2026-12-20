@@ -42,6 +42,9 @@ internal class OnlineFrontend(GameShell shell)
     /// <summary>Escape gives up the wait for the other player's course (the pick taken back).</summary>
     public virtual bool EscapeCancelsWait => true;
 
+    /// <summary>The chooser's song is asked about and agreed on first, both players then choosing their courses on it (Green).</summary>
+    public virtual bool ProposesSong => false;
+
     /// <summary>
     /// The other player went: a player picking on Song Select goes back to the lobby, and so does one whose pick is made
     /// (waiting for theirs, or the song loading under the rainbow): there is nobody to play it with. A song under way ends.
@@ -143,6 +146,8 @@ internal sealed class GreenOnlineFrontend(GameShell shell) : OnlineFrontend(shel
     public override bool WaitsInLobby() => Shell.Match.WaitingForTheirCourse;
 
     public override bool EscapeCancelsWait => false;
+
+    public override bool ProposesSong => true;
 
     public override string? LeaveSongSelect()
     {

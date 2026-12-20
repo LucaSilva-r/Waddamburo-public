@@ -1106,6 +1106,46 @@
       "sample": ""
     },
     {
+      "name": "select.asks",
+      "kind": "state",
+      "type": "bool",
+      "scope": "select",
+      "description": "Online, this player chooses the next song: deciding a song asks select.propose first.",
+      "sample": "false"
+    },
+    {
+      "name": "select.propose",
+      "kind": "request",
+      "type": "",
+      "scope": "select",
+      "description": "Online: asks the player whether to play the song under the cursor with the other player; the answer comes as select.answer (yes: both go to its course select).",
+      "sample": ""
+    },
+    {
+      "name": "select.answer",
+      "kind": "event",
+      "type": "yes: bool",
+      "scope": "select",
+      "description": "The answer to select.propose: true, the other player comes to this song's course select (go on into it); false, stay in the list.",
+      "sample": ""
+    },
+    {
+      "name": "select.unpick",
+      "kind": "request",
+      "type": "",
+      "scope": "select",
+      "description": "Online: takes back this player's decided pick that waits for the other player's course; the course select is theirs again and the other player leaves it. Refused with no such pick.",
+      "sample": ""
+    },
+    {
+      "name": "select.hover",
+      "kind": "request",
+      "type": "board: number, page: number, decided: bool, drum: number (all optional)",
+      "scope": "select",
+      "description": "Online: this player's course select cursor (its board, an osu! set's page, decided), shown live on the other player's course select with this drum's options; with no board, off the course select.",
+      "sample": ""
+    },
+    {
       "name": "select.title",
       "kind": "request",
       "type": "",
@@ -1184,6 +1224,30 @@
       "scope": "select",
       "description": "Online, on the other player's song: the course they decided (0 easy to 4 ura), shown as their drum's decided cursor; their options come as player.* on that drum. No value otherwise.",
       "sample": "3"
+    },
+    {
+      "name": "select.partnerBoard",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "Online, on a song agreed on: the board the other player's course select cursor is on (live, as their select.hover). No value otherwise.",
+      "sample": "6"
+    },
+    {
+      "name": "select.partnerPage",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "Online: the osu! set page the other player's course select shows (live). No value otherwise.",
+      "sample": "0"
+    },
+    {
+      "name": "select.partnerDecided",
+      "kind": "state",
+      "type": "bool",
+      "scope": "select",
+      "description": "Online: the other player's live course select cursor stands decided.",
+      "sample": "false"
     },
     {
       "name": "select.partnerChart",

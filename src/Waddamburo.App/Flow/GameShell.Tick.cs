@@ -148,13 +148,11 @@ internal sealed partial class GameShell
         if (!typingOrCapturing && !overlayOpen && !keys.IsDown(SdlKeyboardKey.Escape)
             && (movieBack && GameActions.Down(keys, GameAction.Menu) || drumBack))
         {
-            // A pick waiting for the other player's course holds Song Select still: back is the pause menu (Leave room).
+            // A pick waiting for the other player's course: back takes it back (our movie), else the pause menu (Leave room).
             if (scene is SongSelect.SongSelectFlow select)
             {
-                if (Match.Picked)
+                if (!select.Back() && Match.Picked)
                     OpenMenu();
-                else
-                    select.Back();
             }
             else if (scene is EntryFlow entry)
                 entry.Back();
