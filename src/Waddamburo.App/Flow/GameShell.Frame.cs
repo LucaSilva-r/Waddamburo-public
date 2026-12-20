@@ -455,13 +455,7 @@ internal sealed partial class GameShell
             }
         // The F5 HUD last of all, over every button: it keeps to its corner.
         top.AddRange(Fitted(_performance.Quads()));
-        if (top.Count == 0)
-            return frame;
-        return new RenderFrame(frame.ClearColor, frame.Quads.AddRange(top), frame.ContentAspectRatio)
-        {
-            BlurredQuads = frame.BlurredQuads,
-            BackdropBrightness = frame.BackdropBrightness,
-        };
+        return frame.WithOnTop(top);
     }
 
     // The touch buttons for what a keyboard does here that the drum can't (each presses the key the scene already reads):

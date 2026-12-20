@@ -195,6 +195,17 @@ public sealed unsafe partial class SdlApplication
             toggleInspect!();
             _inspecting = !_inspecting;
         }
+        // The fixed-step tick and what it reads: made once, not per pass (the frame limiter's idle passes run thousands
+        // a second, and a closure over the pass's own locals was allocated on each of them).
+        var delivered = false;
+        var eventTime = TimeSpan.Zero;
+        SdlKeyboardSnapshot keyboard = SdlKeyboardSnapshot.Empty;
+        void tick()
+        {
+            simulationTick(delivered ? new SdlKeyboardSnapshot(_pressedKeys, timestamp: eventTime) : keyboard);
+            delivered = true;
+        }
+        Action tickAction = tick;
         _quitRequested = false;
         _pixelSize = null; // re-query on loop entry in case fullscreen/HiDPI negotiated during boot
         while (running && !_quitRequested && (frameLimit is null || renderedFrames < frameLimit))
@@ -576,7 +587,7 @@ public sealed unsafe partial class SdlApplication
             var betweenFrames = previousFrameEnd == 0 ? TimeSpan.Zero : Stopwatch.GetElapsedTime(previousFrameEnd, timestamp);
             previousTimestamp = timestamp;
             var remainingTicks = tickLimit is int limit ? limit - simulationTicks : int.MaxValue;
-            var eventTime = TimeSpan.FromTicks(checked((long)(SDL_GetTicksNS() / 100)));
+            eventTime = TimeSpan.FromTicks(checked((long)(SDL_GetTicksNS() / 100)));
             if (_renderer!.ImGuiLayer is { } gui)
             {
                 int logicalWidth, logicalHeight;
@@ -586,18 +597,14 @@ public sealed unsafe partial class SdlApplication
                     new(Math.Max(1, logicalWidth), Math.Max(1, logicalHeight)),
                     new(Math.Max(1, pixelWidth), Math.Max(1, pixelHeight)));
             }
-            var keyboard = new SdlKeyboardSnapshot(_pressedKeys, pendingPresses, eventTime);
+            keyboard = new SdlKeyboardSnapshot(_pressedKeys, pendingPresses, eventTime);
             var frameInputStart = Stopwatch.GetTimestamp();
             updateFrame?.Invoke(keyboard);
             var frameInputTime = Stopwatch.GetElapsedTime(frameInputStart);
             var inputTime = performanceActive ? Stopwatch.GetElapsedTime(inputStart) : TimeSpan.Zero;
-            var delivered = updateFrame is not null;
+            delivered = updateFrame is not null;
             var updateStart = Stopwatch.GetTimestamp();
-            var update = clock.AddElapsed(elapsed, () =>
-            {
-                simulationTick(delivered ? new SdlKeyboardSnapshot(_pressedKeys, timestamp: eventTime) : keyboard);
-                delivered = true;
-            }, remainingTicks);
+            var update = clock.AddElapsed(elapsed, tickAction, remainingTicks);
             if (delivered)
                 pendingPresses.Clear();
             simulationTicks += update.ExecutedTicks;

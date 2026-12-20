@@ -26,6 +26,21 @@ public sealed class RenderSnapshotTests
     }
 
     [Fact]
+    public void OnTopGrowsASharedFrameInPlaceAndTheBaseKeepsItsOwnQuads()
+    {
+        var quad = RenderQuad.FromRectangles(new RenderTextureId(1), new(0, 0, 1, 1), new(0, 0, 1, 1),
+            new(1, 1, 1, 1), new(0, 0, 0, 0));
+        var list = new List<RenderQuad> { quad, quad };
+        var scene = RenderFrame.Shared(new(0, 0, 0, 1), list, blurredQuads: 1);
+        var shown = scene.WithOnTop([quad]);
+        Assert.Equal(3, list.Count); // no copy: the overlay went into the frame's own list
+        Assert.Equal(3, shown.QuadSpan.Length);
+        Assert.Equal(2, scene.QuadSpan.Length); // what the presenter holds still reads (the scene without the overlay)
+        Assert.Equal(2, scene.Detached().Quads.Length);
+        Assert.Equal(1, shown.BlurredQuads);
+    }
+
+    [Fact]
     public void AdapterPreservesMaskOrderDepthAndTextureCoordinates()
     {
         var shape = new LumenRenderQuad(3, new(0, 0, 0, 0), new(100, 0, 1, 0),

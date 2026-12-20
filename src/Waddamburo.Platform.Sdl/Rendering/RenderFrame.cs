@@ -154,6 +154,7 @@ public sealed class RenderFrame
     private ImmutableArray<RenderQuad>? _quads;
     private readonly List<RenderQuad>? _shared;
     private readonly int _sharedCount;
+    private int? _grownTo; // the list's count once WithOnTop appended to it: this frame still reads its own part
 
     public RenderColor ClearColor { get; }
 
@@ -162,8 +163,24 @@ public sealed class RenderFrame
 
     /// <summary>The quads without a copy, for drawing.</summary>
     public ReadOnlySpan<RenderQuad> QuadSpan => _quads is { } own ? own.AsSpan()
-        : _shared!.Count == _sharedCount ? System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_shared)
+        : _shared!.Count == (_grownTo ?? _sharedCount) ? System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_shared)[.._sharedCount]
         : throw new InvalidOperationException("A shared frame was read after its list was reused (keep Detached() instead).");
+
+    /// <summary>
+    /// This frame with <paramref name="top"/> drawn over it. A shared frame grows its list in place, so the frame's quads
+    /// are not copied every frame (this frame still reads only its own); a frame of its own copies them.
+    /// </summary>
+    public RenderFrame WithOnTop(List<RenderQuad> top)
+    {
+        ArgumentNullException.ThrowIfNull(top);
+        if (top.Count == 0)
+            return this;
+        if (_shared is null || _shared.Count != _sharedCount || _grownTo is not null)
+            return new RenderFrame(ClearColor, Quads.AddRange(top), ContentAspectRatio) { BlurredQuads = BlurredQuads, BackdropBrightness = BackdropBrightness };
+        _shared.AddRange(top);
+        _grownTo = _shared.Count;
+        return new RenderFrame(ClearColor, _shared, ContentAspectRatio) { BlurredQuads = BlurredQuads, BackdropBrightness = BackdropBrightness };
+    }
 
     /// <summary>This frame with quads of its own (itself when it has them): what a frame kept past the next one holds.</summary>
     public RenderFrame Detached() => _shared is null ? this
