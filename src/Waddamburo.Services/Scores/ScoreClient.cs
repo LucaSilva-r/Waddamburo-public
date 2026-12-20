@@ -95,6 +95,9 @@ public sealed class ScoreClient(HttpClient http)
     public static ScoreProfile? ParseProfile(JsonElement data) => data.Deserialize(ScoreJson.Default.ScoreProfile);
 
     private int _syncing;
+    // A sync asked for while one ran: it runs after (that one may be past the plays already).
+    // ponytail: the last request waiting wins; a queue if several drums' syncs ever pile up.
+    private Action? _syncAgain;
 
     /// <summary>The client's HTTP connection (its token), for other endpoints such as home pairing.</summary>
     public HttpClient Http => http;
@@ -461,6 +464,7 @@ public sealed class ScoreClient(HttpClient http)
     {
         if (Interlocked.Exchange(ref _syncing, 1) == 1)
         {
+            Volatile.Write(ref _syncAgain, () => SyncInBackground(store, baid, null, completed, uploadCustomSongs, canUploadChart));
             job?.Complete();
             return;
         }
@@ -483,6 +487,7 @@ public sealed class ScoreClient(HttpClient http)
             finally
             {
                 Volatile.Write(ref _syncing, 0);
+                Interlocked.Exchange(ref _syncAgain, null)?.Invoke();
             }
         });
     }

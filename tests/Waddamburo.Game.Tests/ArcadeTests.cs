@@ -251,6 +251,21 @@ public sealed class ArcadeTests
         Assert.Contains("gameplay_skin = auto", upgraded);
     }
 
+    // Builds wrote config_version 28 with seven blocks more than 28: those files gain nothing twice, and a file really
+    // at 28 gains the seven.
+    [Fact]
+    public void VersionTwentyEightFilesUpgradeWithoutDuplicates()
+    {
+        var full = ArcadeSettings.DefaultFileText.Replace($"config_version = {ArcadeSettings.CurrentVersion}", "config_version = 28");
+        var upgraded = ArcadeSettings.Upgrade(full);
+        Assert.Equal(ArcadeSettings.CurrentVersion, ArcadeSettings.Parse(upgraded).Version);
+        var comments = upgraded.Split('\n').Where(static line => line.TrimStart().StartsWith('#')).ToList();
+        Assert.Equal(comments.Count, comments.Distinct().Count());
+        var cut = full[..full.IndexOf("autoplay", StringComparison.Ordinal)];
+        cut = cut[..cut.LastIndexOf('#')];
+        Assert.Contains("osu_libraries_asked", ArcadeSettings.Upgrade(cut));
+    }
+
     [Fact]
     public void MouseControlsAreOnUnlessTurnedOff()
     {

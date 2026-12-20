@@ -90,10 +90,9 @@ internal class OnlineFrontend(GameShell shell)
         return true;
     }
 
-    /// <summary>The chooser took their pick back: the lobby's course page goes by itself (OnlineMatch.TheirSong).</summary>
-    public virtual void TheirPickTakenBack()
-    {
-    }
+    /// <summary>The chooser took their pick back: the lobby's course page goes by itself (OnlineMatch.TheirSong). True
+    /// when this moves to another screen (then nothing else may start a reload).</summary>
+    public virtual bool TheirPickTakenBack() => false;
 
     private LobbyTyping? _typing;
 
@@ -166,9 +165,11 @@ internal sealed class GreenOnlineFrontend(GameShell shell) : OnlineFrontend(shel
     }
 
     // The chooser took the pick back: off its course select.
-    public override void TheirPickTakenBack()
+    public override bool TheirPickTakenBack()
     {
-        if (Shell.Active.Id == FlowScenes.SongSelect)
-            ToLobby();
+        if (Shell.Active.Id != FlowScenes.SongSelect)
+            return false;
+        ToLobby();
+        return true;
     }
 }

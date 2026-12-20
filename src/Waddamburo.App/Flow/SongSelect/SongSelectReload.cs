@@ -21,6 +21,9 @@ internal sealed class SongSelectReload(GameShell shell)
 
     public bool Busy => _stage != Stage.None;
 
+    /// <summary>Drops a reload under way (the service menu's reset): its change and scene never run.</summary>
+    public void Cancel() => (_stage, _change, _next, _scene) = (Stage.None, null, null, null);
+
     /// <summary>
     /// Covers the screen, then runs <paramref name="change"/> and reloads Song Select (or shows
     /// <paramref name="next"/> instead). <paramref name="cover"/> replaces the rainbow with another

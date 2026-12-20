@@ -505,7 +505,8 @@ internal sealed partial class GameShell
         if (Active.Id == FlowScenes.Gameplay)
             _gameplay.Discard();
         Coordinator.Flow.CancelPendingTransition();
-        PlayRequests.CancelPending();
+        Reload.Cancel();
+        SongSelectFlow.AbandonCover(); // a pick's rainbow and its pending play
         Overlay.Clear();
         Don?.SetDialogDon(false);
         Players.Reset();

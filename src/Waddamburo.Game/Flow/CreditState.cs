@@ -46,10 +46,10 @@ public class CreditState
     /// <summary>Songs played this credit. A new credit (0) offers the tutorials again.</summary>
     public int SongsPlayed
     {
-        get;
+        get => _songsPlayed;
         set
         {
-            field = value;
+            _songsPlayed = value;
             if (value == 0)
             {
                 (TutorialSeen, WaiwaiTutorialSeen, AiTutorialSeen) = (false, false, false);
@@ -57,6 +57,16 @@ public class CreditState
             }
         }
     }
+
+    /// <summary>An abandoned song gives its stage back: one song fewer, the same credit (no <see cref="Started"/>, the
+    /// tutorials stay seen).</summary>
+    public void RefundStage()
+    {
+        if (_songsPlayed > 0)
+            _songsPlayed--;
+    }
+
+    private int _songsPlayed;
 
     /// <summary>A new credit began (<see cref="SongsPlayed"/> went back to 0): what the features keep per credit goes.</summary>
     public event Action? Started;

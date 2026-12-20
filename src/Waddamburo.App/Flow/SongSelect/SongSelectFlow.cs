@@ -335,6 +335,9 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
         Shell.Overlay.Clear();
         gameplay.ResetRainbow();
         _cover = new Cover();
+        // A dan course picked goes with it (it would make the next ordinary pick a course).
+        _course = null;
+        Shell.Gameplay.Dan = null;
     }
 
     private void stopMusic()
@@ -1705,9 +1708,7 @@ internal sealed class SongSelectFlow(GameShell shell, GameplayFlow gameplay, Cal
             or NotSupportedException or IOException or OverflowException or ArgumentException)
         {
             Console.Error.WriteLine($"Cannot play selected chart: {exception.Message}");
-            Shell.PlayRequests.CancelPending();
-            Shell.Overlay.Clear();
-            gameplay.ResetRainbow();
+            AbandonCover();
             Shell.Scenes.Show(FlowScenes.SongSelect);
             return;
         }

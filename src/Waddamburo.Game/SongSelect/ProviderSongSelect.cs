@@ -28,8 +28,9 @@ public sealed class ProviderSongSelect(SongSelectSession session) : ISongSelectS
 
     public bool OwnReady() => _attached;
 
+    // The list's cursor row (ListSong; null on a folder), the song in course select before it.
     public SongSelectSong? SongUnderCursor => session.CourseSelectSong
-        ?? (session.Catalog.TryGetSong(session.StartCategory, session.StartSong, out var song) ? song : null);
+        ?? (ListSong is var (category, index) && session.Catalog.TryGetSong(category, index, out var song) ? song : null);
 
     public int SupportLevel { get; set; }
 

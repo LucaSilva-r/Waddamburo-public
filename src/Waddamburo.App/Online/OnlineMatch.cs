@@ -57,8 +57,12 @@ internal sealed class OnlineMatch(GameShell shell)
     /// <summary>A song with the other player is loading or being played.</summary>
     public bool InSong { get; private set; }
 
-    /// <summary>The other player's own result of the last song together, as their game counted it (null until it arrives).</summary>
+    /// <summary>The other player's own result of the last song together, as their game counted it (null until it arrives;
+    /// it may come during the results, so it stays until the next play starts).</summary>
     public TaikoPlayResult? PartnerResult { get; private set; }
+
+    /// <summary>A play not with the other player starts: the last song together's result is not its.</summary>
+    public void PlayedAlone() => PartnerResult = null;
 
     /// <summary>
     /// This player's notes are over: their result goes to the other player, whose results screen shows it as it is,
@@ -158,17 +162,34 @@ internal sealed class OnlineMatch(GameShell shell)
         if (_previewDue == _previewSent || System.Diagnostics.Stopwatch.GetElapsedTime(_previewDueSince) < PreviewSettle)
             return;
         var browse = _previewSent = _previewDue;
-        session.Messages.Send(writer =>
+        // A room message is at most 1 kB and Japanese text escapes to 6 bytes a character: the optional fields go
+        // first, then the title is cut, so a long name never throws into the tick.
+        Browse?[] tries = browse is null ? [null]
+            : [browse, browse with { Path = null }, browse with { Path = null, Subtitle = null },
+                browse with { Path = null, Subtitle = null, Title = browse.Title.Length > 40 ? browse.Title[..40] : browse.Title }];
+        foreach (var attempt in tries)
         {
-            writer.WriteString("kind", "preview");
-            if (browse is null)
+            try
+            {
+                session.Messages.Send(writer => writePreview(writer, attempt));
                 return;
-            writer.WriteString("node", browse.Kind);
-            writer.WriteString("title", browse.Title);
-            if (browse.Subtitle is { } subtitle) writer.WriteString("subtitle", subtitle);
-            if (browse.Levels is { } levels) writer.WriteString("levels", levels);
-            if (browse.Path is { } path) writer.WriteString("path", path);
-        });
+            }
+            catch (ArgumentException)
+            {
+            }
+        }
+    }
+
+    private static void writePreview(Utf8JsonWriter writer, Browse? browse)
+    {
+        writer.WriteString("kind", "preview");
+        if (browse is null)
+            return;
+        writer.WriteString("node", browse.Kind);
+        writer.WriteString("title", browse.Title);
+        if (browse.Subtitle is { } subtitle) writer.WriteString("subtitle", subtitle);
+        if (browse.Levels is { } levels) writer.WriteString("levels", levels);
+        if (browse.Path is { } path) writer.WriteString("path", path);
     }
 
     // Their cursor: text only, each field capped (they could send anything).
@@ -432,7 +453,7 @@ internal sealed class OnlineMatch(GameShell shell)
     public bool Picked => _mine is not null && !InSong;
 
     /// <summary>The chooser picked and the other player's course hasn't come yet (the lobby shows the wait).</summary>
-    public bool WaitingForTheirCourse => _mine is not null && !InSong && _theirs is not { Proposed: false };
+    public bool WaitingForTheirCourse => _mine is not null && !InSong && !_partnerMissing && _theirs is not { Proposed: false };
 
     /// <summary>This player's own pick while it waits for the other's (the song and course), else null.</summary>
     public (SongSelectSong? Song, TaikoCourse Course)? MyPick => _mine is { } mine && !InSong ? (shell.FindSong(mine.Song), mine.Course) : null;
@@ -575,13 +596,14 @@ internal sealed class OnlineMatch(GameShell shell)
                 }
                 break;
             // The other player lacks this player's custom song: it goes to them, once this player confirms they may share it.
-            case "need" when MyTurn && _mine is { } mine && _packing is null && !_sending:
+            // Also for a song only proposed (Green: the chooser is still on its course select).
+            case "need" when MyTurn && (_mine?.Song ?? _proposed) is { } wanted && _packing is null && !_sending:
                 shell.Room.AskShare(share =>
                 {
                     if (!share)
                         unshared(session);
-                    else if (_mine == mine)
-                        _packing = Task.Run(() => pack(mine.Song));
+                    else if ((_mine?.Song ?? _proposed) == wanted)
+                        _packing = Task.Run(() => pack(wanted));
                 });
                 break;
             case "unshared" when _awaiting is not null:
@@ -600,10 +622,15 @@ internal sealed class OnlineMatch(GameShell shell)
             // The host stopped waiting: back to the usual list (unless the song is already on its way).
             case "cancel" when !InSong:
                 shell.Sync.Notices.AddLocal(T("online.host_cancelled", name(session)), NoticeSeverity.Info);
-                if (_mine is not null)
-                    shell.SongSelectFlow.CancelCover();
+                // One screen change: the frontend's (Green goes to the lobby), else Song Select starts over. Both
+                // asked for one in turn and the second was dropped as the reload was busy.
+                // The pick's rainbow goes first (it clears the overlay a reload covers with).
+                var picked = _mine is not null;
                 reset();
-                shell.OnlineMode.TheirPickTakenBack();
+                if (picked)
+                    shell.SongSelectFlow.AbandonCover();
+                if (!shell.OnlineMode.TheirPickTakenBack() && picked)
+                    shell.SongSelectFlow.CancelCover();
                 break;
             case "ready":
                 _theirReady = true;

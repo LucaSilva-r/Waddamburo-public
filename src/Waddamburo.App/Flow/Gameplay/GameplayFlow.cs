@@ -227,6 +227,8 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         _play.Lanes.Echo = !_mode.EchoesPartner || _play.Review is not null || request.Players.Length == _sourceCharts.Length ? OnlineEcho.Start(null, clear: Shell.Gameplay) : OnlineEcho.Start(Shell.Gameplay);
         if (Shell.Match.InSong)
             Shell.Match.Start(Shell.Gameplay, request.Players.ToList().FindIndex(player => player.Player != localSlot()));
+        else
+            Shell.Match.PlayedAlone();
         // A 4:3 layout (camera.aspect below 1): the stage drawn squeezed into a 4:3 picture.
         Shell.Application.Squeeze43 = !Shell.Headless && !Shell.Credit.AiBattle && _play.Charts.Length > 0 && fourThree(_play.Charts[0].Effects);
         Waddamburo.Game.Gameplay.StageEffects.Squeezes = Shell.Frontend.GameMovies;
@@ -850,16 +852,8 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         if (input.Escape && !Shell.Arcade.Home || _play.ShutterStartTick >= 0 && (Shell.Tick - _play.ShutterStartTick >= 70 || _mode.ResultsCutIn))
         {
             // An abandoned song gives its stage back: Song Select counts it again when the next one starts (#21).
-            if (input.Escape && !Shell.Arcade.Home && Shell.Credit.SongsPlayed > 0)
-            {
-                var tutorialSeen = Shell.Credit.TutorialSeen; // Giving a stage back is not a new credit.
-                var waiwaiTutorialSeen = Shell.Credit.WaiwaiTutorialSeen;
-                var aiTutorialSeen = Shell.Credit.AiTutorialSeen;
-                Shell.Credit.SongsPlayed--;
-                Shell.Credit.TutorialSeen = tutorialSeen;
-                Shell.Credit.WaiwaiTutorialSeen = waiwaiTutorialSeen;
-                Shell.Credit.AiTutorialSeen = aiTutorialSeen;
-            }
+            if (input.Escape && !Shell.Arcade.Home)
+                Shell.Credit.RefundStage();
             end(finished: !input.Escape || Shell.Arcade.Home);
         }
     }
