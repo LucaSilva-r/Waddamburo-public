@@ -46,6 +46,7 @@ public sealed class NijiiroCatalogProviderTests
             Assert.Contains("nijiiro_datatable_key", new NijiiroCatalogProvider(install).Problem);
             Assert.Contains("nijiiro_datatable_key", new NijiiroCatalogProvider(install, keys: NijiiroKeys.Parse("zz", null)).Problem);
             Assert.Equal("No Nijiiro data there.", new NijiiroCatalogProvider(Path.Combine(install, "nothing")).Problem);
+            await cache.Revalidations; // the warm scan's background check writes the cache: done before the folder goes
         }
         finally
         {

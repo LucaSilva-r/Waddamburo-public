@@ -10,7 +10,7 @@ namespace Waddamburo.App.Tests;
 
 public sealed class SkinScenesShippedTests
 {
-    [Theory]
+    [NativeTextureTheory]
     [InlineData(1)]
     [InlineData(2)]
     public void GreenLibraryArtExistsAndDecodesForEveryDestination(int scale)
