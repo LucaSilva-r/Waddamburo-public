@@ -41,6 +41,9 @@ public interface INoteFlights
 {
     IEnumerable<LumenSceneLayer> ActiveLayers { get; }
 
+    /// <summary>Adds the flights drawn now to <paramref name="into"/> (every frame: nothing allocated).</summary>
+    void AddActive(List<LumenSceneLayer> into) => into.AddRange(ActiveLayers);
+
     bool Owns(LumenPlayer player);
 
     void Trigger(TaikoNoteJudgement judgement);

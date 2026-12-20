@@ -18,7 +18,7 @@ public sealed class LiveEffectsTests
         var note = Marker(); var text = Marker(); var bar = Marker(); var flight = Marker();
         var presentation = new TaikoLumenPresentation(chart, session, [], [],
             new Dictionary<PlayableNoteKind, LumenSceneLayer> { [PlayableNoteKind.Don] = note }, bar, Marker(), Marker().Player, Marker().Player,
-            flights: () => [flight], noteTexts: new Dictionary<string, LumenSceneLayer> { [TaikoNoteText.Labels(chart)[0]] = text });
+            flights: into => into.Add(flight), noteTexts: new Dictionary<string, LumenSceneLayer> { [TaikoNoteText.Labels(chart)[0]] = text });
         var quiet = presentation.CreateLayers(time, showBars: false, showText: false, showFlights: false);
         Assert.Same(note.Player, Assert.Single(quiet.Back).Player);
         Assert.Empty(quiet.Front);
@@ -214,7 +214,7 @@ public sealed class LiveEffectsTests
         var target = Marker() with { Transform = LumenMatrix.Identity with { Y = hitY } };
         var presentation = new TaikoLumenPresentation(chart, session, [], [board, gain, counter, bonus],
             new Dictionary<PlayableNoteKind, LumenSceneLayer>(), Marker(), target, Marker().Player, board.Player,
-            flights: () => [flight], roles: new Dictionary<LumenPlayer, string> { [board.Player] = "lane_obi",
+            flights: into => into.Add(flight), roles: new Dictionary<LumenPlayer, string> { [board.Player] = "lane_obi",
                 [gain.Player] = "score_add_don_1p", [counter.Player] = "renda_num",
                 [bonus.Player] = hitY > 360 ? "sinuchi_combo_bonus_don_1p" : "combo_bonus_don_1p" });
         var effects = new ChartEffects { Layout = [new(zero, zero, "camera", "aspect", .75, ChartEase.Linear),

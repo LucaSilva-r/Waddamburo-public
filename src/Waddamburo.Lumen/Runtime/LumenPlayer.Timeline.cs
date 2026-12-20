@@ -133,10 +133,10 @@ public sealed partial class LumenPlayer
         if ((uint)targetFrame >= (uint)timeline.Frames.Length)
             throw new ArgumentOutOfRangeException(nameof(targetFrame));
 
-        var keyFrame = timeline.KeyFrames.Keys
-            .Where(frame => frame <= targetFrame)
-            .DefaultIfEmpty(-1)
-            .Max();
+        var keyFrame = -1;
+        foreach (var (frame, _) in timeline.KeyFrames)
+            if (frame <= targetFrame && frame > keyFrame)
+                keyFrame = frame;
         clearChildren(instance);
         if (keyFrame >= 0)
         {
@@ -297,10 +297,9 @@ public sealed partial class LumenPlayer
         if (instance.Removed || instance.Frame < 0)
             return;
         var timeline = _sprites[instance.CharacterId];
-        foreach (var action in timeline.Frames[instance.Frame].OfKind(LmbCommandKind.DoAction))
-        {
-            enqueueAction(instance, action);
-        }
+        foreach (var action in timeline.Frames[instance.Frame])
+            if (action.Kind == LmbCommandKind.DoAction)
+                enqueueAction(instance, action);
         foreach (var child in childrenOf(instance))
         {
             if (_sprites.ContainsKey(child.CharacterId))

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Collections.Immutable;
+using Waddamburo.Formats.Lmb;
 using Waddamburo.Lumen.Rendering;
 
 namespace Waddamburo.Lumen.Runtime;
@@ -388,8 +389,52 @@ public sealed partial class LumenPlayer
 
         if (frame == _root.Frame)
             _root.Playing = play;
+        else if (frame > _root.Frame && _root.Frame >= 0 && unchangedUntil(timeline, frame) && still(_root))
+        {
+            // Nothing placed, moved, removed or run on the way and nothing below that animates or was touched: the
+            // seek would rebuild exactly what is there (the note faces, every tick: their loops change every 10 frames).
+            _pendingActions.Clear();
+            _root.Frame = frame;
+            _root.Playing = play;
+            resetInterpolation(_root);
+        }
         else
             seekCore(frame, play);
+    }
+
+    // No command between the root's frame and frame (inclusive) that changes the display or runs a script.
+    private bool unchangedUntil(SpriteTimeline timeline, int frame)
+    {
+        for (var at = _root.Frame + 1; at <= frame; at++)
+            foreach (var command in timeline.Frames[at])
+                if (command.Kind is LmbCommandKind.PlaceObject or LmbCommandKind.RemoveObject or LmbCommandKind.DoAction)
+                    return false;
+        return true;
+    }
+
+    // Below instance only what its timeline placed, untouched by scripts and the host, with no timeline of its own
+    // that plays on or runs a script: a restore would put back the same.
+    private bool still(DisplayInstance instance)
+    {
+        foreach (var child in childrenOf(instance))
+        {
+            if (child.Removed)
+                continue;
+            if (!child.FromTimeline || child.ScriptTransformed || child.ScriptColored || child.HiddenByHost)
+                return false;
+            if (_sprites.TryGetValue(child.CharacterId, out var timeline))
+            {
+                if (timeline.Frames.Length > 1)
+                    return false;
+                if (timeline.Frames.Length == 1)
+                    foreach (var command in timeline.Frames[0])
+                        if (command.Kind == LmbCommandKind.DoAction)
+                            return false;
+            }
+            if (!still(child))
+                return false;
+        }
+        return true;
     }
 
     public void GotoLabel(string label, bool play)
@@ -761,17 +806,33 @@ public sealed partial class LumenPlayer
 
     // A clip by its names from the root ("a/b/name"), else the first live clip anywhere whose own and
     // nearest ancestors' names end the path (as SetInstanceOverlay matches clips).
+    // Hosts ask by the same few paths every frame: each split once (and no closure or boxed enumerator per step).
+    private readonly Dictionary<string, (string[] Names, uint?[] Ids)> _paths = new(StringComparer.Ordinal);
+
     private DisplayInstance? findInstance(string path)
     {
-        var names = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        var instance = _root;
-        foreach (var name in names)
+        if (!_paths.TryGetValue(path, out var split))
         {
+            var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
             // "#<id>" names an unnamed child by its character id.
-            instance = instance.Children.Values.FirstOrDefault(child => !child.Removed
-                && (child.Name == name || name[0] == '#' && child.Name.Length == 0 && name.AsSpan(1).SequenceEqual(child.CharacterId.ToString(CultureInfo.InvariantCulture))));
-            if (instance is null)
-                return names.Length == 0 ? null : findBySuffix(_root, names);
+            _paths[path] = split = (parts, [.. parts.Select(static name => name[0] == '#'
+                && uint.TryParse(name.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : (uint?)null)]);
+        }
+        var (names, ids) = split;
+        var instance = _root;
+        for (var index = 0; index < names.Length; index++)
+        {
+            DisplayInstance? next = null;
+            foreach (var child in childrenOf(instance))
+                if (!child.Removed && (child.Name == names[index]
+                    || ids[index] is { } id && child.Name.Length == 0 && child.CharacterId == id))
+                {
+                    next = child;
+                    break;
+                }
+            if (next is null)
+                return findBySuffix(_root, names);
+            instance = next;
         }
         return instance;
     }
@@ -805,7 +866,7 @@ public sealed partial class LumenPlayer
     public bool TryWriteClipMember(string clipPath, string member, double value)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(clipPath);
-        used(value, "write", clipPath, ":" + member);
+        used(value, "write", clipPath, LumenEdgeLog.Enabled ? ":" + member : null);
         if (findInstance(clipPath) is not { } instance)
             return false;
         instance.Variables[member] = value;

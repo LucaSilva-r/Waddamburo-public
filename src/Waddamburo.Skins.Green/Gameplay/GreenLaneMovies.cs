@@ -20,10 +20,10 @@ public sealed class GreenLaneMovies : ILaneMovies
         // Host label jumps traced in the game: gauge fire on full gauge, splash at Go-Go start (one player only; two-player
         // gameplay loads no splash), and the end-of-song banner. Waiwai has no player gauge, score popup, fire or banner.
         _movies = new GameplayGameMovies(layers["lane_obi"].Player, skin(gaugeRole), gaugeSegments, skin("score_add_don_1p"),
-            (layers.GetValueOrDefault("combo_bonus_don_1p") ?? layers["sinuchi_combo_bonus_don_1p"]).Player,
+            (layers.TryGetValue("combo_bonus_don_1p", out var bonus) ? bonus : layers["sinuchi_combo_bonus_don_1p"]).Player,
             skin("gage_fire_1p"), skin("action_gogotime"), skin("action_result"), layers["lane_hit"].Player,
             skin("fukidashi_level_1p"), skin("dani_enso"), layers["renda_num"].Player, layers["action_fusen_1p"].Player,
-            (kusudama ?? layers.GetValueOrDefault("action_kusudama"))?.Player, layers["lane_hit_effect"].Player);
+            (kusudama ?? (layers.TryGetValue("action_kusudama", out var ball) ? ball : null))?.Player, layers["lane_hit_effect"].Player);
         // Waiwai has its own roll art and backdrop in place of the normal ones.
         _backdrop = new TaikoSkinPresentation(new(skin("chibi"), skin("donbg") ?? skin("donbg_w_00"),
             skin("dance"), skin("bg_fever"), skin("fever"), skin("renda") ?? skin("renda_w_00")));

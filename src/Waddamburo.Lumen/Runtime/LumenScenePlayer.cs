@@ -3,7 +3,23 @@ using Waddamburo.Lumen.Rendering;
 
 namespace Waddamburo.Lumen.Runtime;
 
-public sealed record LumenSceneLayer(
+/// <summary>Lookups that keep "none" as null (a layer is a value: FirstOrDefault and GetValueOrDefault give an empty one).</summary>
+public static class LumenSceneLayers
+{
+    public static LumenSceneLayer? Find(this IEnumerable<LumenSceneLayer> layers, Func<LumenSceneLayer, bool> match)
+    {
+        foreach (var layer in layers)
+            if (match(layer))
+                return layer;
+        return null;
+    }
+
+    public static LumenSceneLayer? Layer<TKey>(this IReadOnlyDictionary<TKey, LumenSceneLayer>? layers, TKey key) =>
+        layers is not null && layers.TryGetValue(key, out var layer) ? layer : null;
+}
+
+/// <summary>One movie on the stage this frame: a value (made per note per frame, so it allocates nothing).</summary>
+public readonly record struct LumenSceneLayer(
     LumenPlayer Player,
     LumenMatrix Transform,
     uint TextureOffset,
@@ -83,7 +99,6 @@ public sealed class LumenScenePlayer
     /// <summary>Puts another movie in a layer's place (a skin's package saved while its screen is up).</summary>
     public void ReplaceLayer(int index, LumenSceneLayer layer)
     {
-        ArgumentNullException.ThrowIfNull(layer);
         if (layer.Player.StageWidth != StageWidth || layer.Player.StageHeight != StageHeight)
             throw new ArgumentException("The player must use the scene's logical stage size.", nameof(layer));
         _layers = _layers.SetItem(index, layer);
@@ -149,15 +164,30 @@ public sealed class LumenScenePlayer
     }
 
     public LumenRenderSnapshot CreateRenderSnapshot(float interpolationFraction = 1f,
-        Func<LumenPlayer, float>? playerInterpolation = null, LumenQuadBuffer? buffer = null)
+        Func<LumenPlayer, float>? playerInterpolation = null, LumenQuadBuffer? buffer = null) =>
+        Render(StageWidth, StageHeight, _layers.AsSpan(), interpolationFraction, playerInterpolation, buffer);
+
+    /// <summary>
+    /// <see cref="CreateRenderSnapshot"/> of the given layers, without a scene player: a frame that lays its layers out
+    /// anew (gameplay) renders them from its own reused list.
+    /// </summary>
+    public static LumenRenderSnapshot Render(float stageWidth, float stageHeight, ReadOnlySpan<LumenSceneLayer> layers,
+        float interpolationFraction = 1f, Func<LumenPlayer, float>? playerInterpolation = null, LumenQuadBuffer? buffer = null)
     {
+        foreach (ref readonly var layer in layers)
+        {
+            ArgumentNullException.ThrowIfNull(layer.Player);
+            if (layer.Player.StageWidth != stageWidth || layer.Player.StageHeight != stageHeight)
+                throw new ArgumentException("Every child player must use the scene's logical stage size.", nameof(layers));
+            validateTransform(layer.Transform, nameof(layers));
+        }
         if (!float.IsFinite(interpolationFraction) || interpolationFraction < 0 || interpolationFraction > 1)
             throw new ArgumentOutOfRangeException(nameof(interpolationFraction));
         // Gameplay builds a scene player per frame, so the reused builder is static (snapshots are made on one thread).
         // A caller's own buffer is the snapshot's too: no array per frame.
         var quads = buffer?.Reuse() ?? (t_quads ??= ImmutableArray.CreateBuilder<LumenRenderQuad>());
         quads.Clear();
-        foreach (var layer in _layers)
+        foreach (ref readonly var layer in layers)
         {
             // Each player appends to the scene's builder (no snapshot of its own), then its quads are placed in it.
             var start = quads.Count;
@@ -208,13 +238,13 @@ public sealed class LumenScenePlayer
                 };
             }
         }
-        return buffer is null ? new LumenRenderSnapshot(StageWidth, StageHeight, quads.ToImmutable())
-            : LumenRenderSnapshot.Shared(StageWidth, StageHeight, buffer);
+        return buffer is null ? new LumenRenderSnapshot(stageWidth, stageHeight, quads.ToImmutable())
+            : LumenRenderSnapshot.Shared(stageWidth, stageHeight, buffer);
     }
 
     [ThreadStatic] private static ImmutableArray<LumenRenderQuad>.Builder? t_quads;
 
-    private static LumenRenderVertex transform(LumenRenderVertex vertex, LumenMatrix matrix, LumenSceneLayer layer)
+    private static LumenRenderVertex transform(LumenRenderVertex vertex, LumenMatrix matrix, in LumenSceneLayer layer)
     {
         var position = matrix.Transform(layer.PreserveQuadWidth ? vertex.X : layer.StretchX(vertex.X), vertex.Y);
         return vertex with { X = position.X, Y = position.Y };

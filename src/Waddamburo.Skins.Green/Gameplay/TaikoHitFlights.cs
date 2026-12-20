@@ -109,5 +109,17 @@ public sealed class TaikoHitFlights : INoteFlights
     public bool Owns(LumenPlayer player) => Array.Exists(_layers, layer => layer.Player == player) || _own?.Player == player;
 
     public IEnumerable<LumenSceneLayer> ActiveLayers =>
-        Provided ? [_own!] : _layers.Where((_, index) => _active[index]);
+        Provided ? [_own!.Value] : _layers.Where((_, index) => _active[index]);
+
+    public void AddActive(List<LumenSceneLayer> into)
+    {
+        if (Provided)
+        {
+            into.Add(_own!.Value);
+            return;
+        }
+        for (var index = 0; index < _layers.Length; index++)
+            if (_active[index])
+                into.Add(_layers[index]);
+    }
 }
