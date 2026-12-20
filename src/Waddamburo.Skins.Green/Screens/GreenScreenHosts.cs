@@ -494,7 +494,7 @@ public sealed class GreenScreenHosts(
         {
             own.Attach(movie);
             if (don is not null) DonLumenBinding.Attach(movie, don);
-            _selectPanels = new GreenSelectPanels(movie, _parts, don, Credit.TwoPlayers, Credit.PlayerSide, () => Credit.PartnerSide);
+            _selectPanels = new GreenSelectPanels(movie, own.Session, _parts, don, Credit.TwoPlayers, Credit.PlayerSide, () => Credit.PartnerSide);
         });
     }
 

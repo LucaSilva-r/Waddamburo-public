@@ -47,6 +47,9 @@ public static class Boot
     public static int Run(string[] args)
     {
         s_startingUp = false;
+        // A restart runs again in this process (RestartExitCode): the last run's process-wide state goes first.
+        Waddamburo.Game.Gameplay.TaikoGuest.Clear();
+        Waddamburo.Platform.Sdl.TouchDrum.Reset();
         // The Switch: HTTPS through the console's own TLS (.NET's needs OpenSSL).
         if (Waddamburo.Platform.Sdl.PlatformInfo.IsSwitch)
         {

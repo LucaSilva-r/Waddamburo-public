@@ -30,6 +30,16 @@ public sealed class TaikoSoulGauge
     }
 
     /// <summary>
+    /// The gauge a chart plays with, live, in a review and when rescored: a dan course's (its songs' thirds) when the
+    /// chart is one, else the chart's own. <paramref name="exact"/>: the course's Nijiiro rule (see the songs' constructor).
+    /// </summary>
+    public static TaikoSoulGauge For(PlayableChart chart, TaikoCourse course, bool exact = false)
+    {
+        ArgumentNullException.ThrowIfNull(chart);
+        return chart.Segments.IsEmpty ? new TaikoSoulGauge(course, chart) : new TaikoSoulGauge(chart.Segments, exact);
+    }
+
+    /// <summary>
     /// A chart's gauge: rates from its normal route, a branched route's scaled by <see cref="PlayableChart.GaugeRatio"/>.
     /// osu! charts sit in course slots by star order only: they fill as Oni, as they are judged.
     /// </summary>

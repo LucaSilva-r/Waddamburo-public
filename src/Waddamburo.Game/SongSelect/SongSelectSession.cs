@@ -97,6 +97,14 @@ public sealed class SongSelectSession
 
     // --- The screen's state, whatever movie shows it ---
 
+    /// <summary>
+    /// What the movie said of its screen (Wd.request("select.state", key, value, drum)): text, bool or number by key
+    /// and drum (0 the screen, 1 or 2 a drum). A key never sent reads null.
+    /// </summary>
+    public Dictionary<(string Key, int Drum), object?> Reported { get; } = [];
+
+    public object? Report(string key, int drum = 0) => Reported.GetValueOrDefault((key, drum));
+
     /// <summary>The folder the cursor starts on.</summary>
     public int StartCategory { get; init; }
 

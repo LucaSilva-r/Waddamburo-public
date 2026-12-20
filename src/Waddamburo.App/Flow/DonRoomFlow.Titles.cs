@@ -1,9 +1,7 @@
 using System.Text.RegularExpressions;
-using Waddamburo.App.Presentation;
 using Waddamburo.Features.DonRoom;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.Platform.Sdl;
-using Waddamburo.Services.Scores;
 using static Waddamburo.App.Strings;
 
 namespace Waddamburo.App.Flow;
@@ -111,7 +109,7 @@ internal sealed partial class DonRoomFlow
         return compose(replaced(good)) is { Length: > 0 } title ? T("title.preview", title) : T("title.preview_none");
     }
 
-    private void publishPull(LumenPlayer movie, ShopGood banner, int answer, string currency)
+    private static void publishPull(LumenPlayer movie, ShopGood banner, int answer, string currency)
     {
         movie.Publish("don.askTitle", LumenHostValue.FromString(T("title.ask_title")));
         movie.Publish("don.askBody", LumenHostValue.FromString(banner.Name));

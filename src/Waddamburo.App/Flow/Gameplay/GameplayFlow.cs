@@ -670,7 +670,6 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         _frameTime = null; // one frame's: a frame without UpdateFrame reads the clock itself
         if (NoteStepTrace && !_play.Paused && revealed)
             traceNoteStep(time);
-        screen.UpdateVisibility(showStage, showInfo: _play.Lanes.Battle?.ResultShownAt is null);
         showVideo(time);
         return Shell.Gameplay.CreateSnapshot(time, _play.Paused ? _play.PauseInterpolation
             : Shell.Editor.FreezeAnimations && Shell.Editor.IsOpen ? 1 : interpolation,
@@ -685,6 +684,8 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         // AI-don: a few ms on a slow PC) read it later than its neighbours and drew the lane ahead: it jerked forward
         // as the note in front was hit.
         _frameTime = _play.Review is null && revealed && !_play.Paused ? chartTime() : null;
+        screen.UpdateVisibility(showStage, showInfo: _play.Lanes.Battle?.ResultShownAt is null);
+        openVideo(_frameTime ?? chartTime());
         if (CanEditEffects && !Shell.Editor.IsOpen
             && keys.Presses.Any(static press => press.Key == SdlKeyboardKey.F8)) Shell.Editor.Open();
         if (_play.Review is { } review)

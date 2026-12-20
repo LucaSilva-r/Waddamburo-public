@@ -102,10 +102,6 @@ public sealed class ScoreClient(HttpClient http)
     /// <summary>The client's HTTP connection (its token), for other endpoints such as home pairing.</summary>
     public HttpClient Http => http;
 
-    /// <summary>
-    /// A client for <paramref name="server"/>. <paramref name="insecure"/> skips certificate checks
-    /// (a local server's self-signed certificate); anyone on the network can then read the token.
-    /// </summary>
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(Uri, bool, string?), HttpClient> s_shared = new();
 
     /// <summary>
@@ -115,6 +111,10 @@ public sealed class ScoreClient(HttpClient http)
     public static HttpClient SharedHttp(Uri server, bool insecure, string? token = null) =>
         s_shared.GetOrAdd((server, insecure, token), static key => CreateHttp(key.Item1, key.Item2, key.Item3));
 
+    /// <summary>
+    /// A client for <paramref name="server"/>. <paramref name="insecure"/> skips certificate checks
+    /// (a local server's self-signed certificate); anyone on the network can then read the token.
+    /// </summary>
     public static HttpClient CreateHttp(Uri server, bool insecure, string? token = null)
     {
         ArgumentNullException.ThrowIfNull(server);

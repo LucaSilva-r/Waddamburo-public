@@ -1,3 +1,4 @@
+using Waddamburo.Catalog;
 using Waddamburo.App.Presentation;
 using Waddamburo.Game.Flow;
 using Waddamburo.Lumen.Rendering;
@@ -15,20 +16,29 @@ internal sealed partial class GameplayFlow
     /// <summary>The background video's frame, for the scene's native fill.</summary>
     public RenderTextureId? ResolveVideo(LumenNativeSurfaceKey surface) => _video?.Resolve(surface);
 
-    // Each frame: the video of the chart at that time, its frame, and where the scene draws it.
+    private (ChartVideo Video, TimeSpan Time)? wantedVideo(TimeSpan chartTime) =>
+        Shell.Arcade.BackgroundVideo == BackgroundVideoMode.Off || Demo ? null : _mode.Video(chartTime);
+
+    // Each frame before it is drawn (UpdateFrame): the video of the chart at that time opened, or the last one closed.
+    private void openVideo(TimeSpan chartTime)
+    {
+        var mode = Shell.Arcade.BackgroundVideo;
+        var wanted = wantedVideo(chartTime);
+        if (wanted?.Video.Path == _video?.Path)
+            return;
+        _video?.Dispose();
+        _video = wanted is { } open ? BackgroundVideo.Open(Shell.Application, open.Video,
+            open.Video.Area?.Height ?? (mode == BackgroundVideoMode.UnderLane && _play.Charts.Length == 1 ? 372 : 720),
+            Shell.Arcade.BackgroundVideoFps) : null;
+    }
+
+    // The frame drawn: the open video's picture at that time and where the scene draws it (one not opened yet: none).
     private void showVideo(TimeSpan chartTime)
     {
         var mode = Shell.Arcade.BackgroundVideo;
-        var wanted = mode == BackgroundVideoMode.Off || Demo ? null : _mode.Video(chartTime);
-        if (wanted?.Video.Path != _video?.Path)
-        {
-            _video?.Dispose();
-            _video = wanted is { } open ? BackgroundVideo.Open(Shell.Application, open.Video,
-                open.Video.Area?.Height ?? (mode == BackgroundVideoMode.UnderLane && _play.Charts.Length == 1 ? 372 : 720),
-                Shell.Arcade.BackgroundVideoFps) : null;
-        }
+        var wanted = wantedVideo(chartTime);
         var fade = 1f;
-        if (_video is not null && wanted is { } shown)
+        if (_video is not null && wanted is { } shown && shown.Video.Path == _video.Path)
         {
             _video.Show(shown.Time);
             // Half a second in from its start and out to its end: an opaque one from and to black, a keyed one from and
@@ -38,7 +48,7 @@ internal sealed partial class GameplayFlow
         }
         // An opaque video (not added nor keyed) covers the backdrops from the song's start: before its first frame they
         // are black, not the skin's (a video starting later in the song).
-        Shell.Gameplay.Video = _video is { } video && (video.Visible || !video.HidesDancers)
+        Shell.Gameplay.Video = wanted?.Video.Path == _video?.Path && _video is { } video && (video.Visible || !video.HidesDancers)
             ? new(video.Width / video.Height, mode == BackgroundVideoMode.UnderLane && _play.Charts.Length == 1,
                 Shell.Arcade.BackgroundVideoDim / 100f, video.Additive, video.Area, video.HidesDancers, video.LumaCurve,
                 video.Visible, fade, Shell.Arcade.VideoLaneBottom, Shell.Arcade.VideoLaneOpacity / 100f,

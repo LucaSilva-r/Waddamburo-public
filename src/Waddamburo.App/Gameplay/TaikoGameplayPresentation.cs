@@ -769,7 +769,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             };
             // Waiwai has no player gauge: both play on the shared voltage.
             var gaugeMovie = layers.GetValueOrDefault(gaugeName)?.Player;
-            var gauge = !chart.Segments.IsEmpty ? new TaikoSoulGauge(chart.Segments, dan?.ExactGauge == true) : new TaikoSoulGauge(course, chart);
+            var gauge = TaikoSoulGauge.For(chart, course, dan?.ExactGauge == true);
             var score = new TaikoScore(chart, WindowsFor(chart, course).Good);
             var banner = skin("action_result"); // the end-of-song banner; none in Waiwai
             // The skin's movies are driven from what is published (the game's by their adapter; ours read it themselves).

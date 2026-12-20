@@ -223,7 +223,7 @@ class GreenSongSelect extends MovieClip {
     var remoteKey; var remoteTurned; var hoverKey; var remoteOptions;
     var supportCourse; var supportLevel; var ai;
 
-    var toolbar; var songFocused; var stars; var drums;
+    var toolbar; var songFocused; var stars; var drums; var sent;
 
     function updateToolbar() {
         var l = this.list;
@@ -269,6 +269,34 @@ class GreenSongSelect extends MovieClip {
     }
 
     function onEnterFrame() {
+        this.step();
+        this.report();
+    }
+
+    // What the engine follows of this screen (select.state: its Don-chans, name boards, option labels, buttons), sent
+    // when it changes.
+    function report() {
+        if (this.sent == undefined) this.sent = {};
+        this.send("mode", this.mode, 0);
+        this.send("songFocused", this.songFocused == true, 0);
+        for (var p = 0; p < 2; p++) {
+            var open = this.state[p] == "session" || this.state[p] == "tone" ? this.state[p] : "";
+            this.send("decided", this.cursorState[p] == "decided", p + 1);
+            this.send("raised", this["don_" + (p + 1) + "p"].raised == true, p + 1);
+            this.send("panel", open, p + 1);
+            this.send("drawer", this.supportMenuFor(p).shown == true, p + 1);
+            if (open != "") this.send("value", open == "tone" ? this["toneChange_" + (p + 1) + "p_"].tone
+                : this["option_" + (p + 1) + "p_"].values[1], p + 1);
+        }
+    }
+
+    function send(key, value, drum) {
+        if (this.sent[key + drum] === value) return;
+        this.sent[key + drum] = value;
+        Wd.request("select.state", key, value, drum);
+    }
+
+    function step() {
         if (!this.started) {
             this.started = true;
             _global.SS = this;

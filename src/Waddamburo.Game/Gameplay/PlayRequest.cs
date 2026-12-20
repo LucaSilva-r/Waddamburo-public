@@ -67,6 +67,19 @@ public static class TaikoGuest
     /// 8ビット太鼓, ソイヤ, メカドン, ふなっしー, ラップ, 細貝さん, 朱美ちゃん, シンセドラム.
     /// </summary>
     public const int ToneCount = 17;
+
+    /// <summary>A new run in the same process (a phone's restart): every drum starts as a guest with no choices.</summary>
+    public static void Clear()
+    {
+        Array.Clear(Profiles);
+        Array.Clear(Options);
+        Array.Clear(Tones);
+        Array.Clear(Mania);
+        Array.Clear(LastCourseStar);
+        Array.Clear(LastCourse);
+        Array.Clear(LastChart);
+        SelectSeconds = null;
+    }
 }
 
 public sealed record PlayerChartRequest

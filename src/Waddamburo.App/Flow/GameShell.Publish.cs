@@ -1,0 +1,273 @@
+using Waddamburo.App.Presentation;
+using Waddamburo.Game.Flow;
+using Waddamburo.Game.Gameplay;
+using Waddamburo.Game.Scenes;
+using Waddamburo.Lumen.Runtime;
+using Waddamburo.Platform.Sdl.Media;
+
+namespace Waddamburo.App.Flow;
+
+// The app's and the session's state, told every tick to each movie of ours on stage (free-movies.md, Scopes): the
+// screen, the credits, the network, who plays and their names. Publish tells a movie only what changed.
+// ponytail: rebuilt every tick (a few small values); events from the coin bank and the link if it ever shows.
+internal sealed partial class GameShell
+{
+    /// <summary>A side's player's account picture as a surface (Waddamburo's accounts); null for a guest.</summary>
+    internal Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey? AvatarOf(int side) => AvatarOf(TaikoGuest.Profiles[side]);
+
+    /// <summary>A profile's account picture as a surface, once downloaded; null for none (a guest, a picture not yet here).</summary>
+    internal Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey? AvatarOf(Waddamburo.Game.Scores.ScoreProfile? profile) =>
+        _avatars?.AvatarFile(profile) is { } avatar ? Titles.GetImage(avatar) : null;
+
+    private string? _screenName, _screenFrom; // screen.name now and the one before it (screen.from)
+
+    private readonly List<Waddamburo.Lumen.Runtime.LumenPlayer> _providerMovies = [];
+    private readonly LumenHostValue[] _playerNames = new LumenHostValue[2];
+    private readonly string?[] _boardAvatarPath = new string?[2];
+    private readonly Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey[] _boardAvatarKey = new Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey[2];
+
+    private void publishAppState(FlowScene scene)
+    {
+        _providerMovies.Clear();
+        foreach (var layer in Active.Player.Layers)
+            if (layer.Player.UsesProvider)
+                _providerMovies.Add(layer.Player);
+        if (_indicators is { } indicators)
+            foreach (var layer in indicators.Scene.Player.Layers)
+                if (layer.Player.UsesProvider)
+                    _providerMovies.Add(layer.Player);
+        if (Overlay.Player is { UsesProvider: true } shown)
+            _providerMovies.Add(shown);
+        if (_providerMovies.Count == 0)
+            return;
+        var screenName = screenNameOf(scene, Active.Id);
+        if (screenName != _screenName)
+            (_screenFrom, _screenName) = (_screenName, screenName);
+        publishAppState(_providerMovies, Active.Id, screenName, _screenFrom, boards: true);
+    }
+
+    private static string screenNameOf(FlowScene flow, SceneId scene) => flow.ScreenFor(scene) switch
+    {
+        ScreenKind.Boot => "boot",
+        ScreenKind.Attract => "attract",
+        ScreenKind.Title => "title",
+        ScreenKind.Demo => "demo",
+        ScreenKind.Entry => "entry",
+        ScreenKind.Select => "select",
+        ScreenKind.Tutorial => "tutorial",
+        ScreenKind.DanSelect => "danSelect",
+        ScreenKind.Play => "play",
+        ScreenKind.Result => "result",
+        ScreenKind.Retry => "retry",
+        ScreenKind.GameOver => "gameover",
+        var kind => kind.ToString().ToLowerInvariant(),
+    };
+
+    private static string linkStateName(Online.LinkState state) => state switch
+    {
+        Online.LinkState.Checking => "checking",
+        Online.LinkState.Online => "online",
+        Online.LinkState.NoInternet => "noInternet",
+        Online.LinkState.Unreachable => "unreachable",
+        Online.LinkState.Timeout => "timeout",
+        Online.LinkState.ServerError => "serverError",
+        Online.LinkState.NoToken => "noToken",
+        Online.LinkState.Unauthorized => "unauthorized",
+        _ => "none",
+    };
+
+    // A screen's movie being loaded, before its first frame: the app's state as the screen will have it, then what its
+    // flow tells its movies (FlowScene.Prepare), so a script reads them from its first line.
+    private void prepareMovie(SceneId scene, Waddamburo.Lumen.Runtime.LumenPlayer movie)
+    {
+        if (!movie.UsesProvider || !_scenes.TryGetValue(scene, out var flow))
+            return;
+        var name = screenNameOf(flow, scene);
+        _providerMovies.Clear();
+        _providerMovies.Add(movie);
+        publishAppState(_providerMovies, scene, name, name != _screenName ? _screenName : _screenFrom, boards: false);
+        flow.Prepare(scene, movie);
+    }
+
+    private void publishAppState(List<Waddamburo.Lumen.Runtime.LumenPlayer> movies, SceneId shown, string screenName, string? screenFrom, bool boards)
+    {
+        var screen = LumenHostValue.FromString(screenName);
+        var network = LumenHostValue.FromString(Sync.Health is { } health ? linkStateName(health.State) : "none");
+        static LumenHostValue number(int? value) => value is { } some ? LumenHostValue.FromNumber(some) : LumenHostValue.Undefined;
+        static LumenHostValue text(string? value) => value is { } some ? LumenHostValue.FromString(some) : LumenHostValue.Undefined;
+        var joined = Players.JoinedSides;
+        // The screen's countdown, as its host runs it (the game's screens and ours alike).
+        var timer = number(shown == FlowScenes.Entry ? Hosts.Entry?.Session?.TimeLeft
+            : shown == FlowScenes.SongSelect ? Hosts.SongSelect?.Session.TimeLeft : null);
+        // Song select's tab: which song of the credit comes next (the game has art for 1 to 4; home shows none).
+        var stage = shown == FlowScenes.SongSelect && !Arcade.Home ? Credit.SongsPlayed + 1 : (int?)null;
+        var card = Sync.Pairing?.Shown();
+        // The beat of the song previewing now, for movies that move with it.
+        var nowPlaying = Previews?.NowPlaying();
+        var beat = nowPlaying is { } playing ? Previews!.Beats?.At(playing.Song, playing.Position) : null;
+        // Audio spectrum (FFT) for visualizers: updated once per tick from the mixer's current music output.
+        if (_spectrum is not null && Audio is not null && _spectrumTick != Tick)
+        {
+            _spectrumTick = Tick;
+            // Skin shader audio only while one draws; the tick it stops sends silence once (HighResolution clears it).
+            var feed = _spectrum.HighResolution || Application.SkinShadersDrawn;
+            _spectrum.HighResolution = Application.SkinShadersDrawn;
+            _spectrum.Update(Audio.Mixer);
+            if (feed)
+            {
+                _spectrum.CopyAudioTextureR8(_audioTextureBytes);
+                Application.UpdateAudio(_audioTextureBytes, _spectrum.HighResolution ? _spectrum.Levels : default);
+            }
+        }
+        // Blurred song background for Entry and Song Select: keeps the previous backdrop during hover debounce so
+        // switching songs crossfades smoothly, and clears when hovering a folder or leaving the menus.
+        if (shown == FlowScenes.Entry)
+        {
+            var entrySong = Jukebox?.Song?.Descriptor ?? (nowPlaying is { } np ? FindSong(np.Song)?.Descriptor : null);
+            _songBackgrounds.Select(entrySong?.BackgroundAsset);
+        }
+        else if (shown == FlowScenes.SongSelect)
+        {
+            if (nowPlaying is { } np)
+                _songBackgrounds.Select(FindSong(np.Song)?.Descriptor.BackgroundAsset);
+            else if (Previews?.RequestedSong is null)
+            {
+                var cursor = Hosts.SongSelect?.SongUnderCursor?.Descriptor;
+                _songBackgrounds.Select(cursor is { AudioAsset: null } ? cursor.BackgroundAsset : null);
+            }
+        }
+        else
+        {
+            _songBackgrounds.Select(null);
+        }
+        // The menu's music player's song (its title as the song list shows it).
+        var song = Jukebox is { Active: true, Song.Descriptor: { } playingSong }
+            ? (Title: jukeboxTitle(), playingSong.Artist, Jukebox.Category) : default((string? Title, string? Artist, string? Category)?);
+        var hasBackground = LumenHostValue.FromBoolean(_songBackgrounds.HasBackground);
+        var backgroundSlot = _songBackgrounds.ActiveSlot is { } bgSlot
+            ? LumenHostValue.FromNumber(bgSlot) : LumenHostValue.Undefined;
+        var fftCount = LumenHostValue.FromNumber(AudioSpectrum.BandCount);
+        var noticeCount = LumenHostValue.FromNumber(Sync.Notices.Current.Count);
+        var energy = LumenHostValue.FromNumber(_spectrum is not null ? Math.Round(_spectrum.Energy, 3) : 0);
+        var bass = LumenHostValue.FromNumber(_spectrum is not null ? Math.Round(_spectrum.Bass, 3) : 0);
+        for (var side = 0; side < 2; side++)
+            _playerNames[side] = joined.Contains(side) ? LumenHostValue.FromString(TaikoGuest.Profiles[side]?.DisplayName ?? Strings.T("setup.guest"))
+                : LumenHostValue.Undefined;
+        for (var m = 0; m < movies.Count; m++)
+        {
+            var movie = movies[m];
+            movie.Publish("screen.name", screen);
+            movie.Publish("app.platform", s_platform);
+            movie.Publish("app.arcade", LumenHostValue.FromBoolean(!Arcade.Home));
+            movie.Publish("allow.scores", LumenHostValue.FromBoolean(ScoresAllowed));
+            movie.Publish("screen.from", text(screenFrom));
+            movie.Publish("seat.open", LumenHostValue.FromBoolean(Setup?.IsOpen == true || _playerSetup?.IsOpen == true && movie == Hosts.Entry?.Movie));
+            if (movie == Hosts.Entry?.Movie && providerEntry())
+                publishEntryTools(movie);
+            movie.Publish("stage.width", LumenHostValue.FromNumber(Waddamburo.Lumen.Rendering.LumenStage.Width));
+            movie.Publish("ui.scale", LumenHostValue.FromNumber(Math.Round(Waddamburo.Lumen.Rendering.LumenStage.UiScale, 3)));
+            movie.Publish("notices.count", noticeCount);
+            movie.Publish("music.beat", beat is { } now ? LumenHostValue.FromNumber(now.Beat) : LumenHostValue.Undefined);
+            movie.Publish("music.bpm", beat is { } tempo ? LumenHostValue.FromNumber(tempo.Bpm) : LumenHostValue.Undefined);
+            movie.Publish("music.title", text(song?.Title));
+            movie.Publish("music.artist", text(song?.Artist));
+            movie.Publish("music.category", text(song?.Category));
+            movie.Publish("music.paused", LumenHostValue.FromBoolean(Jukebox?.Paused == true));
+            movie.Publish("music.fft.count", fftCount);
+            movie.Publish("music.energy", energy);
+            movie.Publish("music.bass", bass);
+            if (_spectrum is not null)
+            {
+                var bands = _spectrum.Bands;
+                for (var b = 0; b < bands.Length; b++)
+                    movie.PublishItem("music.fft", b, LumenHostValue.FromNumber(Math.Round(bands[b], 3)));
+            }
+            else
+            {
+                for (var b = 0; b < AudioSpectrum.BandCount; b++)
+                    movie.PublishItem("music.fft", b, LumenHostValue.FromNumber(0));
+            }
+            movie.Publish("music.background", hasBackground);
+            movie.Publish("music.background.slot", backgroundSlot);
+            if (shown == FlowScenes.Entry || shown == FlowScenes.SongSelect)
+            {
+                movie.SetNativeFill("songBg", SongBackgroundService.CurrentSurface);
+                movie.SetNativeFill("songBg0", SongBackgroundService.Slot0Surface);
+                movie.SetNativeFill("songBg1", SongBackgroundService.Slot1Surface);
+            }
+            movie.Publish("credits.freePlay", LumenHostValue.FromBoolean(Coins is null));
+            movie.Publish("credits.count", number(Coins?.Credits));
+            movie.Publish("credits.service", Coins is { } bank ? LumenHostValue.FromBoolean(bank.Service) : LumenHostValue.Undefined);
+            movie.Publish("credits.toJoin", number(Coins?.Missing(joined.Count)));
+            movie.Publish("credits.shown", LumenHostValue.FromBoolean(!HideArcadeHud));
+            movie.Publish("network.state", network);
+            movie.Publish("timer.left", timer);
+            movie.Publish("timer.shown", LumenHostValue.FromBoolean(!HideArcadeHud));
+            movie.Publish("card.accepting", card is { } pairing ? LumenHostValue.FromBoolean(pairing.Accepting) : LumenHostValue.Undefined);
+            movie.Publish("card.code", text(card?.Code));
+            movie.Publish("card.codeSeconds", card?.Code is null ? LumenHostValue.Undefined : number(card.Value.Seconds));
+            movie.Publish("card.linking", text(card?.Linking));
+            movie.Publish("card.linkSeconds", card?.Linking is null ? LumenHostValue.Undefined : number(card.Value.Seconds));
+            movie.Publish("card.player", text(card?.Player ?? (shown == FlowScenes.Entry ? Hosts.Entry?.Session?.Card?.DisplayName : null)));
+            for (var side = 0; side < 2; side++)
+            {
+                movie.Publish("player.joined", LumenHostValue.FromBoolean(joined.Contains(side)), side + 1);
+                movie.Publish("player.name", _playerNames[side], side + 1);
+                movie.Publish("player.guest", LumenHostValue.FromBoolean(TaikoGuest.Profiles[side]?.Token is null), side + 1);
+            }
+        }
+        // ponytail: the boards are told on the screen's first tick, not before its first frame.
+        if (!boards || shown != FlowScenes.Entry && shown != FlowScenes.SongSelect)
+            return;
+        // The front-end screens' parts: the timer's song tab, and each name board told its own drum's player (the
+        // engine laid the boards out; the entry's centre board shows a paired card's player).
+        var layers = Active.Layers;
+        for (var index = 0; index < layers.Length; index++)
+        {
+            var movie = Active.Player.Layers[index].Player;
+            if (!movie.UsesProvider)
+                continue;
+            var definition = layers[index].Definition;
+            var name = Path.GetFileNameWithoutExtension(definition.MovieId.AsSpan());
+            if (name.SequenceEqual("time_counter"))
+            {
+                movie.Publish("song.stage", number(stage is > 4 ? 4 : stage));
+                movie.Publish("song.finalStage", LumenHostValue.FromBoolean(stage >= Arcade.SongsPerSession));
+            }
+            else if (name.SequenceEqual("player_name"))
+            {
+                var side = FlowScenes.BoardSide(definition);
+                var cardBoard = side is null && shown == FlowScenes.Entry && definition.Transform.Y == 185;
+                movie.Publish("player.joined", LumenHostValue.FromBoolean(side is { } drum ? joined.Contains(drum)
+                    : cardBoard && (card?.Player ?? Hosts.Entry?.Session?.Card?.DisplayName) is not null));
+                var waiting = card?.Player ?? Hosts.Entry?.Session?.Card?.DisplayName;
+                movie.Publish("player.name", side is { } own ? _playerNames[own] : cardBoard ? text(waiting) : LumenHostValue.Undefined);
+                movie.Publish("player.side", side is { } boardSide ? LumenHostValue.FromNumber(boardSide) : LumenHostValue.Undefined);
+                // The player's play options (they carry over from song to song): our board shows them as symbols.
+                if (side is { } optionSide)
+                {
+                    // Online, the other player's board: their options (live as they choose them), not this game's for that drum.
+                    if (optionSide == Credit.PartnerSide && Match.PartnerOptions is { } theirs)
+                        SongSelect.SongSelectFlow.publishOptions(movie, theirs, 0);
+                    else
+                        SongSelect.SongSelectFlow.publishOptions(movie, optionSide, 0);
+                }
+                // Our boards show the player's avatar in their "avatar" slot (Waddamburo's accounts; a guest has none).
+                if (side is { } player && joined.Contains(player) && _avatars?.AvatarFile(TaikoGuest.Profiles[player]) is { } avatar)
+                {
+                    if (_boardAvatarPath[player] != avatar)
+                    {
+                        _boardAvatarPath[player] = avatar;
+                        _boardAvatarKey[player] = Titles.GetImage(avatar);
+                    }
+                    movie.SetNativeFill("avatar", _boardAvatarKey[player]);
+                }
+            }
+        }
+    }
+
+    // A menu screen of ours hears every drum's hits (drum.hit, per drum: a cursor per player), and the engine plays
+    // their feedback (ui.don, ui.ka), as it plays the drums in a song. The game's menus play their own.
+    // OwnDrumSounds: a movie that plays them itself (drum.sounds); a drum nobody joined on is silent, as on the game.
+    public LumenPlayer? OwnDrumSounds { get; set; }
+}

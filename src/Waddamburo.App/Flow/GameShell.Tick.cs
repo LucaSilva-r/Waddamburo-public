@@ -48,11 +48,13 @@ internal sealed partial class GameShell
         if (!s_tickStats)
         {
             tickOnce(keyboard);
+            publishFrameState();
             return;
         }
         var start = Stopwatch.GetTimestamp();
         var allocated = GC.GetAllocatedBytesForCurrentThread();
         tickOnce(keyboard);
+        publishFrameState();
         var spent = Stopwatch.GetTimestamp() - start;
         if (Stopwatch.GetElapsedTime(0, spent).TotalMilliseconds > 8) // a tick that drops frames: where it was
             Console.WriteLine(FormattableString.Invariant(

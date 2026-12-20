@@ -1236,6 +1236,32 @@ public sealed class SkinScenesShippedTests
     }
 
     [Fact]
+    public void GreenReportsItsScreenOnlyWhenItChanges()
+    {
+        var sent = new List<string>();
+        RunGreenList("""
+            var root = new GreenSongSelect();
+            root.mode = "course";
+            root.songFocused = true;
+            root.state = ["tone", "course"];
+            root.cursorState = ["undecided", "decided"];
+            root.toneChange_1p_ = { tone: 3 };
+            root.don_1p = { raised: true };
+            root.report();
+            root.report();
+            root.state[0] = "course";
+            root.report();
+            """, movie => movie.RequestHandler = (name, args) =>
+        {
+            if (name == "select.state")
+                sent.Add($"{args[0].AsString()}/{args[2].AsNumber()}={(args[1].Kind == LumenHostValueKind.Text ? args[1].AsString() : args[1].Kind == LumenHostValueKind.Boolean ? args[1].AsBoolean() : args[1].AsNumber())}");
+            return null;
+        });
+        Assert.Equal(["mode/0=course", "songFocused/0=True", "decided/1=False", "raised/1=True", "panel/1=tone", "drawer/1=False", "value/1=3",
+            "decided/2=True", "raised/2=False", "panel/2=", "drawer/2=False", "panel/1="], sent);
+    }
+
+    [Fact]
     public void GreenConfirmationWaitsForBothDrumsAndStartsOnce()
     {
         var requests = new List<string>();
@@ -1256,7 +1282,7 @@ public sealed class SkinScenesShippedTests
             root.onEnterFrame();
             """, movie => movie.RequestHandler = (name, args) =>
         {
-            if (name == "drum.sounds") return null;
+            if (name is "drum.sounds" or "select.state") return null;
             requests.Add(name == "song.start" ? name : name + "/" + args[0].AsString());
             return null;
         });

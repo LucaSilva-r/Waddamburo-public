@@ -1146,6 +1146,14 @@
       "sample": ""
     },
     {
+      "name": "select.state",
+      "kind": "request",
+      "type": "key: text, value, drum: number (0 the screen, 1 or 2 a drum)",
+      "scope": "select",
+      "description": "Where the movie's screen stands, for the engine's own parts over it, sent when it changes: mode (text, list while the song list is browsed: held rims scroll it), songFocused (bool: a song under the cursor, for the scores and favourite buttons); per drum decided (bool: its course is locked in), raised (bool: its Don-chan lifted with an options panel), panel (text: session or tone while that panel is open, else empty), drawer (bool: AI battle's support drawer is out), value (number: the open panel's speed option or tone index). Green's movies use it; a skin that draws all of this itself needs none.",
+      "sample": "\"mode\", \"list\", 0"
+    },
+    {
       "name": "select.title",
       "kind": "request",
       "type": "",

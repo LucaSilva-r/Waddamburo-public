@@ -1,3 +1,4 @@
+using Waddamburo.Game.SongSelect;
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.Skins.Green.Don;
@@ -5,8 +6,9 @@ using Waddamburo.Skins.Green.Don;
 namespace Waddamburo.Skins.Green;
 
 // The installed movie needs native surfaces for its selectors. Choices and previews go through
-// the song-select provider. Only the presentation of the two panels belongs here.
-internal sealed class GreenSelectPanels(LumenPlayer movie, IndicatorParts? parts, IDonPresentationController? don, bool two, int side, Func<int?>? partner = null)
+// the song-select provider. Only the presentation of the two panels belongs here, following what the script reports
+// of its screen (select.state).
+internal sealed class GreenSelectPanels(LumenPlayer movie, SongSelectSession session, IndicatorParts? parts, IDonPresentationController? don, bool two, int side, Func<int?>? partner = null)
 {
     private bool _partnerDecided;
     private string? _mode;
@@ -20,13 +22,13 @@ internal sealed class GreenSelectPanels(LumenPlayer movie, IndicatorParts? parts
     {
         // Online: the partner's Don-chan jumps out when their course is locked in (ours does on our pick), lands on undo.
         if (partner?.Invoke() is { } p && don is not null
-            && movie.ReadScriptValue($"_global.SS.cursorState.{p}") is string cursor && (cursor == "decided") != _partnerDecided)
+            && session.Report("decided", p + 1) is bool decided && decided != _partnerDecided)
         {
             _partnerDecided = !_partnerDecided;
             don.SetMotion(_partnerDecided ? new(p, p == 0 ? "don_select1P_out" : "don_select2P_out", null) : new(p, null, "don_select_loop"));
         }
         // A pick taken back (online, waiting for the partner): our Don-chan lands again.
-        var mode = movie.ReadScriptValue("_global.SS.mode") as string;
+        var mode = session.Report("mode") as string;
         if (_mode == "starting" && mode == "course" && don is not null)
             for (var drum = 0; drum < 2; drum++)
                 if (two || drum == side) don.SetMotion(new(drum, null, "don_select_loop"));
@@ -34,16 +36,15 @@ internal sealed class GreenSelectPanels(LumenPlayer movie, IndicatorParts? parts
         for (var drum = 0; drum < 2; drum++)
         {
             if (!two && drum != side) continue;
-            if (don is not null && movie.ReadScriptValue(drum == 0 ? "_global.SS.don_1p.raised" : "_global.SS.don_2p.raised") is bool raised
+            if (don is not null && session.Report("raised", drum + 1) is bool raised
                 && raised != _raised[drum])
             {
                 _raised[drum] = raised;
                 don.SetMotion(new(drum, raised ? "don_select_panelup" : "don_select_paneldown", "don_select_loop"));
             }
-            var state = movie.ReadScriptValue(drum == 0 ? "_global.SS.state.0" : "_global.SS.state.1") as string;
-            var panel = state is "session" or "tone" ? state : null;
+            var panel = session.Report("panel", drum + 1) is string open && open is "session" or "tone" ? open : null;
             // AI battle's support drawer fades the name board too (ghost_song_select's SetOptionMode(p, true, 0)).
-            var drawer = movie.ReadScriptValue(drum == 0 ? "_global.SS.support_menu_1p.shown" : "_global.SS.support_menu_2p.shown") is true;
+            var drawer = session.Report("drawer", drum + 1) is true;
             if (panel != _open[drum] || drawer != _drawer[drum])
             {
                 parts?.FadeSongSelectName(two ? drum : 0, visible: panel is null && !drawer);
@@ -53,8 +54,7 @@ internal sealed class GreenSelectPanels(LumenPlayer movie, IndicatorParts? parts
             }
             if (panel is null) continue;
             var tone = panel == "tone";
-            var path = tone ? $"toneChange_{drum + 1}p_.tone" : $"option_{drum + 1}p_.values.1";
-            if (movie.ReadScriptValue("_global.SS." + path) is not double value || value == _current[drum]) continue;
+            if (session.Report("value", drum + 1) is not double value || value == _current[drum]) continue;
             var index = (int)value;
             var previous = _current[drum] < 0 ? index : _current[drum];
             _current[drum] = index;
