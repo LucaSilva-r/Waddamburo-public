@@ -408,9 +408,8 @@ internal sealed partial class GameShell
             top.Add(Painter.Rect(380, bannerY, 520, 26, new RenderColor(0.45f, 0.32f, 0.05f, 0.85f)));
             top.Add(Painter.Text(Strings.T("song_select.no_music"), 640, bannerY + 13, 508, 22));
         }
-        // Banners over the 1280 box: fitted to the stage, kept at its top; the F5 HUD keeps to its corner
-        // (the touch controls below keep their places).
-        top = [.. Fitted(top, centred: true, atTop: true), .. Fitted(_performance.Quads())];
+        // Banners over the 1280 box: fitted to the stage, kept at its top (the touch controls below keep their places).
+        top = [.. Fitted(top, centred: true, atTop: true)];
         // Settings > Gameplay > Lyrics: a sample line over the menu, as the settings stand.
         if (_service?.LyricsPreview is { } lyricsLook)
             top.AddRange(LyricsOverlay.Quads(Painter, Strings.T("service.lyrics.sample"), lyricsLook));
@@ -419,6 +418,12 @@ internal sealed partial class GameShell
         // always: touch_drum (auto: until a controller or keys play; off) governs the drum alone, so a player without a
         // controller still reaches every menu.
         Application.TouchDrumEnabled = Arcade.TouchDrum != TouchDrumMode.Off;
+        // Green's screens that only wait for a don: a tap anywhere is one, no drum over them. Retry, dan select, the reward
+        // shop, the tutorials and the AI story (rims page, the face confirms) and the arcade's entry and song select need
+        // both: they keep the drum.
+        Application.TapPad = !Frontend.GameMovies || Scenes.OnLane ? null
+            : Active.Id == FlowScenes.Result || Active.Id == FlowScenes.GameOver || Active.Id == FlowScenes.AiRemind
+                || Active.Id == FlowScenes.AiRankUp || Active.Id == FlowScenes.AiReward ? 1 : null;
         SdlDonRenderer.ResolutionScale = Arcade.DonResolution / 100f;
         TouchDrum.FaceRadius = .42f * Arcade.TouchDrumSize / 100;
         TouchDrum.Squash = 1 - Arcade.TouchDrumTilt / 100f;
@@ -438,7 +443,8 @@ internal sealed partial class GameShell
         // The startup screens (boot to title) of a skin: a touch anywhere goes on to the entry, no buttons of ours either.
         var startup = Active.Id == FlowScenes.Boot || Active.Id == FlowScenes.Logo || Active.Id == FlowScenes.Title
             || Active.Id == FlowScenes.Caution || Active.Id == FlowScenes.Movie;
-        var movieTools = greenListActive() && !Application.OverlayOpen;
+        // Green's song select and entry draw the top-right buttons in their movie (songTool_*: ResolveSurface).
+        var movieTools = (greenListActive() || providerEntry()) && !Application.OverlayOpen;
         var skinButtons = movieTools || !Frontend.GameMovies && (Application.PointerInput && (!Application.OverlayOpen || _skinOverlay) || startup && !Application.OverlayOpen);
         // Over a lane: the skin's own buttons (a pause button) take their touches, and Green's back button goes while it
         // has any. ponytail: whether it has any is looked at once a second (a drawing pass), not every frame.
@@ -491,7 +497,7 @@ internal sealed partial class GameShell
                 top.Add(TouchDrumOverlay.KeyboardQuad(Painter, hits, now));
             // Not under an overlay: its touches go to the menu buttons, the drum would only cover the page.
             // Not drawn over the boot and the attract (its demo play too): a touch anywhere there goes to the entry.
-            else if (touch && !Application.OverlayOpen && !attractOrBoot && !Application.PointerInput && (Arcade.TouchDrum == TouchDrumMode.On || Arcade.TouchDrum == TouchDrumMode.Auto && Application.TouchActive))
+            else if (touch && !Application.OverlayOpen && !attractOrBoot && !Application.PointerInput && Application.TapPad is null && (Arcade.TouchDrum == TouchDrumMode.On || Arcade.TouchDrum == TouchDrumMode.Auto && Application.TouchActive))
             {
                 // The single drum stays whole in the middle (its halves would part or overlap); the split one keeps to the sides.
                 var drumFrom = top.Count;
@@ -536,6 +542,8 @@ internal sealed partial class GameShell
                         BottomRight = quad.BottomRight with { X = quad.BottomRight.X + by }, BottomLeft = quad.BottomLeft with { X = quad.BottomLeft.X + by },
                     };
             }
+        // The F5 HUD last of all, over every button: it keeps to its corner.
+        top.AddRange(Fitted(_performance.Quads()));
         if (top.Count == 0)
             return frame;
         return new RenderFrame(frame.ClearColor, frame.Quads.AddRange(top), frame.ContentAspectRatio)

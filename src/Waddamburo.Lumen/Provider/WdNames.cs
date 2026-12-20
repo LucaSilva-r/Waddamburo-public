@@ -178,6 +178,7 @@ public static class WdNames
         new("select.extend", WdKind.Request, "phase: text", "select", "Raise a running countdown to 30 seconds for course selection (course), give 10 seconds after options expire (options), or in AI battle at least 15 for the support drawer (support) and 30 after options expire (aiOptions).", "\"course\""),
         new("drum.sounds", WdKind.Request, "engine: bool", "select entry", "Pass false and the engine stops playing ui.don and ui.ka on the drums' hits: the movie plays them itself, only where a hit does something. Ask again until it answers true.", "false"),
         new("select.toolbar", WdKind.State, "number", "select", "Right edge of Green's home buttons in stage pixels, or zero when hidden.", "1280"),
+        new("entry.toolbar", WdKind.State, "number", "entry", "Right edge of Green's home buttons (notices, back) in stage pixels, or zero when hidden: the entry draws them (songTool_notices.open, songTool_app.back).", "1280"),
         new("select.pointer", WdKind.State, "bool", "select", "Green home song select receives pointer navigation while overlays are closed.", "true"),
         new("select.held", WdKind.State, "number", "select", "Held rim direction on Green home song select. Left is -1, right is 1 and neutral is 0.", "0"),
         new("select.timeLeft", WdKind.State, "number", "select", "Seconds left to choose; no value while no countdown runs (at home). At 0 a movie picks what it can.", "37"),

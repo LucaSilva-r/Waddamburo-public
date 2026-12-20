@@ -628,6 +628,8 @@ internal sealed partial class GameShell : IDisposable
             movie.Publish("allow.scores", LumenHostValue.FromBoolean(ScoresAllowed));
             movie.Publish("screen.from", text(screenFrom));
             movie.Publish("seat.open", LumenHostValue.FromBoolean(Setup?.IsOpen == true || _playerSetup?.IsOpen == true && movie == Hosts.Entry?.Movie));
+            if (movie == Hosts.Entry?.Movie && providerEntry())
+                publishEntryTools(movie);
             movie.Publish("stage.width", LumenHostValue.FromNumber(Waddamburo.Lumen.Rendering.LumenStage.Width));
             movie.Publish("ui.scale", LumenHostValue.FromNumber(Math.Round(Waddamburo.Lumen.Rendering.LumenStage.UiScale, 3)));
             movie.Publish("notices.count", noticeCount);
@@ -1817,7 +1819,7 @@ internal sealed partial class GameShell : IDisposable
                 ? Frontends.WaddamburoIndicators.Definition(new SceneId("system-indicators"))
                 : SystemIndicators.Definition(new SceneId("system-indicators"))), CancellationToken.None).AsTask().GetAwaiter().GetResult();
             _indicators = !Frontend.GameMovies ? new Frontends.WaddamburoIndicators(indicators)
-                : new SystemIndicators(indicators) { Coins = Coins, HideCoinType = () => HideArcadeHud, AiBattle = Credit.AiBattle };
+                : new SystemIndicators(indicators) { Coins = Coins, HideCoinType = () => HideArcadeHud, HideCard = () => Arcade.Home, AiBattle = Credit.AiBattle };
             _home.LoadResume(_loader);
             loadNoticeMovie();
             loadCardMovie();
@@ -2298,7 +2300,23 @@ internal sealed partial class GameShell : IDisposable
             OnFailed = () => Sync.Notices.AddLocal(Strings.T("notices.skin_failed"), NoticeSeverity.Warning),
         };
     }
+
+    // Green's entry draws the top-right buttons in its movie, as its song select does (the same songTool_ surfaces).
+    private LumenPlayer? _entryTools;
+
+    private void publishEntryTools(LumenPlayer movie)
+    {
+        if (movie != _entryTools)
+        {
+            _entryTools = movie;
+            foreach (var action in new[] { "notices.open", "app.back" })
+                movie.SetInstanceOverlay("songTool_" + action, new("songTool_" + action), new(-33, -33, 70, 70));
+        }
+        var shown = Arcade.Home && (PlatformInfo.IsMobile || Application.TouchActive || Arcade.GreenMouseButtons);
+        movie.Publish("entry.toolbar", LumenHostValue.FromNumber(shown ? (_performance.Visible ? 1152 : 1280) : 0));
+    }
 }
+
 
 // The input trace's card lines (GameShell.TakeCard, WADDAMBURO_CARD_REPLAY).
 [System.Text.Json.Serialization.JsonSerializable(typeof(ScoreProfile))]

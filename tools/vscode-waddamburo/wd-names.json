@@ -1186,6 +1186,14 @@
       "sample": "1280"
     },
     {
+      "name": "entry.toolbar",
+      "kind": "state",
+      "type": "number",
+      "scope": "entry",
+      "description": "Right edge of Green's home buttons (notices, back) in stage pixels, or zero when hidden: the entry draws them (songTool_notices.open, songTool_app.back).",
+      "sample": "1280"
+    },
+    {
       "name": "select.pointer",
       "kind": "state",
       "type": "bool",

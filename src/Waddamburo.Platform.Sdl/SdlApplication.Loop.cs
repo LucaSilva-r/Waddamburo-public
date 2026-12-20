@@ -448,8 +448,10 @@ public sealed unsafe partial class SdlApplication
                         _dragFingers[currentEvent.tfinger.fingerID] = dragX;
                         continue;
                     }
+                    if (TapPad is { } tap && !OverlayOpen && code is >= 0 and < TouchDrum.Back)
+                        code = tap; // wherever the (hidden) drum's pads would be
                     // The buttons always answer (a player without a controller must reach the menus); the drum may be off.
-                    if (code < 0 || !OverlayOpen && code < TouchDrum.Back && !TouchDrumEnabled)
+                    else if (code < 0 || !OverlayOpen && code < TouchDrum.Back && !TouchDrumEnabled)
                         continue;
                     if (code == TouchDrum.Keyboard)
                     {

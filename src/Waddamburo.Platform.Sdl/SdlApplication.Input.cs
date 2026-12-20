@@ -49,6 +49,11 @@ public sealed unsafe partial class SdlApplication
     /// <summary>Touches play the drum (touch_drum = off: only the back, menu and search buttons answer).</summary>
     public bool TouchDrumEnabled { get; set; } = true;
 
+    /// <summary>A screen that only waits for one press (results, game over, a story's next page): the drum is hidden and a
+    /// tap anywhere presses this pad (0-3: left ka, left don, right don, right ka), as a mouse click does
+    /// (<see cref="ClickPad"/>). Its buttons still answer. Null: the drum shows.</summary>
+    public int? TapPad { get; set; }
+
     /// <summary>Song select: the search button (Tab) answers too.</summary>
     public bool TouchSearch { get; set; }
 

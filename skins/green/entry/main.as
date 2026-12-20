@@ -486,6 +486,7 @@ this.onEnterFrame = function() {
         }
         return;
     }
+    updateToolbar();
     if (!started) {
         if (Wd.get("entry.setup") == undefined) return;
         Wd.request("drum.sounds", false);
@@ -535,8 +536,39 @@ Wd.on("seat.change", function() { change(2); }, 2);
 Wd.on("drum.hit", hit, 1);
 Wd.on("drum.hit", hit, 2);
 
+// The top-right buttons (notices, back), drawn by the engine into these clips: part of the screen, as in Song Select.
+var toolbar;
+function updateToolbar() {
+    var right = Wd.get("entry.toolbar");
+    if (!right) {
+        if (toolbar != undefined) toolbar._visible = false;
+        return;
+    }
+    if (toolbar == undefined) {
+        toolbar = entryScreen.createEmptyMovieClip("entryTools", 12000);
+        toolbar.actions = ["notices.open", "app.back"]; // from the right
+        for (var i = 0; i < toolbar.actions.length; i++) {
+            var button = toolbar.createEmptyMovieClip("songTool_" + toolbar.actions[i], i + 1);
+            button._x = -40 - 80 * i;
+        }
+        toolbar._y = 40;
+    }
+    toolbar._x = right;
+    toolbar._visible = true;
+}
+function toolAt() {
+    if (toolbar == undefined || !toolbar._visible || Math.abs(toolbar._ymouse) > 39) return undefined;
+    var i = Math.floor(-toolbar._xmouse / 80);
+    return i >= 0 && i < toolbar.actions.length ? toolbar.actions[i] : undefined;
+}
+
 var pointer = new Object();
 pointer.onMouseDown = function() {
+    this.tool = toolAt();
+    if (this.tool != undefined) {
+        toolbar["songTool_" + this.tool]._y = 3;
+        return;
+    }
     if (arcade) return;
     var x = entryScreen._xmouse;
     var y = entryScreen._ymouse;
@@ -566,5 +598,16 @@ pointer.onMouseDown = function() {
             return;
         }
     }
+};
+pointer.onMouseUp = function() {
+    var tool = this.tool;
+    this.tool = undefined;
+    if (tool == undefined) return;
+    toolbar["songTool_" + tool]._y = 0;
+    if (tool == toolAt() && Wd.request(tool) && tool != "app.back") Wd.request("sound.play", "ui.don");
+};
+pointer.onMouseLeave = function() {
+    if (this.tool != undefined) toolbar["songTool_" + this.tool]._y = 0;
+    this.tool = undefined;
 };
 Mouse.addListener(pointer);

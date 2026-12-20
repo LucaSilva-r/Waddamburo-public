@@ -47,6 +47,9 @@ public sealed class SystemIndicators : ISystemIndicators
     /// <summary>True hides the coin/free-play line (home without the arcade HUD); the join prompts stay.</summary>
     public Func<bool>? HideCoinType { get; set; }
 
+    /// <summary>Home: no card reader, and the entry's top-right buttons stand where the card prompt would.</summary>
+    public Func<bool>? HideCard { get; set; }
+
     /// <summary>The (expected) player's drum: 0 left, 1 right. The panels mirror for the right one (traced).</summary>
     public int Side { get; set; }
 
@@ -321,7 +324,7 @@ public sealed class SystemIndicators : ISystemIndicators
     {
         var layers = Scene.Player.Layers;
         IEnumerable<LumenSceneLayer> visible = overIntermission
-            ? _cardVisible ? [layers[0], layers[1]] : [layers[0]]
+            ? _cardVisible && HideCard?.Invoke() != true ? [layers[0], layers[1]] : [layers[0]]
             : _coinsVisible ? [layers[2]] : [];
         return new LumenScenePlayer(1280, 720, visible).CreateRenderSnapshot(interpolation);
     }
