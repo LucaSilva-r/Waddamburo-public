@@ -137,3 +137,16 @@ Direct3D 11 shaders cannot be compiled on Linux, so the compiled shaders are
 committed; rerun `eng/build-shaders.ps1` on Windows (and `.sh` on Linux) after
 changing a shader source. Both need the bgfx native build
 (`-DWADDAMBURO_BUILD_BGFX=ON`) for `shaderc`.
+
+## Mobile lock files and the workload pin
+
+CI restores in locked mode. `src/Waddamburo.iOS/packages.lock.json` and `src/Waddamburo.Android/packages.lock.json`
+are keyed by the platform version the .NET workloads bring (`net10.0-ios27.3`, `net10.0-android36.0`), so the
+workloads are pinned in `.github/workflows/release.yml` (`WORKLOAD_VERSION`, a workload set), as the SDK is in
+`global.json`. Both lock files also go stale when `Waddamburo.App` gains a project or package reference.
+
+To move the pin or refresh a lock file, regenerate it on the runner (Linux has no iOS workload; never hand-copy
+entries from the other platform's file): a throwaway branch with a one-job workflow on `xcode-27` that selects the
+newest Xcode, runs `dotnet workload install ios --version <set>` and
+`dotnet restore src/Waddamburo.iOS --force-evaluate -p:RestoreLockedMode=false`, and uploads the lock file as an
+artifact. Commit it, then delete the branch. The Android file restores the same way on Linux.
