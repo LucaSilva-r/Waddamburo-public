@@ -1,3 +1,4 @@
+using Waddamburo.App.Home;
 using System.Text.RegularExpressions;
 using Waddamburo.Features.DonRoom;
 using Waddamburo.Lumen.Runtime;
@@ -122,7 +123,7 @@ internal sealed partial class DonRoomFlow
     // a title piece chosen. The rest moves as in a shop.
     private bool titleTick(ShopBrowser shop, (string Part, int Index)? pressed, SdlKeyboardSnapshot keys)
     {
-        var confirm = keys.IsDown(SdlKeyboardKey.Enter) || drum(keys) == 0;
+        var confirm = MenuFocus.Picks(keys);
         if (shop.Asking is { } asking)
         {
             if (pressed is not ("answer", _) && !confirm)

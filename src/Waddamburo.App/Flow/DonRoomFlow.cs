@@ -1,3 +1,4 @@
+using Waddamburo.App.Home;
 using Waddamburo.App.Presentation;
 using Waddamburo.Features.DonRoom;
 using Waddamburo.Game.Flow;
@@ -266,9 +267,11 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         {
             feedback("section");
             showSection((_section + (keys.IsDown(SdlKeyboardKey.Q) ? SectionLabels.Length - 1 : 1)) % SectionLabels.Length);
+            if (_page is not null)
+                _page = _section;
             return;
         }
-        if (pressed is null && _shop?.Asking is null && pageNavigation(keys))
+        if (pressed is null && navigate(keys))
             return;
         if (shopShown)
         {
@@ -284,7 +287,6 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
             _locked = false;
         if (settings && settingKeys(pressed, keys, editor))
             return;
-        var columns = editor.Category == CostumeEditor.ColoursTab ? PaletteColumns : settings ? 1 : Columns;
         if (_section == CostumeSection && presetKey(keys, editor.Presets.Count) is { } keyed)
         {
             _pendingTap = null;
@@ -294,60 +296,106 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         }
         else if (pressed is ("item", var item))
             editor.Choose(item);
-        // The menus' keys are drum hits too (GameShell.menuKeys: arrows rims, Enter a face), and every hit already
-        // sounds as the drum's (menuDrumHits): no sound of our own here. The arrows move in two directions; a drum
-        // alone steps through the items, a rim each way (left from the first item goes up a row), a face wears.
-        else if (keys.IsDown(SdlKeyboardKey.Enter))
+        // navigate moved the cursor already. Every key and drum hit sounds as the drum's (menuDrumHits): none of our own here.
+        else if (MenuFocus.Picks(keys))
             editor.Choose();
-        else if ((keys.IsDown(SdlKeyboardKey.Right) ? 1 : 0) - (keys.IsDown(SdlKeyboardKey.Left) ? 1 : 0) is var dx
-            && (keys.IsDown(SdlKeyboardKey.Down) ? 1 : 0) - (keys.IsDown(SdlKeyboardKey.Up) ? 1 : 0) is var dy && (dx != 0 || dy != 0))
-            editor.Move(dx, dy, columns);
-        else if (drum(keys) is { } hit)
+    }
+
+    // The screen's lines, top to bottom (MenuFocus): the page strip (the pages, then the back button), the page's
+    // categories, its action row (the sets, or the picture's Save), the colour slots, its grid. One a page has not is empty.
+    private const int StripLine = 0, TabLine = 1, ActionLine = 2, SlotLine = 3, GridLine = 4;
+
+    private MenuFocus.Line[] lines()
+    {
+        MenuFocus.Line strip = new(SectionLabels.Length + 1, _section);
+        if (shopShown)
+            return _shop is not { } shop ? [strip]
+                : [strip, new(shop.Tabs.Count, shop.Category, Keeps: true), default, default,
+                    new(shop.Goods.Count, shop.Cursor, _section == TitleSection ? 3 : Columns, Keeps: true)];
+        if (_editor is not { } editor)
+            return [strip];
+        var colours = editor.Category == CostumeEditor.ColoursTab;
+        return [strip, new(editor.TabCount, editor.Category, Keeps: true), editor.Picture ? new(1) : new(editor.Presets.Count, editor.ActivePreset),
+            colours ? new(SlotLabels.Length, editor.ColourSlot) : default,
+            new(editor.Items(editor.Category).Count, editor.Cursor,
+                colours ? PaletteColumns : editor.Category == CostumeEditor.PoseTab ? 1 : Columns, Keeps: true)];
+    }
+
+    private MenuFocus.Stop focus() => _page is { } page ? new(StripLine, page)
+        : _saveFocus ? new(ActionLine, 0)
+        : _presetFocus >= 0 ? new(ActionLine, _presetFocus)
+        : shopShown ? _shop is not { } shop ? new(StripLine, _section) : shop.OnTabs ? new(TabLine, shop.Category) : new(GridLine, shop.Cursor)
+        : _editor is not { } editor ? new(StripLine, _section)
+        : editor.OnTabs ? new(TabLine, editor.Category)
+        : editor.OnSlots ? new(SlotLine, editor.ColourSlot) : new(GridLine, editor.Cursor);
+
+    private void setFocus(MenuFocus.Stop stop)
+    {
+        (_page, _saveFocus, _presetFocus, _locked) = (null, false, -1, false);
+        switch (stop.Line)
         {
-            if (hit == 0)
-                editor.Choose();
-            else if (hit < 0 && !editor.OnTabs && !editor.OnSlots && editor.Cursor == 0)
-                editor.Move(0, -1, columns);
-            else
-                editor.Move(hit, 0, columns);
+            case StripLine:
+                focusTabs();
+                _page = stop.Index;
+                break;
+            case TabLine when shopShown: _shop?.PickTab(stop.Index); break;
+            case TabLine: _editor?.PickPart(stop.Index); break;
+            case ActionLine:
+                focusTabs(); // the worn set shows, not the item the cursor left
+                (_saveFocus, _presetFocus) = _editor?.Picture == true ? (true, -1) : (false, stop.Index);
+                break;
+            case SlotLine: _editor?.PickSlot(stop.Index); break;
+            case GridLine when shopShown: _shop?.FocusGood(stop.Index); break;
+            case GridLine: _editor?.FocusItem(stop.Index); break;
         }
     }
 
-    // The keys and drum go top to bottom: the page strip (the pages, then the back button), the page's categories, its
-    // action row (presets, Save), its grid. Up, or a left rim on the first category, reaches the strip; a face or down
-    // on a page opens it and goes down to its categories.
-    private bool pageNavigation(SdlKeyboardSnapshot keys)
+    // The keys and the drum: steps move the cursor (MenuFocus), the centre presses the strip and the action row. False
+    // leaves the press to the page: its tabs, slots and items, a question's answer, a pose row being changed.
+    private bool navigate(SdlKeyboardSnapshot keys)
     {
-        var hit = drum(keys);
-        var up = keys.IsDown(SdlKeyboardKey.Up);
-        var left = keys.IsDown(SdlKeyboardKey.Left);
-        if (_page is { } page)
+        var picks = MenuFocus.Picks(keys);
+        var move = picks ? FocusMove.None : MenuFocus.Read(keys);
+        if (!picks && move == FocusMove.None || _buying && _page is null)
+            return false;
+        _pendingTap = null;
+        if (_shop is { Asking: { } asking } asked)
         {
-            if (up)
-                return true;
-            var down = keys.IsDown(SdlKeyboardKey.Down);
-            if (page == SectionLabels.Length && !down && (keys.IsDown(SdlKeyboardKey.Enter) || hit == 0))
-            {
-                Back();
-                return true;
-            }
-            if (down || keys.IsDown(SdlKeyboardKey.Enter) || hit == 0)
-            {
-                showSection(page == SectionLabels.Length ? _section : page);
-                // ponytail: a page still loading keeps the strip; the next press goes down.
-                if (focusTabs())
-                    _page = null;
-            }
-            else if (left || keys.IsDown(SdlKeyboardKey.Right) || hit is not null)
-                _page = (page + (left || hit == -1 ? -1 : 1) + SectionLabels.Length + 1) % (SectionLabels.Length + 1);
+            if (!picks)
+                asked.FocusAnswer(MenuFocus.Move([new(2)], new(0, asking.Answer), move).Index);
+            return !picks;
+        }
+        var at = focus();
+        if (!picks)
+        {
+            if (_locked)
+                return false;
+            if (MenuFocus.Move(lines(), at, move) is var to && to != at)
+                setFocus(to);
             return true;
         }
-        if (_saveFocus || _presetFocus >= 0 || (shopShown ? _shop?.OnTabs : _editor?.OnTabs) != true)
-            return false;
-        if (!up && (left || hit != -1 || (shopShown ? _shop?.Category : _editor?.Category) > 0))
-            return false;
-        _page = _section;
-        return true;
+        switch (at.Line)
+        {
+            case StripLine when at.Index == SectionLabels.Length:
+                Back();
+                return true;
+            case StripLine:
+                showSection(at.Index);
+                // ponytail: a page still loading keeps the strip; the next press goes down.
+                _page = focusTabs() ? null : at.Index;
+                return true;
+            case ActionLine when _saveFocus:
+                savePicture();
+                return true;
+            case ActionLine when _editor is { } editor:
+                // A set picked: down to its parts.
+                editor.PickPreset(at.Index);
+                focusTabs();
+                editor.Choose();
+                return true;
+            default:
+                return false;
+        }
     }
 
     /// <summary>
@@ -434,62 +482,11 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
             return true;
         }
 
-        var hit = drum(keys);
-        var confirm = keys.IsDown(SdlKeyboardKey.Enter) || hit == 0;
-        var up = keys.IsDown(SdlKeyboardKey.Up);
-        if (!confirm && !up && hit is null && !keys.IsDown(SdlKeyboardKey.Down) && !keys.IsDown(SdlKeyboardKey.Left)
-            && !keys.IsDown(SdlKeyboardKey.Right) && !keys.IsDown(SdlKeyboardKey.S))
+        if (!editor.Picture || !keys.IsDown(SdlKeyboardKey.S))
             return false;
-        _pendingTap = null;
-        if (editor.Picture && keys.IsDown(SdlKeyboardKey.S))
-        {
-            if (!confirm)
-                feedback("save");
-            _locked = false;
-            savePicture();
-            return true;
-        }
-        if (_locked && settings)
-            return false;
-
-        var down = keys.IsDown(SdlKeyboardKey.Down);
-        var left = keys.IsDown(SdlKeyboardKey.Left);
-        var right = keys.IsDown(SdlKeyboardKey.Right);
-        var previous = hit == -1 && !left && !up;
-        var next = hit == 1 && !right && !down;
-        if (_saveFocus || _presetFocus >= 0)
-        {
-            if (confirm && _saveFocus)
-                savePicture();
-            else if (confirm)
-            {
-                // A set picked: down to its parts.
-                editor.PickPreset(_presetFocus);
-                _presetFocus = -1;
-                editor.PickPart(editor.Category);
-                editor.Choose();
-            }
-            else if (up || down || previous && _presetFocus <= 0 || next && (_saveFocus || _presetFocus == editor.Presets.Count - 1))
-            {
-                _saveFocus = false;
-                _presetFocus = -1;
-                editor.PickPart(editor.Category);
-                if (down || next)
-                    editor.Choose();
-            }
-            else if (!_saveFocus && (left || right || previous || next))
-                _presetFocus = (_presetFocus + (left || previous ? -1 : 1) + editor.Presets.Count) % editor.Presets.Count;
-            return true;
-        }
-
-        // Colour slots sit between the swatches and the action row.
-        var firstRow = editor.OnSlots ? up || previous && editor.ColourSlot == 0
-            : editor.Category != CostumeEditor.ColoursTab && (up && editor.Cursor < (settings ? 1 : Columns)
-                || previous && editor.Cursor == 0);
-        if (!(editor.OnTabs ? down || confirm : firstRow) || !editor.Picture && editor.Presets.Count == 0)
-            return false;
-        _saveFocus = editor.Picture;
-        _presetFocus = editor.Picture ? -1 : editor.ActivePreset;
+        (_pendingTap, _locked) = (null, false);
+        feedback("save");
+        savePicture();
         return true;
     }
 
@@ -520,18 +517,15 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         }
         if (pressed is not null || editor.OnTabs)
             return false;
-        if (keys.IsDown(SdlKeyboardKey.Enter) || drum(keys) == 0)
+        if (MenuFocus.Picks(keys))
         {
             _locked = !_locked;
             return true;
         }
         if (!_locked)
             return false;
-        var step = (keys.IsDown(SdlKeyboardKey.Right) ? 1 : 0) - (keys.IsDown(SdlKeyboardKey.Left) ? 1 : 0);
-        if (step == 0 && !keys.IsDown(SdlKeyboardKey.Up) && !keys.IsDown(SdlKeyboardKey.Down))
-            step = drum(keys) ?? 0;
-        if (step != 0)
-            adjust(editor.Cursor, step);
+        if (MenuFocus.Read(keys) is not (FocusMove.None or FocusMove.Up or FocusMove.Down) and var step)
+            adjust(editor.Cursor, step is FocusMove.Left or FocusMove.Previous ? -1 : 1);
         return true; // locked: up and down stay on the row
     }
 
@@ -687,15 +681,6 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         for (var index = 0; index < count && index < 9; index++)
             if (keys.IsDown(SdlKeyboardKey.Digit1 + index))
                 return index;
-        return null;
-    }
-
-    // A drum's hit this tick, either drum: -1 the left rim, 1 the right rim, 0 a face.
-    private static int? drum(SdlKeyboardSnapshot keys)
-    {
-        for (var pad = 0; pad < SdlInputBindings.Pads.Length; pad++)
-            if (keys.IsDown(SdlInputBindings.Pads[pad]))
-                return (pad % 4) switch { 0 => -1, 3 => 1, _ => 0 };
         return null;
     }
 

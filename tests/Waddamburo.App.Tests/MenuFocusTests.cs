@@ -33,6 +33,23 @@ public sealed class MenuFocusTests
     public void TheArrowsMoveByLine(int line, int index, string move, int toLine, int toIndex) =>
         Assert.Equal(new Stop(toLine, toIndex), Move(Board, new(line, index), Enum.Parse<FocusMove>(move)));
 
+    // As TaikOnline's costumes: tabs that show their page (Head), the sets, 8 items five wide with the worn one third.
+    private static readonly Line[] Room = [new(6, 1, Keeps: true), new(3, 0), new(8, 2, Columns: 5, Keeps: true)];
+
+    [Theory]
+    [InlineData(2, 1, "Down", 2, 6)] // by row inside the grid
+    [InlineData(2, 4, "Down", 2, 7)] // the last row is short
+    [InlineData(2, 5, "Down", 2, 5)] // no row below
+    [InlineData(2, 6, "Up", 2, 1)]
+    [InlineData(2, 4, "Right", 2, 5)] // runs on into the next row
+    [InlineData(2, 4, "Up", 1, 0)] // out of it from its first row
+    [InlineData(2, 0, "Previous", 1, 2)]
+    [InlineData(1, 1, "Down", 2, 2)] // into it on the worn item, whichever way
+    [InlineData(1, 2, "Next", 2, 2)]
+    [InlineData(1, 0, "Previous", 0, 1)] // back onto the page shown
+    public void AGridMovesByRow(int line, int index, string move, int toLine, int toIndex) =>
+        Assert.Equal(new Stop(toLine, toIndex), Move(Room, new(line, index), Enum.Parse<FocusMove>(move)));
+
     [Fact]
     public void EmptyLinesArePassedOver() =>
         Assert.Equal(new Stop(2, 0), Move([new(1), new(0), new(1)], new(0, 0), FocusMove.Down));

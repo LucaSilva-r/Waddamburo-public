@@ -18,7 +18,7 @@ public sealed class ShopBrowserTests
             new ShopGood(kind, 1, "First", 1, false),
             new ShopGood(kind, 2, "Second", 1, false),
         ])], wallet: 2);
-        shop.Move(1, 0, 5);
+        shop.FocusGood(1);
         Assert.Equal(2, shop.Current?.Id);
         shop.FocusGood(0);
         Assert.Equal(1, shop.Current?.Id);
@@ -57,7 +57,7 @@ public sealed class ShopBrowserTests
         Assert.Equal(["Cheap", "Dear", "Owned"], shop.Goods.Select(static good => good.Name)); // not owned first
         Assert.True(shop.Choose());
         Assert.Equal(2, shop.Asking!.Value.Good.Id);
-        shop.Move(1, 0, 5); // to "no"
+        shop.FocusAnswer(1); // to "no"
         Assert.Null(shop.Confirm());
         Assert.True(shop.Choose());
         var bought = shop.Confirm();
@@ -67,7 +67,5 @@ public sealed class ShopBrowserTests
         Assert.False(shop.Choose()); // owned now
         Assert.False(shop.Choose(1)); // too dear
         Assert.False(shop.Choose(2)); // owned
-        shop.Move(0, -1, 5);
-        Assert.True(shop.OnTabs);
     }
 }

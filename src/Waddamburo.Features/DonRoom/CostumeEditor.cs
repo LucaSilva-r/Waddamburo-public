@@ -7,7 +7,7 @@ public enum CostumeItemState { Owned, Worn, Locked }
 
 /// <summary>
 /// The Don-chan room's costume editor, with no screen of its own: a row of part tabs over a grid of that part's items,
-/// a cursor moved by the arrows (or the pointer), and the worn set changed by choosing an item. The last tab is the
+/// a cursor the frontend moves (its keys or the pointer), and the worn set changed by choosing an item. The last tab is the
 /// colours: a row of Don-chan's three colour slots over the palette. Frontends draw it and save <see cref="Presets"/>,
 /// <see cref="ActivePreset"/> and <see cref="Colors"/> when it closes <see cref="Dirty"/>.
 /// </summary>
@@ -143,7 +143,7 @@ public sealed class CostumeEditor
         return true;
     }
 
-    /// <summary>The pointer on a colour slot.</summary>
+    /// <summary>The cursor on a colour slot.</summary>
     public void PickSlot(int slot)
     {
         ColourSlot = Math.Clamp(slot, 0, 2);
@@ -152,38 +152,7 @@ public sealed class CostumeEditor
         OnSlots = true;
     }
 
-    /// <summary>
-    /// The arrows on a grid <paramref name="columns"/> wide: on the tabs left and right change the part and down goes to
-    /// the grid; on the grid up from its first row goes back to the tabs. The colours tab has its slot row between.
-    /// </summary>
-    public void Move(int dx, int dy, int columns)
-    {
-        if (OnTabs)
-        {
-            if (dx != 0)
-                ShowPart((Category + dx + TabCount) % TabCount);
-            else if (dy > 0)
-                (OnTabs, OnSlots) = (false, Category == ColoursTab);
-            return;
-        }
-        if (OnSlots)
-        {
-            if (dx != 0)
-                PickSlot((ColourSlot + dx + 3) % 3);
-            else if (dy != 0)
-                (OnTabs, OnSlots) = (dy < 0, false);
-            return;
-        }
-        var count = _items[Category].Length;
-        if (dy < 0 && Cursor < columns)
-        {
-            (OnTabs, OnSlots) = (Category != ColoursTab, Category == ColoursTab);
-            return;
-        }
-        Cursor = Math.Clamp(Cursor + dx + dy * columns, 0, count - 1);
-    }
-
-    /// <summary>The pointer on a part tab.</summary>
+    /// <summary>The cursor on a part tab.</summary>
     public void PickPart(int part)
     {
         ShowPart(part);

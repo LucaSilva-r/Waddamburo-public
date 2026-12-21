@@ -13,7 +13,7 @@ public sealed record ShopTab(string Label, IReadOnlyList<ShopGood> Goods);
 
 /// <summary>
 /// A shop with no screen of its own (Katsu Medals, an event's tickets): a row of tabs over a grid of goods, the cursor
-/// moved by the arrows or the pointer, a purchase asked before it is made. Goods not yet owned come first. Frontends
+/// moved by the frontend (its keys or the pointer), a purchase asked before it is made. Goods not yet owned come first. Frontends
 /// draw it, buy what <see cref="Confirm"/> hands them and call <see cref="Bought"/> when the server says so.
 /// </summary>
 public sealed class ShopBrowser
@@ -54,35 +54,11 @@ public sealed class ShopBrowser
         (Category, Cursor) = (Math.Clamp(tab, 0, _tabs.Length - 1), 0);
     }
 
-    /// <summary>The pointer on a tab.</summary>
+    /// <summary>The cursor on a tab.</summary>
     public void PickTab(int tab)
     {
         ShowTab(tab);
         OnTabs = true;
-    }
-
-    public void Move(int dx, int dy, int columns)
-    {
-        if (Asking is { } asking)
-        {
-            if (dx != 0)
-                Asking = asking with { Answer = 1 - asking.Answer };
-            return;
-        }
-        if (OnTabs)
-        {
-            if (dx != 0 && _tabs.Length > 0)
-                ShowTab((Category + dx + _tabs.Length) % _tabs.Length);
-            else if (dy > 0 && Goods.Count > 0)
-                OnTabs = false;
-            return;
-        }
-        if (dy < 0 && Cursor < columns)
-        {
-            OnTabs = true;
-            return;
-        }
-        Cursor = Math.Clamp(Cursor + dx + dy * columns, 0, Math.Max(0, Goods.Count - 1));
     }
 
     /// <summary>
@@ -115,7 +91,7 @@ public sealed class ShopBrowser
         return (answer ?? asking.Answer) == 0 ? asking.Good : null;
     }
 
-    /// <summary>A first tap focuses a good or answer. Repeat the tap to act.</summary>
+    /// <summary>The cursor on a good or an answer, without acting.</summary>
     public void FocusGood(int index)
     {
         if (Asking is null && index >= 0 && index < Goods.Count)

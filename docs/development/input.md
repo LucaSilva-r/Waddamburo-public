@@ -123,7 +123,8 @@ there. On an eligible solo row, it opens Watch, Challenge and Cancel.
 
 The cursor follows `MenuFocus`, the shared rules for menus: a screen lists its lines of
 stops, Left/Right move in the line, Up/Down between lines, the rims through every stop.
-Moving only points (`board.focus`); the centre picks the list or difficulty. Use it for new
+Moving only points (`board.focus`); the centre picks the list or difficulty. A grid is one
+line with columns. The leaderboard, the notices and the TaikOnline screen use it. Use it for new
 screens: an arrow in a menu is also a rim hit, so reading both by hand moves twice.
 
 Menus sound by one rule: a step is `ui.ka`, a pick or a button `ui.don`. A screen's drum hits

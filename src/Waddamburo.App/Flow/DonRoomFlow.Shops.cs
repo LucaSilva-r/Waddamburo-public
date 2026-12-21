@@ -1,5 +1,6 @@
 using Waddamburo.Game.SongSelect;
 using Waddamburo.Catalog;
+using Waddamburo.App.Home;
 using Waddamburo.App.Presentation;
 using System.Globalization;
 using Waddamburo.Features.DonRoom;
@@ -98,10 +99,6 @@ internal sealed partial class DonRoomFlow
     {
         if (_shop is not { } shop || _buying)
             return;
-        var columns = _section == TitleSection ? 3 : Columns;
-        if (pressed is null && (drum(keys) is not null || keys.IsDown(SdlKeyboardKey.Enter) || keys.IsDown(SdlKeyboardKey.Left)
-            || keys.IsDown(SdlKeyboardKey.Right) || keys.IsDown(SdlKeyboardKey.Up) || keys.IsDown(SdlKeyboardKey.Down)))
-            _pendingTap = null;
         // A buy button acts at once (no first tap to select): the good under the cursor is asked about, as Enter does.
         if (pressed is ("buy", _))
         {
@@ -143,22 +140,12 @@ internal sealed partial class DonRoomFlow
             shop.Choose(item);
         else if (pressed is ("buy", _))
             shop.Choose();
-        else if (keys.IsDown(SdlKeyboardKey.Enter) || drum(keys) == 0)
+        else if (MenuFocus.Picks(keys))
         {
             if (shop.Asking is not null)
                 buy(shop, shop.Confirm());
             else
                 shop.Choose();
-        }
-        else if ((keys.IsDown(SdlKeyboardKey.Right) ? 1 : 0) - (keys.IsDown(SdlKeyboardKey.Left) ? 1 : 0) is var dx
-            && (keys.IsDown(SdlKeyboardKey.Down) ? 1 : 0) - (keys.IsDown(SdlKeyboardKey.Up) ? 1 : 0) is var dy && (dx != 0 || dy != 0))
-            shop.Move(dx, dy, columns);
-        else if (drum(keys) is { } hit)
-        {
-            if (hit < 0 && !shop.OnTabs && shop.Asking is null && shop.Cursor == 0)
-                shop.Move(0, -1, columns);
-            else
-                shop.Move(hit, 0, columns);
         }
     }
 

@@ -20,10 +20,10 @@ public sealed class CostumeEditorTests
     {
         var costumes = editor();
         var chosen = costumes.Worn;
-        costumes.Move(1, 0, 5);
+        costumes.FocusItem(1);
         Assert.Equal(1, costumes.Preview.Kigurumi);
         Assert.Equal(chosen, costumes.Worn);
-        costumes.Move(0, -1, 5);
+        costumes.PickPart(0);
         Assert.Equal(chosen, costumes.Preview);
         costumes.PickPart(1);
         costumes.FocusItem(7);
@@ -95,25 +95,16 @@ public sealed class CostumeEditorTests
     }
 
     [Fact]
-    public void TheArrowsWalkTheGridAndTheTabs()
+    public void ATabPutsTheCursorOnTheWornItemAndConfirmGoesDown()
     {
         var costumes = editor();
-        costumes.ShowPart(1); // 8 heads, cursor on 3
-        costumes.Move(0, 1, columns: 5);
-        Assert.Equal(7, costumes.Cursor); // clamped to the last item
-        costumes.Move(0, -1, columns: 5);
-        Assert.Equal(2, costumes.Cursor);
-        costumes.Move(0, -1, columns: 5);
-        Assert.True(costumes.OnTabs);
-        costumes.Move(1, 0, columns: 5);
-        Assert.Equal(2, costumes.Category);
+        costumes.PickPart(2);
         Assert.Equal(2, costumes.Cursor); // on the worn body (4)
-        costumes.Move(-1, 0, columns: 5);
-        costumes.Move(-1, 0, columns: 5);
-        costumes.Move(-1, 0, columns: 5);
-        Assert.Equal(5, costumes.Category); // wraps round, to the colours
-        Assert.False(costumes.Choose()); // confirm on a tab goes down
+        Assert.False(costumes.Choose());
         Assert.False(costumes.OnTabs);
+        costumes.PickPart(CostumeEditor.ColoursTab);
+        Assert.False(costumes.Choose()); // the colours' slots come first
+        Assert.True(costumes.OnSlots);
     }
 
     [Fact]
@@ -122,11 +113,9 @@ public sealed class CostumeEditorTests
         var costumes = editor();
         costumes.ShowPart(CostumeEditor.ColoursTab);
         Assert.Equal(0, costumes.Cursor); // the face's colour (0)
-        costumes.Move(0, -1, columns: 13); // up from the palette: the slot row
+        costumes.PickSlot(1); // the body
         Assert.True(costumes.OnSlots);
-        costumes.Move(1, 0, columns: 13); // the body
         Assert.Equal(1, costumes.Cursor);
-        costumes.Move(0, 1, columns: 13);
         Assert.True(costumes.Choose(2));
         Assert.Equal(new DonColors(0, 2, 3), costumes.Colors);
         Assert.Equal(CostumeItemState.Worn, costumes.State(CostumeEditor.ColoursTab, 2));
@@ -149,8 +138,7 @@ public sealed class CostumeEditorTests
         Assert.Equal(CostumeItemState.Owned, picture.State(0, CostumeEditor.DanCostume));
         picture.ShowPart(CostumeEditor.PoseTab);
         Assert.Equal(CostumeEditor.PoseRows, picture.Items(CostumeEditor.PoseTab).Count);
-        picture.Move(0, 1, columns: 1);
-        Assert.Equal(1, picture.Cursor); // the rows, one column
+        picture.FocusItem(1);
         Assert.False(picture.Choose()); // the frontend changes a row's value
     }
 }

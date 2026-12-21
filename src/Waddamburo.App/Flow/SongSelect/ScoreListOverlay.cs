@@ -379,7 +379,7 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
 
     private string listName() => T(_mine ? "score_list.mine" : _shinuchi ? "score_list.leaderboard_shinuchi" : "score_list.leaderboard");
 
-    private string keysHint() => T("score_list.keys", GameActions.Name(GameAction.Confirm), GameActions.Name(GameAction.Scores));
+    private static string keysHint() => T("score_list.keys", GameActions.Name(GameAction.Confirm), GameActions.Name(GameAction.Scores));
 
     // What the board says in place of its plays (offline, loading, empty, failed), or null over the plays.
     private string? message() => list() is null ? T("score_list.offline")

@@ -11,12 +11,18 @@ internal enum FocusMove { None, Left, Right, Up, Down, Previous, Next }
 /// <see cref="Move"/> where the cursor goes. Moving only points: the screen acts when the centre presses the stop.
 /// <list type="bullet">
 /// <item>Left and Right stay in the line; Up and Down go to the next line that has stops, on its current one.</item>
+/// <item>A grid is one line with columns: Up and Down go by row inside it first, Left and Right run on into the next row.</item>
 /// <item>The rims (a drum alone) walk every stop, line after line, so nothing is out of a drum's reach.</item>
 /// </list>
 /// </summary>
 internal static class MenuFocus
 {
-    public readonly record struct Line(int Count, int Current = 0);
+    /// <param name="Count">Its stops.</param>
+    /// <param name="Current">The stop Up and Down land on.</param>
+    /// <param name="Columns">A grid's width (0: all in one row).</param>
+    /// <param name="Keeps">The rims enter it on its current stop too, not at its near end: tabs that show their page as the
+    /// cursor passes (else stepping back onto them would change it), a grid with a chosen item.</param>
+    public readonly record struct Line(int Count, int Current = 0, int Columns = 0, bool Keeps = false);
 
     public readonly record struct Stop(int Line, int Index);
 
@@ -62,12 +68,21 @@ internal static class MenuFocus
             if (move is FocusMove.Left or FocusMove.Right)
                 return at;
         }
+        else if (at.Line < lines.Count && at.Line >= 0 && lines[at.Line].Columns is > 0 and var columns && count > 0)
+        {
+            var index = Math.Min(at.Index, count - 1);
+            if (back && index >= columns)
+                return at with { Index = index - columns };
+            // The last row may be short: down from past its end goes to its last stop.
+            if (!back && index / columns < (count - 1) / columns)
+                return at with { Index = Math.Min(index + columns, count - 1) };
+        }
         for (var line = Math.Min(at.Line, lines.Count) + (back ? -1 : 1); line >= 0 && line < lines.Count; line += back ? -1 : 1)
             if (lines[line].Count > 0)
                 return new(line, move switch
                 {
-                    FocusMove.Previous => lines[line].Count - 1,
-                    FocusMove.Next => 0,
+                    FocusMove.Previous when !lines[line].Keeps => lines[line].Count - 1,
+                    FocusMove.Next when !lines[line].Keeps => 0,
                     _ => Math.Clamp(lines[line].Current, 0, lines[line].Count - 1),
                 });
         return at;
