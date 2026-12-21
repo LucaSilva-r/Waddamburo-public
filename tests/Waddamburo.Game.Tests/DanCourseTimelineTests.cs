@@ -22,7 +22,7 @@ public sealed class DanCourseTimelineTests
     {
         var course = DanCourseTimeline.Merge([(chart("a", 1), TaikoCourse.Oni), (chart("b", 10), TaikoCourse.Oni)]);
         var first = course.Songs[0];
-        Assert.True(first.End > first.Zero + TaikoResultBanner.Time(first.Chart));
+        Assert.True(first.End > first.Zero + TaikoResultBanner.DanTime(first.Chart));
         Assert.Equal(first.End, course.Songs[1].Start);
         Assert.Equal(course.Songs[1].Zero + TimeSpan.FromSeconds(10), course.Songs[1].End);
     }

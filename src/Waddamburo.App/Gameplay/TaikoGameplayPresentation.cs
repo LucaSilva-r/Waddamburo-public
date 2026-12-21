@@ -1016,7 +1016,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             publish("player.random", LumenHostValue.FromNumber((int)options.Random));
             publish("player.shinuchi", LumenHostValue.FromBoolean(options.Shinuchi));
             publishPlay();
-            var bannerTime = TaikoResultBanner.Time(chart);
+            var bannerTime = dan is not null ? TaikoResultBanner.DanTime(chart) : TaikoResultBanner.Time(chart);
             EndBanner = endBanner;
             var bannerShown = false;
             ChartBranch? notesRoute = null; // the route play.notes was counted for
@@ -1077,16 +1077,16 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                 var danSong = Math.Min(danSongEnds.Count, Math.Max(chart.Segments.Length - 1, 0));
                 var danStart = danSong == 0 ? default : danSongEnds[danSong - 1];
                 danPanel?.Update(danProgress, danSong, danStart);
-                gameMovies.DanTick();
+                gameMovies.Tick();
                 if (danPanel is not null && !chart.Segments.IsEmpty
-                    && time >= chart.Segments[danSong].Start + TaikoResultBanner.Time(chart.Segments[danSong].Source))
+                    && time >= chart.Segments[danSong].Start + TaikoResultBanner.DanTime(chart.Segments[danSong].Source))
                     danPanel.EndSong(danProgress, danSong, danStart);
                 // A song's counts are what has built up once its last note's late window closes (well before the next song's notes).
                 while (danSongEnds.Count + 1 < chart.Segments.Length)
                 {
                     var current = chart.Segments[danSongEnds.Count];
                     var afterLastNote = current.Start + current.Source.Duration + TimeSpan.FromMilliseconds(200);
-                    var afterBanner = current.Start + TaikoResultBanner.Time(current.Source);
+                    var afterBanner = current.Start + TaikoResultBanner.DanTime(current.Source);
                     var cutoff = afterBanner > afterLastNote ? afterBanner : afterLastNote;
                     var nextStart = chart.Segments[danSongEnds.Count + 1].Start;
                     if (cutoff > nextStart)

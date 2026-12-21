@@ -53,7 +53,7 @@ public sealed class DanCourseTimeline
             var leadIn = new GameplayTimeline(chart.AuthoredOffset, CardLeadIn).LeadIn;
             // A chart may end on its last note, but a song is judged at its end banner (per-song requirements, its
             // counts): the next card waits for that, or the course failed there went on into the next song (Discord).
-            var length = TaikoResultBanner.Time(chart) + JudgedMargin;
+            var length = TaikoResultBanner.DanTime(chart) + JudgedMargin;
             if (length < chart.Duration)
                 length = chart.Duration;
             songs.Add(new DanTimelineSong(at, at + leadIn, at + leadIn + length, chart, course));
