@@ -1013,8 +1013,15 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
             Span<Matrix4x4> world = stackalloc Matrix4x4[Skeleton.Channels.Length];
             Skeleton.EvaluateWorld(frame, world);
             uniforms[0] = camera;
+            // The sprite faces the camera, turned about its own centre: the game draws it at full width, where Don's
+            // facing left it seen from the side (the menus' camera, ~28 degrees: 10% narrow, Discord). Clip W is the
+            // depth along the view, so its column is the camera's forward.
+            var forward = new Vector3(camera.M14, camera.M24, camera.M34);
+            var centre = (world[^1] * donPlacement).Translation;
+            var facing = Matrix4x4.CreateTranslation(-centre) * Matrix4x4.CreateRotationY(MathF.Atan2(-forward.X, -forward.Z))
+                * Matrix4x4.CreateTranslation(centre);
             for (var bone = 0; bone < PaletteSize; bone++)
-                uniforms[bone + 1] = bone < world.Length ? InverseBind[bone] * world[bone] * donPlacement : Matrix4x4.Identity;
+                uniforms[bone + 1] = bone < world.Length ? InverseBind[bone] * world[bone] * donPlacement * facing : Matrix4x4.Identity;
             if (sprite is not null) // the preview's only: its drag
             {
                 var (min, max) = (new Vector3(float.MaxValue), new Vector3(float.MinValue));
