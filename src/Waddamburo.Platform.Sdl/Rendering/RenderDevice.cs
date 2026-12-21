@@ -564,6 +564,20 @@ internal sealed unsafe partial class RenderDevice : IDisposable
         return new RenderViewport(0, 0, size.Item1, size.Item2);
     }
 
+    // The depth-stencil format a target's masks can use: D24S8, else D32FS8 (AMD's Vulkan drivers have no D24S8: without
+    // the fallback the stage drawn below the window's resolution had no stencil, and every mask let its content through).
+    private static bgfx.TextureFormat? StencilFormat
+    {
+        get
+        {
+            var caps = bgfx.get_caps();
+            foreach (var format in (ReadOnlySpan<bgfx.TextureFormat>)[bgfx.TextureFormat.D24S8, bgfx.TextureFormat.D32FS8])
+                if ((caps->formats[(int)format] & (uint)bgfx.CapsFormatFlags.TextureFramebuffer) != 0)
+                    return format;
+            return null;
+        }
+    }
+
     // Colour (sampled by the scaling pass) and a depth-stencil for the stage's masks.
     private sealed class StageTarget : IDisposable
     {
@@ -579,9 +593,10 @@ internal sealed unsafe partial class RenderDevice : IDisposable
                 (ulong)bgfx.TextureFlags.Rt | (ulong)(bgfx.SamplerFlags.UClamp | bgfx.SamplerFlags.VClamp), null, 0);
             var attachments = stackalloc bgfx.TextureHandle[2];
             attachments[0] = target.Color;
-            var stencil = (bgfx.get_caps()->formats[(int)bgfx.TextureFormat.D24S8] & (uint)bgfx.CapsFormatFlags.TextureFramebuffer) != 0;
-            if (stencil)
-                attachments[1] = bgfx.create_texture_2d(width, height, false, 1, bgfx.TextureFormat.D24S8, (ulong)bgfx.TextureFlags.RtWriteOnly, null, 0);
+            var format = StencilFormat;
+            var stencil = format is not null;
+            if (format is { } depth)
+                attachments[1] = bgfx.create_texture_2d(width, height, false, 1, depth, (ulong)bgfx.TextureFlags.RtWriteOnly, null, 0);
             target.Buffer = bgfx.create_frame_buffer_from_handles((byte)(stencil ? 2 : 1), attachments, true);
             return target;
         }
@@ -710,9 +725,10 @@ internal sealed unsafe partial class RenderDevice : IDisposable
             var caps = bgfx.get_caps();
             var scene = stackalloc bgfx.TextureHandle[2];
             scene[0] = backdrop.SceneColor;
-            var stencil = (caps->formats[(int)bgfx.TextureFormat.D24S8] & (uint)bgfx.CapsFormatFlags.TextureFramebuffer) != 0;
-            if (stencil)
-                scene[1] = bgfx.create_texture_2d(width, height, false, 1, bgfx.TextureFormat.D24S8, (ulong)bgfx.TextureFlags.RtWriteOnly, null, 0);
+            var format = StencilFormat;
+            var stencil = format is not null;
+            if (format is { } depth)
+                scene[1] = bgfx.create_texture_2d(width, height, false, 1, depth, (ulong)bgfx.TextureFlags.RtWriteOnly, null, 0);
             backdrop.Scene = bgfx.create_frame_buffer_from_handles((byte)(stencil ? 2 : 1), scene, true);
             var a = backdrop.AColor;
             backdrop.A = bgfx.create_frame_buffer_from_handles(1, &a, true);
