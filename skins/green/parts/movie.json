@@ -30,7 +30,9 @@
   "bar": "textures/bar.svg",
   "gold": "textures/shopgold.svg",
   "cursor": "textures/shopcursor.svg",
-  "arrow": "textures/prev.svg"
+  "arrow": "textures/prev.svg",
+  "cursorPill": "textures/cursorPill.svg",
+  "cursorRound": "textures/cursorRound.svg"
  },
  "shapes": {
   "board": {
@@ -394,6 +396,30 @@
     66,
     66
    ]
+  },
+  "cursorPill": {
+   "texture": "cursorPill",
+   "rect": [
+    0,
+    0,
+    84,
+    64
+   ],
+   "slice": [
+    34,
+    31,
+    34,
+    31
+   ]
+  },
+  "cursorRound": {
+   "texture": "cursorRound",
+   "rect": [
+    -42,
+    -42,
+    84,
+    84
+   ]
   }
  },
  "texts": {
@@ -718,6 +744,21 @@
    "text": "",
    "valign": "center",
    "style": "shop-category"
+  },
+  "pageText": {
+   "rect": [
+    -150,
+    -16,
+    300,
+    32
+   ],
+   "font": "game",
+   "size": 20,
+   "align": "center",
+   "fit": "clip",
+   "text": "",
+   "color": "#ffffff",
+   "valign": "center"
   }
  },
  "sprites": {
@@ -1518,9 +1559,40 @@
      "name": "tag",
      "keys": [
       {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "character": "cursorPill",
+     "name": "edge",
+     "keys": [
+      {
        "frame": 0,
-       "x": 0,
-       "y": 0
+       "x": -6,
+       "y": -6,
+       "alpha": 0
+      }
+     ]
+    },
+    {
+     "character": "pageText",
+     "name": "label",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 26
+      }
+     ]
+    },
+    {
+     "character": "px",
+     "name": "hit",
+     "keys": [
+      {
+       "frame": 0,
+       "alpha": 0,
+       "scaleY": 13
       }
      ]
     }
@@ -1581,6 +1653,18 @@
        "y": 0,
        "scaleX": 1,
        "scaleY": 0.7428571428571429
+      }
+     ]
+    },
+    {
+     "character": "cursor",
+     "name": "edge",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -4,
+       "y": -4,
+       "alpha": 0
       }
      ]
     },
@@ -1696,6 +1780,36 @@
     {
      "character": "px",
      "name": "hit",
+     "keys": [
+      {
+       "frame": 0,
+       "alpha": 0
+      }
+     ]
+    }
+   ]
+  },
+  "backButton": {
+   "export": "parts:backButton",
+   "frames": 1,
+   "layers": [
+    {
+     "character": "px",
+     "name": "area",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -35,
+       "y": -35,
+       "scaleX": 17.5,
+       "scaleY": 17.5,
+       "alpha": 0
+      }
+     ]
+    },
+    {
+     "character": "cursorRound",
+     "name": "edge",
      "keys": [
       {
        "frame": 0,

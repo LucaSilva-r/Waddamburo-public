@@ -495,7 +495,9 @@ internal sealed partial class GameShell
             if (!Application.OverlayOpen)
                 top.AddRange(TouchDrumOverlay.KeyQuads(Painter, Application.TouchKeys, hits, now));
             if (Application.TouchBack)
-                top.Add(TouchDrumOverlay.BackQuad(Painter, hits, now, at(TouchDrum.Back), Active.Id == FlowScenes.DonRoom && DonRoom.BackFocused));
+                top.Add(TouchDrumOverlay.BackQuad(Painter, hits, now, at(TouchDrum.Back)));
+            if (Application.TouchBack && Active.Id == FlowScenes.DonRoom && DonRoom.BackFocused)
+                top.Add(TouchDrumOverlay.BackFocusQuad(Painter, at(TouchDrum.Back)));
             if (Application.TouchNotices)
                 top.Add(TouchDrumOverlay.NoticesQuad(Painter, hits, now, at(TouchDrum.Notices)));
         }

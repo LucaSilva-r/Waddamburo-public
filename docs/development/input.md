@@ -116,11 +116,19 @@ accepts one listed UUID per pointer release and constructs the TaikOnline play
 URL using the configured score server. The skin cannot supply a URL.
 
 Green, Drumhead and the built-in leaderboard show an external-link icon at the
-right of each eligible row. The rims and Up/Down step through each play and then
-its link, skipping links for local plays. When `board.linkSelected` is true the
+right of each eligible row. The rims step through each play and then its link,
+skipping links for local plays; Right goes from a play to its link. When `board.linkSelected` is true the
 cursor is on the link for `board.selected`. Centre or Confirm opens the page
 there. On an eligible solo row, it opens Watch, Challenge and Cancel.
-Left/Right still change difficulty.
+
+The cursor follows `MenuFocus`, the shared rules for menus: a screen lists its lines of
+stops, Left/Right move in the line, Up/Down between lines, the rims through every stop.
+Moving only points (`board.focus`); the centre picks the list or difficulty. Use it for new
+screens: an arrow in a menu is also a rim hit, so reading both by hand moves twice.
+
+Menus sound by one rule: a step is `ui.ka`, a pick or a button `ui.don`. A screen's drum hits
+sound in `GameShell.menuDrumHits`, an overlay's keys in `GameShell.overlaysTake`; neither adds
+a sound to a press that played its own. An overlay only sounds its pointer presses itself.
 
 ### Choice dialogs
 

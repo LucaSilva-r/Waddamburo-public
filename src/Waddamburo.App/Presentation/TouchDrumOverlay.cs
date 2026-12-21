@@ -67,10 +67,10 @@ internal static class TouchDrumOverlay
 
     // A round button size wide at (x, y); icon draws in the 40-unit box through `at` (a point there to canvas units).
     private static RenderQuad round(OverlayPainter painter, string kind, float x, float y, float size, (byte, byte, byte) fill,
-        float pressed, Action<VectorCanvas, Func<float, float, (float X, float Y)>, float> icon, bool focused = false)
+        float pressed, Action<VectorCanvas, Func<float, float, (float X, float Y)>, float> icon)
     {
         var step = MathF.Round(pressed * 4) / 4; // a few drawings per button, not one per frame of the press
-        return painter.Canvas(("touch-round", kind, size, step, focused), x, y, size + Drop, size + Drop, canvas =>
+        return painter.Canvas(("touch-round", kind, size, step), x, y, size + Drop, size + Drop, canvas =>
         {
             // A soft shadow down and right, as under Green's screen titles (a press brightens the button and nudges it down).
             float sink = step * 2, unit = size / 78f;
@@ -79,9 +79,7 @@ internal static class TouchDrumOverlay
             // near white at the top down to the full colour.
             var face = lighter(fill, .2f * step);
             canvas.RoundedRect(0, sink, size, size, size / 2, face, 3 * unit, Ink, lighter(face, .8f));
-            // The keys' cursor on it: a yellow ring, as Green's focused buttons.
-            canvas.Ring(3 * unit, sink + 3 * unit, size - 6 * unit, size - 6 * unit, (size - 6 * unit) / 2, (focused ? 2 * Rim : Rim) * unit,
-                focused ? ((byte)255, (byte)222, (byte)0) : White);
+            canvas.Ring(3 * unit, sink + 3 * unit, size - 6 * unit, size - 6 * unit, (size - 6 * unit) / 2, Rim * unit, White);
             icon(canvas, (px, py) => (size / 2 + (px - 20) * unit, sink + size / 2 + (py - 20) * unit), unit);
         });
     }
@@ -208,10 +206,14 @@ internal static class TouchDrumOverlay
         });
 
     /// <summary>The back button (Escape): a red button with a left chevron, in the top-left corner.</summary>
-    // focused: the keys' cursor is on it (a menu that reaches it by keys).
-    public static RenderQuad BackQuad(OverlayPainter painter, ulong[] hits, ulong now, float? x = null, bool focused = false) =>
+    public static RenderQuad BackQuad(OverlayPainter painter, ulong[] hits, ulong now, float? x = null) =>
         round(painter, "back", x ?? 8, 6, cornerSize, Red, flash(hits[TouchDrum.Back], now),
-            (canvas, at, unit) => line(canvas, at, unit, (24, 9), (13, 20), (24, 31)), focused);
+            (canvas, at, unit) => line(canvas, at, unit, (24, 9), (13, 20), (24, 31)));
+
+    /// <summary>The keys' cursor on the back button: the red ring round it, as Green's shared parts draw it.</summary>
+    public static RenderQuad BackFocusQuad(OverlayPainter painter, float? x = null) =>
+        painter.Canvas(("touch-focus", cornerSize), (x ?? 8) - 6, 0, cornerSize + 12, cornerSize + 12,
+            static canvas => canvas.Ring(1, 1, cornerSize + 10, cornerSize + 10, (cornerSize + 10) / 2, 5, (249, 72, 40)));
 
     /// <summary>The split circles being edited: each with its resize knob, how to use it, and the back button that ends it
     /// (top left, where SdlApplication's editor takes it).</summary>

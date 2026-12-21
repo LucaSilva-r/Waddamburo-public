@@ -17,6 +17,9 @@ internal sealed class ScoreMovie : SkinOverlayMovie
     /// <summary>board.press(part[, index]) from the pointer: the board's input takes it at its next tick.</summary>
     public Action<string, int>? Pressed { get; set; }
 
+    /// <summary>A play's web page was opened by the pointer.</summary>
+    public Action? ReplayOpened { get; set; }
+
     public ScoreMovie(LumenGameSceneInstance scene, Uri? server, Action<LumenRenderSnapshot, List<RenderQuad>> compose)
         : base(scene, compose, "board", "board.revision", "board.drawn", "leaderboard")
     {
@@ -34,6 +37,7 @@ internal sealed class ScoreMovie : SkinOverlayMovie
             if (ReplayPage(server, arguments, _plays) is not { } page)
                 return "board.openReplay takes one listed online replay UUID";
             _release = false;
+            ReplayOpened?.Invoke();
             return SdlApplication.OpenUrl(page) ? null : "Could not open the replay page";
         });
         Requests.Install([Player]);
@@ -81,7 +85,8 @@ internal sealed class ScoreMovie : SkinOverlayMovie
 
     public sealed record Play(int? Rank, string Name, long Score, string Crown, string CrownText, string Judges, TaikoPlayOptions Options, Guid? ReplayId);
 
-    public sealed record Board(string Title, string List, string ListName, string Keys, string Close, string? Message, int Selected, bool LinkSelected,
+    public sealed record Board(string Title, string List, string ListName, string Keys, string Close, string? Message, int Selected, int Focus, bool LinkSelected,
+        IReadOnlyList<string> Lists,
         IReadOnlyList<Tab> Tabs, int Tab, IReadOnlyList<Play> Plays, bool Replays);
 
     public void Show(Board board)
@@ -90,7 +95,7 @@ internal sealed class ScoreMovie : SkinOverlayMovie
         _plays = board.Message is null ? board.Plays : [];
         for (var index = _plays.Count; index < previousCount; index++)
             Player.PublishItem("board.replayId", index, LumenHostValue.Undefined);
-        Changed($"{board.Title}|{board.List}|{board.Message}|{board.Selected}|{board.LinkSelected}|{board.Tab}|{board.Plays.Count}|"
+        Changed($"{board.Title}|{board.List}|{board.Message}|{board.Selected}|{board.Focus}|{board.Lists.Count}|{board.LinkSelected}|{board.Tab}|{board.Plays.Count}|"
             + string.Join('|', board.Plays.Take(3).Select(static play => play.Name + play.Score + play.ReplayId)));
         Player.Publish("board.title", LumenHostValue.FromString(board.Title));
         Player.Publish("board.list", LumenHostValue.FromString(board.List));
@@ -100,6 +105,10 @@ internal sealed class ScoreMovie : SkinOverlayMovie
         Player.Publish("board.message", board.Message is { } message ? LumenHostValue.FromString(message) : LumenHostValue.Undefined);
         Player.Publish("board.linkSelected", LumenHostValue.FromBoolean(board.LinkSelected));
         Player.Publish("board.selected", LumenHostValue.FromNumber(board.Selected));
+        Player.Publish("board.focus", LumenHostValue.FromNumber(board.Focus));
+        Player.Publish("board.kindCount", LumenHostValue.FromNumber(board.Lists.Count));
+        for (var index = 0; index < board.Lists.Count; index++)
+            Player.PublishItem("board.kindName", index, LumenHostValue.FromString(board.Lists[index]));
         Player.Publish("board.replays", LumenHostValue.FromBoolean(board.Replays));
         Player.Publish("board.tab", LumenHostValue.FromNumber(board.Tab));
         Player.Publish("board.tabCount", LumenHostValue.FromNumber(board.Tabs.Count));

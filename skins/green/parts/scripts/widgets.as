@@ -187,19 +187,23 @@ class GreenDialog extends MovieClip {
 Object.registerClass("parts:dialog", GreenDialog);
 
 // The TaikOnline screen's look, made from the shop's art: a bevelled bar (yellow picked, brown idle).
-// setSize(width, height), setLabel(text) (shrunk to the bar), setPicked(on). Its "hit" box takes the pointer.
+// setSize(width, height), setLabel(text) (shrunk to the bar), setPicked(on), setFocus(on): the cursor's red ring, as every
+// part here has in its own shape. Its "hit" box takes the pointer.
 class GreenBevel extends MovieClip {
     var barWidth = 100;
     function setSize(width, height) {
         this.barWidth = width;
         this.picked._xscale = this.idle._xscale = width;
         this.picked._yscale = this.idle._yscale = height / 70 * 100;
+        this.edge._xscale = width + 8;
+        this.edge._yscale = height + 8;
         this.label._x = width / 2;
         this.label._y = height / 2;
         this.hit._xscale = width / 4 * 100;
         this.hit._yscale = height / 4 * 100;
         this.hitArea = this.hit;
     }
+    function setFocus(on) { this.edge._alpha = on ? 100 : 0; }
     function setLabel(text) {
         this.label.text = text;
         this.label._xscale = this.label._yscale = Math.min(100, (this.barWidth - 28) / Math.max(1, this.label.textWidth) * 100);
@@ -211,6 +215,33 @@ class GreenBevel extends MovieClip {
     }
 }
 Object.registerClass("parts:bevel", GreenBevel);
+
+// A page of a screen, beside its title: a black tag, 52 high. setPage(text, current) sizes it to its name (yellow when
+// it is the page shown) and returns the width; setWidth(width) for a screen that writes the name itself; setFocus(on).
+class GreenPageBar extends MovieClip {
+    function setWidth(width) {
+        this.tag._xscale = width / 72 * 100;
+        this.edge._xscale = (width + 12) / 84 * 100;
+        this.hit._xscale = width / 4 * 100;
+        this.hitArea = this.hit;
+    }
+    function setPage(text, current) {
+        this.label.text = text;
+        var width = this.label.textWidth + 40;
+        this.label._x = width / 2;
+        Wd.tint(this.label, current ? 0xffd535 : 0xcac6bb);
+        this.setWidth(width);
+        return width;
+    }
+    function setFocus(on) { this.edge._alpha = on ? 100 : 0; }
+}
+Object.registerClass("parts:pageBar", GreenPageBar);
+
+// The round Back at the top right (the engine draws the button on it: GameShell.addBack). setFocus(on).
+class GreenBackButton extends MovieClip {
+    function setFocus(on) { this.edge._alpha = on ? 100 : 0; }
+}
+Object.registerClass("parts:backButton", GreenBackButton);
 
 // A category's name, a red line under it when it is the one shown: setCategory(text, on) returns the text's width.
 // Its middle is its x.

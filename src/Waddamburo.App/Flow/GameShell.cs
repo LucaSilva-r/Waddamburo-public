@@ -844,7 +844,8 @@ internal sealed partial class GameShell : IDisposable
             _reviewBar = new ReviewOverlay(Painter);
             if (Arcade.Home)
                 _notices = new NoticeOverlay(Painter, Sync.Notices, Sync.Jobs,
-                    baid => Accounts?.Accounts.FirstOrDefault(account => account.Baid == baid)?.Name, Sync.MarkShown);
+                    baid => Accounts?.Accounts.FirstOrDefault(account => account.Baid == baid)?.Name, Sync.MarkShown)
+                    { Sound = don => Sounds?.Menu(don) };
             _boot.Begin("GAMEPLAY DATA");
             Gameplay = new TaikoGameplayPresentation(Skin.Gameplay, (lane, action) =>
             {

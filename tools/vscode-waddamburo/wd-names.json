@@ -3718,8 +3718,32 @@
       "kind": "state",
       "type": "number",
       "scope": "board",
-      "description": "The drum's cursor: -3 the close row, -2 the list's kind (the centre steps it), -1 the difficulty (the centre steps it), else a listed play (the centre opens replay actions).",
+      "description": "The drum's cursor: -3 the close row, -2 the lists, -1 the difficulties (board.focus: which one; the centre picks it), else a listed play (the centre opens replay actions).",
       "sample": "0"
+    },
+    {
+      "name": "board.focus",
+      "kind": "state",
+      "type": "number",
+      "scope": "board",
+      "description": "The cursor's place in its line: with board.selected -2 a list (0 leaderboard, 1 shinuchi, 2 mine), with -1 a difficulty (its place in the board.tab lists). It only points: board.list and board.tab are what shows until the centre picks.",
+      "sample": "1"
+    },
+    {
+      "name": "board.kindCount",
+      "kind": "state",
+      "type": "number",
+      "scope": "board",
+      "description": "The lists to choose from: the length of board.kindName; 0 without an account (the own plays alone).",
+      "sample": "3"
+    },
+    {
+      "name": "board.kindName",
+      "kind": "list",
+      "type": "text",
+      "scope": "board",
+      "description": "A list's name, in the player's language: leaderboard, shinuchi, mine (board.press kind 1 to 3).",
+      "sample": "Leaderboard"
     },
     {
       "name": "board.replays",

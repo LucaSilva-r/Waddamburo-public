@@ -51,6 +51,9 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
 
     bool IInputOverlay.IsOpen => Open;
 
+    /// <summary>What a press sounds (true don); the keys' steps are the shell's (GameShell.overlaysTake).</summary>
+    public Action<bool>? Sound { get; set; }
+
     // The panel's cursor: -1 the "clear all" row, else a listed notice.
     private int _selected = -1;
 
@@ -68,14 +71,13 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
             Open = false;
             return true;
         }
-        bool hit(params int[] pads) => pads.Any(index => keys.IsDown(Waddamburo.Platform.Sdl.SdlInputBindings.Pads[index]));
         var count = Math.Min(_notices.Current.Count, Listed);
-        if (hit(0, 4) || keys.IsDown(Waddamburo.Platform.Sdl.SdlKeyboardKey.Up) || keys.IsDown(Waddamburo.Platform.Sdl.SdlKeyboardKey.Left))
-            _selected = Math.Max(-1, _selected - 1);
-        if (hit(3, 7) || keys.IsDown(Waddamburo.Platform.Sdl.SdlKeyboardKey.Down) || keys.IsDown(Waddamburo.Platform.Sdl.SdlKeyboardKey.Right))
-            _selected = Math.Min(count - 1, _selected + 1);
-        if (hit(1, 2, 5, 6) || keys.IsDown(Waddamburo.Platform.Sdl.SdlKeyboardKey.Enter) || keys.IsDown(Waddamburo.Platform.Sdl.SdlKeyboardKey.Space))
+        // One column: every step is to the row before or after.
+        if (Home.MenuFocus.Read(keys) is not Home.FocusMove.None and var move)
+            _selected = Math.Clamp(_selected + (move is Home.FocusMove.Left or Home.FocusMove.Up or Home.FocusMove.Previous ? -1 : 1), -1, count - 1);
+        if (Home.MenuFocus.Picks(keys) || keys.IsDown(Waddamburo.Platform.Sdl.SdlKeyboardKey.Space))
         {
+            Sound?.Invoke(true);
             if (_selected < 0)
                 foreach (var notice in _notices.Current.ToList())
                     _notices.Dismiss(notice.Id);
@@ -163,6 +165,7 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
             var index = (int)what.AsNumber();
             if (!Open || index < 0 || index >= count)
                 return "no such notice";
+            Sound?.Invoke(true);
             _notices.Dismiss(_notices.Current[index].Id);
             _selected = Math.Min(_selected, Math.Min(_notices.Current.Count, Listed) - 1);
             return null;
@@ -171,9 +174,11 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
         {
             case "open" when !Open:
             case "close" when Open:
+                Sound?.Invoke(true);
                 Toggle();
                 return null;
             case "clear" when Open:
+                Sound?.Invoke(true);
                 foreach (var notice in _notices.Current.ToList())
                     _notices.Dismiss(notice.Id);
                 _selected = -1;

@@ -222,9 +222,9 @@ function draw() {
         var bar = sectionBars[n];
         bar._visible = true;
         bar._x = self.sections._x + sec._x;
-        sec._y = n == focus ? -6 : 0;
-        bar._y = self.sections._y + sec._y;
-        bar.tag._xscale = sw / 72 * 100;
+        bar._y = self.sections._y;
+        bar.setWidth(sw);
+        bar.setFocus(n == focus);
         bar._alpha = n == section || n == focus ? 100 : 90;
         Wd.tint(sec.label, n == section ? 0xffd535 : n == focus ? WHITE : 0xcac6bb);
     }
@@ -297,11 +297,10 @@ function draw() {
         pre.setSize(step - 5, 52);
         pre.box._visible = false;
         pre.frame._x = self.presets._x + pre._x;
-        pre._y = q == presetFocus ? -5 : 0;
         pre.frame._y = self.presets._y + pre._y;
-        pre.frame.picked._xscale = pre.frame.idle._xscale = step - 5;
-        pre.frame.picked._visible = q == preset;
-        pre.frame.idle._visible = q != preset;
+        pre.frame.setSize(step - 5, 52);
+        pre.frame.setPicked(q == preset);
+        pre.frame.setFocus(q == presetFocus);
         pre.setColour(CREAM, q == preset ? INK : WHITE);
         pre.setFocus(false);
     }

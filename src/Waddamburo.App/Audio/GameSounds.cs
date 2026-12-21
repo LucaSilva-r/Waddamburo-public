@@ -31,7 +31,14 @@ internal sealed class GameSounds
     }
 
     /// <summary>The engine's own menus' drum feedback.</summary>
-    public void Menu(bool don) => Play(don ? "ui.don" : "ui.ka", trace: false);
+    public void Menu(bool don)
+    {
+        MenuCount++;
+        Play(don ? "ui.don" : "ui.ka", trace: false);
+    }
+
+    /// <summary>The menu sounds so far: a press a menu answered with its own gets no second one (GameShell.overlaysTake).</summary>
+    public int MenuCount { get; private set; }
 
     /// <summary>Streams the skin's track for an engine name.</summary>
     public SoundHandle? PlayMusic(string name, bool loop) => music(name) is { } track ? Bank.PlayMusic(track, loop) : null;

@@ -158,25 +158,6 @@
     }
    ]
   },
-  "tap": {
-   "frames": 1,
-   "layers": [
-    {
-     "character": "parts:px",
-     "name": "area",
-     "keys": [
-      {
-       "frame": 0,
-       "x": -35,
-       "y": -35,
-       "scaleX": 17.5,
-       "scaleY": 17.5,
-       "alpha": 0
-      }
-     ]
-    }
-   ]
-  },
   "boardClip": {
    "frames": 1,
    "layers": [
@@ -283,7 +264,7 @@
      ]
     },
     {
-     "character": "tap",
+     "character": "parts:backButton",
      "name": "back",
      "fit": {
       "ui": true,

@@ -2733,7 +2733,7 @@ public sealed class SkinScenesShippedTests
 
     [Theory]
     [InlineData("movies", 1137, 221, 46)]
-    [InlineData("skins/green", 1071, 235, 52)]
+    [InlineData("skins/green", 1201, 241, 60)]
     public void LeaderboardLinksTakeOnlyTheirOwnTaps(string skin, int x, int y, int step)
     {
         var folder = Path.Combine(Path.GetDirectoryName(Movies())!, skin, "indicator", "scores");

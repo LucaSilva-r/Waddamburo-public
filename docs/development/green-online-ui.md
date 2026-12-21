@@ -1,8 +1,8 @@
 # Green UI design and implementation guide
 
 **The TaikOnline screen (`online/don`) is the reference for menus, the Online home for choosing a
-destination.** Settings, pause, questions, Devices and sign-in use the TaikOnline look through the
-shared parts below. Search, scores, notices and pairing still have the older cream boards.
+destination.** Settings, pause, questions, Devices, sign-in, search and the leaderboard use the TaikOnline
+look through the shared parts below. Notices and pairing still have the older cream boards.
 
 This guide describes the home implementation at `319f6f6`. The roadmap below is proposed work.
 Start with the room browser and the host/guest room so the first action from home leads to a
@@ -42,11 +42,12 @@ every `online/` and `indicator/` package, the shared parts' files included.
 | Part | Use |
 |---|---|
 | `sun`, `festivalBoard`, `field`, `bar` | Page background, yellow board, text field, scrollbar |
-| `gold`, `cursor`, `arrow` | Item tile, the red ring of the chosen one, the blue arrow |
+| `gold`, `cursor`, `cursorPill`, `cursorRound`, `arrow` | Item tile, the red outline of the chosen part (square, tag, round), the blue arrow |
+| `parts:pageBar`, `parts:backButton` | Page tag (`setPage`), round Back. These and the bar draw their own outline: call `setFocus(on)`, never place a ring in a screen |
 | `screenTitle` | The red-banded page title at the top left |
-| `parts:bevel` | A choice or section bar: `setSize`, `setLabel`, `setPicked` |
+| `parts:bevel` | A choice or section bar: `setSize`, `setLabel`, `setPicked`, `setFocus` |
 | `parts:valueRow` | A setting: `setSize`, `setRow`, `setState`, `stepAt` |
-| `parts:categoryTab`, `parts:pageBar` | Category name with its red line, black page capsule |
+| `parts:categoryTab` | Category name with its red line |
 | `qBox`, `questionTitle` | The question box over a darkened screen |
 | `parts:hints` | The controls strip at the bottom |
 
@@ -146,7 +147,6 @@ rounded cards should be evaluated against the reference scene for each task.
 | 3 | Online decisions · `build`, `showModal`, `RoomOverlay` | Review direct/relay disclosure, sharing consent, name, password and code entry, chart choice and waiting. Preserve privacy wording, masked input, cancellation and keyboard focus. Check the guide behind modals. |
 | 4 | TaikOnline · `online/don`, `DonRoomFlow.cs` | Review section navigation, costume preview, equipped and locked states, picture framing and saving. Keep the player's art visible. Test both sides, long names, missing art and failed saves. |
 | 5 | Katsu Shop and Event · `DonRoomFlow.Shops.cs` | Review tabs, balances, goods grid, preview, progress and purchase confirmation. Keep currency in the content panel clear of the header. Check unaffordable, owned, unavailable and pending purchases. |
-| 7 | Search and scores · `indicator/search`, `indicator/scores` | Keep song-select context. Review text composition, history, clearing, difficulty changes, leaderboard scrolling and replay links. Check keyboard, touch and narrow hit areas. |
 | 8 | Pairing and notices · `indicator/card`, `indicator/notices` | Review code legibility, pairing states, toast stacking and task progress. Check collisions with global Back, notifications, network status and timers. |
 
 The costume editor and shops intentionally have different ordering. `CostumeEditor` puts

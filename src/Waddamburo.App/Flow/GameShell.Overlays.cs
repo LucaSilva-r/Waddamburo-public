@@ -16,13 +16,19 @@ internal sealed partial class GameShell
         : CustomUploadPrompt.IsOpen ? CustomUploadPrompt.Menu
         : _playerSetup is { SignInOpen: true } setup ? setup.SignInMenu : null;
 
+    // Green's round back button on an overlay's empty clip, as its song select and entry have.
+    private void addBack(Game.Scenes.LumenGameSceneInstance scene, string clip)
+    {
+        if (Frontend.GameMovies)
+            scene.Player.Layers[0].Player.SetInstanceOverlay(clip, new("songTool_app.back"), new(-33, -33, 70, 70));
+    }
+
     // The skin's settings movie: none, or one that does not load, leaves the built-in settings.
     private void loadSettingsMovie()
     {
         if (!Arcade.Home || Service is null || Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "settings") is not { } scene)
             return;
-        if (Frontend.GameMovies) // Green's round back button, as its song select and entry have
-            scene.Player.Layers[0].Player.SetInstanceOverlay("board/back", new("songTool_app.back"), new(-33, -33, 70, 70));
+        addBack(scene, "board/back");
         var textures = SceneTextures.Upload(Application, scene);
         SettingsMovie = new Presentation.SettingsMovie(scene, (snapshot, into) => SceneTextures.ComposeInto(snapshot, into, textures, "Settings", ResolveSurfaceFunc))
         {
@@ -35,6 +41,7 @@ internal sealed partial class GameShell
     {
         if (!Arcade.Home || Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "scores") is not { } scene)
             return;
+        addBack(scene, "back");
         var textures = SceneTextures.Upload(Application, scene);
         _scores.Movie = new Presentation.ScoreMovie(scene, Arcade.Server, (snapshot, into) => SceneTextures.ComposeInto(snapshot, into, textures, "Scores", ResolveSurfaceFunc))
         {
@@ -53,6 +60,7 @@ internal sealed partial class GameShell
     {
         if (Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "search") is not { } scene)
             return;
+        addBack(scene, "back");
         var textures = SceneTextures.Upload(Application, scene);
         _search.Movie = new Presentation.SearchMovie(scene, (snapshot, into) => SceneTextures.ComposeInto(snapshot, into, textures, "Search", ResolveSurfaceFunc))
         {

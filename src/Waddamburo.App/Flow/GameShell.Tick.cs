@@ -341,10 +341,21 @@ internal sealed partial class GameShell
         return fired;
     }
 
-    private bool overlaysTake(SdlKeyboardSnapshot keys, bool escape) =>
-        _inputOverlays.LastOrDefault(static overlay => overlay.IsOpen) is { } open
-            ? open.Tick(keys, escape) || true
-            : _inputOverlays.Any(overlay => overlay.Tick(keys, escape));
+    // Every menu sounds here, as every screen's drum hits do in menuDrumHits: a step is a ka, the centre a don, unless the
+    // overlay played its own. Not while typing: the letters are the drum's keys too.
+    private bool overlaysTake(SdlKeyboardSnapshot keys, bool escape)
+    {
+        if (_inputOverlays.LastOrDefault(static overlay => overlay.IsOpen) is not { } open)
+            return anyOverlayOpens(keys, escape);
+        var (typing, played) = (_search.IsOpen || Room.Typing, Sounds?.MenuCount);
+        open.Tick(keys, escape);
+        if (!typing && played == Sounds?.MenuCount && Waddamburo.App.Home.MenuFocus.Sound(keys) is { } don)
+            Sounds?.Menu(don);
+        return true;
+    }
+
+    // Its own method: the lambda captures keys, which allocates its closure on entry.
+    private bool anyOverlayOpens(SdlKeyboardSnapshot keys, bool escape) => _inputOverlays.Any(overlay => overlay.Tick(keys, escape));
 
     // F1 (testing convenience, not cabinet behaviour) or an entry that gave up: drop the credit and
     // return to the attract loop from any menu scene (not mid-song, whose music the gameplay flow owns).
