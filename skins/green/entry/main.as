@@ -17,7 +17,7 @@ class EntryPart extends MovieClip {
             if (this == _root.roomSmoke) return;
             for (var d = 1; d <= 2; d++) if (this == _root.stands[d].body.effect) _root.smoke[d] = false;
         }
-        if (label == "entry" && this == _root.taiko_1p && !_root.arcade) Lumen.RequestSE(4, 47);
+        if (label == "entry" && this == _root.taiko_1p && !_root.arcade) _root.standIn = true;
         if (label == "gamestart" && _root.fadeOut > 0) {
             _root.fadeOut = 0;
             Wd.request("session.start", _root.modes[_root.selected].id);
@@ -61,6 +61,11 @@ var useCard = true;
 var claimed = [];
 var seated = [];
 var revealAt = 0;
+// Home voices, spaced as the game's (traced: cue 2 at the entry, 47 1.51 s later, 55 1.66 s after 47): the host says
+// cue 2 as the entry opens; 47 waits for it and for the stand's entry animation, 55 for 47.
+var openedAt = 0;
+var standIn = false;
+var joinVoiceAt = 0;
 
 // Only the face joins: a stray rim never spends a credit.
 function joinDrum(d, part) {
@@ -168,6 +173,7 @@ function change(d) {
 }
 
 function openEntry() {
+    openedAt = age;
     this.gotoAndStop("entry");
     stands = [null, this.taiko_1p, this.taiko_2p];
     this.modeSelect._visible = false;
@@ -497,7 +503,11 @@ this.onEnterFrame = function() {
     if (arcade) cabinet();
     // Voice delays and board reveal are independent of the stand animation.
     if (arcade && revealAt > 0 && age == revealAt + 98 && !leaving && !dressing && !reading) Lumen.RequestSE(4, 55);
-    if (!arcade && age == 150 && !choosing) Lumen.RequestSE(4, 55);
+    if (!arcade && standIn && joinVoiceAt == 0 && age >= openedAt + 91) {
+        Lumen.RequestSE(4, 47);
+        joinVoiceAt = age;
+    }
+    if (!arcade && joinVoiceAt > 0 && age == joinVoiceAt + 99 && !choosing) Lumen.RequestSE(4, 55);
     // Back from Online the players are already in: new boards run their own first frame before they can be played.
     if (age > 2 && !choosing && !Wd.get("entry.setup") && (joined(1) || joined(2))) {
         if (arcade && revealAt == 0) revealAt = age + 84;
