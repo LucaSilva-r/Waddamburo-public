@@ -1968,7 +1968,7 @@ class GreenListLogic {
     var entries; var cur; var dir; var lib; var lastPos; var pending; var t; var nextStep;
     var dmy0; var home; var side0; var sideDone; var bgLabel; var bgFade; var detailFade;
     var hits; var inputTick; var timedOut; var autoWait;
-    var sync; var crossing; var widened; var resumeFrame;
+    var sync; var crossing; var widened; var resumeFrame; var fresh;
 
     function GreenListLogic(root) {
         this.root = root;
@@ -2724,6 +2724,10 @@ class GreenListLogic {
             this.cursorShown(true);
         } else if (then == "open") {
             if (this.lib != before) return this.swapStart(this.lib + 1);
+            // Another open folder closed: the rows under it moved up, the engine's cursor with its folder.
+            this.pending = Wd.get("selected.row");
+            if (this.fresh) this.lastPos[this.posKey(this.pending)] = undefined;
+            this.fresh = false;
             this.cur = this.entryOf(this.pending);
             if (this.t) this.openFrames();
             else this.ls = "decided"; // waits for the genre decide animation's end (genre_decide_end)
@@ -3064,7 +3068,7 @@ class GreenListLogic {
         var stars = this.root.stars;
         var c = this.centre();
         if (stars.type == STAR_BACK || !Wd.request("stars.choose", stars.pick())) return;
-        if (stars.filled != stars.pick()) this.lastPos[this.posKey(c.row)] = undefined;
+        this.fresh = stars.filled != stars.pick(); // other songs: not where the last ones were left
         stars.filled = stars.pick();
         // The decide's own sound: no drum was hit for it.
         Wd.request("sound.play", "ui.don", this.root.joined(0) ? 1 : 2);
@@ -3077,6 +3081,7 @@ class GreenListLogic {
         this.t = false;
         this.ls = "genre";
         this.folderCentre(c);
+        Wd.request("select.row", c.row);
         Wd.request("row.open", c.row);
         this.scan("open");
         this.clip().gotoAndPlay("ジャンル決定（通常）");
