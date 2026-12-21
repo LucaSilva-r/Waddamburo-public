@@ -259,10 +259,15 @@ internal sealed partial class DonRoomFlow
         _songInfo = songInfo(good);
         if (Shell.Previews is not { } previews)
             return;
+        var playing = false;
         if (song is not null && _stockSongs.TryGetValue(song, out var item) && item.Song is { } descriptor && descriptor.AudioAsset is { } audio)
+        {
             previews.SetPreview(new SongPreviewRequest(descriptor.Key, audio, descriptor.PreviewStart ?? TimeSpan.Zero));
+            playing = true;
+        }
         else
             previews.Silence();
+        music(!playing);
     }
 
     // The good under the cursor's picture, for a song or drum sound (null: none); costumes show on Don-chan instead.

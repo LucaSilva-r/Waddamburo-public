@@ -9,6 +9,7 @@ using Waddamburo.Lumen.Provider;
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.Platform.Sdl;
+using Waddamburo.Platform.Sdl.Media;
 using Waddamburo.Platform.Sdl.Rendering;
 using Waddamburo.Skins.Green.Art;
 using static Waddamburo.App.Strings;
@@ -60,6 +61,7 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
     private LumenNativeSurfaceKey? _fill;
     private bool _fillSet;
     private ScoreProfile? _player;
+    private AudioPlaybackHandle? _bgm;
     private (string Part, int Index)? _pressed;
     private (int First, int Count) _window;
     private (int First, int Count, int Part, int Section)? _filled;
@@ -123,6 +125,19 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         Shell.DonRenderer?.SetCameraLayout(Slot, DonCameraLayout.Room);
         _turn = 0;
         loadShops();
+        music(true);
+    }
+
+    // The reward shop's music on loop (the lobby's entry music comes back with the lobby); it gives way to a song preview.
+    private void music(bool on)
+    {
+        if (on && _bgm is null && Shell.Audio is { } audio && Shell.FindJingle("JINGLE_GOHOBI.nub") is { } jingle)
+            _bgm = audio.PlayLoop(jingle, AudioBus.Bgm);
+        else if (!on && _bgm is { } playing)
+        {
+            Shell.Audio?.Mixer.Stop(playing, TimeSpan.FromMilliseconds(20));
+            _bgm = null;
+        }
     }
 
     // The way out saves a changed set, in the background (the server tells the player's games to read the profile again).
@@ -136,6 +151,7 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
                 if (!task.IsCompletedSuccessfully || !task.Result)
                     Shell.Sync.Notices.AddLocal(T("don.save_failed"), NoticeSeverity.Warning);
             }, TaskScheduler.Default);
+            showSaved(editor);
         }
         (_costumes, _picture) = (null, null);
         previewSong(null);
@@ -148,6 +164,7 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
             renderer.PreviewExpression = null;
             renderer.SetModelRotation(PictureSlot, 0, 0, 0);
         }
+        music(false);
     }
 
     /// <summary>Back to the online lobby (Escape, B, the close button).</summary>
@@ -608,7 +625,8 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         if (Equals(look, _posed))
             return;
         var last = _posed as (DonPreset, DonColors, int, double?, int?, float, float, (float, float, float), int)?;
-        renderer.SetCostume(PictureSlot, worn.Kigurumi > 0 ? worn.Kigurumi : null, worn.Head, worn.Body, worn.Make, paintOverWhole: true);
+        renderer.SetCostume(PictureSlot, worn.Kigurumi > 0 ? worn.Kigurumi : null, worn.Head, worn.Body, worn.Make, danModel(worn.Kigurumi),
+            paintOverWhole: true);
         renderer.SetAccessory(PictureSlot, worn.Puchi);
         renderer.SetColors(PictureSlot, colours(colors));
         if (last?.Item3 != _motion && _motion < _motions.Length)
@@ -921,7 +939,7 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
             : tryOn(_shop?.Current) is { } trying ? (trying, PlainColours) : (editor.Worn, editor.Colors);
         if (worn == _dressed && colors == _coloured)
             return;
-        renderer.SetCostume(Slot, worn.Kigurumi > 0 ? worn.Kigurumi : null, worn.Head, worn.Body, worn.Make);
+        renderer.SetCostume(Slot, worn.Kigurumi > 0 ? worn.Kigurumi : null, worn.Head, worn.Body, worn.Make, danModel(worn.Kigurumi));
         renderer.SetAccessory(Slot, worn.Puchi);
         renderer.SetColors(Slot, colours(colors));
         if (_dressed is null)
@@ -930,6 +948,32 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
             renderer.SetModelRotation(Slot, _turn, 0, 0);
         }
         (_dressed, _coloured) = (worn, colors);
+    }
+
+    // The dan kigurumi has a model per rank: the player's displayed one (the plain model without a rank).
+    private int danModel(int kigurumi) => kigurumi == CostumeEditor.DanCostume ? _player?.DisplayDanRank ?? 0 : 0;
+
+    // The lobby draws the profile's look: the saved set now, not when the server's push about the save comes back.
+    private void showSaved(CostumeEditor editor)
+    {
+        if (_player is not { } player || _loading is not { IsCompletedSuccessfully: true } loaded)
+            return;
+        var palette = loaded.Result.Palette;
+        string? hex(int index) => index >= 0 && index < palette.Count ? palette[index] : null;
+        var worn = editor.Worn;
+        for (var side = 0; side < TaikoGuest.Profiles.Length; side++)
+            if (TaikoGuest.Profiles[side] is { Look: { } look } joined && joined.Baid == player.Baid)
+                TaikoGuest.Profiles[side] = joined with
+                {
+                    Look = look with
+                    {
+                        Costume = [worn.Kigurumi, worn.Head, worn.Body, worn.Make, worn.Puchi],
+                        Face = hex(editor.Colors.Face) ?? look.Face,
+                        Body = hex(editor.Colors.Body) ?? look.Body,
+                        Limb = hex(editor.Colors.Limb) ?? look.Limb,
+                        Presets = [.. editor.Presets.Select(static preset => new[] { preset.Kigurumi, preset.Head, preset.Body, preset.Puchi })],
+                    },
+                };
     }
 
     // Palette ids as 0xRRGGBB (null: one is not in the palette, Don-chan's own).
