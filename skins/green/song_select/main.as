@@ -704,8 +704,13 @@ class GreenSongSelect extends MovieClip {
     }
 
     function firstCourse() {
-        for (var c = 0; c < 4; c++) if (SONG.stars[c] > 0) return SETTINGS + c;
+        for (var c = 0; c < 4; c++) if (this.hasChart(SETTINGS + c)) return SETTINGS + c;
         return SETTINGS;
+    }
+
+    // A course board with a chart on the face it shows (an ura-only song's oni board shows its ura).
+    function hasChart(index) {
+        return SONG.stars[index - SETTINGS + (this.board(index).face == "back" ? 4 : 0)] > 0;
     }
 
     // An osu! set played last opens on that chart's page (both drums share it: the first drum with one decides).
@@ -1010,7 +1015,7 @@ class GreenSongSelect extends MovieClip {
         for (var i = 0; i < SETTINGS + (this.maniaOpen ? 4 : 3); i++) {
             if (Math.abs(x - this.cursorX(i) - 48) > (i < SETTINGS ? 34 : 45)) continue;
             if (i < SETTINGS && (this.settingsLocked || (i == 0 && this.backLocked) || y > 60)) return;
-            if (i >= SETTINGS && !(SONG.stars[i - SETTINGS + (this.board(i).face == "back" ? 4 : 0)] > 0)) return;
+            if (i >= SETTINGS && !this.hasChart(i)) return;
             if (i != 0) Wd.request("sound.play", "ui.don", p + 1);
             this.move(p, i);
             this.moving[p] = 0;
@@ -1032,14 +1037,14 @@ class GreenSongSelect extends MovieClip {
         var limit = this.settingsLocked ? SETTINGS : this.backLocked ? 1 : 0;
         if (SONG.paged && this.cursor[p] == SETTINGS && SONG.page > 0) return this.turnPage(p, -1);
         var index = this.cursor[p] - 1;
-        while (index >= SETTINGS && !(SONG.stars[index - SETTINGS] > 0)) index--;
+        while (index >= SETTINGS && !this.hasChart(index)) index--;
         if (index >= limit) this.move(p, index);
     }
 
     function moveRight(p) {
         var last = SETTINGS + (this.maniaOpen ? 3 : 2);
         var index = this.cursor[p] + 1;
-        while (index >= SETTINGS && index <= last && !(SONG.stars[index - SETTINGS] > 0)) index++;
+        while (index >= SETTINGS && index <= last && !this.hasChart(index)) index++;
         if (index <= last) return this.move(p, index);
         if (SONG.paged) {
             if (SONG.charts.length > PAGE_SIZE) this.turnPage(p, 1);
@@ -1185,6 +1190,7 @@ class GreenSongSelect extends MovieClip {
         var c = this.cursorClip(p);
         var index = this.cursor[p];
         if (index >= SETTINGS) {
+            if (!this.hasChart(index)) return; // a board without a chart (nothing to play)
             var pg = this.page(p);
             // The chart itself: the other player may still turn the page.
             if (SONG.paged) this.chartPick[p] = SONG.page * PAGE_SIZE + pg;
@@ -2327,9 +2333,11 @@ class GreenListLogic {
         this.detailWait = Wd.get("selected.row") == c.row ? undefined : c.row;
         var set = this.detailWait == undefined ? readCharts() : {paged: false};
         if (set.paged) return this.dressSetDetail(detail, set, c);
-        var oni = this.root.showOni();
-        detail.gotoAndStop(oni ? "おに開放時" : "init");
         var levels = String(this.mLevels[c.row]).split(",");
+        // Only an ura chart (a TJA with just Edit): its column shows the ura, open.
+        var uraOnly = !(Number(levels[3]) > 0) && Number(levels[4]) > 0;
+        var oni = this.root.showOni() || uraOnly;
+        detail.gotoAndStop(oni ? "おに開放時" : "init");
         var rows = [detail.easy, detail.normal, detail.hard];
         // A board without a chart on any course (a Dan Dojo series, a dan course: their songs carry them): no course columns.
         var dan = true;
@@ -2339,7 +2347,7 @@ class GreenListLogic {
             if (!dan) rows[i].show(Number(levels[i]), c, i);
         }
         detail.mania._visible = oni && !dan;
-        if (oni && !dan) detail.mania.show(Number(levels[3]), c, 3);
+        if (oni && !dan) detail.mania.show(Number(levels[uraOnly ? 4 : 3]), c, uraOnly ? 4 : 3);
         showBadge(detail.icon, c.badges == undefined ? undefined : c.badges.detail, 0);
     }
 
@@ -3538,8 +3546,8 @@ class GreenDetailRow extends MovieClip {
     function show(stars, song, course) {
         this._visible = true;
         if (stars >= 1 && stars <= 10) this.gotoAndStop("_" + stars);
-        this.mania._visible = true;
-        this.extreme._visible = false;
+        this.mania._visible = course != 4;
+        this.extreme._visible = course == 4;
         this.dark._visible = !(stars >= 1);
         drawCrowns(this.crown, song.crowns, course);
         branchMark(this.effect, song.badges, course, stars);
@@ -3580,8 +3588,14 @@ class GreenCourseBoard extends MovieClip {
         }
         this.dressFace(this.body_top, c);
         this.dressFace(this.body_back, c + 4);
-        this.body_top._visible = true;
-        this.body_back._visible = false;
+        // Only an ura chart (a TJA with just Edit): the board opens on it.
+        if (!SONG.paged && !(SONG.stars[c] > 0) && SONG.stars[c + 4] > 0) this.face = "back";
+        this.showFace();
+    }
+
+    function showFace() {
+        this.body_top._visible = this.face == "top";
+        this.body_back._visible = this.face == "back";
     }
 
     function dressFace(face, page) {
@@ -3615,7 +3629,7 @@ class GreenCourseBoard extends MovieClip {
     function flip() {
         if (this.busy) return false;
         var toBack = this.face == "top";
-        if (toBack && !(SONG.stars[this.course + 4] > 0)) return false;
+        if (!(SONG.stars[this.course + (toBack ? 4 : 0)] > 0)) return false; // nothing on the other face
         this.face = toBack ? "back" : "top";
         this.busy = true;
         this.body_top._visible = !toBack;
@@ -3625,7 +3639,8 @@ class GreenCourseBoard extends MovieClip {
         return true;
     }
 
-    function Startup(label) {}
+    // The frame's own script shows the top face first, then calls this: keep the face the board is on.
+    function Startup(label) { this.showFace(); }
 
     function FinishTween(label) {
         if (label != "top2back" && label != "back2top") return;
