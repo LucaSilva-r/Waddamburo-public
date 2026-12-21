@@ -877,16 +877,17 @@ class GreenSongSelect extends MovieClip {
         return SONG.paged && c < 3 ? this.courseSelect_["board_oni" + c] : this.courseSelect_["board_course" + c];
     }
 
-    // An osu! set's charts are all oni: copies of the oni board stand in for the first three (made once, swapped into
-    // their depths so the cursors stay on top), shown only while a set is paged.
+    // An osu! set's charts are all oni: copies of the oni board stand in for the first three, shown only while a set is
+    // paged. The board shown takes the timeline's depth, under the cursors; the hidden one waits above them (left
+    // there after a set, the course boards covered the cursors on every later song).
     function oniBoards(cs) {
         for (var c = 0; c < 3; c++) {
             var course = cs["board_course" + c];
             var oni = cs["board_oni" + c];
-            if (oni == undefined) {
-                oni = cs.board_course3.duplicateMovieClip("board_oni" + c, 300 + c);
-                oni.swapDepths(course);
-            }
+            if (oni == undefined) oni = cs.board_course3.duplicateMovieClip("board_oni" + c, 300 + c);
+            var shown = SONG.paged ? oni : course;
+            var hidden = SONG.paged ? course : oni;
+            if (shown.getDepth() > hidden.getDepth()) shown.swapDepths(hidden);
             oni._x = course._x;
             oni._y = course._y;
             oni._visible = SONG.paged;
