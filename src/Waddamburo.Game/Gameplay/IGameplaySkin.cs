@@ -101,8 +101,8 @@ public interface ILaneMovies : ITaikoLongNoteMovies
 
     void RollHit();
 
-    /// <summary>Once a tick, after the lane has published (the dan panel).</summary>
-    void DanTick();
+    /// <summary>Once a tick, after the lane has published (the dan panel, the score counter).</summary>
+    void Tick();
 
     void KeepHitLight();
 

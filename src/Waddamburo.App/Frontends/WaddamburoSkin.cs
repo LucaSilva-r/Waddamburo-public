@@ -130,7 +130,7 @@ internal sealed class WaddamburoSkin : ISkin
         {
         }
 
-        public void DanTick()
+        public void Tick()
         {
         }
 

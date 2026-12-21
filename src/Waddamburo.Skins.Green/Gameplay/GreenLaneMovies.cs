@@ -63,7 +63,7 @@ public sealed class GreenLaneMovies : ILaneMovies
 
     public void RollHit() => _backdrop.OnRollHit();
 
-    public void DanTick() => _movies.DanTick();
+    public void Tick() => _movies.Tick();
 
     public void KeepHitLight() => _movies.KeepHitLight();
 
