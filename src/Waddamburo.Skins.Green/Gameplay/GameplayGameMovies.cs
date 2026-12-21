@@ -312,7 +312,7 @@ public sealed class GameplayGameMovies(
     /// The dan panel (traced session30): SetChallengeLevel(rank, 101 for a challenge), SetConditionNum(n),
     /// SetConditionType(i, type, red) at each song, then as the play goes SetLeftNotes(n), SetConditionValue(i, value)
     /// and SetConditionValid(i, 0|1), the whole panel at each change. Its callbacks register on its first frame, so
-    /// nothing is told until they are there. Called once a tick, after the lane has published.
+    /// nothing is told until they are there. Called once a 60 Hz tick.
     /// </summary>
     public void Tick()
     {

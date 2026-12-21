@@ -101,7 +101,7 @@ public interface ILaneMovies : ITaikoLongNoteMovies
 
     void RollHit();
 
-    /// <summary>Once a tick, after the lane has published (the dan panel, the score counter).</summary>
+    /// <summary>Once a 60 Hz tick, before the movies advance; never per display frame (the dan panel, the score counter).</summary>
     void Tick();
 
     void KeepHitLight();

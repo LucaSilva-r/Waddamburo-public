@@ -1077,7 +1077,6 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                 var danSong = Math.Min(danSongEnds.Count, Math.Max(chart.Segments.Length - 1, 0));
                 var danStart = danSong == 0 ? default : danSongEnds[danSong - 1];
                 danPanel?.Update(danProgress, danSong, danStart);
-                gameMovies.Tick();
                 if (danPanel is not null && !chart.Segments.IsEmpty
                     && time >= chart.Segments[danSong].Start + TaikoResultBanner.DanTime(chart.Segments[danSong].Source))
                     danPanel.EndSong(danProgress, danSong, danStart);
@@ -1321,6 +1320,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             if (_stopped) return 0;
             chartTime = shown(chartTime);
             var delta = _animationClock.Advance(chartTime);
+            _gameMovies.Tick(); // here, not with the judging: that runs every display frame
             foreach (var layer in _fixedLayers) layer.Player.Advance(input);
             // The dance movies bring their first dancer in on their first frame; the game holds them until the
             // song starts (reported on Discord: the dancers were already in when the stage appeared).

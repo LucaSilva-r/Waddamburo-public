@@ -71,6 +71,25 @@ public sealed class GameplayGameMoviesTests
             ("SetCount", 2d), ("EndResult", 0d)], _kusudama);
     }
 
+    [Fact]
+    public void ScoreCounterTakesAHitsPointsThirtyTicksOnAndALowerScoreAtOnce()
+    {
+        var calls = new List<(string, double)>();
+        var board = TestMovies.RecordingMovie(calls).Player;
+        var other = TestMovies.RecordingMovie([]).Player;
+        var movies = new GameplayGameMovies(board, null, static () => 0, null, other, null, null, null, other, null, null,
+            other, other, other);
+        movies.State("play.score", number(480));
+        for (var tick = 0; tick < 29; tick++) movies.Tick();
+        Assert.Empty(calls);
+        movies.Tick();
+        Assert.Equal([("SetScore", 480d)], calls);
+        movies.State("play.score", number(960));
+        movies.State("play.score", number(0));
+        for (var tick = 0; tick < 60; tick++) movies.Tick();
+        Assert.Equal([("SetScore", 480d), ("SetScore", 0d)], calls);
+    }
+
     private void state(string name, LumenHostValue value) => _movies.State(name, value);
 
     private static LumenHostValue number(double value) => LumenHostValue.FromNumber(value);
