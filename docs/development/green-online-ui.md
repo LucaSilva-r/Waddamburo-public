@@ -1,8 +1,8 @@
 # Green UI design and implementation guide
 
-**Only the Online home screen has received the Green redesign.** Use it as the reference for
-the next pass. The rest of the lobby, TaikOnline and the indicator overlays still need visual
-and interaction review. A working screen or an earlier mockup does not imply design approval.
+**The TaikOnline screen (`online/don`) is the reference for menus, the Online home for choosing a
+destination.** Settings, pause, questions, Devices and sign-in use the TaikOnline look through the
+shared parts below. Search, scores, notices and pairing still have the older cream boards.
 
 This guide describes the home implementation at `319f6f6`. The roadmap below is proposed work.
 Start with the room browser and the host/guest room so the first action from home leads to a
@@ -32,6 +32,26 @@ Reserve rounded black strips for short instructions where the original uses them
 choices get square corners, strong outlines and inset angled highlights. Keep art readable
 against its background. Use the existing Green movie for a familiar element whenever practical,
 especially when its animation, player data or input feedback matters.
+
+## Shared menu parts
+
+The TaikOnline screen's look lives in [skins/green/parts](../../skins/green/parts/movie.json). Build new menus from
+these instead of copying art into a movie. `LobbyArtwork` swaps in the installed game's textures by file name for
+every `online/` and `indicator/` package, the shared parts' files included.
+
+| Part | Use |
+|---|---|
+| `sun`, `festivalBoard`, `field`, `bar` | Page background, yellow board, text field, scrollbar |
+| `gold`, `cursor`, `arrow` | Item tile, the red ring of the chosen one, the blue arrow |
+| `screenTitle` | The red-banded page title at the top left |
+| `parts:bevel` | A choice or section bar: `setSize`, `setLabel`, `setPicked` |
+| `parts:valueRow` | A setting: `setSize`, `setRow`, `setState`, `stepAt` |
+| `parts:categoryTab`, `parts:pageBar` | Category name with its red line, black page capsule |
+| `qBox`, `questionTitle` | The question box over a darkened screen |
+| `parts:hints` | The controls strip at the bottom |
+
+`indicator/settings` draws any `OverlayMenu` page: a new engine menu needs no movie of its own, only a way into
+`HomeControls.SkinnedMenu` or `GameShell.PromptMenu`.
 
 ## Home reference implementation
 
@@ -126,7 +146,6 @@ rounded cards should be evaluated against the reference scene for each task.
 | 3 | Online decisions · `build`, `showModal`, `RoomOverlay` | Review direct/relay disclosure, sharing consent, name, password and code entry, chart choice and waiting. Preserve privacy wording, masked input, cancellation and keyboard focus. Check the guide behind modals. |
 | 4 | TaikOnline · `online/don`, `DonRoomFlow.cs` | Review section navigation, costume preview, equipped and locked states, picture framing and saving. Keep the player's art visible. Test both sides, long names, missing art and failed saves. |
 | 5 | Katsu Shop and Event · `DonRoomFlow.Shops.cs` | Review tabs, balances, goods grid, preview, progress and purchase confirmation. Keep currency in the content panel clear of the header. Check unaffordable, owned, unavailable and pending purchases. |
-| 6 | Settings and pause · `indicator/settings`, `ServiceMenu` | Review section rail, page navigation, long values, calibration and centered questions. Make navigation and editing visually distinct. Check apply, discard, restart and return to gameplay. |
 | 7 | Search and scores · `indicator/search`, `indicator/scores` | Keep song-select context. Review text composition, history, clearing, difficulty changes, leaderboard scrolling and replay links. Check keyboard, touch and narrow hit areas. |
 | 8 | Pairing and notices · `indicator/card`, `indicator/notices` | Review code legibility, pairing states, toast stacking and task progress. Check collisions with global Back, notifications, network status and timers. |
 

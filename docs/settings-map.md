@@ -1,35 +1,33 @@
 # Settings map
 
-In Home mode, open **Escape → Settings**. In Taiko Green and the stock Waddamburo skin, choose **General → Settings layout** to switch between Sidebar and Pages. Reopen Settings to apply the layout. Shift+Escape opens the built-in menu.
+In Home mode, open **Escape → Settings**. Every section shows at once in the sidebar. Shift+Escape opens the built-in menu.
 
-In Sidebar, use left and right when you aren't editing a value to jump between sections. In Pages, choose a section from the main list. Both layouts open the same submenus. The arcade Service Menu uses pages.
+Use left and right when you aren't editing a value to jump between sections. The arcade Service Menu and the built-in menu use a page per section, with the same submenus.
 
 ## Main sections
 
 | Section | Settings and actions | Submenus |
 | --- | --- | --- |
-| General | Language, Song Titles, Notifications, Texture language on Green, Settings layout when supplied by the skin | |
-| Gameplay | Auto Play, Green's Timer Freeze, arcade Number of Stages | Song Select on Green, Background Video, Lyrics |
-| Timing | Audio Offset, Input Offset, Timing Indicator, Calibrate Audio from Home song selection | |
+| General | Language, Song Titles, Notifications, Texture language on Green, version, available update, clock, Green import or frontend switch, Game Mode on non-mobile Green, AppImage desktop entry or Switch forwarder where supported | |
+| Gameplay | Auto Play, Audio Offset, Input Offset, Timing Indicator, Green's Timer Freeze, arcade Number of Stages, Calibrate Audio from Home song selection | Song Select on Green, Background Video and Lyrics on the stock skin |
 | Controls | Mouse Controls, Drum Debounce, Retry Hold, Green's Mouse Buttons | Controller, Drum Pad Bindings, Button Bindings, Touch Drum on mobile, I/O Test |
 | Sound | Master, music, drum, effects, voice, menu and attract volumes, stereo panning, mute in background, drum sound in songs | Advanced Audio |
 | Display | Fullscreen, Resolution, Refresh Rate, VSync, Frame Queue, Frame Limit, Interface Size, Long Titles | Scaling & Borders, Performance |
 | Skin · Waddamburo | Skin picker and the active skin's options. The stock skin includes screen shape, note animation, flying notes, Go-Go effects, combo announcements, points, gauge, judgement counts, drum animation and hit judgement. | |
-| Gameplay visuals · Green | Arcade Timer & Song Number, Gameplay skin, Preset, Reset Visual Effects | Stage & Characters, Notes & Hit Effects, Score & HUD |
+| Gameplay visuals · Green | Arcade Timer & Song Number, Gameplay skin, Preset, Reset Visual Effects | Stage & Characters, Notes & Hit Effects, Score & HUD, Background Video, Lyrics |
 | Libraries · non-mobile | Custom TJA Songs, osu!lazer Songs, osu!stable Songs, Add a Release or Nijiiro, Cache Folder, Rehash Library | Arcade Releases, Wii / Wii U, Nijiiro |
 | Network | Discord Status, Upload Custom Songs, Upload Disabled Banner | Devices in Home, Server Connection |
 | Coins & Cards · arcade | Coin Value, 1P Game Cost, 2P Game Cost, Free Play | Cards & Pairing |
 | Bookkeeping · arcade | Power and play times, play ratio, play, coin and power counts, initialization | |
 | Developer · dev builds | Autoplay P1 (live), Keep playing unfocused | |
-| System | Version, available update, clock, Green import or frontend switch, Game Mode on non-mobile Green, AppImage desktop entry or Switch forwarder where supported | |
 
 ## Submenus
 
 | Path | What you can change or check |
 | --- | --- |
 | Gameplay → Song Select | Random Song Spine, Show Oni, Hide tutorial folders |
-| Gameplay → Background Video | Playback, dimming, scaling, bottom lane, lane opacity, UI opacity and video frame rate |
-| Gameplay → Lyrics | Enable lyrics, position X and Y, scale, outline RGB and background, with live preview |
+| Gameplay visuals (stock skin: Gameplay) → Background Video | Playback, dimming, scaling, bottom lane, lane opacity, UI opacity and video frame rate |
+| Gameplay visuals (stock skin: Gameplay) → Lyrics | Enable lyrics, position X and Y, scale, outline RGB and background, with live preview |
 | Controls → Controller | In Menus, Vibration, First Controller |
 | Controls → Drum Pad Bindings | Player, keyboard/controller/MIDI, guided setup, four pad bindings and reset |
 | Controls → Button Bindings | Device and Home actions including screenshot. Arcade has coin, service, screenshot and both card buttons. |

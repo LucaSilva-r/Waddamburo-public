@@ -39,7 +39,7 @@ for (var n = 0; n < 5; n++) {
     var sec = self.sections.attachMovie("parts:button", "n" + n, n);
     sec.slot = n;
     sec.onRelease = function() { Wd.request("don.press", "section", this.slot); };
-    sectionBars.push(self.market.attachMovie("shopBar", "sectionBar" + n, 30 + n));
+    sectionBars.push(self.market.attachMovie("parts:pageBar", "sectionBar" + n, 30 + n));
     sectionClips.push(sec);
 }
 var saveBtn = self.actions.attachMovie("parts:button", "save", 0);
@@ -99,7 +99,7 @@ for (var t = 0; t < 7; t++) {
     var tab = self.tabs.attachMovie("parts:button", "t" + t, t);
     tab.slot = t;
     tab.onRelease = function() { Wd.request("don.press", "tab", this.slot); };
-    categoryLabels.push(self.market.attachMovie("categoryLabel", "categoryText" + t, 40 + t));
+    categoryLabels.push(self.market.attachMovie("parts:categoryTab", "categoryText" + t, 40 + t));
     tabClips.push(tab);
 }
 
@@ -147,7 +147,7 @@ for (var w = 0; w < PALETTE_MAX; w++) {
 var presetClips = [];
 for (var q = 0; q < 9; q++) {
     var pre = self.presets.attachMovie("parts:button", "q" + q, q);
-    pre.frame = self.market.attachMovie("slotFrame", "presetFrame" + q, 60 + q);
+    pre.frame = self.market.attachMovie("parts:bevel", "presetFrame" + q, 60 + q);
     pre.setLabel("" + (q + 1));
     pre.setSize(44, 40);
     pre.slot = q;
@@ -437,7 +437,7 @@ function showColours(count, cursor, onTabs) {
         Wd.tint(b.swatch.fill, hex(Wd.get("don.slotColour", s)));
         b.setColour(s == slot ? INK : CREAM, s == slot ? WHITE : INK);
         b.box._visible = false;
-        if (b.frame == undefined) b.frame = self.market.attachMovie("slotFrame", "slotFrame" + s, 50 + s);
+        if (b.frame == undefined) b.frame = self.market.attachMovie("parts:bevel", "slotFrame" + s, 50 + s);
         b.frame._visible = true;
         b.frame._x = self.slots._x + x;
         b.frame._y = self.slots._y;

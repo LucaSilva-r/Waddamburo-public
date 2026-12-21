@@ -6,25 +6,19 @@
  "uses": [
   "parts:button",
   "parts:dialog",
-  "parts:itemCard"
+  "parts:itemCard",
+  "parts:pageBar",
+  "parts:categoryTab",
+  "parts:bevel"
  ],
  "textures": {
-  "bar": "textures/bar.svg",
   "circle": "textures/circle.svg",
   "dot": "textures/dot.svg",
-  "gold": "textures/shopgold.svg",
   "silver": "textures/shopsilver.svg",
-  "cursor": "textures/shopcursor.svg",
   "coin": "textures/shopcoin.svg",
   "disc": "textures/shopdisc.svg",
   "mint": "textures/shopmint.svg",
-  "sun": "textures/shopsun.svg",
   "sound": "textures/shopsound.svg",
-  "board": "textures/board.svg",
-  "pageTag": "textures/pageTag.svg",
-  "under": "textures/under.svg",
-  "picked": "textures/picked.svg",
-  "idle": "textures/idle.svg",
   "medal0": "textures/medal0.svg",
   "medal1": "textures/medal1.svg",
   "medal2": "textures/medal2.svg",
@@ -34,9 +28,7 @@
   "medal6": "textures/medal6.svg",
   "medal7": "textures/medal7.svg",
   "medal8": "textures/medal8.svg",
-  "medal9": "textures/medal9.svg",
-  "qBox": "textures/qBox.svg",
-  "field": "textures/field.svg"
+  "medal9": "textures/medal9.svg"
  },
  "shapes": {
   "preview": {
@@ -45,21 +37,6 @@
     0,
     100,
     100
-   ]
-  },
-  "bar": {
-   "texture": "bar",
-   "rect": [
-    0,
-    0,
-    12,
-    40
-   ],
-   "slice": [
-    6,
-    6,
-    6,
-    6
    ]
   },
   "circle": {
@@ -80,38 +57,8 @@
     40
    ]
   },
-  "gold": {
-   "texture": "gold",
-   "rect": [
-    0,
-    0,
-    100,
-    100
-   ],
-   "slice": [
-    12,
-    12,
-    12,
-    12
-   ]
-  },
   "silver": {
    "texture": "silver",
-   "rect": [
-    0,
-    0,
-    100,
-    100
-   ],
-   "slice": [
-    12,
-    12,
-    12,
-    12
-   ]
-  },
-  "cursor": {
-   "texture": "cursor",
    "rect": [
     0,
     0,
@@ -158,15 +105,6 @@
     12
    ]
   },
-  "sun": {
-   "texture": "sun",
-   "rect": [
-    0,
-    0,
-    1280,
-    720
-   ]
-  },
   "sound": {
    "texture": "sound",
    "rect": [
@@ -174,81 +112,6 @@
     0,
     100,
     100
-   ]
-  },
-  "board": {
-   "texture": "board",
-   "rect": [
-    0,
-    0,
-    300,
-    140
-   ],
-   "slice": [
-    58,
-    44,
-    58,
-    44
-   ]
-  },
-  "pageTag": {
-   "texture": "pageTag",
-   "rect": [
-    0,
-    0,
-    72,
-    52
-   ],
-   "slice": [
-    28,
-    18,
-    28,
-    18
-   ]
-  },
-  "under": {
-   "texture": "under",
-   "rect": [
-    0,
-    0,
-    42,
-    10
-   ],
-   "slice": [
-    7,
-    4,
-    7,
-    4
-   ]
-  },
-  "picked": {
-   "texture": "picked",
-   "rect": [
-    0,
-    0,
-    100,
-    70
-   ],
-   "slice": [
-    20,
-    20,
-    20,
-    20
-   ]
-  },
-  "idle": {
-   "texture": "idle",
-   "rect": [
-    0,
-    0,
-    100,
-    70
-   ],
-   "slice": [
-    20,
-    20,
-    20,
-    20
    ]
   },
   "medal0": {
@@ -339,36 +202,6 @@
     0,
     50,
     60
-   ]
-  },
-  "qBox": {
-   "texture": "qBox",
-   "rect": [
-    0,
-    0,
-    768,
-    240
-   ],
-   "slice": [
-    28,
-    28,
-    28,
-    28
-   ]
-  },
-  "field": {
-   "texture": "field",
-   "rect": [
-    0,
-    0,
-    52,
-    50
-   ],
-   "slice": [
-    14,
-    14,
-    14,
-    14
    ]
   }
  },
@@ -462,44 +295,6 @@
    "text": "",
    "valign": "center",
    "style": "red-1"
-  },
-  "category": {
-   "rect": [
-    -160,
-    -20,
-    320,
-    40
-   ],
-   "font": "game",
-   "size": 22,
-   "align": "center",
-   "fit": "shrink",
-   "text": "",
-   "valign": "center",
-   "style": "shop-category"
-  },
-  "questionBody": {
-   "rect": [
-    -220,
-    -50,
-    440,
-    100
-   ],
-   "font": "game",
-   "size": 20,
-   "align": "center",
-   "fit": "wrap",
-   "text": "",
-   "valign": "center",
-   "layers": [
-    {
-     "grow": 2,
-     "color": "#161010"
-    },
-    {
-     "color": "#ffffff"
-    }
-   ]
   },
   "info0": {
    "rect": [
@@ -784,7 +579,7 @@
     },
     {
      "name": "barTrack",
-     "character": "bar",
+     "character": "parts:bar",
      "keys": [
       {
        "frame": 0,
@@ -798,7 +593,7 @@
     },
     {
      "name": "barThumb",
-     "character": "bar",
+     "character": "parts:bar",
      "keys": [
       {
        "frame": 0,
@@ -956,7 +751,7 @@
    "frames": 1,
    "layers": [
     {
-     "character": "gold",
+     "character": "parts:gold",
      "name": "gold",
      "keys": [
       {
@@ -1021,7 +816,7 @@
      ]
     },
     {
-     "character": "cursor",
+     "character": "parts:cursor",
      "name": "edge",
      "keys": [
       {
@@ -1050,7 +845,7 @@
    "frames": 1,
    "layers": [
     {
-     "character": "sun",
+     "character": "parts:sun",
      "name": "sky",
      "keys": [
       {
@@ -1072,7 +867,7 @@
      ]
     },
     {
-     "character": "board",
+     "character": "parts:festivalBoard",
      "name": "stage",
      "keys": [
       {
@@ -1096,7 +891,7 @@
      ]
     },
     {
-     "character": "field",
+     "character": "parts:field",
      "name": "musicPanel",
      "tint": "#fff2bd",
      "keys": [
@@ -1147,7 +942,7 @@
      ]
     },
     {
-     "character": "board",
+     "character": "parts:festivalBoard",
      "name": "options",
      "keys": [
       {
@@ -1160,7 +955,7 @@
      ]
     },
     {
-     "character": "picked",
+     "character": "parts:picked",
      "name": "saveOn",
      "keys": [
       {
@@ -1173,7 +968,7 @@
      ]
     },
     {
-     "character": "idle",
+     "character": "parts:idle",
      "name": "saveOff",
      "keys": [
       {
@@ -1230,7 +1025,7 @@
      ]
     },
     {
-     "character": "field",
+     "character": "parts:field",
      "name": "banner",
      "tint": "#fff2bd",
      "keys": [
@@ -1240,23 +1035,6 @@
        "y": 186,
        "scaleX": 14.923076923076923,
        "scaleY": 1.28
-      }
-     ]
-    }
-   ]
-  },
-  "shopBar": {
-   "frames": 1,
-   "export": "shopBar",
-   "layers": [
-    {
-     "character": "pageTag",
-     "name": "tag",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 0,
-       "y": 0
       }
      ]
     }
@@ -1283,7 +1061,7 @@
      ]
     },
     {
-     "character": "qBox",
+     "character": "parts:qBox",
      "name": "frameBox",
      "keys": [
       {
@@ -1296,7 +1074,7 @@
      ]
     },
     {
-     "character": "questionBody",
+     "character": "parts:questionBody",
      "name": "questionBody",
      "keys": [
       {
@@ -1307,7 +1085,7 @@
      ]
     },
     {
-     "character": "picked",
+     "character": "parts:picked",
      "name": "yespicked",
      "keys": [
       {
@@ -1320,7 +1098,7 @@
      ]
     },
     {
-     "character": "idle",
+     "character": "parts:idle",
      "name": "yesidle",
      "keys": [
       {
@@ -1333,7 +1111,7 @@
      ]
     },
     {
-     "character": "picked",
+     "character": "parts:picked",
      "name": "nopicked",
      "keys": [
       {
@@ -1346,7 +1124,7 @@
      ]
     },
     {
-     "character": "idle",
+     "character": "parts:idle",
      "name": "noidle",
      "keys": [
       {
@@ -1542,40 +1320,12 @@
     }
    ]
   },
-  "categoryLabel": {
-   "export": "categoryLabel",
-   "frames": 1,
-   "layers": [
-    {
-     "character": "category",
-     "name": "caption",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 0,
-       "y": 26
-      }
-     ]
-    },
-    {
-     "character": "under",
-     "name": "marker",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 0,
-       "y": 46
-      }
-     ]
-    }
-   ]
-  },
   "poseRow": {
    "export": "poseRow",
    "frames": 1,
    "layers": [
     {
-     "character": "field",
+     "character": "parts:field",
      "name": "strip",
      "keys": [
       {
@@ -1588,7 +1338,7 @@
      ]
     },
     {
-     "character": "field",
+     "character": "parts:field",
      "name": "setting",
      "keys": [
       {
@@ -1597,38 +1347,6 @@
        "y": -2,
        "scaleX": 8.461538461538462,
        "scaleY": 1
-      }
-     ]
-    }
-   ]
-  },
-  "slotFrame": {
-   "export": "slotFrame",
-   "frames": 1,
-   "layers": [
-    {
-     "character": "picked",
-     "name": "picked",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 0,
-       "y": 0,
-       "scaleX": 1,
-       "scaleY": 0.7428571428571429
-      }
-     ]
-    },
-    {
-     "character": "idle",
-     "name": "idle",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 0,
-       "y": 0,
-       "scaleX": 1,
-       "scaleY": 0.7428571428571429
       }
      ]
     }

@@ -379,7 +379,7 @@ internal sealed partial class GameShell
         var (scores, inbox) = updatePointerModes();
         Application.TakePointerEvents(ScriptedClicks.TryGetValue(Tick, out var clicks) ? [.. clicks] : []);
         var overButton = Modal.IsOpen ? Modal.Skinned && Modal.Movie!.Scene.Player.PointerOverButton
-            : menu ? SettingsMovie?.Scene.Player.PointerOverButton == true
+            : menu || PromptMenu is not null ? SettingsMovie?.Scene.Player.PointerOverButton == true
             : scores ? _scores.Movie?.PointerOverButton == true
             : _search.Skinned ? _search.Movie?.PointerOverButton == true
             : Active.Player.PointerOverButton || noticeMovie()?.PointerOverButton == true;
@@ -422,7 +422,7 @@ internal sealed partial class GameShell
         Application.OverlayPointer = Modal.IsOpen || menu || _scores.IsOpen || _notices is { Open: true } || _search.IsOpen || Room.IsOpen || _service is { IsOpen: true }
             || _playerSetup is { SignInOpen: true };
         // The skin draws the open overlay, its close button too (built-in ones, the rooms, have none of their own).
-        _skinOverlay = Modal.Skinned || menu && _home.SkinnedMenu is not null || scores || inbox || _search.Skinned;
+        _skinOverlay = Modal.Skinned || menu && _home.SkinnedMenu is not null || PromptMenu is not null || scores || inbox || _search.Skinned;
         return (scores, inbox);
     }
 
@@ -453,7 +453,7 @@ internal sealed partial class GameShell
         _search.Feed();
         if (SettingsMovie is { } settingsMovie)
         {
-            if (_home.SkinnedMenu is { } menu)
+            if ((_home.SkinnedMenu ?? PromptMenu) is { } menu)
             {
                 settingsMovie.Show(menu);
                 if (Application.OverlayPointer)

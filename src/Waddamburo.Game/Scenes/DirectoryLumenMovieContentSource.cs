@@ -9,6 +9,9 @@ namespace Waddamburo.Game.Scenes;
 public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentSource
 {
     private readonly string _assetRoot;
+
+    /// <summary>The game data folder the archives are read from.</summary>
+    public string AssetRoot => _assetRoot;
     private readonly ParserLimits _limits;
 
     public DirectoryLumenMovieContentSource(string assetRoot, ParserLimits? limits = null)

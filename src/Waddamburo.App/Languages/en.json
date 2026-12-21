@@ -50,7 +50,6 @@
   "value.auto": "Auto",
   "value.ms": "{0} ms",
 
-  "section.timing": "Timing",
   "section.sound": "Sound",
   "section.audio_advanced": "Advanced Audio",
   "section.audio_advanced.hint": "The output mode, the device and its buffer. Leaving the settings asks to apply it.",
@@ -387,7 +386,7 @@
   "signin.cancel": "Cancel",
 
   "nightly.banner": "Nightly builds DO NOT save your scores online!!",
-  "update.banner": "Waddamburo {0} is out: update to play online (Settings › System)",
+  "update.banner": "Waddamburo {0} is out: update to play online (Settings › General)",
 
   "notices.title": "Notices",
   "notices.close_hint": "{0} to close",
@@ -667,7 +666,6 @@
   "first_setup.import_failed": "Import failed: {0}",
   "service.import.restart": "Restart Game",
   "service.bookkeeping": "Bookkeeping",
-  "section.system": "System",
   "service.exit": "Exit",
   "service.last_game_status": "Last Game Status",
   "service.coin_use": "Coin Use",

@@ -185,3 +185,104 @@ class GreenDialog extends MovieClip {
     function setFocus(index) { this.yes.setFocus(index == 0); this.no.setFocus(index == 1); }
 }
 Object.registerClass("parts:dialog", GreenDialog);
+
+// The TaikOnline screen's look, made from the shop's art: a bevelled bar (yellow picked, brown idle).
+// setSize(width, height), setLabel(text) (shrunk to the bar), setPicked(on). Its "hit" box takes the pointer.
+class GreenBevel extends MovieClip {
+    var barWidth = 100;
+    function setSize(width, height) {
+        this.barWidth = width;
+        this.picked._xscale = this.idle._xscale = width;
+        this.picked._yscale = this.idle._yscale = height / 70 * 100;
+        this.label._x = width / 2;
+        this.label._y = height / 2;
+        this.hit._xscale = width / 4 * 100;
+        this.hit._yscale = height / 4 * 100;
+        this.hitArea = this.hit;
+    }
+    function setLabel(text) {
+        this.label.text = text;
+        this.label._xscale = this.label._yscale = Math.min(100, (this.barWidth - 28) / Math.max(1, this.label.textWidth) * 100);
+    }
+    function setPicked(on) {
+        this.picked._visible = on;
+        this.idle._visible = !on;
+        Wd.tint(this.label, on ? 0x1a1a1a : 0xffffff);
+    }
+}
+Object.registerClass("parts:bevel", GreenBevel);
+
+// A category's name, a red line under it when it is the one shown: setCategory(text, on) returns the text's width.
+// Its middle is its x.
+class GreenCategoryTab extends MovieClip {
+    function setCategory(text, on) {
+        this.caption.text = text;
+        var width = this.caption.textWidth + 12;
+        this.marker._visible = on;
+        this.marker._x = -width / 2;
+        this.marker._xscale = width / 42 * 100;
+        return width;
+    }
+}
+Object.registerClass("parts:categoryTab", GreenCategoryTab);
+
+// A setting on the shop's gold item tile: its name, and its value between the game's blue arrows (an option) or before
+// one (a command). The shop's red ring marks the cursor's; a brown bar comes under the value while it is changed.
+// setSize(width, height, scale) (scale: the interface size, for the words), setRow(kind, name, value) with kind option,
+// command or info (words alone, outlined to read on the background), setState(on, editing, changed, alert). stepAt(x): the step a press there makes (-1, 1,
+// else 0).
+class GreenValueRow extends MovieClip {
+    var rowWidth = 0;
+    var kind = "option";
+    var field = 0;
+    function setSize(width, height, scale) {
+        this.rowWidth = width;
+        this.field = Math.min(310 * scale, width / 2);
+        this.tile._xscale = width;
+        this.tile._yscale = height;
+        this.edge._xscale = width + 8;
+        this.edge._yscale = height + 8;
+        this.setting._x = width - this.field;
+        this.setting._xscale = this.field;
+        this.setting._yscale = height / 70 * 100;
+        this.label._y = this.value._y = this.less._y = this.more._y = height / 2;
+        this.label._xscale = this.label._yscale = this.value._xscale = this.value._yscale = scale * 100;
+        this.less._yscale = this.more._yscale = this.less._xscale = scale * 50;
+        this.more._xscale = -scale * 50;
+        this.value._x = width - this.field / 2;
+        this.less._x = width - this.field + 34 * scale;
+        this.more._x = width - 34 * scale;
+        this.label._x = this.info._x = 28;
+        this.infoRight._x = width - 28;
+        this.info._y = this.infoRight._y = height / 2;
+        this.info._xscale = this.info._yscale = this.infoRight._xscale = this.infoRight._yscale = scale * 100;
+        this.hit._xscale = width / 4 * 100;
+        this.hit._yscale = height / 4 * 100;
+        this.hitArea = this.hit;
+    }
+    function setRow(kind, name, value) {
+        this.kind = kind;
+        var words = kind == "info";
+        if (value == undefined) value = "";
+        this.label.text = words ? "" : name;
+        this.value.text = words ? "" : value;
+        this.info.text = words ? name : "";
+        this.infoRight.text = words ? value : "";
+        this.less._visible = kind == "option";
+        this.more._visible = this.tile._visible = kind != "info";
+    }
+    function setState(on, editing, changed, alert) {
+        this.edge._visible = on;
+        this.setting._visible = editing;
+        Wd.tint(this.label, alert ? 0xc01810 : 0x1a1a1a);
+        Wd.tint(this.info, alert ? 0xffb0a0 : 0xffffff);
+        Wd.tint(this.value, editing ? 0xffdf36 : changed ? 0xc01810 : 0x1a1a1a);
+        this.less._alpha = this.more._alpha = on ? 100 : 55;
+    }
+    function stepAt(x) {
+        if (this.kind != "option") return 0;
+        var reach = this.field / 4, left = this.rowWidth - this.field;
+        return x > this.rowWidth - reach ? 1 : x >= left && x < left + reach ? -1 : 0;
+    }
+}
+Object.registerClass("parts:valueRow", GreenValueRow);

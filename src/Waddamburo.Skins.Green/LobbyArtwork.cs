@@ -4,7 +4,7 @@ using Waddamburo.Game;
 
 namespace Waddamburo.Skins.Green;
 
-/// <summary>Resolve the festival scenery from the local entry and song selection movies. Other releases can use the skin's SVGs.</summary>
+/// <summary>Resolve the festival scenery and the shared parts' shop art from the local entry, song selection and shop movies. Other releases can use the skin's SVGs.</summary>
 public sealed class LobbyArtwork
 {
     private volatile EntrySelection? _motion;
@@ -13,7 +13,8 @@ public sealed class LobbyArtwork
 
     public Func<string, int, LumenTextureContent?>? ForPackage(string root, string archive, string movie)
     {
-        if (archive != "online/packeddata.ddp" || movie is not ("lobby/lobby.lm" or "don/don.lm"))
+        if (!(archive == "online/packeddata.ddp" && movie is "lobby/lobby.lm" or "don/don.lm")
+            && archive != "indicator/packeddata.ddp")
             return null;
 
         Lazy<DdpMovieView> source(string scene) => new(() => DdpArchive.Open(
@@ -25,6 +26,9 @@ public sealed class LobbyArtwork
         var info = source("entry_info");
         return (file, index) =>
         {
+            // A shared part's file keeps its "parts:" prefix (MovieParts).
+            if (file.StartsWith("parts:", StringComparison.Ordinal))
+                file = file["parts:".Length..];
             var (scene, slot, width, height) = file switch
             {
                 "textures/prev.svg" => (entry, 301, 66, 66),
@@ -58,7 +62,7 @@ public sealed class LobbyArtwork
                 // Questions: dani select's question box; long texts: the entry's information board (first play, shop).
                 "textures/qBox.svg" => (dani, 15, 768, 240),
                 "textures/infoBox.svg" => (info, 0, 1280, 480),
-                "textures/board.svg" => (rewards, 0, 300, 140),
+                "textures/shopboard.svg" => (rewards, 0, 300, 140),
                 "textures/medal0.svg" => (rewards, 74, 50, 60),
                 "textures/medal1.svg" => (rewards, 75, 50, 60),
                 "textures/medal2.svg" => (rewards, 76, 50, 60),

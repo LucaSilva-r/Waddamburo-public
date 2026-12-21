@@ -315,6 +315,9 @@ internal sealed class PlayerSetupController : IDisposable
     /// <summary>The sign-in overlay is open: the shell frosts everything under it, as under the settings.</summary>
     public bool SignInOpen => _signIn.IsOpen;
 
+    /// <summary>The sign-in's page, for the skin's settings movie to draw.</summary>
+    public OverlayMenu SignInMenu => _signIn;
+
     public IEnumerable<RenderQuad> SignInQuads() => shell.Fitted(_signIn.Quads(), centred: true);
 
     /// <summary>Home players' names over the entry's boards, and the setup's arrows and option text.</summary>

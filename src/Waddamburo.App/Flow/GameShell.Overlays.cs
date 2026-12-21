@@ -11,11 +11,18 @@ internal sealed partial class GameShell
     /// <summary>The skin's settings movie (Waddamburo's frontend, home), null without one.</summary>
     public Presentation.SettingsMovie? SettingsMovie { get; private set; }
 
+    /// <summary>A question outside the home menu (sign-in, the custom songs' upload) the skin's settings movie draws; null without one.</summary>
+    internal Home.OverlayMenu? PromptMenu => SettingsMovie is not { Failed: false } || _home.MenuOpen ? null
+        : CustomUploadPrompt.IsOpen ? CustomUploadPrompt.Menu
+        : _playerSetup is { SignInOpen: true } setup ? setup.SignInMenu : null;
+
     // The skin's settings movie: none, or one that does not load, leaves the built-in settings.
     private void loadSettingsMovie()
     {
         if (!Arcade.Home || Service is null || Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "settings") is not { } scene)
             return;
+        if (Frontend.GameMovies) // Green's round back button, as its song select and entry have
+            scene.Player.Layers[0].Player.SetInstanceOverlay("board/back", new("songTool_app.back"), new(-33, -33, 70, 70));
         var textures = SceneTextures.Upload(Application, scene);
         SettingsMovie = new Presentation.SettingsMovie(scene, (snapshot, into) => SceneTextures.ComposeInto(snapshot, into, textures, "Settings", ResolveSurfaceFunc))
         {

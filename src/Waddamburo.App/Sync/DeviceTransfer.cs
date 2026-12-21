@@ -70,6 +70,9 @@ internal sealed class DeviceTransfer : IDisposable
 
     public bool IsOpen => _menu.IsOpen;
 
+    /// <summary>The pages, for the skin's settings movie to draw.</summary>
+    public OverlayMenu Menu => _menu;
+
     /// <summary>A field takes typing: Backspace edits it rather than going back.</summary>
     public bool Typing => _typing is not null;
 

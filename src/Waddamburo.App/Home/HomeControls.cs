@@ -168,9 +168,10 @@ internal sealed class HomeControls : IDisposable
 
     /// <summary>
     /// The menu the skin's settings movie draws now: the settings, or the pause menu's choices (its bake and
-    /// calibration pages too); null when the built-in look draws it (or nothing is open).
+    /// calibration pages too), or the paired devices; null when the built-in look draws it (or nothing is open).
     /// </summary>
-    public OverlayMenu? SkinnedMenu => _shell.SettingsMovie is not { Failed: false } || BuiltInSettings || _shell.DeviceTransfer.IsOpen ? null
+    public OverlayMenu? SkinnedMenu => _shell.SettingsMovie is not { Failed: false } || BuiltInSettings ? null
+        : _shell.DeviceTransfer.IsOpen ? _shell.DeviceTransfer.Menu
         : _settingsOverlay ? _shell.Service?.Menu
         : overlayPage ? pause() : null;
 
@@ -358,7 +359,7 @@ internal sealed class HomeControls : IDisposable
             extra.AddRange(SceneTextures.Compose(countdown.CreateSnapshot(1, layer => _shell.Gameplay.PlaceOverlay(layer, "timer")),
                 _resumeTextures, "Resume", _shell.ResolveSurfaceFunc).Quads);
         var fittedFrom = extra.Count;
-        if (_shell.DeviceTransfer.IsOpen)
+        if (SkinnedMenu is null && _shell.DeviceTransfer.IsOpen)
             extra.AddRange(_shell.DeviceTransfer.Quads());
         else if (SkinnedMenu is null && _settingsOverlay && _shell.Service is { } settings)
             extra.AddRange(settings.Quads());

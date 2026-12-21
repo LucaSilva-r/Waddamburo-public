@@ -270,7 +270,7 @@ public sealed partial record ArcadeSettings
         # lyrics (also in the Settings menu): a song's lyrics under the lane while it plays (TJA #LYRIC, or the
         # .lrc file its LYRICS: header names).
         lyrics = false
-        # Its look (Settings > Gameplay > Lyrics): lyrics_x / lyrics_y move it from the bottom centre (stage
+        # Its look (Settings > Gameplay visuals > Lyrics): lyrics_x / lyrics_y move it from the bottom centre (stage
         # pixels, 1280x720), lyrics_scale in percent, lyrics_outline the outline's RGB (hex), lyrics_background the
         # band behind it in percent opacity (0 = none).
         lyrics_x = 0

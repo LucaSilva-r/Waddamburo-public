@@ -971,6 +971,8 @@ internal sealed partial class GameShell : IDisposable
                     DecodeSized = GameMovieContent.DecodeSized,
                     PixelsPerUnit = static () => GameMovieContent.PixelsPerUnit,
                     PackagesOnly = static () => true,
+                    // The overlays' shared parts use the installed game's art, as the TaikOnline screen does.
+                    FrontendTextures = (_, archive, movie) => MovieContent.FrontendTextures?.Invoke(MovieContent.AssetRoot, archive, movie),
                 };
                 _overlayLoader = new LumenGameSceneLoader(_overlayContent, Hosts);
             }

@@ -1,18 +1,19 @@
-// The settings in Green's look: the page the engine has up (scope menu), drawn. Sidebar layout: the sections (group.*)
-// as a rail at the left, the cursor's section's rows at the right under its title; pages layout: the page's rows
-// alone. The rows scroll to keep the cursor in view; only the rows on screen are made. A centred page (the pause menu,
-// a question) is a card in the middle: its title on a tab, its message, its choices as buttons. Each new page.revision
-// is drawn, then answered with page.drawn.
+// The settings in the TaikOnline screen's look, from the shared parts: the page the engine has up (scope menu), drawn.
+// Sidebar layout: the sections (group.*) as bars on the yellow board at the left, the cursor's section's rows at the
+// right under its name; pages layout: the page's rows alone. The rows scroll to keep the cursor in view; only the rows
+// on screen are made. A centred page (the pause menu, a question) is the shop's question box over the darkened game,
+// its choices as bars. Each new page.revision is drawn, then answered with page.drawn.
 
 var self = this;
 var board = self.board;
-var ROW = 52, ROWH = 46, HEAD = 44, RW = 804, BOTTOM = 612;
-var INK = 0x1a1a1a, WHITE = 0xffffff, BROWN = 0x6b5a3a, RED = 0xef3d2b, BLUE = 0x4cb6c6, ORANGE = 0xe2600b;
+var ROW = 66, ROWH = 58, HEAD = 40, TOP = 172, BOTTOM = 638;
 var drawn = -1, drawnScale = 1;
 var made = 0;
 
 Wd.tint(self.veil, 0x000000);
 self.veil._alpha = 55;
+// The round button at the top right (the engine draws it): back a page, or out of the menu at its first.
+board.back.onRelease = function() { Wd.request("app.back"); };
 
 function attach(holder, id, x, y) {
     var clip = holder.attachMovie(id, "c" + made, made);
@@ -36,122 +37,77 @@ function scale() {
     return s > 1 ? s : 1;
 }
 
-// The pointer: a click or tap presses a row, a section goes to its first row. An option's ‹ › discs, shown under the
-// pointer and while it is being changed, step its value down or up.
-var hovered = undefined; // the row under the pointer: a redraw makes its clip again, still hovered
+// The pointer: a click or tap presses a row, on an option's ‹ or › steps its value; a section goes to its first row.
 function pressable(clip, i, stepper) {
     clip.onRelease = function() {
         if (dragged) return; // the end of a drag, not a tap
-        if (!stepper) {
-            Wd.request("item.press", i);
-            return;
-        }
-        var x = this._xmouse;
-        var k = scale();
-        var shown = this.less._visible;
-        Wd.request("item.press", i, !shown ? 0 : x > RW - 44 * k ? 1 : Math.abs(x - this.less._x) < 24 * k ? -1 : 0);
-    };
-    if (!stepper) return;
-    clip.onRollOver = function() {
-        hovered = i;
-        steppers(clip, true);
-    };
-    clip.onRollOut = function() {
-        if (hovered == i) hovered = undefined;
-        steppers(clip, clip.editing);
+        if (stepper) Wd.request("item.press", i, this.stepAt(this._xmouse));
+        else Wd.request("item.press", i);
     };
 }
 
-function steppers(clip, on) {
-    clip.less._visible = clip.lessDot._visible = clip.more._visible = clip.moreDot._visible = on;
-    // The value moves in for the › disc while they show.
-    var k = scale();
-    clip.value._x = on ? RW - 46 * k : RW - 18;
-    clip.less._x = clip.lessDot._x = clip.value._x - (clip.value.textWidth + 22) * k;
-}
-
-function row(x, y, i, selected, editing, n) {
+function row(x, y, width, i, selected, editing) {
     var kind = Wd.get("item.kind", i);
     var k = scale();
     if (kind == "header") {
-        var header = attach(board.page, "head", x, y);
-        header.label.text = Wd.get("item.label", i);
-        header.label._y = 30 * k;
+        attach(board.page, "head", x, y + 22 * k).label.text = Wd.get("item.label", i);
         return;
     }
-    var clip = attach(board.page, "row", x, y);
+    var clip = attach(board.page, "parts:valueRow", x, y);
     var on = i == selected;
-    clip.line._yscale = clip.tick._yscale = ROWH * k / 52 * 100;
-    clip.hit._yscale = ROWH * k / 4 * 100;
-    clip.label._y = clip.value._y = clip.less._y = clip.more._y = clip.lessDot._y = clip.moreDot._y = ROWH * k / 2;
-    clip.tick._visible = on;
-    clip.line._visible = !on;
-    Wd.tint(clip.line, n % 2 == 0 ? 0xfffaf0 : 0xfdeccb);
-    // The whole row takes the pointer, not only its words.
-    clip.hit._visible = false;
-    clip.hitArea = clip.hit;
-    clip.label.text = Wd.get("item.label", i);
-    Wd.tint(clip.label, Wd.get("item.alert", i) == true ? RED : kind == "info" ? BROWN : INK);
+    clip.setSize(width, ROWH * k, k);
+    clip.setRow(kind, Wd.get("item.label", i), Wd.get("item.value", i));
+    clip.setState(on, on && editing, Wd.get("item.changed", i) == true, Wd.get("item.alert", i) == true);
     if (kind != "info") pressable(clip, i, kind == "option");
-    var value = Wd.get("item.value", i);
-    if (value == undefined) value = kind == "command" ? "›" : "";
-    clip.value.text = value;
-    Wd.tint(clip.value, editing && on || Wd.get("item.changed", i) == true ? ORANGE : kind == "command" ? BROWN : INK);
-    clip.less.text = "‹";
-    clip.more.text = "›";
-    clip.editing = kind == "option" && on && editing;
-    steppers(clip, clip.editing || kind == "option" && hovered == i);
 }
 
-// A centred page: a card with the title on a tab, the message, then the choices (side by side when two) and the
+// A centred page: the question box with its title, the message, then the choices (side by side when two) and the
 // cursor's hint.
-function drawAsk(count, selected) {
+function drawAsk(rows, selected) {
     var message = Wd.get("page.message");
+    // Rows that only say something join the message; the others are the choices.
+    var choices = [];
+    for (var j = 0; j < rows; j++) {
+        if (Wd.get("item.kind", j) != "info") {
+            choices.push(j);
+            continue;
+        }
+        var value = Wd.get("item.value", j);
+        var line = Wd.get("item.label", j) + (value == undefined ? "" : "  " + value);
+        message = message == undefined ? line : message + "\n" + line;
+    }
+    var count = choices.length;
     var side = count == 2;
-    var card = attach(self.ask, "askCard", 0, 0);
-    var text;
-    var body = 0;
+    var box = attach(self.ask, "askBox", 0, 0);
+    box.title.text = Wd.get("page.title");
+    var text, body = 0;
     if (message != undefined) {
         text = attach(self.ask, "askText", 0, 0);
         text.label.text = message;
-        body = text.label.textHeight + 20;
+        body = text.label.textHeight + 24;
     }
     var hint = selected >= 0 ? Wd.get("item.hint", selected) : undefined;
-    var h = 56 + body + (side ? 64 : count * 64) + (hint == undefined || hint == "" ? 16 : 44);
+    var noted = hint != undefined && hint != "";
+    // Many choices (a song's pause menu) sit closer together so the box stays on the stage.
+    var step = side ? 74 : Math.min(66, (520 - body) / Math.max(1, count));
+    var bar = side ? 64 : step - 8;
+    var h = 84 + body + (side ? step : count * step) + (noted ? 48 : 22);
     var top = -h / 2;
-    card._y = top;
-    card.box._yscale = (h + 4) / 52 * 100;
-    card.label.text = Wd.get("page.title");
-    var w = card.label.textWidth + 80;
-    card.tab._xscale = card.tabRim._xscale = w / 48 * 100;
-    card.tab._x = card.tabRim._x = -w / 2;
-    card.tab._y = card.tabRim._y = -30;
-    card.label._x = -card.label.textWidth / 2;
-    var y = top + 56 + body + 32;
-    // Centre the message between the bottom of the title tab and the first button's outer ring.
-    if (text != undefined) text._y = (top + 28 + y - 30) / 2;
+    box.box._y = top;
+    box.box._yscale = h / 240 * 100;
+    box.title._y = top + 48;
+    var y = top + 84 + body;
+    // The message in the middle between the title and the first bar.
+    if (text != undefined) text._y = (top + 72 + y) / 2;
     for (var i = 0; i < count; i++) {
-        var choice = attach(self.ask, "choice", side ? (i == 0 ? -128 : 128) : 0, side ? y : y + i * 64);
-        var on = i == selected;
-        choice.label.text = Wd.get("item.label", i);
-        if (side) {
-            // Narrow the button including its hit area. Keep the letters proportional within the padded width.
-            choice._xscale = 70;
-            var size = choice.label.textWidth > 210 ? 210 / choice.label.textWidth : 1;
-            choice.label._xscale = size * 100 / 0.7;
-            choice.label._yscale = size * 100;
-        }
-        choice.label._y = 2;
-        choice.on._visible = choice.rim._visible = choice.tick._visible = on;
-        choice.off._visible = !on;
-        Wd.tint(choice.on, RED);
-        Wd.tint(choice.label, on ? WHITE : INK);
-        choice.hit._visible = false;
-        choice.hitArea = choice.hit;
-        pressable(choice, i, false);
+        var width = side ? 230 : 400;
+        var choice = attach(self.ask, "parts:bevel", side ? (i == 0 ? -240 : 10) : -width / 2, side ? y : y + i * step);
+        choice.setSize(width, bar);
+        choice.setLabel(Wd.get("item.label", choices[i]));
+        choice.setPicked(choices[i] == selected);
+        pressable(choice, choices[i], false);
     }
-    y += (side ? 1 : count) * 64 - 18;
-    attach(self.ask, "askNote", 0, y).label.text = hint == undefined ? "" : hint;
+    if (noted) attach(self.ask, "askNote", 0, top + h - 34).label.text = hint;
 }
 
 // A section: the cursor goes to its first row the cursor can take (past headers and text-only rows).
@@ -163,20 +119,10 @@ function sectionTap(at) {
     };
 }
 
-function showLegend(text) {
-    self.legend.text = text;
-    var w = self.legend.textWidth + 40;
-    self.legendBox._x = 640 - w / 2;
-    self.legendBox._xscale = w / 40 * 100;
-    self.legend._x = self.legendBox._x + 20;
-}
-
 function draw() {
     clearAll();
-    var depth = Wd.get("page.depth");
-    var shown = depth > 0;
-    self._visible = shown;
-    if (!shown) return;
+    self._visible = Wd.get("page.depth") > 0;
+    if (!self._visible) return;
     var count = Wd.get("item.count");
     var selected = Wd.get("item.selected");
     var editing = Wd.get("item.editing") == true;
@@ -184,50 +130,36 @@ function draw() {
     var sidebar = groups > 0;
     var centred = Wd.get("page.centred") == true;
     board._visible = !centred;
-    showLegend(centred ? "Rims: move  ·  Centre: pick  ·  Esc: back"
-        : editing ? "Rims: change  ·  Centre: set  ·  Esc: back"
-        : "Rims: move  ·  Centre: change  ·  Esc: back" + (sidebar ? "  ·  Left / Right: sections" : ""));
     if (centred) {
         drawAsk(count, selected);
         return;
     }
     var k = scale();
-    // Close (a touch screen has no Escape): back a page, or out of the menu at its first.
-    board.close.label.text = depth > 1 ? "Back" : "Close";
-    board.closeTick._visible = false;
     board.heading.text = Wd.get("page.title");
-    board.tabBox._xscale = board.tabBoxRim._xscale = (board.heading.textWidth + 68) / 48 * 100;
-    // The sections: the cursor's in blue; its rows are the ones from its first to the next section's.
+    board.rail._visible = sidebar;
+    // The sections: the cursor's in yellow; its rows are the ones from its first to the next section's.
     var current = -1;
     for (var g = 0; g < groups; g++)
         if (Wd.get("group.item", g) <= selected) current = g;
     for (var r = 0; r < groups; r++) {
-        // Further apart as the interface grows, as far as every section stays on the board.
-        var item = attach(board.groups, "section", 0, r * Math.min(56 * k, 500 / groups));
-        var on = r == current;
-        item.fill._yscale = item.rim._yscale = Math.min(48 * k, 500 / groups - 6) / 52 * 100;
-        item.label._y = Math.min(24 * k, (500 / groups - 6) / 2);
-        item.fill._visible = item.rim._visible = on;
-        Wd.tint(item.fill, BLUE);
-        item.label.text = Wd.get("group.label", r);
-        Wd.tint(item.label, on ? WHITE : INK);
-        item.hit._visible = false;
-        item.hitArea = item.hit;
+        // They fill the board, down to a height that still looks like a bar.
+        var step = Math.min(76 * k, 582 / groups);
+        var item = attach(board.groups, "parts:bevel", 0, r * step);
+        item.setSize(348, step + 2); // the art has 3 clear pixels all round
+        item.setLabel(Wd.get("group.label", r));
+        item.setPicked(r == current);
         item.onRelease = sectionTap(Wd.get("group.item", r));
     }
     var first = 0, last = count;
-    var title = Wd.get("page.title");
+    var x = sidebar ? 472 : 190, width = sidebar ? 756 : 900;
+    var top = TOP;
     if (current >= 0) {
         first = Wd.get("group.item", current);
         if (current + 1 < groups) last = Wd.get("group.item", current + 1);
-        title = Wd.get("group.label", current);
         if (Wd.get("item.kind", first) == "header") first++;
-    }
-    var x = sidebar ? 400 : 238;
-    board.title._x = x;
-    board.title.text = sidebar ? title : "";
-    board.pos.text = current >= 0 ? (current + 1) + " / " + groups : "";
-    var top = sidebar ? 136 + 30 * k : 120;
+        var name = attach(board.page, "parts:categoryTab", 0, 104);
+        name._x = x + name.setCategory(Wd.get("group.label", current), true) / 2;
+    } else top = 120;
     // The rows: each one's place, then the window around the cursor.
     var at = [];
     var y = 0, cursorAt = 0;
@@ -247,22 +179,35 @@ function draw() {
     rowsLast = last;
     rowsLeft = x - 20;
     rowStep = ROW * k;
-    var bottom = top;
-    var shownRows = 0;
     for (var n = first; n < last; n++) {
         var rowAt = top + at[n - first] - scroll;
         if (rowAt < top - 4 || rowAt + ROWH * k > BOTTOM + 4) continue;
-        row(x, rowAt, n, selected, editing, shownRows++);
-        bottom = rowAt + ROW * k;
+        row(x, rowAt, width, n, selected, editing);
     }
-    // The cursor's hint under the rows.
+    // The scrollbar, when the rows don't all fit.
+    board.barTrack._visible = board.barThumb._visible = y - (ROW - ROWH) * k > window + 4;
+    if (board.barTrack._visible) {
+        board.barTrack._x = board.barThumb._x = x + width + 10;
+        board.barTrack._y = top;
+        board.barTrack._yscale = window / 40 * 100;
+        var thumb = Math.max(40, window * window / y);
+        board.barThumb._yscale = thumb / 40 * 100;
+        board.barThumb._y = top + (window - thumb) * Math.min(1, scroll / (y - window));
+        barTop = top;
+        barHeight = window;
+    }
+    // The cursor's hint in its own field under the rows.
     var hint = selected >= 0 ? Wd.get("item.hint", selected) : undefined;
-    attach(board.page, "hintLine", x + 6, bottom + 2).label.text = hint == undefined ? "" : hint;
+    board.hintBox._visible = board.hint._visible = hint != undefined && hint != "";
+    board.hint.text = hint == undefined ? "" : hint;
+    board.hintBox._x = x + width / 2 - 382;
+    board.hint._x = x + width / 2;
 }
 
 // Dragging the rows (a touch screen has no wheel): the cursor moves a row per row height, the rows with it; let go
 // moving, it runs on and slows (a fling). Headers and text-only rows are skipped, as the rims skip them.
 var rowsFirst = 0, rowsLast = 0, rowsLeft = 0, rowStep = ROW;
+var barTop = 0, barHeight = 1, barDrag = false;
 var drag = undefined, dragged = false, fling = 0, flingAt = 0;
 
 function stepCursor(n) {
@@ -277,15 +222,33 @@ function stepCursor(n) {
     if (at != Wd.get("item.selected")) Wd.request("item.point", at);
 }
 
+// The scrollbar: the cursor goes to the row as far down the section as the pointer is down the bar.
+function barTo() {
+    var share = Math.max(0, Math.min(1, (board._ymouse - barTop) / barHeight));
+    var at = Wd.get("item.selected");
+    stepCursor(rowsFirst + Math.round(share * (rowsLast - 1 - rowsFirst)) - at);
+}
+
 var dragger = new Object();
 dragger.onMouseDown = function() {
     fling = 0;
     dragged = false;
     var page = board.page;
+    barDrag = self._visible && board._visible && board.barTrack._visible && !(Wd.get("item.editing") == true)
+        && Math.abs(board._xmouse - board.barTrack._x - 6) < 16 && board._ymouse >= barTop && board._ymouse <= barTop + barHeight;
+    if (barDrag) {
+        drag = undefined;
+        barTo();
+        return;
+    }
     drag = self._visible && Wd.get("page.centred") != true && page._xmouse > rowsLeft && !(Wd.get("item.editing") == true)
         ? {at: page._ymouse, last: page._ymouse, v: 0} : undefined;
 };
 dragger.onMouseMove = function() {
+    if (barDrag) {
+        barTo();
+        return;
+    }
     if (drag == undefined) return;
     var y = board.page._ymouse;
     drag.v = drag.v * 0.5 + (y - drag.last) * 0.5;
@@ -298,6 +261,7 @@ dragger.onMouseMove = function() {
     stepCursor(n);
 };
 dragger.onMouseUp = function() {
+    barDrag = false;
     if (drag != undefined && dragged && Math.abs(drag.v) > 4) {
         fling = -drag.v;
         flingAt = 0;
@@ -317,16 +281,12 @@ function flingTick() {
     if (Math.abs(fling) < 1.5 || !self._visible) fling = 0;
 }
 
-board.close.onRelease = function() { Wd.request("app.back"); };
-board.box.onRelease = function() {};
-
-var asked;
+var asked = false;
 this.onEnterFrame = function() {
     flingTick();
-    var wanted = Wd.setting("settingsLayout") == "pages" ? "pages" : "sidebar";
-    if (wanted != asked) {
-        asked = wanted;
-        Wd.request("page.useLayout", wanted);
+    if (!asked) {
+        asked = true;
+        Wd.request("page.useLayout", "sidebar");
     }
     var revision = Wd.get("page.revision");
     if (revision != drawn || scale() != drawnScale) {

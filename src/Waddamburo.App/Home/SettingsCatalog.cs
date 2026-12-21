@@ -9,7 +9,7 @@ namespace Waddamburo.App.Home;
 /// <summary>Pages shared by the settings catalog and the service menu.</summary>
 internal enum SettingsPage
 {
-    Main, General, System, Game, Video, Lyrics, Timing, Drums, Controller, Pads, Buttons, Touch, Io,
+    Main, General, Game, Video, Lyrics, Drums, Controller, Pads, Buttons, Touch, Io,
     Sound, AudioAdvanced, Display, Scaling, Performance, Skin, SongSelect, GreenVisuals, Stage, Lane, Hud,
     Libraries, Releases, WiiReleases, NijiiroInstalls, Network, Connection, Coin, Cards, Bookkeeping, Developer
 }
@@ -180,7 +180,7 @@ internal static class SettingsCatalog
         new(Setting: volume("settings.menu_volume", static s => s.MenuVolume, static (s, v) => s with { MenuVolume = v })),
         new(Setting: volume("settings.attract_volume", static s => s.AttractVolume, static (s, v) => s with { AttractVolume = v }),
             Shown: static s => Frontends.Frontend.For(s).Attract),
-        new(SettingsPage.Timing),
+        new(SettingsPage.Game),
         new(Setting: offset("settings.audio_offset", static s => s.AudioOffsetMs, static (s, v) => s with { AudioOffsetMs = v })),
         new(Setting: offset("settings.input_offset", static s => s.InputOffsetMs, static (s, v) => s with { InputOffsetMs = v })),
         new(Setting: new(T("settings.timing_indicator"), static s => (int)s.TimingIndicator,

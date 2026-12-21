@@ -10,466 +10,127 @@
  "root": "main",
  "shapes": {},
  "texts": {
-  "sectionText": {
-   "rect": [
-    0,
-    -13,
-    260,
-    26
-   ],
-   "font": "green-menu",
-   "size": 19,
-   "align": "left",
-   "fit": "shrink",
-   "text": "",
-   "color": "#ffffff",
-   "minSize": 13,
-   "valign": "center"
-  },
-  "title": {
-   "rect": [
-    0,
-    -16,
-    600,
-    32
-   ],
-   "font": "green-menu",
-   "size": 26,
-   "align": "left",
-   "fit": "shrink",
-   "text": "",
-   "color": "#1a1a1a",
-   "valign": "center"
-  },
-  "pos": {
-   "rect": [
-    -120,
-    -10,
-    120,
-    20
-   ],
-   "font": "green-menu",
-   "size": 16,
-   "align": "right",
-   "fit": "shrink",
-   "text": "",
-   "color": "#6b5a3a",
-   "valign": "center"
-  },
   "headText": {
    "rect": [
     0,
-    -10,
-    784,
-    20
-   ],
-   "font": "green-menu",
-   "size": 15,
-   "align": "left",
-   "fit": "shrink",
-   "text": "",
-   "color": "#6b5a3a",
-   "valign": "center"
-  },
-  "label": {
-   "rect": [
-    0,
     -12,
-    470,
+    740,
     24
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 18,
    "align": "left",
    "fit": "shrink",
    "text": "",
-   "color": "#ffffff",
-   "minSize": 13,
-   "valign": "center"
-  },
-  "value": {
-   "rect": [
-    -300,
-    -12,
-    300,
-    24
-   ],
-   "font": "green-menu",
-   "size": 18,
-   "align": "right",
-   "fit": "shrink",
-   "text": "",
-   "color": "#ffffff",
-   "valign": "center"
-  },
-  "arrow": {
-   "rect": [
-    -15,
-    -15,
-    30,
-    30
-   ],
-   "font": "green-menu",
-   "size": 20,
-   "align": "center",
-   "fit": "shrink",
-   "text": "",
-   "color": "#ffffff",
-   "valign": "center"
+   "valign": "center",
+   "style": "shop-category"
   },
   "hint": {
    "rect": [
-    0,
-    0,
-    804,
-    44
+    -350,
+    -24,
+    700,
+    48
    ],
-   "font": "green-menu",
-   "size": 14,
-   "align": "left",
+   "font": "game",
+   "size": 16,
+   "align": "center",
+   "valign": "center",
    "fit": "wrap",
-   "text": "",
-   "color": "#6b5a3a",
    "maxLines": 2,
-   "minSize": 12
+   "minSize": 12,
+   "text": "",
+   "color": "#ffffff"
   },
-  "legend": {
+  "askHint": {
    "rect": [
-    0,
-    -11,
-    1100,
-    22
+    -250,
+    -10,
+    500,
+    20
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 15,
-   "align": "left",
-   "fit": "clip",
+   "align": "center",
+   "fit": "shrink",
    "text": "",
    "color": "#ffffff",
    "valign": "center"
   },
   "askBody": {
    "rect": [
-    -250,
-    -30,
-    500,
-    60
+    -268,
+    -110,
+    536,
+    220
    ],
-   "font": "green-menu",
-   "size": 17,
+   "font": "game",
+   "size": 20,
+   "minSize": 14,
    "align": "center",
    "valign": "center",
    "fit": "wrap",
    "text": "",
-   "color": "#4a3d26",
-   "maxLines": 3,
-   "minSize": 13
-  },
-  "choiceText": {
-   "rect": [
-    -160,
-    -14,
-    320,
-    28
-   ],
-   "font": "green-menu",
-   "size": 21,
-   "align": "center",
-   "fit": "shrink",
-   "text": "",
-   "color": "#ffffff",
-   "valign": "center"
-  },
-  "askHint": {
-   "rect": [
-    -250,
-    -9,
-    500,
-    18
-   ],
-   "font": "green-menu",
-   "size": 14,
-   "align": "center",
-   "fit": "shrink",
-   "text": "",
-   "color": "#6b5a3a",
-   "valign": "center"
+   "layers": [
+    {
+     "grow": 2,
+     "color": "#161010"
+    },
+    {
+     "color": "#ffffff"
+    }
+   ]
   }
  },
  "sprites": {
-  "section": {
-   "frames": 1,
-   "layers": [
-    {
-     "character": "parts:box",
-     "name": "fill",
-     "keys": [
-      {
-       "frame": 0,
-       "scaleX": 6.25,
-       "scaleY": 0.923077
-      }
-     ]
-    },
-    {
-     "character": "parts:rim",
-     "name": "rim",
-     "keys": [
-      {
-       "frame": 0,
-       "scaleX": 6.25,
-       "scaleY": 0.923077
-      }
-     ]
-    },
-    {
-     "character": "sectionText",
-     "name": "label",
-     "fit": {
-      "ui": true
-     },
-     "keys": [
-      {
-       "frame": 0,
-       "x": 20,
-       "y": 24
-      }
-     ]
-    },
-    {
-     "character": "parts:px",
-     "name": "hit",
-     "keys": [
-      {
-       "frame": 0,
-       "scaleX": 75.0,
-       "scaleY": 12
-      }
-     ]
-    }
-   ],
-   "export": "section"
-  },
-  "rowClip": {
-   "frames": 1,
-   "layers": [
-    {
-     "character": "parts:solid",
-     "name": "line",
-     "keys": [
-      {
-       "frame": 0,
-       "scaleX": 16.75,
-       "scaleY": 0.884615
-      }
-     ]
-    },
-    {
-     "character": "parts:box",
-     "name": "tick",
-     "keys": [
-      {
-       "frame": 0,
-       "scaleX": 16.75,
-       "scaleY": 0.884615
-      }
-     ],
-     "tint": "#ffe680"
-    },
-    {
-     "character": "label",
-     "name": "label",
-     "fit": {
-      "ui": true
-     },
-     "keys": [
-      {
-       "frame": 0,
-       "x": 18,
-       "y": 23
-      }
-     ]
-    },
-    {
-     "character": "value",
-     "name": "value",
-     "fit": {
-      "ui": true
-     },
-     "keys": [
-      {
-       "frame": 0,
-       "x": 786,
-       "y": 23
-      }
-     ]
-    },
-    {
-     "character": "parts:disc",
-     "name": "lessDot",
-     "fit": {
-      "ui": true
-     },
-     "keys": [
-      {
-       "frame": 0,
-       "y": 23.0,
-       "scaleX": 0.75,
-       "scaleY": 0.75
-      }
-     ],
-     "tint": "#4cb6c6"
-    },
-    {
-     "character": "arrow",
-     "name": "less",
-     "fit": {
-      "ui": true
-     },
-     "keys": [
-      {
-       "frame": 0,
-       "y": 23
-      }
-     ]
-    },
-    {
-     "character": "parts:disc",
-     "name": "moreDot",
-     "fit": {
-      "ui": true
-     },
-     "keys": [
-      {
-       "frame": 0,
-       "x": 782.0,
-       "y": 23.0,
-       "scaleX": 0.75,
-       "scaleY": 0.75
-      }
-     ],
-     "tint": "#4cb6c6"
-    },
-    {
-     "character": "arrow",
-     "name": "more",
-     "fit": {
-      "ui": true
-     },
-     "keys": [
-      {
-       "frame": 0,
-       "x": 782,
-       "y": 23
-      }
-     ]
-    },
-    {
-     "character": "parts:px",
-     "name": "hit",
-     "keys": [
-      {
-       "frame": 0,
-       "scaleX": 201.0,
-       "scaleY": 11.5
-      }
-     ]
-    }
-   ],
-   "export": "row"
-  },
   "head": {
    "frames": 1,
+   "export": "head",
    "layers": [
     {
      "character": "headText",
      "name": "label",
-     "fit": {
-      "ui": true
-     },
      "keys": [
       {
        "frame": 0,
-       "x": 6,
-       "y": 30
+       "x": 6
       }
-     ]
-    }
-   ],
-   "export": "head"
-  },
-  "hintLine": {
-   "frames": 1,
-   "layers": [
-    {
-     "character": "hint",
-     "name": "label",
+     ],
      "fit": {
       "ui": true
-     },
-     "keys": [
-      {
-       "frame": 0
-      }
-     ]
+     }
     }
-   ],
-   "export": "hintLine"
+   ]
   },
-  "askCard": {
+  "askBox": {
    "frames": 1,
+   "export": "askBox",
    "layers": [
     {
-     "character": "parts:card",
+     "character": "parts:qBox",
      "name": "box",
      "keys": [
       {
        "frame": 0,
-       "x": -290.0,
-       "scaleX": 12.083333
-      }
-     ],
-     "tint": "#fff6e0"
-    },
-    {
-     "character": "parts:box",
-     "name": "tab",
-     "keys": [
-      {
-       "frame": 0,
-       "y": -30.0,
-       "scaleX": 1.333333,
-       "scaleY": 1.115385
-      }
-     ],
-     "tint": "#4cb6c6"
-    },
-    {
-     "character": "parts:rim",
-     "name": "tabRim",
-     "keys": [
-      {
-       "frame": 0,
-       "y": -30.0,
-       "scaleX": 1.333333,
-       "scaleY": 1.115385
+       "x": -300,
+       "scaleX": 0.78125
       }
      ]
     },
     {
-     "character": "parts:heading",
-     "name": "label",
+     "character": "parts:questionTitle",
+     "name": "title",
      "keys": [
       {
        "frame": 0
       }
      ]
     }
-   ],
-   "export": "askCard"
+   ]
   },
   "askText": {
    "frames": 1,
+   "export": "askText",
    "layers": [
     {
      "character": "askBody",
@@ -480,89 +141,11 @@
       }
      ]
     }
-   ],
-   "export": "askText"
-  },
-  "choice": {
-   "frames": 1,
-   "layers": [
-    {
-     "character": "parts:glow",
-     "name": "tick",
-     "keys": [
-      {
-       "frame": 0,
-       "x": -176,
-       "y": -30,
-       "scaleX": 7.333333333333333,
-       "scaleY": 1.3333333333333333
-      }
-     ]
-    },
-    {
-     "character": "parts:pill",
-     "name": "off",
-     "keys": [
-      {
-       "frame": 0,
-       "x": -170.0,
-       "y": -24.0,
-       "scaleX": 7.083333
-      }
-     ],
-     "tint": "#fff6e0"
-    },
-    {
-     "character": "parts:box",
-     "name": "on",
-     "keys": [
-      {
-       "frame": 0,
-       "x": -170.0,
-       "y": -24.0,
-       "scaleX": 7.083333
-      }
-     ]
-    },
-    {
-     "character": "parts:rim",
-     "name": "rim",
-     "keys": [
-      {
-       "frame": 0,
-       "x": -170.0,
-       "y": -24.0,
-       "scaleX": 7.083333
-      }
-     ]
-    },
-    {
-     "character": "choiceText",
-     "name": "label",
-     "keys": [
-      {
-       "frame": 0
-      }
-     ]
-    },
-    {
-     "character": "parts:px",
-     "name": "hit",
-     "keys": [
-      {
-       "frame": 0,
-       "x": -170,
-       "y": -24,
-       "scaleX": 85.0,
-       "scaleY": 12
-      }
-     ]
-    }
-   ],
-   "export": "choice"
+   ]
   },
   "askNote": {
    "frames": 1,
+   "export": "askNote",
    "layers": [
     {
      "character": "askHint",
@@ -573,23 +156,169 @@
       }
      ]
     }
-   ],
-   "export": "askNote"
+   ]
   },
-  "main": {
+  "tap": {
    "frames": 1,
    "layers": [
     {
      "character": "parts:px",
+     "name": "area",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -35,
+       "y": -35,
+       "scaleX": 17.5,
+       "scaleY": 17.5,
+       "alpha": 0
+      }
+     ]
+    }
+   ]
+  },
+  "boardClip": {
+   "frames": 1,
+   "layers": [
+    {
+     "character": "parts:sun",
+     "name": "sky",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ],
+     "anchor": "stretch"
+    },
+    {
+     "character": "parts:screenTitle",
+     "name": "heading",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 44,
+       "y": 50
+      }
+     ]
+    },
+    {
+     "character": "parts:festivalBoard",
+     "name": "rail",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -5,
+       "y": 71,
+       "scaleX": 1.5533333333333332,
+       "scaleY": 4.6571428571428575
+      }
+     ]
+    },
+    {
+     "character": "parts:holder",
+     "name": "groups",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 54,
+       "y": 106
+      }
+     ]
+    },
+    {
+     "character": "parts:pageTag",
+     "name": "hintBox",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 472,
+       "y": 644,
+       "scaleX": 10.61111111111111,
+       "scaleY": 1.1538461538461537
+      }
+     ]
+    },
+    {
+     "character": "hint",
+     "name": "hint",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 850,
+       "y": 674
+      }
+     ]
+    },
+    {
+     "character": "parts:bar",
+     "name": "barTrack",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 1238,
+       "y": 184
+      }
+     ],
+     "tint": "#e6d9bd"
+    },
+    {
+     "character": "parts:bar",
+     "name": "barThumb",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 1238,
+       "y": 184
+      }
+     ],
+     "tint": "#1a1a1a"
+    },
+    {
+     "character": "parts:holder",
+     "name": "page",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "character": "tap",
+     "name": "back",
+     "fit": {
+      "ui": true,
+      "about": [
+       1272,
+       6
+      ]
+     },
+     "keys": [
+      {
+       "frame": 0,
+       "x": 1235,
+       "y": 41
+      }
+     ]
+    }
+   ]
+  },
+  "main": {
+   "frames": 1,
+   "scripts": {
+    "0": "scripts/main.as"
+   },
+   "layers": [
+    {
+     "character": "parts:px",
      "name": "veil",
-     "anchor": "stretch",
      "keys": [
       {
        "frame": 0,
        "scaleX": 320,
        "scaleY": 180
       }
-     ]
+     ],
+     "anchor": "stretch"
     },
     {
      "character": "boardClip",
@@ -603,204 +332,23 @@
     {
      "character": "parts:holder",
      "name": "ask",
-     "fit": {
-      "ui": true
-     },
      "keys": [
       {
        "frame": 0,
        "x": 640,
        "y": 360
       }
-     ]
-    },
-    {
-     "character": "parts:round",
-     "name": "legendBox",
-     "fit": {
-      "ui": true,
-      "about": [
-       640,
-       720
-      ]
-     },
-     "keys": [
-      {
-       "frame": 0,
-       "y": 676.0,
-       "scaleY": 0.9
-      }
      ],
-     "tint": "#1a1a1a"
-    },
-    {
-     "character": "legend",
-     "name": "legend",
-     "fit": {
-      "ui": true,
-      "about": [
-       640,
-       720
-      ]
-     },
-     "keys": [
-      {
-       "frame": 0,
-       "y": 694
-      }
-     ]
-    }
-   ],
-   "scripts": {
-    "0": "scripts/main.as"
-   }
-  },
-  "boardClip": {
-   "frames": 1,
-   "layers": [
-    {
-     "character": "parts:board",
-     "name": "box",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 40,
-       "y": 52,
-       "scaleX": 18.75,
-       "scaleY": 8.666666666666666
-      }
-     ]
-    },
-    {
-     "character": "parts:box",
-     "name": "tabBox",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 76.0,
-       "y": 24.0,
-       "scaleX": 5.0,
-       "scaleY": 1.230769
-      }
-     ],
-     "tint": "#ef3d2b"
-    },
-    {
-     "character": "parts:rim",
-     "name": "tabBoxRim",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 76.0,
-       "y": 24.0,
-       "scaleX": 5.0,
-       "scaleY": 1.230769
-      }
-     ]
-    },
-    {
-     "character": "parts:heading",
-     "name": "heading",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 110,
-       "y": 56
-      }
-     ]
-    },
-    {
-     "character": "parts:glow",
-     "name": "closeTick",
-     "fit": {
-      "ui": true,
-      "about": [
-       1240,
-       24
-      ]
-     },
-     "keys": [
-      {
-       "frame": 0,
-       "x": 1070,
-       "y": 26,
-       "scaleX": 3.2083333333333335,
-       "scaleY": 1.375
-      }
-     ]
-    },
-    {
-     "character": "parts:closeButton",
-     "name": "close",
-     "fit": {
-      "ui": true,
-      "about": [
-       1240,
-       24
-      ]
-     },
-     "keys": [
-      {
-       "frame": 0,
-       "x": 1076,
-       "y": 32
-      }
-     ]
-    },
-    {
-     "character": "parts:holder",
-     "name": "groups",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 76,
-       "y": 120
-      }
-     ]
-    },
-    {
-     "character": "title",
-     "name": "title",
      "fit": {
       "ui": true
-     },
-     "keys": [
-      {
-       "frame": 0,
-       "x": 400,
-       "y": 136
-      }
-     ]
-    },
-    {
-     "character": "pos",
-     "name": "pos",
-     "fit": {
-      "ui": true,
-      "about": [
-       1204,
-       136
-      ]
-     },
-     "keys": [
-      {
-       "frame": 0,
-       "x": 1204,
-       "y": 136
-      }
-     ]
-    },
-    {
-     "character": "parts:holder",
-     "name": "page",
-     "keys": [
-      {
-       "frame": 0
-      }
-     ]
+     }
     }
-   ],
-   "export": "boardClip"
+   ]
   }
- }
+ },
+ "uses": [
+  "parts:bevel",
+  "parts:categoryTab",
+  "parts:valueRow"
+ ]
 }

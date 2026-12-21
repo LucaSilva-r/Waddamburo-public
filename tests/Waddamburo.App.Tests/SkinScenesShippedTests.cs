@@ -2676,10 +2676,10 @@ public sealed class SkinScenesShippedTests
         player.PublishItem("item.label", 0, LumenHostValue.FromString("Revert"));
         player.PublishItem("item.label", 1, LumenHostValue.FromString("Keep"));
         player.Advance();
-        Assert.True(player.TryGetInstanceTransform("ask/c0/tab", out var tab));
+        Assert.True(player.TryGetInstanceTransform("ask/c0/title", out var title));
         Assert.True(player.TryGetInstanceTransform("ask/c1/label", out var message));
-        Assert.True(player.TryGetInstanceTransform("ask/c3/tick", out var ring));
-        Assert.Equal((tab.Y + 58 + ring.Y) / 2, message.Y, 1);
+        Assert.True(player.TryGetInstanceTransform("ask/c3/picked", out var bar));
+        Assert.Equal((title.Y + 24 + bar.Y) / 2, message.Y, 1);
         foreach (var path in new[] { "ask/c2/label", "ask/c3/label" })
         {
             Assert.True(player.TryGetInstanceTransform(path, out var label));

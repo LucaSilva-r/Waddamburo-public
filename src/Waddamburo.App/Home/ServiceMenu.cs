@@ -23,7 +23,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     /// <summary>The settings to preview the lyrics with while the LYRICS page is open, else null.</summary>
     public ArcadeSettings? LyricsPreview => _menu.IsOpen && _menu.Page?.Tag is Page.Lyrics ? _settings : null;
 
-    /// <summary>The skin's options. Both Home frontends read settingsLayout.</summary>
+    /// <summary>The skin's options.</summary>
     public Waddamburo.Game.Scenes.SkinSettings Skin { get; set; } = Waddamburo.Game.Scenes.SkinSettings.None;
 
     /// <summary>The server check behind NETWORK OPTIONS (null: no server set).</summary>
@@ -211,7 +211,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     private OverlayPage page(Page page) => new(
         () => title(page),
         () => rowsFor(page),
-        Defaults: page is not (Page.Main or Page.System or Page.Io or Page.Bookkeeping or Page.Connection or Page.Pads
+        Defaults: page is not (Page.Main or Page.Io or Page.Bookkeeping or Page.Connection or Page.Pads
             or Page.Buttons or Page.Releases or Page.WiiReleases or Page.NijiiroInstalls),
         // I/O TEST tests the drum, so it doesn't move there; SOUND TEST is driven by it (each move a ka, each pick a don).
         DrumTest: page is Page.Io,
@@ -426,7 +426,6 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         [
             link(Page.General) with { Cyan = true },
             link(Page.Game),
-            link(Page.Timing),
             link(Page.Drums),
             link(Page.Sound),
             link(Page.Display),
@@ -435,7 +434,6 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             link(Page.Network),
             .. _home ? (Row[])[] : [link(Page.Coin), link(Page.Bookkeeping)],
             .. SettingsCatalog.Any(Page.Developer, _settings) ? [link(Page.Developer)] : (Row[])[],
-            link(Page.System),
             new(S("service.exit"), Gap: true, Enter: close),
             .. _home ? (Row[])[] :
             [
@@ -448,59 +446,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         Page.General =>
         [
             .. options(page),
-            .. skinOptions(layout: true),
-            new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
-        ],
-        Page.Coin =>
-        [
-            .. options(page),
-            submenu(Page.Cards, "section.cards.hint"),
-            new(S("service.exit"), Gap: true, Enter: _menu.Pop),
-        ],
-        Page.Game =>
-        [
-            .. options(page),
-            .. _settings.WaddamburoFrontend ? (Row[])[] : [submenu(Page.SongSelect, "section.song_select.hint")],
-            submenu(Page.Video, "section.video.hint"),
-            submenu(Page.Lyrics, "service.lyrics.hint"),
-            new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
-        ],
-        // A song's lyrics (#45): on/off and their look, previewed over the menu while this page is open.
-        Page.Lyrics =>
-        [
-            .. options(page),
-            new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
-        ],
-        Page.Sound =>
-        [
-            .. options(page),
-            submenu(Page.AudioAdvanced, "section.audio_advanced.hint") with { Gap = true },
-            new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
-            new(S("service.sound_test.note"), 400),
-        ],
-        Page.Io =>
-        [
-            .. Enumerable.Range(0, 8).Select(pad => new Row($"{pad / 4 + 1}P {PadNames[pad % 4]}",
-                Value: () => (_down[pad] ? $"{{{S("service.on")}}} " : S("service.off") + " ") + _hits[pad].ToString(CultureInfo.InvariantCulture))),
-            new(S("service.exit"), Gap: true, Enter: _menu.Pop),
-        ],
-        Page.Bookkeeping =>
-        [
-            new(S("service.power_on_time"), Value: () => time(book.PowerOnTicks), ValueX: 730),
-            new(S("service.total_play_time"), Value: () => time(book.PlayTicks), ValueX: 730),
-            new(S("service.average_play_time"), Value: () => time(book.PlayCount == 0 ? 0 : book.PlayTicks / book.PlayCount), ValueX: 730),
-            new(S("service.play_on_ratio"), Value: () => string.Create(CultureInfo.InvariantCulture,
-                $"{(book.PowerOnTicks == 0 ? 0 : 100d * book.PlayTicks / book.PowerOnTicks):0.0}%"), ValueX: 730),
-            new(S("service.play_count"), Value: () => $"{book.PlayCount}", ValueX: 730),
-            new(S("service.coin_count"), Value: () => $"{book.CoinCount}", ValueX: 730),
-            new(S("service.free_play_count"), Value: () => $"{book.FreePlayCount}", ValueX: 730),
-            new(S("service.power_on_count"), Value: () => $"{book.PowerOnCount}", ValueX: 730, Cyan: true),
-            new(S("service.bookkeeping_initialize"), Gap: true, Enter: book.Reset),
-            new(S("service.exit"), Enter: _menu.Pop),
-        ],
-        Page.System =>
-        [
-            new(S("service.version"), 400, () => SelfUpdate.WindowTitle, 560, Cyan: true),
+            new(S("service.version"), 400, () => SelfUpdate.WindowTitle, 560, Gap: true, Cyan: true),
             // A phone build behind a release: the release page, where the new APK is (no updates in place there).
             .. Online.UpdateGate.Newer is not { } newer ? (Row[])[] :
             [
@@ -543,24 +489,71 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             ],
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
         ],
+        Page.Coin =>
+        [
+            .. options(page),
+            submenu(Page.Cards, "section.cards.hint"),
+            new(S("service.exit"), Gap: true, Enter: _menu.Pop),
+        ],
+        Page.Game =>
+        [
+            .. options(page),
+            .. _home && _canCalibrate
+                ? [new Row(Strings.T("settings.calibrate"), 400, Enter: () => run(HomeMenuAction.Calibrate),
+                    Hint: Strings.T("settings.calibrate.hint"))] : (Row[])[],
+            // What shows during a song is with Green's visuals; Waddamburo's Skin page is the skin's own.
+            .. _settings.WaddamburoFrontend ? songVisuals() : [submenu(Page.SongSelect, "section.song_select.hint")],
+            new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
+        ],
+        // A song's lyrics (#45): on/off and their look, previewed over the menu while this page is open.
+        Page.Lyrics =>
+        [
+            .. options(page),
+            new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
+        ],
+        Page.Sound =>
+        [
+            .. options(page),
+            submenu(Page.AudioAdvanced, "section.audio_advanced.hint") with { Gap = true },
+            new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
+            new(S("service.sound_test.note"), 400),
+        ],
+        Page.Io =>
+        [
+            .. Enumerable.Range(0, 8).Select(pad => new Row($"{pad / 4 + 1}P {PadNames[pad % 4]}",
+                Value: () => (_down[pad] ? $"{{{S("service.on")}}} " : S("service.off") + " ") + _hits[pad].ToString(CultureInfo.InvariantCulture))),
+            new(S("service.exit"), Gap: true, Enter: _menu.Pop),
+        ],
+        Page.Bookkeeping =>
+        [
+            new(S("service.power_on_time"), Value: () => time(book.PowerOnTicks), ValueX: 730),
+            new(S("service.total_play_time"), Value: () => time(book.PlayTicks), ValueX: 730),
+            new(S("service.average_play_time"), Value: () => time(book.PlayCount == 0 ? 0 : book.PlayTicks / book.PlayCount), ValueX: 730),
+            new(S("service.play_on_ratio"), Value: () => string.Create(CultureInfo.InvariantCulture,
+                $"{(book.PowerOnTicks == 0 ? 0 : 100d * book.PlayTicks / book.PowerOnTicks):0.0}%"), ValueX: 730),
+            new(S("service.play_count"), Value: () => $"{book.PlayCount}", ValueX: 730),
+            new(S("service.coin_count"), Value: () => $"{book.CoinCount}", ValueX: 730),
+            new(S("service.free_play_count"), Value: () => $"{book.FreePlayCount}", ValueX: 730),
+            new(S("service.power_on_count"), Value: () => $"{book.PowerOnCount}", ValueX: 730, Cyan: true),
+            new(S("service.bookkeeping_initialize"), Gap: true, Enter: book.Reset),
+            new(S("service.exit"), Enter: _menu.Pop),
+        ],
         Page.GreenVisuals =>
         [
             .. options(page),
             submenu(Page.Stage, "section.stage.hint"),
             submenu(Page.Lane, "section.lane.hint"),
             submenu(Page.Hud, "section.hud.hint"),
+            .. songVisuals(),
             new(S("section.reset_visuals"), 400, Gap: true, Enter: () => set(s => s with { VisualPreset = GreenVisualPreset.Full, CustomHiddenVisuals = GreenVisual.None })),
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
         ],
-        Page.Timing or Page.Display or Page.Scaling or Page.Performance or Page.AudioAdvanced or Page.SongSelect
+        Page.Display or Page.Scaling or Page.Performance or Page.AudioAdvanced or Page.SongSelect
             or Page.Developer or Page.Video or Page.Stage or Page.Lane or Page.Hud or Page.Cards =>
         [
             .. options(page),
             .. page == Page.Display && !PlatformInfo.IsMobile ? [submenu(Page.Scaling, "section.scaling.hint")] : (Row[])[],
             .. page == Page.Display ? [submenu(Page.Performance, "section.performance.hint")] : (Row[])[],
-            .. _home && _canCalibrate && page == Page.Timing
-                ? [new Row(Strings.T("settings.calibrate"), 400, Gap: true, Enter: () => run(HomeMenuAction.Calibrate),
-                    Hint: Strings.T("settings.calibrate.hint"))] : (Row[])[],
             .. _home && page == Page.Performance && !PlatformInfo.IsMobile
                 ? [new Row(Strings.T("settings.bake"), 400, Gap: true, Enter: () => run(HomeMenuAction.BakeTextures),
                     Hint: Strings.T("settings.bake.hint")),
@@ -573,7 +566,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             .. options(page),
             .. SettingsCatalog.Installed.Where(skin => !skin.Compatible)
                 .Select(skin => new Row(Strings.T("settings.skin.other", skin.Name), 400, Colour: static () => new RenderColor(.55f, .55f, .55f, 1))),
-            .. skinOptions(layout: false),
+            .. skinOptions(),
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
         ],
         Page.Network =>
@@ -713,12 +706,12 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             step => set(s => setting.Set(s, Math.Clamp(setting.Step(setting.Get(s), step), setting.Minimum, setting.Maximum))),
             () => setting.Get(_settings) == setting.Get(Defaults), Hint: setting.Hint));
 
-    // General exposes the layout in both Home frontends. Only the Skin page lists the remaining options.
-    private IEnumerable<Row> skinOptions(bool layout) => !_home ? [] :
-        Skin.Options.Where(option => (option.Key == "settingsLayout") == layout)
-            .Select(option => new Row(option.Label, 400, () => $"{{{option.Show(Skin.Get(option.Key)!)}}}", 800,
+    private IEnumerable<Row> skinOptions() => !_home ? [] :
+        Skin.Options.Select(option => new Row(option.Label, 400, () => $"{{{option.Show(Skin.Get(option.Key)!)}}}", 800,
                 step => Skin.Set(option, option.Stepped(Skin.Get(option.Key)!, step)),
                 () => System.Text.Json.Nodes.JsonNode.DeepEquals(Skin.Get(option.Key), option.Default), Hint: option.Hint));
+
+    private Row[] songVisuals() => [submenu(Page.Video, "section.video.hint"), submenu(Page.Lyrics, "service.lyrics.hint")];
 
     private Row submenu(Page page, string hint) => link(page) with { X = 400, Hint = S(hint) };
 
@@ -748,7 +741,6 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         Page.Connection => S("section.connection"),
         Page.Main => S(_home ? "service.settings" : "service.menu"),
         Page.Skin => Strings.T("section.skin"),
-        Page.Timing => Strings.T("section.timing"),
         Page.Display => Strings.T("section.display"),
         Page.AudioAdvanced => Strings.T("section.audio_advanced"),
         Page.SongSelect => Strings.T("section.song_select"),
@@ -759,7 +751,6 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         Page.Sound => Strings.T("section.sound"),
         Page.Io => S("service.io_test"),
         Page.Bookkeeping => S("service.bookkeeping"),
-        Page.System => S("section.system"),
         Page.Network => S("service.network_options"),
         Page.Lyrics => S("service.lyrics"),
         Page.Drums => S("service.drum_controls"),

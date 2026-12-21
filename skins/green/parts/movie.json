@@ -18,7 +18,19 @@
   "rim": "textures/rim.svg",
   "round": "textures/round.svg",
   "solid": "textures/solid.svg",
-  "lock": "textures/lock.svg"
+  "lock": "textures/lock.svg",
+  "sun": "textures/shopsun.svg",
+  "festivalBoard": "textures/shopboard.svg",
+  "pageTag": "textures/pageTag.svg",
+  "under": "textures/under.svg",
+  "picked": "textures/picked.svg",
+  "idle": "textures/idle.svg",
+  "field": "textures/field.svg",
+  "qBox": "textures/qBox.svg",
+  "bar": "textures/bar.svg",
+  "gold": "textures/shopgold.svg",
+  "cursor": "textures/shopcursor.svg",
+  "arrow": "textures/prev.svg"
  },
  "shapes": {
   "board": {
@@ -214,6 +226,174 @@
     100,
     100
    ]
+  },
+  "sun": {
+   "texture": "sun",
+   "rect": [
+    0,
+    0,
+    1280,
+    720
+   ]
+  },
+  "festivalBoard": {
+   "texture": "festivalBoard",
+   "rect": [
+    0,
+    0,
+    300,
+    140
+   ],
+   "slice": [
+    58,
+    44,
+    58,
+    44
+   ]
+  },
+  "pageTag": {
+   "texture": "pageTag",
+   "rect": [
+    0,
+    0,
+    72,
+    52
+   ],
+   "slice": [
+    28,
+    18,
+    28,
+    18
+   ]
+  },
+  "under": {
+   "texture": "under",
+   "rect": [
+    0,
+    0,
+    42,
+    10
+   ],
+   "slice": [
+    7,
+    4,
+    7,
+    4
+   ]
+  },
+  "picked": {
+   "texture": "picked",
+   "rect": [
+    0,
+    0,
+    100,
+    70
+   ],
+   "slice": [
+    20,
+    20,
+    20,
+    20
+   ]
+  },
+  "idle": {
+   "texture": "idle",
+   "rect": [
+    0,
+    0,
+    100,
+    70
+   ],
+   "slice": [
+    20,
+    20,
+    20,
+    20
+   ]
+  },
+  "field": {
+   "texture": "field",
+   "rect": [
+    0,
+    0,
+    52,
+    50
+   ],
+   "slice": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "qBox": {
+   "texture": "qBox",
+   "rect": [
+    0,
+    0,
+    768,
+    240
+   ],
+   "slice": [
+    28,
+    28,
+    28,
+    28
+   ]
+  },
+  "bar": {
+   "texture": "bar",
+   "rect": [
+    0,
+    0,
+    12,
+    40
+   ],
+   "slice": [
+    6,
+    6,
+    6,
+    6
+   ]
+  },
+  "gold": {
+   "texture": "gold",
+   "rect": [
+    0,
+    0,
+    100,
+    100
+   ],
+   "slice": [
+    12,
+    12,
+    12,
+    12
+   ]
+  },
+  "cursor": {
+   "texture": "cursor",
+   "rect": [
+    0,
+    0,
+    100,
+    100
+   ],
+   "slice": [
+    12,
+    12,
+    12,
+    12
+   ]
+  },
+  "arrow": {
+   "texture": "arrow",
+   "rect": [
+    -33,
+    -33,
+    66,
+    66
+   ]
   }
  },
  "texts": {
@@ -383,6 +563,161 @@
    "text": "",
    "color": "#ffffff",
    "valign": "center"
+  },
+  "categoryText": {
+   "rect": [
+    -160,
+    -20,
+    320,
+    40
+   ],
+   "font": "game",
+   "size": 22,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "style": "shop-category"
+  },
+  "bevelText": {
+   "rect": [
+    -300,
+    -18,
+    600,
+    36
+   ],
+   "font": "game",
+   "size": 22,
+   "align": "center",
+   "fit": "clip",
+   "text": "",
+   "color": "#ffffff",
+   "valign": "center"
+  },
+  "rowText": {
+   "rect": [
+    0,
+    -16,
+    395,
+    32
+   ],
+   "font": "game",
+   "size": 22,
+   "align": "left",
+   "fit": "shrink",
+   "minSize": 12,
+   "text": "",
+   "color": "#ffffff",
+   "valign": "center"
+  },
+  "rowValue": {
+   "rect": [
+    -105,
+    -16,
+    210,
+    32
+   ],
+   "font": "game",
+   "size": 22,
+   "align": "center",
+   "fit": "shrink",
+   "minSize": 12,
+   "text": "",
+   "color": "#ffffff",
+   "valign": "center"
+  },
+  "screenTitle": {
+   "rect": [
+    0,
+    -33,
+    620,
+    66
+   ],
+   "font": "game",
+   "size": 34,
+   "align": "left",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "style": "red-1"
+  },
+  "questionTitle": {
+   "rect": [
+    -250,
+    -24,
+    500,
+    48
+   ],
+   "font": "game",
+   "size": 28,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 3,
+     "color": "#1a1a1a"
+    },
+    {
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "questionBody": {
+   "rect": [
+    -220,
+    -50,
+    440,
+    100
+   ],
+   "font": "game",
+   "size": 20,
+   "align": "center",
+   "fit": "wrap",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 2,
+     "color": "#161010"
+    },
+    {
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "infoText": {
+   "rect": [
+    0,
+    -20,
+    700,
+    40
+   ],
+   "align": "left",
+   "font": "game",
+   "size": 24,
+   "fit": "shrink",
+   "minSize": 14,
+   "text": "",
+   "valign": "center",
+   "style": "shop-category"
+  },
+  "infoValue": {
+   "rect": [
+    -440,
+    -20,
+    440,
+    40
+   ],
+   "align": "right",
+   "font": "game",
+   "size": 24,
+   "fit": "shrink",
+   "minSize": 14,
+   "text": "",
+   "valign": "center",
+   "style": "shop-category"
   }
  },
  "sprites": {
@@ -1169,6 +1504,202 @@
      "keys": [
       {
        "frame": 0
+      }
+     ]
+    }
+   ]
+  },
+  "pageBar": {
+   "frames": 1,
+   "export": "parts:pageBar",
+   "layers": [
+    {
+     "character": "pageTag",
+     "name": "tag",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   ]
+  },
+  "categoryTab": {
+   "export": "parts:categoryTab",
+   "frames": 1,
+   "layers": [
+    {
+     "character": "categoryText",
+     "name": "caption",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 26
+      }
+     ]
+    },
+    {
+     "character": "under",
+     "name": "marker",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 46
+      }
+     ]
+    }
+   ]
+  },
+  "bevel": {
+   "export": "parts:bevel",
+   "frames": 1,
+   "layers": [
+    {
+     "character": "picked",
+     "name": "picked",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0,
+       "scaleX": 1,
+       "scaleY": 0.7428571428571429
+      }
+     ]
+    },
+    {
+     "character": "idle",
+     "name": "idle",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0,
+       "scaleX": 1,
+       "scaleY": 0.7428571428571429
+      }
+     ]
+    },
+    {
+     "character": "bevelText",
+     "name": "label",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "character": "px",
+     "name": "hit",
+     "keys": [
+      {
+       "frame": 0,
+       "alpha": 0
+      }
+     ]
+    }
+   ]
+  },
+  "valueRow": {
+   "frames": 1,
+   "export": "parts:valueRow",
+   "layers": [
+    {
+     "character": "gold",
+     "name": "tile",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "character": "idle",
+     "name": "setting",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "character": "cursor",
+     "name": "edge",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -4,
+       "y": -4
+      }
+     ]
+    },
+    {
+     "character": "rowText",
+     "name": "label",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 20
+      }
+     ]
+    },
+    {
+     "character": "rowValue",
+     "name": "value",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "character": "infoText",
+     "name": "info",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "character": "infoValue",
+     "name": "infoRight",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "character": "arrow",
+     "name": "less",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "character": "arrow",
+     "name": "more",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "character": "px",
+     "name": "hit",
+     "keys": [
+      {
+       "frame": 0,
+       "alpha": 0
       }
      ]
     }
