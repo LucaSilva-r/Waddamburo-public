@@ -1,8 +1,8 @@
 # Green UI design and implementation guide
 
 **The TaikOnline screen (`online/don`) is the reference for menus, the Online home for choosing a
-destination.** Settings, pause, questions, Devices, sign-in, search and the leaderboard use the TaikOnline
-look through the shared parts below. Notices and pairing still have the older cream boards.
+destination.** Settings, pause, questions, Devices, sign-in, search, the leaderboard, notices and card pairing use the
+TaikOnline look through the shared parts below.
 
 This guide describes the home implementation at `319f6f6`. The roadmap below is proposed work.
 Start with the room browser and the host/guest room so the first action from home leads to a
@@ -147,7 +147,6 @@ rounded cards should be evaluated against the reference scene for each task.
 | 3 | Online decisions · `build`, `showModal`, `RoomOverlay` | Review direct/relay disclosure, sharing consent, name, password and code entry, chart choice and waiting. Preserve privacy wording, masked input, cancellation and keyboard focus. Check the guide behind modals. |
 | 4 | TaikOnline · `online/don`, `DonRoomFlow.cs` | Review section navigation, costume preview, equipped and locked states, picture framing and saving. Keep the player's art visible. Test both sides, long names, missing art and failed saves. |
 | 5 | Katsu Shop and Event · `DonRoomFlow.Shops.cs` | Review tabs, balances, goods grid, preview, progress and purchase confirmation. Keep currency in the content panel clear of the header. Check unaffordable, owned, unavailable and pending purchases. |
-| 8 | Pairing and notices · `indicator/card`, `indicator/notices` | Review code legibility, pairing states, toast stacking and task progress. Check collisions with global Back, notifications, network status and timers. |
 
 The costume editor and shops intentionally have different ordering. `CostumeEditor` puts
 locked items last. `ShopBrowser` puts owned goods last. Existing shop tags distinguish

@@ -1,21 +1,20 @@
-// The notices in Green's look: what the engine says shows (scope notices), drawn. Toasts and task pills stack down
-// from the top right; the panel lists every task, then every notice, newest first, as far as the board goes. Cards
-// grow with their text (textHeight). Each new inbox.revision is drawn, then answered with inbox.drawn (the engine's
-// sign that this movie works).
+// The notices in the TaikOnline screen's look: what the engine says shows (scope notices), drawn. Toasts and tasks stack
+// down from under the round buttons; the panel lists every task, then every notice, newest first, scrolled to keep the
+// cursor in view (the wheel scrolls too). Tiles grow with their text (textHeight). Each new inbox.revision is drawn, then
+// answered with inbox.drawn (the engine's sign that this movie works).
 
 var self = this;
-var PILL = 76, TASK = 46, CLEAR = 44, GAP = 12, TOAST_GAP = 8, BOTTOM = 676;
-var INK = 0x1a1a1a, CREAM = 0xfff6e0, YELLOW = 0xffd21a, RED = 0xef3d2b;
-var SEVERITY = {info: 0x4cb6c6, warning: 0xffb01a, critical: RED};
+var WIDTH = 388, TASK = 76, CLEAR = 48, GAP = 10, TOP = 100, BOTTOM = 648;
+var YELLOW = 0xffd21a, RED = 0xef3d2b;
+var SEVERITY = {info: 0x3099dc, warning: 0xff8a00, critical: RED};
 var drawn = -1;
 Wd.tint(self.dim, 0x000000);
-self.dim._alpha = 35;
-Wd.tint(self.edge, INK);
-Wd.tint(self.panel, CREAM);
-self.close.label.text = "Close";
+self.dim._alpha = 60;
 var cards = 0;         // clips attached to the holders
 var busy = [];         // fills of the tasks that can't say how far they are (a block sweeps), and their widths
 var toastClips = [];   // toast i's clip, faded each frame
+var first = 0, last = 0; // the panel's first notice in view, and the furthest it can scroll to
+var pointed = undefined; // the cursor's notice last drawn: only its moves scroll to it
 
 function clearAll() {
     for (var i = 0; i < cards; i++) {
@@ -34,123 +33,145 @@ function attach(holder, id, y) {
     return clip;
 }
 
-// A gauge's fill: its share of the track, red when the task failed.
-function gauge(clip, i, width) {
+function pressable(clip, what) {
+    clip.hitArea = clip.hit;
+    clip.onRelease = function() { Wd.request("inbox.press", what); };
+}
+
+// A task: its title over a gauge, red when it failed. Among the toasts a press opens the panel.
+function task(holder, open, i, y) {
+    var clip = attach(holder, "task", y);
+    if (!open) pressable(clip, "open");
+    clip.title.text = Wd.get("task.title", i);
+    var width = 348;
     var state = Wd.get("task.state", i);
     var progress = Wd.get("task.progress", i);
     Wd.tint(clip.fill, state == "failed" ? RED : YELLOW);
     if (progress == undefined && state == "running") busy.push({fill: clip.fill, width: width, x: clip.fill._x});
     else clip.fill._xscale = (progress == undefined ? 1 : progress) * width / 40 * 100;
+    return y + TASK + GAP;
 }
 
-// A task: a pill among the toasts, a title over a gauge in the panel.
-function task(holder, open, i, y) {
-    var clip = attach(holder, open ? "task" : "pill", y);
-    if (!open) clip.onRelease = function() { Wd.request("inbox.press", "open"); };
-    clip.title.text = Wd.get("task.title", i);
-    gauge(clip, i, open ? 380 : 358);
-    return y + (open ? TASK + GAP : PILL + TOAST_GAP);
-}
-
-// The severity disc: its colour, "i" for news, "!" for a warning or worse.
-function severity(clip, list, i) {
+// A notice or a toast (list: inbox or toast): the severity disc ("i" for news, "!" for a warning or worse), who and when,
+// the message. The tile's height is left in clip.height.
+function notice(holder, list, i, y) {
+    var clip = attach(holder, "notice", y);
+    clip.from.text = Wd.get(list + ".from", i);
+    clip.message.text = Wd.get(list + ".text", i);
     var kind = Wd.get(list + ".severity", i);
     var colour = SEVERITY[kind];
     Wd.tint(clip.dot, colour == undefined ? SEVERITY.info : colour);
     clip.glyph.text = kind == "info" || kind == undefined ? "i" : "!";
-}
-
-// A 9-sliced box (48 wide, 52 tall with its drop) stretched over h, and a row's ring and hit box with it.
-function size(clip, h, drop) {
-    clip.box._yscale = (h + drop) / 52 * 100;
-    if (clip.tick != undefined) clip.tick._yscale = (h + 8) / 48 * 100;
-    if (clip.hit != undefined) clip.hit._yscale = h / 4 * 100;
-}
-
-function toast(i, y) {
-    var clip = attach(self.toasts, "toast", y);
-    clip.onRelease = function() { Wd.request("inbox.press", "open"); };
-    clip.from.text = Wd.get("toast.from", i);
-    clip.message.text = Wd.get("toast.text", i);
-    severity(clip, "toast", i);
-    var h = Math.max(78, 38 + clip.message.textHeight + 17);
-    size(clip, h, 4);
+    var h = Math.max(78, 36 + clip.message.textHeight + 16);
+    clip.box._yscale = h;
+    clip.edge._yscale = h + 8;
+    clip.edge._visible = false;
+    clip.hit._yscale = h / 4 * 100;
     clip.ring._y = clip.dot._y = clip.glyph._y = h / 2;
     clip.height = h;
     return clip;
 }
 
-// The pointer: a hidden box over a whole row takes it (hitArea).
-function pressable(clip, what) {
-    clip.hit._visible = false;
-    clip.hitArea = clip.hit;
-    clip.onRelease = function() { Wd.request("inbox.press", what); };
-}
-
-function entry(i, y, selected) {
-    var clip = attach(self.list, "entry", y);
-    pressable(clip, i);
-    clip.from.text = Wd.get("inbox.from", i);
-    clip.message.text = Wd.get("inbox.text", i);
-    severity(clip, "inbox", i);
-    clip.tick._visible = i == selected;
-    clip.box = clip.line;
-    var h = Math.max(76, 38 + clip.message.textHeight + 16);
-    size(clip, h, 4);
-    return h;
+// The notices from the first in view down to the bottom, and the scrollbar when they don't all fit.
+function listNotices(count, selected, y) {
+    var grown = Wd.get("ui.scale");
+    // The panel grows with the interface size from the top, the hint from the bottom: less room between them.
+    var scale = grown > 1 ? grown : 1;
+    var room = (720 - (720 - BOTTOM) * scale) / scale - TOP;
+    var clips = [];
+    for (var n = 0; n < count; n++) clips.push(notice(self.list, "inbox", n, 0));
+    // The furthest scroll: the last notices that fit together.
+    var filled = 0;
+    last = count;
+    while (last > 0 && filled + clips[last - 1].height <= room - y) filled += clips[--last].height + GAP;
+    last = Math.min(last, count - 1);
+    if (selected != pointed) {
+        if (selected < first) first = Math.max(0, selected);
+        var reach = 0;
+        for (var s = selected; s >= first; s--) {
+            reach += clips[s].height + (s == selected ? 0 : GAP);
+            if (reach > room - y) { first = Math.min(s + 1, selected); break; }
+        }
+    }
+    pointed = selected;
+    first = Math.max(0, Math.min(first, last));
+    var top = y;
+    for (var i = 0; i < count; i++) {
+        var clip = clips[i];
+        clip._visible = i >= first && (i == first || y + clip.height <= room);
+        if (i >= first && !clip._visible) room = -1; // the rest wait below
+        if (!clip._visible) continue;
+        clip._y = y;
+        clip.edge._visible = i == selected;
+        pressable(clip, i);
+        y += clip.height + GAP;
+    }
+    self.barTrack._visible = self.barThumb._visible = last > 0;
+    if (last > 0) {
+        var height = (720 - (720 - BOTTOM) * scale) / scale - TOP - top;
+        var thumb = height * (count - last) / count;
+        self.barTrack._y = TOP + top;
+        self.barTrack._yscale = height / 40 * 100;
+        self.barThumb._y = TOP + top + (height - thumb) * first / last;
+        self.barThumb._yscale = thumb / 40 * 100;
+    }
 }
 
 function draw() {
     clearAll();
     var open = Wd.get("inbox.open") == true;
-    self.dim._visible = self.panel._visible = self.edge._visible = self.rim._visible = self.tabBox._visible = self.tabBoxRim._visible = self.close._visible = open;
+    self.dim._visible = self.panel._visible = self.edge._visible = self.back._visible = self.hintBox._visible = open;
+    self.barTrack._visible = self.barThumb._visible = false;
     var count = Wd.get("inbox.count");
     self.heading.text = open ? Wd.get("inbox.title") : "";
-    // The tab hugs its word: 26 of padding and 6 of outline each side.
-    self.tabBox._xscale = self.tabBoxRim._xscale = (self.heading.textWidth + 64) / 48 * 100;
     self.hint.text = open ? Wd.get("inbox.hint") : "";
-    // Under the engine's touch buttons when they show along the top (a phone).
+    self.empty.text = open && !(count > 0) ? Wd.get("inbox.empty") : "";
+    // Under the round buttons, or the engine's touch buttons when they show along the top (a phone).
     var taken = Wd.get("ui.top");
-    self.toasts._y = 16 + (taken == undefined ? 0 : taken);
+    self.toasts._y = Math.max(84, 16 + (taken == undefined ? 0 : taken));
     var holder = open ? self.list : self.toasts;
     var y = 0;
     var tasks = Wd.get("task.count");
     for (var t = 0; t < tasks; t++) y = task(holder, open, t, y);
-    if (open) {
-        var selected = Wd.get("inbox.selected");
-        self.empty.text = count > 0 ? "" : Wd.get("inbox.empty");
-        if (count > 0) {
-            var clear = attach(holder, "clearRow", y);
-            pressable(clear, "clear");
-            clear.label.text = Wd.get("inbox.clearAll");
-            clear.tick._visible = selected == -1;
-            y += CLEAR + GAP;
-        }
-        self.empty._y = 92 + y + 30;
-        // The board grows with the interface size from the top: fewer notices fit above the bottom.
-        var grown = Wd.get("ui.scale");
-        var room = BOTTOM / (grown > 1 ? grown : 1) - 92;
-        for (var n = 0; n < count && y < room; n++) {
-            y += entry(n, y, selected) + GAP;
-            if (y - GAP > room) self.list["c" + (cards - 1)].removeMovieClip();
-        }
-    } else {
-        self.empty.text = "";
+    if (!open) {
+        first = 0;
+        pointed = undefined;
         var toasts = Wd.get("toast.count");
         for (var i = 0; i < toasts; i++) {
-            var made = toast(i, y);
+            var made = notice(holder, "toast", i, y);
+            pressable(made, "open");
             toastClips.push(made);
-            y += made.height + TOAST_GAP;
+            y += made.height + GAP;
         }
+        return;
     }
+    self.empty._y = TOP + y + 40;
+    if (!(count > 0)) return;
+    var selected = Wd.get("inbox.selected");
+    var clear = attach(holder, "parts:bevel", y);
+    clear.setSize(WIDTH, CLEAR);
+    clear.setLabel(Wd.get("inbox.clearAll"));
+    clear.setPicked(false);
+    clear.setFocus(selected == -1);
+    pressable(clear, "clear");
+    listNotices(count, selected, y + CLEAR + GAP);
 }
 
-// Open, the inbox closes on a press beside the board or on its close button (the dim takes the whole stage).
+// Open, the inbox closes on its Back (the engine draws the button) or a press beside it (the dim takes the whole stage).
 self.away._visible = false;
 self.dim.hitArea = self.away;
-self.dim.onRelease = function() { Wd.request("inbox.press", "close"); };
-self.close.onRelease = function() { Wd.request("inbox.press", "close"); };
+self.dim.onRelease = self.back.onRelease = function() { Wd.request("inbox.press", "close"); };
 self.panel.onRelease = function() {};
+
+var wheel = new Object();
+wheel.onMouseWheel = function(delta) {
+    if (Wd.get("inbox.open") != true || delta == 0) return;
+    var to = Math.max(0, Math.min(last, first + (delta > 0 ? -1 : 1)));
+    if (to == first) return;
+    first = to;
+    draw();
+};
+Mouse.addListener(wheel);
 
 var sweep = 0;
 this.onEnterFrame = function() {

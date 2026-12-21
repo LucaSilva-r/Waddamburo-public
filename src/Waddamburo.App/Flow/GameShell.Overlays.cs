@@ -98,6 +98,7 @@ internal sealed partial class GameShell
     {
         if (_notices is null || Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "notices") is not { } scene)
             return;
+        addBack(scene, "back");
         var textures = SceneTextures.Upload(Application, scene);
         _notices.Movie = new Presentation.NoticeMovie(scene, (snapshot, into) => SceneTextures.ComposeInto(snapshot, into, textures, "Notices", ResolveSurfaceFunc))
         {
