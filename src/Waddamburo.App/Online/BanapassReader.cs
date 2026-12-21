@@ -100,6 +100,15 @@ internal sealed class BanapassReader : IDisposable
                     try
                     {
                         port.Open();
+                        // USB serial bridges can reset on open. Wait before sending even LED commands.
+                        var readyAt = Environment.TickCount64 + 3000;
+                        while (!_stop && _portName() == name && Environment.TickCount64 < readyAt)
+                            Thread.Sleep(50);
+                        if (_stop || _portName() != name)
+                        {
+                            port.Dispose();
+                            continue;
+                        }
                     }
                     catch
                     {
