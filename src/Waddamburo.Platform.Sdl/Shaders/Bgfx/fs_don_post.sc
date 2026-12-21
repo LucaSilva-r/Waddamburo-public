@@ -9,6 +9,12 @@ uniform vec4 u_post;
 void main()
 {
     vec4 center = texture2D(s_character, v_texcoord0);
+    // Inside the body the outline cannot change anything (alpha is already 1): skip its 16 taps.
+    if (center.a >= 1.0)
+    {
+        gl_FragColor = vec4(center.rgb, 1.0);
+        return;
+    }
     float coverage = 0.0;
     for (int index = 0; index < 16; index++)
     {

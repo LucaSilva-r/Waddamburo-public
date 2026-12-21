@@ -48,12 +48,15 @@ internal sealed unsafe partial class RenderDevice
             if (page.Live == 0)
                 page.ShelfY = page.ShelfHeight = page.X = 0;
             var size = pageSize(format);
+            // A new shelf when the row is full, kept only if the texture fits on the page (else the row stays open).
             if (page.X + width > size)
             {
+                if (page.ShelfY + page.ShelfHeight + height > size)
+                    continue;
                 page.ShelfY += page.ShelfHeight;
                 page.ShelfHeight = page.X = 0;
             }
-            if (page.ShelfY + height > size)
+            else if (page.ShelfY + height > size)
                 continue;
             var at = (page, page.X, page.ShelfY);
             page.X += width;

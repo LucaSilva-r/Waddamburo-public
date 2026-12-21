@@ -697,7 +697,8 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
             var pixels = new byte[masks.Fill.Length * 4];
             for (var index = 0; index < masks.Fill.Length; index++)
                 (pixels[index * 4], pixels[index * 4 + 1], pixels[index * 4 + 2], pixels[index * 4 + 3]) = (255, 255, 255, masks.Fill[index]);
-            texture = application.UploadRgba8((uint)masks.Width, (uint)masks.Height, pixels);
+            // Atlased: a string of separate glyph textures drew one call per character.
+            texture = application.UploadRgba8((uint)masks.Width, (uint)masks.Height, pixels, atlas: true);
         }
         return _glyphs[scalar] = (texture, masks);
     }

@@ -109,7 +109,9 @@ internal sealed class TextureUpscaler : IDisposable
                 {
                     if (_tool.Load(job.CacheKey) is { } upscaled)
                         _done.Enqueue(new Result(job.Texture, upscaled));
-                    else
+                    // No thread upscales (the default): a miss would stay queued with its decoded pixels for good, one
+                    // more each time its scene uploads again. Dropped; uploads after the count goes up queue theirs.
+                    else if (threads() > 0)
                     {
                         _misses.Push(job);
                         _missWake.Release();
@@ -117,7 +119,7 @@ internal sealed class TextureUpscaler : IDisposable
                 });
     }
 
-    // Every second at least: the thread count may have been turned up from off meanwhile.
+    // Every second at least: the thread count may have been turned down to off meanwhile (misses then wait).
     private void upscale()
     {
         while (wait(_missWake, TimeSpan.FromSeconds(1)))

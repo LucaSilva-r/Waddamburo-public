@@ -617,7 +617,9 @@ public sealed unsafe partial class SdlApplication
             CaptureNextFrame = null;
             var interpolationFraction = reachedTickLimit ? 1d : clock.InterpolationFraction;
             var renderStart = Stopwatch.GetTimestamp();
-            var capture = _renderer!.Present(createFrame(interpolationFraction), shouldCapture || captureRequest is not null);
+            var built = createFrame(interpolationFraction);
+            var buildTime = Stopwatch.GetElapsedTime(renderStart);
+            var capture = _renderer!.Present(built, shouldCapture || captureRequest is not null);
             if (capture is not null)
                 captureRequest?.Invoke(capture);
             if (_discardElapsed)
@@ -639,7 +641,7 @@ public sealed unsafe partial class SdlApplication
             if (frameProfile is not null)
             {
                 if (previousProfileEligible && profileEligibleAtStart && profileEligibleAtEnd)
-                    frameProfile.Record(elapsed, updateTime, renderTime, simulationTicks);
+                    frameProfile.Record(elapsed, updateTime, renderTime, simulationTicks, buildTime, update.ExecutedTicks);
                 else
                 {
                     frameProfile.Report(simulationTicks);
@@ -689,8 +691,29 @@ public sealed unsafe partial class SdlApplication
         private int _gen1Start;
         private int _gen2Start;
 
-        public void Record(TimeSpan interval, TimeSpan update, TimeSpan render, int tick)
+        // Where a frame's time goes, averaged over the window: the ticks (Lumen, gameplay), the frame's quads (build),
+        // handing them to bgfx (present: render minus build), and what bgfx reports for its last frame (its own submit
+        // on the render thread, the GPU's time, the waits). Runtime-bound: update + build dominate; GPU-bound: gpu
+        // near the frame time and the main thread waiting in present.
+        private double _updateMs, _buildMs, _presentMs, _gpuMs, _submitMs, _waitRenderMs, _waitSubmitMs, _draws;
+        private int _ticks;
+
+        public unsafe void Record(TimeSpan interval, TimeSpan update, TimeSpan render, int tick, TimeSpan build, int ticks)
         {
+            _updateMs += update.TotalMilliseconds;
+            _ticks += ticks;
+            _buildMs += build.TotalMilliseconds;
+            _presentMs += (render - build).TotalMilliseconds;
+            var stats = Bgfx.bgfx.get_stats();
+            if (stats is not null)
+            {
+                static double ms(long ticks, long frequency) => frequency == 0 ? 0 : ticks * 1000.0 / frequency;
+                _gpuMs += ms(stats->gpuTimeEnd - stats->gpuTimeBegin, stats->gpuTimerFreq);
+                _submitMs += ms(stats->cpuTimeEnd - stats->cpuTimeBegin, stats->cpuTimerFreq);
+                _waitRenderMs += ms(stats->waitRender, stats->cpuTimerFreq);
+                _waitSubmitMs += ms(stats->waitSubmit, stats->cpuTimerFreq);
+                _draws += stats->numDraw;
+            }
             if (_frames == 0)
             {
                 _windowStart = Stopwatch.GetTimestamp();
@@ -725,6 +748,10 @@ public sealed unsafe partial class SdlApplication
                 + $"{percentile(sorted, .99):F2}/{sorted[^1]:F2} ms, "
                 + $">2.08/>4.17/>8.33 ms {over2}/{over4}/{over8}, "
                 + $"max update/render {_maximumUpdateMs:F2}/{_maximumRenderMs:F2} ms, "
+                + $"mean tick {(_ticks == 0 ? 0 : _updateMs / _ticks):F3} ms ({_updateMs / _frames:F3} a frame), "
+                + $"build {_buildMs / _frames:F3}, present {_presentMs / _frames:F3}, bgfx submit {_submitMs / _frames:F3}, "
+                + $"gpu {_gpuMs / _frames:F3}, wait render/submit {_waitRenderMs / _frames:F3}/{_waitSubmitMs / _frames:F3} ms, "
+                + $"{_draws / _frames:F0} draws, "
                 + $"CPU {cpuSeconds / wallSeconds * 100:F0}% of one core, "
                 + $"RSS {_process.WorkingSet64 / 1048576d:F0} MiB, "
                 + $"managed {GC.GetTotalMemory(false) / 1048576d:F0} MiB, "
@@ -734,6 +761,8 @@ public sealed unsafe partial class SdlApplication
             _frames = 0;
             _maximumUpdateMs = 0;
             _maximumRenderMs = 0;
+            _updateMs = _buildMs = _presentMs = _gpuMs = _submitMs = _waitRenderMs = _waitSubmitMs = _draws = 0;
+            _ticks = 0;
         }
 
         public void Flush()
