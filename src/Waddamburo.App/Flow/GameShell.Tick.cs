@@ -300,13 +300,23 @@ internal sealed partial class GameShell
     private int _backHits, _backSide = -1;
     private long _backStart = -100, _backFired = -1, _backLastRim = -100;
 
+    private static readonly int[] FacePads = [1, 2, 5, 6], RimPads = [0, 4, 3, 7], LeftRimPads = [0, 4], RightRimPads = [3, 7],
+        RightRimFirst = [1, 0], LeftRimFirst = [0, 1];
+
     private bool drumBackGesture(SdlKeyboardSnapshot keys)
     {
         // keys: this tick's hits (InputLatches.Pulses), so a tap between ticks counts and a held rim doesn't repeat.
-        bool down(params int[] pads) => pads.Any(index => keys.IsDown(SdlInputBindings.Pads[index]));
-        if (down(1, 2, 5, 6))
+        // Every tick: fixed pad lists and a plain loop (a lambda here allocated each tick).
+        bool down(int[] pads)
+        {
+            foreach (var index in pads)
+                if (keys.IsDown(SdlInputBindings.Pads[index]))
+                    return true;
+            return false;
+        }
+        if (down(FacePads))
             _backHits = 0;
-        var rim = down(0, 4, 3, 7);
+        var rim = down(RimPads);
         if (_backFired >= 0)
         {
             if (rim)
@@ -317,9 +327,9 @@ internal sealed partial class GameShell
         }
         var fired = false;
         // Both rims in one tick (a fast roll): the side not hit last first.
-        foreach (var side in (int[])(_backSide == 0 ? [1, 0] : [0, 1]))
+        foreach (var side in _backSide == 0 ? RightRimFirst : LeftRimFirst)
         {
-            if (!down(side == 0 ? [0, 4] : [3, 7]))
+            if (!down(side == 0 ? LeftRimPads : RightRimPads))
                 continue;
             var goesOn = side != _backSide && _backHits > 0 && Tick - _backStart <= BackWindow;
             (_backHits, _backSide) = (goesOn ? _backHits + 1 : 1, side);

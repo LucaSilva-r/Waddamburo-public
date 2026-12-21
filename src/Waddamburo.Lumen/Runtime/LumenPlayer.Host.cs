@@ -202,7 +202,10 @@ public sealed partial class LumenPlayer
                 edge("in", $"{name}({describe(arguments)}) -> (no such callback)");
             return false;
         }
-        var converted = arguments.Select(fromHostValue).ToArray();
+        // Every tick for some hosts: a plain loop (the array stays: the callee may keep its arguments).
+        var converted = arguments.Count == 0 ? [] : new Avm1Value[arguments.Count];
+        for (var index = 0; index < converted.Length; index++)
+            converted[index] = fromHostValue(arguments[index]);
         var call = invokeFunction(
             callback.Instance,
             callback.Function,

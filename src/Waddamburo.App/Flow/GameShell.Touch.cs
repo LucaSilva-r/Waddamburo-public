@@ -47,7 +47,8 @@ internal sealed partial class GameShell
         TouchDrum.Lower = TouchDrum.FaceRadius * TouchDrum.Squash * Arcade.TouchDrumLower / 100;
         TouchDrum.Opacity = Arcade.TouchDrumOpacity / 100f;
         TouchDrum.Split = Arcade.TouchDrumLayout == TouchDrumLayout.Split || TouchDrum.Editing;
-        if (!TouchDrum.Editing)
+        // A new array only when the settings move them (this runs every tick).
+        if (!TouchDrum.Editing && (TouchDrum.Dons is not [var left, var right] || left != Arcade.TouchDonLeft || right != Arcade.TouchDonRight))
             TouchDrum.Dons = [Arcade.TouchDonLeft, Arcade.TouchDonRight];
         // Player setup is played with the drum itself (rims choose, the face picks): not an overlay here.
         Application.OverlayOpen = HomeMenuOpen || _service is { IsOpen: true } || _inputOverlays.Any(static overlay => overlay.IsOpen && overlay.TakesPointer)

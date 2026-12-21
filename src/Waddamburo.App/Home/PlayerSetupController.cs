@@ -360,7 +360,7 @@ internal sealed class PlayerSetupController : IDisposable
         for (var side = 0; side < 2; side++)
             if (!columns[side].Ready && columns[side].Code is null)
                 quads = quads.Concat(SceneTextures.Compose(arrows.Snapshot(side, ArrowAnchors[side].X, ArrowAnchors[side].Y,
-                    ArrowGap, ArrowScale, interpolation), shell.SceneTextureIds, "Arrows", shell.ResolveSurface).Quads);
+                    ArrowGap, ArrowScale, interpolation), shell.SceneTextureIds, "Arrows", shell.ResolveSurfaceFunc).Quads);
         return quads;
     }
 

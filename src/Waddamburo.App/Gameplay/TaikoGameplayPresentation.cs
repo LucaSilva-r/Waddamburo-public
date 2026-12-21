@@ -337,7 +337,11 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
     public double AdvanceAnimations(TimeSpan chartTime, LumenInputSnapshot input)
     {
         foreach (var layer in _backgrounds) layer.Player.Advance(input);
-        return _lanes.Select(lane => lane.AdvanceAnimations(chartTime, input)).DefaultIfEmpty(0).Max();
+        // Every tick: a loop (the lanes' advance in order, as before), not a LINQ chain.
+        var frames = 0d;
+        for (var index = 0; index < _lanes.Length; index++)
+            frames = index == 0 ? _lanes[index].AdvanceAnimations(chartTime, input) : Math.Max(frames, _lanes[index].AdvanceAnimations(chartTime, input));
+        return frames;
     }
 
     public void ReportDiagnostics()
@@ -423,8 +427,12 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
 
 
     /// <summary>Each lane's latest judged hit, early or late, for the timing glow.</summary>
-    public IEnumerable<TimingMark> TimingMarks => _lanes.Select(static lane => lane.LastTiming).OfType<TimingMark>()
-        .Select(mark => VideoLaneOffset == 0 ? mark : mark with { Placement = mark.Placement with { Y = mark.Placement.Y + VideoLaneOffset } });
+    public void AddTimingMarks(List<TimingMark> into)
+    {
+        foreach (var lane in _lanes)
+            if (lane.LastTiming is { } mark)
+                into.Add(VideoLaneOffset == 0 ? mark : mark with { Placement = mark.Placement with { Y = mark.Placement.Y + VideoLaneOffset } });
+    }
 
     private System.Collections.Immutable.ImmutableArray<ChartLyric> _lyrics = [];
     private TimeSpan _drawnAt = TimeSpan.MinValue;
@@ -853,8 +861,20 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                 publish("play.score", LumenHostValue.FromNumber(score.Value));
                 if (popup) emit("score.added", LumenHostValue.FromNumber(award));
             }
-            _noteFaces = [.. NoteMovieNames.Where(layers.ContainsKey).Select(name => layers[name].Player)];
-            gameMovies.StartNotes(_noteFaces);
+            LumenPlayer[] noteMovies = [.. NoteMovieNames.Where(layers.ContainsKey).Select(name => layers[name].Player)];
+            gameMovies.StartNotes(noteMovies);
+            // Faces follow the beat every tick only on the movies this chart's notes use: a seek on the others (the
+            // synchro notes' glow) rebuilds their clips each time, for nothing on screen.
+            bool uses(Func<PlayableHitObject, bool> kind) => chart.HitObjects.Any(kind);
+            _noteFaces = [.. NoteMovieNames.Where(layers.ContainsKey).Where(name => name switch
+            {
+                "onp_synchro_don_1p" or "onp_synchro_katsu_1p" => uses(note => note.IsSynchro || note.IsSparkle),
+                "onp_synchro_daidon_1p" or "onp_synchro_daikatsu_1p" => uses(note => note.IsSynchro),
+                "onp_tetunagidon_1p" or "onp_tetunagikatsu_1p" => uses(note => note.IsHand),
+                "onp_rare_0_w_00" => uses(note => note.IsRare),
+                "onp_kadon" => uses(note => note.IsKadon),
+                _ => true,
+            }).Select(name => layers[name].Player)];
             _gameMovies = gameMovies;
             // osu! charts sit in course slots by star order only: all play with Oni's windows.
             // Online lanes play alone, as each player's own game plays them.

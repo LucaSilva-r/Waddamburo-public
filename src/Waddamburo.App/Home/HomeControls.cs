@@ -341,6 +341,8 @@ internal sealed class HomeControls : IDisposable
     }
 
     /// <summary>The resume countdown, the menu and the quick restart's black over a frame (home only).</summary>
+    private readonly List<RenderQuad> _extra = [];
+
     public RenderFrame Draw(RenderFrame frame)
     {
         if (_overlay is null)
@@ -349,25 +351,29 @@ internal sealed class HomeControls : IDisposable
         // calibration's result) keep their panel.
         var pauseChoices = overlayPage && !_settingsOverlay;
         // The resume countdown is the layout's "timer" element, drawn on the stage (squeezed with it on a 4:3 screen).
-        var extra = (_resume is { Running: true } countdown
-                ? SceneTextures.Compose(countdown.CreateSnapshot(1, layer => _shell.Gameplay.PlaceOverlay(layer, "timer")),
-                    _resumeTextures, "Resume", _shell.ResolveSurface).Quads
-                : [])
-            .Concat(_shell.Fitted(Enumerable.Empty<RenderQuad>()
-            .Concat(_shell.DeviceTransfer.IsOpen ? _shell.DeviceTransfer.Quads()
-                : SkinnedMenu is not null ? []
-                : _settingsOverlay && _shell.Service is { } settings ? settings.Quads()
-                : pauseChoices ? pause().Quads() : [])
-            .Concat(_overlay.Quads(_restart.Black,
-                _menu.IsOpen || active != FlowScenes.Calibration ? null : _calibration.Calibration)), centred: true))
-            // The skin's settings place themselves on the stage (their anchors).
-            .Concat(SkinnedMenu is not null ? _shell.ShrunkTo43(_shell.SettingsMovie!.Quads(1)) : [])
-            .ToList();
+        // Every frame, mostly empty: one reused list.
+        var extra = _extra;
+        extra.Clear();
+        if (_resume is { Running: true } countdown)
+            extra.AddRange(SceneTextures.Compose(countdown.CreateSnapshot(1, layer => _shell.Gameplay.PlaceOverlay(layer, "timer")),
+                _resumeTextures, "Resume", _shell.ResolveSurfaceFunc).Quads);
+        var fittedFrom = extra.Count;
+        if (_shell.DeviceTransfer.IsOpen)
+            extra.AddRange(_shell.DeviceTransfer.Quads());
+        else if (SkinnedMenu is null && _settingsOverlay && _shell.Service is { } settings)
+            extra.AddRange(settings.Quads());
+        else if (SkinnedMenu is null && pauseChoices)
+            extra.AddRange(pause().Quads());
+        extra.AddRange(_overlay.Quads(_restart.Black, _menu.IsOpen || active != FlowScenes.Calibration ? null : _calibration.Calibration));
+        _shell.FitInPlace(extra, fittedFrom, centred: true);
+        // The skin's settings place themselves on the stage (their anchors).
+        if (SkinnedMenu is not null)
+            extra.AddRange(_shell.ShrunkTo43(_shell.SettingsMovie!.Quads(1)));
         // Nothing on top (most frames): keep the frame rather than copying all its quads.
         if (extra.Count == 0)
             return frame;
         // The settings overlay and the pause choices frost the game under them.
-        return new RenderFrame(frame.ClearColor, frame.Quads.Concat(extra), frame.ContentAspectRatio)
+        return new RenderFrame(frame.ClearColor, frame.Quads.AddRange(extra), frame.ContentAspectRatio)
         {
             // (Or what the frame frosted already: the online lobby's Song Select.)
             BlurredQuads = _settingsOverlay || pauseChoices ? frame.Quads.Length : frame.BlurredQuads,

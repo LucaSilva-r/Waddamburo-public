@@ -12,6 +12,8 @@ internal sealed class HomePauseOverlay(OverlayPainter painter)
 {
     public IEnumerable<RenderQuad> Quads(float black, LatencyCalibration? calibration = null)
     {
+        if (calibration is null && black <= 0)
+            return []; // every frame of a song
         var quads = new List<RenderQuad>();
         if (calibration is not null)
         {

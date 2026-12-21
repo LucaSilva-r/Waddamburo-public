@@ -187,7 +187,7 @@ internal sealed partial class GameShell
             if (Arcade.Home && SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "modal") is { } modal)
             {
                 var textures = SceneTextures.Upload(Application, modal);
-                Modal.Override = new ModalMovie(modal, snapshot => SceneTextures.Compose(snapshot, textures, "Modal", ResolveSurface).Quads);
+                Modal.Override = new ModalMovie(modal, snapshot => SceneTextures.Compose(snapshot, textures, "Modal", ResolveSurfaceFunc).Quads);
             }
             loadSearchMovie();
             foreach (var (text, index) in (DiagnosticSwitches.Notice ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries).Select(static (text, index) => (text, index)))

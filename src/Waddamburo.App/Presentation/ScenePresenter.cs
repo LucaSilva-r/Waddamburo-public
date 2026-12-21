@@ -98,6 +98,9 @@ internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenM
     /// <param name="warm">The reachable screens may load too (nothing moving, no song playing): see <see cref="Want"/>.</param>
     public void UploadAhead(bool still = false, bool warm = false)
     {
+        // Nothing to load (every frame of a song): skip the closures and the dictionary walk.
+        if (!warm && !movies.HasPrefetches)
+            return;
         var budget = still ? StillBudget : UploadAheadBudget;
         var start = Stopwatch.GetTimestamp();
         // A switch waits for its own prefetch (the attract's caution screen held 7.6 s for the demo at the moving cap):

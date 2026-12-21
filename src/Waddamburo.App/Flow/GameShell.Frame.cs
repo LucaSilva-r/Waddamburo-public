@@ -125,6 +125,10 @@ internal sealed partial class GameShell
     // A decoded movie: cached upscales, then its Lumen patch. The layout check comes first (upscales change
     // texture sizes); a patched movie keeps its upscales as RGBA (the patch derives textures from them) and
     // its derived textures are not upscaled again (a split layer upscaled alone gets sharpened edges).
+    /// <summary><see cref="ResolveSurface"/> as one kept delegate (a method group passed on makes a new one each time).</summary>
+    public Func<LumenNativeSurfaceKey, RenderTextureId?> ResolveSurfaceFunc => _resolveSurface ??= ResolveSurface;
+    private Func<LumenNativeSurfaceKey, RenderTextureId?>? _resolveSurface;
+
     public RenderTextureId? ResolveSurface(LumenNativeSurfaceKey surface) =>
         _attract.Movie?.Resolve(surface) ?? _gameplay.ResolveVideo(surface) ?? Don?.Resolve(surface)
         ?? _art.Resolve(surface)
@@ -167,7 +171,7 @@ internal sealed partial class GameShell
             .Select(entry => Active.Player.Layers[entry.index]);
         var boardQuads = new LumenScenePlayer(scene.StageWidth, scene.StageHeight, boards).CreateRenderSnapshot(interpolation).Quads;
         return SceneTextures.Compose(new LumenRenderSnapshot(scene.StageWidth, scene.StageHeight, [.. dons, .. boardQuads]),
-            _presenter.Textures, "Players", ResolveSurface).Quads;
+            _presenter.Textures, "Players", ResolveSurfaceFunc).Quads;
     }
 
     private RenderFrame createFrame(double interpolationFraction)
@@ -196,7 +200,7 @@ internal sealed partial class GameShell
             // The rainbow stays up across its scene switch (only a fade is cleared with it).
             return _home.Draw(held.Black && Overlay.IsShown
                 ? new RenderFrame(held.Frame.ClearColor,
-                    [.. Overlay.Quads(interpolation, ResolveSurface), .. held.Frame.Quads], held.Frame.ContentAspectRatio)
+                    [.. Overlay.Quads(interpolation, ResolveSurfaceFunc), .. held.Frame.Quads], held.Frame.ContentAspectRatio)
                 : held.Frame);
         }
         Titles.UploadCompleted();
@@ -213,15 +217,17 @@ internal sealed partial class GameShell
         // The scene's quads go straight into the reused frame list (no frame of their own).
         var quads = _frameQuads;
         quads.Clear();
-        SceneTextures.ComposeInto(scene, quads, _presenter.Textures, "Scene", ResolveSurface);
+        SceneTextures.ComposeInto(scene, quads, _presenter.Textures, "Scene", ResolveSurfaceFunc);
         IEnumerable<RenderQuad> indicatorQuads(bool overIntermission) => _indicators is null ? []
             : Unsqueezed(SceneTextures.Compose(_indicators.CreateSnapshot(overIntermission, interpolation), _indicatorTextures,
-                "Indicator", ResolveSurface).Quads);
+                "Indicator", ResolveSurfaceFunc).Quads);
         if (Active.Id == FlowScenes.Gameplay)
         {
             if (Gameplay.Camera is { } camera)
                 quads.AddRange(CameraBorder(camera.Matrix, new RenderColor(camera.Red, camera.Green, camera.Blue, 1)));
-            quads.AddRange(_timingMarks.Quads(Gameplay.TimingMarks, Arcade.TimingIndicator));
+            _marks.Clear();
+            Gameplay.AddTimingMarks(_marks);
+            _timingMarks.AddQuads(quads, _marks, Arcade.TimingIndicator);
             if (Arcade.Lyrics && Gameplay.Lyric is { } lyric)
                 quads.AddRange(LyricsOverlay.Quads(Painter, lyric, Arcade, Gameplay.VideoLaneOffset != 0));
         }
@@ -230,7 +236,7 @@ internal sealed partial class GameShell
         if (_playerSetup is not null)
             quads.AddRange(Fitted(_playerSetup.Quads(interpolation), centred: true));
         quads.AddRange(indicatorQuads(false));
-        quads.AddRange(Overlay.Quads(interpolation, ResolveSurface));
+        quads.AddRange(Overlay.Quads(interpolation, ResolveSurfaceFunc));
         // The online lobby shades (frosts) Song Select, all but its Don-chans and name boards: those come again over it.
         var frosted = 0;
         if (Room.ShadesScene && Active.Id == FlowScenes.SongSelect)
@@ -298,42 +304,60 @@ internal sealed partial class GameShell
     /// one (a menu) shrinks to fit a narrower stage and stays as it is on a wider one; one across the whole stage (a dim,
     /// a backdrop, a bar) spans the real one; a corner one moves out to its side's edge. And unsqueezed, as below.
     /// </summary>
-    public IEnumerable<RenderQuad> Fitted(IEnumerable<RenderQuad> quads, bool centred = false, bool atTop = false)
+    public IEnumerable<RenderQuad> Fitted(IEnumerable<RenderQuad> quads, bool centred = false, bool atTop = false) =>
+        !Application.Squeeze43 && Waddamburo.Lumen.Rendering.LumenStage.Extra == 0 ? quads : fittedAll(quads, centred, atTop);
+
+    // The lambdas in their own methods: a captured parameter allocates its closure on entry, even when returning early.
+    private IEnumerable<RenderQuad> fittedAll(IEnumerable<RenderQuad> quads, bool centred, bool atTop) =>
+        quads.Select(quad => fitted(quad, centred, atTop));
+
+    private IEnumerable<RenderQuad> unsqueezedAll(IEnumerable<RenderQuad> quads, bool centred) =>
+        quads.Select(quad => unsqueezed(quad, centred));
+
+    /// <summary><see cref="Fitted"/> on a list's quads from <paramref name="from"/> on, in place (a frame's own list: no copy).</summary>
+    internal void FitInPlace(List<RenderQuad> quads, int from = 0, bool centred = false, bool atTop = false)
     {
-        quads = Unsqueezed(quads, centred);
+        if (!Application.Squeeze43 && Waddamburo.Lumen.Rendering.LumenStage.Extra == 0)
+            return;
+        for (var index = from; index < quads.Count; index++)
+            quads[index] = fitted(quads[index], centred, atTop);
+    }
+
+    private RenderQuad fitted(RenderQuad quad, bool centred, bool atTop)
+    {
+        quad = unsqueezed(quad, centred);
         var extra = Waddamburo.Lumen.Rendering.LumenStage.Extra;
         if (extra == 0)
-            return quads;
+            return quad;
         var width = Waddamburo.Lumen.Rendering.LumenStage.Width;
         var shrink = Math.Min(1, width / Waddamburo.Lumen.Rendering.LumenStage.BaseWidth);
         var edge = extra / Waddamburo.Lumen.Rendering.LumenStage.BaseWidth;
-        return quads.Select(quad =>
-        {
-            var low = Math.Min(Math.Min(quad.TopLeft.X, quad.TopRight.X), Math.Min(quad.BottomRight.X, quad.BottomLeft.X));
-            var high = Math.Max(Math.Max(quad.TopLeft.X, quad.TopRight.X), Math.Max(quad.BottomRight.X, quad.BottomLeft.X));
-            var across = low <= .001f && high >= .999f;
-            RenderVertex v(RenderVertex vertex) => across
-                ? vertex with { X = vertex.X * width / Waddamburo.Lumen.Rendering.LumenStage.BaseWidth - edge }
-                : centred ? vertex with { X = .5f + (vertex.X - .5f) * shrink, Y = atTop ? vertex.Y * shrink : .5f + (vertex.Y - .5f) * shrink }
-                : vertex with { X = vertex.X + (vertex.X >= .5f ? edge : -edge) };
-            return quad with { TopLeft = v(quad.TopLeft), TopRight = v(quad.TopRight), BottomRight = v(quad.BottomRight), BottomLeft = v(quad.BottomLeft) };
-        });
+        var low = Math.Min(Math.Min(quad.TopLeft.X, quad.TopRight.X), Math.Min(quad.BottomRight.X, quad.BottomLeft.X));
+        var high = Math.Max(Math.Max(quad.TopLeft.X, quad.TopRight.X), Math.Max(quad.BottomRight.X, quad.BottomLeft.X));
+        var across = low <= .001f && high >= .999f;
+        RenderVertex v(RenderVertex vertex) => across
+            ? vertex with { X = vertex.X * width / Waddamburo.Lumen.Rendering.LumenStage.BaseWidth - edge }
+            : centred ? vertex with { X = .5f + (vertex.X - .5f) * shrink, Y = atTop ? vertex.Y * shrink : .5f + (vertex.Y - .5f) * shrink }
+            : vertex with { X = vertex.X + (vertex.X >= .5f ? edge : -edge) };
+        return quad with { TopLeft = v(quad.TopLeft), TopRight = v(quad.TopRight), BottomRight = v(quad.BottomRight), BottomLeft = v(quad.BottomLeft) };
     }
 
     /// <summary>
     /// A 4:3 layout squeezes the stage to 3/4 of its width: what isn't part of the layout is widened back by 4/3 to keep
     /// its shape, from its side's edge (the corner indicators: network, coins) or about the centre (the menus).
     /// </summary>
-    public IEnumerable<RenderQuad> Unsqueezed(IEnumerable<RenderQuad> quads, bool centred = false)
+    public IEnumerable<RenderQuad> Unsqueezed(IEnumerable<RenderQuad> quads, bool centred = false) =>
+        !Application.Squeeze43 ? quads : unsqueezedAll(quads, centred);
+
+    private RenderQuad unsqueezed(RenderQuad quad, bool centred)
     {
         if (!Application.Squeeze43)
-            return quads;
+            return quad;
         RenderVertex v(RenderVertex vertex) => vertex with
         {
             X = centred ? .5f + (vertex.X - .5f) * 4 / 3 : vertex.X >= .5f ? 1 - (1 - vertex.X) * 4 / 3 : vertex.X * 4 / 3,
         };
-        return quads.Select(quad => quad with
-            { TopLeft = v(quad.TopLeft), TopRight = v(quad.TopRight), BottomRight = v(quad.BottomRight), BottomLeft = v(quad.BottomLeft) });
+        return quad with { TopLeft = v(quad.TopLeft), TopRight = v(quad.TopRight), BottomRight = v(quad.BottomRight), BottomLeft = v(quad.BottomLeft) };
     }
 
     /// <summary>
@@ -357,9 +381,14 @@ internal sealed partial class GameShell
     }
 
     // Drawn last over every frame (the pause menu, the service menu, a held frame), never frosted with it.
+    private readonly List<RenderQuad> _topQuads = [];
+    private readonly List<TimingMark> _marks = [];
+
     private RenderFrame onTop(RenderFrame frame)
     {
-        var top = new List<RenderQuad>();
+        // Reused every frame: WithOnTop copies it into the frame.
+        var top = _topQuads;
+        top.Clear();
         if (BuildInfo.Nightly)
         {
             // A song too: a nightly's plays never reach TaikOnline (ScoreClient.IsDevVersion).
@@ -389,7 +418,7 @@ internal sealed partial class GameShell
             top.Add(Painter.Text(Strings.T("song_select.no_music"), 640, bannerY + 13, 508, 22));
         }
         // Banners over the 1280 box: fitted to the stage, kept at its top (the touch controls below keep their places).
-        top = [.. Fitted(top, centred: true, atTop: true)];
+        FitInPlace(top, centred: true, atTop: true);
         // Settings > Gameplay > Lyrics: a sample line over the menu, as the settings stand.
         if (_service?.LyricsPreview is { } lyricsLook)
             top.AddRange(LyricsOverlay.Quads(Painter, Strings.T("service.lyrics.sample"), lyricsLook));
@@ -454,7 +483,9 @@ internal sealed partial class GameShell
                     };
             }
         // The F5 HUD last of all, over every button: it keeps to its corner.
-        top.AddRange(Fitted(_performance.Quads()));
+        var hudFrom = top.Count;
+        top.AddRange(_performance.Quads());
+        FitInPlace(top, hudFrom);
         return frame.WithOnTop(top);
     }
 
@@ -487,7 +518,7 @@ internal sealed partial class GameShell
     }
 
     private string? _uploadBanner;
-    private string? _uploadBannerContext;
+    private (SceneId, SongKey?, SongKey?, bool, bool, bool, bool, bool)? _uploadBannerContext;
     private int _uploadBannerTick = -60;
 
     private string? uploadBanner()
@@ -496,7 +527,8 @@ internal sealed partial class GameShell
             ? Hosts.SongSelect?.Session.CourseSelectSong ?? Hosts.SongSelect?.SongUnderCursor : null;
         var request = Active.Id == FlowScenes.Gameplay || Active.Id == FlowScenes.Result ? _gameplay.CurrentRequest : null;
         var auto = (Autoplay || DevAutoplay) && (Active.Id == FlowScenes.SongSelect || Active.Id == FlowScenes.Gameplay || Active.Id == FlowScenes.Result);
-        var context = $"{Active.Id}:{song?.Descriptor.Key}:{request?.Song}:{Arcade.UploadCustomSongs}:{Arcade.UploadBanner}:{auto}:{_gameplay.Demo}:{SkinEditing}";
+        // Compared every frame: the parts as a value, not a string built each time.
+        var context = (Active.Id, song?.Descriptor.Key, request?.Song, Arcade.UploadCustomSongs, Arcade.UploadBanner, auto, _gameplay.Demo, SkinEditing);
         // Marker checks touch the filesystem; refresh once a second and immediately when the context changes.
         if (_uploadBannerContext == context && Tick - _uploadBannerTick < 60) return _uploadBanner;
         (_uploadBannerContext, _uploadBannerTick) = (context, Tick);
@@ -519,7 +551,7 @@ internal sealed partial class GameShell
     {
         var network = _indicators is null ? []
             : SceneTextures.Compose(_indicators.CreateNetworkSnapshot(1), _indicatorTextures,
-                "Network", ResolveSurface).Quads;
+                "Network", ResolveSurfaceFunc).Quads;
         return new RenderFrame(RenderColor.Black, network, 1280d / 720d);
     }
 

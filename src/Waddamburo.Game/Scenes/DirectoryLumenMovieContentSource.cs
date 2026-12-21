@@ -189,6 +189,9 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
     /// <summary>Every prefetched movie not yet taken is decoded (or failed, which its load reports).</summary>
     public bool PrefetchComplete => _prefetched.Values.All(static task => task.IsCompleted);
 
+    /// <summary>A prefetch waits (decoding or decoded, not yet taken by a load).</summary>
+    public bool HasPrefetches => !_prefetched.IsEmpty;
+
     /// <summary>Prefetched movies already decoded and not yet taken by a load.</summary>
     public IEnumerable<((string ArchiveId, string MovieId) Key, LumenMovieContent Content)> DecodedPrefetches => _prefetched
         .Where(static pair => pair.Value.IsCompletedSuccessfully).Select(static pair => (pair.Key, pair.Value.Result));

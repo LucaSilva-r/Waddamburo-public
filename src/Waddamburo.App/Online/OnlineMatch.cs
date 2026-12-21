@@ -134,9 +134,13 @@ internal sealed partial class OnlineMatch(GameShell shell)
     {
         if (shell.Room.Session is not { } session)
         {
-            reset();
+            // Once when the room goes (then every offline tick would allocate a fresh round for nothing).
+            if (_inRoom)
+                reset();
+            _inRoom = false;
             return;
         }
+        _inRoom = true;
         turns(session);
         // Off Song Select (back in the lobby, under the rainbow) this player isn't browsing: their preview goes.
         if (shell.Active.Id != Waddamburo.Game.Scenes.FlowScenes.SongSelect)
@@ -449,6 +453,8 @@ internal sealed partial class OnlineMatch(GameShell shell)
             writer.WriteBoolean("guest", guest);
         });
     }
+
+    private bool _inRoom = true; // starts true: the first offline tick resets once, as before
 
     private void reset()
     {

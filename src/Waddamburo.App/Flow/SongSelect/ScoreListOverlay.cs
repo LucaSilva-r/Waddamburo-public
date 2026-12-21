@@ -46,10 +46,12 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
 
     public bool IsOpen { get; private set; }
 
-    public bool Tick(SdlKeyboardSnapshot keys, bool escape)
+    // Closed (every tick of a song): no closure. The open list's lambdas capture keys, which allocates on entry.
+    public bool Tick(SdlKeyboardSnapshot keys, bool escape) =>
+        !IsOpen ? GameActions.Down(keys, GameAction.Scores) && open() : tickOpen(keys, escape);
+
+    private bool tickOpen(SdlKeyboardSnapshot keys, bool escape)
     {
-        if (!IsOpen)
-            return GameActions.Down(keys, GameAction.Scores) && open();
         if (_watching is { } watching)
         {
             if (watching.IsCompleted)

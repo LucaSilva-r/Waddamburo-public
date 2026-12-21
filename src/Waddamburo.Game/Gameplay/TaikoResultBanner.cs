@@ -18,9 +18,14 @@ public static class TaikoResultBanner
     public static TimeSpan Time(PlayableChart chart)
     {
         ArgumentNullException.ThrowIfNull(chart);
-        return chart.HitObjects.Select(note => note.StartTime)
-            .Concat(chart.LongNotes.Select(note => note.EndTime))
-            .DefaultIfEmpty(TimeSpan.Zero).Max() + Delay;
+        // Asked every tick: a loop, not LINQ.
+        var last = TimeSpan.Zero;
+        var any = false;
+        foreach (var note in chart.HitObjects)
+            (last, any) = (any && last >= note.StartTime ? last : note.StartTime, true);
+        foreach (var note in chart.LongNotes)
+            (last, any) = (any && last >= note.EndTime ? last : note.EndTime, true);
+        return last + Delay;
     }
 
     public static string Label(bool cleared, bool fullCombo) =>

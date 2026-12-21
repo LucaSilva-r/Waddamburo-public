@@ -49,8 +49,22 @@ internal sealed class OverlayPainter(SdlApplication application, string fontPath
     public RenderQuad Text(string text, float x, float centreY, float width, float height, float anchor = 0.5f,
         (byte R, byte G, byte B)? tint = null, float alpha = 1, object? slot = null)
     {
+        // Drawn already (most calls, every frame): no closure, only the key.
+        object key = ("text", text, width, height, anchor, tint, Scale);
+        if (_cache.TryGetValue(key, out var hit))
+        {
+            _cache[key] = (hit.Texture, System.Diagnostics.Stopwatch.GetTimestamp());
+            if (slot is not null)
+                _slots[slot] = key;
+            return Quad(hit.Texture, x - width * anchor, centreY - height / 2, width, height, new RenderColor(1, 1, 1, alpha));
+        }
+        return drawText(key, text, x, centreY, width, height, anchor, tint, alpha, slot);
+    }
+
+    private RenderQuad drawText(object key, string text, float x, float centreY, float width, float height, float anchor,
+        (byte R, byte G, byte B)? tint, float alpha, object? slot)
+    {
         var scale = Scale;
-        var key = ("text", text, width, height, anchor, tint, scale);
         VectorCanvas draw()
         {
             var canvas = new VectorCanvas((int)width, (int)height, (int)scale, fontPath);

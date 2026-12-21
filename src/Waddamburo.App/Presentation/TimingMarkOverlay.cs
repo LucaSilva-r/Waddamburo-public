@@ -40,9 +40,9 @@ internal sealed class TimingMarkOverlay : IDisposable
         _glow = application.UploadRgba8(width, height, pixels);
     }
 
-    public IEnumerable<RenderQuad> Quads(IEnumerable<TimingMark> marks, TimingIndicator shown)
+    /// <summary>The glows of <paramref name="marks"/>, added to <paramref name="quads"/> (every frame: nothing allocated).</summary>
+    public void AddQuads(List<RenderQuad> quads, List<TimingMark> marks, TimingIndicator shown)
     {
-        var quads = new List<RenderQuad>();
         foreach (var mark in marks)
         {
             if (shown == TimingIndicator.Off || mark.Great && shown != TimingIndicator.Always)
@@ -63,7 +63,6 @@ internal sealed class TimingMarkOverlay : IDisposable
             quads.Add(quad with { TopLeft = placed(quad.TopLeft), TopRight = placed(quad.TopRight),
                 BottomRight = placed(quad.BottomRight), BottomLeft = placed(quad.BottomLeft) });
         }
-        return quads;
     }
 
     public void Dispose() => _application.ReleaseTexture(_glow);

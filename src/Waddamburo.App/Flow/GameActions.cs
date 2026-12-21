@@ -56,7 +56,14 @@ internal static class GameActions
     };
 
     /// <summary>What presses each button (ArcadeSettings.Buttons, in SdlInputBindings.Buttons order).</summary>
-    public static IReadOnlyList<string> Buttons { get; set; } = new Game.Flow.ArcadeSettings().Buttons;
+    public static IReadOnlyList<string> Buttons
+    {
+        get => _buttons;
+        set { _buttons = value; _names.Clear(); }
+    }
+    private static IReadOnlyList<string> _buttons = new Game.Flow.ArcadeSettings().Buttons;
+    // Name is asked every frame (the notices' close key): kept until the buttons change.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<GameAction, string> _names = new();
 
     public static SdlKeyboardKey Key(GameAction action) => Keys[action];
 
@@ -71,15 +78,21 @@ internal static class GameActions
     public static bool Down(SdlKeyboardSnapshot keys, GameAction action) => keys.IsDown(Keys[action]);
 
     /// <summary>Pressed this frame (a display frame's presses).</summary>
-    public static bool Pressed(SdlKeyboardSnapshot keys, GameAction action) =>
-        keys.Presses.Any(press => press.Key == Keys[action]);
+    public static bool Pressed(SdlKeyboardSnapshot keys, GameAction action)
+    {
+        var key = Keys[action];
+        foreach (var press in keys.Presses)
+            if (press.Key == key)
+                return true;
+        return false;
+    }
 
     /// <summary>The play/pause keys of replays and practice, as hints show them (Space works there too).</summary>
     public static string PauseKeys => $"{Name(GameAction.Pause)}/Space";
 
     /// <summary>Its keyboard input's name, as hints show it ("—" when none).</summary>
-    public static string Name(GameAction action) =>
-        bound(action).Where(static input => input.Kind == SdlInputKind.Key).Select(SdlApplication.Describe).FirstOrDefault() ?? "—";
+    public static string Name(GameAction action) => _names.GetOrAdd(action, static action =>
+        bound(action).Where(static input => input.Kind == SdlInputKind.Key).Select(SdlApplication.Describe).FirstOrDefault() ?? "—");
 
     /// <summary>Its controller button's name (Xbox's by place), as the button guide shows it; the menu's is B / Start.</summary>
     public static string Gamepad(GameAction action) => action == GameAction.Menu ? "B / Start"

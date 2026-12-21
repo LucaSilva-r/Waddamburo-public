@@ -309,11 +309,12 @@ public sealed class SystemIndicators : ISystemIndicators
         if (_scene == ScreenKind.Tutorial || _scene == ScreenKind.Entry && Rejoin)
             call(_coins, "SetVisibieMsg", LumenHostValue.FromBoolean(false));
         // 0 good, 1 warning, 2 disconnected (network_icon LABEL); no server configured: disconnected.
-        call(_network, "SetType", LumenHostValue.FromNumber(NetworkIcon?.Invoke() ?? 2));
-        call(_card, "SetOnline", LumenHostValue.FromNumber(_online ? 1 : 0));
-        call(_card, "SetCamera", LumenHostValue.FromNumber(0));
-        call(_card, "SetBncoin", LumenHostValue.FromNumber(0));
-        call(_card, "SetBurst", LumenHostValue.FromBoolean(false), LumenHostValue.FromNumber(0));
+        // Every tick: the argument lists are kept (the values are a few constants).
+        call(_network, "SetType", Numbers[Math.Clamp(NetworkIcon?.Invoke() ?? 2, 0, 2)]);
+        call(_card, "SetOnline", Numbers[_online ? 1 : 0]);
+        call(_card, "SetCamera", Numbers[0]);
+        call(_card, "SetBncoin", Numbers[0]);
+        call(_card, "SetBurst", NoBurst);
         _network.Advance();
         _card.Advance();
         _coins.Advance();
@@ -323,15 +324,28 @@ public sealed class SystemIndicators : ISystemIndicators
     public LumenRenderSnapshot CreateSnapshot(bool overIntermission, float interpolation)
     {
         var layers = Scene.Player.Layers;
-        IEnumerable<LumenSceneLayer> visible = overIntermission
-            ? _cardVisible && HideCard?.Invoke() != true ? [layers[0], layers[1]] : [layers[0]]
-            : _coinsVisible ? [layers[2]] : [];
-        return new LumenScenePlayer(1280, 720, visible).CreateRenderSnapshot(interpolation);
+        // Every frame: one kept array (layers are values).
+        var visible = _visible;
+        var count = 0;
+        if (overIntermission)
+        {
+            visible[count++] = layers[0];
+            if (_cardVisible && HideCard?.Invoke() != true)
+                visible[count++] = layers[1];
+        }
+        else if (_coinsVisible)
+            visible[count++] = layers[2];
+        return LumenScenePlayer.Render(1280, 720, visible.AsSpan(0, count), interpolation);
     }
+
+    private readonly LumenSceneLayer[] _visible = new LumenSceneLayer[2];
 
     /// <summary>The network icon alone, for the black screen between scene loads.</summary>
     public LumenRenderSnapshot CreateNetworkSnapshot(float interpolation) =>
         new LumenScenePlayer(1280, 720, [Scene.Player.Layers[0]]).CreateRenderSnapshot(interpolation);
+
+    private static readonly LumenHostValue[][] Numbers = [[LumenHostValue.FromNumber(0)], [LumenHostValue.FromNumber(1)], [LumenHostValue.FromNumber(2)]];
+    private static readonly LumenHostValue[] NoBurst = [LumenHostValue.FromBoolean(false), LumenHostValue.FromNumber(0)];
 
     private static void call(LumenPlayer player, string name, params LumenHostValue[] arguments)
     {

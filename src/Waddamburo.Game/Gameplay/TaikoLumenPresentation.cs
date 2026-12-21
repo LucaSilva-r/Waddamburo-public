@@ -394,18 +394,23 @@ public sealed class TaikoLumenPresentation
         if (!_stage.IsActive)
             return (layers, front);
         if (_mods.TouchesProperty("depth") || _layout.TouchesProperty("depth"))
-        {
-            // Elements by depth (a stable sort: the game's order among equals), all in one list: front is left empty.
-            // ponytail: with two lanes, a lane with depths no longer interleaves its front behind the other lane's.
-            var all = layers.Concat(front).ToArray();
-            var depths = all.Select(layer => targetOf(layer, character) is { } target ? Math.Round(_mods.Value(target, "depth", time) + _layout.Value(target, "depth", time)) : 0).ToArray();
-            return ([.. Enumerable.Range(0, all.Length).OrderBy(i => depths[i]).Select(i => place(all[i], character, time))], []);
-        }
+            return byDepth(layers, front, character, time);
         for (var index = 0; index < layers.Count; index++)
             layers[index] = place(layers[index], character, time);
         for (var index = 0; index < front.Count; index++)
             front[index] = place(front[index], character, time);
         return (layers, front);
+    }
+
+    // Elements by depth (a stable sort: the game's order among equals), all in one list: front is left empty. Its own
+    // method: its lambdas capture time, and C# would allocate their closure on every CreateLayers call.
+    // ponytail: with two lanes, a lane with depths no longer interleaves its front behind the other lane's.
+    private (List<LumenSceneLayer> Back, List<LumenSceneLayer> Front) byDepth(List<LumenSceneLayer> layers, List<LumenSceneLayer> front,
+        LumenSceneLayer? character, TimeSpan time)
+    {
+        var all = layers.Concat(front).ToArray();
+        var depths = all.Select(layer => targetOf(layer, character) is { } target ? Math.Round(_mods.Value(target, "depth", time) + _layout.Value(target, "depth", time)) : 0).ToArray();
+        return ([.. Enumerable.Range(0, all.Length).OrderBy(i => depths[i]).Select(i => place(all[i], character, time))], []);
     }
 
     private readonly List<LumenSceneLayer> _backLayers = [], _frontLayers = [], _hitNoteLayers = new(1), _textLayers = [];

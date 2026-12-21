@@ -326,8 +326,17 @@ internal static class SceneTextures
         Func<LumenNativeSurfaceKey, RenderTextureId?> surfaces) =>
         LumenRenderFrameAdapter.ComposeInto(snapshot, into, resolver(textures, owner), surfaces);
 
-    private static Func<uint, RenderTextureId> resolver(RenderTextureId[] textures, string owner) =>
-        index => index < textures.Length
+    // One resolver per texture array, kept with it: composing runs several times a frame.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<RenderTextureId[], Tuple<string, Func<uint, RenderTextureId>>> Resolvers = [];
+
+    private static Func<uint, RenderTextureId> resolver(RenderTextureId[] textures, string owner)
+    {
+        if (Resolvers.TryGetValue(textures, out var kept) && kept.Item1 == owner)
+            return kept.Item2;
+        Func<uint, RenderTextureId> resolve = index => index < textures.Length
             ? textures[index]
             : throw new InvalidDataException($"{owner} snapshot references missing texture {index}.");
+        Resolvers.AddOrUpdate(textures, Tuple.Create(owner, resolve));
+        return resolve;
+    }
 }

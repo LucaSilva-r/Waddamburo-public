@@ -677,6 +677,16 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
     }
 
     // Live drum input is judged per display frame (headless, per tick).
+    // The latest chart's result banner (every tick: a loop, no delegate).
+    private TimeSpan? lastBanner()
+    {
+        TimeSpan? last = null;
+        foreach (var chart in _play.Charts)
+            if (TaikoResultBanner.Time(chart) is var at && (last is null || at > last))
+                last = at;
+        return last;
+    }
+
     public override void UpdateFrame(SdlKeyboardSnapshot keys)
     {
         // The notes are drawn at the chart time of the frame's start, as the movies are blended at the frame start's
@@ -793,7 +803,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
             _play.Lanes.Advance(Shell.Gameplay, input.Keys, _mode.PlayerKeys(input.Keys), elapsed - _play.InputOffset);
             _play.Lanes.Echo?.Pump();
         }
-        var bannerAt = _mode.EndsAt ?? (_play.Charts.Length == 0 ? (TimeSpan?)null : _play.Charts.Max(TaikoResultBanner.Time));
+        var bannerAt = _mode.EndsAt ?? lastBanner();
         var deviceFailure = Shell.Audio?.Failure;
         var audioFailure = deviceFailure ?? _play.Music?.Failure;
         if (audioFailure is not null)
