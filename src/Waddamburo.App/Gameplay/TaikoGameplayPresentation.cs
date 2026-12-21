@@ -646,6 +646,9 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         private static readonly string[] NoteMovieNames = ["onp_don", "onp_katsu", "onp_don_dai",
             "onp_katsu_dai", "onp_tetunagidon_1p", "onp_tetunagikatsu_1p", "onp_synchro_don_1p", "onp_synchro_katsu_1p",
             "onp_synchro_daidon_1p", "onp_synchro_daikatsu_1p", "onp_rare_0_w_00", "onp_kadon"];
+        // play.nextNoteKind: each kind's name in camel case ("don", "bigKa"), made once.
+        private static readonly string[] NoteKindNames = Enum.GetValues<PlayableNoteKind>().Select(static kind => kind.ToString())
+            .Select(static name => char.ToLowerInvariant(name[0]) + name[1..]).ToArray();
         private static readonly string[] NoteTextLabels = ["don", "do", "ko", "katsu", "ka", "don_dai", "katsu_dai",
             "geki_renda", "imo"];
         private readonly TaikoJudgementSession _session;
@@ -1014,12 +1017,13 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             var notes = chart.NoteCount;
             var measure = int.MinValue; // the last bar told (-1 before the first); none yet: a play seen from mid-song tells no bar
             publish("play.duration", LumenHostValue.FromNumber(chart.Duration.TotalSeconds));
+            var songLength = TaikoResultBanner.Time(chart); // asked every frame, the same all song
             _onChartTime = time =>
             {
                 publishLongNotes();
                 // In hundredths: a bar does not need more, and a movie is not told sixty times a second.
                 publish("play.progress", LumenHostValue.FromNumber(
-                    Math.Round(Math.Clamp(time / TaikoResultBanner.Time(chart), 0, 1), 2)));
+                    Math.Round(Math.Clamp(time / songLength, 0, 1), 2)));
                 // Where the song is, for movies that move with it (each told only when it changes).
                 // ponytail: the chart's main tempo, scroll and bars; a TJA route with its own (ChartRouteControls) is not followed.
                 publish("play.time", LumenHostValue.FromNumber(time.TotalSeconds));
@@ -1052,8 +1056,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                     publish("play.nextNoteSeconds", LumenHostValue.FromNumber((note.StartTime - time).TotalSeconds));
                     publish("play.nextNoteBeats", LumenHostValue.FromNumber(
                         (_animationClock.Position(note.StartTime) - _animationClock.Position(time)) * 89 / 3600));
-                    var kind = note.Kind.ToString();
-                    publish("play.nextNoteKind", LumenHostValue.FromString(char.ToLowerInvariant(kind[0]) + kind[1..]));
+                    publish("play.nextNoteKind", LumenHostValue.FromString(NoteKindNames[(int)note.Kind]));
                 }
                 else
                 {

@@ -63,6 +63,9 @@ internal sealed class InputLatches
     /// </summary>
     public SdlKeyboardSnapshot Pulses(SdlKeyboardSnapshot keys)
     {
+        // Nothing down, now or last tick, and nothing latched (most ticks): the pulses are the tick's own empty keys.
+        if (keys.IsEmpty && _heldLastTick.IsEmpty && _presses.Count == 0)
+            return keys;
         var held = keys.PressedKeys.ToImmutableHashSet();
         var pulses = held.Except(_heldLastTick).Union(_presses).Union(keys.Presses.Select(static press => press.Key));
         _heldLastTick = held;

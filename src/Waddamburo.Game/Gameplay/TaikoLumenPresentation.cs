@@ -362,7 +362,7 @@ public sealed class TaikoLumenPresentation
         _sorted.Clear();
         for (var index = 0; index < notes.Count; index++)
             _sorted.Add((notes[index].Start, index));
-        System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_sorted).Sort(LaterFirst.Instance);
+        System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_sorted).Sort(LaterFirst);
         foreach (var (_, index) in _sorted)
             layers.Add(notes[index].Layer);
         layers.AddRange(texts);
@@ -419,12 +419,9 @@ public sealed class TaikoLumenPresentation
     private Func<TimeSpan, TimeSpan, ChartBranch?, (float X, float Y)>? _pointAt;
     private TimeSpan _pointTime;
 
-    private sealed class LaterFirst : IComparer<(TimeSpan Start, int Index)>
-    {
-        public static readonly LaterFirst Instance = new();
-        public int Compare((TimeSpan Start, int Index) x, (TimeSpan Start, int Index) y) =>
-            y.Start.CompareTo(x.Start) is var byTime and not 0 ? byTime : x.Index.CompareTo(y.Index);
-    }
+    // A kept delegate: a comparer object is wrapped in a new Comparison on every Sort.
+    private static readonly Comparison<(TimeSpan Start, int Index)> LaterFirst = static (x, y) =>
+        y.Start.CompareTo(x.Start) is var byTime and not 0 ? byTime : x.Index.CompareTo(y.Index);
 
     // The compact board crops the score plate. Move only its animated digits into
     // the empty end of the gauge. Reset the offset on players reused after a layout change.

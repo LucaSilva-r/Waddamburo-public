@@ -13,10 +13,28 @@ public sealed class SdlKeyboardSnapshot
         IEnumerable<SdlKeyPress>? presses = null, TimeSpan timestamp = default)
     {
         ArgumentNullException.ThrowIfNull(pressedKeys);
-        _pressedKeys = pressedKeys.ToImmutableHashSet();
-        Presses = presses is null ? [] : [.. presses.OrderBy(press => press.Timestamp)];
+        // Nothing held (most frames): the shared empty set, without walking the source.
+        _pressedKeys = pressedKeys is ICollection<SdlKeyboardKey> { Count: 0 } ? [] : pressedKeys.ToImmutableHashSet();
+        Presses = presses switch
+        {
+            null or ICollection<SdlKeyPress> { Count: 0 } => [],
+            // Snapshots made from snapshots (most, every tick): their presses are in order already.
+            ImmutableArray<SdlKeyPress> ordered when inOrder(ordered) => ordered,
+            _ => [.. presses.OrderBy(static press => press.Timestamp)],
+        };
         Timestamp = timestamp;
     }
+
+    private static bool inOrder(ImmutableArray<SdlKeyPress> presses)
+    {
+        for (var index = 1; index < presses.Length; index++)
+            if (presses[index].Timestamp < presses[index - 1].Timestamp)
+                return false;
+        return true;
+    }
+
+    /// <summary>No key down and no press: nothing a filter or a mapping would change.</summary>
+    public bool IsEmpty => _pressedKeys.IsEmpty && Presses.IsEmpty;
 
     public TimeSpan Timestamp { get; }
     public ImmutableArray<SdlKeyPress> Presses { get; }

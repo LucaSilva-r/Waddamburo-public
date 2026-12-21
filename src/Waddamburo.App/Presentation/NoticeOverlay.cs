@@ -58,10 +58,11 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
     /// The open panel takes the drum and keys: rims or arrows move, the centre (Enter) clears the notice under the
     /// cursor (or all, on the row above them), Escape closes. F8 toggles it from anywhere (GameShell).
     /// </summary>
-    public bool Tick(Waddamburo.Platform.Sdl.SdlKeyboardSnapshot keys, bool escape)
+    // Closed (every tick of a song): no closure; the open panel's lambda captures keys, which allocates on entry.
+    public bool Tick(Waddamburo.Platform.Sdl.SdlKeyboardSnapshot keys, bool escape) => Open && tickOpen(keys, escape);
+
+    private bool tickOpen(Waddamburo.Platform.Sdl.SdlKeyboardSnapshot keys, bool escape)
     {
-        if (!Open)
-            return false;
         if (escape)
         {
             Open = false;

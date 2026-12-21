@@ -494,6 +494,12 @@ internal sealed partial class GameShell : IDisposable
         var right = Credit.PlayerSide == 1 || Arcade.FirstControllerP2 && Players.JoinedSides.Count == 0;
         var drum = right && !Credit.TwoPlayers && Active.Id != FlowScenes.Retry ? 4 : 0;
         Application.ClickPad = drum + 1;
+        return keys.IsEmpty ? keys : menuKeys(keys, drum); // most ticks: nothing to map
+    }
+
+    // Its own method: the mapping's lambdas capture drum, which allocates their closure on entry.
+    private static SdlKeyboardSnapshot menuKeys(SdlKeyboardSnapshot keys, int drum)
+    {
         IEnumerable<SdlKeyboardKey> drumToo(SdlKeyboardKey key) => key switch
         {
             SdlKeyboardKey.Left or SdlKeyboardKey.Up => [key, SdlInputBindings.Pads[drum]],
