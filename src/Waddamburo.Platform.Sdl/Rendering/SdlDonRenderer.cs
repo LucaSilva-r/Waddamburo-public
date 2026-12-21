@@ -590,8 +590,8 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
                             : material.TextureIds.Length > 0 && mesh.Textures.TryGetValue(material.TextureIds[0], out var materialTexture)
                                 ? materialTexture
                                 : _whiteTexture;
-                        bgfx.set_texture(0, _materialSampler, texture,
-                            kind == 1 ? (uint)(bgfx.SamplerFlags.MinPoint | bgfx.SamplerFlags.MagPoint | bgfx.SamplerFlags.MipPoint) : 0);
+                        bgfx.set_texture(0, _materialSampler, texture, samplerFlags(material,
+                            kind == 1 ? bgfx.SamplerFlags.MinPoint | bgfx.SamplerFlags.MagPoint | bgfx.SamplerFlags.MipPoint : 0));
                         bgfx.set_vertex_buffer(0, mesh.VertexBuffer, 0, uint.MaxValue);
                         bgfx.set_index_buffer(mesh.IndexBuffer, 0, uint.MaxValue);
                         bgfx.submit(view, _modelProgram, 0, (byte)bgfx.DiscardFlags.All);
@@ -1052,4 +1052,17 @@ public sealed unsafe class SdlDonRenderer : IDisposable, IGpuRenderPrepass
 
     [StructLayout(LayoutKind.Sequential)]
     private readonly record struct Float4(float X, float Y, float Z, float W);
+
+    // The material's own sampling (its first texture's; public NUD knowledge): wrap 1 repeat, 2 mirror, 3 clamp;
+    // min filter 1/3 point (3 with mips), mag filter 1 point. Costume decals ask for point minification: filtered,
+    // their atlas neighbours bled in at the quads' edges, specks past the body that the silhouette pass ringed in grey.
+    private static uint samplerFlags(NudMaterial material, bgfx.SamplerFlags filter)
+    {
+        static bgfx.SamplerFlags wrap(byte mode, bgfx.SamplerFlags clamp, bgfx.SamplerFlags mirror) =>
+            mode switch { 3 => clamp, 2 => mirror, _ => 0 };
+        return (uint)(filter | wrap(material.WrapS, bgfx.SamplerFlags.UClamp, bgfx.SamplerFlags.UMirror)
+            | wrap(material.WrapT, bgfx.SamplerFlags.VClamp, bgfx.SamplerFlags.VMirror)
+            | (material.MinFilter is 1 or 3 ? bgfx.SamplerFlags.MinPoint : 0)
+            | (material.MagFilter == 1 ? bgfx.SamplerFlags.MagPoint : 0));
+    }
 }
