@@ -217,7 +217,11 @@ public sealed class TaikoDonPresentation : ILaneCharacter
                 ? new LumenRenderSnapshot(scene.StageWidth, scene.StageHeight, scene.Quads.Where(quad => quad.NativeSurface != _surface))
                 : scene;
         if (opacity == 1 && _gauge != TaikoGaugeState.Full && _missStreak < LongMissStreak) return scene;
-        return scene.Map(quad =>
+        return scene.Map((Don: this, Opacity: opacity), static (state, quad) => state.Don.tinted(quad, state.Opacity));
+    }
+
+    private LumenRenderQuad tinted(LumenRenderQuad quad, float opacity)
+    {
         {
             if (quad.NativeSurface != _surface) return quad;
             var glow = _gauge == TaikoGaugeState.Full;
@@ -228,7 +232,7 @@ public sealed class TaikoDonPresentation : ILaneCharacter
                 MultiplyColor = color with { Alpha = quad.MultiplyColor.Alpha * opacity },
                 AddColor = add with { Alpha = add.Alpha * opacity },
             };
-        });
+        }
     }
 
     /// <summary>The character marker to draw, or null while a long-note overlay owns Don.</summary>

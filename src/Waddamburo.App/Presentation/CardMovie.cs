@@ -9,7 +9,7 @@ namespace Waddamburo.App.Presentation;
 /// The skin's card prompt movie (indicator/card, a cabinet's): drawn in place of the pairing pill. It reads card.* (the
 /// pairing code, the player linking a card) and answers each card.revision with card.drawn.
 /// </summary>
-internal sealed class CardMovie(LumenGameSceneInstance scene, Func<LumenRenderSnapshot, IEnumerable<RenderQuad>> compose)
+internal sealed class CardMovie(LumenGameSceneInstance scene, Action<LumenRenderSnapshot, List<RenderQuad>> compose)
     : SkinOverlayMovie(scene, compose, "card", "card.revision", "card.drawn", "card prompt")
 {
     /// <summary>What shows now (CabinetPairing.Shown); hidden when nothing does.</summary>

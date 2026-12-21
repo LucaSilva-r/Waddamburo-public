@@ -132,19 +132,17 @@ internal sealed class RoomOverlay(GameShell shell, OverlayPainter painter) : IIn
 
     public IEnumerable<RenderQuad> Quads()
     {
-        var quads = new List<RenderQuad>();
         if (IsOpen && !movieDraws)
-            quads.AddRange(menu().Quads());
+            return menu().Quads();
         // In Song Select only once this player picked (the song going over, waiting for the partner): choosing needs no
-        // line, and a partner leaving takes the player out of Song Select.
-        else if (lobby.Banner() is { } text && (shell.Active.Id == FlowScenes.SongSelect && shell.Match.Picked
+        // line, and a partner leaving takes the player out of Song Select. Asked every frame: no list without a banner.
+        if (lobby.Banner() is not { } text || !(shell.Active.Id == FlowScenes.SongSelect && shell.Match.Picked
             || shell.Match.HoldsReveal && shell.Active.Id == FlowScenes.Gameplay))
-        {
-            // Over the free play line, between the name boards.
-            float x = (OverlayPainter.StageWidth - BannerWidth) / 2;
-            quads.AddRange(painter.Panel(x, BannerTop, BannerWidth, BannerHeight, (254, 205, 1), (0, 0, 0), radius: 14, outlineWidth: 3));
-            quads.Add(painter.Text(text, OverlayPainter.StageWidth / 2, BannerTop + BannerHeight / 2, BannerWidth - 36, 30, slot: _bannerSlot));
-        }
+            return [];
+        // Over the free play line, between the name boards.
+        float x = (OverlayPainter.StageWidth - BannerWidth) / 2;
+        var quads = new List<RenderQuad>(painter.Panel(x, BannerTop, BannerWidth, BannerHeight, (254, 205, 1), (0, 0, 0), radius: 14, outlineWidth: 3));
+        quads.Add(painter.Text(text, OverlayPainter.StageWidth / 2, BannerTop + BannerHeight / 2, BannerWidth - 36, 30, slot: _bannerSlot));
         return quads;
     }
 

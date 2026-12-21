@@ -182,6 +182,12 @@ public sealed partial class LumenPlayer : IAvm1Host
 
     public ImmutableArray<string> CallbackNames => [.. _callbacks.Keys.Order(StringComparer.Ordinal)];
 
+    /// <summary>Whether the movie registered this callback (no list built, unlike <see cref="CallbackNames"/>).</summary>
+    public bool HasCallback(string name) => _callbacks.ContainsKey(name);
+
+    /// <summary>Whether the movie registered any callback yet.</summary>
+    public bool HasCallbacks => _callbacks.Count > 0;
+
     public ImmutableArray<LumenCallbackDescriptor> Callbacks =>
         [.. _callbacks
             .OrderBy(pair => pair.Key, StringComparer.Ordinal)

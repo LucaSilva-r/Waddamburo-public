@@ -94,7 +94,7 @@ internal sealed class ModalMovie : SkinOverlayMovie
     private Action<int>? _press;
     private int _count;
 
-    public ModalMovie(LumenGameSceneInstance scene, Func<LumenRenderSnapshot, IEnumerable<RenderQuad>> compose)
+    public ModalMovie(LumenGameSceneInstance scene, Action<LumenRenderSnapshot, List<RenderQuad>> compose)
         : base(scene, compose, "modal", "modal.revision", "modal.drawn", "modal")
     {
         Requests.Handle("modal.press", args =>

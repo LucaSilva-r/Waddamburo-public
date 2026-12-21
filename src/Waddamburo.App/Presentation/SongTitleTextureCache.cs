@@ -135,13 +135,19 @@ internal sealed class SongTitleTextureCache : ISongBoardTextureService, IDisposa
         return key;
     }
 
+    private readonly List<KeyValuePair<RasterKey, Task<RgbaTextSurface>>> _completed = [];
+
     public void UploadCompleted()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        var completed = _pending
-            .Where(pair => pair.Value.IsCompleted)
-            .Take(MaximumUploadsPerFrame)
-            .ToArray();
+        // Every frame: nothing pending is the usual case, and nothing is allocated for it.
+        if (_pending.Count == 0)
+            return;
+        var completed = _completed;
+        completed.Clear();
+        foreach (var pair in _pending)
+            if (pair.Value.IsCompleted && completed.Count < MaximumUploadsPerFrame)
+                completed.Add(pair);
         foreach (var (key, task) in completed)
         {
             _pending.Remove(key);

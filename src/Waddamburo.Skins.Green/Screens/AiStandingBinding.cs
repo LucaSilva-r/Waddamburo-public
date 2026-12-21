@@ -89,7 +89,7 @@ public sealed class AiStandingBinding(IReadOnlyList<(string Name, LumenHostValue
     /// <summary>Each tick: the numbers go out once the movie has registered its callbacks (after its first frame).</summary>
     public void Poll()
     {
-        if (_sent || _movie is not { CallbackNames.Length: > 0 } movie)
+        if (_sent || _movie is not { HasCallbacks: true } movie)
             return;
         _sent = true;
         foreach (var (name, arguments) in Setup)

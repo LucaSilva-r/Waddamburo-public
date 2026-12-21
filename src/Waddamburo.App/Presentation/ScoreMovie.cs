@@ -17,7 +17,7 @@ internal sealed class ScoreMovie : SkinOverlayMovie
     /// <summary>board.press(part[, index]) from the pointer: the board's input takes it at its next tick.</summary>
     public Action<string, int>? Pressed { get; set; }
 
-    public ScoreMovie(LumenGameSceneInstance scene, Uri? server, Func<LumenRenderSnapshot, IEnumerable<RenderQuad>> compose)
+    public ScoreMovie(LumenGameSceneInstance scene, Uri? server, Action<LumenRenderSnapshot, List<RenderQuad>> compose)
         : base(scene, compose, "board", "board.revision", "board.drawn", "leaderboard")
     {
         Requests.Handle("board.press", arguments =>

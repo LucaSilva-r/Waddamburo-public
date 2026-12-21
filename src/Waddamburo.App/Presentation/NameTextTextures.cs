@@ -17,13 +17,14 @@ internal sealed class NameTextTextures(SdlApplication application, string fontPa
 
     public RenderTextureId? Resolve(LumenNativeSurfaceKey key)
     {
+        // A name drawn already (every frame, each board): found before its key is parsed (parsing makes strings).
+        var scale = Math.Clamp((application.GetPixelSize().Height + 719) / 720, 1, 3);
+        if (_uploaded.TryGetValue((key.Value, scale), out var texture))
+            return texture;
         if (SpeedText.TryParse(key, out var speedWidth, out var speedHeight, out var speed))
             return speedLabel(speed, speedWidth, speedHeight);
         if (!NameText.TryParse(key, out var name, out var ranked))
             return null;
-        var scale = Math.Clamp((application.GetPixelSize().Height + 719) / 720, 1, 3);
-        if (_uploaded.TryGetValue((key.Value, scale), out var texture))
-            return texture;
         // Ranked names use less horizontal padding before being fitted into the plate, keeping
         // the lettering close to its natural width while preserving the gap and rounded-edge inset.
         var (width, height) = (ranked ? 144 : NameText.Box.Width, NameText.Box.Height);

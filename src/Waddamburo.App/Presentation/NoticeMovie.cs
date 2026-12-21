@@ -11,7 +11,7 @@ namespace Waddamburo.App.Presentation;
 /// </summary>
 internal sealed class NoticeMovie : SkinOverlayMovie
 {
-    public NoticeMovie(LumenGameSceneInstance scene, Func<LumenRenderSnapshot, IEnumerable<RenderQuad>> compose)
+    public NoticeMovie(LumenGameSceneInstance scene, Action<LumenRenderSnapshot, List<RenderQuad>> compose)
         : base(scene, compose, "notices", "inbox.revision", "inbox.drawn", "notices")
     {
         Requests.Handle("inbox.press", arguments => arguments is [{ Kind: LumenHostValueKind.Text or LumenHostValueKind.Number } what]

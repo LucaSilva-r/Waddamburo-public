@@ -17,7 +17,7 @@ internal sealed partial class GameShell
         if (!Arcade.Home || Service is null || Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "settings") is not { } scene)
             return;
         var textures = SceneTextures.Upload(Application, scene);
-        SettingsMovie = new Presentation.SettingsMovie(scene, snapshot => SceneTextures.Compose(snapshot, textures, "Settings", ResolveSurfaceFunc).Quads)
+        SettingsMovie = new Presentation.SettingsMovie(scene, (snapshot, into) => SceneTextures.ComposeInto(snapshot, into, textures, "Settings", ResolveSurfaceFunc))
         {
             OnFailed = () => Sync.Notices.AddLocal(Strings.T("notices.skin_settings_failed"), NoticeSeverity.Warning),
         };
@@ -29,7 +29,7 @@ internal sealed partial class GameShell
         if (!Arcade.Home || Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "scores") is not { } scene)
             return;
         var textures = SceneTextures.Upload(Application, scene);
-        _scores.Movie = new Presentation.ScoreMovie(scene, Arcade.Server, snapshot => SceneTextures.Compose(snapshot, textures, "Scores", ResolveSurfaceFunc).Quads)
+        _scores.Movie = new Presentation.ScoreMovie(scene, Arcade.Server, (snapshot, into) => SceneTextures.ComposeInto(snapshot, into, textures, "Scores", ResolveSurfaceFunc))
         {
             OnFailed = () => Sync.Notices.AddLocal(Strings.T("notices.skin_scores_failed"), NoticeSeverity.Warning),
         };
@@ -47,7 +47,7 @@ internal sealed partial class GameShell
         if (Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "search") is not { } scene)
             return;
         var textures = SceneTextures.Upload(Application, scene);
-        _search.Movie = new Presentation.SearchMovie(scene, snapshot => SceneTextures.Compose(snapshot, textures, "Search", ResolveSurfaceFunc).Quads)
+        _search.Movie = new Presentation.SearchMovie(scene, (snapshot, into) => SceneTextures.ComposeInto(snapshot, into, textures, "Search", ResolveSurfaceFunc))
         {
             OnFailed = () => Sync.Notices.AddLocal(Strings.T("notices.skin_search_failed"), NoticeSeverity.Warning),
         };
@@ -75,7 +75,7 @@ internal sealed partial class GameShell
         if (Sync.Pairing is null || Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "card") is not { } scene)
             return;
         var textures = SceneTextures.Upload(Application, scene);
-        _cardMovie = new Presentation.CardMovie(scene, snapshot => SceneTextures.Compose(snapshot, textures, "Card", ResolveSurfaceFunc).Quads);
+        _cardMovie = new Presentation.CardMovie(scene, (snapshot, into) => SceneTextures.ComposeInto(snapshot, into, textures, "Card", ResolveSurfaceFunc));
     }
 
     // The skin's notices movie (Waddamburo's frontend): none, or one that does not load, leaves the built-in notices.
@@ -84,7 +84,7 @@ internal sealed partial class GameShell
         if (_notices is null || Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "notices") is not { } scene)
             return;
         var textures = SceneTextures.Upload(Application, scene);
-        _notices.Movie = new Presentation.NoticeMovie(scene, snapshot => SceneTextures.Compose(snapshot, textures, "Notices", ResolveSurfaceFunc).Quads)
+        _notices.Movie = new Presentation.NoticeMovie(scene, (snapshot, into) => SceneTextures.ComposeInto(snapshot, into, textures, "Notices", ResolveSurfaceFunc))
         {
             OnFailed = () => Sync.Notices.AddLocal(Strings.T("notices.skin_failed"), NoticeSeverity.Warning),
         };

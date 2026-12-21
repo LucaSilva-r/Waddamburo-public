@@ -218,9 +218,6 @@ internal sealed partial class GameShell
         var quads = _frameQuads;
         quads.Clear();
         SceneTextures.ComposeInto(scene, quads, _presenter.Textures, "Scene", ResolveSurfaceFunc);
-        IEnumerable<RenderQuad> indicatorQuads(bool overIntermission) => _indicators is null ? []
-            : Unsqueezed(SceneTextures.Compose(_indicators.CreateSnapshot(overIntermission, interpolation), _indicatorTextures,
-                "Indicator", ResolveSurfaceFunc).Quads);
         if (Active.Id == FlowScenes.Gameplay)
         {
             if (Gameplay.Camera is { } camera)
@@ -234,33 +231,33 @@ internal sealed partial class GameShell
         if (!Editor.IsOpen && _gameplay.Reviewing && _gameplay.Review is { } review)
             quads.AddRange(_reviewBar.Quads(review, _gameplay.Training, _gameplay.AutoplayReview && _gameplay.Training is null));
         if (_playerSetup is not null)
-            quads.AddRange(Fitted(_playerSetup.Quads(interpolation), centred: true));
-        quads.AddRange(indicatorQuads(false));
-        quads.AddRange(Overlay.Quads(interpolation, ResolveSurfaceFunc));
+            addFitted(quads, _playerSetup.Quads(interpolation), centred: true);
+        addIndicators(quads, overIntermission: false, interpolation);
+        Overlay.AddQuads(quads, interpolation, ResolveSurfaceFunc);
         // The online lobby shades (frosts) Song Select, all but its Don-chans and name boards: those come again over it.
         var frosted = 0;
         if (Room.ShadesScene && Active.Id == FlowScenes.SongSelect)
         {
             frosted = quads.Count;
-            quads.AddRange(Fitted(Room.Shade(), centred: true));
+            addFitted(quads, Room.Shade(), centred: true);
             quads.AddRange(players(scene, interpolation));
         }
         foreach (var overlay in _inputOverlays)
             if (overlay != _search && overlay != _notices && overlay != Modal)
-                quads.AddRange(Fitted(overlay.Quads(), centred: true));
+                addFitted(quads, overlay.Quads(), centred: true);
         // The skin's leaderboard: a page over the frosted screen.
         if (_scores.Skinned && _scores.Movie is { } scoreMovie)
         {
             frosted = quads.Count;
-            quads.AddRange(Unsqueezed(scoreMovie.Quads(interpolation)));
+            addFitted(quads, scoreMovie.Quads(interpolation), squeezeOnly: true);
         }
-        quads.AddRange(indicatorQuads(true));
+        addIndicators(quads, overIntermission: true, interpolation);
         if (LumenPlayer.Inspect && _inspected is { } inspected)
             quads.AddRange(inspectMarker(inspected));
         if (_cardMovie is { Failed: false } cardMovie && Sync.Pairing is not null)
-            quads.AddRange(Unsqueezed(cardMovie.Quads(interpolation)));
+            addFitted(quads, cardMovie.Quads(interpolation), squeezeOnly: true);
         else
-            quads.AddRange(Fitted(pillQuads()));
+            addFitted(quads, pillQuads());
         if (_notices is not null)
             // A replay being watched shows its toasts (a report's answer, a sanction); a song being played holds them.
         {
@@ -268,10 +265,10 @@ internal sealed partial class GameShell
             // The open panel is a menu page too: the screen under it frosted (blurred and darkened).
             if (_notices.Open && !onLane)
                 frosted = quads.Count;
-            quads.AddRange(Fitted(_notices.Quads(onLane, Active.Id == FlowScenes.DonRoom ? "F8" : null)));
+            addFitted(quads, _notices.Quads(onLane, Active.Id == FlowScenes.DonRoom ? "F8" : null));
             // The skin's notices movie places itself on the stage (its anchors), as the indicators do.
             if (_notices.Movie is { } noticeMovie)
-                quads.AddRange(Unsqueezed(noticeMovie.Quads(interpolation)));
+                addFitted(quads, noticeMovie.Quads(interpolation), squeezeOnly: true);
         }
         // Song search is a menu page: everything under it frosted, as the settings are.
         if (_search.IsOpen)
@@ -292,8 +289,8 @@ internal sealed partial class GameShell
             quads.AddRange(Modal.Movie is { } movie ? Unsqueezed(movie.Quads(interpolation)) : Fitted(Modal.Quads(), centred: true));
         }
         // The frame reads the reused list without a copy: valid until the next one (the presenter detaches what it holds).
-        var result = RenderFrame.Shared(RenderColor.Black, quads, (double)scene.StageWidth / scene.StageHeight,
-            blurredQuads: frosted, backdropBrightness: HomeControls.BackdropBrightness);
+        var result = _sceneFrame = RenderFrame.Shared(RenderColor.Black, quads, (double)scene.StageWidth / scene.StageHeight,
+            blurredQuads: frosted, backdropBrightness: HomeControls.BackdropBrightness, reuse: _sceneFrame);
         _presenter.Presented(result, Overlay.IsShown);
         Painter.EndFrame();
         return _home.Draw(result);
@@ -313,6 +310,22 @@ internal sealed partial class GameShell
 
     private IEnumerable<RenderQuad> unsqueezedAll(IEnumerable<RenderQuad> quads, bool centred) =>
         quads.Select(quad => unsqueezed(quad, centred));
+
+    // Fitted (or only unsqueezed) into the frame's own list, in place: no Select or closure per overlay per frame.
+    private void addFitted(List<RenderQuad> quads, IEnumerable<RenderQuad> add, bool centred = false, bool atTop = false,
+        bool squeezeOnly = false)
+    {
+        var from = quads.Count;
+        quads.AddRange(add);
+        if (squeezeOnly)
+        {
+            if (Application.Squeeze43)
+                for (var index = from; index < quads.Count; index++)
+                    quads[index] = unsqueezed(quads[index], centred);
+        }
+        else
+            FitInPlace(quads, from, centred, atTop);
+    }
 
     /// <summary><see cref="Fitted"/> on a list's quads from <paramref name="from"/> on, in place (a frame's own list: no copy).</summary>
     internal void FitInPlace(List<RenderQuad> quads, int from = 0, bool centred = false, bool atTop = false)
@@ -340,6 +353,19 @@ internal sealed partial class GameShell
             : centred ? vertex with { X = .5f + (vertex.X - .5f) * shrink, Y = atTop ? vertex.Y * shrink : .5f + (vertex.Y - .5f) * shrink }
             : vertex with { X = vertex.X + (vertex.X >= .5f ? edge : -edge) };
         return quad with { TopLeft = v(quad.TopLeft), TopRight = v(quad.TopRight), BottomRight = v(quad.BottomRight), BottomLeft = v(quad.BottomLeft) };
+    }
+
+    // The system indicators straight into the frame's list, unsqueezed there (no frame, array or enumerable of their own).
+    private void addIndicators(List<RenderQuad> quads, bool overIntermission, float interpolation)
+    {
+        if (_indicators is null)
+            return;
+        var from = quads.Count;
+        SceneTextures.ComposeInto(_indicators.CreateSnapshot(overIntermission, interpolation), quads, _indicatorTextures,
+            "Indicator", ResolveSurfaceFunc);
+        if (Application.Squeeze43)
+            for (var index = from; index < quads.Count; index++)
+                quads[index] = unsqueezed(quads[index], centred: false);
     }
 
     /// <summary>
@@ -486,8 +512,11 @@ internal sealed partial class GameShell
         var hudFrom = top.Count;
         top.AddRange(_performance.Quads());
         FitInPlace(top, hudFrom);
-        return frame.WithOnTop(top);
+        return frame.WithOnTop(top, _topFrame) is var withTop && withTop != frame ? _topFrame = withTop : withTop;
     }
+
+    // The frame objects over the reused lists, pointed at each new frame (no object per frame).
+    private RenderFrame? _sceneFrame, _topFrame, _widenedFrame;
 
     // The touch buttons for what a keyboard does here that the drum can't (each presses the key the scene already reads):
     // song select's scores list, a replay's and practice's play controls (their lane drags: TouchDragArea). None under an
@@ -614,6 +643,7 @@ internal sealed partial class GameShell
         _widened.Clear();
         foreach (var quad in frame.QuadSpan)
             _widened.Add(quad with { TopLeft = at(quad.TopLeft), TopRight = at(quad.TopRight), BottomRight = at(quad.BottomRight), BottomLeft = at(quad.BottomLeft) });
-        return RenderFrame.Shared(frame.ClearColor, _widened, width / Waddamburo.Lumen.Rendering.LumenStage.Height, frame.BlurredQuads, frame.BackdropBrightness);
+        return _widenedFrame = RenderFrame.Shared(frame.ClearColor, _widened, width / Waddamburo.Lumen.Rendering.LumenStage.Height,
+            frame.BlurredQuads, frame.BackdropBrightness, _widenedFrame);
     }
 }

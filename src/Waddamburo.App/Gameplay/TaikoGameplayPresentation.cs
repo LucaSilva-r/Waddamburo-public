@@ -576,25 +576,31 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         var snapshot = LumenScenePlayer.Render(1280, 720, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(frame),
             interpolation, beats, _sceneQuads);
         if (Video is { } video)
-        {
-            // A seen-through video (added or keyed: holograms, green screens) takes the dancers' place, at their depth:
-            // the backdrops above them (sparkles, the Go-Go splash) stay over it, as on a stage. An opaque one covers all.
-            bool dancer(LumenSceneLayer layer) => _lanes.Any(lane => lane.IsDancer(layer));
-            var split = video.HidesDancers && backdrops.FindIndex(dancer) is var at and >= 0 ? at : backdrops.Count;
-            // ponytail: a video frame still allocates (the filtered lists and the composed snapshot); videos only.
-            var under = video.CoversStage ? [] : LumenScenePlayer.Render(1280, 720,
-                [.. backdrops[..split].Where(layer => visible(layer) && (!video.HidesDancers || !dancer(layer)))], interpolation, beats, _backdropQuads).Quads;
-            var over = LumenScenePlayer.Render(1280, 720,
-                [.. backdrops[split..].Where(layer => visible(layer) && !dancer(layer))], interpolation, beats, _overDancerQuads).Quads;
-            var videoQuad = VideoQuad(video, LumenStage.Width);
-            // Full-screen Fit exposes the black frame clear. Below the lane, cover the scenery behind the bars.
-            if (video is { UnderLane: true, Scaling: VideoScaling.Fit, Area: null, HidesDancers: false, Additive: false })
-                under = under.Add(VideoQuad(video with { Shown = false, Scaling = VideoScaling.Stretch }, LumenStage.Width));
-            snapshot = new LumenRenderSnapshot(1280, 720, [.. under, videoQuad, .. over, .. snapshot.Quads]);
-        }
+            snapshot = withVideo(snapshot, video, interpolation, beats);
         foreach (var lane in _lanes)
             snapshot = lane.Tint(snapshot, (hidden & GreenVisual.Character) != 0, uiOpacity);
         return snapshot;
+    }
+
+    // The video's lambdas in a method of their own: captured locals allocate their closure on entry, video or not.
+    private LumenRenderSnapshot withVideo(LumenRenderSnapshot snapshot, GameplayVideoLayer video, float interpolation,
+        Func<LumenPlayer, float> beats)
+    {
+        var backdrops = _backdrops;
+        // A seen-through video (added or keyed: holograms, green screens) takes the dancers' place, at their depth:
+        // the backdrops above them (sparkles, the Go-Go splash) stay over it, as on a stage. An opaque one covers all.
+        bool dancer(LumenSceneLayer layer) => _lanes.Any(lane => lane.IsDancer(layer));
+        var split = video.HidesDancers && backdrops.FindIndex(dancer) is var at and >= 0 ? at : backdrops.Count;
+        // ponytail: a video frame still allocates (the filtered lists and the composed snapshot); videos only.
+        var under = video.CoversStage ? [] : LumenScenePlayer.Render(1280, 720,
+            [.. backdrops[..split].Where(layer => visible(layer) && (!video.HidesDancers || !dancer(layer)))], interpolation, beats, _backdropQuads).Quads;
+        var over = LumenScenePlayer.Render(1280, 720,
+            [.. backdrops[split..].Where(layer => visible(layer) && !dancer(layer))], interpolation, beats, _overDancerQuads).Quads;
+        var videoQuad = VideoQuad(video, LumenStage.Width);
+        // Full-screen Fit exposes the black frame clear. Below the lane, cover the scenery behind the bars.
+        if (video is { UnderLane: true, Scaling: VideoScaling.Fit, Area: null, HidesDancers: false, Additive: false })
+            under = under.Add(VideoQuad(video with { Shown = false, Scaling = VideoScaling.Stretch }, LumenStage.Width));
+        return new LumenRenderSnapshot(1280, 720, [.. under, videoQuad, .. over, .. snapshot.Quads]);
     }
 
     // The variable-width stage is centred on x=640. Green instead squeezes its 1280 units into a 4:3 viewport.

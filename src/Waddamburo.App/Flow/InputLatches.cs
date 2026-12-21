@@ -24,6 +24,9 @@ internal sealed class InputLatches
     /// <summary>Latches one rendered frame's presses.</summary>
     public void Frame(SdlKeyboardSnapshot keyboard)
     {
+        // Every frame, almost always without a press: nothing to latch (the LINQ below boxes the array).
+        if (keyboard.Presses.IsEmpty)
+            return;
         _drumSide ??= drumSide(keyboard.Presses);
         _skip |= keyboard.Presses.Any(static press => press.Key == SdlKeyboardKey.Space);
         _attract |= keyboard.Presses.Any(static press => press.Key == SdlKeyboardKey.F1);

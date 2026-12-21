@@ -23,7 +23,7 @@ public sealed class GameAiBattleMovies
         (_backdrop, _hitEffect, _timer, _board, _icons, _result) =
             (movie("ai_enso_bg"), movie("ai_hit_effect"), movie("time"), movie("score_board"), movie("section_win_icon"), movie("battle_result"));
         // Their callbacks register on their first frame: nothing is told before.
-        battle.Ready = () => !new[] { _backdrop, _hitEffect, _timer, _icons }.Any(static player => player is { CallbackNames.Length: 0 });
+        battle.Ready = () => !new[] { _backdrop, _hitEffect, _timer, _icons }.Any(static player => player is { HasCallbacks: false });
         battle.Initialized += sections =>
         {
             both("AIEnsoBGInitialize", number(sections));

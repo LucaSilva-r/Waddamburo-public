@@ -51,7 +51,7 @@ public sealed class IndicatorParts(IndicatorPartsScene scene, bool countdown)
         {
             // A stand-in (no such movie) never registers any and takes every call.
             // One of ours reads the provider: nothing to set up.
-            if (part.Player.CallbackNames.Length == 0 && !part.Player.StandIn && !part.Player.UsesProvider) return false;
+            if (!part.Player.HasCallbacks && !part.Player.StandIn && !part.Player.UsesProvider) return false;
             part.Setup();
             return true;
         });

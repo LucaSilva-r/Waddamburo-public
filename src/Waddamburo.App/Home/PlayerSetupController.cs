@@ -318,11 +318,13 @@ internal sealed class PlayerSetupController : IDisposable
     public IEnumerable<RenderQuad> SignInQuads() => shell.Fitted(_signIn.Quads(), centred: true);
 
     /// <summary>Home players' names over the entry's boards, and the setup's arrows and option text.</summary>
-    public IEnumerable<RenderQuad> Quads(float interpolation)
+    public IEnumerable<RenderQuad> Quads(float interpolation) =>
+        shell.Active.Id != FlowScenes.Entry ? [] : entryQuads(interpolation);
+
+    // Its lambdas capture locals: a closure made on entry, so only on the entry screen.
+    private IEnumerable<RenderQuad> entryQuads(float interpolation)
     {
         var overlay = _overlay;
-        if (shell.Active.Id != FlowScenes.Entry)
-            return [];
         // The tag follows the live choice; the stand shows what is on it now (it swaps mid-smoke), and its
         // text only once the smoke has burst.
         var live = _flow is { IsOpen: true } setup && shell.Hosts.Entry is { SetupMode: true } ? setup.Columns() : null;

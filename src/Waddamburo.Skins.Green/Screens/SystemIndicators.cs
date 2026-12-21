@@ -335,10 +335,13 @@ public sealed class SystemIndicators : ISystemIndicators
         }
         else if (_coinsVisible)
             visible[count++] = layers[2];
-        return LumenScenePlayer.Render(1280, 720, visible.AsSpan(0, count), interpolation);
+        // Into a reused buffer each (the two are composed one after the other): no quad array per frame.
+        return LumenScenePlayer.Render(1280, 720, visible.AsSpan(0, count), interpolation,
+            buffer: _buffers[overIntermission ? 1 : 0]);
     }
 
     private readonly LumenSceneLayer[] _visible = new LumenSceneLayer[2];
+    private readonly LumenQuadBuffer[] _buffers = [new(), new()];
 
     /// <summary>The network icon alone, for the black screen between scene loads.</summary>
     public LumenRenderSnapshot CreateNetworkSnapshot(float interpolation) =>

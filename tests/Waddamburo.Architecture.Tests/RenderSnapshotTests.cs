@@ -41,6 +41,29 @@ public sealed class RenderSnapshotTests
     }
 
     [Fact]
+    public void ReusedSharedFramesArePointedAtTheNextFrame()
+    {
+        var quad = RenderQuad.FromRectangles(new RenderTextureId(1), new(0, 0, 1, 1), new(0, 0, 1, 1),
+            new(1, 1, 1, 1), new(0, 0, 0, 0));
+        var list = new List<RenderQuad> { quad, quad };
+        var scene = RenderFrame.Shared(new(0, 0, 0, 1), list, blurredQuads: 1);
+        var shown = scene.WithOnTop([quad]);
+        // The next frame: the same list built again, the same two objects pointed at it.
+        list.Clear();
+        list.Add(quad);
+        var nextScene = RenderFrame.Shared(new(0, 0, 0, 1), list, reuse: scene);
+        Assert.Same(scene, nextScene);
+        Assert.Equal(1, nextScene.QuadSpan.Length);
+        Assert.Equal(0, nextScene.BlurredQuads);
+        var nextShown = nextScene.WithOnTop([quad, quad], shown);
+        Assert.Same(shown, nextShown);
+        Assert.Equal(3, nextShown.QuadSpan.Length);
+        Assert.Equal(1, nextScene.QuadSpan.Length); // the base still reads its own part
+        // Another list is never reused into: a new frame.
+        Assert.NotSame(scene, RenderFrame.Shared(new(0, 0, 0, 1), [quad], reuse: scene));
+    }
+
+    [Fact]
     public void AdapterPreservesMaskOrderDepthAndTextureCoordinates()
     {
         var shape = new LumenRenderQuad(3, new(0, 0, 0, 0), new(100, 0, 1, 0),

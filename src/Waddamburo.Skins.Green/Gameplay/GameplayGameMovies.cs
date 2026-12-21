@@ -255,7 +255,7 @@ public sealed class GameplayGameMovies(
 
     public void Stepped(LumenPlayer note)
     {
-        if (game(note) is { } movie && movie.CallbackNames.Contains("OnUpdate")) call(movie, "OnUpdate");
+        if (game(note) is { } movie && movie.HasCallback("OnUpdate")) call(movie, "OnUpdate");
     }
 
     public void Struck(LumenPlayer note)

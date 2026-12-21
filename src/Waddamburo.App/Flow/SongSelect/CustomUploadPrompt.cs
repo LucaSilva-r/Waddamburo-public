@@ -44,7 +44,8 @@ internal sealed class CustomUploadPrompt(GameShell shell, string fontPath) : IIn
         return true;
     }
 
-    public IEnumerable<RenderQuad> Quads() => shell.Fitted(_menu.Quads(), centred: true);
+    // Asked every frame: closed, nothing is built.
+    public IEnumerable<RenderQuad> Quads() => IsOpen ? shell.Fitted(_menu.Quads(), centred: true) : [];
 
     public void Dispose() => _menu.Dispose();
 }

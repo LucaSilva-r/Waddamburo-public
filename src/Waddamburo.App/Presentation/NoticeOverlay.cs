@@ -193,6 +193,16 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
             Movie.Hidden = onLane;
         if (onLane)
             return [];
+        // Nothing up, nothing new and the empty state already shown (most frames): nothing to build.
+        if (_idle && !Open && _arrived.IsEmpty && !_jobs.AnyVisible)
+            return [];
+        _idle = false;
+        return build(closeKey);
+    }
+
+    // The lambdas below capture locals: in this method their closure is made only when there is something to build.
+    private List<RenderQuad> build(string closeKey)
+    {
         var now = DateTimeOffset.UtcNow;
         var quads = new List<RenderQuad>();
         if (Open)
@@ -221,6 +231,7 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
                 {
                 }
                 movie?.Show(false, T("notices.title"), "", T("notices.empty"), [], [], [], -1, "");
+                _idle = true;
                 return quads;
             }
             _toasts.RemoveAll(toast => now - toast.Since > ToastTime);
@@ -232,6 +243,7 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
                     [.. _toasts.Select(toast => card(toast.Notice) with { Shown = shownFor(now - toast.Since) })],
                     [.. onScreen.Select(task)], -1, "");
                 report(_toasts.Select(static toast => toast.Notice));
+                _idle = _toasts.Count == 0 && !onScreen.Any();
                 return [];
             }
             var y = ToastTop;
@@ -249,9 +261,13 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
                 y += height + Gap;
             }
             report(_toasts.Select(static toast => toast.Notice));
+            _idle = _toasts.Count == 0 && quads.Count == 0;
         }
         return quads;
     }
+
+    // The empty state is on screen and nothing has changed since: frames skip building it again.
+    private bool _idle;
 
     // How far a toast up for `left` is shown: fading in, then out at the end.
     private static float shownFor(TimeSpan left) => (float)Math.Clamp(Math.Min(left / Fade, (ToastTime - left) / Fade), 0, 1);

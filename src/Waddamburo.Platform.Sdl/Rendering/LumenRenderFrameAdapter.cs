@@ -17,7 +17,7 @@ public static class LumenRenderFrameAdapter
 
         // Exact capacity: MoveToImmutable hands the array to the frame without a copy.
         var quads = ImmutableArray.CreateBuilder<RenderQuad>(snapshot.Count);
-        append(snapshot, resolveTexture, resolveNativeSurface, quads.Add);
+        append(snapshot, resolveTexture, resolveNativeSurface, quads);
         return new RenderFrame(
             clearColor,
             quads.Count == quads.Capacity ? quads.MoveToImmutable() : quads.ToImmutable(),
@@ -35,14 +35,14 @@ public static class LumenRenderFrameAdapter
         ArgumentNullException.ThrowIfNull(into);
         ArgumentNullException.ThrowIfNull(resolveTexture);
         into.EnsureCapacity(into.Count + snapshot.Count);
-        append(snapshot, resolveTexture, resolveNativeSurface, into.Add);
+        append(snapshot, resolveTexture, resolveNativeSurface, into);
     }
 
     /// <summary>Native surfaces that are pixel art: drawn with nearest sampling, as bilinear rounds their corners.</summary>
     public static Func<LumenNativeSurfaceKey, bool>? NearestSurfaces { get; set; }
 
     private static void append(LumenRenderSnapshot snapshot, Func<uint, RenderTextureId> resolveTexture,
-        Func<LumenNativeSurfaceKey, RenderTextureId?>? resolveNativeSurface, Action<RenderQuad> add)
+        Func<LumenNativeSurfaceKey, RenderTextureId?>? resolveNativeSurface, ICollection<RenderQuad> into)
     {
         var inverseWidth = 1f / snapshot.StageWidth;
         var inverseHeight = 1f / snapshot.StageHeight;
@@ -61,7 +61,8 @@ public static class LumenRenderFrameAdapter
             if (texture is null)
                 continue;
 
-            add(new RenderQuad(
+            // Through the interface (a list or a builder): a method group passed as a delegate allocated one a call.
+            into.Add(new RenderQuad(
                 texture.Value,
                 convert(quad.TopLeft, inverseWidth, inverseHeight),
                 convert(quad.TopRight, inverseWidth, inverseHeight),

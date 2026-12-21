@@ -96,6 +96,14 @@ internal sealed class IntermissionOverlay(SdlApplication application, LumenGameS
 
     private readonly LumenQuadBuffer _quads = new();
 
+    /// <summary>As <see cref="Quads"/>, appended to a frame's own list (no frame or array of their own: every frame).</summary>
+    public void AddQuads(List<RenderQuad> into, float interpolation, Func<LumenNativeSurfaceKey, RenderTextureId?> surfaces)
+    {
+        if (_scene is not null)
+            SceneTextures.ComposeInto(_scene.Player.CreateRenderSnapshot(interpolation, buffer: _quads), into, _textures,
+                "Intermission", surfaces);
+    }
+
     public IEnumerable<RenderQuad> Quads(float interpolation, Func<LumenNativeSurfaceKey, RenderTextureId?> surfaces) =>
         _scene is null ? [] : SceneTextures.Compose(_scene.Player.CreateRenderSnapshot(interpolation, buffer: _quads), _textures, "Intermission",
             surfaces).Quads;
@@ -333,6 +341,12 @@ internal static class SceneTextures
     {
         if (Resolvers.TryGetValue(textures, out var kept) && kept.Item1 == owner)
             return kept.Item2;
+        return newResolver(textures, owner);
+    }
+
+    // The lambda captures the parameters, so its closure is made on entry: here, not on every hit above.
+    private static Func<uint, RenderTextureId> newResolver(RenderTextureId[] textures, string owner)
+    {
         Func<uint, RenderTextureId> resolve = index => index < textures.Length
             ? textures[index]
             : throw new InvalidDataException($"{owner} snapshot references missing texture {index}.");

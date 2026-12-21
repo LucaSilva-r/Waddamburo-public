@@ -707,8 +707,20 @@ public sealed partial class LumenPlayer
     {
         // Drawn insets shrink by the shape's own scale; the texture's stay as authored (the corners sample the whole cap).
         var drawn = slice;
+        // One walk, no LINQ or arrays: drawn for every sliced shape every frame.
         var vertices = geometry.Vertices;
-        float x0 = vertices.Min(static v => v.X), x1 = vertices.Max(static v => v.X), y0 = vertices.Min(static v => v.Y), y1 = vertices.Max(static v => v.Y);
+        if (vertices.Length == 0)
+            return;
+        float x0 = float.MaxValue, x1 = float.MinValue, y0 = float.MaxValue, y1 = float.MinValue;
+        LmbVertex topLeft = vertices[0], bottomRight = vertices[0];
+        foreach (var vertex in vertices)
+        {
+            (x0, x1, y0, y1) = (Math.Min(x0, vertex.X), Math.Max(x1, vertex.X), Math.Min(y0, vertex.Y), Math.Max(y1, vertex.Y));
+            if (vertex.X + vertex.Y < topLeft.X + topLeft.Y)
+                topLeft = vertex;
+            if (vertex.X + vertex.Y > bottomRight.X + bottomRight.Y)
+                bottomRight = vertex;
+        }
         float scaleX = MathF.Sqrt(own.M11 * own.M11 + own.M12 * own.M12), scaleY = MathF.Sqrt(own.M21 * own.M21 + own.M22 * own.M22);
         if (scaleX > 0 && scaleY > 0)
         {
@@ -720,26 +732,26 @@ public sealed partial class LumenPlayer
                 fit = Math.Min(fit, (y1 - y0) * scaleY / (slice.Top + slice.Bottom));
             drawn = (slice.Left * fit / scaleX, slice.Top * fit / scaleY, slice.Right * fit / scaleX, slice.Bottom * fit / scaleY);
         }
-        var topLeft = vertices.MinBy(static v => v.X + v.Y);
-        var bottomRight = vertices.MaxBy(static v => v.X + v.Y);
         float width = x1 - x0, height = y1 - y0;
         if (width <= 0 || height <= 0)
             return;
-        float[] xs = [x0, x0 + Math.Min(drawn.Left, width / 2), x1 - Math.Min(drawn.Right, width / 2), x1];
-        float[] ys = [y0, y0 + Math.Min(drawn.Top, height / 2), y1 - Math.Min(drawn.Bottom, height / 2), y1];
-        float u(float x) => topLeft.U + (bottomRight.U - topLeft.U) * (x - x0) / width;
-        float v(float y) => topLeft.V + (bottomRight.V - topLeft.V) * (y - y0) / height;
-        float[] us = [u(x0), u(x0 + Math.Min(slice.Left, width / 2)), u(x1 - Math.Min(slice.Right, width / 2)), u(x1)];
-        float[] vs = [v(y0), v(y0 + Math.Min(slice.Top, height / 2)), v(y1 - Math.Min(slice.Bottom, height / 2)), v(y1)];
-        LumenRenderVertex at(int column, int row)
-        {
-            var (px, py) = transform.Transform(xs[column], ys[row]);
-            return new LumenRenderVertex(px, py, us[column], vs[row]);
-        }
+        Span<float> xs = [x0, x0 + Math.Min(drawn.Left, width / 2), x1 - Math.Min(drawn.Right, width / 2), x1];
+        Span<float> ys = [y0, y0 + Math.Min(drawn.Top, height / 2), y1 - Math.Min(drawn.Bottom, height / 2), y1];
+        // The texture's columns and rows: the authored insets, as a share of the shape mapped onto its UVs.
+        float du = (bottomRight.U - topLeft.U) / width, dv = (bottomRight.V - topLeft.V) / height;
+        Span<float> us = [topLeft.U, topLeft.U + du * Math.Min(slice.Left, width / 2), topLeft.U + du * (width - Math.Min(slice.Right, width / 2)), topLeft.U + du * width];
+        Span<float> vs = [topLeft.V, topLeft.V + dv * Math.Min(slice.Top, height / 2), topLeft.V + dv * (height - Math.Min(slice.Bottom, height / 2)), topLeft.V + dv * height];
+        Span<LumenRenderVertex> at = stackalloc LumenRenderVertex[16];
+        for (var row = 0; row < 4; row++)
+            for (var column = 0; column < 4; column++)
+            {
+                var (px, py) = transform.Transform(xs[column], ys[row]);
+                at[row * 4 + column] = new LumenRenderVertex(px, py, us[column], vs[row]);
+            }
         for (var row = 0; row < 3; row++)
             for (var column = 0; column < 3; column++)
                 quads.Add(new LumenRenderQuad(geometry.TextureIndex,
-                    at(column, row), at(column + 1, row), at(column + 1, row + 1), at(column, row + 1),
+                    at[row * 4 + column], at[row * 4 + column + 1], at[(row + 1) * 4 + column + 1], at[(row + 1) * 4 + column],
                     color.Multiply, color.Add, blend, MaskDepth: maskDepth) { Slice = (byte)(column + 1) });
     }
 

@@ -101,6 +101,12 @@ internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenM
         // Nothing to load (every frame of a song): skip the closures and the dictionary walk.
         if (!warm && !movies.HasPrefetches)
             return;
+        uploadAhead(still, warm);
+    }
+
+    // The local function captures locals: its closure is made on entry, so here, past the early return.
+    private void uploadAhead(bool still, bool warm)
+    {
         var budget = still ? StillBudget : UploadAheadBudget;
         var start = Stopwatch.GetTimestamp();
         // A switch waits for its own prefetch (the attract's caution screen held 7.6 s for the demo at the moving cap):

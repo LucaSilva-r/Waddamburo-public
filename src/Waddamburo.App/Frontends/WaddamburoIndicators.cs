@@ -37,14 +37,18 @@ internal sealed class WaddamburoIndicators(LumenGameSceneInstance scene) : ISyst
     // Drawn every frame: each snapshot reuses its own quad list.
     private readonly LumenQuadBuffer _quads = new(), _networkQuads = new();
 
+    // Their stages too, made at first use (the scene's layers never change).
+    private LumenScenePlayer? _over, _under, _network;
+
     public LumenRenderSnapshot CreateSnapshot(bool overIntermission, float interpolation)
     {
         var layers = scene.Player.Layers;
-        return new LumenScenePlayer(1280, 720, overIntermission ? [layers[0], layers[1]] : [layers[2]]).CreateRenderSnapshot(interpolation, buffer: _quads);
+        var stage = overIntermission ? _over ??= new(1280, 720, [layers[0], layers[1]]) : _under ??= new(1280, 720, [layers[2]]);
+        return stage.CreateRenderSnapshot(interpolation, buffer: _quads);
     }
 
     public LumenRenderSnapshot CreateNetworkSnapshot(float interpolation) =>
-        new LumenScenePlayer(1280, 720, [scene.Player.Layers[0]]).CreateRenderSnapshot(interpolation, buffer: _networkQuads);
+        (_network ??= new(1280, 720, [scene.Player.Layers[0]])).CreateRenderSnapshot(interpolation, buffer: _networkQuads);
 
     public void SetupPanels(bool left, bool right)
     {
