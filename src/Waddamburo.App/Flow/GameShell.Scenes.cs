@@ -61,6 +61,9 @@ internal sealed partial class GameShell
         if (Reload.Busy || Coordinator.Flow.State != GameFlowState.Active)
             return "the screen is already changing";
         SongSelectFlow.AbandonCover();
+        // Everyone still in stands on their drum there: one who joined after the credit started was left out, but played on.
+        if (Players.JoinedSides.Count > 0)
+            Credit.EntryTrigger = Players.JoinedSides.Count == 2 ? 2 : Players.JoinedSides.Min;
         Reload.Start(static () => { }, FlowScenes.Entry, Screens.Fade);
         return null;
     }
