@@ -47,7 +47,35 @@ public sealed record NijiiroEnsoResult(
     int GaugeSegments,
     bool Cleared,
     long? PreviousBest = null,
-    bool LastSong = false, NijiiroEnsoResult? Second = null);
+    bool LastSong = false, NijiiroEnsoResult? Second = null, NijiiroAiResult? Ai = null);
+
+/// <summary>
+/// An AI battle's results: its sections and their scores, the player's section bests before it, and with a player whose
+/// wins are kept the wins after it and the next reward's win count (0: every reward had).
+/// </summary>
+public sealed record NijiiroAiResult(IReadOnlyList<Waddamburo.Game.Gameplay.AiBattleSection> Sections, IReadOnlyList<int> Scores,
+    IReadOnlyList<Waddamburo.Game.Gameplay.AiSectionCounts>? Best, bool Won, int? Wins, int NextRewardWins, bool PlayedToEnd = true)
+{
+    /// <summary>
+    /// A battle's sections as its results show them: a song left before its end loses every section, with nothing counted.
+    /// </summary>
+    public static NijiiroAiResult Of(Waddamburo.Game.Gameplay.AiBattleOutcome outcome, int score, bool skipped,
+        IReadOnlyList<Waddamburo.Game.Gameplay.AiSectionCounts>? best = null, int? wins = null)
+    {
+        if (skipped)
+            return new(new Waddamburo.Game.Gameplay.AiBattleSection[outcome.Planned], new int[outcome.Planned], best, false, wins, Next(wins), false);
+        // What is scored after the last section's end is that section's.
+        var ends = outcome.ScoresAt.Select(static at => (int)at).ToArray();
+        if (ends.Length > 0) ends[^1] = score;
+        return new(outcome.Sections, [.. ends.Select((end, index) => end - (index == 0 ? 0 : ends[index - 1]))], best, outcome.Won, wins, Next(wins));
+    }
+
+    /// <summary>The win counts Nijiiro rewards.</summary>
+    private static readonly int[] RewardWins = [1, 2, 10, 25, 50, 75, 100, 125, 150, 175, 200, 250, 300, 350, 400, 500, 600, 765, 876,
+        1000, 2000, 3000, 4000, 5000, 10000];
+
+    public static int Next(int? wins) => wins is { } had ? RewardWins.FirstOrDefault(step => step > had) : 0;
+}
 
 /// <summary>
 /// The players the host has seated (side 0 = 1P, 1 = 2P): what Nijiiro's name plates and record lookups show.
@@ -85,6 +113,9 @@ public interface INijiiroPlayerData
     Waddamburo.Game.Flow.CoinBank? Coins => null;
     bool TwoPlayers => false;
     bool DanAvailable => false;
+    bool AiBattleAvailable => false;
+    /// <summary>The first player's AI battle wins, and how many more the next reward takes (0: none left).</summary>
+    (int Wins, int ToNextReward) AiBattleWins => (0, 1);
     bool TimerFrozen => false;
     bool English => false;
 

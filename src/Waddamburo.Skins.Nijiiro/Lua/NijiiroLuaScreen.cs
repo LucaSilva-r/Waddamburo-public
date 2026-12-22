@@ -53,6 +53,8 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
     private bool _lumenPlaying;
     private bool _failed;
     private readonly DanCourseResult? _danResult;
+    private bool _entryOver;
+    private readonly bool _aiBattle; // AI battle's Song Select: the same data and outputs, its own script
 
     public NijiiroLuaScreen(
         NijiiroScreenId id,
@@ -64,10 +66,12 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         NijiiroEnsoResult? ensoResult = null,
         INijiiroPlayerData? players = null,
         IReadOnlyList<DanCourseStatus>? courses = null,
-        IReadOnlyDictionary<string, int>? medals = null, DanCourseResult? danResult = null)
+        IReadOnlyDictionary<string, int>? medals = null, DanCourseResult? danResult = null,
+        IReadOnlyList<NijiiroEnsoResult>? aiPlays = null)
     {
         _courses = courses;
         _players = players;
+        _aiBattle = scriptRelativePath.StartsWith("ai_", StringComparison.Ordinal);
         Id = id;
         _builder = builder;
         _sound = sound;
@@ -85,8 +89,8 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             var path = Path.Combine(_scriptRoot, name.Replace('.', Path.DirectorySeparatorChar) + ".tlb");
             return File.Exists(path) ? File.ReadAllBytes(path) : null;
         };
-        // These scripts load nothing first, so they never ask (LuaPrepareFinish) for their movie to start.
-        _lumenPlaying = scriptRelativePath is "attract/notice" or "attract/copyright" or "attract/caution";
+        // These scripts never ask (LuaPrepareFinish) for their movie to start.
+        _lumenPlaying = scriptRelativePath is "attract/notice" or "attract/copyright" or "attract/caution" or "ai_tutorial/ai_tutorial";
         _entryPlayers = [makePlayData(), makePlayData()];
         // A solo drum occupies script slot zero. A second guest has a seat even without a profile.
         if (id is not (NijiiroScreenId.Title or NijiiroScreenId.Entry))
@@ -119,6 +123,9 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         if (!scriptPath.EndsWith(".tlb", StringComparison.OrdinalIgnoreCase))
             scriptPath += ".tlb";
         _lua.Call(LuaState.Load(File.ReadAllBytes(scriptPath), scriptRelativePath));
+        // These scripts declare what the game sets with values of their own.
+        if (aiPlays is { Count: > 0 })
+            InstallAiResultGlobals(_lua.Globals, _players, aiPlays);
 
         var lumenFile = _lua.Globals["UseLumenFile"].String
             ?? throw new InvalidDataException($"Script '{scriptRelativePath}' did not define UseLumenFile.");
@@ -130,6 +137,8 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             bindDon(rootLayer.Player);
         }
         Scene = new LumenScenePlayer(NijiiroMovieSource.StageWidth, NijiiroMovieSource.StageHeight, [rootLayer]);
+        if (id == NijiiroScreenId.Entry)
+            BindGuestAiBattle(_lua.Globals, () => _players?.AiBattleAvailable == true && !BothEntered);
         Console.WriteLine($"[LuaHost] Loaded '{scriptRelativePath}' -> '{lumenFile}'");
     }
 
@@ -148,7 +157,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
     /// <summary>The credit's last results show the end screen (おしまい) over themselves; <see cref="GameOverShown"/> once done.</summary>
     public void ShowGameOver() => _lua.Globals["g_isGameOver"] = true;
 
-    public bool GameOverShown => _lua.Globals["g_isFinishGameOver"].IsTruthy;
+    public bool GameOverShown => _lua.Globals["g_isFinishGameOver"].IsTruthy || _aiBattle && PendingTransition is not null;
 
     private bool _fadeAsked;
 
@@ -166,6 +175,9 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
 
     /// <summary>The physical drum of a solo entry, even when the script moves it to the 1P panel.</summary>
     public int? SoloEntrySide { get; private set; }
+
+    /// <summary>The entry's mode select picked AI battle.</summary>
+    public bool AiBattlePicked { get; private set; }
 
     public bool BothEntered => _entryPlayers.All(static player => player["is_use_credit"].IsTruthy);
 
@@ -227,7 +239,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
     // The scene consumes the list inside OpenGenreFolder, before Proc returns.
     internal static void BindFolderOpen(LuaTable globals, Action<string> populate)
     {
-        if (globals["SongSelectAllMain"].Table is not { } main
+        if ((globals["SongSelectAllMain"].Table ?? globals["AISongSelectAllMain"].Table) is not { } main
             || main["OpenGenreFolder"] is not { Type: LuaType.Function } open)
             return;
         main["OpenGenreFolder"] = fn("OpenGenreFolder", c =>
@@ -235,6 +247,26 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             populate(globals["genreIdStr"].ToString());
             foreach (var result in c.State.Call(open, c.Args))
                 c.Return(result);
+        });
+    }
+
+    // The mode select offers AI battle to card players only. At home a guest's wins are kept too.
+    internal static void BindGuestAiBattle(LuaTable globals, Func<bool> available)
+    {
+        if (globals["ModeSelect"].Table is not { } menu || menu["CreateBoardList"] is not { Type: LuaType.Function } create)
+            return;
+        var ai = globals["GameMode"].Table!["kAI"].Number;
+        menu["CreateBoardList"] = fn("CreateBoardList", c =>
+        {
+            var made = c.State.Call(create, c.Args);
+            var modes = made[0].Table!;
+            if (!available() || Enumerable.Range(1, modes.Length).Any(at => modes[at].Number == ai))
+            {
+                foreach (var value in made) c.Return(value);
+                return;
+            }
+            c.Return(list([ai, .. Enumerable.Range(1, modes.Length).Select(at => modes[at])]));
+            c.Return(made[1].Number + 1);
         });
     }
 
@@ -288,6 +320,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         g["SceneType"] = enumeration("kNone", "kAttract", "kEntry", "kSongSelect", "kDaniSelect", "kAISelect", "kResult",
             "kCollabo024Select", "kCollabo025Select", "kCollabo026Select", "kAprilfool001CharaSelect");
         g["GameMode"] = enumeration("kEnso", "kDani", "kAI", "kCollabo024", "kCollabo025", "kCollabo026", "kAprilFool001");
+        g["AICondition"] = enumeration("kNone", "kWorst", "kBad", "kNormal", "kGood", "kBest");
         g["UserType"] = enumeration("kNone", "kCoin", "kCard");
         g["GameConnectStatus"] = enumeration("kNone", "kDoing", "kSuccess", "kError");
         g["CardTouchError"] = enumeration("kNone");
@@ -327,7 +360,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             ("GetLanguageType", constant(english ? 1 : 0)),
             ("DaniDojoAvailable", fn("DaniDojoAvailable", c => c.Return(_players?.DanAvailable == true && !BothEntered))),
             ("DaniDojoFolderAvailable", constant(false)),
-            ("AIBattleAvailable", constant(false)),
+            ("AIBattleAvailable", fn("AIBattleAvailable", c => c.Return(_players?.AiBattleAvailable == true && !BothEntered))),
             ("AttractBanner", constant("")),
             ("ModeSelectBanner", constant("")));
 
@@ -434,7 +467,9 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         int entered() => _entryPlayers.Count(p => p["user_type"].Number != 0);
 
         g["PlayDataManager"] = stub("PlayDataManager", 0,
-            ("GetUserType", fn("GetUserType", c => c.Return(player(c)["user_type"]))),
+            // Entry's last check lets only a card player go to AI battle (see BindGuestAiBattle).
+            ("GetUserType", fn("GetUserType", c => c.Return(_entryOver && player(c)["user_type"].Number == 1
+                && _players?.AiBattleAvailable == true ? 2 : player(c)["user_type"]))),
             ("HasTone", fn("HasTone", c =>
             {
                 var tone = (int)c.OptNumber(1, -1);
@@ -459,6 +494,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             ("GetEntryUserCount", fn("GetEntryUserCount", c => c.Return(entered()))),
             ("GetCardEntryUserCount", fn("GetCardEntryUserCount", c => c.Return(_entryPlayers.Count(p => p["user_type"].Number == 2)))),
             ("GetEntryPlayData", fn("GetEntryPlayData", c => c.Return(player(c)))),
+            ("GetAIDonPlayData", fn("GetAIDonPlayData", c => c.Return(makePlayData()))),
             ("GetUserStandCharaFla", constant("")),
             ("GetUserTitle", fn("GetUserTitle", c => c.Return(player(c)["user_data"].Table!["title"]))),
             ("SetUserTitleStr", fn("SetUserTitleStr", c =>
@@ -482,7 +518,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             ("UserDataRequestAvailable", constant(false)),
             ("UserDataRequestRequestWait", constant(false)),
             ("EnableModeSelectDecide", constant(true)),
-            ("GetPlayMode", constant(g["GameMode"].Table!["kEnso"])),
+            ("GetPlayMode", constant(g["GameMode"].Table![_aiBattle ? "kAI" : "kEnso"])),
             ("IsSongEnableSongSelect", constant(true)),
             ("GetUserSettingData", ensoSettingFn),
             ("GetEnsoModeSetting", ensoSettingFn),
@@ -501,7 +537,11 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             })));
         var manager = g["PlayDataManager"].Table!;
         BindCredits(manager, _entryPlayers, _players?.Coins, seatAccount);
-        BindEntryFinalization(manager, _entryPlayers, side => SoloEntrySide ??= side);
+        BindEntryFinalization(manager, _entryPlayers, side =>
+        {
+            SoloEntrySide ??= side;
+            _entryOver = true;
+        });
         BindSongAvailability(manager, _songsByUniqueId, (side, songId) => _players?.SongAvailable(side, songId) != false);
         BindRecords(manager, (side, uid, course) =>
             _songsByUniqueId.TryGetValue(uid, out var song) ? _players?.Best(side, song.Id, course) : null);
@@ -602,6 +642,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
                 ? next.Best : read(side, song, course);
             if (traceCalls) Console.WriteLine($"[lua-call] record {side} {song} {course} -> {record}");
             c.Return(table(("crown", record?.Crown ?? 0), ("scoreRank", scoreRank(record?.Score ?? 0)),
+                ("isPlay", record.HasValue), ("crown_section", new LuaTable()), // ponytail: no section crowns kept yet
                 ("hiScore", highScore(record))));
         });
         manager["GetEnsoRecordInfo"] = recordInfo;
@@ -656,7 +697,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
     private static LuaTable makePlayData()
     {
         var tokenData = new LuaTable { MissingIndex = (_, _) => table(("id", 0), ("point", 0)) };
-        LuaTable dispInfo() => table(("is_disp_dani", false), ("is_disp_bestscore", false));
+        LuaTable dispInfo() => table(("is_disp_dani", false), ("is_disp_bestscore", false), ("is_aitutorial_play", true), ("is_oni_open", true));
         return table(
             ("user_type", 0),
             ("is_use_credit", false),
@@ -694,6 +735,13 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
                      "is_shopFolder", "is_EnableChangeSortSelect", "select_sort_data_1P_use", "select_sort_data_2P_use" })
             g[name] = false;
         g["is_already_play_tutorial_"] = true;
+        if (_aiBattle)
+        {
+            var (wins, toNext) = _players?.AiBattleWins ?? (0, 1);
+            _entryPlayers[0]["user_data"].Table!["aiBattleRecordInfo"] = table(("current_win_num", wins), ("v11_ai_rank", 0), ("v11_win_num", 0));
+            g["nextRewardNeedTotalWins"] = toNext;
+            g["aiCondition"] = 3; // AICondition.kNormal, as Green's always is
+        }
         foreach (var side in new[] { "1P", "2P" })
         {
             g[$"select_sort_data_{side}_star"] = 1;
@@ -759,7 +807,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         g["g_maxcomboNum"] = pair(play => play.MaxCombo);
         g["g_dramrollNum"] = pair(play => play.RollHits);
         g["g_tamashiiGage"] = pair(play => play.GaugeSegments);
-        g["g_crown"] = pair(play => !play.Cleared ? 0 : play.Miss != 0 ? 1 : play.Good != 0 ? 2 : 3);
+        g["g_crown"] = pair(crown);
         g["g_scoreRank"] = pair(play => scoreRank(play.Score));
         g["g_resultType"] = pair(play => play.Cleared ? (play.Miss == 0 ? 2 : 1) : 0);
         g["g_isCardUser"] = list(players?.HasAccount(0) == true, second is not null && players?.HasAccount(1) == true);
@@ -794,6 +842,86 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             g[name] = new LuaTable();
     }
 
+    /// <summary>AI battle's results (the last play) and the credit's summary (every play).</summary>
+    internal static void InstallAiResultGlobals(LuaTable g, INijiiroPlayerData? players, IReadOnlyList<NijiiroEnsoResult> plays)
+    {
+        var r = plays[^1];
+        var ai = r.Ai!;
+        g["g_joinSide_"] = 1; // one player, always in the scripts' first slot
+        g["g_entryType_"] = 0;
+        g["g_isLastSong_"] = r.LastSong;
+        g["g_currentSongCount_"] = g["g_maxSongCount_"] = plays.Count;
+        g["g_isCardUser_"] = ai.Wins.HasValue;
+        g["g_winCount_"] = ai.Wins ?? 0;
+        g["g_nextReward_"] = ai.NextRewardWins;
+        g["g_winCountDisplay_"] = !ai.Wins.HasValue ? 0 : ai.NextRewardWins == 0 ? 1 : 2;
+        g["g_songTitle_"] = $"song_{r.SongId}";
+        g["g_result_"] = ai.Won ? 1 : 2;
+        g["g_ensoResult_"] = !r.Cleared ? 0 : r.Miss != 0 ? 1 : r.Good != 0 ? 2 : 3;
+        g["g_difficulty_"] = r.CourseIndex;
+        g["g_crown_"] = crown(r);
+        g["g_scoreRank_"] = scoreRank(r.Score);
+        g["g_tamashiiGage_"] = r.GaugeSegments;
+        g["g_scoreNum_"] = r.Score;
+        g["g_goodNum_"] = r.Great;
+        g["g_okNum_"] = r.Good;
+        g["g_badNum_"] = r.Miss;
+        g["g_maxcomboNum_"] = r.MaxCombo;
+        g["g_dramrollNum_"] = r.RollHits;
+        g["g_bestScore_"] = r.PreviousBest ?? 0;
+        var options = players?.Options(0) ?? default;
+        g["g_optionSpeed_"] = options.Speed;
+        g["g_optionDron_"] = options.Doron;
+        g["g_optionReverse_"] = options.Reverse;
+        g["g_optionRandomlv_"] = options.Random;
+        g["g_optionNoteDrawAdjust_"] = options.NoteDrawAdjust;
+        g["g_sectionMax_"] = ai.Sections.Count;
+        g["g_sectionResult_"] = each(ai.Sections, static section => section.Won ? 1 : 2);
+        g["g_sectionCrown_"] = each(ai.Sections, sectionCrown);
+        g["g_sectionScore_"] = each(ai.Scores, static score => score);
+        g["g_sectionGoodNum_"] = each(ai.Sections, static section => section.Player.Great);
+        g["g_sectionOkNum_"] = each(ai.Sections, static section => section.Player.Good);
+        g["g_sectionBadNum_"] = each(ai.Sections, static section => section.Player.Miss);
+        g["g_sectionDramrollNum_"] = each(ai.Sections, static section => section.Player.Rolls);
+        // ponytail: a section's best score is not kept (0: no difference shown), its counts are.
+        g["g_sectionTotalBestScore_"] = each(ai.Sections, static _ => 0);
+        var best = ai.Best is { } kept && kept.Count == ai.Sections.Count ? kept : new Waddamburo.Game.Gameplay.AiSectionCounts[ai.Sections.Count];
+        g["g_sectionBestGoodNum_"] = each(best, static counts => counts.Great);
+        g["g_sectionBestOkNum_"] = each(best, static counts => counts.Good);
+        g["g_sectionBestBadNum_"] = each(best, static counts => counts.Miss);
+        g["g_sectionBestDramrollNum_"] = each(best, static counts => counts.Rolls);
+        // The next reward's win count is all the script reads of a coming reward.
+        // ponytail: Nijiiro's own rewards (titles, costumes, songs) are not given out.
+        g["g_aiGetRewardNum"] = 0;
+        g["g_aiNoticeRewardNum"] = ai.NextRewardWins == 0 ? 0 : 1;
+        g["g_aiRewardNoticeTokenNeedPoint"] = list(ai.NextRewardWins);
+        g["g_aiRewardNoticeType"] = list(0);
+        g["g_aiRewardNoticeNameKey"] = list("");
+
+        // One play's in the results, every play's in the summary.
+        g["g_isAllOnpuEnd_"] = g["g_isAllOnpuEnd_"].Table is null ? ai.PlayedToEnd : each(plays, static play => play.Ai!.PlayedToEnd);
+        g["g_totalSectionNum_"] = each(plays, static play => play.Ai!.Sections.Count);
+        g["g_totalSongName_"] = each(plays, static play => $"song_{play.SongId}");
+        g["g_totalDifficulty_"] = each(plays, static play => play.CourseIndex);
+        g["g_totalScoreNum_"] = each(plays, static play => play.Score);
+        g["g_totalCrown_"] = each(plays, static play => crown(play));
+        g["g_totalscoreRank_"] = each(plays, static play => scoreRank(play.Score));
+        g["g_totalBestScoreNum_"] = each(plays, static play => play.PreviousBest ?? 0);
+        g["g_totalBestCrown_"] = each(plays, static _ => 0);
+        g["g_totalBestScoreRank_"] = each(plays, static play => scoreRank(play.PreviousBest ?? 0));
+        g["g_totalSectionCrown_"] = each(plays, static play => each(play.Ai!.Sections, sectionCrown));
+        g["g_totalSectionTotalScore_"] = each(plays, static play => each(play.Ai!.Scores, static score => score));
+        g["g_totalBestSectionCrown_"] = each(plays, static play => each(play.Ai!.Sections, static _ => 0));
+        g["g_totalBestSectionTotalScore_"] = each(plays, static play => each(play.Ai!.Sections, static _ => 0));
+
+        static LuaTable each<T>(IEnumerable<T> values, Func<T, LuaValue> read) => list([.. values.Select(read)]);
+        // ponytail: "by the section's result" is all that is documented; taken as the song's crowns, silver for a win.
+        static LuaValue sectionCrown(Waddamburo.Game.Gameplay.AiBattleSection section) =>
+            section.Player is { Great: 0, Good: 0 } ? 0 : section.Player.Miss == 0 ? section.Player.Good == 0 ? 3 : 2 : section.Won ? 1 : 0;
+    }
+
+    private static int crown(NijiiroEnsoResult play) => !play.Cleared ? 0 : play.Miss != 0 ? 1 : play.Good != 0 ? 2 : 3;
+
     private void storeSettings(int side, LuaTable settings)
     {
         if (_players is null || _entryPlayers[side]["user_type"].Number == 0) return;
@@ -813,11 +941,13 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
 
     private void luaFinish(int scene)
     {
+        if (PendingTransition is not null) return; // AI battle's Song Select asks every tick
         Console.WriteLine($"[LuaHost] Common.LuaFinish(SceneType={scene})");
         if (scene == 0 && Id is NijiiroScreenId.DaniSelect or NijiiroScreenId.SongSelect
             && _lua.Globals["user_setting_Original_data_"].Table is { } settings)
             for (var side = 0; side < 2; side++)
-                if (_entryPlayers[side]["user_type"].Number != 0 && settings[side + 1].Table is { } set)
+                if (_entryPlayers[side]["user_type"].Number != 0
+                    && (_aiBattle && side == 0 ? settings : settings[side + 1].Table) is { } set)
                     storeSettings(side, set);
         if (Id == NijiiroScreenId.DaniSelect && scene == 0)
         {
@@ -839,6 +969,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             Console.WriteLine($"[LuaHost] Song confirmed: '{songId}' course={course}");
             return;
         }
+        AiBattlePicked = Id == NijiiroScreenId.Entry && scene == 5;
         PendingTransition = Id == NijiiroScreenId.Result ? NijiiroScreenId.SongSelect : scene switch
         {
             0 => Id,
@@ -1087,6 +1218,8 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         "credit_rest_2p" => creditText(2),
         "user_name_p1" => _players?.Name(0) ?? "",
         "user_name_p2" => _players?.Name(1) ?? "",
+        "user_name_ai" or "ai_result_rival_name" => _catalog.Wordlist.GetValueOrDefault("ai_result_rival_name_default", ""),
+        "user_title_ai" => "",
         "user_title_p1" => _entryPlayers[0]["user_data"].Table!["title"].String ?? "",
         "user_title_p2" => _entryPlayers[1]["user_data"].Table!["title"].String ?? "",
         _ => null,
@@ -1306,9 +1439,16 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
     // Don.kType_*: Don-chan (0) and Katsu-chan (1) by colour. ponytail: AI-don (2) and the others keep their colours.
     private void donKind(LuaCall c)
     {
-        if (donPlayer(c) is { } player && !c[1].IsNil && (int)c[1].Number is var kind and (0 or 1))
+        if (donPlayer(c) is not { } player || c[1].IsNil) return;
+        var kind = (int)c[1].Number;
+        if (kind is 0 or 1)
             Don!.Kind(player, kind);
+        else if (kind == 2) // kType_AI: AI-Don's whole costume
+            Don!.Appearance?.Invoke(player, AiDonLook);
     }
+
+    /// <summary>AI-Don (costume_kigurumi_149).</summary>
+    public static Waddamburo.Game.Scores.DonLook AiDonLook { get; } = new([149, 0, 0, 0, 0], "#F94C2C", "#6CC3C6", "#F8F0DC");
 
     private void donLoop(LuaCall c)
     {

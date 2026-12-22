@@ -767,9 +767,10 @@ internal sealed partial class GameShell : IDisposable
             if (Skin.Gameplay is Waddamburo.Skins.Nijiiro.NijiiroGameplaySkin nijiiro && Don is { } nijiiroDon)
                 nijiiro.Don = (layer, lane, overlays, movie) =>
                 {
-                    // Both lanes face the notes. Menu scripts can leave the second character mirrored.
-                    DonRenderer!.SetReversed(lane, false);
-                    return new Waddamburo.Skins.Green.Gameplay.TaikoDonPresentation(nijiiroDon, layer, lane, stage: false, overlays, movie);
+                    // Both lanes face the notes (menu scripts can leave the second character mirrored); on AI battle's
+                    // panel AI-Don faces Don-chan.
+                    DonRenderer!.SetReversed(lane, movie.Label is null && lane == 1);
+                    return new Waddamburo.Skins.Green.Gameplay.TaikoDonPresentation(nijiiroDon, layer, lane, stage: movie.Label is null, overlays, movie);
                 };
             if (Frontend.ScriptedScreens && Don is { } luaDon)
                 Waddamburo.Skins.Nijiiro.Lua.NijiiroLuaScreen.Don = new(luaDon.GetSurface, () =>

@@ -46,6 +46,9 @@ internal sealed class NijiiroScreens : IScreenCompositions
         return NijiiroGameplayScene.Create(id, chosen, second);
     }
 
+    public SceneDefinition AiBattle(SceneId id, Formats.Layout.EnsoLayout layout) => AiParts is { Count: > 0 } parts
+        ? NijiiroGameplayScene.Create(id, parts, AiSecondParts) : GameplaySceneComposition.CreateAiBattle(id, layout);
+
     /// <summary>Data/x64/movie: collaborations' background videos.</summary>
     public string? MovieFolder { get; set; }
 
@@ -58,6 +61,11 @@ internal sealed class NijiiroScreens : IScreenCompositions
     public IReadOnlyDictionary<int, (string Path, float X, float Y)>? DuetParts { get; set; }
 
     public IReadOnlyDictionary<int, (string Path, float X, float Y)>? SecondParts { get; set; }
+
+    /// <summary>AI battle's rows: the player's lane, and AI-Don's.</summary>
+    public IReadOnlyDictionary<int, (string Path, float X, float Y)>? AiParts { get; set; }
+
+    public IReadOnlyDictionary<int, (string Path, float X, float Y)>? AiSecondParts { get; set; }
 
     public IReadOnlyDictionary<int, (string Path, float X, float Y)>? DojoParts { get; set; }
 

@@ -14,6 +14,8 @@ public static class NijiiroGameplayScene
 {
     internal const float Scale = 1280f / 1920f;
 
+    private const string Panel = "ai_hit_effect";
+
     // enso_post part -> the engine's role. Parts left out have no role yet (onp_replace, part 32's second don_enso...).
     private static readonly Dictionary<int, string[]> Roles = new()
     {
@@ -51,6 +53,13 @@ public static class NijiiroGameplayScene
         [36] = ["dani_enso"],
         [37] = ["gage_don_1p_dani"],
         [38] = ["between"],
+        // AI battle's: the panel where the Dons push each other, and what is shared by both lanes.
+        [39] = [Panel],
+        [40] = ["section_win_icon"],
+        [41] = ["time"],
+        [42] = ["battle_result"],
+        [43] = ["score_board"],
+        [44] = ["onp_kiseki_don_1p"],
     };
 
     /// <summary>
@@ -117,12 +126,13 @@ public static class NijiiroGameplayScene
         void addLane(Layout layout, string host)
         {
             // The table places the dojo background before its lane despite its higher part ID.
-            foreach (var (part, at) in layout)
+            // AI battle's panel is its whole backdrop: under everything, though the table has it last.
+            foreach (var (part, at) in layout.OrderBy(static row => row.Key == 39 ? 0 : 1))
             {
                 if (!Roles.TryGetValue(part, out var roles)) continue;
                 foreach (var role in roles)
                 {
-                    if (host == GameplaySceneComposition.PlayerTwoHostId && GameplaySceneComposition.SharedRoles.Contains(role)) continue;
+                    if (host == GameplaySceneComposition.PlayerTwoHostId && (role == Panel || GameplaySceneComposition.SharedRoles.Contains(role))) continue;
                     layers.Add(layer(movie(at.Path), role, at.X, at.Y, host));
                 }
             }

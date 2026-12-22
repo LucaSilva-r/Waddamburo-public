@@ -50,7 +50,7 @@ internal static class ScreenGraph
         // What a play goes through after its song: loaded before the song starts (nothing loads during one).
         IEnumerable<SceneDefinition> afterSong() =>
         [
-            credit.AiBattle ? Waddamburo.Skins.Green.GreenScenes.AiResults : credit.Waiwai ? Waddamburo.Skins.Green.GreenScenes.WaiwaiResults : shell.Screens.Results,
+            credit.AiBattle && !shell.Frontend.ScriptedScreens ? Waddamburo.Skins.Green.GreenScenes.AiResults : credit.Waiwai ? Waddamburo.Skins.Green.GreenScenes.WaiwaiResults : shell.Screens.Results,
             initial(FlowScenes.Retry),
             shell.Arcade.Home ? Waddamburo.Skins.Green.GreenScenes.NormalGameOver : Waddamburo.Skins.Green.GreenScenes.RewardGameOver,
             .. credit.AiBattle && !shell.Arcade.Home ? [initial(FlowScenes.AiRemind)] : Array.Empty<SceneDefinition>(),
@@ -77,7 +77,7 @@ internal static class ScreenGraph
                 .. shell.Frontend.AiBattle ? [Waddamburo.Skins.Green.GreenScenes.SongSelectScene([0], aiBattle: true), initial(FlowScenes.AiStory)] : Array.Empty<SceneDefinition>()];
         if (from == FlowScenes.SongSelect)
             return [gameplayParts(shell, dan: false), .. afterSong(),
-                initial(credit.AiBattle ? FlowScenes.AiTutorial : credit.Waiwai ? FlowScenes.WaiwaiTutorial : FlowScenes.Tutorial),
+                initial(credit.AiBattle && !shell.Frontend.ScriptedScreens ? FlowScenes.AiTutorial : credit.Waiwai ? FlowScenes.WaiwaiTutorial : FlowScenes.Tutorial),
                 .. credit.AiBattle || credit.Waiwai ? Array.Empty<SceneDefinition>() : [shell.Screens.DaniSelect(credit.PlayerSide)],
                 .. shell.Arcade.Home && shell.Frontend.Rewards ? [Waddamburo.Skins.Green.GreenScenes.HomeRewards] : Array.Empty<SceneDefinition>()];
         if (from == FlowScenes.DaniSelect)
@@ -105,7 +105,7 @@ internal static class ScreenGraph
     private static SceneDefinition gameplayParts(GameShell shell, bool dan)
     {
         var joined = sides(shell);
-        var scene = shell.Credit.AiBattle ? GameplaySceneComposition.CreateAiBattle(FlowScenes.Gameplay, shell.EnsoLayout)
+        var scene = shell.Credit.AiBattle ? shell.Screens.AiBattle(FlowScenes.Gameplay, shell.EnsoLayout)
             : shell.Credit.Waiwai ? GameplaySceneComposition.CreateWaiwai(FlowScenes.Gameplay, shell.EnsoLayout)
             : shell.Screens.Gameplay(FlowScenes.Gameplay, new Random(0), shell.EnsoLayout, side: joined[0],
                 twoPlayers: joined.Count > 1, dojo: dan);

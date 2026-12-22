@@ -36,8 +36,15 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
     // don_enso's don1p clip is a whole 1920x1080 frame of the Don render (shown at 0.63), as in every Nijiiro scene.
     private static readonly LumenNativeSurfacePlacement DonPlacement = LumenNativeSurfacePlacement.Centered(1920, 1080);
 
+    // ai_enso_panel's Dons: the same frame in its own quad (their shape's corners).
+    private static readonly LumenNativeSurfacePlacement PanelDonPlacement = new(-345.55f, -206.35f, 691.1f, 388.7f);
+
     public ILaneCharacter? Character(LumenSceneLayer layer, int lane, bool stage, (LumenPlayer Balloon, LumenPlayer? Kusudama) overlays) =>
-        stage ? null : Don?.Invoke(layer, lane, overlays, (lane == 1 ? "don2p" : "don1p", lane == 1 ? "player2" : "player1", DonPlacement, Glow));
+        Don?.Invoke(layer, lane, overlays, (lane == 1 ? "don2p" : "don1p", stage ? null : lane == 1 ? "player2" : "player1", stage ? PanelDonPlacement : DonPlacement, stage ? [] : Glow));
+
+    /// <summary>AI battle's own movies follow its progress.</summary>
+    public void StartAiBattle(AiBattleProgress battle, Waddamburo.Game.Scenes.LumenGameSceneInstance scene, Action<string> play) =>
+        _ = new NijiiroAiBattleMovies(battle, scene, Wordlist, play);
 
     // ponytail: from memory (user), unconfirmed: don_enso's glow shows at full gauge only.
     private static readonly string[] Glow = ["light", "kirakira"];
@@ -259,6 +266,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     };
     private string _backdropState = "normal";
     private bool _full;
+    private bool _aiDon;
     private readonly LumenPlayer? _namePlate;
     private readonly LumenPlayer? _balloon;
     private readonly LumenPlayer? _kusudama;
@@ -330,7 +338,8 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         _gaugeClip = dojo ? "gauge_mc" : $"main_{course}_1p";
         _gauge = movie(gaugeRole);
         // Its intro plays to the label's stop.
-        _gauge?.TryGotoLabel("", dojo ? "dani_enso" : course + "_1p", play: !dojo);
+        // AI battle's has none (nor a stop).
+        _gauge?.TryGotoLabel("", dojo ? "dani_enso" : course + "_1p", play: !dojo && _gauge.Labels.ContainsKey("easy_2p"));
         if (dojo && movie("dani_enso") is { } panel && _gauge is not null)
             _dan = new NijiiroDanPanel(panel, movie("dan_rank"), _gauge, movie("between"), wordlist);
         foreach (var role in new[] { "gage_don_1p_easy", "gage_don_1p_normal", "gage_don_1p_hard" })
@@ -446,7 +455,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             case "song.title" when _songInfo is not null:
                 _songInfo.SetInstanceText("text_song_title_mc/song_name", value.AsString());
                 break;
-            case "player.name" when _namePlate is not null && value.Kind == LumenHostValueKind.Text:
+            case "player.name" when !_aiDon && _namePlate is not null && value.Kind == LumenHostValueKind.Text:
                 _namePlate.SetInstanceText("main/text_name", value.AsString());
                 break;
             // The pill's colour by label, its name in genre_name.
@@ -683,12 +692,24 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             if (side == 1)
             {
                 if (_pops is not null) _pops.LowerLane = true;
-                _gaugeClip = _gaugeClip.Replace("_1p", "_2p", StringComparison.Ordinal);
-                _gauge?.TryGotoLabel("", _gaugeClip["main_".Length..], play: true);
+                // AI battle's gauge has the 1P's clips only: the lanes' two are placed apart.
+                if (_gauge?.Labels.ContainsKey(_gaugeClip["main_".Length..].Replace("_1p", "_2p", StringComparison.Ordinal)) == true)
+                    _gaugeClip = _gaugeClip.Replace("_1p", "_2p", StringComparison.Ordinal);
+                _gauge?.TryGotoLabel("", _gaugeClip["main_".Length..], play: _gauge.Labels.ContainsKey("easy_2p"));
             }
         }
         if (_namePlate is not null)
-            SetNamePlate(_namePlate, side, TaikoGuest.Name(side), TaikoGuest.Title(side), TaikoGuest.TitlePlate(side));
+            // Only AI battle tells a lane it shares: AI-Don's (Nijiiro has no Waiwai).
+            if (_aiDon = sharedVoltage)
+            {
+                _lane?.TryGotoLabel("", "ai", play: false);
+                SetNamePlate(_namePlate, side, "", "", 0);
+                _namePlate.TryGotoLabel("main", "ai", play: false);
+                _namePlate.Advance(LumenInputSnapshot.Empty);
+                _namePlate.SetInstanceText("main/text_name", _wordlist?.GetValueOrDefault("ai_result_rival_name_default") ?? "AIどん");
+            }
+            else
+                SetNamePlate(_namePlate, side, TaikoGuest.Name(side), TaikoGuest.Title(side), TaikoGuest.TitlePlate(side));
         _steps = NijiiroGameplaySkin.ComboSteps(course);
         _course?.TryGotoLabel("course", dan ? "dani" : course switch
         {

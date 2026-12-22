@@ -47,7 +47,7 @@ internal sealed partial class SongSelectFlow
         _cover.Composing = Task.Run(() =>
         {
             var theme = waiwai || aiBattle ? null : Shell.Skins.Resolve(song.Descriptor, category, Shell.Arcade.GameplaySkin);
-            var scene = aiBattle ? GameplaySceneComposition.CreateAiBattle(FlowScenes.Gameplay, Shell.EnsoLayout)
+            var scene = aiBattle ? Shell.Screens.AiBattle(FlowScenes.Gameplay, Shell.EnsoLayout)
                 : waiwai ? GameplaySceneComposition.CreateWaiwai(FlowScenes.Gameplay, Shell.EnsoLayout)
                 : Shell.Screens.Gameplay(FlowScenes.Gameplay, Random.Shared, Shell.EnsoLayout, theme, side, twoPlayers, dojo);
             return new Prefetched(request.Song, side, twoPlayers, waiwai, theme, scene);
@@ -316,7 +316,7 @@ internal sealed partial class SongSelectFlow
         Shell.Credit.SongInfo = new TaikoSongInfo(GameplaySceneComposition.GenreIndex(category), stage,
             Final: !Shell.Arcade.Home && stage >= Shell.Arcade.SongsPerSession);
         Console.WriteLine($"Gameplay skin: {theme?.Archive ?? "random enso_original"}.");
-        Shell.Catalog.Replace(Shell.Credit.AiBattle && twoPlayers ? GameplaySceneComposition.CreateAiBattle(FlowScenes.Gameplay, Shell.EnsoLayout)
+        Shell.Catalog.Replace(Shell.Credit.AiBattle && twoPlayers ? Shell.Screens.AiBattle(FlowScenes.Gameplay, Shell.EnsoLayout)
             : prefetched?.Scene ?? (waiwai is not null
             ? GameplaySceneComposition.CreateWaiwai(FlowScenes.Gameplay, Shell.EnsoLayout)
             : Shell.Screens.Gameplay(FlowScenes.Gameplay, Random.Shared, Shell.EnsoLayout, theme, side,

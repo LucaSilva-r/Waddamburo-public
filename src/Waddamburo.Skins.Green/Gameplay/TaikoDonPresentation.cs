@@ -75,7 +75,7 @@ public sealed class TaikoDonPresentation : ILaneCharacter
         var state = movie?.Fill ?? (player == 1 ? "don2p" : "don1p");
         // ponytail: the battle's size read off the recomp (about 60% of the menus' 600); tune against it.
         // and the player's 40 px left (the kusudama view leans it to the centre, into AI-don's side).
-        var placement = stage ? LumenNativeSurfacePlacement.Centered(360, 360) with { X = -180 - (player == 0 ? 40 : 0) }
+        var placement = stage && movie is null ? LumenNativeSurfacePlacement.Centered(360, 360) with { X = -180 - (player == 0 ? 40 : 0) }
             : movie?.Placement ?? LumenNativeSurfacePlacement.Centered(448, 256);
         layer.Player.SetNativeFill(state, _surface, placement);
         if (stage)
@@ -193,8 +193,8 @@ public sealed class TaikoDonPresentation : ILaneCharacter
             return;
         }
         // AI battle keeps its battle view but, as every lane's balloon, unmirrored: the mirrored view turned AI-don's
-        // balloon motion the wrong way (user-reported).
-        _controller.SetCameraLayout(_player, _keepCamera ? DonPresentationLayout.Standard : DonPresentationLayout.Balloon);
+        // balloon motion the wrong way (user-reported). Nijiiro's balloon movie has its own place for the Don.
+        _controller.SetCameraLayout(_player, _keepCamera && _markers is null ? DonPresentationLayout.Standard : DonPresentationLayout.Balloon);
         _controller.SetMotion(new(_player, null, "don_balloon_nobeat"));
     }
 

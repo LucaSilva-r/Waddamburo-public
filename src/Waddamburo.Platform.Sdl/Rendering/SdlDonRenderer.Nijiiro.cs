@@ -185,9 +185,13 @@ public sealed unsafe partial class SdlDonRenderer
             var textureMap = new Dictionary<uint, bgfx.TextureHandle>();
             if (kind != FaceKind && textures.TryGetValue(label, out var texturePath) && assetExists(texturePath))
                 textureMap[0] = uploadNutexbLayer(NutexbFile.Parse(File.ReadAllBytes(resolveAsset(texturePath))).Layers[0]);
-            // The face disc is a blended decal over the drum; the rest is opaque. Back faces culled (0x405, GL_BACK): the
-            // materials' RasterizerState0 says Back. ponytail: hard-coded, not read from the numatb.
-            var material = new NudMaterial(kind, (ushort)(kind == FaceKind ? 1 : 0), 0, 0, 0, 0x405, textureMap.Count > 0 ? [0u] : []);
+            // The face disc is a blended decal over the drum, and a costume's glass (AI-Don's visor) blends over what is
+            // behind it: the material's label carries its blend (_A_AB_) and no alpha test (AT_ZERO).
+            // ponytail: blended cut-outs (AT_ONE: hair, prints) stay opaque, with their depth and black lines.
+            // Back faces culled (0x405, GL_BACK): the materials' RasterizerState0 says Back. ponytail: hard-coded, not read from the numatb.
+            var blended = kind == FaceKind || label.Contains("_A_AB_", StringComparison.Ordinal)
+                && label.Contains("AT_ZERO", StringComparison.Ordinal);
+            var material = new NudMaterial(kind, (ushort)(blended ? 1 : 0), 0, 0, 0, 0x405, textureMap.Count > 0 ? [0u] : []);
             fixed (bgfx.VertexLayout* layout = &_meshLayout)
             {
                 var gpu = new GpuMesh(

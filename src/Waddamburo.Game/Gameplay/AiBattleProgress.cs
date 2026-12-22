@@ -17,6 +17,7 @@ public sealed class AiBattleProgress(PlayableChart chart, TaikoCourse course)
     private readonly (int Great, int Good, int Miss, int Rolls)[] _shown = [(-1, -1, -1, -1), (-1, -1, -1, -1)];
     private readonly List<bool> _won = [];
     private readonly List<AiBattleSection> _sections = [];
+    private readonly List<long> _scoresAt = [];
     private bool _ready, _started, _middle, _closing, _resultShown;
     private int _section, _progress = -1;
     private TimeSpan _endedAt;
@@ -26,7 +27,7 @@ public sealed class AiBattleProgress(PlayableChart chart, TaikoCourse course)
 
     public IReadOnlyList<bool> SectionsWon => _won;
 
-    public AiBattleOutcome Outcome => Simulation?.Outcome ?? new([.. _sections]);
+    public AiBattleOutcome Outcome => (Simulation?.Outcome ?? new([.. _sections])) with { Planned = _ends.Length, ScoresAt = [.. _scoresAt] };
 
     public AiBattleSimulation? Simulation { get; set; }
 
@@ -50,7 +51,7 @@ public sealed class AiBattleProgress(PlayableChart chart, TaikoCourse course)
 
     public event Action? Started;
 
-    /// <summary>Once a tick after the start, before anything else that tick.</summary>
+    /// <summary>Once an <see cref="Advance"/> after the start, before anything else in it.</summary>
     public event Action? Ticked;
 
     /// <summary>The section's progress, percent.</summary>
@@ -70,8 +71,12 @@ public sealed class AiBattleProgress(PlayableChart chart, TaikoCourse course)
     /// <summary>The battle's result shows: whether the player won, whether the player's play was a full combo.</summary>
     public event Action<bool, bool>? ResultShown;
 
+    /// <summary>The song's time at the last <see cref="Advance"/>, which is every frame drawn, not every 60 Hz tick.</summary>
+    public TimeSpan Time { get; private set; }
+
     public void Advance(TimeSpan time, IReadOnlyList<TaikoPlayResult> lanes)
     {
+        Time = time;
         if (!_ready)
         {
             if (Ready?.Invoke() == false)
@@ -130,6 +135,7 @@ public sealed class AiBattleProgress(PlayableChart chart, TaikoCourse course)
         // A verified battle's section is the simulation's (it decides the winner), not what the lanes counted here.
         var won = simulated?.Won ?? territory(0) >= territory(1);
         _won.Add(won);
+        _scoresAt.Add(lanes.Count > 0 ? lanes[0].Score : 0);
         AiSectionCounts section(int lane) => _shown[lane] is var (great, good, miss, rolls) && great >= 0
             ? new(great, good, miss, rolls) : default;
         _sections.Add(simulated ?? new(won, section(0), section(1)));

@@ -478,7 +478,8 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
             _ => PlayerOneCamera,
         };
         // Both gameplay lanes face the same way; only menu scenes stand the second player opposite.
-        var reflectedCamera = _nijiiro ? _reversed[playerIndex]
+        // Nijiiro's AI-Don is mirrored on the battle's panel but not in its balloon.
+        var reflectedCamera = _nijiiro ? _reversed[playerIndex] && _layouts[playerIndex] != DonCameraLayout.Balloon
             : playerIndex == 1 && _mirrorPlayerTwoCamera && _layouts[playerIndex] != DonCameraLayout.Gameplay;
         if (reflectedCamera)
         {

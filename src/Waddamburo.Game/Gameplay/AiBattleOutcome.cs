@@ -57,6 +57,12 @@ public sealed record AiResultNumbers(int RankBefore, int RankAfter, int PointsIn
 /// <summary>An AI battle song's sections, for its results.</summary>
 public sealed record AiBattleOutcome(IReadOnlyList<AiBattleSection> Sections)
 {
+    /// <summary>The song's sections; more than <see cref="Sections"/> when it was left before its end.</summary>
+    public int Planned { get; init; } = Sections.Count;
+
+    /// <summary>The player's score at each section's end.</summary>
+    public IReadOnlyList<long> ScoresAt { get; init; } = [];
+
     public int SectionsWon => Sections.Count(static section => section.Won);
 
     /// <summary>The battle is the player's: most sections taken.</summary>

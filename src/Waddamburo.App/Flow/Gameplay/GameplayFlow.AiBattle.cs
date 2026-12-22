@@ -53,7 +53,10 @@ internal sealed partial class GameplayFlow
         public override void LanesStarted(LumenGameSceneInstance active, PlayerChartRequest[] players)
         {
             var battle = Play.Lanes.Battle = new AiBattleProgress(Play.Charts[0], players[0].Course);
-            Shell.Hosts.Gameplay(active).StartAiBattle(battle);
+            if (Shell.Skin.Gameplay is Waddamburo.Skins.Nijiiro.NijiiroGameplaySkin nijiiro)
+                nijiiro.StartAiBattle(battle, active, name => Shell.Sounds?.Play(name));
+            else
+                Shell.Hosts.Gameplay(active).StartAiBattle(battle);
             publishBattle(battle);
             if (Play.Review is not null)
                 return;
@@ -110,7 +113,7 @@ internal sealed partial class GameplayFlow
 
         public override bool ResultsCutIn => true;
 
-        public override SceneDefinition? Results => Shell.AiBattle.Outcome is not null ? Waddamburo.Skins.Green.GreenScenes.AiResults : null;
+        public override SceneDefinition? Results => Shell.AiBattle.Outcome is not null && !Shell.Frontend.ScriptedScreens ? Waddamburo.Skins.Green.GreenScenes.AiResults : null;
 
         // The player's lane: its battle, and the rank points it earned on the standing before it.
         public override Waddamburo.Services.Scores.AiBattlePlay? Battle(int lane, ScoreProfile profile, ScoreStore scores, string sha,

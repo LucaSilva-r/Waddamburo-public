@@ -10,6 +10,8 @@ public enum NijiiroScreenId
     Enso,
     Result,
     DaniSelect,
+    /// <summary>AI battle's story and tutorial, before its Song Select.</summary>
+    AiIntro,
 }
 
 public enum NijiiroInputAction

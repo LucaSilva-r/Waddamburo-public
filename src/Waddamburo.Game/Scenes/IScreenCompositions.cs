@@ -24,6 +24,9 @@ public interface IScreenCompositions
     SceneDefinition Gameplay(SceneId id, Random random, Formats.Layout.EnsoLayout layout, GameplaySceneComposition.ThemedSkin? theme = null,
         int side = 0, bool twoPlayers = false, bool dojo = false);
 
+    /// <summary>AI battle's gameplay screen: the player's lane, AI-don's and what is between them.</summary>
+    SceneDefinition AiBattle(SceneId id, Formats.Layout.EnsoLayout layout) => GameplaySceneComposition.CreateAiBattle(id, layout);
+
     SceneDefinition Results { get; }
 
     SceneDefinition DaniResults { get; }

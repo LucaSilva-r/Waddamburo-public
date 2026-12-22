@@ -61,6 +61,10 @@ public sealed class NijiiroSoundSet(string soundRoot, ISoundSet fallback) : ISou
             "banner.fullCombo" => request.Variant == 1
                 ? [.. cue("se_enso_v12a", $"dondafullcombo_{side}"), .. cue("voice_enso_v12a", "dondafullcombo_c", SoundBus.Voice)]
                 : [.. cue("se_enso_v12a", $"fullcombo_{side}"), .. cue("voice_enso_v12a", "fullcombo_c", SoundBus.Voice)],
+            // AI battle's own banks, by tone.
+            ['a', 'i', '.', 's', 'e', '.', .. var tone] => cue("se_aienso_v12g", tone),
+            "ai.voice.fullcombo_c" or "ai.voice.dondafullcombo_c" => cue("voice_enso_v12a", request.Name["ai.voice.".Length..], SoundBus.Voice),
+            ['a', 'i', '.', 'v', 'o', 'i', 'c', 'e', '.', .. var line] => take("voice_aienso_v12g", line),
             // The results screen (Nijiiro's Lua) has its own sounds.
             "song.finished" or "music.result" => [],
             "player.refused" => cue("se_common_v12a", "card_error"),
@@ -68,6 +72,14 @@ public sealed class NijiiroSoundSet(string soundRoot, ISoundSet fallback) : ISou
             _ => [.. fallback.Describe(request)],
         };
         return cues;
+    }
+
+    // A line with several takes (ready_1..3): any of them.
+    // ponytail: at random; how the game picks is untraced.
+    private SoundCue[] take(string bank, string line)
+    {
+        string[] takes = [.. new[] { line, line + "_1", line + "_2", line + "_3" }.Where(name => Tone(bank, name) is not null)];
+        return takes.Length == 0 ? [] : cue(bank, takes[Random.Shared.Next(takes.Length)], SoundBus.Voice);
     }
 
     private SoundCue[] cue(string bank, string tone, SoundBus bus = SoundBus.Menu) =>
