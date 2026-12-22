@@ -34,6 +34,42 @@ public sealed class NijiiroCatalogProviderTests
     }
 
     [Fact]
+    public void FoldersFollowTheTablesOrderAndASongMayBeInSeveral()
+    {
+        var install = Directory.CreateTempSubdirectory();
+        try
+        {
+            var data = install.CreateSubdirectory("Data/x64/datatable").FullName;
+            Assert.Empty(new NijiiroCatalogProvider(install.FullName).ReadFolders());
+            File.WriteAllBytes(Path.Combine(data, "genre_folderinfo.bin"), gzip("""
+                {"items":[
+                    {"id":"pops","uniqueId":100,"order":7000,"vo_toneId":"p"},
+                    {"id":"anime","uniqueId":101,"order":2000,"vo_toneId":"a"},
+                    {"id":"event2","uniqueId":2,"order":3600,"vo_toneId":"i"},
+                    {"id":"event3","uniqueId":3,"order":9000,"vo_toneId":"r"}
+                ]}
+                """));
+            File.WriteAllBytes(Path.Combine(data, "music_order.bin"), gzip("""
+                {"items":[
+                    {"genreNo":0,"uniqueId":8,"closeDispType":0},{"genreNo":0,"uniqueId":5,"closeDispType":0},
+                    {"genreNo":1,"uniqueId":5,"closeDispType":1},{"genreNo":1,"uniqueId":2,"closeDispType":0}
+                ]}
+                """));
+            File.WriteAllBytes(Path.Combine(data, "music_attribute.bin"), gzip("""
+                {"items":[{"uniqueId":2,"new":true,"tag1":""},{"uniqueId":5,"new":false,"tag1":"x","tag2":"imas"}]}
+                """));
+            var provider = new NijiiroCatalogProvider(install.FullName);
+            Assert.Equal(["anime a: 5,2 / 5", "event2 i: 5 / ", "pops p: 8,5 / ", "event3 r:  / "], provider.ReadFolders()
+                .Select(static f => $"{f.Id} {f.Voice}: {string.Join(',', f.Songs)} / {string.Join(',', f.Swapped)}"));
+            Assert.Equal([2], provider.ReadNewSongs());
+        }
+        finally
+        {
+            install.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void AiRewardsComeByWinCountWithTheirNames()
     {
         var install = Directory.CreateTempSubdirectory();

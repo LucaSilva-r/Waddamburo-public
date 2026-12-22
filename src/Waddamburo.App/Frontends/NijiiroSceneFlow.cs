@@ -777,6 +777,8 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
                     e.IsPapaMama, e.SongBankName) { AiSections = e.AiSections })])
             {
                 AiRewards = [.. provider.ReadAiRewards().Select(static r => new NijiiroReward(r.Wins, r.Type, r.UniqueId, r.NameKey, r.Plate))],
+                Folders = [.. provider.ReadFolders().Select(static f => new NijiiroFolder(f.Id, f.UniqueId, f.Voice, f.Songs, f.Swapped))],
+                NewSongs = provider.ReadNewSongs(),
             };
             Waddamburo.Skins.Nijiiro.Lua.NijiiroLuaScreen.DonMotions = provider.ReadDonMotions();
         }

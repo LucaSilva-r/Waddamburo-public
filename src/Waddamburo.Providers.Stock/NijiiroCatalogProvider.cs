@@ -279,6 +279,53 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
         return entries;
     }
 
+    // The themed folders whose songs the installation tells by itself, by a tag of theirs in music_attribute. The
+    // others' lists came from the arcade's server.
+    private static readonly Dictionary<string, string> s_folderTags = new(StringComparer.Ordinal)
+    {
+        ["event1"] = "reimu", // 東方Project特集
+        ["event2"] = "imas",
+        ["event5"] = "jiburi",
+        ["event6"] = "jiba", // 妖怪ウォッチ特集
+    };
+
+    /// <summary>
+    /// Song select's folders in the cabinet's order (<c>datatable/genre_folderinfo</c>), with their songs' unique ids
+    /// in order: a genre's from <c>music_order</c> (a song may be in several), a themed folder's by its songs' tags, none
+    /// for the others. Swapped: the songs whose closed panel swaps its subtitle there. No folders without both tables.
+    /// </summary>
+    public IReadOnlyList<(string Id, int UniqueId, string Voice, int[] Songs, int[] Swapped)> ReadFolders()
+    {
+        if (!File.Exists(Path.Combine(_root, "datatable", "genre_folderinfo.bin")) || !File.Exists(Path.Combine(_root, "datatable", "music_order.bin")))
+            return [];
+        static int number(JsonElement entry, string name) => entry.TryGetProperty(name, out var value) && value.TryGetInt32(out var n) ? n : -1;
+        var order = table("music_order").Select(static entry =>
+            (Genre: number(entry, "genreNo"), Song: number(entry, "uniqueId"), Swapped: number(entry, "closeDispType") == 1)).ToArray();
+        var tags = File.Exists(Path.Combine(_root, "datatable", "music_attribute.bin"))
+            ? table("music_attribute").SelectMany(static entry => Enumerable.Range(1, 10)
+                .Select(slot => (Tag: text(entry, $"tag{slot}"), Song: number(entry, "uniqueId")))).ToLookup(static pair => pair.Tag, static pair => pair.Song)
+            : null;
+        return [.. table("genre_folderinfo").Where(static entry => text(entry, "id") is not null).OrderBy(static entry => number(entry, "order"))
+            .Select(entry =>
+            {
+                var (id, uniqueId) = (text(entry, "id")!, number(entry, "uniqueId"));
+                // A genre's folder number is 100 + the genre's.
+                var songs = s_folderTags.TryGetValue(id, out var tag)
+                    ? tags?[tag].ToHashSet() is { } tagged ? order.Where(row => tagged.Contains(row.Song)).DistinctBy(static row => row.Song) : []
+                    : order.Where(row => row.Genre == uniqueId - 100);
+                var list = songs.ToArray();
+                return (id, uniqueId, text(entry, "vo_toneId") ?? "senkyoku_loop", list.Select(static row => row.Song).ToArray(),
+                    list.Where(static row => row.Swapped).Select(static row => row.Song).ToArray());
+            })];
+    }
+
+    /// <summary>The unique ids of the songs marked new (<c>datatable/music_attribute</c>).</summary>
+    public IReadOnlySet<int> ReadNewSongs() => File.Exists(Path.Combine(_root, "datatable", "music_attribute.bin"))
+        ? table("music_attribute").Where(static entry => entry.TryGetProperty("new", out var value) && value.ValueKind == JsonValueKind.True
+                && entry.TryGetProperty("uniqueId", out var id) && id.TryGetInt32(out _))
+            .Select(static entry => entry.GetProperty("uniqueId").GetInt32()).ToHashSet()
+        : new HashSet<int>();
+
     /// <summary>
     /// AI battle's rewards (<c>datatable/reward</c>, release type 42), by the win count that gives them: the kind the
     /// scripts use (0 title, 1 head, 2 body, 3 face, 4 puchi chara, 5 whole costume, 6 song), its id, its name's

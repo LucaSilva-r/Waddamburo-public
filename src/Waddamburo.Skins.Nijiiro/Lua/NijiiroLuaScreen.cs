@@ -744,10 +744,15 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         g["DefaultTokenSeason"] = enumeration("kSpring", "kSummer", "kAutumn", "kWinter");
         g["globalIsTournamentMode"] = false;
         g["playSongCount"] = _players?.Stage ?? 1;
-        // The genres, then the sort folder (むずかしさからえらぶ; genre_folderinfo puts it after classic).
-        var genres = new List<string>(Genres) { "sort_select" };
-        if (_players?.Favourites.Count > 0) genres.Add("favorite");
-        if (_players?.RecentSongs.Count > 0) genres.Add("recent");
+        // ponytail: dani, shop, custom (by QR code) and the arcade server's own folders stay out: nothing fills them here.
+        var folders = SongFolders(_catalog).Where(folder => folder.Id switch
+        {
+            "sort_select" => true,
+            "favorite" => _players?.Favourites.Count > 0,
+            "recent" => _players?.RecentSongs.Count > 0,
+            _ => folder.Songs.Any(_songsByUniqueId.ContainsKey),
+        }).ToList();
+        var genres = folders.ConvertAll(static folder => folder.Id);
         g["tbl_genreName"] = list([.. genres.Select(static n => (LuaValue)n)]);
         foreach (var name in new[] { "tbl_is_lock_", "tbl_is_urafumen_lock_", "tbl_closeDispType", "daniMusicList", "needTokenList" })
             g[name] = new LuaTable();
@@ -778,16 +783,14 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         foreach (var name in new[] { "open_select_sort_window_player", "backPanelNum", "randomPanelNum", "reselectSortPanelNum" })
             g[name] = 0;
 
-        string[] voices = ["focus_pops_loop", "focus_anime_loop", "focus_kids_loop", "focus_vocaloid_loop",
-            "focus_gamemusic_loop", "focus_namcooriginal_loop", "focus_variety_loop", "focus_classic_loop", "focus_muzukashisa_loop"];
         var order = new LuaTable();
         g["GenreFolderInfo"] = table(("create", fn("create", c =>
         {
             var key = c[0].IsNil ? "pops" : c[0].ToString();
             var index = genres.IndexOf(key);
             c.Return(table(
-                ("unique_id", index + 1 is var id and > 0 ? id : 1), ("id", key), ("order", index < 0 ? 1 : index + 1),
-                ("vo_toneId", index < 0 || index >= voices.Length ? "senkyoku_loop" : voices[index]),
+                ("unique_id", index < 0 ? 1 : folders[index].UniqueId), ("id", key), ("order", index < 0 ? 1 : index + 1),
+                ("vo_toneId", index < 0 ? "senkyoku_loop" : folders[index].Voice),
                 ("isServerReleasedFlag", true)));
         })));
 
@@ -812,7 +815,8 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             var song = _songsByUniqueId.GetValueOrDefault((int)c.OptNumber(0, 0));
             c.Return(table(("sectionNum", list([.. (song?.AiSections ?? [5, 5, 5, 5, 5]).Select(static count => (LuaValue)count)]))));
         })));
-        g["MusicAttribute"] = table(("create", fn("create", c => c.Return(table(("is_newsong", false))))));
+        g["MusicAttribute"] = table(("create", fn("create", c =>
+            c.Return(table(("is_newsong", _catalog.NewSongs.Contains((int)c.OptNumber(0, 0))))))));
         g["QRCodeInfo"] = table(("create", fn("create", c => c.Return(table(("titleUID", -1), ("titleDesignID", 0))))));
     }
 
@@ -1177,6 +1181,19 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             player.TryGotoFrame(path, state.Frame, play);
     }
 
+    // The installation's folders, or the genres and the sort without its folder table.
+    internal static IReadOnlyList<NijiiroFolder> SongFolders(NijiiroCatalogData catalog)
+    {
+        if (catalog.Folders.Count > 0)
+            return catalog.Folders;
+        string[] voices = ["focus_pops_loop", "focus_anime_loop", "focus_kids_loop", "focus_vocaloid_loop",
+            "focus_gamemusic_loop", "focus_namcooriginal_loop", "focus_variety_loop", "focus_classic_loop"];
+        return [.. Genres.Select((id, genre) => new NijiiroFolder(id, 100 + genre, voices[genre],
+                [.. catalog.Songs.Where(song => song.GenreNo == genre).Select(static song => song.UniqueId)], [])),
+            new("sort_select", 1006, "focus_muzukashisa_loop", [], []),
+            new("favorite", 1000, "senkyoku_loop", [], []), new("recent", 1001, "senkyoku_loop", [], [])];
+    }
+
     internal static IEnumerable<NijiiroSongEntry> PersonalFolder(IReadOnlyList<NijiiroSongEntry> catalog, IReadOnlyList<string> ids)
     {
         var byId = new Dictionary<string, NijiiroSongEntry>();
@@ -1192,7 +1209,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
     private void fillFolder(string genreId)
     {
         var g = _lua.Globals;
-        var genre = Array.IndexOf(Genres, genreId);
+        var folder = SongFolders(_catalog).FirstOrDefault(folder => folder.Id == genreId && folder.Songs.Count > 0);
         // The sort folders: the songs whose course (select_sort_data_1P_level, 1 easy .. 5 ura) has the stars chosen
         // (_star, 1..10); 0 or 99 = not chosen (every song).
         static int chosen(LuaValue value) => value.IsNumber && value.Number is >= 1 and < 99 ? (int)value.Number : 0;
@@ -1204,16 +1221,21 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         {
             "favorite" => PersonalFolder(_catalog.Songs, _players?.Favourites ?? []),
             "recent" => PersonalFolder(_catalog.Songs, _players?.RecentSongs ?? []),
-            _ when genre >= 0 => _catalog.Songs.Where(song => song.GenreNo == genre),
+            _ when folder is not null => folder.Songs.Where(_songsByUniqueId.ContainsKey).Select(id => _songsByUniqueId[id]),
             _ => Prioritize(_catalog.Songs.Where(song => sorted(song, "1P")), chosen(g["select_sort_data_1P_priority"]),
                 song => _players?.Best(0, song.Id, sortCourse)?.Crown ?? 0),
         };
         var songs = new LuaTable();
+        var swapped = new LuaTable();
         foreach (var song in entries)
+        {
             songs[songs.Length + 1] = song.UniqueId;
+            swapped[songs.Length] = folder?.Swapped.Contains(song.UniqueId) == true ? 1 : 0;
+        }
+        g["tbl_closeDispType"] = swapped;
         g["tbl_songUniqueId"] = songs;
         g["selectedSongNum"] = songs.Length;
-        if (genre >= 0 || genreId is "favorite" or "recent" || _players is null)
+        if (folder is not null || genreId is "favorite" or "recent" || _players is null)
             return;
         // The player boards' counts for the sort: each side's crowns (by CrownType, +1) over its sort's songs.
         for (var side = 0; side < 2; side++)

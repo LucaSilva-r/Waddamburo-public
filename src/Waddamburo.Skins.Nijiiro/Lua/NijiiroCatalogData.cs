@@ -26,9 +26,21 @@ public sealed record NijiiroCatalogData(
     /// <summary>AI battle's rewards, by win count.</summary>
     public IReadOnlyList<NijiiroReward> AiRewards { get; init; } = [];
 
+    /// <summary>Song select's folders in order; empty when the installation has no folder table.</summary>
+    public IReadOnlyList<NijiiroFolder> Folders { get; init; } = [];
+
+    /// <summary>The unique ids of the songs marked new.</summary>
+    public IReadOnlySet<int> NewSongs { get; init; } = new HashSet<int>();
+
     public static NijiiroCatalogData Empty { get; } =
         new(new Dictionary<string, string>(StringComparer.Ordinal), []);
 }
+
+/// <summary>
+/// A song select folder: its id and number, its focus voice, its songs' unique ids in order and those whose closed
+/// panel swaps its subtitle.
+/// </summary>
+public sealed record NijiiroFolder(string Id, int UniqueId, string Voice, IReadOnlyList<int> Songs, IReadOnlyList<int> Swapped);
 
 /// <summary>
 /// What an AI battle win count gives. Type: 0 title, 1 head, 2 body, 3 face, 4 puchi chara, 5 whole costume, 6 song;
