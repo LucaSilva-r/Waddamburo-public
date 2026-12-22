@@ -30,24 +30,38 @@ internal sealed class MenuAudio(AudioEngine? audio, GameSounds? sounds, Action<b
     {
         _settings = settings;
         if (audio?.Mixer is not { } mixer) return;
-        static float level(int percent) => percent * percent / 10000f;
         mixer.MasterVolume = Environment.GetCommandLineArgs().Contains("--skin-muted") ? 0 : level(settings.MasterVolume);
-        // The menu volume scales everything in the menus but the drums: the player's own hits (and the tone board's
-        // previews) keep the drum volume alone. The attract volume scales it all, the demo play's drums included.
-        var scope = _scope switch
+        foreach (var bus in (AudioBus[])[AudioBus.Bgm, AudioBus.Preview, AudioBus.DrumHit, AudioBus.MenuSound, AudioBus.Coin, AudioBus.Voice])
+            mixer.SetBusGain(bus, Gain(settings, _scope, bus));
+        if (sounds is not null)
         {
-            MenuVolumeScope.Attract => level(settings.AttractVolume),
+            sounds.Gameplay.Panning = settings.StereoPanning;
+            // The demo play's drums share the players' bus, so they carry the attract volume themselves.
+            sounds.Gameplay.DrumVolume = _scope == MenuVolumeScope.Attract ? level(settings.AttractVolume) : 1;
+        }
+    }
+
+    private static float level(int percent) => percent * percent / 10000f;
+
+    /// <summary>
+    /// A bus's level under the master volume. The menu and attract volumes leave the drums alone: the player's own hits
+    /// (and the tone board's previews) keep the drum volume. The attract volume leaves the coins alone too.
+    /// </summary>
+    internal static float Gain(ArcadeSettings settings, MenuVolumeScope scope, AudioBus bus)
+    {
+        var place = scope switch
+        {
+            MenuVolumeScope.Attract when bus != AudioBus.Coin => level(settings.AttractVolume),
             MenuVolumeScope.Menus => level(settings.MenuVolume),
             _ => 1,
         };
-        mixer.SetBusGain(AudioBus.Bgm, scope * level(settings.MusicVolume));
-        mixer.SetBusGain(AudioBus.Preview, scope * level(settings.MusicVolume));
-        mixer.SetBusGain(AudioBus.DrumHit, (_scope == MenuVolumeScope.Attract ? scope : 1) * level(settings.DrumVolume));
-        mixer.SetBusGain(AudioBus.MenuSound, scope * level(settings.EffectsVolume));
-        mixer.SetBusGain(AudioBus.Coin, scope * level(settings.EffectsVolume));
-        mixer.SetBusGain(AudioBus.Voice, scope * level(settings.VoiceVolume));
-        if (sounds is not null)
-            sounds.Gameplay.Panning = settings.StereoPanning;
+        return bus switch
+        {
+            AudioBus.DrumHit => level(settings.DrumVolume),
+            AudioBus.Bgm or AudioBus.Preview => place * level(settings.MusicVolume),
+            AudioBus.Voice => place * level(settings.VoiceVolume),
+            _ => place * level(settings.EffectsVolume),
+        };
     }
 
     /// <summary>The entry's and Song Select's music and preview hold while their menu is open.</summary>

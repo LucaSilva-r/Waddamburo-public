@@ -133,10 +133,21 @@ public sealed class RenderFrame
 
     private RenderFrame(RenderColor clearColor, List<RenderQuad> shared, double? contentAspectRatio)
     {
-        ClearColor = clearColor;
         _shared = shared;
-        _sharedCount = shared.Count;
+        share(clearColor, contentAspectRatio, 0, 1);
+    }
+
+    // A shared frame pointed at its list as it is now (made anew, or a reused one for the next frame).
+    private RenderFrame share(RenderColor clearColor, double? contentAspectRatio, int blurredQuads, float backdropBrightness)
+    {
+        ClearColor = clearColor;
+        _sharedCount = _shared!.Count;
+        _grownTo = null;
+        _quads = null;
         ContentAspectRatio = contentAspectRatio;
+        _blurredQuads = blurredQuads;
+        _backdropBrightness = backdropBrightness;
+        return this;
     }
 
     /// <summary>
@@ -144,40 +155,63 @@ public sealed class RenderFrame
     /// next frame built into it). Whatever keeps a frame longer keeps <see cref="Detached"/>.
     /// </summary>
     // ponytail: one reused list for the window's frame (~30 KB a frame, ~100 MiB/s uncapped); a frame kept longer copies.
+    // <paramref name="reuse"/>: last frame's object over the same list, pointed at this one (no object per frame); it is
+    // stale then anyway, as the list it read has changed.
     public static RenderFrame Shared(RenderColor clearColor, List<RenderQuad> quads, double? contentAspectRatio = null,
-        int blurredQuads = 0, float backdropBrightness = 1)
+        int blurredQuads = 0, float backdropBrightness = 1, RenderFrame? reuse = null)
     {
         ArgumentNullException.ThrowIfNull(quads);
-        return new RenderFrame(clearColor, quads, contentAspectRatio) { BlurredQuads = blurredQuads, BackdropBrightness = backdropBrightness };
+        return reuse is not null && reuse._shared == quads
+            ? reuse.share(clearColor, contentAspectRatio, blurredQuads, backdropBrightness)
+            : new RenderFrame(clearColor, quads, contentAspectRatio) { BlurredQuads = blurredQuads, BackdropBrightness = backdropBrightness };
     }
 
     private ImmutableArray<RenderQuad>? _quads;
     private readonly List<RenderQuad>? _shared;
-    private readonly int _sharedCount;
+    private int _sharedCount;
+    private int _blurredQuads;
+    private float _backdropBrightness = 1;
+    private int? _grownTo; // the list's count once WithOnTop appended to it: this frame still reads its own part
 
-    public RenderColor ClearColor { get; }
+    public RenderColor ClearColor { get; private set; }
 
     /// <summary>The quads, as an array of their own (a shared frame copies them out on first use).</summary>
     public ImmutableArray<RenderQuad> Quads => _quads ??= [.. QuadSpan];
 
     /// <summary>The quads without a copy, for drawing.</summary>
     public ReadOnlySpan<RenderQuad> QuadSpan => _quads is { } own ? own.AsSpan()
-        : _shared!.Count == _sharedCount ? System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_shared)
+        : _shared!.Count == (_grownTo ?? _sharedCount) ? System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_shared)[.._sharedCount]
         : throw new InvalidOperationException("A shared frame was read after its list was reused (keep Detached() instead).");
+
+    /// <summary>
+    /// This frame with <paramref name="top"/> drawn over it. A shared frame grows its list in place, so the frame's quads
+    /// are not copied every frame (this frame still reads only its own); a frame of its own copies them.
+    /// </summary>
+    public RenderFrame WithOnTop(List<RenderQuad> top, RenderFrame? reuse = null)
+    {
+        ArgumentNullException.ThrowIfNull(top);
+        if (top.Count == 0)
+            return this;
+        if (_shared is null || _shared.Count != _sharedCount || _grownTo is not null)
+            return new RenderFrame(ClearColor, Quads.AddRange(top), ContentAspectRatio) { BlurredQuads = BlurredQuads, BackdropBrightness = BackdropBrightness };
+        _shared.AddRange(top);
+        _grownTo = _shared.Count;
+        return Shared(ClearColor, _shared, ContentAspectRatio, BlurredQuads, BackdropBrightness, reuse);
+    }
 
     /// <summary>This frame with quads of its own (itself when it has them): what a frame kept past the next one holds.</summary>
     public RenderFrame Detached() => _shared is null ? this
         : new RenderFrame(ClearColor, Quads, ContentAspectRatio) { BlurredQuads = BlurredQuads, BackdropBrightness = BackdropBrightness };
 
-    public double? ContentAspectRatio { get; }
+    public double? ContentAspectRatio { get; private set; }
 
     /// <summary>
     /// The first this many quads are a backdrop drawn blurred like frosted glass (an overlay's background), at
     /// <see cref="BackdropBrightness"/>; the rest draw sharp over it. Where the renderer cannot blur, they draw as usual.
     /// </summary>
-    public int BlurredQuads { get; init; }
+    public int BlurredQuads { get => _blurredQuads; init => _blurredQuads = value; }
 
-    public float BackdropBrightness { get; init; } = 1;
+    public float BackdropBrightness { get => _backdropBrightness; init => _backdropBrightness = value; }
 
     public RenderViewport ResolveViewport(uint surfaceWidth, uint surfaceHeight) =>
         ContentAspectRatio is double aspectRatio

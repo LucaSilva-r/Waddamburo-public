@@ -24,6 +24,9 @@ internal sealed class InputLatches
     /// <summary>Latches one rendered frame's presses.</summary>
     public void Frame(SdlKeyboardSnapshot keyboard)
     {
+        // Every frame, almost always without a press: nothing to latch (the LINQ below boxes the array).
+        if (keyboard.Presses.IsEmpty)
+            return;
         _drumSide ??= drumSide(keyboard.Presses);
         _skip |= keyboard.Presses.Any(static press => press.Key == SdlKeyboardKey.Space);
         _attract |= keyboard.Presses.Any(static press => press.Key == SdlKeyboardKey.F1);
@@ -63,6 +66,9 @@ internal sealed class InputLatches
     /// </summary>
     public SdlKeyboardSnapshot Pulses(SdlKeyboardSnapshot keys)
     {
+        // Nothing down, now or last tick, and nothing latched (most ticks): the pulses are the tick's own empty keys.
+        if (keys.IsEmpty && _heldLastTick.IsEmpty && _presses.Count == 0)
+            return keys;
         var held = keys.PressedKeys.ToImmutableHashSet();
         var pulses = held.Except(_heldLastTick).Union(_presses).Union(keys.Presses.Select(static press => press.Key));
         _heldLastTick = held;

@@ -1,23 +1,19 @@
-// The leaderboard in Green's look: what the engine says shows (scope board), drawn. The cursor (board.selected) is -3
+// The leaderboard in the TaikOnline screen's look: what the engine says shows (scope board), drawn. The cursor (board.selected) is -3
 // on close, -2 on the list switch, -1 on the difficulties, else on a play; the plays scroll to keep it in view. Each
 // new board.revision is drawn, then answered with board.drawn.
 
 var self = this;
-var ROW = 52, TABW = 173.6;
+var ROW = 60, WIDTH = 1180, TOP = 144, BOTTOM = 648;
 var CLOSE = -3, KIND = -2, TABS = -1;
 var INK = 0x1a1a1a, WHITE = 0xffffff;
-var COURSE = {easy: 0xff7d2a, normal: 0x86c23d, hard: 0x3a8fd6, oni: 0xe0306f, ura: 0x7a3fd0};
 var CROWN = {allGreat: 0xff5fb0, fullCombo: 0xffd21a, clear: WHITE};
 var MEDAL = [0xffd21a, 0xd7dde3, 0xe69a5a];
-// The list switch: board.list's ids, pressed as board.press("kind", 1..3).
-var LISTS = [{id: "leaderboard", label: "Leaderboard"}, {id: "shinuchi", label: "Shinuchi"}, {id: "mine", label: "My plays"}];
+// board.list's names for the lists, in board.kindName's order.
+var LISTS = ["leaderboard", "shinuchi", "mine"];
 var drawn = -1;
 var made = 0;
 
-Wd.tint(self.veil, 0x000000);
-self.veil._alpha = 55;
 self.heading.text = "Rankings";
-self.close.label.text = "Close";
 
 function attach(holder, id, x, y) {
     var clip = holder.attachMovie(id, "c" + made, made);
@@ -46,77 +42,63 @@ function thousands(n) {
     return s + out;
 }
 
-// The pointer: a hidden box over a whole row or tab takes it (hitArea), not only the words.
+// The pointer: an unseen box over a whole row or tab takes it (hitArea), not only the words.
 function pressable(clip, part, index) {
-    clip.hit._visible = false;
     clip.hitArea = clip.hit;
     clip.onRelease = function() { Wd.request("board.press", part, index); };
 }
 
-// The list switch, right-aligned before the close button: a black pill, the shown list's segment yellow.
-function switches(selected) {
-    // A guest (no account) has only their own plays: no switch.
-    var lists = Wd.get("player.guest", Wd.get("player.side") == 1 ? 2 : 1) != true;
-    self.kinds._visible = self.kindBack._visible = lists;
-    if (!lists) {
-        self.kindTick._visible = false;
-        return;
+// The lists, after the title as the TaikOnline screen's pages. None without an account: the own plays alone.
+function lists(selected) {
+    self.kinds._x = self.heading._x + self.heading.textWidth + 40;
+    var x = 0;
+    for (var k = 0; k < Wd.get("board.kindCount"); k++) {
+        var tab = attach(self.kinds, "parts:pageBar", x, 0);
+        x += tab.setPage(Wd.get("board.kindName", k), LISTS[k] == Wd.get("board.list")) + 8;
+        tab.setFocus(selected == KIND && k == Wd.get("board.focus"));
+        pressable(tab, "kind", k + 1);
     }
-    var list = Wd.get("board.list");
-    var x = 4;
-    for (var k = 0; k < LISTS.length; k++) {
-        var seg = attach(self.kinds, "seg", x, 0);
-        pressable(seg, "kind", k + 1);
-        seg.label.text = LISTS[k].label;
-        var w = seg.label.textWidth + 28;
-        var on = LISTS[k].id == list;
-        seg.on._xscale = w / 32 * 100;
-        seg.on._visible = on;
-        Wd.tint(seg.label, on ? INK : WHITE);
-        seg.hit._xscale = w / 4 * 100;
-        x += w + 4;
-    }
-    var left = 914 - x;
-    self.kinds._x = self.kindBack._x = left;
-    self.kindBack._xscale = x / 40 * 100;
-    self.kindTick._x = left - 6;
-    self.kindTick._xscale = (x + 12) / 48 * 100;
-    self.kindTick._visible = selected == KIND;
 }
 
-function course(t, tab, selected) {
-    var clip = attach(self.tabs, "course", t * (TABW + 10), t == tab ? -4 : 0);
-    pressable(clip, "tab", t);
+function course(t, tabs, tab, focus, k) {
+    var width = Math.min(236, (WIDTH / k + 8) / tabs) - 8;
+    var x = t * (width + 8);
+    var clip = attach(self.tabs, "parts:bevel", x, 0);
     var level = Wd.get("board.tabLevel", t);
-    clip.label.text = Wd.get("board.tabName", t);
-    clip.star.text = level == undefined ? "" : "★" + level;
-    var w = clip.label.textWidth + (level == undefined ? 0 : 8 + clip.star.textWidth);
-    clip.label._x = (TABW - w) / 2;
-    clip.star._x = clip.label._x + clip.label.textWidth + 8;
-    var colour = COURSE[Wd.get("board.tabCourse", t)];
-    Wd.tint(clip.fill, colour == undefined ? 0x888888 : colour);
-    clip.drop._visible = t == tab;
-    clip.rim._alpha = t == tab ? 100 : 60;
-    clip.tick._visible = t == tab && selected == TABS;
+    clip.setSize(width, 56);
+    clip.setLabel(Wd.get("board.tabName", t) + (level == undefined ? "" : " ★" + level));
+    clip.setPicked(t == tab);
+    pressable(clip, "tab", t);
+    clip.setFocus(t == focus);
 }
 
-function play(i, y, selected) {
+// A play on its gold tile, width wide: the rank and the name from the left, the rest from the right; the web link after it.
+function play(i, y, selected, width) {
     var clip = attach(self.list, "play", 0, y);
     pressable(clip, "play", i);
     var focused = i == selected && Wd.get("board.linkSelected") == true;
     var replayId = Wd.get("board.replayId", i);
     if (replayId != undefined) {
-        var link = attach(self.list, "replayLink", 862, y);
-        link.hit._visible = false;
+        var link = attach(self.list, "replayLink", width + 10, y);
         link.hitArea = link.hit;
-        Wd.tint(link.disc, focused ? 0xffd21a : 0x3099dc);
-        Wd.tint(link.icon, focused ? INK : WHITE);
+        link.edge._visible = focused;
+        Wd.tint(link.disc, 0x3099dc);
         link.onRelease = function() { Wd.request("board.openReplay", replayId); };
     }
-    var on = i == selected && !focused;
-    clip.tick._visible = on;
-    clip.line._visible = !on;
-    Wd.tint(clip.line, i % 2 == 0 ? 0xfff6e0 : 0xfdeccb);
+    clip.tile._xscale = width;
+    clip.edge._xscale = width + 8;
+    // A play without a link takes the link's place too.
+    clip.hit._xscale = (width + (replayId == undefined ? 56 : 0)) / 4 * 100;
+    clip.edge._visible = i == selected && !focused;
+    clip.badLabel._x = width - 108;
+    clip.bad._x = width - 68;
+    clip.okLabel._x = width - 188;
+    clip.ok._x = width - 166;
+    clip.goodLabel._x = width - 300;
+    clip.good._x = width - 248;
+    clip.crown._x = width - 334;
+    clip.score._x = width - 362;
+    clip.mods._x = width - 516;
     var rank = Wd.get("board.rank", i);
     clip.rank.text = rank == undefined ? "" : "" + rank;
     clip.medal._visible = rank != undefined;
@@ -125,12 +107,12 @@ function play(i, y, selected) {
     var crown = Wd.get("board.crown", i);
     clip.crown._visible = CROWN[crown] != undefined;
     if (clip.crown._visible) Wd.tint(clip.crown, CROWN[crown]);
-    if (crown == "local") clip.who._y = 14;
-    clip.crownText.text = crown == "local" ? Wd.get("board.crownText", i) : "";
     clip.score.text = thousands(Wd.get("board.score", i));
     clip.score._alpha = crown == "local" ? 60 : 100;
     counts(clip, ("" + Wd.get("board.judges", i)).split(" / "));
-    mods(clip.mods, i);
+    // The name shrinks before the options would cover it.
+    var room = clip.mods._x - mods(clip.mods, i) - 8 - clip.who._x;
+    clip.who._xscale = clip.who._yscale = Math.min(100, room / Math.max(1, clip.who.textWidth) * 100);
 }
 
 // Keep labels and right-aligned values in separate fixed columns.
@@ -141,14 +123,16 @@ function counts(clip, judges) {
     clip.good.text = judges[0];
     clip.ok.text = judges[1];
     clip.bad.text = judges[2];
-    Wd.tint(clip.good, 0xe2600b);
-    Wd.tint(clip.ok, 0x5b5b5b);
-    Wd.tint(clip.bad, 0x2f6fb5);
+    Wd.tint(clip.good, 0xb83200);
+    Wd.tint(clip.ok, 0x3a3a3a);
+    Wd.tint(clip.bad, 0x1c4f94);
 }
 
-// The play's options as black pills, right to left ending before the score.
+// The play's options (and that it is only on this PC) as black pills, right to left ending before the score. Returns
+// their width.
 function mods(holder, i) {
     var list = [];
+    if (Wd.get("board.crown", i) == "local") list.push(Wd.get("board.crownText", i));
     var speed = Wd.get("board.speed", i);
     if (speed != undefined && speed != 1) list.push("×" + speed);
     if (Wd.get("board.doron", i) == true) list.push("Hidden");
@@ -166,47 +150,72 @@ function mods(holder, i) {
         pill._x = x;
         x -= 4;
     }
+    return -x;
 }
 
 function draw() {
     clearAll();
     var selected = Wd.get("board.selected");
-    self.tabBox._xscale = (self.heading.textWidth + 80) / 64 * 100;
-    self.closeTick._visible = selected == CLOSE;
+    var grown = Wd.get("ui.scale");
+    // The interface size grows the difficulties and the plays; past this the columns no longer fit.
+    var k = Math.max(1, Math.min(1.2, grown > 1 ? grown : 1));
+    self.back.setFocus(selected == CLOSE);
     self.title.text = Wd.get("board.title");
-    switches(selected);
+    lists(selected);
+    self.tabs._xscale = self.tabs._yscale = self.list._xscale = self.list._yscale = k * 100;
     var tabs = Wd.get("board.tabCount");
-    var tab = Wd.get("board.tab");
-    for (var t = 0; t < tabs; t++) course(t, tab, selected);
-    // The plays (or what shows instead), scrolled to keep the cursor in the middle. The board grows with the
-    // interface size from the top: fewer rows fit above its bottom.
+    for (var t = 0; t < tabs; t++) course(t, tabs, Wd.get("board.tab"), selected == TABS ? Wd.get("board.focus") : -1, k);
+    // The plays (or what shows instead), scrolled to keep the cursor in the middle.
     var message = Wd.get("board.message");
     self.message.text = message == undefined ? "" : message;
     var count = message == undefined ? Wd.get("board.count") : 0;
-    var grown = Wd.get("ui.scale");
-    var k = grown > 1 ? grown : 1;
-    var visible = Math.max(3, Math.min(8, Math.floor((626 / k - 212) / ROW)));
+    var top = self.list._y = TOP + 68 * k;
+    var visible = Math.floor((BOTTOM - top) / (ROW * k));
     var first = Math.max(0, Math.min(selected - Math.floor(visible / 2), count - visible));
     for (var i = first; i < count && i < first + visible; i++)
-        play(i, (i - first) * ROW, selected);
-    // The control hint: the game's black pill, centred under the board.
+        play(i, (i - first) * ROW, selected, WIDTH / k - 62);
+    rows = count;
+    // The scrollbar, when the plays don't all fit.
+    self.barTrack._visible = self.barThumb._visible = count > visible;
+    if (count > visible) {
+        barTop = self.barTrack._y = top;
+        barHeight = visible * ROW * k - 6;
+        self.barTrack._yscale = barHeight / 40 * 100;
+        var thumb = Math.max(40, barHeight * visible / count);
+        self.barThumb._yscale = thumb / 40 * 100;
+        self.barThumb._y = top + (barHeight - thumb) * first / (count - visible);
+    }
     self.keys.text = Wd.get("board.keys");
-    var w = self.keys.textWidth + 40;
-    self.keysBox._x = 640 - w / 2;
-    self.keysBox._xscale = w / 40 * 100;
-    self.keys._x = self.keysBox._x + 20;
 }
 
-self.tabBox.onRelease = function() { Wd.request("board.press", "kind"); };
-self.close.onRelease = function() { Wd.request("board.press", "close"); };
-self.veil.onRelease = function() { Wd.request("board.press", "close"); };
-self.box.onRelease = function() {};
-self.kindBack.onRelease = function() {};
-var wheel = new Object();
-wheel.onMouseWheel = function(delta) {
+// The round button at the top right: the engine draws it.
+self.back.onRelease = function() { Wd.request("board.press", "close"); };
+
+// The wheel moves a play; the scrollbar goes to the play as far down the list as the pointer is down the bar. A press on
+// the cursor's own play would open it: only another one is asked for.
+var rows = 0, barTop = 0, barHeight = 1, barAt = undefined;
+function barTo() {
+    var share = Math.max(0, Math.min(1, (self._ymouse - barTop) / barHeight));
+    var at = Math.round(share * (rows - 1));
+    if (at == barAt) return;
+    barAt = at;
+    Wd.request("board.press", "play", at);
+}
+var pointer = new Object();
+pointer.onMouseWheel = function(delta) {
     if (delta != 0) Wd.request("board.press", "move", delta > 0 ? -1 : 1);
 };
-Mouse.addListener(wheel);
+pointer.onMouseDown = function() {
+    if (!self.barTrack._visible || Math.abs(self._xmouse - self.barTrack._x - 6) > 14
+        || self._ymouse < barTop || self._ymouse > barTop + barHeight) return;
+    barAt = Wd.get("board.selected");
+    dragging = true;
+    barTo();
+};
+pointer.onMouseMove = function() { if (dragging) barTo(); };
+pointer.onMouseUp = function() { dragging = false; };
+var dragging = false;
+Mouse.addListener(pointer);
 
 this.onEnterFrame = function() {
     var revision = Wd.get("board.revision");

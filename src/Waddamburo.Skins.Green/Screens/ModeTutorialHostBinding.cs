@@ -78,7 +78,7 @@ public sealed class ModeTutorialHostBinding(bool aiBattle, int side, bool twoPla
 
     public void Poll()
     {
-        if (_movie is not { CallbackNames.Length: > 0 } movie) return;
+        if (_movie is not { HasCallbacks: true } movie) return;
         if (!_initialized)
         {
             _initialized = true;

@@ -35,6 +35,10 @@ internal sealed class CreditEndFlow(GameShell shell, GameplayFlow gameplay) : Fl
         _remindStartTick = Shell.Tick;
         if (scene == FlowScenes.AiRemind)
             Shell.Sounds?.StartScreenMusic("music.remind");
+        else if (scene == FlowScenes.AiRankUp)
+            Shell.Sounds?.StartScreenMusic("music.rankup.ai");
+        else if (scene == FlowScenes.AiReward)
+            Shell.Sounds?.StartScreenMusic("music.reward.ai");
         if (scene == FlowScenes.RewardShop)
             Shell.Scenes.Prefetch(Shell.Screens.SongSelect([.. Shell.Players.JoinedSides]));
         // Screens of ours ask the engine (WdNames scopes retry and gameover); the game's end themselves.
@@ -108,7 +112,7 @@ internal sealed class CreditEndFlow(GameShell shell, GameplayFlow gameplay) : Fl
     public override void Exit(SceneId scene)
     {
         Shell.Hosts.Left(scene);
-        if (scene == FlowScenes.Result || scene == FlowScenes.AiRemind)
+        if (scene == FlowScenes.Result || scene == FlowScenes.AiRemind || scene == FlowScenes.AiRankUp || scene == FlowScenes.AiReward)
         {
             Shell.Sounds?.StopScreenMusic();
             Shell.Dan.Result = null;
@@ -126,7 +130,7 @@ internal sealed class CreditEndFlow(GameShell shell, GameplayFlow gameplay) : Fl
                 Shell.Catalog.Replace(Waddamburo.Skins.Green.GreenScenes.RewardShopVisit);
             }
             else
-                Shell.Shop.Close(); // one visit a credit
+                Shell.Shop.Close(); // one visit a credit (home: one each time at the entry)
         }
         else if (scene == FlowScenes.GameOver)
         {
@@ -211,15 +215,15 @@ internal sealed class CreditEndFlow(GameShell shell, GameplayFlow gameplay) : Fl
                     Shell.Scenes.FadeTo(Shell.Arcade.Home ? FlowScenes.DaniSelect : FlowScenes.GameOver);
                 }
                 else
-                Shell.Scenes.FadeTo(Shell.Hosts.CreditNext switch
-                {
-                    TaikoCreditNext.Revival => FlowScenes.Retry,
-                    // A song together ends back in the room's lobby.
-                    TaikoCreditNext.NextSong => Shell.Lobby.Session is not null ? FlowScenes.Online : FlowScenes.SongSelect,
-                    // An AI battle credit says goodbye with the player's rank and progress first (traced remind).
-                    _ when Shell.AiBattle.Outcome is not null && !Shell.Arcade.Home => FlowScenes.AiRemind,
-                    _ => gameOver(),
-                });
+                    Shell.Scenes.FadeTo(aiStanding(scene) ?? afterResults());
+        }
+        else if (scene == FlowScenes.AiRankUp || scene == FlowScenes.AiReward)
+        {
+            if (Shell.Scenes.FinishFade()) return;
+            Shell.Hosts.Poll(scene);
+            // The movies time their own waits for the drum (traced 9 s each).
+            if (input.Escape || Shell.ScreenEnded)
+                Shell.Scenes.FadeTo(aiStanding(scene) ?? afterResults());
         }
         else if (scene == FlowScenes.AiRemind)
         {
@@ -261,8 +265,35 @@ internal sealed class CreditEndFlow(GameShell shell, GameplayFlow gameplay) : Fl
                 return;
             // Traced: the credit's end returns to the attract loop at logo_namco.
             Shell.Credit.SongsPlayed = 0;
+            if (!Shell.Arcade.Home)
+                Shell.Players.ForgetLastPlay();
             Shell.Scenes.Show(FlowScenes.Logo);
         }
+    }
+
+    // Where a song's results lead, per the credit's rules.
+    private SceneId afterResults() => Shell.Hosts.CreditNext switch
+    {
+        TaikoCreditNext.Revival => FlowScenes.Retry,
+        // A song together ends back in the room's lobby.
+        TaikoCreditNext.NextSong => Shell.Lobby.Session is not null ? FlowScenes.Online : FlowScenes.SongSelect,
+        // An AI battle credit says goodbye with the player's rank and progress first (traced remind).
+        _ when Shell.AiBattle.Outcome is not null && !Shell.Arcade.Home => FlowScenes.AiRemind,
+        _ => gameOver(),
+    };
+
+    // An AI battle's results, then its rank-up and its reward when the battle brought them (traced sessions
+    // ai-battle-4, -9 and -10), before afterResults; null: none (left).
+    // ponytail: rank-up then reward when one battle brings both; no trace has the two together.
+    private SceneId? aiStanding(SceneId from)
+    {
+        if (Shell.AiBattle is not { Numbers: { } numbers, Outcome: { } outcome })
+            return null;
+        if (from == FlowScenes.Result && AiStandingBinding.RanksUp(numbers) && Shell.Catalog.Contains(FlowScenes.AiRankUp))
+            return FlowScenes.AiRankUp;
+        if (from != FlowScenes.AiReward && AiStandingBinding.Rewards(numbers, outcome.Won) && Shell.Catalog.Contains(FlowScenes.AiReward))
+            return FlowScenes.AiReward;
+        return null;
     }
 
     // The revival drum roll on a screen of ours: the engine counts the player's drum (the keys are the left drum's

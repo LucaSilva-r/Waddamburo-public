@@ -104,7 +104,10 @@ public sealed partial class LumenPlayer
             case LumenPointerKind.Wheel:
                 listeners("onMouseWheel", input.Wheel, target is null ? Avm1Value.Undefined : Avm1Value.Of(target));
                 break;
-            case LumenPointerKind.Leave when _pressed is { } cancelled:
+            case LumenPointerKind.Leave:
+                listeners("onMouseLeave");
+                if (_pressed is not { } cancelled)
+                    break;
                 // A finger cancelled mid-press (or the window lost the mouse): released away from it.
                 _pressed = null;
                 clipEvent(cancelled, "onReleaseOutside");

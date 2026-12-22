@@ -42,6 +42,7 @@ internal sealed class IntermissionOverlay(SdlApplication application, LumenGameS
             _scene = (LumenGameSceneInstance)loader.LoadAsync(definition, CancellationToken.None).AsTask().GetAwaiter().GetResult();
             _textures = SceneTextures.Upload(application, _scene);
         }
+        Speed = skin.Transitions.Speed(definition);
         // A kept movie starts each showing without a phase: a cover after its last cover is still told.
         Player!.Publish("transition.phase", LumenHostValue.Undefined);
         return Player!;
@@ -84,7 +85,7 @@ internal sealed class IntermissionOverlay(SdlApplication application, LumenGameS
         _scene = null;
     }
 
-    /// <summary>Ticks the intermission advances per game tick (a quick rainbow for search results).</summary>
+    /// <summary>Ticks the intermission advances per game tick: the skin's, set by <see cref="Show"/> (a quick rainbow for search results).</summary>
     public int Speed { get; set; } = 1;
 
     public void Advance()
@@ -94,6 +95,14 @@ internal sealed class IntermissionOverlay(SdlApplication application, LumenGameS
     }
 
     private readonly LumenQuadBuffer _quads = new();
+
+    /// <summary>As <see cref="Quads"/>, appended to a frame's own list (no frame or array of their own: every frame).</summary>
+    public void AddQuads(List<RenderQuad> into, float interpolation, Func<LumenNativeSurfaceKey, RenderTextureId?> surfaces)
+    {
+        if (_scene is not null)
+            SceneTextures.ComposeInto(_scene.Player.CreateRenderSnapshot(interpolation, buffer: _quads), into, _textures,
+                "Intermission", surfaces);
+    }
 
     public IEnumerable<RenderQuad> Quads(float interpolation, Func<LumenNativeSurfaceKey, RenderTextureId?> surfaces) =>
         _scene is null ? [] : SceneTextures.Compose(_scene.Player.CreateRenderSnapshot(interpolation, buffer: _quads), _textures, "Intermission",
@@ -325,8 +334,23 @@ internal static class SceneTextures
         Func<LumenNativeSurfaceKey, RenderTextureId?> surfaces) =>
         LumenRenderFrameAdapter.ComposeInto(snapshot, into, resolver(textures, owner), surfaces);
 
-    private static Func<uint, RenderTextureId> resolver(RenderTextureId[] textures, string owner) =>
-        index => index < textures.Length
+    // One resolver per texture array, kept with it: composing runs several times a frame.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<RenderTextureId[], Tuple<string, Func<uint, RenderTextureId>>> Resolvers = [];
+
+    private static Func<uint, RenderTextureId> resolver(RenderTextureId[] textures, string owner)
+    {
+        if (Resolvers.TryGetValue(textures, out var kept) && kept.Item1 == owner)
+            return kept.Item2;
+        return newResolver(textures, owner);
+    }
+
+    // The lambda captures the parameters, so its closure is made on entry: here, not on every hit above.
+    private static Func<uint, RenderTextureId> newResolver(RenderTextureId[] textures, string owner)
+    {
+        Func<uint, RenderTextureId> resolve = index => index < textures.Length
             ? textures[index]
             : throw new InvalidDataException($"{owner} snapshot references missing texture {index}.");
+        Resolvers.AddOrUpdate(textures, Tuple.Create(owner, resolve));
+        return resolve;
+    }
 }

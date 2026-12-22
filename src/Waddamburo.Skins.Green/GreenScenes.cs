@@ -62,7 +62,7 @@ public static class GreenScenes
     ]);
 
     // Traced: leaving the results or the revival (except results -> revival, which opens on its own
-    // shutter) plays the intermission fade's "in" (1 s to black), swaps scenes under it, then
+    // shutter) plays the intermission fade's "in" (1 s to black; GreenSkin plays it at double speed), swaps scenes under it, then
     // resets the fade to "wait" (transparent).
     public static SceneDefinition Fade { get; } = new(SceneDefinition.CurrentVersion, new SceneId("fade"), [
         new SceneLayerDefinition("intermission/packeddata.ddp", "scene_change_fade/scene_change_fade.lm",
@@ -97,6 +97,19 @@ public static class GreenScenes
         // The online lobby (the entry's Online board): Green's own lobby movie (skins/green/online/lobby).
         new SceneDefinition(SceneDefinition.CurrentVersion, Online, [
             new SceneLayerDefinition("online/packeddata.ddp", "lobby/lobby.lm", LumenMatrix.Identity, "online-lobby"),
+            new SceneLayerDefinition("indicator/packeddata.ddp", "indicator/indicator.lm", LumenMatrix.Identity, "online-guide"),
+            new SceneLayerDefinition("indicator/packeddata.ddp", "player_name/player_name.lm",
+                LumenMatrix.Identity with { X = 60, Y = 638 }, "online-board-0"),
+            new SceneLayerDefinition("indicator/packeddata.ddp", "player_name/player_name.lm",
+                LumenMatrix.Identity with { X = 948, Y = 638 }, "online-board-1"),
+        ]),
+        // The Don-chan room (the lobby's TaikOnline button): the costume editor (skins/green/online/don).
+        new SceneDefinition(SceneDefinition.CurrentVersion, FlowScenes.DonRoom, [
+            new SceneLayerDefinition("online/packeddata.ddp", "don/don.lm", LumenMatrix.Identity, "don-room"),
+            new SceneLayerDefinition("entry/packeddata.ddp", "entry/entry.lm", LumenMatrix.Identity, "don-room-effect"),
+            // The player's own name board, the game's, under Don-chan in the left panel.
+            new SceneLayerDefinition("indicator/packeddata.ddp", "player_name/player_name.lm",
+                LumenMatrix.Identity with { X = 92, Y = 530 }, "don-room-board"),
         ]),
         .. gameplayAndResults,
         // Traced end of a credit: the revival drum roll after a failed first song, then game over.
@@ -110,6 +123,11 @@ public static class GreenScenes
         new SceneDefinition(SceneDefinition.CurrentVersion, WaiwaiTutorial, [
             new SceneLayerDefinition("waiwai_tutorial/packeddata.ddp", "waiwai_tutorial/waiwai_tutorial.lm", LumenMatrix.Identity, "waiwai-tutorial"),
         ]),
+        // A player's first AI battle (traced session-ai-battle-9): story over common_bg, then the tutorial.
+        new SceneDefinition(SceneDefinition.CurrentVersion, AiStory, [
+            new SceneLayerDefinition("ghost/common_bg/packeddata.ddp", "common_bg/common_bg.lm", LumenMatrix.Identity, "ai-remind-bg"),
+            new SceneLayerDefinition("ghost/tutorial/packeddata.ddp", "story/story.lm", LumenMatrix.Identity, "ai-story"),
+        ]),
         new SceneDefinition(SceneDefinition.CurrentVersion, AiTutorial, [
             new SceneLayerDefinition("ghost/common_bg/packeddata.ddp", "common_bg/common_bg.lm", LumenMatrix.Identity, "ai-remind-bg"),
             new SceneLayerDefinition("ghost/tutorial/packeddata.ddp", "tutorial/tutorial.lm", LumenMatrix.Identity, "ai-tutorial"),
@@ -122,6 +140,15 @@ public static class GreenScenes
         new SceneDefinition(SceneDefinition.CurrentVersion, AiRemind, [
             new SceneLayerDefinition("ghost/common_bg/packeddata.ddp", "common_bg/common_bg.lm", LumenMatrix.Identity, "ai-remind-bg"),
             new SceneLayerDefinition("ghost/remind/packeddata.ddp", "remind/remind.lm", LumenMatrix.Identity, "ai-remind"),
+        ]),
+        // After a battle's results (traced session-ai-battle-10: rankup over common_bg; -4 and -9: reward over it).
+        new SceneDefinition(SceneDefinition.CurrentVersion, AiRankUp, [
+            new SceneLayerDefinition("ghost/common_bg/packeddata.ddp", "common_bg/common_bg.lm", LumenMatrix.Identity, "ai-remind-bg"),
+            new SceneLayerDefinition("ghost/rankup/packeddata.ddp", "rankup/rankup.lm", LumenMatrix.Identity, "ai-rankup"),
+        ]),
+        new SceneDefinition(SceneDefinition.CurrentVersion, AiReward, [
+            new SceneLayerDefinition("ghost/common_bg/packeddata.ddp", "common_bg/common_bg.lm", LumenMatrix.Identity, "ai-remind-bg"),
+            new SceneLayerDefinition("ghost/reward/packeddata.ddp", "reward/reward.lm", LumenMatrix.Identity, "ai-reward"),
         ]),
     ];
 

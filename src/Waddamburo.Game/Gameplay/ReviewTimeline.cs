@@ -82,7 +82,7 @@ public sealed class ReviewTimeline
         if (from is { } start)
             session.SkipTo(start);
         var score = new TaikoScore(chart, windows.Good);
-        var gauge = new TaikoSoulGauge(course, chart);
+        var gauge = TaikoSoulGauge.For(chart, course);
         var events = new List<ReviewEvent>();
         var branches = new List<(ChartBranchCheck, ChartBranch)>();
         session.BranchChecked += (check, route) => branches.Add((check, route));

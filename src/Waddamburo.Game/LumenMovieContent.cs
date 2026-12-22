@@ -33,6 +33,9 @@ public sealed class LumenMovieContent
 
     public ImmutableArray<LumenTextureContent> Textures { get; private set; }
 
+    /// <summary>The same movie (textures shared) with another definition: a rescripted one (MovieRescript).</summary>
+    public LumenMovieContent WithDefinition(LmbMovieDefinition definition) => new(Name, definition, Textures, Diagnostics);
+
     public ImmutableArray<ParseDiagnostic> Diagnostics { get; }
 
     /// <param name="movie">The movie in its archive.</param>
@@ -332,17 +335,23 @@ public sealed class LumenMovieContent
     /// mipmaps: one drawing shown much smaller than it was drawn aliases). Null: every texture at its own size.
     /// </param>
     /// <param name="pixelsPerUnit">How many pixels a shape unit gets when SVG textures are drawn for their size.</param>
+    /// <param name="resolveTexture">Given: the texture to use for a file of the package (and its index), as one the player's install has; null: the package's own file.</param>
     public static LumenMovieContent LoadPackage(string directory,
         Func<byte[], (int Width, int Height, byte[] Rgba)?> decodeImage, ParserLimits? limits = null,
         ICollection<Formats.Package.ActionScriptException>? scriptErrors = null, string? movieJson = null,
         Func<string, byte[]>? readFile = null,
-        Func<byte[], int, int, (int Width, int Height, byte[] Rgba)?>? decodeSized = null, float pixelsPerUnit = 2)
+        Func<byte[], int, int, (int Width, int Height, byte[] Rgba)?>? decodeSized = null, float pixelsPerUnit = 2,
+        Func<string, int, LumenTextureContent?>? resolveTexture = null)
     {
         ArgumentNullException.ThrowIfNull(directory);
         ArgumentNullException.ThrowIfNull(decodeImage);
         var parserLimits = limits ?? ParserLimits.Default;
         var root = Path.GetFullPath(directory);
         var json = movieJson ?? File.ReadAllText(Path.Combine(root, Formats.Package.MoviePackage.FileName));
+        // The skin's shared parts ("parts:name") are copied in; their files are read from the parts folder.
+        var parts = Formats.Package.MovieParts.FolderOf(root);
+        json = Formats.Package.MovieParts.Resolve(json, () => parts is null ? null
+            : File.ReadAllText(Path.Combine(parts, Formats.Package.MoviePackage.FileName)));
         var shownAt = new Dictionary<string, (float Width, float Height)>(StringComparer.Ordinal);
         if (decodeSized is not null)
             json = sizeSvgTextures(json, shownAt);
@@ -355,7 +364,13 @@ public sealed class LumenMovieContent
         }
         byte[] read(string file)
         {
-            var path = inside(file);
+            if (file.StartsWith(Formats.Package.MovieParts.Prefix, StringComparison.Ordinal))
+            {
+                var part = inside(file[Formats.Package.MovieParts.Prefix.Length..], parts!);
+                return new FileInfo(part).Length > parserLimits.MaxFileBytes
+                    ? throw new InvalidDataException($"Movie parts '{parts}': file is too large: {file}") : File.ReadAllBytes(part);
+            }
+            var path = inside(file, root);
             if (readFile is null && new FileInfo(path).Length > parserLimits.MaxFileBytes)
                 throw new InvalidDataException($"Movie package '{root}': file is too large: {file}");
             var bytes = readFile is null ? File.ReadAllBytes(path) : readFile(file);
@@ -364,16 +379,21 @@ public sealed class LumenMovieContent
             return bytes;
         }
         // A shared package is untrusted: its files stay inside its folder.
-        string inside(string file)
+        static string inside(string file, string folder)
         {
-            var path = Path.GetFullPath(file, root);
-            return path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal) ? path
-                : throw new InvalidDataException($"Movie package '{root}': a file path leaves the package: {file}");
+            var path = Path.GetFullPath(file, folder);
+            return path.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.Ordinal) ? path
+                : throw new InvalidDataException($"Movie package '{folder}': a file path leaves the package: {file}");
         }
         var textures = ImmutableArray.CreateBuilder<LumenTextureContent>(assembled.TextureFiles.Length);
         var textureNames = decodeSized is null ? [] : textureNamesOf(json);
         foreach (var file in assembled.TextureFiles)
         {
+            if (resolveTexture?.Invoke(file, textures.Count) is { } installed)
+            {
+                textures.Add(installed);
+                continue;
+            }
             var bytes = read(file);
             var sized = decodeSized is not null && file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)
                 && textures.Count < textureNames.Length && shownAt.TryGetValue(textureNames[textures.Count], out var shown)

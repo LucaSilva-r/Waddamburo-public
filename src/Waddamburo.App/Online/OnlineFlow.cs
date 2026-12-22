@@ -3,6 +3,7 @@ using Waddamburo.Game.Scenes;
 using Waddamburo.Lumen.Provider;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.Game.Gameplay;
+using Waddamburo.Platform.Sdl.Media;
 
 namespace Waddamburo.App.Online;
 
@@ -15,6 +16,9 @@ namespace Waddamburo.App.Online;
 internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
 {
     private LumenPlayer[] _asking = [];
+    private AudioPlaybackHandle? _bgm;
+    private int _guideSide = -2;
+    private string? _partnerShown; // the partner whose name board is up (festival room)
     private int _roomsShown;
     private int _chartsShown;
 
@@ -22,18 +26,35 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
 
     public override ScreenKind ScreenFor(SceneId scene) => ScreenKind.Online;
 
-    public override void Prepare(SceneId scene, LumenPlayer movie) => publish(movie);
+    public override void Prepare(SceneId scene, LumenPlayer movie)
+    {
+        if (movie.UsesProvider) publish(movie);
+    }
 
     public override void Enter(SceneId scene)
     {
         lobby.Arm();
+        if (Shell.Audio is { } audio && Shell.FindJingle("JINGLE_ENTRY.nub") is { } music)
+            _bgm = audio.PlayLoop(music, AudioBus.Bgm);
         (_roomsShown, _chartsShown) = (0, 0);
         // Back from a song together: one player again.
         if (Shell.Players.OnlineTwoPlayers)
             Shell.Players.PlayOnlineAsTwoPlayers(false);
+        if (Shell.Screens is Waddamburo.Skins.Green.GreenScreens && Shell.Don is { } don)
+        {
+            don.Reset(Waddamburo.Skins.Green.Don.DonPresentationLayout.Standard);
+            don.SetLook(side(), TaikoGuest.Profiles[side()]?.Look);
+            don.SetIdle(side(), "don_entry_loop");
+        }
     }
 
-    public override void Exit(SceneId scene) => lobby.CancelPrompt();
+    public override void Exit(SceneId scene)
+    {
+        lobby.CancelPrompt();
+        if (_bgm is { } music)
+            Shell.Audio?.Mixer.Stop(music, TimeSpan.FromMilliseconds(20));
+        _bgm = null;
+    }
 
     public override void Advance(LumenInputSnapshot input)
     {
@@ -41,12 +62,75 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
         if (!movies.SequenceEqual(_asking))
         {
             requests().Install(movies);
+            if (Shell.Screens is Waddamburo.Skins.Green.GreenScreens)
+            {
+                _guideSide = -2;
+                Shell.LobbyArt.InstallMotion(movies[0]);
+                if (Shell.Don is { } don)
+                {
+                    movies[0].SetNativeFill("mascot", don.GetSurface(side()));
+                    movies[0].SetNativeFill("mascotPartner", don.GetSurface(1 - side()));
+                }
+            }
             _asking = movies;
         }
+        if (Shell.Screens is Waddamburo.Skins.Green.GreenScreens)
+            updateEntryIndicators(movies);
         foreach (var movie in movies)
             if (movie.UsesProvider)
                 publish(movie);
-        Shell.Active.Player.Advance(input);
+        base.Advance(input);
+    }
+
+    // The festival pages (home, Find a room, a room before a song is picked): the movie draws them on the entry scene.
+    // A prompt counts as the page it's typed over.
+    private LobbyPage shownPage => lobby.Page == LobbyPage.Prompt ? lobby.Under : lobby.Page;
+
+    private bool festive => shownPage is LobbyPage.Home or LobbyPage.Rooms or LobbyPage.Searching
+        || shownPage == LobbyPage.Room && Shell.Match.TheirSong is null && !Shell.Match.WaitingForTheirCourse;
+
+    private void updateEntryIndicators(LumenPlayer[] movies)
+    {
+        var active = festive ? side() : -1;
+        var partner = active >= 0 && shownPage == LobbyPage.Room && lobby.PartnerConnected ? lobby.Current?.Partner : null;
+        if (_guideSide == active && _partnerShown == partner?.DisplayName) return;
+        // The partner's Don-chan on the other drum, dressed as their profile has it.
+        if (_partnerShown != partner?.DisplayName && Shell.Don is { } don && active >= 0)
+        {
+            don.SetLook(1 - active, partner?.Look);
+            if (partner is not null)
+                don.SetIdle(1 - active, "don_entry_loop");
+        }
+        for (var i = 0; i < movies.Length; i++)
+        {
+            var player = movies[i];
+            var role = Shell.Active.Layers[i].Definition.HostId;
+            if (role == "online-guide")
+            {
+                if (_guideSide == -2)
+                {
+                    player.TryInvokeCallback("SetScene", [LumenHostValue.FromNumber(1)]);
+                    for (var drum = 0; drum < 2; drum++)
+                        player.TryInvokeCallback("SetType", [LumenHostValue.FromNumber(drum), LumenHostValue.FromNumber(0)]);
+                }
+                else if (_guideSide >= 0)
+                    player.TryInvokeCallback("SetType", [LumenHostValue.FromNumber(_guideSide), LumenHostValue.FromNumber(0)]);
+                if (active >= 0)
+                    player.TryInvokeCallback("SetType", [LumenHostValue.FromNumber(active), LumenHostValue.FromNumber(2)]);
+            }
+            else if (role is "online-board-0" or "online-board-1")
+            {
+                var board = role == "online-board-0" ? 0 : 1;
+                // This player's board on their side; in a room the partner's on the other.
+                var profile = active == board ? lobby.Me : active == 1 - board ? partner : null;
+                if (profile is not null)
+                    Waddamburo.Skins.Green.GuestNameBoard.Show(player, board, profile.DisplayName, profile: profile);
+                else
+                    player.TryInvokeCallback("SetVisible", [LumenHostValue.FromBoolean(false)]);
+            }
+        }
+        _guideSide = active;
+        _partnerShown = partner?.DisplayName;
     }
 
     /// <summary>The back button: a page back, out of the room, then to the entry.</summary>
@@ -70,6 +154,20 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
         return null;
     }
 
+    // The Don-chan room: a screen of its own, back here when it closes.
+    private string? donRoom()
+    {
+        if (!Shell.DonRoom.Available)
+        {
+            Shell.Sync.Notices.AddLocal(Strings.T("don.sign_in_first"), NoticeSeverity.Info);
+            return "the Don-chan room needs one player signed in (and Green's movies)";
+        }
+        if (Shell.Reload.Busy || Shell.Coordinator.Flow.State != GameFlowState.Active)
+            return "the screen is already changing";
+        Shell.Reload.Start(static () => { }, FlowScenes.DonRoom, Shell.Screens.Fade);
+        return null;
+    }
+
     private string? toEntry()
     {
         if (Shell.Reload.Busy || Shell.Coordinator.Flow.State != GameFlowState.Active)
@@ -79,6 +177,17 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
     }
 
     // True when the picture is there (downloaded), else the slot is emptied.
+    // WADDAMBURO_FAKE_ROOMS: what Find a room shows without a server (layout checks only).
+    private static readonly Waddamburo.Services.Online.ListedRoom[] s_fakeRooms =
+    [
+        new("FAKE01", "Senbonzakura ura only", "LAWN Red", false),
+        new("FAKE02", "Chill dons", "Kiko", true),
+        new("FAKE03", "A room name that goes on and on and on well past the edge of its bar", "[LAWN] Red", true),
+        new("FAKE04", "Practice partners", "Testing", false),
+        new("FAKE05", "千本桜 裏 のみ", "どんちゃん", false),
+        new("FAKE06", "Seventh row: the list scrolls", "katsu", true),
+    ];
+
     private bool avatar(Waddamburo.Lumen.Runtime.LumenPlayer movie, string slot, Waddamburo.Game.Scores.ScoreProfile? profile)
     {
         if (Shell.AvatarOf(profile) is { } picture)
@@ -108,6 +217,7 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
         .Handle("room.set", roomSet)
         .Handle("room.leave", _ => lobby.InRoom ? run(Shell.Room.Leave) : "not in a room")
         .Handle("lobby.back", _ => back())
+        .Handle("lobby.donRoom", _ => outOfRoom() ?? donRoom())
         .Handle("lobby.chooseSong", _ => chooseSong())
         .Handle("pick.cancel", _ => Shell.Match.WaitingForTheirCourse ? run(Shell.Match.Cancel) : "no pick of this player's is waiting")
         .Handle("options.step", arguments => arguments is [{ Kind: LumenHostValueKind.Text } option, { Kind: LumenHostValueKind.Number } step, ..]
@@ -191,7 +301,9 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
         static LumenHostValue text(string? value) => value is null ? LumenHostValue.Undefined : LumenHostValue.FromString(value);
         static LumenHostValue flag(bool value) => LumenHostValue.FromBoolean(value);
         var page = lobby.Page;
+        movie.Publish("player.side", LumenHostValue.FromNumber(side()));
         movie.Publish("lobby.page", text(page.ToString().ToLowerInvariant()));
+        movie.Publish("lobby.under", text(lobby.Under.ToString().ToLowerInvariant()));
         movie.Publish("lobby.status", text(lobby.Status()));
         movie.Publish("lobby.connection", text(lobby.RelayOnly ? "relay" : "direct"));
         var (line, hint) = lobby.PromptText();
@@ -204,6 +316,7 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
         movie.Publish("lobby.field", text(lobby.Typing ? line : null));
         movie.Publish("lobby.fieldHint", text(lobby.Typing ? hint : null));
         movie.Publish("lobby.typed", text(lobby.Typed));
+        movie.Publish("lobby.cancelChosen", LumenHostValue.FromBoolean(lobby.Typing && lobby.CancelChosen));
 
         var session = lobby.Current;
         var room = session?.Room;
@@ -215,11 +328,12 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
         movie.Publish("room.locked", room is null ? LumenHostValue.Undefined : flag(room.HasPassword));
         movie.Publish("room.choice", text(room is null ? null : Shell.Match.Choice.ToString().ToLowerInvariant()));
 
-        var rooms = page == LobbyPage.Rooms ? lobby.Rooms : [];
+        var rooms = page != LobbyPage.Rooms ? [] : DiagnosticSwitches.FakeRooms ? s_fakeRooms : lobby.Rooms;
         for (var i = 0; i < Math.Max(rooms.Count, _roomsShown); i++)
         {
             movie.PublishItem("rooms.name", i, i < rooms.Count ? text(rooms[i].Name) : LumenHostValue.Undefined);
             movie.PublishItem("rooms.locked", i, i < rooms.Count ? flag(rooms[i].HasPassword) : LumenHostValue.Undefined);
+            movie.PublishItem("rooms.host", i, i < rooms.Count ? text(rooms[i].Host) : LumenHostValue.Undefined);
         }
         movie.Publish("rooms.count", LumenHostValue.FromNumber(rooms.Count));
         _roomsShown = rooms.Count;

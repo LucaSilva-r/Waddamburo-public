@@ -24,8 +24,9 @@ public sealed class GreenSoundSet : ISoundSet
         _catalog = new(() => NuSoundBankCatalog.Load(Path.Combine(root, "config", "nuSound2BankStr.bin")));
     }
 
-    /// <summary>Green's drum sounds (音色 0-5; Waiwai has its own, 100).</summary>
-    public IReadOnlyList<string> Tones { get; } = ["太鼓", "お祭り", "いぬねこ", "豪華な太鼓", "ドラム", "タンバリン"];
+    /// <summary>Green's drum sounds in bank order. Waiwai has its own, 100.</summary>
+    public IReadOnlyList<string> Tones { get; } = ["太鼓", "お祭り", "いぬねこ", "豪華な太鼓", "ドラム", "タンバリン",
+        "和田どん", "手拍子", "コンガ", "8ビット太鼓", "ソイヤ", "メカドン", "ふなっしー", "ラップ", "細貝さん", "朱美ちゃん", "シンセドラム"];
 
     public bool TryGetBankName(int bankId, out string name) => _catalog.Value.TryGetName(bankId, out name);
 
@@ -88,13 +89,36 @@ public sealed class GreenSoundSet : ISoundSet
             "dan.finished" => [cue("VO_RESULT", 19), cue("SE_GAME", 15)],
             // The home player setup refused a player (SE_COM_COM_CARD_ERROR).
             "player.refused" => [cue("SE_COM", 12)],
+            "ui.costume" => [cue("SE_COM", 19)],
+            // A board that can't be decided (the same cue, traced session37).
+            "ui.error" => [cue("SE_COM", 12)],
             // The engine's own menus (settings, search, overlays): the drum feedback of the game's menus.
             "ui.don" => [new(Cue("SE_COM", 0), SoundBus.Drum)],
+            "ui.cancel" => [new(Cue("SE_COM", 6), SoundBus.Drum)],
             "ui.ka" => [new(Cue("SE_COM", 3), SoundBus.Drum)],
             // SE_COM's coin cue (traced per credited coin) and its service credit cue (traced session-service-coin).
             "coin.insert" => [new(Cue("SE_COM", 9), SoundBus.Coin)],
             "coin.service" => [new(Cue("SE_COM", 10), SoundBus.Coin)],
             // A player joining from song select (as on the cabinet); song select ending into the dan dojo (traced session30).
+            "select.song" => [cue(request.Mode == "ai" ? "VO_AIBTL_SEL" : "VO_SELECT", request.Mode == "ai" ? 0 : 32)],
+            "select.course" => [cue("VO_SELECT", 33)],
+            "select.begin" => [cue(request.Mode == "ai" ? "VO_AIBTL_SEL" : "VO_SELECT",
+                request.Mode == "ai" ? 2 : request.Mode == "waiwai" ? 67 : 34)],
+            // The by-difficulty scene: its course board, ★ count, confirmation and "whose?" dialog.
+            "select.stars" => [cue("VO_SELECT", 60)],
+            "select.stars.pick" => [cue("VO_SELECT", 61)],
+            "select.stars.confirm" => [cue("VO_SELECT", 62)],
+            "select.stars.player" => [cue("VO_SELECT", 63)],
+            "select.options" => [cue("VO_SELECT", 51 + (request.Side ?? 0))],
+            "select.tone" => [cue("VO_SELECT", 53 + (request.Side ?? 0))],
+            "select.shinuchi" => [cue("VO_SELECT", 55 + (request.Side ?? 0))],
+            "select.speed2" => [cue("VO_SELECT", 37 + (request.Side ?? 0))],
+            "select.speed3" => [cue("VO_SELECT", 39 + (request.Side ?? 0))],
+            "select.speed4" => [cue("VO_SELECT", 41 + (request.Side ?? 0))],
+            "select.doron" => [cue("VO_SELECT", 43 + (request.Side ?? 0))],
+            "select.abekobe" => [cue("VO_SELECT", 45 + (request.Side ?? 0))],
+            "select.kimagure" => [cue("VO_SELECT", 47 + (request.Side ?? 0))],
+            "select.detarame" => [cue("VO_SELECT", 49 + (request.Side ?? 0))],
             "select.join" => [cue("SE_SELECT", 0)],
             "select.dan" => [cue("SE_SELECT", 7)],
             // Screens' music (traced: each bgm/nub track opened as its screen loads).
@@ -108,8 +132,12 @@ public sealed class GreenSoundSet : ISoundSet
             "music.result.ai" => [new(Music("JINGLE_AIBTL_RSLT"), SoundBus.Music)],
             // AI battle's farewell (remind): not in the trace (it logs no music); the bank's name says it.
             "music.remind" => [new(Music("JINGLE_AIBTL_REMIND"), SoundBus.Music)],
-            // A drum hit leaving the attract loop (traced SE_COM cue 1 at the title).
-            "attract.exit" => [new(Cue("SE_COM", 1), SoundBus.Menu)],
+            // Its rank-up and reward (ごほうび) screens: untraced as well, named by their banks.
+            "music.rankup.ai" => [new(Music("JINGLE_AIBTL_RANKUP"), SoundBus.Music)],
+            "music.reward.ai" => [new(Music("JINGLE_AIBTL_GOHOBI"), SoundBus.Music)],
+            // A drum hit leaving the attract loop (traced SE_COM cue 1 at the title): the player's hit, so at the
+            // drum volume, not the attract's.
+            "attract.exit" => [new(Cue("SE_COM", 1), SoundBus.Drum)],
             // The audio calibration's clicks: a drum tone's cues (BIP bap bap bap).
             "click.accent" => [new(Cue("SE_GAME_NEIRO_018_C", 0), SoundBus.Drum)],
             "click.beat" => [new(Cue("SE_GAME_NEIRO_018_C", 1), SoundBus.Drum)],

@@ -78,7 +78,8 @@ internal static class MovieViewer
         int? tickLimit,
         string? screenshotPath,
         ImmutableArray<CallbackInvocation> callbackInvocations,
-        SdlKeyboardTimeline inputTimeline)
+        SdlKeyboardTimeline inputTimeline,
+        string? rescriptPath = null)
     {
         var archiveLength = new FileInfo(archivePath).Length;
         if (archiveLength > ParserLimits.Default.MaxFileBytes)
@@ -88,7 +89,11 @@ internal static class MovieViewer
         }
         var archiveBytes = File.ReadAllBytes(archivePath);
         var archive = DdpArchive.Open(archiveBytes);
-        return run(LumenMovieContent.Load(archive.OpenMovie(movieName)), windowWidth, windowHeight, seekFrame, frameLimit, tickLimit,
+        var content = LumenMovieContent.Load(archive.OpenMovie(movieName));
+        if (rescriptPath is not null)
+            content = content.WithDefinition(Waddamburo.Formats.Package.MovieRescript.Apply(content.Definition,
+                File.ReadAllText(rescriptPath), Path.GetFileName(rescriptPath)));
+        return run(content, windowWidth, windowHeight, seekFrame, frameLimit, tickLimit,
             screenshotPath, callbackInvocations, inputTimeline);
     }
 
@@ -172,10 +177,27 @@ internal static class MovieViewer
                 foreach (var (entry, index) in list.Select(static (entry, index) => (entry, index)))
                     named[entry.Key] = ((nint)ids[index].Value, loadedContent.Textures[index].Width, loadedContent.Textures[index].Height);
         }
+        // Dynamic text fields, in the bundled title font (the game uses the player's font);
+        // before the player, so its first frame's scripts can measure text.
+        var viewerFont = BundledFonts.Extract(Path.Combine(Path.GetDirectoryName(ReleaseConsole.CrashFolder)!, "fonts")).Title;
+        using var textFields = new Presentation.TextFieldTextures(application, viewerFont);
         var player = content.CreatePlayer(
             stageWidth: content.Definition.Properties?.StageWidth ?? 1280,
             stageHeight: content.Definition.Properties?.StageHeight ?? 720,
             hostBinding: ViewerHostBinding.Instance);
+        // The provider's names hold their samples (a list: its sample in every place), so a skin's movie shows something.
+        // ponytail: lists get 64 places, whatever their length name says.
+        foreach (var name in Waddamburo.Lumen.Provider.WdNames.All.Where(static name => name.Sample.Length > 0 && name.Kind is Waddamburo.Lumen.Provider.WdKind.State or Waddamburo.Lumen.Provider.WdKind.List))
+        {
+            var value = name.Sample is "true" or "false" ? LumenHostValue.FromBoolean(name.Sample == "true")
+                : double.TryParse(name.Sample, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number)
+                    ? LumenHostValue.FromNumber(number) : LumenHostValue.FromString(name.Sample);
+            if (name.Kind == Waddamburo.Lumen.Provider.WdKind.State)
+                player.Publish(name.Name, value);
+            else
+                for (var index = 0; index < 64; index++)
+                    player.PublishItem(name.Name, index, value);
+        }
         // Diagnostic: WADDAMBURO_FILL_PLACEHOLDERS=don1p,don2p draws those native fills as solid boxes (red, blue, green,
         // ...), 360 px square, so movies that hold host-drawn art (the Dons) show where it goes.
         var placeholders = new Dictionary<LumenNativeSurfaceKey, RenderTextureId>();
@@ -200,9 +222,6 @@ internal static class MovieViewer
         }
         foreach (var invocation in callbackInvocations.Where(static invocation => invocation.Tick is null))
             invoke(invocation);
-        // Dynamic text fields, in the bundled title font (the game uses the player's font).
-        var viewerFont = BundledFonts.Extract(Path.Combine(Path.GetDirectoryName(ReleaseConsole.CrashFolder)!, "fonts")).Title;
-        using var textFields = new Presentation.TextFieldTextures(application, viewerFont);
         var dataRoot = data ?? Environment.GetCommandLineArgs().FirstOrDefault(arg => arg.StartsWith("--data=", StringComparison.Ordinal))?[7..]
             ?? GameDataLayout.DefaultRoot();
         var appHome = Boot.AppHome ?? Path.Combine(dataRoot, BuildInfo.Nightly ? "waddamburo-nightly" : "waddamburo");

@@ -34,11 +34,11 @@ public sealed class TaikoLumenPresentation
     private readonly LumenMatrix? _laneFrame;
 
     // Notes go where the lane goes: in its frame, and with its stage edge (LumenStage anchors).
-    private LumenSceneLayer inLane(LumenSceneLayer layer) => (_laneFrame is { } frame ? layer with { Transform = layer.Transform.Then(frame) } : layer)
-        with { Anchor = _laneAnchor };
+    private LumenSceneLayer inLane(LumenSceneLayer layer) =>
+        layer with { Transform = _laneFrame is { } frame ? layer.Transform.Then(frame) : layer.Transform, Anchor = _laneAnchor };
     private Waddamburo.Lumen.Rendering.LumenAnchor _laneAnchor;
     private readonly TaikoGoGoPresentation _gogo;
-    private readonly Func<IEnumerable<LumenSceneLayer>>? _flights; // the hit flights drawn now
+    private readonly Action<List<LumenSceneLayer>>? _flights; // the hit flights drawn now
     private readonly Func<LumenPlayer, bool> _flies; // a flight movie: placed with the target
     private readonly TaikoLongNotePresentation? _longNotes;
 
@@ -46,7 +46,7 @@ public sealed class TaikoLumenPresentation
         IEnumerable<LumenSceneLayer> background, IEnumerable<LumenSceneLayer> foreground,
         IReadOnlyDictionary<PlayableNoteKind, LumenSceneLayer> notes,
         LumenSceneLayer bar, LumenSceneLayer target, LumenPlayer feedback, LumenPlayer board,
-        Func<IEnumerable<LumenSceneLayer>>? flights = null, TaikoLongNotePresentation? longNotes = null, int? flightsAt = null,
+        Action<List<LumenSceneLayer>>? flights = null, TaikoLongNotePresentation? longNotes = null, int? flightsAt = null,
         IReadOnlyDictionary<PlayableNoteKind, LumenSceneLayer>? handNotes = null,
         IReadOnlyDictionary<PlayableNoteKind, LumenSceneLayer>? synchroNotes = null,
         LumenSceneLayer? rareNote = null,
@@ -109,7 +109,7 @@ public sealed class TaikoLumenPresentation
         StageEffects.Prime(_background.Concat(_foreground));
         // ponytail: only the gauge has a separate part movie; share more pivots here if another element gets one.
         var layers = _background.Concat(_foreground).ToArray();
-        LumenSceneLayer? withRole(Func<string, bool> wanted) => layers.FirstOrDefault(layer =>
+        LumenSceneLayer? withRole(Func<string, bool> wanted) => layers.Find(layer =>
             _roles?.GetValueOrDefault(layer.Player) is { } role && wanted(role));
         if (withRole(static role => role.StartsWith("gage_don_1p_", StringComparison.Ordinal)) is { } gauge
             && withRole(static role => role == "gage_fire_1p") is { } fire)
@@ -218,7 +218,7 @@ public sealed class TaikoLumenPresentation
     public IReadOnlyList<StageEffectElement> EffectElements(TimeSpan time, LumenSceneLayer? character = null, int characterSlot = 0)
     {
         var layers = new List<LumenSceneLayer>(_background);
-        if (character is not null) layers.Insert(Math.Clamp(characterSlot, 0, layers.Count), character);
+        if (character is { } don) layers.Insert(Math.Clamp(characterSlot, 0, layers.Count), don);
         layers.AddRange(_foreground);
         var elements = new List<StageEffectElement>();
         foreach (var layer in layers.Concat(_overlays.Values))
@@ -238,7 +238,7 @@ public sealed class TaikoLumenPresentation
             elements.Add(element);
         }
         // Board children move in their parent's coordinates. Measure the live artwork after its timeline and offsets.
-        if (!_board.UsesProvider && layers.FirstOrDefault(l => l.Player == _board) is { } board)
+        if (!_board.UsesProvider && layers.Find(l => l.Player == _board) is { } board)
         {
             var parent = place(board, character, time).Transform;
             foreach (var (target, path) in new[] { ("score", "score_plate/score"), ("course", "icon_course") })
@@ -291,7 +291,10 @@ public sealed class TaikoLumenPresentation
         LumenSceneLayer? character = null, int characterSlot = 0, bool showBars = true, bool showText = true, bool showFlights = true)
     {
         Camera = _stage.IsActive ? _stage.Camera(time) : null;
-        var layers = new List<LumenSceneLayer>(_background);
+        // The lists are this lane's, reused every frame: the caller reads them before the next frame.
+        var layers = _backLayers;
+        layers.Clear();
+        layers.AddRange(_background);
         if (character is { } don)
             layers.Insert(Math.Clamp(characterSlot, 0, layers.Count), don);
         // Each route's bar lines show while that route is played; without bars of their own, one list for all.
@@ -308,13 +311,19 @@ public sealed class TaikoLumenPresentation
             }
         // Notes of every kind in chart order, later ones behind (the game gives each spawned note a
         // deeper depth), so an earlier roll body covers the notes that follow it.
-        var notes = new List<(TimeSpan Start, LumenSceneLayer Layer)>();
+        var notes = _noteLayers;
+        notes.Clear();
         if (_longNotes is not null)
-            notes.AddRange(_longNotes.NoteLayers(time,
-                (noteTime, controlTime, route) => _geometry.Point(noteTime, time, controlTime, route), _geometry.Origin(time), bodies: !Doron, right: _geometry.DrawnRight, showText: showText)
-                .Select(note => (note.Start, inLane(note.Layer))));
-        var hitNotes = new List<LumenSceneLayer>(1);
-        var texts = new List<LumenSceneLayer>();
+        {
+            _pointTime = time;
+            _longNotes.AddNoteLayers(notes, time, _pointAt ??= (noteTime, controlTime, route) => _geometry.Point(noteTime, _pointTime, controlTime, route),
+                _geometry.Origin(time), bodies: !Doron, right: _geometry.DrawnRight, showText: showText);
+            for (var index = 0; index < notes.Count; index++)
+                notes[index] = (notes[index].Start, inLane(notes[index].Layer));
+        }
+        var hitNotes = _hitNoteLayers;
+        var texts = _textLayers;
+        texts.Clear();
         var noteWindows = _noteWindows ??= [.. _chart.HitObjects.Select(note => _geometry.Window(note.StartTime, note.Branch, NoteGeometry.ScrollTime(note)))];
         for (var index = _chart.NoteCount - 1; index >= 0; index--)
         {
@@ -325,11 +334,11 @@ public sealed class TaikoLumenPresentation
             var note = _chart.HitObjects[index];
             if (!PlayableChart.IsOn(note.Branch, _judgement.BranchAt(note.StartTime))) continue;
             // Hand notes get their own movie when the scene has one (two players), else the big note's.
-            var template = note.IsSparkle && _sparkleNotes?.GetValueOrDefault(note.Kind) is { } sparkle ? sparkle
+            var template = note.IsSparkle && _sparkleNotes.Layer(note.Kind) is { } sparkle ? sparkle
                 : note.IsKadon && _kadonNote is { } kadon ? kadon
                 : note.IsRare && _rareNote is { } rare ? rare
-                : note.IsSynchro && _synchroNotes?.GetValueOrDefault(note.Kind) is { } synchro ? synchro
-                : note.IsHand && _handNotes?.GetValueOrDefault(note.Kind) is { } hand ? hand
+                : note.IsSynchro && _synchroNotes.Layer(note.Kind) is { } synchro ? synchro
+                : note.IsHand && _handNotes.Layer(note.Kind) is { } hand ? hand
                 : _notes[note.Kind];
             var control = NoteGeometry.ScrollTime(note);
             addAt(hitNotes, template, note.StartTime, time, note.Branch, hitNote: true, controlTime: control);
@@ -337,7 +346,7 @@ public sealed class TaikoLumenPresentation
                 hitNotes[0] = hitNotes[0] with { Transform = giant(hitNotes[0].Transform) };
             if (hitNotes.Count != 0 && !Doron) notes.Add((_chart.HitObjects[index].StartTime, hitNotes[0]));
             // Traced: each note spawns an onp_moji clone (ドン/カッ label) 82 px below it that scrolls with it.
-            if (showText && _noteTexts?.GetValueOrDefault(_noteLabels[index]) is { } text)
+            if (showText && _noteTexts.Layer(_noteLabels[index]) is { } text)
                 addAt(texts, text, note.StartTime, time, note.Branch, TaikoNoteText.Offset, hitNote: true, controlTime: control);
         }
         // Balloons and kusudamas carry their text until their overlay takes over (a balloon waiting on the
@@ -348,21 +357,33 @@ public sealed class TaikoLumenPresentation
             var held = _longNotes?.IsHeld(index, time) == true;
             if (!PlayableChart.IsOn(note.Branch, _judgement.BranchAt(note.StartTime))) continue;
             if (showText && note.IsBalloon && (time < note.StartTime || held)
-                && _noteTexts?.GetValueOrDefault(TaikoNoteText.Balloon(note.Kind)) is { } text)
+                && _noteTexts.Layer(TaikoNoteText.Balloon(note.Kind)) is { } text)
                 addAt(texts, text, held ? time : note.StartTime, time, note.Branch, TaikoNoteText.Offset);
         }
-        layers.AddRange(notes.OrderByDescending(note => note.Start).Select(note => note.Layer));
+        // Later notes first (stable among equal times: chart order, as OrderByDescending kept it).
+        _sorted.Clear();
+        for (var index = 0; index < notes.Count; index++)
+            _sorted.Add((notes[index].Start, index));
+        System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_sorted).Sort(LaterFirst);
+        foreach (var (_, index) in _sorted)
+            layers.Add(notes[index].Layer);
         layers.AddRange(texts);
         // Foreground in depth order (roll counter and balloon/kusudama overlays included); the hit
         // flights sit at their template's depth.
-        var front = new List<LumenSceneLayer>(_foreground.Take(_flightsAt));
+        var front = _frontLayers;
+        front.Clear();
+        for (var index = 0; index < _flightsAt; index++)
+            front.Add(_foreground[index]);
         if (showFlights && _flights is not null)
-            front.AddRange(_flights());
+            _flights(front);
         // The compact counter sits on the flight arc. Paint it after the flying
         // notes, keeping balloons and the remaining foreground above both.
         if (_compactScore && front.Count > _flightsAt)
         {
-            var counter = front.FindIndex(0, _flightsAt, layer => _roles?.GetValueOrDefault(layer.Player) == "renda_num");
+            var counter = -1;
+            for (var index = 0; index < _flightsAt && counter < 0; index++)
+                if (_roles?.GetValueOrDefault(front[index].Player) == "renda_num")
+                    counter = index;
             if (counter >= 0)
             {
                 var burst = front[counter];
@@ -370,19 +391,39 @@ public sealed class TaikoLumenPresentation
                 front.Add(burst);
             }
         }
-        front.AddRange(_foreground.Skip(_flightsAt));
+        for (var index = _flightsAt; index < _foreground.Length; index++)
+            front.Add(_foreground[index]);
         if (!_stage.IsActive)
             return (layers, front);
         if (_mods.TouchesProperty("depth") || _layout.TouchesProperty("depth"))
-        {
-            // Elements by depth (a stable sort: the game's order among equals), all in one list: front is left empty.
-            // ponytail: with two lanes, a lane with depths no longer interleaves its front behind the other lane's.
-            var all = layers.Concat(front).ToArray();
-            var depths = all.Select(layer => targetOf(layer, character) is { } target ? Math.Round(_mods.Value(target, "depth", time) + _layout.Value(target, "depth", time)) : 0).ToArray();
-            return ([.. Enumerable.Range(0, all.Length).OrderBy(i => depths[i]).Select(i => place(all[i], character, time))], []);
-        }
-        return ([.. layers.Select(layer => place(layer, character, time))], [.. front.Select(layer => place(layer, character, time))]);
+            return byDepth(layers, front, character, time);
+        for (var index = 0; index < layers.Count; index++)
+            layers[index] = place(layers[index], character, time);
+        for (var index = 0; index < front.Count; index++)
+            front[index] = place(front[index], character, time);
+        return (layers, front);
     }
+
+    // Elements by depth (a stable sort: the game's order among equals), all in one list: front is left empty. Its own
+    // method: its lambdas capture time, and C# would allocate their closure on every CreateLayers call.
+    // ponytail: with two lanes, a lane with depths no longer interleaves its front behind the other lane's.
+    private (List<LumenSceneLayer> Back, List<LumenSceneLayer> Front) byDepth(List<LumenSceneLayer> layers, List<LumenSceneLayer> front,
+        LumenSceneLayer? character, TimeSpan time)
+    {
+        var all = layers.Concat(front).ToArray();
+        var depths = all.Select(layer => targetOf(layer, character) is { } target ? Math.Round(_mods.Value(target, "depth", time) + _layout.Value(target, "depth", time)) : 0).ToArray();
+        return ([.. Enumerable.Range(0, all.Length).OrderBy(i => depths[i]).Select(i => place(all[i], character, time))], []);
+    }
+
+    private readonly List<LumenSceneLayer> _backLayers = [], _frontLayers = [], _hitNoteLayers = new(1), _textLayers = [];
+    private readonly List<(TimeSpan Start, LumenSceneLayer Layer)> _noteLayers = [];
+    private readonly List<(TimeSpan Start, int Index)> _sorted = [];
+    private Func<TimeSpan, TimeSpan, ChartBranch?, (float X, float Y)>? _pointAt;
+    private TimeSpan _pointTime;
+
+    // A kept delegate: a comparer object is wrapped in a new Comparison on every Sort.
+    private static readonly Comparison<(TimeSpan Start, int Index)> LaterFirst = static (x, y) =>
+        y.Start.CompareTo(x.Start) is var byTime and not 0 ? byTime : x.Index.CompareTo(y.Index);
 
     // The compact board crops the score plate. Move only its animated digits into
     // the empty end of the gauge. Reset the offset on players reused after a layout change.
@@ -527,7 +568,7 @@ public sealed class TaikoLumenPresentation
     }
 
     private string? targetOf(LumenSceneLayer layer, LumenSceneLayer? character) =>
-        character is not null && ReferenceEquals(layer, character) ? "don"
+        character is { } don && layer == don ? "don"
             : _scenePlayers.Contains(layer.Player) ? StageEffects.TargetOf(_roles?.GetValueOrDefault(layer.Player))
             : "playfield";
 

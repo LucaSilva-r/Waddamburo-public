@@ -18,12 +18,21 @@ public sealed class LibraryNode(LibraryNodeKind kind, string title)
     public string? Course { get; init; }
     /// <summary>A song's stars for each course, easy to ura (null: no chart of that course); published as row.levels.</summary>
     public int?[]? Levels { get; init; }
+    public string? SongIcons { get; init; }
+    public int? SongRank { get; init; }
+    public int BranchCourses { get; init; }
     /// <summary>A song's (or its chart's) tempo, for selected.bpm.</summary>
     public double? Bpm { get; init; }
     /// <summary>A course whose songs are all in the library, a chart that can be played.</summary>
     public bool Playable { get; init; } = true;
     /// <summary>What the engine knows it by (a course's status, a chart's key).</summary>
     public object? Tag { get; init; }
+    public bool ReplacesList { get; init; }
+    /// <summary>Deciding this row leaves Song Select for another screen (tutorial, mode switch, dan dojo).</summary>
+    public bool ExitsList { get; init; }
+    /// <summary>A song nobody is told before it is decided: its board rolls through other songs' titles.</summary>
+    public bool Rolls { get; init; }
+
     /// <summary>A folder of folders (a library): row.folder names the folder under it, not it.</summary>
     public bool Group { get; init; }
     private readonly List<LibraryNode> _children = [];
@@ -46,6 +55,13 @@ public sealed class LibraryNode(LibraryNodeKind kind, string title)
             }
             return _children;
         }
+    }
+
+    /// <summary>Other children than before (the by-difficulty folder, per pick), filled in when it opens.</summary>
+    internal void Refill(int count, Action<List<LibraryNode>> populate)
+    {
+        _children.Clear();
+        (_count, _populate) = (count, populate);
     }
 
     internal string? LevelsText => Levels is null ? null : _levelsText ??= LibraryRows.Levels(Levels);
@@ -192,6 +208,17 @@ public sealed class LibraryRows
         return null;
     }
 
+    /// <summary>Gives a closed folder other children (<see cref="LibraryNode.Count"/> of them, populated when it opens).</summary>
+    public string? Refill(LibraryNode node, int count, Action<List<LibraryNode>> populate)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        if (_open.Contains(node))
+            return $"{node.Title} is open";
+        node.Refill(count, populate);
+        _dirty = _rowsStale = true;
+        return null;
+    }
+
     public string? Close(int index)
     {
         if ((uint)index >= (uint)_rows.Count)
@@ -239,11 +266,39 @@ public sealed class LibraryRows
         _dirty = _rowsStale = true;
     }
 
+    /// <summary>A row's art style for row.style (Green's genre art label); null for none.</summary>
+    /// <summary>Optional AI battle support level counts ("e,n,h,m") published as row.support.</summary>
+    public Func<LibraryNode, string?>? Support
+    {
+        get;
+        set
+        {
+            field = value;
+            _dirty = _rowsStale = true;
+        }
+    }
+
+    public Func<LibraryNode, string?>? Style { get; set; }
+
     /// <summary>
     /// A row's crown for row.crown / row.crownCourse: the player's best crown (none, clear, fullCombo, dondaful) and the
     /// course it is on; null for a row never played (the host's score store answers, Library knows no scores).
     /// </summary>
     public Func<LibraryNode, (string Crown, string Course)?>? Crown
+    {
+        get;
+        set
+        {
+            field = value;
+            _dirty = _rowsStale = true;
+        }
+    }
+
+    /// <summary>A chart node's earned crown (clear, fullCombo, dondaful) for a zero-based player side.</summary>
+    public Func<LibraryNode, int, string?>? ChartCrown { get; set; }
+
+    /// <summary>Earned crowns by course for a row and zero-based player side.</summary>
+    public Func<LibraryNode, int, string?>? CourseCrowns
     {
         get;
         set
@@ -301,7 +356,7 @@ public sealed class LibraryRows
                 _stale.Add(index);
         foreach (var index in _stale)
         {
-            foreach (var name in Names) movie.PublishItem(name, index, LumenHostValue.Undefined);
+            clearRow(movie, index);
             _published.Remove(index);
         }
         for (var index = _window.First; index < end; index++)
@@ -315,18 +370,30 @@ public sealed class LibraryRows
             movie.PublishItem("row.opened", index, LumenHostValue.FromBoolean(_open.Contains(node)));
             movie.PublishItem("row.title", index, LumenHostValue.FromString(node.Title));
             movie.PublishItem("row.subtitle", index, text(node.Subtitle));
+            movie.PublishItem("row.replacesList", index, LumenHostValue.FromBoolean(node.ReplacesList));
+            movie.PublishItem("row.exitsList", index, LumenHostValue.FromBoolean(node.ExitsList));
+            movie.PublishItem("row.rolls", index, LumenHostValue.FromBoolean(node.Rolls));
             movie.PublishItem("row.count", index, node.Count > 0 ? LumenHostValue.FromNumber(node.Count) : LumenHostValue.Undefined);
             movie.PublishItem("row.stars", index, node.Stars is { } stars ? LumenHostValue.FromNumber(stars) : LumenHostValue.Undefined);
             movie.PublishItem("row.course", index, text(node.Course));
             movie.PublishItem("row.playable", index, LumenHostValue.FromBoolean(node.Playable));
             movie.PublishItem("row.levels", index, text(node.LevelsText));
+            movie.PublishItem("row.icons", index, text(node.SongIcons));
+            movie.PublishItem("row.songRank", index, node.SongRank is >= 1 and <= 10
+                ? LumenHostValue.FromNumber(node.SongRank.Value) : LumenHostValue.Undefined);
+            movie.PublishItem("row.branches", index, node.BranchCourses == 0
+                ? LumenHostValue.Undefined : LumenHostValue.FromNumber(node.BranchCourses));
+            movie.PublishItem("row.support", index, text(Support?.Invoke(node)));
             movie.PublishItem("row.folder", index, LumenHostValue.FromString(_rows[_tops[index]].Node.Title));
+            for (var side = 0; side < 2; side++)
+                movie.PublishItem("row.crowns", index, text(CourseCrowns?.Invoke(node, side)), side + 1);
             var crown = Crown?.Invoke(node);
             movie.PublishItem("row.crown", index, text(crown?.Crown));
             movie.PublishItem("row.crownCourse", index, text(crown?.Course));
             movie.PublishItem("row.rank", index, node.Tag is Waddamburo.Game.Dan.DanCourseStatus course
                 ? LumenHostValue.FromNumber(course.Course.Rank) : LumenHostValue.Undefined);
             movie.PublishItem("row.medal", index, text(Medal?.Invoke(node)));
+            movie.PublishItem("row.style", index, text(Style?.Invoke(node)));
             _published.Add(index);
         }
         SelectionChanged = false;
@@ -349,6 +416,9 @@ public sealed class LibraryRows
                 movie.PublishItem("chart.name", count, LumenHostValue.FromString(chart.Title));
                 movie.PublishItem("chart.course", count, chart.Course is { } course ? LumenHostValue.FromString(course) : LumenHostValue.Undefined);
                 movie.PublishItem("chart.stars", count, chart.Stars is { } stars ? LumenHostValue.FromNumber(stars) : LumenHostValue.Undefined);
+                for (var side = 0; side < 2; side++)
+                    movie.PublishItem("chart.crown", count, ChartCrown?.Invoke(chart, side) is { } crown
+                        ? LumenHostValue.FromString(crown) : LumenHostValue.Undefined, side + 1);
                 count++;
             }
         }
@@ -358,6 +428,8 @@ public sealed class LibraryRows
             movie.PublishItem("chart.name", index, LumenHostValue.Undefined);
             movie.PublishItem("chart.course", index, LumenHostValue.Undefined);
             movie.PublishItem("chart.stars", index, LumenHostValue.Undefined);
+            for (var drum = 1; drum <= 2; drum++)
+                movie.PublishItem("chart.crown", index, LumenHostValue.Undefined, drum);
         }
         _chartsShown = count;
     }
@@ -370,14 +442,21 @@ public sealed class LibraryRows
     {
         ArgumentNullException.ThrowIfNull(movie);
         foreach (var index in _published)
-            foreach (var name in Names)
-                movie.PublishItem(name, index, LumenHostValue.Undefined);
+            clearRow(movie, index);
         _published.Clear();
         _dirty = _rowsStale = true;
     }
 
-    private static readonly string[] Names = ["row.kind", "row.depth", "row.opened", "row.title", "row.subtitle", "row.count",
-        "row.stars", "row.course", "row.playable", "row.levels", "row.crown", "row.crownCourse", "row.folder", "row.rank", "row.medal"];
+    private static void clearRow(LumenPlayer movie, int index)
+    {
+        foreach (var name in Names) movie.PublishItem(name, index, LumenHostValue.Undefined);
+        for (var drum = 1; drum <= 2; drum++)
+            movie.PublishItem("row.crowns", index, LumenHostValue.Undefined, drum);
+    }
+
+    private static readonly string[] Names = ["row.kind", "row.depth", "row.opened", "row.title", "row.subtitle", "row.count", "row.replacesList", "row.exitsList", "row.rolls",
+        "row.stars", "row.course", "row.playable", "row.levels", "row.icons", "row.songRank", "row.branches", "row.support",
+        "row.crown", "row.crownCourse", "row.folder", "row.rank", "row.medal"];
 
     /// <summary>row.levels' text: each course's stars, easy to ura, comma separated, empty where there is none ("3,5,6,7,").</summary>
     public static string Levels(IReadOnlyList<int?> levels) => string.Join(",", levels.Select(static level => level?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? ""));

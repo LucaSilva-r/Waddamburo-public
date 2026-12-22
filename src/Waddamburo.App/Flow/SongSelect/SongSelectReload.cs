@@ -17,29 +17,41 @@ internal sealed class SongSelectReload(GameShell shell)
     private Stage _stage;
     private Action? _change;
     private Waddamburo.Game.Flow.SceneId? _next;
+    private bool _keepMusic;
 
     public bool Busy => _stage != Stage.None;
+
+    /// <summary>Drops a reload under way (the service menu's reset): its change and scene never run.</summary>
+    public void Cancel() => (_stage, _change, _next, _scene) = (Stage.None, null, null, null);
 
     /// <summary>
     /// Covers the screen, then runs <paramref name="change"/> and reloads Song Select (or shows
     /// <paramref name="next"/> instead). <paramref name="cover"/> replaces the rainbow with another
     /// intermission that has its "in" and "out" labels.
     /// </summary>
-    public void Start(Action change, Waddamburo.Game.Flow.SceneId? next = null, Waddamburo.Game.Scenes.SceneDefinition? cover = null)
+    public void Start(
+        Action change,
+        Waddamburo.Game.Flow.SceneId? next = null,
+        Waddamburo.Game.Scenes.SceneDefinition? cover = null,
+        bool quick = true,
+        bool keepMusic = true,
+        Waddamburo.Game.Scenes.SceneDefinition? scene = null)
     {
         // A scene switch still under way would make the reload's restart throw (flow not Active).
         if (Busy || shell.Coordinator.Flow.State != Waddamburo.Game.Flow.GameFlowState.Active)
             return;
         _change = change;
         _next = next;
+        _keepMusic = keepMusic;
         // The movies decode and upload on worker threads while the rainbow covers (the reload's cost).
-        _scene = shell.Screens.SongSelect(shell.Players.SongSelectSides, shell.Credit.Waiwai, shell.Credit.AiBattle);
-        if (next is null)
+        _scene = next is null ? scene ?? shell.Screens.SongSelect(shell.Players.SongSelectSides, shell.Credit.Waiwai, shell.Credit.AiBattle) : null;
+        if (_scene is not null)
             shell.Scenes.Prefetch(_scene);
         shell.Overlay.Show(cover ?? shell.Screens.Rainbow);
         shell.Overlay.Cover();
-        // The rainbow hurries here; another cover plays as authored.
-        shell.Overlay.Speed = cover is null ? Speed : 1;
+        // Quick reloads hurry the plain rainbow; authored scene switches and other covers play at the skin's speed.
+        if (cover is null && quick)
+            shell.Overlay.Speed = Speed;
         _stage = Stage.Covering;
         _startTick = shell.Tick;
     }
@@ -71,7 +83,7 @@ internal sealed class SongSelectReload(GameShell shell)
         }
         if (_stage == Stage.Covering)
         {
-            if (shell.Hosts.SongSelect is { } leaving)
+            if (_keepMusic && shell.Hosts.SongSelect is { } leaving)
                 leaving.Reloading = true;
             _change?.Invoke();
             _change = null;
@@ -82,7 +94,6 @@ internal sealed class SongSelectReload(GameShell shell)
             return true;
         }
         shell.Overlay.Clear();
-        shell.Overlay.Speed = 1;
         _stage = Stage.None;
         return true;
     }

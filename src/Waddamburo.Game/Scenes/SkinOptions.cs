@@ -116,8 +116,14 @@ public sealed class SkinSettings(string name, SkinOption[] options, string? file
     }
 
     /// <summary>The option's value (its default when none is saved), or null when the skin has no such option.</summary>
-    public JsonNode? Get(string key) => options.FirstOrDefault(option => option.Key == key) is { } option
-        ? _values.GetValueOrDefault(key) ?? option.Default : null;
+    public JsonNode? Get(string key)
+    {
+        // Read every frame ("screen"): a loop, no closure.
+        foreach (var option in options)
+            if (option.Key == key)
+                return _values.GetValueOrDefault(key) ?? option.Default;
+        return null;
+    }
 
     /// <summary>Sets and saves the option's value.</summary>
     public void Set(SkinOption option, JsonNode value)

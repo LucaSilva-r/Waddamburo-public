@@ -51,6 +51,9 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
 
     bool IInputOverlay.IsOpen => Open;
 
+    /// <summary>What a press sounds (true don); the keys' steps are the shell's (GameShell.overlaysTake).</summary>
+    public Action<bool>? Sound { get; set; }
+
     // The panel's cursor: -1 the "clear all" row, else a listed notice.
     private int _selected = -1;
 
@@ -58,23 +61,23 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
     /// The open panel takes the drum and keys: rims or arrows move, the centre (Enter) clears the notice under the
     /// cursor (or all, on the row above them), Escape closes. F8 toggles it from anywhere (GameShell).
     /// </summary>
-    public bool Tick(Waddamburo.Platform.Sdl.SdlKeyboardSnapshot keys, bool escape)
+    // Closed (every tick of a song): no closure; the open panel's lambda captures keys, which allocates on entry.
+    public bool Tick(Waddamburo.Platform.Sdl.SdlKeyboardSnapshot keys, bool escape) => Open && tickOpen(keys, escape);
+
+    private bool tickOpen(Waddamburo.Platform.Sdl.SdlKeyboardSnapshot keys, bool escape)
     {
-        if (!Open)
-            return false;
         if (escape)
         {
             Open = false;
             return true;
         }
-        bool hit(params int[] pads) => pads.Any(index => keys.IsDown(Waddamburo.Platform.Sdl.SdlInputBindings.Pads[index]));
         var count = Math.Min(_notices.Current.Count, Listed);
-        if (hit(0, 4) || keys.IsDown(Waddamburo.Platform.Sdl.SdlKeyboardKey.Up) || keys.IsDown(Waddamburo.Platform.Sdl.SdlKeyboardKey.Left))
-            _selected = Math.Max(-1, _selected - 1);
-        if (hit(3, 7) || keys.IsDown(Waddamburo.Platform.Sdl.SdlKeyboardKey.Down) || keys.IsDown(Waddamburo.Platform.Sdl.SdlKeyboardKey.Right))
-            _selected = Math.Min(count - 1, _selected + 1);
-        if (hit(1, 2, 5, 6) || keys.IsDown(Waddamburo.Platform.Sdl.SdlKeyboardKey.Enter) || keys.IsDown(Waddamburo.Platform.Sdl.SdlKeyboardKey.Space))
+        // One column: every step is to the row before or after.
+        if (Home.MenuFocus.Read(keys) is not Home.FocusMove.None and var move)
+            _selected = Math.Clamp(_selected + (move is Home.FocusMove.Left or Home.FocusMove.Up or Home.FocusMove.Previous ? -1 : 1), -1, count - 1);
+        if (Home.MenuFocus.Picks(keys) || keys.IsDown(Waddamburo.Platform.Sdl.SdlKeyboardKey.Space))
         {
+            Sound?.Invoke(true);
             if (_selected < 0)
                 foreach (var notice in _notices.Current.ToList())
                     _notices.Dismiss(notice.Id);
@@ -162,6 +165,7 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
             var index = (int)what.AsNumber();
             if (!Open || index < 0 || index >= count)
                 return "no such notice";
+            Sound?.Invoke(true);
             _notices.Dismiss(_notices.Current[index].Id);
             _selected = Math.Min(_selected, Math.Min(_notices.Current.Count, Listed) - 1);
             return null;
@@ -170,9 +174,11 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
         {
             case "open" when !Open:
             case "close" when Open:
+                Sound?.Invoke(true);
                 Toggle();
                 return null;
             case "clear" when Open:
+                Sound?.Invoke(true);
                 foreach (var notice in _notices.Current.ToList())
                     _notices.Dismiss(notice.Id);
                 _selected = -1;
@@ -185,12 +191,23 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
     private NoticeMovie? movie => Movie is { Failed: false } working ? working : null;
 
     /// <summary><paramref name="onLane"/>: a song or the calibration is on screen; nothing is drawn and toasts wait.</summary>
-    public IEnumerable<RenderQuad> Quads(bool onLane)
+    public IEnumerable<RenderQuad> Quads(bool onLane, string? closeKey = null)
     {
+        closeKey ??= Waddamburo.App.Flow.GameActions.Name(Waddamburo.App.Flow.GameAction.Notices);
         if (Movie is not null)
             Movie.Hidden = onLane;
         if (onLane)
             return [];
+        // Nothing up, nothing new and the empty state already shown (most frames): nothing to build.
+        if (_idle && !Open && _arrived.IsEmpty && !_jobs.AnyVisible)
+            return [];
+        _idle = false;
+        return build(closeKey);
+    }
+
+    // The lambdas below capture locals: in this method their closure is made only when there is something to build.
+    private List<RenderQuad> build(string closeKey)
+    {
         var now = DateTimeOffset.UtcNow;
         var quads = new List<RenderQuad>();
         if (Open)
@@ -202,12 +219,12 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
             {
                 var listed = _notices.Current.Take(Listed).ToList();
                 panel.Show(true, T("notices.title"), Waddamburo.Platform.Sdl.PlatformInfo.IsMobile ? T("notices.close_hint_touch")
-                    : T("notices.close_hint", Waddamburo.App.Flow.GameActions.Name(Waddamburo.App.Flow.GameAction.Notices)),
+                    : T("notices.close_hint", closeKey),
                     T("notices.empty"), [.. listed.Select(card)], [], [.. _jobs.Visible.Select(task)], _selected, T("notices.clear_all"));
                 report(listed);
                 return [];
             }
-            sidebar(quads);
+            sidebar(quads, closeKey);
             return quads;
         }
         lock (_toasts)
@@ -219,6 +236,7 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
                 {
                 }
                 movie?.Show(false, T("notices.title"), "", T("notices.empty"), [], [], [], -1, "");
+                _idle = true;
                 return quads;
             }
             _toasts.RemoveAll(toast => now - toast.Since > ToastTime);
@@ -230,6 +248,7 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
                     [.. _toasts.Select(toast => card(toast.Notice) with { Shown = shownFor(now - toast.Since) })],
                     [.. onScreen.Select(task)], -1, "");
                 report(_toasts.Select(static toast => toast.Notice));
+                _idle = _toasts.Count == 0 && !onScreen.Any();
                 return [];
             }
             var y = ToastTop;
@@ -247,9 +266,13 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
                 y += height + Gap;
             }
             report(_toasts.Select(static toast => toast.Notice));
+            _idle = _toasts.Count == 0 && quads.Count == 0;
         }
         return quads;
     }
+
+    // The empty state is on screen and nothing has changed since: frames skip building it again.
+    private bool _idle;
 
     // How far a toast up for `left` is shown: fading in, then out at the end.
     private static float shownFor(TimeSpan left) => (float)Math.Clamp(Math.Min(left / Fade, (ToastTime - left) / Fade), 0, 1);
@@ -274,13 +297,13 @@ internal sealed class NoticeOverlay : IInputOverlay, IDisposable
         return $"{source} · {at}";
     }
 
-    private void sidebar(List<RenderQuad> quads)
+    private void sidebar(List<RenderQuad> quads, string closeKey)
     {
         var x = Stage - PanelWidth;
         quads.Add(_painter.Rect(0, 0, Stage, StageHeight, new RenderColor(0, 0, 0, 0.35f)));
         quads.Add(_painter.Rect(x, 0, PanelWidth, StageHeight, new RenderColor(0.07f, 0.07f, 0.09f, 0.94f)));
         quads.Add(_painter.Text(T("notices.title"), x + Margin, 35, PanelWidth - 2 * Margin, 30, anchor: 0));
-        quads.Add(_painter.Text(T("notices.close_hint", Waddamburo.App.Flow.GameActions.Name(Waddamburo.App.Flow.GameAction.Notices)), Stage - Margin, 37, PanelWidth - 2 * Margin, 18, anchor: 1));
+        quads.Add(_painter.Text(T("notices.close_hint", closeKey), Stage - Margin, 37, PanelWidth - 2 * Margin, 18, anchor: 1));
         var y = 70f;
 
         foreach (var job in _jobs.Visible)

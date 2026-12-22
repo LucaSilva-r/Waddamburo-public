@@ -30,7 +30,11 @@ public static class TaikoNoteFaces
         var label = Label(combo);
         if (!note.Labels.ContainsKey(label))
             return;
-        var current = note.Labels.Where(pair => pair.Value <= note.CurrentFrame).MaxBy(pair => pair.Value).Key;
+        string? current = null;
+        var at = -1;
+        foreach (var (name, frame) in note.Labels)
+            if (frame <= note.CurrentFrame && frame > at)
+                (current, at) = (name, frame);
         if (current != label)
             note.TryGotoLabel("", label);
     }
@@ -45,8 +49,18 @@ public static class TaikoNoteFaces
         var label = Label(combo);
         if (label == "level01" || !note.Labels.TryGetValue(label, out var start))
             return 0;
-        var end = note.Labels.Values.Where(value => value > start).DefaultIfEmpty(note.FrameCount).Min();
+        var end = labelEnd(note, start);
         return LoopSteps(start, end, note.CurrentFrame, beat);
+    }
+
+    // Where the label starting at start ends: the next label's frame, or the movie's end (a loop, every tick: no LINQ).
+    private static int labelEnd(LumenPlayer note, int start)
+    {
+        var end = note.FrameCount;
+        foreach (var (_, frame) in note.Labels)
+            if (frame > start && frame < end)
+                end = frame;
+        return end;
     }
 
     /// <summary>
@@ -74,7 +88,7 @@ public static class TaikoNoteFaces
         var frame = start;
         if (label != "level01")
         {
-            var end = note.Labels.Values.Where(value => value > start).DefaultIfEmpty(note.FrameCount).Min();
+            var end = labelEnd(note, start);
             var length = end - start;
             frame += (int)Math.Floor(((beat * FramesPerBeat % length) + length) % length);
         }

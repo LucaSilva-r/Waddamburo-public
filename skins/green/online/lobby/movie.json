@@ -1,51 +1,49 @@
-// online lobby in Green's look (Waddamburo's Green frontend): a cream board on a sunburst, its tab saying the page.
-// Home: this player's card and four big buttons, the connection switch. A room: both players' cards facing each
-// other, the code and the host's settings, the song button. Course pick, public rooms and the rest: a list of rows
-// (a course's colour, words, stars) that scrolls. Generated from the approved mockup; scripts/main.as says what shows.
+// Online lobby. The festival is the home page, the shared board holds rooms, lists and prompts.
 {
  "format": 2,
  "frameRate": 60,
  "root": "main",
  "textures": {
-  "px": "textures/px.svg",
-  "board": "textures/board.svg",
-  "fill": "textures/fill.svg",
-  "rim": "textures/rim.svg",
-  "drop": "textures/drop.svg",
-  "glow": "textures/glow.svg",
   "band": "textures/band.svg",
-  "row": "textures/row.svg",
-  "rowSel": "textures/rowSel.svg",
   "rowTab": "textures/rowTab.svg",
-  "pill": "textures/pill.svg",
-  "chip": "textures/chip.svg",
-  "disc": "textures/disc.svg",
   "discRim": "textures/discRim.svg",
-  "dot": "textures/dot.svg",
   "arrow": "textures/arrow.svg",
   "chev": "textures/chev.svg",
-  "closeDot": "textures/closeDot.svg",
   "vs": "textures/vs.svg",
-  "ribbon": "textures/ribbon.svg",
   "i_bolt": "textures/i_bolt.svg",
   "i_home": "textures/i_home.svg",
   "i_find": "textures/i_find.svg",
   "i_key": "textures/i_key.svg",
   "i_lock": "textures/i_lock.svg",
+  "i_wdb": "textures/i_wdb.svg",
   "bg": "textures/bg.svg",
-  "track": "textures/track.svg",
-  "thumb": "textures/thumb.svg"
+  "dusk": "textures/dusk.svg",
+  "leftStall": "textures/leftStall.svg",
+  "rightStall": "textures/rightStall.svg",
+  "players": "textures/players.svg",
+  "lanterns": "textures/lanterns.svg",
+  "market": "textures/market.svg",
+  "blue": "textures/blue.svg",
+  "orange": "textures/orange.svg",
+  "green": "textures/green.svg",
+  "purple": "textures/purple.svg",
+  "pink": "textures/pink.svg",
+  "wide": "textures/wide.svg",
+  "prev": "textures/prev.svg",
+  "flash": "textures/flash.svg",
+  "standLeft": "textures/standLeft.svg",
+  "standRight": "textures/standRight.svg",
+  "tent": "textures/tent.svg",
+  "crowd": "textures/crowd.svg",
+  "barYellow": "textures/barYellow.svg",
+  "barRed": "textures/barRed.svg",
+  "lock": "textures/lock.svg",
+  "plankLight": "textures/plankLight.svg",
+  "vsBadge": "textures/vsBadge.svg",
+  "qBox": "textures/qBox.svg",
+  "infoBox": "textures/infoBox.svg"
  },
  "shapes": {
-  "px": {
-   "texture": "px",
-   "rect": [
-    0,
-    0,
-    4,
-    4
-   ]
-  },
   "bg": {
    "texture": "bg",
    "rect": [
@@ -53,81 +51,6 @@
     0,
     1280,
     720
-   ]
-  },
-  "board": {
-   "texture": "board",
-   "rect": [
-    0,
-    0,
-    64,
-    72
-   ],
-   "slice": [
-    30,
-    30,
-    30,
-    38
-   ]
-  },
-  "fill": {
-   "texture": "fill",
-   "rect": [
-    0,
-    0,
-    48,
-    52
-   ],
-   "slice": [
-    20,
-    20,
-    20,
-    20
-   ]
-  },
-  "rim": {
-   "texture": "rim",
-   "rect": [
-    0,
-    0,
-    48,
-    52
-   ],
-   "slice": [
-    20,
-    20,
-    20,
-    20
-   ]
-  },
-  "drop": {
-   "texture": "drop",
-   "rect": [
-    0,
-    0,
-    48,
-    52
-   ],
-   "slice": [
-    20,
-    20,
-    20,
-    20
-   ]
-  },
-  "glow": {
-   "texture": "glow",
-   "rect": [
-    0,
-    0,
-    48,
-    48
-   ],
-   "slice": [
-    22,
-    22,
-    22,
-    22
    ]
   },
   "band": {
@@ -145,36 +68,6 @@
     4
    ]
   },
-  "rowLine": {
-   "texture": "row",
-   "rect": [
-    0,
-    0,
-    48,
-    46
-   ],
-   "slice": [
-    16,
-    16,
-    16,
-    16
-   ]
-  },
-  "rowSel": {
-   "texture": "rowSel",
-   "rect": [
-    0,
-    0,
-    48,
-    46
-   ],
-   "slice": [
-    16,
-    16,
-    16,
-    16
-   ]
-  },
   "rowTab": {
    "texture": "rowTab",
    "rect": [
@@ -190,45 +83,6 @@
     16
    ]
   },
-  "pill": {
-   "texture": "pill",
-   "rect": [
-    0,
-    0,
-    40,
-    40
-   ],
-   "slice": [
-    19,
-    19,
-    19,
-    19
-   ]
-  },
-  "chip": {
-   "texture": "chip",
-   "rect": [
-    0,
-    0,
-    40,
-    40
-   ],
-   "slice": [
-    19,
-    19,
-    19,
-    19
-   ]
-  },
-  "disc": {
-   "texture": "disc",
-   "rect": [
-    -30,
-    -30,
-    60,
-    60
-   ]
-  },
   "discRim": {
    "texture": "discRim",
    "rect": [
@@ -236,15 +90,6 @@
     -30,
     60,
     60
-   ]
-  },
-  "dot": {
-   "texture": "dot",
-   "rect": [
-    0,
-    -7,
-    14,
-    14
    ]
   },
   "arrow": {
@@ -265,15 +110,6 @@
     12
    ]
   },
-  "closeDot": {
-   "texture": "closeDot",
-   "rect": [
-    -17,
-    -17,
-    34,
-    34
-   ]
-  },
   "vs": {
    "texture": "vs",
    "rect": [
@@ -281,21 +117,6 @@
     -60,
     120,
     120
-   ]
-  },
-  "ribbon": {
-   "texture": "ribbon",
-   "rect": [
-    0,
-    0,
-    48,
-    40
-   ],
-   "slice": [
-    16,
-    16,
-    16,
-    18
    ]
   },
   "avatar": {
@@ -309,37 +130,37 @@
   "i_bolt": {
    "texture": "i_bolt",
    "rect": [
-    -17,
-    -17,
-    34,
-    34
+    -96,
+    -180,
+    192,
+    360
    ]
   },
   "i_home": {
    "texture": "i_home",
    "rect": [
-    -17,
-    -17,
-    34,
-    34
+    -96,
+    -180,
+    192,
+    360
    ]
   },
   "i_find": {
    "texture": "i_find",
    "rect": [
-    -17,
-    -17,
-    34,
-    34
+    -96,
+    -180,
+    192,
+    360
    ]
   },
   "i_key": {
    "texture": "i_key",
    "rect": [
-    -17,
-    -17,
-    34,
-    34
+    -96,
+    -180,
+    192,
+    360
    ]
   },
   "i_lock": {
@@ -351,34 +172,284 @@
     34
    ]
   },
-  "trackBar": {
-   "texture": "track",
+  "i_wdb": {
+   "texture": "i_wdb",
    "rect": [
-    0,
-    0,
-    18,
-    40
-   ],
-   "slice": [
-    0,
-    9,
-    0,
-    9
+    -96,
+    -180,
+    192,
+    360
    ]
   },
-  "thumbBar": {
-   "texture": "thumb",
+  "dusk": {
+   "texture": "dusk",
    "rect": [
     0,
     0,
-    10,
-    40
+    1280,
+    640
+   ]
+  },
+  "leftStall": {
+   "texture": "leftStall",
+   "rect": [
+    0,
+    0,
+    512,
+    640
+   ]
+  },
+  "rightStall": {
+   "texture": "rightStall",
+   "rect": [
+    0,
+    0,
+    512,
+    640
+   ]
+  },
+  "players": {
+   "texture": "players",
+   "rect": [
+    0,
+    0,
+    1280,
+    152
+   ]
+  },
+  "mascot": {
+   "rect": [
+    0,
+    0,
+    600,
+    600
+   ]
+  },
+  "lanterns": {
+   "texture": "lanterns",
+   "rect": [
+    0,
+    0,
+    1280,
+    512
+   ]
+  },
+  "market": {
+   "texture": "market",
+   "rect": [
+    0,
+    0,
+    1280,
+    128
+   ]
+  },
+  "blue": {
+   "texture": "blue",
+   "rect": [
+    0,
+    0,
+    373.33,
+    420
+   ]
+  },
+  "orange": {
+   "texture": "orange",
+   "rect": [
+    0,
+    0,
+    373.33,
+    420
+   ]
+  },
+  "green": {
+   "texture": "green",
+   "rect": [
+    0,
+    0,
+    373.33,
+    420
+   ]
+  },
+  "purple": {
+   "texture": "purple",
+   "rect": [
+    0,
+    0,
+    373.33,
+    420
+   ]
+  },
+  "pink": {
+   "texture": "pink",
+   "rect": [
+    0,
+    0,
+    373.33,
+    420
+   ]
+  },
+  "wide": {
+   "texture": "wide",
+   "rect": [
+    0,
+    0,
+    304,
+    420
    ],
    "slice": [
+    16,
+    16,
+    16,
+    16
+   ]
+  },
+  "prev": {
+   "texture": "prev",
+   "rect": [
+    -33,
+    -33,
+    66,
+    66
+   ]
+  },
+  "flash": {
+   "texture": "flash",
+   "rect": [
     0,
-    5,
     0,
-    5
+    304,
+    420
+   ]
+  },
+  "standLeft": {
+   "texture": "standLeft",
+   "rect": [
+    0,
+    0,
+    320,
+    256
+   ]
+  },
+  "standRight": {
+   "texture": "standRight",
+   "rect": [
+    0,
+    0,
+    320,
+    256
+   ]
+  },
+  "tent": {
+   "texture": "tent",
+   "rect": [
+    0,
+    0,
+    320,
+    160
+   ]
+  },
+  "crowd": {
+   "texture": "crowd",
+   "rect": [
+    0,
+    0,
+    512,
+    96
+   ]
+  },
+  "barYellow": {
+   "texture": "barYellow",
+   "rect": [
+    0,
+    0,
+    304,
+    72
+   ],
+   "slice": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "barRed": {
+   "texture": "barRed",
+   "rect": [
+    0,
+    0,
+    304,
+    72
+   ],
+   "slice": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "lock": {
+   "texture": "lock",
+   "rect": [
+    -22,
+    -22,
+    44,
+    44
+   ]
+  },
+  "plankLight": {
+   "texture": "plankLight",
+   "rect": [
+    -172,
+    -66,
+    343,
+    132
+   ]
+  },
+  "vsBadge": {
+   "texture": "vsBadge",
+   "rect": [
+    -44,
+    -44,
+    88,
+    88
+   ]
+  },
+  "qBox": {
+   "texture": "qBox",
+   "rect": [
+    0,
+    0,
+    768,
+    240
+   ],
+   "slice": [
+    28,
+    28,
+    28,
+    28
+   ]
+  },
+  "infoBox": {
+   "texture": "infoBox",
+   "rect": [
+    0,
+    0,
+    1280,
+    480
+   ],
+   "slice": [
+    64,
+    64,
+    64,
+    64
+   ]
+  },
+  "mascotPartner": {
+   "rect": [
+    0,
+    0,
+    600,
+    600
    ]
   }
  },
@@ -390,7 +461,7 @@
     700,
     48
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 32,
    "align": "left",
    "fit": "clip",
@@ -406,21 +477,6 @@
     }
    ]
   },
-  "backLabel": {
-   "rect": [
-    0,
-    -14,
-    90,
-    28
-   ],
-   "font": "green-menu",
-   "size": 20,
-   "align": "left",
-   "fit": "clip",
-   "text": "",
-   "valign": "center",
-   "color": "#1a1a1a"
-  },
   "bigLabel": {
    "rect": [
     0,
@@ -428,7 +484,7 @@
     228,
     44
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 34,
    "align": "left",
    "fit": "shrink",
@@ -451,7 +507,7 @@
     600,
     36
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 28,
    "align": "center",
    "fit": "shrink",
@@ -474,7 +530,7 @@
     260,
     22
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 16,
    "align": "left",
    "fit": "ellipsis",
@@ -489,7 +545,7 @@
     80,
     28
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 22,
    "align": "left",
    "fit": "clip",
@@ -512,7 +568,7 @@
     80,
     56
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 44,
    "align": "center",
    "fit": "shrink",
@@ -535,7 +591,7 @@
     280,
     34
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 26,
    "align": "center",
    "fit": "shrink",
@@ -550,7 +606,7 @@
     200,
     20
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 14,
    "align": "left",
    "fit": "clip",
@@ -565,7 +621,7 @@
     160,
     24
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 18,
    "align": "left",
    "fit": "clip",
@@ -580,7 +636,7 @@
     80,
     52
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 36,
    "align": "center",
    "fit": "shrink",
@@ -598,18 +654,27 @@
   },
   "codeCaption": {
    "rect": [
-    -130,
-    -10,
-    260,
-    20
+    -150,
+    -14,
+    300,
+    28
    ],
-   "font": "green-menu",
-   "size": 15,
+   "font": "game",
+   "size": 20,
    "align": "center",
-   "fit": "clip",
-   "text": "",
+   "fit": "shrink",
+   "text": "ROOM CODE",
    "valign": "center",
-   "color": "#6b5a3a"
+   "layers": [
+    {
+     "grow": 4,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
   },
   "code": {
    "rect": [
@@ -618,7 +683,7 @@
     260,
     52
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 46,
    "align": "center",
    "fit": "shrink",
@@ -634,7 +699,7 @@
     160,
     24
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 17,
    "align": "left",
    "fit": "clip",
@@ -649,7 +714,7 @@
     110,
     24
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 19,
    "align": "center",
    "fit": "shrink",
@@ -672,7 +737,7 @@
     420,
     30
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 22,
    "align": "left",
    "fit": "ellipsis",
@@ -687,7 +752,7 @@
     160,
     22
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 16,
    "align": "right",
    "fit": "shrink",
@@ -702,7 +767,7 @@
     60,
     28
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 24,
    "align": "right",
    "fit": "clip",
@@ -725,7 +790,7 @@
     560,
     40
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 32,
    "align": "left",
    "fit": "shrink",
@@ -740,7 +805,7 @@
     560,
     20
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 15,
    "align": "left",
    "fit": "ellipsis",
@@ -755,7 +820,7 @@
     120,
     18
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 14,
    "align": "left",
    "fit": "clip",
@@ -770,7 +835,7 @@
     900,
     220
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 20,
    "align": "left",
    "fit": "wrap",
@@ -786,15 +851,24 @@
     1000,
     26
    ],
-   "font": "green-menu",
-   "size": 18,
+   "font": "game",
+   "size": 21,
    "align": "center",
    "fit": "shrink",
    "text": "",
    "valign": "center",
-   "color": "#6b5a3a",
    "bind": "lobby.status",
-   "empty": ""
+   "empty": "",
+   "layers": [
+    {
+     "grow": 4,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
   },
   "keysText": {
    "rect": [
@@ -803,28 +877,13 @@
     600,
     22
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 17,
    "align": "left",
    "fit": "clip",
    "text": "",
    "valign": "center",
    "color": "#ffffff"
-  },
-  "modalLine": {
-   "rect": [
-    -300,
-    -12,
-    600,
-    24
-   ],
-   "font": "green-menu",
-   "size": 20,
-   "align": "center",
-   "fit": "shrink",
-   "text": "",
-   "valign": "center",
-   "color": "#6b5a3a"
   },
   "codeChar": {
    "rect": [
@@ -833,7 +892,7 @@
     60,
     64
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 52,
    "align": "center",
    "fit": "clip",
@@ -848,7 +907,7 @@
     500,
     44
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 30,
    "align": "left",
    "fit": "shrink",
@@ -863,7 +922,7 @@
     600,
     20
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 15,
    "align": "center",
    "fit": "shrink",
@@ -880,7 +939,7 @@
     140,
     24
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 18,
    "align": "left",
    "fit": "clip",
@@ -895,26 +954,330 @@
     120,
     20
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 15,
    "align": "center",
    "fit": "clip",
    "text": "",
    "valign": "center",
    "color": "#ffffff"
+  },
+  "festivalTitle": {
+   "rect": [
+    0,
+    -40,
+    438,
+    80
+   ],
+   "style": "red-1",
+   "font": "game",
+   "size": 51,
+   "align": "left",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center"
+  },
+  "expanded": {
+   "rect": [
+    -137,
+    -36,
+    274,
+    72
+   ],
+   "font": "game",
+   "size": 37,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 4,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "statusHome": {
+   "rect": [
+    -265,
+    -22,
+    530,
+    44
+   ],
+   "font": "game",
+   "size": 23,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "bind": "lobby.status",
+   "empty": "",
+   "layers": [
+    {
+     "grow": 4,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "letter": {
+   "rect": [
+    -42,
+    -34,
+    84,
+    68
+   ],
+   "font": "game",
+   "size": 46,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 6,
+     "color": "#151010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "roomName": {
+   "rect": [
+    0,
+    -26,
+    560,
+    52
+   ],
+   "font": "game",
+   "size": 32,
+   "align": "left",
+   "fit": "ellipsis",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 5,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "roomHost": {
+   "rect": [
+    -200,
+    -18,
+    200,
+    36
+   ],
+   "font": "game",
+   "size": 22,
+   "align": "right",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 4,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "codeValue": {
+   "rect": [
+    -150,
+    -34,
+    300,
+    68
+   ],
+   "font": "game",
+   "size": 54,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 6,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "partnerNote": {
+   "rect": [
+    -160,
+    -22,
+    320,
+    44
+   ],
+   "font": "game",
+   "size": 30,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 5,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "rowValue": {
+   "rect": [
+    -70,
+    -16,
+    140,
+    32
+   ],
+   "font": "game",
+   "size": 22,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "answerText": {
+   "rect": [
+    -140,
+    -26,
+    280,
+    52
+   ],
+   "font": "game",
+   "size": 32,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 5,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "modalQuestion": {
+   "rect": [
+    -360,
+    -24,
+    720,
+    48
+   ],
+   "font": "game",
+   "size": 34,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 5,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "infoHeading": {
+   "style": "red-1",
+   "rect": [
+    -460,
+    -32,
+    920,
+    64
+   ],
+   "font": "game",
+   "size": 40,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center"
+  },
+  "infoBody": {
+   "rect": [
+    -440,
+    -110,
+    880,
+    220
+   ],
+   "font": "game",
+   "size": 25,
+   "align": "left",
+   "fit": "wrap",
+   "text": "",
+   "valign": "top",
+   "color": "#3a2a1a",
+   "lineHeight": 1.25
+  },
+  "linkNote": {
+   "rect": [
+    -200,
+    -20,
+    400,
+    40
+   ],
+   "font": "game",
+   "size": 24,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 4,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
   }
  },
  "sprites": {
-  "holder": {
-   "frames": 1,
-   "layers": []
-  },
   "button": {
    "frames": 1,
    "layers": [
     {
      "name": "tick",
-     "character": "glow",
+     "character": "parts:glow",
      "keys": [
       {
        "frame": 0
@@ -923,16 +1286,17 @@
     },
     {
      "name": "drop",
-     "character": "drop",
+     "character": "parts:solid",
      "keys": [
       {
        "frame": 0
       }
-     ]
+     ],
+     "tint": "#1a1a1a"
     },
     {
      "name": "fill",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0
@@ -941,52 +1305,7 @@
     },
     {
      "name": "rim",
-     "character": "rim",
-     "keys": [
-      {
-       "frame": 0
-      }
-     ]
-    },
-    {
-     "name": "iconDisc",
-     "character": "disc",
-     "keys": [
-      {
-       "frame": 0
-      }
-     ]
-    },
-    {
-     "name": "i_bolt",
-     "character": "i_bolt",
-     "keys": [
-      {
-       "frame": 0
-      }
-     ]
-    },
-    {
-     "name": "i_home",
-     "character": "i_home",
-     "keys": [
-      {
-       "frame": 0
-      }
-     ]
-    },
-    {
-     "name": "i_find",
-     "character": "i_find",
-     "keys": [
-      {
-       "frame": 0
-      }
-     ]
-    },
-    {
-     "name": "i_key",
-     "character": "i_key",
+     "character": "parts:rim",
      "keys": [
       {
        "frame": 0
@@ -1022,7 +1341,7 @@
     },
     {
      "name": "subBack",
-     "character": "pill",
+     "character": "parts:round",
      "keys": [
       {
        "frame": 0
@@ -1049,7 +1368,7 @@
     },
     {
      "name": "hit",
-     "character": "px",
+     "character": "parts:px",
      "keys": [
       {
        "frame": 0
@@ -1064,24 +1383,25 @@
    "layers": [
     {
      "name": "drop",
-     "character": "drop",
+     "character": "parts:solid",
      "keys": [
       {
        "frame": 0,
-       "y": 6,
+       "y": 6.0,
        "scaleX": 6.25,
-       "scaleY": 7.3076923076923075
+       "scaleY": 7.307692
       }
-     ]
+     ],
+     "tint": "#1a1a1a"
     },
     {
      "name": "fill",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
        "scaleX": 6.25,
-       "scaleY": 7.3076923076923075
+       "scaleY": 7.307692
       }
      ]
     },
@@ -1109,14 +1429,14 @@
     },
     {
      "name": "disc",
-     "character": "disc",
+     "character": "parts:disc",
      "keys": [
       {
        "frame": 0,
-       "x": 150,
-       "y": 112,
-       "scaleX": 1.8333333333333333,
-       "scaleY": 1.8333333333333333
+       "x": 150.0,
+       "y": 112.0,
+       "scaleX": 2.75,
+       "scaleY": 2.75
       }
      ]
     },
@@ -1170,12 +1490,11 @@
     },
     {
      "name": "titleBack",
-     "character": "pill",
+     "character": "parts:round",
      "keys": [
       {
        "frame": 0,
-       "y": 222,
-       "scaleX": 1,
+       "y": 222.0,
        "scaleY": 0.7
       }
      ]
@@ -1192,12 +1511,11 @@
     },
     {
      "name": "danBack",
-     "character": "pill",
+     "character": "parts:round",
      "keys": [
       {
        "frame": 0,
-       "y": 222,
-       "scaleX": 1,
+       "y": 222.0,
        "scaleY": 0.7
       }
      ]
@@ -1214,12 +1532,11 @@
     },
     {
      "name": "noteBack",
-     "character": "pill",
+     "character": "parts:round",
      "keys": [
       {
        "frame": 0,
-       "y": 262,
-       "scaleX": 1,
+       "y": 262.0,
        "scaleY": 0.7
       }
      ]
@@ -1236,17 +1553,18 @@
     },
     {
      "name": "ribbon",
-     "character": "ribbon",
+     "character": "parts:card",
      "keys": [
       {
        "frame": 0,
-       "x": 170,
-       "y": -24,
+       "x": 170.0,
+       "y": -24.0,
        "scaleX": 3.2,
-       "scaleY": 1,
+       "scaleY": 0.769231,
        "rotation": 6
       }
-     ]
+     ],
+     "tint": "#ffd21a"
     },
     {
      "name": "ribbonText",
@@ -1267,100 +1585,121 @@
    "layers": [
     {
      "name": "d0",
-     "character": "dot",
+     "character": "parts:disc",
      "keys": [
       {
-       "frame": 0
+       "frame": 0,
+       "x": 7.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
       }
      ]
     },
     {
      "name": "d1",
-     "character": "dot",
+     "character": "parts:disc",
      "keys": [
       {
        "frame": 0,
-       "x": 16
+       "x": 23.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
       }
      ]
     },
     {
      "name": "d2",
-     "character": "dot",
+     "character": "parts:disc",
      "keys": [
       {
        "frame": 0,
-       "x": 32
+       "x": 39.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
       }
      ]
     },
     {
      "name": "d3",
-     "character": "dot",
+     "character": "parts:disc",
      "keys": [
       {
        "frame": 0,
-       "x": 48
+       "x": 55.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
       }
      ]
     },
     {
      "name": "d4",
-     "character": "dot",
+     "character": "parts:disc",
      "keys": [
       {
        "frame": 0,
-       "x": 64
+       "x": 71.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
       }
      ]
     },
     {
      "name": "d5",
-     "character": "dot",
+     "character": "parts:disc",
      "keys": [
       {
        "frame": 0,
-       "x": 80
+       "x": 87.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
       }
      ]
     },
     {
      "name": "d6",
-     "character": "dot",
+     "character": "parts:disc",
      "keys": [
       {
        "frame": 0,
-       "x": 96
+       "x": 103.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
       }
      ]
     },
     {
      "name": "d7",
-     "character": "dot",
+     "character": "parts:disc",
      "keys": [
       {
        "frame": 0,
-       "x": 112
+       "x": 119.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
       }
      ]
     },
     {
      "name": "d8",
-     "character": "dot",
+     "character": "parts:disc",
      "keys": [
       {
        "frame": 0,
-       "x": 128
+       "x": 135.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
       }
      ]
     },
     {
      "name": "d9",
-     "character": "dot",
+     "character": "parts:disc",
      "keys": [
       {
        "frame": 0,
-       "x": 144
+       "x": 151.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
       }
      ]
     }
@@ -1371,25 +1710,26 @@
    "layers": [
     {
      "name": "line",
-     "character": "rowLine",
+     "character": "parts:solid",
      "keys": [
       {
        "frame": 0,
        "scaleX": 17.5,
-       "scaleY": 1.3478260869565217
+       "scaleY": 1.192308
       }
      ]
     },
     {
      "name": "tick",
-     "character": "rowSel",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
        "scaleX": 17.5,
-       "scaleY": 1.3478260869565217
+       "scaleY": 1.192308
       }
-     ]
+     ],
+     "tint": "#ffe680"
     },
     {
      "name": "tab",
@@ -1437,12 +1777,11 @@
     },
     {
      "name": "hostBack",
-     "character": "chip",
+     "character": "parts:capsule",
      "keys": [
       {
        "frame": 0,
-       "y": 14,
-       "scaleX": 1,
+       "y": 14.0,
        "scaleY": 0.85
       }
      ]
@@ -1492,7 +1831,7 @@
     },
     {
      "name": "hit",
-     "character": "px",
+     "character": "parts:px",
      "keys": [
       {
        "frame": 0,
@@ -1509,12 +1848,12 @@
    "layers": [
     {
      "name": "fill",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
        "scaleX": 17.5,
-       "scaleY": 1.6153846153846154
+       "scaleY": 1.615385
       }
      ]
     },
@@ -1542,12 +1881,11 @@
     },
     {
      "name": "countBack",
-     "character": "pill",
+     "character": "parts:round",
      "keys": [
       {
        "frame": 0,
-       "y": 25,
-       "scaleX": 1,
+       "y": 25.0,
        "scaleY": 0.85
       }
      ]
@@ -1564,12 +1902,11 @@
     },
     {
      "name": "fromBack",
-     "character": "pill",
+     "character": "parts:round",
      "keys": [
       {
        "frame": 0,
-       "y": 25,
-       "scaleX": 1,
+       "y": 25.0,
        "scaleY": 0.85
       }
      ]
@@ -1591,25 +1928,25 @@
    "layers": [
     {
      "name": "tick",
-     "character": "glow",
+     "character": "parts:glow",
      "keys": [
       {
        "frame": 0,
-       "x": -6,
-       "y": -6,
-       "scaleX": 6.291666666666667,
-       "scaleY": 1.2083333333333333
+       "x": -6.0,
+       "y": -6.0,
+       "scaleX": 6.291667,
+       "scaleY": 1.208333
       }
      ]
     },
     {
      "name": "fill",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 6.041666666666667,
-       "scaleY": 0.8846153846153846
+       "scaleX": 6.041667,
+       "scaleY": 0.884615
       }
      ]
     },
@@ -1626,12 +1963,11 @@
     },
     {
      "name": "valueBack",
-     "character": "pill",
+     "character": "parts:round",
      "keys": [
       {
        "frame": 0,
-       "y": 8,
-       "scaleX": 1,
+       "y": 8.0,
        "scaleY": 0.75
       }
      ]
@@ -1648,7 +1984,7 @@
     },
     {
      "name": "hit",
-     "character": "px",
+     "character": "parts:px",
      "keys": [
       {
        "frame": 0,
@@ -1665,12 +2001,12 @@
    "layers": [
     {
      "name": "fill",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 6.041666666666667,
-       "scaleY": 1.8461538461538463
+       "scaleX": 6.041667,
+       "scaleY": 1.846154
       }
      ]
     },
@@ -1703,25 +2039,23 @@
    "layers": [
     {
      "name": "tick",
-     "character": "glow",
+     "character": "parts:glow",
      "keys": [
       {
        "frame": 0,
-       "x": -6,
-       "y": -6,
-       "scaleX": 1,
+       "x": -6.0,
+       "y": -6.0,
        "scaleY": 1.25
       }
      ]
     },
     {
      "name": "fill",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 1,
-       "scaleY": 0.9230769230769231
+       "scaleY": 0.923077
       }
      ]
     },
@@ -1738,12 +2072,12 @@
     },
     {
      "name": "track",
-     "character": "pill",
+     "character": "parts:round",
      "keys": [
       {
        "frame": 0,
-       "x": 140,
-       "y": 7,
+       "x": 140.0,
+       "y": 7.0,
        "scaleX": 5.55,
        "scaleY": 0.85
       }
@@ -1751,12 +2085,12 @@
     },
     {
      "name": "on",
-     "character": "pill",
+     "character": "parts:round",
      "keys": [
       {
        "frame": 0,
-       "x": 142,
-       "y": 9,
+       "x": 142.0,
+       "y": 9.0,
        "scaleX": 2.7,
        "scaleY": 0.75
       }
@@ -1786,12 +2120,11 @@
     },
     {
      "name": "hit",
-     "character": "px",
+     "character": "parts:px",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 1,
-       "scaleY": 12
+       "scaleY": 12.0
       }
      ]
     }
@@ -1802,13 +2135,13 @@
    "layers": [
     {
      "name": "box0",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
-       "x": -234,
+       "x": -234.0,
        "scaleX": 1.375,
-       "scaleY": 1.6923076923076923
+       "scaleY": 1.692308
       }
      ]
     },
@@ -1825,13 +2158,13 @@
     },
     {
      "name": "box1",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
-       "x": -156,
+       "x": -156.0,
        "scaleX": 1.375,
-       "scaleY": 1.6923076923076923
+       "scaleY": 1.692308
       }
      ]
     },
@@ -1848,13 +2181,13 @@
     },
     {
      "name": "box2",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
-       "x": -78,
+       "x": -78.0,
        "scaleX": 1.375,
-       "scaleY": 1.6923076923076923
+       "scaleY": 1.692308
       }
      ]
     },
@@ -1871,12 +2204,12 @@
     },
     {
      "name": "box3",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
        "scaleX": 1.375,
-       "scaleY": 1.6923076923076923
+       "scaleY": 1.692308
       }
      ]
     },
@@ -1893,13 +2226,13 @@
     },
     {
      "name": "box4",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
-       "x": 78,
+       "x": 78.0,
        "scaleX": 1.375,
-       "scaleY": 1.6923076923076923
+       "scaleY": 1.692308
       }
      ]
     },
@@ -1916,13 +2249,13 @@
     },
     {
      "name": "box5",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
-       "x": 156,
+       "x": 156.0,
        "scaleX": 1.375,
-       "scaleY": 1.6923076923076923
+       "scaleY": 1.692308
       }
      ]
     },
@@ -1939,12 +2272,12 @@
     },
     {
      "name": "caret",
-     "character": "px",
+     "character": "parts:px",
      "keys": [
       {
        "frame": 0,
-       "y": 70,
-       "scaleX": 9,
+       "y": 70.0,
+       "scaleX": 9.0,
        "scaleY": 1.5
       }
      ]
@@ -1956,53 +2289,50 @@
    "layers": [
     {
      "name": "veil",
-     "character": "px",
+     "character": "parts:px",
      "keys": [
       {
        "frame": 0,
-       "x": -640,
-       "y": -360,
-       "scaleX": 320,
-       "scaleY": 180
+       "x": -640.0,
+       "y": -360.0,
+       "scaleX": 320.0,
+       "scaleY": 180.0
       }
      ]
     },
     {
      "name": "board",
-     "character": "board",
+     "character": "qBox",
      "keys": [
       {
        "frame": 0,
-       "x": -350,
-       "y": -190,
-       "scaleX": 10.9375,
-       "scaleY": 5.277777777777778
+       "x": -384,
+       "y": -170,
+       "scaleY": 1.4166666666666667
       }
      ]
     },
     {
      "name": "tabFill",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
-       "x": -314,
-       "y": -220,
-       "scaleX": 1,
-       "scaleY": 1.2307692307692308
+       "x": -314.0,
+       "y": -220.0,
+       "scaleY": 1.230769
       }
      ]
     },
     {
      "name": "tabRim",
-     "character": "rim",
+     "character": "parts:rim",
      "keys": [
       {
        "frame": 0,
-       "x": -314,
-       "y": -220,
-       "scaleX": 1,
-       "scaleY": 1.2307692307692308
+       "x": -314.0,
+       "y": -220.0,
+       "scaleY": 1.230769
       }
      ]
     },
@@ -2019,11 +2349,11 @@
     },
     {
      "name": "line",
-     "character": "modalLine",
+     "character": "modalQuestion",
      "keys": [
       {
        "frame": 0,
-       "y": -110
+       "y": -112
       }
      ]
     },
@@ -2033,20 +2363,20 @@
      "keys": [
       {
        "frame": 0,
-       "y": -70
+       "y": -40
       }
      ]
     },
     {
      "name": "fieldBox",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
-       "x": -280,
-       "y": -60,
-       "scaleX": 11.666666666666666,
-       "scaleY": 1.3461538461538463
+       "x": -280.0,
+       "y": -70,
+       "scaleX": 11.666667,
+       "scaleY": 1.346154
       }
      ]
     },
@@ -2057,29 +2387,29 @@
       {
        "frame": 0,
        "x": -256,
-       "y": -25
+       "y": -35
       }
      ]
     },
     {
      "name": "ok",
-     "character": "button",
+     "character": "answer",
      "keys": [
       {
        "frame": 0,
-       "x": -216,
-       "y": 62
+       "x": -324,
+       "y": 58
       }
      ]
     },
     {
      "name": "cancel",
-     "character": "button",
+     "character": "answer",
      "keys": [
       {
        "frame": 0,
-       "x": 16,
-       "y": 62
+       "x": 20,
+       "y": 58
       }
      ]
     },
@@ -2089,7 +2419,7 @@
      "keys": [
       {
        "frame": 0,
-       "y": 154
+       "y": 146
       }
      ]
     }
@@ -2100,54 +2430,55 @@
    "layers": [
     {
      "name": "tick",
-     "character": "glow",
+     "character": "parts:glow",
      "keys": [
       {
        "frame": 0,
-       "x": -6,
-       "y": -6,
-       "scaleX": 2.9583333333333335,
+       "x": -6.0,
+       "y": -6.0,
+       "scaleX": 2.958333,
        "scaleY": 1.375
       }
      ]
     },
     {
      "name": "drop",
-     "character": "drop",
+     "character": "parts:solid",
      "keys": [
       {
        "frame": 0,
-       "y": 5,
-       "scaleX": 2.7083333333333335,
-       "scaleY": 1.0384615384615385
+       "y": 5.0,
+       "scaleX": 2.708333,
+       "scaleY": 1.038462
       }
-     ]
+     ],
+     "tint": "#1a1a1a"
     },
     {
      "name": "fill",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 2.7083333333333335,
-       "scaleY": 1.0384615384615385
+       "scaleX": 2.708333,
+       "scaleY": 1.038462
       }
      ]
     },
     {
      "name": "dot",
-     "character": "closeDot",
+     "character": "parts:closeDot",
      "keys": [
       {
        "frame": 0,
-       "x": 30,
-       "y": 27
+       "x": 30.0,
+       "y": 27.0
       }
      ]
     },
     {
      "name": "label",
-     "character": "backLabel",
+     "character": "parts:closeLabel",
      "keys": [
       {
        "frame": 0,
@@ -2158,7 +2489,7 @@
     },
     {
      "name": "hit",
-     "character": "px",
+     "character": "parts:px",
      "keys": [
       {
        "frame": 0,
@@ -2174,25 +2505,24 @@
    "layers": [
     {
      "name": "back",
-     "character": "pill",
+     "character": "parts:round",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 1,
        "scaleY": 1.1
       }
      ]
     },
     {
      "name": "rimDot",
-     "character": "disc",
+     "character": "parts:disc",
      "keys": [
       {
        "frame": 0,
-       "x": 22,
-       "y": 22,
-       "scaleX": 0.5333333333333333,
-       "scaleY": 0.5333333333333333
+       "x": 22.0,
+       "y": 22.0,
+       "scaleX": 0.8,
+       "scaleY": 0.8
       }
      ]
     },
@@ -2209,13 +2539,13 @@
     },
     {
      "name": "faceDot",
-     "character": "disc",
+     "character": "parts:disc",
      "keys": [
       {
        "frame": 0,
-       "y": 22,
-       "scaleX": 0.5333333333333333,
-       "scaleY": 0.5333333333333333
+       "y": 22.0,
+       "scaleX": 0.8,
+       "scaleY": 0.8
       }
      ]
     },
@@ -2245,41 +2575,105 @@
      "anchor": "stretch"
     },
     {
-     "name": "board",
-     "character": "board",
+     "name": "festival",
+     "character": "festival",
      "keys": [
       {
        "frame": 0,
-       "x": 80,
-       "y": 56,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "mascot",
+     "character": "mascot",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -45,
+       "y": 320
+      }
+     ]
+    },
+    {
+     "name": "mascotPartner",
+     "character": "mascotPartner",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 830,
+       "y": 125
+      }
+     ]
+    },
+    {
+     "name": "festivalTitle",
+     "character": "festivalTitle",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 22,
+       "y": 44
+      }
+     ]
+    },
+    {
+     "name": "statusHome",
+     "character": "statusHome",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 960,
+       "y": 669
+      }
+     ]
+    },
+    {
+     "name": "linkNote",
+     "character": "linkNote",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 640,
+       "y": 669
+      }
+     ]
+    },
+    {
+     "name": "board",
+     "character": "parts:board",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 80.0,
+       "y": 56.0,
        "scaleX": 17.5,
-       "scaleY": 8.38888888888889
+       "scaleY": 8.388889
       }
      ]
     },
     {
      "name": "tabFill",
-     "character": "fill",
+     "character": "parts:box",
      "keys": [
       {
        "frame": 0,
-       "x": 116,
-       "y": 26,
-       "scaleX": 1,
-       "scaleY": 1.2307692307692308
+       "x": 116.0,
+       "y": 26.0,
+       "scaleY": 1.230769
       }
      ]
     },
     {
      "name": "tabRim",
-     "character": "rim",
+     "character": "parts:rim",
      "keys": [
       {
        "frame": 0,
-       "x": 116,
-       "y": 26,
-       "scaleX": 1,
-       "scaleY": 1.2307692307692308
+       "x": 116.0,
+       "y": 26.0,
+       "scaleY": 1.230769
       }
      ]
     },
@@ -2307,10 +2701,98 @@
     },
     {
      "name": "buttons",
-     "character": "holder",
+     "character": "parts:holder",
      "keys": [
       {
        "frame": 0
+      }
+     ]
+    },
+    {
+     "name": "roomList",
+     "character": "parts:holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 210,
+       "y": 118
+      }
+     ]
+    },
+    {
+     "name": "codePlaque",
+     "character": "codePlaque",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 640,
+       "y": 146
+      }
+     ]
+    },
+    {
+     "name": "vsBadge",
+     "character": "vsBadge",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 640,
+       "y": 254
+      }
+     ]
+    },
+    {
+     "name": "roomStatus",
+     "character": "statusHome",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 640,
+       "y": 306
+      }
+     ]
+    },
+    {
+     "name": "partnerNote",
+     "character": "partnerNote",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 1130,
+       "y": 470
+      }
+     ]
+    },
+    {
+     "name": "setList",
+     "character": "parts:holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 370,
+       "y": 330
+      }
+     ]
+    },
+    {
+     "name": "leftArrow",
+     "character": "prev",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 342,
+       "scaleX": 1
+      }
+     ]
+    },
+    {
+     "name": "rightArrow",
+     "character": "prev",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 342,
+       "scaleX": -1
       }
      ]
     },
@@ -2321,7 +2803,7 @@
       {
        "frame": 0,
        "x": 452,
-       "y": 452
+       "y": 548
       }
      ]
     },
@@ -2360,7 +2842,7 @@
     },
     {
      "name": "settings",
-     "character": "holder",
+     "character": "parts:holder",
      "keys": [
       {
        "frame": 0,
@@ -2371,7 +2853,7 @@
     },
     {
      "name": "actions",
-     "character": "holder",
+     "character": "parts:holder",
      "keys": [
       {
        "frame": 0
@@ -2402,7 +2884,7 @@
     },
     {
      "name": "moreUp",
-     "character": "holder",
+     "character": "parts:holder",
      "keys": [
       {
        "frame": 0,
@@ -2413,7 +2895,7 @@
     },
     {
      "name": "list",
-     "character": "holder",
+     "character": "parts:holder",
      "keys": [
       {
        "frame": 0,
@@ -2424,7 +2906,7 @@
     },
     {
      "name": "moreDown",
-     "character": "holder",
+     "character": "parts:holder",
      "keys": [
       {
        "frame": 0,
@@ -2435,27 +2917,26 @@
     },
     {
      "name": "track",
-     "character": "trackBar",
+     "character": "parts:round",
      "keys": [
       {
        "frame": 0,
-       "x": 1104,
-       "y": 222,
-       "scaleX": 1,
+       "x": 1104.0,
+       "y": 222.0,
+       "scaleX": 0.45,
        "scaleY": 9.5
       }
      ]
     },
     {
      "name": "thumb",
-     "character": "thumbBar",
+     "character": "parts:round",
      "keys": [
       {
        "frame": 0,
-       "x": 1108,
-       "y": 226,
-       "scaleX": 1,
-       "scaleY": 1
+       "x": 1108.0,
+       "y": 226.0,
+       "scaleX": 0.25
       }
      ]
     },
@@ -2510,6 +2991,17 @@
      }
     },
     {
+     "name": "infoDialog",
+     "character": "infoDialog",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 640,
+       "y": 360
+      }
+     ]
+    },
+    {
      "name": "modal",
      "character": "modal",
      "keys": [
@@ -2550,6 +3042,709 @@
     }
    ],
    "export": "more"
+  },
+  "festival": {
+   "frames": 1,
+   "layers": [
+    {
+     "name": "dusk",
+     "character": "dusk",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "tent",
+     "character": "tent",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 480,
+       "y": 196
+      }
+     ]
+    },
+    {
+     "name": "market",
+     "character": "market",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 298
+      }
+     ]
+    },
+    {
+     "name": "crowd",
+     "character": "crowd",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 400,
+       "y": 326
+      }
+     ]
+    },
+    {
+     "name": "leftStall",
+     "character": "leftStall",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "rightStall",
+     "character": "rightStall",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 768,
+       "y": -2
+      }
+     ]
+    },
+    {
+     "name": "lanterns",
+     "character": "lanterns",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -7.5,
+       "y": -17.6
+      }
+     ],
+     "blend": "add"
+    },
+    {
+     "name": "standLeft",
+     "character": "standLeft",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -10,
+       "y": 495
+      }
+     ]
+    },
+    {
+     "name": "standRight",
+     "character": "standRight",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 970,
+       "y": 495
+      }
+     ]
+    },
+    {
+     "name": "players",
+     "character": "players",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 575
+      }
+     ]
+    }
+   ]
+  },
+  "tile": {
+   "frames": 1,
+   "export": "tile",
+   "layers": [
+    {
+     "name": "windowMask",
+     "character": "parts:px",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ],
+     "masks": 5
+    },
+    {
+     "name": "blue",
+     "character": "blue",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "orange",
+     "character": "orange",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "green",
+     "character": "green",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "purple",
+     "character": "purple",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "pink",
+     "character": "pink",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "wide",
+     "character": "wide",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "i_bolt",
+     "character": "i_bolt",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "i_home",
+     "character": "i_home",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "i_find",
+     "character": "i_find",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "i_key",
+     "character": "i_key",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "i_wdb",
+     "character": "i_wdb",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "choice",
+     "character": "column",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "expanded",
+     "character": "expanded",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "flash",
+     "character": "flash",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "name": "hit",
+     "character": "parts:px",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   ]
+  },
+  "column": {
+   "frames": 1,
+   "layers": [
+    {
+     "name": "g0",
+     "character": "letter",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "g1",
+     "character": "letter",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "g2",
+     "character": "letter",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "g3",
+     "character": "letter",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "g4",
+     "character": "letter",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "g5",
+     "character": "letter",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "g6",
+     "character": "letter",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "g7",
+     "character": "letter",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "g8",
+     "character": "letter",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "g9",
+     "character": "letter",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "g10",
+     "character": "letter",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "name": "g11",
+     "character": "letter",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   ]
+  },
+  "roomRow": {
+   "frames": 1,
+   "layers": [
+    {
+     "name": "barYellow",
+     "character": "barYellow",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "name": "barRed",
+     "character": "barRed",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "name": "lock",
+     "character": "lock",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 40,
+       "y": 36
+      }
+     ]
+    },
+    {
+     "name": "name",
+     "character": "roomName",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 76,
+       "y": 35
+      }
+     ]
+    },
+    {
+     "name": "host",
+     "character": "roomHost",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 840,
+       "y": 36
+      }
+     ]
+    },
+    {
+     "name": "valueBack",
+     "character": "parts:capsule",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "name": "value",
+     "character": "rowValue",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "name": "pointer",
+     "character": "prev",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -38,
+       "y": 36,
+       "scaleX": -1
+      }
+     ]
+    },
+    {
+     "name": "hit",
+     "character": "parts:px",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    }
+   ],
+   "export": "roomRow"
+  },
+  "codePlaque": {
+   "frames": 1,
+   "layers": [
+    {
+     "name": "plank",
+     "character": "plankLight",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "name": "caption",
+     "character": "codeCaption",
+     "keys": [
+      {
+       "frame": 0,
+       "y": -34
+      }
+     ]
+    },
+    {
+     "name": "code",
+     "character": "codeValue",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 12
+      }
+     ]
+    }
+   ]
+  },
+  "answer": {
+   "frames": 1,
+   "layers": [
+    {
+     "name": "barYellow",
+     "character": "barYellow",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "name": "barRed",
+     "character": "barRed",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "name": "label",
+     "character": "answerText",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 152,
+       "y": 36
+      }
+     ]
+    },
+    {
+     "name": "pointer",
+     "character": "prev",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -38,
+       "y": 36,
+       "scaleX": -1
+      }
+     ]
+    },
+    {
+     "name": "hit",
+     "character": "parts:px",
+     "keys": [
+      {
+       "frame": 0,
+       "scaleX": 76,
+       "scaleY": 18
+      }
+     ]
+    }
+   ],
+   "export": "answer"
+  },
+  "infoDialog": {
+   "frames": 1,
+   "layers": [
+    {
+     "name": "veil",
+     "character": "parts:px",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -640,
+       "y": -360,
+       "scaleX": 320,
+       "scaleY": 180
+      }
+     ]
+    },
+    {
+     "name": "box",
+     "character": "infoBox",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -500,
+       "y": -250,
+       "scaleX": 0.78125,
+       "scaleY": 0.9583333333333334
+      }
+     ]
+    },
+    {
+     "name": "heading",
+     "character": "infoHeading",
+     "keys": [
+      {
+       "frame": 0,
+       "y": -178
+      }
+     ]
+    },
+    {
+     "name": "body",
+     "character": "infoBody",
+     "keys": [
+      {
+       "frame": 0,
+       "y": -28
+      }
+     ]
+    },
+    {
+     "name": "a0",
+     "character": "answer",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 112
+      }
+     ]
+    },
+    {
+     "name": "a1",
+     "character": "answer",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 112
+      }
+     ]
+    },
+    {
+     "name": "a2",
+     "character": "answer",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 112
+      }
+     ]
+    }
+   ]
   }
  }
 }

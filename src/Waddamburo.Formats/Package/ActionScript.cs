@@ -724,7 +724,8 @@ public static class ActionScript
                     throw new ActionScriptException(file, token.Line, token.Column, "This block is too long to jump over (split it into functions).");
                 BinaryPrimitives.WriteInt16LittleEndian(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(code.Bytes).Slice(position, 2), (short)distance);
             }
-            if (code.Bytes.Count > ushort.MaxValue)
+            // DefineFunction2 has a 16-bit body size. The outer LMB action uses a 32-bit length.
+            if (_codes.Count != 0 && code.Bytes.Count > ushort.MaxValue)
                 throw new ActionScriptException(file, at.Line, at.Column, "This function is too long (65535 bytes of code at most).");
             return [.. code.Bytes];
         }

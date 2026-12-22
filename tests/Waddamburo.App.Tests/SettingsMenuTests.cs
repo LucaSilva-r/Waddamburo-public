@@ -1,8 +1,6 @@
-using System.Text.Json.Nodes;
 using Waddamburo.App.Flow.Cabinet;
 using Waddamburo.App.Home;
 using Waddamburo.Game.Flow;
-using Waddamburo.Game.Scenes;
 using Page = Waddamburo.App.Home.SettingsPage;
 
 namespace Waddamburo.App.Tests;
@@ -25,7 +23,7 @@ public sealed class SettingsMenuTests
         Assert.DoesNotContain(Page.Skin, pages);
         Assert.DoesNotContain(Page.GreenVisuals, pages);
         Assert.Equal(!home, pages.Contains(Page.Coin));
-        var system = child(root, Page.System);
+        var system = child(root, Page.General);
         var row = Assert.Single(system.Rows(), r => r.Label == Strings.T("service.frontend"));
         Assert.Contains(Strings.T("service.frontend.nijiiro"), row.Value!());
         service.Menu.Open(system, home);
@@ -62,12 +60,16 @@ public sealed class SettingsMenuTests
         Assert.Contains(network.Rows(), r => r.Label == Strings.T("settings.upload_custom_songs"));
         Assert.Contains(performance.Rows(), r => r.Label == Strings.T("settings.performance_overlay"));
         Assert.Equal(home, performance.Rows().Any(r => r.Label == Strings.T("settings.benchmark")));
-        Assert.Equal(7, child(game, Page.Video).Rows().Count(r => r.Step != null));
-        Assert.Equal(8, child(game, Page.Lyrics).Rows().Count(r => r.Step != null));
+        Assert.Contains(general.Rows(), r => r.Label == Strings.T("service.version"));
+        Assert.Contains(game.Rows(), r => r.Label == Strings.T("settings.audio_offset"));
+        Assert.Equal(home ? 8 : 10, sections.Count(section => !Equals(section, Page.Developer)));
+        var songVisuals = native ? game : child(root, Page.GreenVisuals);
+        Assert.Equal(7, child(songVisuals, Page.Video).Rows().Count(r => r.Step != null));
+        Assert.Equal(8, child(songVisuals, Page.Lyrics).Rows().Count(r => r.Step != null));
         if (!native)
         {
             var visuals = child(root, Page.GreenVisuals);
-            Assert.Equal(4, child(game, Page.SongSelect).Rows().Count(r => r.Step != null));
+            Assert.Equal(3, child(game, Page.SongSelect).Rows().Count(r => r.Step != null));
             Assert.Equal(29, new[] { Page.Stage, Page.Lane, Page.Hud }.Sum(p => child(visuals, p).Rows().Count(r => r.Step != null)));
         }
         if (!home)
@@ -77,25 +79,12 @@ public sealed class SettingsMenuTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void SidebarKeepsNestedPagesAndShowsLayoutOnceInGeneral(bool native)
+    public void SidebarKeepsNestedPages(bool native)
     {
-        using var service = new ServiceMenu(null!, "", new Bookkeeping(null))
-        {
-            Skin = new SkinSettings("Test", SkinOption.Parse(JsonNode.Parse("""
-                [{"key":"settingsLayout","label":"Layout","type":"choice","choices":["sidebar","pages"],"default":"sidebar"}]
-                """)), null),
-        };
-        var arcade = service.Root(new ArcadeSettings { Home = false });
-        Assert.DoesNotContain(child(arcade, Page.General).Rows(), r => r.Label == "Layout");
+        using var service = new ServiceMenu(null!, "", new Bookkeeping(null));
         var root = service.Root(new ArcadeSettings { WaddamburoFrontend = native, Home = true });
         var sidebar = OverlayMenu.Flatten(root);
         var rows = sidebar.Rows();
-        Assert.Contains(child(root, Page.General).Rows(), r => r.Label == "Layout");
-        var layout = Assert.Single(rows, r => r.Label == "Layout");
-        layout.Step!(1);
-        Assert.Equal("pages", service.Skin.Get("settingsLayout")!.GetValue<string>());
-        Assert.Single(child(root, Page.General).Rows(), r => r.Label == "Layout").Step!(-1);
-        Assert.Equal("sidebar", service.Skin.Get("settingsLayout")!.GetValue<string>());
         Assert.Equal(2, rows.Count(r => r.Clear != null));
         Assert.DoesNotContain(rows, r => r.Label == Strings.T("service.video_scaling"));
         var video = child(sidebar, Page.Video);

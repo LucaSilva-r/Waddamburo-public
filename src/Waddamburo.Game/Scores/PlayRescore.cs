@@ -26,7 +26,7 @@ public static class PlayRescore
         // ponytail: a duet's hand notes take their bonus from the partner, whose inputs a solo replay lacks.
         var session = new TaikoJudgementSession(played, windows);
         var score = new TaikoScore(played, windows.Good);
-        var gauge = new TaikoSoulGauge(course, played);
+        var gauge = TaikoSoulGauge.For(played, course);
         int great = 0, good = 0, miss = 0, maxCombo = 0;
         session.Judged += judgement =>
         {

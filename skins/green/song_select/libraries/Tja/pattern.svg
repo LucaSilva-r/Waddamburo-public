@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="448" viewBox="0 0 460 448">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#BEF05A"/>
+      <stop offset="100%" stop-color="#4DA824"/>
+    </linearGradient>
+    <pattern id="staff" width="48" height="56" patternUnits="userSpaceOnUse">
+      <g stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="2">
+        <line x1="0" y1="18" x2="48" y2="18"/>
+        <line x1="0" y1="28" x2="48" y2="28"/>
+        <line x1="0" y1="38" x2="48" y2="38"/>
+      </g>
+      <circle cx="12" cy="14" r="5.5" fill="#FFFFFF" fill-opacity="0.20"/>
+      <circle cx="36" cy="42" r="5.5" fill="#FFFFFF" fill-opacity="0.20"/>
+    </pattern>
+  </defs>
+  <rect width="460" height="448" fill="url(#bg)"/>
+  <rect width="460" height="448" fill="url(#staff)"/>
+</svg>

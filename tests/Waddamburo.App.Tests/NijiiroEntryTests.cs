@@ -70,7 +70,7 @@ public sealed class NijiiroEntryTests
     [InlineData(1, SdlKeyboardKey.C, SdlKeyboardKey.J)]
     public void OnlyTheOpeningDrumCanConfirmTheGuest(int side, SdlKeyboardKey confirm, SdlKeyboardKey other)
     {
-        using var picker = new AccountPicker(null!, "", null, "", null);
+        using var picker = new AccountPicker(null!, "", null, new AvatarCache(null, "", null));
         var picks = 0;
         picker.Open(_ => picks++, side);
         picker.Tick(new SdlKeyboardSnapshot([other]));

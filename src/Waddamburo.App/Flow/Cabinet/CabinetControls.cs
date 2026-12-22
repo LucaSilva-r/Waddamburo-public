@@ -149,10 +149,5 @@ internal sealed class CabinetControls(GameShell shell, InputLatches input, Actio
             shell.Sounds?.PlayCoin(service: _queuedCoinSounds.Dequeue());
     }
 
-    private void creditsChanged()
-    {
-        shell.Indicators?.CoinsChanged();
-        if (shell.Active.Id == FlowScenes.Entry)
-            shell.Hosts.EntryCoinsChanged();
-    }
+    private void creditsChanged() => shell.Indicators?.CoinsChanged();
 }

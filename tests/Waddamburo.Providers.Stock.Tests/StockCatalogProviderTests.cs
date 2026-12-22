@@ -46,6 +46,7 @@ public sealed class StockCatalogProviderTests
         Assert.Null(contribution.Songs[0].AudioAsset);
         Assert.Null(contribution.Songs[2].AudioAsset);
         Assert.Contains(contribution.Diagnostics, static diagnostic => diagnostic.Code == "STOCK_AUDIO_MISSING");
+        await cache.Revalidations; // the warm scan's background check writes the cache: done before the folder goes
     }
 
     [Theory]
@@ -233,6 +234,7 @@ public sealed class StockCatalogProviderTests
         await provider().ScanAsync(null, default);
         await cache.Revalidations;
         Assert.Empty((await provider().ScanAsync(null, default)).Songs);
+        await cache.Revalidations;
     }
 
     // tuning.bin: count, 0x90C-byte records (three string offsets, then 0x80-byte course

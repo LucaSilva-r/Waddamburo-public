@@ -13,7 +13,7 @@ namespace Waddamburo.App.Presentation;
 /// </summary>
 internal sealed class SettingsMovie : SkinOverlayMovie
 {
-    public SettingsMovie(LumenGameSceneInstance scene, Func<LumenRenderSnapshot, IEnumerable<RenderQuad>> compose)
+    public SettingsMovie(LumenGameSceneInstance scene, Action<LumenRenderSnapshot, List<RenderQuad>> compose)
         : base(scene, compose, "menu", "page.revision", "page.drawn", "settings")
     {
         Requests.Handle("page.useLayout", arguments =>

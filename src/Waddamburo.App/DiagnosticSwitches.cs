@@ -52,6 +52,9 @@ internal static class DiagnosticSwitches
     /// <summary>WADDAMBURO_DRUM_TRACE: 1: every drum hit's judgement on the console.</summary>
     public static bool DrumTrace => Environment.GetEnvironmentVariable("WADDAMBURO_DRUM_TRACE") == "1";
 
+    /// <summary>WADDAMBURO_FOCUS_SONG: Song Select opens on this song (its key as the logs print it, Source:id).</summary>
+    public static string? FocusSong => Environment.GetEnvironmentVariable("WADDAMBURO_FOCUS_SONG");
+
     /// <summary>WADDAMBURO_DUMP_TREE: The active scene's display lists printed at this tick.</summary>
     public static string? DumpTree => Environment.GetEnvironmentVariable("WADDAMBURO_DUMP_TREE");
 
@@ -75,6 +78,9 @@ internal static class DiagnosticSwitches
 
     /// <summary>WADDAMBURO_ONLINE_LOCAL: 1: online play between games on this machine, no server or account (eng/online-local.sh).</summary>
     public static bool OnlineLocal => Environment.GetEnvironmentVariable("WADDAMBURO_ONLINE_LOCAL") == "1";
+
+    /// <summary>WADDAMBURO_FAKE_ROOMS: 1: Find a room lists sample rooms (long names, passwords) to look at; they can't be joined.</summary>
+    public static bool FakeRooms => Environment.GetEnvironmentVariable("WADDAMBURO_FAKE_ROOMS") == "1";
 
     /// <summary>WADDAMBURO_ONLINE_RELAY_ONLY: 1: online play through the server's relay only, no direct link.</summary>
     public static bool OnlineRelayOnly => Environment.GetEnvironmentVariable("WADDAMBURO_ONLINE_RELAY_ONLY") == "1";

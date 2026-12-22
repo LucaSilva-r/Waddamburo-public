@@ -5,4 +5,11 @@
   <PropertyGroup Condition="'$(TargetPlatformIdentifier)' != 'android'">
     <IsRidAgnostic>true</IsRidAgnostic>
   </PropertyGroup>
+
+  <!-- The games (desktop, Android, iOS, Switch): loading the screens ahead decodes every movie at the start, ~550 MB
+       of large-object garbage on Green that the GC otherwise keeps committed (song select 1.5 GB resident, 0.9 GB
+       with this). 7 of 9: compact the large-object heap when it is mostly free. -->
+  <ItemGroup Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'">
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
+  </ItemGroup>
 </Project>

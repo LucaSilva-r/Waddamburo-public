@@ -1,3 +1,4 @@
+using Waddamburo.Formats.Package;
 using Waddamburo.Game;
 using Waddamburo.Game.Gameplay;
 using Waddamburo.Game.Flow;
@@ -28,6 +29,9 @@ public sealed class GreenSkin : ISkin
 
         public void Reveal(LumenPlayer movie, bool title) => GameIntermissions.Reveal(movie, title);
 
+        // The game's fade takes 1 s (traced): twice as fast here, on purpose (the user's choice, not the original's).
+        public int Speed(SceneDefinition intermission) => ReferenceEquals(intermission, GreenScenes.Fade) ? 2 : 1;
+
         public void ShowTitle(LumenPlayer movie, Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey title) => GameIntermissions.ShowTitle(movie, title);
 
         public bool TitleShown(LumenPlayer movie) => GameIntermissions.TitleShown(movie);
@@ -47,6 +51,9 @@ public sealed class GreenSkin : ISkin
 
     /// <summary>Optional original archive beside an entry movie modified by an older menu patch.</summary>
     public string? EntryBackup { get; set; }
+
+    /// <summary>Our entry script for the installed timelines (Green only; null on other frontends).</summary>
+    public string? EntryScript { get; set; }
 
     public void Decoded(string archive, LumenMovieContent content, Action applyUpscales, Action<byte[]> made)
     {
@@ -68,10 +75,15 @@ public sealed class GreenSkin : ISkin
                 made(pixels);
             return;
         }
-        // Right-ka presses on a song with Oni and Ura switch to Ura (see SongSelectHostBinding's course restrictions).
-        Patching.SongSelectCoursePatch.Apply(content);
+        // None of the movie's code at all: our script on its timelines (the genre art patch below still applies; the
+        // patches that hook the movie's own code don't).
+        GreenSongSelectRewrite.Apply(content);
         // The mode select's Online board.
-        Patching.EntryOnlinePatch.Apply(content);
+        if (EntryScript is { } path && content.Name == "entry/entry.lm")
+        {
+            EntryOnlinePatch.Apply(content);
+            content.Replace(MovieRescript.Apply(content.Definition, File.ReadAllText(path), Path.GetFileName(path)), content.Textures);
+        }
         // The layout check comes first: upscales change the texture sizes it matches by.
         var patching = SongSelectGenrePatch.AppliesTo(content);
         PixelArt.EnlargeSingle(content, made); // before the upscales, which then leave them be
@@ -82,7 +94,6 @@ public sealed class GreenSkin : ISkin
         var own = content.Textures.Length;
         SongSelectGenrePatch.Apply(content);
         Patching.SongSelectSpinePatch.Apply(content);
-        Patching.SongSelectRankingPatch.Apply(content);
         for (var index = own; index < content.Textures.Length; index++)
             if (System.Runtime.InteropServices.ImmutableCollectionsMarshal.AsArray(content.Textures[index].Rgba8) is { } pixels)
                 made(pixels);

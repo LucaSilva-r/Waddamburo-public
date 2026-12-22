@@ -42,8 +42,23 @@ public sealed class TaikoSoulGaugeTests
         ura.Apply(judgement(TaikoHitResult.Great));
         Assert.Equal(26, ura.Value); // Oni 9-10 band, row 500
         var outside = new TaikoSoulGauge(TaikoCourse.Oni, 10, 3000);
-        outside.Apply(judgement(TaikoHitResult.Great));
-        Assert.Equal(10, outside.Value);
+        for (var i = 0; i < 3; i++) outside.Apply(judgement(TaikoHitResult.Great));
+        Assert.Equal(12, outside.Value); // row 1250's +10 spread over 3000 notes: 4.17 each
+    }
+
+    [Fact]
+    public void LongChartsTheTableCannotFillGetFractionalRates()
+    {
+        // Row 2339 gives +2: a full combo would end at 4678. Spread from row 1250 it fills at 80% of the notes.
+        var gauge = new TaikoSoulGauge(TaikoCourse.Ura, 11, 2339);
+        for (var i = 0; i < 1871; i++) gauge.Apply(judgement(TaikoHitResult.Great));
+        Assert.Equal(TaikoGaugeState.Cleared, gauge.State);
+        for (var i = 0; i < 1871; i++) gauge.Apply(judgement(TaikoHitResult.Great));
+        Assert.Equal(TaikoGaugeState.Full, gauge.State);
+        // Charts the table still fills keep its integers: row 2000 is +5.
+        var table = new TaikoSoulGauge(TaikoCourse.Oni, 10, 2000);
+        table.Apply(judgement(TaikoHitResult.Great));
+        Assert.Equal(5, table.Value);
     }
 
     [Fact]

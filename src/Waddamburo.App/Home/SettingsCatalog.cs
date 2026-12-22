@@ -9,7 +9,7 @@ namespace Waddamburo.App.Home;
 /// <summary>Pages shared by the settings catalog and the service menu.</summary>
 internal enum SettingsPage
 {
-    Main, General, System, Game, Video, Lyrics, Timing, Drums, Controller, Pads, Buttons, Touch, Io,
+    Main, General, Game, Video, Lyrics, Drums, Controller, Pads, Buttons, Touch, Io,
     Sound, AudioAdvanced, Display, Scaling, Performance, Skin, SongSelect, GreenVisuals, Stage, Lane, Hud,
     Libraries, Releases, WiiReleases, NijiiroInstalls, Network, Connection, Coin, Cards, Bookkeeping, Developer
 }
@@ -153,6 +153,7 @@ internal static class SettingsCatalog
             Shown: static _ => !PlatformInfo.IsMobile),
         new(Setting: toggle("settings.upload_custom_songs", static s => s.UploadCustomSongs, static (s, v) => s with { UploadCustomSongs = v })),
         new(Setting: toggle("settings.upload_banner", static s => s.UploadBanner, static (s, v) => s with { UploadBanner = v })),
+        new(Setting: toggle("settings.online_relay_only", static s => s.OnlineRelayOnly, static (s, v) => s with { OnlineRelayOnly = v })),
         new(SettingsPage.Libraries),
         // Cache folder: this PC's user cache (the default; follows the user wherever the game is), the game
         // folder, or a path written in config.cfg (shown as custom, kept when chosen again).
@@ -179,7 +180,7 @@ internal static class SettingsCatalog
         new(Setting: volume("settings.menu_volume", static s => s.MenuVolume, static (s, v) => s with { MenuVolume = v })),
         new(Setting: volume("settings.attract_volume", static s => s.AttractVolume, static (s, v) => s with { AttractVolume = v }),
             Shown: static s => Frontends.Frontend.For(s).Attract),
-        new(SettingsPage.Timing),
+        new(SettingsPage.Game),
         new(Setting: offset("settings.audio_offset", static s => s.AudioOffsetMs, static (s, v) => s with { AudioOffsetMs = v })),
         new(Setting: offset("settings.input_offset", static s => s.InputOffsetMs, static (s, v) => s with { InputOffsetMs = v })),
         new(Setting: new(T("settings.timing_indicator"), static s => (int)s.TimingIndicator,
@@ -348,7 +349,6 @@ internal static class SettingsCatalog
             int.MaxValue, Hint: T("settings.texture_language.hint")), Shown: static s => s.Frontend == FrontendKind.Green && TextureLanguages.Count > 1),
         new(SettingsPage.SongSelect),
         new(Setting: toggle("settings.show_oni", static s => s.ShowOni, static (s, v) => s with { ShowOni = v })),
-        new(Setting: toggle("settings.fast_song_scroll", static s => s.FastSongScroll, static (s, v) => s with { FastSongScroll = v })),
         new(SettingsPage.GreenVisuals),
         new(Setting: new(T("settings.gameplay_skin"), skinIndex,
             static (s, v) => s with { GameplaySkin = (v = Math.Min(v, Skins.Count + 1)) switch { 0 => "auto", 1 => "original", _ => Skins[v - 2] } },

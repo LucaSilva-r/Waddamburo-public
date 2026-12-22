@@ -172,7 +172,7 @@ For normal play from source, supply only the game's `USRDIR` directory. It resol
 `data/lumendata/packed`, the game's own songs under `data`, the optional
 `custom_songs` TJA library, and `data/sound` from that root and boots
 like the cabinet: the startup notice and logos, then the attract loop (logo, title,
-caution screen, then one of the `data/movie/attract_cm_###.pam` commercials in turn). In free play, hit a drum key (D/F/J/K) during the attract loop to reach player Entry. The drum pads can be put on other keys (several per pad), controller buttons or MIDI notes in the Settings menu (Player 1/2 Controls) or in `config.cfg`; see [input](input.md). `fast_song_scroll` (Settings: Fast Song Scrolling) lets Song Select's list keep up with quick rim hits and the mouse wheel and skip ten songs with Page Up/Down or three quick rim hits. For a drum that sends double hits, `drum_debounce_ms` (Settings: Drum Debounce, off by default) makes every pad ignore a hit that soon after its last one; the menu shows the resulting roll limit.
+caution screen, then one of the `data/movie/attract_cm_###.pam` commercials in turn). In free play, hit a drum key (D/F/J/K) during the attract loop to reach player Entry. The drum pads can be put on other keys (several per pad), controller buttons or MIDI notes in the Settings menu (Player 1/2 Controls) or in `config.cfg`; see [input](input.md). For a drum that sends double hits, `drum_debounce_ms` (Settings: Drum Debounce, off by default) makes every pad ignore a hit that soon after its last one; the menu shows the resulting roll limit.
 Waddamburo keeps its own files together in a `waddamburo` folder in that root: `config.cfg`,
 `accounts.json`, `scores.db` and `avatars`, plus `cache/upscaled` (upscaled textures) and
 `cache/vgmstream` (decoded Nijiiro audio); files from older versions move there on first start.
@@ -280,7 +280,7 @@ that uses it). A switch is on with `1` unless its line says otherwise.
 | `WADDAMBURO_GAMEPLAY_FRAME_PROFILE` | 1: per-frame timings of gameplay frames to a file. | Platform.Sdl |
 | `WADDAMBURO_HITCH_TRACE` | 1: why a slow frame was slow (input, update, render, GC, the chart clock's steps). | App, Platform.Sdl |
 | `WADDAMBURO_HOST_TRACE` | 1: every movie-to-game host call on the console. | Lumen |
-| `WADDAMBURO_ICON_GALLERY` | 1: Song Select shows every option icon on its boards. | Game |
+| `WADDAMBURO_ICON_GALLERY` | 1: Show sample song icons and top-ten popularity badges in Green song select. | Game |
 | `WADDAMBURO_INPUT_TRACE` | 1: presses printed in --press format (KEY@tick). | App |
 | `WADDAMBURO_NAME` | Player 1's name board shows this name. | App |
 | `WADDAMBURO_NO_ATLAS` | 1: every texture on its own, no atlas pages (comparisons; a GPU that misdraws the atlas). | Platform.Sdl |

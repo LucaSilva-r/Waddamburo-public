@@ -7,7 +7,7 @@ public sealed class TaikoSharedKusudamaTests
     [Fact]
     public void BothPlayersCountDownOneBallAndAnExpiredBallDoesNotCarryOver()
     {
-        var ball = new TaikoSharedKusudama(null!, 2);
+        var ball = new TaikoSharedKusudama(default, 2);
         ball.Enter(99);
         ball.Enter(99);
         for (var hit = 0; hit < 48; hit++) ball.Hit();

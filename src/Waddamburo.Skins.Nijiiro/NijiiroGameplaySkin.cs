@@ -273,9 +273,9 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         _bests = bests;
         _gaugeSegments = gaugeSegments;
         _pops = pops;
-        _hitEffectLayer = layers.GetValueOrDefault("lane_hit_effect");
-        _scoreLayer = layers.GetValueOrDefault("score");
-        LumenPlayer? movie(string role) => layers.GetValueOrDefault(role)?.Player;
+        _hitEffectLayer = layers.Layer("lane_hit_effect");
+        _scoreLayer = layers.Layer("score");
+        LumenPlayer? movie(string role) => layers.Layer(role)?.Player;
         // Their clips exist from the first frame on.
         foreach (var layer in layers.Values)
             layer.Player.Advance(LumenInputSnapshot.Empty);
@@ -368,7 +368,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             movie(backdrop)?.SetNativeFill("_level0", new LumenNativeSurfaceKey("background-video"));
         _balloon = movie("action_fusen_1p");
         _balloon?.TryGotoLabel("main/don", "solo", play: false);
-        _kusudama = layers.GetValueOrDefault("action_kusudama")?.Player;
+        _kusudama = layers.Layer("action_kusudama")?.Player;
         _rollDancers = movie("renda");
         if (_rollDancers is not null) _rollDancers.Hidden = true;
         // renda_number: hidden until a roll's first hit.
@@ -585,9 +585,9 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 _kusudamaClosing = true;
                 break;
             // The points scored drop onto the score (add_score_l_mc): "+" then the number, digit1 the ones.
-            case "score.added" when _scoreLayer is not null && _pops is not null:
+            case "score.added" when _scoreLayer is { } scoreLayer && _pops is not null:
                 var points = (long)Math.Max(0, arguments[0].AsNumber());
-                _pops.Pop(_scoreLayer, ScoreDropTicks, drop =>
+                _pops.Pop(scoreLayer, ScoreDropTicks, drop =>
                 {
                     drop.Advance(LumenInputSnapshot.Empty);
                     drop.TryGotoLabel("", _scoreLayout, play: false);
@@ -809,7 +809,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             (_, false) => "hit_huka",
             _ => "hit_dai_huka",
         }, play: true);
-        if (_hitEffectLayer is null || _pops is null)
+        if (_hitEffectLayer is not { } hitLayer || _pops is null)
             return;
         // The pop (origin) from its start, showing the judgement's clip (base's label).
         var face = (result, big) switch
@@ -820,7 +820,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             (TaikoHitResult.Good, true) => "kaBig",
             _ => "fuka",
         };
-        _pops.Pop(_hitEffectLayer, HitEffectTicks, pop =>
+        _pops.Pop(hitLayer, HitEffectTicks, pop =>
         {
             pop.Advance(LumenInputSnapshot.Empty);
             pop.GotoFrame(0, play: true);
@@ -849,7 +849,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     {
     }
 
-    public void DanTick() => _dan?.Update();
+    public void Tick() => _dan?.Update();
 
     public void KeepHitLight()
     {

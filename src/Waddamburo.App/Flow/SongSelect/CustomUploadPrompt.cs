@@ -12,6 +12,9 @@ internal sealed class CustomUploadPrompt(GameShell shell, string fontPath) : IIn
 
     public bool IsOpen => _menu.IsOpen;
 
+    /// <summary>The question, for the skin's settings movie to draw.</summary>
+    public OverlayMenu Menu => _menu;
+
     public void Open(Action enterLibrary)
     {
         _menu.Sound = don => shell.Sounds?.Menu(don);
@@ -44,7 +47,8 @@ internal sealed class CustomUploadPrompt(GameShell shell, string fontPath) : IIn
         return true;
     }
 
-    public IEnumerable<RenderQuad> Quads() => shell.Fitted(_menu.Quads(), centred: true);
+    // Asked every frame: closed, nothing is built.
+    public IEnumerable<RenderQuad> Quads() => IsOpen && shell.PromptMenu is null ? shell.Fitted(_menu.Quads(), centred: true) : [];
 
     public void Dispose() => _menu.Dispose();
 }

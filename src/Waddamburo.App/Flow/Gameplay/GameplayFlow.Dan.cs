@@ -85,7 +85,7 @@ internal sealed partial class GameplayFlow
             if (_endsAt is null && Shell.Gameplay.DanFailed)
             {
                 var failed = course.Songs[_song];
-                var banner = failed.Zero + TaikoResultBanner.Time(failed.Chart);
+                var banner = failed.Zero + TaikoResultBanner.DanTime(failed.Chart);
                 _endsAt = banner > elapsed ? banner : elapsed;
                 Shell.Gameplay.EndCourseAt(_endsAt.Value);
                 dropNextAudio();

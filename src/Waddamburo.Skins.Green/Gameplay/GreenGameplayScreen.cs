@@ -11,11 +11,19 @@ public sealed class GreenGameplayScreen(LumenGameSceneInstance scene, Action<str
 {
     public LumenGameSceneInstance Scene => scene;
 
-    // A movie of the scene by name; null when the scene has none.
+    // A movie of the scene by name (its first layer); null when the scene has none. Asked every frame: names indexed once.
+    private Dictionary<string, int>? _byName;
+
     private LumenPlayer? movie(string name)
     {
-        var index = scene.Layers.ToList().FindIndex(entry => Path.GetFileNameWithoutExtension(entry.Definition.MovieId) == name);
-        return index < 0 ? null : scene.Player.Layers[index].Player;
+        if (_byName is null)
+        {
+            _byName = [];
+            var index = 0;
+            foreach (var entry in scene.Layers)
+                _byName.TryAdd(Path.GetFileNameWithoutExtension(entry.Definition.MovieId), index++);
+        }
+        return _byName.TryGetValue(name, out var found) ? scene.Player.Layers[found].Player : null;
     }
 
     // Both movies share the song_name, main/genre and main/stage slots.

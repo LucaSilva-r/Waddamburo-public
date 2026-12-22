@@ -83,7 +83,7 @@ public sealed class AiSectionResultBinding(AiBattleOutcome outcome, AiResultNumb
             begin();
             return;
         }
-        if (_movie is null || !_movie.CallbackNames.Contains("SetWinNumber"))
+        if (_movie is null || !_movie.HasCallback("SetWinNumber"))
             return;
         _sent = true;
         var no = LumenHostValue.FromBoolean(false);

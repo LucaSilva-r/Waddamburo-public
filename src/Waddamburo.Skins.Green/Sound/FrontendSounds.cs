@@ -53,27 +53,31 @@ public sealed class FrontendSounds(GreenSounds bank) : ISongSelectSoundControlle
         }
     }
 
-    // The tone board's preview, by name: the game's nuSound2BankStr.bin gives ids 7-9 to SE_SELECT_NEIRO_000_004
-    // (a later tone layout), but song_select's SoundDef means 000_005, whose cue n is tone n (SE_GAME_NEIRO_00n).
-    // Later tones: the banks named after their five tones (005_009, 010_014, 015_019) hold a don and a ka cue per tone
-    // (cues 2n, 2n + 1; the ka's header delays it 360 ms), played together.
-    private static readonly string[] TonePreviewBanks = ["SE_SELECT_NEIRO_000_005_C", "SE_SELECT_NEIRO_000_005_L", "SE_SELECT_NEIRO_000_005_R"];
-
-    private static (string Bank, int[] Cues) tonePreview(int tone) => tone <= 5 ? ("SE_SELECT_NEIRO_000_005", [tone])
-        : ($"SE_SELECT_NEIRO_{tone / 5 * 5:000}_{tone / 5 * 5 + 4:000}", [tone % 5 * 2, tone % 5 * 2 + 1]);
-
     private void playTonePreview(ImmutableArray<LumenHostValue> arguments)
     {
         if (!GreenSounds.TryInteger(arguments, 0, out var bankId) || !GreenSounds.TryInteger(arguments, 1, out var tone)
             || bankId is < 7 or > 9 || tone < 0)
             return;
-        foreach (var range in new[] { "000_005", "005_009", "010_014", "015_019" })
-            foreach (var side in new[] { "_C", "_L", "_R" })
-                bank.StopBank($"SE_SELECT_NEIRO_{range}{side}");
-        // A drum sound: on the drum hit bus, as in play (its volume setting), not the menu bus.
-        var (name, cues) = tonePreview(tone);
-        foreach (var cue in cues)
-            bank.Play(name + TonePreviewBanks[bankId - 7][^2..], cue, SoundBus.Drum);
+        PreviewTone(tone, bankId == 7 ? null : bankId - 8);
+    }
+
+    // Some installs have a single cue for each of the first six tones. The five-tone banks
+    // pair a don with a delayed ka. Interrupt only this drum's previous preview.
+    public void PreviewTone(int tone, int? side)
+    {
+        var suffix = side switch { 0 => "_L", 1 => "_R", _ => "_C" };
+        foreach (var range in new[] { "000_005", "000_004", "005_009", "010_014", "015_019" })
+            bank.StopBank($"SE_SELECT_NEIRO_{range}{suffix}");
+        var first = "SE_SELECT_NEIRO_000_005" + suffix;
+        if (tone <= 5 && File.Exists(bank.Set.Cue(first, tone).Path))
+        {
+            bank.Play(first, tone, SoundBus.Drum);
+            return;
+        }
+        var start = tone / 5 * 5;
+        var name = $"SE_SELECT_NEIRO_{start:000}_{start + 4:000}{suffix}";
+        bank.Play(name, tone % 5 * 2, SoundBus.Drum);
+        bank.Play(name, tone % 5 * 2 + 1, SoundBus.Drum);
     }
 
     public void PlayEntryVoice(int cue) => bank.Play("VO_ENTRY", cue);
@@ -94,7 +98,7 @@ public sealed class FrontendSounds(GreenSounds bank) : ISongSelectSoundControlle
             "Anime" => 5,
             "Children and Folk" or "Kids" => 6,
             "Vocaloid" => 7,
-            "How to Play" => 12, // the tutorial folder (traced session22)
+            "How to Play" or "Waiwai Tutorial" => 12, // the tutorial folder (traced session22)
             "Dan Dojo" => 11, // traced session30
             "Difficulty" => 59, // the by-difficulty folder (traced session36)
             "Favourites" => 9, // traced session38

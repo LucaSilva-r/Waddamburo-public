@@ -91,6 +91,19 @@ public static class NameText
 /// </summary>
 public static class SpeedText
 {
+    // A name tag's lettering (NameText.Box's proportions) centred on the label art, in
+    // its clip's own coordinates (measured once, before any text covers it).
+    internal static LumenNativeSurfacePlacement LabelBox(LumenPlayer player, string clip)
+    {
+        // A third larger than a name tag: the board's pill is drawn smaller than the name boards.
+        var (width, height) = (NameText.Box.Width * 1.3f, NameText.Box.Height * 1.3f);
+        if (player.TryGetInstanceBounds(clip, out var bounds) && player.TryGetInstanceTransform(clip, out var transform)
+            && transform.M11 != 0 && transform.M22 != 0)
+            return new((bounds.X + bounds.Width / 2 - transform.X) / transform.M11 - width / 2,
+                (bounds.Y + bounds.Height / 2 - transform.Y) / transform.M22 - height / 2, width, height);
+        return new(-width / 2, -height / 2, width, height); // ponytail: centred on the clip when the art cannot be measured
+    }
+
     public const string Prefix = "speed:";
 
     public static LumenNativeSurfaceKey? Key(int index, LumenNativeSurfacePlacement box) => index <= 0 ? null
@@ -112,7 +125,7 @@ public static class SpeedText
 
 /// <summary>
 /// A drum sound's (音色) name or icon on Song Select's tone board: the game's own art, resolved by the host
-/// (ToneArt). Green has tones 0-5; tone 0 (the plain drum) has no icon.
+/// (ToneArt). Tone 0 (the plain drum) has no icon.
 /// </summary>
 public static class ToneSurfaces
 {

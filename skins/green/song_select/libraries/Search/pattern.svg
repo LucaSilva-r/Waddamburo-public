@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="448" viewBox="0 0 460 448">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFE875"/>
+      <stop offset="100%" stop-color="#E59810"/>
+    </linearGradient>
+    <pattern id="dots" width="44" height="44" patternUnits="userSpaceOnUse">
+      <circle cx="11" cy="11" r="4.5" fill="#FFFFFF" fill-opacity="0.22"/>
+      <circle cx="33" cy="33" r="4.5" fill="#FFFFFF" fill-opacity="0.22"/>
+    </pattern>
+  </defs>
+  <rect width="460" height="448" fill="url(#bg)"/>
+  <rect width="460" height="448" fill="url(#dots)"/>
+</svg>

@@ -51,6 +51,8 @@ internal sealed class WaddamburoSkin : ISkin
     {
         public IEnumerable<LumenSceneLayer> ActiveLayers => [own];
 
+        public void AddActive(List<LumenSceneLayer> into) => into.Add(own);
+
         public bool Owns(LumenPlayer player) => player == own.Player;
 
         public void Trigger(TaikoNoteJudgement judgement)
@@ -128,7 +130,7 @@ internal sealed class WaddamburoSkin : ISkin
         {
         }
 
-        public void DanTick()
+        public void Tick()
         {
         }
 

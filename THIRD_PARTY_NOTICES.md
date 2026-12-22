@@ -147,3 +147,7 @@ Kosugi Maru Regular is distributed unmodified under Apache License 2.0, copyrigh
 ## Shader Slang
 
 Desktop builds optionally stage the prebuilt [Shader Slang](https://github.com/shader-slang/slang) compiler (`slangc` and `libslang-compiler`, release `v2026.23`) for compiling skin fragment shaders to bgfx shader binaries. Licensed under the Apache License 2.0 with LLVM Exception (`Apache-2.0 WITH LLVM-exception`).
+
+## osu! library marks
+
+The [osu!lazer](https://github.com/ppy/osu-web/blob/master/public/images/layout/osu-lazer-logo-triangles.svg) and [osu!stable](https://github.com/ppy/osu-web/blob/master/public/images/layout/osu-logo-triangles.svg) logos combine ppy's triangle backgrounds with the matching [lazer wordmark and rim](https://github.com/ppy/osu-web/blob/master/public/images/layout/osu-lazer-logo-white.svg) and [stable wordmark and rim](https://github.com/ppy/osu-web/blob/master/public/images/layout/osu-logo-white.svg). These marks belong to ppy Pty Ltd. Green uses them to identify local libraries under the [osu! brand identity guidelines](https://osu.ppy.sh/wiki/en/Brand_identity_guidelines). No endorsement is implied. These marks are excluded from the project's license.

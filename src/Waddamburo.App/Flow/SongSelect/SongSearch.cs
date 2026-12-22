@@ -224,7 +224,7 @@ internal sealed class SongSearch(GameShell shell, SongCatalogSnapshot catalog) :
         Console.WriteLine($"Search '{results.Query}': {results.Songs.Count} songs.");
         remember(results.Query);
         Close();
-        shell.Reload.Start(() => shell.SelectMemory.Search = results);
+        shell.SongSelectFlow.ShowSearch(results);
     }
 
     // The search goes first in the history, once (a search picked again moves up); the last five are kept.

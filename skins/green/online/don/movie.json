@@ -1,0 +1,1356 @@
+// TaikOnline's screen (the online lobby's TaikOnline button): the Don-chan room's costumes, the profile picture and the shops (Katsu Medals, the event's tickets), in Green's look. See scripts/main.as.
+{
+ "format": 2,
+ "frameRate": 60,
+ "root": "main",
+ "uses": [
+  "parts:button",
+  "parts:dialog",
+  "parts:itemCard",
+  "parts:pageBar",
+  "parts:categoryTab",
+  "parts:bevel"
+ ],
+ "textures": {
+  "circle": "textures/circle.svg",
+  "dot": "textures/dot.svg",
+  "silver": "textures/shopsilver.svg",
+  "coin": "textures/shopcoin.svg",
+  "disc": "textures/shopdisc.svg",
+  "mint": "textures/shopmint.svg",
+  "sound": "textures/shopsound.svg",
+  "medal0": "textures/medal0.svg",
+  "medal1": "textures/medal1.svg",
+  "medal2": "textures/medal2.svg",
+  "medal3": "textures/medal3.svg",
+  "medal4": "textures/medal4.svg",
+  "medal5": "textures/medal5.svg",
+  "medal6": "textures/medal6.svg",
+  "medal7": "textures/medal7.svg",
+  "medal8": "textures/medal8.svg",
+  "medal9": "textures/medal9.svg"
+ },
+ "shapes": {
+  "preview": {
+   "rect": [
+    0,
+    0,
+    100,
+    100
+   ]
+  },
+  "circle": {
+   "texture": "circle",
+   "rect": [
+    0,
+    0,
+    366,
+    366
+   ]
+  },
+  "dot": {
+   "texture": "dot",
+   "rect": [
+    0,
+    0,
+    40,
+    40
+   ]
+  },
+  "silver": {
+   "texture": "silver",
+   "rect": [
+    0,
+    0,
+    100,
+    100
+   ],
+   "slice": [
+    12,
+    12,
+    12,
+    12
+   ]
+  },
+  "coin": {
+   "texture": "coin",
+   "rect": [
+    0,
+    0,
+    60,
+    60
+   ]
+  },
+  "disc": {
+   "texture": "disc",
+   "rect": [
+    0,
+    0,
+    100,
+    100
+   ]
+  },
+  "mint": {
+   "texture": "mint",
+   "rect": [
+    0,
+    0,
+    100,
+    100
+   ],
+   "slice": [
+    12,
+    12,
+    12,
+    12
+   ]
+  },
+  "sound": {
+   "texture": "sound",
+   "rect": [
+    0,
+    0,
+    100,
+    100
+   ]
+  },
+  "medal0": {
+   "texture": "medal0",
+   "rect": [
+    0,
+    0,
+    50,
+    60
+   ]
+  },
+  "medal1": {
+   "texture": "medal1",
+   "rect": [
+    0,
+    0,
+    50,
+    60
+   ]
+  },
+  "medal2": {
+   "texture": "medal2",
+   "rect": [
+    0,
+    0,
+    50,
+    60
+   ]
+  },
+  "medal3": {
+   "texture": "medal3",
+   "rect": [
+    0,
+    0,
+    50,
+    60
+   ]
+  },
+  "medal4": {
+   "texture": "medal4",
+   "rect": [
+    0,
+    0,
+    50,
+    60
+   ]
+  },
+  "medal5": {
+   "texture": "medal5",
+   "rect": [
+    0,
+    0,
+    50,
+    60
+   ]
+  },
+  "medal6": {
+   "texture": "medal6",
+   "rect": [
+    0,
+    0,
+    50,
+    60
+   ]
+  },
+  "medal7": {
+   "texture": "medal7",
+   "rect": [
+    0,
+    0,
+    50,
+    60
+   ]
+  },
+  "medal8": {
+   "texture": "medal8",
+   "rect": [
+    0,
+    0,
+    50,
+    60
+   ]
+  },
+  "medal9": {
+   "texture": "medal9",
+   "rect": [
+    0,
+    0,
+    50,
+    60
+   ]
+  }
+ },
+ "texts": {
+  "message": {
+   "rect": [
+    -360,
+    -60,
+    720,
+    120
+   ],
+   "font": "game",
+   "size": 22,
+   "align": "center",
+   "fit": "wrap",
+   "text": "",
+   "color": "#1a1a1a",
+   "valign": "center"
+  },
+  "detailName": {
+   "rect": [
+    -170,
+    -20,
+    340,
+    40
+   ],
+   "font": "game",
+   "size": 26,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "color": "#1a1a1a",
+   "valign": "center"
+  },
+  "detailNote": {
+   "rect": [
+    -170,
+    -14,
+    340,
+    28
+   ],
+   "font": "game",
+   "size": 21,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "color": "#772611",
+   "valign": "center"
+  },
+  "eventLine": {
+   "rect": [
+    -380,
+    -22,
+    760,
+    44
+   ],
+   "font": "game",
+   "size": 22,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "color": "#1a1a1a",
+   "valign": "center"
+  },
+  "balance": {
+   "rect": [
+    -76,
+    -24,
+    152,
+    48
+   ],
+   "font": "game",
+   "size": 17,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "color": "#241606"
+  },
+  "shopTitle": {
+   "rect": [
+    -130,
+    -33,
+    260,
+    66
+   ],
+   "font": "game",
+   "size": 34,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "style": "red-1"
+  },
+  "info0": {
+   "rect": [
+    -170,
+    -20,
+    340,
+    40
+   ],
+   "font": "game",
+   "size": 22,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "color": "#803819",
+   "valign": "center"
+  },
+  "info1": {
+   "rect": [
+    -170,
+    -20,
+    340,
+    40
+   ],
+   "font": "game",
+   "size": 19,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "color": "#522612",
+   "valign": "center"
+  },
+  "info2": {
+   "rect": [
+    -170,
+    -20,
+    340,
+    40
+   ],
+   "font": "game",
+   "size": 21,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "color": "#1a1a1a",
+   "valign": "center"
+  },
+  "info3": {
+   "rect": [
+    -170,
+    -20,
+    340,
+    40
+   ],
+   "font": "game",
+   "size": 23,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "color": "#8e231b",
+   "valign": "center"
+  },
+  "gachaName": {
+   "rect": [
+    -105,
+    -40,
+    210,
+    80
+   ],
+   "font": "game",
+   "size": 18,
+   "minSize": 16,
+   "align": "center",
+   "valign": "center",
+   "fit": "wrap",
+   "text": "",
+   "color": "#1a1a1a"
+  },
+  "bannerName": {
+   "rect": [
+    -170,
+    -38,
+    340,
+    76
+   ],
+   "font": "game",
+   "size": 22,
+   "minSize": 16,
+   "align": "center",
+   "valign": "center",
+   "fit": "wrap",
+   "text": "",
+   "color": "#1a1a1a"
+  }
+ },
+ "sprites": {
+  "holder": {
+   "frames": 1,
+   "layers": []
+  },
+  "main": {
+   "frames": 1,
+   "scripts": {
+    "0": "scripts/main.as"
+   },
+   "layers": [
+    {
+     "character": "parts:px",
+     "name": "veil",
+     "keys": [
+      {
+       "frame": 0,
+       "scaleX": 320,
+       "scaleY": 180
+      }
+     ],
+     "tint": "#ffc94d"
+    },
+    {
+     "character": "market",
+     "name": "market",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "name": "sections",
+     "character": "holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 306,
+       "y": 24
+      }
+     ]
+    },
+    {
+     "character": "preview",
+     "name": "preview",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 46,
+       "y": 130,
+       "scaleX": 3.64,
+       "scaleY": 3.64
+      }
+     ]
+    },
+    {
+     "character": "circle",
+     "name": "circle",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 45,
+       "y": 129
+      }
+     ]
+    },
+    {
+     "name": "presets",
+     "character": "holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 472,
+       "y": 183
+      }
+     ]
+    },
+    {
+     "name": "bannerName",
+     "character": "bannerName",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 228,
+       "y": 449
+      }
+     ]
+    },
+    {
+     "character": "detailName",
+     "name": "detailName",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 228,
+       "y": 412
+      }
+     ]
+    },
+    {
+     "character": "detailNote",
+     "name": "detailNote",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 228,
+       "y": 440
+      }
+     ]
+    },
+    {
+     "character": "holder",
+     "name": "tabs",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 472,
+       "y": 122
+      }
+     ]
+    },
+    {
+     "character": "holder",
+     "name": "tiles",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 472,
+       "y": 192
+      }
+     ]
+    },
+    {
+     "character": "holder",
+     "name": "grid",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 472,
+       "y": 192
+      }
+     ]
+    },
+    {
+     "name": "slots",
+     "character": "holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 472,
+       "y": 192
+      }
+     ]
+    },
+    {
+     "name": "palette",
+     "character": "holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 478,
+       "y": 266
+      }
+     ]
+    },
+    {
+     "name": "rows",
+     "character": "holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 472,
+       "y": 192
+      }
+     ]
+    },
+    {
+     "character": "eventLine",
+     "name": "eventLine",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 852,
+       "y": 218
+      }
+     ]
+    },
+    {
+     "name": "barTrack",
+     "character": "parts:bar",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 1234,
+       "y": 192,
+       "scaleX": 1,
+       "scaleY": 10.6
+      }
+     ],
+     "tint": "#e6d9bd"
+    },
+    {
+     "name": "barThumb",
+     "character": "parts:bar",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 1234,
+       "y": 192,
+       "scaleX": 1,
+       "scaleY": 0.8
+      }
+     ],
+     "tint": "#1a1a1a"
+    },
+    {
+     "name": "actions",
+     "character": "holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "character": "message",
+     "name": "message",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 852,
+       "y": 374
+      }
+     ]
+    },
+    {
+     "character": "coin",
+     "name": "medal",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 43,
+       "y": 123
+      }
+     ]
+    },
+    {
+     "character": "parts:hints",
+     "name": "hints",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 664
+      }
+     ]
+    },
+    {
+     "character": "shopPrompt",
+     "name": "promptArt",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "character": "holder",
+     "name": "ask",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   ]
+  },
+  "swatch": {
+   "export": "swatch",
+   "layers": [
+    {
+     "name": "focus",
+     "character": "dot",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -8,
+       "y": -8,
+       "scaleX": 1.5,
+       "scaleY": 1.5
+      }
+     ],
+     "tint": "#24120a"
+    },
+    {
+     "name": "worn",
+     "character": "dot",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -5,
+       "y": -5,
+       "scaleX": 1.35,
+       "scaleY": 1.35
+      }
+     ],
+     "tint": "#17120d"
+    },
+    {
+     "name": "gap",
+     "character": "dot",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -2,
+       "y": -2,
+       "scaleX": 1.2,
+       "scaleY": 1.2
+      }
+     ],
+     "tint": "#ffffff"
+    },
+    {
+     "name": "ring",
+     "character": "dot",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 1,
+       "y": 1,
+       "scaleX": 1.05,
+       "scaleY": 1.05
+      }
+     ],
+     "tint": "#1a1a1a"
+    },
+    {
+     "name": "fill",
+     "character": "dot",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 3,
+       "y": 3,
+       "scaleX": 0.95,
+       "scaleY": 0.95
+      }
+     ]
+    }
+   ]
+  },
+  "tile": {
+   "export": "tile",
+   "frames": 1,
+   "layers": [
+    {
+     "character": "parts:gold",
+     "name": "gold",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0,
+       "scaleX": 1.4,
+       "scaleY": 1.32
+      }
+     ]
+    },
+    {
+     "character": "mint",
+     "name": "mint",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0,
+       "scaleX": 1.4,
+       "scaleY": 1.32
+      }
+     ]
+    },
+    {
+     "character": "silver",
+     "name": "silver",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0,
+       "scaleX": 1.4,
+       "scaleY": 1.32
+      }
+     ]
+    },
+    {
+     "character": "disc",
+     "name": "music",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 23,
+       "y": 5,
+       "scaleX": 0.94,
+       "scaleY": 0.94
+      }
+     ]
+    },
+    {
+     "character": "sound",
+     "name": "tone",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 23,
+       "y": 5,
+       "scaleX": 0.94,
+       "scaleY": 0.94
+      }
+     ]
+    },
+    {
+     "character": "parts:cursor",
+     "name": "edge",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -4,
+       "y": -4,
+       "scaleX": 1.48,
+       "scaleY": 1.4
+      }
+     ]
+    },
+    {
+     "name": "bannerText",
+     "character": "gachaName",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 121,
+       "y": 53
+      }
+     ]
+    }
+   ]
+  },
+  "market": {
+   "frames": 1,
+   "layers": [
+    {
+     "character": "parts:sun",
+     "name": "sky",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    },
+    {
+     "character": "shopTitle",
+     "name": "title",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 158,
+       "y": 50
+      }
+     ]
+    },
+    {
+     "character": "parts:festivalBoard",
+     "name": "stage",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -5,
+       "y": 83,
+       "scaleX": 1.5533333333333332,
+       "scaleY": 4.1571428571428575
+      }
+     ]
+    },
+    {
+     "character": "holder",
+     "name": "digits",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 124
+      }
+     ]
+    },
+    {
+     "character": "parts:field",
+     "name": "musicPanel",
+     "tint": "#fff2bd",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 45,
+       "y": 186,
+       "scaleX": 7.038461538461538,
+       "scaleY": 6.64
+      }
+     ]
+    },
+    {
+     "character": "disc",
+     "name": "record",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 178,
+       "y": 192,
+       "scaleX": 1,
+       "scaleY": 1
+      }
+     ]
+    },
+    {
+     "character": "sound",
+     "name": "tone",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 178,
+       "y": 265,
+       "scaleX": 1,
+       "scaleY": 1
+      }
+     ]
+    },
+    {
+     "character": "balance",
+     "name": "balance",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 320,
+       "y": 153
+      }
+     ]
+    },
+    {
+     "character": "parts:festivalBoard",
+     "name": "options",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 412,
+       "y": 228,
+       "scaleX": 2.88,
+       "scaleY": 3.0428571428571427
+      }
+     ]
+    },
+    {
+     "character": "parts:picked",
+     "name": "saveOn",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 472,
+       "y": 182,
+       "scaleX": 7.56,
+       "scaleY": 0.7714285714285715
+      }
+     ]
+    },
+    {
+     "character": "parts:idle",
+     "name": "saveOff",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 472,
+       "y": 182,
+       "scaleX": 7.56,
+       "scaleY": 0.7714285714285715
+      }
+     ]
+    },
+    {
+     "character": "info0",
+     "name": "info0",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 228,
+       "y": 371
+      }
+     ]
+    },
+    {
+     "character": "info1",
+     "name": "info1",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 228,
+       "y": 329
+      }
+     ]
+    },
+    {
+     "character": "info2",
+     "name": "info2",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 228,
+       "y": 424
+      }
+     ]
+    },
+    {
+     "character": "info3",
+     "name": "info3",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 228,
+       "y": 467
+      }
+     ]
+    },
+    {
+     "character": "parts:field",
+     "name": "banner",
+     "tint": "#fff2bd",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 464,
+       "y": 186,
+       "scaleX": 14.923076923076923,
+       "scaleY": 1.28
+      }
+     ]
+    }
+   ]
+  },
+  "shopPrompt": {
+   "frames": 1,
+   "layers": [
+    {
+     "character": "parts:px",
+     "name": "dim",
+     "keys": [
+      {
+       "frame": 0,
+       "alpha": 0.55,
+       "scaleX": 320,
+       "scaleY": 180,
+       "tint": [
+        0,
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "character": "parts:qBox",
+     "name": "frameBox",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 366,
+       "y": 221,
+       "scaleX": 0.7135416666666666,
+       "scaleY": 1.1583333333333334
+      }
+     ]
+    },
+    {
+     "character": "parts:questionBody",
+     "name": "questionBody",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 640,
+       "y": 327
+      }
+     ]
+    },
+    {
+     "character": "parts:picked",
+     "name": "yespicked",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 405,
+       "y": 390,
+       "scaleX": 2.3,
+       "scaleY": 1.0
+      }
+     ]
+    },
+    {
+     "character": "parts:idle",
+     "name": "yesidle",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 405,
+       "y": 390,
+       "scaleX": 2.3,
+       "scaleY": 1.0
+      }
+     ]
+    },
+    {
+     "character": "parts:picked",
+     "name": "nopicked",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 645,
+       "y": 390,
+       "scaleX": 2.3,
+       "scaleY": 1.0
+      }
+     ]
+    },
+    {
+     "character": "parts:idle",
+     "name": "noidle",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 645,
+       "y": 390,
+       "scaleX": 2.3,
+       "scaleY": 1.0
+      }
+     ]
+    },
+    {
+     "character": "parts:px",
+     "name": "answerMark",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 466,
+       "scaleX": 42,
+       "scaleY": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  "medal0Clip": {
+   "export": "medal0",
+   "frames": 1,
+   "layers": [
+    {
+     "character": "medal0",
+     "name": "glyph",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   ]
+  },
+  "medal1Clip": {
+   "export": "medal1",
+   "frames": 1,
+   "layers": [
+    {
+     "character": "medal1",
+     "name": "glyph",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   ]
+  },
+  "medal2Clip": {
+   "export": "medal2",
+   "frames": 1,
+   "layers": [
+    {
+     "character": "medal2",
+     "name": "glyph",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   ]
+  },
+  "medal3Clip": {
+   "export": "medal3",
+   "frames": 1,
+   "layers": [
+    {
+     "character": "medal3",
+     "name": "glyph",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   ]
+  },
+  "medal4Clip": {
+   "export": "medal4",
+   "frames": 1,
+   "layers": [
+    {
+     "character": "medal4",
+     "name": "glyph",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   ]
+  },
+  "medal5Clip": {
+   "export": "medal5",
+   "frames": 1,
+   "layers": [
+    {
+     "character": "medal5",
+     "name": "glyph",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   ]
+  },
+  "medal6Clip": {
+   "export": "medal6",
+   "frames": 1,
+   "layers": [
+    {
+     "character": "medal6",
+     "name": "glyph",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   ]
+  },
+  "medal7Clip": {
+   "export": "medal7",
+   "frames": 1,
+   "layers": [
+    {
+     "character": "medal7",
+     "name": "glyph",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   ]
+  },
+  "medal8Clip": {
+   "export": "medal8",
+   "frames": 1,
+   "layers": [
+    {
+     "character": "medal8",
+     "name": "glyph",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   ]
+  },
+  "medal9Clip": {
+   "export": "medal9",
+   "frames": 1,
+   "layers": [
+    {
+     "character": "medal9",
+     "name": "glyph",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0
+      }
+     ]
+    }
+   ]
+  },
+  "poseRow": {
+   "export": "poseRow",
+   "frames": 1,
+   "layers": [
+    {
+     "character": "parts:field",
+     "name": "strip",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -2,
+       "y": -2,
+       "scaleX": 14.461538461538462,
+       "scaleY": 1
+      }
+     ]
+    },
+    {
+     "character": "parts:field",
+     "name": "setting",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 310,
+       "y": -2,
+       "scaleX": 8.461538461538462,
+       "scaleY": 1
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

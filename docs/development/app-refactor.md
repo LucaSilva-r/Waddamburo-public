@@ -1,6 +1,6 @@
 # App refactor checkpoint
 
-Status: phases 0-6 done (2026-11-19); only the optional LumenPlayer split (2.6) is left. Scope: `src/Waddamburo.App` (29k lines, no test project) and the two
+Status: phases 0-7 done (phase 7 and the audit's follow-ups 2026-12-20, section 4). Scope: `src/Waddamburo.App` (29k lines, no test project) and the two
 places it leans on hardest (`ArcadeSettings`, `SdlApplication.Run`). Formats, Catalog, Providers,
 Lumen and the Game rules stay as they are; `LumenPlayer` is an optional last phase.
 
@@ -162,9 +162,9 @@ Each phase is its own commit series on `main`, contains no feature work, and end
 | 2 | **`LoadedHosts`; settings read directly.** *Done 2026-11-18.* The movies' hosts the flows poll (`SongSelect`, `Entry`, `Retry`, …) are `Shell.Loaded`; the entry passthroughs are gone. The `Func<bool>` settings shims and `SongsStarted` are gone: the factory reads `arcade` and `credit`. The ≤ 8 constructor parameters target was dropped: the remaining score, profile and callback funcs would only move into a bag. Callbacks wired after the system indicators exist (`LayerLoading`, `EntryJoined`, `CardDialog`, `ReturnToAttract`) stay settable: wiring them earlier would run them on the first scene's load. | Flows poll no movie host through the factory; no settings shim left. |
 | 3 | **Lane drivers.** *Done 2026-11-18.* `Gameplay/LaneDrivers.cs` holds the autoplay, AI-don's bot and battle presentation, and the online echo, with the one `Advance` the frame and tick paths shared as copies, and `Stop`. No `ILaneDriver` interface: review and training don't drive lanes (they own the clock; the presentation reads their replays), so each driver kind had one caller. Creating them stays in `Enter` until the modes take it in phase 4. | No `_play.Autoplay/AiBot/Echo/Battle` in `GameplayFlow`. |
 | 4 | **Play modes.** *Done 2026-11-18.* `NormalPlay`, `WaiwaiPlay`, `BattlePlay`, `DanCoursePlay`, `DemoPlay` (section 2.1). First a headless fix: a dan course's songs after the first counted their headless clock from the course's reveal, so flow-smoke's dan failed on song 2; it now plays the whole course (369/0/0, gold). `GameplayFlow.cs` 1366 → 1045 lines. | No Waiwai, AI, dan or demo checks left in `GameplayFlow` (AI battle remains only in credit-wide layout and 4:3 rules); review and training stay (normal play's extensions). |
-| 5 | **GameShell split.** *Done 2026-11-18.* Out into classes: `Rumble`, `PresenceReporter` (Discord and website status), `AudioOutputHost` (open, fallback, live switch, failure toast), `EffectsEditorHost` (`Shell.Editor`). Into partial files: `GameShell.Frame.cs` (frame composition, inspect, the pairing pill) and `GameShell.Tick.cs` (the tick, with its input order written at the top). Dropped: `FrameComposer` as a class (it reads ~15 of the shell's parts: it would only move the bag), the `InputStack` (the steps differ in whether the scene advances and with which keys), `GameServices.Create` (moving the constructor removes no coupling). `GameShell.cs` 1926 → 1130 lines. Left as found: `pill()` takes pairing cards while the frame is drawn (input in rendering; moving it into the tick changes its timing). | Behaviour unchanged (flow smoke). |
+| 5 | **GameShell split.** *Done 2026-11-18.* Out into classes: `Rumble`, `PresenceReporter` (Discord and website status), `AudioOutputHost` (open, fallback, live switch, failure toast), `EffectsEditorHost` (`Shell.Editor`). Into partial files: `GameShell.Frame.cs` (frame composition, inspect, the pairing pill) and `GameShell.Tick.cs` (the tick, with its input order written at the top). Dropped: `FrameComposer` as a class (it reads ~15 of the shell's parts: it would only move the bag), the `InputStack` (the steps differ in whether the scene advances and with which keys), `GameServices.Create` (moving the constructor removes no coupling). `GameShell.cs` 1926 → 1130 lines. (`pill()` took pairing cards while the frame was drawn: moved into the tick in 2026-12, section 4.) | Behaviour unchanged (flow smoke). |
 | 6 | **Mechanical.** *Done 2026-11-19.* `ArcadeSettings.Keys.cs`: one table row per config.cfg key (read, write, which save writes it, the older key it replaces) drives `Parse` and `SaveMenuSettings`, pinned first by a golden test (every key away from its default; the exact text a save writes); `CoinBank` in its own file. `Cli/BootArguments.cs` parses the command line; `Boot.Run` dispatches to `startGame` / `runDiagnostic`. Also: `Flow/` split into subfolders (`Gameplay`, `SongSelect`, `Credit`, `Cabinet`, `Diagnostics`), namespaces following them via `GlobalUsings.cs`. Dropped: `HomeMenu`'s static lists (machine facts feeding the static row table both menus share; making them instance means rewriting that table) and `IGameLoop` (eight callers, seven pass 2-5 named callbacks; an interface would make every tool implement it). | Each settings key written once. |
-| 7 | (optional) LumenPlayer split. | Lumen.Tests and `--scan` unchanged. |
+| 7 | **LumenPlayer split.** *Done 2026-12-20.* Into partial files, no new classes (the bindings, tree and emitter share the player's state throughout): `LumenPlayer.Host.cs` (what the host asks), `.Timeline.cs` (seek, advance, frame scripts in Flash's order), `.Script.cs` (running ActionScript), `.Members.cs` (script-made clips, host calls, classes, clip members), `.Drawing.cs` (placement, anchors, masks, interpolation, quads). `LumenPlayer.cs` 4163 → 436 lines. | Lumen.Tests and flow smoke unchanged. |
 
 Phases 1–2 unblock everything else and are the cheapest. Phases 3–4 matter most. Phase 5 is
 easiest once 1–4 have removed the state GameShell is holding for others.
@@ -177,3 +177,27 @@ easiest once 1–4 have removed the state GameShell is holding for others.
 3. **Phase 0** runs locally on the user's game data, before each phase is merged; not in CI.
 4. **Docs**: `app-flow.md` gets rewritten at the end of phase 5; this file is deleted then (its
    result is the code).
+
+## 4. After the v0.36 audit (2026-12-20)
+
+The audit of v0.36.0..staging (`.agent/audit/merged.md`, local) found the structure items below; all done, behaviour unchanged
+(flow smoke compared, all tests, hidden two-game online runs both ways).
+
+- **Render pass no longer changes state.** `GameShell.Touch.cs` `publishFrameState()` runs after every tick: the touch and
+  pointer flags (`Application.*`, `TouchDrum.*`), the cards taken (the pairing pill, the card movie), the upscaler's and
+  metadata check's pauses, the notices' toasts. The frame only draws them. A background video opens and closes in
+  `GameplayFlow.UpdateFrame`, before the frame; the snapshot shows the open one's picture.
+- **The engine reads no script variables of Green's song select.** The script reports its screen with
+  `Wd.request("select.state", key, value, drum)` when it changes (`SongSelectSession.Reported`); `GreenSelectPanels` and
+  `BrowsingGreenList` / `GreenSongFocused` read that. Left as they are: `_global.is_end`, `isAllEnd` and
+  `isAllTutorialEnd`, the skin contract's (and Green's own movies') way of ending a screen.
+- **OnlineMatch's round.** Everything one song with the other player holds is one `Round` object, replaced on reset (a
+  forgotten field was the A-list's bug family). Round messages carry `round`; a late one from a round over is dropped.
+  The live cursors are in `OnlineMatch.Cursors.cs`.
+- **SongSelectFlow** in partial files: `.Launch.cs` (cover, prefetch, start), `.Provider.cs`, `.Rows.cs`, `.Courses.cs`,
+  `.Dan.cs`. **GameShell** likewise: `.Publish.cs`, `.Setup.cs`, `.Run.cs`, `.Scenes.cs`, `.Overlays.cs`, `.Touch.cs`.
+- **Statics across a restart:** `Boot.Run` clears `TaikoGuest` and resets `TouchDrum`; the rest are set again each tick or
+  boot.
+- **One gauge rule:** `TaikoSoulGauge.For(chart, course, exact)` for live play, review and rescore. Dropped: a shared
+  `LaneScoringSession` (the three differ in what they record; the rules they share are the classes they already share).
+

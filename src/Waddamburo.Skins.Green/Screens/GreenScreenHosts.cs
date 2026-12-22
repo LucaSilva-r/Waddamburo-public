@@ -22,6 +22,8 @@ namespace Waddamburo.Skins.Green;
 /// Creates each scene layer's host by its host id: the game's bindings, which also serve our movies on the provider.
 /// The flow sets the credit's state before a scene loads and asks the loaded screens through <see cref="IScreenHosts"/>.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA1001:Types that own disposable fields should be disposable",
+    Justification = "The rewritten song select is its layer's host: the layer disposes it.")]
 public sealed class GreenScreenHosts(
     CreditState credit,
     ShopModule shop,
@@ -52,13 +54,13 @@ public sealed class GreenScreenHosts(
             return ai.Outcome is not null
                 ? AiSectionResult is { } sections && (sections.Ended || sections.Played && RetryGameHostBinding.IsEnd(movies[1]))
                 : WaiwaiResult is { } waiwai ? waiwai.Ended : RetryGameHostBinding.IsEnd(movies[0]);
-        if (screen == FlowScenes.AiRemind)
-            return RetryGameHostBinding.IsEnd(movies[1]); // remind, over its backdrop
+        if (screen == FlowScenes.AiRemind || screen == FlowScenes.AiRankUp || screen == FlowScenes.AiReward)
+            return RetryGameHostBinding.IsEnd(movies[1]); // remind, rankup or reward, over their backdrop
         if (screen == FlowScenes.Retry)
             return RetryGameHostBinding.IsEnd(movies.Single());
         if (screen == FlowScenes.Tutorial)
             return RetryGameHostBinding.IsEnd(movies[0]);
-        if (screen == FlowScenes.WaiwaiTutorial || screen == FlowScenes.AiTutorial)
+        if (screen == FlowScenes.WaiwaiTutorial || screen == FlowScenes.AiTutorial || screen == FlowScenes.AiStory)
             return ModeTutorial?.Finished == true;
         if (screen == FlowScenes.Boot)
             return AttractHostBinding.IsBootEnd(movies.Single());
@@ -80,26 +82,53 @@ public sealed class GreenScreenHosts(
                 DaniResult?.Poll();
             AiSectionResult?.Poll();
         }
-        else if (screen == FlowScenes.AiRemind)
-            AiRemind?.Poll();
+        else if (screen == FlowScenes.AiRemind || screen == FlowScenes.AiRankUp || screen == FlowScenes.AiReward)
+            AiStanding?.Poll();
         else if (screen == FlowScenes.GameOver)
             RewardShop?.Tick(); // the medal screen over it
         else if (screen == FlowScenes.RewardShop)
         {
             RewardShop?.Tick();
-            // Home's reward animation: its medal music fades out with the picture (the fade takes a second).
+            // Home's reward animation: its medal music fades out with the picture (the fade takes half a second).
             if (RewardShop?.Ended == true && medals.Showing is not null && !_medalMusicFading)
             {
                 _medalMusicFading = true;
-                sounds?.GameOver.StopGameOverMusic(TimeSpan.FromSeconds(1));
+                sounds?.GameOver.StopGameOverMusic(TimeSpan.FromSeconds(0.5));
             }
         }
         else
         {
             // Song Select's flow: its tutorials and the course list too.
-            if (screen == FlowScenes.WaiwaiTutorial || screen == FlowScenes.AiTutorial)
+            if (screen == FlowScenes.WaiwaiTutorial || screen == FlowScenes.AiTutorial || screen == FlowScenes.AiStory)
                 ModeTutorial?.Poll();
-            SongSelect?.Poll();
+            // The provider movie has no native init callback. Wait for the companion movies here.
+            if (screen == FlowScenes.SongSelect && _pendingSelectParts is { } parts && parts.PollReady())
+            {
+                _pendingSelectParts = null;
+                int[] sides = Credit.TwoPlayers ? [0, 1] : [Credit.PlayerSide];
+                if (Credit.PartnerSide is { } partner && !sides.Contains(partner))
+                    sides = [.. sides, partner];
+                parts.ShowGuestNames(sides);
+                for (var side = 0; side < 2; side++)
+                    parts.SetIndicator(side, sides.Contains(side) ? 2 : 0);
+            }
+            if (screen == FlowScenes.SongSelect)
+            {
+                _selectPanels?.Poll();
+                if (_rewritten?.Session.TimeLeft is { } seconds && seconds != _lastSelectSecond)
+                {
+                    _lastSelectSecond = seconds;
+                    foreach (var (bank, cue) in _selectCues.Advance(seconds))
+                        sounds?.Frontend.PlayCue(bank, cue);
+                }
+                // By reference: a pick taken back and made again (online) jumps again.
+                if (_rewritten?.Session.Selection is { } pick && !ReferenceEquals(pick, _selectDeparted) && don is not null)
+                {
+                    _selectDeparted = pick;
+                    if (pick.PlayerOneChart is not null) don.SetMotion(new(0, "don_select1P_out", null));
+                    if (pick.PlayerTwoChart is not null) don.SetMotion(new(1, "don_select2P_out", null));
+                }
+            }
             if (screen == FlowScenes.DaniSelect)
                 DaniSelect?.Poll();
         }
@@ -142,7 +171,7 @@ public sealed class GreenScreenHosts(
     public void TimeOut(SceneId screen)
     {
         if (screen == FlowScenes.AiRemind)
-            AiRemind?.Exit();
+            AiStanding?.Exit();
     }
 
     public DanSelectChoice? DanSelectChoice => DaniSelect is { Terminated: true } list ? new(list.Back, list.Selected) : null;
@@ -157,12 +186,9 @@ public sealed class GreenScreenHosts(
     private ArcadeSettings arcade => arcadeSettings();
 
     private EntrySceneHost? _entry;
-    private int _entryPrevious;
 
     /// <summary>The cabinet's coins (null on free play); replaced when the service menu changes the coin settings.</summary>
     public CoinBank? Coins { get; set; } = coins;
-
-    public void EntryCoinsChanged() => _entry?.CoinsChanged();
 
     /// <summary>A drum's player's crowns by chart key, read as Song Select loads (null: a guest).</summary>
     public Func<int, IReadOnlyDictionary<string, TaikoCrown>?>? Crowns { get; init; }
@@ -260,15 +286,23 @@ public sealed class GreenScreenHosts(
     /// <summary>Called when a player joins at entry (coin mode updates the indicator panel).</summary>
     public Action<int>? EntryJoined { get; init; }
 
+    /// <summary>Drums already paid for on this credit, including on return from Online.</summary>
+    public IReadOnlySet<int>? PaidDrums { get; init; }
+
     /// <summary>Called with each layer's host id as a scene loads (the flow scopes per-scene state).</summary>
     public Action<string>? LayerLoading { get; init; }
 
     // --- The loaded hosts the flow polls ---
 
-    /// <summary>The loaded song select's host (its mode switch).</summary>
-    public SongSelectHostBinding? SongSelect { get; private set; }
+    ISongSelectScreen? IScreenHosts.SongSelect => _rewritten;
 
-    ISongSelectScreen? IScreenHosts.SongSelect => SongSelect;
+    // Green's song select (GreenSongSelectRewrite: our script on its timelines), on the provider's session.
+    private ProviderSongSelect? _rewritten;
+    private IndicatorParts? _pendingSelectParts;
+    private GreenSelectPanels? _selectPanels;
+    private object? _selectDeparted;
+    private readonly CountdownCues _selectCues = new();
+    private int? _lastSelectSecond;
 
     /// <summary>The loaded Waiwai results' host (null for normal results).</summary>
     public WaiwaiResultHostBinding? WaiwaiResult { get; private set; }
@@ -321,7 +355,9 @@ public sealed class GreenScreenHosts(
                 OwnedCostumes = (side, set) => OwnedCostumes?.Invoke(side, set),
                 PlayerName = side => PlayerName?.Invoke(side),
                 CardDialog = open => CardDialog?.Invoke(open),
+                Arcade = !arcade.Home,
                 PreJoined = Credit.EntryRejoined,
+                Starter = Credit.EntryTrigger,
                 // Green always offers the shop (traced IsAvailableShop 1) and greys it itself for a drum without card
                 // data. Fixed for the scene: an answer that changes rebuilds the boards (the shop popped in late).
                 ShopAvailable = ServerOnline?.Invoke() == true ? static () => true : static () => false,
@@ -329,7 +365,6 @@ public sealed class GreenScreenHosts(
                 OnlineAvailable = OnlineAvailable,
                 StartOnline = StartOnline,
             };
-            _entryPrevious = Credit.EntryRejoined is null ? 0 : 1; // SCENE_ATTRACT / SCENE_SONGSELECT
             Credit.EntryRejoined = null;
             Credit.EntryCard = null;
             if (Credit.EntryCardRejected)
@@ -362,7 +397,9 @@ public sealed class GreenScreenHosts(
             "result" => resultHost(),
             "ai-result" => aiResultHost(),
             "ai-result-section" => aiSectionResultHost(),
-            "ai-remind" => aiRemindHost(),
+            "ai-remind" => standingHost(AiStandingBinding.Remind(aiPanels(), playCue)),
+            "ai-rankup" => standingHost(AiStandingBinding.RankUp(ai.Numbers ?? AiResultNumbers.NewPlayer, playCue)),
+            "ai-reward" => standingHost(AiStandingBinding.Reward((ai.Numbers?.WinsBefore ?? 0) + 1, playCue)),
             "ai-remind-bg" => new LumenLayerHost(null),
             // Traced SetWinTotalFlag(false) after a lost battle.
             "ai-result-bg" => aiResultBackgroundHost(),
@@ -377,6 +414,8 @@ public sealed class GreenScreenHosts(
             "tutorial" => tutorialHost(),
             "waiwai-tutorial" => modeTutorialHost(false),
             "ai-tutorial" => modeTutorialHost(true),
+            // The story speaks the AI tutorial's protocol (SetPlayerJoin, Start each frame, SetBGM/PlayStream, isAllEnd).
+            "ai-story" => modeTutorialHost(true),
             "ai-tutorial-timer" => new LumenLayerHost(null, movie => ModeTutorial?.AttachTimer(movie)),
             "dani-select" => daniSelectHost(),
             "gameover" => gameOverHost(),
@@ -384,7 +423,11 @@ public sealed class GreenScreenHosts(
             "reward-shop-visit" => rewardShopVisitHost(),
             "attract" => attractHost(),
             "boot" => new LumenLayerHost(null, bootCredits),
+            "online-guide" or "online-board-0" or "online-board-1" => new LumenLayerHost(null),
             "online-lobby" => new LumenLayerHost(null), // provider-driven (OnlineFlow publishes online.*)
+            "don-room-effect" => new LumenLayerHost(null, static movie => movie.ClearStage()),
+            "don-room" => new LumenLayerHost(null), // provider-driven (DonRoomFlow publishes don.*)
+            "don-room-board" => new LumenLayerHost(null, board => GuestNameBoard.Show(board, Credit.PlayerSide)),
             _ => throw new KeyNotFoundException($"No Lumen host is configured for '{layer.HostId}'."),
         };
     }
@@ -398,39 +441,61 @@ public sealed class GreenScreenHosts(
         {
             initializeEntry(player);
             entry.AttachEntry(player);
+            if (player.UsesProvider && entry.Arcade && entry.PreJoined is null && PaidDrums is { Count: > 0 })
+            {
+                foreach (var side in PaidDrums)
+                    entry.Session.PreJoin(side);
+                Credit.EntryTrigger = 3; // no new drum on the way back from Online
+            }
         });
 
-    private void initializeEntry(LumenPlayer player) => EntrySceneHost.Prepare(player, don, _entryPrevious, Credit.EntryTrigger);
+    private void initializeEntry(LumenPlayer player) => EntrySceneHost.Prepare(player, don);
 
     private static LumenLayerHost partHost(IndicatorParts parts, string movie) =>
         new(null, player => parts.Attach(movie, player));
 
-    // The song select movie of the mode (GreenScenes.SongSelectScene), whose patched genres the host fills.
-    private string songSelectMovie => Patching.SongSelectGenrePatch.MovieNames[Credit.AiBattle ? 2 : Credit.Waiwai ? 1 : 0];
-
     private LumenLayerHost songSelectHost()
     {
-        var binding = SongSelect = new SongSelectHostBinding(
-            createSelectSession(_parts?.Countdown ?? true),
-            songSelectSounds,
-            don,
-            parts: _parts,
-            side: Credit.PlayerSide,
-            twoPlayers: Credit.TwoPlayers,
-            crowns: [Crowns?.Invoke(0), Crowns?.Invoke(1)],
-            partner: Credit.PartnerSide)
+        _rewritten = null;
+        _selectPanels = null;
+        _selectDeparted = null;
+        _pendingSelectParts = null;
+        if (GreenSongSelectRewrite.Script is null)
+            throw new InvalidOperationException("Green's song select script (skins/green/song_select/main.as) is missing.");
+        var own = _rewritten = new ProviderSongSelect(createSelectSession(_parts?.Countdown ?? true))
         {
-            Favourites = Favourites,
-            ShowOni = ShowOni?.Invoke() == true,
-            PatchedGenres = Patching.SongSelectGenrePatch.Applied(songSelectMovie),
-            GenreColours = Patching.SongSelectGenrePatch.Colours(songSelectMovie),
-            PlayCue = sounds is null ? null : sounds.Frontend.PlayCue,
-            RankingWanted = RankingWanted,
-            Rankings = Rankings,
-            AiBattle = Credit.AiBattle,
-            SupportCounts = SupportCounts,
+            WaitForTitle = true,
+            SupportCounts = Credit.AiBattle ? SupportCounts : null,
+            PartnerChanged = () => _pendingSelectParts = _parts, // Poll shows the name boards with them
         };
-        return new LumenLayerHost(binding, binding.Attach);
+        own.Session.CountdownStarted += _ =>
+        {
+            _selectCues.Reset();
+            _lastSelectSecond = null;
+        };
+        own.Session.FolderCursorMoved += index =>
+        {
+            var folders = own.Session.Catalog.Categories;
+            if ((uint)index < (uint)folders.Length)
+            {
+                if (folders[index].Key == SongSelectCatalogView.AiChallengeKey)
+                    sounds?.Frontend.PlayCue("VO_AIBTL_SEL", 1);
+                else
+                    songSelectSounds.SelectCategoryVoice(folders[index].Name, folders[index].FeatureArt);
+            }
+        };
+        if (_parts is { } parts)
+        {
+            _pendingSelectParts = parts;
+            own.Session.CountdownStarted += parts.StartCountdown;
+            own.Session.CountdownStopped += parts.StopCountdown;
+        }
+        return new LumenLayerHost(own, movie =>
+        {
+            own.Attach(movie);
+            if (don is not null) DonLumenBinding.Attach(movie, don);
+            _selectPanels = new GreenSelectPanels(movie, own.Session, _parts, don, Credit.TwoPlayers, Credit.PlayerSide, () => Credit.PartnerSide);
+        });
     }
 
     /// <summary>AI battle's intermediate levels per song (below かんたん, ふつう, むずかしい, おに).</summary>
@@ -458,14 +523,16 @@ public sealed class GreenScreenHosts(
         return new LumenLayerHost(binding, binding.Attach);
     }
 
-    private LumenLayerHost aiRemindHost()
+    private Action<string, int>? playCue => sounds is null ? null : sounds.Frontend.PlayCue;
+
+    private LumenLayerHost standingHost(AiStandingBinding binding)
     {
-        var binding = AiRemind = new AiRemindBinding(aiPanels(), sounds is null ? null : sounds.Frontend.PlayCue);
+        AiStanding = binding;
         return new LumenLayerHost(binding, binding.Attach);
     }
 
-    /// <summary>AI battle's farewell, while it is on stage.</summary>
-    public AiRemindBinding? AiRemind { get; private set; }
+    /// <summary>AI battle's farewell, rank-up or reward, while one is on stage.</summary>
+    public AiStandingBinding? AiStanding { get; private set; }
 
     // Traced SetWinTotalFlag(false) after a lost battle; sent with the section results' setup (once callbacks exist).
     private LumenLayerHost aiResultBackgroundHost() => new(null, player => AiResultBackground = player);

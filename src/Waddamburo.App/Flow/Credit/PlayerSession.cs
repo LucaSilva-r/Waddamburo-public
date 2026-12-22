@@ -28,20 +28,36 @@ internal sealed class PlayerSession(GameShell shell)
             shell.Sync.SetOnlineAccount(JoinedSides.Select(static joined => TaikoGuest.Profiles[joined]?.Token).FirstOrDefault(static token => token is not null));
     }
 
-    /// <summary>A new credit: guests on every side (cards and the home account attach as players join), nobody joined.</summary>
-    public void Reset()
+    /// <summary>A cabinet credit ended: the next one starts on no earlier song, course or chart (home keeps its last song).</summary>
+    public void ForgetLastPlay()
+    {
+        shell.Select.ForgetLastSong();
+        Array.Clear(TaikoGuest.LastCourse);
+        Array.Clear(TaikoGuest.LastChart);
+        Array.Clear(TaikoGuest.LastCourseStar);
+    }
+
+    /// <summary>
+    /// A new credit: guests on every side (cards and the home account attach as players join), nobody joined.
+    /// <paramref name="keepChoices"/>: the same players choose their profiles again, each drum's options, tone and last chart stay.
+    /// </summary>
+    public void Reset(bool keepChoices = false)
     {
         StopWatching();
         shell.Room?.Leave();
         shell.Credit.CreditId = Guid.NewGuid();
         // A credit starts with guests (default Dons), with the website's current looks once they attach.
         if (!shell.Arcade.Home)
-            shell.Select.ForgetLastSong();
+            ForgetLastPlay();
         Array.Clear(TaikoGuest.Profiles);
-        Array.Clear(TaikoGuest.Options);
-        Array.Clear(TaikoGuest.Tones);
-        Array.Clear(TaikoGuest.Mania);
-        Array.Clear(TaikoGuest.LastCourse);
+        if (!keepChoices)
+        {
+            Array.Clear(TaikoGuest.Options);
+            Array.Clear(TaikoGuest.Tones);
+            Array.Clear(TaikoGuest.Mania);
+            Array.Clear(TaikoGuest.LastCourse);
+            Array.Clear(TaikoGuest.LastChart);
+        }
         shell.Sync.RefreshProfiles();
         for (var slot = 0; slot < 3; slot++)
             shell.Don?.SetLook(slot, null);
@@ -133,6 +149,7 @@ internal sealed class PlayerSession(GameShell shell)
         swap(TaikoGuest.Mania);
         swap(TaikoGuest.LastCourseStar);
         swap(TaikoGuest.LastCourse);
+        swap(TaikoGuest.LastChart);
         var side = JoinedSides.Min;
         JoinedSides.Clear();
         JoinedSides.Add(1 - side);

@@ -1,135 +1,20 @@
-// notices: the game's notifications in Green's look (Waddamburo's Green frontend). Toasts are cream cards at the top
-// right with a severity disc; a background task is a cream pill with a gauge. The panel is a cream board on the right
-// under a blue tab: the tasks with gauges, a dark "clear all" key, then every notice as a white card, a yellow ring
-// around the drum's cursor; tap a card to clear it. The engine decides what shows (scope notices); the script only
-// draws it and answers each inbox.revision with inbox.drawn (unanswered, the built-in notices are drawn instead).
+// notices: the game's notifications in the TaikOnline screen's look. A toast is a gold tile with a severity disc, under
+// the round buttons at the top right; a background task one with a gauge. The panel is a strip of the shop's sky on the
+// right with the round Back: the tasks, "clear all" (a bevel), then every notice, the red ring on the drum's cursor; tap
+// a tile to clear it. The engine decides what shows (scope notices); the script only draws it and answers each
+// inbox.revision with inbox.drawn (unanswered, the built-in notices are drawn instead).
 {
  "format": 2,
  "frameRate": 60,
  "root": "main",
+ "uses": [
+  "parts:bevel"
+ ],
  "textures": {
-  "px": "textures/px.svg",
-  "card": "textures/card.svg",
-  "cardCream": "textures/cardCream.svg",
-  "glow": "textures/glow.svg",
-  "cap": "textures/cap.svg",
-  "tabBlue": "textures/tabBlue.svg",
-  "pill": "textures/pill.svg",
-  "closeDot": "textures/closeDot.svg",
   "discBack": "textures/discBack.svg",
-  "discFill": "textures/discFill.svg",
-  "track": "textures/track.svg",
-  "bar": "textures/bar.svg"
+  "discFill": "textures/discFill.svg"
  },
  "shapes": {
-  "px": {
-   "texture": "px",
-   "rect": [
-    0,
-    0,
-    4,
-    4
-   ]
-  },
-  "card": {
-   "texture": "card",
-   "rect": [
-    0,
-    0,
-    48,
-    52
-   ],
-   "slice": [
-    20,
-    20,
-    20,
-    24
-   ]
-  },
-  "cardCream": {
-   "texture": "cardCream",
-   "rect": [
-    0,
-    0,
-    48,
-    52
-   ],
-   "slice": [
-    20,
-    20,
-    20,
-    24
-   ]
-  },
-  "glow": {
-   "texture": "glow",
-   "rect": [
-    0,
-    0,
-    48,
-    48
-   ],
-   "slice": [
-    22,
-    22,
-    22,
-    22
-   ]
-  },
-  "cap": {
-   "texture": "cap",
-   "rect": [
-    0,
-    0,
-    48,
-    52
-   ],
-   "slice": [
-    18,
-    18,
-    18,
-    22
-   ]
-  },
-  "tab": {
-   "texture": "tabBlue",
-   "rect": [
-    0,
-    0,
-    64,
-    58
-   ],
-   "slice": [
-    22,
-    22,
-    22,
-    22
-   ]
-  },
-  "pillShape": {
-   "texture": "pill",
-   "rect": [
-    0,
-    0,
-    48,
-    52
-   ],
-   "slice": [
-    22,
-    22,
-    22,
-    26
-   ]
-  },
-  "closeDot": {
-   "texture": "closeDot",
-   "rect": [
-    -15,
-    -15,
-    30,
-    30
-   ]
-  },
   "discBack": {
    "texture": "discBack",
    "rect": [
@@ -147,36 +32,6 @@
     40,
     40
    ]
-  },
-  "track": {
-   "texture": "track",
-   "rect": [
-    0,
-    0,
-    48,
-    20
-   ],
-   "slice": [
-    10,
-    9,
-    10,
-    9
-   ]
-  },
-  "barFill": {
-   "texture": "bar",
-   "rect": [
-    0,
-    0,
-    12,
-    12
-   ],
-   "slice": [
-    6,
-    6,
-    6,
-    6
-   ]
   }
  },
  "texts": {
@@ -184,50 +39,33 @@
    "rect": [
     0,
     0,
-    302,
-    19
+    304,
+    20
    ],
-   "font": "green-menu",
-   "size": 13,
+   "font": "game",
+   "size": 15,
    "align": "left",
    "fit": "ellipsis",
    "text": "",
-   "color": "#6b5a3a",
-   "valign": "center"
+   "valign": "center",
+   "color": "#7a3000"
   },
   "message": {
    "rect": [
     0,
     0,
-    302,
-    90
+    304,
+    100
    ],
-   "font": "green-menu",
-   "size": 16,
+   "font": "game",
+   "size": 19,
    "align": "left",
    "fit": "wrap",
    "text": "",
+   "valign": "top",
    "color": "#1a1a1a",
    "maxLines": 4,
-   "lineHeight": 1.35,
-   "valign": "top"
-  },
-  "toastText": {
-   "rect": [
-    0,
-    0,
-    306,
-    90
-   ],
-   "font": "green-menu",
-   "size": 17,
-   "align": "left",
-   "fit": "wrap",
-   "text": "",
-   "color": "#1a1a1a",
-   "maxLines": 3,
-   "lineHeight": 1.3,
-   "valign": "top"
+   "lineHeight": 1.25
   },
   "glyph": {
    "rect": [
@@ -236,124 +74,84 @@
     40,
     40
    ],
-   "font": "green-menu",
+   "font": "game",
    "size": 20,
    "align": "center",
    "fit": "shrink",
    "text": "",
-   "color": "#ffffff",
-   "valign": "center"
+   "valign": "center",
+   "color": "#ffffff"
   },
   "taskTitle": {
    "rect": [
     0,
     0,
-    388,
-    20
+    356,
+    22
    ],
-   "font": "green-menu",
-   "size": 15,
-   "align": "left",
-   "fit": "ellipsis",
-   "text": "",
-   "color": "#1a1a1a",
-   "valign": "center"
-  },
-  "heading": {
-   "rect": [
-    0,
-    -22,
-    340,
-    44
-   ],
-   "font": "green-menu",
-   "size": 32,
-   "align": "left",
-   "fit": "clip",
-   "text": "",
-   "layers": [
-    {
-     "grow": 3,
-     "color": "#1a1a1a"
-    },
-    {
-     "color": "#ffffff"
-    }
-   ],
-   "valign": "center"
-  },
-  "closeLabel": {
-   "rect": [
-    0,
-    -12,
-    80,
-    24
-   ],
-   "font": "green-menu",
+   "font": "game",
    "size": 17,
    "align": "left",
-   "fit": "clip",
+   "fit": "shrink",
    "text": "",
+   "valign": "center",
    "color": "#1a1a1a",
-   "valign": "center"
-  },
-  "hint": {
-   "rect": [
-    0,
-    -10,
-    388,
-    20
-   ],
-   "font": "green-menu",
-   "size": 13,
-   "align": "center",
-   "fit": "shrink",
-   "text": "",
-   "color": "#6b5a3a",
-   "valign": "center"
-  },
-  "clearLabel": {
-   "rect": [
-    0,
-    0,
-    388,
-    44
-   ],
-   "font": "green-menu",
-   "size": 17,
-   "align": "center",
-   "fit": "shrink",
-   "text": "",
-   "color": "#ffffff",
-   "valign": "center"
+   "minSize": 11
   },
   "empty": {
    "rect": [
     0,
-    -12,
+    -16,
     388,
-    24
+    32
    ],
-   "font": "green-menu",
+   "font": "game",
+   "size": 24,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "style": "shop-category"
+  },
+  "hint": {
+   "rect": [
+    0,
+    -14,
+    348,
+    28
+   ],
+   "font": "game",
    "size": 17,
    "align": "center",
    "fit": "shrink",
    "text": "",
-   "color": "#6b5a3a",
-   "valign": "center"
+   "valign": "center",
+   "color": "#ffffff"
   }
  },
  "sprites": {
-  "toast": {
+  "notice": {
    "frames": 1,
    "layers": [
     {
-     "character": "cardCream",
+     "character": "parts:gold",
      "name": "box",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 8.333333333333334
+       "scaleX": 3.88
+      }
+     ]
+    },
+    {
+     "character": "parts:cursor",
+     "name": "edge",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -4,
+       "y": -4,
+       "scaleX": 3.96
       }
      ]
     },
@@ -363,10 +161,8 @@
      "keys": [
       {
        "frame": 0,
-       "x": 39,
-       "y": 40,
-       "scaleX": 1.1,
-       "scaleY": 1.1
+       "x": 36,
+       "y": 40
       }
      ]
     },
@@ -376,10 +172,8 @@
      "keys": [
       {
        "frame": 0,
-       "x": 39,
-       "y": 40,
-       "scaleX": 1.1,
-       "scaleY": 1.1
+       "x": 36,
+       "y": 40
       }
      ]
     },
@@ -389,7 +183,7 @@
      "keys": [
       {
        "frame": 0,
-       "x": 39,
+       "x": 36,
        "y": 40
       }
      ]
@@ -400,238 +194,8 @@
      "keys": [
       {
        "frame": 0,
-       "x": 73,
-       "y": 17
-      }
-     ]
-    },
-    {
-     "character": "toastText",
-     "name": "message",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 73,
-       "y": 38
-      }
-     ]
-    }
-   ],
-   "export": "toast"
-  },
-  "pill": {
-   "frames": 1,
-   "layers": [
-    {
-     "character": "cardCream",
-     "name": "box",
-     "keys": [
-      {
-       "frame": 0,
-       "scaleX": 8.333333333333334,
-       "scaleY": 1.4615384615384615
-      }
-     ]
-    },
-    {
-     "character": "taskTitle",
-     "name": "title",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 17,
-       "y": 14,
-       "scaleX": 0.9432989690721649
-      }
-     ]
-    },
-    {
-     "character": "track",
-     "name": "track",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 17,
-       "y": 40,
-       "scaleX": 7.625
-      }
-     ]
-    },
-    {
-     "character": "barFill",
-     "name": "fill",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 21,
-       "y": 44,
-       "scaleX": 0,
-       "scaleY": 1
-      }
-     ]
-    }
-   ],
-   "export": "pill"
-  },
-  "task": {
-   "frames": 1,
-   "layers": [
-    {
-     "character": "taskTitle",
-     "name": "title",
-     "keys": [
-      {
-       "frame": 0
-      }
-     ]
-    },
-    {
-     "character": "track",
-     "name": "track",
-     "keys": [
-      {
-       "frame": 0,
-       "y": 26,
-       "scaleX": 8.083333333333334
-      }
-     ]
-    },
-    {
-     "character": "barFill",
-     "name": "fill",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 4,
-       "y": 30,
-       "scaleX": 0,
-       "scaleY": 1
-      }
-     ]
-    }
-   ],
-   "export": "task"
-  },
-  "clearRow": {
-   "frames": 1,
-   "layers": [
-    {
-     "character": "glow",
-     "name": "tick",
-     "keys": [
-      {
-       "frame": 0,
-       "x": -4,
-       "y": -4,
-       "scaleX": 8.25,
-       "scaleY": 1.1666666666666667
-      }
-     ]
-    },
-    {
-     "character": "cap",
-     "name": "top",
-     "keys": [
-      {
-       "frame": 0,
-       "scaleX": 8.083333333333334,
-       "scaleY": 0.9230769230769231
-      }
-     ]
-    },
-    {
-     "character": "clearLabel",
-     "name": "label",
-     "keys": [
-      {
-       "frame": 0
-      }
-     ]
-    },
-    {
-     "character": "px",
-     "name": "hit",
-     "keys": [
-      {
-       "frame": 0,
-       "scaleX": 97.0,
-       "scaleY": 11.0
-      }
-     ]
-    }
-   ],
-   "export": "clearRow"
-  },
-  "entry": {
-   "frames": 1,
-   "layers": [
-    {
-     "character": "glow",
-     "name": "tick",
-     "keys": [
-      {
-       "frame": 0,
-       "x": -4,
-       "y": -4,
-       "scaleX": 8.25
-      }
-     ]
-    },
-    {
-     "character": "card",
-     "name": "line",
-     "keys": [
-      {
-       "frame": 0,
-       "scaleX": 8.083333333333334
-      }
-     ]
-    },
-    {
-     "character": "discBack",
-     "name": "ring",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 36,
-       "y": 36,
-       "scaleX": 1.0,
-       "scaleY": 1.0
-      }
-     ]
-    },
-    {
-     "character": "discFill",
-     "name": "dot",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 36,
-       "y": 36,
-       "scaleX": 1.0,
-       "scaleY": 1.0
-      }
-     ]
-    },
-    {
-     "character": "glyph",
-     "name": "glyph",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 36,
-       "y": 36
-      }
-     ]
-    },
-    {
-     "character": "from",
-     "name": "from",
-     "keys": [
-      {
-       "frame": 0,
        "x": 68,
-       "y": 16
+       "y": 13
       }
      ]
     },
@@ -642,70 +206,96 @@
       {
        "frame": 0,
        "x": 68,
-       "y": 38
+       "y": 36
       }
      ]
     },
     {
-     "character": "px",
+     "character": "parts:px",
      "name": "hit",
      "keys": [
       {
        "frame": 0,
+       "alpha": 0,
        "scaleX": 97.0
       }
      ]
     }
    ],
-   "export": "entry"
+   "export": "notice"
   },
-  "closeButton": {
+  "task": {
    "frames": 1,
    "layers": [
     {
-     "character": "pillShape",
+     "character": "parts:gold",
      "name": "box",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 2.5208333333333335
+       "scaleX": 3.88,
+       "scaleY": 0.76
       }
      ]
     },
     {
-     "character": "closeDot",
-     "name": "dot",
+     "character": "taskTitle",
+     "name": "title",
      "keys": [
       {
        "frame": 0,
-       "x": 26,
-       "y": 24
+       "x": 16,
+       "y": 14
       }
      ]
     },
     {
-     "character": "closeLabel",
-     "name": "label",
+     "character": "parts:capsule",
+     "name": "track",
      "keys": [
       {
        "frame": 0,
-       "x": 47,
-       "y": 24
+       "x": 16,
+       "y": 42,
+       "scaleX": 8.9,
+       "scaleY": 0.5
+      }
+     ],
+     "tint": "#1a1a1a"
+    },
+    {
+     "character": "parts:round",
+     "name": "fill",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 20,
+       "y": 46,
+       "scaleX": 0,
+       "scaleY": 0.3
+      }
+     ]
+    },
+    {
+     "character": "parts:px",
+     "name": "hit",
+     "keys": [
+      {
+       "frame": 0,
+       "alpha": 0,
+       "scaleX": 97.0,
+       "scaleY": 19
       }
      ]
     }
    ],
-   "export": "closeButton"
-  },
-  "holder": {
-   "frames": 1,
-   "layers": []
+   "export": "task"
   },
   "main": {
    "frames": 1,
    "layers": [
     {
-     "character": "px",
+     "character": "parts:px",
      "name": "dim",
      "anchor": "stretch",
      "keys": [
@@ -717,7 +307,7 @@
      ]
     },
     {
-     "character": "px",
+     "character": "parts:px",
      "name": "away",
      "anchor": "stretch",
      "keys": [
@@ -729,7 +319,7 @@
      ]
     },
     {
-     "character": "px",
+     "character": "parts:sun",
      "name": "panel",
      "anchor": "right",
      "fit": {
@@ -742,14 +332,12 @@
      "keys": [
       {
        "frame": 0,
-       "x": 840,
-       "scaleX": 110,
-       "scaleY": 180
+       "x": 840
       }
      ]
     },
     {
-     "character": "px",
+     "character": "parts:px",
      "name": "edge",
      "anchor": "right",
      "fit": {
@@ -762,55 +350,15 @@
      "keys": [
       {
        "frame": 0,
-       "x": 840,
-       "scaleX": 1.5,
-       "scaleY": 180
-      }
-     ]
-    },
-    {
-     "character": "px",
-     "name": "rim",
-     "anchor": "right",
-     "fit": {
-      "ui": true,
-      "about": [
-       1280,
-       0
-      ]
-     },
-     "keys": [
-      {
-       "frame": 0,
-       "x": 846,
+       "x": 836,
        "scaleX": 1.25,
        "scaleY": 180
       }
-     ]
+     ],
+     "tint": "#1a1a1a"
     },
     {
-     "character": "tab",
-     "name": "tabBox",
-     "anchor": "right",
-     "fit": {
-      "ui": true,
-      "about": [
-       1280,
-       0
-      ]
-     },
-     "keys": [
-      {
-       "frame": 0,
-       "x": 866,
-       "y": 14,
-       "scaleX": 2.8125,
-       "scaleY": 1.1379310344827587
-      }
-     ]
-    },
-    {
-     "character": "heading",
+     "character": "parts:screenTitle",
      "name": "heading",
      "anchor": "right",
      "fit": {
@@ -823,32 +371,13 @@
      "keys": [
       {
        "frame": 0,
-       "x": 898,
-       "y": 47
+       "x": 872,
+       "y": 50
       }
      ]
     },
     {
-     "character": "closeButton",
-     "name": "close",
-     "anchor": "right",
-     "fit": {
-      "ui": true,
-      "about": [
-       1280,
-       0
-      ]
-     },
-     "keys": [
-      {
-       "frame": 0,
-       "x": 1141,
-       "y": 22
-      }
-     ]
-    },
-    {
-     "character": "holder",
+     "character": "parts:holder",
      "name": "list",
      "anchor": "right",
      "fit": {
@@ -861,13 +390,13 @@
      "keys": [
       {
        "frame": 0,
-       "x": 872,
-       "y": 92
+       "x": 866,
+       "y": 100
       }
      ]
     },
     {
-     "character": "holder",
+     "character": "parts:holder",
      "name": "toasts",
      "anchor": "right",
      "fit": {
@@ -880,8 +409,8 @@
      "keys": [
       {
        "frame": 0,
-       "x": 864,
-       "y": 16
+       "x": 876,
+       "y": 84
       }
      ]
     },
@@ -899,8 +428,66 @@
      "keys": [
       {
        "frame": 0,
-       "x": 872,
-       "y": 140
+       "x": 866
+      }
+     ]
+    },
+    {
+     "character": "parts:bar",
+     "name": "barTrack",
+     "anchor": "right",
+     "fit": {
+      "ui": true,
+      "about": [
+       1280,
+       0
+      ]
+     },
+     "keys": [
+      {
+       "frame": 0,
+       "x": 1262
+      }
+     ],
+     "tint": "#e6d9bd"
+    },
+    {
+     "character": "parts:bar",
+     "name": "barThumb",
+     "anchor": "right",
+     "fit": {
+      "ui": true,
+      "about": [
+       1280,
+       0
+      ]
+     },
+     "keys": [
+      {
+       "frame": 0,
+       "x": 1262
+      }
+     ],
+     "tint": "#1a1a1a"
+    },
+    {
+     "character": "parts:pageTag",
+     "name": "hintBox",
+     "anchor": "right",
+     "fit": {
+      "ui": true,
+      "about": [
+       1280,
+       720
+      ]
+     },
+     "keys": [
+      {
+       "frame": 0,
+       "x": 866,
+       "y": 660,
+       "scaleX": 5.388888888888889,
+       "scaleY": 0.9230769230769231
       }
      ]
     },
@@ -918,10 +505,28 @@
      "keys": [
       {
        "frame": 0,
-       "x": 872,
-       "y": 690
+       "x": 886,
+       "y": 684
       }
      ]
+    },
+    {
+     "character": "parts:backButton",
+     "name": "back",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 1235,
+       "y": 41
+      }
+     ],
+     "fit": {
+      "ui": true,
+      "about": [
+       1272,
+       6
+      ]
+     }
     }
    ],
    "scripts": {

@@ -90,34 +90,11 @@ and a click as a don. On Green's screens nothing changes until they have touch l
 
 `--click=X:Y@TICK[,X:Y@TICK...]` clicks at a point of the 1280x720 stage at a tick (headless tests).
 
-## Song Select fast scrolling
+## Song Select scrolling
 
-`fast_song_scroll` (Settings > Gameplay > Song Select > Fast Song Scrolling, on by default) changes how the list in Song
-Select takes input, without changing the movie (`SongSelectScroll`). The movie moves one board per
-rim hit with an eased eight-frame slide and only reads the next hit once it is over, about six
-boards a second; hits in between are lost. With the setting on:
-
-- Rim hits during a slide and wheel notches are queued. While steps are queued, the list clip alone
-  is run ahead (`LumenPlayer.TryFastForward`) so its slide takes 1 to 4 ticks at an even speed, and
-  the next hit is handed to the movie as soon as it reads input again: 12 to 30 boards a second.
-  The queue is cut to one step once no hit has come for 5 ticks, so the list stops with the wheel.
-- Page Up/Down skip ten boards in a folder (three among the folders): the movie is advanced with a
-  rim hit, inside the tick, until it has taken them; the last slide plays out. The steps' rim sounds
-  are replaced by one costume-change cue.
-- Three rim hits one way, each within 100 ms of the last, start skipping: from then each rim hit
-  skips ten its way, at least 250 ms after the last skip (hits before that do nothing), until the
-  drum is left alone for 750 ms.
-- A single hit on a list at rest is the movie's own. Queued steps and skips inside a folder stop
-  at its first or last song; the next hit from there moves on (a skip from there is a short one).
-
-The by-difficulty folder uses a separate course/star panel. While that panel is visible, fast
-scrolling clears its song-list queue and passes input through once per press, including during the
-panel's fade-in. The panel never starts the list's slide, so waiting for that slide to acknowledge a
-wheel notch would resend it until the cursor reached the end. The panel/list relationship was
-checked through the public runtime with user-supplied movie data; synthetic fixtures cover the
-queue behavior without including movie content or scripts.
-
-The movie is never written to: it gets the same key presses and plays the same frames, sooner.
+Green's song select script (skins/green/song_select/main.as) queues rim hits and wheel notches itself and runs the list's
+slide faster while steps are queued, so the list keeps up with quick hits. The old `fast_song_scroll` setting is gone with
+the host it drove; the key in existing configs is still read and ignored.
 
 MIDI (`MidiInput`) uses no library: Linux reads the raw devices (`/dev/snd/midiC*D*`), Windows uses
 winmm. Devices are looked for again every two seconds. Note-ons are stamped on arrival with SDL's
@@ -139,11 +116,20 @@ accepts one listed UUID per pointer release and constructs the TaikOnline play
 URL using the configured score server. The skin cannot supply a URL.
 
 Green, Drumhead and the built-in leaderboard show an external-link icon at the
-right of each eligible row. The rims and Up/Down step through each play and then
-its link, skipping links for local plays. When `board.linkSelected` is true the
+right of each eligible row. The rims step through each play and then its link,
+skipping links for local plays; Right goes from a play to its link. When `board.linkSelected` is true the
 cursor is on the link for `board.selected`. Centre or Confirm opens the page
 there. On an eligible solo row, it opens Watch, Challenge and Cancel.
-Left/Right still change difficulty.
+
+The cursor follows `MenuFocus`, the shared rules for menus: a screen lists its lines of
+stops, Left/Right move in the line, Up/Down between lines, the rims through every stop.
+Moving only points (`board.focus`); the centre picks the list or difficulty. A grid is one
+line with columns. The leaderboard, the notices and the TaikOnline screen use it. Use it for new
+screens: an arrow in a menu is also a rim hit, so reading both by hand moves twice.
+
+Menus sound by one rule: a step is `ui.ka`, a pick or a button `ui.don`. A screen's drum hits
+sound in `GameShell.menuDrumHits`, an overlay's keys in `GameShell.overlaysTake`; neither adds
+a sound to a press that played its own. An overlay only sounds its pointer presses itself.
 
 ### Choice dialogs
 

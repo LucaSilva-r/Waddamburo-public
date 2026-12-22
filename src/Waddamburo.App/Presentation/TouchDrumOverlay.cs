@@ -56,7 +56,7 @@ internal static class TouchDrumOverlay
         };
     }
 
-    // The buttons in the Taiko look (Green's art): a black outline, a white inner rim, a chunky drop under it; a press
+    // The buttons in the Taiko look (Green's art): a black outline, a white inner rim, a gradient fill; a press
     // sinks the button and brightens it. Icons are white lines outlined in black, drawn in a 40-unit box.
     private static readonly (byte, byte, byte) Ink = (26, 26, 26), White = (255, 255, 255), Red = (239, 61, 43),
         Blue = (76, 182, 198), Yellow = (255, 210, 26), Pink = (255, 111, 165), Purple = (164, 111, 214), Cap = (43, 43, 43);
@@ -70,12 +70,16 @@ internal static class TouchDrumOverlay
         float pressed, Action<VectorCanvas, Func<float, float, (float X, float Y)>, float> icon)
     {
         var step = MathF.Round(pressed * 4) / 4; // a few drawings per button, not one per frame of the press
-        return painter.Canvas(("touch-round", kind, size, step), x, y, size, size + Drop, canvas =>
+        return painter.Canvas(("touch-round", kind, size, step), x, y, size + Drop, size + Drop, canvas =>
         {
-            float sink = step * (Drop - 1), unit = size / 78f;
-            canvas.RoundedRect(0, Drop, size, size, size / 2, Ink, 0);
-            canvas.RoundedRect(0, sink, size, size, size / 2, lighter(fill, .2f * step), 5 * unit, Ink);
-            canvas.Ring(5 * unit, sink + 5 * unit, size - 10 * unit, size - 10 * unit, (size - 10 * unit) / 2, Rim * unit, White);
+            // A soft shadow down and right, as under Green's screen titles (a press brightens the button and nudges it down).
+            float sink = step * 2, unit = size / 78f;
+            canvas.RoundedRect(2, 3, size, size, size / 2, Ink, 0, alpha: .56f, blur: 4);
+            // As Green's own round buttons (the gasha and shop discs): a thin black edge, a white ring, and a fill from
+            // near white at the top down to the full colour.
+            var face = lighter(fill, .2f * step);
+            canvas.RoundedRect(0, sink, size, size, size / 2, face, 3 * unit, Ink, lighter(face, .8f));
+            canvas.Ring(3 * unit, sink + 3 * unit, size - 6 * unit, size - 6 * unit, (size - 6 * unit) / 2, Rim * unit, White);
             icon(canvas, (px, py) => (size / 2 + (px - 20) * unit, sink + size / 2 + (py - 20) * unit), unit);
         });
     }
@@ -158,10 +162,26 @@ internal static class TouchDrumOverlay
             canvas.Stroke([at(24, 24), at(31, 31)], 5 * unit, White);
         });
 
+    private static readonly (byte, byte, byte) Disabled = (144, 144, 144), Mint = (70, 199, 144);
+
+    public static RenderQuad ScoresQuad(OverlayPainter painter, bool enabled) =>
+        round(painter, enabled ? "scores" : "scores-off", 0, 0, cornerSize, enabled ? Purple : Disabled, 0,
+            (canvas, at, unit) =>
+            {
+                foreach (var outline in Outlines)
+                {
+                    blob(canvas, at, unit, 3, 15, 10, 19, 2, outline);
+                    blob(canvas, at, unit, 15, 5, 10, 29, 2, outline);
+                    blob(canvas, at, unit, 27, 21, 10, 13, 2, outline);
+                }
+            });
+
     /// <summary>The favourite button (P): a heart, under the search button; pink while the song under the cursor is a
     /// favourite (<paramref name="marked"/>), dark otherwise.</summary>
-    public static RenderQuad FavouriteQuad(OverlayPainter painter, ulong[] hits, ulong now, float? x = null, bool marked = false) =>
-        round(painter, marked ? "favourite-on" : "favourite", x ?? StageWidth - 8 - cornerSize, x is null ? TouchDrum.SearchSize * StageHeight + 6 : 6, cornerSize, marked ? Pink : Cap,
+    public static RenderQuad FavouriteQuad(OverlayPainter painter, ulong[] hits, ulong now, float? x = null, bool marked = false, bool enabled = true, bool movie = false) =>
+        round(painter, !enabled ? "favourite-off" : marked ? "favourite-on" : movie ? "favourite-ready" : "favourite",
+            x ?? StageWidth - 8 - cornerSize, x is null ? TouchDrum.SearchSize * StageHeight + 6 : 6,
+            cornerSize, !enabled ? Disabled : marked ? Pink : movie ? Mint : Cap,
             flash(hits[TouchDrum.Favourite], now), (canvas, at, unit) =>
             {
                 foreach (var outline in Outlines)
@@ -189,6 +209,11 @@ internal static class TouchDrumOverlay
     public static RenderQuad BackQuad(OverlayPainter painter, ulong[] hits, ulong now, float? x = null) =>
         round(painter, "back", x ?? 8, 6, cornerSize, Red, flash(hits[TouchDrum.Back], now),
             (canvas, at, unit) => line(canvas, at, unit, (24, 9), (13, 20), (24, 31)));
+
+    /// <summary>The keys' cursor on the back button: the red ring round it, as Green's shared parts draw it.</summary>
+    public static RenderQuad BackFocusQuad(OverlayPainter painter, float? x = null) =>
+        painter.Canvas(("touch-focus", cornerSize), (x ?? 8) - 6, 0, cornerSize + 12, cornerSize + 12,
+            static canvas => canvas.Ring(1, 1, cornerSize + 10, cornerSize + 10, (cornerSize + 10) / 2, 5, (249, 72, 40)));
 
     /// <summary>The split circles being edited: each with its resize knob, how to use it, and the back button that ends it
     /// (top left, where SdlApplication's editor takes it).</summary>

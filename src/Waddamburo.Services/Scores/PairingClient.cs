@@ -82,8 +82,10 @@ public sealed class PairingClient(HttpClient http, string cabinetId)
     private string? _ack;
     private string? _lastCommand;
 
+    /// <param name="accepting">Whether the cabinet can accept a card now.</param>
     /// <param name="entry">The entry runs (its timer too): cards still log in, but nobody may start a card link.</param>
     /// <param name="links">The operator lets players link cards here (the link panel covers the attract screen).</param>
+    /// <param name="cancellationToken">Cancels the pending poll.</param>
     public async Task<PairingState> PollAsync(bool accepting, bool entry = false, bool links = false, CancellationToken cancellationToken = default)
     {
         var form = new Dictionary<string, string>

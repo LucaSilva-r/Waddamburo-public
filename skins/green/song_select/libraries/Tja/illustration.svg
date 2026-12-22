@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="360" viewBox="0 0 192 360">
+  <!-- Squared-off generic .TJA text file icon -->
+  <g transform="translate(0, 6)">
+    <!-- White document body with squared corners and clean 45° fold -->
+    <path d="M26 96 H128 L166 134 V276 H26 Z"
+          fill="#FFFFFF" stroke="#141414" stroke-width="6" stroke-linejoin="bevel"/>
+    <!-- Re-square the 90° outer corners cleanly -->
+    <path d="M128 96 H26 V276 H166 V134"
+          fill="none" stroke="#141414" stroke-width="6" stroke-linejoin="miter"/>
+
+    <!-- Folded corner flap (flush with the 45° diagonal) -->
+    <polygon points="128,96 128,134 166,134" fill="#DDE3DC"/>
+    <path d="M128 96 V134 H166"
+          fill="none" stroke="#141414" stroke-width="5.5" stroke-linejoin="miter"/>
+
+    <!-- Monocolor lines of fake text -->
+    <g fill="#7A8288">
+      <rect x="42" y="120" width="64" height="9"/>
+      <rect x="42" y="142" width="76" height="9"/>
+      <rect x="42" y="164" width="106" height="9"/>
+      <rect x="42" y="186" width="90" height="9"/>
+    </g>
+
+    <!-- Squared .TJA banner at the bottom -->
+    <rect x="38" y="214" width="116" height="46"
+          fill="#4AA620" stroke="#141414" stroke-width="5"/>
+
+    <!-- Clean geometric ".TJA" (pure paths, font-independent in lunasvg) -->
+    <g fill="#FFFFFF">
+      <!-- dot -->
+      <rect x="52" y="242" width="7" height="7"/>
+      <!-- T -->
+      <rect x="65" y="224" width="22" height="6"/>
+      <rect x="73" y="224" width="6" height="25"/>
+      <!-- J -->
+      <path d="M97 224 H111 V243 Q111 249 102 249 Q93 249 92 243 H98 Q98 244 102 244 Q105 244 105 242 V229 H97 Z"/>
+      <!-- A -->
+      <path d="M124 224 H131 L140 249 H134 L132 243 H123 L121 249 H115 Z M124.5 238 H130.5 L127.5 229.5 Z"/>
+    </g>
+  </g>
+</svg>

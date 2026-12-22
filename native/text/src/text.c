@@ -1449,8 +1449,8 @@ static waddamburo_text_result styled_prepare(
         max_lines = 1U;
     else if (style->fit != WADDAMBURO_TEXT_FIT_WRAP)
         max_lines = 0U;
-    /* One more than the text may hold: the ellipsis. */
-    t->glyphs = (styled_glyph *)calloc(STYLED_MAX_SCALARS + 1U, sizeof(*t->glyphs));
+    /* Three more than the text may hold: the ellipsis (three periods across). */
+    t->glyphs = (styled_glyph *)calloc(STYLED_MAX_SCALARS + 3U, sizeof(*t->glyphs));
     if (t->glyphs == NULL)
         return set_error(error, WADDAMBURO_TEXT_ERROR_MEMORY, 0, "Unable to allocate the styled text.");
     for (cursor = (const uint8_t *)utf8_text; *cursor != 0U;) {
@@ -1588,9 +1588,15 @@ static waddamburo_text_result styled_prepare(
         for (int attempt = 0; attempt < (int)STYLED_MAX_SCALARS; ++attempt) {
             while (keep > 0U && (t->glyphs[keep - 1U].scalar == ' ' || t->glyphs[keep - 1U].scalar == '\n'))
                 keep--;
-            t->glyphs[keep].scalar = 0x2026U;
-            t->count = keep + 1U;
-            styled_flags(t, keep);
+            /* Down a column: U+2026, turned. Across: three periods, since a Japanese font's U+2026 sits at mid-height
+             * and looks misplaced after Latin text. */
+            const uint32_t dots = t->vertical ? 1U : 3U;
+            for (uint32_t d = 0U; d < dots; ++d) {
+                t->glyphs[keep + d] = t->glyphs[keep > 0U ? keep - 1U : 0U];
+                t->glyphs[keep + d].scalar = t->vertical ? 0x2026U : '.';
+                styled_flags(t, keep + d);
+            }
+            t->count = keep + dots;
             if (!styled_run(context, t, style, scale, limit, &ft_error))
                 return set_error(error, WADDAMBURO_TEXT_ERROR_FONT, ft_error, "FreeType could not lay out the text.");
             if ((t->lines <= max_lines && t->main_length <= avail_main) || keep == 0U)

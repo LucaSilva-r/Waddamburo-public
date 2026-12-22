@@ -195,6 +195,17 @@ public sealed unsafe partial class SdlApplication
             toggleInspect!();
             _inspecting = !_inspecting;
         }
+        // The fixed-step tick and what it reads: made once, not per pass (the frame limiter's idle passes run thousands
+        // a second, and a closure over the pass's own locals was allocated on each of them).
+        var delivered = false;
+        var eventTime = TimeSpan.Zero;
+        SdlKeyboardSnapshot keyboard = SdlKeyboardSnapshot.Empty;
+        void tick()
+        {
+            simulationTick(delivered ? new SdlKeyboardSnapshot(_pressedKeys, timestamp: eventTime) : keyboard);
+            delivered = true;
+        }
+        Action tickAction = tick;
         _quitRequested = false;
         _pixelSize = null; // re-query on loop entry in case fullscreen/HiDPI negotiated during boot
         while (running && !_quitRequested && (frameLimit is null || renderedFrames < frameLimit))
@@ -333,6 +344,10 @@ public sealed unsafe partial class SdlApplication
                 }
                 else if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_TEXT_INPUT)
                     _typed.Append(currentEvent.text.GetText());
+                else if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN && RightClickBack
+                    && currentEvent.button.button is SDL_BUTTON_RIGHT or SDL_BUTTON_X1 && windowFocused
+                    && !_capturing && !_inspecting && currentEvent.button.which != SDL_TOUCH_MOUSEID)
+                    pendingPresses.Add(new SdlKeyPress(SdlKeyboardKey.Backspace, TimeSpan.FromTicks(checked((long)(currentEvent.button.timestamp / 100)))));
                 // The mouse's back button (the side button) is Escape where the screen takes the pointer: back, or the menu.
                 else if (currentEvent.type == (uint)SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN && currentEvent.button.button == SDL_BUTTON_X1
                     && PointerInput && !_capturing && currentEvent.button.which != SDL_TOUCH_MOUSEID)
@@ -444,8 +459,10 @@ public sealed unsafe partial class SdlApplication
                         _dragFingers[currentEvent.tfinger.fingerID] = dragX;
                         continue;
                     }
+                    if (TapPad is { } tap && !OverlayOpen && code is >= 0 and < TouchDrum.Back)
+                        code = tap; // wherever the (hidden) drum's pads would be
                     // The buttons always answer (a player without a controller must reach the menus); the drum may be off.
-                    if (code < 0 || !OverlayOpen && code < TouchDrum.Back && !TouchDrumEnabled)
+                    else if (code < 0 || !OverlayOpen && code < TouchDrum.Back && !TouchDrumEnabled)
                         continue;
                     if (code == TouchDrum.Keyboard)
                     {
@@ -570,7 +587,7 @@ public sealed unsafe partial class SdlApplication
             var betweenFrames = previousFrameEnd == 0 ? TimeSpan.Zero : Stopwatch.GetElapsedTime(previousFrameEnd, timestamp);
             previousTimestamp = timestamp;
             var remainingTicks = tickLimit is int limit ? limit - simulationTicks : int.MaxValue;
-            var eventTime = TimeSpan.FromTicks(checked((long)(SDL_GetTicksNS() / 100)));
+            eventTime = TimeSpan.FromTicks(checked((long)(SDL_GetTicksNS() / 100)));
             if (_renderer!.ImGuiLayer is { } gui)
             {
                 int logicalWidth, logicalHeight;
@@ -580,18 +597,14 @@ public sealed unsafe partial class SdlApplication
                     new(Math.Max(1, logicalWidth), Math.Max(1, logicalHeight)),
                     new(Math.Max(1, pixelWidth), Math.Max(1, pixelHeight)));
             }
-            var keyboard = new SdlKeyboardSnapshot(_pressedKeys, pendingPresses, eventTime);
+            keyboard = new SdlKeyboardSnapshot(_pressedKeys, pendingPresses, eventTime);
             var frameInputStart = Stopwatch.GetTimestamp();
             updateFrame?.Invoke(keyboard);
             var frameInputTime = Stopwatch.GetElapsedTime(frameInputStart);
             var inputTime = performanceActive ? Stopwatch.GetElapsedTime(inputStart) : TimeSpan.Zero;
-            var delivered = updateFrame is not null;
+            delivered = updateFrame is not null;
             var updateStart = Stopwatch.GetTimestamp();
-            var update = clock.AddElapsed(elapsed, () =>
-            {
-                simulationTick(delivered ? new SdlKeyboardSnapshot(_pressedKeys, timestamp: eventTime) : keyboard);
-                delivered = true;
-            }, remainingTicks);
+            var update = clock.AddElapsed(elapsed, tickAction, remainingTicks);
             if (delivered)
                 pendingPresses.Clear();
             simulationTicks += update.ExecutedTicks;
@@ -604,7 +617,9 @@ public sealed unsafe partial class SdlApplication
             CaptureNextFrame = null;
             var interpolationFraction = reachedTickLimit ? 1d : clock.InterpolationFraction;
             var renderStart = Stopwatch.GetTimestamp();
-            var capture = _renderer!.Present(createFrame(interpolationFraction), shouldCapture || captureRequest is not null);
+            var built = createFrame(interpolationFraction);
+            var buildTime = Stopwatch.GetElapsedTime(renderStart);
+            var capture = _renderer!.Present(built, shouldCapture || captureRequest is not null);
             if (capture is not null)
                 captureRequest?.Invoke(capture);
             if (_discardElapsed)
@@ -626,7 +641,7 @@ public sealed unsafe partial class SdlApplication
             if (frameProfile is not null)
             {
                 if (previousProfileEligible && profileEligibleAtStart && profileEligibleAtEnd)
-                    frameProfile.Record(elapsed, updateTime, renderTime, simulationTicks);
+                    frameProfile.Record(elapsed, updateTime, renderTime, simulationTicks, buildTime, update.ExecutedTicks);
                 else
                 {
                     frameProfile.Report(simulationTicks);
@@ -676,8 +691,29 @@ public sealed unsafe partial class SdlApplication
         private int _gen1Start;
         private int _gen2Start;
 
-        public void Record(TimeSpan interval, TimeSpan update, TimeSpan render, int tick)
+        // Where a frame's time goes, averaged over the window: the ticks (Lumen, gameplay), the frame's quads (build),
+        // handing them to bgfx (present: render minus build), and what bgfx reports for its last frame (its own submit
+        // on the render thread, the GPU's time, the waits). Runtime-bound: update + build dominate; GPU-bound: gpu
+        // near the frame time and the main thread waiting in present.
+        private double _updateMs, _buildMs, _presentMs, _gpuMs, _submitMs, _waitRenderMs, _waitSubmitMs, _draws;
+        private int _ticks;
+
+        public unsafe void Record(TimeSpan interval, TimeSpan update, TimeSpan render, int tick, TimeSpan build, int ticks)
         {
+            _updateMs += update.TotalMilliseconds;
+            _ticks += ticks;
+            _buildMs += build.TotalMilliseconds;
+            _presentMs += (render - build).TotalMilliseconds;
+            var stats = Bgfx.bgfx.get_stats();
+            if (stats is not null)
+            {
+                static double ms(long ticks, long frequency) => frequency == 0 ? 0 : ticks * 1000.0 / frequency;
+                _gpuMs += ms(stats->gpuTimeEnd - stats->gpuTimeBegin, stats->gpuTimerFreq);
+                _submitMs += ms(stats->cpuTimeEnd - stats->cpuTimeBegin, stats->cpuTimerFreq);
+                _waitRenderMs += ms(stats->waitRender, stats->cpuTimerFreq);
+                _waitSubmitMs += ms(stats->waitSubmit, stats->cpuTimerFreq);
+                _draws += stats->numDraw;
+            }
             if (_frames == 0)
             {
                 _windowStart = Stopwatch.GetTimestamp();
@@ -712,6 +748,10 @@ public sealed unsafe partial class SdlApplication
                 + $"{percentile(sorted, .99):F2}/{sorted[^1]:F2} ms, "
                 + $">2.08/>4.17/>8.33 ms {over2}/{over4}/{over8}, "
                 + $"max update/render {_maximumUpdateMs:F2}/{_maximumRenderMs:F2} ms, "
+                + $"mean tick {(_ticks == 0 ? 0 : _updateMs / _ticks):F3} ms ({_updateMs / _frames:F3} a frame), "
+                + $"build {_buildMs / _frames:F3}, present {_presentMs / _frames:F3}, bgfx submit {_submitMs / _frames:F3}, "
+                + $"gpu {_gpuMs / _frames:F3}, wait render/submit {_waitRenderMs / _frames:F3}/{_waitSubmitMs / _frames:F3} ms, "
+                + $"{_draws / _frames:F0} draws, "
                 + $"CPU {cpuSeconds / wallSeconds * 100:F0}% of one core, "
                 + $"RSS {_process.WorkingSet64 / 1048576d:F0} MiB, "
                 + $"managed {GC.GetTotalMemory(false) / 1048576d:F0} MiB, "
@@ -721,6 +761,8 @@ public sealed unsafe partial class SdlApplication
             _frames = 0;
             _maximumUpdateMs = 0;
             _maximumRenderMs = 0;
+            _updateMs = _buildMs = _presentMs = _gpuMs = _submitMs = _waitRenderMs = _waitSubmitMs = _draws = 0;
+            _ticks = 0;
         }
 
         public void Flush()

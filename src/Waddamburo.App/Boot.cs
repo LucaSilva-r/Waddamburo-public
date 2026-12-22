@@ -47,6 +47,9 @@ public static class Boot
     public static int Run(string[] args)
     {
         s_startingUp = false;
+        // A restart runs again in this process (RestartExitCode): the last run's process-wide state goes first.
+        Waddamburo.Game.Gameplay.TaikoGuest.Clear();
+        Waddamburo.Platform.Sdl.TouchDrum.Reset();
         // The Switch: HTTPS through the console's own TLS (.NET's needs OpenSSL).
         if (Waddamburo.Platform.Sdl.PlatformInfo.IsSwitch)
         {
@@ -156,7 +159,7 @@ public static class Boot
         // The Switch's launcher names its folder (/switch/taiko/USRDIR): made when it is not there yet.
         if (PlatformInfo.IsSwitch && a.GameDataRoot is not null)
             Directory.CreateDirectory(a.GameDataRoot);
-        // Settings › System › Import Taiko Green: the game started again into the setup (a phone's own, else the PC's file picker,
+        // Settings › General › Import Taiko Green: the game started again into the setup (a phone's own, else the PC's file picker,
         // the Switch's pairing too), before the window; then on as usual, on the Green it filled when it did.
         string? imported = null;
         if (s_startingUp && a.Raw.Contains(ImportGreenArgument))
@@ -280,7 +283,7 @@ public static class Boot
             accounts,
             Path.Combine(layout.Home, Waddamburo.Services.Scores.ScoreStore.FileName),
             a.Autoplay,
-            arcade.Fullscreen,
+            arcade.Fullscreen && !a.Raw.Contains("--windowed"),
             layout.ServiceFontPath,
             a.RecordPerformance,
             a.Benchmark,
@@ -497,7 +500,8 @@ public static class Boot
                 a.TickLimit,
                 a.ScreenshotPath,
                 a.Callbacks,
-                a.InputTimeline);
+                a.InputTimeline,
+                a.RescriptPath);
             return 0;
         }
         if (a.SeekFrame is not null)

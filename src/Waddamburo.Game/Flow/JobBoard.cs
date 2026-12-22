@@ -37,11 +37,27 @@ public sealed class JobBoard
         {
             var now = _time.GetUtcNow();
             lock (_jobs)
-                return [.. _jobs.Where(job => job.EndedAt is { } ended
-                    ? now - ended <= KeepFinished && ended - job.StartedAt >= ShowAfter
-                    : now - job.StartedAt >= ShowAfter)];
+                return [.. _jobs.Where(job => shown(job, now))];
         }
     }
+
+    /// <summary>Whether <see cref="Visible"/> has any (checked every frame: no list made).</summary>
+    public bool AnyVisible
+    {
+        get
+        {
+            var now = _time.GetUtcNow();
+            lock (_jobs)
+                foreach (var job in _jobs)
+                    if (shown(job, now))
+                        return true;
+            return false;
+        }
+    }
+
+    private static bool shown(Job job, DateTimeOffset now) => job.EndedAt is { } ended
+        ? now - ended <= KeepFinished && ended - job.StartedAt >= ShowAfter
+        : now - job.StartedAt >= ShowAfter;
 
     public sealed class Job
     {

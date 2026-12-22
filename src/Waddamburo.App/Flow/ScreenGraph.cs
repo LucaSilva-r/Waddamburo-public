@@ -54,6 +54,7 @@ internal static class ScreenGraph
             initial(FlowScenes.Retry),
             shell.Arcade.Home ? Waddamburo.Skins.Green.GreenScenes.NormalGameOver : Waddamburo.Skins.Green.GreenScenes.RewardGameOver,
             .. credit.AiBattle && !shell.Arcade.Home ? [initial(FlowScenes.AiRemind)] : Array.Empty<SceneDefinition>(),
+            .. credit.AiBattle ? [initial(FlowScenes.AiRankUp), initial(FlowScenes.AiReward)] : Array.Empty<SceneDefinition>(),
         ];
         IEnumerable<SceneDefinition> afterDan() =>
             [shell.Screens.DaniResults, shell.Arcade.Home ? shell.Screens.DaniSelect(credit.PlayerSide) : Waddamburo.Skins.Green.GreenScenes.DaniGameOver];
@@ -73,7 +74,7 @@ internal static class ScreenGraph
             return [shell.Screens.SongSelect([0]),
                 .. shell.Frontend.Rewards ? [Waddamburo.Skins.Green.GreenScenes.RewardShopVisit] : Array.Empty<SceneDefinition>(),
                 .. shell.Frontend.Waiwai ? [Waddamburo.Skins.Green.GreenScenes.SongSelectScene([0], waiwai: true)] : Array.Empty<SceneDefinition>(),
-                .. shell.Frontend.AiBattle ? [Waddamburo.Skins.Green.GreenScenes.SongSelectScene([0], aiBattle: true)] : Array.Empty<SceneDefinition>()];
+                .. shell.Frontend.AiBattle ? [Waddamburo.Skins.Green.GreenScenes.SongSelectScene([0], aiBattle: true), initial(FlowScenes.AiStory)] : Array.Empty<SceneDefinition>()];
         if (from == FlowScenes.SongSelect)
             return [gameplayParts(shell, dan: false), .. afterSong(),
                 initial(credit.AiBattle ? FlowScenes.AiTutorial : credit.Waiwai ? FlowScenes.WaiwaiTutorial : FlowScenes.Tutorial),
@@ -85,10 +86,12 @@ internal static class ScreenGraph
             return shell.Gameplay.Dan is not null ? [.. afterDan(), songSelect()] : [.. afterSong(), songSelect()];
         if (from == FlowScenes.Result)
             return shell.Dan.Result is not null ? [.. afterDan(), songSelect()] : [songSelect(), .. afterSong().Skip(1)];
-        if (from == FlowScenes.Retry || from == FlowScenes.AiRemind)
+        if (from == FlowScenes.Retry || from == FlowScenes.AiRemind || from == FlowScenes.AiRankUp || from == FlowScenes.AiReward)
             return [songSelect(), .. afterSong().Skip(2)];
         if (from == FlowScenes.GameOver)
             return [initial(FlowScenes.Logo)];
+        if (from == FlowScenes.AiStory)
+            return [initial(FlowScenes.AiTutorial)];
         if (from == FlowScenes.RewardShop || from == FlowScenes.Tutorial || from == FlowScenes.WaiwaiTutorial
             || from == FlowScenes.AiTutorial || from == FlowScenes.Calibration || from == FlowScenes.Benchmark)
             return [songSelect()];

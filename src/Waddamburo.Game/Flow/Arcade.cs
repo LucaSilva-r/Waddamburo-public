@@ -61,8 +61,9 @@ public sealed partial record ArcadeSettings
 {
     public const string FileName = "config.cfg";
 
-    /// <summary>The config_version this build writes. Bump it with each new entry in <see cref="Additions"/>.</summary>
-    public const int CurrentVersion = 28;
+    /// <summary>The config_version this build writes: one per entry in <see cref="Additions"/> (28 was written by builds
+    /// that already had seven more; upgrading those skips the blocks already in the file).</summary>
+    public static int CurrentVersion => Additions.Length;
 
     // Version 2's mode for a file written before it: a cabinet (token, or coins) stays arcade.
     private const string ModePlaceholder = "{mode}";
@@ -271,7 +272,7 @@ public sealed partial record ArcadeSettings
         # lyrics (also in the Settings menu): a song's lyrics under the lane while it plays (TJA #LYRIC, or the
         # .lrc file its LYRICS: header names).
         lyrics = false
-        # Its look (Settings > Gameplay > Lyrics): lyrics_x / lyrics_y move it from the bottom centre (stage
+        # Its look (Settings > Gameplay visuals > Lyrics): lyrics_x / lyrics_y move it from the bottom centre (stage
         # pixels, 1280x720), lyrics_scale in percent, lyrics_outline the outline's RGB (hex), lyrics_background the
         # band behind it in percent opacity (0 = none).
         lyrics_x = 0
@@ -334,7 +335,7 @@ public sealed partial record ArcadeSettings
         """,
         """
         # attract_volume (also in the Settings menu, percent): the attract loop and its demo plays, on top of the master
-        # volume. The menu volume covers the entry and song select.
+        # volume; coins and the player's own drum hits keep theirs. The menu volume covers the entry and song select.
         attract_volume = 100
 
         """,
@@ -502,7 +503,9 @@ public sealed partial record ArcadeSettings
     /// <summary>A performance report is being written (logs/performance-*.txt).</summary>
     public bool RecordPerformance { get; init; }
 
-    /// <summary>Song select's list keeps up with quick rim hits and the wheel, and skips ten songs at a time.</summary>
+    /// <summary>Song select's list kept up with quick rim hits (the old song select host's).</summary>
+    /// ponytail: read by nothing since that host went (the rewritten song select always keeps up); kept so the
+    /// fast_song_scroll key in existing configs stays known. Drop it with the next config clean-up.
     public bool FastSongScroll { get; init; } = true;
 
     /// <summary>Song select shows Oni at once instead of after repeated right-rim hits (the original).</summary>
@@ -969,8 +972,12 @@ public sealed partial record ArcadeSettings
         // A setting the file has already (the menu saved it before the file was upgraded) is not added again:
         // the later line would win with its default.
         var present = kept.Select(static line => line.Split('#')[0].Split('=')[0].Trim()).Where(static key => key.Length > 0).ToHashSet();
-        var added = string.Concat(Additions[version..]).Split('\n')
-            .Where(line => line.TrimStart().StartsWith('#') || !present.Contains(line.Split('=')[0].Trim()));
+        static string key(string line) => line.TrimStart().StartsWith('#') ? "" : line.Split('=')[0].Trim();
+        // A block whose settings are all in the file already (its comments too) is not added again.
+        var added = Additions[version..].Select(static block => block.Split('\n'))
+            .Where(lines => lines.All(line => key(line).Length == 0) || lines.Any(line => key(line) is { Length: > 0 } name && !present.Contains(name)))
+            .SelectMany(static lines => lines)
+            .Where(line => key(line) is not { Length: > 0 } name || !present.Contains(name));
         return string.Join('\n', kept).TrimEnd() + "\n\n"
             + placeholders(string.Join('\n', added), mode)
             + $"config_version = {CurrentVersion}\n";

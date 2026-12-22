@@ -45,6 +45,10 @@ public sealed class GameplayGameMovies(
     }
 
     private int _combo;
+    private const int ScoreLag = 30;
+    private readonly Queue<(int Tick, LumenHostValue Score)> _scores = new();
+    private int _ticks;
+    private double _scoreQueued;
     private bool _comboTold; // since the last judged note
     private int _route = -1;
     private readonly Dictionary<string, LumenHostValue> _dan = []; // dan.* states, list places as "name#index"
@@ -122,8 +126,17 @@ public sealed class GameplayGameMovies(
             danChanged(name, value);
         switch (name)
         {
+            // The counter takes a hit's points as its popup fades, 30 frames on (traced session36: 478-510 ms for every
+            // hit; the arcade videos too). A lower score (a restart, a seek back) shows at once.
             case "play.score" when game(board) is { } movie:
-                call(movie, "SetScore", value);
+                if (value.AsNumber() <= _scoreQueued)
+                {
+                    _scores.Clear();
+                    call(movie, "SetScore", value);
+                }
+                else
+                    _scores.Enqueue((_ticks + ScoreLag, value));
+                _scoreQueued = value.AsNumber();
                 break;
             case "play.combo":
                 _combo = (int)value.AsNumber();
@@ -255,7 +268,7 @@ public sealed class GameplayGameMovies(
 
     public void Stepped(LumenPlayer note)
     {
-        if (game(note) is { } movie && movie.CallbackNames.Contains("OnUpdate")) call(movie, "OnUpdate");
+        if (game(note) is { } movie && movie.HasCallback("OnUpdate")) call(movie, "OnUpdate");
     }
 
     public void Struck(LumenPlayer note)
@@ -299,10 +312,16 @@ public sealed class GameplayGameMovies(
     /// The dan panel (traced session30): SetChallengeLevel(rank, 101 for a challenge), SetConditionNum(n),
     /// SetConditionType(i, type, red) at each song, then as the play goes SetLeftNotes(n), SetConditionValue(i, value)
     /// and SetConditionValid(i, 0|1), the whole panel at each change. Its callbacks register on its first frame, so
-    /// nothing is told until they are there. Called once a tick, after the lane has published.
+    /// nothing is told until they are there. Called once a 60 Hz tick.
     /// </summary>
-    public void DanTick()
+    public void Tick()
     {
+        _ticks++;
+        while (_scores.TryPeek(out var due) && due.Tick <= _ticks)
+        {
+            _scores.Dequeue();
+            if (game(board) is { } scoreBoard) call(scoreBoard, "SetScore", due.Score);
+        }
         if (game(danPanel) is not { } movie || !_dan.TryGetValue("dan.rank", out var rank))
             return;
         if (!_danReady)

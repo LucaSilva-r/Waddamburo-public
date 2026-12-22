@@ -5,12 +5,11 @@ var self = this;
 var drawn = -1;
 
 Wd.tint(self.link.veil, 0x000000);
-self.link.veil._alpha = 45;
+self.link.veil._alpha = 60;
 
-self.link.tabLabel.text = "Link a card";
+self.link.title.text = "Link a card";
 self.link.account.text = "TaikOnline account";
-self.link.body1.text = "Tap your card";
-self.link.body2.text = "on the reader!";
+self.link.body.text = "Tap your card on the reader!";
 self.link.note1.text = "BANAPASSPORT or transit IC card";
 self.link.note2.text = "Phones and watches work too";
 self.link.foot.text = "Replaces your current card · Hit the drum to cancel";
@@ -21,7 +20,7 @@ function draw() {
     var code = Wd.get("card.code");
     var linking = Wd.get("card.linking");
     self.link._visible = linking != undefined;
-    self.plate._visible = linking == undefined && code != undefined;
+    self.tag._visible = linking == undefined && code != undefined;
     if (linking != undefined) {
         var left = Wd.get("card.linkSeconds");
         self.link.name.text = linking;
@@ -29,8 +28,8 @@ function draw() {
         self.link.fill._xscale = Math.max(0.05, Math.min(1, left / 60)) * fullFill;
     }
     if (code != undefined) {
-        self.plate.code.text = "" + code; // "482-715"
-        self.plate.secs.text = Wd.get("card.codeSeconds") + "s";
+        self.tag.code.text = "" + code; // "482-715"
+        self.tag.secs.text = Wd.get("card.codeSeconds") + "s";
     }
 }
 

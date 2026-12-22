@@ -46,9 +46,6 @@ public interface IScreenHosts : ILumenLayerHostFactory, IScreenEnds
     /// <summary>The cabinet's coins (null on free play); the service menu replaces them.</summary>
     CoinBank? Coins { get; set; }
 
-    /// <summary>The credits changed (a coin) while the entry is on stage.</summary>
-    void EntryCoinsChanged();
-
     /// <summary>A card read during entry; false when no entry runs or one is already pending.</summary>
     bool InsertEntryCard(ScoreProfile card);
 
@@ -114,9 +111,6 @@ public interface ISongSelectScreen
     /// <summary>The screen's parts are set up and the list is assigned (a movie of ours starts then).</summary>
     bool OwnReady();
 
-    /// <summary>The fast song scroll over the list (null: none).</summary>
-    ISongSelectScroll? Scroll { get; }
-
     /// <summary>The song the player is on (null: a folder or nothing).</summary>
     SongSelectSong? SongUnderCursor { get; }
 
@@ -137,17 +131,6 @@ public interface ISongSelectScreen
 
     /// <summary>Song Select comes back on the song the player is on.</summary>
     void RememberCurrentSong();
-
-    /// <summary>The song under the cursor (or in course select) joins or leaves the favourites; null: no song there.</summary>
-    (SongSelectSong Song, bool Added)? ToggleFavourite();
-}
-
-/// <summary>A fast scroll over Song Select's list: it takes the input around the movie's tick.</summary>
-public interface ISongSelectScroll
-{
-    LumenInputSnapshot Before(LumenInputSnapshot input, bool listActive, bool keepWheel = false);
-
-    void After();
 }
 
 /// <summary>The gameplay screen's movies outside the lanes: the song's panel, a course's card, AI battle's.</summary>

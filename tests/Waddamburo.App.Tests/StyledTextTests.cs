@@ -19,6 +19,34 @@ public sealed class StyledTextTests
         return (surface.Pixels[i], surface.Pixels[i + 1], surface.Pixels[i + 2], surface.Pixels[i + 3]);
     }
 
+    [NativeTextTheory]
+    [InlineData(22, 0, 1)]
+    [InlineData(32, 3, 1)]
+    [InlineData(22, 2, 2)]
+    public void MovieLabelsShareOneBaseline(int size, int outline, int scale)
+    {
+        const int width = 480, height = 120;
+        var style = new TextStyle("game", size, [TextLayer.Solid(0x101010ff, outline), TextLayer.Solid(0xffffffff)]);
+        var renderer = new Presentation.TextFieldTextures.LabelRenderer();
+        int? sharedOffset = null;
+        foreach (var label in new[] { "H国", "Head", "Body", "Songs", "Kigurumi", "きぐるみ", "楽曲" })
+        {
+            // Native layout supplies a common baseline. Compare the first ink row of
+            // each word before and after the movie renderer applies its correction.
+            var raw = NativeVerticalTextRasterizer.RenderStyled(Font, label, style, scale, width, height);
+            var surface = renderer.Render(Font, label, style, 0, scale, width, height);
+            static int[] painted(RgbaTextSurface image) => Enumerable.Range(0, height)
+                .Where(y => Enumerable.Range(0, width).Any(x => at(image, x, y).A != 0)).ToArray();
+            var rows = painted(surface);
+            var original = painted(raw);
+            Assert.NotEmpty(rows);
+            sharedOffset ??= rows[0] - original[0];
+            Assert.Equal(original.Select(y => y + sharedOffset.Value), rows);
+            if (label == "H国")
+                Assert.InRange(Math.Abs(rows[0] - (height - 1 - rows[^1])), 0, 1);
+        }
+    }
+
     // GitHub #57: full-width Latin titles drawn in a row as plain letters.
     [Fact]
     public void RowTitlesUseHalfWidthLatin() =>

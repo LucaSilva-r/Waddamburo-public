@@ -245,6 +245,8 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         _play.Lanes.Echo = !_mode.EchoesPartner || _play.Review is not null || request.Players.Length == _sourceCharts.Length ? OnlineEcho.Start(null, clear: Shell.Gameplay) : OnlineEcho.Start(Shell.Gameplay);
         if (Shell.Match.InSong)
             Shell.Match.Start(Shell.Gameplay, request.Players.ToList().FindIndex(player => player.Player != localSlot()));
+        else
+            Shell.Match.PlayedAlone();
         // A 4:3 layout (camera.aspect below 1): the stage drawn squeezed into a 4:3 picture.
         Shell.Application.Squeeze43 = !Shell.Headless && !Shell.Credit.AiBattle && _play.Charts.Length > 0 && fourThree(_play.Charts[0].Effects);
         Waddamburo.Game.Gameplay.StageEffects.Squeezes = Shell.Frontend.GameMovies;
@@ -689,7 +691,6 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         _frameTime = null; // one frame's: a frame without UpdateFrame reads the clock itself
         if (NoteStepTrace && !_play.Paused && revealed)
             traceNoteStep(time);
-        screen.UpdateVisibility(showStage, showInfo: _play.Lanes.Battle?.ResultShownAt is null);
         showVideo(time);
         return Shell.Gameplay.CreateSnapshot(time, _play.Paused ? _play.PauseInterpolation
             : Shell.Editor.FreezeAnimations && Shell.Editor.IsOpen ? 1 : interpolation,
@@ -697,6 +698,16 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
     }
 
     // Live drum input is judged per display frame (headless, per tick).
+    // The latest chart's result banner (every tick: a loop, no delegate).
+    private TimeSpan? lastBanner()
+    {
+        TimeSpan? last = null;
+        foreach (var chart in _play.Charts)
+            if (TaikoResultBanner.Time(chart) is var at && (last is null || at > last))
+                last = at;
+        return last;
+    }
+
     public override void UpdateFrame(SdlKeyboardSnapshot keys)
     {
         // The notes are drawn at the chart time of the frame's start, as the movies are blended at the frame start's
@@ -704,6 +715,8 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         // AI-don: a few ms on a slow PC) read it later than its neighbours and drew the lane ahead: it jerked forward
         // as the note in front was hit.
         _frameTime = _play.Review is null && revealed && !_play.Paused ? chartTime() : null;
+        screen.UpdateVisibility(showStage, showInfo: _play.Lanes.Battle?.ResultShownAt is null);
+        openVideo(_frameTime ?? chartTime());
         if (CanEditEffects && !Shell.Editor.IsOpen
             && keys.Presses.Any(static press => press.Key == SdlKeyboardKey.F8)) Shell.Editor.Open();
         if (_play.Review is { } review)
@@ -817,7 +830,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
             _play.Lanes.Advance(Shell.Gameplay, input.Keys, _mode.PlayerKeys(input.Keys), elapsed - _play.InputOffset);
             _play.Lanes.Echo?.Pump();
         }
-        var bannerAt = _mode.EndsAt ?? (_play.Charts.Length == 0 ? (TimeSpan?)null : _play.Charts.Max(TaikoResultBanner.Time));
+        var bannerAt = _mode.EndsAt ?? lastBanner();
         var deviceFailure = Shell.Audio?.Failure;
         var audioFailure = deviceFailure ?? _play.Music?.Failure;
         if (audioFailure is not null)
@@ -878,16 +891,8 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
                 && (overlay.Player is not { } shutter || Shell.Skin.Transitions.Covered(shutter)) || _mode.ResultsCutIn))
         {
             // An abandoned song gives its stage back: Song Select counts it again when the next one starts (#21).
-            if (input.Escape && !Shell.Arcade.Home && Shell.Credit.SongsPlayed > 0)
-            {
-                var tutorialSeen = Shell.Credit.TutorialSeen; // Giving a stage back is not a new credit.
-                var waiwaiTutorialSeen = Shell.Credit.WaiwaiTutorialSeen;
-                var aiTutorialSeen = Shell.Credit.AiTutorialSeen;
-                Shell.Credit.SongsPlayed--;
-                Shell.Credit.TutorialSeen = tutorialSeen;
-                Shell.Credit.WaiwaiTutorialSeen = waiwaiTutorialSeen;
-                Shell.Credit.AiTutorialSeen = aiTutorialSeen;
-            }
+            if (input.Escape && !Shell.Arcade.Home)
+                Shell.Credit.RefundStage();
             end(finished: !input.Escape || Shell.Arcade.Home);
         }
     }

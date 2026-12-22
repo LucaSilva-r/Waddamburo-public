@@ -26,6 +26,8 @@ internal sealed class OverlayPainter(SdlApplication application, string fontPath
     private readonly Dictionary<object, Task<VectorCanvas>> _pending = [];
     // Each slot's last text shown (its cache key).
     private readonly Dictionary<object, object> _slots = [];
+    // A text's cache key by its parts: the boxed key made once, not every frame. Dropped with its texture.
+    private readonly Dictionary<(string, float, float, float, (byte, byte, byte)?, uint), object> _textKeys = [];
 
     /// <summary>Texture pixels per stage pixel (1-3, from the window's height).</summary>
     public uint Scale => Scale720(application);
@@ -49,8 +51,24 @@ internal sealed class OverlayPainter(SdlApplication application, string fontPath
     public RenderQuad Text(string text, float x, float centreY, float width, float height, float anchor = 0.5f,
         (byte R, byte G, byte B)? tint = null, float alpha = 1, object? slot = null)
     {
+        // Drawn already (most calls, every frame): no closure, and the key boxed once (the typed map finds it).
         var scale = Scale;
-        var key = ("text", text, width, height, anchor, tint, scale);
+        if (!_textKeys.TryGetValue((text, width, height, anchor, tint, scale), out var key))
+            _textKeys[(text, width, height, anchor, tint, scale)] = key = ("text", text, width, height, anchor, tint, scale);
+        if (_cache.TryGetValue(key, out var hit))
+        {
+            _cache[key] = (hit.Texture, System.Diagnostics.Stopwatch.GetTimestamp());
+            if (slot is not null)
+                _slots[slot] = key;
+            return Quad(hit.Texture, x - width * anchor, centreY - height / 2, width, height, new RenderColor(1, 1, 1, alpha));
+        }
+        return drawText(key, text, x, centreY, width, height, anchor, tint, alpha, slot);
+    }
+
+    private RenderQuad drawText(object key, string text, float x, float centreY, float width, float height, float anchor,
+        (byte R, byte G, byte B)? tint, float alpha, object? slot)
+    {
+        var scale = Scale;
         VectorCanvas draw()
         {
             var canvas = new VectorCanvas((int)width, (int)height, (int)scale, fontPath);
@@ -147,6 +165,8 @@ internal sealed class OverlayPainter(SdlApplication application, string fontPath
         {
             application.ReleaseTexture(entry.Texture);
             _cache.Remove(key);
+            if (key is ValueTuple<string, string, float, float, float, (byte, byte, byte)?, uint> text)
+                _textKeys.Remove((text.Item2, text.Item3, text.Item4, text.Item5, text.Item6, text.Item7));
         }
     }
 

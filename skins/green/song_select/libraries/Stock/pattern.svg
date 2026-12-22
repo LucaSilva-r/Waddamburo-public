@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="448" viewBox="0 0 460 448">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7EE2FF"/>
+      <stop offset="100%" stop-color="#1B7ACC"/>
+    </linearGradient>
+    <pattern id="waves" width="64" height="64" patternUnits="userSpaceOnUse">
+      <g fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="2.5">
+        <path d="M0 32a32 32 0 0 1 64 0M9 32a23 23 0 0 1 46 0M18 32a14 14 0 0 1 28 0"/>
+        <path d="M-32 64a32 32 0 0 1 64 0M-23 64a23 23 0 0 1 46 0M-14 64a14 14 0 0 1 28 0"/>
+        <path d="M32 64a32 32 0 0 1 64 0M41 64a23 23 0 0 1 46 0M50 64a14 14 0 0 1 28 0"/>
+      </g>
+    </pattern>
+  </defs>
+  <rect width="460" height="448" fill="url(#bg)"/>
+  <rect width="460" height="448" fill="url(#waves)"/>
+</svg>

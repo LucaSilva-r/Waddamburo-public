@@ -19,7 +19,7 @@ internal abstract class SkinOverlayMovie
     // Ticks a revision may wait for its answer.
     private const int Patience = 30;
 
-    private readonly Func<LumenRenderSnapshot, IEnumerable<RenderQuad>> _compose;
+    private readonly Action<LumenRenderSnapshot, List<RenderQuad>> _compose;
     private readonly string _revisionName, _what;
     private int _revision, _answered, _waited;
     private string _key = "";
@@ -30,7 +30,7 @@ internal abstract class SkinOverlayMovie
     /// <param name="drawn">The request the movie answers a revision with.</param>
     /// <param name="what">The overlay's name, for the notice shown when the movie stops answering.</param>
     /// <param name="scope">The screen its requests are of (WdNames), <paramref name="drawn"/> its answer among them.</param>
-    protected SkinOverlayMovie(LumenGameSceneInstance scene, Func<LumenRenderSnapshot, IEnumerable<RenderQuad>> compose,
+    protected SkinOverlayMovie(LumenGameSceneInstance scene, Action<LumenRenderSnapshot, List<RenderQuad>> compose,
         string scope, string revision, string drawn, string what)
     {
         Scene = scene;
@@ -119,8 +119,21 @@ internal abstract class SkinOverlayMovie
         OnFailed?.Invoke();
     }
 
-    public IEnumerable<RenderQuad> Quads(float interpolation) => Failed || Hidden ? []
-        : _compose(new LumenScenePlayer(1280, 720, [Scene.Player.Layers[0]]).CreateRenderSnapshot(interpolation));
+    // Drawn every frame: its stage, quad buffer and composed list are made once and reused.
+    private LumenScenePlayer? _stage;
+    private readonly LumenQuadBuffer _buffer = new();
+    private readonly List<RenderQuad> _drawn = [];
+
+    /// <summary>The movie's quads: a list reused by the next call (add them to a frame at once).</summary>
+    public IEnumerable<RenderQuad> Quads(float interpolation)
+    {
+        if (Failed || Hidden)
+            return [];
+        _stage ??= new LumenScenePlayer(1280, 720, [Scene.Player.Layers[0]]);
+        _drawn.Clear();
+        _compose(_stage.CreateRenderSnapshot(interpolation, buffer: _buffer), _drawn);
+        return _drawn;
+    }
 
     /// <summary>
     /// Loads indicator/<paramref name="name"/>, or null (none in the skin, or one that does not load). Only the skin

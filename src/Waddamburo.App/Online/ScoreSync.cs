@@ -435,11 +435,6 @@ internal sealed class ScoreSync : IDisposable
         if (current is null || current.Baid != baid)
             return;
         _accounts?.Apply(current);
-        // One notice per account, replaced by each push so it shows again (a save can push twice: costume and colours).
-        var id = $"{NoticeSource.Personal}:profile:{baid}";
-        Notices.Dismiss(id);
-        Notices.Add(new Notice(id, NoticeSource.Personal, NoticeSeverity.Info,
-            Strings.T("notices.profile_changed"), DateTimeOffset.UtcNow) { Kind = "profile", Baid = baid });
         for (var side = 0; side < TaikoGuest.Profiles.Length; side++)
             if (TaikoGuest.Profiles[side] is { } joined && joined.Baid == baid)
                 TaikoGuest.Profiles[side] = joined with { Name = current.Name, Look = current.Look, Avatar = current.Avatar,

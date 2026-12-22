@@ -41,6 +41,18 @@ public static class TouchDrum
     // Fingers (or the mouse) holding a circle: which, and the offset from its centre (or resizing it by its knob).
     private static readonly Dictionary<ulong, (int Circle, bool Resize, float Dx, float Dy)> _held = [];
 
+    /// <summary>
+    /// A new run in the same process (a phone's restart): nothing of the last one's drum stays (the game sets the rest
+    /// from its settings each tick; an edit left open would keep the drum in its editor).
+    /// </summary>
+    public static void Reset()
+    {
+        (FaceRadius, Squash, Lower, Opacity, Split, Editing) = (.42f, 1, 0, .8f, false, false);
+        Dons = [(.3f, .72f, .2f), (.7f, .72f, .2f)];
+        (TopRightRow, BackCentred, TopTaken, RowRight) = (false, false, 0, 1);
+        _held.Clear();
+    }
+
     /// <summary>The resize knob on a circle's right edge (stage coordinates).</summary>
     public static (float X, float Y) Knob(int circle, float stageAspect = 16f / 9) =>
         (Dons[circle].X + Dons[circle].R / stageAspect, Dons[circle].Y);

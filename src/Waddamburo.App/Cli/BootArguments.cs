@@ -30,6 +30,9 @@ internal sealed record BootArguments(string[] Raw)
     /// <summary>--config=: optional path to a config.cfg file (used by --nijiiro for nijiiro_*_key).</summary>
     public string? ConfigPath { get; init; }
 
+    /// <summary>--rescript: with --archive/--movie, our script runs on the movie in place of its own code (MovieRescript).</summary>
+    public string? RescriptPath { get; init; }
+
     /// <summary>--skin[=folder]: the movie editor on a whole skin (its home page); bare: the skin found from here.</summary>
     public string? SkinPath { get; init; }
 
@@ -118,6 +121,7 @@ internal sealed record BootArguments(string[] Raw)
             NulmPath = option(args, "--nulm="),
             NijiiroRoot = option(args, "--nijiiro="),
             ConfigPath = option(args, "--config="),
+            RescriptPath = option(args, "--rescript="),
             SkinPath = option(args, "--skin=") ?? (args.Contains("--skin") ? "" : null),
             TranslatePath = option(args, "--translate=") ?? (args.Contains("--translate") ? "" : null),
             LintSkinPath = option(args, "--lint-skin=") ?? (args.Contains("--lint-skin") ? "" : null),

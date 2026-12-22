@@ -7,6 +7,14 @@ namespace Waddamburo.Lumen.Tests;
 /// <summary>Scripts are compiled, run by the interpreter, and judged by what they report to the host.</summary>
 public sealed class ActionScriptTests
 {
+    [Fact]
+    public void OnlyFunctionBodiesHaveSixteenBitLengths()
+    {
+        var body = string.Concat(Enumerable.Repeat("x = 1;", 8000));
+        Assert.True(ActionScript.Compile(body, "main.as", _ => 0).Length > ushort.MaxValue);
+        Assert.Throws<ActionScriptException>(() => ActionScript.Compile("function huge() {" + body + "}", "main.as", _ => 0));
+    }
+
     private const string Movie = """
         {
           "format": 1, "root": "main",
@@ -181,6 +189,9 @@ public sealed class ActionScriptTests
     [InlineData("report(true ? 1 : 2, false ? 1 : 2, 1 ? (0 ? 'a' : 'b') : 'c'); // comment\n/* block\ncomment */", "1,2,b")]
     [InlineData("var x: Number = 3; function typed(a: String, b: flash.geom.Point): Void { report(a, x); } typed('t');", "t,3")]
     [InlineData("var o = { a: 1 }; delete o.a; report(o.a, Math.floor(2.7), Math.abs(-4));", "undefined,2,4")]
+    // The conversion functions, as Flash's.
+    [InlineData("report(String(3) + 'x', String(1.5), String(true), Number('12') + 1, Number(''), isNaN(Number('a')), Boolean(''), Boolean('a'), Boolean(0));",
+        "3x,1.5,true,13,0,true,false,true,false")]
     // Objects compare by reference: the same one is equal, two alike are not.
     [InlineData("var a = { n: 1 }; var b = { n: 1 }; var m = {}; m[3] = a; report(a == a, a === a, a == b, m[3] == a, a != b, [] == []);", "true,true,false,true,true,false")]
     [InlineData("var d = new Date(2026, 10, 27, 21, 4, 9); report(d.getFullYear(), d.getMonth(), d.getDate(), d.getDay(), d.getHours(), d.getMinutes(), d.getSeconds());", "2026,10,27,5,21,4,9")]

@@ -47,7 +47,7 @@ public sealed unsafe partial class SdlDonRenderer
     /// <summary>Writes the palette (bones 1..) for a player's current frame; returns the face expression.</summary>
     private int poseNijiiro(Player player, Span<Matrix4x4> palette, Matrix4x4 turned)
     {
-        var frame = player.Position(Interpolation);
+        var frame = player.DrawnFrame(Interpolation);
         var curves = player.Motion.Curves!;
         _nijiiroPose.Evaluate(curves, frame, _nijiiroWorld);
         var placement = Matrix4x4.CreateScale(NijiiroScale) * turned;

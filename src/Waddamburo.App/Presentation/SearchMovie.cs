@@ -15,7 +15,7 @@ internal sealed class SearchMovie : SkinOverlayMovie
     public sealed record Page(string Title, string FieldLabel, string Field, string CountLabel, string Count, string RecentLabel,
         IReadOnlyList<string> History, string? ClearLabel, int Selected, IReadOnlyList<string> Legend, string Close, string? Keyboard = null, float? KeyboardTop = null);
 
-    public SearchMovie(LumenGameSceneInstance scene, Func<LumenRenderSnapshot, IEnumerable<RenderQuad>> compose)
+    public SearchMovie(LumenGameSceneInstance scene, Action<LumenRenderSnapshot, List<RenderQuad>> compose)
         : base(scene, compose, "search", "search.revision", "search.drawn", "search")
     {
         Requests.Handle("search.press", arguments =>

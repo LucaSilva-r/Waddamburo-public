@@ -16,7 +16,7 @@ namespace Waddamburo.Skins.Green.Patching;
 /// </summary>
 public static class SongSelectGenrePatch
 {
-    public const int Slots = 32;
+    public const int Slots = 48;
     private const string Source = "J-POP", EventLabel = "イベント";
 
     /// <summary>

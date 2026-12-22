@@ -399,11 +399,6 @@ internal sealed unsafe partial class RenderDevice : IDisposable
         foreach (var quad in frame.QuadSpan)
             if (_borrowedTextures.Contains(quad.Texture.Value))
                 _drawnBorrowed.Add(quad.Texture.Value);
-        // The whole window (letterbox bars included) takes the clear colour; the stage draws inside.
-        bgfx.set_view_rect(ClearView, 0, 0, (ushort)width, (ushort)height, 0, 1);
-        bgfx.set_view_clear(ClearView, (ushort)(bgfx.ClearFlags.Color | bgfx.ClearFlags.Stencil),
-            BgfxSupport.PackRgba(frame.ClearColor), 1, 0);
-        bgfx.touch(ClearView);
         RenderViewport viewport;
         if (StageRegion is { } region)
         {
@@ -425,9 +420,21 @@ internal sealed unsafe partial class RenderDevice : IDisposable
         else viewport = letterbox(stage169(frame) ? RenderViewport.AspectFit(width, height, stageAspect()) : frame.ResolveViewport(width, height), width, height);
         StageViewport = viewport;
         // Below the window's own resolution (RenderHeight), the stage draws into a target of that size, scaled up at
-        // the end (needs the blur program, which also copies); the Don prepasses then draw at that size too.
-        var scaled = RenderHeight > 0 && viewport.Height > RenderHeight && _blurProgram is not null;
+        // the end; the Don prepasses then draw at that size too.
+        var scaled = RenderHeight > 0 && viewport.Height > RenderHeight;
         var stage = scaled ? stageTarget(viewport) : viewport;
+        // The whole window (letterbox bars included) takes the clear colour; the stage draws inside. Skipped when a
+        // scaled stage covers the window on a desktop GPU: its copy writes every pixel and it keeps its own stencil (0.9 ms
+        // of an HD 530 at 1080p). Tiled GPUs (phones, Switch) keep it: there a clear spares loading the last frame.
+        var covered = scaled && !PlatformInfo.IsMobile && !PlatformInfo.IsSwitch
+            && viewport is { X: 0, Y: 0 } && viewport.Width >= width && viewport.Height >= height;
+        if (!covered)
+        {
+            bgfx.set_view_rect(ClearView, 0, 0, (ushort)width, (ushort)height, 0, 1);
+            bgfx.set_view_clear(ClearView, (ushort)(bgfx.ClearFlags.Color | bgfx.ClearFlags.Stencil),
+                BgfxSupport.PackRgba(frame.ClearColor), 1, 0);
+            bgfx.touch(ClearView);
+        }
         var ratio = (double)stage.Height / viewport.Height;
         foreach (var prepass in _prepasses)
             prepass.Record((uint)Math.Max(1, Math.Round(width * ratio)), (uint)Math.Max(1, Math.Round(height * ratio)));
@@ -459,9 +466,9 @@ internal sealed unsafe partial class RenderDevice : IDisposable
             bgfx.set_view_rect(PresentView, (short)viewport.X, (short)viewport.Y, (ushort)viewport.Width, (ushort)viewport.Height, 0, 1);
             bgfx.set_view_scissor(PresentView, (ushort)viewport.X, (ushort)viewport.Y, (ushort)viewport.Width, (ushort)viewport.Height);
             bgfx.set_view_mode(PresentView, bgfx.ViewMode.Sequential);
-            // ponytail: phones copy with the quad shader (one fetch, not the blur's five: 11.5 ms -> a few on a Mali-G57
-            // at 1920x1200); the desktop keeps the blur's copy until the two are compared there.
-            fullscreen(PresentView, _stage!.Color, PlatformInfo.IsMobile ? _quadProgram : _blurProgram!.Value, 0, 0, 1, blend: false);
+            // Copied with the quad shader: one fetch, not the blur's five (11.5 ms -> a few on a Mali-G57 at 1920x1200). The
+            // target is opaque (cleared opaque, drawn premultiplied), so its straight-to-premultiplied step changes nothing.
+            fullscreen(PresentView, _stage!.Color, _quadProgram, 0, 0, 1, blend: false);
         }
 
         drawPreviews();
@@ -557,6 +564,20 @@ internal sealed unsafe partial class RenderDevice : IDisposable
         return new RenderViewport(0, 0, size.Item1, size.Item2);
     }
 
+    // The depth-stencil format a target's masks can use: D24S8, else D32FS8 (AMD's Vulkan drivers have no D24S8: without
+    // the fallback the stage drawn below the window's resolution had no stencil, and every mask let its content through).
+    private static bgfx.TextureFormat? StencilFormat
+    {
+        get
+        {
+            var caps = bgfx.get_caps();
+            foreach (var format in (ReadOnlySpan<bgfx.TextureFormat>)[bgfx.TextureFormat.D24S8, bgfx.TextureFormat.D32FS8])
+                if ((caps->formats[(int)format] & (uint)bgfx.CapsFormatFlags.TextureFramebuffer) != 0)
+                    return format;
+            return null;
+        }
+    }
+
     // Colour (sampled by the scaling pass) and a depth-stencil for the stage's masks.
     private sealed class StageTarget : IDisposable
     {
@@ -572,9 +593,10 @@ internal sealed unsafe partial class RenderDevice : IDisposable
                 (ulong)bgfx.TextureFlags.Rt | (ulong)(bgfx.SamplerFlags.UClamp | bgfx.SamplerFlags.VClamp), null, 0);
             var attachments = stackalloc bgfx.TextureHandle[2];
             attachments[0] = target.Color;
-            var stencil = (bgfx.get_caps()->formats[(int)bgfx.TextureFormat.D24S8] & (uint)bgfx.CapsFormatFlags.TextureFramebuffer) != 0;
-            if (stencil)
-                attachments[1] = bgfx.create_texture_2d(width, height, false, 1, bgfx.TextureFormat.D24S8, (ulong)bgfx.TextureFlags.RtWriteOnly, null, 0);
+            var format = StencilFormat;
+            var stencil = format is not null;
+            if (format is { } depth)
+                attachments[1] = bgfx.create_texture_2d(width, height, false, 1, depth, (ulong)bgfx.TextureFlags.RtWriteOnly, null, 0);
             target.Buffer = bgfx.create_frame_buffer_from_handles((byte)(stencil ? 2 : 1), attachments, true);
             return target;
         }
@@ -651,7 +673,7 @@ internal sealed unsafe partial class RenderDevice : IDisposable
             bgfx.set_view_scissor(view, 0, 0, width, height);
             fullscreen(view, passes[pass].From, blur, passes[pass].X, passes[pass].Y, 1, blend: false);
         }
-        fullscreen(MainView, backdrop.BColor, blur, 0, 0, brightness, blend: true);
+        fullscreen(MainView, backdrop.BColor, _quadProgram, 0, 0, brightness, blend: true); // opaque too: a plain copy
     }
 
     // A quad over the whole view sampling a render target (flipped where targets start at the bottom left).
@@ -703,9 +725,10 @@ internal sealed unsafe partial class RenderDevice : IDisposable
             var caps = bgfx.get_caps();
             var scene = stackalloc bgfx.TextureHandle[2];
             scene[0] = backdrop.SceneColor;
-            var stencil = (caps->formats[(int)bgfx.TextureFormat.D24S8] & (uint)bgfx.CapsFormatFlags.TextureFramebuffer) != 0;
-            if (stencil)
-                scene[1] = bgfx.create_texture_2d(width, height, false, 1, bgfx.TextureFormat.D24S8, (ulong)bgfx.TextureFlags.RtWriteOnly, null, 0);
+            var format = StencilFormat;
+            var stencil = format is not null;
+            if (format is { } depth)
+                scene[1] = bgfx.create_texture_2d(width, height, false, 1, depth, (ulong)bgfx.TextureFlags.RtWriteOnly, null, 0);
             backdrop.Scene = bgfx.create_frame_buffer_from_handles((byte)(stencil ? 2 : 1), scene, true);
             var a = backdrop.AColor;
             backdrop.A = bgfx.create_frame_buffer_from_handles(1, &a, true);

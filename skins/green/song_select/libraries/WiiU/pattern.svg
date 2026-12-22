@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="448" viewBox="0 0 460 448">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#62ECFA"/>
+      <stop offset="100%" stop-color="#0E85B8"/>
+    </linearGradient>
+    <pattern id="pills" width="64" height="88" patternUnits="userSpaceOnUse">
+      <rect x="12" y="11" width="40" height="22" rx="11" fill="#FFFFFF" fill-opacity="0.17"/>
+      <rect x="-20" y="55" width="40" height="22" rx="11" fill="#FFFFFF" fill-opacity="0.17"/>
+      <rect x="44" y="55" width="40" height="22" rx="11" fill="#FFFFFF" fill-opacity="0.17"/>
+    </pattern>
+  </defs>
+  <rect width="460" height="448" fill="url(#bg)"/>
+  <rect width="460" height="448" fill="url(#pills)"/>
+</svg>

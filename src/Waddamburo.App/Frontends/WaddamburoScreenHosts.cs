@@ -50,7 +50,7 @@ internal sealed class WaddamburoScreenHosts(CreditState credit, Func<bool, SongS
         }
         if (layer.HostId == "song-select")
         {
-            var songSelect = new OwnSongSelect(createSelectSession(counting()));
+            var songSelect = new ProviderSongSelect(createSelectSession(counting()));
             _songSelect = songSelect;
             return new LumenLayerHost(songSelect, songSelect.Attach);
         }
@@ -87,10 +87,6 @@ internal sealed class WaddamburoScreenHosts(CreditState credit, Func<bool, SongS
     }
 
     public void TimeOut(SceneId screen)
-    {
-    }
-
-    public void EntryCoinsChanged()
     {
     }
 
@@ -146,63 +142,6 @@ internal sealed class WaddamburoScreenHosts(CreditState credit, Func<bool, SongS
                     session.Enter(side);
                 else
                     session.Leave(side);
-        }
-    }
-
-    /// <summary>Song Select over its session: our movie walks the library tree through select requests.</summary>
-    private sealed class OwnSongSelect(SongSelectSession session) : ISongSelectScreen, ILumenHostBinding, IDisposable
-    {
-        private bool _attached;
-
-        public SongSelectSession Session => session;
-
-        public SongSelectCatalogView Catalog => session.Catalog;
-
-        public long CatalogRevision => session.Catalog.Revision;
-
-        public void Attach(LumenPlayer movie) => _attached = true;
-
-        public void Install(LumenHostContext context)
-        {
-        }
-
-        public bool OwnReady() => _attached;
-
-        public ISongSelectScroll? Scroll => null;
-
-        public SongSelectSong? SongUnderCursor => session.CourseSelectSong
-            ?? (session.Catalog.TryGetSong(session.StartCategory, session.StartSong, out var song) ? song : null);
-
-        public int SupportLevel => 0;
-
-        public int[] ShownSupportCounts => [0, 0, 0, 0];
-
-        public bool Reloading { get; set; }
-
-        public void ShowPartner(int? side)
-        {
-        }
-
-        // Our movie's options are the engine's already (TaikoGuest.Options).
-        public void KeepOptions()
-        {
-        }
-
-        public void RememberCurrentSong()
-        {
-            if (SongUnderCursor is not null && session.CourseSelect is { } at)
-                session.Remember(at.Category, at.Song);
-        }
-
-        public (SongSelectSong Song, bool Added)? ToggleFavourite() => null;
-
-        public void Dispose()
-        {
-            session.Timer.Stop();
-            session.RecordPick();
-            // A reload (library, grouping, order, search) keeps the music playing.
-            if (!Reloading)
-                session.StopMusic();
         }
     }
 

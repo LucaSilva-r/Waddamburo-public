@@ -238,7 +238,21 @@ public sealed class TaikoLongNotePresentation
     public IEnumerable<(TimeSpan Start, LumenSceneLayer Layer)> NoteLayers(TimeSpan time,
         Func<TimeSpan, TimeSpan, ChartBranch?, (float X, float Y)> position, (float X, float Y) target, bool bodies = true, float right = 1380, bool showText = true)
     {
-        var retained = new HashSet<int>();
+        var layers = new List<(TimeSpan Start, LumenSceneLayer Layer)>();
+        AddNoteLayers(layers, time, position, target, bodies, right, showText);
+        return layers;
+    }
+
+    // Reused by AddNoteLayers (every frame).
+    private readonly HashSet<int> _retained = [];
+    private readonly List<int> _dropped = [];
+
+    /// <summary>The long notes on screen at <paramref name="time"/>, added to <paramref name="into"/> (nothing allocated).</summary>
+    public void AddNoteLayers(List<(TimeSpan Start, LumenSceneLayer Layer)> into, TimeSpan time,
+        Func<TimeSpan, TimeSpan, ChartBranch?, (float X, float Y)> position, (float X, float Y) target, bool bodies = true, float right = 1380, bool showText = true)
+    {
+        var retained = _retained;
+        retained.Clear();
         for (var index = _chart.LongNotes.Length - 1; index >= 0; index--)
         {
             var note = _chart.LongNotes[index];
@@ -276,7 +290,7 @@ public sealed class TaikoLongNotePresentation
                 layer.Player.HoldStill();
             }
             if (bodies)
-                yield return (note.StartTime, layer with { Transform = transform });
+                into.Add((note.StartTime, layer with { Transform = transform }));
             // Traced: a roll spawns onp_renda(_dai)_moji below it, sized with the same SetWidth.
             if (!showText || note.IsBalloon || _createText is null) continue;
             if (!_texts.TryGetValue(index, out var text))
@@ -284,9 +298,13 @@ public sealed class TaikoLongNotePresentation
             text.Player.Publish("note.length", LumenHostValue.FromNumber(length));
             _movies?.Sized(text.Player, length);
             text.Player.HoldStill();
-            yield return (note.StartTime, text with { Transform = transform with { Y = head.Y + TaikoNoteText.Offset } });
+            into.Add((note.StartTime, text with { Transform = transform with { Y = head.Y + TaikoNoteText.Offset } }));
         }
-        foreach (var index in _visible.Keys.Where(index => !retained.Contains(index)).ToArray())
+        _dropped.Clear();
+        foreach (var index in _visible.Keys)
+            if (!retained.Contains(index))
+                _dropped.Add(index);
+        foreach (var index in _dropped)
         {
             _visible.Remove(index);
             _texts.Remove(index);
@@ -315,7 +333,7 @@ public sealed class TaikoLongNotePresentation
 
     public IEnumerable<LumenPlayer> Players => _visible.Values.Select(layer => layer.Player)
         .Append(_counter.Player).Append(_balloon.Player)
-        .Concat(_kusudama is null ? [] : [_kusudama.Player]);
+        .Concat(_kusudama is { } kusudama ? [kusudama.Player] : []);
 
     private void begin(int index)
     {
@@ -324,7 +342,7 @@ public sealed class TaikoLongNotePresentation
         var note = _chart.LongNotes[index];
         if (note.Kind == PlayableLongNoteKind.Kusudama && _kusudama is not null)
         {
-            _overlay = _kusudama;
+            _overlay = _kusudama.Value;
             _sharedKusudama?.Enter(note.RequiredHits);
             Started?.Invoke(PlayableLongNoteKind.Kusudama, note.RequiredHits, _chart.IsGoGoAt(note.StartTime, note.Branch));
             Changed?.Invoke();

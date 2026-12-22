@@ -46,9 +46,12 @@ public sealed partial class AudioMixer
     /// <summary>A stream's frames put on the device and still queued there (the song clock), or null.</summary>
     public (ulong Submitted, ulong Queued)? StreamCounters(AudioPlaybackHandle handle)
     {
+        // Read every frame (the song clock): a loop, not a lambda capturing the handle.
         lock (_gate)
-            return _deviceVoices.Find(voice => voice.Handle == handle) is { } voice
-                ? (voice.Stream.SubmittedFrames, voice.Stream.QueuedFrames) : null;
+            foreach (var voice in _deviceVoices)
+                if (voice.Handle == handle)
+                    return (voice.Stream.SubmittedFrames, voice.Stream.QueuedFrames);
+        return null;
     }
 
     private DeviceVoice? startDevice(AudioPlaybackHandle handle, AudioBus bus, float volume, AudioClip? clip, bool loop,

@@ -45,6 +45,8 @@ public interface ISongBoardTextureService
 
     /// <summary>An open folder's description: the lines ('\n') as vertical columns, right to left.</summary>
     LumenNativeSurfaceKey GetFolderDescription(string lines, uint outlineRgb);
+    /// <summary>The open folder's picture (344x424) for a feature folder the game has no art for: its songs' titles.</summary>
+    LumenNativeSurfaceKey GetFolderSongList(IReadOnlyList<SongSelectSong> songs);
 }
 
 public sealed record SongPreviewRequest(
@@ -97,6 +99,14 @@ public sealed class SongSelectSession
 
     // --- The screen's state, whatever movie shows it ---
 
+    /// <summary>
+    /// What the movie said of its screen (Wd.request("select.state", key, value, drum)): text, bool or number by key
+    /// and drum (0 the screen, 1 or 2 a drum). A key never sent reads null.
+    /// </summary>
+    public Dictionary<(string Key, int Drum), object?> Reported { get; } = [];
+
+    public object? Report(string key, int drum = 0) => Reported.GetValueOrDefault((key, drum));
+
     /// <summary>The folder the cursor starts on.</summary>
     public int StartCategory { get; init; }
 
@@ -123,6 +133,27 @@ public sealed class SongSelectSession
         if (!Counting)
             Timer.Stop();
         CountdownStarted?.Invoke(seconds);
+    }
+
+    /// <summary>Keep the remaining credit time unless the course transition needs a minimum.</summary>
+    public bool ExtendCountdown(string phase)
+    {
+        if (TimeLeft is not { } left)
+            return false;
+        var seconds = phase switch
+        {
+            "course" when left < 30 => 30,
+            "options" when left == 0 => 10,
+            // AI battle (ghost_song_select's TIME table): the support drawer opens with at least 15 seconds, and
+            // its option panels get 30 when the clock runs out.
+            "support" when left < 15 => 15,
+            "aiOptions" when left == 0 => 30,
+            _ => 0,
+        };
+        if (seconds == 0)
+            return false;
+        StartCountdown(seconds);
+        return true;
     }
 
     public void StopCountdown()
@@ -303,6 +334,10 @@ public sealed class SongSelectSession
         return _textures.GetSongTitle(selected, Catalog.BoardStyle(category, selected), kind);
     }
 
+    /// <summary>The random board's title of a song it rolls past.</summary>
+    public LumenNativeSurfaceKey GetRollingTitle(SongSelectSong song, SongBoardTextureKind kind) =>
+        _textures.GetSongTitle(song, Catalog.BoardStyle(Catalog.RollCategory, song), kind);
+
     public LumenNativeSurfaceKey GetFolderName(string name, SongBoardTextureKind kind, uint outlineRgb = 0) =>
         _textures.GetFolderName(name, kind, outlineRgb);
 
@@ -311,6 +346,8 @@ public sealed class SongSelectSession
     public LumenNativeSurfaceKey GetFolderArt(FolderArt art, FolderArtPart part) => _textures.GetFolderArt(art, part);
 
     public LumenNativeSurfaceKey GetFolderDescription(string lines, uint outlineRgb) => _textures.GetFolderDescription(lines, outlineRgb);
+
+    public LumenNativeSurfaceKey GetFolderSongList(IReadOnlyList<SongSelectSong> songs) => _textures.GetFolderSongList(songs);
 
     /// <remarks><paramref name="options"/>: each drum's play options (left, right).</remarks>
     public SongSelection Select(int category, int song, int playerOneCourse, int playerTwoCourse,

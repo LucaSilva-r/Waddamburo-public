@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="448" viewBox="0 0 460 448">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFCE78"/>
+      <stop offset="100%" stop-color="#E85A35"/>
+    </linearGradient>
+    <pattern id="stripes" width="160" height="160" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect x="0"   width="32" height="160" fill="#FF5F55" fill-opacity="0.24"/>
+      <rect x="32"  width="32" height="160" fill="#FFC341" fill-opacity="0.24"/>
+      <rect x="64"  width="32" height="160" fill="#6EE182" fill-opacity="0.24"/>
+      <rect x="96"  width="32" height="160" fill="#5FC3FF" fill-opacity="0.24"/>
+      <rect x="128" width="32" height="160" fill="#B478FF" fill-opacity="0.24"/>
+    </pattern>
+  </defs>
+  <rect width="460" height="448" fill="url(#bg)"/>
+  <rect width="460" height="448" fill="url(#stripes)"/>
+</svg>

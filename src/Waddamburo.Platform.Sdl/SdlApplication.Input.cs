@@ -49,11 +49,17 @@ public sealed unsafe partial class SdlApplication
     /// <summary>Touches play the drum (touch_drum = off: only the back, menu and search buttons answer).</summary>
     public bool TouchDrumEnabled { get; set; } = true;
 
+    /// <summary>A screen that only waits for one press (results, game over, a story's next page): the drum is hidden and a
+    /// tap anywhere presses this pad (0-3: left ka, left don, right don, right ka), as a mouse click does
+    /// (<see cref="ClickPad"/>). Its buttons still answer. Null: the drum shows.</summary>
+    public int? TapPad { get; set; }
+
     /// <summary>Song select: the search button (Tab) answers too.</summary>
     public bool TouchSearch { get; set; }
 
     /// <summary>The notices button beside the back button answers touches (outside songs and menus).</summary>
     public bool TouchNotices { get; set; }
+    public SdlKeyboardKey TouchNoticesKey { get; set; } = SdlKeyboardKey.E;
 
     /// <summary>Song Select (home): the favourite button under the search button marks the song under the cursor.</summary>
     public bool TouchFavourite { get; set; }
@@ -287,6 +293,10 @@ public sealed unsafe partial class SdlApplication
     /// mouse (a click is a don) and the touch drum.
     /// </summary>
     public bool PointerInput { get; set; }
+    public bool RightClickBack { get; set; }
+
+    /// <summary>A menu driving continuous movement from held directions supplies its own repeat timing.</summary>
+    public bool ContinuousNavigation { get; set; }
 
     /// <summary>The open overlay takes the pointer (a settings or pause menu): touches and clicks go to it, not to the
     /// menu buttons or a don (set by the host each tick).</summary>
@@ -481,7 +491,7 @@ public sealed unsafe partial class SdlApplication
         var now = SDL_GetTicksNS();
         foreach (var key in _textInput ? RepeatingTextKeys : RepeatingKeys)
         {
-            if (!_menuInput || _capturing || !_pressedKeys.Contains(key))
+            if (!_menuInput || _capturing || (ContinuousNavigation && !OverlayOpen) || !_pressedKeys.Contains(key))
             {
                 _repeatAt.Remove(key);
                 continue;
@@ -603,7 +613,7 @@ public sealed unsafe partial class SdlApplication
             TouchDrum.Back => SdlKeyboardKey.Escape,
             TouchDrum.Search => SdlKeyboardKey.Tab,
             TouchDrum.Favourite => SdlKeyboardKey.P, // ponytail: GameAction.Favourite's default key, as Search presses Tab
-            TouchDrum.Notices => SdlKeyboardKey.E,
+            TouchDrum.Notices => TouchNoticesKey,
             >= TouchDrum.KeyBase => input.Code - TouchDrum.KeyBase < TouchKeys.Count ? TouchKeys[input.Code - TouchDrum.KeyBase].Key : null,
             _ => SdlInputBindings.Pads[input.Code],
         }

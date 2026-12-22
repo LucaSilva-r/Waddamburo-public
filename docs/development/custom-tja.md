@@ -165,7 +165,9 @@ chart uses the file offset. The file's balloon counts are consumed in chart orde
 Course-wide exams use `type,red,gold,direction`. Minimums (`m`) support gauge (`g`),
 good judgements (`jp`), roll hits (`r`), total hits (`h`), combo (`c`) and score (`s`).
 Strict upper bounds (`l`) support OK judgements (`jg`) and misses (`jb`).
-Unsupported exam types or directions cause the file to be skipped. Use JSON for per-song exams.
+An exam after a `#NEXTSONG` counts for that song alone and replaces the header's of the same number:
+the song is judged by its end, and a song without one (or with `0`) has no such requirement.
+Unsupported exam types or directions cause the file to be skipped.
 
 ### JSON series
 

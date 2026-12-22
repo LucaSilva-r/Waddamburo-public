@@ -22,7 +22,13 @@ public sealed record NudMaterial(
     byte AlphaFunction,
     byte AlphaReference,
     ushort CullMode,
-    ImmutableArray<uint> TextureIds)
+    ImmutableArray<uint> TextureIds,
+    // The first texture's wrap modes (1 repeat, 2 mirror, 3 clamp: public NUD knowledge).
+    byte WrapS = 1,
+    byte WrapT = 1,
+    byte MinFilter = 0,
+    byte MagFilter = 0,
+    byte MipDetail = 0)
 {
     public byte ShaderKind => (byte)Flags;
 }
@@ -234,7 +240,12 @@ public sealed class NudFile
             source[offset + 14],
             source[offset + 15],
             u16(source, offset + 18),
-            textures.MoveToImmutable());
+            textures.MoveToImmutable(),
+            textureCount > 0 ? source[offset + MaterialHeaderLength + 12] : (byte)1,
+            textureCount > 0 ? source[offset + MaterialHeaderLength + 13] : (byte)1,
+            textureCount > 0 ? source[offset + MaterialHeaderLength + 14] : (byte)0,
+            textureCount > 0 ? source[offset + MaterialHeaderLength + 15] : (byte)0,
+            textureCount > 0 ? source[offset + MaterialHeaderLength + 16] : (byte)0);
     }
 
     private static ImmutableArray<ushort> expandTriangleStrip(

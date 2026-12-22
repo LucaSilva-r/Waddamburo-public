@@ -98,6 +98,15 @@ internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenM
     /// <param name="warm">The reachable screens may load too (nothing moving, no song playing): see <see cref="Want"/>.</param>
     public void UploadAhead(bool still = false, bool warm = false)
     {
+        // Nothing to load (every frame of a song): skip the closures and the dictionary walk.
+        if (!warm && !movies.HasPrefetches)
+            return;
+        uploadAhead(still, warm);
+    }
+
+    // The local function captures locals: its closure is made on entry, so here, past the early return.
+    private void uploadAhead(bool still, bool warm)
+    {
         var budget = still ? StillBudget : UploadAheadBudget;
         var start = Stopwatch.GetTimestamp();
         // A switch waits for its own prefetch (the attract's caution screen held 7.6 s for the demo at the moving cap):
@@ -149,8 +158,14 @@ internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenM
     public void Want(IEnumerable<(SceneDefinition Scene, int Depth)> screens)
     {
         var seen = new HashSet<(string ArchiveId, string MovieId)>();
-        _wanted = [.. screens.SelectMany(screen => keys(screen.Scene.Layers).Select(key => new Wanted(key, screen.Scene.Id, screen.Depth)))
+        Wanted[] wanted = [.. screens.SelectMany(screen => keys(screen.Scene.Layers).Select(key => new Wanted(key, screen.Scene.Id, screen.Depth)))
             .Where(wanted => seen.Add(wanted.Key))];
+        // An archive's movies together (at its first place, each depth on its own): the decode keeps one archive read,
+        // so interleaved archives were read again and again (Green: 452 MiB read for 244 MiB of archives).
+        var first = new Dictionary<(int, string), int>();
+        for (var i = 0; i < wanted.Length; i++)
+            first.TryAdd((wanted[i].Depth, wanted[i].Key.ArchiveId), i);
+        _wanted = [.. wanted.OrderBy(wanted => first[(wanted.Depth, wanted.Key.ArchiveId)])];
         _protected = [.. _wanted.Where(static wanted => wanted.Depth == 1).Select(static wanted => wanted.Key)];
         _skipped = [];
         _depthLimit = int.MaxValue;
@@ -402,6 +417,10 @@ internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenM
 
     public void Dispose()
     {
+        // Finish the outstanding texture decode before the renderer and its dependencies shut down.
+        // A failed speculative load has no scene left to report it to.
+        if (_warming is { } warming)
+            ((Task)warming.Content).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing).GetAwaiter().GetResult();
         SceneTextures.Release(application, _textures.Concat(_heldTextures).Concat(_kept.Values.SelectMany(static kept => kept.Textures)));
         releaseUploadedAhead();
         dropWarming();

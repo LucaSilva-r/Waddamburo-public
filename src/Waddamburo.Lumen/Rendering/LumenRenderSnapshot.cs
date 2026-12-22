@@ -101,6 +101,9 @@ public sealed class LumenQuadBuffer
 
     internal int Generation { get; private set; }
 
+    // The snapshot over this buffer, made again for each frame into it (the last one is stale then anyway).
+    internal LumenRenderSnapshot? Snapshot { get; set; }
+
     internal ImmutableArray<LumenRenderQuad>.Builder Reuse()
     {
         Generation++;
@@ -131,32 +134,46 @@ public sealed class LumenRenderSnapshot
 
     private LumenRenderSnapshot(float stageWidth, float stageHeight, LumenQuadBuffer buffer)
     {
+        _buffer = buffer;
+        reset(stageWidth, stageHeight);
+    }
+
+    private void reset(float stageWidth, float stageHeight)
+    {
         StageWidth = stageWidth;
         StageHeight = stageHeight;
-        _buffer = buffer;
-        _generation = buffer.Generation;
-        Count = buffer.Quads.Count;
+        _generation = _buffer!.Generation;
+        Count = _buffer.Quads.Count;
+        _quads = null;
     }
 
     /// <summary>
     /// A snapshot over <paramref name="buffer"/> as it is now, without copying it: valid until the next one is made into
     /// it. Whatever keeps it longer keeps <see cref="Detached"/>.
     /// </summary>
-    internal static LumenRenderSnapshot Shared(float stageWidth, float stageHeight, LumenQuadBuffer buffer) =>
-        new(stageWidth, stageHeight, buffer);
+    // ponytail: one snapshot object per buffer, re-pointed each frame (no object per frame); a stale reference now reads
+    // the new frame instead of throwing, so whatever keeps one keeps Detached(), as before.
+    internal static LumenRenderSnapshot Shared(float stageWidth, float stageHeight, LumenQuadBuffer buffer)
+    {
+        if (buffer.Snapshot is { } snapshot)
+            snapshot.reset(stageWidth, stageHeight);
+        else
+            buffer.Snapshot = snapshot = new LumenRenderSnapshot(stageWidth, stageHeight, buffer);
+        return snapshot;
+    }
 
     private readonly LumenQuadBuffer? _buffer;
-    private readonly int _generation;
+    private int _generation;
     private ImmutableArray<LumenRenderQuad>? _quads;
 
-    public float StageWidth { get; }
+    public float StageWidth { get; private set; }
 
-    public float StageHeight { get; }
+    public float StageHeight { get; private set; }
 
     /// <summary>The quads, as an array of their own (a shared snapshot copies them out on first use).</summary>
     public ImmutableArray<LumenRenderQuad> Quads => _quads ??= buffer.ToImmutable();
 
-    public int Count { get; }
+    public int Count { get; private set; }
 
     /// <summary>A quad, without copying the rest.</summary>
     public ref readonly LumenRenderQuad this[int index] =>
@@ -177,6 +194,24 @@ public sealed class LumenRenderSnapshot
             quads[index] = change(quads[index]);
         return this;
     }
+
+    /// <summary>As <see cref="Map(Func{LumenRenderQuad, LumenRenderQuad})"/>, the change's state passed in: a static lambda
+    /// allocates nothing per frame.</summary>
+    public LumenRenderSnapshot Map<TState>(TState state, Func<TState, LumenRenderQuad, LumenRenderQuad> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        if (_buffer is null)
+            return mapped(state, change);
+        var quads = buffer;
+        _quads = null; // copied out before the change
+        for (var index = 0; index < quads.Count; index++)
+            quads[index] = change(state, quads[index]);
+        return this;
+    }
+
+    // Its lambda here: one in Map would allocate its closure on entry, the in-place path too.
+    private LumenRenderSnapshot mapped<TState>(TState state, Func<TState, LumenRenderQuad, LumenRenderQuad> change) =>
+        new(StageWidth, StageHeight, Quads.Select(quad => change(state, quad)));
 
     private ImmutableArray<LumenRenderQuad>.Builder buffer => _buffer!.Generation == _generation ? _buffer.Quads
         : throw new InvalidOperationException("A shared snapshot was read after its buffer was reused (keep Detached() instead).");

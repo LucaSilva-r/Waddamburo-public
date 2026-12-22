@@ -47,6 +47,9 @@ public sealed class SystemIndicators : ISystemIndicators
     /// <summary>True hides the coin/free-play line (home without the arcade HUD); the join prompts stay.</summary>
     public Func<bool>? HideCoinType { get; set; }
 
+    /// <summary>Home: no card reader, and the entry's top-right buttons stand where the card prompt would.</summary>
+    public Func<bool>? HideCard { get; set; }
+
     /// <summary>The (expected) player's drum: 0 left, 1 right. The panels mirror for the right one (traced).</summary>
     public int Side { get; set; }
 
@@ -125,6 +128,10 @@ public sealed class SystemIndicators : ISystemIndicators
             // Coin mode (traced session2-coins): coin type 0 (1 for service credits, CoinsChanged), the credit
             // count, and per side the credits still missing (-1 once joined). The split panel only comes with a join.
             CoinsChanged();
+            // Both drums already in: a second player back from Song Select joins on the entry's first tick, before this
+            // runs, so the panel closes again (it stayed up asking for coins).
+            if (scene == ScreenKind.Entry && TwoPlayers)
+                EntryJoined();
             return;
         }
         // In Song Select the joined player has no prompt (-1); the unjoined drum uses
@@ -207,6 +214,7 @@ public sealed class SystemIndicators : ISystemIndicators
         }
         // The second player: the panel closes on both sides.
         Rejoin = false;
+        _joined = true;
         _messageDelay = -1;
         call(_coins, "SetScene", LumenHostValue.FromNumber(4));
         call(_coins, "SetVisibleSplitPanel", LumenHostValue.FromBoolean(false), LumenHostValue.FromBoolean(false));
@@ -301,11 +309,12 @@ public sealed class SystemIndicators : ISystemIndicators
         if (_scene == ScreenKind.Tutorial || _scene == ScreenKind.Entry && Rejoin)
             call(_coins, "SetVisibieMsg", LumenHostValue.FromBoolean(false));
         // 0 good, 1 warning, 2 disconnected (network_icon LABEL); no server configured: disconnected.
-        call(_network, "SetType", LumenHostValue.FromNumber(NetworkIcon?.Invoke() ?? 2));
-        call(_card, "SetOnline", LumenHostValue.FromNumber(_online ? 1 : 0));
-        call(_card, "SetCamera", LumenHostValue.FromNumber(0));
-        call(_card, "SetBncoin", LumenHostValue.FromNumber(0));
-        call(_card, "SetBurst", LumenHostValue.FromBoolean(false), LumenHostValue.FromNumber(0));
+        // Every tick: the argument lists are kept (the values are a few constants).
+        call(_network, "SetType", Numbers[Math.Clamp(NetworkIcon?.Invoke() ?? 2, 0, 2)]);
+        call(_card, "SetOnline", Numbers[_online ? 1 : 0]);
+        call(_card, "SetCamera", Numbers[0]);
+        call(_card, "SetBncoin", Numbers[0]);
+        call(_card, "SetBurst", NoBurst);
         _network.Advance();
         _card.Advance();
         _coins.Advance();
@@ -315,15 +324,31 @@ public sealed class SystemIndicators : ISystemIndicators
     public LumenRenderSnapshot CreateSnapshot(bool overIntermission, float interpolation)
     {
         var layers = Scene.Player.Layers;
-        IEnumerable<LumenSceneLayer> visible = overIntermission
-            ? _cardVisible ? [layers[0], layers[1]] : [layers[0]]
-            : _coinsVisible ? [layers[2]] : [];
-        return new LumenScenePlayer(1280, 720, visible).CreateRenderSnapshot(interpolation);
+        // Every frame: one kept array (layers are values).
+        var visible = _visible;
+        var count = 0;
+        if (overIntermission)
+        {
+            visible[count++] = layers[0];
+            if (_cardVisible && HideCard?.Invoke() != true)
+                visible[count++] = layers[1];
+        }
+        else if (_coinsVisible)
+            visible[count++] = layers[2];
+        // Into a reused buffer each (the two are composed one after the other): no quad array per frame.
+        return LumenScenePlayer.Render(1280, 720, visible.AsSpan(0, count), interpolation,
+            buffer: _buffers[overIntermission ? 1 : 0]);
     }
+
+    private readonly LumenSceneLayer[] _visible = new LumenSceneLayer[2];
+    private readonly LumenQuadBuffer[] _buffers = [new(), new()];
 
     /// <summary>The network icon alone, for the black screen between scene loads.</summary>
     public LumenRenderSnapshot CreateNetworkSnapshot(float interpolation) =>
         new LumenScenePlayer(1280, 720, [Scene.Player.Layers[0]]).CreateRenderSnapshot(interpolation);
+
+    private static readonly LumenHostValue[][] Numbers = [[LumenHostValue.FromNumber(0)], [LumenHostValue.FromNumber(1)], [LumenHostValue.FromNumber(2)]];
+    private static readonly LumenHostValue[] NoBurst = [LumenHostValue.FromBoolean(false), LumenHostValue.FromNumber(0)];
 
     private static void call(LumenPlayer player, string name, params LumenHostValue[] arguments)
     {

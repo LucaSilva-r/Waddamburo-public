@@ -1,91 +1,16 @@
-// card: the cabinet's card prompt in Green's look (Waddamburo's Green frontend), in place of the pairing pill. The
-// code to enter on TaikOnline on a small orange plaque like Green's BANAPASSPORT badge, at the top centre (the only
-// spot free on every screen: Don-chan, the entry's boards and the demo label take the corners). No greeting: the game
-// greets a card itself. A player linking a card: a cream board over the dimmed attract screen (tap the card, a
-// minute's gauge, a drum cancels); the game logs the player in once the card is linked.
+// card: the cabinet's card prompt in the TaikOnline screen's look, in place of the pairing pill. The code to enter on
+// TaikOnline is a black tag at the top centre (the only spot free on every screen: Don-chan, the entry's boards and the
+// demo label take the corners). No greeting: the game greets a card itself. A player linking a card: the red question box
+// over the dimmed attract screen (tap the card, a minute's gauge, a drum cancels); the game logs the player in once the
+// card is linked.
 {
  "format": 2,
  "frameRate": 60,
  "root": "main",
  "textures": {
-  "px": "textures/px.svg",
-  "cardCream": "textures/cardCream.svg",
-  "track": "textures/track.svg",
-  "barBlue": "textures/barBlue.svg",
-  "tabGreen": "textures/tabGreen.svg",
-  "artCard": "textures/artCard.svg",
-  "plaque": "textures/plaque.svg"
+  "artCard": "textures/artCard.svg"
  },
  "shapes": {
-  "px": {
-   "texture": "px",
-   "rect": [
-    0,
-    0,
-    4,
-    4
-   ]
-  },
-  "panel": {
-   "texture": "cardCream",
-   "rect": [
-    0,
-    0,
-    48,
-    52
-   ],
-   "slice": [
-    20,
-    20,
-    20,
-    24
-   ]
-  },
-  "track": {
-   "texture": "track",
-   "rect": [
-    0,
-    0,
-    48,
-    22
-   ],
-   "slice": [
-    11,
-    10,
-    11,
-    10
-   ]
-  },
-  "fill": {
-   "texture": "barBlue",
-   "rect": [
-    0,
-    0,
-    12,
-    12
-   ],
-   "slice": [
-    6,
-    6,
-    6,
-    6
-   ]
-  },
-  "tab": {
-   "texture": "tabGreen",
-   "rect": [
-    0,
-    0,
-    64,
-    58
-   ],
-   "slice": [
-    22,
-    22,
-    22,
-    22
-   ]
-  },
   "artCard": {
    "texture": "artCard",
    "rect": [
@@ -94,64 +19,56 @@
     270,
     300
    ]
-  },
-  "plate": {
-   "texture": "plaque",
-   "rect": [
-    0,
-    0,
-    48,
-    56
-   ],
-   "slice": [
-    18,
-    18,
-    18,
-    22
-   ]
   }
  },
  "texts": {
+  "code": {
+   "rect": [
+    0,
+    -20,
+    150,
+    40
+   ],
+   "font": "game",
+   "size": 30,
+   "align": "left",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "color": "#ffd535"
+  },
   "secs": {
    "rect": [
-    -44,
-    -10,
-    44,
-    20
+    -60,
+    -14,
+    60,
+    28
    ],
-   "font": "green-menu",
-   "size": 16,
+   "font": "game",
+   "size": 19,
    "align": "right",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "color": "#ffffff"
+  },
+  "account": {
+   "rect": [
+    0,
+    -14.25,
+    430,
+    28.5
+   ],
+   "font": "game",
+   "size": 19,
+   "align": "left",
    "fit": "shrink",
    "text": "",
    "valign": "center",
    "layers": [
     {
      "grow": 2,
-     "color": "#7a2400"
-    },
-    {
-     "color": "#ffffff"
-    }
-   ]
-  },
-  "tabLabel": {
-   "rect": [
-    0,
-    -24.0,
-    300,
-    48
-   ],
-   "font": "green-menu",
-   "size": 32,
-   "align": "left",
-   "fit": "clip",
-   "text": "",
-   "valign": "center",
-   "layers": [
-    {
-     "grow": 3,
-     "color": "#1a1a1a"
+     "color": "#161010"
     },
     {
      "color": "#ffffff"
@@ -161,163 +78,126 @@
   "name": {
    "rect": [
     0,
-    -28.0,
-    420,
-    56
+    -30.0,
+    430,
+    60.0
    ],
-   "font": "green-menu",
-   "size": 44,
+   "font": "game",
+   "size": 40,
    "align": "left",
    "fit": "shrink",
    "text": "",
    "valign": "center",
-   "layers": [
-    {
-     "grow": 3,
-     "color": "#1a1a1a"
-    },
-    {
-     "color": "#ffffff"
-    }
-   ]
-  },
-  "label": {
-   "rect": [
-    0,
-    -14.0,
-    420,
-    28
-   ],
-   "font": "green-menu",
-   "size": 20,
-   "align": "left",
-   "fit": "shrink",
-   "text": "",
-   "valign": "center",
-   "color": "#6b5a3a"
+   "style": "shop-category"
   },
   "body": {
    "rect": [
     0,
-    -17.0,
-    420,
-    34
+    -21.0,
+    430,
+    42.0
    ],
-   "font": "green-menu",
-   "size": 26,
-   "align": "left",
-   "fit": "shrink",
-   "text": "",
-   "valign": "center",
-   "color": "#1a1a1a"
-  },
-  "bodyRed": {
-   "rect": [
-    0,
-    -17.0,
-    420,
-    34
-   ],
-   "font": "green-menu",
-   "size": 26,
-   "align": "left",
-   "fit": "shrink",
-   "text": "",
-   "valign": "center",
-   "color": "#ef3d2b"
-  },
-  "note": {
-   "rect": [
-    0,
-    -12.0,
-    420,
-    24
-   ],
-   "font": "green-menu",
-   "size": 16,
-   "align": "left",
-   "fit": "shrink",
-   "text": "",
-   "valign": "center",
-   "color": "#6b5a3a"
-  },
-  "foot": {
-   "rect": [
-    0,
-    -10.0,
-    420,
-    20
-   ],
-   "font": "green-menu",
-   "size": 14,
-   "align": "left",
-   "fit": "shrink",
-   "text": "",
-   "valign": "center",
-   "color": "#6b5a3a"
-  },
-  "count": {
-   "rect": [
-    -20.0,
-    -13.0,
-    40,
-    26
-   ],
-   "font": "green-menu",
-   "size": 20,
-   "align": "center",
-   "fit": "shrink",
-   "text": "",
-   "valign": "center",
-   "color": "#1a1a1a"
-  },
-  "plateCode": {
-   "rect": [
-    0,
-    -18,
-    130,
-    36
-   ],
-   "font": "green-menu",
-   "size": 30,
+   "font": "game",
+   "size": 28,
    "align": "left",
    "fit": "shrink",
    "text": "",
    "valign": "center",
    "layers": [
     {
-     "grow": 3,
-     "color": "#7a2400"
+     "grow": 2,
+     "color": "#161010"
     },
     {
      "color": "#ffffff"
     }
    ]
+  },
+  "note": {
+   "rect": [
+    0,
+    -13.5,
+    430,
+    27.0
+   ],
+   "font": "game",
+   "size": 18,
+   "align": "left",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 2,
+     "color": "#161010"
+    },
+    {
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "count": {
+   "rect": [
+    -30,
+    -16,
+    60,
+    32
+   ],
+   "font": "game",
+   "size": 24,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 2,
+     "color": "#161010"
+    },
+    {
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "foot": {
+   "rect": [
+    -380,
+    -13,
+    760,
+    26
+   ],
+   "font": "game",
+   "size": 17,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "color": "#ffffff"
   }
  },
  "sprites": {
-  "plateClip": {
+  "tagClip": {
    "frames": 1,
    "layers": [
     {
-     "character": "plate",
+     "character": "parts:pageTag",
      "name": "box",
      "keys": [
       {
        "frame": 0,
-       "scaleX": 4.083333333333333,
-       "scaleY": 0.9285714285714286
+       "scaleX": 3.7777777777777777,
+       "scaleY": 1.0769230769230769
       }
      ]
     },
     {
-     "character": "plateCode",
+     "character": "code",
      "name": "code",
      "keys": [
       {
        "frame": 0,
-       "x": 16,
-       "y": 26
+       "x": 28,
+       "y": 28
       }
      ]
     },
@@ -327,8 +207,8 @@
      "keys": [
       {
        "frame": 0,
-       "x": 180,
-       "y": 27
+       "x": 246,
+       "y": 29
       }
      ]
     }
@@ -338,51 +218,51 @@
    "frames": 1,
    "layers": [
     {
-     "character": "px",
+     "character": "parts:px",
      "name": "veil",
+     "anchor": "stretch",
      "keys": [
       {
        "frame": 0,
        "scaleX": 320,
        "scaleY": 180
       }
-     ],
-     "anchor": "stretch"
+     ]
     },
     {
-     "character": "panel",
+     "character": "parts:qBox",
      "name": "box",
      "keys": [
       {
        "frame": 0,
        "x": 230,
-       "y": 150,
-       "scaleX": 17.083333333333332,
-       "scaleY": 8.23076923076923
+       "y": 140,
+       "scaleX": 1.0677083333333333,
+       "scaleY": 1.75
       }
      ]
     },
     {
-     "character": "tab",
-     "name": "tab",
+     "character": "parts:questionTitle",
+     "name": "title",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 640,
+       "y": 186
+      }
+     ]
+    },
+    {
+     "character": "parts:gold",
+     "name": "tile",
      "keys": [
       {
        "frame": 0,
        "x": 266,
-       "y": 120,
-       "scaleX": 4.25,
-       "scaleY": 1.103448275862069
-      }
-     ]
-    },
-    {
-     "character": "tabLabel",
-     "name": "tabLabel",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 300,
-       "y": 152
+       "y": 224,
+       "scaleX": 2.8,
+       "scaleY": 2.6
       }
      ]
     },
@@ -392,19 +272,21 @@
      "keys": [
       {
        "frame": 0,
-       "x": 276,
-       "y": 210
+       "x": 298,
+       "y": 236,
+       "scaleX": 0.8,
+       "scaleY": 0.8
       }
      ]
     },
     {
-     "character": "label",
+     "character": "account",
      "name": "account",
      "keys": [
       {
        "frame": 0,
        "x": 582,
-       "y": 226
+       "y": 240
       }
      ]
     },
@@ -415,29 +297,18 @@
       {
        "frame": 0,
        "x": 582,
-       "y": 272
+       "y": 280
       }
      ]
     },
     {
      "character": "body",
-     "name": "body1",
+     "name": "body",
      "keys": [
       {
        "frame": 0,
        "x": 582,
-       "y": 328
-      }
-     ]
-    },
-    {
-     "character": "bodyRed",
-     "name": "body2",
-     "keys": [
-      {
-       "frame": 0,
-       "x": 582,
-       "y": 363
+       "y": 334
       }
      ]
     },
@@ -448,7 +319,7 @@
       {
        "frame": 0,
        "x": 582,
-       "y": 404
+       "y": 378
       }
      ]
     },
@@ -459,35 +330,37 @@
       {
        "frame": 0,
        "x": 582,
-       "y": 428
+       "y": 404
       }
      ]
     },
     {
-     "character": "track",
+     "character": "parts:capsule",
      "name": "track",
      "keys": [
       {
        "frame": 0,
        "x": 582,
-       "y": 486,
-       "scaleX": 7.708333333333333,
-       "scaleY": 1
+       "y": 436,
+       "scaleX": 9.25,
+       "scaleY": 0.75
       }
-     ]
+     ],
+     "tint": "#1a1a1a"
     },
     {
-     "character": "fill",
+     "character": "parts:round",
      "name": "fill",
      "keys": [
       {
        "frame": 0,
-       "x": 587,
-       "y": 491,
-       "scaleX": 30.0,
-       "scaleY": 1
+       "x": 588,
+       "y": 442,
+       "scaleX": 8.95,
+       "scaleY": 0.45
       }
-     ]
+     ],
+     "tint": "#ffd21a"
     },
     {
      "character": "count",
@@ -495,8 +368,8 @@
      "keys": [
       {
        "frame": 0,
-       "x": 980,
-       "y": 497
+       "x": 986,
+       "y": 451
       }
      ]
     },
@@ -506,8 +379,8 @@
      "keys": [
       {
        "frame": 0,
-       "x": 582,
-       "y": 536
+       "x": 640,
+       "y": 522
       }
      ]
     }
@@ -517,13 +390,13 @@
    "frames": 1,
    "layers": [
     {
-     "character": "plateClip",
-     "name": "plate",
+     "character": "tagClip",
+     "name": "tag",
      "keys": [
       {
        "frame": 0,
-       "x": 542,
-       "y": 16
+       "x": 504,
+       "y": 14
       }
      ]
     },

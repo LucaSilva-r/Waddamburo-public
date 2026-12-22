@@ -165,7 +165,7 @@ internal static class TestMovies
     {
         var names = new[] { "level01", "n", "Record", "flash", "external", "ExternalInterface", "addCallback",
             "Reset", "SetGekiRendaCount", "GekiRendaEnd", "SetRendaCount", "RendaEnd", "SetWidth", "HitAction", "OnUpdate",
-            "AddNorma", "SetGogoTime", "SetCount", "EndResult", "SetPlayerNum", "SetWaiWai", "SetBranchAvailable", "SetGogo" };
+            "SetScore", "AddNorma", "SetGogoTime", "SetCount", "EndResult", "SetPlayerNum", "SetWaiWai", "SetBranchAvailable", "SetGogo" };
         var code = new List<Avm1Instruction>();
         var offset = 0;
         Avm1Instruction op(byte opcode, Avm1Operand? operand = null, Avm1CodeBlock? body = null) =>

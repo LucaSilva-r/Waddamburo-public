@@ -226,7 +226,7 @@ internal sealed record GameDataLayout(
         if (HasGreen(ImportRoot))
             return ImportRoot;
         // No Green anywhere: the folder an import will fill (made empty now), so the home (settings, scores) stays the
-        // same one after Settings › System › Import Taiko Green.
+        // same one after Settings › General › Import Taiko Green.
         return directory is not null && Directory.Exists(Path.Combine(directory, "data", "lumendata", "packed"))
             ? directory
             : Directory.CreateDirectory(ImportRoot).FullName;

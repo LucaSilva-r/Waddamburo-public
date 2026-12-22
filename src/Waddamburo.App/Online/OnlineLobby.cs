@@ -72,8 +72,10 @@ internal sealed class OnlineLobby(GameShell shell) : IDisposable
     public bool QuickPlaying => _quickPlay;
 
     public LobbyPage Page => Warning ? Share is null ? LobbyPage.Warning : LobbyPage.Share
-        : Typing ? LobbyPage.Prompt
-        : _session is null ? Browsing ? LobbyPage.Rooms : LobbyPage.Home
+        : Typing ? LobbyPage.Prompt : Under;
+
+    /// <summary>The page a prompt is typed over (the page itself while none is up).</summary>
+    public LobbyPage Under => _session is null ? Browsing ? LobbyPage.Rooms : LobbyPage.Home
         : _quickPlay && !PartnerConnected ? LobbyPage.Searching
         : LobbyPage.Room;
 
@@ -271,13 +273,19 @@ internal sealed class OnlineLobby(GameShell shell) : IDisposable
         _ => ("", ""),
     };
 
-    /// <summary>Typing into the prompt: Enter submits it (a code once whole), Escape cancels.</summary>
+    /// <summary>The prompt's Cancel is chosen instead of OK (Enter then cancels).</summary>
+    public bool CancelChosen { get; private set; }
+
+    /// <summary>Typing into the prompt: Up, Down or Tab choose OK or Cancel (letters type, Left/Right move the caret),
+    /// Enter answers the chosen one (OK: a code once whole), Escape cancels.</summary>
     public void Type(SdlKeyboardSnapshot keys, bool escape)
     {
         _field.Edit(shell.Application.TakeTypedText(), keys);
         if (!escape && _field.OpenSystemKeyboard(shell.Application, "", keys))
             return;
-        if (escape)
+        if (keys.IsDown(SdlKeyboardKey.Up) || keys.IsDown(SdlKeyboardKey.Down) || keys.IsDown(SdlKeyboardKey.Tab))
+            CancelChosen = !CancelChosen;
+        if (escape || keys.IsDown(SdlKeyboardKey.Enter) && CancelChosen)
             CancelPrompt();
         else if (keys.IsDown(SdlKeyboardKey.Enter))
             Submit();
@@ -316,7 +324,7 @@ internal sealed class OnlineLobby(GameShell shell) : IDisposable
 
     private void ask(LobbyPrompt prompt)
     {
-        Prompt = prompt;
+        (Prompt, CancelChosen) = (prompt, false);
         // A room code: letters and digits, upper-cased.
         _field = prompt == LobbyPrompt.Code
             ? new OverlayTextField(CodeLength, static letter => char.IsAsciiLetterOrDigit(letter) ? char.ToUpperInvariant(letter) : null)
@@ -427,7 +435,7 @@ internal sealed class OnlineLobby(GameShell shell) : IDisposable
             || DiagnosticSwitches.OnlineLocal)
             return;
         _listedAt = Stopwatch.GetTimestamp();
-        _listing = new RoomClient(ScoreClient.CreateHttp(server()!, insecureServer(), token())).ListAsync();
+        _listing = new RoomClient(ScoreClient.SharedHttp(server()!, insecureServer(), token())).ListAsync();
     }
 
     private void save(Waddamburo.Game.Flow.ArcadeSettings settings)

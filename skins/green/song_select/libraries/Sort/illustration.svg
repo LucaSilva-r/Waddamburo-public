@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="360" viewBox="0 0 192 360">
+  <!-- Squared-off sort bars + arrow icon -->
+  <g transform="translate(0, 6)">
+    <!-- Three clean ranked bars (long -> medium -> short) -->
+    <rect x="26" y="122" width="96" height="26"
+          fill="#FFFFFF" stroke="#141414" stroke-width="6"/>
+    <rect x="26" y="168" width="72" height="26"
+          fill="#FFFFFF" stroke="#141414" stroke-width="6"/>
+    <rect x="26" y="214" width="48" height="26"
+          fill="#FFFFFF" stroke="#141414" stroke-width="6"/>
+    <!-- Bold downward sort arrow on right -->
+    <path d="M138 122 H154 V206 H170 L146 244 L122 206 H138 Z"
+          fill="#FFFFFF" stroke="#141414" stroke-width="6" stroke-linejoin="miter"/>
+  </g>
+</svg>

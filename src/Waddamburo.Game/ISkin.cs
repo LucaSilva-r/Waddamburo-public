@@ -45,6 +45,9 @@ public interface ITransitionSkin
 
     void Reveal(LumenPlayer movie, bool title);
 
+    /// <summary>Ticks this intermission advances per game tick.</summary>
+    int Speed(Scenes.SceneDefinition intermission) => 1;
+
     /// <summary>The song's title art on the rainbow.</summary>
     void ShowTitle(LumenPlayer movie, LumenNativeSurfaceKey title);
 

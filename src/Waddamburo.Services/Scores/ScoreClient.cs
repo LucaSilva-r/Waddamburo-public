@@ -95,9 +95,21 @@ public sealed class ScoreClient(HttpClient http)
     public static ScoreProfile? ParseProfile(JsonElement data) => data.Deserialize(ScoreJson.Default.ScoreProfile);
 
     private int _syncing;
+    // A sync asked for while one ran: it runs after (that one may be past the plays already).
+    // ponytail: the last request waiting wins; a queue if several drums' syncs ever pile up.
+    private Action? _syncAgain;
 
     /// <summary>The client's HTTP connection (its token), for other endpoints such as home pairing.</summary>
     public HttpClient Http => http;
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(Uri, bool, string?), HttpClient> s_shared = new();
+
+    /// <summary>
+    /// One long-lived client per server, certificate rule and token, for callers that ask often (the room list every few
+    /// seconds, each Don room action). Never disposed. ponytail: grows by one per token seen; evict if accounts churn.
+    /// </summary>
+    public static HttpClient SharedHttp(Uri server, bool insecure, string? token = null) =>
+        s_shared.GetOrAdd((server, insecure, token), static key => CreateHttp(key.Item1, key.Item2, key.Item3));
 
     /// <summary>
     /// A client for <paramref name="server"/>. <paramref name="insecure"/> skips certificate checks
@@ -461,6 +473,7 @@ public sealed class ScoreClient(HttpClient http)
     {
         if (Interlocked.Exchange(ref _syncing, 1) == 1)
         {
+            Volatile.Write(ref _syncAgain, () => SyncInBackground(store, baid, null, completed, uploadCustomSongs, canUploadChart));
             job?.Complete();
             return;
         }
@@ -483,6 +496,7 @@ public sealed class ScoreClient(HttpClient http)
             finally
             {
                 Volatile.Write(ref _syncing, 0);
+                Interlocked.Exchange(ref _syncAgain, null)?.Invoke();
             }
         });
     }

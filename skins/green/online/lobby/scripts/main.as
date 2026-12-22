@@ -1,7 +1,9 @@
 // The online lobby in Green's look. The engine says which page the lobby is on (lobby.page) and how the room stands
 // (room.*, partner.*, match.*, pick.*); this draws the page and keeps a cursor over its choices: rims move it, DON
-// picks, each choice asks the engine (Wd.request). Three layouts: home (this player's card, four big buttons, the
-// connection switch), a room (both cards facing each other, the code and the host's settings, the song button) and a
+// picks, each choice asks the engine (Wd.request). Four layouts: home (five festival cards;
+// the connection is chosen in Settings › Network), the public rooms (the festival stays, the cards fade out and the
+// rooms come in as dani select's bars), a room (the same scene with both drums: the code on a plaque, the VS badge, the
+// host's settings and the song button as the rooms' bars) and a
 // list (their pick's charts, the public rooms, a question), which scrolls. The prompt is a modal; its typing and the
 // Escape key are the engine's.
 var self = this;
@@ -32,8 +34,14 @@ function pressable(clip, index) {
     clip.index = index;
     clip.onPress = function() { dragY = _root._ymouse; dragged = false; };
     clip.onRelease = function() {
-        if (dragged || this.index == undefined || this.index >= items.length) return;
-        cursor = this.index;
+        // The prompt is modal: only its OK and Cancel take the pointer.
+        if (dragged || self.modal._visible || this.index == undefined || this.index >= items.length) return;
+        // As the entry's boards: the first press moves the cursor here, a second acts.
+        if (cursor != this.index) {
+            cursor = this.index;
+            Wd.request("sound.play", "ui.ka");
+            return;
+        }
         var it = items[cursor];
         if (it.step != undefined) {
             editing = -1;
@@ -47,18 +55,12 @@ function pressable(clip, index) {
 
 // --- the parts, made once ---
 var homeButtons = [];
-var ICONS = ["bolt", "home", "find", "key"];
-for (var b = 0; b < 4; b++) {
-    var btn = self.buttons.attachMovie("button", "b" + b, b);
+var ICONS = ["bolt", "home", "find", "key", "wdb"];
+// The cards' names, fixed: the cards also stand behind the first-time questions, whose items are their answers.
+var HOME_LABELS = ["Quick play", "Host a room", "Find a room", "Join with code", "TaikOnline"];
+for (var b = 0; b < 5; b++) {
+    var btn = self.buttons.attachMovie("tile", "b" + b, b);
     homeButtons.push(btn);
-}
-var chooseBtn = self.actions.attachMovie("button", "choose", 0);
-var leaveBtn = self.actions.attachMovie("button", "leave", 1);
-var settingClips = [];
-for (var s = 0; s < 3; s++) {
-    var st = self.settings.attachMovie("setting", "s" + s, s);
-    st._y = s * 58;
-    settingClips.push(st);
 }
 var rows = [];
 for (var r = 0; r < MAX_ROWS; r++) {
@@ -66,6 +68,28 @@ for (var r = 0; r < MAX_ROWS; r++) {
     rw._y = r * ROW;
     rw.slot = r;
     rows.push(rw);
+}
+// Find a room's rows, in place of the cards.
+var ROOM_ROWS = 5, ROOM_STEP = 86, ROOM_W = 860;
+var roomRows = [];
+for (var q = 0; q < ROOM_ROWS; q++) {
+    var rr = self.roomList.attachMovie("roomRow", "q" + q, q);
+    rr._y = q * ROOM_STEP;
+    roomRows.push(rr);
+}
+// A room's choices (Choose a song, the host's settings): the same bars, lower.
+var SET_ROWS = 4, SET_H = 52, SET_W = 540;
+var setRows = [];
+for (var q2 = 0; q2 < SET_ROWS; q2++) {
+    var sr = self.setList.attachMovie("roomRow", "s" + q2, q2);
+    sr._y = q2 * (SET_H + 6);
+    sr.barYellow._yscale = sr.barRed._yscale = SET_H / 72 * 100;
+    sr.name._y = sr.value._y = sr.pointer._y = SET_H / 2;
+    sr.name._x = 24;
+    sr.lock._visible = sr.host._visible = false;
+    sr.hit._yscale = SET_H / 4 * 100;
+    Wd.tint(sr.valueBack, INK);
+    setRows.push(sr);
 }
 var upMark = self.moreUp.attachMovie("more", "m", 0);
 var downMark = self.moreDown.attachMovie("more", "m", 0);
@@ -77,8 +101,6 @@ self.backBtn.hitArea = self.backBtn.hit;
 self.backBtn.onRelease = function() { ask("lobby.back"); };
 Wd.tint(self.track, 0xe6d9bd);
 Wd.tint(self.thumb, RED);
-self.vsText.text = "VS";
-self.codeCard.caption.text = "ROOM CODE";
 Wd.tint(self.keys.back, INK);
 Wd.tint(self.keys.rimDot, 0xe9f3f2);
 Wd.tint(self.keys.faceDot, 0xf4836f);
@@ -89,82 +111,9 @@ self.conn.direct.text = "Direct";
 self.conn.relay.text = "Relay only";
 Wd.tint(self.modal.veil, 0x000000);
 self.modal.veil._alpha = 45;
+Wd.tint(self.infoDialog.veil, 0x000000);
+self.infoDialog.veil._alpha = 45;
 Wd.tint(self.modal.tabFill, GREEN);
-
-// A button w by h: its drop, fill and rim, the focus glow around it, the box the pointer takes.
-function size(btn, w, h) {
-    btn.tick._x = btn.tick._y = -7;
-    btn.tick._xscale = (w + 14) / 48 * 100;
-    btn.tick._yscale = (h + 14) / 48 * 100;
-    btn.drop._y = 6;
-    btn.drop._xscale = btn.fill._xscale = btn.rim._xscale = w / 48 * 100;
-    btn.drop._yscale = btn.fill._yscale = btn.rim._yscale = h / 52 * 100;
-    btn.hit._xscale = w / 4 * 100;
-    btn.hit._yscale = h / 4 * 100;
-    btn.w = w;
-    btn.h = h;
-}
-
-// A home button: its icon in a white disc, the big word, a line under it on a white pill.
-function homeButton(btn, icon, label, sub, colour) {
-    size(btn, 340, 112);
-    Wd.tint(btn.fill, colour);
-    btn.iconDisc._visible = true;
-    btn.iconDisc._x = 50;
-    btn.iconDisc._y = 56;
-    btn.iconDisc._xscale = btn.iconDisc._yscale = 62 / 60 * 100;
-    for (var i = 0; i < ICONS.length; i++) {
-        var ic = btn["i_" + ICONS[i]];
-        ic._visible = ICONS[i] == icon;
-        ic._x = 50;
-        ic._y = 56;
-    }
-    btn.i_lock._visible = false;
-    btn.label._visible = true;
-    btn.label._x = 96;
-    btn.label._y = 40;
-    btn.label.text = label;
-    btn.mid._visible = false;
-    btn.sub._visible = btn.subBack._visible = true;
-    btn.sub.text = sub;
-    btn.subBack._x = 96;
-    btn.subBack._y = 64;
-    btn.subBack._xscale = (btn.sub.textWidth + 20) / 40 * 100;
-    btn.subBack._yscale = 26 / 40 * 100;
-    btn.sub._x = 106;
-    btn.sub._y = 77;
-}
-
-// A button with one centred word.
-function wordButton(btn, w, h, word, colour) {
-    size(btn, w, h);
-    Wd.tint(btn.fill, colour);
-    btn.iconDisc._visible = btn.label._visible = btn.sub._visible = btn.subBack._visible = false;
-    btn.i_bolt._visible = btn.i_home._visible = btn.i_find._visible = btn.i_key._visible = btn.i_lock._visible = false;
-    btn.mid._visible = true;
-    btn.mid._x = w / 2;
-    btn.mid._y = h / 2;
-    btn.mid.text = word;
-}
-
-// The cursor on a button: lifted, the glow around it, the yellow arrow at its left.
-function focusButton(btn, on, baseY) {
-    btn.tick._visible = on;
-    btn.arrow._visible = on;
-    btn.arrow._x = -8;
-    btn.arrow._y = btn.h / 2;
-    btn._y = baseY - (on ? 6 : 0);
-}
-
-// The first letter or digit of a name ("[LAWN] Red" gives L).
-function initial(text) {
-    if (text == undefined) return "";
-    for (var c = 0; c < text.length; c++) {
-        var ch = text.charAt(c);
-        if (" []()【】「」<>{}._-~*#@!?".indexOf(ch) < 0) return ch.toUpperCase();
-    }
-    return "";
-}
 
 // A chip under a name: a pill as wide as its words.
 function chip(card, back, field, word, fill, ink) {
@@ -179,38 +128,28 @@ function chip(card, back, field, word, fill, ink) {
     return w;
 }
 
-// A player's card: band in their side's colour, picture (or initial), name, title and dan, a note, a ribbon.
-function showCard(card, side, name, title, dan, note, picture, ribbon, present) {
-    card.side.text = side;
-    Wd.tint(card.band, side == "1P" ? RED : KA);
-    Wd.tint(card.disc, side == "1P" ? RED : KA);
-    card.initial.text = present ? initial(name) : "?";
-    card.initial._visible = !picture;
-    card.name.text = present ? name : "Waiting…";
-    card._alpha = present ? 100 : 55;
-    var a = chip(card, "titleBack", "title", present ? title : undefined, 0xfdeccb, INK);
-    // ponytail: the dan plate's number, not its name (1 Beginner .. 25 Tatsujin) until the engine says the name.
-    var d = chip(card, "danBack", "dan", present && dan != undefined ? "Dan " + dan : undefined, PURPLE, WHITE);
-    var x = 150 - (a + d + (a > 0 && d > 0 ? 6 : 0)) / 2;
-    card.titleBack._x = x;
-    card.title._x = x + 12;
-    card.danBack._x = x + a + (a > 0 ? 6 : 0);
-    card.dan._x = card.danBack._x + 12;
-    var n = chip(card, "noteBack", "note", note, note == "HOST" ? YELLOW : 0x2c7a3a, note == "HOST" ? INK : WHITE);
-    card.noteBack._x = 150 - n / 2;
-    card.note._x = card.noteBack._x + 12;
-    card.ribbon._visible = card.ribbonText._visible = ribbon != undefined;
-    if (ribbon != undefined) {
-        card.ribbonText.text = ribbon;
-        card.ribbon._xscale = (card.ribbonText.textWidth + 32) / 48 * 100;
-    }
-}
-
 function setTab(word, colour) {
     self.heading.text = word;
     var w = self.heading.textWidth + 64;
     self.tabFill._xscale = self.tabRim._xscale = w / 48 * 100;
     Wd.tint(self.tabFill, colour);
+}
+
+// The entry's arrow beside a chosen bar: its travel and fade (installed track, else a plain 30-frame loop).
+function pointAt(pointer, x) {
+    var t = entryMotion.travel;
+    var at = t.length > 0 ? (entryMotion.start + clock) % t.length : clock % 30;
+    pointer._x = x + (t.length > 0 ? t[at] : -at);
+    pointer._alpha = (t.length > 0 ? entryMotion.opacity[at] : 1 - at / 29) * 100;
+}
+
+// An answer: dani select's bar, red and lifted with the arrow when chosen.
+function answer(btn, label, on, y) {
+    btn.barRed._visible = btn.pointer._visible = on;
+    btn.barYellow._visible = !on;
+    btn.label.text = label;
+    btn._y = y - (on ? 6 : 0);
+    if (on) pointAt(btn.pointer, -38);
 }
 
 // --- the pages ---
@@ -245,21 +184,22 @@ function build(p) {
     var list = page.items;
     if (p == "home" || p == "prompt") {
         page.layout = "home";
-        list.push(item("button", "Quick play", function() { ask("lobby.quickPlay"); }));
-        list.push(item("button", "Host a room", function() { ask("room.host"); }));
-        list.push(item("button", "Find a room", function() { ask("rooms.show", true); }));
-        list.push(item("button", "Join with code", function() { ask("room.joinCode"); }));
-        list.push(item("conn", "", function() { ask("lobby.connect", Wd.get("lobby.connection") == "relay" ? "direct" : "relay"); }));
-        list.push(item("back", "", function() { ask("lobby.back"); }));
+        list.push(item("button", HOME_LABELS[0], function() { ask("lobby.quickPlay"); }));
+        list.push(item("button", HOME_LABELS[1], function() { ask("room.host"); }));
+        list.push(item("button", HOME_LABELS[2], function() { ask("rooms.show", true); }));
+        list.push(item("button", HOME_LABELS[3], function() { ask("room.joinCode"); }));
+        list.push(item("button", HOME_LABELS[4], function() { ask("lobby.donRoom"); }));
     } else if (p == "warning") {
+        page.layout = "dialog";
         page.tab = "How online play connects";
         page.colour = KA;
         page.body = "Direct: your game connects straight to the other player's. Fastest, but they can see your IP address.\n\n"
-            + "Relay only: everything goes through the server, so neither of you sees the other's address. Hits arrive a little later.\n\nYou can change this later from the online menu.";
+            + "Relay only: everything goes through the server, so neither of you sees the other's address. Hits arrive a little later.\n\nYou can change this later in Settings › Network.";
         list.push(item("action", "Connect directly", function() { ask("lobby.connect", "direct"); }));
-        list.push(item("action", "Relay only (private)", function() { ask("lobby.connect", "relay"); }));
-        list.push(item("action", "Not now", function() { ask("lobby.answer", false); }));
+        list.push(item("action", "Relay only", function() { ask("lobby.connect", "relay"); }));
+        // No "Not now": opening online means answering; Escape and the back button still leave.
     } else if (p == "share") {
+        page.layout = "dialog";
         page.tab = "Share your song";
         page.colour = KA;
         page.body = "When the other player doesn't have your custom song, its chart and audio are sent to them.\n\n"
@@ -267,22 +207,22 @@ function build(p) {
         list.push(item("action", "Share it", function() { ask("lobby.answer", true); }));
         list.push(item("action", "Don't share", function() { ask("lobby.answer", false); }));
     } else if (p == "rooms") {
-        page.tab = "Find a room";
-        page.colour = ORANGE;
+        page.layout = "rooms";
         var n = Wd.get("rooms.count");
+        if (n == undefined) n = 0;
         for (var k = 0; k < n; k++) {
             var room = item("room", Wd.get("rooms.name", k), joinRoom(k));
-            room.tab = "" + (k + 1);
-            room.colour = ORANGE;
-            if (Wd.get("rooms.locked", k) == true) room.right = "Password";
+            room.locked = Wd.get("rooms.locked", k) == true;
+            room.host = Wd.get("rooms.host", k);
             list.push(room);
         }
         if (n == 0) page.body = "No rooms are open right now.";
-        list.push(item("action", "Back", function() { ask("rooms.show", false); }));
+        // Back is Escape or the round back button.
     } else if (p == "searching") {
+        // A room still looking for its partner: the festival, both drums, no settings; Escape or back stops searching.
+        page.layout = "room";
+        page.searching = true;
         page.tab = "Quick play";
-        page.body = "Looking for a player…";
-        list.push(item("action", "Stop searching", function() { ask("room.leave"); }));
     } else if (p == "room" && Wd.get("pick.title") != undefined) {
         // Their song came: this player's chart for it, then the play options.
         page.tab = "Pick your course";
@@ -333,9 +273,7 @@ function build(p) {
             password.right = Wd.get("room.locked") == true ? "On" : "Off";
             list.push(password);
         }
-        var out = leave();
-        out.kind = "leave";
-        list.push(out);
+        // Leaving is Escape or the round back button.
     }
     return page;
 }
@@ -359,88 +297,207 @@ function pick() {
 }
 
 // --- drawing ---
-function showHome(page, live) {
-    var colours = [RED, KA, ORANGE, GREEN];
-    var subs = ["Play someone right away", "Invite a friend", "Browse public rooms", "Type a room code"];
-    for (var i = 0; i < 4; i++) {
-        var btn = homeButtons[i];
-        homeButton(btn, ICONS[i], page.items[i].label, subs[i], colours[i]);
-        btn._x = 470 + (i % 2) * 366;
-        pressable(btn, i);
-        focusButton(btn, live && cursor == i, 124 + Math.floor(i / 2) * 140);
+var clock = 0;
+var focus = -1;
+var fade = 1;        // 1: the home cards, 0: Find a room's rows
+var homeCursor = 0;  // the card the cursor was on, for coming back
+var focusFrame = 0;
+var spread = [1, 0, 0, 0, 0];
+var startSpread = [];
+// Filled from the local ModeBoard and arrow clips by the Green host.
+var entryMotion = {start: 0, width: [], border: [], travel: [], opacity: [], glow: []};
+var festival = self.festival;
+var papers = ["blue", "orange", "green", "purple", "pink"];
+self.festivalTitle.text = "Online Play";
+// Position upright glyphs once. Spaces get a shorter advance between words.
+function fillColumn(column, label) {
+    var count = 0;
+    var units = 0;
+    for (var c = 0; c < label.length; c++) units += label.charAt(c) == " " ? 0.38 : 1;
+    var step = Math.min(48, 364 / units);
+    var y = 210 - step * (units - 1) / 2;
+    for (var c = 0; c < label.length; c++) {
+        var ch = label.charAt(c);
+        if (ch == " ") {
+            y += step * 0.38;
+        } else {
+            var glyph = column["g" + count];
+            glyph.text = ch;
+            glyph._y = y;
+            glyph._xscale = glyph._yscale = step / 46 * 100;
+            count++;
+            y += step;
+        }
     }
-    var relay = Wd.get("lobby.connection") == "relay";
-    self.conn.on._x = relay ? 252 : 142;
-    Wd.tint(self.conn.direct, relay ? WHITE : INK);
-    Wd.tint(self.conn.relay, relay ? INK : WHITE);
-    self.conn.fill._xscale = 380 / 48 * 100;
-    self.conn.tick._xscale = 392 / 48 * 100;
-    self.conn.hit._xscale = 380 / 4 * 100;
-    self.conn.tick._visible = live && cursor == 4;
-    pressable(self.conn, 4);
-    self.backBtn.tick._visible = live && cursor == 5;
-    showCard(self.me, "1P", Wd.get("lobby.name"), Wd.get("lobby.title"), Wd.get("lobby.dan"), undefined,
-        Wd.get("lobby.avatar") == true, undefined, true);
-    self.me._x = 116;
 }
 
+function showHome(page, live, at) {
+    var right = Wd.get("player.side") == 1;
+    var selected = at < 5 ? at : 0;
+    var x = (1280 - (304 + 4 * 116 + 4 * 31)) / 2;
+    // A second rim hit starts from the widths on screen, even during expansion.
+    if (focus != at) {
+        focus = at;
+        focusFrame = 0;
+        for (var n = 0; n < 5; n++) startSpread[n] = spread[n];
+    }
+    var installed = entryMotion.width.length > 0;
+    var steps = installed ? entryMotion.width.length : 8;
+    var hold = focusFrame - steps;
+    var amountIn = hold >= 0 ? 1 : (installed ? entryMotion.width[focusFrame] : focusFrame / (steps - 1));
+    var border = hold < 0 ? 0 : (installed ? entryMotion.border[Math.min(hold, entryMotion.border.length - 1)] : Math.max(0, 1 - hold / 24));
+    var arrow = installed ? (entryMotion.start + focusFrame) % entryMotion.travel.length : focusFrame % 30;
+    var offset = installed ? entryMotion.travel[arrow] : -arrow;
+    var opacity = installed ? entryMotion.opacity[arrow] : 1 - arrow / 29;
+    var showArrows = live && at < homeButtons.length && hold >= 0;
+    self.leftArrow._visible = showArrows && at > 0;
+    self.rightArrow._visible = showArrows && at < homeButtons.length - 1;
+    self.leftArrow._alpha = self.rightArrow._alpha = opacity * 100;
+    focusFrame++;
+    var glow = entryMotion.glow;
+    festival.lanterns._alpha = glow.length > 0 ? 100 * glow[clock % glow.length] : 50;
+    clock++;
+    self.mascot._x = right ? 830 : -150;
+    self.mascot._y = 125;
+    festival.standLeft._visible = !right;
+    festival.standRight._visible = right;
+    for (var i = 0; i < 5; i++) {
+        var btn = homeButtons[i];
+        var open = selected == i;
+        var on = live && at == i;
+        var target = open ? 1 : 0;
+        var amount = startSpread[i] + (target - startSpread[i]) * amountIn;
+        spread[i] = amount;
+        var w = 116 + 188 * amount;
+        btn._x = x;
+        btn._y = 132;
+        btn.hit._xscale = btn.windowMask._xscale = w / 4 * 100;
+        btn.hit._yscale = btn.windowMask._yscale = 10500;
+        btn.wide._xscale = w / 304 * 100;
+        btn.flash._visible = on && hold >= 0;
+        btn.flash._alpha = border * 100;
+        if (on) {
+            self.leftArrow._x = x - 8 + offset;
+            self.rightArrow._x = x + w + 7 - offset;
+        }
+        if (btn.caption == undefined) {
+            btn.caption = HOME_LABELS[i];
+            fillColumn(btn.choice, btn.caption.toUpperCase());
+            btn.expanded.text = btn.caption;
+            btn.expanded._y = 363;
+            for (var k = 0; k < ICONS.length; k++) {
+                btn["i_" + ICONS[k]]._visible = false;
+                btn[papers[k]]._visible = i == k;
+            }
+        }
+        // Keep the paper at full size and reveal it symmetrically through the moving frame.
+        btn[papers[i]]._x = (w - 373.33) / 2; // the song-select paper at its own 640:720, as tall as the card
+        var art = btn["i_" + ICONS[i]];
+        var reveal = Math.max(0, Math.min(1, (amount - 0.32) / 0.68));
+        art._x = btn.choice._x = btn.expanded._x = w / 2;
+        art._y = 182;
+        art._xscale = art._yscale = 86;
+        btn.expanded._xscale = btn.expanded._yscale = Math.min(1, (w - 30) / 274) * 100;
+        art._visible = btn.expanded._visible = reveal > 0;
+        art._alpha = btn.expanded._alpha = 100 * reveal;
+        btn.choice._visible = amount < 0.5;
+        btn.choice._alpha = Math.max(0, 100 - amount * 200);
+        pressable(btn, page.layout == "home" ? i : undefined); // fading out behind the rooms: not pressable
+        x += w + 31;
+    }
+}
+
+// Find a room: a bar per room (red and lifted under the cursor, the entry's arrow beside it), a lock at the left when it
+// has a password, the name and the host; the note when none are open.
+function showRooms(page, alpha) {
+    self.roomList._alpha = alpha;
+    var entries = [];
+    var offset = page.body != "" ? 1 : 0;
+    if (offset > 0) entries.push({kind: "note", label: page.body});
+    for (var i = 0; i < items.length; i++) entries.push(items[i]);
+    var firstRow = Math.max(0, Math.min(cursor + offset - 2, entries.length - ROOM_ROWS));
+    var t = entryMotion.travel;
+    var arrow = t.length > 0 ? (entryMotion.start + clock) % t.length : clock % 30;
+    for (var r = 0; r < ROOM_ROWS; r++) {
+        var rw = roomRows[r];
+        var e = entries[firstRow + r];
+        rw._visible = e != undefined;
+        if (!rw._visible) continue;
+        var index = firstRow + r - offset;
+        var on = e.kind != "note" && index == cursor;
+        var w = ROOM_W + (on ? 20 : 0);
+        rw._x = on ? -10 : 0;
+        rw.barYellow._visible = !on;
+        rw.barRed._visible = on;
+        rw.barYellow._xscale = rw.barRed._xscale = w / 304 * 100;
+        var room = e.kind == "room";
+        rw.lock._visible = room && e.locked;
+        rw.valueBack._visible = rw.value._visible = false;
+        rw.name.text = e.label; // cut with an ellipsis before the host
+        rw.host._visible = room && e.host != undefined;
+        rw.host.text = e.host == undefined ? "" : e.host;
+        rw.host._x = w - 20;
+        rw.pointer._visible = on;
+        rw.pointer._x = -38 + (t.length > 0 ? t[arrow] : -arrow);
+        rw.pointer._alpha = (t.length > 0 ? entryMotion.opacity[arrow] : 1 - arrow / 29) * 100;
+        rw.hit._xscale = w / 4 * 100;
+        rw.hit._yscale = 72 / 4 * 100;
+        pressable(rw, e.kind == "note" ? undefined : index);
+    }
+    // ponytail: no more-above/below marks yet; the window follows the cursor. Add the entry's arrows if lists get long.
+}
+
+// A room on the festival: both drums (the partner's empty until they join, a note above it), the code on a plaque, the
+// VS badge, the status, and Choose a song and the host's settings as bars.
 function showRoom(page) {
+    var right = Wd.get("player.side") == 1;
+    festival.standLeft._visible = festival.standRight._visible = true;
     var partner = Wd.get("partner.joined") == true;
-    var turn = Wd.get("match.turn");
     var link = Wd.get("partner.link");
     var ping = Wd.get("partner.ping");
-    var linkNote = link == undefined ? undefined : (link == "relayed" ? "Relayed" : "Direct") + (ping == undefined ? "" : " · " + ping + " ms");
-    showCard(self.me, "1P", Wd.get("lobby.name"), Wd.get("lobby.title"), Wd.get("lobby.dan"),
-        Wd.get("room.isHost") == true ? "HOST" : undefined, Wd.get("lobby.avatar") == true, turn == "mine" ? "Your pick!" : undefined, true);
-    showCard(self.them, "2P", Wd.get("partner.name"), Wd.get("partner.title"), Wd.get("partner.dan"), linkNote,
-        Wd.get("partner.avatar") == true, partner && turn == "theirs" ? "Picking…" : undefined, partner);
-    self.me._x = 116;
-    self.them._x = 540;
+    self.partnerNote._x = right ? 150 : 1130;
+    // Above the empty drum until the partner's Don-chan stands on it; the link then in the banner's middle.
+    self.partnerNote._visible = !partner;
+    self.partnerNote.text = page.searching ? "Searching..." : "Waiting...";
+    self.mascotPartner._visible = partner;
+    self.mascotPartner._x = right ? -150 : 830;
+    self.mascotPartner._y = 125;
+    self.linkNote._visible = partner;
+    self.linkNote.text = link == undefined ? "Ready!"
+        : (link == "relayed" ? "Relayed" : "Direct") + (ping == undefined ? "" : " · " + ping + " ms");
     var code = Wd.get("room.code");
-    self.codeCard._visible = code != undefined;
-    self.codeCard.code.text = code == undefined ? "" : code;
-    self.settings._y = code != undefined ? 216 : 104;
-    var s = 0;
-    for (var i = 0; i < page.items.length; i++) {
-        var it = page.items[i];
-        if (it.kind == "setting" && s < settingClips.length) {
-            var st = settingClips[s];
-            st._visible = true;
-            st.label.text = it.label;
-            st.value.text = it.right;
-            var w = st.value.textWidth + 24;
-            st.valueBack._xscale = w / 40 * 100;
-            st.valueBack._x = 290 - 10 - w;
-            st.value._x = st.valueBack._x + 12;
-            Wd.tint(st.valueBack, INK);
-            Wd.tint(st.value, WHITE);
-            Wd.tint(st.fill, 0xfdeccb);
-            st.tick._visible = cursor == i;
-            pressable(st, i);
-            s++;
+    self.codePlaque._visible = code != undefined;
+    self.codePlaque.code.text = code == undefined ? "" : code;
+    var t = entryMotion.travel;
+    var arrow = t.length > 0 ? (entryMotion.start + clock) % t.length : clock % 30;
+    for (var r = 0; r < SET_ROWS; r++) {
+        var rw = setRows[r];
+        var it = items[r];
+        rw._visible = it != undefined;
+        if (!rw._visible) continue;
+        var on = r == cursor;
+        var w = SET_W + (on ? 16 : 0);
+        rw._x = on ? -8 : 0;
+        rw.barYellow._visible = !on;
+        rw.barRed._visible = on;
+        rw.barYellow._xscale = rw.barRed._xscale = w / 304 * 100;
+        rw.name.text = it.label;
+        var setting = it.kind == "setting";
+        rw.valueBack._visible = rw.value._visible = setting;
+        if (setting) {
+            rw.value.text = it.right;
+            var vw = Math.max(90, rw.value.textWidth + 32);
+            rw.valueBack._xscale = vw / 40 * 100;
+            rw.valueBack._yscale = 34 / 40 * 100;
+            rw.valueBack._x = w - 14 - vw;
+            rw.valueBack._y = (SET_H - 34) / 2;
+            rw.value._x = w - 14 - vw / 2;
         }
-    }
-    while (s < settingClips.length) {
-        settingClips[s]._visible = false;
-        s++;
-    }
-    var x = 116;
-    chooseBtn._visible = false;
-    for (var j = 0; j < page.items.length; j++) {
-        var a = page.items[j];
-        if (a.kind == "choose") {
-            chooseBtn._visible = true;
-            wordButton(chooseBtn, 560, 70, a.label, RED);
-            chooseBtn._x = x;
-            pressable(chooseBtn, j);
-            focusButton(chooseBtn, cursor == j, 516);
-            x += 584;
-        } else if (a.kind == "leave") {
-            wordButton(leaveBtn, 240, 62, a.label, WHITE);
-            leaveBtn._x = x;
-            pressable(leaveBtn, j);
-            focusButton(leaveBtn, cursor == j, 520);
-        }
+        rw.pointer._visible = on;
+        rw.pointer._x = -38 + (t.length > 0 ? t[arrow] : -arrow);
+        rw.pointer._alpha = (t.length > 0 ? entryMotion.opacity[arrow] : 1 - arrow / 29) * 100;
+        rw.hit._xscale = w / 4 * 100;
+        pressable(rw, r);
     }
 }
 
@@ -521,6 +578,24 @@ function showList(page) {
     }
 }
 
+// A long question on the entry's information board over the festival: the heading, the text, the answers in a row.
+var dialogAnswers = [self.infoDialog.a0, self.infoDialog.a1, self.infoDialog.a2];
+function showDialog(page) {
+    var d = self.infoDialog;
+    d.heading.text = page.tab;
+    d.body.text = page.body;
+    var n = Math.min(3, items.length);
+    var x = -(n * 304 + (n - 1) * 24) / 2;
+    for (var i = 0; i < 3; i++) {
+        var a = dialogAnswers[i];
+        a._visible = i < n;
+        if (i >= n) continue;
+        a._x = x + i * 328;
+        answer(a, items[i].label, cursor == i, 112);
+        pressable(a, i);
+    }
+}
+
 function showModal(p) {
     var up = p == "prompt" || Wd.get("lobby.field") != undefined;
     self.modal._visible = up;
@@ -529,8 +604,7 @@ function showModal(p) {
     var typed = Wd.get("lobby.typed");
     if (typed == undefined) typed = "";
     var m = self.modal;
-    m.title.text = kind == "code" ? "Join with code" : kind == "name" ? "Room name" : "Password";
-    m.tabFill._xscale = m.tabRim._xscale = (m.title.textWidth + 64) / 48 * 100;
+    m.title._visible = m.tabFill._visible = m.tabRim._visible = false; // the question says it
     m.line.text = kind == "code" ? "Type your friend's room code" : kind == "name" ? "Name your room" : "Type the password";
     m.codes._visible = kind == "code";
     m.fieldBox._visible = m.field._visible = kind != "code";
@@ -545,9 +619,12 @@ function showModal(p) {
     } else {
         m.field.text = typed + "|";
     }
-    wordButton(m.ok, 200, 60, kind == "code" ? "Join" : "OK", RED);
-    wordButton(m.cancel, 200, 60, "Cancel", WHITE);
-    m.ok.tick._visible = m.cancel.tick._visible = m.ok.arrow._visible = m.cancel.arrow._visible = false;
+    Wd.tint(m.fieldBox, 0xfff6e0);
+    // Enter answers OK, Escape cancels: OK carries the arrow.
+    var cancelOn = Wd.get("lobby.cancelChosen") == true;
+    answer(m.ok, kind == "code" ? "Join" : "OK", !cancelOn, 58);
+    answer(m.cancel, "Cancel", cancelOn, 58);
+    m.hint._visible = false;
 }
 self.modal.ok.hit._visible = self.modal.cancel.hit._visible = false;
 self.modal.ok.hitArea = self.modal.ok.hit;
@@ -569,30 +646,59 @@ function showKeys() {
 
 self.onEnterFrame = function() {
     var p = Wd.get("lobby.page");
+    // A prompt is drawn over the page it was asked from (the room for its password).
+    var prompting = p == "prompt";
+    if (prompting && Wd.get("lobby.under") != undefined) p = Wd.get("lobby.under");
     var page = build(p);
     items = page.items;
     var key = p + "|" + page.layout + "|" + Wd.get("pick.title");
     if (key != shownKey) {
         shownKey = key;
         editing = -1;
-        cursor = startCursor();
+        cursor = page.layout == "home" ? homeCursor : startCursor();
     }
     if (cursor >= items.length) cursor = items.length - 1;
     if (cursor < 0) cursor = 0;
+    if (page.layout == "home") homeCursor = cursor; // back from the rooms: on Find a room again
     setTab(page.tab, page.colour);
-    var home = page.layout == "home", room = page.layout == "room", list = page.layout == "list";
-    self.buttons._visible = self.conn._visible = home;
-    self.backBtn._visible = home || p == "rooms";
-    self.me._visible = home || room;
-    self.them._visible = self.vs._visible = self.vsText._visible = room;
-    self.codeCard._visible = self.settings._visible = self.actions._visible = room;
+    var home = page.layout == "home", rooms = page.layout == "rooms", room = page.layout == "room", list = page.layout == "list";
+    var dialog = page.layout == "dialog";
+    // The festival pages: the cards fade out into the rooms and back in (about a sixth of a second).
+    var festive = home || rooms || room || dialog;
+    fade = Math.max(0, Math.min(1, fade + (home ? 0.1 : -0.1)));
+    if (!festive) fade = 1;
+    self.buttons._visible = festive && fade > 0;
+    self.buttons._alpha = fade * 100;
+    self.roomList._visible = rooms;
+    self.conn._visible = false; // ponytail: the switch stays in the movie unused; drop it when the lobby is redrawn
+    self.backBtn._visible = false; // Escape and the round back button leave
+    self.me._visible = self.them._visible = self.vs._visible = self.vsText._visible = false; // ponytail: the old room cards stay in the movie unused
+    self.codeCard._visible = self.settings._visible = self.actions._visible = false;
+    self.infoDialog._visible = dialog;
+    self.setList._visible = self.codePlaque._visible = self.vsBadge._visible = self.partnerNote._visible = room;
+    self.festival._visible = self.festivalTitle._visible = self.mascot._visible = festive;
+    if (!room) self.mascotPartner._visible = self.linkNote._visible = false;
+    self.festivalTitle.text = rooms ? "Find a room" : room ? page.tab : "Online Play";
+    self.bg._visible = self.board._visible = self.heading._visible = !festive;
+    self.tabFill._visible = self.tabRim._visible = !festive;
+    self.status._visible = !festive;
+    // In the banner's other half, until a partner's name board takes it: then under the VS badge.
+    var joined = room && Wd.get("partner.joined") == true;
+    self.statusHome._visible = festive && !joined;
+    self.roomStatus._visible = joined;
+    self.statusHome._x = Wd.get("player.side") == 1 ? 320 : 960;
+    self.keys._y = home ? 579 : 668;
     self.list._visible = list;
     if (!list) self.plate._visible = self.body._visible = self.moreUp._visible = self.moreDown._visible = self.track._visible = self.thumb._visible = false;
-    if (home) showHome(page, p != "prompt");
+    if (!home) self.leftArrow._visible = self.rightArrow._visible = false;
+    if (festive) showHome(page, home && !prompting, home ? cursor : homeCursor);
+    if (rooms) showRooms(page, (1 - fade) * 100);
     else if (room) showRoom(page);
-    else showList(page);
-    showModal(p);
-    showKeys();
+    else if (dialog) showDialog(page);
+    else if (!home) showList(page);
+    showModal(prompting ? "prompt" : p);
+    if (festive) self.keys._visible = false;
+    else showKeys();
 };
 
 // --- input ---
@@ -629,7 +735,7 @@ wheel.onMouseWheel = function(delta) {
 };
 // A finger dragging the list: a row's height moves the cursor a row.
 wheel.onMouseMove = function() {
-    if (dragY == undefined) return;
+    if (dragY == undefined || self.modal._visible) return;
     var dy = _root._ymouse - dragY;
     if (Math.abs(dy) < ROW) return;
     dragged = true;

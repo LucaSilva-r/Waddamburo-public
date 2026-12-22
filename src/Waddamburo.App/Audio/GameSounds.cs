@@ -31,7 +31,14 @@ internal sealed class GameSounds
     }
 
     /// <summary>The engine's own menus' drum feedback.</summary>
-    public void Menu(bool don) => Play(don ? "ui.don" : "ui.ka", trace: false);
+    public void Menu(bool don)
+    {
+        MenuCount++;
+        Play(don ? "ui.don" : "ui.ka", trace: false);
+    }
+
+    /// <summary>The menu sounds so far: a press a menu answered with its own gets no second one (GameShell.overlaysTake).</summary>
+    public int MenuCount { get; private set; }
 
     /// <summary>Streams the skin's track for an engine name.</summary>
     public SoundHandle? PlayMusic(string name, bool loop) => music(name) is { } track ? Bank.PlayMusic(track, loop) : null;
@@ -78,7 +85,7 @@ internal sealed class GameSounds
     public void PreloadMusic()
     {
         foreach (var name in new[] { "music.entry", "music.result", "music.roll", "music.gameover", "music.shop",
-            "music.result.waiwai", "music.result.ai", "music.remind", "music.dan" })
+            "music.result.waiwai", "music.result.ai", "music.remind", "music.rankup.ai", "music.reward.ai", "music.dan" })
             if (Set.Describe(new(name)) is [var first, ..])
                 Bank.PreloadMusic(first.Source);
     }

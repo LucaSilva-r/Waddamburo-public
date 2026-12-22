@@ -19,6 +19,12 @@ on:
         type: boolean
         default: false
 
+# The .NET workloads' version (a workload set): pinned, as the SDK is (global.json). The iOS and Android lock files
+# name the platform version the workloads bring (net10.0-ios27.3): a newer set changes it and locked restores fail.
+# To move it: change this, regenerate both lock files on the runners (docs/development/native-builds.md), commit.
+env:
+  WORKLOAD_VERSION: 10.0.405.2
+
 permissions:
   contents: write
   packages: read # the toolchain images
@@ -161,7 +167,7 @@ jobs:
           # The workload wants the newest Xcode, which the image installs beside an older default.
           sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)/Contents/Developer"
           xcodebuild -version
-          dotnet workload install ios
+          dotnet workload install ios --version "$WORKLOAD_VERSION"
 
       - name: Install the Android NDK and workload
         if: matrix.target == 'android'
@@ -171,7 +177,7 @@ jobs:
           fi
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
           pipx install ninja
-          dotnet workload install android
+          dotnet workload install android --version "$WORKLOAD_VERSION"
 
       # The release key (Android installs an update only when it carries the same one): a base64 .jks in the
       # ANDROID_KEYSTORE secret, its password in ANDROID_KEYSTORE_PASSWORD. Without them the APK is debug-signed.

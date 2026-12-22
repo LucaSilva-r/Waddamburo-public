@@ -2,12 +2,39 @@ using Waddamburo.Catalog;
 using Waddamburo.Game.Gameplay;
 using Waddamburo.Game.SongSelect;
 using Waddamburo.Lumen.Rendering;
-using Waddamburo.Lumen.Runtime;
 
 namespace Waddamburo.Skins.Green.Tests;
 
 public sealed class SongSelectSessionTests
 {
+    [Theory]
+    [InlineData(true, 0, "course", 30)]
+    [InlineData(true, 29, "course", 30)]
+    [InlineData(true, 30, "course", 0)]
+    [InlineData(true, 55, "course", 0)]
+    [InlineData(true, 0, "options", 10)]
+    [InlineData(true, 1, "options", 0)]
+    [InlineData(true, 14, "support", 15)]
+    [InlineData(true, 15, "support", 0)]
+    [InlineData(true, 0, "aiOptions", 30)]
+    [InlineData(false, 0, "course", 0)]
+    [InlineData(false, 0, "options", 0)]
+    public async Task CourseTimerOnlyRestartsWhenDue(bool counting, int remaining, string phase, int extension)
+    {
+        using var catalog = new GlobalSongCatalog([new SyntheticProvider()]);
+        var session = new SongSelectSession(new SongSelectCatalogView(await catalog.RefreshAsync()),
+            new RecordingTextureService(), new RecordingPreviewController(), new PlayRequestState()) { Counting = counting };
+        session.StartCountdown(remaining);
+        var starts = new List<double>();
+        session.CountdownStarted += starts.Add;
+        Assert.Equal(extension != 0, session.ExtendCountdown(phase));
+        Assert.False(session.ExtendCountdown(phase));
+        if (extension == 0) Assert.Empty(starts);
+        else Assert.Equal(extension, Assert.Single(starts));
+        session.StopCountdown();
+        Assert.False(session.ExtendCountdown("course"));
+    }
+
     [Fact]
     public void DanBoardsResolveEmbeddedTitlesWithoutSongSelectFolders()
     {
@@ -29,122 +56,6 @@ public sealed class SongSelectSessionTests
         }
         Assert.Null(DaniSelectBoards.Title(songs, 3, textures));
         Assert.Null(DaniSelectBoards.Title([null], 0, textures));
-    }
-
-    [Theory]
-    [InlineData(0, TaikoCourse.Easy)]
-    [InlineData(1, TaikoCourse.Normal)]
-    [InlineData(2, TaikoCourse.Hard)]
-    [InlineData(3, TaikoCourse.Oni)]
-    [InlineData(7, TaikoCourse.Ura)]
-    public void AuthoredCourseSlotsAreTranslatedAtTheHostBoundary(int slot, TaikoCourse course)
-        => Assert.Equal((int)course, AuthoredSongSelectionRequest.ToCatalogCourse(slot));
-
-    [Theory]
-    [InlineData(-1)]
-    [InlineData(4)]
-    [InlineData(5)]
-    [InlineData(6)]
-    [InlineData(8)]
-    public void UnsupportedAuthoredCourseSlotsAreNotSilentlyReinterpreted(int slot)
-        => Assert.Throws<ArgumentOutOfRangeException>(() => AuthoredSongSelectionRequest.ToCatalogCourse(slot));
-
-    [Fact]
-    public void AuthoredOnePlayerSelectionAcceptsNonFinitePlayerTwoSentinel()
-    {
-        var request = AuthoredSongSelectionRequest.FromHostCall(new LumenHostCall([
-            LumenHostValue.FromNumber(2),
-            LumenHostValue.FromNumber(7),
-            LumenHostValue.FromNumber(3),
-            LumenHostValue.FromNumber(double.NaN),
-        ]));
-
-        Assert.Equal(new AuthoredSongSelectionRequest(2, 7, 3, null), request);
-    }
-
-    [Fact]
-    public void AuthoredSoloRightDrumSelectionHasAnEmptyPlayerOneCourse()
-    {
-        // Traced NotifyEndCourseSelect(2, 1, '', 3) for a player on the right drum alone.
-        var request = AuthoredSongSelectionRequest.FromHostCall(new LumenHostCall([
-            LumenHostValue.FromNumber(2),
-            LumenHostValue.FromNumber(1),
-            LumenHostValue.FromString(""),
-            LumenHostValue.FromNumber(3),
-        ]));
-
-        Assert.Equal(new AuthoredSongSelectionRequest(2, 1, null, 3), request);
-    }
-
-    [Fact]
-    public void AuthoredSelectionKeepsRequiredFieldsStrict()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            AuthoredSongSelectionRequest.FromHostCall(new LumenHostCall([
-                LumenHostValue.FromNumber(0),
-                LumenHostValue.FromNumber(0),
-                LumenHostValue.FromNumber(double.NaN),
-            ])));
-    }
-
-    [Fact]
-    public void OsuSongsMarkMissingCoursesInvalidSoOniShowsAtOnce()
-    {
-        var key = new SongKey(SongSourceKind.OsuLazer, "osu-set");
-        var descriptor = new SongDescriptor(key, new SongTitle("osu"), null,
-        [
-            new SongChartDescriptor(new ChartKey(key, "hard"), "Muzukashii",
-                new CatalogAssetKey(new CatalogProviderId("synthetic"), "hard"), TaikoCourse.Hard, 5),
-            new SongChartDescriptor(new ChartKey(key, "oni"), "Oni",
-                new CatalogAssetKey(new CatalogProviderId("synthetic"), "oni"), TaikoCourse.Oni, 7),
-        ]);
-        var song = new SongSelectSong(descriptor, SongCourseBits.Hard | SongCourseBits.Oni, [null, null, 5, 7, null]);
-
-        Assert.Equal(AuthoredSongCourseBits.All & ~(AuthoredSongCourseBits.Hard | AuthoredSongCourseBits.Oni),
-            SongSelectCoursePresentation.FromSong(song).SelectionRestrictions);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void MissingCoursesRestrictSelectionAndOniShowsBeforeUra(bool hasUra)
-    {
-        var key = new SongKey(SongSourceKind.Tja, "course-projection");
-        var descriptor = new SongDescriptor(
-            key,
-            new SongTitle("Projection"),
-            null,
-            [
-                new SongChartDescriptor(
-                    new ChartKey(key, "oni"),
-                    "Oni",
-                    new CatalogAssetKey(new CatalogProviderId("synthetic"), "oni"),
-                    TaikoCourse.Oni,
-                    8),
-                .. hasUra ? new[] { new SongChartDescriptor(
-                    new ChartKey(key, "ura"),
-                    "Ura",
-                    new CatalogAssetKey(new CatalogProviderId("synthetic"), "ura"),
-                    TaikoCourse.Ura,
-                    12) } : Array.Empty<SongChartDescriptor>(),
-            ]);
-        var song = new SongSelectSong(
-            descriptor,
-            SongCourseBits.Oni | (hasUra ? SongCourseBits.Ura : SongCourseBits.None),
-            [null, null, null, 8, hasUra ? 12 : null]);
-
-        var presentation = SongSelectCoursePresentation.FromSong(song);
-
-        // Ura stays marked invalid so the restricted board shows Oni; its stars let right-ka switch to it.
-        Assert.Equal(AuthoredSongCourseBits.All & ~AuthoredSongCourseBits.Oni, presentation.SelectionRestrictions);
-        Assert.Equal(8, presentation.OniStars);
-        Assert.Equal(hasUra ? 10 : 0, presentation.HiddenOniStars); // a custom 12 shows as the board's 10
-        Assert.Equal(0, presentation.EasyStars);
-        Assert.Equal(0, presentation.NormalStars);
-        Assert.Equal(0, presentation.HardStars);
-        Assert.Equal(0, presentation.HiddenEasyStars);
-        Assert.Equal(0, presentation.HiddenNormalStars);
-        Assert.Equal(0, presentation.HiddenHardStars);
     }
 
     [Fact]
@@ -226,14 +137,16 @@ public sealed class SongSelectSessionTests
         Assert.Empty(view.Categories[folder].Songs);
         Assert.Equal(1, view.CourseStarCount((int)TaikoCourse.Oni, 8));
         Assert.Equal(0, view.CourseStarCount((int)TaikoCourse.Oni, 7));
+        Assert.Equal(1, view.CourseStarCounts()[(int)TaikoCourse.Oni * 10 + 7]);
+        Assert.Equal(0, view.CourseStarCounts(static (_, course) => course != (int)TaikoCourse.Oni)[(int)TaikoCourse.Oni * 10 + 7]);
 
         view.SelectCourseStar((int)TaikoCourse.Oni, 8);
         var song = Assert.Single(view.Categories[folder].Songs);
-        var genre = view.Categories[^1]; // after おすすめ and the random pick
+        var genre = view.Categories[^2]; // after the random pick, before おすすめ
         Assert.Equal("Anime", genre.Name);
         Assert.Equal(genre.Key, view.HomeOf(folder, song.Descriptor.Key));
         Assert.Equal(genre.BoardStyle, view.BoardStyle(folder, song)); // the genre's title outline
-        Assert.Equal(SongSelectCatalogView.RecommendLabel, view.Categories[1].AuthoredLabel);
+        Assert.Equal(SongSelectCatalogView.RecommendLabel, view.Categories[^1].AuthoredLabel);
         Assert.Equal(16 | 2 | 1, (int)view.Categories[view.RollCategory].Presentation); // FLAG_ROLL_MUSIC, as the developer setup
         Assert.Single(view.Categories[view.RollCategory].Songs);
         view.SelectCourseStar((int)TaikoCourse.Easy, 3);
@@ -250,12 +163,29 @@ public sealed class SongSelectSessionTests
 
         Assert.Single(new SongSelectCatalogView(snapshot).Categories); // no history, no folder (the movie drops an empty one)
         var view = new SongSelectCatalogView(snapshot, recentCharts: [key("oni"), "gone", key("easy")]);
-        var history = view.Categories[0];
+        var history = view.Categories[1]; // after the genre
         Assert.Equal(SongSelectCatalogView.HistoryLabel, history.AuthoredLabel);
         Assert.Equal(SongCategoryPresentation.None, history.Presentation); // traced AssignMusic_GenreID(11, 20, 0)
         Assert.Single(history.Songs);
         Assert.Equal(((int)TaikoCourse.Oni, 8), view.LastCourseStar);
-        Assert.Equal(view.Categories[1].Key, view.HomeOf(0, song.Descriptor.Key));
+        Assert.Equal(view.Categories[0].Key, view.HomeOf(1, song.Descriptor.Key));
+    }
+
+    [Fact]
+    public async Task ThePlayersOwnFoldersComeLastAsOnTheGameAndFirstInOurTree()
+    {
+        using var catalog = new GlobalSongCatalog([new SyntheticProvider()]);
+        var snapshot = await catalog.RefreshAsync();
+        var song = new SongSelectCatalogView(snapshot).Categories[0].Songs[0].Descriptor;
+        string[] order(bool tree) => [.. new SongSelectCatalogView(snapshot, tutorial: true, courseStar: true, danDojo: true, everyLibrary: tree,
+            links: [SongSourceKind.OsuLazer], favourites: [song.Key], recentCharts: [song.Charts[0].Key.ToString()])
+            .Categories.Select(static category => category.Link is null ? category.AuthoredLabel : "link")];
+
+        // Traced with a card: 0, 18, the genres, 13 (or 14), 10, 11; おすすめ and the libraries are ours.
+        Assert.Equal([SongSelectCatalogView.TutorialLabel, SongSelectCatalogView.CourseStarLabel, "アニメ", SongSelectCatalogView.DanLabel,
+            SongSelectCatalogView.RecommendLabel, SongSelectCatalogView.FavouritesLabel, SongSelectCatalogView.HistoryLabel, "link"], order(tree: false));
+        Assert.Equal([SongSelectCatalogView.TutorialLabel, SongSelectCatalogView.CourseStarLabel, SongSelectCatalogView.RecommendLabel,
+            SongSelectCatalogView.FavouritesLabel, SongSelectCatalogView.HistoryLabel, "アニメ", SongSelectCatalogView.DanLabel, "link"], order(tree: true));
     }
 
     [Fact]
@@ -380,19 +310,12 @@ public sealed class SongSelectSessionTests
         var view = new SongSelectCatalogView(snapshot);
         var session = new SongSelectSession(view, new RecordingTextureService(),
             new RecordingPreviewController(), pending);
-        Assert.True(view.TryGetSong(0, 0, out var song));
-        var presentation = SongSelectCoursePresentation.FromSong(song);
-        Assert.True(presentation.SelectionRestrictions.HasFlag(AuthoredSongCourseBits.HiddenOni));
-        Assert.Equal(8, presentation.OniStars);
-        Assert.Equal(9, presentation.HiddenOniStars);
-        foreach (var authoredCourse in new[] { 3, 7 })
+        foreach (var course in new[] { TaikoCourse.Oni, TaikoCourse.Ura })
         {
-            var course = AuthoredSongSelectionRequest.ToCatalogCourse(authoredCourse);
-            session.Select(0, 0, course, -1);
-            Assert.Equal((TaikoCourse)course, Assert.Single(pending.ActivatePending().Players).Course);
+            session.Select(0, 0, (int)course, -1);
+            Assert.Equal(course, Assert.Single(pending.ActivatePending().Players).Course);
             pending.ClearActive();
         }
-        Assert.Equal(0, presentation.HardStars);
         // The movie still offers Hard: its nearest course plays, rather than a failed handoff leaving Song Select waiting.
         session.Select(0, 0, (int)TaikoCourse.Hard, -1);
         Assert.Equal(TaikoCourse.Oni, Assert.Single(pending.ActivatePending().Players).Course);
@@ -470,7 +393,25 @@ public sealed class SongSelectSessionTests
     }
 
     [Fact]
-    public async Task FavouritesFolderComesFirstPerLibraryAndPersists()
+    public async Task ASearchWithNothingToPlayIsNotListed()
+    {
+        using var catalog = new GlobalSongCatalog([new SyntheticProvider()]);
+        var snapshot = await catalog.RefreshAsync();
+        var song = new SongSelectCatalogView(snapshot).Categories[0].Songs[0].Descriptor;
+        Assert.Null(song.WaiwaiComposition);
+        var search = new SongSearchResults("it has to be", [song.Key]);
+        // A single player's search, kept when a second drum joins (Waiwai): no composition, so no folder there.
+        Assert.Contains(new SongSelectCatalogView(snapshot, search: search).Categories,
+            static category => category.Key == SongSelectCatalogView.SearchKey && category.Songs.Length == 1);
+        Assert.DoesNotContain(new SongSelectCatalogView(snapshot, SongSelectMode.Waiwai, search: search).Categories,
+            static category => category.Key == SongSelectCatalogView.SearchKey);
+        // Nothing matched: no folder either.
+        Assert.DoesNotContain(new SongSelectCatalogView(snapshot, search: new SongSearchResults("nothing", [])).Categories,
+            static category => category.Key == SongSelectCatalogView.SearchKey);
+    }
+
+    [Fact]
+    public async Task FavouritesFolderFollowsTheGenresPerLibraryAndPersists()
     {
         using var catalog = new GlobalSongCatalog([new SyntheticProvider()]);
         var snapshot = await catalog.RefreshAsync();
@@ -483,10 +424,10 @@ public sealed class SongSelectSessionTests
             Assert.Equal([song], new SongFavourites(path).Songs);
 
             var view = new SongSelectCatalogView(snapshot, library: song.Source, favourites: favourites.Songs);
-            Assert.Equal(SongSelectCatalogView.FavouritesLabel, view.Categories[0].AuthoredLabel);
-            Assert.Equal(song, view.Categories[0].Songs.Single().Descriptor.Key);
+            Assert.Equal(SongSelectCatalogView.FavouritesLabel, view.Categories[1].AuthoredLabel);
+            Assert.Equal(song, view.Categories[1].Songs.Single().Descriptor.Key);
             var other = song.Source == SongSourceKind.Stock ? SongSourceKind.Tja : SongSourceKind.Stock;
-            Assert.Empty(new SongSelectCatalogView(snapshot, library: other, favourites: favourites.Songs).Categories[0].Songs);
+            Assert.Empty(new SongSelectCatalogView(snapshot, library: other, favourites: favourites.Songs).Categories[^1].Songs);
 
             Assert.False(favourites.Toggle(song));
             Assert.Empty(new SongFavourites(path).Songs);
@@ -551,6 +492,7 @@ public sealed class SongSelectSessionTests
         public LumenNativeSurfaceKey GetFolderArt(FolderArt art, FolderArtPart part) => new($"art:{art.Name}:{part}");
 
         public LumenNativeSurfaceKey GetFolderDescription(string lines, uint outlineRgb) => new($"description:{lines}");
+        public LumenNativeSurfaceKey GetFolderSongList(IReadOnlyList<SongSelectSong> songs) => new($"songs:{songs.Count}");
 
         public LumenNativeSurfaceKey GetFolderName(string name, SongBoardTextureKind kind, uint outlineRgb = 0) =>
             new($"folder:{name}:{kind}");

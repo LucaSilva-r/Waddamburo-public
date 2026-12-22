@@ -40,7 +40,7 @@ public static class TaikoGuest
     /// <summary>Each drum's last play options, offered again on its next song (a credit starts with none).</summary>
     public static TaikoPlayOptions[] Options { get; } = new TaikoPlayOptions[2];
 
-    /// <summary>Each drum's drum sound (音色, 0-5: SE_GAME_NEIRO_00n), chosen on Song Select's tone board.</summary>
+    /// <summary>Each drum's drum sound (音色, 0-16), chosen on Song Select's tone board.</summary>
     public static int[] Tones { get; } = new int[2];
 
     /// <summary>Song Select's timer (whole seconds, as shown) when the last song was picked; null with the countdown off.</summary>
@@ -51,7 +51,7 @@ public static class TaikoGuest
 
     /// <summary>
     /// Each drum's last course (0 easy..3 oni) and ★: the by-difficulty panel's 前回あそんだむずかしさ board.
-    /// ponytail: kept for the app's run only (the game keeps it on the card).
+    /// ponytail: kept for the app's run at home, for the credit on a cabinet (the game keeps it on the card).
     /// </summary>
     public static (int Course, int Star)?[] LastCourseStar { get; } = new (int, int)?[2];
 
@@ -59,11 +59,27 @@ public static class TaikoGuest
     /// Kept for the app's run, or the credit (PlayerSession.Reset clears it with Mania).</summary>
     public static int?[] LastCourse { get; } = new int?[2];
 
+    /// <summary>Each drum's last chart: an osu! set's charts share a course, so its course select starts on the chart itself.</summary>
+    public static ChartKey?[] LastChart { get; } = new ChartKey?[2];
+
     /// <summary>
     /// Green's drum sounds (its tone_name textures): 太鼓, お祭り, いぬねこ, 豪華な太鼓, ドラム, タンバリン, 和田どん, 手拍子, コンガ,
     /// 8ビット太鼓, ソイヤ, メカドン, ふなっしー, ラップ, 細貝さん, 朱美ちゃん, シンセドラム.
     /// </summary>
     public const int ToneCount = 17;
+
+    /// <summary>A new run in the same process (a phone's restart): every drum starts as a guest with no choices.</summary>
+    public static void Clear()
+    {
+        Array.Clear(Profiles);
+        Array.Clear(Options);
+        Array.Clear(Tones);
+        Array.Clear(Mania);
+        Array.Clear(LastCourseStar);
+        Array.Clear(LastCourse);
+        Array.Clear(LastChart);
+        SelectSeconds = null;
+    }
 }
 
 public sealed record PlayerChartRequest

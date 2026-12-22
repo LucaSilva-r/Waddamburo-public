@@ -351,3 +351,13 @@ Kosugi Maru Regular is distributed unmodified under Apache License 2.0, copyrigh
 - Destination: `src/Waddamburo.App/Online/BanapassReader.cs`
 - Protocol: Sony RC-S620/S command frames, measured on the user's own H055 reader over RS232 (38400 8N1) and checked against Sony's public RC-S620/S command reference. No game code or executable data.
 - Amusement IC S_PAD0 decoding: substitution tables from [Bananatools](https://gitea.tendokyu.moe/TeamTofuShop/bananatools/src/commit/ced17405a07a09c0bce8c41dc1e2c2aa74d0cba3/common/iccard/aic.c) `common/iccard/aic.c` (Unlicense); the decoder itself is written independently.
+
+### Green library links
+
+The `OsuLazer` and `OsuStable` library illustrations use the official osu!lazer
+and osu!stable marks from ppy/osu-web, under `public/images/layout/` (see
+THIRD_PARTY_NOTICES.md for links and usage terms). Stock uses the installed Normal-mode artwork at runtime.
+The remaining library and
+utility folder illustrations (`Nijiiro`, `Tja`, `Wii`, `WiiU`,
+`Search`, `Group`, `Sort`) and all `pattern.svg` background patterns are
+original project-authored assets.

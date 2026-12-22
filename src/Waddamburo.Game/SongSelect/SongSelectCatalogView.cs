@@ -37,6 +37,12 @@ public sealed record SongSelectSong(
     SongCourseBits AvailableCourses,
     ImmutableArray<int?> Levels)
 {
+    /// <summary>Optional song badges, in display order.</summary>
+    public ImmutableArray<string> Icons { get; init; } = [];
+
+    /// <summary>Song's place in a top-ten list, independent of player scores.</summary>
+    public int? SongRank { get; init; }
+
     public bool HasCourse(TaikoCourse course) => (AvailableCourses & bit(course)) != 0;
 
     public int? Level(TaikoCourse course) => Levels[(int)course];
@@ -110,7 +116,7 @@ public sealed class SongSelectCatalogView
     /// <summary>The how-to-play folder (GenreResource id 0): deciding it plays the tutorial movie.</summary>
     public const string TutorialLabel = "あそびかた説明";
 
-    public const string WaiwaiTutorialLabel = "ワイワイ演奏説明";
+    public const string WaiwaiTutorialLabel = "ワイワイあそびかた";
 
     /// <summary>The dan dojo folder (GenreResource id 13): deciding it opens the course list.</summary>
     public const string DanLabel = "段位道場";
@@ -156,8 +162,8 @@ public sealed class SongSelectCatalogView
     /// <paramref name="mode"/> Waiwai lists only the songs with a Waiwai layout (empty genres dropped).
     /// <paramref name="modeSwitch"/> appends the folder to the other song select, which the game shows
     /// with two players (traced last in both selects).
-    /// <paramref name="favourites"/> lists the marked songs of the shown library in a folder first
-    /// (where the game assigns お気に入り, after おすすめ); see <see cref="RefreshFavourites"/>.
+    /// <paramref name="favourites"/> lists the marked songs of the shown library in a folder after the
+    /// genres and the dan dojo (where the game assigns お気に入り); see <see cref="RefreshFavourites"/>.
     /// <paramref name="tutorial"/> puts the how-to-play folder first (traced: normal select, until watched).
     /// <paramref name="search"/> lists a search's songs (any library) in a folder before the others.
     /// <paramref name="browse"/> (the osu!lazer library only) groups its songs into folders and sorts
@@ -205,23 +211,24 @@ public sealed class SongSelectCatalogView
                 .Where(category => category.Key.StableId.StartsWith("release:", StringComparison.Ordinal) == (byGame && wii(source)))
                 .Select(category => (category.Key, category.Name, Songs: category.Songs.Select(key => snapshot.Songs[key]),
                     Descriptor: (SongCategoryDescriptor?)category)));
-        var searchFolder = search is null ? [] : new[]
+        // The search's songs this mode lists (Waiwai: those with a composition); a search with none (nothing matched,
+        // or a single player's search Waiwai can't play, kept when a second drum joins) is not listed at all.
+        var found = search is null ? [] : search.Songs.Where(snapshot.Songs.ContainsKey).Select(key => snapshot.Songs[key])
+            .Where(song => mode == SongSelectMode.Normal || song.WaiwaiComposition is not null).ToArray();
+        var searchFolder = search is null || found.Length == 0 ? [] : new[]
         {
             new SongSelectCategory(SearchKey, $"Search: {search.Query}", FeatureLabel, SongCategoryPresentation.AlwaysVisible,
-                boardStyle(""), [.. search.Songs.Where(snapshot.Songs.ContainsKey).Select(key => snapshot.Songs[key])
-                    .Where(song => mode == SongSelectMode.Normal || song.WaiwaiComposition is not null)
-                    .SelectMany(entriesOf)])
+                boardStyle(""), [.. found.SelectMany(entriesOf)])
             {
                 Tint = (255, 200, 40),
-                Art = new FolderArt(FolderArtStyle.Search, $"Search: {search.Query}",
-                    $"Results for\n{search.Query}\n{searchLines(snapshot, search)}"),
+                Art = new FolderArt(FolderArtStyle.Search, $"Search: {search.Query}", $"Results for\n{search.Query}\n{songs(found.Length)}"),
             },
         };
         var genres = listed
             .Select(category =>
             {
                 // A declared genre (box.def #GENRE) picks the game's own art first, then the folder's name.
-                var label = genreLabel(category.Descriptor?.Genre) ?? authoredLabel(category.Name);
+                var label = genreLabel(category.Descriptor?.Genre) ?? JapaneseGenre(category.Name) ?? FeatureLabel;
                 return new SongSelectCategory(
                     category.Key,
                     category.Name,
@@ -276,7 +283,8 @@ public sealed class SongSelectCatalogView
         // ponytail: the game's recommend asked the server (player age/gender); random here, as TaikOnline answers it.
         random ??= Random.Shared;
         var shuffled = _courseStarPool.OrderBy(_ => random.Next()).ToArray();
-        var extraFolders = shuffled.Length == 0 ? [] : new[]
+        SongSelectCategory[] extraFolders = [];
+        var recommendFolder = shuffled.Length == 0 ? [] : new[]
         {
             new SongSelectCategory(RecommendKey, "Recommended", RecommendLabel, SongCategoryPresentation.None, boardStyle(""),
                 [.. shuffled.Take(RecommendSongs)]),
@@ -297,8 +305,6 @@ public sealed class SongSelectCatalogView
             SongCategoryPresentation.AlwaysVisible, boardStyle(eventFolder.Name), [.. eventSongs])
             {
                 FeatureArt = eventFolder.Art,
-                // Without Green's art: a named folder of its own colour.
-                Tint = eventFolder.Art is null ? (230, 60, 120) : null,
             }, .. extraFolders];
         if (aiChallenge is { Count: > 0 } && mode == SongSelectMode.Normal)
         {
@@ -314,7 +320,10 @@ public sealed class SongSelectCatalogView
                     Tint = hasAiChallengeArt ? null : (178, 69, 220),
                 }, .. extraFolders];
         }
-        var categories = searchFolder.Concat(tutorialFolder).Concat(courseStarFolder).Concat(extraFolders).Concat(favouriteFolder).Concat(historyFolder).Concat(genres)
+        // The player's own folders come last, as the game assigns them (traced with a card: genres, dan dojo, お気に入り,
+        // 最近あそんだ曲; おすすめ, which it never lists, before them as in the movie's developer set). Our tree has them first.
+        var own = recommendFolder.Concat(favouriteFolder).Concat(historyFolder).ToArray();
+        var categories = searchFolder.Concat(tutorialFolder).Concat(courseStarFolder).Concat(extraFolders).Concat(everyLibrary ? own : []).Concat(genres)
             .Concat(danDojo && mode == SongSelectMode.Normal && library is null or SongSourceKind.Stock ? new[]
             {
                 // At home a folder of series, one spine each; a cabinet's one series opens straight away.
@@ -322,6 +331,7 @@ public sealed class SongSelectCatalogView
                     danSeries is { Count: > 0 } ? SongCategoryPresentation.AlwaysVisible : SongCategoryPresentation.FolderEnd,
                     boardStyle(""), [.. (danSeries ?? []).Select(static series => danSeriesSong(series.Id, series.Name))]),
             } : [])
+            .Concat(everyLibrary ? [] : own)
             .Concat(sources.OfType<SongSourceKind>().Where(static source => source.IsOsu()).SelectMany(browsing => browse is null ? [] : new[]
             {
                 control(browsing, SongBrowseControl.Group, $"Group: {SongBrowse.Name(browse.Group)}",
@@ -478,7 +488,24 @@ public sealed class SongSelectCatalogView
 
     // A course's ★ as the panel counts it (1-10). ponytail: Oni only on the おに board; Ura charts are left out.
     private static int? star(SongSelectSong song, int course) =>
-        (uint)course < 4 && song.Level((TaikoCourse)course) is { } level ? Math.Clamp(level, 1, 10) : null;
+        (uint)course < 4 && song.Level((TaikoCourse)course) is { } level ? Math.Clamp(level, 1, MostStars[course]) : null;
+
+    // The screen's ★ scale ends here for each course: a custom chart above it counts as the last ★.
+    private static readonly int[] MostStars = [5, 7, 8, 10];
+
+    /// <summary>
+    /// How many listed songs each course has at each ★ (index course * 10 + ★ - 1), or only those
+    /// <paramref name="counts"/> picks for a course.
+    /// </summary>
+    public int[] CourseStarCounts(Func<SongSelectSong, int, bool>? counts = null)
+    {
+        var totals = new int[40];
+        foreach (var song in _courseStarPool)
+            for (var course = 0; course < 4; course++)
+                if (star(song, course) is { } stars && counts?.Invoke(song, course) != false)
+                    totals[course * 10 + stars - 1]++;
+        return totals;
+    }
 
     /// <summary>How many listed songs have <paramref name="course"/> (0 easy..3 oni) at <paramref name="stars"/>.</summary>
     public int CourseStarCount(int course, int stars) => _courseStarPool.Count(song => star(song, course) == stars);
@@ -540,6 +567,15 @@ public sealed class SongSelectCatalogView
         return position < 0 ? null : (index, position);
     }
 
+    /// <summary>The first folder listing <paramref name="song"/> (a song picked from a search folder that is gone).</summary>
+    public (int Category, int Song)? FindAnywhere(SongKey song)
+    {
+        for (var index = 0; index < Categories.Length; index++)
+            if (Categories[index].Songs.ToList().FindIndex(entry => entry.Descriptor.Key == song) is var position and >= 0)
+                return (index, position);
+        return null;
+    }
+
     private static string songs(int count) => count == 1 ? "1 song" : $"{count} songs";
 
     // The library folders' slogans: one column per line, short enough for a column (about 9 characters).
@@ -561,13 +597,6 @@ public sealed class SongSelectCatalogView
         _ => null,
     };
 
-    // The search's count.
-    private static string searchLines(SongCatalogSnapshot snapshot, SongSearchResults search)
-    {
-        var found = search.Songs.Where(snapshot.Songs.ContainsKey).ToArray();
-        return songs(found.Length);
-    }
-
     /// <summary>The root folders (libraries) in Japanese; the app sets it from the language setting.</summary>
     // ponytail: a static flag, set once at start like the app's Strings; the Game layer has no string table.
     public static bool Japanese { get; set; }
@@ -577,8 +606,8 @@ public sealed class SongSelectCatalogView
         SongSourceKind.Stock => Japanese ? "オリジナル" : "ORIGINAL",
         SongSourceKind.Nijiiro => Japanese ? "ニジイロ" : "NIJIIRO",
         SongSourceKind.Tja => Japanese ? "創作譜面" : "CUSTOM TJA",
-        SongSourceKind.OsuLazer => Japanese ? "osu!lazer" : "OSU! LAZER",
-        SongSourceKind.OsuStable => Japanese ? "osu!stable" : "OSU! STABLE",
+        SongSourceKind.OsuLazer => "osu!lazer",
+        SongSourceKind.OsuStable => "osu!stable",
         SongSourceKind.Wii => "WII",
         SongSourceKind.WiiU => "WII U",
         _ => library.ToString(),
@@ -660,7 +689,7 @@ public sealed class SongSelectCatalogView
         _ => null,
     };
 
-    private static string authoredLabel(string category) => category switch
+    public static string? JapaneseGenre(string category) => category switch
     {
         "Pop" or "J-POP" => "J-POP",
         "Anime" => "アニメ",
@@ -670,7 +699,7 @@ public sealed class SongSelectCatalogView
         "Classical" => "クラシック",
         "Game Music" => "ゲームミュージック",
         "Namco Original" => "ナムコオリジナル",
-        _ => FeatureLabel,
+        _ => null,
     };
 
     private static SongBoardTextureStyle boardStyle(string category) => new(category switch

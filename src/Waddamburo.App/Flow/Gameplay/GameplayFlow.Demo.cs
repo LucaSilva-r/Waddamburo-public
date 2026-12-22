@@ -43,7 +43,7 @@ internal sealed partial class GameplayFlow
             if (!input.Escape && !(Flow.revealed && (Flow.chartTime() >= Length || Flow.ChartOver)))
                 return false;
             if (Play.Music is { } music)
-                Shell.Audio?.Mixer.Stop(music.Handle, TimeSpan.FromSeconds(1));
+                Shell.Audio?.Mixer.Stop(music.Handle, TimeSpan.FromSeconds(0.5));
             Shell.Scenes.FadeTo(FlowScenes.Logo);
             return true;
         }

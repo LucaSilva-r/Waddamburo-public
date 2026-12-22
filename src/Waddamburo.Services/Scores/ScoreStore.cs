@@ -155,7 +155,7 @@ public sealed record PlayRecord(
     /// The judgement and scoring rules a play was scored under. Bump when they change; older plays
     /// are rescored from their replays (leaderboards may then show only the current version).
     /// </summary>
-    public const int CurrentScoringVersion = 9; // 5: a big note hit is always a big hit; 6: the other hand's press right after is part of it; 7: ka popped balloons (reverted); 8: don only again; 9: Go-Go by the note's window, branch and osu! gauge scaling
+    public const int CurrentScoringVersion = 10; // 5: a big note hit is always a big hit; 6: the other hand's press right after is part of it; 7: ka popped balloons (reverted); 8: don only again; 9: Go-Go by the note's window, branch and osu! gauge scaling; 10: long charts past the gauge table fill as a 1250-note one (fractional rates)
 
     /// <summary>Uploads were disabled for this play by a setting or folder marker; it must never be uploaded later.</summary>
     public bool UploadBlocked { get; init; }
@@ -847,6 +847,21 @@ public sealed class ScoreStore : IDisposable
         }
     }
 
+    /// <summary>The player has an AI battle saved (here or on the server), won or not.</summary>
+    public bool HasAiPlay(long baid)
+    {
+        lock (_connection)
+        {
+            using var command = _connection.CreateCommand();
+            command.CommandText = """
+                SELECT EXISTS (SELECT 1 FROM plays WHERE baid = $baid AND mode = 'ai_battle')
+                    OR EXISTS (SELECT 1 FROM remote_ai_plays WHERE baid = $baid)
+                """;
+            command.Parameters.AddWithValue("$baid", baid);
+            return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture) != 0;
+        }
+    }
+
     /// <summary>The player has won an AI battle on this chart before (here or on the server).</summary>
     public bool HasAiWin(long baid, string sha256)
     {
@@ -1363,7 +1378,12 @@ public sealed class ScoreStore : IDisposable
         }
     }
 
-    public void Dispose() => _connection.Dispose();
+    public void Dispose()
+    {
+        // A background sync can still be completing a transaction during shutdown.
+        lock (_connection)
+            _connection.Dispose();
+    }
 
     private void migrate()
     {
