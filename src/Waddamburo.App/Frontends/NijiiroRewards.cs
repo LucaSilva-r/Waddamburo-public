@@ -5,27 +5,33 @@ using Waddamburo.Game.Scores;
 namespace Waddamburo.App.Frontends;
 
 /// <summary>
-/// Each player's Nijiiro AI battle rewards on this machine: up to which win count they were handed out, and the title
-/// and costume put on from them, over the profile's own. Kept in a JSON file by baid (none: memory only).
+/// Each player's Nijiiro AI battle rewards until their TaikOnline profile has them: up to which win count they were
+/// handed out, and the title and costume put on, shown over the profile's own. Kept in a JSON file by baid (none:
+/// memory only).
 /// </summary>
 /// <remarks>
-/// TaikOnline's profiles hold Green's items, which these are not. What a player wears stays until their profile's own
-/// title or costume changes: then that one is newer.<br/>
-/// ponytail: one machine's; on another one the rewards are handed out again. The server's when it knows Nijiiro's items.
+/// The server refuses a reward until it has verified the win, and may be out of reach: what is worn waits here and is
+/// sent again (<see cref="Unsent"/>). It gives way when the profile's own title or costume changes: that one is newer.
 /// </remarks>
 internal sealed class NijiiroRewards
 {
     internal const string FileName = "nijiiro-rewards.json";
 
     /// <summary>A title or costume put on, and the profile's own it covers.</summary>
-    internal sealed record WornTitle(string Text, int Plate, string? OwnText, int OwnPlate);
+    internal sealed record WornTitle(int Id, string Text, int Plate, string? OwnText, int OwnPlate);
 
-    internal sealed record WornCostume(int[] Costume, int[] Own);
+    /// <summary>Preset: the costume set it goes into (from 0); null: the one worn.</summary>
+    internal sealed record WornCostume(int[] Costume, int[] Own, int? Preset = null);
 
-    internal sealed record Player(int Seen = 0, WornTitle? Title = null, WornCostume? Costume = null);
+    /// <summary>Refused: when the server first refused what is worn.</summary>
+    internal sealed record Player(int Seen = 0, WornTitle? Title = null, WornCostume? Costume = null, DateTimeOffset? Refused = null);
+
+    // A win is verified within minutes; one refused for this long is not coming.
+    private static readonly TimeSpan GiveUp = TimeSpan.FromDays(1);
 
     private readonly string? _path;
     private readonly Dictionary<long, Player> _players = [];
+    private readonly Dictionary<long, WornTitle?> _before = []; // the title a reward being tried on covers
 
     public NijiiroRewards(string? path)
     {
@@ -44,7 +50,7 @@ internal sealed class NijiiroRewards
     }
 
     /// <summary>The win count up to which the player got their rewards.</summary>
-    public int Seen(long baid) => of(baid).Seen;
+    public int Seen(ScoreProfile profile) => Math.Max(of(profile.Baid).Seen, profile.NijiiroRewardsSeen ?? 0);
 
     public void SetSeen(long baid, int wins) => save(baid, of(baid) with { Seen = Math.Max(of(baid).Seen, wins) });
 
@@ -71,20 +77,50 @@ internal sealed class NijiiroRewards
         return profile;
     }
 
-    /// <summary>Puts a title on a profile <see cref="Apply"/> gave; the profile's own one takes the other off.</summary>
-    public ScoreProfile Wear(ScoreProfile profile, string title, int plate)
+    /// <summary>
+    /// Puts a title on a profile <see cref="Apply"/> gave. Id 0 is the title worn before the last one, put back.
+    /// </summary>
+    public ScoreProfile Wear(ScoreProfile profile, int id, string title, int plate)
     {
-        var (own, ownPlate) = of(profile.Baid).Title is { } worn ? (worn.OwnText, worn.OwnPlate) : (profile.Title, profile.TitlePlate);
-        save(profile.Baid, of(profile.Baid) with { Title = (title, plate) == (own ?? "", ownPlate) ? null : new(title, plate, own, ownPlate) });
+        var player = of(profile.Baid);
+        if (id == 0)
+            save(profile.Baid, player with { Title = _before.GetValueOrDefault(profile.Baid) is { } before && (before.Text, before.Plate) == (title, plate) ? before : null });
+        else
+        {
+            _before[profile.Baid] = player.Title;
+            var (own, ownPlate) = player.Title is { } worn ? (worn.OwnText, worn.OwnPlate) : (profile.Title, profile.TitlePlate);
+            save(profile.Baid, player with { Title = new(id, title, plate, own, ownPlate), Refused = null });
+        }
         return profile with { Title = title, TitlePlate = plate };
     }
 
-    /// <summary>Puts a costume ([kigurumi, head, body, face, puchi]) on, as <see cref="Wear(ScoreProfile, string, int)"/> does a title.</summary>
-    public ScoreProfile Wear(ScoreProfile profile, int[] costume)
+    /// <summary>Puts a costume ([kigurumi, head, body, face, puchi]) on, into a preset (null: the one worn).</summary>
+    public ScoreProfile Wear(ScoreProfile profile, int[] costume, int? preset)
     {
-        var own = of(profile.Baid).Costume?.Own ?? costumeOf(profile);
-        save(profile.Baid, of(profile.Baid) with { Costume = costume.AsSpan().SequenceEqual(own) ? null : new(costume, own) });
+        var player = of(profile.Baid);
+        save(profile.Baid, player with
+        {
+            Costume = new(costume, player.Costume?.Own ?? costumeOf(profile), preset ?? player.Costume?.Preset),
+            Refused = null,
+        });
         return profile with { Look = (profile.Look ?? DefaultLook) with { Costume = costume } };
+    }
+
+    /// <summary>What the player's TaikOnline profile does not have yet; null: nothing.</summary>
+    public Player? Unsent(ScoreProfile profile) => of(profile.Baid) is var player
+        && (player.Title is not null || player.Costume is not null || player.Seen > (profile.NijiiroRewardsSeen ?? int.MaxValue)) ? player : null;
+
+    /// <summary>The server took <paramref name="sent"/> but for what it <paramref name="refused"/> ("title", "costume").</summary>
+    public void Sent(long baid, Player sent, IReadOnlyCollection<string> refused, DateTimeOffset now)
+    {
+        var player = of(baid);
+        var over = refused.Count > 0 && sent.Refused is { } since && now - since > GiveUp;
+        // Only what was sent: something put on meanwhile is still to go.
+        if (player.Title == sent.Title && (over || !refused.Contains("title")))
+            player = player with { Title = null };
+        if (player.Costume == sent.Costume && (over || !refused.Contains("costume")))
+            player = player with { Costume = null };
+        save(baid, player with { Refused = refused.Count > 0 && !over ? player.Refused ?? now : null });
     }
 
     // For a player without a look (this PC's guest).

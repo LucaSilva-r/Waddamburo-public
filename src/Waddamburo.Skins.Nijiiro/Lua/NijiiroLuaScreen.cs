@@ -479,13 +479,13 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         }
         var ensoSettingFn = fn("GetEnsoModeSetting", c => c.Return(ensoSetting((int)c.OptNumber(0, 0) is 1 ? 1 : 0)));
         LuaTable player(LuaCall c) => _entryPlayers[(int)c.OptNumber(0, 0) is 1 ? 1 : 0];
-        void wearTitle(LuaCall c, string title)
+        void wearTitle(LuaCall c, string title, int id = 0)
         {
             var plate = (int)c.OptNumber(2, 0);
             var data = player(c)["user_data"].Table!;
             data["title"] = title;
             data["title_base_id"] = plate;
-            _players?.Wear((int)c[0].Number, title, plate);
+            _players?.Wear((int)c[0].Number, id, title, plate);
         }
         int entered() => _entryPlayers.Count(p => p["user_type"].Number != 0);
 
@@ -531,7 +531,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             ("SetUserTitle", fn("SetUserTitle", c =>
             {
                 if (c.OptNumber(0, -1) is 0 or 1 && _catalog.Wordlist.GetValueOrDefault($"syougou_{(int)c.OptNumber(1, -1)}") is { Length: > 0 } title)
-                    wearTitle(c, title);
+                    wearTitle(c, title, (int)c.OptNumber(1, 0));
             })),
             ("SetCostume", fn("SetCostume", c =>
             {
@@ -1461,9 +1461,9 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
 
     public static Waddamburo.Game.Scores.DonLook? Preset(Waddamburo.Game.Scores.DonLook? look, int preset)
     {
-        if (preset < 1 || look?.Presets?.ElementAtOrDefault(preset - 1) is not [var whole, var head, var body, var puchi, ..])
+        if (preset < 1 || look?.Presets?.ElementAtOrDefault(preset - 1) is not [var whole, var head, var body, var puchi, .. var make])
             return look;
-        return look with { Costume = [whole, head, body, look.Costume.ElementAtOrDefault(3), puchi] };
+        return look with { Costume = [whole, head, body, make is [var worn, ..] ? worn : look.Costume.ElementAtOrDefault(3), puchi] };
     }
 
     // Don.kType_*: Don-chan (0) and Katsu-chan (1) by colour. ponytail: AI-don (2) and the others keep their colours.

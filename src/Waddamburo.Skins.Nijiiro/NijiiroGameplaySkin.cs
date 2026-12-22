@@ -650,14 +650,12 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         }
     }
 
-    internal static string TitleLabel(int plate) => plate switch
-    {
-        1 => "rainbow",
-        2 => "gold",
-        3 => "purple",
-        >= 4 and <= 7 => $"ai_{plate - 3}", // AI battle's titles
-        _ => "wood",
-    };
+    internal static string TitleLabel(int plate) => s_titlePlates.ElementAtOrDefault(plate) ?? s_titlePlates[0];
+
+    // name_plate's title backgrounds, by a title's plate (shougou's rarity): in the movie's own order.
+    private static readonly string[] s_titlePlates = ["wood", "rainbow", "gold", "purple", "ai_1", "ai_2", "ai_3", "ai_4", "onp_1",
+        "toho_y22_qr", "toho_y22_1", "toho_y22_2", "toho_y22_3", "toho_y22_4", "toho_y22_5",
+        "aprilfool_1", "aprilfool_2", "aprilfool_3", "aprilfool_4", "aprilfool_5", "aprilfool_6"];
 
     internal static void SetNamePlate(LumenPlayer board, int side, string name, string title, int plate)
     {

@@ -16,7 +16,7 @@ public sealed record ScoreProfile(long Baid, string Name)
     /// <summary>The website account's display name (Latin letters too, unlike the Don-chan's); null for none.</summary>
     public string? AccountName { get; init; }
 
-    /// <summary>The name board's title (empty: none) and its plate (player_name TITLE_LABEL: 0 normal, 1 rainbow, 2 gold, 3 platinum).</summary>
+    /// <summary>The name board's title (empty: none) and its plate (player_name TITLE_LABEL: 0 normal, 1 rainbow, 2 gold, 3 platinum; from 4 Nijiiro's).</summary>
     public string? Title { get; init; }
 
     public int TitlePlate { get; init; }
@@ -46,6 +46,9 @@ public sealed record ScoreProfile(long Baid, string Name)
 
     /// <summary>Rewards earned here and not shown yet (Song Select's menu offers their animation); null or empty: none.</summary>
     public List<PendingReward>? PendingRewards { get; init; }
+
+    /// <summary>The AI battle win count up to which a game handed out Nijiiro's rewards; null: not known (an older server).</summary>
+    public int? NijiiroRewardsSeen { get; init; }
 }
 
 /// <summary>A reward to show: reward_shop's type (1 song, 3 kigurumi, 4 body, 5 head) and id (songs by uniqueId, with their musicid).</summary>

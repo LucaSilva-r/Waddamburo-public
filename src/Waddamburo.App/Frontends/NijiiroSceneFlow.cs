@@ -449,9 +449,52 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     // What the players wear from their rewards, over the profiles they were seated with (or a newer one the server sent).
     private void dress()
     {
+        receive();
         for (var side = 0; side < 2; side++)
             if (TaikoGuest.Profiles[side] is { } profile && _rewards.Apply(profile) is var dressed && dressed != profile)
                 setProfile(side, dressed);
+        for (var side = 0; side < 2; side++)
+            if (TaikoGuest.Profiles[side] is { } profile)
+                send(profile);
+    }
+
+    private readonly List<(Task<List<string>?> Answer, NijiiroRewards.Player What, long Baid)> _sent = [];
+
+    // Puts them on the TaikOnline profile, between scenes: asked again at the next one while the server refuses (the win
+    // is not verified yet) or does not answer.
+    private void send(ScoreProfile profile)
+    {
+        if (_sent.Any(sent => sent.Baid == profile.Baid) || _rewards.Unsent(profile) is not { } unsent || Shell.Sync.ServerFor(profile) is not var (client, baid))
+            return;
+        var answer = Task.Run<List<string>?>(async () =>
+        {
+            try
+            {
+                return await client.NijiiroRewardsAsync(unsent.Seen, unsent.Title?.Id, unsent.Costume?.Costume, unsent.Costume?.Preset, baid).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+            {
+                Console.Error.WriteLine($"Warning REWARDS: the server did not take Nijiiro's rewards ({exception.Message}).");
+                return null;
+            }
+        });
+        _sent.Add((answer, unsent, profile.Baid));
+    }
+
+    // The answers that came since the last scene.
+    private void receive()
+    {
+        var answered = _sent.Where(static sent => sent.Answer.IsCompleted).ToArray();
+        _sent.RemoveAll(answered.Contains);
+        foreach (var (answer, what, baid) in answered)
+        {
+            if (answer.Result is not { } refused)
+                continue;
+            _rewards.Sent(baid, what, refused, DateTimeOffset.UtcNow);
+            for (var side = 0; side < 2; side++)
+                if (TaikoGuest.Profiles[side] is { } profile && profile.Baid == baid)
+                    TaikoGuest.Profiles[side] = profile with { NijiiroRewardsSeen = Math.Max(profile.NijiiroRewardsSeen ?? 0, what.Seen) };
+        }
     }
 
     private void setProfile(int side, ScoreProfile profile)
@@ -460,11 +503,11 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         Shell.Don?.SetLook(side, profile.Look);
     }
 
-    public void Wear(int side, string title, int plate)
+    public void Wear(int side, int titleId, string title, int plate)
     {
         side = mapSide(side);
         if (TaikoGuest.Profiles[side] is { } profile)
-            setProfile(side, _rewards.Wear(profile, title, plate));
+            setProfile(side, _rewards.Wear(profile, titleId, title, plate));
     }
 
     public void Wear(int side, int[] costume)
@@ -472,8 +515,9 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         side = mapSide(side);
         if (TaikoGuest.Profiles[side] is not { } profile)
             return;
-        _costumes[side] = 0; // not the entry's preset any more
-        setProfile(side, _rewards.Wear(profile, costume));
+        var preset = _costumes[side] - 1; // the entry's costume set: it takes the reward, and is the one worn from now on
+        _costumes[side] = 0;
+        setProfile(side, _rewards.Wear(profile, costume, preset >= 0 ? preset : null));
     }
 
     public int TitlePlate(int side) => TaikoGuest.TitlePlate(mapSide(side));
@@ -663,7 +707,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
                 ai = ai with { NextRewardWins = 0 }; // a guest's wins are counted, but rewards are an account's
             else if (_installation is { } installed)
             {
-                ai = ai.WithRewards(installed.Catalog.AiRewards, _rewards.Seen(player.Baid));
+                ai = ai.WithRewards(installed.Catalog.AiRewards, _rewards.Seen(player));
                 if (ai.Rewards is [.., var last])
                     _rewards.SetSeen(player.Baid, last.Wins);
             }

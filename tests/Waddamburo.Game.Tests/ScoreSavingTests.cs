@@ -511,6 +511,32 @@ public sealed class ScoreSavingTests
             replay.Encode()) { EngineVersion = "1.0.0" };
     }
 
+    // As TaikOnline's PUT rewards/nijiiro reads and answers it.
+    [Fact]
+    public async Task NijiirosRewardsGoToTheProfile()
+    {
+        var server = new NijiiroServer();
+        using var http = new HttpClient(server) { BaseAddress = new("https://localhost/") };
+        Assert.Equal(["costume"], await new ScoreClient(http).NijiiroRewardsAsync(75, 783, [153, 0, 0, 0, 0], 1, baid: 7));
+        using var body = System.Text.Json.JsonDocument.Parse(server.Body);
+        Assert.Equal((75, 783, 5, 1, 7), (body.RootElement.GetProperty("seen").GetInt32(), body.RootElement.GetProperty("title_id").GetInt32(),
+            body.RootElement.GetProperty("costume").GetArrayLength(), body.RootElement.GetProperty("preset").GetInt32(), body.RootElement.GetProperty("baid").GetInt32()));
+        using var profile = System.Text.Json.JsonDocument.Parse("""{"baid":7,"name":"Don","nijiiro_rewards_seen":75}""");
+        Assert.Equal(75, ScoreClient.ParseProfile(profile.RootElement)!.NijiiroRewardsSeen);
+    }
+
+    private sealed class NijiiroServer : HttpMessageHandler
+    {
+        public string Body { get; private set; } = "";
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Assert.Equal((HttpMethod.Put, "/api/wdb/rewards/nijiiro"), (request.Method, request.RequestUri!.AbsolutePath));
+            Body = await request.Content!.ReadAsStringAsync(cancellationToken);
+            return new(System.Net.HttpStatusCode.OK) { Content = new StringContent("""{"result":"ok","refused":["costume"]}""") };
+        }
+    }
+
     private sealed class StubServer(string missingChart) : HttpMessageHandler
     {
         public string Plays { get; private set; } = "";

@@ -119,8 +119,8 @@ public interface INijiiroPlayerData
 
     void DecideCostume(int side, int preset) { }
     int TitlePlate(int side) => 0;
-    /// <summary>A reward's title or costume ([kigurumi, head, body, face, puchi]) put on, or the old title put back.</summary>
-    void Wear(int side, string title, int plate) { }
+    /// <summary>A reward's title or costume ([kigurumi, head, body, face, puchi]) put on, or the old title (id 0) put back.</summary>
+    void Wear(int side, int titleId, string title, int plate) { }
     void Wear(int side, int[] costume) { }
     NijiiroSongSelection? LastSelection => null;
 

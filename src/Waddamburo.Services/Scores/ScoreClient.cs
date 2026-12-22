@@ -211,6 +211,20 @@ public sealed class ScoreClient(HttpClient http)
         return (await response.Content.ReadFromJsonAsync(ScoreJson.Default.ShopPurchase, cancellationToken).ConfigureAwait(false))!;
     }
 
+    /// <summary>
+    /// Tells the player's profile up to which win count Nijiiro's AI battle rewards were handed out, and puts on the title
+    /// or costume ([kigurumi, head, body, face, puchi], into a preset; null: the one worn) taken from them. Answers what
+    /// was refused ("title", "costume"): not won as far as the server knows, whose wins count once verified.
+    /// </summary>
+    public async Task<List<string>> NijiiroRewardsAsync(int seen, int? titleId, int[]? costume, int? preset, long? baid = null,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PutAsJsonAsync("api/wdb/rewards/nijiiro", new NijiiroRewardsRequest(seen, titleId, costume, preset, baid),
+            ScoreJson.Default.NijiiroRewardsRequest, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync(ScoreJson.Default.NijiiroRewardsAnswer, cancellationToken).ConfigureAwait(false))?.Refused ?? [];
+    }
+
     /// <summary>The game showed these rewards (Song Select's reward animation): they leave the profile's pending ones.</summary>
     public async Task RewardsSeenAsync(IEnumerable<PendingReward> rewards, long? baid = null, CancellationToken cancellationToken = default)
     {
@@ -528,6 +542,10 @@ public sealed class ScoreClient(HttpClient http)
     internal sealed record PurchaseRequest(int No, long? Baid, int? Type, int? Id);
 
     internal sealed record RewardsSeenRequest(List<int[]> Items, long? Baid);
+
+    internal sealed record NijiiroRewardsRequest(int Seen, int? TitleId, int[]? Costume, int? Preset, long? Baid);
+
+    internal sealed record NijiiroRewardsAnswer(List<string>? Refused);
 
     internal sealed record MedalSongsResult(List<Guid> Accepted, List<MedalCredit> Credits, int? Wallet);
 

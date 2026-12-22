@@ -209,7 +209,7 @@ public sealed class ResultHostBinding(
         var p = number(side);
         call(player, "SetPlayerForPlayerName", p, board);
         call(player, "SetTitleForPlayerName", LumenHostValue.FromString(TaikoGuest.Title(side)), board);
-        call(player, "SetTitlePanelForPlayerName", number(TaikoGuest.TitlePlate(side)), board);
+        call(player, "SetTitlePanelForPlayerName", number(GuestNameBoard.Plate(TaikoGuest.TitlePlate(side))), board);
         var rank = TaikoGuest.DanRank(side);
         call(player, "SetDaniForPlayerName", number(rank), LumenHostValue.FromBoolean(TaikoGuest.DanGold(side)), board);
         // Kana-only glyphs: the name is host text over this board's names clip (see NameText).

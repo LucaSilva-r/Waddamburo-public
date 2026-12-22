@@ -1161,7 +1161,8 @@ internal sealed partial class GameShell : IDisposable
             {
                 if (await client.MeAsync().ConfigureAwait(false) is { } current && TaikoGuest.Profiles[side] is { } joined && joined.Baid == current.Baid)
                     TaikoGuest.Profiles[side] = joined with { Medals = current.Medals, LastMedalDay = current.LastMedalDay,
-                        Locked = current.Locked, PendingRewards = current.PendingRewards };
+                        Locked = current.Locked, PendingRewards = current.PendingRewards,
+                        NijiiroRewardsSeen = current.NijiiroRewardsSeen };
             }
             catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
             {

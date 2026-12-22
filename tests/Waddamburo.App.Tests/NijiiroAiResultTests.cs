@@ -69,19 +69,33 @@ public sealed class NijiiroAiResultTests
             var own = new ScoreProfile(7, "Don") { Title = "mine", TitlePlate = 2, Look = NijiiroLuaScreen.DefaultLook with { Costume = [0, 3, 4, 0, 5] } };
             var rewards = new NijiiroRewards(path);
             rewards.SetSeen(7, 25);
-            var worn = rewards.Wear(rewards.Wear(own, "Ver.1.0", 4), [153, 0, 0, 0, 0]);
+            var worn = rewards.Wear(rewards.Wear(own, 781, "Ver.1.0", 4), [153, 0, 0, 0, 0], 1);
             Assert.Equal(("Ver.1.0", 4, 153), (worn.Title, worn.TitlePlate, worn.Look!.Costume[0]));
 
             rewards = new NijiiroRewards(path); // another start of the game
-            Assert.Equal(25, rewards.Seen(7));
+            Assert.Equal(25, rewards.Seen(own));
+            Assert.Equal(40, rewards.Seen(own with { NijiiroRewardsSeen = 40 })); // handed out on another machine
             var dressed = rewards.Apply(own);
             Assert.Equal(("Ver.1.0", 4, 153), (dressed.Title, dressed.TitlePlate, dressed.Look!.Costume[0]));
             Assert.Same(dressed, rewards.Apply(dressed));
             Assert.Same(own.Look, rewards.Apply(own with { Baid = 8 }).Look);
 
             // A title tried on and declined leaves the one worn before it.
-            Assert.Equal("Ver.1.0", rewards.Wear(rewards.Wear(dressed, "Ver.1.1", 4), "Ver.1.0", 4).Title);
+            Assert.Equal("Ver.1.0", rewards.Wear(rewards.Wear(dressed, 782, "Ver.1.1", 4), 0, "Ver.1.0", 4).Title);
             Assert.Equal("Ver.1.0", rewards.Apply(own).Title);
+
+            // The server refuses the costume (its win is not verified yet): that waits, for a day at most.
+            var now = DateTimeOffset.UnixEpoch;
+            var sent = rewards.Unsent(own)!;
+            Assert.Equal((25, 781, 1), (sent.Seen, sent.Title!.Id, sent.Costume!.Preset));
+            rewards.Sent(7, sent, ["costume"], now);
+            sent = rewards.Unsent(own)!;
+            Assert.Null(sent.Title);
+            Assert.Equal(153, rewards.Apply(own).Look!.Costume[0]);
+            rewards.Sent(7, sent, ["costume"], now.AddDays(2));
+            Assert.Null(rewards.Unsent(own));
+            Assert.NotNull(rewards.Unsent(own with { NijiiroRewardsSeen = 10 })); // the count is still to go
+            rewards.Wear(rewards.Wear(own, 781, "Ver.1.0", 4), [153, 0, 0, 0, 0], null);
 
             // A new title on the profile is newer than the reward; the costume stays.
             var changed = rewards.Apply(own with { Title = "new" });

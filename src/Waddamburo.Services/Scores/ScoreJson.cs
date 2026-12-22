@@ -46,6 +46,8 @@ namespace Waddamburo.Services.Scores;
 [JsonSerializable(typeof(ShopPurchase))]
 [JsonSerializable(typeof(ScoreClient.PurchaseRequest))]
 [JsonSerializable(typeof(ScoreClient.RewardsSeenRequest))]
+[JsonSerializable(typeof(ScoreClient.NijiiroRewardsRequest))]
+[JsonSerializable(typeof(ScoreClient.NijiiroRewardsAnswer))]
 [JsonSerializable(typeof(ScoreClient.LeaderboardResult))]
 [JsonSerializable(typeof(ScoreClient.ScoresResult))]
 [JsonSerializable(typeof(ScoreClient.ReplayResult))]

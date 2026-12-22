@@ -450,7 +450,8 @@ internal sealed class ScoreSync : IDisposable
                     AccountName = current.AccountName, Title = current.Title, TitlePlate = current.TitlePlate,
                     DanRank = current.DanRank, DanGold = current.DanGold, Medals = current.Medals ?? joined.Medals,
                     LastMedalDay = current.LastMedalDay ?? joined.LastMedalDay, Locked = current.Locked ?? joined.Locked,
-                    PendingRewards = current.PendingRewards ?? joined.PendingRewards };
+                    PendingRewards = current.PendingRewards ?? joined.PendingRewards,
+                    NijiiroRewardsSeen = current.NijiiroRewardsSeen ?? joined.NijiiroRewardsSeen };
     }
 
     /// <summary>

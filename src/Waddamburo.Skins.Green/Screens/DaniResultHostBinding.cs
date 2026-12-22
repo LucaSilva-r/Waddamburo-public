@@ -95,7 +95,7 @@ public sealed class DaniResultHostBinding(DanCourseResult result, IDonPresentati
         call(player, "SetResultLevel", result.Level);
         call(player, "SetPlayerForPlayerName", 0, 0);
         player.TryInvokeCallback("SetTitleForPlayerName", [LumenHostValue.FromString(TaikoGuest.Title(0)), LumenHostValue.FromNumber(0)]);
-        call(player, "SetTitlePanelForPlayerName", TaikoGuest.TitlePlate(0), 0);
+        call(player, "SetTitlePanelForPlayerName", GuestNameBoard.Plate(TaikoGuest.TitlePlate(0)), 0);
         var rank = TaikoGuest.DanRank(0);
         player.TryInvokeCallback("SetDaniForPlayerName", [LumenHostValue.FromNumber(rank), LumenHostValue.FromBoolean(TaikoGuest.DanGold(0)), LumenHostValue.FromNumber(0)]);
         call(player, "SetNameSizeForPlayerName", 0, 0);

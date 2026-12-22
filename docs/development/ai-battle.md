@@ -85,12 +85,18 @@ A won battle hands out the rewards since the last one the player got on this PC,
 player with many Green wins catches up over a few battles. The results' script shows them and asks
 whether to put a title or costume on.
 
-`NijiiroRewards` keeps, by player, the win count handed out and what is worn, in
-`nijiiro-rewards.json` beside the settings. The profile on TaikOnline holds Green's items and is not
-touched: what is worn covers it on the Nijiiro frontend only, until the player changes the profile's
-own title or costume. A home guest without a profile gets no rewards. A reward declined can not be
-put on later, and reward songs are not locked before they are won. Puchi characters are kept as
-worn but not drawn: the Nijiiro frontend draws none yet.
+A player has one profile on TaikOnline for both games. Titles and costumes put on go there
+(`PUT api/wdb/rewards/nijiiro`), a costume into the set chosen at the entry, with the win count handed
+out so another machine does not repeat it. The server owns the same reward table and gives an item once
+the wins are verified, so it may refuse one for a while. `NijiiroRewards` (`nijiiro-rewards.json` beside
+the settings) shows what was put on meanwhile and sends it again at each scene, for a day at most.
+
+Nijiiro numbers its costumes and titles as Green does and adds to them. Green draws the default for a
+costume part it lacks and the plain plate for a title plate it lacks; its costume editor keeps them.
+
+A home guest without a profile gets no rewards. A declined costume is in the costume editor afterwards, a
+declined title in the website's list of official titles. Reward songs are not locked before they are won.
+Puchi characters are kept as worn but not drawn: the Nijiiro frontend draws none yet.
 
 ## Remaining progression work
 
