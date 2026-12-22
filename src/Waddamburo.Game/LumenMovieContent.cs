@@ -170,18 +170,22 @@ public sealed class LumenMovieContent
             : System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(record.Payload.Span[at..]);
     }
 
-    // How far below its box's centre the game's text comes out, in font sizes. The game centres a line by its full-width
-    // space, 50 pixels tall in every font, but draws the letters from the top of that line, and each font's letters sit
-    // elsewhere in their cell: (the letters' centre - 25) / the font's size, measured on "H" and "国" in font/jp_*.nutexb.
-    // Ours are centred on the same two letters, so their box moves by it. The game moves the other languages' fonts to
-    // where the Japanese one is (within a pixel), so one number per font does.
-    private static float inkOffset(string? font) => font switch
+    // One of the game's fonts, in font sizes. Ink: how far below its box's centre the text comes out. The game centres a
+    // line by its full-width space, 50 pixels tall in every font, but draws the letters from the top of that line, and
+    // each font's letters sit elsewhere in their cell: (the letters' centre - 25) / the font's size, measured on "H" and
+    // "国" in font/jp_*.nutexb. Ours are centred on the same two letters, so their box moves by it. The game moves the
+    // other languages' fonts to where the Japanese one is (within a pixel), so one number per font does.
+    // Line: the height the game counts for a line, and Pitch for each further one (fontSize in font/jp_*.xml).
+    // Min: the size (not in font sizes) a text too big for its box shrinks to at most.
+    private readonly record struct GameFont(float Ink, float Line, float Pitch, float Min);
+
+    private static GameFont gameFont(string? font) => font switch
     {
-        "0" => 18.5f / 64,  // jp_64, the brush
-        "2" => -2.5f / 32,  // jp_32_EB
-        "3" => -2.5f / 32,  // jp_32_B
-        "4" => -4.5f / 32,  // jp_32_DB
-        _ => -4.5f / 30,    // "1", jp_30: the game's default too
+        "0" => new(18.5f / 64, 50f / 64, 92f / 64, 20),  // jp_64, the brush
+        "2" => new(-2.5f / 32, 50f / 32, 53f / 32, 16),  // jp_32_EB
+        "3" => new(-2.5f / 32, 50f / 32, 53f / 32, 16),  // jp_32_B
+        "4" => new(-4.5f / 32, 50f / 32, 53f / 32, 16),  // jp_32_DB
+        _ => new(-4.5f / 30, 50f / 30, 53f / 30, 12),    // "1", jp_30: the game's default too
     };
 
     // A Nijiiro text field's word 15 is its outline width (names 3, plain labels 0); the outline is black (the record
@@ -196,16 +200,16 @@ public sealed class LumenMovieContent
         for (var i = 0; i < texts.Count; i++)
         {
             var field = texts[i];
+            var font = gameFont(field.Words.Length > 3 ? fonts.GetValueOrDefault(field.Words[3]) : null);
+            var shift = font.Ink * field.FontSize;
             if (field.BoundsIndex < bounds.Count && bounds[(int)field.BoundsIndex] is var box)
             {
-                var shift = inkOffset(field.Words.Length > 3 ? fonts.GetValueOrDefault(field.Words[3]) : null) * field.FontSize;
                 bounds.Add(box with { Top = box.Top + shift, Bottom = box.Bottom + shift });
                 field = field with { BoundsIndex = (uint)(bounds.Count - 1) };
             }
             if (field.HtmlStringIndex < strings.Count)
             {
-                var original = strings[(int)field.HtmlStringIndex].Value;
-                var html = original;
+                var html = strings[(int)field.HtmlStringIndex].Value;
                 // Plain Nijiiro fields carry their fill in the colour pool (word 4). Supply it before
                 // deriving the outline so the text surface and its layers use the same fill.
                 if (!html.Contains("color=", StringComparison.OrdinalIgnoreCase)
@@ -213,27 +217,27 @@ public sealed class LumenMovieContent
                     && definition.ColorTransforms[(int)field.Words[4]] is
                         { Red: >= 0 and <= 255, Green: >= 0 and <= 255, Blue: >= 0 and <= 255 } colour)
                     html = $"<font color=\"#{colour.Red:x2}{colour.Green:x2}{colour.Blue:x2}\">{html}</font>";
-                var settings = "";
+                // How the text shrinks when it is too big (GameTextFit): the box is already moved for the full size.
+                var layers = "";
                 var stroke = field.Words.Length > 15 ? BitConverter.UInt32BitsToSingle(field.Words[15]) : 0;
                 if (stroke > 0)
                 {
                     var fill = Waddamburo.Lumen.Rendering.LumenTextSurface.Colour(html);
                     // The record has no outline colour: the game outlines dark text white and light text black (entry's
-                    // black １人プレイ, white 太鼓をたたいてスタート). ponytail: by brightness; Lua's SetTextBorderColor is not wired.
+                    // black １人プレイ, white 太鼓をたたいてスタート). ponytail: by brightness, unless a script sets it.
                     var luma = ((fill >> 16) & 0xff) * 299 + ((fill >> 8) & 0xff) * 587 + (fill & 0xff) * 114;
                     var border = luma < 128_000 ? "#ffffff" : "#000000";
-                    settings = string.Create(CultureInfo.InvariantCulture,
-                        $$"""<!--wd {"fit":"squeeze","layers":[{"grow":{{stroke}},"color":"{{border}}"},{"color":"#{{fill:x6}}"}]}-->""");
+                    layers = string.Create(CultureInfo.InvariantCulture,
+                        $$""","layers":[{"grow":{{stroke}},"color":"{{border}}"},{"color":"#{{fill:x6}}"}]""");
                 }
+                var settings = string.Create(CultureInfo.InvariantCulture,
+                    $$"""<!--wd {"fit":"squeeze","gameFit":[{{font.Line}},{{font.Pitch}},{{font.Min}},{{font.Ink}},{{shift}}]{{layers}}}-->""");
                 // Word 8's low half is the field's alignment, Flash's numbering (0 left, 1 right, 2 centre).
                 var align = field.Words.Length > 8 ? (field.Words[8] & 0xffff) switch { 1 => "right", 2 => "center", _ => null } : null;
                 if (align is not null && !html.Contains("align=", StringComparison.OrdinalIgnoreCase))
                     html = $"<p align=\"{align}\">{html}</p>";
-                if (settings.Length > 0 || html != original)
-                {
-                    strings.Add(new LmbString(strings.Count, html + settings, -1));
-                    field = field with { HtmlStringIndex = (uint)(strings.Count - 1) };
-                }
+                strings.Add(new LmbString(strings.Count, html + settings, -1));
+                field = field with { HtmlStringIndex = (uint)(strings.Count - 1) };
             }
             texts[i] = field;
         }

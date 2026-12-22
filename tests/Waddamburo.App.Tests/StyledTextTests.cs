@@ -47,6 +47,47 @@ public sealed class StyledTextTests
         }
     }
 
+    // Nijiiro shrinks a text too big for its box both ways, outline included, to no less than its font's smallest size.
+    [Theory]
+    [InlineData(200, 1)]
+    [InlineData(384, 1)]
+    [InlineData(784, 0.5f)]
+    [InlineData(4000, 0.4f)]
+    public void NijiiroTextShrinksBothWays(float textWidth, float expected) =>
+        Assert.Equal(expected, Presentation.TextFieldTextures.LabelRenderer.Shrink(textWidth, 62.5f, 40, 8, 400, 80, 16), 0.001f);
+
+    [NativeTextFact]
+    public void LongNijiiroTitleKeepsItsProportionsAndItsHeight()
+    {
+        const int width = 408, height = 88;
+        const string word = "国国国国国";
+        var settings = Lumen.Rendering.LumenTextSurface.SettingsId("""{"gameFit":[1.5625,1.65625,16,-0.078125,-3.125],"test":"long"}""");
+        var style = new TextStyle("game", 40, [TextLayer.Solid(0x000000ff, 3), TextLayer.Solid(0xffffffff)], Align: TextAlign.Center, Fit: TextFit.Squeeze);
+        var renderer = new Presentation.TextFieldTextures.LabelRenderer();
+        (int Left, int Top, int Right, int Bottom) ink(string text)
+        {
+            var surface = renderer.Render(Font, text, style, settings, 1, width, height);
+            var points = (from y in Enumerable.Range(0, height) from x in Enumerable.Range(0, width) where at(surface, x, y).A > 127 select (x, y)).ToArray();
+            return (points.Min(p => p.x), points.Min(p => p.y), points.Max(p => p.x), points.Max(p => p.y));
+        }
+        var normal = ink(word);
+        var small = ink(string.Concat(Enumerable.Repeat(word, 4))); // twice the box: half the size, 20
+        Assert.InRange(small.Right - small.Left, 385, 402);
+        Assert.InRange((small.Bottom - small.Top) / (float)(normal.Bottom - normal.Top), 0.44f, 0.56f);
+        // Past the smallest size (16) it is cut with an ellipsis: still that size, in the box, ending in dots on the baseline.
+        var cut = ink(string.Concat(Enumerable.Repeat(word, 12)));
+        Assert.InRange(cut.Right - cut.Left, 360, 402);
+        Assert.InRange((cut.Bottom - cut.Top) / (float)(normal.Bottom - normal.Top), 0.34f, 0.48f);
+        var end = renderer.Render(Font, string.Concat(Enumerable.Repeat(word, 12)), style, settings, 1, width, height);
+        Assert.DoesNotContain(Enumerable.Range(cut.Right - 6, 6), x => at(end, x, cut.Top + 3).A > 127);
+        // Only a little past it, it keeps all its letters.
+        var over = string.Concat(Enumerable.Repeat("国", 27));
+        var squeezed = ink(over);
+        Assert.Contains(Enumerable.Range(squeezed.Right - 6, 6), x => at(renderer.Render(Font, over, style, settings, 1, width, height), x, squeezed.Top + 3).A > 127);
+        // The font's ink offset halves with it: up by 3.1 of the box's middle at 40, by 1.6 at 20.
+        Assert.InRange((small.Top + small.Bottom) / 2f - (normal.Top + normal.Bottom) / 2f, 0.5f, 2.5f);
+    }
+
     // GitHub #57: full-width Latin titles drawn in a row as plain letters.
     [Fact]
     public void RowTitlesUseHalfWidthLatin() =>

@@ -63,6 +63,27 @@ internal sealed class TextFieldTextures : IDisposable
 
         public void Clear() => _baselines.Clear();
 
+        private readonly Dictionary<int, float[]?> _gameFits = [];
+
+        // A Nijiiro field's own "gameFit" setting (LumenMovieContent.placeNulmTexts): line, pitch and ink in font sizes,
+        // the smallest size, and how far its box was moved for the ink of its full size. Null: not such a field.
+        private float[]? gameFit(int settings)
+        {
+            if (!_gameFits.TryGetValue(settings, out var fit))
+                _gameFits[settings] = fit = LumenTextSurface.Settings(settings) is { } json
+                    && System.Text.Json.Nodes.JsonNode.Parse(json)?["gameFit"] is System.Text.Json.Nodes.JsonArray { Count: 5 } values
+                    ? [.. values.Select(static value => (float)value!)] : null;
+            return fit;
+        }
+
+        /// <summary>How much the game shrinks a text, outline included, to fit its box: by the tighter side, both ways, but
+        /// to no less than its font's smallest size (a text already below that comes out at it, as in the game).</summary>
+        internal static float Shrink(float textWidth, float textHeight, float size, float outline, float boxWidth, float boxHeight, float smallest)
+        {
+            var fit = Math.Min(boxWidth / (textWidth + outline * 2), boxHeight / (textHeight + outline * 2));
+            return fit >= 1 || fit <= 0 ? 1 : Math.Max(fit * size, smallest) / size;
+        }
+
         public RgbaTextSurface Render(string path, string text, TextStyle style, int settings, int scale,
             uint width, uint height, byte[]? buffer = null)
         {
@@ -73,7 +94,31 @@ internal sealed class TextFieldTextures : IDisposable
                 if (!_baselines.TryGetValue(band, out offset))
                     _baselines[band] = offset = referenceOffset(path, style, scale, buffer);
             }
-            var surface = NativeVerticalTextRasterizer.RenderStyled(path, text, style, scale, width, height, buffer: buffer);
+            float? reach = null;
+            if (gameFit(settings) is [var line, var pitch, var smallest, var ink, var moved] && !style.Vertical)
+            {
+                var margin = style.Reach > 0 ? style.Reach + 1 : 0;
+                var natural = NativeVerticalTextRasterizer.MeasureStyled(path, text, style with { Fit = TextFit.Clip }, 1, width, height);
+                var box = width / (float)scale - margin * 2;
+                var shrink = Shrink(natural.Width, (line + pitch * text.Count(static c => c == '\n')) * style.Size, style.Size,
+                    style.Reach, box, height / (float)scale - margin * 2, smallest);
+                // The outline shrinks too, and keeps inside the box. A line too long even at the smallest size is cut
+                // with an ellipsis, as Drumhead's, where the game lets it run out of its box. One only a little too long
+                // is squeezed: the game's own labels do that (English "1 Songs" by 4%), and must not lose letters.
+                // ponytail: a text of several lines is squeezed instead, since the ellipsis fit keeps only one.
+                reach = style.Reach * (1 + shrink);
+                var squeeze = box / ((natural.Width + style.Reach * 2) * shrink);
+                offset = (int)MathF.Round(offset * shrink + (ink * style.Size * shrink - moved) * scale);
+                style = style with
+                {
+                    // Clip: our font's line is taller than the game's brush line, and must not shrink it again.
+                    Fit = squeeze > 0.99f ? TextFit.Clip : squeeze > 0.8f || text.Contains('\n') ? TextFit.Squeeze : TextFit.Ellipsis,
+                    Size = style.Size * shrink,
+                    LetterSpacing = style.LetterSpacing * shrink,
+                    Layers = [.. style.Layers.Select(layer => layer with { Grow = layer.Grow * shrink })],
+                };
+            }
+            var surface = NativeVerticalTextRasterizer.RenderStyled(path, text, style, scale, width, height, layoutReach: reach, buffer: buffer);
             shiftRows(surface.Pixels.AsSpan(0, checked((int)(width * height * 4))), (int)width, offset);
             return surface;
         }

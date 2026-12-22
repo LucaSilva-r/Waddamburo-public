@@ -61,8 +61,9 @@ public sealed class NijiiroTextTests
             var html = movie.Strings[(int)Assert.Single(movie.Texts).HtmlStringIndex].Value;
             Assert.Equal((uint)expected, LumenTextSurface.Colour(html));
             var settings = LumenTextSurface.SettingsOf(html);
+            Assert.Contains("\"gameFit\":[", settings, StringComparison.Ordinal);
             if (outline is null)
-                Assert.Null(settings);
+                Assert.DoesNotContain("layers", settings, StringComparison.Ordinal);
             else
             {
                 using var style = System.Text.Json.JsonDocument.Parse(Assert.IsType<string>(settings));
