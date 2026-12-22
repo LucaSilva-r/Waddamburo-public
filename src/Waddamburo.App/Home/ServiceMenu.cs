@@ -455,8 +455,9 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             ],
             new(S("service.clock"), 400, () => DateTime.Now.ToString("yyyy/MM/dd ddd HH:mm:ss", CultureInfo.InvariantCulture).ToUpperInvariant(), 560, Cyan: true),
             // The frontend: Taiko Green's screens, or Waddamburo's own (frontends.md). Restarts the game.
-            // Without Green: its import instead (the game starts again into it); Green's frontend once it is there.
-            .. ImportGreen is not null && !Boot.HasGreenData
+            // Without Green: its import instead (the game starts again into it); Green's frontend once it is there. Both
+            // when Green is there with files missing.
+            .. ImportGreen is not null && (!Boot.HasGreenData || Boot.GreenIncomplete)
                 ? [new Row(S("service.import_green"), 400, Enter: confirmImport, Colour: static () => OverlayMenu.Green, Hint: S("service.import_green.hint"))]
                 : (Row[])[],
             .. SwitchMode is null || !Boot.HasGreenData ? (Row[])[] :

@@ -39,6 +39,14 @@ public static class GreenData
 
     public static IReadOnlyList<string> MissingRequired(string root) => [.. Missing(root).Where(static path => !IsSongFile(path))];
 
+    /// <summary>The missing files Green's frontend would show or play (movies, Don-chan, sounds), songs' aside: with any,
+    /// its screens come up with Waddamburo's stand-ins or without a sound. Looks at every file: off the game's thread.</summary>
+    public static IReadOnlyList<string> MissingPlayed(string root) =>
+        [.. s_lists.Value.Release.Where(path => Played.Any(folder => path.StartsWith(folder, StringComparison.Ordinal))
+            && !IsSongFile(path) && !File.Exists(Path.Combine(root, path)))];
+
+    private static readonly string[] Played = ["data/lumendata/", "data/don3d/", "data/sound/"];
+
     /// <summary>The listed files missing from <paramref name="root"/> (Green's USRDIR).</summary>
     public static IReadOnlyList<string> Missing(string root) =>
         [.. s_lists.Value.Release.Where(path => !File.Exists(Path.Combine(root, path)))];

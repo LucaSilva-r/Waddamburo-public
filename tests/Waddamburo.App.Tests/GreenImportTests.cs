@@ -15,6 +15,27 @@ public sealed class GreenImportTests
     }
 
     [Fact]
+    public void MissingPlayedNamesMoviesButNotSongsOrUnusedFiles()
+    {
+        var root = Directory.CreateTempSubdirectory("green-missing").FullName;
+        try
+        {
+            const string Movie = "data/lumendata/packed/song_select/packeddata.ddp";
+            var missing = GreenData.MissingPlayed(root);
+            Assert.Contains(Movie, missing);
+            Assert.DoesNotContain(missing, GreenData.IsSongFile);
+            Assert.DoesNotContain(missing, static path => path.StartsWith("data/libsmart/", StringComparison.Ordinal));
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(root, Movie))!);
+            File.WriteAllText(Path.Combine(root, Movie), "");
+            Assert.DoesNotContain(Movie, GreenData.MissingPlayed(root));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public void ZipImportTakesOnlyGreensFilesAndResumes()
     {
         var root = Directory.CreateTempSubdirectory("green-import").FullName;

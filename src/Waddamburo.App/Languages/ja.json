@@ -407,6 +407,7 @@
   "job.hash_library": "オンラインスコアのために曲を準備中",
   "job.check_libraries": "曲ライブラリの変更を確認中",
   "boot.ai_battle_missing": "このグリーンのダンプにはありません",
+  "boot.green_incomplete": "太鼓の達人グリーンのファイルが {0:N0} 個足りないため、一部の画面や音が本来のものになりません。設定 › 一般 › 太鼓の達人グリーンを取り込む からもう一度取り込んでください。",
   "boot.building_cache": "曲キャッシュを作成中: 今回の起動のみ時間がかかります。",
   "job.rescore_scores": "新しい採点ルールでスコアを更新中",
   "job.upload_scores": "スコアを送信中",

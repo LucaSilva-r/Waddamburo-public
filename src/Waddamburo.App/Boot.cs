@@ -301,6 +301,11 @@ public static class Boot
     /// the import).</summary>
     public static bool HasGreenData { get; private set; } = true;
 
+    /// <summary>Whether Green's data lacks files (<see cref="GreenData.MissingPlayed"/>, known a moment after the start):
+    /// Settings offers the import again.</summary>
+    public static bool GreenIncomplete { get => s_greenIncomplete; internal set => s_greenIncomplete = value; }
+    private static volatile bool s_greenIncomplete;
+
     /// <summary>The restart argument that opens Green's import before the game (<see cref="ImportGreen"/>).</summary>
     public const string ImportGreenArgument = "--import-green";
 
