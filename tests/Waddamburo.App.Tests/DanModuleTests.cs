@@ -3,6 +3,7 @@ using Waddamburo.Features;
 using Waddamburo.Features.Dan;
 using Waddamburo.Game.Dan;
 using Waddamburo.Game.Flow;
+using Waddamburo.Providers.Tja;
 
 namespace Waddamburo.App.Tests;
 
@@ -33,5 +34,37 @@ public sealed class DanModuleTests
         Assert.True(dan.Ready);
         // A song the library lacks locks its course.
         Assert.False(Assert.Single(dan.Courses("green")).Playable);
+    }
+
+    // A community chart has its own song id: it counts for the course's song by its hash alone.
+    [Fact]
+    public async Task ACourseSongIsFoundByHashInAnotherLibrary()
+    {
+        var root = Directory.CreateTempSubdirectory("waddamburo-dan").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "Pop"));
+            File.WriteAllText(Path.Combine(root, "Pop", "song.tja"),
+                "TITLE:Song\nBPM:120\nWAVE:song.ogg\nCOURSE:Oni\nLEVEL:5\n#START\n1111,\n#END\n");
+            File.WriteAllBytes(Path.Combine(root, "Pop", "song.ogg"), []);
+            var provider = new TjaCatalogProvider(root);
+            var catalog = new GlobalSongCatalog([provider]);
+            await catalog.RefreshAsync();
+            var chart = Assert.Single(Assert.Single(catalog.Current.Songs.Values).Charts);
+            var hashes = new ChartHashes(null, provider.LoadChartAsync);
+            var hash = await hashes.HashAsync(chart);
+            var dan = new DanModule(new CreditState(), static () => null, static () => false);
+
+            dan.Load(new DanLibrary(catalog.Current, hashes, provider.LoadChartAsync), new Fixed(new DanSeries("green", "",
+                [new DanCourse(1, "5級", "course", [], [new DanCourseSong("official-id", 3, "Song", 4, [hash!])])])));
+            for (var tries = 0; !dan.Ready && tries < 100; tries++)
+                await Task.Delay(10);
+
+            Assert.True(Assert.Single(dan.Courses("green")).Playable);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 }

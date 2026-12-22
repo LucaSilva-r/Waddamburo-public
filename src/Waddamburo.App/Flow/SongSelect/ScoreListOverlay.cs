@@ -157,7 +157,17 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
         if (play.LocalOnly && local is not null)
             _watching = Task.FromResult(new ReplayDownload(play with { Name = _profile?.DisplayName ?? "" }, "", local, _profile));
         else if (_client is { } client)
-            _watching = Task.Run(() => client.ReplayAsync(play.PlayId));
+        {
+            var chart = _charts[_chart];
+            _watching = Task.Run(async () =>
+            {
+                var replay = await client.ReplayAsync(play.PlayId).ConfigureAwait(false);
+                // A board can hold plays of the chart's earlier versions (community charts get edited): those inputs would be
+                // judged on other notes here.
+                return replay.ChartSha256.Length == 0 || replay.ChartSha256 == await shell.ChartHashes.HashAsync(chart).ConfigureAwait(false)
+                    ? replay : throw new InvalidDataException(T("score_list.other_version"));
+            });
+        }
     }
 
     // The cursor's lines, from the top: the lists and Back, the difficulties, then a line a play (the play, its link).

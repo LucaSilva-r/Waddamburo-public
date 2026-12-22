@@ -474,6 +474,7 @@
   "score_list.empty": "まだプレイがありません。",
   "score_list.failed": "スコアを読み込めませんでした（{0}）。",
   "score_list.replay_failed": "リプレイを読み込めませんでした（{0}）。",
+  "score_list.other_version": "この譜面の別バージョンでのプレイです",
   "score_list.offline": "スコアを見るにはアカウントにログインしてください（オンライン）。",
   "score_list.crown.clear": "クリア",
   "score_list.crown.full_combo": "フルコンボ",

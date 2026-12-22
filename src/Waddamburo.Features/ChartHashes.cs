@@ -43,6 +43,18 @@ public sealed class ChartHashes(ScoreStore? store,
         [.. _known.Where(entry => entry.Value == sha256).Select(static entry => entry.Key.ToString())
             .Union(store?.ChartKeysWithHash(sha256) ?? [])];
 
+    /// <summary>Every chart key (as a string) hashed so far, with its hash.</summary>
+    public IReadOnlyDictionary<string, string> Known()
+    {
+        var known = store?.ChartHashes() ?? new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (chart, hash) in _known)
+            known[chart.ToString()] = hash;
+        return known;
+    }
+
+    /// <summary>The library hashing started last (null: none yet).</summary>
+    public Task? Hashing { get; private set; }
+
     /// <summary>Running: the library is being hashed again (<see cref="Rehash"/>).</summary>
     public bool Rehashing { get; private set; }
 
@@ -70,7 +82,7 @@ public sealed class ChartHashes(ScoreStore? store,
         if (store is null)
             return Task.CompletedTask;
         var charts = songs.SelectMany(static song => song.Charts).Where(static chart => chart.Course is not null).ToList();
-        return Task.Run(async () =>
+        return Hashing = Task.Run(async () =>
         {
             var known = store.HashedCharts();
             var missing = charts.Where(chart => !known.Contains(chart.Key.ToString())).ToList();

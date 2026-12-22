@@ -1029,6 +1029,21 @@ public sealed class ScoreStore : IDisposable
         }
     }
 
+    /// <summary>Every stored chart key (as a string) with its hash.</summary>
+    public Dictionary<string, string> ChartHashes()
+    {
+        lock (_connection)
+        {
+            using var command = _connection.CreateCommand();
+            command.CommandText = "SELECT chart_key, sha256 FROM chart_hashes";
+            using var reader = command.ExecuteReader();
+            var hashes = new Dictionary<string, string>(StringComparer.Ordinal);
+            while (reader.Read())
+                hashes[reader.GetString(0)] = reader.GetString(1);
+            return hashes;
+        }
+    }
+
     /// <summary>The chart keys stored with that hash (a chart may sit in several libraries).</summary>
     public List<string> ChartKeysWithHash(string sha256)
     {

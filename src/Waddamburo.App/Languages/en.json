@@ -474,6 +474,7 @@
   "score_list.empty": "No plays yet.",
   "score_list.failed": "Scores could not be loaded ({0}).",
   "score_list.replay_failed": "The replay could not be loaded ({0}).",
+  "score_list.other_version": "it was played on another version of this chart",
   "score_list.offline": "Log in to an account (online) to see scores.",
   "score_list.crown.clear": "Clear",
   "score_list.crown.full_combo": "Full combo",
