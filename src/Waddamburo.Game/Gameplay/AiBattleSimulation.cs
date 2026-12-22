@@ -17,7 +17,11 @@ public sealed record AiBattleSession(Guid Id, int Seed, int Version, string Char
 /// </summary>
 public sealed class AiBattleSimulation
 {
-    public const int Version = 1;
+    /// <summary>
+    /// The rules new battles are played with; earlier ones keep judging the battles played with them.
+    /// 1: songs under 60 s have 3 sections; 2: under 100 s.
+    /// </summary>
+    public const int Version = 2;
     private static readonly TimeSpan Lead = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan RollFrame = TimeSpan.FromTicks(171667);
 
@@ -44,7 +48,7 @@ public sealed class AiBattleSimulation
     private TimeSpan _through = TimeSpan.MinValue;
 
     public AiBattleSimulation(PlayableChart chart, TaikoCourse course, int seed,
-        (double Median, double Variance)? prior = null, GhostLevel? level = null)
+        (double Median, double Variance)? prior = null, GhostLevel? level = null, int version = Version)
     {
         ArgumentNullException.ThrowIfNull(chart);
         if (prior is { } timing && (!double.IsFinite(timing.Median) || !double.IsFinite(timing.Variance) || timing.Variance < 0))
@@ -59,7 +63,7 @@ public sealed class AiBattleSimulation
         _ai = new(chart, _windows) { FollowBranch = _player.BranchAt };
         _model = new(level ?? OnlineLevel) { Prior = prior };
         _random = new BattleRandom(seed);
-        var boundaries = AiBattleRules.SectionEnds(chart);
+        var boundaries = AiBattleRules.SectionEnds(chart, version);
         _sectionCounts = new int[boundaries.Length, 2, 4];
         _boundaries = boundaries;
         // Notes belong to their chart section, even when hit early or late. Let both sides'

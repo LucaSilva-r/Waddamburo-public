@@ -169,7 +169,7 @@ internal static class NijiiroShell
             var wordlist = provider.ReadWordlist(preferEnglish: false);
             var entries = provider.ReadMusicEntries();
             var songs = entries.Select(static e => new NijiiroSongEntry(
-                e.UniqueId, e.Id, e.GenreNo, e.Stars, e.Branches, e.IsPapaMama, e.SongBankName)).ToArray();
+                e.UniqueId, e.Id, e.GenreNo, e.Stars, e.Branches, e.IsPapaMama, e.SongBankName) { AiSections = e.AiSections }).ToArray();
             Console.WriteLine($"Nijiiro catalog: {songs.Length} songs, {wordlist.Count} wordlist strings loaded.");
             return (provider, new NijiiroCatalogData(wordlist, songs));
         }

@@ -69,9 +69,13 @@ section waits until its notes' judgement windows finish. Ties go to the player, 
 Donderful Combo wins every section. The live counters and territory needle read the
 simulator's section counts.
 
-The model is version 1 (unreleased: changed freely). After release, any change to
-the AI's presses or verdicts needs a new version, keeping older versions so stored
-setups rescore the same; a test pins the generated presses.
+The model is version 2. Any change to the AI's presses or verdicts needs a new
+version, keeping older versions so stored battles rescore the same; a test pins the
+generated presses. A battle keeps the version it was played with (`ai_version`) and
+the server judges it by that one.
+
+- Version 1: songs whose last note comes before 60 s have 3 sections, others 5.
+- Version 2: before 100 s, as the games do.
 
 ## Remaining progression work
 

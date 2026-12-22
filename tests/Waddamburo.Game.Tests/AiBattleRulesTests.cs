@@ -23,7 +23,26 @@ public sealed class AiBattleRulesTests
     }
 
     [Fact]
-    public void AShortSongHasThree() => Assert.Equal(3, AiBattleRules.SectionEnds(chart(45)).Length);
+    public void AShortSongHasThree() => Assert.Equal(3, AiBattleRules.SectionEnds(chart(99)).Length);
+
+    [Fact]
+    public void AnOldBattleKeepsTheSectionsItWasPlayedWith()
+    {
+        Assert.Equal(5, AiBattleRules.SectionEnds(chart(80), version: 1).Length);
+        Assert.Equal(3, AiBattleRules.SectionEnds(chart(45), version: 1).Length);
+        // Won as W L L W W with five sections: judged again with three, the same hits would lose it.
+        var inputs = chart(80).HitObjects.Where(static note => note.StartTime.TotalSeconds is < 16 or >= 48)
+            .Select(static note => new TaikoReplayInput(TaikoInputAction.LeftDon, note.StartTime)).ToArray();
+        AiBattleOutcome judged(int version)
+        {
+            var battle = new AiBattleSimulation(chart(80), TaikoCourse.Oni, 1, version: version);
+            battle.Advance(inputs, battle.End + TimeSpan.FromTicks(1));
+            return battle.Outcome;
+        }
+        Assert.Equal([true, false, false, true, true], judged(1).Sections.Select(static section => section.Won));
+        Assert.True(judged(1).Won);
+        Assert.False(judged(2).Won);
+    }
 
     [Fact]
     public void TerritoryWeighsGreatsAndGoods()

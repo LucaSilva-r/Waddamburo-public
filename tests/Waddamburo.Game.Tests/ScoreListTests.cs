@@ -13,7 +13,7 @@ public sealed class ScoreListTests
     public async Task AServerBattleSetupMustMatchTheRequestedPlay()
     {
         const string setup = """
-            {"id":"10000000-0000-0000-0000-000000000001","seed":1234,"version":1,
+            {"id":"10000000-0000-0000-0000-000000000001","seed":1234,"version":2,
              "chart_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
              "course":3,"options":64,"support_level":0,"ranked":true,"points":15,"wins":9,
              "hit_median_ms":12.5,"hit_variance":400}
@@ -23,7 +23,7 @@ public sealed class ScoreListTests
         var session = await new ScoreClient(http).BeginAiBattleAsync(Sha, Sha, TaikoCourse.Oni, 64, 0);
         Assert.Equal((1234, 15, 9, (12.5, 400d)), (session.Seed, session.Points, session.Wins, session.Timing!.Value));
         Assert.Contains("\"base_sha256\"", server.LastBody);
-        Assert.Contains("\"version\":1", server.LastBody);
+        Assert.Contains("\"version\":2", server.LastBody);
         await Assert.ThrowsAsync<InvalidDataException>(() => new ScoreClient(http).BeginAiBattleAsync(Sha, Sha, TaikoCourse.Hard, 64, 0));
     }
 

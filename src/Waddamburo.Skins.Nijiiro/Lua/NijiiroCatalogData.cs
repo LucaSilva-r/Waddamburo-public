@@ -10,7 +10,11 @@ public sealed record NijiiroSongEntry(
     int[] Stars,
     bool[] Branches,
     bool IsPapaMama,
-    string SongBankName);
+    string SongBankName)
+{
+    /// <summary>The AI battle sections (3 or 5) of each course, easy to ura.</summary>
+    public IReadOnlyList<int> AiSections { get; init; } = [5, 5, 5, 5, 5];
+}
 
 /// <summary>
 /// Decrypted catalog metadata (localized <c>wordlist</c> and <c>musicinfo</c> songs) supplied by the host.
@@ -54,20 +58,17 @@ public sealed record NijiiroEnsoResult(
 /// wins are kept the wins after it and the next reward's win count (0: every reward had).
 /// </summary>
 public sealed record NijiiroAiResult(IReadOnlyList<Waddamburo.Game.Gameplay.AiBattleSection> Sections, IReadOnlyList<int> Scores,
-    IReadOnlyList<Waddamburo.Game.Gameplay.AiSectionCounts>? Best, bool Won, int? Wins, int NextRewardWins, bool PlayedToEnd = true)
+    IReadOnlyList<Waddamburo.Game.Gameplay.AiSectionBest>? Best, bool Won, int? Wins, int NextRewardWins, bool PlayedToEnd = true)
 {
     /// <summary>
     /// A battle's sections as its results show them: a song left before its end loses every section, with nothing counted.
     /// </summary>
     public static NijiiroAiResult Of(Waddamburo.Game.Gameplay.AiBattleOutcome outcome, int score, bool skipped,
-        IReadOnlyList<Waddamburo.Game.Gameplay.AiSectionCounts>? best = null, int? wins = null)
+        IReadOnlyList<Waddamburo.Game.Gameplay.AiSectionBest>? best = null, int? wins = null)
     {
         if (skipped)
             return new(new Waddamburo.Game.Gameplay.AiBattleSection[outcome.Planned], new int[outcome.Planned], best, false, wins, Next(wins), false);
-        // What is scored after the last section's end is that section's.
-        var ends = outcome.ScoresAt.Select(static at => (int)at).ToArray();
-        if (ends.Length > 0) ends[^1] = score;
-        return new(outcome.Sections, [.. ends.Select((end, index) => end - (index == 0 ? 0 : ends[index - 1]))], best, outcome.Won, wins, Next(wins));
+        return new(outcome.Sections, outcome.SectionScores(score), best, outcome.Won, wins, Next(wins));
     }
 
     /// <summary>The win counts Nijiiro rewards.</summary>
@@ -145,4 +146,7 @@ public interface INijiiroPlayerData
 
     /// <summary>The side's best on a song's course (0 = easy .. 4 = ura): score and crown (0 none .. 3 perfect).</summary>
     (long Score, int Crown)? Best(int side, string songId, int course);
+
+    /// <summary>In AI battle, the crowns (0 none .. 3 rainbow) of a song's course's sections; empty: not played.</summary>
+    IReadOnlyList<int> SectionCrowns(int side, string songId, int course) => [];
 }

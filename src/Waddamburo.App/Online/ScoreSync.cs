@@ -163,12 +163,12 @@ internal sealed class ScoreSync : IDisposable
     {
         var plays = scores.AiPlaysWithoutSectionCounts();
         var charts = new Cli.Rescore.ChartCache();
-        foreach (var (play, prior) in plays)
+        foreach (var (play, prior, version) in plays)
         {
             try
             {
                 var (chart, course) = Cli.Rescore.Chart(charts, play.Notes, play.Source);
-                var outcome = Cli.Rescore.Battle(chart, course, play.Options, play.Seed!.Value, prior, play.Replay).Outcome;
+                var outcome = Cli.Rescore.Battle(chart, course, play.Options, play.Seed!.Value, prior, play.Replay, version).Outcome;
                 scores.SetAiSectionCounts(play.Id, Waddamburo.Game.Gameplay.AiSectionCounts.Format(outcome.Sections.Select(static section => section.Player)));
             }
             catch (Exception exception) when (Cli.Rescore.IsBadPlay(exception))

@@ -48,6 +48,9 @@ public sealed record UploadPlay(Guid Id, long Baid, string ChartSha256, string M
 
     public double? AiPriorVariance { get; init; }
 
+    /// <summary>The battle rules it was played with (<see cref="Waddamburo.Game.Gameplay.AiBattleSimulation.Version"/>); the server judges by them.</summary>
+    public int? AiVersion { get; init; }
+
     /// <summary>The player's hit timing in the play: median offset (ms, late positive) and variance (ms²).</summary>
     public double? HitMedianMs { get; init; }
 
@@ -72,6 +75,9 @@ public sealed record AiBattlePlay(bool Won, string Sections, int SupportLevel, i
 
     /// <summary>The player's counts per section (<see cref="Waddamburo.Game.Gameplay.AiSectionCounts.Format"/>), for later section bests.</summary>
     public string? SectionCounts { get; init; }
+
+    /// <summary>The battle rules it was played with.</summary>
+    public int Version { get; init; } = Waddamburo.Game.Gameplay.AiBattleSimulation.Version;
 }
 
 /// <summary>One of the player's AI battles on the server (any machine).</summary>
@@ -419,6 +425,8 @@ public sealed class ScoreStore : IDisposable
         DELETE FROM chart_hashes WHERE chart_key GLOB 'OsuLazer:*' OR chart_key GLOB 'OsuStable:*';
         """,
         "ALTER TABLE plays ADD COLUMN ai_challenge INTEGER NOT NULL DEFAULT 0;",
+        // The battle rules a battle was played with: the ones from before this column are version 1's.
+        "ALTER TABLE plays ADD COLUMN ai_version INTEGER NOT NULL DEFAULT 1;",
     ];
 
     private readonly SqliteConnection _connection;
@@ -479,7 +487,7 @@ public sealed class ScoreStore : IDisposable
                 SELECT id, baid, chart_sha256, mode, course, score, great, good, miss, max_combo, rolls, gauge,
                     cleared, scoring_version, engine_version, played_at, replay, audio_offset_ms, input_offset_ms,
                     options, seed, ai_won, ai_sections, ai_support, ai_points, hit_median, hit_variance, ai_session_id,
-                    ai_base_sha256, ai_prior_median, ai_prior_variance, chart_key, ai_challenge
+                    ai_base_sha256, ai_prior_median, ai_prior_variance, chart_key, ai_challenge, ai_version
                 FROM plays WHERE ($baid IS NULL OR baid = $baid) AND baid <> 0 AND (cleared = 1 OR mode = 'ai_battle')
                     AND uploaded_at IS NULL AND upload_blocked = 0
                     AND ($custom OR chart_key GLOB 'Stock:*' OR chart_key GLOB 'Nijiiro:*')
@@ -514,6 +522,7 @@ public sealed class ScoreStore : IDisposable
                     AiBaseSha256 = reader.IsDBNull(28) ? null : reader.GetString(28),
                     AiPriorMedianMs = reader.IsDBNull(29) ? null : reader.GetDouble(29),
                     AiPriorVariance = reader.IsDBNull(30) ? null : reader.GetDouble(30),
+                    AiVersion = reader.IsDBNull(21) ? null : reader.GetInt32(33),
                 });
             }
             return plays;
@@ -591,23 +600,23 @@ public sealed class ScoreStore : IDisposable
     /// AI battles kept before plays held their section counts, with what replaying them needs (<see cref="OutdatedPlay"/>
     /// plus AI-don's starting timing).
     /// </summary>
-    public List<(OutdatedPlay Play, (double Median, double Variance)? Prior)> AiPlaysWithoutSectionCounts()
+    public List<(OutdatedPlay Play, (double Median, double Variance)? Prior, int Version)> AiPlaysWithoutSectionCounts()
     {
         lock (_connection)
         {
             using var command = _connection.CreateCommand();
             command.CommandText = """
                 SELECT plays.id, charts.notes, charts.source, plays.options, plays.seed, plays.replay,
-                    plays.ai_prior_median, plays.ai_prior_variance
+                    plays.ai_prior_median, plays.ai_prior_variance, plays.ai_version
                 FROM plays JOIN charts ON charts.sha256 = plays.chart_sha256
                 WHERE plays.mode = 'ai_battle' AND plays.ai_section_counts IS NULL AND plays.seed IS NOT NULL
                 """;
             using var reader = command.ExecuteReader();
-            var plays = new List<(OutdatedPlay, (double, double)?)>();
+            var plays = new List<(OutdatedPlay, (double, double)?, int)>();
             while (reader.Read())
                 plays.Add((new OutdatedPlay(Guid.Parse(reader.GetString(0)), (byte[])reader[1],
                     reader.IsDBNull(2) ? null : reader.GetString(2), reader.GetInt32(3), reader.GetInt32(4), (byte[])reader[5]),
-                    reader.IsDBNull(6) || reader.IsDBNull(7) ? null : (reader.GetDouble(6), reader.GetDouble(7))));
+                    reader.IsDBNull(6) || reader.IsDBNull(7) ? null : (reader.GetDouble(6), reader.GetDouble(7)), reader.GetInt32(8)));
             return plays;
         }
     }
@@ -733,12 +742,13 @@ public sealed class ScoreStore : IDisposable
             INSERT INTO plays (id, baid, chart_sha256, chart_key, course, mode, score, great, good, miss,
                 max_combo, rolls, gauge, cleared, scoring_version, engine_version, played_at, replay,
                 audio_offset_ms, input_offset_ms, options, seed, ai_won, ai_sections, ai_support, ai_points,
-                hit_median, hit_variance, ai_session_id, ai_ranked, ai_base_sha256, ai_prior_median, ai_prior_variance, ai_challenge, upload_blocked, ai_section_counts, credit_id, side, select_seconds)
+                hit_median, hit_variance, ai_session_id, ai_ranked, ai_base_sha256, ai_prior_median, ai_prior_variance, ai_challenge, upload_blocked, ai_section_counts, credit_id, side, select_seconds, ai_version)
             VALUES ($id, $baid, $sha, $key, $course, $mode, $score, $great, $good, $miss,
                 $combo, $rolls, $gauge, $cleared, $version, $engine, $at, $replay, $audio_offset, $input_offset,
-                $options, $seed, $ai_won, $ai_sections, $ai_support, $ai_points, $hit_median, $hit_variance, $ai_session_id, $ai_ranked, $ai_base, $ai_prior_median, $ai_prior_variance, $ai_challenge, $upload_blocked, $ai_section_counts, $credit_id, $side, $select_seconds)
+                $options, $seed, $ai_won, $ai_sections, $ai_support, $ai_points, $hit_median, $hit_variance, $ai_session_id, $ai_ranked, $ai_base, $ai_prior_median, $ai_prior_variance, $ai_challenge, $upload_blocked, $ai_section_counts, $credit_id, $side, $select_seconds, $ai_version)
             """;
         command.Parameters.AddWithValue("$side", play.Side);
+        command.Parameters.AddWithValue("$ai_version", play.Battle?.Version ?? 1);
         command.Parameters.AddWithValue("$select_seconds", (object?)play.SelectSeconds ?? DBNull.Value);
         command.Parameters.AddWithValue("$ai_section_counts", (object?)play.Battle?.SectionCounts ?? DBNull.Value);
         command.Parameters.AddWithValue("$credit_id", (object?)play.CreditId?.ToString() ?? DBNull.Value);
@@ -818,30 +828,38 @@ public sealed class ScoreStore : IDisposable
 
     /// <summary>
     /// The player's best per AI battle section on this chart, from their earlier battles on this PC; null: none kept.
+    /// Only battles with as many sections as the newest rules' count (<see cref="Waddamburo.Game.Gameplay.AiBattleRules.ShortSong"/>
+    /// changed): a section of three is not a section of five.
     /// </summary>
     // ponytail: local plays only; server plays have no section counts on this PC, fetch them if bests should follow the player.
-    public Waddamburo.Game.Gameplay.AiSectionCounts[]? AiSectionBest(long baid, string sha256)
+    public Waddamburo.Game.Gameplay.AiSectionBest[]? AiSectionBest(long baid, string sha256)
     {
         lock (_connection)
         {
             using var command = _connection.CreateCommand();
             command.CommandText = """
-                SELECT ai_section_counts FROM plays WHERE baid = $baid AND chart_sha256 = $sha AND mode = 'ai_battle'
+                SELECT ai_section_counts, ai_sections FROM plays WHERE baid = $baid AND chart_sha256 = $sha AND mode = 'ai_battle'
                     AND ai_section_counts IS NOT NULL
+                ORDER BY ai_version DESC
                 """;
             command.Parameters.AddWithValue("$baid", baid);
             command.Parameters.AddWithValue("$sha", sha256);
             using var reader = command.ExecuteReader();
-            Waddamburo.Game.Gameplay.AiSectionCounts[]? best = null;
+            Waddamburo.Game.Gameplay.AiSectionBest[]? best = null;
             while (reader.Read())
             {
                 if (Waddamburo.Game.Gameplay.AiSectionCounts.Parse(reader.GetString(0)) is not { } sections)
                     continue;
-                if (best is null || best.Length < sections.Length)
-                    Array.Resize(ref best, sections.Length);
+                best ??= new Waddamburo.Game.Gameplay.AiSectionBest[sections.Length];
+                if (sections.Length != best.Length)
+                    continue;
+                var won = reader.IsDBNull(1) ? "" : reader.GetString(1);
                 for (var section = 0; section < sections.Length; section++)
-                    if (sections[section].Beats(best[section]))
-                        best[section] = sections[section];
+                {
+                    var (counts, had) = (sections[section], best[section]);
+                    var crown = new Waddamburo.Game.Gameplay.AiBattleSection(won.ElementAtOrDefault(section) == 'W', counts, default).Crown;
+                    best[section] = new(counts.Beats(had.Counts) ? counts : had.Counts, Math.Max(crown, had.Crown), Math.Max(counts.Score, had.Score));
+                }
             }
             return best;
         }

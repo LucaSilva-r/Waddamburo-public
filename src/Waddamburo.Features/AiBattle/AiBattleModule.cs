@@ -46,7 +46,7 @@ public sealed class AiBattleModule(CreditState credit, Func<bool> home, Func<Sco
     public AiResultNumbers? Numbers { get; private set; }
 
     /// <summary>The player's per-section bests before the battle the results show; null: a first play.</summary>
-    public IReadOnlyList<AiSectionCounts>? SectionBest { get; private set; }
+    public IReadOnlyList<AiSectionBest>? SectionBest { get; private set; }
 
     /// <summary>A song ended: the last battle's numbers go (the next results set their own).</summary>
     public void Forget() => (Numbers, SectionBest) = (null, null);
@@ -59,7 +59,7 @@ public sealed class AiBattleModule(CreditState credit, Func<bool> home, Func<Sco
     /// <paramref name="uploads"/>: A signed-in player's battle: it uploads and plays Green's ranks (the server replays it).<br/>
     /// <paramref name="usual"/>: The course's own chart, not a simplified support level.<br/>
     /// </remarks>
-    public AiBattlePlay Record(AiBattleOutcome outcome, ScoreProfile profile, ScoreStore store, string sha, bool cleared,
+    public AiBattlePlay Record(AiBattleOutcome outcome, ScoreProfile profile, ScoreStore store, string sha, bool cleared, long score,
         TaikoCourse course, int stars, bool uploads, bool usual, AiBattleSession? session, int supportLevel, bool challenge = false)
     {
         var ranks = uploads ? AiBattleRanks.Green : Ranks;
@@ -67,18 +67,20 @@ public sealed class AiBattleModule(CreditState credit, Func<bool> home, Func<Sco
         // Offline, a signed-in player's battle counts provisionally; the server verifies it on upload.
         var ranked = session?.Ranked ?? uploads;
         var award = ranks.Award(before.Points, course, stars, outcome.Won, cleared, usual: usual && ranked, firstWin: !store.HasAiWin(profile.Baid, sha), challenge: challenge);
-        SectionBest = store.AiSectionBest(profile.Baid, sha);
+        SectionBest = store.AiSectionBest(profile.Baid, sha) is { } best && best.Length == outcome.Planned ? best : null;
         var rank = ranks.RankOf(before.Points);
         Numbers = new(rank, ranks.RankOf(before.Points + award.Points), ranks.PointsIntoRank(before.Points),
             award.Points, award.FirstWin, award.HighLevel, ranks.StepSize(rank), before.Wins, AiBattleRanks.NextRewardWins(before.Wins))
         {
             PointsToNextRankAfter = ranks.PointsToNextRank(before.Points + award.Points),
         };
+        var scored = outcome.SectionScores(score);
         return new AiBattlePlay(outcome.Won, string.Concat(outcome.Sections.Select(static section => section.Won ? 'W' : 'L')),
             supportLevel, award.Points)
         {
             SessionId = session?.Id, Ranked = ranked, Challenge = challenge,
-            SectionCounts = AiSectionCounts.Format(outcome.Sections.Select(static section => section.Player)),
+            SectionCounts = AiSectionCounts.Format(outcome.Sections.Select((section, index) =>
+                section.Player with { Score = scored.ElementAtOrDefault(index) })),
         };
     }
 }

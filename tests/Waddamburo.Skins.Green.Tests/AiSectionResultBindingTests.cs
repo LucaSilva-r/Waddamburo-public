@@ -47,7 +47,7 @@ public sealed class AiSectionResultBindingTests
         Assert.True(new AiSectionCounts(10, 40, 1, 17).Beats(best)); // then more 連打
         Assert.False(best.Beats(best));
         Assert.False(new AiSectionCounts(9, 99, 0, 99).Beats(best));
-        AiSectionCounts[] sections = [best, new(4, 65, 1, 0)];
+        AiSectionCounts[] sections = [best, new(4, 65, 1, 0) { Score = 12_300 }];
         Assert.Equal(sections, AiSectionCounts.Parse(AiSectionCounts.Format(sections)));
         Assert.Null(AiSectionCounts.Parse("1,2,3"));
     }

@@ -235,6 +235,8 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
         return result;
     }
 
+    private static readonly string[] s_sectionFields = ["easy", "normal", "hard", "oni", "ura"];
+
     /// <summary>
     /// Reads playable song entries from <c>datatable/musicinfo</c>, filtering to songs that have
     /// both audio and at least one chart present on disk.
@@ -243,6 +245,12 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
     {
         var entries = new List<NijiiroMusicEntry>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
+        // Releases before AI battle have no such table.
+        var sections = File.Exists(Path.Combine(_root, "datatable", "music_ai_section.bin"))
+            ? table("music_ai_section").Where(static entry => text(entry, "id") is not null).DistinctBy(static entry => text(entry, "id"))
+                .ToDictionary(static entry => text(entry, "id")!, static entry => (int[])[.. s_sectionFields.Select(field =>
+                    entry.TryGetProperty(field, out var count) && count.TryGetInt32(out var n) ? n : 5)])
+            : [];
         foreach (var entry in musicinfo())
         {
             if (text(entry, "id") is not { } id || !SongId().IsMatch(id) || !seen.Add(id))
@@ -265,7 +273,8 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
             var uniqueId = entry.TryGetProperty("uniqueId", out var uid) && uid.TryGetInt32(out var uv) ? uv : entries.Count + 1;
             var genreNo = entry.TryGetProperty("genreNo", out var g) && g.TryGetInt32(out var gv) && gv >= 0 && gv < Genres.Length ? gv : 0;
             var papaMama = entry.TryGetProperty("papamama", out var pm) && pm.ValueKind == JsonValueKind.True;
-            entries.Add(new NijiiroMusicEntry(uniqueId, id, genreNo, stars, branches, papaMama, $"song_{id}"));
+            entries.Add(new NijiiroMusicEntry(uniqueId, id, genreNo, stars, branches, papaMama, $"song_{id}")
+                { AiSections = sections.GetValueOrDefault(id) ?? [5, 5, 5, 5, 5] });
         }
         return entries;
     }
@@ -569,7 +578,11 @@ public sealed record NijiiroMusicEntry(
     int[] Stars,
     bool[] Branches,
     bool IsPapaMama,
-    string SongBankName);
+    string SongBankName)
+{
+    /// <summary>The AI battle sections (3 or 5) of each course, easy to ura.</summary>
+    public IReadOnlyList<int> AiSections { get; init; } = [5, 5, 5, 5, 5];
+}
 
 /// <summary>
 /// The AES keys Nijiiro's encrypted files open with: one for the data tables, one for the charts (fumen). The player

@@ -548,6 +548,21 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         return Shell.Best(mapSide(side), chart.Key.ToString()) is { } best ? (best.Score, (int)best.Crown) : null;
     }
 
+    // The script reads them every frame; a finished battle clears them.
+    private readonly Dictionary<(long Baid, string Song, int Course), IReadOnlyList<int>> _sectionCrowns = [];
+
+    public IReadOnlyList<int> SectionCrowns(int side, string songId, int course)
+    {
+        if (!Shell.Credit.AiBattle || Shell.AiBattle.Player(mapSide(side)) is not { } player)
+            return [];
+        if (_sectionCrowns.TryGetValue((player.Baid, songId, course), out var known))
+            return known;
+        var chart = songs().GetValueOrDefault(songId)?.Charts.FirstOrDefault(chart => chart.Course == (TaikoCourse)course);
+        return _sectionCrowns[(player.Baid, songId, course)] = chart is not null && Shell.Sync.Scores is { } scores
+            && scores.ChartHashOf(chart.Key.ToString()) is { } sha && scores.AiSectionBest(player.Baid, sha) is { } best
+            ? [.. best.Select(static section => section.Crown)] : [];
+    }
+
     private bool start(NijiiroSongSelection picked)
     {
         if (!songs().TryGetValue(picked.SongId, out var song) || TwoPlayers != picked.SecondCourse.HasValue)
@@ -592,6 +607,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
 
     private NijiiroEnsoResult? result()
     {
+        _sectionCrowns.Clear();
         var plays = Shell.PlayResults();
         NijiiroEnsoResult lane(int index)
         {
@@ -669,7 +685,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         {
             catalog = new NijiiroCatalogData(wordlist(provider),
                 [.. provider.ReadMusicEntries().Select(static e => new NijiiroSongEntry(e.UniqueId, e.Id, e.GenreNo, e.Stars, e.Branches,
-                    e.IsPapaMama, e.SongBankName))]);
+                    e.IsPapaMama, e.SongBankName) { AiSections = e.AiSections })]);
             Waddamburo.Skins.Nijiiro.Lua.NijiiroLuaScreen.DonMotions = provider.ReadDonMotions();
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or System.Security.Cryptography.CryptographicException)

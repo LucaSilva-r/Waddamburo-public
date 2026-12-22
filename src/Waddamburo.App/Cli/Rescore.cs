@@ -162,7 +162,7 @@ internal static class Rescore
     private static void writeBattle(ChartCache charts, StoredPlay play, JsonElement setup, Utf8JsonWriter writer)
     {
         var version = setup.GetProperty("version").GetInt32();
-        if (version != AiBattleSimulation.Version || play.Seed is null)
+        if (version is < 1 or > AiBattleSimulation.Version || play.Seed is null)
             throw new InvalidDataException("Unsupported AI battle version or missing seed.");
         var (chart, course) = Chart(charts, play.Notes, play.Source);
         var support = setup.GetProperty("support_level").GetInt32();
@@ -177,7 +177,7 @@ internal static class Rescore
         }
         double? value(string name) => setup.TryGetProperty(name, out var number) && number.ValueKind == JsonValueKind.Number ? number.GetDouble() : null;
         (double, double)? prior = value("hit_median_ms") is { } median && value("hit_variance") is { } variance ? (median, variance) : null;
-        var simulation = Battle(chart, course, play.Options, play.Seed.Value, prior, play.Replay);
+        var simulation = Battle(chart, course, play.Options, play.Seed.Value, prior, play.Replay, version);
         var outcome = simulation.Outcome;
         writer.WriteStartObject("ai_battle");
         writer.WriteNumber("version", version);
@@ -271,9 +271,9 @@ internal static class Rescore
 
     /// <summary>A stored AI battle played through again from its replay, as the server verifies it.</summary>
     public static AiBattleSimulation Battle(PlayableChart chart, TaikoCourse course, int options, int seed,
-        (double Median, double Variance)? prior, byte[] replay)
+        (double Median, double Variance)? prior, byte[] replay, int version)
     {
-        var simulation = new AiBattleSimulation(TaikoPlayOptions.FromBits(options).Apply(chart, seed), course, seed, prior);
+        var simulation = new AiBattleSimulation(TaikoPlayOptions.FromBits(options).Apply(chart, seed), course, seed, prior, version: version);
         simulation.Advance(TaikoReplay.Decode(replay).Inputs, simulation.End + TimeSpan.FromTicks(1));
         return simulation;
     }

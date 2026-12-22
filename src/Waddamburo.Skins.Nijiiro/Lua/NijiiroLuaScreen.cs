@@ -555,7 +555,10 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         });
         BindSongAvailability(manager, _songsByUniqueId, (side, songId) => _players?.SongAvailable(side, songId) != false);
         BindRecords(manager, (side, uid, course) =>
-            _songsByUniqueId.TryGetValue(uid, out var song) ? _players?.Best(side, song.Id, course) : null);
+            _songsByUniqueId.TryGetValue(uid, out var song) ? _players?.Best(side, song.Id, course) : null,
+            (side, uid, course) => _songsByUniqueId.TryGetValue(uid, out var song) && _players?.SectionCrowns(side, song.Id, course) is { } crowns
+                // Crowns from before a short song had 3 sections are not these sections'.
+                && crowns.Count == song.AiSections.ElementAtOrDefault(course) ? crowns : null);
     }
 
     internal static void BindEntryFinalization(LuaTable manager, LuaTable[] players, Action<int> setSoloSide)
@@ -602,7 +605,8 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             c.Return(availableSong(c)?.Stars.ElementAtOrDefault((int)TaikoCourse.Ura) > 0));
     }
 
-    internal static void BindRecords(LuaTable manager, Func<int, int, int, (long Score, int Crown)?> best)
+    internal static void BindRecords(LuaTable manager, Func<int, int, int, (long Score, int Crown)?> best,
+        Func<int, int, int, IReadOnlyList<int>?>? sectionCrowns = null)
     {
         // Folder panels prepare a chart just before reading it. Keep only the next matching read per player
         // so later visits can see scores refreshed in the background.
@@ -629,7 +633,8 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
                 ? next.Best : read(side, song, course);
             if (traceCalls) Console.WriteLine($"[lua-call] record {side} {song} {course} -> {record}");
             c.Return(table(("crown", record?.Crown ?? 0), ("scoreRank", scoreRank(record?.Score ?? 0)),
-                ("isPlay", record.HasValue), ("crown_section", new LuaTable()), // ponytail: no section crowns kept yet
+                ("isPlay", record.HasValue),
+                ("crown_section", list([.. (sectionCrowns?.Invoke(side, song, course) ?? []).Select(static crown => (LuaValue)crown)])),
                 ("hiScore", highScore(record))));
         });
         manager["GetEnsoRecordInfo"] = recordInfo;
@@ -669,6 +674,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         var course = Math.Clamp(_players.CrownCourse(side), 0, 3); // EnsoLevelType kEasy..kMania
         records["disp_crown_flag"] = true;
         records["disp_crown_level"] = course;
+        data["disp_info"].Table!["disp_bestscore_level"] = course; // AI battle's section crowns are that course's
         // Totals by CrownType and ScoreRank (+1: Lua lists), for that course.
         var crowns = new int[4];
         var ranks = new int[8];
@@ -772,6 +778,11 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
                 ("GetStar", fn("GetStar", s => s.Return(song.Stars.ElementAtOrDefault((int)s.OptNumber(1, 0))))),
                 ("IsBranch", fn("IsBranch", s => s.Return(song.Branches.ElementAtOrDefault((int)s.OptNumber(1, 0)))))));
         })));
+        g["MusicAISectionData"] = table(("create", fn("create", c =>
+        {
+            var song = _songsByUniqueId.GetValueOrDefault((int)c.OptNumber(0, 0));
+            c.Return(table(("sectionNum", list([.. (song?.AiSections ?? [5, 5, 5, 5, 5]).Select(static count => (LuaValue)count)]))));
+        })));
         g["MusicAttribute"] = table(("create", fn("create", c => c.Return(table(("is_newsong", false))))));
         g["QRCodeInfo"] = table(("create", fn("create", c => c.Return(table(("titleUID", -1), ("titleDesignID", 0))))));
     }
@@ -864,19 +875,18 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         g["g_optionNoteDrawAdjust_"] = options.NoteDrawAdjust;
         g["g_sectionMax_"] = ai.Sections.Count;
         g["g_sectionResult_"] = each(ai.Sections, static section => section.Won ? 1 : 2);
-        g["g_sectionCrown_"] = each(ai.Sections, sectionCrown);
+        g["g_sectionCrown_"] = each(ai.Sections, static section => section.Crown);
         g["g_sectionScore_"] = each(ai.Scores, static score => score);
         g["g_sectionGoodNum_"] = each(ai.Sections, static section => section.Player.Great);
         g["g_sectionOkNum_"] = each(ai.Sections, static section => section.Player.Good);
         g["g_sectionBadNum_"] = each(ai.Sections, static section => section.Player.Miss);
         g["g_sectionDramrollNum_"] = each(ai.Sections, static section => section.Player.Rolls);
-        // ponytail: a section's best score is not kept (0: no difference shown), its counts are.
-        g["g_sectionTotalBestScore_"] = each(ai.Sections, static _ => 0);
-        var best = ai.Best is { } kept && kept.Count == ai.Sections.Count ? kept : new Waddamburo.Game.Gameplay.AiSectionCounts[ai.Sections.Count];
-        g["g_sectionBestGoodNum_"] = each(best, static counts => counts.Great);
-        g["g_sectionBestOkNum_"] = each(best, static counts => counts.Good);
-        g["g_sectionBestBadNum_"] = each(best, static counts => counts.Miss);
-        g["g_sectionBestDramrollNum_"] = each(best, static counts => counts.Rolls);
+        var best = bests(ai);
+        g["g_sectionTotalBestScore_"] = each(best, static section => section.Score); // 0: no difference shown
+        g["g_sectionBestGoodNum_"] = each(best, static section => section.Counts.Great);
+        g["g_sectionBestOkNum_"] = each(best, static section => section.Counts.Good);
+        g["g_sectionBestBadNum_"] = each(best, static section => section.Counts.Miss);
+        g["g_sectionBestDramrollNum_"] = each(best, static section => section.Counts.Rolls);
         // The next reward's win count is all the script reads of a coming reward.
         // ponytail: Nijiiro's own rewards (titles, costumes, songs) are not given out.
         g["g_aiGetRewardNum"] = 0;
@@ -896,15 +906,14 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         g["g_totalBestScoreNum_"] = each(plays, static play => play.PreviousBest ?? 0);
         g["g_totalBestCrown_"] = each(plays, static _ => 0);
         g["g_totalBestScoreRank_"] = each(plays, static play => scoreRank(play.PreviousBest ?? 0));
-        g["g_totalSectionCrown_"] = each(plays, static play => each(play.Ai!.Sections, sectionCrown));
+        g["g_totalSectionCrown_"] = each(plays, static play => each(play.Ai!.Sections, static section => section.Crown));
         g["g_totalSectionTotalScore_"] = each(plays, static play => each(play.Ai!.Scores, static score => score));
-        g["g_totalBestSectionCrown_"] = each(plays, static play => each(play.Ai!.Sections, static _ => 0));
-        g["g_totalBestSectionTotalScore_"] = each(plays, static play => each(play.Ai!.Sections, static _ => 0));
+        g["g_totalBestSectionCrown_"] = each(plays, static play => each(bests(play.Ai!), static section => section.Crown));
+        g["g_totalBestSectionTotalScore_"] = each(plays, static play => each(bests(play.Ai!), static section => section.Score));
 
         static LuaTable each<T>(IEnumerable<T> values, Func<T, LuaValue> read) => list([.. values.Select(read)]);
-        // ponytail: "by the section's result" is all that is documented; taken as the song's crowns, silver for a win.
-        static LuaValue sectionCrown(Waddamburo.Game.Gameplay.AiBattleSection section) =>
-            section.Player is { Great: 0, Good: 0 } ? 0 : section.Player.Miss == 0 ? section.Player.Good == 0 ? 3 : 2 : section.Won ? 1 : 0;
+        static IReadOnlyList<Waddamburo.Game.Gameplay.AiSectionBest> bests(NijiiroAiResult ai) =>
+            ai.Best is { } kept && kept.Count == ai.Sections.Count ? kept : new Waddamburo.Game.Gameplay.AiSectionBest[ai.Sections.Count];
     }
 
     private static int crown(NijiiroEnsoResult play) => !play.Cleared ? 0 : play.Miss != 0 ? 1 : play.Good != 0 ? 2 : 3;

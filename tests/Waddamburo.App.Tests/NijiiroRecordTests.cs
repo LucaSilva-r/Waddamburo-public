@@ -54,4 +54,15 @@ public sealed class NijiiroRecordTests
         var empty = lua.Call(manager["GetMusicRecordInfo"], 0, 8)[0].Table!;
         Assert.Equal(0, empty["hiScore"].Table!["userdata_status"].Number);
     }
+
+    [Fact]
+    public void AiBattleRecordListsTheSectionsCrowns()
+    {
+        var lua = new LuaState();
+        var manager = new LuaTable();
+        NijiiroLuaScreen.BindRecords(manager, static (_, _, _) => null, static (_, song, _) => song == 8 ? [1, 2, 3, 0, 1] : []);
+        LuaTable crowns(int song) => lua.Call(manager["GetEnsoRecordInfo"], 0, song, 3)[0].Table!["crown_section"].Table!;
+        Assert.Equal([1, 2, 3, 0, 1], Enumerable.Range(1, crowns(8).Length).Select(index => (int)crowns(8)[index].Number));
+        Assert.Equal(0, crowns(9).Length);
+    }
 }

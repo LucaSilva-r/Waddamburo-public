@@ -544,7 +544,7 @@ public sealed class GreenScreenHosts(
     {
         var outcome = ai.Outcome ?? throw new InvalidOperationException("AI battle results without a battle.");
         var binding = AiSectionResult = new AiSectionResultBinding(outcome, ai.Numbers ?? AiResultNumbers.NewPlayer,
-            sounds is null ? null : sounds.Frontend.PlayCue, ai.SectionBest)
+            sounds is null ? null : sounds.Frontend.PlayCue, ai.SectionBest?.Select(static best => best.Counts).ToArray())
         {
             Backdrop = () => AiResultBackground,
         };

@@ -559,7 +559,7 @@ public sealed class ScoreSavingTests
                     ALTER TABLE plays DROP COLUMN ai_session_id; ALTER TABLE plays DROP COLUMN ai_ranked;
                     ALTER TABLE plays DROP COLUMN ai_base_sha256; ALTER TABLE plays DROP COLUMN ai_prior_median;
                     ALTER TABLE plays DROP COLUMN ai_prior_variance;
-                    ALTER TABLE plays DROP COLUMN ai_challenge;
+                    ALTER TABLE plays DROP COLUMN ai_challenge; ALTER TABLE plays DROP COLUMN ai_version;
                     ALTER TABLE plays DROP COLUMN upload_blocked;
                     ALTER TABLE plays DROP COLUMN ai_section_counts;
                     ALTER TABLE plays DROP COLUMN medal_sent_at; ALTER TABLE dan_plays DROP COLUMN medal_sent_at;
@@ -604,13 +604,43 @@ public sealed class ScoreSavingTests
                 read.CommandText = "PRAGMA user_version";
                 version = Convert.ToInt32(read.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
                 using var back = connection.CreateCommand();
-                back.CommandText = $"ALTER TABLE plays DROP COLUMN ai_challenge; PRAGMA user_version = {version - 2}"; // before the osu! key step: it runs again
+                back.CommandText = $"ALTER TABLE plays DROP COLUMN ai_challenge; ALTER TABLE plays DROP COLUMN ai_version; PRAGMA user_version = {version - 3}"; // before the osu! key step: it runs again
                 back.ExecuteNonQuery();
             }
             using var updated = new ScoreStore(path);
             var key = new ChartKey(new SongKey(SongSourceKind.OsuLazer, set), "hash");
             Assert.Equal(777_000, updated.Best(42, key.ToString())?.Score);
             Assert.Null(updated.Best(42, entry.ToString()));
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void SectionBestsKeepTheBestCrownAndScoreOfEachSection()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"waddamburo-scores-{Guid.NewGuid():N}.db");
+        try
+        {
+            using var store = new ScoreStore(path);
+            void save(string sections, string counts, int version = 2) => store.Save(new PlayRecord(Guid.NewGuid(), 42, "sha", chart().Key, "ai_battle",
+                new TaikoPlayResult(TaikoCourse.Oni, 1000, 3, 0, 0, 3, 0, 10, false), DateTimeOffset.UtcNow, new TaikoReplay().Encode())
+            {
+                Battle = new AiBattlePlay(true, sections, 0, 0) { SectionCounts = counts, Version = version },
+            }, ChartUpload.From(chart(), TaikoCourse.Oni, null));
+            Assert.Null(store.AiSectionBest(42, "sha"));
+            save("WLLL", "9,1,2,0;9,1,2,0;5,5,0,0;0,0,9,0"); // a battle from before scores were kept
+            save("LWLW", "8,0,4,0,700;8,1,3,0,900;10,0,0,0,500;0,0,9,0");
+            var best = store.AiSectionBest(42, "sha")!;
+            Assert.Equal([1, 1, 3, 0], best.Select(static section => section.Crown)); // silver, silver, rainbow, none (nothing hit)
+            Assert.Equal([700, 900, 500, 0], best.Select(static section => section.Score));
+            Assert.Equal(9, best[0].Counts.Great);
+            save("WWL", "9,1,0,0,600;1,1,1,0,1;1,1,1,0,1", version: 1); // other sections: not compared
+            save("LLLL", "9,1,0,0,600;1,1,1,0,1;1,1,1,0,1;1,1,1,0,1");
+            Assert.Equal(2, store.AiSectionBest(42, "sha")![0].Crown); // gold: no miss, though the section was lost
         }
         finally
         {
@@ -642,6 +672,7 @@ public sealed class ScoreSavingTests
             Assert.Equal(1234, pending.Seed);
             Assert.Equal(id, pending.AiSessionId);
             Assert.True(pending.AiChallenge);
+            Assert.Equal(Waddamburo.Game.Gameplay.AiBattleSimulation.Version, pending.AiVersion);
             Assert.Equal(("base", 4.5, 300d), (pending.AiBaseSha256, pending.AiPriorMedianMs, pending.AiPriorVariance));
             Assert.True(store.HasAiWin(42, "sha"));
             Assert.False(store.HasAiWin(42, "other"));

@@ -9,20 +9,24 @@ namespace Waddamburo.Game.Gameplay;
 /// </summary>
 public static class AiBattleRules
 {
-    // ponytail: "short" is a guess (the wiki: by the time from the song's start to the end of play); tune from plays.
-    public static readonly TimeSpan ShortSong = TimeSpan.FromSeconds(60);
+    /// <summary>
+    /// A song whose last note comes before this has 3 sections. Nijiiro's own table (music_ai_section) agrees on all but
+    /// 8 of 2258 charts, and Green gave 3 to songs well over a minute (traced). Battles of version 1 were played with a
+    /// guess of 60 s, and stay judged by it: other sections could turn a win into a loss.
+    /// </summary>
+    public static TimeSpan ShortSong(int version) => TimeSpan.FromSeconds(version < 2 ? 60 : 100);
 
     // The last section closes this long after the last note (its late hits still count).
     private static readonly TimeSpan LastNoteGrace = TimeSpan.FromMilliseconds(500);
 
     /// <summary>When each section ends (chart time), in order; the last is the end of play.</summary>
-    public static TimeSpan[] SectionEnds(PlayableChart chart)
+    public static TimeSpan[] SectionEnds(PlayableChart chart, int version = AiBattleSimulation.Version)
     {
         ArgumentNullException.ThrowIfNull(chart);
         var last = chart.HitObjects.Select(static note => note.StartTime)
             .Concat(chart.LongNotes.Select(static note => note.EndTime)).DefaultIfEmpty(chart.Duration).Max();
         var end = last + LastNoteGrace;
-        var count = last < ShortSong ? 3 : 5;
+        var count = last < ShortSong(version) ? 3 : 5;
         var bars = chart.BarLines.Select(static bar => bar.Time).Where(time => time > TimeSpan.Zero && time < last).ToArray();
         var ends = new TimeSpan[count];
         for (var section = 1; section < count; section++)
