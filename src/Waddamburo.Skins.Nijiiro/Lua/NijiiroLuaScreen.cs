@@ -408,6 +408,12 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             {
                 if (donPlayer(c) is { } side) Don!.Appearance?.Invoke(side, _players?.Card?.Card?.Look);
             })),
+            // A reward tried on, before the player says yes (SetCostume) or no (ChangeDonForPlayDataOnly).
+            ("ChangeCostume", fn("ChangeCostume", c =>
+            {
+                if (donPlayer(c) is { } side && c[1].Table is { } costume)
+                    Don!.Appearance?.Invoke(side, (_players?.Look(side) ?? DefaultLook) with { Costume = costumeParts(costume) });
+            })),
             ("ChangePresetDon", fn("ChangePresetDon", c =>
             {
                 if (donPlayer(c) is { } side)
@@ -473,6 +479,14 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         }
         var ensoSettingFn = fn("GetEnsoModeSetting", c => c.Return(ensoSetting((int)c.OptNumber(0, 0) is 1 ? 1 : 0)));
         LuaTable player(LuaCall c) => _entryPlayers[(int)c.OptNumber(0, 0) is 1 ? 1 : 0];
+        void wearTitle(LuaCall c, string title)
+        {
+            var plate = (int)c.OptNumber(2, 0);
+            var data = player(c)["user_data"].Table!;
+            data["title"] = title;
+            data["title_base_id"] = plate;
+            _players?.Wear((int)c[0].Number, title, plate);
+        }
         int entered() => _entryPlayers.Count(p => p["user_type"].Number != 0);
 
         g["PlayDataManager"] = stub("PlayDataManager", 0,
@@ -511,9 +525,18 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             ("SetUserTitleStr", fn("SetUserTitleStr", c =>
             {
                 if (c.OptNumber(0, -1) is not (0 or 1) || c[1].String is not { Length: > 0 } title) return;
-                var data = player(c)["user_data"].Table!;
-                data["title"] = title;
-                data["title_base_id"] = c.OptNumber(2, 0);
+                wearTitle(c, title);
+            })),
+            ("GetUserTitleBaseId", fn("GetUserTitleBaseId", c => c.Return(player(c)["user_data"].Table!["title_base_id"]))),
+            ("SetUserTitle", fn("SetUserTitle", c =>
+            {
+                if (c.OptNumber(0, -1) is 0 or 1 && _catalog.Wordlist.GetValueOrDefault($"syougou_{(int)c.OptNumber(1, -1)}") is { Length: > 0 } title)
+                    wearTitle(c, title);
+            })),
+            ("SetCostume", fn("SetCostume", c =>
+            {
+                if (c.OptNumber(0, -1) is 0 or 1 && c[1].Table is { } costume)
+                    _players?.Wear((int)c[0].Number, costumeParts(costume));
             })),
             ("DecideCostumeSelect", fn("DecideCostumeSelect", c =>
             {
@@ -887,13 +910,22 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         g["g_sectionBestOkNum_"] = each(best, static section => section.Counts.Good);
         g["g_sectionBestBadNum_"] = each(best, static section => section.Counts.Miss);
         g["g_sectionBestDramrollNum_"] = each(best, static section => section.Counts.Rolls);
-        // The next reward's win count is all the script reads of a coming reward.
-        // ponytail: Nijiiro's own rewards (titles, costumes, songs) are not given out.
-        g["g_aiGetRewardNum"] = 0;
+        // The rewards got now, each shown and offered to wear; then the next one. A value is what the script hands back:
+        // a title's plate, a costume part's id (the game's is its file's number; ours are ids everywhere).
+        g["g_aiGetRewardNum"] = ai.Rewards.Count;
+        g["g_aiRewardType"] = each(ai.Rewards, static reward => reward.Type);
+        g["g_aiRewardUniqueId"] = each(ai.Rewards, static reward => reward.UniqueId);
+        g["g_aiRewardMessage"] = each(ai.Rewards, static _ => "result_reward_get");
+        g["g_aiRewardValue"] = each(ai.Rewards, static reward => reward.Type == 0 ? reward.Plate : reward.UniqueId);
+        g["g_aiRewardNameKey"] = each(ai.Rewards, static reward => reward.NameKey);
+        g["g_aiRewardTokenId"] = each(ai.Rewards, static _ => -1); // no event's
+        g["g_aiRewardTokenNeedPoint"] = each(ai.Rewards, static reward => reward.Wins);
+        g["g_aiWinCountComplete"] = ai.NextRewardWins == 0;
         g["g_aiNoticeRewardNum"] = ai.NextRewardWins == 0 ? 0 : 1;
         g["g_aiRewardNoticeTokenNeedPoint"] = list(ai.NextRewardWins);
-        g["g_aiRewardNoticeType"] = list(0);
-        g["g_aiRewardNoticeNameKey"] = list("");
+        g["g_aiRewardNoticeType"] = list(ai.NextReward?.Type ?? 0);
+        g["g_aiRewardNoticeUniqueId"] = list(ai.NextReward?.UniqueId ?? 0);
+        g["g_aiRewardNoticeNameKey"] = list(ai.NextReward?.NameKey ?? "");
 
         // One play's in the results, every play's in the summary.
         g["g_isAllOnpuEnd_"] = g["g_isAllOnpuEnd_"].Table is null ? ai.PlayedToEnd : each(plays, static play => play.Ai!.PlayedToEnd);
@@ -1444,6 +1476,15 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         else if (kind == 2) // kType_AI: AI-Don's whole costume
             Don!.Appearance?.Invoke(player, AiDonLook);
     }
+
+    private static readonly string[] s_costumeParts = ["kigurumi", "head", "body", "face", "puchi"];
+
+    // A costume table (GetUserClothes') as a look's: [kigurumi, head, body, face, puchi].
+    private static int[] costumeParts(LuaTable costume) =>
+        [.. s_costumeParts.Select(part => costume[part] is { IsNumber: true } id ? (int)id.Number : 0)];
+
+    /// <summary>Don-chan without a costume.</summary>
+    public static Waddamburo.Game.Scores.DonLook DefaultLook { get; } = new([0, 0, 0, 0, 0], "#F94C2C", "#6CC3C6", "#F8F0DC");
 
     /// <summary>AI-Don (costume_kigurumi_149).</summary>
     public static Waddamburo.Game.Scores.DonLook AiDonLook { get; } = new([149, 0, 0, 0, 0], "#F94C2C", "#6CC3C6", "#F8F0DC");

@@ -1,4 +1,6 @@
+using Waddamburo.App.Frontends;
 using Waddamburo.Game.Gameplay;
+using Waddamburo.Game.Scores;
 using Waddamburo.Lumen.Lua;
 using Waddamburo.Skins.Nijiiro;
 using Waddamburo.Skins.Nijiiro.Lua;
@@ -32,6 +34,64 @@ public sealed class NijiiroAiResultTests
         Assert.Equal([1000, 1500, 700], result.Scores);
         Assert.True(result.Won);
         Assert.Equal(10, result.NextRewardWins);
+    }
+
+    private static readonly NijiiroReward[] Rewards = [new(1, 0, 781, "syougou_781", 4), new(2, 6, 954, "song_x"),
+        new(10, 0, 782, "syougou_782", 4), new(25, 4, 127, "costume_puchi_127"), new(50, 5, 153, "costume_kigurumi_153")];
+
+    [Fact]
+    public void AWinHandsOutTheRewardsNotSeenYetAFewAtATime()
+    {
+        int[] given(int wins, int seen, bool won = true) =>
+            [.. (NijiiroAiResult.Of(Battle, 3200, false, wins: wins) with { Won = won }).WithRewards(Rewards, seen).Rewards.Select(static reward => reward.Wins)];
+        Assert.Equal([10], given(10, 2));
+        Assert.Empty(given(11, 10));
+        Assert.Empty(given(10, 2, won: false));
+        Assert.Equal([1, 2, 10], given(60, 0)); // wins from before, on another frontend
+        Assert.Equal([25, 50], given(61, 10));
+
+        var ai = NijiiroAiResult.Of(Battle, 3200, false, wins: 25).WithRewards(Rewards, 2);
+        var globals = new LuaTable();
+        NijiiroLuaScreen.InstallAiResultGlobals(globals, null, [new NijiiroEnsoResult("a", 3, 3200, 20, 6, 1, 15, 2, 45, true) { Ai = ai }]);
+        Assert.Equal(2, globals["g_aiGetRewardNum"].Number);
+        Assert.Equal(4, globals["g_aiRewardValue"].Table![1].Number); // the title's plate
+        Assert.Equal(127, globals["g_aiRewardValue"].Table![2].Number);
+        Assert.Equal("costume_kigurumi_153", globals["g_aiRewardNoticeNameKey"].Table![1].String);
+    }
+
+    [Fact]
+    public void ARewardIsWornUntilTheProfilesOwnChanges()
+    {
+        var path = Path.GetTempFileName();
+        File.Delete(path);
+        try
+        {
+            var own = new ScoreProfile(7, "Don") { Title = "mine", TitlePlate = 2, Look = NijiiroLuaScreen.DefaultLook with { Costume = [0, 3, 4, 0, 5] } };
+            var rewards = new NijiiroRewards(path);
+            rewards.SetSeen(7, 25);
+            var worn = rewards.Wear(rewards.Wear(own, "Ver.1.0", 4), [153, 0, 0, 0, 0]);
+            Assert.Equal(("Ver.1.0", 4, 153), (worn.Title, worn.TitlePlate, worn.Look!.Costume[0]));
+
+            rewards = new NijiiroRewards(path); // another start of the game
+            Assert.Equal(25, rewards.Seen(7));
+            var dressed = rewards.Apply(own);
+            Assert.Equal(("Ver.1.0", 4, 153), (dressed.Title, dressed.TitlePlate, dressed.Look!.Costume[0]));
+            Assert.Same(dressed, rewards.Apply(dressed));
+            Assert.Same(own.Look, rewards.Apply(own with { Baid = 8 }).Look);
+
+            // A title tried on and declined leaves the one worn before it.
+            Assert.Equal("Ver.1.0", rewards.Wear(rewards.Wear(dressed, "Ver.1.1", 4), "Ver.1.0", 4).Title);
+            Assert.Equal("Ver.1.0", rewards.Apply(own).Title);
+
+            // A new title on the profile is newer than the reward; the costume stays.
+            var changed = rewards.Apply(own with { Title = "new" });
+            Assert.Equal(("new", 153), (changed.Title, changed.Look!.Costume[0]));
+            Assert.Equal("mine", rewards.Apply(own).Title);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]

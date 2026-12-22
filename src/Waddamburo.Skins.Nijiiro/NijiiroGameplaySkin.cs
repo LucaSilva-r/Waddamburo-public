@@ -655,6 +655,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         1 => "rainbow",
         2 => "gold",
         3 => "purple",
+        >= 4 and <= 7 => $"ai_{plate - 3}", // AI battle's titles
         _ => "wood",
     };
 

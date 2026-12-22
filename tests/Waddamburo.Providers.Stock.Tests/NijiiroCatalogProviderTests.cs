@@ -34,6 +34,34 @@ public sealed class NijiiroCatalogProviderTests
     }
 
     [Fact]
+    public void AiRewardsComeByWinCountWithTheirNames()
+    {
+        var install = Directory.CreateTempSubdirectory();
+        try
+        {
+            var data = install.CreateSubdirectory("Data/x64/datatable").FullName;
+            Assert.Empty(new NijiiroCatalogProvider(install.FullName).ReadAiRewards());
+            File.WriteAllBytes(Path.Combine(data, "reward.bin"), gzip("""
+                {"items":[
+                    {"releaseType":42,"value":10,"rewardType":0,"rewardUniqueId":5},
+                    {"releaseType":39,"value":1,"rewardType":0,"rewardUniqueId":5},
+                    {"releaseType":42,"value":2,"rewardType":6,"rewardUniqueId":9},
+                    {"releaseType":42,"value":3,"rewardType":6,"rewardUniqueId":404},
+                    {"releaseType":42,"value":1,"rewardType":4,"rewardUniqueId":7}
+                ]}
+                """));
+            File.WriteAllBytes(Path.Combine(data, "shougou.bin"), gzip("""{"items":[{"uniqueId":5,"rarity":4}]}"""));
+            File.WriteAllBytes(Path.Combine(data, "musicinfo.bin"), gzip("""{"items":[{"id":"abc","uniqueId":9}]}"""));
+            Assert.Equal([(1, 4, 7, "costume_puchi_7", 0), (2, 6, 9, "song_abc", 0), (10, 0, 5, "syougou_5", 4)],
+                new NijiiroCatalogProvider(install.FullName).ReadAiRewards());
+        }
+        finally
+        {
+            install.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task ScanDecryptsTablesWithTheConfiguredKeyAndListsInstalledCourses()
     {
         var install = Directory.CreateTempSubdirectory("nijiiro-test").FullName;

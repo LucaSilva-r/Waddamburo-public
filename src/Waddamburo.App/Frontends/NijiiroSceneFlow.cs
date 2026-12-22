@@ -1,6 +1,7 @@
 using Waddamburo.Catalog;
 using Waddamburo.Game.Flow;
 using Waddamburo.Game.Gameplay;
+using Waddamburo.Game.Scores;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
@@ -39,6 +40,9 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     private bool _joining;
     private readonly int[] _costumes = new int[2];
     private readonly NijiiroOptions[] _settings = new NijiiroOptions[2];
+    // Beside the settings file; memory only without one.
+    private readonly NijiiroRewards _rewards = new(shell.Options.ArcadePath is { } arcade
+        ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(arcade))!, NijiiroRewards.FileName) : null);
     public NijiiroSongSelection? LastSelection { get; private set; }
 
     private sealed record Installation(NijiiroMovieSource Source, NijiiroTexturePool Textures, NijiiroMovieBuilder Builder,
@@ -70,7 +74,9 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             Array.Clear(_settings);
             LastSelection = null;
         }
+        dress();
         // AI battle's own results, and every play of the credit for its summary.
+        _installation ??= open(); // the rewards are its
         var played = scene == FlowScenes.Result ? result() : null;
         if (scene is var entering && (entering == FlowScenes.Entry || entering == FlowScenes.Boot))
             _aiPlays.Clear();
@@ -83,7 +89,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         _enteredAt = Shell.Tick;
         _revealing = false;
         _opening = Shell.Overlay.IsShown;
-        var nijiiro = _installation ??= open();
+        var nijiiro = _installation;
         if (nijiiro is null)
             return;
         var dan = scene == FlowScenes.Result ? Shell.Dan.Result : null;
@@ -440,6 +446,36 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         Shell.Don?.SetLook(mapSide(side), Look(side));
     }
 
+    // What the players wear from their rewards, over the profiles they were seated with (or a newer one the server sent).
+    private void dress()
+    {
+        for (var side = 0; side < 2; side++)
+            if (TaikoGuest.Profiles[side] is { } profile && _rewards.Apply(profile) is var dressed && dressed != profile)
+                setProfile(side, dressed);
+    }
+
+    private void setProfile(int side, ScoreProfile profile)
+    {
+        TaikoGuest.Profiles[side] = profile;
+        Shell.Don?.SetLook(side, profile.Look);
+    }
+
+    public void Wear(int side, string title, int plate)
+    {
+        side = mapSide(side);
+        if (TaikoGuest.Profiles[side] is { } profile)
+            setProfile(side, _rewards.Wear(profile, title, plate));
+    }
+
+    public void Wear(int side, int[] costume)
+    {
+        side = mapSide(side);
+        if (TaikoGuest.Profiles[side] is not { } profile)
+            return;
+        _costumes[side] = 0; // not the entry's preset any more
+        setProfile(side, _rewards.Wear(profile, costume));
+    }
+
     public int TitlePlate(int side) => TaikoGuest.TitlePlate(mapSide(side));
 
     public bool ToneAllowed(int side, int tone) =>
@@ -492,8 +528,9 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
 
     public void ClaimCard(int side)
     {
-        if (_card.Card is not { } card)
+        if (_card.Card is not { } read)
             return;
+        var card = _rewards.Apply(read);
         Shell.CardClaimed(side, card);
         Shell.Don?.SetLook(side, card.Look);
     }
@@ -515,7 +552,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     }
 
     public (int Wins, int ToNextReward) AiBattleWins => Shell.AiBattle.Standing().Wins is var wins
-        ? (wins, Math.Max(NijiiroAiResult.Next(wins) - wins, 0)) : default;
+        ? (wins, HasAccount(0) ? Math.Max(NijiiroAiResult.Next(wins) - wins, 0) : 0) : default;
 
     public bool TwoPlayers => Shell.Credit.TwoPlayers;
 
@@ -619,11 +656,19 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         if (plays.Count == 0) return null;
         // The other lane of a battle is AI-Don's.
         if (Shell.Credit.AiBattle && Shell.AiBattle.Outcome is { } battle)
-            return lane(0) with
+        {
+            var ai = NijiiroAiResult.Of(battle, (int)plays[0].Score, Shell.GameplayFlow.Skipped, Shell.AiBattle.SectionBest,
+                Shell.AiBattle.Numbers is { } numbers ? numbers.WinsBefore + (battle.Won ? 1 : 0) : null);
+            if (TaikoGuest.Profiles[Shell.Credit.PlayerSide] is not { } player)
+                ai = ai with { NextRewardWins = 0 }; // a guest's wins are counted, but rewards are an account's
+            else if (_installation is { } installed)
             {
-                Ai = NijiiroAiResult.Of(battle, (int)plays[0].Score, Shell.GameplayFlow.Skipped, Shell.AiBattle.SectionBest,
-                    Shell.AiBattle.Numbers is { } numbers ? numbers.WinsBefore + (battle.Won ? 1 : 0) : null),
-            };
+                ai = ai.WithRewards(installed.Catalog.AiRewards, _rewards.Seen(player.Baid));
+                if (ai.Rewards is [.., var last])
+                    _rewards.SetSeen(player.Baid, last.Wins);
+            }
+            return lane(0) with { Ai = ai };
+        }
         return lane(0) with { Second = plays.Count > 1 ? lane(1) : null };
     }
 
@@ -685,7 +730,10 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         {
             catalog = new NijiiroCatalogData(wordlist(provider),
                 [.. provider.ReadMusicEntries().Select(static e => new NijiiroSongEntry(e.UniqueId, e.Id, e.GenreNo, e.Stars, e.Branches,
-                    e.IsPapaMama, e.SongBankName) { AiSections = e.AiSections })]);
+                    e.IsPapaMama, e.SongBankName) { AiSections = e.AiSections })])
+            {
+                AiRewards = [.. provider.ReadAiRewards().Select(static r => new NijiiroReward(r.Wins, r.Type, r.UniqueId, r.NameKey, r.Plate))],
+            };
             Waddamburo.Skins.Nijiiro.Lua.NijiiroLuaScreen.DonMotions = provider.ReadDonMotions();
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or System.Security.Cryptography.CryptographicException)

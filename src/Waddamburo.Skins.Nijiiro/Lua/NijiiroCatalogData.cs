@@ -23,9 +23,18 @@ public sealed record NijiiroCatalogData(
     IReadOnlyDictionary<string, string> Wordlist,
     IReadOnlyList<NijiiroSongEntry> Songs)
 {
+    /// <summary>AI battle's rewards, by win count.</summary>
+    public IReadOnlyList<NijiiroReward> AiRewards { get; init; } = [];
+
     public static NijiiroCatalogData Empty { get; } =
         new(new Dictionary<string, string>(StringComparer.Ordinal), []);
 }
+
+/// <summary>
+/// What an AI battle win count gives. Type: 0 title, 1 head, 2 body, 3 face, 4 puchi chara, 5 whole costume, 6 song;
+/// NameKey: its name in the word list; Plate: a title's.
+/// </summary>
+public sealed record NijiiroReward(int Wins, int Type, int UniqueId, string NameKey, int Plate = 0);
 
 /// <summary>
 /// The song and course confirmed by Nijiiro's Song Select Lua scene before transitioning to Enso.
@@ -60,6 +69,21 @@ public sealed record NijiiroEnsoResult(
 public sealed record NijiiroAiResult(IReadOnlyList<Waddamburo.Game.Gameplay.AiBattleSection> Sections, IReadOnlyList<int> Scores,
     IReadOnlyList<Waddamburo.Game.Gameplay.AiSectionBest>? Best, bool Won, int? Wins, int NextRewardWins, bool PlayedToEnd = true)
 {
+    /// <summary>The rewards these results hand out, and the one after them.</summary>
+    public IReadOnlyList<NijiiroReward> Rewards { get; init; } = [];
+
+    public NijiiroReward? NextReward { get; init; }
+
+    /// <summary>How many rewards one battle hands out: a player who won many elsewhere gets the rest with the next wins.</summary>
+    public const int MostRewards = 3;
+
+    /// <summary>These results with the rewards for its wins past <paramref name="seen"/> (a win only: a loss shows none).</summary>
+    public NijiiroAiResult WithRewards(IReadOnlyList<NijiiroReward> rewards, int seen) => Wins is not { } wins ? this : this with
+    {
+        Rewards = Won ? [.. rewards.Where(reward => reward.Wins > seen && reward.Wins <= wins).Take(MostRewards)] : [],
+        NextReward = rewards.FirstOrDefault(reward => reward.Wins > wins),
+    };
+
     /// <summary>
     /// A battle's sections as its results show them: a song left before its end loses every section, with nothing counted.
     /// </summary>
@@ -95,6 +119,9 @@ public interface INijiiroPlayerData
 
     void DecideCostume(int side, int preset) { }
     int TitlePlate(int side) => 0;
+    /// <summary>A reward's title or costume ([kigurumi, head, body, face, puchi]) put on, or the old title put back.</summary>
+    void Wear(int side, string title, int plate) { }
+    void Wear(int side, int[] costume) { }
     NijiiroSongSelection? LastSelection => null;
 
     bool ToneAllowed(int side, int tone) => true;

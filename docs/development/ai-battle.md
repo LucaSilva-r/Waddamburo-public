@@ -77,11 +77,26 @@ the server judges it by that one.
 - Version 1: songs whose last note comes before 60 s have 3 sections, others 5.
 - Version 2: before 100 s, as the games do.
 
+## Nijiiro's rewards
+
+Nijiiro gives titles, costumes, puchi characters and songs at set win counts. The list comes from
+the installation (`datatable/reward`, release type 42), and the wins are the same ones Green counts.
+A won battle hands out the rewards since the last one the player got on this PC, three at most, so a
+player with many Green wins catches up over a few battles. The results' script shows them and asks
+whether to put a title or costume on.
+
+`NijiiroRewards` keeps, by player, the win count handed out and what is worn, in
+`nijiiro-rewards.json` beside the settings. The profile on TaikOnline holds Green's items and is not
+touched: what is worn covers it on the Nijiiro frontend only, until the player changes the profile's
+own title or costume. A home guest without a profile gets no rewards. A reward declined can not be
+put on later, and reward songs are not locked before they are won. Puchi characters are kept as
+worn but not drawn: the Nijiiro frontend draws none yet.
+
 ## Remaining progression work
 
 The normal ladder reaches rank 10. The challenge folder required for higher ranks
 is not implemented. Win milestones can be displayed, but titles, songs, and
-costume unlocks are not granted by this implementation.
+costume unlocks are not granted on the Green frontend (Nijiiro has its own, above).
 
 ## Song metadata visibility
 
