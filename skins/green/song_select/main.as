@@ -2632,6 +2632,16 @@ class GreenListLogic {
         this.prepareCentre(e);
     }
 
+    // The fling's momentum would run out before the point where the next board takes over: the list would only slide
+    // back, so it stops at the board it is on.
+    function fallsShort() {
+        var way = this.velocity < 0 ? -1 : 1;
+        if (this.offset * way < 0) return false; // still coming up to a board
+        var reach = (this.offset + this.travel) * way;
+        for (var v = Math.abs(this.velocity); v > 0.025; v *= 0.84) reach += v;
+        return reach < 0.293;
+    }
+
     function scrollTick(direction) {
         if (direction != 0 && !this.dragging) {
             this.travel = this.velocity = 0;
@@ -2647,9 +2657,12 @@ class GreenListLogic {
             }
             this.heldScroll = 0;
         } else if (this.dragging) this.velocity *= 0.75;
-        else if (Math.abs(this.velocity) > 0.025) {
-            this.travel += this.velocity;
-            this.velocity *= 0.84;
+        else if (this.velocity != 0) {
+            if (this.fallsShort()) this.travel = this.velocity = 0;
+            else if (Math.abs(this.velocity) > 0.025) {
+                this.travel += this.velocity;
+                this.velocity *= 0.84;
+            }
         }
 
         var distance = Math.abs(this.travel);

@@ -59,7 +59,7 @@ timelines and labels are read from the player's install at runtime.
   slide curve. Each spine interpolates between adjacent resting positions with quadratic
   ease-out. The centre pair travels 250 units while the others travel 100. A wheel notch
   takes eight ticks. Fast movement takes as few as three ticks per board, with one frame
-  at every centre crossing. A swipe coasts, then the nearest board finishes sliding and
+  at every centre crossing. A swipe coasts (stopping at a spine when its speed cannot reach the next), then the nearest board finishes sliding and
   the movie widens it in place. The preview stops as scrolling starts (`song.stop`) and only the settled song
   requests a new one. A released hold finishes its slide in the held direction, never back.
 - Page Up/Down skip ten boards inside a folder, stopping at its first or last song; from there, or among the

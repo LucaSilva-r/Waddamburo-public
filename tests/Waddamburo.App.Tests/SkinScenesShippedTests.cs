@@ -1081,6 +1081,46 @@ public sealed class SkinScenesShippedTests
         Assert.Equal("landing", player.ReadScriptValue("settled"));
     }
 
+    // A fling of any speed, let go anywhere past the point of no return, only ever moves its own way.
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public void GreenFlingNeverSlidesBack(int direction)
+    {
+        var player = RunGreenList("""
+            var list = new GreenListLogic(new GreenSongSelect());
+            list.entries = [{}, {}, {}, {}, {}, {}, {}, {}, {}];
+            list.slot = function(i) { return {icon:function(on) {}}; };
+            list.syncStart = function() {};
+            list.slidePhase = function(t) {};
+            list.shiftBoards = function(passing) { _root.boards += this.dir; };
+            list.settle = function(activate) { this.ls = "landing"; };
+            _root.back = 0;
+            _root.flings = 0;
+            for (var speed = 0.126; speed <= 0.45; speed += 0.009) {
+                for (var from = 0; from < 1; from += 0.3) {
+                    _root.boards = 0;
+                    list.ls = "scroll";
+                    list.dir = _root.direction;
+                    list.offset = from * _root.direction;
+                    list.travel = 0;
+                    list.heldScroll = 0;
+                    list.velocity = speed * _root.direction;
+                    var last = from;
+                    for (var i = 0; i < 200 && list.ls == "scroll"; i++) {
+                        list.scrollTick(0);
+                        var at = (_root.boards + list.offset) * _root.direction;
+                        if (at < last - 0.0001) _root.back++;
+                        last = at;
+                    }
+                    if (list.ls == "landing") _root.flings++;
+                }
+            }
+            """, _ => { }, direction);
+        Assert.Equal(0d, player.ReadScriptValue("back"));
+        Assert.True(player.ReadScriptValue("flings") is double and > 100);
+    }
+
     [Fact]
     public void GreenHoldPreservesTheFirstHitAndDrumInterruptsScrolling()
     {
