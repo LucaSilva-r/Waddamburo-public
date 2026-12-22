@@ -386,7 +386,7 @@ internal sealed class PlayerSetupController : IDisposable
             if (profiles[side] is { } profile)
             {
                 shell.Sync.RefreshBests(profile); // a visitor's first, a stored account's again
-                shell.FetchShop(side, profile);
+                // Its reward shop comes as the entry opens (EntryFlow.Enter).
                 shell.RefreshPlayer(side);
             }
             shell.Don?.SetLook(side, profiles[side]?.Look);

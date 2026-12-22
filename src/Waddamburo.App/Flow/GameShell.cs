@@ -1117,6 +1117,7 @@ internal sealed partial class GameShell : IDisposable
     {
         if (!Rewards.ShowPending(Players.JoinedSides))
             return;
+        SongSelectFlow.AbandonCover(); // asked for just after a pick
         Catalog.Replace(Waddamburo.Skins.Green.GreenScenes.HomeRewards);
         Scenes.FadeTo(FlowScenes.RewardShop);
     }

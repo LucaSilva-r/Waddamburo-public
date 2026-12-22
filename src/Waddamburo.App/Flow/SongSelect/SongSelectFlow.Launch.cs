@@ -100,8 +100,14 @@ internal sealed partial class SongSelectFlow
     /// </summary>
     public void AbandonCover()
     {
-        Shell.PlayRequests.CancelPending();
         Shell.Overlay.Clear();
+        DiscardPick();
+    }
+
+    /// <summary>A pick that has not started goes, whatever covers the screen: no later Song Select plays it.</summary>
+    public void DiscardPick()
+    {
+        Shell.PlayRequests.CancelPending();
         gameplay.ResetRainbow();
         _cover = new Cover();
         // A dan course picked goes with it (it would make the next ordinary pick a course).

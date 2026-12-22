@@ -130,7 +130,7 @@ internal sealed class CreditEndFlow(GameShell shell, GameplayFlow gameplay) : Fl
                 Shell.Catalog.Replace(Waddamburo.Skins.Green.GreenScenes.RewardShopVisit);
             }
             else
-                Shell.Shop.Close(); // one visit a credit
+                Shell.Shop.Close(); // one visit a credit (home: one each time at the entry)
         }
         else if (scene == FlowScenes.GameOver)
         {

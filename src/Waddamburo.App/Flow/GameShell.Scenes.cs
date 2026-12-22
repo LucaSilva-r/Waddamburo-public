@@ -60,6 +60,7 @@ internal sealed partial class GameShell
     {
         if (Reload.Busy || Coordinator.Flow.State != GameFlowState.Active)
             return "the screen is already changing";
+        SongSelectFlow.AbandonCover();
         Reload.Start(static () => { }, FlowScenes.Entry, Screens.Fade);
         return null;
     }
