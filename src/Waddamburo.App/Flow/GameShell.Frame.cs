@@ -577,7 +577,14 @@ internal sealed partial class GameShell
             ?? (Active.Id == FlowScenes.SongSelect ? SelectMemory.Library : (SongSourceKind?)null);
         if (source is not (SongSourceKind.Tja or SongSourceKind.OsuLazer or SongSourceKind.OsuStable))
             return _uploadBanner = null;
-        if (!Arcade.UploadCustomSongs) return _uploadBanner = "custom_upload.banner_all";
+        // A ranked chart's scores upload even with custom uploads off.
+        if (!Arcade.UploadCustomSongs)
+        {
+            ChartKey[] charts = request is not null ? [.. request.Players.Select(static player => player.Chart)]
+                : [.. song?.Descriptor.Charts.Where(static chart => chart.Course is not null).Select(static chart => chart.Key) ?? []];
+            if (charts.Length == 0 || !charts.All(chart => ChartHashes.HashOf(chart) is { } hash && Sync.Ranked.Contains(hash)))
+                return _uploadBanner = "custom_upload.banner_all";
+        }
         var blocked = request is not null ? _gameplay.UploadBlocked
             : song?.Descriptor.Charts.Any(chart => Assets.UploadBlocked(chart.ChartAsset)) == true;
         return _uploadBanner = blocked ? "custom_upload.banner_chart" : null;

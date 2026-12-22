@@ -440,13 +440,17 @@ public sealed class ScoreStore : IDisposable
         }
     }
 
+    /// <summary>The custom charts whose scores upload even with custom uploads off (null: none).</summary>
+    public RankedCharts? Ranked { get; init; }
+
     // ponytail: one connection behind a lock (game thread saves, uploader reads); fine at a few plays a minute.
     public void Save(PlayRecord play, ChartUpload chart, bool uploadCustomSongs = true)
     {
         ArgumentNullException.ThrowIfNull(play);
         ArgumentNullException.ThrowIfNull(chart);
         // Record privacy with the play itself, so a later setting change never queues private history.
-        if (!uploadCustomSongs && play.Chart.Song.Source is not (SongSourceKind.Stock or SongSourceKind.Nijiiro or SongSourceKind.Wii or SongSourceKind.WiiU))
+        if (!uploadCustomSongs && play.Chart.Song.Source is not (SongSourceKind.Stock or SongSourceKind.Nijiiro or SongSourceKind.Wii or SongSourceKind.WiiU)
+            && Ranked?.Contains(play.ChartSha256) != true)
             play = play with { UploadBlocked = true };
         lock (_connection)
         {
@@ -468,7 +472,7 @@ public sealed class ScoreStore : IDisposable
     /// <summary>
     /// Plays not yet on the server, oldest first: one player's, or everyone's (null: a cabinet). Local
     /// guest plays (baid 0) and failed plays never leave the PC, except AI battles (a failed one can still be a win).
-    /// Disabling custom uploads filters by each play's source before applying the batch limit.
+    /// Disabling custom uploads filters by each play's source (and <see cref="Ranked"/>) before applying the batch limit.
     /// </summary>
     public List<UploadPlay> PendingPlays(long? baid, int limit, bool uploadCustomSongs = true, Func<string, bool>? canUploadChart = null)
     {
@@ -482,16 +486,17 @@ public sealed class ScoreStore : IDisposable
                     ai_base_sha256, ai_prior_median, ai_prior_variance, chart_key, ai_challenge
                 FROM plays WHERE ($baid IS NULL OR baid = $baid) AND baid <> 0 AND (cleared = 1 OR mode = 'ai_battle')
                     AND uploaded_at IS NULL AND upload_blocked = 0
-                    AND ($custom OR chart_key GLOB 'Stock:*' OR chart_key GLOB 'Nijiiro:*')
                 ORDER BY played_at
                 """;
             command.Parameters.AddWithValue("$baid", (object?)baid ?? DBNull.Value);
-            command.Parameters.AddWithValue("$custom", uploadCustomSongs);
             using var reader = command.ExecuteReader();
             var plays = new List<UploadPlay>();
             while (plays.Count < limit && reader.Read())
             {
-                if (canUploadChart?.Invoke(reader.GetString(31)) == false) continue;
+                var chartKey = reader.GetString(31);
+                if (!uploadCustomSongs && !chartKey.StartsWith("Stock:", StringComparison.Ordinal) && !chartKey.StartsWith("Nijiiro:", StringComparison.Ordinal)
+                    && Ranked?.Contains(reader.GetString(2)) != true) continue;
+                if (canUploadChart?.Invoke(chartKey) == false) continue;
                 plays.Add(new UploadPlay(Guid.Parse(reader.GetString(0)), reader.GetInt64(1), reader.GetString(2),
                     reader.GetString(3), reader.GetInt32(4), reader.GetInt64(5), reader.GetInt32(6), reader.GetInt32(7),
                     reader.GetInt32(8), reader.GetInt32(9), reader.GetInt32(10), reader.GetInt32(11), reader.GetBoolean(12),

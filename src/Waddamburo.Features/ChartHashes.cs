@@ -38,6 +38,9 @@ public sealed class ChartHashes(ScoreStore? store,
         return _known[chart.Key] = hash;
     }
 
+    /// <summary>The chart's hash if it is known already.</summary>
+    public string? HashOf(ChartKey chart) => _known.TryGetValue(chart, out var hash) ? hash : store?.ChartHashOf(chart.ToString());
+
     /// <summary>The library's chart keys (as strings) known to have that hash.</summary>
     public IReadOnlyList<string> KeysOf(string sha256) =>
         [.. _known.Where(entry => entry.Value == sha256).Select(static entry => entry.Key.ToString())
