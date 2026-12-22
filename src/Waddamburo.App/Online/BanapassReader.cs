@@ -198,8 +198,9 @@ internal sealed class BanapassReader : IDisposable
     }
 
     // A card's 20-digit access code, or null: no Amusement IC card (or a failed read). The RF field stays on between
-    // polls: the LED is dimmer with it on, so switching it each round made the waiting flash flicker. A Type A card found
-    // is released by switching it off, or it would not answer again while held; FeliCa cards answer every poll.
+    // polls: on a weak supply the LED is dimmer with it on, so switching it each round made the waiting flash flicker.
+    // A Type A card found is released by switching it off, or it would not answer again while held; FeliCa cards
+    // answer every poll.
     private string? readCard()
     {
         var typeAFound = false;
