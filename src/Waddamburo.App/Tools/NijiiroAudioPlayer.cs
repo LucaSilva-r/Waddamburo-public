@@ -146,8 +146,9 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
             return;
         }
         var bus = classifyBus(bank, tone.Name);
-        // One music channel: the scripts start a tune over another and never stop the first.
-        var music = bank.StartsWith("bgm_", StringComparison.OrdinalIgnoreCase);
+        // One music channel: the scripts start a tune over another and never stop the first. Not those on a slot: the
+        // entry plays two at once and swaps their volumes.
+        var music = slot < 0 && bank.StartsWith("bgm_", StringComparison.OrdinalIgnoreCase);
         if (music)
             StopBgm(20);
         enqueue(path, bank, tone, bus, LoopEffect(bank, tone.Loop), slot, isBgm: music);
