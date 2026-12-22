@@ -17,6 +17,8 @@ public sealed class GreenSoundSetTests
         Assert.Equal("SE_COM#6 Drum", describe(new("ui.cancel")));
         Assert.Equal("VO_SELECT#51 Voice", describe(new("select.options", Side: 0)));
         Assert.Equal("VO_SELECT#54 Voice", describe(new("select.tone", Side: 1)));
+        Assert.Equal("SE_SELECT#2 Menu", describe(new("select.oni")));
+        Assert.Equal("SE_SELECT#3 Menu", describe(new("select.ura")));
         Assert.Equal("SE_GAME_NEIRO_016_L#0 Drum", describe(new("drum.don", Side: 0, Tone: 16)));
     }
 

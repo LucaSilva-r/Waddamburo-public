@@ -119,6 +119,9 @@ public sealed class GreenSoundSet : ISoundSet
             "select.abekobe" => [cue("VO_SELECT", 45 + (request.Side ?? 0))],
             "select.kimagure" => [cue("VO_SELECT", 47 + (request.Side ?? 0))],
             "select.detarame" => [cue("VO_SELECT", 49 + (request.Side ?? 0))],
+            // Course select's hidden boards: oni opening, the ura faces turning (either way).
+            "select.oni" => [cue("SE_SELECT", 2)],
+            "select.ura" => [cue("SE_SELECT", 3)],
             "select.join" => [cue("SE_SELECT", 0)],
             "select.dan" => [cue("SE_SELECT", 7)],
             // Screens' music (traced: each bgm/nub track opened as its screen loads).

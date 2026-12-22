@@ -974,13 +974,20 @@ class GreenSongSelect extends MovieClip {
         }
         if (this.bumpWait[p] > 0) {
             this.bumpWait[p]--;
+            // The end holds the cursor, but its rims are all heard, however fast.
+            if ((left || right) && this.state[p] == "course" && !this.expiring) Wd.request("sound.play", "ui.ka", p + 1);
             return;
         }
         if (this.expiring) return this.timeoutPlayer(p);
         if (this.state[p] == "session") return this.sessionInput(p, left, right, don);
         if (this.state[p] == "tone") return this.toneInput(p, left, right, don);
         if (this.state[p] == "support") return this.supportInput(p, left, right, don);
-        if (this.state[p] != "course" || this.rowBusy) return;
+        if (this.state[p] != "course") return;
+        if (this.rowBusy) {
+            // So are the ones while the boards flip.
+            if (this.switching && (left || right)) Wd.request("sound.play", "ui.ka", p + 1);
+            return;
+        }
         if (don || left || right) Wd.request("sound.play", don ? "ui.don" : "ui.ka", p + 1); // a rim at the end too
         if (don) this.decide(p);
         else if (left) this.moveLeft(p);
@@ -1078,7 +1085,7 @@ class GreenSongSelect extends MovieClip {
         this.trigger = p;
         this.courseSelect_.gotoAndPlay("option_ok_mania_open");
         this["courseBG_" + (p + 1) + "p_"].openMania();
-        trace("se select_oni");
+        Wd.request("sound.play", "select.oni");
     }
 
     // The row has slid (the course select's option_ok_mania_open_end): oni fades in, the opener's cursor moves onto it.
@@ -1105,7 +1112,7 @@ class GreenSongSelect extends MovieClip {
         this.presses = [0, 0];
         this.rowBusy = true;
         this.switching = true;
-        trace("se select_ura");
+        Wd.request("sound.play", "select.ura");
     }
 
     // Another page of an osu! set's charts, with the ura flip's light sweep: the turner's cursor lands on its first

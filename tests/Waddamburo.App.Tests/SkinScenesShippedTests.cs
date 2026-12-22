@@ -1007,6 +1007,50 @@ public sealed class SkinScenesShippedTests
         Assert.Equal("ui.error ui.ka/2 | ui.ka/1 ui.ka/1 ", player.ReadScriptValue("cues"));
     }
 
+    // At the course row's end every rim is heard, also those the end's hold ignores; the reveals have their own sounds.
+    [Fact]
+    public void GreenCourseRowEndSoundsEveryRimAndTheUraFlip()
+    {
+        var player = RunGreenList("""
+            var kas = 0;
+            var others = "";
+            Wd.request = function(name, cue) {
+                if (name != "sound.play") return;
+                if (cue == "ui.ka") kas++;
+                else others += cue + " ";
+            };
+            SONG.stars = [1, 1, 1, 1, 0, 0, 0, 1];
+            SONG.paged = false;
+            var root = new GreenSongSelect();
+            root.state = ["course", "out"];
+            root.cursorState = ["undecided", "undecided"];
+            root.cursor = [SETTINGS + 3, SETTINGS];
+            root.moving = [0, 0];
+            root.bumpWait = [0, 0];
+            root.presses = [0, 0];
+            root.held = [0, 0];
+            root.maniaOpen = true;
+            root.rowBusy = root.switching = root.expiring = false;
+            root.glow = function(p) {};
+            root.courseSelect_ = {};
+            for (var c = 0; c < 4; c++) root.courseSelect_["board_course" + c] = {flip: function() { return true; }};
+            var down = false;
+            root.pressed = function(p, codes, bit) { return bit == 2 && down; };
+            var hits = 0;
+            for (var i = 0; i < 120 && !root.switching; i++) {
+                down = i % 2 == 0; // a rim every other tick: twice as fast as the end takes them
+                if (down) hits++;
+                root.player(0);
+            }
+            down = true;
+            root.player(0); // while the boards flip
+            _root.missed = hits + 1 - kas;
+            _root.others = others;
+            """);
+        Assert.Equal(0d, player.ReadScriptValue("missed"));
+        Assert.Equal("select.ura ", player.ReadScriptValue("others"));
+    }
+
     [Fact]
     public void GreenFastDragVisitsEveryCentreAndCanReverseMidSlide()
     {
