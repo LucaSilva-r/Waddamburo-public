@@ -745,7 +745,9 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         g["globalIsTournamentMode"] = false;
         g["playSongCount"] = _players?.Stage ?? 1;
         // ponytail: dani, shop, custom (by QR code) and the arcade server's own folders stay out: nothing fills them here.
-        var folders = SongFolders(_catalog).Where(folder => folder.Id switch
+        _event = _aiBattle ? null : _players?.Event; // normal play only, as Green's
+        _folders = _event is null ? SongFolders(_catalog) : EventFirst(SongFolders(_catalog), _event, _catalog.Songs);
+        var folders = _folders.Where(folder => folder.Id switch
         {
             "sort_select" => true,
             "favorite" => _players?.Favourites.Count > 0,
@@ -1181,6 +1183,22 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             player.TryGotoFrame(path, state.Frame, play);
     }
 
+    private NijiiroEvent? _event;
+    private IReadOnlyList<NijiiroFolder> _folders = [];
+
+    // The event's folder comes first: the event's own themed folder where the game has one, else おすすめ楽曲特集, whose
+    // songs only the arcade's server knew. It holds the event's songs alone (the ones that earn tickets).
+    internal static IReadOnlyList<NijiiroFolder> EventFirst(IReadOnlyList<NijiiroFolder> folders, NijiiroEvent running,
+        IReadOnlyList<NijiiroSongEntry> catalog)
+    {
+        var id = EventFolder(running);
+        int[] songs = [.. PersonalFolder(catalog, running.Songs).Select(static song => song.UniqueId)];
+        return songs.Length == 0 || folders.FirstOrDefault(folder => folder.Id == id) is not { } own ? folders
+            : [own with { Songs = songs, Swapped = [] }, .. folders.Where(folder => folder.Id != id)];
+    }
+
+    internal static string EventFolder(NijiiroEvent running) => running.Key switch { "touhou" => "event1", "imas" => "event2", _ => "event3" };
+
     // The installation's folders, or the genres and the sort without its folder table.
     internal static IReadOnlyList<NijiiroFolder> SongFolders(NijiiroCatalogData catalog)
     {
@@ -1209,7 +1227,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
     private void fillFolder(string genreId)
     {
         var g = _lua.Globals;
-        var folder = SongFolders(_catalog).FirstOrDefault(folder => folder.Id == genreId && folder.Songs.Count > 0);
+        var folder = _folders.FirstOrDefault(folder => folder.Id == genreId && folder.Songs.Count > 0);
         // The sort folders: the songs whose course (select_sort_data_1P_level, 1 easy .. 5 ura) has the stars chosen
         // (_star, 1..10); 0 or 99 = not chosen (every song).
         static int chosen(LuaValue value) => value.IsNumber && value.Number is >= 1 and < 99 ? (int)value.Number : 0;
@@ -1270,6 +1288,8 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             $"{_catalog.Wordlist.GetValueOrDefault(key, "Soul Gauge")} {DanTarget(_danResult.Course, "requirement_soul_gauge")}".TrimEnd(),
         "requirement_soul_gauge" when _danResult is not null => "",
         _ when _danResult is not null && key.StartsWith("requirement_", StringComparison.Ordinal) => DanTarget(_danResult.Course, key),
+        _ when _event is not null && key == $"folder_{EventFolder(_event)}" => _event.Name,
+        _ when _event is not null && key == $"folder_intro_{EventFolder(_event)}" => _event.Intro,
         "credit_rest_1p" => creditText(1),
         "credit_rest_2p" => creditText(2),
         "user_name_p1" => _players?.Name(0) ?? "",

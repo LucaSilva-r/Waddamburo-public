@@ -64,6 +64,18 @@ public sealed class NijiiroOptionsTests
         Assert.Equal(expected, string.Concat(ordered.Select(entry => entry.UniqueId)));
     }
 
+    [Theory]
+    [InlineData("touhou", "event1:2,1|pops:3|event3:")]
+    [InlineData("pad", "event3:2,1|pops:3|event1:1,3")]
+    public void TheEventsFolderComesFirstWithItsSongsOnly(string key, string expected)
+    {
+        NijiiroFolder[] folders = [new("pops", 100, "", [3], []), new("event1", 1, "", [1, 3], []), new("event3", 3, "", [], [])];
+        static string text(IEnumerable<NijiiroFolder> shown) => string.Join('|', shown.Select(f => $"{f.Id}:{string.Join(',', f.Songs)}"));
+        NijiiroSongEntry[] catalog = [song(1), song(2), song(3)];
+        Assert.Equal(expected, text(NijiiroLuaScreen.EventFirst(folders, new(key, "", "", ["song2", "missing", "song1"]), catalog)));
+        Assert.Equal(text(folders), text(NijiiroLuaScreen.EventFirst(folders, new(key, "", "", ["missing"]), catalog)));
+    }
+
     [Fact]
     public void PersonalFoldersFollowSavedOrderAndSkipMissingAndDuplicateSongs()
     {

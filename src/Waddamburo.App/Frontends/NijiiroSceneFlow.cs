@@ -545,6 +545,10 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         }
     }
 
+    public NijiiroEvent? Event => Shell.Events.Current is { } running
+        ? new(running.Key, running.Name, Strings.T("nijiiro.event_intro", running.EndsAt.ToLocalTime().AddSeconds(-1).ToString(English ? "MMM d" : "M/d",
+            System.Globalization.CultureInfo.InvariantCulture)), running.MusicIds) : null;
+
     public int CrownCourse(int side) => TaikoGuest.LastCourse[mapSide(side)] ?? (int)TaikoCourse.Oni;
 
     public int Stages => Shell.Arcade.Home ? 1 : Shell.Arcade.SongsPerSession;

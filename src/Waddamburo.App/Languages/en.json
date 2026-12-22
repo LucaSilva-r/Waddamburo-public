@@ -958,6 +958,7 @@
   "shop.owned_already": "You already have that.",
   "shop.failed": "The purchase didn't go through. Try again.",
   "shop.medals": "Katsu Medals",
+  "nijiiro.event_intro": "Earn event tickets until {0}!",
   "shop.tickets": "tickets",
   "shop.owned": "Owned",
   "shop.buy_for": "Buy for {0} {1}",

@@ -42,6 +42,9 @@ public sealed record NijiiroCatalogData(
 /// </summary>
 public sealed record NijiiroFolder(string Id, int UniqueId, string Voice, IReadOnlyList<int> Songs, IReadOnlyList<int> Swapped);
 
+/// <summary>TaikOnline's running event: its key, its folder's name and text, and its songs' ids.</summary>
+public sealed record NijiiroEvent(string Key, string Name, string Intro, IReadOnlyList<string> Songs);
+
 /// <summary>
 /// What an AI battle win count gives. Type: 0 title, 1 head, 2 body, 3 face, 4 puchi chara, 5 whole costume, 6 song;
 /// NameKey: its name in the word list; Plate: a title's.
@@ -143,6 +146,9 @@ public interface INijiiroPlayerData
 
     IReadOnlyList<string> Favourites => [];
     IReadOnlyList<string> RecentSongs => [];
+
+    /// <summary>The event running now, for its song select folder.</summary>
+    NijiiroEvent? Event => null;
 
     /// <summary>Songs a credit plays.</summary>
     int Stages { get; }
