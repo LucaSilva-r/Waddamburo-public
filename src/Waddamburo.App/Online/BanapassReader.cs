@@ -53,7 +53,7 @@ internal sealed class BanapassReader : IDisposable
         {
             if (port.IsOpen)
             {
-                exchange(0x32, [0x01, 0x00]);
+                rfOff();
                 effect([0x01, 0x00]);
             }
         }
@@ -143,21 +143,29 @@ internal sealed class BanapassReader : IDisposable
                 {
                     effect([0x01, led]);
                     if (!taking)
+                    {
+                        rfOff();
                         effect([0x08, 0x80]);
+                    }
                     lit = led;
                 }
-                if (!taking)
+                // With no cards taken, still watch the last one leave: it may come back as soon as they are again.
+                if (!taking && held is null)
                 {
                     Thread.Sleep(200);
                     continue;
                 }
                 // ponytail: 3 missed polls in a row = card taken off (a held card sometimes misses one).
                 var code = readCard();
-                if (code is null && ++misses >= 3)
-                    held = null;
                 if (code is not null)
                     misses = 0;
-                if (code is not null && code != held && _pairing.Insert(code))
+                else if (++misses >= 3 && held is not null)
+                {
+                    held = null;
+                    if (!taking)
+                        rfOff();
+                }
+                if (taking && code is not null && code != held && _pairing.Insert(code))
                 {
                     held = code;
                     inserted = true;
@@ -189,9 +197,12 @@ internal sealed class BanapassReader : IDisposable
         exchange(0x0E, payload);
     }
 
-    // A card's 20-digit access code, or null: no Amusement IC card (or a failed read). The RF field is off after.
+    // A card's 20-digit access code, or null: no Amusement IC card (or a failed read). The RF field stays on between
+    // polls: the LED is dimmer with it on, so switching it each round made the waiting flash flicker. A Type A card found
+    // is released by switching it off, or it would not answer again while held; FeliCa cards answer every poll.
     private string? readCard()
     {
+        var typeAFound = false;
         try
         {
             // FeliCa 212 kbps, any system code, request code 01 (system code in the reply). Then the transit system
@@ -199,7 +210,7 @@ internal sealed class BanapassReader : IDisposable
             var target = exchange(0x4A, [0x01, 0x01, 0x00, 0xFF, 0xFF, 0x01, 0x00])
                 ?? exchange(0x4A, [0x01, 0x01, 0x00, 0x00, 0x03, 0x01, 0x00]);
             if (target is not { Length: 22 } || target[0] != 1 || target[2] != 0x14 || target[3] != 1)
-                return typeA();
+                return typeA(out typeAFound);
             var idm = target[4..12];
             if (target[20] != 0x88 || target[21] != 0xB4)
                 return FelicaAccessCode(idm); // any other FeliCa card (transit, e-money, FeliCa Aime)
@@ -213,16 +224,19 @@ internal sealed class BanapassReader : IDisposable
         }
         finally
         {
-            exchange(0x32, [0x01, 0x00]); // RF off; also clears a poll that found nothing
+            if (typeAFound)
+                rfOff();
         }
     }
 
+    private void rfOff() => exchange(0x32, [0x01, 0x00]);
+
     // ISO 14443 Type A at 106 kbps (MIFARE, NTAG stickers, most gym and access cards): its code, or null (none, or a
     // random UID: phones' payment cards, some ID cards). Reply: NbTg, Tg, ATQA[2], SAK, UID length, UID.
-    private string? typeA()
+    private string? typeA(out bool found)
     {
-        exchange(0x32, [0x01, 0x00]); // the FeliCa polls' RF off first
         var target = exchange(0x4A, [0x01, 0x00]);
+        found = target is [not 0, ..];
         if (target is not { Length: >= 6 } || target[0] != 1 || target[5] is not (4 or 7 or 10) || target.Length < 6 + target[5])
             return null;
         var uid = target[6..(6 + target[5])];
