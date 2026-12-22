@@ -1520,7 +1520,8 @@ static waddamburo_text_result styled_prepare(
     t->avail_h = (float)height - 2.0f * t->pad;
     if (t->avail_w < 1.0f) t->avail_w = 1.0f;
     if (t->avail_h < 1.0f) t->avail_h = 1.0f;
-    t->line_length = (float *)calloc((size_t)t->count + 2U, sizeof(*t->line_length));
+    /* Four more than the text: the ellipsis may add three glyphs, and styled_layout clears one line past the last. */
+    t->line_length = (float *)calloc((size_t)t->count + 4U, sizeof(*t->line_length));
     if (t->line_length == NULL)
         return set_error(error, WADDAMBURO_TEXT_ERROR_MEMORY, 0, "Unable to allocate the styled text.");
     avail_main = t->vertical ? t->avail_h : t->avail_w;
