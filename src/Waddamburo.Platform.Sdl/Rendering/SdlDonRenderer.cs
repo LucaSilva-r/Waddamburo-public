@@ -539,7 +539,7 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
         }
         // The preview's puchi stands where the picture puts it, still as Don turns or bops (PreviewPuchi).
         var placement = playerIndex == PreviewSlot
-            ? Matrix4x4.CreateScale(PreviewPuchi.Scale) * Matrix4x4.CreateTranslation(PreviewPuchi.X, PreviewPuchi.Y, 0)
+            ? Matrix4x4.CreateScale(_nijiiro ? PreviewPuchi.Scale * NijiiroScale : PreviewPuchi.Scale) * Matrix4x4.CreateTranslation(PreviewPuchi.X, PreviewPuchi.Y, 0)
             : matrices[1];
         // Still in the preview: its motion's first frame, the sprite the picture picked.
         var accessoryMeshes = accessory?.Pose(playerIndex == PreviewSlot ? 0 : _accessoryTicks[playerIndex], placement, accessoryCamera,
@@ -717,14 +717,13 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentOutOfRangeException.ThrowIfNegative(playerIndex);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(playerIndex, _players.Length);
-        // ponytail: Nijiiro's puchi (model/acce) are textures only; their quad model is not found yet.
-        if (puchi <= 0 || _nijiiro || !HasCostume(7, puchi)) // none, or one this install lacks (a later update's)
+        if (puchi <= 0 || !HasCostume(7, puchi)) // none, or one this install lacks (a later update's)
         {
             _accessories[playerIndex] = null;
             return;
         }
         if (!_accessoryCache.TryGetValue(puchi, out var accessory))
-            _accessoryCache[puchi] = accessory = loadAccessory($"parts/acc/acc_{puchi:000}000");
+            _accessoryCache[puchi] = accessory = _nijiiro ? loadNijiiroAccessory(puchi) : loadAccessory($"parts/acc/acc_{puchi:000}000");
         if (_accessories[playerIndex] != accessory)
             _accessoryTicks[playerIndex] = 0;
         _accessories[playerIndex] = accessory;
@@ -1067,7 +1066,8 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
         return (Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Abs(b.X - a.X), Math.Abs(b.Y - a.Y), unit == 0 ? 0 : 1 / Math.Abs(unit));
     }
 
-    private sealed record Accessory(List<GpuMesh>[] Frames, DonSkeleton Skeleton, Matrix4x4[] InverseBind, DonAnimationFile Loop,
+    // Without a skeleton and loop (Nijiiro has no files for them) the float is computed.
+    private sealed record Accessory(List<GpuMesh>[] Frames, DonSkeleton? Skeleton, Matrix4x4[] InverseBind, DonAnimationFile? Loop,
         (Vector3 Position, Vector4 Weights, Vector4 Bones)[] Points)
     {
         /// <summary>The last pose's vertices, skinned and placed: their span in model units.</summary>
@@ -1083,16 +1083,21 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
         /// </summary>
         public List<GpuMesh> Pose(double ticks, Matrix4x4 donPlacement, Matrix4x4 camera, Span<Matrix4x4> uniforms, int? sprite = null)
         {
-            var position = ticks % Loop.FrameCount;
-            var index = (int)position;
-            var current = Loop.GetFrame(index);
-            var next = Loop.GetFrame((index + 1) % Loop.FrameCount);
-            Span<float> frame = stackalloc float[current.Length];
-            var weight = (float)(position - index);
-            for (var i = 0; i < frame.Length; i++)
-                frame[i] = current[i] + (next[i] - current[i]) * weight;
-            Span<Matrix4x4> world = stackalloc Matrix4x4[Skeleton.Channels.Length];
-            Skeleton.EvaluateWorld(frame, world);
+            Span<Matrix4x4> world = stackalloc Matrix4x4[Skeleton?.Channels.Length ?? 1];
+            if (Loop is null || Skeleton is null)
+                world[0] = nijiiroPuchiFloat(ticks);
+            else
+            {
+                var position = ticks % Loop.FrameCount;
+                var index = (int)position;
+                var current = Loop.GetFrame(index);
+                var next = Loop.GetFrame((index + 1) % Loop.FrameCount);
+                Span<float> frame = stackalloc float[current.Length];
+                var weight = (float)(position - index);
+                for (var i = 0; i < frame.Length; i++)
+                    frame[i] = current[i] + (next[i] - current[i]) * weight;
+                Skeleton.EvaluateWorld(frame, world);
+            }
             uniforms[0] = camera;
             // The sprite faces the camera, turned about its own centre: the game draws it at full width, where Don's
             // facing left it seen from the side (the menus' camera, ~28 degrees: 10% narrow, Discord). Clip W is the

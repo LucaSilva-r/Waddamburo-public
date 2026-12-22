@@ -62,12 +62,45 @@ public sealed unsafe partial class SdlDonRenderer
         return Path.Combine("model", kind, name, name, name + ".numdlb");
     }
 
-    private bool nijiiroCostumeExists(int type, int id) => type != 7 && assetExists(nijiiroModelPath(type switch
+    private bool nijiiroCostumeExists(int type, int id) => assetExists(type switch
     {
-        3 => "cos",
-        4 => "body",
-        _ => "head",
-    }, id));
+        3 => nijiiroModelPath("cos", id),
+        4 => nijiiroModelPath("body", id),
+        7 => nijiiroPuchiPath(id),
+        _ => nijiiroModelPath("head", id),
+    });
+
+    private static string nijiiroPuchiPath(int id) => Path.Combine("model", "acce", $"acce_{id:000}000.nutexb");
+
+    // A puchi is a texture alone, a layer per sprite (two). Its square and float are those every puchi
+    // has in Green's files (22.5 units wide, 15 beside Don, 10 before him, up and down by 1 in 80 ticks).
+    private Accessory loadNijiiroAccessory(int id)
+    {
+        const float half = 22.5f / 2 / NijiiroScale;
+        var layers = NutexbFile.Parse(File.ReadAllBytes(resolveAsset(nijiiroPuchiPath(id)))).Layers;
+        var material = new NudMaterial(0, 1, 0, 0, 0, 0, [0u], WrapS: 3, WrapT: 3);
+        Vector3[] corners = [new(half, -half, 0), new(-half, -half, 0), new(-half, half, 0), new(half, half, 0)];
+        var frames = new List<GpuMesh>[layers.Length];
+        for (var sprite = 0; sprite < frames.Length; sprite++)
+        {
+            var vertices = corners.Select(corner => new GpuVertex(corner, Vector3.UnitZ, new(corner.X > 0 ? 0 : 1, corner.Y > 0 ? 0 : 1),
+                Vector4.One, Vector4.UnitX, Vector4.Zero)).ToArray();
+            ushort[] indices = [0, 1, 2, 0, 2, 3];
+            fixed (bgfx.VertexLayout* layout = &_meshLayout)
+            {
+                var gpu = new GpuMesh(
+                    bgfx.create_vertex_buffer(BgfxSupport.Copy(MemoryMarshal.AsBytes(vertices.AsSpan())), layout, 0),
+                    bgfx.create_index_buffer(BgfxSupport.Copy(MemoryMarshal.AsBytes(indices.AsSpan())), 0),
+                    [material], new() { [0] = uploadNutexbLayer(layers[sprite]) });
+                _ownedMeshes.Add(gpu);
+                frames[sprite] = [gpu];
+            }
+        }
+        return new Accessory(frames, null, [Matrix4x4.Identity], null, [.. corners.Select(static corner => (corner, Vector4.UnitX, Vector4.Zero))]);
+    }
+
+    private static Matrix4x4 nijiiroPuchiFloat(double ticks) =>
+        Matrix4x4.CreateTranslation(-15f / NijiiroScale, (15.25f - (float)Math.Cos(ticks * Math.Tau / 80)) / NijiiroScale, 10f / NijiiroScale);
 
     private void setNijiiroCostume(int playerIndex, int? whole, int head, int body, int paint, int variant)
     {

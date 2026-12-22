@@ -96,7 +96,6 @@ costume part it lacks and the plain plate for a title plate it lacks; its costum
 
 A home guest without a profile gets no rewards. A declined costume is in the costume editor afterwards, a
 declined title in the website's list of official titles. Reward songs are not locked before they are won.
-Puchi characters are kept as worn but not drawn: the Nijiiro frontend draws none yet.
 
 ## Remaining progression work
 
