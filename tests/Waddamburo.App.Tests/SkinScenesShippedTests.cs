@@ -1007,6 +1007,50 @@ public sealed class SkinScenesShippedTests
         Assert.Equal("ui.error ui.ka/2 | ui.ka/1 ui.ka/1 ", player.ReadScriptValue("cues"));
     }
 
+    // At the course row's end every rim is heard, also those the end's hold ignores; the reveals have their own sounds.
+    [Fact]
+    public void GreenCourseRowEndSoundsEveryRimAndTheUraFlip()
+    {
+        var player = RunGreenList("""
+            var kas = 0;
+            var others = "";
+            Wd.request = function(name, cue) {
+                if (name != "sound.play") return;
+                if (cue == "ui.ka") kas++;
+                else others += cue + " ";
+            };
+            SONG.stars = [1, 1, 1, 1, 0, 0, 0, 1];
+            SONG.paged = false;
+            var root = new GreenSongSelect();
+            root.state = ["course", "out"];
+            root.cursorState = ["undecided", "undecided"];
+            root.cursor = [SETTINGS + 3, SETTINGS];
+            root.moving = [0, 0];
+            root.bumpWait = [0, 0];
+            root.presses = [0, 0];
+            root.held = [0, 0];
+            root.maniaOpen = true;
+            root.rowBusy = root.switching = root.expiring = false;
+            root.glow = function(p) {};
+            root.courseSelect_ = {};
+            for (var c = 0; c < 4; c++) root.courseSelect_["board_course" + c] = {flip: function() { return true; }};
+            var down = false;
+            root.pressed = function(p, codes, bit) { return bit == 2 && down; };
+            var hits = 0;
+            for (var i = 0; i < 120 && !root.switching; i++) {
+                down = i % 2 == 0; // a rim every other tick: twice as fast as the end takes them
+                if (down) hits++;
+                root.player(0);
+            }
+            down = true;
+            root.player(0); // while the boards flip
+            _root.missed = hits + 1 - kas;
+            _root.others = others;
+            """);
+        Assert.Equal(0d, player.ReadScriptValue("missed"));
+        Assert.Equal("select.ura ", player.ReadScriptValue("others"));
+    }
+
     [Fact]
     public void GreenFastDragVisitsEveryCentreAndCanReverseMidSlide()
     {
@@ -1039,6 +1083,86 @@ public sealed class SkinScenesShippedTests
         Assert.Equal(3d, player.ReadScriptValue("ka"));
         Assert.Equal("123", player.ReadScriptValue("visits"));
         Assert.Equal(true, player.ReadScriptValue("reversed"));
+    }
+
+    // Letting go of a held direction just past a board goes on to the next one; right on a board it stays there.
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public void GreenHoldReleaseNeverSlidesBack(int direction)
+    {
+        var player = RunGreenList("""
+            var list = new GreenListLogic(new GreenSongSelect());
+            list.entries = [{}, {}, {}, {}, {}, {}, {}];
+            list.ls = "scroll";
+            list.offset = list.travel = list.velocity = 0;
+            list.heldTicks = 18; // an eighth of a board a tick
+            list.slot = function(i) { return {icon:function(on) {}}; };
+            list.syncStart = function() {};
+            list.slidePhase = function(t) {};
+            list.dressAll = function(passing) {};
+            list.settle = function(activate) { this.ls = "landing"; };
+            list.scrollTick(_root.direction);
+            _root.back = false;
+            var last = 0;
+            while (list.ls == "scroll") {
+                list.scrollTick(0);
+                if (list.offset != 0 && list.offset * _root.direction < last) _root.back = true;
+                if (list.offset != 0) last = list.offset * _root.direction;
+            }
+            _root.first = list.cur;
+            list.ls = "scroll";
+            for (var i = 0; i < 8; i++) list.scrollTick(_root.direction);
+            _root.centred = list.offset == 0;
+            list.scrollTick(0);
+            _root.second = list.cur;
+            _root.settled = list.ls;
+            """, _ => { }, direction);
+        Assert.Equal(false, player.ReadScriptValue("back"));
+        Assert.Equal(direction == 1 ? 1d : 6d, player.ReadScriptValue("first"));
+        Assert.Equal(true, player.ReadScriptValue("centred"));
+        Assert.Equal(direction == 1 ? 2d : 5d, player.ReadScriptValue("second"));
+        Assert.Equal("landing", player.ReadScriptValue("settled"));
+    }
+
+    // A fling of any speed, let go anywhere past the point of no return, only ever moves its own way.
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public void GreenFlingNeverSlidesBack(int direction)
+    {
+        var player = RunGreenList("""
+            var list = new GreenListLogic(new GreenSongSelect());
+            list.entries = [{}, {}, {}, {}, {}, {}, {}, {}, {}];
+            list.slot = function(i) { return {icon:function(on) {}}; };
+            list.syncStart = function() {};
+            list.slidePhase = function(t) {};
+            list.shiftBoards = function(passing) { _root.boards += this.dir; };
+            list.settle = function(activate) { this.ls = "landing"; };
+            _root.back = 0;
+            _root.flings = 0;
+            for (var speed = 0.126; speed <= 0.45; speed += 0.009) {
+                for (var from = 0; from < 1; from += 0.3) {
+                    _root.boards = 0;
+                    list.ls = "scroll";
+                    list.dir = _root.direction;
+                    list.offset = from * _root.direction;
+                    list.travel = 0;
+                    list.heldScroll = 0;
+                    list.velocity = speed * _root.direction;
+                    var last = from;
+                    for (var i = 0; i < 200 && list.ls == "scroll"; i++) {
+                        list.scrollTick(0);
+                        var at = (_root.boards + list.offset) * _root.direction;
+                        if (at < last - 0.0001) _root.back++;
+                        last = at;
+                    }
+                    if (list.ls == "landing") _root.flings++;
+                }
+            }
+            """, _ => { }, direction);
+        Assert.Equal(0d, player.ReadScriptValue("back"));
+        Assert.True(player.ReadScriptValue("flings") is double and > 100);
     }
 
     [Fact]

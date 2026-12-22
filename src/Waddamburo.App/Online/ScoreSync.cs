@@ -51,11 +51,17 @@ internal sealed class ScoreSync : IDisposable
         SetOnlineAccount(accounts?.Default?.Token);
         if (UpdateGate.Server(arcade) is { } realtimeServer)
             startRealtime(realtimeServer);
-        Scores = (arcade.Home || cabinet) && scoresPath is not null ? new ScoreStore(scoresPath) : null;
+        Ranked = new RankedCharts(scoresPath is null ? null : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(scoresPath))!, RankedCharts.FileName));
+        Scores = (arcade.Home || cabinet) && scoresPath is not null ? new ScoreStore(scoresPath) { Ranked = Ranked } : null;
         rescoreInBackground();
         if (Scores is null || UpdateGate.Server(arcade) is not { } server)
             return;
         _server = server;
+        _ = Task.Run(async () =>
+        {
+            using var http = ScoreClient.CreateHttp(server, arcade.ServerInsecure);
+            await Ranked.RefreshAsync(http, _stopping.Token).ConfigureAwait(false);
+        });
         if (cabinet)
         {
             var http = ScoreClient.CreateHttp(server, arcade.ServerInsecure, arcade.CabinetToken);
@@ -106,6 +112,9 @@ internal sealed class ScoreSync : IDisposable
 
     /// <summary>Background work on this PC (uploads, library hashing), shown with the notices.</summary>
     public JobBoard Jobs { get; } = new();
+
+    /// <summary>The custom charts whose scores always upload.</summary>
+    public RankedCharts Ranked { get; }
 
     /// <summary>The local score database, open when a profile plays (null: guests, nothing saved).</summary>
     public ScoreStore? Scores { get; }

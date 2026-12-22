@@ -77,6 +77,8 @@ public static class Boot
                 return Rescore.RunCourses(Console.OpenStandardInput(), Console.OpenStandardOutput());
             if (args is ["--rescore"])
                 return Rescore.Run(Console.OpenStandardInput(), Console.OpenStandardOutput());
+            if (args is ["--read-tja"])
+                return TjaRead.Run(Console.OpenStandardInput(), Console.OpenStandardOutput());
             // A skin's MCP server (an assistant working on the skin): stdin/stdout are its protocol.
             if (args is [var mcp] && (mcp == "--mcp" || mcp.StartsWith("--mcp=", StringComparison.Ordinal)))
                 return SkinMcp.Run(mcp == "--mcp" ? "" : mcp["--mcp=".Length..]);
@@ -306,6 +308,11 @@ public static class Boot
     /// <summary>Whether this start found Taiko Green's movies (without them: Waddamburo's frontend, and Settings offers
     /// the import).</summary>
     public static bool HasGreenData { get; private set; } = true;
+
+    /// <summary>Whether Green's data lacks files (<see cref="GreenData.MissingPlayed"/>, known a moment after the start):
+    /// Settings offers the import again.</summary>
+    public static bool GreenIncomplete { get => s_greenIncomplete; internal set => s_greenIncomplete = value; }
+    private static volatile bool s_greenIncomplete;
 
     /// <summary>The restart argument that opens Green's import before the game (<see cref="ImportGreen"/>).</summary>
     public const string ImportGreenArgument = "--import-green";

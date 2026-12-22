@@ -245,6 +245,25 @@ public sealed partial class TjaCatalogProvider : ISongCatalogProvider, ICatalogA
     public static PlayableChart ReadChart(ReadOnlySpan<byte> bytes, ChartKey key, TaikoCourse course) =>
         TjaPlayableChartReader.Read(bytes, key, new TjaChartLocator("", "", course, "", 1), int.MaxValue, int.MaxValue);
 
+    /// <summary>
+    /// A TJA file held in memory: its titles as the catalog shows them, and its single-player charts (the first of each
+    /// course) in the order written. Dan, tower and two-player charts are left out.
+    /// </summary>
+    public static TjaFile ReadFile(byte[] bytes)
+    {
+        var metadata = TjaMetadataReader.Read(bytes);
+        var japanese = metadata.Get("TITLEJA");
+        var title = metadata.Get("TITLE");
+        var english = metadata.Get("TITLEEN") ?? (japanese is not null ? title : null);
+        var japaneseSubtitle = metadata.Get("SUBTITLEJA");
+        var key = new ChartKey(new SongKey(SongSourceKind.Tja, "file"), "file");
+        return new TjaFile(new SongTitle(japanese ?? title ?? english ?? throw new InvalidDataException("The TJA has no title."), japanese, english),
+            normalizeSubtitle(japaneseSubtitle ?? metadata.Get("SUBTITLE")),
+            normalizeSubtitle(metadata.Get("SUBTITLEEN") ?? (japaneseSubtitle is null ? null : metadata.Get("SUBTITLE"))),
+            [.. metadata.Charts.Where(static chart => chart is { Course: not null, Player: "", Occurrence: 1 })
+                .Select(chart => (chart.Course!.Value, (Func<PlayableChart>)(() => ReadChart(bytes, key, chart.Course.Value))))]);
+    }
+
     public string? ModchartPath(CatalogAssetKey chartAsset)
     {
         ArgumentNullException.ThrowIfNull(chartAsset);
@@ -745,3 +764,7 @@ public sealed partial class TjaCatalogProvider : ISongCatalogProvider, ICatalogA
     [JsonSerializable(typeof(SongTempo))]
     private sealed partial class CacheJsonContext : JsonSerializerContext;
 }
+
+/// <summary>A TJA file's titles and single-player charts (<see cref="TjaCatalogProvider.ReadFile"/>); a chart is read when asked for.</summary>
+public sealed record TjaFile(SongTitle Title, string? Subtitle, string? EnglishSubtitle,
+    IReadOnlyList<(TaikoCourse Course, Func<PlayableChart> Load)> Charts);

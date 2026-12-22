@@ -268,8 +268,9 @@ internal sealed partial class SongSelectFlow
         var before = rows.Selected;
         if (rows.Select(row) is { } refused)
             return refused;
-        if (rows.Selected == before)
+        if (rows.Selected == before && !_previewStopped)
             return null;
+        _previewStopped = false;
         // Off the songs (a folder, a close or option board) Song Select's own music comes back.
         if (rows.Selected?.Tag is not SongTag)
             session.StopPreview();

@@ -405,6 +405,52 @@ public sealed class ScoreSavingTests
         }
     }
 
+    [Fact]
+    public async Task RankedCustomChartsUploadWithCustomUploadsOff()
+    {
+        var folder = Directory.CreateTempSubdirectory("wdb-ranked-").FullName;
+        try
+        {
+            var (ranked, other) = (new string('a', 64), new string('b', 64));
+            var list = Path.Combine(folder, RankedCharts.FileName);
+            using (var http = new HttpClient(new ListServer(Convert.FromHexString(ranked[..16]))) { BaseAddress = new Uri("https://server.test/") })
+                await new RankedCharts(list).RefreshAsync(http);
+            // The next start knows them offline; a broken answer keeps them.
+            var charts = new RankedCharts(list);
+            using (var http = new HttpClient(new ListServer([1, 2, 3])) { BaseAddress = new Uri("https://server.test/") })
+                await charts.RefreshAsync(http);
+            Assert.True(charts.Contains(ranked));
+            Assert.False(charts.Contains(other));
+
+            using var store = new ScoreStore(Path.Combine(folder, "scores.db")) { Ranked = charts };
+            var played = chart(source: SongSourceKind.Tja);
+            var replay = new TaikoReplay();
+            replay.Add(TaikoInputAction.LeftDon, TimeSpan.FromSeconds(1));
+            Guid save(string sha, bool blocked = false)
+            {
+                var play = new PlayRecord(Guid.NewGuid(), 42, sha, played.Key, "normal",
+                    new TaikoPlayResult(TaikoCourse.Oni, 1000, 3, 0, 0, 3, 0, 50, true), DateTimeOffset.UtcNow, replay.Encode()) { UploadBlocked = blocked };
+                store.Save(play, ChartUpload.From(played, TaikoCourse.Oni, null), uploadCustomSongs: false);
+                return play.Id;
+            }
+            var uploaded = save(ranked);
+            save(other);
+            save(ranked, blocked: true); // a donotupload file is stronger
+            Assert.Equal([uploaded], store.PendingPlays(42, 50, uploadCustomSongs: false).Select(static play => play.Id));
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private sealed class ListServer(byte[] body) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(body) });
+    }
+
     [Theory]
     [InlineData(SongSourceKind.Tja)]
     [InlineData(SongSourceKind.OsuLazer)]

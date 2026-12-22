@@ -48,6 +48,9 @@ public sealed class DanModule(CreditState credit, Func<ScoreStore?> scores, Func
             series[index] = await _providers[index].LoadAsync(library).ConfigureAwait(false);
         _series = series;
         _charts = await chartsAsync(library).ConfigureAwait(false);
+        // A first start (or new songs) is still hashing the library: courses' songs found by hash alone come after it.
+        if (library.Hashes.Hashing is { IsCompleted: false } hashing)
+            _ = hashing.ContinueWith(async _ => _charts = await chartsAsync(library).ConfigureAwait(false), TaskScheduler.Default);
     }
 
     // Every series, the providers' in order.
@@ -170,12 +173,12 @@ public sealed class DanModule(CreditState credit, Func<ScoreStore?> scores, Func
         }
     }
 
-    // ponytail: only the songs the courses name, so an approved custom chart (another song id) is not found yet; go
-    // through the whole library's stored hashes when approvals arrive.
+    // The songs the courses name, and any other library chart with a hash that counts (a community chart of the song,
+    // which has its own song id). The second kind is looked up in the hashes already known, never hashed here.
     private async Task<IReadOnlyCollection<DanLibraryChart>> chartsAsync(DanLibrary library)
     {
-        var named = allSeries().SelectMany(static series => series.Courses).SelectMany(static course => course.Songs)
-            .Select(static song => song.SongKey).ToHashSet(StringComparer.Ordinal);
+        var songs = allSeries().SelectMany(static series => series.Courses).SelectMany(static course => course.Songs).ToList();
+        var named = songs.Select(static song => song.SongKey).ToHashSet(StringComparer.Ordinal);
         var charts = new List<DanLibraryChart>();
         foreach (var song in library.Snapshot.Songs.Values.Where(song => named.Contains(song.Key.StableId)))
             foreach (var chart in song.Charts.Where(static chart => chart.Course is not null))
@@ -191,6 +194,12 @@ public sealed class DanModule(CreditState credit, Func<ScoreStore?> scores, Func
                     Console.WriteLine($"Dan courses: unreadable chart {chart.Key}: {exception.Message}");
                 }
             }
+        var counted = songs.SelectMany(static song => song.Charts).ToHashSet(StringComparer.Ordinal);
+        var known = library.Hashes.Known();
+        foreach (var song in library.Snapshot.Songs.Values.Where(song => !named.Contains(song.Key.StableId)))
+            foreach (var chart in song.Charts.Where(static chart => chart.Course is not null))
+                if (known.TryGetValue(chart.Key.ToString(), out var hash) && counted.Contains(hash))
+                    charts.Add(new DanLibraryChart(song.Key.StableId, (int)chart.Course!.Value, chart.Key, hash));
         return charts;
     }
 

@@ -294,7 +294,13 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
             // No such archive in the game data: the engine's own movie, when it has one.
             if (!File.Exists(Path.GetFullPath(archiveId, owner._assetRoot))
                 && owner.packageDirectory(archiveId, movieId, archiveMissing: true) is { } bundled)
+            {
+                // Said once each: the bundled skin's movie among the game's own looks like two skins mixed. (The frontend's
+                // own packages are no stand-ins: the game never had those.)
+                if (owner.BundledRoot is { } stand && bundled.StartsWith(stand, StringComparison.Ordinal) && owner._reportedMissing.TryAdd(movieId, true))
+                    Console.WriteLine($"Movie '{movieId}': '{archiveId}' is missing from the game data, Waddamburo's own movie is shown instead.");
                 return owner.loadPackage(bundled, archiveId, movieId, owner.PixelsPerUnit?.Invoke() ?? 2);
+            }
             if (owner.EmptyWhenMissing)
             {
                 if (owner._reportedMissing.TryAdd(movieId, true))

@@ -571,6 +571,25 @@ internal sealed partial class GameShell : IDisposable
         }
     }
 
+    // Green with files missing (a copy cut short, a broken dump) still starts, on stand-ins: say so, or its screens just
+    // look like two skins mixed. In the background: a phone's storage takes seconds over the ~2,500 files.
+    private void checkGreenData(string root) => _ = Task.Run(() =>
+    {
+        try
+        {
+            if (Cli.GreenData.MissingPlayed(root) is not { Count: > 0 } missing)
+                return;
+            Boot.GreenIncomplete = true;
+            Console.WriteLine($"Taiko Green is missing {missing.Count} files: {string.Join(", ", missing.Take(20))}{(missing.Count > 20 ? ", ..." : "")}");
+            if (Arcade.Home && Frontend.GameMovies)
+                Sync.Notices.AddLocal(Strings.T("boot.green_incomplete", missing.Count), NoticeSeverity.Warning);
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine($"Taiko Green's files were not checked: {exception.Message}");
+        }
+    });
+
     // osu! libraries are read only once chosen (#46): the first start finding an install not set yet offers it, off
     // until the player turns it on. Escape asks again next start.
     // The screens' movies decoded and up, their jingles decoded, before the game starts: no file is read where a screen
@@ -905,6 +924,9 @@ internal sealed partial class GameShell : IDisposable
                 _boot.Begin("AI BATTLE");
                 _boot.Warn(Strings.T("boot.ai_battle_missing"));
             }
+
+            if (Boot.HasGreenData && Interactive)
+                checkGreenData(Path.GetDirectoryName(dataRoot)!);
 
             _boot.Begin("MOVIES");
             var flow = new GameFlowSession();

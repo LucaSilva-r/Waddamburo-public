@@ -39,9 +39,20 @@ public static class GreenData
 
     public static IReadOnlyList<string> MissingRequired(string root) => [.. Missing(root).Where(static path => !IsSongFile(path))];
 
+    /// <summary>The missing files Green's frontend would show or play (movies, Don-chan, sounds), songs' aside: with any,
+    /// its screens come up with Waddamburo's stand-ins or without a sound. Looks at every file: off the game's thread.</summary>
+    public static IReadOnlyList<string> MissingPlayed(string root) =>
+        [.. s_lists.Value.Release.Where(path => Played.Any(folder => path.StartsWith(folder, StringComparison.Ordinal))
+            && !IsSongFile(path) && !has(root, path))];
+
+    // An empty file is a copy cut short: none of the listed files is empty in a whole Green.
+    private static bool has(string root, string path) => new FileInfo(Path.Combine(root, path)) is { Exists: true, Length: > 0 };
+
+    private static readonly string[] Played = ["data/lumendata/", "data/don3d/", "data/sound/"];
+
     /// <summary>The listed files missing from <paramref name="root"/> (Green's USRDIR).</summary>
     public static IReadOnlyList<string> Missing(string root) =>
-        [.. s_lists.Value.Release.Where(path => !File.Exists(Path.Combine(root, path)))];
+        [.. s_lists.Value.Release.Where(path => !has(root, path))];
 
     public static GreenSetupProgress SetupProgress(string root)
     {
@@ -52,8 +63,8 @@ public static class GreenData
         foreach (var path in s_lists.Value.Release)
         {
             // Check the staging path first because a completed file only moves from staging to its final path.
-            var staged = hasStaging && File.Exists(Path.Combine(staging, path));
-            var published = File.Exists(Path.Combine(root, path));
+            var staged = hasStaging && has(staging, path);
+            var published = has(root, path);
             if (staged || published)
                 received++;
             if (published)
