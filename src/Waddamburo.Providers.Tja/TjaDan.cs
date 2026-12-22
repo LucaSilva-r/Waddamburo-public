@@ -36,10 +36,9 @@ internal sealed record TjaDan(string Title, ImmutableArray<DanExam> Exams, List<
 
     public static TjaDan Read(byte[] bytes, TjaMetadata metadata)
     {
-        var exams = metadata.Headers.Where(pair => pair.Key.StartsWith("EXAM", StringComparison.OrdinalIgnoreCase))
-            .OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase).Select(pair => exam(pair.Value)).ToImmutableArray();
-        if (exams.IsEmpty)
-            throw new InvalidDataException("Dan has no exams.");
+        // Song 0: a header's, for the whole course. After a #NEXTSONG: that song's own.
+        var listed = metadata.Headers.Where(pair => pair.Key.StartsWith("EXAM", StringComparison.OrdinalIgnoreCase))
+            .Select(pair => (Name: pair.Key.ToUpperInvariant(), Song: 0, Exam: exam(pair.Value))).ToList();
         var title = metadata.Get("TITLEJA") ?? metadata.Get("TITLE") ?? throw new InvalidDataException("Missing Dan title.");
         var balloons = new Queue<string>((metadata.Get("BALLOON") ?? "").Split(',', StringSplitOptions.TrimEntries));
         var songs = new List<Song>();
@@ -59,7 +58,7 @@ internal sealed record TjaDan(string Title, ImmutableArray<DanExam> Exams, List<
             {
                 finish();
                 if (songs.Count == 0) break;
-                return new TjaDan(title, exams, songs);
+                return new TjaDan(title, exams(listed, songs.Count), songs);
             }
             if (line.StartsWith("#NEXTSONG", StringComparison.OrdinalIgnoreCase))
             {
@@ -69,6 +68,11 @@ internal sealed record TjaDan(string Title, ImmutableArray<DanExam> Exams, List<
             }
             if (fields is null)
                 throw new InvalidDataException("Expected #NEXTSONG after Dan #START.");
+            if (line.StartsWith("EXAM", StringComparison.OrdinalIgnoreCase) && line.IndexOf(':') is > 0 and var colon)
+            {
+                listed.Add((line[..colon].Trim().ToUpperInvariant(), songs.Count + 1, exam(line[(colon + 1)..])));
+                continue;
+            }
             if (line.StartsWith("]#", StringComparison.Ordinal)) line = line[1..];
             body.AppendLine(line);
         }
@@ -98,7 +102,29 @@ internal sealed record TjaDan(string Title, ImmutableArray<DanExam> Exams, List<
         }
     }
 
-    private static DanExam exam(string text)
+    // A song's own exam replaces the header's of the same number; a song without one has no such requirement.
+    private static ImmutableArray<DanExam> exams(List<(string Name, int Song, (string Type, int Red, int Gold) Exam)> listed, int songs)
+    {
+        if (listed.Count == 0)
+            throw new InvalidDataException("Dan has no exams.");
+        var exams = ImmutableArray.CreateBuilder<DanExam>();
+        foreach (var number in listed.GroupBy(static entry => entry.Name).OrderBy(static group => group.Key, StringComparer.Ordinal))
+        {
+            var perSong = number.Where(static entry => entry.Song > 0).ToList();
+            if (perSong.Count == 0)
+                exams.AddRange(number.Select(static entry => new DanExam(entry.Exam.Type, [entry.Exam.Red], [entry.Exam.Gold])));
+            foreach (var type in perSong.GroupBy(static entry => entry.Exam.Type))
+            {
+                var (red, gold) = (new int[songs], new int[songs]);
+                foreach (var (_, song, exam) in type)
+                    (red[song - 1], gold[song - 1]) = (exam.Red, exam.Gold);
+                exams.Add(new DanExam(type.Key, red, gold));
+            }
+        }
+        return exams.ToImmutable();
+    }
+
+    private static (string Type, int Red, int Gold) exam(string text)
     {
         var fields = text.ToLowerInvariant().Split(',', StringSplitOptions.TrimEntries);
         if (fields.Length != 4 || !int.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out var red)
@@ -116,6 +142,6 @@ internal sealed record TjaDan(string Title, ImmutableArray<DanExam> Exams, List<
             ("s", "m") => "score",
             _ => throw new InvalidDataException($"Unsupported Dan exam '{text}'."),
         };
-        return new DanExam(type, red, gold);
+        return (type, red, gold);
     }
 }

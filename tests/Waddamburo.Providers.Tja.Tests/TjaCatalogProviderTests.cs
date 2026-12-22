@@ -35,7 +35,7 @@ public sealed class TjaCatalogProviderTests
         Assert.Empty(scan.Categories);
         var songs = scan.Songs.OrderBy(song => song.Dan!.Index).ToArray();
         Assert.Equal(["First", "Second"], songs.Select(song => song.Title.Primary));
-        Assert.Equal<DanExam>([new DanExam("soul_gauge", 90, 100), new DanExam("bads", 8, 4)], songs[0].Dan!.Exams);
+        Assert.Equal([("soul_gauge", 90, 100), ("bads", 8, 4)], songs[0].Dan!.Exams.Select(exam => (exam.Type, exam.Red.Single(), exam.Gold.Single())));
         for (var i = 0; i < songs.Length; i++)
         {
             using var audio = await provider.OpenReadAsync(songs[i].AudioAsset!);
@@ -47,6 +47,38 @@ public sealed class TjaCatalogProviderTests
             Assert.Equal(i == 0 ? 5 : 12, Assert.Single(playable.LongNotes).RequiredHits);
             Assert.Equal(i == 0 ? 1.25 : 0, Assert.Single(playable.HitObjects).StartTime.TotalSeconds);
         }
+    }
+
+    [Fact]
+    public async Task DanExamsAfterNextSongCountForThatSongAlone()
+    {
+        using var library = new TemporaryLibrary();
+        library.WriteText("dan.tja", """
+            TITLE:Trial
+            BPM:120
+            COURSE:Dan
+            BALLOON:5,12
+            EXAM1:g,99,100,m
+            EXAM4:r,50,60,m
+            #START
+            #NEXTSONG First,,Genre,a.ogg,1000,0,3,7
+            EXAM4:r,89,97,m
+            1708,
+            #NEXTSONG Second,,Genre,b.ogg,900,0,2,5
+            2708,
+            EXAM4:r,10,11,m
+            EXAM5:jb,3,1,l
+            #END
+            """);
+        var provider = new TjaCatalogProvider(library.Path);
+        var songs = (await provider.ScanAsync(null, default)).Songs.OrderBy(song => song.Dan!.Index).ToArray();
+        Assert.Equal(["soul_gauge 99 100", "rolls 89,10 97,11", "bads 0,3 0,1"], songs[0].Dan!.Exams
+            .Select(exam => $"{exam.Type} {string.Join(',', exam.Red)} {string.Join(',', exam.Gold)}"));
+        // The digits in an exam line are no balloons.
+        var hits = new List<int?>();
+        foreach (var song in songs)
+            hits.Add(Assert.Single((await provider.LoadChartAsync(song.Charts[0].Key, song.Charts[0].ChartAsset)).LongNotes).RequiredHits);
+        Assert.Equal([5, 12], hits);
     }
 
     [Theory]

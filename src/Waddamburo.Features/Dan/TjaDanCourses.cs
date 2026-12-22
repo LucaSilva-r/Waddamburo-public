@@ -45,7 +45,7 @@ public sealed class TjaDanCourses(string? tjaRoot, Func<CatalogAssetKey, string?
                         ? new DanCourseSong(song.Key.StableId, (int)chart.Course!.Value, song.Title.Primary, 0, [])
                         : await describeAsync(song, chart, null, library.Hashes, library.LoadChart).ConfigureAwait(false));
                 }
-                var requirements = info.Exams.Select(exam => new DanRequirement(exam.Type, [exam.Red], [exam.Gold])).ToList();
+                var requirements = info.Exams.Select(exam => new DanRequirement(exam.Type, exam.Red, exam.Gold)).ToList();
                 // Embedded chart keys include the source digest, covering the title and exams as well as the notes.
                 var identity = info.SourceHash;
                 courses.Add(new DanCourse(courses.Count + 1, info.Title, Prefix + identity, requirements, songs));
