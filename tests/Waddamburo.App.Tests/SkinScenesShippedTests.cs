@@ -246,7 +246,7 @@ public sealed class SkinScenesShippedTests
         Assert.Equal([0], opened);
         Assert.Equal("song", player.ReadScriptValue("openedKind"));
         Assert.Equal(1d, player.ReadScriptValue("openedRow"));
-        Assert.Equal([1], selected);
+        Assert.Equal([0, 1], selected); // the folder being opened, then its first song
         Assert.Equal("J-POP", player.ReadScriptValue("songStyle"));
         Assert.Equal("wd:07", player.ReadScriptValue("folderStyle"));
         Assert.Equal("wd:07", player.ReadScriptValue("frameCenter"));
@@ -402,7 +402,7 @@ public sealed class SkinScenesShippedTests
         Assert.Equal("song", player.ReadScriptValue("openedKind"));
         Assert.Equal(18d, player.ReadScriptValue("openedRow"));
         Assert.Equal(18d, player.ReadScriptValue("openedPos"));
-        Assert.Equal([18], selected);
+        Assert.Equal([1, 18], selected); // the folder being opened, then the remembered song
     }
 
     [Fact]
