@@ -67,9 +67,10 @@ public static class GreenLibraryArt
                 continue;
             }
 
-            // 4. Custom non-stock folders (TJA folders, osu! grouped folders, Wii discs, artless events)
+            // 4. Custom non-stock folders (TJA folders, osu! grouped folders, Wii discs)
             if (category.AuthoredLabel == SongSelectCatalogView.FeatureLabel && category.FeatureArt is null
-                && category.Key != SongSelectCatalogView.RollKey // the event's own frame, as the movie's roll board has
+                // the movie's own event frame: the roll board, and an event the game has no art for (row.art draws its name and songs)
+                && category.Key != SongSelectCatalogView.RollKey && category.Key != SongSelectCatalogView.EventKey
                 && nextCustom < colours.Count)
             {
                 var slot = nextCustom++;

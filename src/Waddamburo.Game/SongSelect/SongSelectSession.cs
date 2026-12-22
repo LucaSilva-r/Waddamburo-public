@@ -45,6 +45,8 @@ public interface ISongBoardTextureService
 
     /// <summary>An open folder's description: the lines ('\n') as vertical columns, right to left.</summary>
     LumenNativeSurfaceKey GetFolderDescription(string lines, uint outlineRgb);
+    /// <summary>The open folder's picture (344x424) for a feature folder the game has no art for: its songs' titles.</summary>
+    LumenNativeSurfaceKey GetFolderSongList(IReadOnlyList<SongSelectSong> songs);
 }
 
 public sealed record SongPreviewRequest(
@@ -344,6 +346,8 @@ public sealed class SongSelectSession
     public LumenNativeSurfaceKey GetFolderArt(FolderArt art, FolderArtPart part) => _textures.GetFolderArt(art, part);
 
     public LumenNativeSurfaceKey GetFolderDescription(string lines, uint outlineRgb) => _textures.GetFolderDescription(lines, outlineRgb);
+
+    public LumenNativeSurfaceKey GetFolderSongList(IReadOnlyList<SongSelectSong> songs) => _textures.GetFolderSongList(songs);
 
     /// <remarks><paramref name="options"/>: each drum's play options (left, right).</remarks>
     public SongSelection Select(int category, int song, int playerOneCourse, int playerTwoCourse,

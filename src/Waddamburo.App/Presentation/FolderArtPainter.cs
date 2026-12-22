@@ -104,6 +104,35 @@ internal static class FolderArtPainter
         return new RgbaTextSurface((uint)canvas.PixelWidth, (uint)canvas.PixelHeight, canvas.Pixels);
     }
 
+    // The feature picture slot (344x424), below the song count at its top.
+    private const int PictureWidth = 344, PictureHeight = 424, SongListTop = 96, SongListRows = 7;
+    private const float SongListPitch = 46, SongListText = 30;
+
+    /// <summary>A feature folder's song titles, one per line; past the slot's rows the last one says how many more.</summary>
+    public static RgbaTextSurface SongList(string lines, string fontPath, int scale)
+    {
+        var canvas = new VectorCanvas(PictureWidth, PictureHeight, scale, fontPath);
+        var titles = lines.Split('\n');
+        if (titles.Length > SongListRows)
+            titles = [.. titles[..(SongListRows - 1)], $"+{titles.Length - SongListRows + 1}"];
+        for (var index = 0; index < titles.Length; index++)
+            canvas.Text(titles[index], PictureWidth / 2f, SongListTop + (index + 0.5f) * SongListPitch, PictureWidth - 32, SongListText);
+        return new RgbaTextSurface((uint)canvas.PixelWidth, (uint)canvas.PixelHeight, canvas.Pixels);
+    }
+
+    /// <summary>
+    /// A banner name in one line, or two broken at the space nearest its middle when one line would be too small to read
+    /// (over 20 full-width characters; Latin ones count half).
+    /// </summary>
+    internal static string[] BannerLines(string name)
+    {
+        var spaces = Enumerable.Range(1, Math.Max(0, name.Length - 2)).Where(at => char.IsWhiteSpace(name[at])).ToArray();
+        if (spaces.Length == 0 || name.Sum(static c => c >= 0x2E80 ? 1f : 0.5f) <= 20)
+            return [name];
+        var split = spaces.MinBy(at => Math.Abs(at - name.Length / 2f));
+        return [name[..split].Trim(), name[(split + 1)..].Trim()];
+    }
+
     // Description text (stage units): glyph size, outline radius, character step, column pitch, the first
     // column's top and how much lower each next column starts (as the game's own descriptions).
     private const float GlyphSize = 30, GlyphOutline = 4.5f, CharacterStep = 31, ColumnPitch = 40, ColumnTop = 6, ColumnStagger = 44;

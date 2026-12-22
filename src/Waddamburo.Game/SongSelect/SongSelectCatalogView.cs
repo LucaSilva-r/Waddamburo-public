@@ -305,8 +305,6 @@ public sealed class SongSelectCatalogView
             SongCategoryPresentation.AlwaysVisible, boardStyle(eventFolder.Name), [.. eventSongs])
             {
                 FeatureArt = eventFolder.Art,
-                // Without Green's art: a named folder of its own colour.
-                Tint = eventFolder.Art is null ? (230, 60, 120) : null,
             }, .. extraFolders];
         if (aiChallenge is { Count: > 0 } && mode == SongSelectMode.Normal)
         {

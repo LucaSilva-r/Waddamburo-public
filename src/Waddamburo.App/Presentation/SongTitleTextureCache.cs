@@ -100,6 +100,15 @@ internal sealed class SongTitleTextureCache : ISongBoardTextureService, IDisposa
         return key;
     }
 
+    public LumenNativeSurfaceKey GetFolderSongList(IReadOnlyList<SongSelectSong> songs)
+    {
+        var lines = string.Join('\n', songs.Select(song => _english ? song.Descriptor.Title.English ?? song.Descriptor.Title.Primary
+            : song.Descriptor.Title.Japanese ?? song.Descriptor.Title.Primary));
+        var key = new LumenNativeSurfaceKey($"folder-songs:{lines}");
+        _requests[key] = new TitleRequest(lines, null, TitleTextureKind.SongList, 0);
+        return key;
+    }
+
     /// <summary>Title for gameplay song_info's 720x64 song_name slot.</summary>
     public LumenNativeSurfaceKey GetGameplayTitle(SongSelectSong song)
     {
@@ -190,7 +199,7 @@ internal sealed class SongTitleTextureCache : ISongBoardTextureService, IDisposa
                 TitleTextureKind.Expanded => SongTitleTextProfile.Expanded,
                 TitleTextureKind.Transition => SongTitleTextProfile.Transition,
                 TitleTextureKind.Gameplay or TitleTextureKind.Banner or TitleTextureKind.Image
-                    or TitleTextureKind.Art or TitleTextureKind.Description => SongTitleTextProfile.GameplayTitle,
+                    or TitleTextureKind.Art or TitleTextureKind.Description or TitleTextureKind.SongList => SongTitleTextProfile.GameplayTitle,
                 _ => throw new ArgumentOutOfRangeException(nameof(key)),
             };
             if (!_asynchronous)
@@ -276,6 +285,8 @@ internal sealed class SongTitleTextureCache : ISongBoardTextureService, IDisposa
         }
         if (request.Kind == TitleTextureKind.Description)
             return supersampled(rasterScale, scale => FolderArtPainter.Description(request.Text, _fontPath, request.OutlineRgb, (int)scale));
+        if (request.Kind == TitleTextureKind.SongList)
+            return supersampled(rasterScale, scale => FolderArtPainter.SongList(request.Text, _fontPath, (int)scale));
         if (request.Art is { } art)
             return request.Part == FolderArtPart.Box
                 ? (art.Style is FolderArtStyle.Original or FolderArtStyle.Nijiiro ? _normalModeBox.Value
@@ -287,7 +298,10 @@ internal sealed class SongTitleTextureCache : ISongBoardTextureService, IDisposa
         return supersampled(rasterScale, scale =>
         {
             var canvas = new VectorCanvas(BannerWidth, BannerHeight, (int)scale, _fontPath);
-            canvas.Text(request.Text, BannerWidth / 2f, BannerHeight / 2f, BannerWidth - 16, BannerHeight - 8);
+            var lines = FolderArtPainter.BannerLines(request.Text);
+            var pitch = (BannerHeight - 8f) / lines.Length;
+            for (var index = 0; index < lines.Length; index++)
+                canvas.Text(lines[index], BannerWidth / 2f, 4 + (index + 0.5f) * pitch, BannerWidth - 16, pitch);
             return new RgbaTextSurface((uint)canvas.PixelWidth, (uint)canvas.PixelHeight, canvas.Pixels);
         });
     }
@@ -371,6 +385,7 @@ internal sealed class SongTitleTextureCache : ISongBoardTextureService, IDisposa
         Image,
         Art,
         Description,
+        SongList,
     }
     private readonly record struct RasterKey(LumenNativeSurfaceKey Surface, uint RasterScale, bool Squash);
     private sealed record ResidentTexture(RenderTextureId Texture, LinkedListNode<RasterKey> Node);

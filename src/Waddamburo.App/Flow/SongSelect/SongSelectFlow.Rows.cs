@@ -91,6 +91,9 @@ internal sealed partial class SongSelectFlow
             return "row.art draws a spine, banner, icon, image, rollingSpine or rollingBanner";
         if (category?.FeatureArt is { } art)
             movie.SetNativeFill(fill, SongSelectEvent.FeatureBoard(part, art));
+        else if (form == "image" && category is { Songs.Length: > 0 })
+            // The game has no art for this event: its songs instead of an empty board.
+            movie.SetNativeFill(fill, session.GetFolderSongList(category.Songs));
         else if (form is "icon" or "image")
             // Recycled event slots must not retain the last folder's picture.
             movie.RemoveNativeFill(fill);

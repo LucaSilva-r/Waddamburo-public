@@ -492,6 +492,7 @@ public sealed class SongSelectSessionTests
         public LumenNativeSurfaceKey GetFolderArt(FolderArt art, FolderArtPart part) => new($"art:{art.Name}:{part}");
 
         public LumenNativeSurfaceKey GetFolderDescription(string lines, uint outlineRgb) => new($"description:{lines}");
+        public LumenNativeSurfaceKey GetFolderSongList(IReadOnlyList<SongSelectSong> songs) => new($"songs:{songs.Count}");
 
         public LumenNativeSurfaceKey GetFolderName(string name, SongBoardTextureKind kind, uint outlineRgb = 0) =>
             new($"folder:{name}:{kind}");
