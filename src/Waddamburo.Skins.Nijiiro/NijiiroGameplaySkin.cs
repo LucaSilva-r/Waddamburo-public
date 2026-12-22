@@ -49,6 +49,20 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
     public ILumenHostBinding? LongNoteHost() => null;
 
     /// <summary>
+    /// The combos where the counter first shows, turns silver and turns gold. The notes start moving their mouths, speed
+    /// up and change their eyes at the same ones (AC16; every course shared Oni-like steps before).
+    /// </summary>
+    public static (int Shown, int Silver, int Gold) ComboSteps(TaikoCourse course) => course switch
+    {
+        TaikoCourse.Easy or TaikoCourse.Normal => (5, 10, 30),
+        TaikoCourse.Hard => (10, 30, 50),
+        _ => (10, 50, 100),
+    };
+
+    public bool CallsCombo(TaikoCourse course, int combo) => combo == 50 || combo > 0 && combo % 100 == 0
+        || combo is 10 or 30 && course is TaikoCourse.Easy or TaikoCourse.Normal or TaikoCourse.Hard;
+
+    /// <summary>
     /// A Nijiiro movie decoded: lane_hit's judge ring gets the name the lane finds the target by ("target", as Green's
     /// lane_hit has it). It is the unnamed clip between "gogo" and "hit_effect".
     /// </summary>
@@ -223,6 +237,9 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     private readonly LumenPlayer? _rollCounter;
     private int _roll;
     private readonly LumenPlayer? _songInfo;
+    private readonly LumenPlayer? _helpingHand, _skip;
+    private int _helpingHandFrame;
+    private int _skipHits;
     private readonly LumenPlayer? _course, _options, _lane, _obi;
     private readonly LumenPlayer? _banner;
     private readonly LumenPlayer? _dancers;
@@ -330,6 +347,15 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         // ponytail: the loader's one-line text fit (tuned on song select's fields) lifts the genre name 13 above its pill's
         // centre; moved back here. Retune the fit itself if more small fields show it.
         _songInfo?.SetInstanceOffset("genre_name_mc/genre_name", 0, 13);
+        if ((_helpingHand = movie("papamama")) is not null)
+        {
+            _helpingHand.Hidden = true;
+            foreach (var (clip, key) in new[] { ("window/window_title_mc/window_title_text", "enso_papamama_window_title"),
+                ("window/window_text_mc/window_text", "enso_papamama_window_text"), ("text_mc/text_", "enso_papamama_text") })
+                _helpingHand.SetInstanceText(clip, wordlist?.GetValueOrDefault(key) ?? "");
+        }
+        if ((_skip = movie("skip")) is not null)
+            _skip.Hidden = true;
         _course = movie("course");
         _options = movie("option");
         // The end banner's eight versions are all placed: one shows at the song's end.
@@ -383,6 +409,11 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         _dan?.State(name, value);
         switch (name)
         {
+            // Its window opens the song; the reminder stays.
+            case "player.support" when _helpingHand is not null:
+                _helpingHand.Hidden = !value.AsBoolean();
+                _helpingHand.TryGotoFrame("", _helpingHandFrame = 0, play: true);
+                break;
             case "play.score" when _score is not null:
                 // score/digit1 is the ones; leading zeros blank.
                 var score = (long)Math.Max(0, value.AsNumber());
@@ -495,18 +526,18 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             counter.TryGotoFrame(_rollClip, leave - 1, play: false);
     }
 
-    // combo_num: level1..3 by size (blind under 10), mc_digit<n> the n-digit number, digit_0 the ones.
+    // combo_num: level1..3 by the course's steps (hidden under the first), mc_digit<n> the n-digit number, digit_0 the ones.
     private void showCombo(int combo)
     {
-        _combo!.Hidden = combo < 10;
-        if (combo < 10)
+        _combo!.Hidden = combo < _steps.Shown;
+        if (combo < _steps.Shown)
             return;
-        var level = combo >= 100 ? "level3" : combo >= 50 ? "level2" : "level1";
+        var level = combo >= _steps.Gold ? "level3" : combo >= _steps.Silver ? "level2" : "level1";
         _combo.TryGotoLabel("combo_num", level, play: false);
         _combo.Advance(LumenInputSnapshot.Empty);
-        var digits = combo >= 1000 ? 4 : combo >= 100 ? 3 : 2;
+        var digits = combo >= 1000 ? 4 : combo >= 100 ? 3 : combo >= 10 ? 2 : 1;
         var clip = $"combo_num/combo_{level}";
-        var shown = digits switch { 4 => "mc_digit1000", 3 => "mc_digit100", _ => "mc_digit10" };
+        var shown = digits switch { 4 => "mc_digit1000", 3 => "mc_digit100", 2 => "mc_digit10", _ => "mc_digit1" };
         foreach (var each in new[] { "mc_digit1", "mc_digit10", "mc_digit100", "mc_digit1000" })
             _combo.SetInstanceHidden($"{clip}/{each}", each != shown);
         for (var digit = 0; digit < digits; digit++, combo /= 10)
@@ -658,6 +689,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         }
         if (_namePlate is not null)
             SetNamePlate(_namePlate, side, TaikoGuest.Name(side), TaikoGuest.Title(side), TaikoGuest.TitlePlate(side));
+        _steps = NijiiroGameplaySkin.ComboSteps(course);
         _course?.TryGotoLabel("course", dan ? "dani" : course switch
         {
             TaikoCourse.Easy => "easy",
@@ -720,14 +752,17 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             }
     }
 
-    // Green's note faces (TaikoNoteFaces): the tier by combo, every note on the same frame at the beat's phase (40 frames a
+    // As Green's note faces (TaikoNoteFaces), with the course's own steps: the tier by combo, every note on the same frame at the beat's phase (40 frames a
     // beat). Nijiiro's notes carry the tiers twice, on onp_base and on the note's face (onp0/onp).
     private static readonly string[] FaceClips = ["onp_base", "onp_base/onp0/onp"];
     private static readonly string[] TierLabels = ["level02", "level03", "level04", "onp_wait", "onp_douji_miss"];
 
-    private static string tier(int combo) => combo > 300 ? "level04" : combo > 150 ? "level03" : combo > 50 ? "level02" : "level01";
+    private (int Shown, int Silver, int Gold) _steps = NijiiroGameplaySkin.ComboSteps(TaikoCourse.Oni);
 
-    private static void face(LumenPlayer note, int combo, double beat)
+    private string tier(int combo) => combo >= _steps.Gold ? "level04" : combo >= _steps.Silver ? "level03"
+        : combo >= _steps.Shown ? "level02" : "level01";
+
+    private void face(LumenPlayer note, int combo, double beat)
     {
         var label = tier(combo);
         foreach (var clip in FaceClips)
@@ -849,7 +884,29 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     {
     }
 
-    public void Tick() => _dan?.Update();
+    public void Tick()
+    {
+        _dan?.Update();
+        // The timeline has no script to loop by: past its end it goes on at "loop", not at the window again.
+        if (_helpingHand is { Hidden: false } && _helpingHand.InstanceFrame("") is { Frame: var frame })
+        {
+            if (frame < _helpingHandFrame)
+                _helpingHand.TryGotoLabel("", "loop", play: true);
+            _helpingHandFrame = frame;
+        }
+    }
+
+    // ponytail: the panel comes in on the first rim hit and leaves when the count starts over; the game's timing is untraced.
+    public void SongSkip(int hits)
+    {
+        if (_skip is null) return;
+        _skip.Hidden = false;
+        if (hits == 0 || _skipHits == 0)
+            _skip.TryGotoLabel("skip_end", hits == 0 ? "out" : "in", play: true);
+        if (hits > 0)
+            _skip.TryGotoLabel("skip_end/skip_end_panel", $"count_{Math.Min(hits, 10)}", play: true);
+        _skipHits = hits;
+    }
 
     public void KeepHitLight()
     {

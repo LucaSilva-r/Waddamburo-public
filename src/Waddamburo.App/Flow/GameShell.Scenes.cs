@@ -113,7 +113,7 @@ internal sealed partial class GameShell
         if (Hosts.Entry?.Session.JoinedCount > 1 || Credit.TwoPlayers)
             return "the dan dojo is one player only";
         Players.ChooseMode(aiBattle: false);
-        Dan.Series = Frontend.ScriptedScreens ? "green" : Arcade.DanSeries;
+        Dan.Series = Frontend.ScriptedScreens ? Dan.NijiiroSeries() : Arcade.DanSeries;
         Catalog.Replace(Screens.DaniSelect(Credit.PlayerSide));
         Reload.Start(static () => { }, FlowScenes.DaniSelect, Screens.DanCover);
         return null;

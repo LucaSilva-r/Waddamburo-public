@@ -48,6 +48,9 @@ public readonly record struct TaikoJudgementWindows
     public TimeSpan Good { get; }
     public TimeSpan Miss { get; }
 
+    /// <summary>These windows without a Bad one: a hit in it is Good, so only a missed note is a miss (helping hand).</summary>
+    public TaikoJudgementWindows Forgiving() => new(Great, Miss, Miss);
+
     // TimeSpan ticks preserve the four-decimal millisecond boundaries exactly (10,000 ticks/ms).
     public static TaikoJudgementWindows ForCourse(TaikoCourse course) => course switch
     {

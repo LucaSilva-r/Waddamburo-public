@@ -188,7 +188,8 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         {
             _shared = [];
             _lanes = [new Lane(gameplaySkin, charts[0], layers, courses[0], side, lane: 0, players: 1, null,
-                playHitSound, playEventSound, review: reviews?[0], options: Options.ElementAtOrDefault(0), relay: Relay, dan: Dan, danArt: DanChallengeArt, endBanner: EndBanner)];
+                playHitSound, playEventSound, review: reviews?[0], options: Options.ElementAtOrDefault(0), relay: Relay, dan: Dan, danArt: DanChallengeArt, endBanner: EndBanner,
+                helpingHand: HelpingHand)];
             return;
         }
         // The kusudama and song title belong to the first lane's layers; both lanes use the kusudama. Online only this
@@ -422,6 +423,14 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                     chartTime, index == 1 && aiInput is not null ? TimeSpan.Zero : debounce, clockSpeed);
         _stage?.Update(chartTime);
         publishSongProgress(chartTime);
+    }
+
+    /// <summary>The lone player's play has a helping hand (<see cref="PlayerChartRequest.HelpingHand"/>); set before <see cref="Start"/>.</summary>
+    public bool HelpingHand { get; set; }
+
+    public void SongSkip(int hits)
+    {
+        if (_lanes.Length == 1) _lanes[0].SongSkip(hits);
     }
 
     /// <summary>A course's judgement windows (osu! charts are judged as Oni).</summary>
@@ -789,8 +798,10 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             Action<int?, TaikoInputAction>? playHitSound,
             Action<int?, GameplaySoundEvent, int>? playEventSound, WaiwaiVoltage? stage = null, ReviewTimeline? review = null,
             TaikoPlayOptions options = default, bool endBanner = true, Waddamburo.Game.Dan.DanCourse? dan = null, LumenNativeSurfaceKey? danArt = null,
-            RemoteLaneFeed? remote = null, HitRelay? relay = null, LumenSceneLayer? donStage = null, bool ghostBattle = false)
+            RemoteLaneFeed? remote = null, HitRelay? relay = null, LumenSceneLayer? donStage = null, bool ghostBattle = false,
+            bool helpingHand = false)
         {
+            _helpingHand = helpingHand;
             _relay = relay;
             _side = side;
             _soundLane = players == 2 ? lane : null;
@@ -892,7 +903,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             _gameMovies = gameMovies;
             // osu! charts sit in course slots by star order only: all play with Oni's windows.
             // Online lanes play alone, as each player's own game plays them.
-            _session = new TaikoJudgementSession(chart, WindowsFor(chart, course),
+            _session = new TaikoJudgementSession(chart, helpingHand ? WindowsFor(chart, course).Forgiving() : WindowsFor(chart, course),
                 partnerHandNotes: players == 2 && !ghostBattle && remote is null && relay is null && donStage is null);
             if (review is null && remote is not null)
             {
@@ -1165,7 +1176,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                     if (judgement.HitObject.IsRare) sound(GameplaySoundEvent.RareHit);
                     sound(judgement.HitObject.IsStrong ? GameplaySoundEvent.BigHit
                         : judgement.HitObject.Kind == PlayableNoteKind.Ka ? GameplaySoundEvent.KaHit : GameplaySoundEvent.DonHit);
-                    if (score.Combo == 50 || score.Combo % 100 == 0 && score.Combo <= 5000)
+                    if (score.Combo <= 5000 && gameplaySkin.CallsCombo(course, score.Combo))
                         sound(GameplaySoundEvent.Combo, score.Combo);
                 }
                 if (gauge.Apply(judgement) && gaugeMovie is not null)
@@ -1416,6 +1427,10 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
 
         public void FollowBranch(Lane leader) => _session.FollowBranch = leader._session.BranchAt;
 
+        private readonly bool _helpingHand;
+
+        public void SongSkip(int hits) => _gameMovies.SongSkip(hits);
+
         public void Advance(SdlKeyboardSnapshot keyboard, TimeSpan chartTime, TimeSpan debounce = default, double clockSpeed = 1)
         {
             if (_stopped) return;
@@ -1431,8 +1446,10 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             }
             foreach (var press in keyboard.Presses)
             {
-                // The player's own drum only: D/F/J/K on the left, Z/X/C/V on the right (ka, don, don, ka).
-                TaikoInputAction? action = (_side, press.Key) switch
+                // The player's own drum only: D/F/J/K on the left, Z/X/C/V on the right (ka, don, don, ka); a helping
+                // hand's too.
+                TaikoInputAction? action = (_helpingHand && press.Key is SdlKeyboardKey.Z or SdlKeyboardKey.X or SdlKeyboardKey.C or SdlKeyboardKey.V ? 1
+                    : _helpingHand ? 0 : _side, press.Key) switch
                 {
                     (0, SdlKeyboardKey.F) or (1, SdlKeyboardKey.X) => TaikoInputAction.LeftDon,
                     (0, SdlKeyboardKey.J) or (1, SdlKeyboardKey.C) => TaikoInputAction.RightDon,

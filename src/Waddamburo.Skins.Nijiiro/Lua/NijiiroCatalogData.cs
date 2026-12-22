@@ -88,6 +88,9 @@ public interface INijiiroPlayerData
     bool TimerFrozen => false;
     bool English => false;
 
+    /// <summary>The side was playing before a second player joined from Song Select: the entry opens on its mode select.</summary>
+    bool JoinedBefore(int side) => false;
+
     /// <summary>The side plays on an account (scores and crowns): the scripts treat it as a card player.</summary>
     bool HasAccount(int side);
 

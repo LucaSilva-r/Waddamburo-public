@@ -85,16 +85,26 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             var path = Path.Combine(_scriptRoot, name.Replace('.', Path.DirectorySeparatorChar) + ".tlb");
             return File.Exists(path) ? File.ReadAllBytes(path) : null;
         };
+        // These scripts load nothing first, so they never ask (LuaPrepareFinish) for their movie to start.
+        _lumenPlaying = scriptRelativePath is "attract/notice" or "attract/copyright" or "attract/caution";
         _entryPlayers = [makePlayData(), makePlayData()];
         // A solo drum occupies script slot zero. A second guest has a seat even without a profile.
         if (id is not (NijiiroScreenId.Title or NijiiroScreenId.Entry))
             for (var side = 0; side < 2; side++)
                 if (side == 0 || _players?.TwoPlayers == true)
-                {
-                    _entryPlayers[side]["user_type"] = 1; // UserType.kCoin
-                    _entryPlayers[side]["is_use_credit"] = true;
-                    seatAccount(side);
-                }
+                    seat(side);
+        // Whoever was playing keeps the seat on their own drum; the script seats (and charges) the other.
+        if (id == NijiiroScreenId.Entry)
+            for (var side = 0; side < 2; side++)
+                if (_players?.JoinedBefore(side) == true)
+                    seat(side);
+
+        void seat(int side)
+        {
+            _entryPlayers[side]["user_type"] = 1; // UserType.kCoin
+            _entryPlayers[side]["is_use_credit"] = true;
+            seatAccount(side);
+        }
 
         installHostApi();
         if (courses is not null)
@@ -131,6 +141,14 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
 
     /// <summary>The results are done (their WaitNextScene): the game decides when to leave.</summary>
     public bool AwaitingNextScene { get; private set; }
+
+    /// <summary>The results' own time to leave: its script takes a decide only after a while, and leaves by itself after a minute.</summary>
+    public bool ResultsOver => _lua.Globals["g_isFinishAllEffect"].IsTruthy;
+
+    /// <summary>The credit's last results show the end screen (おしまい) over themselves; <see cref="GameOverShown"/> once done.</summary>
+    public void ShowGameOver() => _lua.Globals["g_isGameOver"] = true;
+
+    public bool GameOverShown => _lua.Globals["g_isFinishGameOver"].IsTruthy;
 
     private bool _fadeAsked;
 
@@ -266,6 +284,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             return false;
         };
 
+        g["IsFromMenuTest"] = false;
         g["SceneType"] = enumeration("kNone", "kAttract", "kEntry", "kSongSelect", "kDaniSelect", "kAISelect", "kResult",
             "kCollabo024Select", "kCollabo025Select", "kCollabo026Select", "kAprilfool001CharaSelect");
         g["GameMode"] = enumeration("kEnso", "kDani", "kAI", "kCollabo024", "kCollabo025", "kCollabo026", "kAprilFool001");
@@ -356,7 +375,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         g["NetAccessWindow"] = stub("NetAccessWindow", LuaValue.Nil, ("IsPlay", constant(false)));
         g["QRAccessWindow"] = stub("QRAccessWindow", LuaValue.Nil, ("IsPlay", constant(false)));
         g["TEntryNumber"] = stub("TEntryNumber", LuaValue.Nil);
-        g["StartModeSelect"] = false;
+        g["StartModeSelect"] = Id == NijiiroScreenId.Entry && _entryPlayers.Any(static player => player["is_use_credit"].IsTruthy);
 
         installPlayData(g);
         installSongSelectData(g);
@@ -790,6 +809,8 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             read("ensoSkip", previous.EnsoSkip), read("voiceSkip", previous.VoiceSkip));
     }
 
+    internal static bool IsJoin(LuaValue nextMode) => nextMode is { IsNumber: true, Number: 2 }; // SceneType.kEntry
+
     private void luaFinish(int scene)
     {
         Console.WriteLine($"[LuaHost] Common.LuaFinish(SceneType={scene})");
@@ -801,6 +822,12 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         if (Id == NijiiroScreenId.DaniSelect && scene == 0)
         {
             PendingTransition = NijiiroScreenId.Enso;
+            return;
+        }
+        // The other drum joined on the first song: back through the entry, which charges it.
+        if (Id == NijiiroScreenId.SongSelect && IsJoin(_lua.Globals["nextMode"]))
+        {
+            PendingTransition = NijiiroScreenId.Entry;
             return;
         }
         if (Id == NijiiroScreenId.SongSelect && scene == 0 && _lua.Globals["songIdstr"].String is { Length: > 0 } songId)

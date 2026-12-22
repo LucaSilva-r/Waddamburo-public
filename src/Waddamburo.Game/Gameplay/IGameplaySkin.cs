@@ -34,6 +34,9 @@ public interface IGameplaySkin
 
     /// <summary>The host of a long note's movie made for a note.</summary>
     ILumenHostBinding? LongNoteHost();
+
+    /// <summary>Whether the character calls this combo (up to Green: 50, then every hundred).</summary>
+    bool CallsCombo(TaikoCourse course, int combo) => combo == 50 || combo > 0 && combo % 100 == 0;
 }
 
 /// <summary>The note flights to the gauge: started by judgements and roll hits, drawn by the lane.</summary>
@@ -78,6 +81,9 @@ public interface ILaneMovies : ITaikoLongNoteMovies
     void ShowDanChallenge(LumenNativeSurfaceKey art);
 
     void ShowOptions(TaikoPlayOptions options);
+
+    /// <summary>The song skip's alternating rim hits so far changed (0: started over).</summary>
+    void SongSkip(int hits) { }
 
     /// <summary>The play starts (whether the chart has routes, the kusudama's players, Waiwai).</summary>
     void Start(bool routes, int kusudamaPlayers, bool waiwai);

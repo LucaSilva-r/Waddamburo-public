@@ -99,7 +99,7 @@ public static class WdNames
         new("player.lastCourse", WdKind.State, "number", "select", "This drum's last course column, 0 (Easy) to 3 (Oni), undefined before a choice.", "0"),
         new("player.lastChart", WdKind.State, "number", "select", "The chart this drum played last, when it is one of the song under the cursor: an index of the chart.* lists. Undefined otherwise.", "0"),
         new("player.tone", WdKind.State, "number", "session", "This drum's sound: an index of the tone.name list. Read it with the drum's number outside a drum's own movie.", "0"),
-        new("player.support", WdKind.State, "bool", "play", "The helping-hand option (papa-mama support) is on. Always false for now: the engine does not have it yet.", "false"),
+        new("player.support", WdKind.State, "bool", "play", "Helping hand (papa-mama support) is on: both drums play this lane. Only the Nijiiro frontend starts such plays for now.", "false"),
         new("songs.total", WdKind.State, "number", "select", "How many songs every library holds together: 0 when there are none yet (no game data, nothing added), so the screen says how to add some.", "0"),
         new("songs.folder", WdKind.State, "text", "select", "The folder the player's own songs go in (TJA charts, a folder per song), as this device names it.", "Android/data/com.waddamburo/files/Custom Songs"),
         new("rows.count", WdKind.State, "number", "select", "How many rows the library shows now (a folder opened in place adds its nodes under it): the length of the row.* lists.", "120"),

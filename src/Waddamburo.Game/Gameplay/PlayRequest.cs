@@ -110,6 +110,11 @@ public sealed record PlayerChartRequest
     public TaikoPlayOptions Options { get; init; }
     public bool MuteVoices { get; init; }
     public bool AllowSongSkip { get; init; }
+
+    /// <summary>
+    /// Helping hand (パパママサポート): both drums play this lone player's lane, and a badly timed hit counts as Good.
+    /// </summary>
+    public bool HelpingHand { get; init; }
 }
 
 /// <summary>

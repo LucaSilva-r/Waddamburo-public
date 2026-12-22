@@ -40,6 +40,11 @@ public sealed class NijiiroOptionsTests
             skip.Press(own);
             skip.Press(left);
         }
+        // Nine alternating hits, then the player's own drum: the count starts over.
+        for (var hit = 0; hit < 9; hit++) skip.Press(hit % 2 == 0 ? left : right);
+        skip.Press(own);
+        skip.Press(right);
+        Assert.False(skip.Skipped);
         for (var hit = 0; hit < 9; hit++) skip.Press(hit % 2 == 0 ? left : right);
         Assert.False(skip.Skipped);
         skip.Press(right);

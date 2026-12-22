@@ -24,13 +24,20 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
     internal sealed class RimSkip(LocalPlayerSlot player)
     {
         private int _hits;
+        public int Hits => _hits;
         public bool Skipped => _hits >= 10;
 
         public void Press(SdlKeyboardKey key)
         {
             var left = player == LocalPlayerSlot.PlayerOne ? SdlKeyboardKey.Z : SdlKeyboardKey.D;
             var right = player == LocalPlayerSlot.PlayerOne ? SdlKeyboardKey.V : SdlKeyboardKey.K;
-            if (Skipped || key != left && key != right) return;
+            if (Skipped) return;
+            // The player's own drum starts the count over; the other's face does not.
+            if (player == LocalPlayerSlot.PlayerOne
+                ? key is SdlKeyboardKey.D or SdlKeyboardKey.F or SdlKeyboardKey.J or SdlKeyboardKey.K
+                : key is SdlKeyboardKey.Z or SdlKeyboardKey.X or SdlKeyboardKey.C or SdlKeyboardKey.V)
+                _hits = 0;
+            if (key != left && key != right) return;
             _hits = key == (_hits % 2 == 0 ? left : right) ? _hits + 1 : key == left ? 1 : 0;
         }
     }
@@ -39,6 +46,9 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
 
 
     private SongSelectSong? _song;
+
+    /// <summary>The last play was cut short by the song skip: it counts as failed.</summary>
+    public bool Skipped => _rimSkip?.Skipped == true;
 
     /// <summary>The song being (or last) played.</summary>
     public SongSelectSong? Song => _song;
@@ -250,6 +260,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         // A 4:3 layout (camera.aspect below 1): the stage drawn squeezed into a 4:3 picture.
         Shell.Application.Squeeze43 = !Shell.Headless && !Shell.Credit.AiBattle && _play.Charts.Length > 0 && fourThree(_play.Charts[0].Effects);
         Waddamburo.Game.Gameplay.StageEffects.Squeezes = Shell.Frontend.GameMovies;
+        Shell.Gameplay.HelpingHand = request.Players is [{ HelpingHand: true }];
         Shell.Gameplay.Ghost = request.Ghost is { } ghost ? RemoteLaneFeed.FromReplay(ghost.Recording.Inputs) : null;
         if (request.Ghost is { } challenge)
             Shell.Gameplay.RemoteLaneIndex = challenge.ReplayLane;
@@ -259,7 +270,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         {
             Shell.Gameplay.Publish("player.tone", LumenHostValue.FromNumber(Shell.Sounds?.Gameplay.Tones.ElementAtOrDefault(lane) ?? 0), lane);
             // ponytail: the パパママ support option is not in the engine; the name is there for a skin to read already.
-            Shell.Gameplay.Publish("player.support", LumenHostValue.FromBoolean(false), lane);
+            Shell.Gameplay.Publish("player.support", LumenHostValue.FromBoolean(Shell.Gameplay.HelpingHand), lane);
             Shell.Gameplay.Publish("player.autoplay", LumenHostValue.FromBoolean(request.Review is null
                 && (Shell.Autoplay || _mode.AutoplayInterval is not null || Shell.DevAutoplay || _mode is BattlePlay && lane == 1)), lane);
             Shell.Gameplay.Publish("player.replay", LumenHostValue.FromBoolean(request.Review is not null || lane == request.Ghost?.ReplayLane), lane);
@@ -736,8 +747,10 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         {
             if (_rimSkip is { Skipped: false } skip && CanPause && !ChartOver)
             {
+                var before = skip.Hits;
                 foreach (var press in keys.Presses)
                     skip.Press(press.Key);
+                if (skip.Hits != before) Shell.Gameplay.SongSkip(skip.Hits);
                 if (skip.Skipped) _play.SkipToShutter = true;
             }
             var time = chartTime() - _play.InputOffset;
@@ -1045,7 +1058,8 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
                     player.Chart, battle is null ? "normal" : "ai_battle", Shell.Gameplay.Results[lane], DateTimeOffset.UtcNow,
                     Shell.Gameplay.Replays[lane].Encode())
                     {
-                        UploadBlocked = _play.UploadProtectedCharts.Contains(player.Chart) || Shell.Assets.UploadBlocked(player.ChartAsset),
+                        // ponytail: a helping hand's play stays on this PC: a server scores a replay with the usual windows.
+                        UploadBlocked = player.HelpingHand || _play.UploadProtectedCharts.Contains(player.Chart) || Shell.Assets.UploadBlocked(player.ChartAsset),
                         CreditId = Shell.Arcade.Home ? null : Shell.Credit.CreditId,
                         Side = (int)player.Player,
                         SelectSeconds = Shell.Arcade.Home ? null : TaikoGuest.SelectSeconds,

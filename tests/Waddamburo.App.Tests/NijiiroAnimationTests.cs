@@ -1,6 +1,8 @@
+using Waddamburo.Catalog;
 using Waddamburo.Formats.Lmb;
 using Waddamburo.Formats.Package;
 using Waddamburo.Lumen.Runtime;
+using Waddamburo.Skins.Nijiiro;
 using Waddamburo.Skins.Nijiiro.Lua;
 
 namespace Waddamburo.App.Tests;
@@ -105,5 +107,18 @@ public sealed class NijiiroAnimationTests
         Assert.Equal(3, NijiiroLuaScreen.OwnerOf(0, static id => id == 3, mounted));
         Assert.Equal(0, NijiiroLuaScreen.OwnerOf(0, static id => id is 0 or 3, mounted));
         Assert.Null(NijiiroLuaScreen.OwnerOf(1, static id => id == 3, mounted));
+    }
+
+    [Theory]
+    [InlineData(TaikoCourse.Easy, 5, 10, 30, new[] { 10, 30, 50, 100, 200 })]
+    [InlineData(TaikoCourse.Normal, 5, 10, 30, new[] { 10, 30, 50, 100, 200 })]
+    [InlineData(TaikoCourse.Hard, 10, 30, 50, new[] { 10, 30, 50, 100, 200 })]
+    [InlineData(TaikoCourse.Oni, 10, 50, 100, new[] { 50, 100, 200 })]
+    [InlineData(TaikoCourse.Ura, 10, 50, 100, new[] { 50, 100, 200 })]
+    public void ComboStepsAndCallsFollowTheCourse(TaikoCourse course, int shown, int silver, int gold, int[] calls)
+    {
+        Assert.Equal((shown, silver, gold), NijiiroGameplaySkin.ComboSteps(course));
+        Waddamburo.Game.Gameplay.IGameplaySkin skin = new NijiiroGameplaySkin();
+        Assert.Equal(calls, Enumerable.Range(0, 250).Where(combo => skin.CallsCombo(course, combo)));
     }
 }

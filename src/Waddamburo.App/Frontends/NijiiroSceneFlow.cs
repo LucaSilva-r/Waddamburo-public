@@ -25,7 +25,8 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     private Installation? _installation;
     private NijiiroLuaScreen? _screen;
     private bool _leaving;
-    private int? _waitingSince;
+    private int _attract; // the attract screen shown (AttractScreens)
+    private bool _gameOver;
     private int _enteredAt;
     private bool _revealing, _opening;
     private SceneId? _fadingTo;
@@ -33,6 +34,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     private readonly long[] _previousBest = new long[2];
     private bool _lastStage;
     private bool _rightSolo;
+    private bool _joining;
     private readonly int[] _costumes = new int[2];
     private readonly NijiiroOptions[] _settings = new NijiiroOptions[2];
     public NijiiroSongSelection? LastSelection { get; private set; }
@@ -52,8 +54,13 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     {
         _leaving = false;
         if (scene == FlowScenes.Boot)
+        {
             _lastStage = false;
-        if (scene == FlowScenes.Entry)
+            // The notices and the logo open the first attract only.
+            _attract = _installation is null ? 0 : AttractTitle;
+        }
+        _gameOver = false;
+        if (scene == FlowScenes.Entry && !_joining)
         {
             Array.Clear(_costumes);
             Array.Clear(_settings);
@@ -63,7 +70,6 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         _rightSolo = (scene == FlowScenes.SongSelect || scene == FlowScenes.Result || scene == FlowScenes.DaniSelect)
             && Shell.Credit.PlayerSide == 1 && !Shell.Credit.TwoPlayers;
         _songs = null; // the libraries may have changed
-        _waitingSince = null;
         _enteredAt = Shell.Tick;
         _revealing = false;
         _opening = Shell.Overlay.IsShown;
@@ -71,7 +77,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         if (nijiiro is null)
             return;
         var dan = scene == FlowScenes.Result ? Shell.Dan.Result : null;
-        var (id, script) = scene == FlowScenes.Boot ? (NijiiroScreenId.Title, "attract/title")
+        var (id, script) = scene == FlowScenes.Boot ? (NijiiroScreenId.Title, AttractScreens[_attract])
             : scene == FlowScenes.Entry ? (NijiiroScreenId.Entry, "entry/entry")
             : scene == FlowScenes.DaniSelect ? (NijiiroScreenId.DaniSelect, "dani_select/dani_select")
             : scene == FlowScenes.Result ? (NijiiroScreenId.Result, dan is null ? "result/Result" : "dani_result/DaniResult")
@@ -80,8 +86,8 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         {
             if (id == NijiiroScreenId.DaniSelect)
             {
-                Shell.Dan.Series = "green";
-                _courses = NijiiroLuaScreen.DanBoards(Shell.Dan.Courses("green"));
+                Shell.Dan.Series = Shell.Dan.NijiiroSeries();
+                _courses = NijiiroLuaScreen.DanBoards(Shell.Dan.Courses(Shell.Dan.Series));
                 if (_courses.Length == 0) return;
             }
             _screen = new NijiiroLuaScreen(id, script, nijiiro.Source, nijiiro.Builder, nijiiro.Audio, nijiiro.Catalog,
@@ -109,6 +115,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             Shell.Dan.Result = null;
         }
         _screen = null;
+        _joining = scene == FlowScenes.SongSelect && _joining;
     }
 
     public override void Advance(LumenInputSnapshot input)
@@ -211,21 +218,29 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         }
 
         var at = Shell.Active.Id;
-        // The title waits for a drum (Nijiiro's title script never ends by itself).
         if (at == FlowScenes.Boot)
         {
-            if (confirmedSide is not null || input.Skip)
+            // A cabinet shows its notices and logo to the end; at home a drum passes them. In coin mode any credit
+            // starts the entry, and the drum does nothing.
+            if (Shell.Arcade.Home ? confirmedSide is not null || input.Skip
+                : _attract >= AttractTitle && (Shell.Coins is { } coins ? coins.Credits > 0 : confirmedSide is not null))
                 leave(Shell.Arcade.Home ? Shell.Home(confirmedSide ?? defaultSide) : FlowScenes.Entry);
+            else if (_screen?.PendingTransition is not null)
+                nextAttract();
             return;
         }
-        // Nijiiro's results end in WaitNextScene and wait for the game: a decide there, or 10 s (hits before it skip
-        // the script's effects). ponytail: fixed time; the game's own rule for leaving the results is not known.
-        if (at == FlowScenes.Result && _screen is { AwaitingNextScene: true })
+        // The results' script says when they are over, then the last song's shows the end screen. At home a decide leaves
+        // as soon as the effects are done.
+        if (at == FlowScenes.Result && Shell.Dan.Result is null && _screen is { } results
+            && (results.ResultsOver || Shell.Arcade.Home && results.AwaitingNextScene && confirmedSide is not null))
         {
-            _waitingSince ??= Shell.Tick;
-            if (confirmedSide is not null || Shell.Tick - _waitingSince > 10 * 60)
+            if (_lastStage && !_gameOver)
             {
-                _waitingSince = null;
+                _gameOver = true;
+                results.ShowGameOver();
+            }
+            if (!_gameOver || results.GameOverShown)
+            {
                 if (_lastStage)
                 {
                     Shell.Players.Reset();
@@ -276,6 +291,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             if (Shell.StartDanDojo() is null) _leaving = true;
             return;
         }
+        _joining = at == FlowScenes.SongSelect && next == NijiiroScreenId.Entry;
         leave(next switch
         {
             NijiiroScreenId.Title => FlowScenes.Boot,
@@ -290,6 +306,38 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     public override LumenRenderSnapshot CreateSnapshot(float interpolation) => _screen is { Ready: false }
         ? new LumenScenePlayer(1280, 720, []).CreateRenderSnapshot(interpolation)
         : _screen?.Scene.CreateRenderSnapshot(interpolation) ?? base.CreateSnapshot(interpolation);
+
+    /// <summary>
+    /// The attract: the notices and logo once, then the title and the safety caution in turns.
+    /// ponytail: the song intro and movies between them need event data (none in the installs seen), or a cabinet
+    /// outside Japan for the demo movie (movie/attractdemo_*.wmv).
+    /// </summary>
+    internal static readonly string[] AttractScreens = ["attract/notice", "attract/copyright", "attract/bnlogo", "attract/title", "attract/caution"];
+    internal const int AttractTitle = 3;
+
+    internal static int NextAttract(int shown) => shown + 1 < AttractScreens.Length ? shown + 1 : AttractTitle;
+
+    private void nextAttract()
+    {
+        if (_attract >= AttractTitle)
+            _installation!.Audio.StopAll();
+        _attract = NextAttract(_attract);
+        _screen = open(NijiiroScreenId.Title, AttractScreens[_attract]);
+    }
+
+    private NijiiroLuaScreen? open(NijiiroScreenId id, string script)
+    {
+        var nijiiro = _installation!;
+        try
+        {
+            return new NijiiroLuaScreen(id, script, nijiiro.Source, nijiiro.Builder, nijiiro.Audio, nijiiro.Catalog, players: this);
+        }
+        catch (Exception exception) when (exception is Lumen.Lua.LuaException or IOException or InvalidDataException)
+        {
+            Console.Error.WriteLine($"Nijiiro: {script}: {exception.Message}");
+            return null;
+        }
+    }
 
     private void leave(SceneId next, SceneDefinition? cover = null)
     {
@@ -391,13 +439,15 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     public CoinBank? Coins => Shell.Coins;
 
     public bool DanAvailable => Shell.Dan.Ready && NijiiroScreens.Instance.DojoParts is { Count: > 0 }
-        && Shell.Dan.AllSeries.Any(static series => series.Id == "green");
+        && Shell.Dan.AllSeries.Any(static series => series.Id == "green" || series.Id.StartsWith("nijiiro-20", StringComparison.Ordinal));
 
     public bool TwoPlayers => Shell.Credit.TwoPlayers;
 
     public bool TimerFrozen => Shell.Arcade.Home || Shell.Arcade.TimerFreeze || !Shell.Options.Countdown;
 
     public bool English => Shell.Arcade.Language != "ja";
+
+    public bool JoinedBefore(int side) => _joining && Shell.Players.JoinedSides.Contains(side);
 
     public bool HasAccount(int side) => TaikoGuest.Profiles.ElementAtOrDefault(mapSide(side)) is not null;
 
@@ -441,6 +491,9 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
                 Options = TaikoGuest.Options[side],
                 MuteVoices = _settings[side].VoiceSkip != 0,
                 AllowSongSkip = !TwoPlayers && _settings[side].EnsoSkip != 0,
+                // The Easy charts of the songs marked for it, unless the song skip takes the other drum.
+                HelpingHand = !TwoPlayers && course == TaikoCourse.Easy && _settings[side].EnsoSkip == 0
+                    && _installation?.Catalog.Songs.FirstOrDefault(entry => entry.Id == picked.SongId)?.IsPapaMama == true,
             };
         }
         if (!Shell.PlayRequests.TryRequestPlay(new PlayRequest(Shell.SongCatalog.Revision, song.Key, song.AudioAsset, players)))
@@ -468,7 +521,8 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         {
             var play = plays[index];
             return new NijiiroEnsoResult(_lastSong ?? "", (int)play.Course, (int)play.Score, play.Great, play.Good, play.Miss,
-                play.MaxCombo, play.Rolls, play.GaugeSegments, play.Cleared, _previousBest[index], _lastStage);
+                play.MaxCombo, play.Rolls, play.GaugeSegments,
+                play.Cleared && !Shell.GameplayFlow.Skipped, _previousBest[index], _lastStage);
         }
         return plays.Count == 0 ? null : lane(0) with { Second = plays.Count > 1 ? lane(1) : null };
     }

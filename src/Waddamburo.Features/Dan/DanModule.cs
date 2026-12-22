@@ -71,6 +71,14 @@ public sealed class DanModule(CreditState credit, Func<ScoreStore?> scores, Func
         return [.. allSeries().FirstOrDefault(candidate => candidate.Id == series)?.Courses.Select(course => DanCourseStatus.Of(course, charts)) ?? []];
     }
 
+    /// <summary>
+    /// Nijiiro's dojo has one year's courses: the newest year whose songs the library has all of, which is the
+    /// installed version's own. Green's when no year is served or complete.
+    /// </summary>
+    public string NijiiroSeries() => allSeries().Select(static series => series.Id)
+        .Where(static id => id.StartsWith("nijiiro-20", StringComparison.Ordinal)).OrderDescending(StringComparer.Ordinal)
+        .FirstOrDefault(id => Courses(id) is { Count: > 0 } courses && courses.All(static course => course.Playable)) ?? "green";
+
     /// <summary>The library's song a course song stands for; null: not in the library.</summary>
     public SongDescriptor? SongOf(DanSongStatus status) =>
         _library?.Snapshot.Songs.Values.FirstOrDefault(candidate => candidate.Key.StableId == status.Song.SongKey);

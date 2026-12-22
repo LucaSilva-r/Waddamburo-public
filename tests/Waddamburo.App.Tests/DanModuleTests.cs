@@ -34,4 +34,20 @@ public sealed class DanModuleTests
         // A song the library lacks locks its course.
         Assert.False(Assert.Single(dan.Courses("green")).Playable);
     }
+
+    [Fact]
+    public void NijiiroTakesItsNewestCompleteYear()
+    {
+        static DanSeries year(string id, params DanCourseSong[] songs) => new(id, "", [new DanCourse(7, "五級", id, [], [.. songs])]);
+        static string picked(params DanSeries[] series)
+        {
+            var dan = new DanModule(new CreditState(), static () => null, static () => false);
+            dan.Load(new DanLibrary(new GlobalSongCatalog([]).Current, new ChartHashes(null, static (_, _, _) => throw new InvalidDataException()),
+                static (_, _, _) => throw new InvalidDataException()), new Fixed(series));
+            return dan.NijiiroSeries();
+        }
+        var missing = new DanCourseSong("missing", 3, "?", 100, []);
+        Assert.Equal("nijiiro-2022", picked(year("green"), year("nijiiro-2021"), year("nijiiro-2022"), year("nijiiro-2023", missing)));
+        Assert.Equal("green", picked(year("green"), year("nijiiro-2023", missing)));
+    }
 }
