@@ -26,7 +26,11 @@ public sealed class GreenImportTests
             Assert.DoesNotContain(missing, GreenData.IsSongFile);
             Assert.DoesNotContain(missing, static path => path.StartsWith("data/libsmart/", StringComparison.Ordinal));
             Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(root, Movie))!);
-            File.WriteAllText(Path.Combine(root, Movie), "");
+            File.WriteAllText(Path.Combine(root, Movie), ""); // a copy cut short
+            Assert.Contains(Movie, GreenData.MissingPlayed(root));
+            Assert.Contains(Movie, GreenData.Missing(root));
+            Assert.Equal(0, GreenData.SetupProgress(root).Installed);
+            File.WriteAllText(Path.Combine(root, Movie), "x");
             Assert.DoesNotContain(Movie, GreenData.MissingPlayed(root));
         }
         finally
