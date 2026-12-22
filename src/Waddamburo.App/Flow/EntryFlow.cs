@@ -18,6 +18,8 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
 
     public override ScreenKind ScreenFor(SceneId scene) => ScreenKind.Entry;
 
+    public override bool AcceptsCards => !Shell.Hosts.EntryCardPending;
+
     public override void Enter(SceneId scene)
     {
         Shell.MuteAttract(false);

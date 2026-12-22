@@ -166,6 +166,14 @@ internal sealed partial class GameShell
         return _playerSetup is not null;
     }
 
+    /// <summary>A drum takes a card: its player's scores and shop are fetched.</summary>
+    public void CardClaimed(int side, ScoreProfile card)
+    {
+        TaikoGuest.Profiles[side] = card;
+        Sync.RefreshBests(card);
+        FetchShop(side, card);
+    }
+
     /// <summary>A paired card was rejected by the server (shown once).</summary>
     public bool TakeCardFailure()
     {

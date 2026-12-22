@@ -59,6 +59,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         if (scene == FlowScenes.Boot)
         {
             _lastStage = false;
+            _card.Finish();
             // The notices and the logo open the first attract only.
             _attract = _installation is null ? 0 : AttractTitle;
         }
@@ -182,6 +183,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         }
         if (_leaving)
             return;
+        readCard();
         // Every bound drum or controller input reads as its pad's key (SdlInputBindings.Pads: 1P D F J K, 2P Z X C V); the
         // shell adds the pads to the arrows and Enter.
         // The keys down this tick are the ones pressed since the last (live presses reach the tick as pulses, not Presses).
@@ -236,9 +238,9 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         if (at == FlowScenes.Boot)
         {
             // A cabinet shows its notices and logo to the end; at home a drum passes them. In coin mode any credit
-            // starts the entry, and the drum does nothing.
+            // starts the entry, and the drum does nothing. A card starts it too (the entry shows it, or its error).
             if (Shell.Arcade.Home ? confirmedSide is not null || input.Skip
-                : _attract >= AttractTitle && (Shell.Coins is { } coins ? coins.Credits > 0 : confirmedSide is not null))
+                : _card.Ended || _attract >= AttractTitle && (Shell.Coins is { } coins ? coins.Credits > 0 : confirmedSide is not null))
                 leave(Shell.Arcade.Home ? Shell.Home(confirmedSide ?? defaultSide) : FlowScenes.Entry);
             else if (_screen?.PendingTransition is not null)
                 nextAttract();
@@ -311,6 +313,9 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             {
                 Shell.Players.JoinedSides.Remove(1 - enteredSide);
                 Shell.Players.Join(enteredSide);
+                // A card nobody paid for leaves with the entry.
+                if (!Shell.Arcade.Home)
+                    TaikoGuest.Profiles[1 - enteredSide] = null;
             }
             Shell.Players.ChooseMode(_screen.AiBattlePicked);
         }
@@ -319,6 +324,8 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             if (Shell.StartDanDojo() is null) _leaving = true;
             return;
         }
+        if (at == FlowScenes.Entry && next == NijiiroScreenId.Title && !Shell.Arcade.Home)
+            Shell.Players.Reset(); // a card that took a drum goes with its credit
         _joining = at == FlowScenes.SongSelect && next == NijiiroScreenId.Entry;
         leave(next switch
         {
@@ -471,8 +478,41 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         && Shell.Dan.AllSeries.Any(static series => series.Id == "green" || series.Id.StartsWith("nijiiro-20", StringComparison.Ordinal));
 
     // One player whose wins are kept: an account, or at home this PC's guest.
+    // (The entry asks before anyone joined: its script offers it to card players only.)
     public bool AiBattleAvailable => NijiiroScreens.Instance.AiParts is { Count: > 0 }
-        && Shell.AiBattle.Player(Shell.Credit.PlayerSide) is not null;
+        && (!Shell.Arcade.Home || Shell.AiBattle.Player(Shell.Credit.PlayerSide) is not null);
+
+    public bool GuestAiBattle => Shell.Arcade.Home && AiBattleAvailable;
+
+    private readonly NijiiroCardTouch _card = new();
+
+    public NijiiroCardTouch? Card => Shell.Arcade.Home ? null : _card;
+
+    public bool CardPlaying => _card.Card is { } card && TaikoGuest.Profiles.Any(profile => profile?.Baid == card.Baid);
+
+    public void ClaimCard(int side)
+    {
+        if (_card.Card is not { } card)
+            return;
+        Shell.CardClaimed(side, card);
+        Shell.Don?.SetLook(side, card.Look);
+    }
+
+    // The scripts open the reader (from the attract's logo on) and close it once the mode is decided.
+    public override bool AcceptsCards => !Shell.Arcade.Home && !_leaving && _card.Status == NijiiroConnectStatus.Wait
+        && (Shell.Active.Id == FlowScenes.Boot || Shell.Active.Id == FlowScenes.Entry);
+
+    private void readCard()
+    {
+        if (Shell.Arcade.Home || !_card.Waiting)
+            return;
+        if (Shell.Sync.Pairing?.Looking == true)
+            _card.Read();
+        else if (Shell.TakeCardFailure())
+            _card.Reject();
+        else if (Shell.TakeCard() is { } card)
+            _card.Accept(card);
+    }
 
     public (int Wins, int ToNextReward) AiBattleWins => Shell.AiBattle.Standing().Wins is var wins
         ? (wins, Math.Max(NijiiroAiResult.Next(wins) - wins, 0)) : default;

@@ -136,9 +136,15 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             don.Reset();
             bindDon(rootLayer.Player);
         }
-        Scene = new LumenScenePlayer(NijiiroMovieSource.StageWidth, NijiiroMovieSource.StageHeight, [rootLayer]);
+        var layers = new List<LumenSceneLayer> { rootLayer };
+        if (id == NijiiroScreenId.Entry && _players?.Card is not null && source.Exists(CardWindowMovie))
+        {
+            layers.Add(_builder.CreateLayer(CardWindowMovie));
+            _cardWindow = layers[^1].Player;
+        }
+        Scene = new LumenScenePlayer(NijiiroMovieSource.StageWidth, NijiiroMovieSource.StageHeight, [.. layers]);
         if (id == NijiiroScreenId.Entry)
-            BindGuestAiBattle(_lua.Globals, () => _players?.AiBattleAvailable == true && !BothEntered);
+            BindGuestAiBattle(_lua.Globals, () => _players?.GuestAiBattle == true && !BothEntered);
         Console.WriteLine($"[LuaHost] Loaded '{scriptRelativePath}' -> '{lumenFile}'");
     }
 
@@ -322,8 +328,9 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         g["GameMode"] = enumeration("kEnso", "kDani", "kAI", "kCollabo024", "kCollabo025", "kCollabo026", "kAprilFool001");
         g["AICondition"] = enumeration("kNone", "kWorst", "kBad", "kNormal", "kGood", "kBest");
         g["UserType"] = enumeration("kNone", "kCoin", "kCard");
-        g["GameConnectStatus"] = enumeration("kNone", "kDoing", "kSuccess", "kError");
-        g["CardTouchError"] = enumeration("kNone");
+        g["GameConnectStatus"] = enumeration("kNone", "kWait", "kDoing", "kSuccess", "kError"); // NijiiroConnectStatus
+        g["CardTouchError"] = enumeration("kNone", "kServerAccess", "kClosing", "kClosed", "kBeforeMaintenance", "kUnderMaintenance",
+            "kOther", "kSameCard", "kReadError", "kCardFail", "kDataFail", "kCardError");
         var genre = enumeration("kPops", "kAnime", "kKids", "kVocalo", "kGame", "kNamco", "kVariety", "kClassic");
         genre["kVocaloid"] = 3;
         g["SongGenre"] = genre;
@@ -374,10 +381,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
 
         installSound(g);
 
-        g["BanaPass"] = stub("BanaPass", LuaValue.Nil,
-            ("GetCardTouchStatus", constant(0)),
-            ("GetCardTouchError", constant(0)),
-            ("GetCardTouchType", constant(0)));
+        installCards(g);
         g["QR"] = stub("QR", false,
             ("GetQRTouchStatus", constant(0)),
             ("CheckQRDataAvailable", constant(0)),
@@ -393,7 +397,16 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             ("PauseAnimation", fn("PauseAnimation", c => { if (donPlayer(c) is { } p) Don!.Pause(p, c[1].IsTruthy); })),
             ("ChangeDonForPlayData", fn("ChangeDonForPlayData", c =>
             {
+                for (var side = 0; side < 2; side++)
+                    if (Don is not null && (c[0].IsNil || donPlayer(c) == side)) Don.Appearance?.Invoke(side, _players?.Look(side));
+            })),
+            ("ChangeDonForPlayDataOnly", fn("ChangeDonForPlayDataOnly", c =>
+            {
                 if (donPlayer(c) is { } side) Don!.Appearance?.Invoke(side, _players?.Look(side));
+            })),
+            ("ChangeDonForCardReadData", fn("ChangeDonForCardReadData", c =>
+            {
+                if (donPlayer(c) is { } side) Don!.Appearance?.Invoke(side, _players?.Card?.Card?.Look);
             })),
             ("ChangePresetDon", fn("ChangePresetDon", c =>
             {
@@ -402,10 +415,6 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             })),
             ("ChangeDefaultDon", fn("ChangeDefaultDon", donKind)),
             ("IsLoadedDonAll", constant(true)));
-        g["NetAccess"] = stub("NetAccess", LuaValue.Nil,
-            ("GetStatus", constant(0)),
-            ("ProcQRCheck", constant(2))); // GameConnectStatus.kSuccess
-        g["NetAccessWindow"] = stub("NetAccessWindow", LuaValue.Nil, ("IsPlay", constant(false)));
         g["QRAccessWindow"] = stub("QRAccessWindow", LuaValue.Nil, ("IsPlay", constant(false)));
         g["TEntryNumber"] = stub("TEntryNumber", LuaValue.Nil);
         g["StartModeSelect"] = Id == NijiiroScreenId.Entry && _entryPlayers.Any(static player => player["is_use_credit"].IsTruthy);
@@ -469,7 +478,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         g["PlayDataManager"] = stub("PlayDataManager", 0,
             // Entry's last check lets only a card player go to AI battle (see BindGuestAiBattle).
             ("GetUserType", fn("GetUserType", c => c.Return(_entryOver && player(c)["user_type"].Number == 1
-                && _players?.AiBattleAvailable == true ? 2 : player(c)["user_type"]))),
+                && _players?.GuestAiBattle == true ? 2 : player(c)["user_type"]))),
             ("HasTone", fn("HasTone", c =>
             {
                 var tone = (int)c.OptNumber(1, -1);
@@ -494,6 +503,8 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             ("GetEntryUserCount", fn("GetEntryUserCount", c => c.Return(entered()))),
             ("GetCardEntryUserCount", fn("GetCardEntryUserCount", c => c.Return(_entryPlayers.Count(p => p["user_type"].Number == 2)))),
             ("GetEntryPlayData", fn("GetEntryPlayData", c => c.Return(player(c)))),
+            ("GetCardReadData", fn("GetCardReadData", c => c.Return(cardReadData()))),
+            ("CheckCardEntry", fn("CheckCardEntry", c => c.Return(_players?.CardPlaying == true))),
             ("GetAIDonPlayData", fn("GetAIDonPlayData", c => c.Return(makePlayData()))),
             ("GetUserStandCharaFla", constant("")),
             ("GetUserTitle", fn("GetUserTitle", c => c.Return(player(c)["user_data"].Table!["title"]))),
@@ -536,7 +547,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
                 else c.Return(0);
             })));
         var manager = g["PlayDataManager"].Table!;
-        BindCredits(manager, _entryPlayers, _players?.Coins, seatAccount);
+        BindCredits(manager, _entryPlayers, _players?.Coins, seatAccount, side => _players?.ClaimCard(side));
         BindEntryFinalization(manager, _entryPlayers, side =>
         {
             SoloEntrySide ??= side;
@@ -545,30 +556,6 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         BindSongAvailability(manager, _songsByUniqueId, (side, songId) => _players?.SongAvailable(side, songId) != false);
         BindRecords(manager, (side, uid, course) =>
             _songsByUniqueId.TryGetValue(uid, out var song) ? _players?.Best(side, song.Id, course) : null);
-    }
-
-    internal static void BindCredits(LuaTable manager, LuaTable[] players, CoinBank? coins, Action<int> seat)
-    {
-        manager["IsFreePlay"] = constant(coins is null);
-        manager["GetNowCoin"] = fn("GetNowCoin", c => c.Return(coins?.Credits ?? 0));
-        manager["GameCost1"] = coins?.Settings.CreditsOnePlayer ?? 1;
-        manager["GameCost2"] = coins?.Settings.CreditsTwoPlayers ?? 2;
-        manager["Entry"] = fn("Entry", c =>
-        {
-            var side = c.OptNumber(0, 0);
-            var type = c.OptNumber(1, 1);
-            if (side is not (0 or 1) || type is not (1 or 2) || players[(int)side]["user_type"].Number != 0
-                || coins?.TryJoin(players.Count(p => p["is_use_credit"].IsTruthy)) == false)
-            {
-                c.Return(false);
-                return;
-            }
-            var player = players[(int)side];
-            player["user_type"] = type;
-            player["is_use_credit"] = true;
-            seat((int)side);
-            c.Return(true);
-        });
     }
 
     internal static void BindEntryFinalization(LuaTable manager, LuaTable[] players, Action<int> setSoloSide)
@@ -1218,6 +1205,8 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         "credit_rest_2p" => creditText(2),
         "user_name_p1" => _players?.Name(0) ?? "",
         "user_name_p2" => _players?.Name(1) ?? "",
+        "user_name_entry" => _players?.Card?.Card?.DisplayName ?? "",
+        "user_title_entry" => _players?.Card?.Card?.Title ?? "",
         "user_name_ai" or "ai_result_rival_name" => _catalog.Wordlist.GetValueOrDefault("ai_result_rival_name_default", ""),
         "user_title_ai" => "",
         "user_title_p1" => _entryPlayers[0]["user_data"].Table!["title"].String ?? "",

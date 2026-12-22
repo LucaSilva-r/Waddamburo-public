@@ -129,12 +129,7 @@ internal sealed partial class GameShell
             TimerFreeze = () => Arcade.TimerFreeze,
             CopyrightPages = _art.CopyrightPages,
             Crowns = Crowns,
-            CardClaimed = (side, card) =>
-            {
-                TaikoGuest.Profiles[side] = card;
-                Sync.RefreshBests(card);
-                FetchShop(side, card);
-            },
+            CardClaimed = CardClaimed,
             // A card given to the drum, or the account chosen for it in the home player setup.
             PlayerLook = side => TaikoGuest.Profiles[side]?.Look,
             // An account owns every costume but what "Only what I earned" still locks.

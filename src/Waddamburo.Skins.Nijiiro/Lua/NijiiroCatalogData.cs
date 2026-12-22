@@ -114,6 +114,15 @@ public interface INijiiroPlayerData
     bool TwoPlayers => false;
     bool DanAvailable => false;
     bool AiBattleAvailable => false;
+    /// <summary>Home: the guest plays AI battle too (a cabinet keeps it for cards).</summary>
+    bool GuestAiBattle => false;
+
+    /// <summary>The cabinet's card reader; null at home, where the player setup chooses the accounts.</summary>
+    NijiiroCardTouch? Card => null;
+    /// <summary>The card just read is one already on a drum.</summary>
+    bool CardPlaying => false;
+    /// <summary>A drum takes the card just read.</summary>
+    void ClaimCard(int side) { }
     /// <summary>The first player's AI battle wins, and how many more the next reward takes (0: none left).</summary>
     (int Wins, int ToNextReward) AiBattleWins => (0, 1);
     bool TimerFrozen => false;

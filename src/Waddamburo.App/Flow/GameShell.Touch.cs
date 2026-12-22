@@ -114,9 +114,8 @@ internal sealed partial class GameShell
         var entry = flowOf(Active.Id) is EntryFlow;
         if (pairing is not null)
         {
-            pairing.Accepting = Active.Id != FlowScenes.Boot && flowOf(Active.Id) is AttractFlow or GameplayFlow { Demo: true }
-                || entry && !Hosts.EntryCardPending;
-            pairing.InEntry = entry;
+            pairing.Accepting = flowOf(Active.Id).AcceptsCards;
+            pairing.InEntry = Active.Id == FlowScenes.Entry;
             pairing.Allowed = (Arcade.PairingCode, Arcade.CardLinking);
         }
         if (entry && TakeCardFailure())

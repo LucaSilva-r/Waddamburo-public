@@ -31,6 +31,8 @@ internal sealed class AttractFlow(GameShell shell, GameplayFlow gameplay, string
         : scene == FlowScenes.Logo ? ScreenKind.Attract
         : ScreenKind.Title;
 
+    public override bool AcceptsCards => Shell.Active.Id != FlowScenes.Boot;
+
     public override void Enter(SceneId scene)
     {
         // A drum hit leads to Entry: it loads in the background once per loop (loading it on the hit

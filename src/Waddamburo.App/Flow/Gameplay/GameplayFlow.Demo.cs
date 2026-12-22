@@ -9,6 +9,8 @@ internal sealed partial class GameplayFlow
     /// <summary>The attract loop's demo play is on.</summary>
     public bool Demo => _mode is DemoPlay;
 
+    public override bool AcceptsCards => Demo;
+
     /// <summary>
     /// The attract loop's demo play (between its CMs): a stock song on autoplay, unsaved, no banner or pause; it fades
     /// back to logo_namco after <see cref="Length"/>, and a drum, coin or card (takeOver) starts a credit.

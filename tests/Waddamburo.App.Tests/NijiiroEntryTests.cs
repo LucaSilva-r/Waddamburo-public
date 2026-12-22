@@ -65,6 +65,54 @@ public sealed class NijiiroEntryTests
         Assert.Equal([1, 0], joined);
     }
 
+    [Fact]
+    public void ACardTakesItsDrumUnpaidAndTheNextCreditPaysForIt()
+    {
+        var coins = new CoinBank(new ArcadeSettings { CreditsOnePlayer = 1, CreditsTwoPlayers = 2 });
+        var lua = new LuaState();
+        var manager = new LuaTable();
+        var claimed = new List<int>();
+        LuaTable[] players = [new(), new()];
+        NijiiroLuaScreen.BindCredits(manager, players, coins, static _ => { }, claimed.Add);
+        bool enter(int side, int type) => lua.Call(manager["Entry"], side, type)[0].IsTruthy;
+
+        Assert.True(enter(0, 2));
+        Assert.False(players[0]["is_use_credit"].IsTruthy);
+        Assert.False(enter(0, 1)); // still no credit
+        coins.InsertCoin();
+        Assert.True(enter(0, 1));
+        Assert.Equal(2, players[0]["user_type"].Number); // paid, and still the card's
+        Assert.True(players[0]["is_use_credit"].IsTruthy);
+        Assert.False(enter(0, 2)); // a card's drum takes no other
+
+        // A paid guest's drum takes a card for nothing.
+        coins.InsertCoin();
+        Assert.True(enter(1, 1));
+        Assert.True(enter(1, 2));
+        Assert.Equal(0, coins.Credits);
+        Assert.Equal(2, players[1]["user_type"].Number);
+        Assert.Equal([0, 1], claimed);
+    }
+
+    [Fact]
+    public void ACardTouchKeepsItsCardUntilTheNextOneStarts()
+    {
+        var card = new Waddamburo.Game.Scores.ScoreProfile(7, "x");
+        var touch = new NijiiroCardTouch();
+        touch.Accept(card);
+        Assert.Equal(NijiiroConnectStatus.None, touch.Status); // nobody asked for one
+        touch.Start();
+        touch.Read();
+        touch.Accept(card);
+        touch.Reject();
+        Assert.Equal(NijiiroConnectStatus.Success, touch.Status);
+        Assert.Same(card, touch.Card);
+        touch.Start();
+        Assert.Null(touch.Card);
+        touch.Reject();
+        Assert.True(touch.Ended);
+    }
+
     [Theory]
     [InlineData(0, SdlKeyboardKey.F, SdlKeyboardKey.X)]
     [InlineData(1, SdlKeyboardKey.C, SdlKeyboardKey.J)]
