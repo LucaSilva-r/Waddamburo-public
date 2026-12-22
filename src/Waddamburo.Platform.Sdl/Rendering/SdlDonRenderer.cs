@@ -116,7 +116,7 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
     private readonly bgfx.TextureHandle _whiteTexture;
     private bool _mirrorPlayerTwoCamera = true;
     // Nijiiro: each player faces either way (its scripts' CameraReverse) and may be frozen (PauseAnimation).
-    private readonly bool[] _reversed = [false, true, false];
+    private readonly bool[] _reversed = [false, true, false, false];
     private readonly bool[] _paused = new bool[4];
 
     /// <summary>Nijiiro: a player seen from the other side (facing left).</summary>

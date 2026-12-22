@@ -96,4 +96,14 @@ public sealed class NijiiroAnimationTests
             Assert.False(NijiiroLuaScreen.AlreadyOpen(player, path, "select_off"));
         }
     }
+
+    [Fact]
+    public void ASlotIsFoundInAMovieMountedBelow()
+    {
+        // 0 holds 1 (under two spellings) and 2; 2 holds 3, the only one with the clip.
+        var mounted = new Dictionary<(int, string), int> { [(0, "a")] = 1, [(0, "main/a")] = 1, [(0, "b")] = 2, [(2, "c")] = 3 };
+        Assert.Equal(3, NijiiroLuaScreen.OwnerOf(0, static id => id == 3, mounted));
+        Assert.Equal(0, NijiiroLuaScreen.OwnerOf(0, static id => id is 0 or 3, mounted));
+        Assert.Null(NijiiroLuaScreen.OwnerOf(1, static id => id == 3, mounted));
+    }
 }

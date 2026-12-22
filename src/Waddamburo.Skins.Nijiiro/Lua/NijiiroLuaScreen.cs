@@ -1164,12 +1164,10 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         var (movie, path) = slash < 0 ? (baseMovie, fullPath) : resolveMounted(baseMovie, fullPath[..slash]);
         if (slash >= 0) path = joinPath(path, fullPath[(slash + 1)..]);
 
-        // Some Song Select roots call the guide slot control_guide_instance. Keep the script's
-        // spelling in the mounted lookup alongside the actual display-list path.
-        var slot = Id == NijiiroScreenId.SongSelect && movie == 0 && path == "instance_guide"
-            && _movies[movie].InstanceFrame(path) is null ? "main/control_guide_instance" : path;
+        // A slot can belong to a movie mounted below this one (course select's instance_guide is on its board).
+        var (owner, slot) = (OwnerOf(movie, id => _movies[id].InstanceFrame(path) is not null, _mounted) ?? movie, path);
         if (_danResult is not null && path == "nameplate_instance_1") slot = "main_mc/plate_1p_instance";
-        var child = _builder.MountChild(_movies[movie], slot, stripLumenPrefix(moviePath), out var canonical);
+        var child = _builder.MountChild(_movies[owner], slot, stripLumenPrefix(moviePath), out var canonical);
         if (child is null)
         {
             Console.WriteLine($"[LuaHost] LoadMovie miss: '{moviePath}' -> '{path}' (movie #{movie})");
@@ -1191,7 +1189,17 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         _mounted[(movie, path)] = id;
         // The movie can be addressed by any suffix of its canonical path too.
         for (var suffix = canonical; suffix.Length > 0; suffix = suffix.IndexOf('/') is var i and >= 0 ? suffix[(i + 1)..] : "")
-            _mounted[(movie, suffix)] = id;
+            _mounted[(owner, suffix)] = id;
+    }
+
+    /// <summary>The movie that has a clip at this path: this one, or the first one mounted below it.</summary>
+    internal static int? OwnerOf(int movie, Func<int, bool> hasClip, IReadOnlyDictionary<(int Movie, string Path), int> mounted)
+    {
+        if (hasClip(movie)) return movie;
+        // Ids only grow downwards: a movie is numbered after the one it is mounted on.
+        foreach (var below in mounted.Where(m => m.Key.Movie == movie && m.Value > movie).Select(static m => m.Value).Distinct().Order())
+            if (OwnerOf(below, hasClip, mounted) is { } owner) return owner;
+        return null;
     }
 
     // ---- helpers ---------------------------------------------------------------------------------
@@ -1201,7 +1209,10 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
 
     private static LuaHostFunction fn(string name, LuaHostCallback callback) => new(name, !traceCalls ? callback : c =>
     {
-        Console.WriteLine($"[lua-call] {name}");
+        var line = $"[lua-call] {name}";
+        foreach (var arg in c.Args)
+            line += arg.Table is not { } t ? $" {arg}" : t["_mid"].IsNil ? " {}" : $" #{t["_mid"]}:{t["_path"]}";
+        Console.WriteLine(line);
         callback(c);
     });
 
