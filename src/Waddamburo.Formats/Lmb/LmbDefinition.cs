@@ -8,6 +8,7 @@ public static class LmbTags
     public const uint ShowFrame = 0x0001;
     public const uint PlaceObject = 0x0004;
     public const uint RemoveObject = 0x0005;
+    public const uint FontTable = 0x000A;
     public const uint DoAction = 0x000C;
     public const uint DefineShape = 0xF022;
     public const uint ShapeGeometry = 0xF023;

@@ -5,40 +5,32 @@ namespace Waddamburo.Game.Tests;
 
 public sealed class NijiiroTextTests
 {
+    // The brush sits below its box's centre, the plain fonts above, whatever the box's height; an unknown font is the plain one.
     [Theory]
-    [InlineData("dani_result_detail", 36, 12)]
-    [InlineData("dani_result_detail", 26, -7, 54)]
-    [InlineData("dani_result", 40, 12)]
-    [InlineData("dani_result", 20, -3)]
-    [InlineData("dani_result", 24, -2)]
-    [InlineData("dani_result", 26, -7, 54)]
-    [InlineData("dani_select", 40, 12)]
-    [InlineData("dani_enso_detail", 36, 12)]
-    [InlineData("tamashii_gauge", 36, 12)]
-    [InlineData("dani_select", 30, -5)]
-    [InlineData("dani_select", 36, 12)]
-    [InlineData("dani_select", 20, -2)]
-    [InlineData("dani_select", 22, -5, 54)]
-    [InlineData("dani_select", 28, -5, 54)]
-    [InlineData("dani_select", 16, -7, 54)]
-    [InlineData("dani_enso_detail", 26, -5, 54)]
-    [InlineData("other", 40, -2)]
-    public void DanTextPlacementPreservesFieldHeight(string name, float size, float top, float height = 64)
+    [InlineData("0", 64, 96, 16.5f)]
+    [InlineData("0", 64, 64, 16.5f)]
+    [InlineData("1", 30, 54, -6.5f)]
+    [InlineData("2", 32, 64, -4.5f)]
+    [InlineData("3", 32, 64, -4.5f)]
+    [InlineData("4", 32, 64, -6.5f)]
+    [InlineData("?", 30, 54, -6.5f)]
+    public void TextSitsWhereTheFieldsFontPutsIt(string font, float size, float height, float top)
     {
         static uint bits(float value) => BitConverter.SingleToUInt32Bits(value);
         var file = TestMovies.Lmb(
-            TestMovies.Record(LmbTags.StringPool, TestMovies.StringPool("Example")),
+            TestMovies.Record(LmbTags.StringPool, TestMovies.StringPool("Example", font)),
             TestMovies.Words(LmbTags.BoundsPool, 1, bits(0), bits(-2), bits(300), bits(height - 2)),
-            TestMovies.Words(LmbTags.DefineText, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, bits(size), 0, 0, 0, 0));
+            TestMovies.Words(LmbTags.FontTable, 1, 7, 1, 0, 0, 0),
+            TestMovies.Words(LmbTags.DefineText, 1, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, bits(size), 0, 0, 0, 0));
         var folder = Directory.CreateTempSubdirectory();
         try
         {
-            var path = Path.Combine(folder.FullName, name + ".nulm");
+            var path = Path.Combine(folder.FullName, "text.nulm");
             using (var stream = File.Create(path))
                 file.WriteTo(stream);
             var movie = LumenMovieContent.LoadNulm(path).Definition;
             var bounds = movie.Bounds[(int)Assert.Single(movie.Texts).BoundsIndex];
-            Assert.Equal(top, bounds.Top);
+            Assert.Equal(top, bounds.Top, 0.001f);
             Assert.Equal(height, bounds.Bottom - bounds.Top);
         }
         finally

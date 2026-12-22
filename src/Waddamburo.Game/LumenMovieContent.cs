@@ -113,7 +113,7 @@ public sealed class LumenMovieContent
             new LmbSemanticValidationContext(textures.Count));
         var texArray = textures.ToImmutable();
         var inset = insetNulmAtlasUvs(semantic.Value with { RawFile = null, UninterpretedRecords = [] }, texArray);
-        var definition = dedupeNulmActions(strokeNulmTexts(inset, Path.GetFileNameWithoutExtension(fullPath)));
+        var definition = dedupeNulmActions(placeNulmTexts(inset, nulmFonts(semantic.Value)));
         return new LumenMovieContent(
             Path.GetFileNameWithoutExtension(fullPath),
             definition,
@@ -150,9 +150,43 @@ public sealed class LumenMovieContent
         })],
     };
 
+    // The movie's font table (tag 0x000A: a count, then five words per font: its index, its name's string, three unknown).
+    // A field's word 3 is the index; the name is the game's font, "0" to "4".
+    private static Dictionary<uint, string> nulmFonts(LmbMovieDefinition definition)
+    {
+        var fonts = new Dictionary<uint, string>();
+        foreach (var record in definition.UninterpretedRecords)
+        {
+            if (record.Tag != LmbTags.FontTable)
+                continue;
+            for (var at = 4; at + 20 <= record.Payload.Length; at += 20)
+                if (word(record, at + 4) is var name && name < definition.Strings.Length)
+                    fonts[word(record, at)] = definition.Strings[(int)name].Value;
+        }
+        return fonts;
+
+        uint word(LmbRecord record, int at) => definition.RawFile is { IsLittleEndian: true }
+            ? System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(record.Payload.Span[at..])
+            : System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(record.Payload.Span[at..]);
+    }
+
+    // How far below its box's centre the game's text comes out, in font sizes. The game centres a line by its full-width
+    // space, 50 pixels tall in every font, but draws the letters from the top of that line, and each font's letters sit
+    // elsewhere in their cell: (the letters' centre - 25) / the font's size, measured on "H" and "国" in font/jp_*.nutexb.
+    // Ours are centred on the same two letters, so their box moves by it. The game moves the other languages' fonts to
+    // where the Japanese one is (within a pixel), so one number per font does.
+    private static float inkOffset(string? font) => font switch
+    {
+        "0" => 18.5f / 64,  // jp_64, the brush
+        "2" => -2.5f / 32,  // jp_32_EB
+        "3" => -2.5f / 32,  // jp_32_B
+        "4" => -4.5f / 32,  // jp_32_DB
+        _ => -4.5f / 30,    // "1", jp_30: the game's default too
+    };
+
     // A Nijiiro text field's word 15 is its outline width (names 3, plain labels 0); the outline is black (the record
     // holds no colour for it). Each outlined field gets its own HTML with the settings the styled text renderer reads.
-    private static LmbMovieDefinition strokeNulmTexts(LmbMovieDefinition definition, string movie)
+    private static LmbMovieDefinition placeNulmTexts(LmbMovieDefinition definition, Dictionary<uint, string> fonts)
     {
         if (definition.Texts.IsDefaultOrEmpty)
             return definition;
@@ -162,38 +196,9 @@ public sealed class LumenMovieContent
         for (var i = 0; i < texts.Count; i++)
         {
             var field = texts[i];
-            // The game places a one-line field's text from the bottom of its box (the box itself sits above the art it
-            // labels): the ink's centre ~max(32, 0.4 size + 9) above the box bottom. Ours is centred in its box, so the
-            // box moves that far. Multiline fields are centred as they are. ponytail: fitted on the real game's song
-            // select, entry and mode select (song/genre bars, counter, titles); the game font's own metrics would be exact.
-            var multiline = field.Words.Length > 9 && (field.Words[9] & 0xff) != 0;
-            // A box placed around its art (not Flash's default top of -2) and far taller than its text is centred on that
-            // art (result's comment bubble and song title): it stays centred. ponytail: by shape, not traced.
-            var placed = field.BoundsIndex < bounds.Count && bounds[(int)field.BoundsIndex] is var around
-                && MathF.Abs(around.Top + 2) > 1 && around.Bottom - around.Top >= 3 * field.FontSize;
-            if (!multiline && !placed && field.BoundsIndex < bounds.Count && bounds[(int)field.BoundsIndex] is var box)
+            if (field.BoundsIndex < bounds.Count && bounds[(int)field.BoundsIndex] is var box)
             {
-                // Dan's song rows and large quota values reserve the top of a single line for
-                // ruby or padding. Fit the main line against the bottom using its own em height.
-                var height = box.Bottom - box.Top;
-                var bottomAligned = movie is "dani_select" or "dani_result" or "dani_result_detail" or "dani_enso_detail" or "tamashii_gauge"
-                    && box.Top == -2 && height == 64 && field.FontSize >= 36;
-                var shift = height / 2 - (bottomAligned ? field.FontSize / 2 : MathF.Max(32, field.FontSize * 0.4f + 9));
-                // Optical centering measured against the authored Dan strips, in movie units.
-                // The header sits low, while the outlined rows sit high. Leave ruby, best scores
-                // and animated counters alone. The shared bounds pool may serve several fields.
-                if (box.Top == -2)
-                    shift += (movie, height, field.FontSize) switch
-                    {
-                        // The result board stacks a reading and a song title in equal-height fields.
-                        ("dani_result", 64, 40) => 2,
-                        ("dani_result", 64, 20) => -1,
-                        ("dani_select", 64, 30) => -3,
-                        ("dani_select", 64, 40) => 2,
-                        ("dani_select", 54, 22 or 28) => 2,
-                        ("dani_enso_detail", 54, 26) => 2,
-                        _ => 0,
-                    };
+                var shift = inkOffset(field.Words.Length > 3 ? fonts.GetValueOrDefault(field.Words[3]) : null) * field.FontSize;
                 bounds.Add(box with { Top = box.Top + shift, Bottom = box.Bottom + shift });
                 field = field with { BoundsIndex = (uint)(bounds.Count - 1) };
             }
