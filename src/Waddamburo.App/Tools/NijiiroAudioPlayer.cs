@@ -146,7 +146,11 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
             return;
         }
         var bus = classifyBus(bank, tone.Name);
-        enqueue(path, bank, tone, bus, LoopEffect(bank, tone.Loop), slot, isBgm: false);
+        // One music channel: the scripts start a tune over another and never stop the first.
+        var music = bank.StartsWith("bgm_", StringComparison.OrdinalIgnoreCase);
+        if (music)
+            StopBgm(20);
+        enqueue(path, bank, tone, bus, LoopEffect(bank, tone.Loop), slot, isBgm: music);
     }
 
     // The options script schedules each Don and Ka itself. Drum banks can flag even

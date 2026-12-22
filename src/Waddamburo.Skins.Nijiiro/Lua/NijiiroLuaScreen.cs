@@ -222,7 +222,11 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             _lua.Globals["g_isFadefinish"] = fadeFinished;
             AwaitingNextScene |= IsWaitingForNextScene(_lua.Globals);
         }
-        callGlobal("Proc");
+        for (var proc = 0; proc < procsPerTick; proc++)
+        {
+            callGlobal("Proc");
+            _triggeredInputs.Clear(); // a press is seen once
+        }
         if (_courses is not null) updateDan();
         // Entry can set the price labels just once, before the next coin arrives.
         if (_shownBalance != _players?.Coins?.Credits)
@@ -234,7 +238,6 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         if (Don is { } don)
             for (var side = 0; side < _donMotions.Length; side++)
                 _donMotions[side].Apply(side, don.Motion);
-        _triggeredInputs.Clear();
         if (_lumenPlaying)
             Scene.Advance(input);
     }
@@ -275,6 +278,9 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             c.Return(made[1].Number + 1);
         });
     }
+
+    // The result scripts count their waits in updates of a 120 Hz cabinet, whatever Common.FPS says. The others go by it.
+    private int procsPerTick => Id == NijiiroScreenId.Result ? 2 : 1;
 
     private void callGlobal(string name)
     {
@@ -350,7 +356,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         g["OptionOnOff"] = enumeration("kOff", "kOn");
 
         g["Common"] = table(
-            ("FPS", 60),
+            ("FPS", 60 * procsPerTick),
             ("LuaPrepareFinish", fn("LuaPrepareFinish", _ => _lumenPlaying = true)),
             ("LuaFinish", fn("LuaFinish", c => luaFinish(c[0].IsNil ? 0 : c.Int(0)))),
             ("Random", fn("Random", c => c.Return(Random.Shared.Next((int)c.OptNumber(0, 0), (int)c.OptNumber(1, 100) + 1)))),
