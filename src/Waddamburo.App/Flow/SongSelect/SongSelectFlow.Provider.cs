@@ -41,6 +41,8 @@ internal sealed partial class SongSelectFlow
 
     private LumenPlayer? _songMovie;
     private LibraryRows? _songRows;
+    // The movie stopped the preview (song.stop): the next select.row plays its song even when the row is the same.
+    private bool _previewStopped;
     private const int SongSelectSeconds = 100; // the game's song select asks StartTimer(100)
 
     private static bool toneAvailable(int side, int tone) =>
@@ -121,6 +123,15 @@ internal sealed partial class SongSelectFlow
                 .Handle("stars.choose", arguments => at(arguments, 0) is { } stars and >= 0 and < 40
                     ? rows(loaded => chooseStars(loaded, host.Session.Catalog, stars)) : "stars.choose takes an index of stars.songs (0 to 39)")
                 .Handle("song.preview", _ => rows(loaded => previewSong(loaded, host.Session)))
+                .Handle("song.stop", arguments =>
+                {
+                    _previewStopped = true;
+                    if (arguments is [{ Kind: LumenHostValueKind.Boolean } music, ..] && music.AsBoolean())
+                        host.Session.StopPreview();
+                    else
+                        host.Session.StopMusic();
+                    return null;
+                })
                 .Handle("song.start", _ => rows(loaded => startSong(loaded, host.Session)))
                 .Handle("select.propose", _ => rows(loaded => proposeSong(loaded, host.Session, movie)))
                 .Handle("select.state", arguments =>

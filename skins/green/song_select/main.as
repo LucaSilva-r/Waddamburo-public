@@ -10,6 +10,7 @@
 _global.LEFT = [65, 68];
 _global.RIGHT = [83, 70];
 _global.DON = [90, 67];
+_global.PAGE_KEYS = [33, 34]; // Page Up, Page Down
 // The course effect's pages per course index: 0-3 top faces, 4-7 their ura (back) faces.
 _global.PAGES = ["easy", "normal", "hard", "mania", "easy", "normal", "hard", "extreme"];
 _global.RANK_PAGES = ["easy", "normal", "hard", "mania", "mania_ura"];
@@ -139,6 +140,8 @@ _global.SLOTS = ["musicBoard_left6_", "musicBoard_left5_", "musicBoard_left4_", 
 _global.CENTER = 6;
 _global.LIST_STEP_TICKS = 5; // minimum spacing of consecutive Ka moves
 _global.LIST_INPUT_TICKS = 15; // includes the hit tick
+_global.PAGE_STEPS = 10; // boards a Page Up/Down skips inside a folder
+_global.PAGE_FOLDER_STEPS = 3; // and among the folders
 _global.BACK_INTERVAL = 15; // a back board after every this many songs in a folder (and at both ends)
 _global.FADE_TIME = 8; // frames a folder's boards fade in or out
 _global.DETAIL_FADE = 5; // frames the song detail fades in
@@ -223,6 +226,7 @@ class GreenSongSelect extends MovieClip {
     var remoteKey; var remoteTurned; var hoverKey; var remoteOptions;
     var supportCourse; var supportLevel; var ai;
 
+    var pageHeld;
     var toolbar; var songFocused; var stars; var drums; var sent;
 
     function updateToolbar() {
@@ -332,6 +336,10 @@ class GreenSongSelect extends MovieClip {
                 if (d) don = true;
                 this.list.hitter = q;
             }
+            var up = Key.isDown(PAGE_KEYS[0]);
+            var down = Key.isDown(PAGE_KEYS[1]);
+            if (up != down && !this.pageHeld && !left && !right && !don) this.list.page(up ? -1 : 1);
+            this.pageHeld = up || down;
             this.list.tick(left, right, don);
             this.list.roll();
             this.ranks.browse(this.list);
@@ -468,8 +476,9 @@ class GreenSongSelect extends MovieClip {
     function returnToList() {
         this.mode = "list";
         this.gotoAndStop("music");
-        this.showMusicTitle();
+        // The list first: AI battle has no music title, so showing it returns the boards at once.
         this.list.back();
+        this.showMusicTitle();
         Wd.request("sound.play", "select.song");
         this.refreshIcons();
     }
@@ -2530,6 +2539,7 @@ class GreenListLogic {
 
     // One unit of phase is one authored slide. The two spines crossing the
     // middle travel farther than their neighbours, with the same ease-out.
+    var heldScroll; // the direction a held key last scrolled in, until its release is handled
     var holdTicks; var expandLabel; var offset; var travel; var velocity; var dragging; var heldDir; var heldTicks; var openAfter;
 
     function startScroll() {
@@ -2537,7 +2547,9 @@ class GreenListLogic {
         if ((this.ls != "idle" && this.ls != "landing") || this.scanning) return false;
         this.hits = [];
         this.ls = "scroll";
-        this.offset = this.travel = this.velocity = 0;
+        // The song scrolled away from goes quiet, as on a hit; the one the list settles on plays.
+        if (this.centre().kind != "genre") Wd.request("song.stop");
+        this.offset = this.travel = this.velocity = this.heldScroll = 0;
         this.openAfter = false;
         this.widened = false;
         this.resumeFrame = undefined;
@@ -2595,7 +2607,8 @@ class GreenListLogic {
         this.dragging = false;
         if (!activate) {
             this.heldTicks = 0;
-            if (Math.abs(this.offset) < 0.293) this.dir = 0;
+            // Short of half way it goes back, unless it was already on its way to the next board.
+            if (Math.abs(this.offset) < 0.293 && !(this.offset * this.travel > 0)) this.dir = 0;
             this.clip().stop();
             this.shiftBoards(false);
             this.ls = "idle";
@@ -2605,7 +2618,7 @@ class GreenListLogic {
         // The row is already assigned. Resume at the movie's centre hold,
         // letting its callbacks time the art, widening and detail fade.
         var e = this.centre();
-        if (e.kind == "song") Wd.request("select.row", e.row);
+        this.preview(e);
         this.ls = "landing";
         this.expandLabel = this.dir < 0 ? "appear_mbs_left" : "appear_mbs_right";
         this.dir = 0;
@@ -2625,6 +2638,14 @@ class GreenListLogic {
             this.openAfter = false;
             var speed = Math.min(1 / 3, 0.125 + (this.heldTicks - 18) * 0.004);
             this.travel = direction * speed;
+            this.heldScroll = direction;
+        } else if (this.heldScroll) {
+            // The key was let go: on to the next board that way, never back to the one just left (nor past a centred one).
+            if (!this.dragging) {
+                var goal = this.offset * this.heldScroll > 0 ? this.heldScroll : 0;
+                this.travel = goal - this.offset;
+            }
+            this.heldScroll = 0;
         } else if (this.dragging) this.velocity *= 0.75;
         else if (Math.abs(this.velocity) > 0.025) {
             this.travel += this.velocity;
@@ -2762,10 +2783,36 @@ class GreenListLogic {
 
     // ---- Moving: the list clip's カーソル右/左 labels slide the dummies; the boards follow them. ----
 
+    // The preview and ranking lookup of the board arrived at; on a close board Song Select's own music comes back.
+    // (A folder's select.row waits for its board to widen.)
+    function preview(e) {
+        if (e.kind == "song") Wd.request("select.row", e.row);
+        else if (e.kind != "genre") Wd.request("song.stop", true);
+    }
+
+    // Page Up/Down: the boards between are skipped and the last step slides. Inside a folder it stops at the folder's
+    // first or last song; from there, or among the folders, a short skip that may leave.
+    function page(d) {
+        if (this.scanning || this.timedOut || Wd.get("timer.left") == 0) return;
+        if (this.ls == "scroll" || this.ls == "landing") this.settle(false);
+        if (this.ls == "move") this.shiftBoards(true);
+        else if (this.ls != "idle") return;
+        this.hits = [];
+        var c = this.centre();
+        var steps = c.folder < 0 ? 0 : Math.min(PAGE_STEPS, d < 0 ? c.pos - 1 : c.size - 2 - c.pos);
+        if (steps <= 0) steps = Math.min(PAGE_FOLDER_STEPS, this.entries.length - 1);
+        if (steps > 1) {
+            this.dir = d * (steps - 1);
+            this.shiftBoards(true);
+            if (this.centre().folder != c.folder) this.headers();
+        }
+        this.drum("ui.ka");
+        this.startMove(d);
+    }
+
     function startMove(d) {
         // Start preview and ranking lookup on the hit, before the widening animation.
-        var target = this.entry(d);
-        if (target.kind == "song") Wd.request("select.row", target.row);
+        this.preview(this.entry(d));
         this.dir = d;
         this.ls = "move";
         this.nextStep = this.inputTick + LIST_STEP_TICKS;
@@ -3506,6 +3553,14 @@ class GreenBoard extends MovieClip {
 // One side of the open folder's frame (genreFolder_.left_ / right_): a level per how many boards it reaches past,
 // opening and closing on its folder_ clip, which calls FinishTween("end_open" / "end_close") when done.
 class GreenSide extends MovieClip {
+    var moved; // setEdge placed the edge: its own open/close tween no longer moves it
+
+    // A script-placed clip stays off its timeline, so the side is placed anew (its opening twin holds other clips).
+    function renew(level) {
+        if (this.moved) this.gotoAndStop(level == 0 ? SIDE_LABELS_OPEN[1] : SIDE_LABELS_OPEN[level]);
+        this.moved = false;
+    }
+
     function paint(style) {
         this.folder_.edge_.gotoAndStop(style);
         this.folder_.body_.gotoAndStop(style);
@@ -3517,11 +3572,13 @@ class GreenSide extends MovieClip {
     // Its edge moved there, its body stretched to meet it (the body's art is 8 wide).
     function setEdge(x) {
         var e = this.folder_.edge_;
+        this.moved = true;
         e._x = x;
         this.folder_.body_._xscale = 100 * (e._x - this.folder_.body_._x) / 8;
     }
 
     function rest(level, style) {
+        this.renew(level);
         this.gotoAndStop(SIDE_LABELS_CLOSE[level]);
         this.folder_.gotoAndStop("start_close");
         this.paint(style);
@@ -3535,6 +3592,7 @@ class GreenSide extends MovieClip {
     }
 
     function close(level, style) {
+        this.renew(level);
         this.gotoAndStop(SIDE_LABELS_CLOSE[level]);
         this.paint(style);
         if (level == 0) return this.FinishTween("end_close"); // nothing to close this side

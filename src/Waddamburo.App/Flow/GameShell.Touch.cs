@@ -87,7 +87,9 @@ internal sealed partial class GameShell
         // Green at home: its buttons show on a desktop too, clicked with the mouse (an arcade cabinet has its own); not
         // over a lane, where Escape pauses (the back arrow there is for touch).
         var touch = PlatformInfo.IsMobile || Application.TouchActive;
-        Application.MouseTouchButtons = Frontend.GameMovies && Arcade.Home && Arcade.GreenMouseButtons && !Scenes.OnLane;
+        // Nor over the results, whose top right they covered (an overlay opened there has them).
+        Application.MouseTouchButtons = Frontend.GameMovies && Arcade.Home && Arcade.GreenMouseButtons && !Scenes.OnLane
+            && (Active.Id != FlowScenes.Result || Application.OverlayOpen);
         var buttons = touch || Application.MouseTouchButtons;
         Application.TouchKeys = !skinButtons && buttons ? touchKeys() : [];
         // Green: its screens' titles are at the top left, so the corner buttons go in one row at the top right, left of

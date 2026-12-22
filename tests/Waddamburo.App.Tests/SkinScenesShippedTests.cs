@@ -1041,6 +1041,46 @@ public sealed class SkinScenesShippedTests
         Assert.Equal(true, player.ReadScriptValue("reversed"));
     }
 
+    // Letting go of a held direction just past a board goes on to the next one; right on a board it stays there.
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public void GreenHoldReleaseNeverSlidesBack(int direction)
+    {
+        var player = RunGreenList("""
+            var list = new GreenListLogic(new GreenSongSelect());
+            list.entries = [{}, {}, {}, {}, {}, {}, {}];
+            list.ls = "scroll";
+            list.offset = list.travel = list.velocity = 0;
+            list.heldTicks = 18; // an eighth of a board a tick
+            list.slot = function(i) { return {icon:function(on) {}}; };
+            list.syncStart = function() {};
+            list.slidePhase = function(t) {};
+            list.dressAll = function(passing) {};
+            list.settle = function(activate) { this.ls = "landing"; };
+            list.scrollTick(_root.direction);
+            _root.back = false;
+            var last = 0;
+            while (list.ls == "scroll") {
+                list.scrollTick(0);
+                if (list.offset != 0 && list.offset * _root.direction < last) _root.back = true;
+                if (list.offset != 0) last = list.offset * _root.direction;
+            }
+            _root.first = list.cur;
+            list.ls = "scroll";
+            for (var i = 0; i < 8; i++) list.scrollTick(_root.direction);
+            _root.centred = list.offset == 0;
+            list.scrollTick(0);
+            _root.second = list.cur;
+            _root.settled = list.ls;
+            """, _ => { }, direction);
+        Assert.Equal(false, player.ReadScriptValue("back"));
+        Assert.Equal(direction == 1 ? 1d : 6d, player.ReadScriptValue("first"));
+        Assert.Equal(true, player.ReadScriptValue("centred"));
+        Assert.Equal(direction == 1 ? 2d : 5d, player.ReadScriptValue("second"));
+        Assert.Equal("landing", player.ReadScriptValue("settled"));
+    }
+
     [Fact]
     public void GreenHoldPreservesTheFirstHitAndDrumInterruptsScrolling()
     {

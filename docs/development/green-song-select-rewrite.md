@@ -60,7 +60,10 @@ timelines and labels are read from the player's install at runtime.
   ease-out. The centre pair travels 250 units while the others travel 100. A wheel notch
   takes eight ticks. Fast movement takes as few as three ticks per board, with one frame
   at every centre crossing. A swipe coasts, then the nearest board finishes sliding and
-  the movie widens it in place. Only the settled song requests a new preview.
+  the movie widens it in place. The preview stops as scrolling starts (`song.stop`) and only the settled song
+  requests a new one. A released hold finishes its slide in the held direction, never back.
+- Page Up/Down skip ten boards inside a folder, stopping at its first or last song; from there, or among the
+  folders, three (`PAGE_STEPS`, `PAGE_FOLDER_STEPS`). Only the last step slides.
 - Tap a side board to centre it (folders also open), or the centre to confirm. Tap a course
   or settings board to choose it. In options, use the arrows to change values and the value
   to advance. Backspace, gamepad B in gamepad menu mode and right-click dismiss a panel

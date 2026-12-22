@@ -149,6 +149,7 @@ public static class WdNames
         new("row.open", WdKind.Request, "row: number", "select", "Opens the row in place (a folder, a song, a course): its nodes come in under it.", "3"),
         new("row.close", WdKind.Request, "row: number", "select", "Closes the open row.", "3"),
         new("song.preview", WdKind.Request, "", "select", "Plays the preview of the song under the cursor. Only a board that rolls (row.rolls) needs it: the others play by themselves.", ""),
+        new("song.stop", WdKind.Request, "music: bool", "select", "Stops the preview, for a list scrolling past songs: silence, or Song Select's own music with true. The next select.row plays its song again, the same row too.", "true"),
         new("stars.songs", WdKind.List, "number", "select", "The by-difficulty folder: how many songs a course has at a ★, by index course * 10 + ★ - 1 (course 0 Easy to 3 Oni); undefined without that folder.", "12"),
         new("stars.clears", WdKind.List, "number", "select", "Per drum, how many of stars.songs its player cleared, by the same index; undefined without score records.", "7"),
         new("stars.fullCombos", WdKind.List, "number", "select", "Per drum, how many of stars.songs its player has a full combo on, by the same index; undefined without score records.", "3"),

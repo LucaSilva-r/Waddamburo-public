@@ -946,6 +946,14 @@
       "sample": ""
     },
     {
+      "name": "song.stop",
+      "kind": "request",
+      "type": "music: bool",
+      "scope": "select",
+      "description": "Stops the preview, for a list scrolling past songs: silence, or Song Select's own music with true. The next select.row plays its song again, the same row too.",
+      "sample": "true"
+    },
+    {
       "name": "stars.songs",
       "kind": "list",
       "type": "number",
