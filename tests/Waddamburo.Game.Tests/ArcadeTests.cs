@@ -162,6 +162,7 @@ public sealed class ArcadeTests
         Assert.Equal(UpscaleLevel.Text, ArcadeSettings.Parse("").Upscale);
         Assert.Equal((UpscaleLevel.Off, 720), (ArcadeSettings.Parse("upscale = off").Upscale, ArcadeSettings.Parse("upscale = off").RenderHeight));
         Assert.True(ArcadeSettings.Parse("upscale = full").UpscaleTextures);
+        Assert.Equal((1080, 0), (ArcadeSettings.Parse("frontend = nijiiro\nupscale = off").RenderHeight, ArcadeSettings.Parse("frontend = nijiiro").RenderHeight));
         Assert.Equal(UpscaleLevel.Full, ArcadeSettings.Parse("upscale_textures = true").Upscale);
         Assert.Equal(UpscaleLevel.Text, ArcadeSettings.Parse("upscale_textures = false").Upscale);
         var path = Path.GetTempFileName();
