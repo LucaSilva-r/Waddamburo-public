@@ -157,7 +157,7 @@ public sealed partial record ArcadeSettings
         tja_folder =
         nijiiro_folder =
         # nijiiro_datatable_key / nijiiro_fumen_key: the AES keys Nijiiro's encrypted data tables and charts open with,
-        # 64 hex digits each. Waddamburo doesn't carry them: find them yourself. Empty = only unencrypted files open.
+        # 64 hex digits each. Waddamburo doesn't include them and can't help you get them. Empty = only unencrypted files open.
         nijiiro_datatable_key =
         nijiiro_fumen_key =
 

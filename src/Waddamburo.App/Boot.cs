@@ -97,7 +97,7 @@ public static class Boot
             if (SelfUpdate.HandOff(ref args))
                 return 0;
             CrashScreen.Off = args.Contains("--no-crash-screen", StringComparer.Ordinal);
-            // --import-green GREEN SOURCE...: the phone setup's import, on a PC (testing, or a dump downloaded there).
+            // --import-green GREEN SOURCE...: the phone setup's import, on a PC (testing, or a player's own dump there).
             if (args is ["--import-green", var green, .. var sources] && sources.Length > 0)
             {
                 var import = new GreenImport(green);

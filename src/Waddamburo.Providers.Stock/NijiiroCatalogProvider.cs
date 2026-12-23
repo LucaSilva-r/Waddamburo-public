@@ -21,6 +21,10 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
     private const int MaximumFileBytes = 16 * 1024 * 1024;
     private const int MaximumMeasures = 16_384;
     private const int MaximumNotes = 1_000_000;
+    // The highest song number in version 39's song table: Waddamburo supports Nijiiro up to 39 and no later version,
+    // the one in arcades included (README.md). A deliberate limit: do not raise it for a newer release.
+    // ponytail: the song table is the only version an installation's own data shows; a later version that added no song passes.
+    private const int NewestSupportedSong = 1198;
     private const string Courses = "enhmx";
     private static readonly string[] StarFields = ["starEasy", "starNormal", "starHard", "starMania", "starUra"];
     private static readonly string[] BranchFields = ["branchEasy", "branchNormal", "branchHard", "branchMania", "branchUra"];
@@ -66,12 +70,15 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
     /// </summary>
     public bool KeysMissing { get; private set; }
 
+    /// <summary>After <see cref="Problem"/>: a version after 39 (or its songs added to an older one), which is not supported.</summary>
+    public bool TooNew { get; private set; }
+
     /// <summary>True when the folder resolves to a Nijiiro data folder.</summary>
     public bool Exists => Directory.Exists(Path.Combine(_root, "fumen")) && Directory.Exists(Path.Combine(_root, "sound"));
 
     /// <summary>
-    /// Why the installation cannot be played (null: it can): no data there, or its song table does not
-    /// decrypt (config.cfg's keys are missing or wrong, so no chart or song would either).
+    /// Why the installation cannot be played (null: it can): no data there, a version after 39, or its song table does
+    /// not decrypt (config.cfg's keys are missing or wrong, so no chart or song would either).
     /// </summary>
     public string? Problem
     {
@@ -82,7 +89,8 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
             try
             {
                 _ = musicinfo();
-                return null;
+                TooNew = NewestSong > NewestSupportedSong;
+                return TooNew ? "Nijiiro versions after 39 are not supported." : null;
             }
             catch (Exception exception) when (exception is InvalidDataException or IOException or JsonException
                 or KeyNotFoundException or InvalidOperationException or UnauthorizedAccessException)

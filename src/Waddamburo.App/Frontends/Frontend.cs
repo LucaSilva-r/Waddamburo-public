@@ -24,6 +24,9 @@ internal sealed record Frontend(string Name, bool GameMovies, bool GameSounds, b
     /// <summary>Settings, scores, search and notices in the Green-styled overlay package (skins/green): Green's, Nijiiro's.</summary>
     public bool GreenOverlays => GameMovies || ScriptedScreens;
 
+    /// <summary>"Waddamburo vX.Y.Z" stays in a corner: on any game's screens, so nobody takes them for the original game.</summary>
+    public bool VersionMark => Name != "waddamburo";
+
     public static Frontend Green { get; } = new("green", GameMovies: true, GameSounds: true, Mascot: true, Attract: true, Waiwai: true,
         AiBattle: true, Rewards: true);
 

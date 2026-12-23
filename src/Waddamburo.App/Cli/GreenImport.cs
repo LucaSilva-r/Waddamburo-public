@@ -4,7 +4,7 @@ using Waddamburo.Formats.Packages;
 namespace Waddamburo.App.Cli;
 
 /// <summary>
-/// Takes Green's game data out of whatever a player downloaded, on the device itself: a dump archive (zip, 7z, rar, tar,
+/// Takes Green's game data out of the player's own dump, on the device itself: an archive (zip, 7z, rar, tar,
 /// any folder layout inside), arcade update packages (DATA00010.BIN and on, also inside an archive), several of them in
 /// one go. Only the files Green's manifests list are written (<see cref="GreenData.ImportFiles"/>), found wherever their
 /// data folder sits, so nothing else of a 20 GB dump lands on the phone; a missing update file is no error. Later

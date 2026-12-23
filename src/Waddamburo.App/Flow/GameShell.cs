@@ -917,7 +917,7 @@ internal sealed partial class GameShell : IDisposable
             (var diagnosticResult, _diagnosticWaiwai) = diagnosticResults(options.StartScene);
             _diagnosticResult = diagnosticResult;
 
-            // A Green from before the update that added AI battle (the web archive's): the mode select leaves it out.
+            // A Green from before the update that added AI battle: the mode select leaves it out.
             AiBattle.Installed = Cli.GreenData.HasAiBattle(Path.GetDirectoryName(dataRoot)!);
             if (!AiBattle.Installed && Frontend.AiBattle)
             {
