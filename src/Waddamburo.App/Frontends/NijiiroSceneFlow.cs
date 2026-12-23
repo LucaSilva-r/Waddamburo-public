@@ -750,14 +750,15 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         return lane(0) with { Second = plays.Count > 1 ? lane(1) : null };
     }
 
-    /// <summary>The first nijiiro_folder's Data/x64 (the folder holding lumen/); null: none.</summary>
+    /// <summary>
+    /// The Data/x64 (the folder holding lumen/) the screens come from; null: none. The first nijiiro_folder with their
+    /// scripts: an older release, there for its songs, has none.
+    /// </summary>
     internal static string? DataFolder(ArcadeSettings arcade)
     {
-        var folder = ArcadeSettings.Folders(arcade.NijiiroFolder).FirstOrDefault();
-        if (folder is null)
-            return null;
-        var root = new NijiiroCatalogProvider(folder).Root;
-        return Directory.Exists(Path.Combine(root, "lumen")) ? root : null;
+        var roots = ArcadeSettings.Folders(arcade.NijiiroFolder).Select(static folder => new NijiiroCatalogProvider(folder).Root)
+            .Where(static root => Directory.Exists(Path.Combine(root, "lumen"))).ToArray();
+        return roots.FirstOrDefault(static root => File.Exists(Path.Combine(root, "script", "attract", "title.tlb"))) ?? roots.FirstOrDefault();
     }
 
     /// <summary>Gameplay plays Nijiiro's enso movies: its loose movies load, its layout table places them.</summary>
@@ -791,7 +792,11 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         }
     }
 
-    /// <summary>The first nijiiro_folder's movies, scripts, sounds and (with the keys) its word list and songs.</summary>
+    private static NijiiroSongEntry[] songEntries(NijiiroCatalogProvider provider) =>
+        [.. provider.ReadMusicEntries().Select(static e => new NijiiroSongEntry(e.UniqueId, e.Id, e.GenreNo, e.Stars, e.Branches,
+            e.IsPapaMama, e.SongBankName) { AiSections = e.AiSections })];
+
+    /// <summary><see cref="DataFolder"/>'s movies, scripts, sounds and (with the keys) its word list and songs.</summary>
     private Installation? open()
     {
         var data = DataFolder(Shell.Arcade);
@@ -807,8 +812,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         try
         {
             catalog = new NijiiroCatalogData(wordlist(provider),
-                [.. provider.ReadMusicEntries().Select(static e => new NijiiroSongEntry(e.UniqueId, e.Id, e.GenreNo, e.Stars, e.Branches,
-                    e.IsPapaMama, e.SongBankName) { AiSections = e.AiSections })])
+                songEntries(provider))
             {
                 AiRewards = [.. provider.ReadAiRewards().Select(static r => new NijiiroReward(r.Wins, r.Type, r.UniqueId, r.NameKey, r.Plate))],
                 Folders = [.. provider.ReadFolders().Select(static f => new NijiiroFolder(f.Id, f.UniqueId, f.Voice, f.Songs, f.Swapped))],
@@ -820,12 +824,30 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         {
             Console.Error.WriteLine($"Nijiiro: no word list or songs ({exception.Message}); check nijiiro_datatable_key.");
         }
+        // The songs the other installations have and this one doesn't (each release drops some).
+        var others = ArcadeSettings.Folders(Shell.Arcade.NijiiroFolder)
+            .Select(folder => new NijiiroCatalogProvider(folder, keys: provider.Keys))
+            .Where(other => other.Exists && other.Root != data).ToArray();
+        foreach (var other in others)
+        {
+            try
+            {
+                catalog = catalog.WithMissingSongsOf(new(wordlist(other), songEntries(other)));
+            }
+            catch (Exception exception) when (exception is IOException or InvalidDataException or System.Security.Cryptography.CryptographicException)
+            {
+                Console.Error.WriteLine($"Nijiiro: the songs of {other.Root} are left out ({exception.Message}).");
+            }
+        }
         NijiiroIndicators.Words = catalog.Wordlist;
         if (Shell.Skin.Gameplay is Waddamburo.Skins.Nijiiro.NijiiroGameplaySkin skin)
             skin.Wordlist = catalog.Wordlist;
         Console.WriteLine($"Nijiiro: {catalog.Songs.Count} songs by genre: " + string.Join(", ",
             catalog.Songs.GroupBy(static song => song.GenreNo).OrderBy(static g => g.Key).Select(static g => $"{g.Key}={g.Count()}")));
-        var installation = new Installation(source, textures, new NijiiroMovieBuilder(source, textures), new NijiiroAudioPlayer(data, Shell.Audio), catalog);
+        var installation = new Installation(source, textures, new NijiiroMovieBuilder(source, textures), new NijiiroAudioPlayer(data, Shell.Audio)
+        {
+            OtherSoundRoots = [.. others.Select(static other => Path.Combine(other.Root, "sound"))],
+        }, catalog);
         installation.LoadAhead();
         return installation;
     }

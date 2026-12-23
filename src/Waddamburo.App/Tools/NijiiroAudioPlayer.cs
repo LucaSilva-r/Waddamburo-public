@@ -468,8 +468,16 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
         return false;
     }
 
-    private string bankPath(string bank) =>
-        Path.Combine(_soundRoot, bank.EndsWith(".nus3bank", StringComparison.OrdinalIgnoreCase) ? bank : bank + ".nus3bank");
+    /// <summary>Other installations' sound folders: the previews of songs only they have.</summary>
+    public IReadOnlyList<string> OtherSoundRoots { get; init; } = [];
+
+    private string bankPath(string bank)
+    {
+        var name = bank.EndsWith(".nus3bank", StringComparison.OrdinalIgnoreCase) ? bank : bank + ".nus3bank";
+        var path = Path.Combine(_soundRoot, name);
+        return OtherSoundRoots.Count == 0 || !bank.StartsWith("song_", StringComparison.OrdinalIgnoreCase) || File.Exists(path) ? path
+            : OtherSoundRoots.Select(root => Path.Combine(root, name)).FirstOrDefault(File.Exists) ?? path;
+    }
 
     private Task<Nus3BankIndex?> bankIndex(string path, bool background)
     {

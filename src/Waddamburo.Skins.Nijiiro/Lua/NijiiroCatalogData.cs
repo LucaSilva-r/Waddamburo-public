@@ -32,6 +32,31 @@ public sealed record NijiiroCatalogData(
     /// <summary>The unique ids of the songs marked new.</summary>
     public IReadOnlySet<int> NewSongs { get; init; } = new HashSet<int>();
 
+    /// <summary>
+    /// With the songs only <paramref name="other"/> (another installation) has, at the end of their genres' folders.
+    /// </summary>
+    public NijiiroCatalogData WithMissingSongsOf(NijiiroCatalogData other)
+    {
+        var ids = Songs.Select(static song => song.Id).ToHashSet(StringComparer.Ordinal);
+        var numbers = Songs.Select(static song => song.UniqueId).ToHashSet();
+        var added = other.Songs.Where(song => !ids.Contains(song.Id) && numbers.Add(song.UniqueId)).ToArray();
+        if (added.Length == 0)
+            return this;
+        var words = new Dictionary<string, string>(other.Wordlist, StringComparer.Ordinal);
+        foreach (var (key, text) in Wordlist)
+            words[key] = text;
+        return this with
+        {
+            Wordlist = words,
+            Songs = [.. Songs, .. added],
+            // A genre's folder number is 100 + the genre's.
+            Folders = [.. Folders.Select(folder => folder with
+            {
+                Songs = [.. folder.Songs, .. added.Where(song => 100 + song.GenreNo == folder.UniqueId).Select(static song => song.UniqueId)],
+            })],
+        };
+    }
+
     public static NijiiroCatalogData Empty { get; } =
         new(new Dictionary<string, string>(StringComparer.Ordinal), []);
 }
