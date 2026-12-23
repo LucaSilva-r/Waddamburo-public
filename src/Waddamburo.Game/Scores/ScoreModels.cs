@@ -75,7 +75,7 @@ public sealed record ProfileLocks(List<string> Songs, List<int> Kigurumi, List<i
 }
 
 /// <summary>One line of a chart's server ranking: a player's best.</summary>
-public sealed record RankingEntry(long Baid, string Name, int Score);
+public sealed record RankingEntry(long Baid, string Name, int Score, int Rolls = 0);
 
 /// <summary>A chart's best crown, as the server numbers them (Dondaful 3: 全良, no 可 and no 不可).</summary>
 public enum TaikoCrown { None, Clear, FullCombo, Dondaful }

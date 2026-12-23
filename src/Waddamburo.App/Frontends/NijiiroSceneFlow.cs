@@ -680,7 +680,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         for (var lane = 0; lane < players.Length; lane++)
         {
             var side = (int)players[lane].Player;
-            _previousBest[lane] = Shell.Best(side, players[lane].Chart.ToString())?.Score ?? 0;
+            _previousBest[lane] = Shell.Arcade.ArcadeScore ? 0 : Shell.Best(side, players[lane].Chart.ToString())?.Score ?? 0;
             TaikoGuest.LastCourse[side] = Math.Min((int)players[lane].Course, (int)TaikoCourse.Oni);
         }
         if (Shell.Skin.Gameplay is NijiiroGameplaySkin skin)
@@ -698,8 +698,9 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         {
             var play = plays[index];
             return new NijiiroEnsoResult(_lastSong ?? "", (int)play.Course, (int)play.Score, play.Great, play.Good, play.Miss,
-                play.MaxCombo, play.Rolls, play.GaugeSegments,
-                play.Cleared && !Shell.GameplayFlow.Skipped, _previousBest[index], _lastStage);
+                play.MaxCombo, play.Rolls + play.BalloonHits, play.GaugeSegments,
+                play.Cleared && !Shell.GameplayFlow.Skipped, _previousBest[index], _lastStage)
+                { RankedScore = (int)Shell.Gameplay.Results[index].Score };
         }
         if (plays.Count == 0) return null;
         // The other lane of a battle is AI-Don's.

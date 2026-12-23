@@ -389,6 +389,12 @@ public sealed partial record ArcadeSettings
 
         """,
         """
+        # arcade_score (also in the Settings menu): songs and results show each chart's own arcade score. Records and
+        # leaderboards always use the score out of 1,000,000.
+        arcade_score = false
+
+        """,
+        """
         # arcade_hud (also in the Settings menu, home only): song select's timer, the song number (N曲目) and the
         # free-play line, which mean nothing at home. false = hidden.
         arcade_hud = false
@@ -516,6 +522,9 @@ public sealed partial record ArcadeSettings
 
     /// <summary>Home: songs play themselves (a reviewed play, never saved).</summary>
     public bool Autoplay { get; init; }
+
+    /// <summary>Songs and results show the chart's own arcade score; records and leaderboards keep the 1,000,000 one.</summary>
+    public bool ArcadeScore { get; init; }
 
     /// <summary>Home: the arcade's timer, song number and free-play line show.</summary>
     public bool ArcadeHud { get; init; }

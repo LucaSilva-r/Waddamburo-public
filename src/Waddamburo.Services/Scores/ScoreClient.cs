@@ -287,13 +287,10 @@ public sealed class ScoreClient(HttpClient http)
     /// A chart's leaderboard: each player's best play, best first, and the asking player's own best with
     /// its place (null when they have none). A cabinet names the player with <paramref name="baid"/>.
     /// </summary>
-    /// <remarks><paramref name="shinuchi"/>: the 真打 plays' board (their own scale) instead of the normal one.</remarks>
     public async Task<(List<ScoreRow> Scores, ScoreRow? Mine)> LeaderboardAsync(string chartSha256, long? baid = null,
-        bool shinuchi = false, CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default)
     {
         var url = $"api/wdb/charts/{chartSha256}/scores{query(baid)}";
-        if (shinuchi)
-            url += url.Contains('?', StringComparison.Ordinal) ? "&shinuchi=1" : "?shinuchi=1";
         using var response = await http.GetAsync(url, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         var result = (await response.Content.ReadFromJsonAsync(ScoreJson.Default.LeaderboardResult, cancellationToken).ConfigureAwait(false))!;

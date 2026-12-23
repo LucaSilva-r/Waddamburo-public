@@ -81,6 +81,6 @@ public sealed class TaikoPlayOptionsTests
             score.Apply(new TaikoNoteJudgement(note, played.HitObjects[note], TaikoHitResult.Great, TimeSpan.Zero, false), at);
         score.Apply(new TaikoNoteJudgement(3, played.HitObjects[3], TaikoHitResult.Good, TimeSpan.Zero, false), at);
         var shinuchi = played.ShinuchiBase!.Value;
-        Assert.Equal(3 * shinuchi + (shinuchi / 2 + 9) / 10 * 10, score.Value);
+        Assert.Equal(3 * shinuchi + (shinuchi / 2 + 9) / 10 * 10, score.Arcade);
     }
 }

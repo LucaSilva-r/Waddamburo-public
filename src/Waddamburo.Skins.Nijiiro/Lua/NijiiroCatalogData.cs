@@ -75,7 +75,11 @@ public sealed record NijiiroEnsoResult(
     int GaugeSegments,
     bool Cleared,
     long? PreviousBest = null,
-    bool LastSong = false, NijiiroEnsoResult? Second = null, NijiiroAiResult? Ai = null);
+    bool LastSong = false, NijiiroEnsoResult? Second = null, NijiiroAiResult? Ai = null)
+{
+    /// <summary>The score its rank (粋, 雅, 極) comes from, when <see cref="Score"/> shows the chart's own scoring.</summary>
+    public int RankedScore { get; init; } = Score;
+}
 
 /// <summary>
 /// An AI battle's results: its sections and their scores, the player's section bests before it, and with a player whose

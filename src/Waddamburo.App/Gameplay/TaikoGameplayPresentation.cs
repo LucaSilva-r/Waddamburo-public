@@ -102,6 +102,9 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
     /// <summary>Online play: this player's hits go to the other player through it.</summary>
     public HitRelay? Relay { get; set; }
 
+    /// <summary>The arcade_score setting: the lanes show the chart's own scoring instead of the score kept.</summary>
+    public bool ArcadeScore { get; set; }
+
     /// <summary>The dan course being played (null: a normal song): its gauge and requirements panel show.</summary>
     public Waddamburo.Game.Dan.DanCourse? Dan { get; set; }
 
@@ -189,7 +192,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             _shared = [];
             _lanes = [new Lane(gameplaySkin, charts[0], layers, courses[0], side, lane: 0, players: 1, null,
                 playHitSound, playEventSound, review: reviews?[0], options: Options.ElementAtOrDefault(0), relay: Relay, dan: Dan, danArt: DanChallengeArt, endBanner: EndBanner,
-                helpingHand: HelpingHand)];
+                helpingHand: HelpingHand, arcadeScore: ArcadeScore)];
             return;
         }
         // The kusudama and song title belong to the first lane's layers; both lanes use the kusudama. Online only this
@@ -799,7 +802,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             Action<int?, GameplaySoundEvent, int>? playEventSound, WaiwaiVoltage? stage = null, ReviewTimeline? review = null,
             TaikoPlayOptions options = default, bool endBanner = true, Waddamburo.Game.Dan.DanCourse? dan = null, LumenNativeSurfaceKey? danArt = null,
             RemoteLaneFeed? remote = null, HitRelay? relay = null, LumenSceneLayer? donStage = null, bool ghostBattle = false,
-            bool helpingHand = false)
+            bool helpingHand = false, bool arcadeScore = false)
         {
             _helpingHand = helpingHand;
             _relay = relay;
@@ -838,6 +841,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             var gaugeMovie = layers.Layer(gaugeName)?.Player;
             var gauge = TaikoSoulGauge.For(chart, course, dan?.ExactGauge == true);
             var score = new TaikoScore(chart, WindowsFor(chart, course).Good);
+            long shownScore() => arcadeScore ? score.Arcade : score.Value;
             var banner = skin("action_result"); // the end-of-song banner; none in Waiwai
             // The skin's movies are driven from what is published (the game's by their adapter; ours read it themselves).
             var gameMovies = gameplaySkin.LaneMovies(layers, gaugeName, () => gauge.FilledSegments, kusudama?.Layer);
@@ -883,8 +887,9 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             publish("play.gauge", LumenHostValue.FromNumber(0));
             void updateScore(long award, bool popup = true)
             {
-                publish("play.score", LumenHostValue.FromNumber(score.Value));
-                if (popup) emit("score.added", LumenHostValue.FromNumber(award));
+                publish("play.score", LumenHostValue.FromNumber(shownScore()));
+                // A miss (or an Ok after a perfect run) takes some of the accuracy back: the score falls, nothing pops up.
+                if (popup && award > 0) emit("score.added", LumenHostValue.FromNumber(award));
             }
             LumenPlayer[] noteMovies = [.. NoteMovieNames.Where(layers.ContainsKey).Select(name => layers[name].Player)];
             gameMovies.StartNotes(noteMovies);
@@ -986,8 +991,8 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             ITaikoJudgementSource counted = _live is null ? _source : _session;
             counted.LongNoteHit += progress =>
             {
-                var previousScore = score.Value;
-                if (score.Apply(progress, counted.CurrentTime)) updateScore(score.Value - previousScore);
+                var previousScore = shownScore();
+                if (score.Apply(progress, counted.CurrentTime)) updateScore(shownScore() - previousScore);
                 if (!progress.Note.IsBalloon) gameMovies.RollHit();
                 sound(progress.Note.Kind == PlayableLongNoteKind.BigRoll ? GameplaySoundEvent.BigLongHit
                     : progress.LastAction is TaikoInputAction.LeftKa or TaikoInputAction.RightKa ? GameplaySoundEvent.LongKaHit
@@ -1002,7 +1007,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             // Waiwai: both players share the voltage (clear at its norm).
             _result = () => new TaikoPlayResult(course, score.Value, great, good, miss, maxCombo,
                 score.RollHits, stage?.Segments ?? gauge.FilledSegments,
-                (stage?.State ?? gauge.State) != TaikoGaugeState.BelowClear) { Options = options, BalloonHits = score.BalloonHits };
+                (stage?.State ?? gauge.State) != TaikoGaugeState.BelowClear) { Options = options, BalloonHits = score.BalloonHits, ArcadeScore = score.Arcade };
             if (dan is not null && danArt is { } challengeArt)
                 gameMovies.ShowDanChallenge(challengeArt);
             var danProgress = default(Waddamburo.Game.Dan.DanProgress);
@@ -1014,7 +1019,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             var danPanel = dan is null ? null : new DanExamPanel(dan, publish, publishItem);
             void publishPlay()
             {
-                publish("play.score", LumenHostValue.FromNumber(score.Value));
+                publish("play.score", LumenHostValue.FromNumber(shownScore()));
                 publish("play.combo", LumenHostValue.FromNumber(score.Combo));
                 publish("play.maxCombo", LumenHostValue.FromNumber(maxCombo));
                 publish("play.gauge", LumenHostValue.FromNumber((double)gauge.Value / TaikoSoulGauge.Max));
@@ -1149,10 +1154,10 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                         _presentation?.PlayfieldPlacement(counted.CurrentTime) ?? Waddamburo.Lumen.Runtime.LumenMatrix.Identity);
                 }
                 stage?.Apply(judgement);
-                var previousScore = score.Value;
+                var previousScore = shownScore();
                 if (score.Apply(judgement, counted.CurrentTime))
                 {
-                    var award = score.Value - previousScore;
+                    var award = shownScore() - previousScore;
                     // A big hit is one popup with both halves (Green: one Create per hit; two "+1090" read as a big
                     // note scoring single, reported on Discord). Its completion follows at once, except a duet's hand
                     // note, whose other half is the partner's.

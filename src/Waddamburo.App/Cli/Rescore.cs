@@ -13,13 +13,19 @@ namespace Waddamburo.App.Cli;
 /// (the chart import's gzipped canonical notes, base64), <c>source</c> (the chart's <see cref="SongSourceKind"/>
 /// name, for its windows), <c>options</c>, <c>seed</c>, <c>replay</c> (base64). Writes one JSON line per play:
 /// its id and the result under <see cref="PlayRecord.CurrentScoringVersion"/> with its <see cref="PlayTimeline"/>,
-/// or its id and an error.
+/// or its id and an error. Without a <c>replay</c>, only the chart's own <c>pp_max</c>.
 /// No game data, window or audio.
 /// </summary>
 internal static class Rescore
 {
     public static int Run(Stream input, Stream output) => Each(input, output, static (charts, play, writer) =>
     {
+        if (play.Replay.Length == 0)
+        {
+            var (chart, course) = Chart(charts, play.Notes, play.Source);
+            writer.WriteNumber("pp_max", Math.Round(TaikoPerformance.Max(chart, TaikoGameplayPresentation.WindowsFor(chart, course).Great), 2));
+            return;
+        }
         var result = Score(charts, play.Notes, play.Source, play.Options, play.Seed, play.Replay);
         writer.WriteNumber("course", (int)result.Course);
         writer.WriteNumber("score", result.Score);
@@ -29,6 +35,7 @@ internal static class Rescore
         writer.WriteNumber("max_combo", result.MaxCombo);
         writer.WriteNumber("rolls", result.Rolls);
         writer.WriteNumber("roll_max", result.RollMax); // the chart's, beside the play's drumroll hits
+        writer.WriteNumber("pp", Math.Round(result.Performance, 2));
         writer.WriteNumber("gauge", result.GaugeSegments);
         writer.WriteBoolean("cleared", result.Cleared);
         writer.WriteNumber("scoring_version", PlayRecord.CurrentScoringVersion);
@@ -234,7 +241,7 @@ internal static class Rescore
                 var notes = Convert.FromBase64String(play.GetProperty("notes").GetString() ?? "");
                 var options = play.TryGetProperty("options", out var bits) && bits.ValueKind == JsonValueKind.Number ? bits.GetInt32() : 0;
                 int? seed = play.TryGetProperty("seed", out var drawn) && drawn.ValueKind == JsonValueKind.Number ? drawn.GetInt32() : null;
-                var replay = Convert.FromBase64String(play.GetProperty("replay").GetString() ?? "");
+                var replay = Convert.FromBase64String(play.TryGetProperty("replay", out var inputs) ? inputs.GetString() ?? "" : "");
                 write(charts, new StoredPlay(notes, source, options, seed, replay)
                 {
                     AiBattle = play.TryGetProperty("ai_battle", out var battle) && battle.ValueKind == JsonValueKind.Object ? battle : null,

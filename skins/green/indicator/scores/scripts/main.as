@@ -9,7 +9,7 @@ var INK = 0x1a1a1a, WHITE = 0xffffff;
 var CROWN = {allGreat: 0xff5fb0, fullCombo: 0xffd21a, clear: WHITE};
 var MEDAL = [0xffd21a, 0xd7dde3, 0xe69a5a];
 // board.list's names for the lists, in board.kindName's order.
-var LISTS = ["leaderboard", "shinuchi", "mine"];
+var LISTS = ["leaderboard", "mine"];
 var drawn = -1;
 var made = 0;
 

@@ -17,7 +17,7 @@ namespace Waddamburo.App.Flow.SongSelect;
 /// difficulties) opens its leaderboard from TaikOnline, each player's best play, or the player's own
 /// plays; picking one lets you watch or challenge its replay. The cursor moves over the lists, the
 /// difficulties and the plays (MenuFocus), the centre picks; the other keys are GameActions' (Scores opens and closes it, Leaderboard switches
-/// leaderboard/own plays, ShinuchiBoard the normal/真打 leaderboard, Confirm selects; Escape closes).
+/// leaderboard/own plays, Confirm selects; Escape closes).
 /// Practice starts from a play's pause menu instead, with its own options. The own plays also list the
 /// failed plays and successful plays awaiting upload (in their own colour, replayed from the local store), offline too.
 /// </summary>
@@ -31,7 +31,6 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
     private SongChartDescriptor[] _charts = [];
     private int _chart;
     private bool _mine;
-    private bool _shinuchi;
     private MenuFocus.Stop _at;
 
     private Guid? replayId(ScoreRow play) => ScoreMovie.ReplayId(shell.Arcade.Server, play);
@@ -41,7 +40,7 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
     private ScoreProfile? _profile;
     private ScoreClient? _client;
     // Per chart and list (leaderboard / own): the request under way or done.
-    private readonly Dictionary<(int Chart, bool Mine, bool Shinuchi), Task<List<ScoreRow>>> _lists = [];
+    private readonly Dictionary<(int Chart, bool Mine), Task<List<ScoreRow>>> _lists = [];
     private readonly Dictionary<Guid, TaikoReplay> _localReplays = []; // the local-only plays' replays, by play
     private Task<ReplayDownload>? _watching;
     private string? _error;
@@ -98,13 +97,10 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
             }
         }
         // The shortcuts change the list wherever the cursor is; from a play it goes to the new list's first.
-        if (listCount > 0 && (GameActions.Down(keys, GameAction.Leaderboard) || GameActions.Down(keys, GameAction.ShinuchiBoard) && !_mine))
+        if (listCount > 0 && GameActions.Down(keys, GameAction.Leaderboard))
         {
             shell.Sounds?.Menu(don: true);
-            if (GameActions.Down(keys, GameAction.Leaderboard))
-                _mine = !_mine;
-            else
-                _shinuchi = !_shinuchi;
+            _mine = !_mine;
             _at = _at.Line >= FirstPlay ? new(FirstPlay, 0) : _at.Line == TopLine ? new(TopLine, currentList) : _at;
         }
         if (MenuFocus.Read(keys) is not FocusMove.None and var move)
@@ -172,9 +168,9 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
 
     // The cursor's lines, from the top: the lists and Back, the difficulties, then a line a play (the play, its link).
     private const int TopLine = 0, ChartLine = 1, FirstPlay = 2;
-    // The lists an account has: leaderboard, 真打 leaderboard, own plays. A guest has only the own plays: no choice.
-    private int listCount => _client is null ? 0 : 3;
-    private int currentList => _mine ? 2 : _shinuchi ? 1 : 0;
+    // The lists an account has: leaderboard, own plays. A guest has only the own plays: no choice.
+    private int listCount => _client is null ? 0 : 2;
+    private int currentList => _mine ? 1 : 0;
 
     private MenuFocus.Line[] lines() =>
     [
@@ -185,7 +181,7 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
     private void showList(int list)
     {
         if (_client is not null)
-            (_mine, _shinuchi) = (list == 2, list == 1);
+            _mine = list == 1;
     }
 
     private Guid? _linkDown;
@@ -275,7 +271,7 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
         _lists.Clear();
         _localReplays.Clear();
         // The cursor starts on the difficulty: an empty list has no play to be on.
-        (_mine, _shinuchi, _at, _watching, _error) = (_client is null, false, new(ChartLine, _chart), null, null);
+        (_mine, _at, _watching, _error) = (_client is null, new(ChartLine, _chart), null, null);
         IsOpen = true;
         return true;
     }
@@ -289,19 +285,18 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
         // Offline, only the own plays kept on this PC.
         if (client is null && (!_mine || _profile is null || shell.Sync.Scores is null))
             return null;
-        var key = (_chart, _mine, _mine ? false : _shinuchi);
+        var key = (_chart, _mine);
         if (!_lists.TryGetValue(key, out var task))
         {
             var chart = _charts[_chart];
             var mine = _mine;
-            var shinuchi = _shinuchi;
             _lists[key] = task = Task.Run(async () =>
             {
                 // The server knows charts by their notes' hash.
                 var sha = await shell.ChartHashes.HashAsync(chart).ConfigureAwait(false)
                     ?? throw new InvalidOperationException("The chart has no course.");
                 if (!mine)
-                    return (await client!.LeaderboardAsync(sha, shinuchi: shinuchi).ConfigureAwait(false)).Scores;
+                    return (await client!.LeaderboardAsync(sha).ConfigureAwait(false)).Scores;
                 var local = _profile is { } profile && shell.Sync.Scores is { } scores ? scores.LocalPlays(profile.Baid, sha) : [];
                 lock (_localReplays)
                     foreach (var (row, replay) in local)
@@ -387,7 +382,7 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
 
     private string title() => (shell.Arcade.EnglishTitles ? _song!.Descriptor.Title.English : _song!.Descriptor.Title.Japanese) ?? _song.Descriptor.Title.Primary;
 
-    private string listName() => T(_mine ? "score_list.mine" : _shinuchi ? "score_list.leaderboard_shinuchi" : "score_list.leaderboard");
+    private string listName() => T(_mine ? "score_list.mine" : "score_list.leaderboard");
 
     private static string keysHint() => T("score_list.keys", GameActions.Name(GameAction.Confirm), GameActions.Name(GameAction.Scores));
 
@@ -411,9 +406,9 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
             return;
         movie.Hidden = !IsOpen || _song is null;
         if (!movie.Hidden)
-            movie.Show(new ScoreMovie.Board(title(), _mine ? "mine" : _shinuchi ? "shinuchi" : "leaderboard", listName(), keysHint(),
+            movie.Show(new ScoreMovie.Board(title(), _mine ? "mine" : "leaderboard", listName(), keysHint(),
                 T("touch.close"), message(), _selection, _at.Index, _linkSelected,
-                listCount == 0 ? [] : [T("score_list.leaderboard"), T("score_list.shinuchi"), T("score_list.mine")],
+                listCount == 0 ? [] : [T("score_list.leaderboard"), T("score_list.mine")],
                 [.. _charts.Select(static chart => new ScoreMovie.Tab(CourseNames[(int)chart.Course!.Value], CourseIds[(int)chart.Course!.Value], chart.Level))],
                 _chart,
                 [.. Rows().Select(play => new ScoreMovie.Play(play.Rank, _mine ? when(play) : play.Name, play.Score,
@@ -460,9 +455,9 @@ internal sealed class ScoreListOverlay(GameShell shell, OverlayPainter painter, 
         }
         // The list under the cursor while it is on them (in grey until picked), else the one shown.
         var pointed = _selection == -2 ? _at.Index : currentList;
-        quads.Add(painter.Text(pointed == currentList ? listName() : T(pointed == 0 ? "score_list.leaderboard" : pointed == 1 ? "score_list.leaderboard_shinuchi" : "score_list.mine"), Left + 30, Top + 80, 400, 26, anchor: 0,
+        quads.Add(painter.Text(pointed == currentList ? listName() : T(pointed == 0 ? "score_list.leaderboard" : "score_list.mine"), Left + 30, Top + 80, 400, 26, anchor: 0,
             tint: pointed == currentList ? ((byte)255, (byte)205, (byte)80) : ((byte)170, (byte)175, (byte)190)));
-        quads.Add(painter.Text(T("score_list.switch", GameActions.Name(GameAction.Leaderboard), GameActions.Name(GameAction.ShinuchiBoard)), Left + Width - 30, Top + 80, 420, 22, anchor: 1, tint: (170, 175, 190)));
+        quads.Add(painter.Text(T("score_list.switch", GameActions.Name(GameAction.Leaderboard)), Left + Width - 30, Top + 80, 420, 22, anchor: 1, tint: (170, 175, 190)));
 
         var listTop = Top + 150;
         var shown = message();

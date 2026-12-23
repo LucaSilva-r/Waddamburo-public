@@ -841,7 +841,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         g["g_dramrollNum"] = pair(play => play.RollHits);
         g["g_tamashiiGage"] = pair(play => play.GaugeSegments);
         g["g_crown"] = pair(crown);
-        g["g_scoreRank"] = pair(play => scoreRank(play.Score));
+        g["g_scoreRank"] = pair(play => scoreRank(play.RankedScore));
         g["g_resultType"] = pair(play => play.Cleared ? (play.Miss == 0 ? 2 : 1) : 0);
         g["g_isCardUser"] = list(players?.HasAccount(0) == true, second is not null && players?.HasAccount(1) == true);
         g["g_resultDispOffDonKatsu"] = list(false, false);
@@ -893,7 +893,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         g["g_ensoResult_"] = !r.Cleared ? 0 : r.Miss != 0 ? 1 : r.Good != 0 ? 2 : 3;
         g["g_difficulty_"] = r.CourseIndex;
         g["g_crown_"] = crown(r);
-        g["g_scoreRank_"] = scoreRank(r.Score);
+        g["g_scoreRank_"] = scoreRank(r.RankedScore);
         g["g_tamashiiGage_"] = r.GaugeSegments;
         g["g_scoreNum_"] = r.Score;
         g["g_goodNum_"] = r.Great;
@@ -946,7 +946,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         g["g_totalDifficulty_"] = each(plays, static play => play.CourseIndex);
         g["g_totalScoreNum_"] = each(plays, static play => play.Score);
         g["g_totalCrown_"] = each(plays, static play => crown(play));
-        g["g_totalscoreRank_"] = each(plays, static play => scoreRank(play.Score));
+        g["g_totalscoreRank_"] = each(plays, static play => scoreRank(play.RankedScore));
         g["g_totalBestScoreNum_"] = each(plays, static play => play.PreviousBest ?? 0);
         g["g_totalBestCrown_"] = each(plays, static _ => 0);
         g["g_totalBestScoreRank_"] = each(plays, static play => scoreRank(play.PreviousBest ?? 0));
