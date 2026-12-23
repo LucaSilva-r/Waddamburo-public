@@ -17,6 +17,10 @@ set(_toolchain_args)
 if(CMAKE_TOOLCHAIN_FILE)
   set(_toolchain_args -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE})
 endif()
+# Without it the library needs the macOS of the machine that built it.
+if(APPLE AND CMAKE_OSX_DEPLOYMENT_TARGET)
+  list(APPEND _toolchain_args -DCMAKE_OSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET})
+endif()
 
 # bgfx's desktop GL renderer needs GL 4.3 (config.h clamps lower requests), which rules out
 # Ivy Bridge-era GPUs (GL 4.2 on Mesa). On Linux build the GLES 3.0 renderer instead: Mesa
