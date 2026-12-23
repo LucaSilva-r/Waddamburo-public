@@ -88,7 +88,11 @@ internal sealed partial class GameShell
     private TaikoPlayResult? _diagnosticResult;
 
     /// <summary>The last song's plays for its results (an online partner's beside this player's; a diagnostic start's).</summary>
-    public IReadOnlyList<TaikoPlayResult> PlayResults() => Gameplay.Results is { Count: > 0 } results ? Match.WithPartnerResult(results)
+    // With arcade_score they carry the chart's own score, as the song showed it (no best then: it's on the other scale).
+    public IReadOnlyList<TaikoPlayResult> PlayResults() => Arcade.ArcadeScore
+        ? [.. playResults().Select(static play => play with { Score = play.ArcadeScore })] : playResults();
+
+    private IReadOnlyList<TaikoPlayResult> playResults() => Gameplay.Results is { Count: > 0 } results ? Match.WithPartnerResult(results)
         // ponytail: WADDAMBURO_RESULT_PLAYERS=2 shows the diagnostic result for both players.
         : _diagnosticResult is { } diagnostic
             ? DiagnosticSwitches.ResultPlayers == "2" ? [diagnostic, diagnostic] : [diagnostic]

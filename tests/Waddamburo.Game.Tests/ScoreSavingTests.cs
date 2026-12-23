@@ -122,7 +122,8 @@ public sealed class ScoreSavingTests
         // Drumroll hits only (the balloon's 3 are not counted), beside the half-second roll's 30 frames.
         Assert.Equal((30, 30), (result.Rolls, result.RollMax));
         // 1000 + Good in Go-Go (1000 / 20 * 10 * 1.2) doubled (a big note always scores big), 30 rolls x 120, 2 x 360 + 6000.
-        Assert.Equal(1000 + 1200 + 30 * 120 + 2 * 360 + 6000, result.Score);
+        Assert.Equal(1000 + 1200 + 30 * 120 + 2 * 360 + 6000, result.ArcadeScore);
+        Assert.Equal(229_086, result.Score); // the server keeps this one: a change here needs a new scoring version
         Assert.Equal(PlayRescore.Score(rescoreChart(), course, TaikoPlayOptions.None, null, replay, Windows), result);
     }
 
@@ -135,6 +136,7 @@ public sealed class ScoreSavingTests
         Assert.Equal([1L, 3, 2], placed.Top.Select(line => line.Baid));
         Assert.Equal(-1, RankingBoard.Place(top, 2, "b", 750).RankIn);
         Assert.Equal(-1, RankingBoard.Place(top, 9, "z", 700).RankIn); // a tie stays behind
+        Assert.Equal(2, RankingBoard.Place(top, 9, "z", 700, rolls: 1).RankIn); // unless it has more drumroll hits
         Assert.Equal(0, RankingBoard.Place([], 9, "z", 10).RankIn);
     }
 

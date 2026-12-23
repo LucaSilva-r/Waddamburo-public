@@ -143,6 +143,7 @@ internal static class SettingsCatalog
             }, 0, static v => v == 0 ? T("settings.skin.default") : Installed[v - 1].Name, int.MaxValue, Hint: T("settings.skin.hint"))),
         new(SettingsPage.Game),
         new(Setting: toggle("settings.autoplay", static s => s.Autoplay, static (s, v) => s with { Autoplay = v })),
+        new(Setting: toggle("settings.arcade_score", static s => s.ArcadeScore, static (s, v) => s with { ArcadeScore = v })),
         new(SettingsPage.Drums),
         new(Setting: toggle("settings.mouse_controls", static s => s.MouseControls, static (s, v) => s with { MouseControls = v }),
             Shown: static _ => !PlatformInfo.IsMobile),

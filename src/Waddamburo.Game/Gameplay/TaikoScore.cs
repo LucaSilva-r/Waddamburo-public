@@ -2,10 +2,22 @@ using Waddamburo.Catalog;
 
 namespace Waddamburo.Game.Gameplay;
 
-public readonly record struct TaikoScoreState(long Value, int Combo, int RollHits, int BalloonHits,
-    int PendingStrongIndex, long PendingStrongPoints);
+public readonly record struct TaikoScoreState(long Arcade, int Combo, int RollHits, int BalloonHits,
+    int PendingStrongIndex, long PendingStrongPoints, double Hits = 0, int Judged = 0, double Balloons = 0, double ComboPoints = 0,
+    int BalloonsBegun = 0, double PerfectComboPoints = 0);
 
-/// <summary>One-player score accumulated from accepted gameplay events.</summary>
+/// <summary>
+/// One-player score accumulated from accepted gameplay events. <see cref="Value"/> is the score plays are kept and ranked
+/// by, the same for every chart (after osu!lazer's taiko): 250,000 for the combo and 750,000 for the accuracy, so
+/// 1,000,000 is every note Great and every balloon popped; the drumroll hits (<see cref="RollHits"/>) only rank equal scores. <see cref="Arcade"/> is the
+/// chart's own scoring, which dan courses keep.
+/// </summary>
+/// <remarks>
+/// Combo: a note weighs log4 of the combo it makes, from 0.5 up to the 400th's, 1.2 times that in Go-Go; a Good half.
+/// Accuracy: Greats and half the Goods over the notes judged, to the power 3.6. A balloon counts as a note there, by the
+/// share of its hits made (it has no combo and never lowers the accuracy). Big notes count once. A chart with branches
+/// is measured on its master route, or on the notes played when those are more (some have a longer 玄人 route).
+/// </remarks>
 public sealed class TaikoScore
 {
     private readonly PlayableChart _chart;
@@ -16,6 +28,12 @@ public sealed class TaikoScore
     private int _pendingStrongIndex = -1;
     private long _pendingStrongPoints;
     private readonly TimeSpan _goodWindow;
+    // The new score: the notes judged and their hits (a Good half), the balloons' shares and the combo part so far.
+    // _perfectComboPoints and _balloonsBegun: what a perfect play would have by now, and the balloons hit at all.
+    private double _hits, _balloons, _comboPoints, _perfectComboPoints;
+    private int _judged, _balloonsBegun;
+    private readonly int _units; // the master route's notes and balloons
+    private readonly double _maxComboPoints;
 
     /// <param name="chart">The chart played.</param>
     /// <param name="goodWindow">The chart's Good window: a note hittable while Go-Go is on counts as Go-Go.</param>
@@ -38,19 +56,50 @@ public sealed class TaikoScore
         })];
         if (_songs.Length > 0)
             (_base, _step) = (_songs[0].Base, _songs[0].Step);
+        // Nijiiro's 続・〆ドレー2000 has its branches but notes on the first alone.
+        var route = chart.HitObjects.Any(static note => note.Branch is null or ChartBranch.Master) ? ChartBranch.Master : ChartBranch.Normal;
+        var combo = 0;
+        foreach (var note in chart.HitObjects)
+            if (PlayableChart.IsOn(note.Branch, route))
+                _maxComboPoints += comboPoints(note, ++combo);
+        _units = combo + chart.LongNotes.Count(note => note.IsBalloon && PlayableChart.IsOn(note.Branch, route));
     }
 
-    public long Value { get; private set; }
+    /// <summary>The score: up to 1,000,000. A dan course's is <see cref="Arcade"/>.</summary>
+    public long Value
+    {
+        get
+        {
+            if (_songs.Length > 0) return Arcade;
+            // ponytail: on a route longer than master's the score runs ahead until the end, where it is right.
+            var units = Math.Max(_units, _judged + _balloonsBegun);
+            var perfectCombo = Math.Max(_maxComboPoints, _perfectComboPoints);
+            var accuracy = units == 0 ? 0 : (_balloons + (_judged == 0 ? 0 : _judged * Math.Pow(_hits / _judged, 3.6))) / units;
+            var combo = perfectCombo > 0 ? _comboPoints / perfectCombo : accuracy; // a chart of balloons only
+            return (long)Math.Round(250_000 * combo + 750_000 * accuracy);
+        }
+    }
+
+    /// <summary>The score by the chart's own rules (its SCOREINIT/SCOREDIFF, or 真打).</summary>
+    public long Arcade { get; private set; }
     public int Combo { get; private set; }
     public int RollHits { get; private set; }
     public int BalloonHits { get; private set; }
 
     /// <summary>Everything the score carries, to restore it at a point of a reviewed play.</summary>
-    public TaikoScoreState State => new(Value, Combo, RollHits, BalloonHits, _pendingStrongIndex, _pendingStrongPoints);
+    public TaikoScoreState State => new(Arcade, Combo, RollHits, BalloonHits, _pendingStrongIndex, _pendingStrongPoints,
+        _hits, _judged, _balloons, _comboPoints, _balloonsBegun, _perfectComboPoints);
 
     public void Restore(TaikoScoreState state) =>
-        (Value, Combo, RollHits, BalloonHits, _pendingStrongIndex, _pendingStrongPoints) =
-        (state.Value, state.Combo, state.RollHits, state.BalloonHits, state.PendingStrongIndex, state.PendingStrongPoints);
+        (Arcade, Combo, RollHits, BalloonHits, _pendingStrongIndex, _pendingStrongPoints, _hits, _judged, _balloons, _comboPoints,
+            _balloonsBegun, _perfectComboPoints) =
+        (state.Arcade, state.Combo, state.RollHits, state.BalloonHits, state.PendingStrongIndex, state.PendingStrongPoints,
+            state.Hits, state.Judged, state.Balloons, state.ComboPoints, state.BalloonsBegun, state.PerfectComboPoints);
+
+    private double comboPoints(PlayableHitObject note, int combo) =>
+        Math.Clamp(Math.Log(combo, 4), 0.5, s_longestCombo) * (isGoGo(note) ? 1.2 : 1);
+
+    private static readonly double s_longestCombo = Math.Log(400, 4);
 
     public bool Apply(TaikoNoteJudgement judgement, TimeSpan time)
     {
@@ -61,24 +110,29 @@ public sealed class TaikoScore
         if (judgement.StrongHitCompleted)
         {
             if (judgement.NoteIndex == _pendingStrongIndex)
-                Value += _pendingStrongPoints;
+                Arcade += _pendingStrongPoints;
             _pendingStrongIndex = -1;
             _pendingStrongPoints = 0;
             return Value != previous;
         }
 
         if (judgement.Result is not { } result) return false;
+        _judged++;
+        _perfectComboPoints += comboPoints(judgement.HitObject, _judged);
         if (result == TaikoHitResult.Miss)
         {
             Combo = 0;
-            return false;
+            return Value != previous; // the accuracy fell
         }
+        var share = result == TaikoHitResult.Good ? 0.5 : 1;
+        _hits += share;
+        _comboPoints += comboPoints(judgement.HitObject, Combo + 1) * share;
 
         // 真打: the same value for every hit, a Good half of it rounded up to ten; no bonuses.
         if (_chart.ShinuchiBase is { } shinuchi)
         {
             var value = result == TaikoHitResult.Good ? (shinuchi / 2 + 9) / 10 * 10 : shinuchi;
-            Value += value;
+            Arcade += value;
             if (judgement.HitObject.IsStrong)
                 (_pendingStrongIndex, _pendingStrongPoints) = (judgement.NoteIndex, value);
             Combo++;
@@ -90,7 +144,7 @@ public sealed class TaikoScore
         var basic = ((long)_base + (long)_step * step) / 10 * 10;
         var points = result == TaikoHitResult.Good ? basic / 20 * 10 : basic;
         if (isGoGo(judgement.HitObject)) points = truncateToTen(points * 6, 5);
-        Value += points;
+        Arcade += points;
         if (judgement.HitObject.IsStrong)
         {
             _pendingStrongIndex = judgement.NoteIndex;
@@ -98,21 +152,28 @@ public sealed class TaikoScore
         }
         Combo++;
         if (Combo % 100 == 0)
-            Value += 10000;
+            Arcade += 10000;
         return Value != previous;
     }
 
     public bool Apply(TaikoLongNoteProgress progress, TimeSpan time)
     {
-        var previous = Value;
-        if (progress.Note.IsBalloon) BalloonHits++;
+        var previous = Arcade; // every hit adds to it; a drumroll's never to Value
+        if (progress.Note.IsBalloon)
+        {
+            BalloonHits++;
+            if (progress.Hits <= 1) _balloonsBegun++;
+            // The pop gives whatever is left (a kusudama two players share pops before either's own hits would).
+            var required = Math.Max(1, progress.Note.RequiredHits);
+            _balloons += progress.IsPopped ? 1 - (double)(Math.Clamp(progress.Hits, 1, required) - 1) / required : 1d / required;
+        }
         else RollHits++;
         var goGo = _chart.IsGoGoAt(progress.Note.IsBalloon ? progress.Note.StartTime : time, progress.Note.Branch);
         var points = progress.Note.IsBalloon
             ? progress.IsPopped ? 5000L : 300L
             : progress.Note.Kind == PlayableLongNoteKind.BigRoll ? 200L : 100L;
-        Value += goGo && _chart.ShinuchiBase is null ? points * 6 / 5 : points;
-        return Value != previous;
+        Arcade += goGo && _chart.ShinuchiBase is null ? points * 6 / 5 : points;
+        return Arcade != previous;
     }
 
     // A note is Go-Go when Go-Go is on anywhere in its Good window, at either end: the hit's timing never

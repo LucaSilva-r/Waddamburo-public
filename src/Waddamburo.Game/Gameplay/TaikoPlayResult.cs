@@ -29,7 +29,13 @@ public sealed record TaikoPlayResult(
     /// </summary>
     public int BalloonHits { get; init; }
 
-    /// <summary>The play options it was played with (真打 scores on its own scale).</summary>
+    /// <summary>The score by the chart's own rules (<see cref="TaikoScore.Arcade"/>), for the arcade_score setting.</summary>
+    public long ArcadeScore { get; init; }
+
+    /// <summary>What the play is worth in pp (<see cref="Scores.TaikoPerformance"/>); set by the rescorer for the score server (0 elsewhere).</summary>
+    public double Performance { get; init; }
+
+    /// <summary>The play options it was played with.</summary>
     public TaikoPlayOptions Options { get; init; }
 
     /// <summary>

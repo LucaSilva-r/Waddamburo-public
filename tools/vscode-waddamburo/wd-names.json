@@ -3678,7 +3678,7 @@
       "kind": "state",
       "type": "text",
       "scope": "board",
-      "description": "Which plays are listed: leaderboard (each player's best), shinuchi (the 真打 leaderboard) or mine (the player's own plays, newest first).",
+      "description": "Which plays are listed: leaderboard (each player's best) or mine (the player's own plays, newest first).",
       "sample": "leaderboard"
     },
     {
@@ -3734,7 +3734,7 @@
       "kind": "state",
       "type": "number",
       "scope": "board",
-      "description": "The cursor's place in its line: with board.selected -2 a list (0 leaderboard, 1 shinuchi, 2 mine), with -1 a difficulty (its place in the board.tab lists). It only points: board.list and board.tab are what shows until the centre picks.",
+      "description": "The cursor's place in its line: with board.selected -2 a list (0 leaderboard, 1 mine), with -1 a difficulty (its place in the board.tab lists). It only points: board.list and board.tab are what shows until the centre picks.",
       "sample": "1"
     },
     {
@@ -3743,14 +3743,14 @@
       "type": "number",
       "scope": "board",
       "description": "The lists to choose from: the length of board.kindName; 0 without an account (the own plays alone).",
-      "sample": "3"
+      "sample": "2"
     },
     {
       "name": "board.kindName",
       "kind": "list",
       "type": "text",
       "scope": "board",
-      "description": "A list's name, in the player's language: leaderboard, shinuchi, mine (board.press kind 1 to 3).",
+      "description": "A list's name, in the player's language: leaderboard, mine (board.press kind 1 to 2).",
       "sample": "Leaderboard"
     },
     {

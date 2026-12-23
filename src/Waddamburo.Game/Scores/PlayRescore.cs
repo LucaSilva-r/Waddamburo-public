@@ -28,12 +28,14 @@ public static class PlayRescore
         var score = new TaikoScore(played, windows.Good);
         var gauge = TaikoSoulGauge.For(played, course);
         int great = 0, good = 0, miss = 0, maxCombo = 0;
+        var met = new SortedSet<int>();
         session.Judged += judgement =>
         {
             score.Apply(judgement, session.CurrentTime);
             gauge.Apply(judgement);
             if (judgement.StrongHitCompleted || judgement.Result is not { } result)
                 return;
+            met.Add(judgement.NoteIndex);
             if (result == TaikoHitResult.Great) great++;
             else if (result == TaikoHitResult.Good) good++;
             else miss++;
@@ -47,6 +49,9 @@ public static class PlayRescore
             gauge.FilledSegments, gauge.State != TaikoGaugeState.BelowClear)
         {
             Options = options,
+            ArcadeScore = score.Arcade,
+            // The notes as charted (random colours are luck), on the routes this play took.
+            Performance = TaikoPerformance.Of(chart, met.Select(index => chart.HitObjects[index]), windows.Great, great, good, miss),
             RollMax = Enum.GetValues<ChartBranch>().Max(route => TaikoJudgementSession.MaxRollHits(played.OnRoute(route))),
         };
     }

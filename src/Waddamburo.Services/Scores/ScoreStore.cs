@@ -155,7 +155,7 @@ public sealed record PlayRecord(
     /// The judgement and scoring rules a play was scored under. Bump when they change; older plays
     /// are rescored from their replays (leaderboards may then show only the current version).
     /// </summary>
-    public const int CurrentScoringVersion = 10; // 5: a big note hit is always a big hit; 6: the other hand's press right after is part of it; 7: ka popped balloons (reverted); 8: don only again; 9: Go-Go by the note's window, branch and osu! gauge scaling; 10: long charts past the gauge table fill as a 1250-note one (fractional rates)
+    public const int CurrentScoringVersion = 11; // 5: a big note hit is always a big hit; 6: the other hand's press right after is part of it; 7: ka popped balloons (reverted); 8: don only again; 9: Go-Go by the note's window, branch and osu! gauge scaling; 10: long charts past the gauge table fill as a 1250-note one (fractional rates); 11: one score for every chart, out of 1,000,000 (TaikoScore.Value)
 
     /// <summary>Uploads were disabled for this play by a setting or folder marker; it must never be uploaded later.</summary>
     public bool UploadBlocked { get; init; }
@@ -1367,10 +1367,9 @@ public sealed class ScoreStore : IDisposable
 
     /// <summary>
     /// The player's best score on a chart before <paramref name="excluding"/> (the play just saved):
-    /// local plays and the server's best. Null when there is none. 真打 plays have their own bests
-    /// (another scale; the server's best here is the normal one).
+    /// local plays and the server's best. Null when there is none.
     /// </summary>
-    public long? PreviousBest(long baid, string sha256, Guid excluding, bool shinuchi = false)
+    public long? PreviousBest(long baid, string sha256, Guid excluding)
     {
         lock (_connection)
         {
@@ -1378,15 +1377,13 @@ public sealed class ScoreStore : IDisposable
             command.CommandText = """
                 SELECT MAX(score) FROM (
                     SELECT score FROM plays WHERE baid = $baid AND chart_sha256 = $sha AND id != $id
-                        AND ((options & 2) <> 0) = $shinuchi
                     UNION ALL
-                    SELECT score FROM remote_bests WHERE baid = $baid AND sha256 = $sha AND NOT $shinuchi
+                    SELECT score FROM remote_bests WHERE baid = $baid AND sha256 = $sha
                 )
                 """;
             command.Parameters.AddWithValue("$baid", baid);
             command.Parameters.AddWithValue("$sha", sha256);
             command.Parameters.AddWithValue("$id", excluding.ToString());
-            command.Parameters.AddWithValue("$shinuchi", shinuchi);
             return command.ExecuteScalar() is long best ? best : null;
         }
     }
