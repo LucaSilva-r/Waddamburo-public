@@ -150,7 +150,7 @@ public sealed class AudioEngine : IDisposable
             var counters = Mixer.UsesDeviceVoices ? Mixer.StreamCounters(transport.Handle) : (_device.SubmittedFrames, _device.QueuedFrames);
             if (paused && counters is var (submitted, queued))
                 _ = transport.Position(submitted, queued, latency());
-            transport.SetPaused(paused, counters?.Submitted ?? 0);
+            transport.SetPaused(paused, counters?.Submitted);
             Mixer.SetStreamPaused(transport.Handle, paused);
         }
     }

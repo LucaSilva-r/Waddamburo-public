@@ -46,6 +46,40 @@ public sealed class SdlAudioDeviceTests
         Assert.False(voice.IsPlaying);
     }
 
+    // Changing the audio output from a paused song: every sound stops, then the song is let go (unpaused).
+    [Fact]
+    public void ASongStoppedWhilePausedCanBeUnpaused()
+    {
+        using var device = new SdlAudioDevice();
+        using var audio = new AudioEngine(device);
+        var transport = audio.PlayTransport(new ScheduledAudioSource(new Silence(device.Format), TimeSpan.Zero, TimeSpan.Zero));
+        Assert.True(SpinWait.SpinUntil(() => audio.GetPosition(transport) > TimeSpan.Zero, TimeSpan.FromSeconds(5)));
+        audio.SetPaused(transport, true);
+        var position = audio.GetPosition(transport);
+
+        audio.Mixer.StopAll();
+        audio.SetPaused(transport, false);
+
+        Assert.Equal(position, audio.GetPosition(transport));
+    }
+
+    private sealed class Silence(SdlAudioFormat format) : IAudioStreamSource
+    {
+        public SdlAudioFormat Format => format;
+        public bool IsCompleted => false;
+        public Exception? Failure => null;
+
+        public int Read(Span<float> interleavedDestination)
+        {
+            interleavedDestination.Clear();
+            return interleavedDestination.Length;
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+
     [Fact]
     public void QueueRequiresWholeFramesAndDisposedDeviceRejectsUse()
     {
