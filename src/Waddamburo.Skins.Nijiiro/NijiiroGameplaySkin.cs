@@ -48,7 +48,7 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
     public void StartAiBattle(AiBattleProgress battle, Waddamburo.Game.Scenes.LumenGameSceneInstance scene, Action<string> play) =>
         _ = new NijiiroAiBattleMovies(battle, scene, Wordlist, play);
 
-    // ponytail: from memory (user), unconfirmed: don_enso's glow shows at full gauge only.
+    // don_enso's glow shows at full gauge only (user-confirmed look).
     private static readonly string[] Glow = ["light", "kirakira"];
 
     public void Waiwai(WaiwaiVoltage voltage, IReadOnlyDictionary<string, LumenPlayer> movies)
@@ -731,8 +731,12 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 _namePlate.SetInstanceText("main/text_name", _wordlist?.GetValueOrDefault("ai_result_rival_name_default") ?? "AIどん");
             }
             else
-                SetNamePlate(_namePlate, side, TaikoGuest.Profiles[side] is null && _wordlist?.GetValueOrDefault($"name_entry_default_name_0{side + 1}")
+            {
+                // A lone right-drum player is shown as 1P, as on Song Select (the game's entry makes them 1P).
+                var shown = twoPlayers ? side : 0;
+                SetNamePlate(_namePlate, shown, TaikoGuest.Profiles[side] is null && _wordlist?.GetValueOrDefault($"name_entry_default_name_0{shown + 1}")
                     is { Length: > 0 } name ? name : TaikoGuest.Name(side), TaikoGuest.Title(side), TaikoGuest.TitlePlate(side));
+            }
         _steps = NijiiroGameplaySkin.ComboSteps(course);
         _courseNow = course;
         var difficulty = dan ? "dani" : course switch

@@ -648,7 +648,10 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
 
     public bool HasAccount(int side) => TaikoGuest.Profiles.ElementAtOrDefault(mapSide(side)) is not null;
 
-    public string? Name(int side) => (uint)side < 2 ? TaikoGuest.Name(mapSide(side)) : null;
+    // A guest's is the game's own for the place they are shown in (a lone right-drum player's is 1P's).
+    public string? Name(int side) => (uint)side >= 2 ? null
+        : TaikoGuest.Profiles[mapSide(side)] is null && _installation?.Catalog.Wordlist.GetValueOrDefault($"name_entry_default_name_0{side + 1}")
+            is { Length: > 0 } name ? name : TaikoGuest.Name(mapSide(side));
 
     public string? Title(int side) => (uint)side < 2 ? TaikoGuest.Title(mapSide(side)) : null;
 

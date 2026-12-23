@@ -630,6 +630,9 @@ internal sealed partial class GameShell : IDisposable
             (Strings.T("display.keep"), () => complete(true)), _home.BuiltInSettings || !Arcade.Home);
     }
 
+    // Don-chan's face, body and limbs.
+    private static readonly (uint, uint, uint) DonColors = (0xF94C2Cu, 0x6CC3C6u, 0xF8F0DCu);
+
     public void ApplyDisplay(ArcadeSettings? preview = null)
     {
         // The setting shows or hides it when it changes; F5 (or a phone's development build) in between is left alone.
@@ -789,6 +792,9 @@ internal sealed partial class GameShell : IDisposable
                     // Both lanes face the notes (menu scripts can leave the second character mirrored); on AI battle's
                     // panel AI-Don faces Don-chan.
                     DonRenderer!.SetReversed(lane, movie.Label is null && lane == 1);
+                    // A lone right-drum player is 1P here, drawn with the second model: Don-chan's colours unless they chose some.
+                    if (Credit.PlayerSide == 1 && !Credit.TwoPlayers && lane == 0 && TaikoGuest.Profiles[1]?.Look?.Colors is null)
+                        DonRenderer.SetColors(1, DonColors);
                     return new Waddamburo.Skins.Green.Gameplay.TaikoDonPresentation(nijiiroDon, layer, lane, stage: movie.Label is null, overlays, movie);
                 };
             if (Frontend.ScriptedScreens && Don is { } luaDon)
@@ -806,7 +812,7 @@ internal sealed partial class GameShell : IDisposable
                     (player, reversed) => DonRenderer!.SetReversed(player, reversed),
                     (player, paused) => DonRenderer!.SetPaused(player, paused),
                     // Don-chan's colours (face red, body teal) and Katsu-chan's (swapped).
-                    (player, kind) => DonRenderer!.SetColors(player, kind == 0 ? (0xF94C2Cu, 0x6CC3C6u, 0xF8F0DCu) : (0x6CC3C6u, 0xF94C2Cu, 0xF8F0DCu)),
+                    (player, kind) => DonRenderer!.SetColors(player, kind == 0 ? DonColors : (0x6CC3C6u, 0xF94C2Cu, 0xF8F0DCu)),
                     luaDon.SetLook);
             // Diagnostic: WADDAMBURO_DON_COSTUME=head,body,paint (or a single whole-costume id) dresses P1 at start.
             if (Don is not null && DiagnosticSwitches.DonCostume is { } costumeSetting)
