@@ -146,7 +146,9 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
             if (text(entry, "id") is not { } id || !SongId().IsMatch(id) || !seen.Add(id))
                 continue;
             var audio = audioPath(id);
-            if (!(cached?.Exists(audio) ?? File.Exists(audio)))
+            // The inventory is the last start's: a song it lacks may have been copied in since.
+            var inventoried = cached?.Exists(audio) == true;
+            if (!inventoried && !File.Exists(audio))
             {
                 diagnostics.Add(warning("NIJIIRO_AUDIO_MISSING", $"Song '{id}' has no music file."));
                 continue;
@@ -157,7 +159,8 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
             for (var course = 0; course < Courses.Length; course++)
             {
                 var letter = Courses[course];
-                if (!(cached?.Exists(chartPath(id, letter, "")) ?? File.Exists(chartPath(id, letter, ""))))
+                var path = chartPath(id, letter, "");
+                if (!(inventoried && cached!.Exists(path)) && (inventoried || !File.Exists(path)))
                     continue;
                 levels[course] = entry.TryGetProperty(StarFields[course], out var star) && star.TryGetInt32(out var value)
                     && value is > 0 and <= 10 ? value : 0;

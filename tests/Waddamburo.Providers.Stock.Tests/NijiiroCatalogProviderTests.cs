@@ -136,6 +136,13 @@ public sealed class NijiiroCatalogProviderTests
             Assert.Contains("nijiiro_datatable_key", new NijiiroCatalogProvider(install).Problem);
             Assert.Contains("nijiiro_datatable_key", new NijiiroCatalogProvider(install, keys: NijiiroKeys.Parse("zz", null)).Problem);
             Assert.Equal("No Nijiiro data there.", new NijiiroCatalogProvider(Path.Combine(install, "nothing")).Problem);
+
+            // A song whose files came after the last start's inventory is listed at once.
+            await cache.Revalidations;
+            Directory.CreateDirectory(Path.Combine(data, "fumen", "nosound"));
+            File.WriteAllBytes(Path.Combine(data, "fumen", "nosound", "nosound_e.bin"), []);
+            File.WriteAllBytes(Path.Combine(data, "sound", "song_nosound.nus3bank"), []);
+            Assert.Equal(2, (await new NijiiroCatalogProvider(install, keys: keys) { MetadataCache = cache }.ScanAsync(null, default)).Songs.Count());
             await cache.Revalidations; // the warm scan's background check writes the cache: done before the folder goes
         }
         finally

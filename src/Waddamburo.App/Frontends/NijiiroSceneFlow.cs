@@ -333,7 +333,14 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         }
         if (next == NijiiroScreenId.Enso && _screen.SelectedSong is { } picked)
         {
-            if (start(picked)) _leaving = true;
+            if (start(picked))
+                _leaving = true;
+            else
+            {
+                // The script has finished: without this it stays on its last frame for good.
+                Console.Error.WriteLine($"Nijiiro: '{picked.SongId}' can't be played; back to Song Select.");
+                leave(FlowScenes.SongSelect);
+            }
             return;
         }
         if (at == FlowScenes.Entry && next is NijiiroScreenId.SongSelect or NijiiroScreenId.DaniSelect)
