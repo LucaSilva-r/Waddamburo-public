@@ -65,17 +65,37 @@ public sealed partial class LumenPlayer
         return new LumenRenderSnapshot(StageWidth, StageHeight, _quads.ToImmutable());
     }
 
-    /// <summary>This frame's quads appended to <paramref name="into"/> (a scene's builder): no array of their own.</summary>
-    public void AppendRenderQuads(float interpolationFraction, ImmutableArray<LumenRenderQuad>.Builder into)
+    /// <summary>This frame's quads appended to <paramref name="into"/> (a scene's builder): no array of their own.
+    /// <paramref name="visibleOnly"/> leaves out fully transparent clips (a frame to draw); picking and measuring want them.</summary>
+    public void AppendRenderQuads(float interpolationFraction, ImmutableArray<LumenRenderQuad>.Builder into, bool visibleOnly = false)
     {
         if (!float.IsFinite(interpolationFraction) || interpolationFraction < 0 || interpolationFraction > 1)
             throw new ArgumentOutOfRangeException(nameof(interpolationFraction));
         ArgumentNullException.ThrowIfNull(into);
         resetMasks();
-        appendInstance(_root, LumenMatrix.Identity, ColorState.Identity, LumenRenderBlend.Normal, interpolationFraction, into);
+        _visibleOnly = visibleOnly;
+        try
+        {
+            appendInstance(_root, LumenMatrix.Identity, ColorState.Identity, LumenRenderBlend.Normal, interpolationFraction, into);
+        }
+        finally
+        {
+            _visibleOnly = false;
+        }
     }
 
+    private bool _visibleOnly;
+
     private readonly ImmutableArray<LumenRenderQuad>.Builder _quads = ImmutableArray.CreateBuilder<LumenRenderQuad>();
+
+    // A movie's compiled timelines, shared by every player of it (they never change).
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<LmbMovieDefinition, Dictionary<uint, SpriteTimeline>> _compiled = new();
+
+    private static Dictionary<uint, SpriteTimeline> compiled(LmbMovieDefinition movie) => _compiled.GetValue(movie, static movie =>
+        movie.Sprites.ToDictionary(static sprite => sprite.CharacterId, sprite => compileTimeline(sprite, movie.Strings)));
+
+    /// <summary>Compiles a movie's timelines now (on any thread), so its first player starts without that work.</summary>
+    public static void Compile(LmbMovieDefinition movie) => compiled(movie);
 
     private static SpriteTimeline compileTimeline(
         LmbSpriteDefinition sprite,

@@ -196,7 +196,7 @@ public sealed class LumenScenePlayer
             var scaleX = MathF.Sqrt(layer.Transform.M11 * layer.Transform.M11 + layer.Transform.M12 * layer.Transform.M12);
             layer.Player.SceneScale = scaleX > 0 ? scaleX : 1;
             layer.Player.SceneX = layer.Transform.X;
-            layer.Player.AppendRenderQuads(playerInterpolation?.Invoke(layer.Player) ?? interpolationFraction, quads);
+            layer.Player.AppendRenderQuads(playerInterpolation?.Invoke(layer.Player) ?? interpolationFraction, quads, visibleOnly: true);
             // A layer that moves, fades and offsets nothing (the screen's own movie, mostly) keeps its quads as made: a
             // quad holds references, so writing one back is a barriered copy of its ~150 bytes.
             if (layer.HorizontalBand is null && placed == LumenMatrix.Identity && layer.Alpha == 1 && layer.TextureOffset == 0)

@@ -107,18 +107,8 @@ internal sealed class SoundBank : ISoundPlayer
         }
     }
 
-    /// <summary>Decodes a sound ahead of time (drum hits must not stall on first use).</summary>
-    public void Preload(SoundSource source)
-    {
-        try
-        {
-            _ = load(source);
-        }
-        catch (Exception exception) when (exception is IOException or InvalidDataException or NotSupportedException)
-        {
-            reportUnavailable(source, exception);
-        }
-    }
+    /// <summary>Decodes a sound ahead of time, in the background (drum hits must not stall on first use).</summary>
+    public void Preload(SoundSource source) => decodeAhead(source);
 
     private readonly Dictionary<(string Path, int Stream, string Variant), Task<AudioClip>> _decoding = [];
     private readonly List<((string Path, int Stream, string Variant) Key, AudioBus Bus, long Request, Action Play)> _deferred = [];

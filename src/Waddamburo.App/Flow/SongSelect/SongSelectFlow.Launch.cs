@@ -24,6 +24,7 @@ internal sealed partial class SongSelectFlow
         public Prefetched? Prefetch;
         public Task<Prefetched>? Composing;
         public int? CoveredAt;
+        public Task<PlayableChart[]>? Charts;
         public Task<AiBattleSession?>? AiSetup;
         public bool TitleReported;
         // The preview plays on under the closing rainbow until its title shows.
@@ -187,10 +188,13 @@ internal sealed partial class SongSelectFlow
                     Shell.Hosts.SongSelect?.ShownSupportCounts.ElementAtOrDefault((int)request.Players[0].Course) ?? 0);
                 if (!_cover.AiSetup.IsCompleted) return;
             }
+            // Read while the rainbow stands still, as the scene is: 280 ms on a hard disk.
+            _cover.Charts ??= loadCharts(request);
         }
         // Held on the song title (shown) until the song's scene is decoded and uploaded (then its switch is quick).
         // The play's later screens (results, the way out) too: nothing loads during the song.
-        if (_cover.CoveredAt is { } coveredAt && ((titleReady && _cover.Prefetch is not null && _cover.Composing is null && Shell.Scenes.PrefetchReady
+        if (_cover.CoveredAt is { } coveredAt && ((titleReady && _cover.Prefetch is not null && _cover.Composing is null && _cover.Charts is not { IsCompleted: false }
+                    && Shell.Scenes.PrefetchReady
                     && Shell.Scenes.WarmReady)
                 || Shell.Tick - coveredAt >= CoverHoldLimitTicks))
         {
@@ -235,14 +239,21 @@ internal sealed partial class SongSelectFlow
         .FirstOrDefault(entry => entry.entry.Descriptor.Key == song) is ({ } name, { } found) ? (name, found)
         : ("Online", Shell.FindSong(song) ?? throw new InvalidOperationException($"Song '{song}' is in no library."));
 
-    // Under the closed rainbow: load every player's chart and the song's scene, then show gameplay.
+    private Task<PlayableChart[]> loadCharts(PlayRequest request) => Task.Run(async () =>
+    {
+        var charts = new PlayableChart[request.Players.Length];
+        for (var index = 0; index < charts.Length; index++)
+            charts[index] = await Shell.Assets.LoadChartAsync(request.Players[index].Chart, request.Players[index].ChartAsset).ConfigureAwait(false);
+        return charts;
+    });
+
+    // Under the closed rainbow: take every player's chart and the song's scene, then show gameplay.
     private void startSong(PlayRequest request)
     {
         PlayableChart[] charts;
         try
         {
-            charts = [.. request.Players.Select(player => Shell.Assets.LoadChartAsync(player.Chart, player.ChartAsset)
-                .AsTask().GetAwaiter().GetResult())];
+            charts = (_cover.Charts ?? loadCharts(request)).GetAwaiter().GetResult();
         }
         catch (Exception exception) when (exception is InvalidDataException
             or NotSupportedException or IOException or OverflowException or ArgumentException)

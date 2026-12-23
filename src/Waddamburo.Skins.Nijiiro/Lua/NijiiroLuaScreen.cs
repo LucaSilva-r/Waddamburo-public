@@ -40,7 +40,6 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
 
     /// <summary>The genre folders' ids by musicinfo genre number.</summary>
     private static readonly string[] Genres = ["pops", "anime", "kids", "vocaloid", "game", "namco", "variety", "classic"];
-    private readonly string _scriptRoot;
     private readonly LuaState _lua = new();
     private readonly List<LumenPlayer> _movies = [];
     /// <summary>(movie, clip path inside it) → the movie mounted there.</summary>
@@ -78,17 +77,12 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         _catalog = catalog ?? NijiiroCatalogData.Empty;
         foreach (var song in _catalog.Songs)
             _songsByUniqueId.TryAdd(song.UniqueId, song);
-        _scriptRoot = Path.Combine(source.DataRoot, "script");
         if (id is NijiiroScreenId.SongSelect or NijiiroScreenId.DaniSelect)
             for (var tone = 0; tone < 20; tone++)
                 if (File.Exists(Path.Combine(source.DataRoot, "sound", $"se_neiro_{tone:00}_v12a.nus3bank")))
                     _availableTones.Add(tone);
         _lua.Print = message => Console.WriteLine($"[Lua] {message}");
-        _lua.ModuleLoader = name =>
-        {
-            var path = Path.Combine(_scriptRoot, name.Replace('.', Path.DirectorySeparatorChar) + ".tlb");
-            return File.Exists(path) ? File.ReadAllBytes(path) : null;
-        };
+        _lua.ModuleLoader = name => source.Script(name.Replace('.', '/'));
         // These scripts never ask (LuaPrepareFinish) for their movie to start.
         _lumenPlaying = scriptRelativePath is "attract/notice" or "attract/copyright" or "attract/caution" or "ai_tutorial/ai_tutorial";
         _entryPlayers = [makePlayData(), makePlayData()];
@@ -119,10 +113,8 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         else if (id == NijiiroScreenId.Result)
             InstallResultGlobals(_lua.Globals, _players, ensoResult ?? new NijiiroEnsoResult("10tai", 3, 500_000, 200, 20, 5, 120, 15, 42, true));
 
-        var scriptPath = Path.Combine(_scriptRoot, scriptRelativePath.Replace('/', Path.DirectorySeparatorChar));
-        if (!scriptPath.EndsWith(".tlb", StringComparison.OrdinalIgnoreCase))
-            scriptPath += ".tlb";
-        _lua.Call(LuaState.Load(File.ReadAllBytes(scriptPath), scriptRelativePath));
+        var scriptName = scriptRelativePath.EndsWith(".tlb", StringComparison.OrdinalIgnoreCase) ? scriptRelativePath[..^4] : scriptRelativePath;
+        _lua.Call(LuaState.Load(source.Script(scriptName) ?? throw new FileNotFoundException($"No script '{scriptName}'."), scriptRelativePath));
         // These scripts declare what the game sets with values of their own.
         if (aiPlays is { Count: > 0 })
             InstallAiResultGlobals(_lua.Globals, _players, aiPlays);
@@ -222,7 +214,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             _lua.Globals["g_isFadefinish"] = fadeFinished;
             AwaitingNextScene |= IsWaitingForNextScene(_lua.Globals);
         }
-        for (var proc = 0; proc < procsPerTick; proc++)
+        for (var proc = 0; proc < ProcsPerTick; proc++)
         {
             callGlobal("Proc");
             _triggeredInputs.Clear(); // a press is seen once
@@ -279,8 +271,8 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         });
     }
 
-    // The result scripts count their waits in updates of a 120 Hz cabinet, whatever Common.FPS says. The others go by it.
-    private int procsPerTick => Id == NijiiroScreenId.Result ? 2 : 1;
+    // The cabinet updates its scripts 120 times a second and some count their waits in updates; ours tick 60 times.
+    private const int ProcsPerTick = 2;
 
     private void callGlobal(string name)
     {
@@ -314,12 +306,12 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             })),
             ("Play", fn("Play", _ => _lumenPlaying = true)));
 
-        g["Debug"] = stub("Debug", LuaValue.Nil,
-            ("PrintString", fn("PrintString", c =>
-            {
-                if (!AwaitingNextScene) Console.WriteLine($"[Lua] {c[0]}");
-            })),
-            ("TraceString", fn("TraceString", c => Console.WriteLine($"[Lua] {c[0]}"))));
+        // The scripts trace every update of some screens (1400 lines a credit): for the developer only.
+        void print(LuaCall c)
+        {
+            if (traceCalls && !AwaitingNextScene) Console.WriteLine($"[Lua] {c[0]}");
+        }
+        g["Debug"] = stub("Debug", LuaValue.Nil, ("PrintString", fn("PrintString", print)), ("TraceString", fn("TraceString", print)));
         // FadeFlag (the game's scene fade, false: over) is left unset: its first read tells entry's setup is done.
         g.MissingIndex = (_, key) =>
         {
@@ -356,7 +348,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         g["OptionOnOff"] = enumeration("kOff", "kOn");
 
         g["Common"] = table(
-            ("FPS", 60 * procsPerTick),
+            ("FPS", 60 * ProcsPerTick),
             ("LuaPrepareFinish", fn("LuaPrepareFinish", _ => _lumenPlaying = true)),
             ("LuaFinish", fn("LuaFinish", c => luaFinish(c[0].IsNil ? 0 : c.Int(0)))),
             ("Random", fn("Random", c => c.Return(Random.Shared.Next((int)c.OptNumber(0, 0), (int)c.OptNumber(1, 100) + 1)))),

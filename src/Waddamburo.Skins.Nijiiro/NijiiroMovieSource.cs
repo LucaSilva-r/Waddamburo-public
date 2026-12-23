@@ -19,7 +19,7 @@ public sealed class NijiiroMovieSource : ILumenMovieContentSource
 
     private readonly string _lumenRoot;
     private readonly ParserLimits _limits;
-    private readonly ConcurrentDictionary<string, LumenMovieContent> _cache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, Lazy<LumenMovieContent>> _cache = new(StringComparer.OrdinalIgnoreCase);
 
     public NijiiroMovieSource(string rootPath, ParserLimits? limits = null)
     {
@@ -50,7 +50,61 @@ public sealed class NijiiroMovieSource : ILumenMovieContentSource
         var normalized = relativeMoviePath.Replace('\\', '/').TrimStart('/');
         if (!normalized.EndsWith(".nulm", StringComparison.OrdinalIgnoreCase))
             normalized += ".nulm";
-        return _cache.GetOrAdd(normalized, key => LumenMovieContent.LoadNulm(Path.Combine(_lumenRoot, key), _limits));
+        return _cache.GetOrAdd(normalized, key => new(() =>
+        {
+            var content = LumenMovieContent.LoadNulm(Path.Combine(_lumenRoot, key), _limits);
+            LumenPlayer.Compile(content.Definition);
+            return content;
+        })).Value;
+    }
+
+    /// <summary>
+    /// The movies the scripts of these folders (under script/) name, in order. A compiled script keeps its strings as
+    /// they are but without an end, so a name is the longest one that is a movie.
+    /// </summary>
+    public IEnumerable<string> MoviesOf(params string[] scriptFolders)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var folder in scriptFolders)
+        {
+            var path = Path.Combine(DataRoot, "script", folder);
+            if (!Directory.Exists(path))
+                continue;
+            foreach (var script in Directory.EnumerateFiles(path, "*.tlb", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+                foreach (var name in NamesIn(readScript(script), Exists))
+                    if (seen.Add(name))
+                        yield return name;
+        }
+    }
+
+    // Kept once read: a screen's script loads dozens of modules as it opens, 100 ms of small reads on a hard disk.
+    private readonly ConcurrentDictionary<string, byte[]> _scripts = new(StringComparer.OrdinalIgnoreCase);
+
+    private byte[] readScript(string path) => _scripts.GetOrAdd(Path.GetFullPath(path), File.ReadAllBytes);
+
+    /// <summary>A compiled script by its name under script/ ("entry/entry"); null: no such script.</summary>
+    public byte[]? Script(string name)
+    {
+        var path = Path.Combine(DataRoot, "script", name.Replace('/', Path.DirectorySeparatorChar) + ".tlb");
+        return _scripts.ContainsKey(Path.GetFullPath(path)) || File.Exists(path) ? readScript(path) : null;
+    }
+
+    internal static IEnumerable<string> NamesIn(byte[] script, Func<string, bool> exists)
+    {
+        var text = System.Text.Encoding.Latin1.GetString(script);
+        for (var at = text.IndexOf("lumen/", StringComparison.Ordinal); at >= 0; at = text.IndexOf("lumen/", at + 1, StringComparison.Ordinal))
+        {
+            var start = at + "lumen/".Length;
+            var end = start;
+            while (end < text.Length && (char.IsAsciiLetterOrDigit(text[end]) || text[end] is '_' or '/'))
+                end++;
+            for (; end > start; end--)
+                if (exists(text[start..end]))
+                {
+                    yield return text[start..end];
+                    break;
+                }
+        }
     }
 
     public ValueTask<LumenMovieContent> LoadAsync(string archiveId, string movieId, CancellationToken cancellationToken)
@@ -68,19 +122,35 @@ public sealed class NijiiroMovieSource : ILumenMovieContentSource
 public sealed class NijiiroTexturePool(SdlApplication application)
 {
     private readonly List<RenderTextureId> _textures = [];
-    private readonly Dictionary<string, (uint Offset, uint Count)> _offsets = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<LumenMovieContent, (uint Offset, uint Count)> _offsets = new(ReferenceEqualityComparer.Instance);
+    private (LumenMovieContent Content, List<RenderTextureId> Uploaded)? _partial;
 
-    public (uint Offset, uint Count) Register(string movieKey, LumenMovieContent content)
+    /// <summary>A movie's textures up, and where they start; its pixels are let go of (they stay up for good).</summary>
+    public (uint Offset, uint Count) Register(LumenMovieContent content)
     {
-        if (_offsets.TryGetValue(movieKey, out var existing))
-            return existing;
-        var offset = checked((uint)_textures.Count);
-        foreach (var texture in content.Textures)
-            _textures.Add(upload(texture));
-        var entry = (offset, checked((uint)content.Textures.Length));
-        _offsets[movieKey] = entry;
+        while (!UploadAhead(content)) { }
+        return _offsets[content];
+    }
+
+    /// <summary>Uploads one more of a movie's textures; true once all are up.</summary>
+    public bool UploadAhead(LumenMovieContent content)
+    {
+        if (_offsets.ContainsKey(content))
+            return true;
+        // Another movie half way up: finished first, so at most one waits.
+        if (_partial is { } other && !ReferenceEquals(other.Content, content))
+            Register(other.Content);
+        var (_, uploaded) = _partial ??= (content, []);
+        if (uploaded.Count < content.Textures.Length)
+            uploaded.Add(upload(content.Textures[uploaded.Count]));
+        if (uploaded.Count < content.Textures.Length)
+            return false;
+        _partial = null;
+        _offsets[content] = (checked((uint)_textures.Count), checked((uint)uploaded.Count));
+        _textures.AddRange(uploaded);
         All = [.. _textures];
-        return entry;
+        content.ReleaseDecodedTexturePixels();
+        return true;
     }
 
     /// <summary>Every uploaded texture, by index (the movies' quads index it).</summary>
@@ -114,7 +184,7 @@ public sealed class NijiiroMovieBuilder(NijiiroMovieSource source, NijiiroTextur
         float? stageHeight = null)
     {
         var content = source.Load(relativeMoviePath);
-        var (offset, count) = textures.Register(relativeMoviePath, content);
+        var (offset, count) = textures.Register(content);
         var player = new LumenPlayer(
             content.Definition,
             stageWidth ?? content.Definition.Properties?.StageWidth ?? NijiiroMovieSource.StageWidth,

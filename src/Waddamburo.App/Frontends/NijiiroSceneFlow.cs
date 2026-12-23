@@ -1,4 +1,5 @@
 using Waddamburo.Catalog;
+using Waddamburo.Game;
 using Waddamburo.Game.Flow;
 using Waddamburo.Game.Gameplay;
 using Waddamburo.Game.Scores;
@@ -46,7 +47,34 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     public NijiiroSongSelection? LastSelection { get; private set; }
 
     private sealed record Installation(NijiiroMovieSource Source, NijiiroTexturePool Textures, NijiiroMovieBuilder Builder,
-        NijiiroAudioPlayer Audio, NijiiroCatalogData Catalog);
+        NijiiroAudioPlayer Audio, NijiiroCatalogData Catalog)
+    {
+        private readonly System.Collections.Concurrent.ConcurrentQueue<LumenMovieContent> _decoded = new();
+
+        // The screens of a credit in the order they come: the attract runs meanwhile, so none loads when it opens.
+        // ponytail: every movie stays up for good, as those already shown did (~230 MiB of textures); evict by screen if a
+        // small GPU runs out.
+        public void LoadAhead() => _ = Task.Run(() =>
+        {
+            foreach (var movie in Source.MoviesOf("entry", "common", "common_song_select", "song_select", "result", "ai_song_select", "ai_result")
+                .Prepend("000_default/common/banapass_load").Prepend("000_default/attract/title").Where(Source.Exists))
+                try
+                {
+                    _decoded.Enqueue(Source.Load(movie));
+                }
+                catch (Exception exception) when (exception is IOException or InvalidDataException)
+                {
+                    // Its own screen reports it.
+                }
+        });
+
+        /// <summary>One texture a tick.</summary>
+        public void UploadAhead()
+        {
+            if (_decoded.TryPeek(out var movie) && Textures.UploadAhead(movie))
+                _decoded.TryDequeue(out _);
+        }
+    }
 
     public override ScreenKind ScreenFor(SceneId scene) =>
         scene == FlowScenes.Boot ? ScreenKind.Title
@@ -149,6 +177,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
 
     public override void Tick(FlowInput input)
     {
+        _installation?.UploadAhead();
         if (Shell.Scenes.FinishFade())
             return;
         // Leaving under a cover: the switch (its loading) once it stands closed.
@@ -346,7 +375,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     // Black until the script has set its screen up (the game's fade covers it there).
     public override LumenRenderSnapshot CreateSnapshot(float interpolation) => _screen is { Ready: false }
         ? new LumenScenePlayer(1280, 720, []).CreateRenderSnapshot(interpolation)
-        : _screen?.Scene.CreateRenderSnapshot(interpolation) ?? base.CreateSnapshot(interpolation);
+        : _screen?.Scene.CreateRenderSnapshot(interpolation, buffer: Shell.SceneQuads) ?? base.CreateSnapshot(interpolation);
 
     /// <summary>
     /// The attract: the notices and logo once, then the title and the safety caution in turns.
@@ -796,6 +825,8 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             skin.Wordlist = catalog.Wordlist;
         Console.WriteLine($"Nijiiro: {catalog.Songs.Count} songs by genre: " + string.Join(", ",
             catalog.Songs.GroupBy(static song => song.GenreNo).OrderBy(static g => g.Key).Select(static g => $"{g.Key}={g.Count()}")));
-        return new Installation(source, textures, new NijiiroMovieBuilder(source, textures), new NijiiroAudioPlayer(data, Shell.Audio), catalog);
+        var installation = new Installation(source, textures, new NijiiroMovieBuilder(source, textures), new NijiiroAudioPlayer(data, Shell.Audio), catalog);
+        installation.LoadAhead();
+        return installation;
     }
 }

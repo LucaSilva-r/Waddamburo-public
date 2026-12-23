@@ -313,6 +313,10 @@ public sealed partial class LumenPlayer
         if (_pickBuilder is not null && ReferenceEquals(quads, _pickBuilder))
             _pickTransforms[instance] = transform;
         var color = local.Color.Then(parentColor);
+        // Fully transparent: neither it nor anything in it shows (nothing in a clip lifts its parent's 0), and Nijiiro's soul
+        // gauge holds hundreds of such clips. Not in a mask, whose shape counts whatever its colour.
+        if (_visibleOnly && color.Multiply.Alpha == 0 && color.Add.Alpha == 0 && _maskLevel == 0 && instance.Shader is null)
+            return;
         var blend = instance.BlendMode switch
         {
             3 => LumenRenderBlend.Multiply,
@@ -431,7 +435,7 @@ public sealed partial class LumenPlayer
                 return vertex with { X = position.X, Y = position.Y };
             }
             var first = quads.Count;
-            loadedMovie.Player.AppendRenderQuads(interpolationFraction, quads);
+            loadedMovie.Player.AppendRenderQuads(interpolationFraction, quads, _visibleOnly);
             for (var index = first; index < quads.Count; index++)
             {
                 var quad = quads[index];

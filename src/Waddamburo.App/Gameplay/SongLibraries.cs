@@ -219,6 +219,8 @@ internal sealed class SongLibraries : IDisposable
         {
             libraries.Dispose();
             throw new EmptyCatalogException(snapshot.Diagnostics.FirstOrDefault(static diagnostic => diagnostic.Severity == CatalogDiagnosticSeverity.Error)?.Message
+                // Such as a Nijiiro folder left out for want of vgmstream-cli.
+                ?? problems.Select(static problem => $"{problem.Item1}: {problem.Item2}").FirstOrDefault()
                 ?? "No song provider discovered any browsable categories.");
         }
         Console.WriteLine($"Catalog revision {snapshot.Revision}: {snapshot.Categories.Length} categories.");

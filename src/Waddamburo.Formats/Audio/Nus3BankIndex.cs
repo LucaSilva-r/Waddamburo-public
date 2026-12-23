@@ -81,7 +81,29 @@ public sealed class Nus3BankIndex
     public static Nus3BankIndex Load(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        return Parse(File.ReadAllBytes(path));
+        // Only what comes before the sound data (the PACK chunk): a bank is megabytes, its index a few KiB.
+        using var stream = File.OpenRead(path);
+        Span<byte> start = stackalloc byte[0x18 + 64 * 8];
+        start = start[..stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false)];
+        var length = stream.Length;
+        if (start.Length >= 0x18)
+        {
+            var at = 0x14L + BinaryPrimitives.ReadUInt32LittleEndian(start[0x10..]);
+            var chunks = BinaryPrimitives.ReadUInt32LittleEndian(start[0x14..]);
+            for (var entry = 0x18; entry < 0x18 + Math.Min(chunks, 64) * 8 && entry + 8 <= start.Length; entry += 8)
+            {
+                if (start.Slice(entry, 4).SequenceEqual("PACK"u8))
+                {
+                    length = Math.Min(length, at);
+                    break;
+                }
+                at += 8L + BinaryPrimitives.ReadUInt32LittleEndian(start[(entry + 4)..]);
+            }
+        }
+        var index = new byte[checked((int)length)];
+        stream.Position = 0;
+        stream.ReadExactly(index);
+        return Parse(index);
     }
 
     public static Nus3BankIndex Parse(ReadOnlySpan<byte> data)

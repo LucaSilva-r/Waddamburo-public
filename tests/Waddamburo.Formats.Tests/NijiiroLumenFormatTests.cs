@@ -344,6 +344,32 @@ public sealed class NijiiroLumenFormatTests
         var index = Nus3BankIndex.Parse(bank.ToArray());
         Assert.Equal(3u, index.PlayableStreamCount);
 
+        // From a file: the same tones, and the sound data (cut off here) is never read.
+        using var packed = new MemoryStream();
+        packed.Write("NUS3"u8);
+        writeU32(packed, 0);
+        packed.Write("BANKTOC "u8);
+        writeU32(packed, 20);
+        writeU32(packed, 2);
+        packed.Write("TONE"u8);
+        writeU32(packed, (uint)toneBytes.Length);
+        packed.Write("PACK"u8);
+        writeU32(packed, 1_000_000);
+        packed.Write("TONE"u8);
+        writeU32(packed, (uint)toneBytes.Length);
+        packed.Write(toneBytes);
+        packed.Write("PACK"u8);
+        var file = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllBytes(file, packed.ToArray());
+            Assert.Equal(index.PlayableTones.AsEnumerable(), Nus3BankIndex.Load(file).PlayableTones.AsEnumerable());
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+
         Assert.True(index.TryGetTone("don_r", out var don));
         Assert.Equal(0u, don.StreamIndex);
         Assert.Equal(1u, don.Subsong);

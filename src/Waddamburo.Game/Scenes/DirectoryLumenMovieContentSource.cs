@@ -92,10 +92,12 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
     /// </summary>
     public string? NulmRoot { get; set; }
 
-    private LumenMovieContent? nulm(string archiveId) =>
-        NulmRoot is { } root && archiveId.EndsWith(".nulm", StringComparison.OrdinalIgnoreCase)
-            ? decoded(archiveId, LumenMovieContent.LoadNulm(Path.Combine(root, archiveId), _limits))
-            : null;
+    private LumenMovieContent nulm(string archiveId)
+    {
+        var content = decoded(archiveId, LumenMovieContent.LoadNulm(Path.Combine(NulmRoot!, archiveId), _limits));
+        Lumen.Runtime.LumenPlayer.Compile(content.Definition);
+        return content;
+    }
 
     private bool isNulm(string archiveId) => NulmRoot is not null && archiveId.EndsWith(".nulm", StringComparison.OrdinalIgnoreCase);
 
@@ -157,9 +159,15 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
         var archives = new List<(string ArchiveId, string MovieId)>();
         // Packages: their SVGs drawn on a worker (at the pixel density of now), so the switch to them does not stall.
         var pixelsPerUnit = PixelsPerUnit?.Invoke() ?? 2;
+        // One loose movie can play several roles (every note): decoded once, its roles share it.
+        var loose = new Dictionary<string, Task<LumenMovieContent>>(StringComparer.OrdinalIgnoreCase);
         foreach (var movie in movies.Distinct())
             if (isNulm(movie.ArchiveId))
-                fresh[movie] = Task.Run(() => nulm(movie.ArchiveId)!);
+            {
+                if (!loose.TryGetValue(movie.ArchiveId, out var task))
+                    loose[movie.ArchiveId] = task = Task.Run(() => nulm(movie.ArchiveId));
+                fresh[movie] = task;
+            }
             else if (packageDirectory(movie.ArchiveId, movie.MovieId) is { } package)
                 fresh[movie] = Task.Run(() => loadPackage(package, movie.ArchiveId, movie.MovieId, pixelsPerUnit));
             else if (PackagesOnly?.Invoke() != true) // packages only: no archive to open ahead
@@ -184,7 +192,7 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
     public Task<LumenMovieContent> Decode(string archiveId, string movieId)
     {
         if (isNulm(archiveId))
-            return Task.Run(() => nulm(archiveId)!);
+            return Task.Run(() => nulm(archiveId));
         // A skin's package plays this movie: that is what to have ready, not the archive's.
         if (packageDirectory(archiveId, movieId) is { } package)
         {
@@ -245,8 +253,21 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
             ArgumentException.ThrowIfNullOrWhiteSpace(archiveId);
             ArgumentException.ThrowIfNullOrWhiteSpace(movieId);
             cancellationToken.ThrowIfCancellationRequested();
-            if (owner.nulm(archiveId) is { } loose)
-                return loose;
+            if (owner.isNulm(archiveId))
+            {
+                if (owner._prefetched.TryRemove((archiveId, movieId), out var ahead))
+                {
+                    try
+                    {
+                        return await ahead.WaitAsync(cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (Exception) when (ahead.IsFaulted)
+                    {
+                        // A failed prefetch loads normally below, reporting its own error.
+                    }
+                }
+                return owner.Reuse?.Invoke(archiveId, movieId) ?? owner.nulm(archiveId);
+            }
             // A package is the user's or our own work: no patches, no upscaling, no archive needed. The copy the screen
             // before kept (its textures on the GPU already) when there is one: decoding its SVGs again stalls the switch.
             // ponytail: a kept copy is drawn at the pixel density it was decoded at; forget kept copies when that changes.

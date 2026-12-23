@@ -157,6 +157,7 @@ internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenM
     /// <summary>The active screen's reachable screens with their depth (1: one switch away), the likeliest first.</summary>
     public void Want(IEnumerable<(SceneDefinition Scene, int Depth)> screens)
     {
+        dropStale(); // before anything is kept: the first prefetch would drop what these load
         var seen = new HashSet<(string ArchiveId, string MovieId)>();
         Wanted[] wanted = [.. screens.SelectMany(screen => keys(screen.Scene.Layers).Select(key => new Wanted(key, screen.Scene.Id, screen.Depth)))
             .Where(wanted => seen.Add(wanted.Key))];

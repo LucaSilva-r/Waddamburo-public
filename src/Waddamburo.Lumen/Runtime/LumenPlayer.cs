@@ -74,9 +74,7 @@ public sealed partial class LumenPlayer : IAvm1Host
         StageHeight = stageHeight;
         _shapes = movie.Shapes.ToDictionary(shape => shape.CharacterId);
         _texts = movie.Texts.ToDictionary(text => text.CharacterId);
-        _sprites = movie.Sprites.ToDictionary(
-            sprite => sprite.CharacterId,
-            sprite => compileTimeline(sprite, movie.Strings));
+        _sprites = compiled(movie);
         var rootId = rootCharacterId ?? movie.Properties?.RootCharacterId
             ?? throw new ArgumentException("The movie has no candidate root sprite; provide a root character ID.", nameof(rootCharacterId));
         if (!_sprites.ContainsKey(rootId))

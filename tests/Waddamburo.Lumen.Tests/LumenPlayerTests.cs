@@ -146,6 +146,11 @@ public sealed class LumenPlayerTests
         Assert.Equal(1, Assert.Single(player.CreateRenderSnapshot().Quads).MultiplyColor.Alpha);
         Assert.True(player.TrySetInstanceAlpha("placed", 0));
         Assert.Equal(0, Assert.Single(player.CreateRenderSnapshot().Quads).MultiplyColor.Alpha);
+        // The movie's own snapshot still tells where it is; a scene's frame leaves it out until it shows again.
+        var scene = new LumenScenePlayer(1280, 720, [new LumenSceneLayer(player, LumenMatrix.Identity, 0, 4096)]);
+        Assert.Empty(scene.CreateRenderSnapshot().Quads);
+        Assert.True(player.TrySetInstanceAlpha("placed", 1));
+        Assert.Single(scene.CreateRenderSnapshot().Quads);
         Assert.False(player.TrySetInstanceAlpha("missing", 1));
     }
 

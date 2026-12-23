@@ -88,6 +88,10 @@ internal sealed class GameSounds
             "music.result.waiwai", "music.result.ai", "music.remind", "music.rankup.ai", "music.reward.ai", "music.dan" })
             if (Set.Describe(new(name)) is [var first, ..])
                 Bank.PreloadMusic(first.Source);
+        // The first coin's too: decoding it took 170 ms on a hard disk.
+        foreach (var name in new[] { "coin.insert", "coin.service" })
+            if (Set.Describe(new(name)) is [var coin, ..])
+                Bank.Preload(coin.Source);
     }
 
     /// <summary>Everything but the coin stops, and the next credit starts fresh.</summary>
