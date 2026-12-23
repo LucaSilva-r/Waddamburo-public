@@ -88,12 +88,15 @@ jobs:
           - target: windows-arm64
             runner: ubuntu-24.04
             image: windows-arm64
-          # macOS: built on GitHub's Apple Silicon runner (Command Line Tools there), no container.
+          # macOS and iOS: on the self-hosted Mac named by the repository variable MAC_RUNNER (its runner label), as
+          # GitHub's Macs can take hours to come; without the variable, on GitHub's. Never add a pull_request trigger
+          # here: a stranger's code would run on that Mac.
+          # macOS: Apple Silicon, no container.
           - target: macos
-            runner: macos-15
+            runner: ${{ vars.MAC_RUNNER || 'macos-15' }}
           # iOS: Xcode 27 (the .NET ios workload needs it), NativeAOT, an unsigned IPA players sideload.
           - target: ios
-            runner: xcode-27
+            runner: ${{ vars.MAC_RUNNER || 'xcode-27' }}
           # Android stays on the runner (its SDK is there); ninja comes from PyPI.
           - target: android
             runner: ubuntu-24.04
@@ -164,8 +167,8 @@ jobs:
       - name: Install the .NET iOS workload
         if: matrix.target == 'ios'
         run: |
-          # The workload wants the newest Xcode, which the image installs beside an older default.
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)/Contents/Developer"
+          # The workload wants the newest Xcode, which GitHub's image installs beside an older default.
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)/Contents/Developer"
           xcodebuild -version
           dotnet workload install ios --version "$WORKLOAD_VERSION"
 
