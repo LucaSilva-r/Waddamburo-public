@@ -54,6 +54,28 @@ public sealed class NijiiroCatalogProviderTests
         }
     }
 
+    [Theory]
+    [InlineData(1198, false)]
+    [InlineData(1199, true)]
+    public void VersionsAfter39AreRefusedByTheirSongTable(int newestSong, bool refused)
+    {
+        var install = Directory.CreateTempSubdirectory("nijiiro-test").FullName;
+        try
+        {
+            foreach (var folder in new[] { "datatable", "fumen", "sound" })
+                Directory.CreateDirectory(Path.Combine(install, "Data", "x64", folder));
+            File.WriteAllBytes(Path.Combine(install, "Data", "x64", "datatable", "musicinfo.bin"),
+                gzip($$"""{"items":[{"id":"old","uniqueId":1},{"id":"new","uniqueId":{{newestSong}}}]}"""));
+            var provider = new NijiiroCatalogProvider(install);
+            Assert.Equal(refused, provider.Problem is not null);
+            Assert.Equal(refused, provider.TooNew);
+        }
+        finally
+        {
+            Directory.Delete(install, recursive: true);
+        }
+    }
+
     private static byte[] gzip(string text)
     {
         using var output = new MemoryStream();

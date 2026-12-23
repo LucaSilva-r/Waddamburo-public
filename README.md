@@ -104,6 +104,8 @@ See the [settings map](docs/settings-map.md) for all sections and submenus.
 
 - **Songs:** choose your TJA or osu! library in **Settings → Libraries**. With a copy of Green, TJA charts in
   `USRDIR/custom_songs` are found too.
+- **Nijiiro:** songs from your own copy load up to **version 39**. Newer versions, including the one in arcades, are
+  not supported and will not be.
 
 Press **F8 during a local single-player song** to open the effects editor. The current run becomes
 unranked. **File → Open TJA** opens an external chart and watches it for saves; effects save beside it as
@@ -210,6 +212,8 @@ chmod +x Waddamburo-x86_64.AppImage
 
 - **曲：** **Settings → Libraries**でTJAまたはosu!のライブラリを指定してください。グリーンVer.をお持ちの場合は、
   `USRDIR/custom_songs`のTJA譜面も読み込まれます。
+- **ニジイロ：** お持ちのデータの曲を**バージョン39まで**読み込めます。現在稼働中のものを含む、それより新しいバージョンには
+  対応しておらず、今後も対応しません。
 
 Windows・Linuxでのビルド、テスト、リリース用ファイルの作成、開発・翻訳への参加については、
 [ビルド・開発ガイド（英語）](BUILDING.md)を参照してください。

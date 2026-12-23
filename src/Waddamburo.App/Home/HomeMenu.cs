@@ -90,7 +90,7 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
     public static string? NijiiroProblemText(NijiiroCatalogProvider installation) =>
         !installation.Exists ? T("library.no_nijiiro")
         : installation.Problem is not { } problem ? null
-        : installation.KeysMissing ? T("library.no_keys") : problem;
+        : installation.KeysMissing ? T("library.no_keys") : installation.TooNew ? T("library.nijiiro_too_new") : problem;
 
     private string[] _choices = [];
 
