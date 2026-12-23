@@ -515,8 +515,10 @@ internal sealed partial class GameShell
                         BottomRight = quad.BottomRight with { X = quad.BottomRight.X + by }, BottomLeft = quad.BottomLeft with { X = quad.BottomLeft.X + by },
                     };
             }
-        // The F5 HUD last of all, over every button: it keeps to its corner.
+        // The F5 HUD last of all, over every button: it keeps to its corner. The version mark too: always there, no setting.
         var hudFrom = top.Count;
+        if (Frontend.VersionMark)
+            top.Add(Painter.Text(BuildInfo.Mark, 1272, 708, 260, 18, anchor: 1, alpha: 0.75f));
         top.AddRange(_performance.Quads());
         FitInPlace(top, hudFrom);
         return frame.WithOnTop(top, _topFrame) is var withTop && withTop != frame ? _topFrame = withTop : withTop;
