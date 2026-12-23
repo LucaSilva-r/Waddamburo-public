@@ -113,6 +113,20 @@ public sealed class NijiiroEntryTests
         Assert.True(touch.Ended);
     }
 
+    [Fact]
+    public void AGuestChoosesAmongOutfitsOfTheirStyles()
+    {
+        var catalog = Waddamburo.Skins.Nijiiro.Lua.NijiiroCatalogData.Empty with
+        {
+            GuestCostumes = [("head", 4, [true, false, false, true]), ("body", 7, [false, false, true, true]), ("face", 14, [false, false, true, true])],
+        };
+        int[][] outfits = catalog.GuestPresets(new Random(1));
+        Assert.Equal([[0, 4, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 7, 0, 14], [0, 4, 7, 0, 14]], outfits);
+        var look = Waddamburo.Skins.Nijiiro.Lua.NijiiroLuaScreen.DefaultLook with { Presets = outfits };
+        Assert.Equal([0, 4, 7, 14, 0], Waddamburo.Skins.Nijiiro.Lua.NijiiroLuaScreen.Preset(look, 4)!.Costume);
+        Assert.Equal([0, 0, 0, 0, 0], Waddamburo.Skins.Nijiiro.Lua.NijiiroLuaScreen.Preset(look, 0)!.Costume);
+    }
+
     [Theory]
     [InlineData(0, SdlKeyboardKey.F, SdlKeyboardKey.X)]
     [InlineData(1, SdlKeyboardKey.C, SdlKeyboardKey.J)]

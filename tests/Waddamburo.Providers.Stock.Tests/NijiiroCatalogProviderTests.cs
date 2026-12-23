@@ -34,6 +34,27 @@ public sealed class NijiiroCatalogProviderTests
     }
 
     [Fact]
+    public void GuestCostumesKeepTheirStyles()
+    {
+        var install = Directory.CreateTempSubdirectory();
+        try
+        {
+            var data = install.CreateSubdirectory("Data/x64/datatable");
+            Assert.Empty(new NijiiroCatalogProvider(install.FullName).ReadGuestCostumes());
+            File.WriteAllBytes(Path.Combine(data.FullName, "don_cos.bin"), gzip("""
+                {"items":[{"cosType":"head","dataId":4,"cool":true,"cute":false,"joke":false,"choice":true,"collabo":false}]}
+                """));
+            var (part, id, styles) = Assert.Single(new NijiiroCatalogProvider(install.FullName).ReadGuestCostumes());
+            Assert.Equal(("head", 4), (part, id));
+            Assert.Equal([true, false, false, true], styles);
+        }
+        finally
+        {
+            install.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void FoldersFollowTheTablesOrderAndASongMayBeInSeveral()
     {
         var install = Directory.CreateTempSubdirectory();

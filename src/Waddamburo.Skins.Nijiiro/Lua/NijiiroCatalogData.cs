@@ -26,6 +26,22 @@ public sealed record NijiiroCatalogData(
     /// <summary>AI battle's rewards, by win count.</summary>
     public IReadOnlyList<NijiiroReward> AiRewards { get; init; } = [];
 
+    /// <summary>The parts of a guest's outfits, and the styles (cool, cute, joke, any) each belongs to.</summary>
+    public IReadOnlyList<(string Part, int Id, bool[] Styles)> GuestCostumes { get; init; } = [];
+
+    /// <summary>
+    /// A guest's four outfits to choose from, as an account's presets ([kigurumi, head, body, puchi, face]): a random part
+    /// of each kind the style has. None without the table.
+    /// </summary>
+    // ponytail: one draw per credit, every part equally likely; how the game weighs them is not in its data.
+    public int[][] GuestPresets(Random random)
+    {
+        int pick(string part, int style) => GuestCostumes.Where(costume => costume.Part == part && costume.Styles[style])
+            .Select(static costume => costume.Id).ToArray() is { Length: > 0 } ids ? ids[random.Next(ids.Length)] : 0;
+        return GuestCostumes.Count == 0 ? [] : [.. Enumerable.Range(0, 4)
+            .Select(style => new[] { 0, pick("head", style), pick("body", style), 0, pick("face", style) })];
+    }
+
     /// <summary>Song select's folders in order; empty when the installation has no folder table.</summary>
     public IReadOnlyList<NijiiroFolder> Folders { get; init; } = [];
 

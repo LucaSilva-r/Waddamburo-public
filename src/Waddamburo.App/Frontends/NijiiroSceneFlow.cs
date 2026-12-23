@@ -40,6 +40,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     private bool _rightSolo;
     private bool _joining;
     private readonly int[] _costumes = new int[2];
+    private readonly int[][]?[] _guestOutfits = new int[][]?[2]; // this credit's, for players without an account
     private readonly NijiiroOptions[] _settings = new NijiiroOptions[2];
     // Beside the settings file; memory only without one.
     private readonly NijiiroRewards _rewards = new(shell.Options.ArcadePath is { } arcade
@@ -99,6 +100,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         if (scene == FlowScenes.Entry && !_joining)
         {
             Array.Clear(_costumes);
+            Array.Clear(_guestOutfits);
             Array.Clear(_settings);
             LastSelection = null;
         }
@@ -359,7 +361,15 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
                 if (!Shell.Arcade.Home)
                     TaikoGuest.Profiles[1 - enteredSide] = null;
             }
+            var seat = Shell.Players.JoinedSides.Min;
             Shell.Players.ChooseMode(_screen.AiBattlePicked);
+            // AI battle seats a lone right-drum player as 1P: the outfit they chose goes with them.
+            if (Shell.Players.JoinedSides.Min != seat)
+            {
+                (_costumes[0], _costumes[1]) = (_costumes[1], _costumes[0]);
+                (_guestOutfits[0], _guestOutfits[1]) = (_guestOutfits[1], _guestOutfits[0]);
+                Shell.Don?.SetLook(1 - seat, Look(1 - seat));
+            }
         }
         if (next == NijiiroScreenId.DaniSelect)
         {
@@ -472,8 +482,19 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
 
     public Waddamburo.Game.Scores.DonLook? Look(int side)
     {
-        side = mapSide(side);
-        return (uint)side < 2 ? NijiiroLuaScreen.Preset(TaikoGuest.Profiles[side]?.Look, _costumes[side]) : null;
+        if ((uint)side >= 2) return null;
+        var player = mapSide(side);
+        return NijiiroLuaScreen.Preset(TaikoGuest.Profiles[player] is { } profile ? profile.Look : guestLook(side, player), _costumes[player]);
+    }
+
+    // Don-chan as 1P, Katsu-chan as 2P, with the outfits a guest may choose from.
+    private Waddamburo.Game.Scores.DonLook guestLook(int shown, int player)
+    {
+        var don = NijiiroLuaScreen.DefaultLook;
+        return (shown == 0 ? don : don with { Face = don.Body, Body = don.Face }) with
+        {
+            Presets = _guestOutfits[player] ??= _installation?.Catalog.GuestPresets(Random.Shared) ?? [],
+        };
     }
 
     public void DecideCostume(int side, int preset)
@@ -827,6 +848,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
                 AiRewards = [.. provider.ReadAiRewards().Select(static r => new NijiiroReward(r.Wins, r.Type, r.UniqueId, r.NameKey, r.Plate))],
                 Folders = [.. provider.ReadFolders().Select(static f => new NijiiroFolder(f.Id, f.UniqueId, f.Voice, f.Songs, f.Swapped))],
                 NewSongs = provider.ReadNewSongs(),
+                GuestCostumes = provider.ReadGuestCostumes(),
             };
             Waddamburo.Skins.Nijiiro.Lua.NijiiroLuaScreen.DonMotions = provider.ReadDonMotions();
         }

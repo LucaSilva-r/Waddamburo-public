@@ -511,6 +511,18 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
         ["yokai_yt"] = "yokai_yougota",
     };
 
+    /// <summary>
+    /// datatable/don_cos: the costume parts a guest's outfits are made of (head, body, face) and which of the four styles
+    /// (cool, cute, joke, any) each belongs to.
+    /// </summary>
+    public IReadOnlyList<(string Part, int Id, bool[] Styles)> ReadGuestCostumes() =>
+        !File.Exists(Path.Combine(_root, "datatable", "don_cos.bin")) ? []
+        : [.. table("don_cos").Where(static entry => text(entry, "cosType") is not null && entry.TryGetProperty("dataId", out var id) && id.TryGetInt32(out _))
+            .Select(static entry => (text(entry, "cosType")!, entry.GetProperty("dataId").GetInt32(), (bool[])[.. s_costumeStyles
+                .Select(style => entry.TryGetProperty(style, out var value) && value.ValueKind == JsonValueKind.True)]))];
+
+    private static readonly string[] s_costumeStyles = ["cool", "cute", "joke", "choice"];
+
     // The usable check, the newest-song ordering and then the scan all want it: read once.
     private List<JsonElement>? _musicinfo;
     /// <summary>datatable/don3d_anim: the motion names the scripts use (select_out_p1) -> animation files (don_select1P_out).</summary>
