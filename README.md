@@ -1,53 +1,37 @@
 <p align="center"><img src="docs/assets/waddamburo-logo.png" alt="Waddamburo logo" width="800"></p>
-<p align="center"><i>Relive the Gen3 Taiko experience on Windows and Linux.<br>WindowsとLinuxで、AC15時代の太鼓体験をもう一度。</i></p>
+<p align="center"><i>A free, open-source drum rhythm game with its own engine and its own look.<br>独自のエンジンと独自の画面を持つ、無料・オープンソースの太鼓リズムゲーム。</i></p>
 <h2 align="center"><a href="#japanese-guide">日本語ガイド</a></h2>
 <p align="center"><a href="https://github.com/LucaSilva-r/Waddamburo-public/releases">Download</a> · <a href="#getting-started">Setup</a> · <a href="#basic-controls">Controls</a> · <a href="#play-online-with-taikonline">Online</a> · <a href="BUILDING.md">Build from source</a></p>
 
-<h3 align="center">Waddamburo is an independent, open-source Taiko no Tatsujin simulator.</h3>
+<h3 align="center">Waddamburo is an independent, open-source drum rhythm game. No other game is needed to play it.</h3>
 
 <p align="center"><strong>THIS IS NOT A RECOMPILATION OR A MOD!!</strong></p>
 <p align="center"><strong>THIS PROJECT WAS DEVELOPED WITH THE HEAVY USE OF AI</strong></p>
 
-**Waddamburo uses a completely new, independently developed engine. No Bandai
-Namco source code or compiled game code is included in Waddamburo.**
+- **Its own engine**, written for this project.
+- **Its own skin**, built in: every screen, sound and picture it needs to start and play.
+- **Your own songs**: Waddamburo ships with none. Add TJA charts or your osu! library.
+- **Your own skins**: a skin editor is included (**F7**).
+- Uncapped FPS, one- and two-player support, and custom drum bindings.
+- **Online scores and rankings** through [TaikOnline](https://taikonline.com), optional.
 
-It brings the **Gen3 arcade experience (Taiko Green version)** to your PC, with:
-
-- **Online scores and rankings** through [TaikOnline](https://taikonline.com).
-- Uncapped FPS and upscaled graphics.
-- One- and two-player support, custom drum bindings, and extra song libraries.
-
-**You need legitimately obtained original game files. Game data and commercial
-fonts are not included.**
+**Optional:** if you have your own copy of Taiko no Tatsujin Green Ver. (2019), Waddamburo can also
+[use its screens and songs](#optional-use-your-own-copy-of-green). **No Bandai Namco game code, artwork, music or
+charts are included**, and Waddamburo does not help you get them.
 
 ## Getting started
 
 1. Download `Waddamburo.exe` for Windows x64 or `Waddamburo-x86_64.AppImage` for
    Linux x64 from [Releases](https://github.com/LucaSilva-r/Waddamburo-public/releases).
-2. Open your legitimately obtained game data folder for a [compatible version](#compatible-gen3-arcade-versions)
-   and drag Waddamburo into the **`USRDIR` folder**, next to the `data` folder.
-
-   <a name="compatible-gen3-arcade-versions"></a>
-
-   **Compatible Gen3 arcade versions**
-
-   | **2019** | **Taiko no Tatsujin Green Ver.** |
-
-   **Development and testing currently focus on Green Ver.** Behavior on other
-   versions is unverified.
-
-3. Optional: Waddamburo ships its own title font (Mochiy Pop P One). To use the original font
-   instead, place your legitimately obtained **DFPKanTeiRyu-XB** at
-   **`USRDIR/data/font/font.ttf`**. Create the `font` folder if needed.
-4. Launch Waddamburo, choose your player account or **Guest**, and play!
-
-On Windows, the font path is `USRDIR\data\font\font.ttf`. Restart after adding it.
+2. Put it in an empty folder and launch it.
+3. Choose your songs in **Settings → Libraries** (TJA or osu!).
+4. Choose your player account or **Guest**, and play!
 
 <details>
 <summary>First launch on Linux</summary>
 
 Make the AppImage executable through your file manager's permissions, or run these
-commands inside `USRDIR`:
+commands in its folder:
 
 ```sh
 chmod +x Waddamburo-x86_64.AppImage
@@ -55,6 +39,21 @@ chmod +x Waddamburo-x86_64.AppImage
 ```
 
 </details>
+
+<a name="optional-use-your-own-copy-of-green"></a>
+
+## Optional: use your own copy of Green
+
+Waddamburo can show the screens and play the songs of **Taiko no Tatsujin Green Ver. (2019)** from your own,
+legitimately obtained copy. Other versions are unverified.
+
+1. Put Waddamburo in your copy's **`USRDIR` folder**, next to the `data` folder, and launch it. Or choose
+   **Settings → General → Import Taiko Green** and pick the dump of your own copy.
+2. Optional: Waddamburo ships its own title font (Mochiy Pop P One). To use the original one instead, place your
+   legitimately obtained **DFPKanTeiRyu-XB** at `USRDIR/data/font/font.ttf` (create the `font` folder if needed) and
+   restart.
+
+On these screens, **"Waddamburo"** and its version always show in a corner: this is not the original game.
 
 ## Play online with TaikOnline
 
@@ -103,8 +102,8 @@ To change keys or set up a controller or MIDI drum, open **Escape → Settings �
 Open **Escape → Settings** to change language, volume, graphics, controls, and timing.
 See the [settings map](docs/settings-map.md) for all sections and submenus.
 
-- **Extra songs:** put TJA charts in `USRDIR/custom_songs`, or choose your TJA,
-  osu!lazer, or Nijiiro library in **Settings → Libraries**.
+- **Songs:** choose your TJA or osu! library in **Settings → Libraries**. With a copy of Green, TJA charts in
+  `USRDIR/custom_songs` are found too.
 
 Press **F8 during a local single-player song** to open the effects editor. The current run becomes
 unranked. **File → Open TJA** opens an external chart and watches it for saves; effects save beside it as
@@ -118,41 +117,49 @@ contributions, see the [Build and development guide](BUILDING.md).
 
 ## 日本語ガイド
 
-<h3 align="center">Waddamburoは、独立して開発されたオープンソースの「太鼓の達人」シミュレーターです。</h3>
+<h3 align="center">Waddamburoは、独立して開発されたオープンソースの太鼓リズムゲームです。ほかのゲームがなくても遊べます。</h3>
 
 <p align="center"><strong>再コンパイル版・改造版（MOD）ではありません!!</strong></p>
 
-**Waddamburoは、独自に新規開発した、まったく新しいエンジンを使用しています。
-バンダイナムコのソースコードやコンパイル済みのゲームコードは一切含まれていません。**
+- **独自のエンジン**：このプロジェクトのために新しく開発しました。
+- **独自のスキン**：起動とプレイに必要な画面・音・画像をすべて内蔵しています。
+- **曲は自分で追加**：曲は同梱していません。TJA譜面やosu!のライブラリを追加してください。
+- **スキンの自作**：スキンエディターを内蔵しています（**F7**）。
+- FPS制限なし、1人・2人プレイ、カスタム操作設定に対応しています。
+- [TaikOnline](https://taikonline.com)での**スコア保存とランキング**（任意）。
 
-WindowsとLinuxで、**AC15時代（2019年）**のアーケード体験を楽しめます。
-FPS制限の解除、グラフィックのアップスケーリング、2人プレイ、
-カスタム操作設定、TaikOnlineでのスコア保存とランキングに対応しています。
-
-**正規に入手したオリジナルのゲームデータが必要です。ゲームデータや商用フォントは同梱されていません。**
+**任意：** 太鼓の達人 グリーンVer.（2019年）をお持ちの場合は、[その画面と曲を使う](#green-ja)こともできます。
+**バンダイナムコのゲームコード、画像、音楽、譜面は一切含まれておらず**、入手方法の案内も行っていません。
 
 ### インストールと起動
 
 1. [Releases](https://github.com/LucaSilva-r/Waddamburo-public/releases)から、
    Windows x64用の`Waddamburo.exe`、またはLinux x64用の
    `Waddamburo-x86_64.AppImage`をダウンロードします。
-2. 正規に入手した[対応バージョン](#compatible-gen3-arcade-versions)のゲームデータフォルダーを開き、
-   Waddamburoを**`USRDIR`フォルダー**内の、`data`フォルダーと同じ階層にドラッグして配置します。
-3. 任意：Waddamburoは独自の書体（Mochiy Pop P One）を同梱しています。オリジナルの書体を使う場合は、正規に入手した**DFPKanTeiRyu-XB**を
-   **`USRDIR/data/font/font.ttf`**に配置します。`font`フォルダーがなければ作成してください。
-   Windowsでのパスは`USRDIR\data\font\font.ttf`です。
-4. Waddamburoを起動し、自分のアカウントまたは**Guest**を選んでプレイします。
+2. 空のフォルダーに置いて起動します。
+3. **Settings → Libraries**で曲のライブラリ（TJAまたはosu!）を選びます。
+4. 自分のアカウントまたは**Guest**を選んでプレイします。
 
-フォントを追加した後はゲームを再起動してください。
-Linuxではファイルの権限設定でAppImageの実行を許可するか、`USRDIR`内で次を実行します。
+Linuxではファイルの権限設定でAppImageの実行を許可するか、置いたフォルダーで次を実行します。
 
 ```sh
 chmod +x Waddamburo-x86_64.AppImage
 ./Waddamburo-x86_64.AppImage
 ```
 
-**開発と動作確認は現在、主にグリーンVer.を対象にしています。**
+<a name="green-ja"></a>
+
+### 任意：お持ちのグリーンVer.を使う
+
+正規に入手した**太鼓の達人 グリーンVer.（2019年）**をお持ちの場合、その画面と曲をWaddamburoで使えます。
 他のバージョンでの動作は未確認です。
+
+1. ゲームデータの**`USRDIR`フォルダー**内（`data`フォルダーと同じ階層）にWaddamburoを置いて起動します。
+   または、**Settings → General → Import Taiko Green**から、お持ちのゲームのダンプを選びます。
+2. 任意：Waddamburoは独自の書体（Mochiy Pop P One）を同梱しています。オリジナルの書体を使う場合は、正規に入手した
+   **DFPKanTeiRyu-XB**を`USRDIR/data/font/font.ttf`に置き（`font`フォルダーがなければ作成）、再起動してください。
+
+これらの画面では、隅に**「Waddamburo」**とバージョンが常に表示されます。オリジナルのゲームではありません。
 
 ### TaikOnlineでオンラインプレイ
 
@@ -201,8 +208,8 @@ chmod +x Waddamburo-x86_64.AppImage
 
 **Escape → Settings**から言語、音量、画質、操作、タイミングを変更できます。
 
-- **追加楽曲：** TJA譜面を`USRDIR/custom_songs`に配置するか、**Settings → Libraries**で
-  TJA、osu!lazer、ニジイロの楽曲フォルダーを指定してください。
+- **曲：** **Settings → Libraries**でTJAまたはosu!のライブラリを指定してください。グリーンVer.をお持ちの場合は、
+  `USRDIR/custom_songs`のTJA譜面も読み込まれます。
 
 Windows・Linuxでのビルド、テスト、リリース用ファイルの作成、開発・翻訳への参加については、
 [ビルド・開発ガイド（英語）](BUILDING.md)を参照してください。
@@ -220,8 +227,8 @@ Third-party components retain their own copyrights and licenses, listed in
 those licenses or apply to original game data or commercial fonts.
 
 Original game data and commercial fonts are not distributed with Waddamburo.
-You must provide your own legitimately obtained files; their rights remain with
-their respective owners.
+They are not needed to play. If you use them, they must be your own legitimately
+obtained files; their rights remain with their respective owners.
 
 ### 法的情報
 
@@ -237,4 +244,4 @@ MITライセンスは、これらのライセンスを置き換えるもので�
 オリジナルのゲームデータや商用フォントにも適用されません。
 
 オリジナルのゲームデータや商用フォントはWaddamburoに同梱・配布されていません。
-正規に入手したファイルを各自で用意してください。それらの権利は、それぞれの権利者に帰属します。
+プレイに必須ではありません。使用する場合は、正規に入手したご自身のファイルを用意してください。それらの権利は、それぞれの権利者に帰属します。

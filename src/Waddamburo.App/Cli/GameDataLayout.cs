@@ -239,7 +239,7 @@ internal sealed record GameDataLayout(
     public static string? ExecutableFolder =>
         Path.GetDirectoryName(Environment.GetEnvironmentVariable("APPIMAGE") ?? Environment.ProcessPath);
 
-    /// <summary>Where a PC's first start imports a downloaded dump: Green beside Waddamburo (else this user's data
+    /// <summary>Where a PC's first start imports the player's own dump: Green beside Waddamburo (else this user's data
     /// folder, when Waddamburo's own can't be written: Program Files).</summary>
     public static string ImportRoot { get; } = importRoot();
 

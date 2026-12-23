@@ -7,8 +7,8 @@ translation contributions. To download and play Waddamburo, use the
 [setup instructions in the README](README.md#getting-started).
 
 Building the simulator and running its managed tests do not require original game
-data. Playing a build requires your own legitimately obtained compatible game data;
-the optional original font setup is explained in the README. Keep game data and
+data, and neither does playing a build: it runs on its own skin. Using your own copy of
+Green, and the original font, is optional and explained in the README. Keep game data and
 commercial fonts outside the source checkout.
 
 ## Get the source

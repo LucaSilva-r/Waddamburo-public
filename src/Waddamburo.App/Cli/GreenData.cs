@@ -33,7 +33,7 @@ public static class GreenData
 
     /// <summary>The listed files missing from <paramref name="root"/>, songs' files aside: none, and the game is whole.</summary>
     /// <summary>Whether <paramref name="root"/> (Green's folder, holding data) has AI battle: it came with an update,
-    /// so a release-only copy (the web archive's) has none. ponytail: one movie stands for the update's ghost files.</summary>
+    /// so a release-only copy has none. ponytail: one movie stands for the update's ghost files.</summary>
     public static bool HasAiBattle(string root) =>
         File.Exists(Path.Combine(root, "data", "lumendata", "packed", "ghost", "song_select", "packeddata.ddp"));
 
