@@ -68,7 +68,9 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
         _ => (10, 50, 100),
     };
 
-    public bool CallsCombo(TaikoCourse course, int combo) => combo == 50 || combo > 0 && combo % 100 == 0
+    public bool CallsCombo(TaikoCourse course, int combo) => Calls(course, combo);
+
+    internal static bool Calls(TaikoCourse course, int combo) => combo == 50 || combo > 0 && combo % 100 == 0
         || combo is 10 or 30 && course is TaikoCourse.Easy or TaikoCourse.Normal or TaikoCourse.Hard;
 
     /// <summary>
@@ -240,7 +242,9 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     private readonly LumenPlayer? _gauge;
     private string _gaugeClip;
     private readonly LumenPlayer? _score;
-    private readonly LumenPlayer? _combo;
+    private readonly LumenPlayer? _combo, _bubble;
+    private string _bubbleClip = "main_1p";
+    private TaikoCourse _courseNow = TaikoCourse.Oni;
     private readonly LumenPlayer? _drum;
     private readonly LumenPlayer? _rollDancers;
     private readonly LumenPlayer? _rollCounter;
@@ -266,6 +270,8 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     {
         "dancer_donko", "dancer_inu", "dancer_kame", "dancer_omen", "dancer_unagi", "dance_b_017",
     };
+    private readonly LumenPlayer? _feverBackdrop, _fever; // the stage behind the dancers, and what comes out over it
+    private bool _clearShown, _fullShown;
     private string _backdropState = "normal";
     private bool _full;
     private bool _aiDon;
@@ -351,6 +357,10 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         _score?.TryGotoLabel("", "solo", play: false);
         _combo = movie("combo_number");
         if (_combo is not null) _combo.Hidden = true;
+        _combo?.SetInstanceText("text/text_combo", wordlist?.GetValueOrDefault("combo") ?? "コンボ");
+        // Don's speech bubble at a combo: each drum's own clip, still (and clear) until its "start".
+        _bubble = movie("don_fukidashi");
+        _bubble?.SetInstanceHidden("main_2p", true);
         _drum = movie("taiko");
         _songInfo = movie("song_info");
         // The long title slot (right-aligned) shows the title; the short centred one is not used.
@@ -388,6 +398,8 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 ? leave - dance : 160;
         }
         _donBackdrop = movie("donbg");
+        _feverBackdrop = movie("bg_fever");
+        _fever = movie("fever");
         // The high score glow is for beating the player's best.
         _score?.SetInstanceHidden("score/high_score_bg", true);
         _score?.SetInstanceHidden("score/kirakira", true);
@@ -431,8 +443,12 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 for (var digit = 1; digit <= 7; digit++, score /= 10)
                     _score.TryGotoLabel($"score/digit{digit}", digit > 1 && score == 0 ? "none" : $"number_{score % 10}", play: true);
                 break;
-            case "play.combo" when (_comboNow = (int)value.AsNumber()) >= 0 && _combo is not null:
-                showCombo((int)value.AsNumber());
+            case "play.combo":
+                var combo = (int)value.AsNumber();
+                if (combo > _comboNow && combo <= 5000 && NijiiroGameplaySkin.Calls(_courseNow, combo))
+                    showBubble(combo);
+                _comboNow = combo;
+                if (_combo is not null) showCombo(combo);
                 break;
             // The bar by segment; each segment filled flashes its glow once.
             case "play.gauge" when _gauge is not null && Math.Clamp(_gaugeSegments(), 0, 50) is var segments && segments != _segments:
@@ -453,9 +469,6 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             // song_info: the title (both its slots: one right-aligned, one centred) and the genre's colour.
             case "song.title" when _songInfo is not null:
                 _songInfo.SetInstanceText("text_song_title_mc/song_name", value.AsString());
-                break;
-            case "player.name" when !_aiDon && _namePlate is not null && value.Kind == LumenHostValueKind.Text:
-                _namePlate.SetInstanceText("main/text_name", value.AsString());
                 break;
             // The pill's colour by label, its name in genre_name.
             case "song.genre" when _songInfo is not null && Genres.TryGetValue(value.AsString(), out var genre):
@@ -532,6 +545,15 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             return;
         if (counter.InstanceFrame(_rollClip) is { Frame: var frame } && frame >= leave - 1)
             counter.TryGotoFrame(_rollClip, leave - 1, play: false);
+    }
+
+    private void showBubble(int combo)
+    {
+        if (_bubble is null) return;
+        _bubble.TryGotoLabel($"{_bubbleClip}/combo_num", $"combo{combo}", play: false);
+        _bubble.Advance(LumenInputSnapshot.Empty);
+        _bubble.SetInstanceText($"{_bubbleClip}/combo_num/text_mc/text_combo", _wordlist?.GetValueOrDefault("combo_fukidasi") ?? "コンボ！");
+        _bubble.TryGotoLabel(_bubbleClip, "start", play: true);
     }
 
     // combo_num: level1..3 by the course's steps (hidden under the first), mc_digit<n> the n-digit number, digit_0 the ones.
@@ -689,6 +711,8 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             _score?.TryGotoLabel("", _scoreLayout, play: false);
             if (side == 1)
             {
+                _bubble?.SetInstanceHidden("main_1p", true);
+                _bubble?.SetInstanceHidden(_bubbleClip = "main_2p", false);
                 if (_pops is not null) _pops.LowerLane = true;
                 // AI battle's gauge has the 1P's clips only: the lanes' two are placed apart.
                 if (_gauge?.Labels.ContainsKey(_gaugeClip["main_".Length..].Replace("_1p", "_2p", StringComparison.Ordinal)) == true)
@@ -707,16 +731,21 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 _namePlate.SetInstanceText("main/text_name", _wordlist?.GetValueOrDefault("ai_result_rival_name_default") ?? "AIどん");
             }
             else
-                SetNamePlate(_namePlate, side, TaikoGuest.Name(side), TaikoGuest.Title(side), TaikoGuest.TitlePlate(side));
+                SetNamePlate(_namePlate, side, TaikoGuest.Profiles[side] is null && _wordlist?.GetValueOrDefault($"name_entry_default_name_0{side + 1}")
+                    is { Length: > 0 } name ? name : TaikoGuest.Name(side), TaikoGuest.Title(side), TaikoGuest.TitlePlate(side));
         _steps = NijiiroGameplaySkin.ComboSteps(course);
-        _course?.TryGotoLabel("course", dan ? "dani" : course switch
+        _courseNow = course;
+        var difficulty = dan ? "dani" : course switch
         {
             TaikoCourse.Easy => "easy",
             TaikoCourse.Normal => "normal",
             TaikoCourse.Hard => "hard",
             TaikoCourse.Oni => "mania",
             _ => "ura",
-        }, play: false);
+        };
+        _course?.TryGotoLabel("course", difficulty, play: false);
+        _course?.Advance(LumenInputSnapshot.Empty);
+        _course?.SetInstanceText("course/text_mc/course_text", _wordlist?.GetValueOrDefault("course_" + difficulty) ?? "");
     }
 
     public void HideNameBoard(int side)
@@ -896,6 +925,16 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         {
             _donBackdrop?.TryGotoLabel("", $"{_backdropState}_{state}", play: true);
             _backdropState = state;
+        }
+        // As Green's: the stage changes at the clear line, the overlay comes at a full gauge.
+        follow(_feverBackdrop, gauge.State != TaikoGaugeState.BelowClear, ref _clearShown);
+        follow(_fever, gauge.State == TaikoGaugeState.Full, ref _fullShown);
+
+        static void follow(LumenPlayer? movie, bool on, ref bool shown)
+        {
+            if (on == shown) return;
+            shown = on;
+            movie?.TryGotoLabel("", on ? "normal_fever" : "fever_normal", play: true);
         }
     }
 

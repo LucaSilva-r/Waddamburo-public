@@ -36,6 +36,7 @@ public sealed class TaikoDonPresentation : ILaneCharacter
     private readonly bool _keepCamera; // AI battle's stage: its own view through balloons and kusudama
     private bool _goGo;
     private bool _balloonVisible;
+    private bool _returned; // Nijiiro's balloon movie hides its Don as it closes: he is back in his own movie already
     private readonly (LumenPlayer Balloon, LumenPlayer? Kusudama, string Marker)? _markers;
     private TaikoGaugeState _gauge;
     private int _combo;
@@ -84,6 +85,7 @@ public sealed class TaikoDonPresentation : ILaneCharacter
         if (!stage && label is not null && !layer.Player.TryGotoLabel("", label))
             throw new InvalidDataException($"Gameplay Don movie is missing its '{label}' state.");
         _glow = movie?.Glow ?? [];
+        _otherMovie = movie is not null;
         _glowLayer = layer;
         showGlow(false);
         _controller.SetMotion(new(player, null, idle));
@@ -103,6 +105,7 @@ public sealed class TaikoDonPresentation : ILaneCharacter
         else refreshIdle();
     }
 
+    private readonly bool _otherMovie; // Nijiiro's shows a full gauge with its glow clips, not Green's gold
     private readonly string[] _glow;
     private readonly LumenSceneLayer _glowLayer;
 
@@ -139,6 +142,8 @@ public sealed class TaikoDonPresentation : ILaneCharacter
 
     public void SetBalloonVisible(bool visible)
     {
+        _returned &= visible;
+        visible &= !_returned;
         var wasVisible = _balloonVisible;
         _balloonVisible = visible;
         if (_stageFill is var (stage, state, placement) && wasVisible != visible)
@@ -184,6 +189,7 @@ public sealed class TaikoDonPresentation : ILaneCharacter
     // A balloon or kusudama (TaikoLongNotePresentation): the overlay shows the Don while it is up.
     public void Opened(PlayableLongNoteKind overlay)
     {
+        _returned = false;
         if (_markers is var (balloonMovie, kusudamaMovie, marker))
             (overlay == PlayableLongNoteKind.Kusudama ? kusudamaMovie : balloonMovie)?.SetNativeFill(marker, _surface);
         if (overlay == PlayableLongNoteKind.Kusudama)
@@ -203,7 +209,14 @@ public sealed class TaikoDonPresentation : ILaneCharacter
         ? new(_player, $"{_kusu}_loop", $"{_kusu}_nobeat")
         : new(_player, "don_balloon_loop", "don_balloon_nobeat"));
 
-    public void Closed(PlayableLongNote note, bool popped) => _controller.SetMotion(new(_player,
+    public void Closed(PlayableLongNote note, bool popped)
+    {
+        if (_markers is not null && note.Kind == PlayableLongNoteKind.Balloon)
+        {
+            SetBalloonVisible(false);
+            _returned = true;
+        }
+        _controller.SetMotion(new(_player,
         (note.Kind == PlayableLongNoteKind.Kusudama, popped) switch
         {
             (true, true) => $"{_kusu}_success02",
@@ -211,6 +224,7 @@ public sealed class TaikoDonPresentation : ILaneCharacter
             (false, true) => "don_balloon_success",
             _ => "don_balloon_failure",
         }, null));
+    }
 
     /// <summary>A one-shot motion that returns to the current idle (e.g. the end-of-song full combo).</summary>
     public void React(string motion) => react(motion);
@@ -253,7 +267,7 @@ public sealed class TaikoDonPresentation : ILaneCharacter
     {
         {
             if (quad.NativeSurface != _surface) return quad;
-            var glow = _gauge == TaikoGaugeState.Full;
+            var glow = _gauge == TaikoGaugeState.Full && !_otherMovie;
             var color = !glow && _missStreak >= LongMissStreak ? MissDarken : quad.MultiplyColor;
             var add = glow ? FullGaugeGlow : quad.AddColor;
             return quad with
