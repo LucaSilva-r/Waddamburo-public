@@ -46,10 +46,19 @@ public static class DaniSelectBoards
         DaniSelectSong board(DanSongStatus status)
         {
             var descriptor = song(status);
-            var chart = descriptor?.Charts.FirstOrDefault(candidate => (int?)candidate.Course == status.Song.Course);
-            uids.Add(descriptor);
-            return new DaniSelectSong(uids.Count - 1, genre(descriptor), status.Song.Course, chart?.Level ?? 0);
+            uids.Add(descriptor ?? missing(status.Song));
+            return new DaniSelectSong(uids.Count - 1, genre(descriptor), status.Song.Course, status.LevelIn(descriptor) ?? 0);
         }
+    }
+
+    // A song the library lacks still shows the name the course gives it.
+    private static SongDescriptor? missing(DanCourseSong song)
+    {
+        if (string.IsNullOrWhiteSpace(song.Title))
+            return null;
+        var key = new SongKey(SongSourceKind.Stock, $"dan-missing:{song.Title}");
+        return new SongDescriptor(key, new SongTitle(song.Title), null,
+            [new SongChartDescriptor(new ChartKey(key, "missing"), "missing", new CatalogAssetKey(new CatalogProviderId("dan"), "missing"))]);
     }
 
     // The board's panel holds one value per requirement, the red one (a value only gold asks for has none).

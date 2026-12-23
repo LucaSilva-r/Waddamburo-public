@@ -60,7 +60,12 @@ public sealed class DanModuleTests
             for (var tries = 0; !dan.Ready && tries < 100; tries++)
                 await Task.Delay(10);
 
-            Assert.True(Assert.Single(dan.Courses("green")).Playable);
+            var course = Assert.Single(dan.Courses("green"));
+            Assert.True(course.Playable);
+            // The course list names that song and shows its stars, though its id is not the course's.
+            var status = Assert.Single(course.Songs);
+            Assert.Equal("Song", dan.SongOf(status)?.Title.Primary);
+            Assert.Equal(5, status.LevelIn(dan.SongOf(status)));
         }
         finally
         {

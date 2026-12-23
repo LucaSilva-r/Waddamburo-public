@@ -1,4 +1,5 @@
 using Waddamburo.Catalog;
+using Waddamburo.Game.Dan;
 using Waddamburo.Game.Gameplay;
 using Waddamburo.Game.SongSelect;
 using Waddamburo.Lumen.Rendering;
@@ -56,6 +57,17 @@ public sealed class SongSelectSessionTests
         }
         Assert.Null(DaniSelectBoards.Title(songs, 3, textures));
         Assert.Null(DaniSelectBoards.Title([null], 0, textures));
+    }
+
+    [Fact]
+    public void DanBoardsNameSongsTheLibraryLacks()
+    {
+        var course = new DanCourse(1, "四級", "hash", [], [new DanCourseSong("taikowiki-1", 1, "Named", 100, [])]);
+        var songs = new List<SongDescriptor?>();
+
+        DaniSelectBoards.Build("nijiiro-2026", [DanCourseStatus.Of(course, [])], null, static _ => null, static _ => 0, songs);
+
+        Assert.Equal("Named", Assert.Single(songs)?.Title.Primary);
     }
 
     [Fact]

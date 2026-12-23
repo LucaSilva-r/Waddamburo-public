@@ -75,7 +75,12 @@ public enum DanSongState
 }
 
 /// <summary>A course song against the library: <see cref="Chart"/> is what to play when playable.</summary>
-public sealed record DanSongStatus(DanCourseSong Song, DanSongState State, ChartKey? Chart, string? Sha256 = null);
+public sealed record DanSongStatus(DanCourseSong Song, DanSongState State, ChartKey? Chart, string? Sha256 = null)
+{
+    /// <summary>The stars of the chart played in <paramref name="song"/>, else of its chart in the course's difficulty.</summary>
+    public int? LevelIn(SongDescriptor? song) =>
+        (song?.Charts.FirstOrDefault(chart => chart.Key == Chart) ?? song?.Charts.FirstOrDefault(chart => (int?)chart.Course == Song.Course))?.Level;
+}
 
 /// <summary>A course is playable only when all its songs are: a play that could not count is never offered.</summary>
 public sealed record DanCourseStatus(DanCourse Course, IReadOnlyList<DanSongStatus> Songs)
