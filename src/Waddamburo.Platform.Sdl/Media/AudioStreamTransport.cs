@@ -95,20 +95,21 @@ public sealed class AudioStreamTransport : IAudioStreamSource
 
     // ponytail: the song frames already queued when pausing still play out (~21 ms at the default
     // buffer) and are skipped on resume; hold them back in the device if that ever matters.
-    internal void SetPaused(bool paused, ulong submitted)
+    // submitted: null once the stream is gone (all sounds stopped under a paused song); its position stays as it was.
+    internal void SetPaused(bool paused, ulong? submitted)
     {
         if (_paused == paused) return;
         _paused = paused;
         if (paused)
         {
-            _pausedAt = submitted;
+            _pausedAt = submitted ?? 0;
             _elapsed.Stop();
         }
         else
         {
             // Frames submitted while paused held no song: start the song that much later.
-            if (_firstOutputFrame >= 0)
-                _firstOutputFrame += checked((long)(submitted - _pausedAt));
+            if (_firstOutputFrame >= 0 && submitted is { } now)
+                _firstOutputFrame += checked((long)(now - _pausedAt));
             _elapsed.Start();
         }
     }

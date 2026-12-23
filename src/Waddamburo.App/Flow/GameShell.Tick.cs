@@ -510,7 +510,7 @@ internal sealed partial class GameShell
 
     // Everything the game is doing stops and its state goes: sounds, fades, menus, the song (dropped unsaved), a
     // pending scene switch or play, the room, the credit's players; the active flow cleans up as it leaves for the
-    // attract's logo, which waits (not ticked) under the service menu.
+    // session's first screen (Home: the attract's logo, or the entry), which waits (not ticked) under the service menu.
     private void resetForService()
     {
         Audio?.Mixer.StopAll();
@@ -532,7 +532,7 @@ internal sealed partial class GameShell
         Credit.SongsPlayed = 0;
         _returnToAttract = false;
         Coins?.Clear();
-        Scenes.Show(Frontend.ScriptedScreens ? FlowScenes.Boot : FlowScenes.Logo);
+        Scenes.Show(Frontend.ScriptedScreens ? FlowScenes.Boot : Home());
         Audio?.Mixer.StopAll(); // anything the switch started
         Console.WriteLine($"Service menu: game reset at tick {Tick}.");
     }

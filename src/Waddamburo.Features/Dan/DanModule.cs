@@ -82,9 +82,17 @@ public sealed class DanModule(CreditState credit, Func<ScoreStore?> scores, Func
         .Where(static id => id.StartsWith("nijiiro-20", StringComparison.Ordinal)).OrderDescending(StringComparer.Ordinal)
         .FirstOrDefault(id => Courses(id) is { Count: > 0 } courses && courses.All(static course => course.Playable)) ?? "green";
 
-    /// <summary>The library's song a course song stands for; null: not in the library.</summary>
-    public SongDescriptor? SongOf(DanSongStatus status) =>
-        _library?.Snapshot.Songs.Values.FirstOrDefault(candidate => candidate.Key.StableId == status.Song.SongKey);
+    /// <summary>
+    /// The library's song a course song stands for: the one whose chart is played (a community chart's song has its own
+    /// id), else the one with the course's song id; null: not in the library.
+    /// </summary>
+    public SongDescriptor? SongOf(DanSongStatus status)
+    {
+        if (_library?.Snapshot.Songs is not { } songs)
+            return null;
+        return status.Chart is { } chart && songs.TryGetValue(chart.Song, out var played) ? played
+            : songs.Values.FirstOrDefault(candidate => candidate.Key.StableId == status.Song.SongKey);
+    }
 
     /// <summary>
     /// The dojo as the library tree shows it: a folder per series, its courses in it, each course's songs as its charts
@@ -102,10 +110,9 @@ public sealed class DanModule(CreditState credit, Func<ScoreStore?> scores, Func
                 foreach (var song in status.Songs)
                 {
                     var descriptor = SongOf(song);
-                    var level = descriptor?.Charts.FirstOrDefault(candidate => (int?)candidate.Course == song.Song.Course)?.Level;
                     node.Children.Add(new LibraryNode(LibraryNodeKind.Chart, descriptor?.Title.English ?? descriptor?.Title.Primary ?? song.Song.Title ?? song.Song.SongKey)
                     {
-                        Stars = level,
+                        Stars = song.LevelIn(descriptor),
                         Course = ((TaikoCourse)song.Song.Course).ToString().ToLowerInvariant(),
                         Playable = song.State == DanSongState.Playable,
                     });

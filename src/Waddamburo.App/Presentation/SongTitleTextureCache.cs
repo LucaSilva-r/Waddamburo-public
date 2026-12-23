@@ -272,17 +272,7 @@ internal sealed class SongTitleTextureCache : ISongBoardTextureService, IDisposa
     private RgbaTextSurface rasterize(TitleRequest request, SongTitleTextProfile profile, uint rasterScale, bool squash)
     {
         if (request.Kind == TitleTextureKind.Image)
-        {
-            if (request.Text.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
-            {
-                var image = SvgTextures.Decode(File.ReadAllBytes(request.Text), rasterScale)
-                    ?? throw new InvalidDataException("Invalid folder SVG.");
-                return new RgbaTextSurface((uint)image.Width, (uint)image.Height, image.Rgba);
-            }
-            // ponytail: the repo's own PNG reader (8-bit RGB/RGBA, no palette/16-bit); a real decoder when users hit it.
-            var (width, height, rgba) = Waddamburo.Upscale.PngFile.Read(request.Text);
-            return new RgbaTextSurface(width, height, rgba);
-        }
+            return ReadImage(request.Text, rasterScale);
         if (request.Kind == TitleTextureKind.Description)
             return supersampled(rasterScale, scale => FolderArtPainter.Description(request.Text, _fontPath, request.OutlineRgb, (int)scale));
         if (request.Kind == TitleTextureKind.SongList)
@@ -304,6 +294,34 @@ internal sealed class SongTitleTextureCache : ISongBoardTextureService, IDisposa
                 canvas.Text(lines[index], BannerWidth / 2f, 4 + (index + 0.5f) * pitch, BannerWidth - 16, pitch);
             return new RgbaTextSurface((uint)canvas.PixelWidth, (uint)canvas.PixelHeight, canvas.Pixels);
         });
+    }
+
+    // Every renderer takes textures this large.
+    private const uint MaximumImageSide = 4096;
+
+    /// <summary>
+    /// A picture file's pixels. These are the player's own files (avatars, folder art): one that cannot be read is
+    /// logged and drawn as nothing, never an error that ends the game.
+    /// </summary>
+    internal static RgbaTextSurface ReadImage(string path, uint rasterScale)
+    {
+        try
+        {
+            var bytes = File.ReadAllBytes(path);
+            var surface = !path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) ? SdlPng.Decode(bytes)
+                : SvgTextures.Decode(bytes, rasterScale) is { } image ? new RgbaTextSurface((uint)image.Width, (uint)image.Height, image.Rgba)
+                : null;
+            if (surface is null)
+                throw new InvalidDataException("not a picture the game can read");
+            if (surface.Width > MaximumImageSide || surface.Height > MaximumImageSide)
+                throw new InvalidDataException($"{surface.Width}x{surface.Height} is larger than {MaximumImageSide}x{MaximumImageSide}");
+            return surface;
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine($"Warning IMAGE: {path} not shown ({exception.Message}).");
+            return new RgbaTextSurface(1, 1, new byte[4]);
+        }
     }
 
     // Titles are drawn at twice their scale and averaged down 2x2: the black outline's edge (a distance from a
