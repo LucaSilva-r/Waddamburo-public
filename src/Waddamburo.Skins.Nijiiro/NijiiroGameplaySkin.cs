@@ -24,6 +24,8 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
     public INoteFlights Flights(IEnumerable<LumenSceneLayer> layers, IEnumerable<LumenSceneLayer>? kadonLayers, LumenSceneLayer sceneOwn) =>
         _flights = new NijiiroFlights([.. layers]);
 
+    public float LaneArtScale => NijiiroGameplayScene.Scale;
+
     public ILaneMovies LaneMovies(IReadOnlyDictionary<string, LumenSceneLayer> layers, string gaugeRole, Func<int> gaugeSegments,
         LumenSceneLayer? kusudama) => new NijiiroLaneMovies(layers, gaugeRole, gaugeSegments, _flights, PreviousBests, Wordlist);
 

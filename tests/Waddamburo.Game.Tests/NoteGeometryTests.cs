@@ -84,6 +84,23 @@ public sealed class NoteGeometryTests
     }
 
     [Fact]
+    public void ArtDrawnAtAnotherScaleKeepsTheNotesSpeed()
+    {
+        // Nijiiro's 1920x1080 lane, drawn at 2/3: a second out is 474 px on the stage, as on any other lane.
+        const float art = 2 / 3f;
+        var scaled = new NoteGeometry(chart(), HitX, HitY, new ChartModValues(ChartEffects.None.Mods), laneScale: art, artScale: art);
+        var early = Note - TimeSpan.FromSeconds(1);
+
+        var (x, y) = scaled.Point(Note, early, Note, null);
+        Assert.Equal(HitX + 474, HitX + (x - HitX) * art, 2);
+        Assert.Equal(HitY, y);
+        // Drawn and listed from the stage's right edge on (880 px out).
+        var edge = Note - TimeSpan.FromSeconds(880 / 474.0);
+        Assert.NotNull(scaled.Place(Note, edge, null, hitNote: true));
+        Assert.True(scaled.Window(Note, null).From <= edge);
+    }
+
+    [Fact]
     public void ComplexScrollAndATargetMoveBendThePath()
     {
         var moved = geometry(chart(new ChartScrollPoint(TimeSpan.Zero, 1) { Imaginary = 1 },

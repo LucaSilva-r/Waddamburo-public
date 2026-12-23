@@ -56,7 +56,7 @@ public sealed class TaikoLumenPresentation
         LumenSceneLayer? branchBar = null,
         LumenPlayer? branchBubble = null,
         IReadOnlyDictionary<LumenPlayer, string>? roles = null,
-        Func<LumenPlayer, bool>? flies = null)
+        Func<LumenPlayer, bool>? flies = null, float artScale = 1)
     {
         _flies = flies ?? (static _ => false);
         _branchBar = branchBar;
@@ -102,7 +102,7 @@ public sealed class TaikoLumenPresentation
             : new LumenMatrix(lane.M11, lane.M12, lane.M21, lane.M22,
                 _hitX - (lane.M11 * _hitX + lane.M21 * _hitY), _hitY - (lane.M12 * _hitX + lane.M22 * _hitY));
         _mods = new ChartModValues(chart.Effects.Mods);
-        _geometry = new NoteGeometry(chart, _hitX, _hitY, _mods, MathF.Sqrt(lane.M11 * lane.M11 + lane.M12 * lane.M12));
+        _geometry = new NoteGeometry(chart, _hitX, _hitY, _mods, MathF.Sqrt(lane.M11 * lane.M11 + lane.M12 * lane.M12), artScale);
         _layout = new ChartModValues(chart.Effects.Layout);
         _stage = new StageEffects(_mods, _geometry, targetMoves: !chart.Effects.JudgeMoves.IsEmpty, _layout);
         positionBoardClips();
@@ -123,7 +123,7 @@ public sealed class TaikoLumenPresentation
         ArgumentNullException.ThrowIfNull(effects);
         var chart = _chart with { Effects = effects };
         var mods = new ChartModValues(effects.Mods);
-        var geometry = new NoteGeometry(chart, _hitX, _hitY, mods, _geometry.LaneScale) { NoteOffsetX = _geometry.NoteOffsetX };
+        var geometry = new NoteGeometry(chart, _hitX, _hitY, mods, _geometry.LaneScale, _geometry.ArtScale) { NoteOffsetX = _geometry.NoteOffsetX };
         _layout = new ChartModValues(effects.Layout);
         var stage = new StageEffects(mods, geometry, targetMoves: !effects.JudgeMoves.IsEmpty, _layout);
         _chart = chart;
@@ -317,7 +317,7 @@ public sealed class TaikoLumenPresentation
         {
             _pointTime = time;
             _longNotes.AddNoteLayers(notes, time, _pointAt ??= (noteTime, controlTime, route) => _geometry.Point(noteTime, _pointTime, controlTime, route),
-                _geometry.Origin(time), bodies: !Doron, right: _geometry.DrawnRight, showText: showText);
+                _geometry.OnLane(_geometry.Origin(time)), bodies: !Doron, right: _geometry.DrawnRight, showText: showText);
             for (var index = 0; index < notes.Count; index++)
                 notes[index] = (notes[index].Start, inLane(notes[index].Layer));
         }

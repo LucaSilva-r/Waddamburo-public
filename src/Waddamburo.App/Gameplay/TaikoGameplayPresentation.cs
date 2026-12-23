@@ -1298,7 +1298,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                 layers.Layer("fukidashi_level_1p")?.Player,
                 // Each scene movie's role, the modcharts' universal markers (dancers, gauge, …).
                 roles: layers.GroupBy(static pair => pair.Value.Player).ToDictionary(static group => group.Key, static group => group.First().Key),
-                flies: _flights.Owns);
+                flies: _flights.Owns, artScale: gameplaySkin.LaneArtScale);
             // The game's flight movies are flown from here (ours hear note.judged and roll.hit and fly themselves).
             _source.Judged += _flights.Trigger;
             _longNotes.Struck += _flights.Trigger;

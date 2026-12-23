@@ -25,7 +25,9 @@ public sealed class NoteGeometry
     /// <param name="mods">The chart's modifiers (speed, hidden, and the like).</param>
     /// <param name="laneScale">How much a skin's place scales the lane about the target: notes are worked out on a level
     /// lane of scale 1, so the stage's right edge on it is further out by 1 / scale.</param>
-    public NoteGeometry(PlayableChart chart, float hitX, float hitY, ChartModValues mods, float laneScale = 1)
+    /// <param name="artScale">The part of <paramref name="laneScale"/> that is the art's own (Nijiiro's 1920x1080 movies:
+    /// 2/3): notes are drawn at it, but still travel the stage's distances.</param>
+    public NoteGeometry(PlayableChart chart, float hitX, float hitY, ChartModValues mods, float laneScale = 1, float artScale = 1)
     {
         _chart = chart;
         _effects = chart.Effects;
@@ -41,6 +43,7 @@ public sealed class NoteGeometry
             LaneExtension = Math.Max(0, -(float)framing.Value("playfield", "x", TimeSpan.Zero));
         WideView = LaneExtension > 0 || mods.Touches("playfield") || mods.Touches("camera");
         _laneScale = laneScale > 0.01f ? laneScale : 1;
+        ArtScale = artScale;
     }
 
     internal float LaneExtension { get; }
@@ -49,6 +52,13 @@ public sealed class NoteGeometry
 
     /// <summary>The lane's scale about the target (1: as authored).</summary>
     public float LaneScale => _laneScale;
+
+    /// <summary>The scale the lane's art is drawn at on an unscaled lane.</summary>
+    public float ArtScale { get; }
+
+    /// <summary>A place in stage pixels from the target, on the level lane (in the art's own pixels).</summary>
+    public (float X, float Y) OnLane((float X, float Y) at) => ArtScale == 1 ? at
+        : (HitX + (at.X - HitX) / ArtScale, HitY + (at.Y - HitY) / ArtScale);
 
     // Where a stage x lies on the level lane (the lane's scale undone about the target).
     private float laneX(float stageX) => HitX + (stageX - HitX) / _laneScale;
@@ -98,7 +108,7 @@ public sealed class NoteGeometry
         var (x, y) = (ox + NoteOffsetX + distance * scroll.Multiplier, oy + distance * scroll.Imaginary);
         if (_noteMods)
             (x, y) = noteMods(x, y, distance, noteTime, time);
-        return ((float)Math.Clamp(x, -100_000, 100_000), (float)Math.Clamp(y, -100_000, 100_000));
+        return OnLane(((float)Math.Clamp(x, -100_000, 100_000), (float)Math.Clamp(y, -100_000, 100_000)));
     }
 
     /// <summary>
@@ -123,7 +133,8 @@ public sealed class NoteGeometry
         var stage = Waddamburo.Lumen.Rendering.LumenStage.Width;
         var right = WideView ? 1280 : laneX(NarrowCentred && stage < 1280 ? (1280 + stage) / 2 : Math.Min(stage, 1280));
         var capped = !WideView && stage > 1280;
-        if (x < -margin || x > right + (capped ? 100 : margin) || y < -margin || y > 720 + margin)
+        var stageY = HitY + (y - HitY) * _laneScale;
+        if (x < -margin || x > right + (capped ? 100 : margin) || stageY < -margin || stageY > 720 + margin)
             return null;
         var (turn, size, alpha) = (0d, 1f, 1f);
         if (capped && x > right)

@@ -11,6 +11,9 @@ namespace Waddamburo.Game.Gameplay;
 /// </summary>
 public interface IGameplaySkin
 {
+    /// <summary>The scale the skin's lane movies are drawn at on the 1280x720 stage (their notes travel its distances all the same).</summary>
+    float LaneArtScale => 1;
+
     /// <summary>The purple copy (a Kadon) of a note or flight movie whose textures the skin doubled at load; null: none.</summary>
     LumenSceneLayer? KadonCopy(LumenSceneLayer layer, LumenMovieContent content);
 
