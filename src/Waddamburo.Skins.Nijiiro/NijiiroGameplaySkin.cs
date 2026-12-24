@@ -19,6 +19,31 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
     // The lane's flights, made just before its movies: they also play the movies' stacked copies (Pops).
     private NijiiroFlights? _flights;
     public IReadOnlyDictionary<string, string>? Wordlist { get; set; }
+
+    /// <summary>English words in the movies' art too (judgements, banners); else Japanese. The notes' stay Japanese: the sheet the
+    /// game draws them from (textures/onpu) has no others.</summary>
+    public bool English { get; set; }
+
+    internal static string LanguageLabel(bool english) => english ? "en_us" : "jpn";
+
+    /// <summary>
+    /// Every clip on stage that holds a movie's words by language (labels jpn, en_us, kor, cn_tw) on the player's one.
+    /// The game's scripts do it for the menus; in gameplay the program does.
+    /// </summary>
+    internal static void Localize(LumenPlayer? movie, bool english)
+    {
+        if (movie is null) return;
+        var names = new List<string>();
+        foreach (var clip in movie.InspectDisplayList())
+        {
+            if (clip.Level == 0) continue;
+            names.RemoveRange(clip.Level - 1, names.Count - (clip.Level - 1));
+            names.Add(clip.Name);
+            if (clip.Kind == LumenInstanceKind.Sprite && movie.InspectLabels(clip.Path).Any(static label => label.Label == "en_us"))
+                movie.TryGotoLabel(string.Join('/', names), LanguageLabel(english), play: false);
+        }
+    }
+
     public IReadOnlyList<long> PreviousBests { get; set; } = [];
 
     /// <summary>The songs of a credit, for the title's "Song 1 / 2 Songs" (0: no credits, no count).</summary>
@@ -30,7 +55,7 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
     public float LaneArtScale => NijiiroGameplayScene.Scale;
 
     public ILaneMovies LaneMovies(IReadOnlyDictionary<string, LumenSceneLayer> layers, string gaugeRole, Func<int> gaugeSegments,
-        LumenSceneLayer? kusudama) => new NijiiroLaneMovies(layers, gaugeRole, gaugeSegments, _flights, PreviousBests, Wordlist, CreditSongs);
+        LumenSceneLayer? kusudama) => new NijiiroLaneMovies(layers, gaugeRole, gaugeSegments, _flights, PreviousBests, Wordlist, CreditSongs, English);
 
     /// <summary>
     /// Don-chan in don_enso (part 15): the app's lane character (Green's motion rules) given the movie's fill clip,
@@ -49,7 +74,7 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
 
     /// <summary>AI battle's own movies follow its progress.</summary>
     public void StartAiBattle(AiBattleProgress battle, Waddamburo.Game.Scenes.LumenGameSceneInstance scene, Action<string> play) =>
-        _ = new NijiiroAiBattleMovies(battle, scene, Wordlist, play);
+        _ = new NijiiroAiBattleMovies(battle, scene, Wordlist, English, play);
 
     // don_enso's glow shows at full gauge only (user-confirmed look).
     private static readonly string[] Glow = ["light", "kirakira"];
@@ -299,14 +324,16 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     private int _segments = -1;
 
     private readonly IReadOnlyDictionary<string, string>? _wordlist;
+    private readonly bool _english;
     private readonly IReadOnlyList<long> _bests;
     private long _previousBest;
 
     public NijiiroLaneMovies(IReadOnlyDictionary<string, LumenSceneLayer> layers, string gaugeRole, Func<int> gaugeSegments,
         NijiiroGameplaySkin.NijiiroFlights? pops, IReadOnlyList<long> bests, IReadOnlyDictionary<string, string>? wordlist,
-        int creditSongs)
+        int creditSongs, bool english)
     {
         _creditSongs = creditSongs;
+        _english = english;
         _wordlist = wordlist;
         _bests = bests;
         _gaugeSegments = gaugeSegments;
@@ -610,23 +637,18 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 _dan?.ShowSong();
                 break;
             // side: left, right; part: don, ka. The drum lights its quarter, the target its ring.
-            // The end banner: its version from the start, its text in Japanese (each piece's language clip on "jpn", the
-            // language's own clip started).
+            // The end banner: its version from the start, its words in the player's language (that language's clip started).
             case "song.ended" when _banner is not null:
                 var cleared = arguments[0].AsBoolean();
-                var (version, text, pieces) = !cleared ? ("failMc", "fail", Array.Empty<string>())
-                    : !arguments[1].AsBoolean() ? ("successMc", "clear", [])
-                    : _allGreat ? ("dondafullMc", "full", ["moji_donderful_under_lang", "moji_donderful_001_lang", "moji_donderful_002_lang",
-                        "moji_donderful_blink/moji_donderful_003_lang"])
-                    : ("fullcomboMc", "full", ["moji_full_001_lang", "moji_full_002_lang", "moji_full_blink/moji_full_003_lang"]);
+                var (version, text) = !cleared ? ("failMc", "fail")
+                    : !arguments[1].AsBoolean() ? ("successMc", "clear")
+                    : (_allGreat ? "dondafullMc" : "fullcomboMc", "full");
                 _banner.SetInstanceHidden(version, false);
                 _banner.TryGotoLabel(version, "start", play: true);
                 _banner.Advance(LumenInputSnapshot.Empty);
-                _banner.TryGotoLabel($"{version}/enso_{text}_lang", "jpn", play: false);
+                NijiiroGameplaySkin.Localize(_banner, _english);
                 _banner.Advance(LumenInputSnapshot.Empty);
-                _banner.TryGotoLabel($"{version}/enso_{text}_lang/{text}_lang_jpn", "start", play: true);
-                foreach (var piece in pieces)
-                    _banner.TryGotoLabel($"{version}/{piece}", "jpn", play: false);
+                _banner.TryGotoLabel($"{version}/enso_{text}_lang/{text}_lang_{NijiiroGameplaySkin.LanguageLabel(_english)}", "start", play: true);
                 break;
             case "balloon.started" when _balloon is not null:
                 _longNoteHits = (int)arguments[0].AsNumber();
@@ -659,6 +681,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 _longNoteHits = (int)arguments[0].AsNumber();
                 _longNoteLeft = 0;
                 _kusudama.TryGotoLabel("main", "start", play: true);
+                NijiiroGameplaySkin.Localize(_kusudama, _english);
                 break;
             case "kusudama.ended" when _kusudama is not null:
                 var broke = arguments[0].AsBoolean();
@@ -767,6 +790,8 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             }
         _steps = NijiiroGameplaySkin.ComboSteps(course);
         _courseNow = course;
+        // The drum's panel has the dojo's own look.
+        if (dan) _obi?.TryGotoLabel("", "dani", play: false);
         var difficulty = dan ? "dani" : course switch
         {
             TaikoCourse.Easy => "easy",
@@ -946,6 +971,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             pop.GotoFrame(0, play: true);
             pop.TryGotoFrame("origin", 0, play: true);
             pop.TryGotoLabel("origin/base", face, play: false);
+            pop.TryGotoLabel($"origin/base/{face}/language", NijiiroGameplaySkin.LanguageLabel(_english), play: false);
         });
     }
 

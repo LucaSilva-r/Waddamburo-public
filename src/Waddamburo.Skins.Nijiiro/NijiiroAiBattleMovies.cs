@@ -18,12 +18,13 @@ internal sealed class NijiiroAiBattleMovies
     private readonly LumenPlayer? _panel, _icons, _timer, _result, _board;
     private readonly IReadOnlyDictionary<string, string>? _words;
     private readonly AiBattleProgress _battle;
+    private readonly bool _english;
     private readonly int[,] _digits = new int[2, 4];
     private int _shownNeedle = -1, _section = 1;
     private TimeSpan _busyUntil = TimeSpan.MinValue, _bannerAt = TimeSpan.MaxValue;
     private string _banner = "";
 
-    public NijiiroAiBattleMovies(AiBattleProgress battle, LumenGameSceneInstance scene, IReadOnlyDictionary<string, string>? words, Action<string> play)
+    public NijiiroAiBattleMovies(AiBattleProgress battle, LumenGameSceneInstance scene, IReadOnlyDictionary<string, string>? words, bool english, Action<string> play)
     {
         LumenPlayer? movie(string role)
         {
@@ -36,6 +37,8 @@ internal sealed class NijiiroAiBattleMovies
         (_panel, _icons, _timer, _result, _board) = (movie("ai_hit_effect"), movie("section_win_icon"), movie("time"), movie("battle_result"), movie("score_board"));
         if (_result is not null) _result.Hidden = true;
         _icons?.SetInstanceHidden("Main_collabo", true);
+        _english = english;
+        NijiiroGameplaySkin.Localize(_board, english);
         attacking(null);
         battle.Initialized += sections =>
         {
@@ -95,7 +98,8 @@ internal sealed class NijiiroAiBattleMovies
             {
                 _result.TryGotoLabel("preprocess_mc", _banner, play: false);
                 _result.Advance(LumenInputSnapshot.Empty);
-                foreach (var clip in _banner == "win" ? new[] { "", "/win_gloss_lang/win_gloss_lang_jpn" } : ["", "/lose_kairo_l_mc", "/lose_kairo_r_mc", "/lose_center_mc"])
+                NijiiroGameplaySkin.Localize(_result, english);
+                foreach (var clip in _banner == "win" ? new[] { "", $"/win_gloss_lang/win_gloss_lang_{NijiiroGameplaySkin.LanguageLabel(english)}" } : ["", "/lose_kairo_l_mc", "/lose_kairo_r_mc", "/lose_center_mc"])
                     _result.TryGotoLabel($"preprocess_mc/{_banner}_mc{clip}", "start", play: true);
                 _bannerAt = after(_banner == "win" ? WinInFrames : LoseInFrames);
             }
@@ -127,6 +131,7 @@ internal sealed class NijiiroAiBattleMovies
         _result.TryGotoLabel("preprocess_mc", "init", play: false);
         _result.TryGotoLabel("postprocess_mc", _banner, play: false);
         _result.Advance(LumenInputSnapshot.Empty);
+        NijiiroGameplaySkin.Localize(_result, _english);
         _result.TryGotoLabel($"postprocess_mc/{_banner}_loop_mc", _banner == "win" ? "loop" : "start", play: _banner != "lose");
         _result.Advance(LumenInputSnapshot.Empty);
         _bannerAt = _banner == "lose" ? after(LoseFrames) : TimeSpan.MaxValue;

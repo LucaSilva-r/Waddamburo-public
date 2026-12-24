@@ -926,7 +926,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         }
         NijiiroIndicators.Words = catalog.Wordlist;
         if (Shell.Skin.Gameplay is Waddamburo.Skins.Nijiiro.NijiiroGameplaySkin skin)
-            skin.Wordlist = catalog.Wordlist;
+            (skin.Wordlist, skin.English) = (catalog.Wordlist, English);
         Console.WriteLine($"Nijiiro: {catalog.Songs.Count} songs by genre: " + string.Join(", ",
             catalog.Songs.GroupBy(static song => song.GenreNo).OrderBy(static g => g.Key).Select(static g => $"{g.Key}={g.Count()}")));
         var (source, textures) = movies(data);
