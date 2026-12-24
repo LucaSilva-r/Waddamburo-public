@@ -855,6 +855,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             return null;
         }
         var source = new NijiiroMovieSource(data);
+        Presentation.GameGlyphs.Use(Path.Combine(data, "font"), english: Shell.Arcade.Language != "ja");
         var textures = new NijiiroTexturePool(Shell.Application);
         var catalog = NijiiroCatalogData.Empty;
         var provider = new NijiiroCatalogProvider(data, keys: NijiiroKeys.Parse(Shell.Arcade.NijiiroDatatableKey, Shell.Arcade.NijiiroFumenKey));

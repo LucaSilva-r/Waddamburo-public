@@ -192,15 +192,15 @@ public sealed class LumenMovieContent
     // other languages' fonts to where the Japanese one is (within a pixel), so one number per font does.
     // Line: the height the game counts for a line, and Pitch for each further one (fontSize in font/jp_*.xml).
     // Min: the size (not in font sizes) a text too big for its box shrinks to at most.
-    private readonly record struct GameFont(float Ink, float Line, float Pitch, float Min);
+    private readonly record struct GameFont(string Name, float Ink, float Line, float Pitch, float Min);
 
     private static GameFont gameFont(string? font) => font switch
     {
-        "0" => new(18.5f / 64, 50f / 64, 92f / 64, 20),  // jp_64, the brush
-        "2" => new(-2.5f / 32, 50f / 32, 53f / 32, 16),  // jp_32_EB
-        "3" => new(-2.5f / 32, 50f / 32, 53f / 32, 16),  // jp_32_B
-        "4" => new(-4.5f / 32, 50f / 32, 53f / 32, 16),  // jp_32_DB
-        _ => new(-4.5f / 30, 50f / 30, 53f / 30, 12),    // "1", jp_30: the game's default too
+        "0" => new("64", 18.5f / 64, 50f / 64, 92f / 64, 20),  // jp_64, the brush
+        "2" => new("32_EB", -2.5f / 32, 50f / 32, 53f / 32, 16),  // jp_32_EB
+        "3" => new("32_B", -2.5f / 32, 50f / 32, 53f / 32, 16),  // jp_32_B
+        "4" => new("32_DB", -4.5f / 32, 50f / 32, 53f / 32, 16),  // jp_32_DB
+        _ => new("30", -4.5f / 30, 50f / 30, 53f / 30, 12),    // "1", jp_30: the game's default too
     };
 
     // A Nijiiro text field's word 15 is its outline width (names 3, plain labels 0); the outline is black (the record
@@ -246,7 +246,7 @@ public sealed class LumenMovieContent
                         $$""","layers":[{"grow":{{stroke}},"color":"{{border}}"},{"color":"#{{fill:x6}}"}]""");
                 }
                 var settings = string.Create(CultureInfo.InvariantCulture,
-                    $$"""<!--wd {"fit":"squeeze","gameFit":[{{font.Line}},{{font.Pitch}},{{font.Min}},{{font.Ink}},{{shift}}]{{layers}}}-->""");
+                    $$"""<!--wd {"fit":"squeeze","gameFit":[{{font.Line}},{{font.Pitch}},{{font.Min}},{{font.Ink}},{{shift}}],"gameFont":"{{font.Name}}"{{layers}}}-->""");
                 // Word 8's low half is the field's alignment, Flash's numbering (0 left, 1 right, 2 centre).
                 var align = field.Words.Length > 8 ? (field.Words[8] & 0xffff) switch { 1 => "right", 2 => "center", _ => null } : null;
                 if (align is not null && !html.Contains("align=", StringComparison.OrdinalIgnoreCase))

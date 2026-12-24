@@ -63,16 +63,20 @@ internal sealed class TextFieldTextures : IDisposable
 
         public void Clear() => _baselines.Clear();
 
-        private readonly Dictionary<int, float[]?> _gameFits = [];
+        private readonly Dictionary<int, (float[]? Fit, string? Font)> _gameFits = [];
 
         // A Nijiiro field's own "gameFit" setting (LumenMovieContent.placeNulmTexts): line, pitch and ink in font sizes,
-        // the smallest size, and how far its box was moved for the ink of its full size. Null: not such a field.
-        private float[]? gameFit(int settings)
+        // the smallest size, and how far its box was moved for the ink of its full size; and its "gameFont", the game's own
+        // font it is in (GameGlyphs). Null: not such a field.
+        private (float[]? Fit, string? Font) gameFit(int settings)
         {
             if (!_gameFits.TryGetValue(settings, out var fit))
-                _gameFits[settings] = fit = LumenTextSurface.Settings(settings) is { } json
-                    && System.Text.Json.Nodes.JsonNode.Parse(json)?["gameFit"] is System.Text.Json.Nodes.JsonArray { Count: 5 } values
-                    ? [.. values.Select(static value => (float)value!)] : null;
+            {
+                if (LumenTextSurface.Settings(settings) is { } json && System.Text.Json.Nodes.JsonNode.Parse(json) is { } node
+                    && node["gameFit"] is System.Text.Json.Nodes.JsonArray { Count: 5 } values)
+                    fit = ([.. values.Select(static value => (float)value!)], (string?)node["gameFont"]);
+                _gameFits[settings] = fit;
+            }
             return fit;
         }
 
@@ -87,6 +91,10 @@ internal sealed class TextFieldTextures : IDisposable
         public RgbaTextSurface Render(string path, string text, TextStyle style, int settings, int scale,
             uint width, uint height, byte[]? buffer = null)
         {
+            var game = gameFit(settings);
+            if (game is { Fit: [_, _, var least, _, var down], Font: { } sheet } && !style.Vertical
+                && GameGlyphs.Current?.Render(sheet, text, style, least, down, scale, width, height, buffer) is { } own)
+                return own;
             var offset = 0;
             if (!style.Vertical && style.VerticalAlign == TextAlign.Center)
             {
@@ -95,7 +103,7 @@ internal sealed class TextFieldTextures : IDisposable
                     _baselines[band] = offset = referenceOffset(path, style, scale, buffer);
             }
             float? reach = null;
-            if (gameFit(settings) is [var line, var pitch, var smallest, var ink, var moved] && !style.Vertical)
+            if (game.Fit is [var line, var pitch, var smallest, var ink, var moved] && !style.Vertical)
             {
                 var margin = style.Reach > 0 ? style.Reach + 1 : 0;
                 var natural = NativeVerticalTextRasterizer.MeasureStyled(path, text, style with { Fit = TextFit.Clip }, 1, width, height);
@@ -143,11 +151,11 @@ internal sealed class TextFieldTextures : IDisposable
     // style's alignment. ponytail: horizontal text only (a vertical one gets its whole box); cleared past 4096 texts.
     private (float Left, float Top, float Width, float Height)? measure(LumenNativeSurfaceKey key)
     {
-        if (_version != SkinText.Version)
+        if (_version != TextVersion)
         {
             _margins.Clear();
             _measured.Clear();
-            _version = SkinText.Version;
+            _version = TextVersion;
             release();
         }
         if (_measured.TryGetValue(key, out var known))
@@ -178,10 +186,10 @@ internal sealed class TextFieldTextures : IDisposable
     // A styled field's quad grows by its style's reach (and a unit: the renderer's own pixel of room) on every side.
     private float margin(int settings)
     {
-        if (_version != SkinText.Version)
+        if (_version != TextVersion)
         {
             _margins.Clear();
-            _version = SkinText.Version;
+            _version = TextVersion;
             release();
         }
         if (!_margins.TryGetValue(settings, out var known))
@@ -194,17 +202,20 @@ internal sealed class TextFieldTextures : IDisposable
     // in place (a field's box gives its size, so a list's titles all match). Making and freeing a GPU texture per new
     // title cost the Switch ~3 ms a frame while scrolling (its driver maps a buffer each time).
     private const long ReuseAfterMs = 250;
-    private int _version = SkinText.Version;
+    private int _version = TextVersion;
+
+    // The skin's text settings, or the game's letters, changed: every text is drawn again.
+    private static int TextVersion => SkinText.Version + GameGlyphs.Version;
     private bool _failed;
     private int _scale = 1;
     private byte[]? _scratch;
 
     public RenderTextureId? Resolve(LumenNativeSurfaceKey key)
     {
-        if (_version != SkinText.Version)
+        if (_version != TextVersion)
         {
             _margins.Clear();
-            _version = SkinText.Version;
+            _version = TextVersion;
             release();
         }
         // The sharpest the window has asked for so far: resizing across a step (720, 1440 pixels tall) back and forth would

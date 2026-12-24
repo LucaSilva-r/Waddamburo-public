@@ -1,0 +1,102 @@
+using System.Buffers.Binary;
+using Waddamburo.App.Presentation;
+using Waddamburo.Formats.Text;
+using Waddamburo.Platform.Sdl.Text;
+
+namespace Waddamburo.App.Tests;
+
+public sealed class GameGlyphsTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("waddamburo-glyphs").FullName;
+
+    public void Dispose()
+    {
+        GameGlyphs.Use(Path.Combine(_folder, "none"), english: false);
+        Directory.Delete(_folder, recursive: true);
+    }
+
+    // A sheet of 64x16 pixels, all ink: each letter is a solid box of its own width, 8 pixels tall, in a line of 16.
+    private void sheet(string name, string letters, int width, bool faint = false)
+    {
+        var glyphs = string.Concat(letters.Select(letter =>
+            $"""<glyph index="{(int)letter}" type="1" offsetU="0" offsetV="0" width="{width}" height="8" />"""));
+        File.WriteAllText(Path.Combine(_folder, name + ".xml"), $"""
+            <root><font texWidth="64" texHeight="16" fontSize="20" fontPoint="16" glyphNum="9">{glyphs}
+            <glyph index="{(int)'　'}" type="1" offsetU="0" offsetV="0" width="16" height="16" /></font></root>
+            """);
+        var file = new byte[64 * 16 + 0xB0];
+        for (var block = 0; block < 64 * 16; block += 16) // BC7 mode 6, both ends white, opaque or with alpha 3
+        {
+            BinaryPrimitives.WriteUInt64LittleEndian(file.AsSpan(block), faint ? 0x8103FFFFFFFFFFC0 : 0xFFFFFFFFFFFFFFC0);
+            file[block + 8] = 1;
+        }
+        var footer = file.AsSpan(file.Length - 0x2C);
+        BinaryPrimitives.WriteUInt32LittleEndian(footer, 64);
+        BinaryPrimitives.WriteUInt32LittleEndian(footer[4..], 16);
+        BinaryPrimitives.WriteUInt32LittleEndian(footer[12..], 0x04E0);
+        File.WriteAllBytes(Path.Combine(_folder, name + ".nutexb"), file);
+    }
+
+    private static readonly TextStyle White = new("game", 16, [TextLayer.Solid(0xffffffff)], Align: TextAlign.Center);
+
+    private static (int Left, int Top, int Width, int Height) ink(RgbaTextSurface surface)
+    {
+        int left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1;
+        for (var i = 0; i < surface.Width * surface.Height; i++)
+            if (surface.Pixels[i * 4 + 3] >= 128)
+            {
+                int x = i % (int)surface.Width, y = i / (int)surface.Width;
+                (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x), Math.Max(bottom, y));
+            }
+        return (left, top, right - left + 1, bottom - top + 1);
+    }
+
+    [Fact]
+    public void LettersComeFromTheGamesSheetsAndShrinkToTheirBox()
+    {
+        sheet("jp_30", "Hあ", 16);
+        sheet("en_30", "Hi", 8);
+        GameGlyphs.Use(_folder, english: true);
+        var letters = GameGlyphs.Current!;
+        RgbaTextSurface draw(string text, uint width, uint height = 40, int scale = 1, TextStyle? style = null) =>
+            letters.Render("30", text, style ?? White, smallest: 4, moved: 0, scale, width, height)!;
+
+        // Its own width per letter; the line (16) is centred, its letters at the top of it.
+        Assert.Equal((34, 12, 32, 8), ink(draw("HiHi", 100)));
+        Assert.Equal((68, 24, 64, 16), ink(draw("HiHi", 200, 80, scale: 2)));
+        // A letter only the Japanese sheet has takes the whole text there.
+        Assert.Equal((34, 12, 32, 8), ink(draw("Hあ", 100)));
+        // Twice too wide: half the size, both ways.
+        Assert.Equal((0, 16, 32, 4), ink(draw("HiHiHiHi", 32)));
+        // Lines are a font size (20) apart: 16 + 20 tall in all.
+        Assert.Equal((42, 2, 16, 28), ink(draw("Hi\nHi", 100)));
+        // An outline of 2 reaches 2 further on every side.
+        Assert.Equal((32, 10, 36, 12), ink(draw("HiHi", 100, style: White with { Layers = [TextLayer.Solid(0x000000ff, 2), TextLayer.Solid(0xffffffff)] })));
+        Assert.Null(letters.Render("30", "H国", White, 4, 0, 1, 100, 40));
+
+        // In Japanese the Latin letters are the Japanese font's.
+        GameGlyphs.Use(_folder, english: false);
+        letters = GameGlyphs.Current!;
+        Assert.Equal((18, 12, 64, 8), ink(draw("HHHH", 100)));
+    }
+
+    [Fact]
+    public void TheOutlineDoesNotGrowOutOfTheSheetsFaintNoise()
+    {
+        sheet("jp_30", "H", 16, faint: true);
+        GameGlyphs.Use(_folder, english: false);
+        var drawn = GameGlyphs.Current!.Render("30", "H", White with { Layers = [TextLayer.Solid(0x000000ff, 3)] }, 4, 0, 1, 100, 40)!;
+        Assert.False(drawn.Pixels.AsSpan().ContainsAnyExcept((byte)0));
+    }
+
+    [Fact]
+    public void AMissingOrBrokenSheetLeavesTheTextToOurFont()
+    {
+        GameGlyphs.Use(Path.Combine(_folder, "none"), english: true);
+        Assert.Null(GameGlyphs.Current);
+        sheet("jp_30", "H", 16);
+        File.WriteAllBytes(Path.Combine(_folder, "jp_30.nutexb"), new byte[100]);
+        GameGlyphs.Use(_folder, english: false);
+        Assert.Null(GameGlyphs.Current!.Render("30", "H", White, 4, 0, 1, 100, 40));
+    }
+}
