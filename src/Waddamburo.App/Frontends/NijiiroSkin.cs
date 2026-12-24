@@ -58,7 +58,9 @@ internal sealed class NijiiroSkin : ISkin
             return true;
         }
 
-        public void Reveal(LumenPlayer movie, bool title) => movie.GotoLabel("out", play: true);
+        // Played on to "out", not a seek of the whole movie: that builds its clips anew, and what Cover set on them is gone
+        // (another dan's crest, the notices it hid).
+        public void Reveal(LumenPlayer movie, bool title) => movie.TryGotoLabel("", "out", play: true);
 
         // The title is drawn in the movie's own text field (Cover), not as host art.
         public void ShowTitle(LumenPlayer movie, LumenNativeSurfaceKey title)

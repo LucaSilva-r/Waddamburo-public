@@ -85,6 +85,37 @@ public sealed class NijiiroAnimationTests
     }
 
     [Fact]
+    public void ALoadingScreenKeepsItsDanAndHiddenNoticesAsItOpens()
+    {
+        const string movie = """
+            {
+              "format": 1, "root": "root",
+              "shapes": { "box": { "rect": [0, 0, 10, 10] } },
+              "sprites": {
+                "rank": { "frames": 4, "labels": { "5kyuu": 0, "10dan": 2 },
+                  "layers": [ { "character": "box", "keys": [ { "frame": 0 } ] } ] },
+                "root": { "frames": 8, "labels": { "in": 1, "out": 5 }, "layers": [
+                  { "character": "rank", "name": "dani_rank", "keys": [ { "frame": 0 } ] },
+                  { "character": "rank", "name": "save_caution", "keys": [ { "frame": 0 } ] } ] }
+              }
+            }
+            """;
+        var read = LmbSemanticReader.Read(LmbFile.Parse(MoviePackage.Assemble(movie, _ => "").Lmb),
+            validationContext: new LmbSemanticValidationContext(0));
+        var player = new LumenPlayer(read.Value, 1280, 720);
+        player.Advance(LumenInputSnapshot.Empty);
+        player.Publish("dan.rank", LumenHostValue.FromNumber(20));
+        var transitions = new Waddamburo.App.Frontends.NijiiroSkin().Transitions;
+        transitions.Cover(player, title: false, side: 0);
+        player.Advance(LumenInputSnapshot.Empty);
+        var drawn = player.CreateRenderSnapshot().Quads.Length;
+        transitions.Reveal(player, title: false);
+        player.Advance(LumenInputSnapshot.Empty);
+        Assert.Equal((2, false), player.InstanceFrame("dani_rank"));
+        Assert.Equal(drawn, player.CreateRenderSnapshot().Quads.Length);
+    }
+
+    [Fact]
     public void ASlotIsFoundInAMovieMountedBelow()
     {
         // 0 holds 1 (under two spellings) and 2; 2 holds 3, the only one with the clip.
