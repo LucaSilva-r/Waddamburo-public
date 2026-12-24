@@ -182,7 +182,7 @@ internal sealed partial class GameShell
             _indicators = Frontend.GameMovies
                     ? new SystemIndicators(indicators) { Coins = Coins, HideCoinType = () => HideArcadeHud, HideCard = () => Arcade.Home, AiBattle = Credit.AiBattle }
                 : nijiiroIndicators ? new Frontends.NijiiroIndicators(indicators, () => Coins?.Credits,
-                    () => Arcade.Home ? null : Sync.CardsTaken, () => Sync.Notices.Banner ?? Arcade.AttractMessage)
+                    () => Arcade.Home ? null : Sync.CardsTaken, () => Sync.Notices.Banner ?? Arcade.AttractMessage, () => Arcade.SongsPerSession)
                 : new Frontends.WaddamburoIndicators(indicators);
             _home.LoadResume(_loader);
             loadNoticeMovie();

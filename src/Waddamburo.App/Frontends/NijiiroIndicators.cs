@@ -7,19 +7,22 @@ namespace Waddamburo.App.Frontends;
 
 /// <summary>
 /// Nijiiro's system indicators, its own movies as the game hosts them: common/neticon and common/credit (free play or
-/// coins, bottom), the card reader's and the QR camera's icons (top right) and the message bar over the credits.
+/// coins, bottom), the card reader's and the QR camera's icons (top right), the songs one play gives beside them and the
+/// message bar over the credits.
 /// The players' join messages are the screens' own (CreditSide.tlb), not ours.
 /// </summary>
 /// <param name="scene">The movies, in <see cref="Movies"/>' order.</param>
 /// <param name="balance">The cabinet's coins; null: free play.</param>
 /// <param name="cards">Cards are taken (the icons' OK or NG); null: a home game, without the icons.</param>
 /// <param name="message">The bar's message: TaikOnline's banner or the cabinet's own (null: none).</param>
+/// <param name="songs">The songs one play gives.</param>
 internal sealed class NijiiroIndicators(LumenGameSceneInstance scene, Func<int?> balance, Func<bool?>? cards = null,
-    Func<string?>? message = null) : ISystemIndicators
+    Func<string?>? message = null, Func<int>? songs = null) : ISystemIndicators
 {
     private const float Scale = 1280f / 1920;
     private static readonly string[] Movies = ["000_default/common/neticon.nulm", "000_default/common/credit.nulm",
-        "000_default/common/banapass__check.nulm", "000_default/common/qr__check.nulm", "000_default/common/news_telop.nulm"];
+        "000_default/common/banapass__check.nulm", "000_default/common/qr__check.nulm", "000_default/common/news_telop.nulm",
+        "000_default/common/numberofstage.nulm"];
     private static readonly string[] NetworkLabels = ["ok", "warning", "ng"];
 
     // The word list (credit_freeplay, credit_coin), once Nijiiro's data is open.
@@ -36,6 +39,8 @@ internal sealed class NijiiroIndicators(LumenGameSceneInstance scene, Func<int?>
     private bool _creditStarted;
 
     private bool? _shownCards;
+    private int _shownSongs;
+    private bool _songsStarted;
     private bool _card, _qr, _bar;
     private string _shownMessage = "";
     private float?[] _messageAt = [null, null]; // the bar's two copies of the message, one after the other
@@ -53,7 +58,8 @@ internal sealed class NijiiroIndicators(LumenGameSceneInstance scene, Func<int?>
         (_card, _qr, _bar) = PartsOn(screen);
     }
 
-    /// <summary>What V39.06's screens show: the bar is the attract's alone (its logo, title and caution).</summary>
+    /// <summary>What V39.06's screens show: the bar is the attract's alone (its logo, title and caution). The songs a play
+    /// gives go with the card's icon.</summary>
     internal static (bool Card, bool Qr, bool Bar) PartsOn(ScreenKind screen) => screen switch
     {
         ScreenKind.Title => (true, true, true),
@@ -81,7 +87,7 @@ internal sealed class NijiiroIndicators(LumenGameSceneInstance scene, Func<int?>
                 _shownCredit = credit;
         }
         var taken = cards?.Invoke();
-        if (taken != _shownCards)
+        if (taken != _shownCards && Words is not null)
         {
             show(layers[2].Player, taken == true ? "ok" : "ng");
             // ponytail: no QR camera yet, so its icon says so.
@@ -89,14 +95,29 @@ internal sealed class NijiiroIndicators(LumenGameSceneInstance scene, Func<int?>
             _shownCards = taken;
         }
         advanceMessage(layers[4].Player);
+        advanceSongs(layers[5].Player);
         foreach (var layer in layers)
             layer.Player.Advance();
 
         static void show(LumenPlayer icon, string state)
         {
             icon.TryGotoLabel("", state);
-            icon.SetInstanceText($"{state}_instance/text_message", state.ToUpperInvariant());
+            var word = state.ToUpperInvariant(); // English: "No" for NG
+            icon.SetInstanceText($"{state}_instance/text_message", Words?.GetValueOrDefault(word) ?? word);
         }
+    }
+
+    // "1 Play / 4 Songs" (init, then main; its text fields exist once main has played a frame).
+    private void advanceSongs(LumenPlayer player)
+    {
+        if (Words is not { } words || songs?.Invoke() is not { } count || count == _shownSongs)
+            return;
+        if (!_songsStarted)
+            _songsStarted = player.TryGotoLabel("", "main");
+        if (player.SetInstanceText("number_instance/text_oneplay", words.GetValueOrDefault("attract_one_play") ?? "")
+            && player.SetInstanceText("number_instance/text_numofstage", (words.GetValueOrDefault("attract_numberofstage_pre") ?? "")
+                .Replace("%s", count.ToString(System.Globalization.CultureInfo.InvariantCulture))))
+            _shownSongs = count;
     }
 
     // The bar as the game runs it: a pixel a tick from the right edge; the other copy follows once this one is at the
@@ -148,7 +169,8 @@ internal sealed class NijiiroIndicators(LumenGameSceneInstance scene, Func<int?>
         var icons = _shownCards is not null;
         var bar = _shownMessage.Length > 0;
         LumenSceneLayer[] shown = overIntermission ? _shownNetwork >= 0 ? [layers[0]] : []
-            : [.. _creditsShown ? layers[1..2] : [], .. icons && _card ? layers[2..3] : [], .. icons && _qr ? layers[3..4] : [],
+            : [.. _creditsShown ? layers[1..2] : [], .. icons && _card ? layers[2..3] : [],
+                .. icons && _card && _shownSongs > 0 ? layers[5..6] : [], .. icons && _qr ? layers[3..4] : [],
                 .. bar ? layers[4..5] : []];
         return new LumenScenePlayer(1280, 720, shown).CreateRenderSnapshot(interpolation, buffer: _quads);
     }
