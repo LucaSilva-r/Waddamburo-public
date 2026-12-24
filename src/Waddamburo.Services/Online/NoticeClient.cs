@@ -23,14 +23,15 @@ public sealed class NoticeClient(HttpClient http)
         return info?.Url is { } url && Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri : null;
     }
 
-    /// <summary>The system notices showing now (for every client, no login needed).</summary>
-    public async Task<List<ServerNotice>> NoticesAsync(CancellationToken cancellationToken = default)
+    /// <summary>The system notices showing now and the attract screens' banner (for every client, no login needed).</summary>
+    public async Task<(List<ServerNotice> Notices, ServerNotice? Banner)> NoticesAsync(CancellationToken cancellationToken = default)
     {
         using var response = await http.GetAsync("api/wdb/notices", cancellationToken).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.NotFound)
-            return [];
+            return ([], null);
         response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync(OnlineJson.Default.NoticesResult, cancellationToken).ConfigureAwait(false))!.Notices;
+        var result = (await response.Content.ReadFromJsonAsync(OnlineJson.Default.NoticesResult, cancellationToken).ConfigureAwait(false))!;
+        return (result.Notices, result.Banner);
     }
 
     /// <summary>The token's unread notices, and the private channel new ones are pushed on.</summary>
@@ -84,7 +85,7 @@ public sealed class NoticeClient(HttpClient http)
 
     internal sealed record RealtimeResult(string? Url);
 
-    internal sealed record NoticesResult(List<ServerNotice> Notices);
+    internal sealed record NoticesResult(List<ServerNotice> Notices, ServerNotice? Banner = null);
 
     internal sealed record NotificationsResult(string? Channel, List<ServerNotice> Notifications);
 

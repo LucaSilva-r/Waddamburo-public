@@ -181,7 +181,8 @@ internal sealed partial class GameShell
                 : Frontends.WaddamburoIndicators.Definition(indicatorScene), CancellationToken.None).AsTask().GetAwaiter().GetResult();
             _indicators = Frontend.GameMovies
                     ? new SystemIndicators(indicators) { Coins = Coins, HideCoinType = () => HideArcadeHud, HideCard = () => Arcade.Home, AiBattle = Credit.AiBattle }
-                : nijiiroIndicators ? new Frontends.NijiiroIndicators(indicators, () => Coins?.Credits)
+                : nijiiroIndicators ? new Frontends.NijiiroIndicators(indicators, () => Coins?.Credits,
+                    () => Arcade.Home ? null : Sync.CardsTaken, () => Sync.Notices.Banner ?? Arcade.AttractMessage)
                 : new Frontends.WaddamburoIndicators(indicators);
             _home.LoadResume(_loader);
             loadNoticeMovie();

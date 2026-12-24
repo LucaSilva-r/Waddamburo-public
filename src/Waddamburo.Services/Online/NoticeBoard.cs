@@ -64,6 +64,13 @@ public sealed class NoticeBoard
         }
     }
 
+    private volatile ServerNotice? _banner;
+
+    /// <summary>The server's line for the attract screens while it runs (null: none); never on the board.</summary>
+    public string? Banner => _banner is { } banner && (banner.EndsAt is not { } ends || ends > DateTimeOffset.UtcNow) ? banner.Message : null;
+
+    public void SetBanner(ServerNotice? banner) => _banner = banner;
+
     /// <summary>False when the notice was already on the board.</summary>
     public bool Add(Notice notice)
     {
@@ -89,6 +96,14 @@ public sealed class NoticeBoard
         {
             EndsAt = now + lifetime,
         });
+    }
+
+    /// <summary>A system notice or the banner ended on the server.</summary>
+    public void End(string serverId)
+    {
+        Dismiss($"{NoticeSource.System}:{serverId}");
+        if (_banner?.Id == serverId)
+            _banner = null;
     }
 
     public void Dismiss(string id)

@@ -232,6 +232,7 @@ public sealed partial record ArcadeSettings
         new("server", static (s, value, line) => s with { Server = value.Length == 0 ? null : server(value, line) }, null, Saved.Never),
         new("server_insecure", static (s, value, line) => s with { ServerInsecure = boolean(value, line) }, null, Saved.Never),
         new("cabinet_token", static (s, value, _) => s with { CabinetToken = value.Length == 0 ? null : value }, null, Saved.Never),
+        new("attract_message", static (s, value, _) => s with { AttractMessage = value.Length == 0 ? null : value }, null, Saved.Never),
         new("config_version", static (s, value, line) => s with { Version = count(value, line, 0) }, null, Saved.Never),
         new("dan_series", static (s, value, _) => s with { DanSeries = value }, null, Saved.Never),
         new("console", static (s, value, line) => s with { ShowConsole = boolean(value, line) }, null, Saved.Never),

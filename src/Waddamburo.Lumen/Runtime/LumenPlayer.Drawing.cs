@@ -353,6 +353,25 @@ public sealed partial class LumenPlayer
                 }
                 if ((geometry.Flags >> 16) == 0)
                 {
+                    if (SolidShapes && geometry.TextureIndex < _movie.ColorTransforms.Length)
+                    {
+                        // Its colour stands in the texture's place: texture * 0 + the colour.
+                        var own = _movie.ColorTransforms[(int)geometry.TextureIndex];
+                        var solid = new LumenRenderColor(color.Multiply.Red * own.Red / 255f, color.Multiply.Green * own.Green / 255f,
+                            color.Multiply.Blue * own.Blue / 255f, color.Multiply.Alpha * own.Alpha / 255f);
+                        ReadOnlySpan<int> corners = hasIndices ? [] : [0, 1, 2, 0, 2, 3];
+                        for (var i = 0; i + 2 < (hasIndices ? geometry.Indices.Length : corners.Length); i += 3)
+                        {
+                            var (a, b, c) = hasIndices ? (geometry.Indices[i], geometry.Indices[i + 1], geometry.Indices[i + 2])
+                                : (corners[i], corners[i + 1], corners[i + 2]);
+                            var last = transformVertex(geometry.Vertices[c], transform);
+                            quads.Add(new LumenRenderQuad(checked(BaseTextureOffset), transformVertex(geometry.Vertices[a], transform),
+                                transformVertex(geometry.Vertices[b], transform), last, last,
+                                LumenRenderColor.Transparent, solid, blend, MaskDepth: maskDepth,
+                                Source: Inspect ? describe(instance, "solid shape") : null));
+                        }
+                        continue;
+                    }
                     if (geometry.Vertices.Length != 4)
                     {
                         reportOnce("LUM_NON_QUAD_GEOMETRY", instance.CharacterId, instance.Frame, "Only four-vertex native shape geometry is renderable.");
@@ -609,6 +628,12 @@ public sealed partial class LumenPlayer
         LumenNativeSurfaceKey Surface,
         LumenNativeSurfacePlacement? Placement,
         bool ShapeColor = false);
+
+    /// <summary>
+    /// Shapes without a texture are drawn in their own colour. Off by default: most movies' are the host's places
+    /// (characters, QR codes), drawn white if nothing filled them.
+    /// </summary>
+    public bool SolidShapes { get; set; }
 
     private void reportOnce(string code, uint characterId, int frame, string message) =>
         reportOnce(code, characterId, frame, message, null);

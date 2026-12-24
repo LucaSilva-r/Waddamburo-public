@@ -78,7 +78,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     }
 
     public override ScreenKind ScreenFor(SceneId scene) =>
-        scene == FlowScenes.Boot ? ScreenKind.Title
+        scene == FlowScenes.Boot ? _attract < AttractTitle ? ScreenKind.Attract : ScreenKind.Title
         : scene == FlowScenes.Entry ? ScreenKind.Entry
         : scene == FlowScenes.Result ? ScreenKind.Result
         : ScreenKind.Select;
@@ -419,6 +419,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         if (_attract >= AttractTitle)
             _installation!.Audio.StopAll();
         _attract = NextAttract(_attract);
+        Shell.ResetIndicatorScene(); // the card and QR icons come with the title
         return open(NijiiroScreenId.Title, AttractScreens[_attract]);
     });
 

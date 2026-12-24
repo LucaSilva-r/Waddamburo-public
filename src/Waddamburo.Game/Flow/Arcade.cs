@@ -367,6 +367,12 @@ public sealed partial record ArcadeSettings
 
         """,
         """
+        # attract_message (Nijiiro): a message running along the bottom of the attract screens (up to about 120
+        # characters) while TaikOnline has none of its own. Empty: none.
+        attract_message =
+
+        """,
+        """
         # button_screenshot (also in Settings > Controls): saves the screen as a PNG in the screenshots folder
         # beside this file.
         button_screenshot = f12
@@ -492,6 +498,9 @@ public sealed partial record ArcadeSettings
     /// <summary>The Banapass access codes the card buttons insert (20 digits; null: none).</summary>
     public string? Card1P { get; init; }
     public string? Card2P { get; init; }
+
+    /// <summary>The message running along the bottom of Nijiiro's attract (null: none).</summary>
+    public string? AttractMessage { get; init; }
 
     /// <summary>The BANAPASSPORT reader's serial port (null: none).</summary>
     public string? CardReader { get; init; }

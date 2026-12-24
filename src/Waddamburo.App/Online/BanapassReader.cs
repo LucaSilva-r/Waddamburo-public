@@ -30,6 +30,9 @@ internal sealed class BanapassReader : IDisposable
         AppDomain.CurrentDomain.ProcessExit += (_, _) => Dispose();
     }
 
+    /// <summary>A port is set but isn't open (unplugged, or still opening).</summary>
+    public bool Missing => _portName() is not null && _open is null;
+
     public void Dispose()
     {
         if (_stop)

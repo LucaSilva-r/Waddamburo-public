@@ -129,6 +129,9 @@ internal sealed class ScoreSync : IDisposable
     /// <summary>The server's reachability, for the network icon (null offline).</summary>
     public ServerHealth? Health { get; }
 
+    /// <summary>A cabinet's cards work: its server answers, and its card reader if it has one.</summary>
+    public bool CardsTaken => Pairing is not null && Health?.IconType == 0 && _cardReader?.Missing != true;
+
     /// <summary>Scores go to a server (charts need their hashes to match its bests).</summary>
     public bool Online => _server is not null;
 
@@ -313,7 +316,9 @@ internal sealed class ScoreSync : IDisposable
         var personal = new Dictionary<string, (NoticeClient Client, long Baid)>(StringComparer.Ordinal);
         async Task loadBacklogAsync()
         {
-            foreach (var notice in await anonymous.NoticesAsync().ConfigureAwait(false))
+            var (showing, banner) = await anonymous.NoticesAsync().ConfigureAwait(false);
+            Notices.SetBanner(banner);
+            foreach (var notice in showing)
                 Notices.Add(Notice.From(notice, NoticeSource.System));
             foreach (var (client, baid) in accounts)
             {
@@ -359,7 +364,12 @@ internal sealed class ScoreSync : IDisposable
                         // An admin ended or deleted a system notice: it leaves the board.
                         if (name == "notice-ended" && data.TryGetProperty("id", out var ended) && ended.GetString() is { } endedId)
                         {
-                            Notices.Dismiss($"{NoticeSource.System}:{endedId}");
+                            Notices.End(endedId);
+                            return;
+                        }
+                        if (name == "banner")
+                        {
+                            Notices.SetBanner(NoticeClient.ParseNotice(data));
                             return;
                         }
                         // The account's loadout changed on the website: shown from the next scene that dresses Don.
