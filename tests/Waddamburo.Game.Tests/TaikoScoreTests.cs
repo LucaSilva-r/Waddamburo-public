@@ -173,6 +173,57 @@ public sealed class TaikoScoreTests
     }
 
     [Fact]
+    public void TheScoreShownNeverFallsAndEndsOnTheScore()
+    {
+        var chart = scored(600);
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var random = new Random(seed);
+            var score = new TaikoScore(chart);
+            var before = 0L;
+            void check() { Assert.True(score.Shown >= before && score.Shown <= score.Value); before = score.Shown; }
+            for (var i = 0; i < 600; i++)
+            {
+                // The last seeds give up halfway.
+                var roll = seed >= 15 && i > 300 ? 0 : random.Next(20);
+                score.Apply(judgement(i, roll < 2 ? TaikoHitResult.Miss : roll < 6 ? TaikoHitResult.Good : TaikoHitResult.Great), TimeSpan.Zero);
+                check();
+            }
+            for (var hit = 1; hit <= 10; hit++)
+            {
+                score.Apply(new TaikoLongNoteProgress(0, chart.LongNotes[0], hit, hit == 10), TimeSpan.FromSeconds(11));
+                check();
+            }
+            Assert.Equal(score.Value, score.Shown);
+        }
+    }
+
+    [Theory]
+    [InlineData(ChartBranch.Normal)]
+    [InlineData(ChartBranch.Expert)]
+    [InlineData(ChartBranch.Master)]
+    public void TheScoreShownEndsOnTheScoreOnEveryRoute(ChartBranch branch)
+    {
+        var whole = scored(0);
+        // Expert has the most notes: a route longer than master's.
+        var chart = new PlayableChart(whole.Key, TimeSpan.Zero, whole.Duration,
+            new[] { (ChartBranch.Normal, 60), (ChartBranch.Expert, 130), (ChartBranch.Master, 100) }.SelectMany(static route =>
+                Enumerable.Range(0, route.Item2).Select(index => new PlayableHitObject(TimeSpan.FromMilliseconds(index * 1300 / route.Item2),
+                    PlayableNoteKind.Don) { Branch = route.Item1 })).OrderBy(static note => note.StartTime),
+            whole.TimingPoints, whole.ScrollPoints, whole.EffectPoints, []);
+        var score = new TaikoScore(chart);
+        for (var (i, before) = (0, 0L); i < chart.NoteCount; i++)
+        {
+            if (chart.HitObjects[i].Branch != branch) continue;
+            score.Apply(new TaikoNoteJudgement(i, chart.HitObjects[i], i % 9 == 0 ? TaikoHitResult.Miss : TaikoHitResult.Great,
+                TimeSpan.Zero, false), chart.HitObjects[i].StartTime);
+            Assert.True(score.Shown >= before);
+            before = score.Shown;
+        }
+        Assert.Equal(score.Value, score.Shown);
+    }
+
+    [Fact]
     public void AGoGoNoteWeighsMoreInTheCombo()
     {
         var chart = scored(600, goGoFrom: 4);

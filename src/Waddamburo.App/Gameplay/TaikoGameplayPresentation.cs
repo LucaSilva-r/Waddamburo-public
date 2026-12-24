@@ -841,7 +841,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             var gaugeMovie = layers.Layer(gaugeName)?.Player;
             var gauge = TaikoSoulGauge.For(chart, course, dan?.ExactGauge == true);
             var score = new TaikoScore(chart, WindowsFor(chart, course).Good);
-            long shownScore() => arcadeScore ? score.Arcade : score.Value;
+            long shownScore() => arcadeScore ? score.Arcade : score.Shown;
             var banner = skin("action_result"); // the end-of-song banner; none in Waiwai
             // The skin's movies are driven from what is published (the game's by their adapter; ours read it themselves).
             var gameMovies = gameplaySkin.LaneMovies(layers, gaugeName, () => gauge.FilledSegments, kusudama?.Layer);
@@ -888,7 +888,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             void updateScore(long award, bool popup = true)
             {
                 publish("play.score", LumenHostValue.FromNumber(shownScore()));
-                // A miss (or an Ok after a perfect run) takes some of the accuracy back: the score falls, nothing pops up.
+                // A miss adds nothing: nothing pops up.
                 if (popup && award > 0) emit("score.added", LumenHostValue.FromNumber(award));
             }
             LumenPlayer[] noteMovies = [.. NoteMovieNames.Where(layers.ContainsKey).Select(name => layers[name].Player)];

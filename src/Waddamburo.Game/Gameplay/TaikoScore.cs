@@ -4,7 +4,7 @@ namespace Waddamburo.Game.Gameplay;
 
 public readonly record struct TaikoScoreState(long Arcade, int Combo, int RollHits, int BalloonHits,
     int PendingStrongIndex, long PendingStrongPoints, double Hits = 0, int Judged = 0, double Balloons = 0, double ComboPoints = 0,
-    int BalloonsBegun = 0, double PerfectComboPoints = 0);
+    int BalloonsBegun = 0, double PerfectComboPoints = 0, int NextNote = 0, long Shown = 0);
 
 /// <summary>
 /// One-player score accumulated from accepted gameplay events. <see cref="Value"/> is the score plays are kept and ranked
@@ -34,6 +34,9 @@ public sealed class TaikoScore
     private int _judged, _balloonsBegun;
     private readonly int _units; // the master route's notes and balloons
     private readonly double _maxComboPoints;
+    // From each note on (by its index, and past the last): the most a route still has, in notes and in combo points.
+    private readonly (int Notes, double Combo)[] _left;
+    private int _nextNote;
 
     /// <param name="chart">The chart played.</param>
     /// <param name="goodWindow">The chart's Good window: a note hittable while Go-Go is on counts as Go-Go.</param>
@@ -62,6 +65,26 @@ public sealed class TaikoScore
         foreach (var note in chart.HitObjects)
             if (PlayableChart.IsOn(note.Branch, route))
                 _maxComboPoints += comboPoints(note, ++combo);
+        var routes = new (int Notes, double Combo)[3];
+        foreach (var note in chart.HitObjects)
+            for (var at = 0; at < 3; at++)
+                if (PlayableChart.IsOn(note.Branch, (ChartBranch)at))
+                    routes[at] = (routes[at].Notes + 1, routes[at].Combo + comboPoints(note, routes[at].Notes + 1));
+        _left = new (int, double)[chart.NoteCount + 1];
+        _left[0] = most(routes);
+        var played = new int[3];
+        for (var index = 0; index < chart.NoteCount; index++)
+        {
+            var note = chart.HitObjects[index];
+            for (var at = 0; at < 3; at++)
+                if (PlayableChart.IsOn(note.Branch, (ChartBranch)at))
+                    routes[at] = (routes[at].Notes - 1, routes[at].Combo - comboPoints(note, ++played[at]));
+            // The last note of its route: the play is over, whatever the others still have.
+            _left[index + 1] = note.Branch is { } own && routes[(int)own].Notes == 0 ? default : most(routes);
+        }
+        _left[^1] = default; // no rounding left over
+        static (int, double) most((int Notes, double Combo)[] routes) =>
+            (routes.Max(static route => route.Notes), routes.Max(static route => route.Combo));
         _units = combo + chart.LongNotes.Count(note => note.IsBalloon && PlayableChart.IsOn(note.Branch, route));
     }
 
@@ -80,6 +103,25 @@ public sealed class TaikoScore
         }
     }
 
+    /// <summary>
+    /// The score to show during the song: what the play is worth with every note to come missed. It never falls (a Good or a
+    /// Miss lowers <see cref="Value"/>, a share of the notes judged) and is <see cref="Value"/> once the last note is judged.
+    /// </summary>
+    public long Shown { get; private set; }
+
+    private long shown()
+    {
+        if (_songs.Length > 0) return Arcade;
+        var left = _left[_nextNote];
+        var notes = _judged + left.Notes;
+        var units = Math.Max(_units, notes + _balloonsBegun);
+        var perfectCombo = Math.Max(_maxComboPoints, _perfectComboPoints + left.Combo);
+        var accuracy = units == 0 ? 0 : (_balloons + (notes == 0 ? 0 : notes * Math.Pow(_hits / notes, 3.6))) / units;
+        var combo = perfectCombo > 0 ? _comboPoints / perfectCombo : accuracy;
+        // The most: a route changed to a longer one makes each note worth less.
+        return Math.Max(Shown, (long)Math.Round(250_000 * combo + 750_000 * accuracy));
+    }
+
     /// <summary>The score by the chart's own rules (its SCOREINIT/SCOREDIFF, or 真打).</summary>
     public long Arcade { get; private set; }
     public int Combo { get; private set; }
@@ -88,13 +130,14 @@ public sealed class TaikoScore
 
     /// <summary>Everything the score carries, to restore it at a point of a reviewed play.</summary>
     public TaikoScoreState State => new(Arcade, Combo, RollHits, BalloonHits, _pendingStrongIndex, _pendingStrongPoints,
-        _hits, _judged, _balloons, _comboPoints, _balloonsBegun, _perfectComboPoints);
+        _hits, _judged, _balloons, _comboPoints, _balloonsBegun, _perfectComboPoints, _nextNote, Shown);
 
     public void Restore(TaikoScoreState state) =>
         (Arcade, Combo, RollHits, BalloonHits, _pendingStrongIndex, _pendingStrongPoints, _hits, _judged, _balloons, _comboPoints,
-            _balloonsBegun, _perfectComboPoints) =
+            _balloonsBegun, _perfectComboPoints, _nextNote, Shown) =
         (state.Arcade, state.Combo, state.RollHits, state.BalloonHits, state.PendingStrongIndex, state.PendingStrongPoints,
-            state.Hits, state.Judged, state.Balloons, state.ComboPoints, state.BalloonsBegun, state.PerfectComboPoints);
+            state.Hits, state.Judged, state.Balloons, state.ComboPoints, state.BalloonsBegun, state.PerfectComboPoints,
+            state.NextNote, state.Shown);
 
     private double comboPoints(PlayableHitObject note, int combo) =>
         Math.Clamp(Math.Log(combo, 4), 0.5, s_longestCombo) * (isGoGo(note) ? 1.2 : 1);
@@ -102,6 +145,15 @@ public sealed class TaikoScore
     private static readonly double s_longestCombo = Math.Log(400, 4);
 
     public bool Apply(TaikoNoteJudgement judgement, TimeSpan time)
+    {
+        var changed = apply(judgement, time);
+        if (judgement.Result is not null)
+            _nextNote = Math.Clamp(judgement.NoteIndex + 1, _nextNote, _left.Length - 1);
+        Shown = shown();
+        return changed;
+    }
+
+    private bool apply(TaikoNoteJudgement judgement, TimeSpan time)
     {
         foreach (var song in _songs)
             if (time >= song.Start)
@@ -173,6 +225,7 @@ public sealed class TaikoScore
             ? progress.IsPopped ? 5000L : 300L
             : progress.Note.Kind == PlayableLongNoteKind.BigRoll ? 200L : 100L;
         Arcade += goGo && _chart.ShinuchiBase is null ? points * 6 / 5 : points;
+        Shown = shown();
         return Arcade != previous;
     }
 

@@ -406,9 +406,9 @@ internal sealed class NijiiroEnsoScreen : INijiiroScreen, IDisposable
 
     private void syncScoreDisplay()
     {
-        if (_scorePlayer is null || _score.Value == _lastShownScore)
+        if (_scorePlayer is null || _score.Shown == _lastShownScore)
             return;
-        _lastShownScore = (int)_score.Value;
+        _lastShownScore = (int)_score.Shown;
         var val = Math.Max(0, _lastShownScore);
         for (var d = 1; d <= 7; d++)
         {
