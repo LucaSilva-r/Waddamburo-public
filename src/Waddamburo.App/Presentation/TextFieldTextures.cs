@@ -255,6 +255,7 @@ internal sealed class TextFieldTextures : IDisposable
             if (pixels[i + 3] is > 0 and < 255 and var alpha)
                 for (var c = 0; c < 3; c++)
                     pixels[i + c] = (byte)Math.Min(255, pixels[i + c] * 255 / alpha);
+        Spread(pixels, checked((int)surface.Width));
         var now = Environment.TickCount64;
         RenderTextureId texture;
         if (_uploaded.Count >= Kept)
@@ -281,6 +282,35 @@ internal sealed class TextFieldTextures : IDisposable
         texture = application.UploadRgba8(surface.Width, surface.Height, pixels);
         _uploaded[(key, scale)] = (texture, now, surface.Width, surface.Height);
         return texture;
+    }
+
+    /// <summary>
+    /// Clear pixels up to <paramref name="reach"/> from a shape take its colour (and stay clear): a texture drawn between
+    /// screen pixels mixes them in, and black ones drew a thin dark line around a white outline. Straight RGBA.
+    /// </summary>
+    internal static void Spread(Span<byte> pixels, int width, int reach = 1)
+    {
+        var colours = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(pixels);
+        var height = colours.Length / width;
+        List<int> edge = [], next = [];
+        for (var at = 0; at < colours.Length; at++)
+            if (colours[at] >> 24 != 0)
+                edge.Add(at);
+        var taken = new bool[colours.Length];
+        for (; reach > 0; reach--)
+        {
+            foreach (var at in edge)
+                for (var y = Math.Max(0, at / width - 1); y <= Math.Min(height - 1, at / width + 1); y++)
+                    for (var x = Math.Max(0, at % width - 1); x <= Math.Min(width - 1, at % width + 1); x++)
+                        if (y * width + x is var beside && colours[beside] >> 24 == 0 && !taken[beside])
+                        {
+                            colours[beside] = colours[at] & 0xffffff;
+                            taken[beside] = true;
+                            next.Add(beside);
+                        }
+            (edge, next) = (next, edge);
+            next.Clear();
+        }
     }
 
     public void Dispose()

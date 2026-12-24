@@ -101,7 +101,7 @@ public sealed class LumenMovieContent
                 textures.Add(new LumenTextureContent(layer.Index, layer.Width, layer.Height, [])
                 {
                     Bc7 = layer.Data,
-                    Upscalable = false,
+                    UpscaleFactor = 2,
                 });
             }
         }
@@ -680,6 +680,9 @@ public sealed record LumenTextureContent(
 
     /// <summary>False for a package's own art (drawn sharp for this engine): never queued for upscaling.</summary>
     public bool Upscalable { get; init; } = true;
+
+    /// <summary>What it is upscaled by to be sharp at 4K: 3 for art made for 720 lines, 2 for Nijiiro's 1080.</summary>
+    public int UpscaleFactor { get; init; } = 3;
 
     /// <summary>
     /// A package SVG drawn for the size its shapes show it at: the drawing, and that size in units. The host draws it

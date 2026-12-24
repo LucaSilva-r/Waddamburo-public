@@ -12,7 +12,7 @@ namespace Waddamburo.App.Presentation;
 /// scene's last frame (or black while loading) until the new one has drawn. The next scene's movies,
 /// prefetched in the background, go up a few per frame so its switch does not stall.
 /// </summary>
-internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenMovieContentSource movies, Func<bool>? upscaling = null) : IDisposable
+internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenMovieContentSource movies, Func<double>? upscaling = null) : IDisposable
 {
     private static readonly TimeSpan UploadAheadBudget = TimeSpan.FromMilliseconds(4), StillBudget = TimeSpan.FromMilliseconds(12);
     private readonly Dictionary<LumenMovieContent, RenderTextureId[]> _uploadedAhead = new(ReferenceEqualityComparer.Instance);
@@ -35,8 +35,9 @@ internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenM
     private static readonly int MovingUploads = PlatformInfo.IsSwitch ? 2 : 16, StillUploads = PlatformInfo.IsSwitch ? 8 : 64;
     private long _use;
     private HashSet<(string ArchiveId, string MovieId)> _shown = [], _prefetching = [];
-    // Copies hold the upscales as they were when decoded: the setting changing drops them all.
-    private bool? _keptUpscaled;
+    // Copies hold the upscales as they were when decoded: the setting changing, or the size they are made for (a window
+    // made fullscreen), drops them all.
+    private double? _keptUpscaled;
     private RenderTextureId[] _textures = [];
     private RenderTextureId[] _heldTextures = [];
     private RenderFrame? _heldFrame;
@@ -74,7 +75,7 @@ internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenM
 
     private void dropStale()
     {
-        var now = upscaling?.Invoke() == true;
+        var now = upscaling?.Invoke() ?? 0;
         if (_keptUpscaled == now)
             return;
         _keptUpscaled = now;

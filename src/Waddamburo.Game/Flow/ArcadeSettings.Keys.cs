@@ -87,6 +87,8 @@ public sealed partial record ArcadeSettings
         flag("stereo_panning", static s => s.StereoPanning, static (s, v) => s with { StereoPanning = v }),
         choice("upscale", static s => s.Upscale, static (s, v) => s with { Upscale = v },
             [("off", UpscaleLevel.Off), ("text", UpscaleLevel.Text), ("full", UpscaleLevel.Full)]) with { Replaces = "upscale_textures" },
+        choice<UpscaleLevel?>("nijiiro_upscale", static s => s.NijiiroUpscale, static (s, v) => s with { NijiiroUpscale = v },
+            [("auto", null), ("off", UpscaleLevel.Off), ("text", UpscaleLevel.Text), ("full", UpscaleLevel.Full)]),
         number("upscale_threads", static s => s.UpscaleThreads, static (s, v) => s with { UpscaleThreads = v }, 0, 1024),
         flag("squash_titles", static s => s.SquashTitles, static (s, v) => s with { SquashTitles = v }),
         flag("mute_in_background", static s => s.MuteInBackground, static (s, v) => s with { MuteInBackground = v }),

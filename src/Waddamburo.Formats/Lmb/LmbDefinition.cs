@@ -93,6 +93,9 @@ public sealed record LmbShapeGeometry(
 
     /// <summary>Triangle vertex indices for indexed mesh geometry (0xF024); empty for fixed 4-vertex quads (0xF023).</summary>
     public ImmutableArray<ushort> Indices { get; init; } = ImmutableArray<ushort>.Empty;
+
+    /// <summary>Drawn without filtering (set by the host: the files mark no pixel art).</summary>
+    public bool PixelArt { get; init; }
 }
 
 public sealed record LmbShapeDefinition(

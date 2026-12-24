@@ -260,7 +260,11 @@ internal static class SceneTextures
     {
         var (width, height) = (checked((uint)texture.Width), checked((uint)texture.Height));
         if (!texture.Bc7.IsEmpty)
-            return application.UploadBc7(width, height, texture.Bc7.Span);
+        {
+            var bc7 = application.UploadBc7(width, height, texture.Bc7.Span);
+            QueueBc7(bc7, texture);
+            return bc7;
+        }
         var format = texture.BlockFormat == LumenBlockFormat.Bc1 ? TextureBlockFormat.Bc1 : TextureBlockFormat.Bc3;
         if (!texture.Blocks.IsEmpty && application.Supports(format))
         {
@@ -282,6 +286,13 @@ internal static class SceneTextures
         if (texture.Upscalable && Upscaler is { } upscaler && !upscaler.IsUpscaled(rgba))
             upscaler.Enqueue(id, width, height, () => rgba, texture.UpscaleKey);
         return id;
+    }
+
+    /// <summary>Queues an uploaded BC7 original (Nijiiro's art; an upscale is not <see cref="LumenTextureContent.Upscalable"/>).</summary>
+    public static void QueueBc7(RenderTextureId id, LumenTextureContent texture)
+    {
+        if (texture.Upscalable)
+            Upscaler?.Enqueue(id, (uint)texture.Width, (uint)texture.Height, texture.Pixels, texture.UpscaleKey, texture.UpscaleFactor);
     }
 
     public static RenderTextureId[] Upload(SdlApplication application, LumenGameSceneInstance scene,

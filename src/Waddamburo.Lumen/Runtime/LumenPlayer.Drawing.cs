@@ -424,7 +424,7 @@ public sealed partial class LumenPlayer
                             v0, v1, v2, v2,
                             color.Multiply,
                             color.Add,
-                            blend, MaskDepth: maskDepth,
+                            blend, geometry.PixelArt, MaskDepth: maskDepth,
                             Source: source));
                     }
                     continue;
@@ -437,7 +437,7 @@ public sealed partial class LumenPlayer
                     transformVertex(geometry.Vertices[3], transform),
                     color.Multiply,
                     color.Add,
-                    blend, MaskDepth: maskDepth,
+                    blend, geometry.PixelArt, MaskDepth: maskDepth,
                     Source: Inspect ? describe(instance, $"texture {geometry.TextureIndex}") : null));
             }
         }

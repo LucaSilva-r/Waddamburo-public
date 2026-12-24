@@ -107,6 +107,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         dress();
         // AI battle's own results, and every play of the credit for its summary.
         _installation ??= open(); // the rewards are its
+        refreshMovies();
         var played = scene == FlowScenes.Result ? result() : null;
         if (scene is var entering && (entering == FlowScenes.Entry || entering == FlowScenes.Boot))
             _aiPlays.Clear();
@@ -845,6 +846,41 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         [.. provider.ReadMusicEntries().Select(static e => new NijiiroSongEntry(e.UniqueId, e.Id, e.GenreNo, e.Stars, e.Branches,
             e.IsPapaMama, e.SongBankName) { AiSections = e.AiSections })];
 
+    // The screens' movies, their textures upscaled as the settings say (gameplay's go through the shell's movie source).
+    private (NijiiroMovieSource, NijiiroTexturePool) movies(string data)
+    {
+        _moviesUpscale = upscale;
+        return (new NijiiroMovieSource(data)
+        {
+            Decoded = (archive, content) =>
+            {
+                Shell.MovieContent.Decoded?.Invoke(archive, content);
+                Shell.MovieContent.Loaded?.Invoke(archive, content.Name);
+            },
+        }, new NijiiroTexturePool(Shell.Application) { Uploaded = Presentation.SceneTextures.QueueBc7 });
+    }
+
+    private (double Scale, bool Background) _moviesUpscale;
+    private NijiiroTexturePool? _retired;
+
+    private (double Scale, bool Background) upscale =>
+        Shell.Arcade.UpscaleTextures && Shell.Upscale is { } tool ? (tool.Scale, Shell.Arcade.UpscaleThreads > 0) : default;
+
+    // Upscaling (or its background threads, which take textures as they go up) turned on or off since the movies were
+    // read: read again. The old textures go a screen later, as a held
+    // frame may still show them.
+    private void refreshMovies()
+    {
+        _retired?.Release();
+        _retired = null;
+        if (_installation is not { } old || _moviesUpscale == upscale)
+            return;
+        _retired = old.Textures;
+        var (source, textures) = movies(old.Source.DataRoot);
+        _installation = new Installation(source, textures, new NijiiroMovieBuilder(source, textures), old.Audio, old.Catalog);
+        _installation.LoadAhead();
+    }
+
     /// <summary><see cref="DataFolder"/>'s movies, scripts, sounds and (with the keys) its word list and songs.</summary>
     private Installation? open()
     {
@@ -854,9 +890,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             Console.Error.WriteLine("Nijiiro's frontend needs nijiiro_folder (a Nijiiro installation's Data/x64) in config.cfg.");
             return null;
         }
-        var source = new NijiiroMovieSource(data);
         Presentation.GameGlyphs.Use(Path.Combine(data, "font"), english: Shell.Arcade.Language != "ja");
-        var textures = new NijiiroTexturePool(Shell.Application);
         var catalog = NijiiroCatalogData.Empty;
         var provider = new NijiiroCatalogProvider(data, keys: NijiiroKeys.Parse(Shell.Arcade.NijiiroDatatableKey, Shell.Arcade.NijiiroFumenKey));
         try
@@ -895,6 +929,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             skin.Wordlist = catalog.Wordlist;
         Console.WriteLine($"Nijiiro: {catalog.Songs.Count} songs by genre: " + string.Join(", ",
             catalog.Songs.GroupBy(static song => song.GenreNo).OrderBy(static g => g.Key).Select(static g => $"{g.Key}={g.Count()}")));
+        var (source, textures) = movies(data);
         var installation = new Installation(source, textures, new NijiiroMovieBuilder(source, textures), new NijiiroAudioPlayer(data, Shell.Audio)
         {
             OtherSoundRoots = [.. others.Select(static other => Path.Combine(other.Root, "sound"))],

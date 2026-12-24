@@ -267,7 +267,11 @@ internal sealed partial class GameShell : IDisposable
     public UpscaleTool? Upscale { get; private set; }
 
     /// <summary>A texture bake started from the Settings menu (running or finished).</summary>
-    public TextureBake? Bake { get; set; }
+    public TextureBake? Bake { get; private set; }
+
+    /// <summary>Starts upscaling every texture of the frontend in use, or gives the bake already running (null: no upscaler).</summary>
+    public TextureBake? StartBake() => Upscale is not { } upscale ? null : Bake is { Running: true } running ? running
+        : Bake = TextureBake.Start(Skin, upscale, Options.AssetRoot, MovieContent.NulmRoot);
 
     public EnsoLayout EnsoLayout { get; }
     public PlayRequestState PlayRequests { get; } = new();
@@ -882,6 +886,7 @@ internal sealed partial class GameShell : IDisposable
             _service = new ServiceMenu(Application, options.ServiceFontPath ?? options.FontPath, Book)
             {
                 PreviewDisplay = previewDisplay,
+                StartBake = StartBake,
                 LibraryProblems = _libraries.Problems,
                 SwitchMode = options.ArcadePath is { } modePath ? settings => _cabinet.SwitchMode(modePath, settings) : null,
                 ImportGreen = () =>
@@ -1023,7 +1028,7 @@ internal sealed partial class GameShell : IDisposable
             MovieContent.PackagesOnly = () => !Frontend.GameMovies;
             if (Frontend.ScriptedScreens)
                 Frontends.NijiiroSceneFlow.UseEnsoMovies(MovieContent, Arcade);
-            _presenter = new ScenePresenter(Application, MovieContent, () => Arcade.UpscaleTextures && Application.ShowUpscaled);
+            _presenter = new ScenePresenter(Application, MovieContent, () => Arcade.UpscaleTextures && Application.ShowUpscaled ? Upscale?.Scale ?? 0 : 0);
             Scenes = new SceneSwitcher(this, _presenter, flowOf, blackLoadingFrame);
             MovieContent.Reuse = _presenter.Reuse;
             ApplyDisplay();
@@ -1071,7 +1076,7 @@ internal sealed partial class GameShell : IDisposable
                 benchmarkSong.Play = options.Play;
                 _benchmark = new BenchmarkRun(this, benchmarkSong, options.Benchmark == BenchmarkMode.Restart, options.Play);
             }
-            _home = new HomeControls(this, _gameplay, calibration, assetRoot);
+            _home = new HomeControls(this, _gameplay, calibration);
             Editor = new EffectsEditorHost(this, _gameplay, () => _home.CloseForEffectsEditor());
             _search = new SongSearch(this, _libraries.Snapshot);
             DonRoom = new DonRoomFlow(this);

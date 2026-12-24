@@ -5,15 +5,17 @@ namespace Waddamburo.App.Tools;
 /// <summary>--upscale-textures[=threads]: a <see cref="TextureBake"/> with no game window, progress on the console.</summary>
 internal static class TextureCacheBuilder
 {
-    public static int Run(string cacheFolder, string lumenRoot, int threads)
+    public static int Run(string cacheFolder, string lumenRoot, string? nulmRoot, int threads)
     {
+        Waddamburo.Game.LumenTextureContent.Bc7Decoder = static (blocks, width, height) =>
+            Waddamburo.Platform.Sdl.Rendering.Bc7.Decode(blocks.Span, width, height);
         using var tool = UpscaleTool.Find(cacheFolder);
         if (tool is null)
         {
             Console.Error.WriteLine("Texture upscaling is unavailable (the waddamburo_texture library is missing).");
             return 1;
         }
-        var bake = TextureBake.Start(new Waddamburo.Skins.Green.GreenSkin(), tool, lumenRoot, threads);
+        var bake = TextureBake.Start(new Waddamburo.Skins.Green.GreenSkin(), tool, lumenRoot, nulmRoot, threads);
         Console.WriteLine($"Upscaling textures into {tool.Cache} on {bake.Threads} thread(s).");
         while (bake.Running)
         {

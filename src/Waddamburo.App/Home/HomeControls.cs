@@ -31,13 +31,12 @@ internal sealed class HomeControls : IDisposable
     private ResumeCountdown? _resume;
     private RenderTextureId[] _resumeTextures = [];
     private readonly CountdownCues _resumeCues = new(); // Green's tick sounds; silent on ours (no Green sounds)
-    private readonly string _assetRoot;
     private bool _focused = true;
     private bool _focusBlip;
     private float _lastInterpolation;
     private float _pauseInterpolation;
 
-    public HomeControls(GameShell shell, GameplayFlow gameplay, CalibrationFlow calibration, string assetRoot)
+    public HomeControls(GameShell shell, GameplayFlow gameplay, CalibrationFlow calibration)
     {
         _calibration = calibration;
         _shell = shell;
@@ -62,7 +61,6 @@ internal sealed class HomeControls : IDisposable
         HomeMenu.ActiveLayout = () => gameplay.ActiveLayout;
         HomeMenu.TwoPlayerLayouts = () => gameplay.TwoPlayerLayouts;
         SettingsCatalog.Skins = shell.Skins.Names;
-        _assetRoot = assetRoot;
         _restart = new QuickRestart(gameplay.Restart, () => TimeSpan.FromMilliseconds(shell.Arcade.RetryHoldMs));
         _overlay = new HomePauseOverlay(shell.Painter);
     }
@@ -88,10 +86,8 @@ internal sealed class HomeControls : IDisposable
     private bool overlayPage => _menu.IsOpen && (_menu.ShowsChoices || _menu.Bake is not null || _menu.Calibration is not null);
 
     // The bake's page: what it is doing, a bar of how far, and Stop (Back once it's over).
-    private string bakeMessage()
+    internal static string BakeMessage(TextureBake bake)
     {
-        if (_menu.Bake is not { } bake)
-            return "";
         var fraction = bake.Phase switch
         {
             TextureBake.BakePhase.Scanning => bake.ArchivesTotal == 0 ? 0 : (double)bake.ArchivesScanned / bake.ArchivesTotal,
@@ -122,7 +118,7 @@ internal sealed class HomeControls : IDisposable
             Centred: !_menu.ScrollLayouts, Message: () => _menu.Message, Back: () => _picked = _menu.Back());
         _bakePage ??= new OverlayPage(() => _menu.Title,
             () => [new OverlayRow(Strings.T(_menu.Bake?.Running == true ? "menu.stop" : "menu.back"), Enter: () => _picked = _menu.BakeChoice())],
-            Centred: true, Message: bakeMessage, Back: () => _picked = _menu.BakeChoice());
+            Centred: true, Message: () => _menu.Bake is { } bake ? BakeMessage(bake) : "", Back: () => _picked = _menu.BakeChoice());
         _calibrationPage ??= new OverlayPage(() => _menu.Title,
             () => [new OverlayRow(Strings.T("menu.save"), Enter: () => _picked = _menu.FinishCalibration(true)),
                 new OverlayRow(Strings.T("menu.discard"), Enter: () => _picked = _menu.FinishCalibration(false))],
@@ -210,9 +206,8 @@ internal sealed class HomeControls : IDisposable
                     save();
                     _shell.RequestBenchmark();
                     break;
-                case HomeMenuAction.BakeTextures when _shell.Upscale is { } upscale:
-                    _menu.ShowBake(_shell.Bake is { Running: true } running ? running
-                        : _shell.Bake = TextureBake.Start(_shell.Skin, upscale, _assetRoot));
+                case HomeMenuAction.BakeTextures when _shell.StartBake() is { } bake:
+                    _menu.ShowBake(bake);
                     break;
                 default:
                     _menu.SettingsOverlayClosed();
@@ -641,10 +636,8 @@ internal sealed class HomeControls : IDisposable
                 save();
                 switchAudio();
                 break;
-            // A bake already running is shown again rather than started twice.
-            case HomeMenuAction.BakeTextures when _shell.Upscale is { } upscale:
-                _menu.Bake = _shell.Bake is { Running: true } running ? running
-                    : _shell.Bake = TextureBake.Start(_shell.Skin, upscale, _assetRoot);
+            case HomeMenuAction.BakeTextures when _shell.StartBake() is { } bake:
+                _menu.Bake = bake;
                 break;
         }
         return true;

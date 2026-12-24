@@ -139,11 +139,11 @@ public sealed class CompactUpscaler : IDisposable
     }
 
     /// <summary>
-    /// Upscales 8-bit RGB (the first three bytes of each 4-byte pixel) to Scale x the size; returns
-    /// RGBA with alpha 255. <paramref name="pause"/> holds the work between tiles while it returns true.
+    /// Upscales 8-bit RGB (the first three bytes of each 4-byte pixel) to <paramref name="scale"/> x the size
+    /// (<see cref="Scale"/> by default; at most the network's own factor); returns RGBA with alpha 255. <paramref name="pause"/> holds the work between tiles while it returns true.
     /// </summary>
     public (int Width, int Height, byte[] Rgba) Upscale(int width, int height, ReadOnlySpan<byte> rgba, int threads,
-        Func<bool>? pause = null)
+        Func<bool>? pause = null, double? scale = null)
     {
         // The network's output (shuffle x) as float RGB planes, then resized.
         var bigWidth = width * _shuffle;
@@ -165,8 +165,8 @@ public sealed class CompactUpscaler : IDisposable
                 runTile(source, width, height, tile.X, tile.Y, big, bigWidth);
             });
 
-        var outWidth = (int)Math.Round(width * Scale);
-        var outHeight = (int)Math.Round(height * Scale);
+        var outWidth = (int)Math.Round(width * (scale ?? Scale));
+        var outHeight = (int)Math.Round(height * (scale ?? Scale));
         var result = new byte[outWidth * outHeight * 4];
         Parallel.For(0, 3, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, threads) }, c =>
         {
@@ -180,6 +180,21 @@ public sealed class CompactUpscaler : IDisposable
         return (outWidth, outHeight, result);
     }
 
+    // All black (0) or all white (1) as far as a tile's network sees, or null: an atlas's empty parts, not worth a run.
+    // Only those two come out of the network as they went in; another flat colour moves a few levels, a seam if skipped.
+    private static float? blank(float[] source, int width, int height, int x, int y, int w, int h)
+    {
+        var (left, top, right, bottom) = (Math.Max(0, x), Math.Max(0, y), Math.Min(width, x + w), Math.Min(height, y + h));
+        var colour = source[top * width + left];
+        if (colour is not (0 or 1))
+            return null;
+        for (var c = 0; c < 3; c++)
+            for (var row = top; row < bottom; row++)
+                if (source.AsSpan(c * width * height + row * width + left, right - left).ContainsAnyExcept(colour))
+                    return null;
+        return colour;
+    }
+
     private void runTile(float[] source, int width, int height, int tileX, int tileY, float[] big, int bigWidth)
     {
         var halo = _layers.Length;
@@ -191,6 +206,13 @@ public sealed class CompactUpscaler : IDisposable
         var y0 = tileY - halo;
         var w = innerWidth + 2 * halo;
         var h = innerHeight + 2 * halo;
+        if (blank(source, width, height, x0, y0, w, h) is { } colour)
+        {
+            for (var c = 0; c < 3; c++)
+                for (var y = tileY * _shuffle; y < (tileY + innerHeight) * _shuffle; y++)
+                    big.AsSpan(c * (big.Length / 3) + y * bigWidth + tileX * _shuffle, innerWidth * _shuffle).Fill(colour);
+            return;
+        }
         var lanes = Vector<float>.Count;
         var stride = (w + lanes - 1) / lanes * lanes + 2 + lanes;
         var planeSize = stride * (h + 2);

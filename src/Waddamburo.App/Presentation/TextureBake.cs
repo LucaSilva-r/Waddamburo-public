@@ -16,7 +16,7 @@ namespace Waddamburo.App.Presentation;
 /// textures missing from the cache (so the progress and time left are real), then only their
 /// archives are decoded again and upscaled. It can be stopped at any time; finished textures stay.
 /// ponytail: songs' themed skins come in through used.txt once played; list them from the catalog
-/// if a first bake should cover them.
+/// if a first bake should cover them. Nijiiro's likewise: its default movies, then what was played.
 /// </summary>
 internal sealed class TextureBake
 {
@@ -65,22 +65,28 @@ internal sealed class TextureBake
     public bool Running => Phase is BakePhase.Scanning or BakePhase.Upscaling;
 
     /// <summary>Starts a bake on <paramref name="threads"/> threads (all cores but two by default).</summary>
-    public static TextureBake Start(ISkin skin, UpscaleTool tool, string lumenRoot, int? threads = null)
+    public static TextureBake Start(ISkin skin, UpscaleTool tool, string lumenRoot, string? nulmRoot = null, int? threads = null)
     {
         var bake = new TextureBake(threads ?? Math.Max(1, Environment.ProcessorCount - 2));
-        _ = Task.Run(() => bake.run(skin, tool, lumenRoot));
+        _ = Task.Run(() => bake.run(skin, tool, lumenRoot, nulmRoot));
         return bake;
     }
 
     /// <summary>Stops after the textures being upscaled (they are kept).</summary>
     public void Stop() => _stopRequested = true;
 
-    private void run(ISkin skin, UpscaleTool tool, string lumenRoot)
+    private static bool isNulm(string archive) => archive.EndsWith(".nulm", StringComparison.OrdinalIgnoreCase);
+
+    private void run(ISkin skin, UpscaleTool tool, string lumenRoot, string? nulmRoot)
     {
         _clock.Start();
         try
         {
-            var archives = usedMovies(tool).Concat(knownMovies(skin, lumenRoot))
+            // Nijiiro's movies under their full path (every other reads as one of lumenRoot).
+            // Each frontend has its own upscaling setting, so a bake covers the one in use only.
+            var archives = usedMovies(tool).Where(movie => isNulm(movie.Archive) == (nulmRoot is not null))
+                .Concat(nulmRoot is null ? knownMovies(skin, lumenRoot) : nijiiroMovies(nulmRoot))
+                .Select(movie => isNulm(movie.Archive) ? (Archive: Path.Combine(nulmRoot ?? "", movie.Archive), Movie: "") : movie)
                 .Distinct()
                 .Where(movie => File.Exists(Path.Combine(lumenRoot, movie.Archive)) && !skin.IsPixelArt(movie.Archive))
                 .GroupBy(static movie => movie.Archive)
@@ -94,7 +100,7 @@ internal sealed class TextureBake
                 if (_stopRequested)
                     throw new OperationCanceledException();
                 var keys = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var source in textures(lumenRoot, archive))
+                foreach (var source in textures(tool, lumenRoot, archive))
                 {
                     var key = UpscaleTool.Key(source);
                     if (!seen.Add(key))
@@ -121,10 +127,12 @@ internal sealed class TextureBake
             {
                 // Textures side by side, largest first and handed out one at a time, and each texture's
                 // tiles across the threads too (an archive may hold a single big texture).
-                var sources = textures(lumenRoot, archive).Where(source => keys.Remove(UpscaleTool.Key(source)))
+                var sources = textures(tool, lumenRoot, archive).Where(source => keys.Remove(UpscaleTool.Key(source)))
                     .OrderByDescending(static source => source.Width * source.Height).ToArray();
+                // The network's output is ~200 bytes a source pixel: 2048x2048 sheets go two at a time.
+                var together = sources is [{ Width: var w, Height: var h }, ..] && w * h > 2 << 20 ? Math.Min(2, Threads) : Threads;
                 Parallel.ForEach(Partitioner.Create(sources, loadBalance: true),
-                    new ParallelOptions { MaxDegreeOfParallelism = Threads }, (source, loop) =>
+                    new ParallelOptions { MaxDegreeOfParallelism = together }, (source, loop) =>
                     {
                         if (_stopRequested)
                         {
@@ -159,8 +167,17 @@ internal sealed class TextureBake
     }
 
     // An archive's movies' textures worth upscaling (tiny ones gain nothing).
-    private static IEnumerable<UpscaleSource> textures(string lumenRoot, IGrouping<string, (string Archive, string Movie)> archive)
+    private static IEnumerable<UpscaleSource> textures(UpscaleTool tool, string lumenRoot, IGrouping<string, (string Archive, string Movie)> archive)
     {
+        if (isNulm(archive.Key))
+        {
+            var nulm = LumenMovieContent.LoadNulm(archive.Key);
+            Waddamburo.Skins.Nijiiro.NijiiroPixelArt.Mark(archive.Key, nulm);
+            foreach (var texture in nulm.Textures)
+                if (texture.Upscalable && tool.Enlarges(texture.UpscaleFactor) && texture.Width * texture.Height >= 256)
+                    yield return new UpscaleSource(texture);
+            yield break;
+        }
         var ddp = DdpArchive.Open(File.ReadAllBytes(Path.Combine(lumenRoot, archive.Key)));
         foreach (var (_, movie) in archive)
         {
@@ -184,6 +201,14 @@ internal sealed class TextureBake
         File.Exists(tool.UsedListPath)
             ? File.ReadAllLines(tool.UsedListPath).Select(static line => line.Split('|'))
                 .Where(static parts => parts.Length == 2).Select(static parts => (parts[0], parts[1]))
+            : [];
+
+    // April Fools' and the themed songs' come in once played.
+    private static IEnumerable<(string Archive, string Movie)> nijiiroMovies(string nulmRoot) =>
+        Directory.Exists(Path.Combine(nulmRoot, "000_default"))
+            ? Directory.EnumerateFiles(Path.Combine(nulmRoot, "000_default"), "*.nulm", SearchOption.AllDirectories)
+                .Where(static file => !file.Contains("aprilfool", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal)
+                .Select(file => (Path.GetRelativePath(nulmRoot, file).Replace('\\', '/'), ""))
             : [];
 
     private static IEnumerable<(string Archive, string Movie)> knownMovies(ISkin skin, string lumenRoot)

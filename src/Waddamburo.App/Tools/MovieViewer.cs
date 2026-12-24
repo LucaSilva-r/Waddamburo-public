@@ -20,10 +20,17 @@ internal static class MovieViewer
         run(LumenMovieContent.LoadPackage(directory, Presentation.GameMovieContent.DecodeImage, scriptErrors: []), windowWidth, windowHeight, seekFrame,
             frameLimit, tickLimit, screenshotPath, callbackInvocations, inputTimeline, directory);
 
+    private static LumenMovieContent loadNulm(string path)
+    {
+        var content = LumenMovieContent.LoadNulm(path);
+        Waddamburo.Skins.Nijiiro.NijiiroPixelArt.Mark(path, content); // as the game does
+        return content;
+    }
+
     /// <summary>The viewer on a loose x64 Lumen movie (*.nulm + companion *.nutexb).</summary>
     public static int RunNulm(string nulmPath, int windowWidth, int windowHeight, int? seekFrame, int? frameLimit,
         int? tickLimit, string? screenshotPath, ImmutableArray<CallbackInvocation> callbackInvocations, SdlKeyboardTimeline inputTimeline) =>
-        run(LumenMovieContent.LoadNulm(nulmPath), windowWidth, windowHeight, seekFrame,
+        run(loadNulm(nulmPath), windowWidth, windowHeight, seekFrame,
             frameLimit, tickLimit, screenshotPath, callbackInvocations, inputTimeline);
 
     /// <summary>
@@ -496,7 +503,7 @@ internal static class MovieViewer
                 if (nextPackage is not null)
                     next = LumenMovieContent.LoadPackage(nextPackage, decodeOnce, scriptErrors: errors);
                 else if (isNulm)
-                    next = LumenMovieContent.LoadNulm(path);
+                    next = loadNulm(path);
                 else if (isNut)
                 {
                     if (new FileInfo(path).Length > ParserLimits.Default.MaxFileBytes)

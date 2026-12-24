@@ -73,11 +73,14 @@ internal sealed class NijiiroSkin : ISkin
         public bool Covered(LumenPlayer movie) => !movie.IsPlaying;
     }
 
-    // Nijiiro's BC7 art is never upscaled.
     public void Decoded(string archive, LumenMovieContent content, Action applyUpscales, Action<byte[]> made)
     {
         if (archive.EndsWith(".nulm", StringComparison.OrdinalIgnoreCase))
+        {
             NijiiroGameplaySkin.Decoded(archive, content);
+            NijiiroPixelArt.Mark(archive, content);
+            applyUpscales();
+        }
         else
             _ours.Decoded(archive, content, applyUpscales, made);
     }

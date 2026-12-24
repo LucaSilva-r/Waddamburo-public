@@ -33,6 +33,9 @@ public sealed class NijiiroMovieSource : ILumenMovieContentSource
 
     public string DataRoot { get; }
 
+    /// <summary>Called with every movie as it is read (its path under lumen/, before anything uses it); any thread.</summary>
+    public Action<string, LumenMovieContent>? Decoded { get; init; }
+
     public string LumenRoot => _lumenRoot;
 
     public string ResolveNulmPath(string relativeMoviePath)
@@ -53,6 +56,7 @@ public sealed class NijiiroMovieSource : ILumenMovieContentSource
         return _cache.GetOrAdd(normalized, key => new(() =>
         {
             var content = LumenMovieContent.LoadNulm(Path.Combine(_lumenRoot, key), _limits);
+            Decoded?.Invoke(key, content);
             LumenPlayer.Compile(content.Definition);
             return content;
         })).Value;
@@ -142,7 +146,11 @@ public sealed class NijiiroTexturePool(SdlApplication application)
             Register(other.Content);
         var (_, uploaded) = _partial ??= (content, []);
         if (uploaded.Count < content.Textures.Length)
-            uploaded.Add(upload(content.Textures[uploaded.Count]));
+        {
+            var texture = content.Textures[uploaded.Count];
+            uploaded.Add(upload(texture));
+            Uploaded?.Invoke(uploaded[^1], texture);
+        }
         if (uploaded.Count < content.Textures.Length)
             return false;
         _partial = null;
@@ -151,6 +159,20 @@ public sealed class NijiiroTexturePool(SdlApplication application)
         All = [.. _textures];
         content.ReleaseDecodedTexturePixels();
         return true;
+    }
+
+    /// <summary>Called with every texture as it goes up.</summary>
+    public Action<RenderTextureId, LumenTextureContent>? Uploaded { get; init; }
+
+    /// <summary>Takes every texture down (nothing of the pool may be drawn after).</summary>
+    public void Release()
+    {
+        foreach (var texture in _textures.Concat(_partial?.Uploaded ?? []))
+            application.ReleaseTexture(texture);
+        _textures.Clear();
+        _offsets.Clear();
+        _partial = null;
+        All = [];
     }
 
     /// <summary>Every uploaded texture, by index (the movies' quads index it).</summary>

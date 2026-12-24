@@ -324,7 +324,12 @@ internal static class SettingsCatalog
             static (value, step) => value + Math.Sign(step), 0,
             static value => T(value switch { 0 => "value.off", 1 => "settings.upscale.text", _ => "settings.upscale.full" }), 2,
             Hint: T("settings.upscale.hint")),
-            Shown: static _ => !PlatformInfo.IsMobile),
+            Shown: static s => !PlatformInfo.IsMobile && !s.NijiiroFrontend),
+        new(Setting: new(T("settings.nijiiro_upscale"), static s => (int)s.ShownUpscale, static (s, v) => s with { NijiiroUpscale = (UpscaleLevel)v },
+            static (value, step) => value + Math.Sign(step), 0,
+            static value => T(value switch { 0 => "value.off", 1 => "settings.upscale.text", _ => "settings.upscale.full" }), 2,
+            Hint: T("settings.nijiiro_upscale.hint")),
+            Shown: static s => !PlatformInfo.IsMobile && s.NijiiroFrontend),
         new(Setting: new(T("settings.background_upscaling"), static s => s.UpscaleThreads, static (s, v) => s with { UpscaleThreads = v },
             static (value, step) => value + Math.Sign(step), 0,
             static value => value == 0 ? T("value.off") : value == 1 ? T("settings.background_upscaling.one")

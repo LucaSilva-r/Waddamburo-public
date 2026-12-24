@@ -81,6 +81,9 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     /// </summary>
     public Action<ArcadeSettings>? SwitchMode { get; init; }
 
+    /// <summary>The texture bake, started or already running (null: no upscaler).</summary>
+    public Func<Presentation.TextureBake?>? StartBake { get; init; }
+
     /// <summary>Without Taiko Green: start the game again into its import (<see cref="Boot.ImportGreenArgument"/>).</summary>
     public Action? ImportGreen { get; init; }
 
@@ -124,7 +127,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
 
     /// <summary>
     /// One tick: <paramref name="pulses"/> the keys that went down, <paramref name="held"/> those held; <paramref name="escape"/>
-    /// (home mode) goes back: out of a value, then the page, then the menu.
+    /// goes back: out of a value, then the page, then the menu (Escape or Backspace in the cabinet's).
     /// </summary>
     public void Tick(SdlKeyboardSnapshot pulses, SdlKeyboardSnapshot held, bool escape = false)
     {
@@ -175,7 +178,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         // Backspace there clears instead of going back (it may be the BACK button too).
         if (clearSelected(pulses) || clearLibrary(pulses))
             return;
-        _menu.Tick(pulses, held, escape && _home);
+        _menu.Tick(pulses, held, escape);
     }
 
     public RenderFrame Frame() => _menu.Frame();
@@ -315,6 +318,23 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
                 finish(() => SwitchMode?.Invoke(_settings with { Home = !_home }));
             }),
         ]));
+
+    // The cabinet's bake page, over this menu: stopped first, then left (home shows it in the pause menu).
+    private void bake()
+    {
+        if (StartBake?.Invoke() is not { } bake)
+            return;
+        void back()
+        {
+            if (bake.Running)
+                bake.Stop();
+            else
+                _menu.Pop();
+        }
+        _menu.Push(new OverlayPage(() => S("menu.title.bake"),
+            () => [new(S(bake.Running ? "menu.stop" : "menu.back"), Enter: back)],
+            Centred: true, Message: () => HomeControls.BakeMessage(bake), Back: back));
+    }
 
     // Home: a row that starts something of the home menu's; the menu closes for it.
     private void run(HomeMenuAction action)
@@ -594,10 +614,11 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             .. options(page),
             .. page == Page.Display && !PlatformInfo.IsMobile ? [submenu(Page.Scaling, "section.scaling.hint")] : (Row[])[],
             .. page == Page.Display ? [submenu(Page.Performance, "section.performance.hint")] : (Row[])[],
+            .. page == Page.Performance && !PlatformInfo.IsMobile
+                ? [new Row(Strings.T("settings.bake"), 400, Gap: true, Enter: _home ? () => run(HomeMenuAction.BakeTextures) : bake,
+                    Hint: Strings.T("settings.bake.hint"))] : (Row[])[],
             .. _home && page == Page.Performance && !PlatformInfo.IsMobile
-                ? [new Row(Strings.T("settings.bake"), 400, Gap: true, Enter: () => run(HomeMenuAction.BakeTextures),
-                    Hint: Strings.T("settings.bake.hint")),
-                    new Row(Strings.T("settings.benchmark"), 400, Enter: () => run(HomeMenuAction.RunBenchmark),
+                ? [new Row(Strings.T("settings.benchmark"), 400, Enter: () => run(HomeMenuAction.RunBenchmark),
                     Hint: Strings.T("settings.benchmark.hint"))] : (Row[])[],
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
         ],

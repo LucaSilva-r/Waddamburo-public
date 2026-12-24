@@ -32,7 +32,8 @@ internal sealed class CabinetControls(GameShell shell, InputLatches input, Actio
         if (Menu is not { } service || shell.Arcade.Home)
             return false;
         var escape = keys.IsDown(SdlKeyboardKey.Escape);
-        var opening = escape && !_escapeHeld && !service.IsOpen;
+        var pressed = escape && !_escapeHeld;
+        var opening = pressed && !service.IsOpen;
         _escapeHeld = escape;
         if (opening)
         {
@@ -56,7 +57,8 @@ internal sealed class CabinetControls(GameShell shell, InputLatches input, Actio
             return false;
         input.Take(keys); // the latched drum hits, Space and F1 go nowhere
         input.TakeCoins(keys);
-        service.Tick(input.Pulses(keys), keys);
+        var pulses = input.Pulses(keys);
+        service.Tick(pulses, keys, pressed && !opening || pulses.IsDown(SdlKeyboardKey.Backspace));
         return true;
     }
 

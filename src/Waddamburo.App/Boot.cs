@@ -236,7 +236,8 @@ public static class Boot
         // handlers take over, BootChecks and GameShell.Run handle failures before they reach the outer catch.
         // Fills the texture upscale cache ahead of play, with no game window (see TextureCacheBuilder).
         if (a.Raw.FirstOrDefault(static arg => arg.StartsWith("--upscale-textures", StringComparison.Ordinal)) is { } upscale)
-            return TextureCacheBuilder.Run(layout.UpscaleCache(arcade.CacheFolder), layout.LumenRoot, upscale.Split('=') is [_, var count]
+            return TextureCacheBuilder.Run(layout.UpscaleCache(arcade.CacheFolder), layout.LumenRoot,
+                arcade.NijiiroFrontend && Frontends.NijiiroSceneFlow.DataFolder(arcade) is { } nijiiro ? Path.Combine(nijiiro, "lumen") : null, upscale.Split('=') is [_, var count]
                 ? int.Parse(count, System.Globalization.CultureInfo.InvariantCulture)
                 : Math.Max(1, Environment.ProcessorCount - 2));
         // One-off: every stock and Nijiiro chart, hashed, for the server to import as ranked (see ChartExport).

@@ -26,14 +26,14 @@ internal static class GameMovieContent
         var upscale = UpscaleTool.Find(cacheRoot is null ? null : Path.Combine(cacheRoot, "upscaled"));
         var source = new DirectoryLumenMovieContentSource(lumenRoot)
         {
-            // Cached upscales replace textures as movies decode (opt-in): the GPU only ever gets those.
-            Decoded = (archive, content) => patch(skin, archive, content,
-                upscale is not null && settings().UpscaleTextures && application.ShowUpscaled ? (upscale, application.SupportsBc7) : null),
             // The game's BC1/BC3 textures go to the GPU as they are: a quarter of the memory, no decoding.
             // WADDAMBURO_DECODE_TEXTURES=1 decodes them all to RGBA as before (comparisons).
             KeepCompressed = DiagnosticSwitches.DecodeTextures != "1"
                 && application.Supports(TextureBlockFormat.Bc1) && application.Supports(TextureBlockFormat.Bc3),
         };
+        // Cached upscales replace textures as movies decode (opt-in): the GPU only ever gets those.
+        source.Decoded = (archive, content) => patch(skin, archive, content, source.NulmRoot,
+            upscale is not null && settings().UpscaleTextures && application.ShowUpscaled ? (upscale, application.SupportsBc7) : null);
         if (skin is Waddamburo.Skins.Green.GreenSkin green)
             green.EntryBackup = Path.Combine(lumenRoot, "entry", "packeddata.orig.ddp");
         if (upscale is not null)
@@ -83,7 +83,10 @@ internal static class GameMovieContent
             : SvgTextures.Decode(file);
 
     // The skin patches its movies; the cached upscales go in where it says.
-    private static void patch(ISkin skin, string archive, LumenMovieContent content, (UpscaleTool Tool, bool Bc7)? upscale) =>
-        skin.Decoded(archive, content, () => upscale?.Tool.ApplyCached(archive, content, upscale.Value.Bc7),
+    private static void patch(ISkin skin, string archive, LumenMovieContent content, string? nulmRoot, (UpscaleTool Tool, bool Bc7)? upscale) =>
+        skin.Decoded(archive, content, () => upscale?.Tool.ApplyCached(
+                // Loose: its art's own file, whichever folder it is in.
+                archive.EndsWith(".nulm", StringComparison.OrdinalIgnoreCase) ? LumenMovieContent.NutexbOf(Path.Combine(nulmRoot!, archive)) : archive,
+                content, upscale.Value.Bc7),
             pixels => upscale?.Tool.MarkUpscaled(pixels));
 }

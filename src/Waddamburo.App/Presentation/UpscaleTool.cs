@@ -8,14 +8,20 @@ using Waddamburo.Upscale;
 
 namespace Waddamburo.App.Presentation;
 
-/// <summary>A texture to upscale: 8-bit RGBA pixels.</summary>
-internal readonly record struct UpscaleSource(uint Width, uint Height, byte[] Rgba);
+/// <summary>A texture to upscale: 8-bit RGBA pixels, and by how much (<see cref="LumenTextureContent.UpscaleFactor"/>).</summary>
+internal readonly record struct UpscaleSource(uint Width, uint Height, byte[] Rgba, int Factor = 3)
+{
+    public UpscaleSource(LumenTextureContent texture)
+        : this((uint)texture.Width, (uint)texture.Height, texture.Pixels(), texture.UpscaleFactor)
+    {
+    }
+}
 
 /// <summary>An upscaled texture from the cache: BC7 blocks (sizes multiples of 4).</summary>
 internal readonly record struct UpscaledTexture(uint Width, uint Height, ReadOnlyMemory<byte> Bc7);
 
 /// <summary>
-/// Texture upscaling on the CPU with the realesr-animevideov3 model (3x, <see cref="CompactUpscaler"/>)
+/// Texture upscaling on the CPU with the realesr-animevideov3 model (3x; Nijiiro's 1080p art 2x; <see cref="CompactUpscaler"/>)
 /// and the cache of its results: one memory-mapped tar (<see cref="UpscaleCache"/>) of BC7 textures
 /// keyed by pixel hash, handed to the GPU as they are. Nothing derived leaves the user's machine.
 /// The model's ncnn files (realesr-animevideov3-x3.param / .bin) are embedded, or WADDAMBURO_UPSCALE_MODEL
@@ -67,7 +73,7 @@ internal sealed class UpscaleTool : IDisposable
     /// <paramref name="cacheFolder"/> (USRDIR/waddamburo/cache/upscaled), or in the user cache folder
     /// when there is no game folder (diagnostic runs).
     /// </summary>
-    public static UpscaleTool? Find(string? cacheFolder)
+    public static UpscaleTool? Find(string? cacheFolder, bool adopt = true)
     {
         // The model is embedded; WADDAMBURO_UPSCALE_MODEL names a folder of other ncnn files to try.
         CompactUpscaler model;
@@ -99,8 +105,8 @@ internal sealed class UpscaleTool : IDisposable
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache"),
             "Waddamburo", "upscaled");
         var cache = cacheFolder ?? userCache;
-        // A cache from before it moved next to the game data comes along once.
-        if (cache != userCache && !File.Exists(Path.Combine(cache, CacheName)) && Directory.Exists(userCache))
+        // A cache from before it moved next to the game data comes along once (a test's throwaway folder must not take it).
+        if (adopt && cache != userCache && !File.Exists(Path.Combine(cache, CacheName)) && Directory.Exists(userCache))
         {
             Directory.CreateDirectory(cache);
             foreach (var file in Directory.GetFiles(userCache))
@@ -183,6 +189,9 @@ internal sealed class UpscaleTool : IDisposable
         using var hash = SHA256.Create();
         hash.TransformBlock(BitConverter.GetBytes(source.Width), 0, 4, null, 0);
         hash.TransformBlock(BitConverter.GetBytes(source.Height), 0, 4, null, 0);
+        // Only the later factor: names in the players' caches stay.
+        if (source.Factor != 3)
+            hash.TransformBlock(BitConverter.GetBytes(source.Factor), 0, 4, null, 0);
         hash.TransformFinalBlock(source.Rgba, 0, source.Rgba.Length);
         return Convert.ToHexString(hash.Hash!)[..32];
     }
@@ -190,10 +199,14 @@ internal sealed class UpscaleTool : IDisposable
     public bool IsCached(string key) => _textures.Contains(key);
 
     /// <summary>
-    /// The upscale factor textures are loaded at (1-3, from the display resolution): below the model's 3x,
-    /// a smaller copy is made from the 3x one the first time and kept in the cache beside it.
+    /// The upscale factor 720p textures are loaded at (1-3, from the display resolution): below the model's 3x,
+    /// a smaller copy is made from the 3x one the first time and kept in the cache beside it. 1080p textures (2x) are
+    /// loaded at two thirds of it.
     /// </summary>
     public double Scale { get; set; } = 3;
+
+    /// <summary>Whether textures of this factor are shown bigger than they are (Nijiiro's up to 1080p are not).</summary>
+    public bool Enlarges(int factor) => factor >= 3 || Scale * factor / 3 > 1;
 
     /// <summary>A cached result at <see cref="Scale"/> (its blocks a slice of the mapped cache), or null.</summary>
     public UpscaledTexture? Load(string key)
@@ -227,25 +240,82 @@ internal sealed class UpscaleTool : IDisposable
 
     /// <summary>
     /// Upscales one texture into the cache. Alpha goes through the network too, as a grey image
-    /// (crisper edges than resizing it); fully opaque textures skip that pass.
+    /// (crisper edges than resizing it); fully opaque textures skip that pass. A doubled one (Nijiiro's big sheets) only
+    /// takes its colours from the network: see <see cref="Finish2x"/>.
     /// <paramref name="pause"/> is checked between tiles (live upscaling holds during gameplay).
     /// </summary>
     public void Upscale(UpscaleSource source, int threads, Func<bool>? pause = null)
     {
         var width = (int)source.Width;
         var height = (int)source.Height;
-        var (outWidth, outHeight, rgba) = _model.Upscale(width, height, source.Rgba, threads, pause);
-        if (!opaque(source.Rgba))
+        var pixels = source.Rgba;
+        if (source.Factor == 2)
+        {
+            // Nijiiro's clear pixels are black: the network would draw every shape a dark rim.
+            pixels = [.. pixels];
+            TextFieldTextures.Spread(pixels, width, reach: 8);
+        }
+        var (outWidth, outHeight, rgba) = _model.Upscale(width, height, pixels, threads, pause, source.Factor);
+        if (source.Factor == 2)
+            Finish2x(pixels, width, height, rgba);
+        else if (!opaque(source.Rgba))
         {
             var grey = new byte[source.Rgba.Length];
             for (var pixel = 0; pixel < grey.Length; pixel += 4)
                 grey[pixel] = grey[pixel + 1] = grey[pixel + 2] = source.Rgba[pixel + 3];
-            var alpha = _model.Upscale(width, height, grey, threads, pause).Rgba;
+            var alpha = _model.Upscale(width, height, grey, threads, pause, source.Factor).Rgba;
             for (var pixel = 3; pixel < rgba.Length; pixel += 4)
                 rgba[pixel] = alpha[pixel - 3];
         }
         _textures.Write(Key(source), encode(outWidth, outHeight, rgba));
     }
+
+    private const int Flat = 6; // levels between a pixel and those around it: compression noise and soft shading
+
+    /// <summary>
+    /// The rest of a 2x upscale after the network. It moves a flat colour by a few levels, which shows as streaks and
+    /// lines on panels put together from stretched strips: where the original has no edge its own colours stay, elsewhere
+    /// each 2x2 is brought back to its pixel's colour. Alpha is enlarged smoothly and
+    /// its edges steepened within what is around them (a soft shadow stays as it is): next to the network's, in no time.
+    /// </summary>
+    internal static void Finish2x(byte[] original, int width, int height, byte[] rgba) => Parallel.For(0, 4, channel =>
+    {
+        var stride = width * 2;
+        var plane = new float[width * height];
+        var flat = new bool[width * height];
+        for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++)
+            {
+                int low = 255, high = 0;
+                for (var row = Math.Max(0, y - 1); channel < 3 && row <= Math.Min(height - 1, y + 1); row++)
+                    for (var column = Math.Max(0, x - 1); column <= Math.Min(width - 1, x + 1); column++)
+                    {
+                        var near = original[(row * width + column) * 4 + channel];
+                        (low, high) = (Math.Min(low, near), Math.Max(high, near));
+                    }
+                flat[y * width + x] = high - low <= Flat;
+                var at = (y * 2 * stride + x * 2) * 4 + channel;
+                plane[y * width + x] = original[(y * width + x) * 4 + channel] - (channel == 3 || flat[y * width + x] ? 0
+                    : (rgba[at] + rgba[at + 4] + rgba[at + stride * 4] + rgba[at + stride * 4 + 4]) / 4f);
+            }
+        for (var y = 0; y < height * 2; y++)
+            for (var x = 0; x < stride; x++)
+            {
+                // The nearest original pixel and its three neighbours on this side.
+                int row = y / 2 * width, column = x / 2;
+                int beside = Math.Clamp(column + x % 2 * 2 - 1, 0, width - 1), across = Math.Clamp(y / 2 + y % 2 * 2 - 1, 0, height - 1) * width;
+                var own = row + column;
+                // A neighbour holds a correction where this one holds a colour, or the other way round: not mixed.
+                float take(int at) => plane[channel < 3 && flat[at] != flat[own] ? own : at];
+                float a = plane[own], b = take(row + beside), c = take(across + column), d = take(across + beside);
+                var value = a * 0.5625f + (b + c) * 0.1875f + d * 0.0625f;
+                if (channel < 3)
+                    value += flat[own] ? 0 : rgba[(y * stride + x) * 4 + channel];
+                else if (Math.Max(Math.Max(a, b), Math.Max(c, d)) is var high && Math.Min(Math.Min(a, b), Math.Min(c, d)) is var low && high > low)
+                    value = Math.Clamp((value - (low + high) / 2) * 2 + (low + high) / 2, low, high);
+                rgba[(y * stride + x) * 4 + channel] = (byte)Math.Clamp(value + 0.5f, 0, 255);
+            }
+    });
 
     /// <summary>Whether these pixels are an upscaled copy decoded by <see cref="ApplyCached(string, LumenMovieContent, bool)"/>.</summary>
     public bool IsUpscaled(byte[] rgba) => _upscaled.TryGetValue(rgba, out _);
@@ -270,12 +340,13 @@ internal sealed class UpscaleTool : IDisposable
         Parallel.For(0, textures.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 }, index =>
         {
             var texture = textures[index];
-            if (!texture.Upscalable || texture.Width * texture.Height < 256 || texture.Rgba8.IsDefaultOrEmpty && texture.Blocks.IsEmpty)
+            if (!texture.Upscalable || !Enlarges(texture.UpscaleFactor) || texture.Width * texture.Height < 256
+                || texture.Rgba8.IsDefaultOrEmpty && texture.Blocks.IsEmpty && texture.Bc7.IsEmpty)
                 return;
             var key = knownKey(archive, content.Name, texture.Index);
             if (key is null)
             {
-                key = Key(new UpscaleSource((uint)texture.Width, (uint)texture.Height, texture.Pixels()));
+                key = Key(new UpscaleSource(texture));
                 learned.Add((texture.Index, key));
             }
             replaced[index] = ApplyCached(texture, key, bc7);
@@ -290,13 +361,14 @@ internal sealed class UpscaleTool : IDisposable
     /// </summary>
     public LumenTextureContent ApplyCached(LumenTextureContent texture, string? key, bool bc7)
     {
-        key ??= Key(new UpscaleSource((uint)texture.Width, (uint)texture.Height, texture.Pixels()));
+        key ??= Key(new UpscaleSource(texture));
         if (Load(key) is not { } cached)
             return texture with { UpscaleKey = key };
         if (bc7)
             return texture with
             {
                 Width = (int)cached.Width, Height = (int)cached.Height, Rgba8 = [], Blocks = default, Bc7 = cached.Bc7, UpscaleKey = key,
+                Upscalable = false,
             };
         var pixels = Bc7.Decode(cached.Bc7.Span, (int)cached.Width, (int)cached.Height);
         _upscaled.AddOrUpdate(pixels, this);
@@ -306,6 +378,7 @@ internal sealed class UpscaleTool : IDisposable
             Height = (int)cached.Height,
             Rgba8 = ImmutableCollectionsMarshal.AsImmutableArray(pixels),
             Blocks = default,
+            Bc7 = default,
             UpscaleKey = key,
         };
     }

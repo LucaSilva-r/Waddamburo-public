@@ -262,14 +262,18 @@ internal sealed class GameGlyphs
                 for (var x = 0; x < width; x++)
                     to[x] += from[x] * weight;
             }
+        // Enlarged, an edge is a wide ramp: steepened by as much, it is as sharp as the sheet's own (a letter needs no
+        // upscaling model, its edge is where the ink is half).
+        if (Math.Min(key.ScaleX, key.ScaleY) is > 1 and var steep)
+            for (var at = 0; at < ink.Length; at++)
+                ink[at] = Math.Clamp((ink[at] - 0.5f) * steep + 0.5f, 0, 1);
         if (key.Grow > 0)
             ink = grow(ink, width, height, key.Grow);
         return _masks[key] = new(Array.ConvertAll(ink, static value => (byte)(Math.Min(value, 1) * 255 + 0.5f)), width, height, pad);
     }
 
     // Which of the letter's pixels, along one side, make each drawn one. Smaller than the sheet: the average of what it
-    // covers. Larger: a cubic B-spline, soft but without the sheet's pixels showing.
-    // ponytail: soft at 4K, until the texture upscaler takes Nijiiro's sheets.
+    // covers. Larger: a cubic B-spline, soft but without the sheet's pixels showing (its edges are sharpened after).
     private static (int First, float[] Weights)[] weigh(int count, int pad, float scale, int length)
     {
         var made = new (int, float[])[count];

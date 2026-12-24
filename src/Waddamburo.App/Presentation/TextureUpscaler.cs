@@ -13,10 +13,10 @@ namespace Waddamburo.App.Presentation;
 internal sealed class TextureUpscaler : IDisposable
 {
     // The pixels are decoded when the job runs (a texture kept compressed); the key, when the index knew it.
-    private sealed record Job(RenderTextureId Texture, uint Width, uint Height, Func<byte[]> Pixels, string? Key)
+    private sealed record Job(RenderTextureId Texture, uint Width, uint Height, int Factor, Func<byte[]> Pixels, string? Key)
     {
         private UpscaleSource? _source;
-        public UpscaleSource Source => _source ??= new UpscaleSource(Width, Height, Pixels());
+        public UpscaleSource Source => _source ??= new UpscaleSource(Width, Height, Pixels(), Factor);
         public string CacheKey => Key ?? UpscaleTool.Key(Source);
     }
     private readonly record struct Result(RenderTextureId Texture, UpscaledTexture Upscaled);
@@ -63,7 +63,8 @@ internal sealed class TextureUpscaler : IDisposable
     }
 
     /// <summary>Whether a texture this size would be queued (upscaling on; tiny ones, dots and fills, gain nothing).</summary>
-    public bool Wants(uint width, uint height) => _settings().UpscaleTextures && width * height >= 256;
+    public bool Wants(uint width, uint height, int factor = 3) =>
+        _settings().UpscaleTextures && width * height >= 256 && _tool.Enlarges(factor);
 
     /// <summary>Whether these pixels are an upscaled copy (they are never queued).</summary>
     public bool IsUpscaled(byte[] rgba) => _tool.IsUpscaled(rgba);
@@ -72,11 +73,11 @@ internal sealed class TextureUpscaler : IDisposable
     /// Queues a freshly uploaded original texture; <paramref name="pixels"/> gives pixels that must not change
     /// afterwards (decoded on the loader thread), <paramref name="key"/> its cache name when known.
     /// </summary>
-    public void Enqueue(RenderTextureId texture, uint width, uint height, Func<byte[]> pixels, string? key)
+    public void Enqueue(RenderTextureId texture, uint width, uint height, Func<byte[]> pixels, string? key, int factor = 3)
     {
-        if (!Wants(width, height))
+        if (!Wants(width, height, factor))
             return;
-        _jobs.Push(new Job(texture, width, height, pixels, key));
+        _jobs.Push(new Job(texture, width, height, factor, pixels, key));
         _jobWake.Release();
     }
 

@@ -7,6 +7,19 @@ namespace Waddamburo.App.Tests;
 
 public sealed class GameGlyphsTests : IDisposable
 {
+    [Fact]
+    public void ClearPixelsBesideALetterTakeItsColour()
+    {
+        foreach (var reach in (int[])[1, 2])
+        {
+            var pixels = new byte[4 * 3 * 4];
+            pixels.AsSpan((1 * 4 + 1) * 4, 4).Fill(255); // one white pixel
+            TextFieldTextures.Spread(pixels, 4, reach);
+            for (var at = 0; at < 12; at++)
+                Assert.Equal(at % 4 > reach + 1 ? new byte[4] : [255, 255, 255, (byte)(at == 5 ? 255 : 0)], pixels.AsSpan(at * 4, 4).ToArray());
+        }
+    }
+
     private readonly string _folder = Directory.CreateTempSubdirectory("waddamburo-glyphs").FullName;
 
     public void Dispose()

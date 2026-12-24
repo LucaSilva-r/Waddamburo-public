@@ -146,7 +146,11 @@ public sealed unsafe partial class SdlApplication
     /// </summary>
     public int StageHeight(DisplaySettings display)
     {
-        var (width, height) = display.Exclusive && display.Width > 0 ? (display.Width, display.Height) : desktop();
+        // A scaled desktop's mode counts points (a 4K screen at 150% says 2560x1440); the stage is drawn in pixels.
+        var mode = SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(_window));
+        var density = mode is null || mode->pixel_density <= 0 ? 1 : mode->pixel_density;
+        var (width, height) = display.Exclusive && display.Width > 0 ? (display.Width, display.Height)
+            : desktop() is var (w, h) ? ((int)Math.Round(w * density), (int)Math.Round(h * density)) : default;
         return (int)(Math.Min(height, width * 9 / 16) * display.LetterboxSize);
     }
 
