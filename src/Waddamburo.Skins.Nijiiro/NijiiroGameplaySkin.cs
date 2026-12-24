@@ -20,8 +20,7 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
     private NijiiroFlights? _flights;
     public IReadOnlyDictionary<string, string>? Wordlist { get; set; }
 
-    /// <summary>English words in the movies' art too (judgements, banners); else Japanese. The notes' stay Japanese: the sheet the
-    /// game draws them from (textures/onpu) has no others.</summary>
+    /// <summary>English words in the movies' art too (judgements, banners, the notes'); else Japanese.</summary>
     public bool English { get; set; }
 
     internal static string LanguageLabel(bool english) => english ? "en_us" : "jpn";
@@ -325,6 +324,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
 
     private readonly IReadOnlyDictionary<string, string>? _wordlist;
     private readonly bool _english;
+    private string NoteLanguage => _english ? "english_us" : "japanese"; // onp_all's own label names
     private readonly IReadOnlyList<long> _bests;
     private long _previousBest;
 
@@ -350,7 +350,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 note.SetInstanceHidden("bar_base", true);
                 note.TryGotoLabel("onp_base/onp0", label, play: false);
                 note.Advance(LumenInputSnapshot.Empty);
-                note.TryGotoLabel("onp_base/onp0/moji", "japanese", play: false);
+                note.TryGotoLabel("onp_base/onp0/moji", NoteLanguage, play: false);
                 note.Advance(LumenInputSnapshot.Empty);
                 note.TryGotoLabel("onp_base/onp0/moji/language", label, play: false);
             }
@@ -1057,11 +1057,11 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         note.TryGotoLabel("onp_base/onp0", label, play: false);
         note.Advance(LumenInputSnapshot.Empty);
         // Its text: a balloon's is the notes' (moji/language on the kind), a roll's three pieces each by language.
-        note.TryGotoLabel("onp_base/onp0/moji", "japanese", play: false);
+        note.TryGotoLabel("onp_base/onp0/moji", NoteLanguage, play: false);
         note.Advance(LumenInputSnapshot.Empty);
         note.TryGotoLabel("onp_base/onp0/moji/language", label, play: false);
         foreach (var piece in new[] { "head", "body", "tail" })
-            note.TryGotoLabel("onp_base/onp0/moji/" + piece, "japanese", play: false);
+            note.TryGotoLabel("onp_base/onp0/moji/" + piece, NoteLanguage, play: false);
         if (kind == PlayableLongNoteKind.BigRoll)
             _bigRolls.Add(note, null);
     }

@@ -20,6 +20,25 @@ public sealed class NijiiroTextTests
         finally { Directory.Delete(data, recursive: true); }
     }
 
+    // onp_all's "Don" (shape 37, placed 4 left of centre) and the widest word, DRUM ROLL!; other shapes stay.
+    [Fact]
+    public void EnglishNoteWordsReadTheNewerSheetsColumn()
+    {
+        static LmbShapeDefinition shape(uint id) => new(id, 1, [], [new([new(0, 0, 0, 0), new(196, 0, 1, 0), new(196, 44, 1, 1), new(0, 44, 0, 1)],
+            0, 0, default)], default);
+        var movie = LmbSemanticReader.Read(TestMovies.Lmb(TestMovies.Record(LmbTags.StringPool, TestMovies.StringPool("x"))),
+            Waddamburo.Formats.ParserLimits.Default, new LmbSemanticValidationContext(1)).Value with { Shapes = [shape(37), shape(225), shape(14)] };
+        var words = LumenMovieContent.EnglishNoteWords(movie).Shapes;
+        Assert.Equal([-2, 206], corners(words[0], static v => v.X));
+        Assert.Equal([1816, 2024], corners(words[0], static v => v.U * 2048));
+        Assert.Equal([2, 46], corners(words[0], static v => v.V * 2048));
+        Assert.Equal([402, 446], corners(words[1], static v => v.V * 2048));
+        Assert.Equal(movie.Shapes[2], words[2]);
+
+        static float[] corners(LmbShapeDefinition shape, Func<LmbVertex, float> of) =>
+            [shape.Geometry[0].Vertices.Min(of), shape.Geometry[0].Vertices.Max(of)];
+    }
+
     // The brush sits below its box's centre, the plain fonts above, whatever the box's height; an unknown font is the plain one.
     [Theory]
     [InlineData("0", 64, 96, 16.5f)]

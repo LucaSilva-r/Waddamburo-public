@@ -112,7 +112,10 @@ public sealed class LumenMovieContent
             parserLimits,
             new LmbSemanticValidationContext(textures.Count));
         var texArray = textures.ToImmutable();
-        var inset = insetNulmAtlasUvs(semantic.Value with { RawFile = null, UninterpretedRecords = [] }, texArray);
+        var read = semantic.Value with { RawFile = null, UninterpretedRecords = [] };
+        if (Path.GetFileName(fullPath) == "onp_all.nulm" && texArray is [{ Width: 2048, Height: 2048 } sheet] && hasEnglishColumn(sheet.Bc7))
+            read = EnglishNoteWords(read);
+        var inset = insetNulmAtlasUvs(read, texArray);
         var definition = dedupeNulmActions(placeNulmTexts(inset, nulmFonts(semantic.Value)));
         return new LumenMovieContent(
             Path.GetFileNameWithoutExtension(fullPath),
@@ -134,6 +137,50 @@ public sealed class LumenMovieContent
                 && Path.Combine(Path.GetDirectoryName(root)!, "textures", Path.GetFileName(folder), name) is var newer && File.Exists(newer))
                 return newer;
         return Path.Combine(folder, name);
+    }
+
+    // onp_all's English words: the shape -> its row on the newer sheet, and how far off centre the movie places it.
+    private static readonly Dictionary<uint, (int Row, float Nudge)> EnglishNoteRows = new()
+    {
+        [37] = (0, 4), [39] = (1, 0), [41] = (1, 0), // Don, Do, Do
+        [43] = (4, 0), [45] = (4, 0), // Ka, Ka
+        [47] = (2, 3), [49] = (5, 0), // DON, KA
+        [51] = (9, 0), [53] = (10, 0), // Balloon, Party Popper
+        [55] = (3, 0), [57] = (6, 0), // DON(Both), KA(Both)
+        [204] = (7, 0), [225] = (8, 0), // Drum Roll!, DRUM ROLL!
+    };
+
+    /// <summary>
+    /// The notes' sheet of version 39 has its English words elsewhere, where the movie does not point (their old places
+    /// are blank): a column of words centred at x 1920, one every 50 px. Each word's quad keeps its centre and reads its row.
+    /// </summary>
+    public static LmbMovieDefinition EnglishNoteWords(LmbMovieDefinition definition) => definition with
+    {
+        Shapes = [.. definition.Shapes.Select(static shape => !EnglishNoteRows.TryGetValue(shape.CharacterId, out var word) ? shape
+            : shape with { Geometry = [.. shape.Geometry.Select(quad => onRow(quad, word.Row, word.Nudge))] })],
+    };
+
+    // Whether that column has art: its first word's blocks (4x4 pixels, 16 bytes) differ. Older sheets are blank there.
+    private static bool hasEnglishColumn(ReadOnlyMemory<byte> bc7)
+    {
+        const int row = 24 / 4 * (2048 / 4), from = (row + 1888 / 4) * 16;
+        return bc7.Length >= from + 256 && !bc7.Span.Slice(from, 240).SequenceEqual(bc7.Span.Slice(from + 16, 240));
+    }
+
+    private static LmbShapeGeometry onRow(LmbShapeGeometry quad, int row, float nudge)
+    {
+        const float sheet = 2048, half = 104; // the widest word, DRUM ROLL!, is 205 wide; the movie's quads are 196
+        var (left, right) = (quad.Vertices.Min(static vertex => vertex.X), quad.Vertices.Max(static vertex => vertex.X));
+        var (top, bottom) = (quad.Vertices.Min(static vertex => vertex.Y), quad.Vertices.Max(static vertex => vertex.Y));
+        var (x, y) = ((left + right) / 2, (top + bottom) / 2);
+        return quad with
+        {
+            Vertices = [.. quad.Vertices.Select(vertex =>
+            {
+                var side = vertex.X < x ? -half : half;
+                return new LmbVertex(x + nudge + side, vertex.Y, (1920 + side) / sheet, (50 * row + 24 + vertex.Y - y) / sheet);
+            })],
+        };
     }
 
     // Nijiiro's exporter repeats a frame's action hundreds of times (225 stops on a gauge glow's first frame): with every
