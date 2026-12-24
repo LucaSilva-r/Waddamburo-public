@@ -217,6 +217,9 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         if (Shell.PlayRequests.Pending is not null)
         {
             songSelect.CoverPending();
+            // The script runs on under the cover, and would start the stopped preview again.
+            if (songSelect.MusicStopped)
+                _installation?.Audio.EndMusic();
             return;
         }
         if (_leaving)

@@ -29,6 +29,7 @@ internal sealed partial class SongSelectFlow
         public bool TitleReported;
         // The preview plays on under the closing rainbow until its title shows.
         public bool MusicUnderCover;
+        public bool MusicStopped;
     }
     private Cover _cover = new();
     // Covered this long without the prefetch ready: load the rest the slow way.
@@ -116,8 +117,12 @@ internal sealed partial class SongSelectFlow
         Shell.Gameplay.Dan = null;
     }
 
+    /// <summary>The pick's cover has stopped Song Select's music: nothing may start it again before the song.</summary>
+    public bool MusicStopped => _cover.MusicStopped;
+
     private void stopMusic()
     {
+        _cover.MusicStopped = true;
         Shell.Previews?.Silence();
         Shell.Audio?.Mixer.StopBus(AudioBus.Preview, TimeSpan.FromMilliseconds(20));
         Shell.Audio?.Mixer.StopBus(AudioBus.Bgm, TimeSpan.FromMilliseconds(20));

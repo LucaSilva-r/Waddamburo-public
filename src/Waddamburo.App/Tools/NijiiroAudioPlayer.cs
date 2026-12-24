@@ -28,6 +28,7 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
     private CancellationTokenSource? _previewCts;
     private string? _previewBank;
     private bool _previewOpening;
+    private bool _musicEnded;
     private AudioPlaybackHandle? _bgmHandle;
     private bool _disposed;
     private readonly bool _ownsAudio = true;
@@ -190,7 +191,7 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
 
     public void PlayBgm(string bank, string? toneName)
     {
-        if (_audio is null || string.IsNullOrWhiteSpace(bank))
+        if (_audio is null || _musicEnded || string.IsNullOrWhiteSpace(bank))
             return;
         if (bank.StartsWith("song_", StringComparison.OrdinalIgnoreCase))
         {
@@ -205,7 +206,7 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
 
     public void PlayBgmSongSelect(string bank)
     {
-        if (_audio is null || string.IsNullOrWhiteSpace(bank))
+        if (_audio is null || _musicEnded || string.IsNullOrWhiteSpace(bank))
             return;
         StopBgm(50);
 
@@ -264,6 +265,15 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
                         _previewOpening = false;
             }
         });
+    }
+
+    /// <summary>The music stops (a preview still opening too), and none starts until <see cref="StopAll"/>, as the screen goes.</summary>
+    public void EndMusic()
+    {
+        if (_musicEnded)
+            return;
+        _musicEnded = true;
+        StopBgm(20);
     }
 
     public void StopBgm(int fadeMs)
@@ -364,6 +374,7 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
     {
         if (_audio is null)
             return;
+        _musicEnded = false;
         _deferred.Clear();
         StopBgm(20);
         foreach (var entry in _slots.Values)
