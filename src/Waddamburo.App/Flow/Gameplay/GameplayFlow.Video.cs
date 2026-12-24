@@ -37,22 +37,6 @@ internal sealed partial class GameplayFlow
     {
         var mode = Shell.Arcade.BackgroundVideo;
         var wanted = wantedVideo(chartTime);
-        // Nijiiro's collaboration backdrops draw their own video (in their slot, under the dancers), looped.
-        var scene = wanted is null && mode != BackgroundVideoMode.Off && !Demo && Shell.Frontend == Frontends.Frontend.Nijiiro
-            ? Frontends.NijiiroScreens.Instance.Video : null;
-        if (scene is not null)
-        {
-            if (_video?.Path != scene)
-            {
-                _video?.Dispose();
-                _video = BackgroundVideo.Open(Shell.Application, new Waddamburo.Catalog.ChartVideo(scene, TimeSpan.Zero), 360,
-                    Shell.Arcade.BackgroundVideoFps);
-            }
-            var at = chartTime < TimeSpan.Zero ? TimeSpan.Zero : chartTime;
-            _video?.Show(_video.Duration is { Ticks: > 0 } length ? TimeSpan.FromTicks(at.Ticks % length.Ticks) : at);
-            Shell.Gameplay.Video = null;
-            return;
-        }
         var fade = 1f;
         if (_video is not null && wanted is { } shown && shown.Video.Path == _video.Path)
         {

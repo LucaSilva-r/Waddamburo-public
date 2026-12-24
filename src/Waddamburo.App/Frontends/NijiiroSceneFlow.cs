@@ -759,7 +759,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             TaikoGuest.LastCourse[side] = Math.Min((int)players[lane].Course, (int)TaikoCourse.Oni);
         }
         if (Shell.Skin.Gameplay is NijiiroGameplaySkin skin)
-            skin.PreviousBests = _previousBest;
+            (skin.PreviousBests, skin.CreditSongs) = (_previousBest, Shell.Arcade.Home ? 0 : Stages);
         _lastStage = !Shell.Arcade.Home && Stage >= Stages;
         NijiiroScreens.Instance.Song = picked.SongId;
         return true;

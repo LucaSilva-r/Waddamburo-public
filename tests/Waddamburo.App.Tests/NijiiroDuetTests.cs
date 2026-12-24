@@ -36,6 +36,15 @@ public sealed class NijiiroDuetTests
     }
 
     [Fact]
+    public void TheStageGoesUnderDonsStrip()
+    {
+        var parts = new Dictionary<int, (string, float, float)>
+            { [1] = ("strip", 0, 0), [3] = ("stage", 0, 540), [4] = ("clear", 0, 540), [5] = ("dancers", 0, 540), [10] = ("lane", 0, 0) };
+        Assert.Equal(["stage.nulm", "clear.nulm", "strip.nulm", "dancers.nulm", "lane.nulm"],
+            NijiiroGameplayScene.Create(new("test"), parts).Layers.Take(5).Select(layer => layer.ArchiveId));
+    }
+
+    [Fact]
     public void ResultsKeepEachPlayersChartScoreAndCrown()
     {
         var globals = new LuaTable();

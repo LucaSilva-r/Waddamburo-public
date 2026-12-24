@@ -128,7 +128,9 @@ public static class NijiiroGameplayScene
         {
             // The table places the dojo background before its lane despite its higher part ID.
             // AI battle's panel is its whole backdrop: under everything, though the table has it last.
-            foreach (var (part, at) in layout.OrderBy(static row => row.Key == 39 ? 0 : 1))
+            // The stage (3, 4) goes under Don-chan's strip: themed ones (Miku, Touhou, IA) come down through it at the clear,
+            // a glitch of the real game (its table has the strip first) that we leave out on purpose.
+            foreach (var (part, at) in layout.OrderBy(static row => row.Key switch { 39 => 0, 3 or 4 => 1, _ => 2 }))
             {
                 if (!Roles.TryGetValue(part, out var roles)) continue;
                 foreach (var role in roles)

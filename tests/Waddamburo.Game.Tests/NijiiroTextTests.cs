@@ -5,6 +5,21 @@ namespace Waddamburo.Game.Tests;
 
 public sealed class NijiiroTextTests
 {
+    [Fact]
+    public void AMovieTakesTheNewerSheetFromTheTexturesFolder()
+    {
+        var data = Directory.CreateTempSubdirectory("waddamburo-nutexb").FullName;
+        try
+        {
+            var movies = Path.Combine(data, "lumen", "000_default", "onpu");
+            var newer = Directory.CreateDirectory(Path.Combine(data, "textures", "onpu")).FullName;
+            File.WriteAllBytes(Path.Combine(newer, "onp_all.nutexb"), []);
+            Assert.Equal(Path.Combine(newer, "onp_all.nutexb"), LumenMovieContent.NutexbOf(Path.Combine(movies, "onp_all.nulm")));
+            Assert.Equal(Path.Combine(movies, "onp_jump.nutexb"), LumenMovieContent.NutexbOf(Path.Combine(movies, "onp_jump.nulm")));
+        }
+        finally { Directory.Delete(data, recursive: true); }
+    }
+
     // The brush sits below its box's centre, the plain fonts above, whatever the box's height; an unknown font is the plain one.
     [Theory]
     [InlineData("0", 64, 96, 16.5f)]

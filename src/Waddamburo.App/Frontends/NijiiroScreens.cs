@@ -29,7 +29,6 @@ internal sealed class NijiiroScreens : IScreenCompositions
     public SceneDefinition Gameplay(SceneId id, Random random, Formats.Layout.EnsoLayout layout, GameplaySceneComposition.ThemedSkin? theme = null,
         int side = 0, bool twoPlayers = false, bool dojo = false)
     {
-        Video = null;
         if (dojo && DojoParts is { Count: > 0 } course)
             return NijiiroGameplayScene.Create(id, course);
         if ((twoPlayers ? DuetParts : Parts) is not { Count: > 0 } parts || dojo || (twoPlayers && SecondParts is not { Count: > 0 }))
@@ -37,23 +36,14 @@ internal sealed class NijiiroScreens : IScreenCompositions
         var (chosen, second) = NijiiroGameplayScene.ForSong(parts, twoPlayers ? SecondParts : null, Song is { } song ? SongParts.GetValueOrDefault(song) : null,
             RandomParts, random, exists: path => MovieFolder is null
                 || File.Exists(Path.Combine(Path.GetDirectoryName(MovieFolder)!, Path.ChangeExtension(path.Replace('\\', '/'), ".nulm"))));
-        // A collaboration's backdrop shows its video (movie/000000NN.wmv, NN its folder's number "lumen/0NN_name/...") in a
-        // host-drawn slot.
-        if (MovieFolder is not null && chosen.TryGetValue(3, out var backdrop)
-            && backdrop.Path.Split('/') is [_, var folder, ..] && int.TryParse(folder.Split('_')[0], out var number) && number > 0
-            && Path.Combine(MovieFolder, $"{number:D8}.wmv") is var movie && File.Exists(movie))
-            Video = movie;
         return NijiiroGameplayScene.Create(id, chosen, second);
     }
 
     public SceneDefinition AiBattle(SceneId id, Formats.Layout.EnsoLayout layout) => AiParts is { Count: > 0 } parts
         ? NijiiroGameplayScene.Create(id, parts, AiSecondParts) : GameplaySceneComposition.CreateAiBattle(id, layout);
 
-    /// <summary>Data/x64/movie: collaborations' background videos.</summary>
+    /// <summary>Data/x64/movie (the attract's adverts); its parent holds the lumen folder.</summary>
     public string? MovieFolder { get; set; }
-
-    /// <summary>The gameplay scene's background video (its backdrops draw it in their _level0 slot); null: none.</summary>
-    public string? Video { get; private set; }
 
     /// <summary>enso_post's one-player rows (part -> lumen path, x, y); null: Waddamburo's gameplay.</summary>
     public IReadOnlyDictionary<int, (string Path, float X, float Y)>? Parts { get; set; }

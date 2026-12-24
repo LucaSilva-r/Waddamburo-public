@@ -21,13 +21,16 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
     public IReadOnlyDictionary<string, string>? Wordlist { get; set; }
     public IReadOnlyList<long> PreviousBests { get; set; } = [];
 
+    /// <summary>The songs of a credit, for the title's "Song 1 / 2 Songs" (0: no credits, no count).</summary>
+    public int CreditSongs { get; set; }
+
     public INoteFlights Flights(IEnumerable<LumenSceneLayer> layers, IEnumerable<LumenSceneLayer>? kadonLayers, LumenSceneLayer sceneOwn) =>
         _flights = new NijiiroFlights([.. layers]);
 
     public float LaneArtScale => NijiiroGameplayScene.Scale;
 
     public ILaneMovies LaneMovies(IReadOnlyDictionary<string, LumenSceneLayer> layers, string gaugeRole, Func<int> gaugeSegments,
-        LumenSceneLayer? kusudama) => new NijiiroLaneMovies(layers, gaugeRole, gaugeSegments, _flights, PreviousBests, Wordlist);
+        LumenSceneLayer? kusudama) => new NijiiroLaneMovies(layers, gaugeRole, gaugeSegments, _flights, PreviousBests, Wordlist, CreditSongs);
 
     /// <summary>
     /// Don-chan in don_enso (part 15): the app's lane character (Green's motion rules) given the movie's fill clip,
@@ -300,8 +303,10 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     private long _previousBest;
 
     public NijiiroLaneMovies(IReadOnlyDictionary<string, LumenSceneLayer> layers, string gaugeRole, Func<int> gaugeSegments,
-        NijiiroGameplaySkin.NijiiroFlights? pops, IReadOnlyList<long> bests, IReadOnlyDictionary<string, string>? wordlist)
+        NijiiroGameplaySkin.NijiiroFlights? pops, IReadOnlyList<long> bests, IReadOnlyDictionary<string, string>? wordlist,
+        int creditSongs)
     {
+        _creditSongs = creditSongs;
         _wordlist = wordlist;
         _bests = bests;
         _gaugeSegments = gaugeSegments;
@@ -409,9 +414,6 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             _score?.SetInstanceHidden($"score/digit{digit}/light", true);
         _namePlate = movie("player_name");
         // The roll dancers come out on a roll.
-        // A collaboration's backdrops show its video in their root's native slot (the engine's background video).
-        foreach (var backdrop in new[] { "bg_nomal", "bg_fever" })
-            movie(backdrop)?.SetNativeFill("_level0", new LumenNativeSurfaceKey("background-video"));
         _balloon = movie("action_fusen_1p");
         _balloon?.TryGotoLabel("main/don", "solo", play: false);
         _kusudama = layers.Layer("action_kusudama")?.Player;
@@ -452,6 +454,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 break;
             // The bar by segment; each segment filled flashes its glow once.
             case "play.gauge" when _gauge is not null && Math.Clamp(_gaugeSegments(), 0, 50) is var segments && segments != _segments:
+                _gauge.SetInstanceText(_gaugeClip + "/clear_text/text", _wordlist?.GetValueOrDefault("clear") ?? "クリア");
                 _gauge.TryGotoLabel(_gaugeClip == "gauge_mc" ? "gauge_mc/gauge_lamp_mc" : _gaugeClip, $"gage_{segments}", play: false);
                 for (var glow = Math.Max(_segments, 0) + 1; glow <= segments; glow++)
                     _gauge.TryGotoLabel($"{_gaugeClip}/glow_{glow}", "start", play: true);
@@ -470,14 +473,21 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             case "song.title" when _songInfo is not null:
                 _songInfo.SetInstanceText("text_song_title_mc/song_name", value.AsString());
                 break;
-            // The dojo's pill takes turns: the genre, "Song 1 / 3 Songs".
+            // The pill takes turns: the genre, "Song 1 / 3 Songs" (a credit's or a dan's).
             case "dan.song" when _songInfo is not null:
-                _songInfo.SetInstanceText("song_number/text_song_count", counted("attract_numberofsong_pre", "Song %s", (int)value.AsNumber()));
-                _songInfo.SetInstanceText("song_number/text_song_max", counted("attract_numberofstage_pre", "%s Songs", _danSongs));
-                _songInfo.TryGotoLabel("", "loop", play: true);
+                songNumber((int)value.AsNumber(), _danSongs);
+                break;
+            case "song.stage" when _songInfo is not null && _dan is null && _creditSongs > 0 && value.Kind == LumenHostValueKind.Number:
+                songNumber((int)value.AsNumber(), _creditSongs);
+                break;
+                void songNumber(int song, int songs)
+                {
+                    _songInfo.SetInstanceText("song_number/text_song_count", counted("attract_numberofsong_pre", "Song %s", song));
+                    _songInfo.SetInstanceText("song_number/text_song_max", counted("attract_numberofstage_pre", "%s Songs", songs));
+                    _songInfo.TryGotoLabel("", "loop", play: true);
+                }
                 string counted(string key, string fallback, int count) =>
                     (_wordlist?.GetValueOrDefault(key) ?? fallback).Replace("%s", count.ToString(System.Globalization.CultureInfo.InvariantCulture)).Trim();
-                break;
             // The pill's colour by label, its name in genre_name.
             case "song.genre" when _songInfo is not null && Genres.TryGetValue(value.AsString(), out var genre):
                 _songInfo.TryGotoLabel("genre", genre.Label, play: false);
@@ -538,6 +548,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         var (label, place) = digits.Length switch { 1 => ("renda_hit_1", "digit1"), 2 => ("renda_hit_10", "digit10"), _ => ("renda_hit_100", "digit100") };
         counter.TryGotoLabel($"{_rollClip}/renda_num", label, play: false);
         counter.Advance(LumenInputSnapshot.Empty);
+        counter.SetInstanceText($"{_rollClip}/renda_num/text_renda", _wordlist?.GetValueOrDefault("renda") ?? "連打！！");
         // Every digit count's clips are placed: only this count's show.
         foreach (var (other, length) in new[] { ("digit1", 1), ("digit10", 2), ("digit100", 3) })
             for (var index = 0; index < length; index++)
@@ -589,6 +600,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     }
 
     private int _danSongs;
+    private readonly int _creditSongs;
 
     public void Event(string name, ReadOnlySpan<LumenHostValue> arguments)
     {
@@ -683,7 +695,9 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             case "drum.hit":
                 var don = arguments[1].AsString() == "don";
                 _drum?.TryGotoLabel(arguments[0].AsString() + (don ? "_don" : "_katsu"), "on", play: true);
-                _laneHit?.TryGotoLabel("effect", don ? "don_s" : "katsu_s", play: true);
+                // An empty hit: a hit note's own flash (Shown) stands, whichever comes first.
+                if (!_noteFlash)
+                    _laneHit?.TryGotoLabel("effect", don ? "don_s" : "katsu_s", play: true);
                 break;
         }
     }
@@ -899,8 +913,13 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     // Long notes are put on their face frame by LongNoteFace: their timeline does not play on.
     public int LongNoteSteps(LumenPlayer note, double beat) => 0;
 
+    private bool _noteFlash; // a note was hit this tick
+
     public void Shown(TaikoHitResult result, bool big, bool ka)
     {
+        // The lane flashes yellow over the drum's colour when a note was hit.
+        if (result != TaikoHitResult.Miss)
+            _noteFlash = _laneHit?.TryGotoLabel("effect", ka ? "katsu_hit" : "don_hit", play: true) == true;
         _laneHit?.TryGotoLabel("hit_effect", (result, big) switch
         {
             (TaikoHitResult.Great, false) => "hit_ryo",
@@ -962,6 +981,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
 
     public void Tick()
     {
+        _noteFlash = false;
         _dan?.Update();
         // The timeline has no script to loop by: past its end it goes on at "loop", not at the window again.
         if (_helpingHand is { Hidden: false } && _helpingHand.InstanceFrame("") is { Frame: var frame })

@@ -89,7 +89,7 @@ public sealed class LumenMovieContent
         var nulmBytes = File.ReadAllBytes(fullPath);
 
         var textures = ImmutableArray.CreateBuilder<LumenTextureContent>();
-        var nutexbPath = Path.ChangeExtension(fullPath, ".nutexb");
+        var nutexbPath = NutexbOf(fullPath);
         if (File.Exists(nutexbPath))
         {
             var nutexbLength = new FileInfo(nutexbPath).Length;
@@ -119,6 +119,21 @@ public sealed class LumenMovieContent
             definition,
             texArray,
             semantic.Diagnostics);
+    }
+
+    /// <summary>
+    /// The art of a loose movie: its own .nutexb, unless the data has a newer sheet for it in textures/&lt;folder&gt;/ beside
+    /// lumen/. The lane's notes do (textures/onpu/onp_all): the one by the movie is an older drawing with drop shadows.
+    /// </summary>
+    public static string NutexbOf(string nulmPath)
+    {
+        var name = Path.GetFileNameWithoutExtension(nulmPath) + ".nutexb";
+        var folder = Path.GetDirectoryName(nulmPath)!;
+        for (var root = folder; root is not null; root = Path.GetDirectoryName(root))
+            if (Path.GetFileName(root).Equals("lumen", StringComparison.OrdinalIgnoreCase)
+                && Path.Combine(Path.GetDirectoryName(root)!, "textures", Path.GetFileName(folder), name) is var newer && File.Exists(newer))
+                return newer;
+        return Path.Combine(folder, name);
     }
 
     // Nijiiro's exporter repeats a frame's action hundreds of times (225 stops on a gauge glow's first frame): with every

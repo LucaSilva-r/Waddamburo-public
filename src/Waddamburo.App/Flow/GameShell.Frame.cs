@@ -130,7 +130,6 @@ internal sealed partial class GameShell
     private Func<LumenNativeSurfaceKey, RenderTextureId?>? _resolveSurface;
 
     public RenderTextureId? ResolveSurface(LumenNativeSurfaceKey surface) =>
-        // No video playing: a slot for it (Nijiiro's backdrops) draws nothing.
         surface == Presentation.BackgroundVideo.Surface ? _gameplay.ResolveVideo(surface)
         : _attract.Movie?.Resolve(surface) ?? Don?.Resolve(surface)
         ?? _art.Resolve(surface)
