@@ -13,14 +13,19 @@ public sealed partial class LumenPlayer
     /// Maps one authored fill-zero clip name to a host-owned texture surface. "ancestor/name" maps it only
     /// under the clip named ancestor (e.g. one board of several that each carry the same slot names).
     /// </summary>
-    public void SetNativeFill(string instanceName, LumenNativeSurfaceKey surface)
+    public void SetNativeFill(string instanceName, LumenNativeSurfaceKey surface) => setFill(instanceName, surface, shapeColor: false);
+
+    /// <summary>A native fill tinted by the colour its shape is filled with (Nijiiro's movies darken the Don so).</summary>
+    public void SetTintedNativeFill(string instanceName, LumenNativeSurfaceKey surface) => setFill(instanceName, surface, shapeColor: true);
+
+    private void setFill(string instanceName, LumenNativeSurfaceKey surface, bool shapeColor)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(instanceName);
         used(true, "fill", instanceName);
-        if (_nativeFills.TryAdd(instanceName, new NativeFillBinding(surface, null)))
+        if (_nativeFills.TryAdd(instanceName, new NativeFillBinding(surface, null, shapeColor)))
             _scopedFills += instanceName.Contains('/') ? 1 : 0;
         else
-            _nativeFills[instanceName] = new NativeFillBinding(surface, null);
+            _nativeFills[instanceName] = new NativeFillBinding(surface, null, shapeColor);
     }
 
     public void SetNativeFill(

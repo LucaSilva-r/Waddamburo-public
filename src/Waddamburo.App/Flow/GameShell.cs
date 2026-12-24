@@ -1049,7 +1049,11 @@ internal sealed partial class GameShell : IDisposable
             // The intermissions are loaded once, up front: the rainbow must never stall a song's start.
             foreach (var intermission in new[] { Screens.Rainbow, Screens.Shutter, Screens.Fade, Screens.DanCover, Screens.DanExitCover, Screens.DanShutter })
                 Overlay.Preload(intermission);
-            if (Screens is Frontends.NijiiroScreens nijiiroScreens) Overlay.Preload(nijiiroScreens.DanSong);
+            if (Screens is Frontends.NijiiroScreens nijiiroScreens)
+            {
+                Overlay.Preload(nijiiroScreens.DanSong);
+                Overlay.Preload(nijiiroScreens.AiSong);
+            }
             _loader.Prepare = prepareMovie; // after the intermissions: they load before the shell's state exists
             Sounds?.PreloadMusic();
 

@@ -373,13 +373,20 @@ public sealed partial class LumenPlayer
                             continue;
                         }
                         var placed = nativeFill.Placement is { UniformScale: true } ? uniformScale(transform) : transform;
+                        var tint = color.Multiply;
+                        // A shape without a texture names its colour in the texture's place.
+                        if (nativeFill.ShapeColor && geometry.TextureIndex < _movie.ColorTransforms.Length)
+                        {
+                            var own = _movie.ColorTransforms[(int)geometry.TextureIndex];
+                            tint = new(tint.Red * own.Red / 255f, tint.Green * own.Green / 255f, tint.Blue * own.Blue / 255f, tint.Alpha * own.Alpha / 255f);
+                        }
                         quads.Add(new LumenRenderQuad(
                             0,
                             transformNativeVertex(geometry.Vertices[0], placed, minX, maxX, minY, maxY, nativeFill.Placement),
                             transformNativeVertex(geometry.Vertices[1], placed, minX, maxX, minY, maxY, nativeFill.Placement),
                             transformNativeVertex(geometry.Vertices[2], placed, minX, maxX, minY, maxY, nativeFill.Placement),
                             transformNativeVertex(geometry.Vertices[3], placed, minX, maxX, minY, maxY, nativeFill.Placement),
-                            color.Multiply,
+                            tint,
                             color.Add,
                             blend,
                             NativeSurface: nativeFill.Surface, MaskDepth: maskDepth,
@@ -591,7 +598,8 @@ public sealed partial class LumenPlayer
 
     private readonly record struct NativeFillBinding(
         LumenNativeSurfaceKey Surface,
-        LumenNativeSurfacePlacement? Placement);
+        LumenNativeSurfacePlacement? Placement,
+        bool ShapeColor = false);
 
     private void reportOnce(string code, uint characterId, int frame, string message) =>
         reportOnce(code, characterId, frame, message, null);

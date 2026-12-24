@@ -76,7 +76,10 @@ public sealed class NijiiroEntryTests
         NijiiroLuaScreen.BindCredits(manager, players, coins, static _ => { }, claimed.Add);
         bool enter(int side, int type) => lua.Call(manager["Entry"], side, type)[0].IsTruthy;
 
+        // What the script read before stays: it compares that with the entry's outcome (Don-chan's jump in, his shout).
+        var before = players[0];
         Assert.True(enter(0, 2));
+        Assert.NotEqual(2, before["user_type"].IsNumber ? before["user_type"].Number : 0);
         Assert.False(players[0]["is_use_credit"].IsTruthy);
         Assert.False(enter(0, 1)); // still no credit
         coins.InsertCoin();

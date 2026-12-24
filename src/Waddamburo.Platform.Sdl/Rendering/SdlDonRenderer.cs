@@ -1101,8 +1101,11 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
             uniforms[0] = camera;
             // The sprite faces the camera, turned about its own centre: the game draws it at full width, where Don's
             // facing left it seen from the side (the menus' camera, ~28 degrees: 10% narrow, Discord). Clip W is the
-            // depth along the view, so its column is the camera's forward.
+            // depth along the view, so its column is the camera's forward; Nijiiro's camera has no perspective (W is 1),
+            // there clip Z's is.
             var forward = new Vector3(camera.M14, camera.M24, camera.M34);
+            if (forward == Vector3.Zero)
+                forward = new(camera.M13, camera.M23, camera.M33);
             var centre = (world[^1] * donPlacement).Translation;
             var facing = Matrix4x4.CreateTranslation(-centre) * Matrix4x4.CreateRotationY(MathF.Atan2(-forward.X, -forward.Z))
                 * Matrix4x4.CreateTranslation(centre);

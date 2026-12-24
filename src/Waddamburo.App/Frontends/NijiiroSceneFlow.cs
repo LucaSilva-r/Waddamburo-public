@@ -31,7 +31,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     private bool _gameOver;
     private int _enteredAt;
     private bool _revealing, _opening;
-    private SceneId? _fadingTo;
+    private Action? _covered; // done once the cover stands closed
     private string? _lastSong;
     private readonly long[] _previousBest = new long[2];
     private bool _lastStage, _onResults;
@@ -119,6 +119,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         _enteredAt = Shell.Tick;
         _revealing = false;
         _opening = Shell.Overlay.IsShown;
+        _covered = null;
         var nijiiro = _installation;
         if (nijiiro is null)
             return;
@@ -183,12 +184,12 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         if (Shell.Scenes.FinishFade())
             return;
         // Leaving under a cover: the switch (its loading) once it stands closed.
-        if (_fadingTo is { } target)
+        if (_covered is { } change)
         {
             if (Shell.Overlay.Player is not { } closing || Shell.Skin.Transitions.Covered(closing))
             {
-                _fadingTo = null;
-                Shell.Scenes.Show(target);
+                _covered = null;
+                change();
             }
             return;
         }
@@ -274,6 +275,8 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         var at = Shell.Active.Id;
         if (at == FlowScenes.Boot)
         {
+            if (_opening)
+                return;
             // A cabinet shows its notices and logo to the end; at home a drum passes them. In coin mode any credit
             // starts the entry, and the drum does nothing. A card starts it too (the entry shows it, or its error).
             if (Shell.Arcade.Home ? confirmedSide is not null || input.Skip
@@ -313,9 +316,12 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             return;
         if (_screen.Id == NijiiroScreenId.AiIntro)
         {
-            _installation?.Audio.StopAll();
-            _screen = _introLeft-- > 0 ? open(NijiiroScreenId.AiIntro, "ai_tutorial/ai_tutorial")
-                : open(NijiiroScreenId.SongSelect, "ai_song_select/ai_song_select");
+            fadeTo(() =>
+            {
+                _installation?.Audio.StopAll();
+                return _introLeft-- > 0 ? open(NijiiroScreenId.AiIntro, "ai_tutorial/ai_tutorial")
+                    : open(NijiiroScreenId.SongSelect, "ai_song_select/ai_song_select");
+            });
             return;
         }
         if (at == FlowScenes.Result && Shell.Dan.Result is not null)
@@ -404,13 +410,13 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
 
     internal static int NextAttract(int shown) => shown + 1 < AttractScreens.Length ? shown + 1 : AttractTitle;
 
-    private void nextAttract()
+    private void nextAttract() => fadeTo(() =>
     {
         if (_attract >= AttractTitle)
             _installation!.Audio.StopAll();
         _attract = NextAttract(_attract);
-        _screen = open(NijiiroScreenId.Title, AttractScreens[_attract]);
-    }
+        return open(NijiiroScreenId.Title, AttractScreens[_attract]);
+    });
 
     private NijiiroLuaScreen? open(NijiiroScreenId id, string script, IReadOnlyList<NijiiroEnsoResult>? aiPlays = null)
     {
@@ -429,14 +435,23 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     private void leave(SceneId next, SceneDefinition? cover = null)
     {
         _leaving = true;
-        if (cover is null)
-        {
-            Shell.Scenes.Show(next);
-            return;
-        }
-        Shell.Overlay.Show(cover);
+        fade(() => Shell.Scenes.Show(next), cover);
+    }
+
+    // The next of a scene's own screens, under a fade as between scenes.
+    private void fadeTo(Func<NijiiroLuaScreen?> next) => fade(() =>
+    {
+        _screen = next();
+        _enteredAt = Shell.Tick;
+        _revealing = false;
+        _opening = true;
+    });
+
+    private void fade(Action change, SceneDefinition? cover = null)
+    {
+        Shell.Overlay.Show(cover ?? Shell.Screens.Fade);
         Shell.Overlay.Cover();
-        _fadingTo = next;
+        _covered = change;
     }
 
     // The menus' words in the player's language, song names as the title setting says (English: the game's own
@@ -881,6 +896,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             OtherSoundRoots = [.. others.Select(static other => Path.Combine(other.Root, "sound"))],
         }, catalog);
         installation.LoadAhead();
+        installation.Audio.Warm("se_common_v12a", "voice_common_v12a", "voice_entry_v12a", "se_daniodai_v12e", "se_result_v12a");
         return installation;
     }
 }

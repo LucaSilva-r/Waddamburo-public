@@ -158,6 +158,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
     public bool GameOverShown => _lua.Globals["g_isFinishGameOver"].IsTruthy || _aiBattle && PendingTransition is not null;
 
     private bool _fadeAsked;
+    private bool _fadeFinished = true;
 
     /// <summary>
     /// The script has set its screen up. Entry loads, hides what it does not show yet and then waits for the game's fade
@@ -200,6 +201,8 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
 
     public void Advance(LumenInputSnapshot input, bool fadeFinished)
     {
+        _fadeFinished = fadeFinished;
+        _tickCues.Clear();
         if (!_initCalled)
         {
             _initCalled = true;
@@ -274,6 +277,8 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
     // The cabinet updates its scripts 120 times a second and some count their waits in updates; ours tick 60 times.
     private const int ProcsPerTick = 2;
 
+    private readonly HashSet<(string Bank, string Tone, int Slot)> _tickCues = [];
+
     private void callGlobal(string name)
     {
         if (_failed || _lua.Globals[name] is not { Type: LuaType.Function } function) return;
@@ -312,12 +317,12 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             if (traceCalls && !AwaitingNextScene) Console.WriteLine($"[Lua] {c[0]}");
         }
         g["Debug"] = stub("Debug", LuaValue.Nil, ("PrintString", fn("PrintString", print)), ("TraceString", fn("TraceString", print)));
-        // FadeFlag (the game's scene fade, false: over) is left unset: its first read tells entry's setup is done.
+        // FadeFlag (true while the scene fades in) is left unset: its first read tells entry's setup is done.
         g.MissingIndex = (_, key) =>
         {
             if (key.ToString() != "FadeFlag") return LuaValue.Nil;
             _fadeAsked = true;
-            return false;
+            return !_fadeFinished;
         };
 
         g["IsFromMenuTest"] = false;
@@ -435,6 +440,13 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         static string tone(string tone, string suffix) =>
             tone.EndsWith("_1P", StringComparison.Ordinal) || tone.EndsWith("_2P", StringComparison.Ordinal) ? tone[..^3] + suffix : tone;
 
+        // "The movie stands on frame 32: play" is true for both updates of a tick: the cue sounds once.
+        void play(string bank, string tone, int slot)
+        {
+            if (_tickCues.Add((bank, tone, slot)))
+                _sound?.PlaySound(bank, tone, slot);
+        }
+
         g["Sound"] = stub("Sound", LuaValue.Nil,
             ("LoadBank", fn("LoadBank", c => _sound?.LoadBank(bank(c, 0)))),
             ("UnloadBank", fn("UnloadBank", c => _sound?.UnloadBank(bank(c, 0)))),
@@ -442,12 +454,12 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             ("PlaySound", fn("PlaySound", c =>
             {
                 var name = c[1].IsNil ? "" : c[1].ToString();
-                _sound?.PlaySound(bank(c, 0), tone(name, name.EndsWith("_2P", StringComparison.Ordinal) ? "_r" : "_c"), (int)c.OptNumber(2, -1));
+                play(bank(c, 0), tone(name, name.EndsWith("_2P", StringComparison.Ordinal) ? "_r" : "_c"), (int)c.OptNumber(2, -1));
             })),
             ("PlaySoundMulti", fn("PlaySoundMulti", c =>
             {
                 var suffix = c.OptNumber(0, 1) == 2 ? (c.OptNumber(1, 0) == 0 ? "_l" : "_r") : "_c";
-                _sound?.PlaySound(bank(c, 2), tone(c[3].IsNil ? "" : c[3].ToString(), suffix), (int)c.OptNumber(4, -1));
+                play(bank(c, 2), tone(c[3].IsNil ? "" : c[3].ToString(), suffix), (int)c.OptNumber(4, -1));
             })),
             ("PlayBGM", fn("PlayBGM", c => _sound?.PlayBgm(c[0].ToString(), c[1].IsNil ? null : c[1].ToString()))),
             ("PlayBGMSongSelect", fn("PlayBGMSongSelect", c => _sound?.PlayBgmSongSelect(c[0].ToString()))),
@@ -1493,8 +1505,8 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         if (Don is not { } don) return;
         // Each don1p / don2p clip's quad is a whole 16:9 frame of the Don render (1920x1080 in entry, 960x540 in
         // song select, scaled by the movie): the fill takes the quad itself.
-        movie.SetNativeFill("don1p", don.Surface(0));
-        movie.SetNativeFill("don2p", don.Surface(1));
+        movie.SetTintedNativeFill("don1p", don.Surface(0));
+        movie.SetTintedNativeFill("don2p", don.Surface(1));
     }
 
     private static int? donPlayer(LuaCall c) => Don is not null && (int)c.OptNumber(0, -1) is var player and >= 0 and <= 1 ? player : null;
@@ -1532,7 +1544,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
     private void donLoop(LuaCall c)
     {
         if (donPlayer(c) is { } player && !c[1].IsNil)
-            _donMotions[player].SetLoop(donMotion(c[1].ToString()), DonMotions.Values);
+            _donMotions[player].SetLoop(donMotion(c[1].ToString()));
     }
 
     private void donOneShot(LuaCall c)

@@ -85,6 +85,33 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
             bankIndex(bankPath(bank), background: true);
     }
 
+    private readonly System.Collections.Concurrent.ConcurrentQueue<((string Path, uint Stream) Key, AudioClip Clip)> _warmed = new();
+
+    /// <summary>Decodes the banks' short cues in the background: a cue's first play waits for no decode.</summary>
+    public void Warm(params string[] banks)
+    {
+        if (_audio is null)
+            return;
+        var format = _audio.Mixer.Format;
+        _ = Task.Run(() =>
+        {
+            foreach (var bank in banks)
+            {
+                var path = bankPath(bank);
+                foreach (var tone in readBank(path)?.PlayableTones ?? [])
+                    if (!_disposed && !tone.Loop && tone.TotalSamples < 6L * tone.SampleRate)
+                        try
+                        {
+                            _warmed.Enqueue(((path, tone.StreamIndex), decodeClip(path, tone, format)));
+                        }
+                        catch (Exception exception) when (exception is IOException or InvalidDataException or InvalidOperationException)
+                        {
+                            // Its first play reports it.
+                        }
+            }
+        });
+    }
+
     public bool LoadedBankAll() => _bankIndices.Values.All(static load => load.IsCompleted);
 
     public void UnloadBank(string bank)
@@ -105,6 +132,8 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
 
     public void Pump()
     {
+        while (_warmed.TryDequeue(out var warm))
+            _clips.TryAdd(warm.Key, warm.Clip);
         if (_audio is null || _decoding.Count == 0)
             return;
 

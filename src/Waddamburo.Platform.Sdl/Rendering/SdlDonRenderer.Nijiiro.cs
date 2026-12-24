@@ -83,7 +83,7 @@ public sealed unsafe partial class SdlDonRenderer
         var frames = new List<GpuMesh>[layers.Length];
         for (var sprite = 0; sprite < frames.Length; sprite++)
         {
-            var vertices = corners.Select(corner => new GpuVertex(corner, Vector3.UnitZ, new(corner.X > 0 ? 0 : 1, corner.Y > 0 ? 0 : 1),
+            var vertices = corners.Select(corner => new GpuVertex(corner, Vector3.UnitZ, new(corner.X > 0 ? 1 : 0, corner.Y > 0 ? 0 : 1),
                 Vector4.One, Vector4.UnitX, Vector4.Zero)).ToArray();
             ushort[] indices = [0, 1, 2, 0, 2, 3];
             fixed (bgfx.VertexLayout* layout = &_meshLayout)

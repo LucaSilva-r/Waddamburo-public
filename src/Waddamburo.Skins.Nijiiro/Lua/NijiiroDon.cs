@@ -25,19 +25,9 @@ internal sealed class DonMotionTick
             _loop = null;
     }
 
-    // The animation table names both the introduction and the repeating section. A request
-    // for the latter directly (or for a standalone loop) has no introduction.
-    public void SetLoop(string name, IEnumerable<string> motions)
-    {
-        var repeat = name + "_loop";
-        if (motions.Contains(repeat, StringComparer.Ordinal))
-        {
-            _oneShot ??= name;
-            _loop = repeat;
-        }
-        else
-            _loop = name;
-    }
+    // The motion it names repeats, even one with a "_loop" beside it (the results' result_clear): the scripts play an
+    // introduction themselves.
+    public void SetLoop(string name) => _loop = name;
 
     public void Apply(int side, Action<int, string?, string?> motion)
     {

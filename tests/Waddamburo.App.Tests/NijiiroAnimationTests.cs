@@ -23,28 +23,13 @@ public sealed class NijiiroAnimationTests
         Assert.Null(NijiiroLuaScreen.Preset(null, 1));
     }
 
-    [Fact]
-    public void PairedMotionPlaysItsIntroductionOnce()
-    {
-        var tick = new DonMotionTick();
-        string[] names = ["wave", "wave_loop"];
-        var calls = new List<(string? Gesture, string? Loop)>();
-        void motion(int side, string? gesture, string? loop) => calls.Add((gesture, loop));
-        tick.SetLoop("wave", names);
-        tick.Apply(0, motion);
-        tick.SetLoop("wave_loop", names);
-        tick.Apply(0, motion);
-        Assert.Equal(("wave", "wave_loop"), calls[0]);
-        Assert.Equal(((string?)null, "wave_loop"), calls[1]);
-    }
-
     [Theory]
     [InlineData(false, "idle")]
     [InlineData(true, null)]
     public void EntrySpinCanHoldItsFinalPoseInsteadOfResumingIdle(bool hold, string? expectedLoop)
     {
         var tick = new DonMotionTick();
-        tick.SetLoop("idle", ["idle"]);
+        tick.SetLoop("idle");
         tick.SetOneShot("spin", hold);
         var calls = new List<(string? Gesture, string? Loop)>();
         tick.Apply(0, (_, gesture, loop) => calls.Add((gesture, loop)));
@@ -59,9 +44,9 @@ public sealed class NijiiroAnimationTests
         var tick = new DonMotionTick();
         var calls = new List<(int Side, string? Gesture, string? Loop)>();
         void motion(int side, string? gesture, string? loop) => calls.Add((side, gesture, loop));
-        if (loopFirst) tick.SetLoop("dance", ["dance"]);
+        if (loopFirst) tick.SetLoop("dance");
         tick.SetOneShot("jump", hold: !loopFirst);
-        if (!loopFirst) tick.SetLoop("dance", ["dance"]);
+        if (!loopFirst) tick.SetLoop("dance");
         tick.Apply(1, motion);
         tick.Apply(1, motion);
         Assert.Equal((1, "jump", "dance"), Assert.Single(calls));

@@ -106,6 +106,11 @@ internal sealed class NijiiroScreens : IScreenCompositions
         && File.Exists(Path.Combine(Path.GetDirectoryName(MovieFolder)!, "lumen/000_default/enso_dani/loading_dani/loading_dani_song.nulm"))
         ? loading("dan-song", "loading_dani_song", ours.Rainbow, "enso_dani/loading_dani") : Fade;
 
+    /// <summary>An AI battle song's loading screen.</summary>
+    public SceneDefinition AiSong => field ??= MovieFolder is not null
+        && File.Exists(Path.Combine(Path.GetDirectoryName(MovieFolder)!, "lumen/000_default/enso_ai/loading/loading_ai.nulm"))
+        ? loading("ai-song", "loading_ai", ours.Rainbow, "enso_ai/loading") : Rainbow;
+
     private SceneDefinition loading(string id, string name, SceneDefinition ours, string folder = "loading") => MovieFolder is null ? ours
         : new(SceneDefinition.CurrentVersion, new SceneId(id), [new SceneLayerDefinition($"000_default/{folder}/{name}.nulm", name,
             new LumenMatrix(Scale, 0, 0, Scale, 0, 0), RainbowTransitionComposition.StaticHostId)]);

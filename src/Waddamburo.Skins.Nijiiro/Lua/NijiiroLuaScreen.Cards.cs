@@ -84,6 +84,8 @@ public sealed partial class NijiiroLuaScreen
             _cardWindowPart = label + "_instance";
             window.TryGotoLabel("", label, true);
             window.TryGotoLabel(_cardWindowPart, "in", true);
+            // The mascot bounces once: its clip has been running, unseen, since the movie loaded.
+            window.TryGotoLabel($"{_cardWindowPart}/chara_{label}_instance", "anim", true);
             var texts = _cardWindowPart + (label == "loading" ? "/text_title_instance/" : "/text_instance/");
             window.SetInstanceText(texts + "text_title", words(c[0]));
             if (label != "loading")
@@ -125,6 +127,8 @@ public sealed partial class NijiiroLuaScreen
             if (side is not (0 or 1) || type is not (1 or 2))
                 return false;
             var player = players[(int)side];
+            // The script compares the data it was given before this entry: that table stays as it was.
+            player = players[(int)side] = player.Clone();
             var before = player["user_type"].IsNumber ? player["user_type"].Number : 0;
             if (player["is_use_credit"].IsTruthy)
             {

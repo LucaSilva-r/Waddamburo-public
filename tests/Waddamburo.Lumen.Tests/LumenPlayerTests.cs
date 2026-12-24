@@ -197,10 +197,17 @@ public sealed class LumenPlayerTests
     [Fact]
     public void HostSurfaceRendersIntoNamedFillZeroGeometry()
     {
-        var player = new LumenPlayer(
-            createMovie(placementNameStringIndex: 31, geometryFlags: 0),
-            1280,
-            720);
+        var movie = createMovie(placementNameStringIndex: 31, geometryFlags: 0);
+        var gray = new LmbColorTransform(102, 102, 102, 255);
+        movie = movie with
+        {
+            ColorTransforms = [.. movie.ColorTransforms, gray],
+            Shapes = [.. movie.Shapes.Select(shape => shape with
+            {
+                Geometry = [.. shape.Geometry.Select(geometry => geometry with { TextureIndex = (uint)movie.ColorTransforms.Length })],
+            })],
+        };
+        var player = new LumenPlayer(movie, 1280, 720);
         var surface = new LumenNativeSurfaceKey("song-title:7");
 
         Assert.Empty(player.CreateRenderSnapshot().Quads);
@@ -210,6 +217,10 @@ public sealed class LumenPlayerTests
         Assert.Equal(surface, quad.NativeSurface);
         Assert.Equal(new LumenRenderVertex(10, 20, 0, 0), quad.TopLeft);
         Assert.Equal(new LumenRenderVertex(110, 70, 1, 1), quad.BottomRight);
+        // The colour the shape names in its texture's place tints a fill only when asked.
+        player.SetTintedNativeFill("placed", surface);
+        var tinted = Assert.Single(player.CreateRenderSnapshot().Quads).MultiplyColor;
+        Assert.Equal(quad.MultiplyColor.Red * 0.4f, tinted.Red, 0.001f);
         Assert.True(player.RemoveNativeFill("placed"));
         Assert.Empty(player.CreateRenderSnapshot().Quads);
     }
