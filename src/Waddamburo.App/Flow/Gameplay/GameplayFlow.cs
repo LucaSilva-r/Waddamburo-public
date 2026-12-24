@@ -296,6 +296,8 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
             sounds.Gameplay.MuteVoices = [.. players.Select(static player => player.MuteVoices)];
             // Per lane: AI-don's lane 1 is padded with the player, so it follows the player's course.
             sounds.Gameplay.RollVoicesOff = [.. players.Select(static player => player.Course >= TaikoCourse.Normal)];
+            sounds.Gameplay.PrepareSong([.. _play.Charts.Select((chart, lane) => (players[Math.Min(lane, players.Length - 1)].Course, chart.NoteCount))],
+                Shell.Skin.Gameplay.CallsCombo);
         }
         if (_directStart)
         {

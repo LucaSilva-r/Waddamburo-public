@@ -54,7 +54,7 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
     public float LaneArtScale => NijiiroGameplayScene.Scale;
 
     public ILaneMovies LaneMovies(IReadOnlyDictionary<string, LumenSceneLayer> layers, string gaugeRole, Func<int> gaugeSegments,
-        LumenSceneLayer? kusudama) => new NijiiroLaneMovies(layers, gaugeRole, gaugeSegments, _flights, PreviousBests, Wordlist, CreditSongs, English);
+        LumenSceneLayer? kusudama) => new NijiiroLaneMovies(layers, gaugeRole, gaugeSegments, _flights, PreviousBests, Wordlist, CreditSongs, English, kusudama?.Player);
 
     /// <summary>
     /// Don-chan in don_enso (part 15): the app's lane character (Green's motion rules) given the movie's fill clip,
@@ -231,17 +231,20 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
 /// <summary>One lane's Nijiiro movies, jumped to their labels from the lane's states and events.</summary>
 internal sealed class NijiiroLaneMovies : ILaneMovies
 {
-    // onp_all's note clip (onp_base/onp0) by the lane's note role; its text (moji/language) takes the same label.
-    private static readonly Dictionary<string, string> NoteLabels = new(StringComparer.Ordinal)
+    // onp_all's note clip (onp_base/onp0) by the lane's note role, and its text's (moji/language) label.
+    private static readonly Dictionary<string, (string Note, string Text)> NoteLabels = new(StringComparer.Ordinal)
     {
-        ["onp_don"] = "don",
-        ["onp_katsu"] = "katsu",
-        ["onp_don_dai"] = "daidon",
-        ["onp_katsu_dai"] = "daikatsu",
-        ["onp_renda"] = "renda",
-        ["onp_renda_dai"] = "dairenda",
-        ["onp_fusen"] = "fusen",
-        ["onp_kusudama"] = "kusudama",
+        ["onp_don"] = ("don", "don"),
+        ["onp_do"] = ("don", "do"),
+        ["onp_ko"] = ("don", "ko"),
+        ["onp_katsu"] = ("katsu", "katsu"),
+        ["onp_ka"] = ("katsu", "ka"),
+        ["onp_don_dai"] = ("daidon", "daidon"),
+        ["onp_katsu_dai"] = ("daikatsu", "daikatsu"),
+        ["onp_renda"] = ("renda", "renda"),
+        ["onp_renda_dai"] = ("dairenda", "dairenda"),
+        ["onp_fusen"] = ("fusen", "fusen"),
+        ["onp_kusudama"] = ("kusudama", "kusudama"),
     };
 
     // The movie label also identifies the localized genre. Keep a fallback for incomplete wordlists.
@@ -310,6 +313,8 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     private bool _allGreat = true;
     private int _longNoteHits; // the balloon's or kusudama's quota
     private int _longNoteLeft;
+    private int _kusudamaPlayers = 1;
+    private int _ballStage = -1;
     private bool _kusudamaClosing; // its break or miss plays; then main goes back to init (empty)
     // Each judgement's pop and each score drop is a copy of its movie, played to its end over the earlier ones.
     private readonly NijiiroGameplaySkin.NijiiroFlights? _pops;
@@ -330,7 +335,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
 
     public NijiiroLaneMovies(IReadOnlyDictionary<string, LumenSceneLayer> layers, string gaugeRole, Func<int> gaugeSegments,
         NijiiroGameplaySkin.NijiiroFlights? pops, IReadOnlyList<long> bests, IReadOnlyDictionary<string, string>? wordlist,
-        int creditSongs, bool english)
+        int creditSongs, bool english, LumenPlayer? sharedKusudama = null)
     {
         _creditSongs = creditSongs;
         _english = english;
@@ -344,7 +349,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         // Their clips exist from the first frame on.
         foreach (var layer in layers.Values)
             layer.Player.Advance(LumenInputSnapshot.Empty);
-        foreach (var (role, label) in NoteLabels)
+        foreach (var (role, (label, text)) in NoteLabels)
             if (movie(role) is { } note)
             {
                 note.SetInstanceHidden("bar_base", true);
@@ -352,7 +357,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 note.Advance(LumenInputSnapshot.Empty);
                 note.TryGotoLabel("onp_base/onp0/moji", NoteLanguage, play: false);
                 note.Advance(LumenInputSnapshot.Empty);
-                note.TryGotoLabel("onp_base/onp0/moji/language", label, play: false);
+                note.TryGotoLabel("onp_base/onp0/moji/language", text, play: false);
             }
         if (movie("lane_syousetsu") is { } bar)
         {
@@ -443,7 +448,8 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         // The roll dancers come out on a roll.
         _balloon = movie("action_fusen_1p");
         _balloon?.TryGotoLabel("main/don", "solo", play: false);
-        _kusudama = layers.Layer("action_kusudama")?.Player;
+        // Two players share the first lane's ball; either lane's chart may be the one that has it.
+        _kusudama = sharedKusudama ?? layers.Layer("action_kusudama")?.Player;
         _rollDancers = movie("renda");
         if (_rollDancers is not null) _rollDancers.Hidden = true;
         // renda_number: hidden until a roll's first hit.
@@ -533,11 +539,11 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 break;
             case "play.kusudama" when _kusudama is not null && value.Kind == LumenHostValueKind.Number && (int)value.AsNumber() is var ballLeft
                 and > 0 && ballLeft != _longNoteLeft:
-                var opening = _longNoteLeft == 0;
                 _longNoteLeft = ballLeft;
-                if (!opening)
-                    _kusudama.TryGotoLabel("main", "hit", play: true);
-                _kusudama.TryGotoLabel("main/kusudama_hit", $"geki_0{stage(ballLeft)}", play: true);
+                _longNoteHits = Math.Max(_longNoteHits, ballLeft); // both drums' hits on a shared ball
+                // A hit only cracks the ball further, a stage at a time: its opening plays on under the hits.
+                if (_ballStage != ballStage(ballLeft))
+                    _kusudama.TryGotoLabel("main/kusudama_hit", $"geki_0{_ballStage = ballStage(ballLeft)}", play: true);
                 count(_kusudama, "main/renda_counter", ballLeft, "number_");
                 break;
             case "play.roll":
@@ -680,17 +686,25 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             case "kusudama.started" when _kusudama is not null:
                 _longNoteHits = (int)arguments[0].AsNumber();
                 _longNoteLeft = 0;
-                _kusudama.TryGotoLabel("main", "start", play: true);
+                _ballStage = -1;
+                _kusudamaClosing = false;
+                // The other lane may have opened it already ("start" to the end of "hit").
+                if (_kusudama.InstanceFrame("main") is not { Frame: >= 5 and < 33 })
+                    _kusudama.TryGotoLabel("main", "start", play: true);
                 NijiiroGameplaySkin.Localize(_kusudama, _english);
+                showKatsu("main");
                 break;
             case "kusudama.ended" when _kusudama is not null:
                 var broke = arguments[0].AsBoolean();
-                _kusudama.TryGotoLabel("main", broke ? "success_high" : "miss", play: true);
-                _kusudama.Advance(LumenInputSnapshot.Empty);
-                if (broke)
-                    _kusudama.TryGotoLabel("main/kusudama_success_high", "start", play: true);
-                else
-                    _kusudama.TryGotoLabel("main/kusudama_miss", $"geki_0{stage(_longNoteLeft)}", play: true);
+                if (!Breaking(_kusudama)) // the other lane's end may play already
+                {
+                    // ponytail: always the big burst; when the game takes success_low is untraced.
+                    var (clip, label) = broke ? ("kusudama_success_high", "start") : ("kusudama_miss", $"geki_0{ballStage(_longNoteLeft)}");
+                    _kusudama.TryGotoLabel("main", broke ? "success_high" : "miss", play: true);
+                    _kusudama.Advance(LumenInputSnapshot.Empty);
+                    _kusudama.TryGotoLabel("main/" + clip, label, play: true);
+                    showKatsu("main/" + clip);
+                }
                 _longNoteLeft = 0;
                 _kusudamaClosing = true;
                 break;
@@ -836,9 +850,17 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             _options.TryGotoLabel($"option/option{slot++}", "none", play: false);
     }
 
-    public void Start(bool routes, int kusudamaPlayers, bool waiwai)
+    public void Start(bool routes, int kusudamaPlayers, bool waiwai) => _kusudamaPlayers = kusudamaPlayers;
+
+    // Katsu's place in the ball, off until two players share it.
+    private void showKatsu(string clip)
     {
+        if (_kusudamaPlayers > 1)
+            _kusudama?.TryGotoLabel(clip + "/don_player2", "enable", play: false);
     }
+
+    // The ball's stage as the game counts it: 5 untouched, 0 for the last hits.
+    private int ballStage(int left) => Math.Min(5, left / Math.Max(1, _longNoteHits / 6));
 
     // The balloon's or kusudama's stage by hits left: 5 untouched .. 1 nearly burst.
     private int stage(int left) => _longNoteHits <= 0 ? 5 : Math.Clamp((int)Math.Ceiling(5.0 * left / _longNoteHits), 1, 5);
@@ -904,7 +926,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         holdRoll(); // once a tick
         foreach (var note in notes)
             face(note, _comboNow, beat);
-        if (_kusudamaClosing && _kusudama is not null && !_kusudama.IsInstancePlaying("main"))
+        if (_kusudamaClosing && _kusudama is not null && !Breaking(_kusudama))
         {
             _kusudamaClosing = false;
             _kusudama.TryGotoLabel("main", "init", play: false);
@@ -1091,6 +1113,12 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     {
     }
 
-    // The kusudama's root stops at once: its main clip plays the break.
-    public bool Breaking(LumenPlayer kusudama) => kusudama.IsInstancePlaying("main");
+    // The kusudama's root and main clip stop early: the burst (or the miss) plays on in its own clip, main holding on
+    // "success_high" (or "miss"). The game takes the ball away on the burst's frame 70, or the miss's "finish".
+    public bool Breaking(LumenPlayer kusudama) => kusudama.InstanceFrame("main")?.Frame switch
+    {
+        >= 41 and < 53 => kusudama.InstanceFrame("main/kusudama_success_high") is { Frame: > 0 and < 69 },
+        >= 33 and < 41 => kusudama.InstanceFrame("main/kusudama_miss") is { Frame: < 150 },
+        _ => false,
+    };
 }

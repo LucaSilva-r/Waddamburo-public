@@ -664,7 +664,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         /// <summary>The end banner shows when the song reaches it (read each frame: the editor turns it off mid-song).</summary>
         public bool EndBanner { get; set; }
 
-        private static readonly string[] NoteMovieNames = ["onp_don", "onp_katsu", "onp_don_dai",
+        private static readonly string[] NoteMovieNames = ["onp_don", "onp_katsu", "onp_do", "onp_ko", "onp_ka", "onp_don_dai",
             "onp_katsu_dai", "onp_tetunagidon_1p", "onp_tetunagikatsu_1p", "onp_synchro_don_1p", "onp_synchro_katsu_1p",
             "onp_synchro_daidon_1p", "onp_synchro_daikatsu_1p", "onp_rare_0_w_00", "onp_kadon"];
         // play.nextNoteKind: each kind's name in camel case ("don", "bigKa"), made once.
@@ -1298,7 +1298,13 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                 layers.Layer("fukidashi_level_1p")?.Player,
                 // Each scene movie's role, the modcharts' universal markers (dancers, gauge, …).
                 roles: layers.GroupBy(static pair => pair.Value.Player).ToDictionary(static group => group.Key, static group => group.First().Key),
-                flies: _flights.Owns, artScale: gameplaySkin.LaneArtScale);
+                flies: _flights.Owns, artScale: gameplaySkin.LaneArtScale,
+                shortNotes: !layers.ContainsKey("onp_do") ? null : new Dictionary<string, LumenSceneLayer>
+                {
+                    ["do"] = layers["onp_do"],
+                    ["ko"] = layers["onp_ko"],
+                    ["ka"] = layers["onp_ka"],
+                });
             // The game's flight movies are flown from here (ours hear note.judged and roll.hit and fly themselves).
             _source.Judged += _flights.Trigger;
             _longNotes.Struck += _flights.Trigger;

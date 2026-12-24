@@ -109,7 +109,8 @@ public static class NijiiroGameplayScene
         return (first, lower);
     }
 
-    private static readonly string[] NoteRoles = ["onp_don", "onp_katsu", "onp_don_dai", "onp_katsu_dai", "onp_renda", "onp_renda_dai",
+    // onp_do, onp_ko and onp_ka: the small notes with the short words of a run (TaikoNoteText).
+    private static readonly string[] NoteRoles = ["onp_don", "onp_do", "onp_ko", "onp_katsu", "onp_ka", "onp_don_dai", "onp_katsu_dai", "onp_renda", "onp_renda_dai",
         "onp_fusen", "onp_kusudama", "lane_syousetsu"];
 
     private const string Notes = "000_default/enso_normal/enso/onpu/onp_all.nulm";

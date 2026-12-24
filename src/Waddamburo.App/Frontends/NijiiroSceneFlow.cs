@@ -937,7 +937,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             OtherSoundRoots = [.. others.Select(static other => Path.Combine(other.Root, "sound"))],
         }, catalog);
         installation.LoadAhead();
-        installation.Audio.Warm("se_common_v12a", "voice_common_v12a", "voice_entry_v12a", "se_daniodai_v12e", "se_result_v12a");
+        installation.Audio.Warm("se_common_v12a", "voice_common_v12a", "voice_entry_v12a", "voice_senkuoku_v12a", "se_daniodai_v12e", "se_result_v12a");
         return installation;
     }
 }

@@ -110,6 +110,17 @@ internal sealed class SoundBank : ISoundPlayer
     /// <summary>Decodes a sound ahead of time, in the background (drum hits must not stall on first use).</summary>
     public void Preload(SoundSource source) => decodeAhead(source);
 
+    /// <summary>Decodes several one after the other: they must not take every core from what is loading.</summary>
+    public void PreloadInTurn(IEnumerable<SoundSource> sources)
+    {
+        var format = _audio.Mixer.Format;
+        Task previous = Task.CompletedTask;
+        foreach (var source in sources)
+            if (!_clips.ContainsKey(source.Key) && !_decoding.ContainsKey(source.Key))
+                previous = _decoding[source.Key] = previous.ContinueWith(_ => decode(source, format), CancellationToken.None,
+                    TaskContinuationOptions.None, TaskScheduler.Default);
+    }
+
     private readonly Dictionary<(string Path, int Stream, string Variant), Task<AudioClip>> _decoding = [];
     private readonly List<((string Path, int Stream, string Variant) Key, AudioBus Bus, long Request, Action Play)> _deferred = [];
     private long _requests;

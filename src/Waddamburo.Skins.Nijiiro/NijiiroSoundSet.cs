@@ -57,10 +57,10 @@ public sealed class NijiiroSoundSet(string soundRoot, ISoundSet fallback) : ISou
             "combo.voice" => cue("voice_enso_v12a", $"combo_{request.Variant:0000}_{side}", SoundBus.Voice),
             "banner.fail" => cue("se_enso_v12a", $"notclear_{side}"),
             "banner.clear" => cue("se_enso_v12a", $"clear_{side}"),
-            // Variant 1: every note Great (donderful). The voice has only a centred take.
+            // Variant 1: every note Great (donderful). The left drum's voice is Don's, the right one's Katsu's.
             "banner.fullCombo" => request.Variant == 1
-                ? [.. cue("se_enso_v12a", $"dondafullcombo_{side}"), .. cue("voice_enso_v12a", "dondafullcombo_c", SoundBus.Voice)]
-                : [.. cue("se_enso_v12a", $"fullcombo_{side}"), .. cue("voice_enso_v12a", "fullcombo_c", SoundBus.Voice)],
+                ? [.. cue("se_enso_v12a", $"dondafullcombo_{side}"), .. cue("voice_enso_v12a", $"dondafullcombo_{side}", SoundBus.Voice)]
+                : [.. cue("se_enso_v12a", $"fullcombo_{side}"), .. cue("voice_enso_v12a", $"fullcombo_{side}", SoundBus.Voice)],
             // The lane's doors at each course song (dani_enso_between): they close as its "start" plays, and part on
             // frame 205, 200 frames later.
             "dan.songDoors" => [.. cue("se_daniplay_v12e", "fusuma_close"), .. later(cue("se_daniplay_v12e", "fusuma_open"), TimeSpan.FromSeconds(200 / 60d))],

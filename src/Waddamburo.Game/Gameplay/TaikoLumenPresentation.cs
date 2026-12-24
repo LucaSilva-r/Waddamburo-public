@@ -20,6 +20,7 @@ public sealed class TaikoLumenPresentation
     private readonly LumenSceneLayer? _rareNote;
     private readonly LumenSceneLayer? _kadonNote;
     private readonly IReadOnlyDictionary<string, LumenSceneLayer>? _noteTexts; // by onp_moji label
+    private readonly IReadOnlyDictionary<string, LumenSceneLayer>? _shortNotes; // a skin whose notes carry their own word: do, ko, ka
     private readonly string[] _noteLabels;
     private readonly LumenSceneLayer _bar;
     private readonly LumenSceneLayer? _branchBar;
@@ -42,6 +43,13 @@ public sealed class TaikoLumenPresentation
     private readonly Func<LumenPlayer, bool> _flies; // a flight movie: placed with the target
     private readonly TaikoLongNotePresentation? _longNotes;
 
+    /// <summary>The note's short word, if that is what it says; a chart may force a word of the other colour, which no note has.</summary>
+    internal static string ShortWord(PlayableNoteKind kind, string label) => (kind, label) switch
+    {
+        (PlayableNoteKind.Don, "do" or "ko") or (PlayableNoteKind.Ka, "ka") => label,
+        _ => "",
+    };
+
     public TaikoLumenPresentation(PlayableChart chart, ITaikoJudgementSource judgement,
         IEnumerable<LumenSceneLayer> background, IEnumerable<LumenSceneLayer> foreground,
         IReadOnlyDictionary<PlayableNoteKind, LumenSceneLayer> notes,
@@ -56,13 +64,15 @@ public sealed class TaikoLumenPresentation
         LumenSceneLayer? branchBar = null,
         LumenPlayer? branchBubble = null,
         IReadOnlyDictionary<LumenPlayer, string>? roles = null,
-        Func<LumenPlayer, bool>? flies = null, float artScale = 1)
+        Func<LumenPlayer, bool>? flies = null, float artScale = 1,
+        IReadOnlyDictionary<string, LumenSceneLayer>? shortNotes = null)
     {
         _flies = flies ?? (static _ => false);
         _branchBar = branchBar;
         _ = branchBubble; // the game's bubble is jumped by its adapter (BranchChanged)
         _checkBars = [.. chart.Branching?.Checks.Select(static check => check.Start) ?? []];
         _noteTexts = noteTexts;
+        _shortNotes = shortNotes;
         _noteLabels = TaikoNoteText.Labels(chart);
         _rareNote = rareNote;
         _kadonNote = kadonNote;
@@ -339,6 +349,7 @@ public sealed class TaikoLumenPresentation
                 : note.IsRare && _rareNote is { } rare ? rare
                 : note.IsSynchro && _synchroNotes.Layer(note.Kind) is { } synchro ? synchro
                 : note.IsHand && _handNotes.Layer(note.Kind) is { } hand ? hand
+                : _shortNotes.Layer(ShortWord(note.Kind, _noteLabels[index])) is { } word ? word
                 : _notes[note.Kind];
             var control = NoteGeometry.ScrollTime(note);
             addAt(hitNotes, template, note.StartTime, time, note.Branch, hitNote: true, controlTime: control);

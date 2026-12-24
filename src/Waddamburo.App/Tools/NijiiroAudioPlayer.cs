@@ -100,7 +100,10 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
             {
                 var path = bankPath(bank);
                 foreach (var tone in readBank(path)?.PlayableTones ?? [])
-                    if (!_disposed && !tone.Loop && tone.TotalSamples < 6L * tone.SampleRate)
+                    // Don-chan's looping lines (the genres' and modes') are many: on disk only, quick to read from there.
+                    if (!_disposed && tone.Loop && bank.StartsWith("voice_", StringComparison.OrdinalIgnoreCase))
+                        VgmstreamCli.TryDecode(path, tone.Subsong);
+                    else if (!_disposed && !tone.Loop && tone.TotalSamples < 6L * tone.SampleRate)
                         try
                         {
                             _warmed.Enqueue(((path, tone.StreamIndex), decodeClip(path, tone, format)));

@@ -1,3 +1,4 @@
+using Waddamburo.Catalog;
 using Waddamburo.Game.Sound;
 
 namespace Waddamburo.App.Audio;
@@ -69,6 +70,29 @@ internal sealed class GameplaySounds(SoundBank bank, ISoundSet set)
                 foreach (var cue in describe(new(name, silentLane is null ? lane : null, tone, 0, Waiwai ? "waiwai" : null)))
                     bank.Preload(cue.Source);
             }
+    }
+
+    /// <summary>
+    /// Decodes what else each lane's song can ask for, the voices of the combos it can reach included: decoded at its
+    /// first play, a voice came late (a program started per sound for Nijiiro's).
+    /// </summary>
+    public void PrepareSong(IReadOnlyList<(TaikoCourse Course, int Notes)> lanes, Func<TaikoCourse, int, bool> callsCombo)
+    {
+        var sources = new List<SoundSource>();
+        for (var index = 0; index < lanes.Count; index++)
+        {
+            int? lane = lanes.Count == 2 ? index : null;
+            if (silent(lane))
+                continue;
+            var requests = new[] { "roll.voice", "balloon.popped", "kusudama.popped" }.Select(name => request(name, lane))
+                .Concat(Enumerable.Range(1, Math.Min(lanes[index].Notes, 5000) / 10).Select(static ten => ten * 10)
+                    .Where(combo => callsCombo(lanes[index].Course, combo)).Select(combo => request("combo.voice", lane, combo)))
+                .Concat([request("kusudama.failed", lane), request("banner.fail", lane), request("banner.clear", lane),
+                    request("banner.fullCombo", lane), request("banner.fullCombo", lane, 1)]);
+            sources.AddRange(requests.SelectMany(describe).Select(static cue => cue.Source));
+        }
+        if (sources.Count > 0)
+            bank.PreloadInTurn(sources);
     }
 
     private bool silent(int? lane) => Muted || _silentLane is { } other && lane == other;
