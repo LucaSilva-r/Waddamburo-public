@@ -1147,6 +1147,19 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         return (player?.InstanceFrame(path)?.Frame ?? 0) + 1;
     }
 
+    /// <summary>
+    /// A child a script names is found at any depth: the note position's box takes its text, number and arrows by names two
+    /// clips down. <paramref name="direct"/> when it is there, or nothing below has the name.
+    /// </summary>
+    internal static string Named(LumenPlayer player, string path, string child, string direct)
+    {
+        if (child.Length == 0 || child.Contains('/') || player.InstanceFrame(direct) is not null)
+            return direct;
+        var below = player.FindBelow(path, child);
+        if (traceCalls) Console.WriteLine($"[lua-named] {player.Name} {direct} -> {below ?? "(missing)"}");
+        return below ?? direct;
+    }
+
     /// <summary>mc:GotoAndPlay(frame) or mc:GotoAndPlay("child", frame); frames are 1-based, labels strings.</summary>
     private void gotoFrame(LuaCall c, bool play)
     {
@@ -1158,6 +1171,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             int movie;
             (movie, path) = resolveMounted((int)self["_mid"].Number, joinPath(path, c[1].ToString()));
             player = _movies[movie];
+            path = Named(player, self["_path"].ToString(), c[1].ToString(), path);
             target = c[2];
         }
         if (player is null) return;
@@ -1358,7 +1372,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
                 text = "";
             }
         }
-        var target = arg2 is not null ? joinPath(path, arg1) : path;
+        var target = arg2 is not null ? Named(player, path, arg1, joinPath(path, arg1)) : path;
         if (arg3 is not null && arg2 is not null && write(joinPath(target, arg2)))
             return;
         if (target.Length > 0)

@@ -116,6 +116,34 @@ public sealed class NijiiroAnimationTests
     }
 
     [Fact]
+    public void AChildAScriptNamesIsFoundAtAnyDepth()
+    {
+        const string movie = """
+            {
+              "format": 1, "root": "root",
+              "shapes": { "box": { "rect": [0, 0, 10, 10] } },
+              "sprites": {
+                "text": { "frames": 1, "layers": [ { "character": "box", "keys": [ { "frame": 0 } ] } ] },
+                "balloon": { "frames": 1, "layers": [ { "character": "text", "name": "close_text", "keys": [ { "frame": 0 } ] } ] },
+                "position": { "frames": 1, "layers": [
+                  { "character": "balloon", "name": "balloon", "keys": [ { "frame": 0 } ] },
+                  { "character": "text", "name": "own", "keys": [ { "frame": 0 } ] } ] },
+                "root": { "frames": 1, "layers": [
+                  { "character": "position", "name": "left", "keys": [ { "frame": 0 } ] },
+                  { "character": "position", "name": "right", "keys": [ { "frame": 0 } ] } ] }
+              }
+            }
+            """;
+        var read = LmbSemanticReader.Read(LmbFile.Parse(MoviePackage.Assemble(movie, _ => "").Lmb),
+            validationContext: new LmbSemanticValidationContext(0));
+        var player = new LumenPlayer(read.Value, 1280, 720);
+        string named(string clip, string child) => NijiiroLuaScreen.Named(player, clip, child, $"{clip}/{child}");
+        Assert.Equal("right/balloon/close_text", named("right", "close_text"));
+        Assert.Equal("left/own", named("left", "own"));
+        Assert.Equal("left/none", named("left", "none"));
+    }
+
+    [Fact]
     public void ASlotIsFoundInAMovieMountedBelow()
     {
         // 0 holds 1 (under two spellings) and 2; 2 holds 3, the only one with the clip.

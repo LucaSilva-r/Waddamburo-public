@@ -990,6 +990,31 @@ public sealed partial class LumenPlayer
         return instance;
     }
 
+    /// <summary>The path of the nearest clip called <paramref name="name"/> at any depth below the clip at
+    /// <paramref name="path"/>; null when there is none.</summary>
+    public string? FindBelow(string path, string name)
+    {
+        if (findInstance(path) is not { } from)
+            return null;
+        var level = new Queue<DisplayInstance>([from]);
+        while (level.TryDequeue(out var clip))
+            foreach (var child in childrenOf(clip))
+            {
+                if (child.Removed)
+                    continue;
+                if (child.Name != name)
+                {
+                    level.Enqueue(child);
+                    continue;
+                }
+                var below = name;
+                for (var node = child.Parent; node is not null && node != from; node = node.Parent)
+                    below = $"{(node.Name.Length > 0 ? node.Name : $"#{node.CharacterId}")}/{below}";
+                return path.Length == 0 ? below : $"{path}/{below}";
+            }
+        return null;
+    }
+
     private static DisplayInstance? findBySuffix(DisplayInstance instance, string[] names)
     {
         foreach (var child in childrenOf(instance))
