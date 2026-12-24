@@ -430,9 +430,13 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
             if (start >= 0 && end > start)
                 clip = clip.WithLoopRegion(new AudioLoopRegion(start, end));
         }
+        // A loop starts late once: only the sound itself comes round again, not the silence before it.
+        if (tone.Loop && tone.Delay > TimeSpan.Zero && clip.LoopRegion is null)
+            clip = clip.WithLoopRegion(new AudioLoopRegion(0, clip.FrameCount));
         return clip
             .WithPitch((int)MathF.Round(tone.PitchCents))
             .WithPan(tone.PanDegrees)
+            .WithLeadingSilence(tone.Delay)
             .WithGain(tone.Gain);
     }
 

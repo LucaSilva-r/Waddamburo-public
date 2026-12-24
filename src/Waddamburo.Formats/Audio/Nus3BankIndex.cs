@@ -19,7 +19,8 @@ public readonly record struct Nus3BankTone(
     uint TotalSamples,
     uint LoopStartSample,
     uint LoopEndSample,
-    TimeSpan? PreviewStart)
+    TimeSpan? PreviewStart,
+    TimeSpan Delay = default)
 {
     /// <summary>One-based subsong for the audio decoder. Zero is reserved for its default stream.</summary>
     public uint Subsong => checked(StreamIndex + 1);
@@ -207,6 +208,10 @@ public sealed class Nus3BankIndex
                 if (float.IsFinite(pi) && pi is >= -2400f and <= 2400f)
                     pitchCents = pi;
             }
+            // How long after its call the tone starts (se_daniodai's intro: 700 ms, its doors' sound on the doors' frame).
+            var delay = TimeSpan.Zero;
+            if (afterName + 60 <= entry.Length && BinaryPrimitives.ReadUInt32LittleEndian(entry[(afterName + 56)..]) is < 60_000 and var ms)
+                delay = TimeSpan.FromMilliseconds(ms);
 
             var loop = (flags & 0x80) != 0;
             uint sampleRate = 0, channels = 0, totalSamples = 0, loopStart = 0, loopEnd = 0;
@@ -257,7 +262,8 @@ public sealed class Nus3BankIndex
                 totalSamples,
                 loopStart,
                 loopEnd,
-                previewStart);
+                previewStart,
+                delay);
             byName[name] = tone;
             playable.Add(tone);
         }

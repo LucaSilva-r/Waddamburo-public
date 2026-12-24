@@ -170,6 +170,7 @@ internal sealed partial class GameplayFlow
             Flow.screen.ShowNextSong(Flow.genreLabel(), Shell.Credit.SongInfo);
             Flow.showSongTitle(song);
             Shell.Gameplay.Emit("dan.songStart", LumenHostValue.FromNumber(_song + 1));
+            Shell.Sounds?.Play("dan.songDoors"); // Nijiiro's; Green's card movie asks for its own
         }
 
         public override void End(bool finished)

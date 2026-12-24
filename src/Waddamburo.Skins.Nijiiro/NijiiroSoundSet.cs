@@ -6,7 +6,7 @@ namespace Waddamburo.Skins.Nijiiro;
 /// <summary>
 /// Nijiiro's sounds (Data/x64/sound/*.nus3bank) for the engine's sound names: drums (se_neiro_NN), the enso's
 /// balloon / kusudama / banner cues (se_enso), Don-chan's combo, roll and full-combo voices (voice_enso), menu drums
-/// and card / coin cues. Each tone carries its authored gain, pan and pitch. A name Nijiiro has no sound for falls
+/// and card / coin cues. Each tone carries its authored gain, pan, pitch and delay. A name Nijiiro has no sound for falls
 /// back to <paramref name="fallback"/>.
 /// </summary>
 public sealed class NijiiroSoundSet(string soundRoot, ISoundSet fallback) : ISoundSet
@@ -33,7 +33,7 @@ public sealed class NijiiroSoundSet(string soundRoot, ISoundSet fallback) : ISou
         source = index is not null && index.TryGetTone(tone, out var found)
             ? new SoundSource(Path.Combine(soundRoot, bank + ".nus3bank"), checked((int)found.Subsong), $"{bank}/{tone}")
             {
-                Settings = () => new(found.Gain, found.PanDegrees, (int)MathF.Round(found.PitchCents)),
+                Settings = () => new(found.Gain, found.PanDegrees, (int)MathF.Round(found.PitchCents), found.Delay),
             }
             : null;
         _tones[(bank, tone)] = source;
@@ -61,6 +61,9 @@ public sealed class NijiiroSoundSet(string soundRoot, ISoundSet fallback) : ISou
             "banner.fullCombo" => request.Variant == 1
                 ? [.. cue("se_enso_v12a", $"dondafullcombo_{side}"), .. cue("voice_enso_v12a", "dondafullcombo_c", SoundBus.Voice)]
                 : [.. cue("se_enso_v12a", $"fullcombo_{side}"), .. cue("voice_enso_v12a", "fullcombo_c", SoundBus.Voice)],
+            // The lane's doors at each course song (dani_enso_between): they close as its "start" plays, and part on
+            // frame 205, 200 frames later.
+            "dan.songDoors" => [.. cue("se_daniplay_v12e", "fusuma_close"), .. later(cue("se_daniplay_v12e", "fusuma_open"), TimeSpan.FromSeconds(200 / 60d))],
             // AI battle's own banks, by tone.
             ['a', 'i', '.', 's', 'e', '.', .. var tone] => cue("se_aienso_v12g", tone),
             "ai.voice.fullcombo_c" or "ai.voice.dondafullcombo_c" => cue("voice_enso_v12a", request.Name["ai.voice.".Length..], SoundBus.Voice),
@@ -81,6 +84,19 @@ public sealed class NijiiroSoundSet(string soundRoot, ISoundSet fallback) : ISou
         string[] takes = [.. new[] { line, line + "_1", line + "_2", line + "_3" }.Where(name => Tone(bank, name) is not null)];
         return takes.Length == 0 ? [] : cue(bank, takes[Random.Shared.Next(takes.Length)], SoundBus.Voice);
     }
+
+    private static SoundCue[] later(SoundCue[] cues, TimeSpan delay) => [.. cues.Select(cue => cue with
+    {
+        Source = new SoundSource(cue.Source.Path, cue.Source.Stream, cue.Source.Label)
+        {
+            Variant = "later",
+            Settings = () =>
+            {
+                var settings = cue.Source.Settings?.Invoke() ?? new();
+                return settings with { Delay = settings.Delay + delay };
+            },
+        },
+    })];
 
     private SoundCue[] cue(string bank, string tone, SoundBus bus = SoundBus.Menu) =>
         Tone(bank, tone) is { } source ? [new(source, bus)] : [];

@@ -263,7 +263,7 @@ public sealed class NijiiroLumenFormatTests
             uint previewMs = 0,
             uint loopStart = 0,
             uint loopEnd = 0,
-            uint loopFlag = 0)
+            uint loopFlag = 0, uint delayMs = 0)
         {
             var start = (uint)tone.Position;
             writeU32(tone, 0);
@@ -283,6 +283,9 @@ public sealed class NijiiroLumenFormatTests
             writeF32(tone, gainDb);
             writeF32(tone, pan);
             writeF32(tone, pitch);
+            while (tone.Position - afterStart < 0x38)
+                writeU32(tone, 0);
+            writeU32(tone, delayMs);
             // Pad up to afterName + 0x9C so preview cue + sentinel + stream info sit at realistic offsets
             while (tone.Position - afterStart < 0xA0)
                 writeU32(tone, 0);
@@ -315,7 +318,7 @@ public sealed class NijiiroLumenFormatTests
 
         var entries = new[]
         {
-            writeWaveEntry("don_r", 1024, flags: 0xC981Fu, gainDb: -3.5f, pan: 30f, pitch: -100f),
+            writeWaveEntry("don_r", 1024, flags: 0xC981Fu, gainDb: -3.5f, pan: 30f, pitch: -100f, delayMs: 700),
             writeContainerEntry("costume_decide_c"),
             writeWaveEntry("unused_empty", 0),
             writeWaveEntry("primal_loop", 512, flags: 0xC989Fu, gainDb: -7.0f, previewMs: 23_374, loopStart: 192_960, loopEnd: 999_999, loopFlag: 1),
@@ -377,6 +380,7 @@ public sealed class NijiiroLumenFormatTests
         Assert.Equal(-3.5f, don.GainDb, precision: 3);
         Assert.Equal(30f, don.PanDegrees, precision: 3);
         Assert.Equal(-100f, don.PitchCents, precision: 3);
+        Assert.Equal(TimeSpan.FromMilliseconds(700), don.Delay);
 
         Assert.False(index.TryGetStreamIndex("unused_empty", out _));
 
@@ -387,6 +391,7 @@ public sealed class NijiiroLumenFormatTests
         Assert.Equal(192_960u, bgm.LoopStartSample);
         Assert.Equal(999_999u, bgm.LoopEndSample);
         Assert.Equal(TimeSpan.FromMilliseconds(23_374), bgm.PreviewStart);
+        Assert.Equal(TimeSpan.Zero, bgm.Delay);
 
         // Container alias resolves to its playable wave variant without shifting stream indices.
         Assert.True(index.TryGetTone("costume_decide_c", out var alias));
