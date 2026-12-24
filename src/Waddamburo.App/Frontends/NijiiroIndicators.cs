@@ -36,7 +36,7 @@ internal sealed class NijiiroIndicators(LumenGameSceneInstance scene, Func<int?>
     private bool _creditStarted;
 
     private bool? _shownCards;
-    private bool _attract, _qr, _demo;
+    private bool _card, _qr, _bar;
     private string _shownMessage = "";
     private float?[] _messageAt = [null, null]; // the bar's two copies of the message, one after the other
 
@@ -47,17 +47,20 @@ internal sealed class NijiiroIndicators(LumenGameSceneInstance scene, Func<int?>
     public bool Rejoin => false;
 
     // ponytail: no credit line in gameplay (the game's own placement there is not traced); elsewhere always.
-    // The icons and the bar come with the title; the attract's other screens and the entry leave them as they are, the
-    // song select keeps the QR icon alone, every other screen shows none.
     public void SetScene(ScreenKind screen)
     {
         _creditsShown = screen is not (ScreenKind.Play or ScreenKind.Boot);
-        _demo = screen == ScreenKind.Demo;
-        if (screen is ScreenKind.Attract or ScreenKind.Entry or ScreenKind.Demo)
-            return;
-        _attract = screen == ScreenKind.Title;
-        _qr = screen is ScreenKind.Title or ScreenKind.Select;
+        (_card, _qr, _bar) = PartsOn(screen);
     }
+
+    /// <summary>What V39.06's screens show: the bar is the attract's alone (its logo, title and caution).</summary>
+    internal static (bool Card, bool Qr, bool Bar) PartsOn(ScreenKind screen) => screen switch
+    {
+        ScreenKind.Title => (true, true, true),
+        ScreenKind.Entry => (true, true, false),
+        ScreenKind.Select => (false, true, false),
+        _ => default,
+    };
 
     public void Advance()
     {
@@ -101,7 +104,7 @@ internal sealed class NijiiroIndicators(LumenGameSceneInstance scene, Func<int?>
     private void advanceMessage(LumenPlayer player)
     {
         var text = (_shownCards is not null && _shownNetwork == 2 ? Words?.GetValueOrDefault("telop_not_available") : message?.Invoke())?.ReplaceLineEndings(" ") ?? "";
-        if (!_attract)
+        if (!_bar)
             text = "";
         if (text != _shownMessage)
         {
@@ -142,10 +145,10 @@ internal sealed class NijiiroIndicators(LumenGameSceneInstance scene, Func<int?>
     public LumenRenderSnapshot CreateSnapshot(bool overIntermission, float interpolation)
     {
         var layers = scene.Player.Layers;
-        var icons = _shownCards is not null && !_demo;
-        var bar = _shownMessage.Length > 0 && !_demo;
+        var icons = _shownCards is not null;
+        var bar = _shownMessage.Length > 0;
         LumenSceneLayer[] shown = overIntermission ? _shownNetwork >= 0 ? [layers[0]] : []
-            : [.. _creditsShown ? layers[1..2] : [], .. icons && _attract ? layers[2..3] : [], .. icons && _qr ? layers[3..4] : [],
+            : [.. _creditsShown ? layers[1..2] : [], .. icons && _card ? layers[2..3] : [], .. icons && _qr ? layers[3..4] : [],
                 .. bar ? layers[4..5] : []];
         return new LumenScenePlayer(1280, 720, shown).CreateRenderSnapshot(interpolation, buffer: _quads);
     }

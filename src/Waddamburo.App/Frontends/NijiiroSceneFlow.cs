@@ -78,9 +78,10 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     }
 
     public override ScreenKind ScreenFor(SceneId scene) =>
-        scene == FlowScenes.Boot ? _attract < AttractTitle ? ScreenKind.Attract : ScreenKind.Title
+        scene == FlowScenes.Boot ? _attract < AttractLogo ? ScreenKind.Attract : ScreenKind.Title
         : scene == FlowScenes.Entry ? ScreenKind.Entry
         : scene == FlowScenes.Result ? ScreenKind.Result
+        : scene == FlowScenes.DaniSelect ? ScreenKind.DanSelect
         : ScreenKind.Select;
 
     private Game.Dan.DanCourseStatus[] _courses = [];
@@ -410,7 +411,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     /// outside Japan for the demo movie (movie/attractdemo_*.wmv).
     /// </summary>
     internal static readonly string[] AttractScreens = ["attract/notice", "attract/copyright", "attract/bnlogo", "attract/title", "attract/caution"];
-    internal const int AttractTitle = 3;
+    internal const int AttractLogo = 2, AttractTitle = 3;
 
     internal static int NextAttract(int shown) => shown + 1 < AttractScreens.Length ? shown + 1 : AttractTitle;
 
@@ -419,7 +420,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         if (_attract >= AttractTitle)
             _installation!.Audio.StopAll();
         _attract = NextAttract(_attract);
-        Shell.ResetIndicatorScene(); // the card and QR icons come with the title
+        Shell.ResetIndicatorScene(); // the icons and the message bar come with the logo
         return open(NijiiroScreenId.Title, AttractScreens[_attract]);
     });
 
