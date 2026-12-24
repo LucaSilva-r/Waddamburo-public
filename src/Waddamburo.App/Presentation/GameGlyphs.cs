@@ -196,7 +196,9 @@ internal sealed class GameGlyphs
         foreach (var entry in node.Elements("glyph"))
         {
             var glyph = new Glyph(number(entry, "offsetU"), number(entry, "offsetV"), number(entry, "width"), number(entry, "height"));
-            if (number(entry, "index") is >= 0x20 and <= char.MaxValue and var code && glyph is { U: >= 0, V: >= 0, Width: > 0, Height: > 0 }
+            // As the game reads them: an entry under 4 pixels is none, and of two for one letter the later counts (font
+            // packs list some twice, the space with a 4x1 second one).
+            if (number(entry, "index") is >= 0x20 and <= char.MaxValue and var code && glyph is { U: >= 0, V: >= 0, Width: >= 4, Height: >= 4 }
                 && glyph.U + glyph.Width <= sheetWidth && glyph.V + glyph.Height <= sheetHeight)
                 glyphs[(char)code] = glyph;
         }

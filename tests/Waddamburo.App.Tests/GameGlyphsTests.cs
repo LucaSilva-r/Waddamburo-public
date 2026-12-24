@@ -19,7 +19,7 @@ public sealed class GameGlyphsTests : IDisposable
     private void sheet(string name, string letters, int width, bool faint = false)
     {
         var glyphs = string.Concat(letters.Select(letter =>
-            $"""<glyph index="{(int)letter}" type="1" offsetU="0" offsetV="0" width="{width}" height="8" />"""));
+            $"""<glyph index="{(int)letter}" type="1" offsetU="0" offsetV="0" width="{width}" height="8" /><glyph index="{(int)letter}" type="1" offsetU="0" offsetV="0" width="4" height="1" />"""));
         File.WriteAllText(Path.Combine(_folder, name + ".xml"), $"""
             <root><font texWidth="64" texHeight="16" fontSize="20" fontPoint="16" glyphNum="9">{glyphs}
             <glyph index="{(int)'　'}" type="1" offsetU="0" offsetV="0" width="16" height="16" /></font></root>
