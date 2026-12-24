@@ -133,12 +133,17 @@ public sealed class TaikoDonPresentation : ILaneCharacter
     /// </summary>
     public void ResetPose()
     {
+        InOverlay?.Invoke(false);
         if (_balloonVisible && _stageFill is var (stage, state, placement))
             stage.Player.SetNativeFill(state, _surface, placement);
         _balloonVisible = false;
         _controller.SetCameraLayout(_player, _view);
         _controller.SetMotion(new(_player, null, idle));
     }
+
+    /// <summary>Told when he goes into a balloon or kusudama (true) and when he is back: AI-Don, mirrored on the battle's
+    /// stage, faces his balloon as everyone does.</summary>
+    public Action<bool>? InOverlay { get; init; }
 
     public void SetBalloonVisible(bool visible)
     {
@@ -160,6 +165,7 @@ public sealed class TaikoDonPresentation : ILaneCharacter
         }
         if (wasVisible && !visible)
         {
+            InOverlay?.Invoke(false);
             _controller.SetCameraLayout(_player, _view);
             _controller.SetMotion(new(_player, null, idle));
         }
@@ -190,6 +196,7 @@ public sealed class TaikoDonPresentation : ILaneCharacter
     public void Opened(PlayableLongNoteKind overlay)
     {
         _returned = false;
+        InOverlay?.Invoke(true);
         if (_markers is var (balloonMovie, kusudamaMovie, marker))
             (overlay == PlayableLongNoteKind.Kusudama ? kusudamaMovie : balloonMovie)?.SetNativeFill(marker, _surface);
         if (overlay == PlayableLongNoteKind.Kusudama)

@@ -795,11 +795,15 @@ internal sealed partial class GameShell : IDisposable
                 {
                     // Both lanes face the notes (menu scripts can leave the second character mirrored); on AI battle's
                     // panel AI-Don faces Don-chan.
-                    DonRenderer!.SetReversed(lane, movie.Label is null && lane == 1);
+                    var mirrored = movie.Label is null && lane == 1;
+                    DonRenderer!.SetReversed(lane, mirrored);
                     // A lone right-drum player is 1P here, drawn with the second model: Don-chan's colours unless they chose some.
                     if (Credit.PlayerSide == 1 && !Credit.TwoPlayers && lane == 0 && TaikoGuest.Profiles[1]?.Look?.Colors is null)
                         DonRenderer.SetColors(1, DonColors);
-                    return new Waddamburo.Skins.Green.Gameplay.TaikoDonPresentation(nijiiroDon, layer, lane, stage: movie.Label is null, overlays, movie);
+                    return new Waddamburo.Skins.Green.Gameplay.TaikoDonPresentation(nijiiroDon, layer, lane, stage: movie.Label is null, overlays, movie)
+                    {
+                        InOverlay = mirrored ? inside => DonRenderer.SetReversed(lane, !inside) : null,
+                    };
                 };
             if (Frontend.ScriptedScreens && Don is { } luaDon)
                 Waddamburo.Skins.Nijiiro.Lua.NijiiroLuaScreen.Don = new(luaDon.GetSurface, () =>

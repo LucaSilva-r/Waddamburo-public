@@ -69,14 +69,16 @@ public sealed class TaikoDonPresentationTests
     public void NijiirosDonComesDownAfterItsBalloon()
     {
         var controller = new Controller();
+        var inside = new List<bool>();
         var don = new TaikoDonPresentation(controller, marker(), overlays: (marker().Player, null),
-            movie: ("don1p", null, LumenNativeSurfacePlacement.Centered(1920, 1080), []));
+            movie: ("don1p", null, LumenNativeSurfacePlacement.Centered(1920, 1080), [])) { InOverlay = inside.Add };
         don.Opened(PlayableLongNoteKind.Balloon);
         don.SetBalloonVisible(true);
         don.Closed(new PlayableLongNote(TimeSpan.Zero, TimeSpan.FromSeconds(1), PlayableLongNoteKind.Balloon, 5), popped: true);
 
         // Back in his own movie at once: nothing later would end the jump until the next note.
         Assert.Equal(new(0, "don_balloon_success", "don_normal"), controller.Motions[^1]);
+        Assert.Equal([true, false], inside);
     }
 
     [Fact]
