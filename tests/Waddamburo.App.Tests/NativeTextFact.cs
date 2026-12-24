@@ -25,6 +25,11 @@ public sealed class NativeTextureTheoryAttribute : TheoryAttribute
     public NativeTextureTheoryAttribute() => Skip = NativeTexture.Missing;
 }
 
+public sealed class NativeTextureFactAttribute : FactAttribute
+{
+    public NativeTextureFactAttribute() => Skip = NativeTexture.Missing;
+}
+
 public sealed class NativeTextFactAttribute : FactAttribute
 {
     public NativeTextFactAttribute() => Skip = NativeText.Missing;

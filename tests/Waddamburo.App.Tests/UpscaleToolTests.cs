@@ -24,7 +24,7 @@ public sealed class UpscaleToolTests
 
     // Nijiiro's 1080p art is kept at 2x and shown at two thirds of the 720p art's factor, not at all up to 1080p; the
     // names of the 3x ones (the players' caches) stay as they were; an empty sheet stays empty.
-    [Fact]
+    [NativeTextureFact]
     public void ArtMadeFor1080LinesIsUpscaledTwice()
     {
         var cache = Directory.CreateTempSubdirectory("waddamburo-upscale").FullName;

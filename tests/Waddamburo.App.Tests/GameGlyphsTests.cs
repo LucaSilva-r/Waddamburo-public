@@ -64,7 +64,7 @@ public sealed class GameGlyphsTests : IDisposable
         return (left, top, right - left + 1, bottom - top + 1);
     }
 
-    [Fact]
+    [NativeTextureFact]
     public void LettersComeFromTheGamesSheetsAndShrinkToTheirBox()
     {
         sheet("jp_30", "Hあ", 16);
@@ -93,7 +93,7 @@ public sealed class GameGlyphsTests : IDisposable
         Assert.Equal((18, 12, 64, 8), ink(draw("HHHH", 100)));
     }
 
-    [Fact]
+    [NativeTextureFact]
     public void TheOutlineDoesNotGrowOutOfTheSheetsFaintNoise()
     {
         sheet("jp_30", "H", 16, faint: true);
