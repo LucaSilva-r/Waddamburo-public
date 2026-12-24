@@ -1,3 +1,4 @@
+using System.Globalization;
 using Waddamburo.Game.Dan;
 using Waddamburo.Lumen.Runtime;
 
@@ -17,15 +18,19 @@ internal sealed class NijiiroDanPanel(LumenPlayer detail, LumenPlayer? rank, Lum
         between.SetInstanceText("main/next_song_name/text_song_title_sub", _subtitle);
     }
 
+    private readonly record struct Count(string Type, int Value, int Target, int Gold, bool Possible);
+
     private sealed class Exam
     {
-        public string Type = "";
-        public int Value, Target, Gold;
-        public bool Possible = true;
+        public Count Now = new("", 0, 0, 0, true);
+        public Count? Ended; // the last song's, for a rule counted song by song: it moves to its small bar
+        public bool PerSong;
         public bool Dirty;
     }
 
     private readonly Exam[] _exams = [new(), new(), new()];
+    private readonly Dictionary<string, string> _labels = [];
+    private int _song = 1;
 
     public void State(string name, LumenHostValue value)
     {
@@ -44,10 +49,35 @@ internal sealed class NijiiroDanPanel(LumenPlayer detail, LumenPlayer? rank, Lum
             }, play: false);
         }
         if (name == "dan.exam.count") _count = (int)value.AsNumber();
+        if (name == "dan.gauge" && value.Kind == LumenHostValueKind.Number)
+        {
+            var target = (int)value.AsNumber();
+            gauge.TryGotoLabel("gauge_mc", $"border_{(target + 1) / 2}", play: false);
+            gauge.SetInstanceText("gauge_mc/gauge_border/tx_tamashii/tx_tamashii", words?.GetValueOrDefault("clear_theme_soul_gauge") ?? "Soul Gauge");
+            gauge.SetInstanceText("gauge_mc/gauge_border/tx_border", Requirement(words, "soul_gauge", target));
+        }
+        if (name == "dan.song" && (int)value.AsNumber() is var song && song != _song)
+        {
+            _song = song;
+            foreach (var exam in _exams.Where(static exam => exam.PerSong))
+                exam.Ended = exam.Now;
+        }
+    }
+
+    /// <summary>A requirement as the game words it: "34 or more", "Less than 8", "100% or higher".</summary>
+    internal static string Requirement(IReadOnlyDictionary<string, string>? words, string type, long target)
+    {
+        var (key, fallback) = type switch
+        {
+            "soul_gauge" => ("requirement_soul_gauge_pre", "%s%% or higher"),
+            "bads" or "oks" => ("requirement_less_than_pre", "Less than %s"),
+            _ => ("requirement_or_higher_pre", "%s or more"),
+        };
+        var format = words?.GetValueOrDefault(key) is { Length: > 0 } word ? word : fallback;
+        return format.Replace("%s", target.ToString(CultureInfo.InvariantCulture)).Replace("%%", "%");
     }
 
     private int _count;
-    private int _visibleRows = -1;
 
     public void Item(string name, int index, LumenHostValue value)
     {
@@ -55,11 +85,12 @@ internal sealed class NijiiroDanPanel(LumenPlayer detail, LumenPlayer? rank, Lum
         var exam = _exams[index];
         switch (name)
         {
-            case "dan.exam.type": exam.Type = value.AsString(); break;
-            case "dan.exam.target": exam.Target = (int)value.AsNumber(); break;
-            case "dan.exam.gold": exam.Gold = (int)value.AsNumber(); break;
-            case "dan.exam.value": exam.Value = (int)value.AsNumber(); break;
-            case "dan.exam.possible": exam.Possible = value.AsBoolean(); break;
+            case "dan.exam.type": exam.Now = exam.Now with { Type = value.AsString() }; break;
+            case "dan.exam.target": exam.Now = exam.Now with { Target = (int)value.AsNumber() }; break;
+            case "dan.exam.gold": exam.Now = exam.Now with { Gold = (int)value.AsNumber() }; break;
+            case "dan.exam.value": exam.Now = exam.Now with { Value = (int)value.AsNumber() }; break;
+            case "dan.exam.possible": exam.Now = exam.Now with { Possible = value.AsBoolean() }; break;
+            case "dan.exam.perSong": exam.PerSong = value.AsBoolean(); break;
             default: return;
         }
         exam.Dirty = true;
@@ -68,72 +99,71 @@ internal sealed class NijiiroDanPanel(LumenPlayer detail, LumenPlayer? rank, Lum
     public void Update()
     {
         var rows = 0;
-        for (var index = 0; index < Math.Min(_count, _exams.Length); index++)
+        foreach (var exam in _exams.Take(_count))
         {
-            var exam = _exams[index];
-            if (exam.Type == "soul_gauge")
-            {
-                if (exam.Dirty && exam.Target > 0)
-                {
-                    gauge.TryGotoLabel("gauge_mc", $"border_{(exam.Target + 1) / 2}", play: false);
-                    gauge.SetInstanceText("gauge_mc/gauge_border/tx_tamashii/tx_tamashii",
-                        words?.GetValueOrDefault("clear_theme_soul_gauge") ?? "Soul Gauge");
-                    gauge.SetInstanceText("gauge_mc/gauge_border/tx_border", $"≥ {exam.Target}%");
-                    exam.Dirty = false;
-                }
-                continue;
-            }
+            // The gauge has its own bar (dan.gauge).
+            if (exam.Now.Type == "soul_gauge") continue;
             var row = $"main/gage{++rows}";
-            if (!exam.Dirty || exam.Target <= 0) continue;
+            go(row, exam.PerSong ? "01" : "all", play: false);
+            var main = row + (exam.PerSong ? "/score_01_mc" : "/score_all_mc");
+            if (exam.PerSong && _song == 1) go(main, "1st", play: false);
+            if (exam.Ended is { } ended)
+            {
+                exam.Ended = null;
+                draw($"{main}/score_gauge_s{_song - 1}_mc", ended);
+                go(main, _song == 2 ? "1st_end" : "2nd_end", play: true);
+            }
+            // The big bar fades out, its new song's in from these frames (2nd_start, 3rd_start).
+            if (exam.PerSong && _song > 1 && detail.InstanceFrame(main) is { } at && at.Frame < (_song == 2 ? 75 : 160)) continue;
+            if (!exam.Dirty || exam.Now.Type.Length == 0) continue;
             exam.Dirty = false;
-            var key = exam.Type switch
+            var key = exam.Now.Type switch
             {
                 "goods" => "ryo", "oks" => "ka", "bads" => "fuka", "hits" => "total_hit", "rolls" => "renda",
-                _ => exam.Type,
+                _ => exam.Now.Type,
             };
-            detail.SetInstanceText(row + "/txt_theme_name/tx_detail_label", words?.GetValueOrDefault("clear_theme_" + key) ?? exam.Type);
-            var under = exam.Type is "bads" or "oks";
-            var score = row + "/score_all_mc/";
-            var target = under ? $"< {exam.Target}" : $"≥ {exam.Target}";
-            if (exam.Gold > 0 && exam.Gold != exam.Target)
-                target += $" / {exam.Gold}";
-            detail.SetInstanceText(score + "score_border_tx/tx_border", target);
-            var percent = Math.Clamp((int)(exam.Value * 100L / exam.Target), 0, 100);
-            var state = !exam.Possible ? "fail" : under ? "down_80"
-                : percent >= 100 ? "max" : percent >= 95 ? "up_100" : percent >= 80 ? "up_95" : percent >= 50 ? "up_80" : "up_50";
-            var bar = score + "score_gauge_bar_mc";
-            var number = score + "score_gauge_num_mc";
-            detail.TryGotoLabel(bar, state, play: false);
-            detail.TryGotoLabel(number, state, play: false);
-            var kind = bar + "/score_gauge_bar_type_mc";
-            var direction = under ? "down" : "up";
-            detail.TryGotoLabel(kind, "type_" + direction, play: false);
-            detail.TryGotoLabel($"{kind}/score_gauge_bar_{direction}_mc", $"gauge_{(under ? 100 - percent : percent)}", play: false);
-            var digits = 1;
-            var remaining = exam.Value;
-            for (var digit = 1; digit <= 7; digit++, remaining /= 10)
-            {
-                if (remaining > 0) digits = digit;
-                var label = digit > 1 && remaining == 0 ? "none" : $"num{remaining % 10}";
-                detail.TryGotoLabel($"{number}/score_front_mc/digit{digit}", label, play: false);
-                detail.TryGotoLabel($"{number}/score_back_mc/digit{digit}", label, play: false);
-            }
-            centerDigits(number + "/score_front_mc", digits);
-            centerDigits(number + "/score_back_mc", digits);
-            detail.SetInstanceText(number + "/score_m_gauge_tx_fail/tx_fail", words?.GetValueOrDefault("dani_norma_fail") ?? "Failed");
+            detail.SetInstanceText(row + "/txt_theme_name/tx_detail_label", words?.GetValueOrDefault("clear_theme_" + key) ?? exam.Now.Type);
+            detail.SetInstanceText(main + "/score_border_tx/tx_border", Requirement(words, exam.Now.Type, exam.Now.Target));
+            draw(main, exam.Now);
         }
-        if (_visibleRows == rows) return;
-        _visibleRows = rows;
-        for (var i = 0; i < _exams.Length; i++)
-            detail.TryGotoLabel($"main/gage{i + 1}", i < rows ? "all" : "none", play: false);
+        for (var row = rows + 1; row <= _exams.Length; row++)
+            go($"main/gage{row}", "none", play: false);
     }
 
-    // Centre only the occupied digit slots around the number clip's origin, using the movie's own spacing.
-    private void centerDigits(string group, int digits)
+    private void draw(string root, Count exam)
     {
-        if (detail.TryGetInstanceTransform(group, out var parent) && parent.M11 != 0
-            && detail.TryGetInstanceTransform(group + "/digit1", out var ones)
-            && detail.TryGetInstanceTransform($"{group}/digit{digits}", out var leading))
-            detail.SetInstanceTransform(group, (parent.X - (ones.X + leading.X) / 2) / parent.M11, 0, scale: false);
+        // "Less than": bar and number are what is left of it, as on the game's results.
+        var under = exam.Type is "bads" or "oks";
+        var shown = Math.Clamp(under ? exam.Target - exam.Value : exam.Value, 0, 9_999_999);
+        var percent = exam.Target <= 0 ? 100 : (int)Math.Min(shown * 100L / exam.Target, 100); // a song can ask for 0
+        // The colours of dani_result's script; up_95 is this movie's own, taken as "nearly".
+        // ponytail: its max_soon and fail_soon warnings are not shown, nobody knows when they start.
+        var state = !exam.Possible ? "fail" : percent == 0 ? "empty"
+            : under ? percent < 30 ? "down_80" : exam.Gold == 0 || exam.Value < exam.Gold ? "down_100" : "up_80"
+            : exam.Gold > 0 && exam.Value >= exam.Gold ? "max"
+            : percent switch { 100 => "up_100", >= 80 => "up_95", >= 50 => "up_80", _ => "up_50" };
+        var (bar, number) = (root + "/score_gauge_bar_mc", root + "/score_gauge_num_mc");
+        go(bar, state, play: true);
+        go(number, state, play: true);
+        var direction = under ? "down" : "up";
+        go(bar + "/score_gauge_bar_type_mc", "type_" + direction, play: false);
+        go($"{bar}/score_gauge_bar_type_mc/score_gauge_bar_{direction}_mc", $"gauge_{percent}", play: false);
+        // From the bar's left end, which is the seventh digit's place.
+        var digits = shown.ToString(CultureInfo.InvariantCulture);
+        foreach (var layer in new[] { "back", "front", "add" })
+            for (var place = 0; place < 7; place++)
+            {
+                var used = place < digits.Length; // a digit jumps as it changes; "none" would run on into 0
+                go($"{number}/score_{layer}_mc/digit{7 - place}", used ? $"num{digits[place]}" : "none", play: used);
+            }
+        detail.SetInstanceText(number + "/score_m_gauge_tx_fail/tx_fail", words?.GetValueOrDefault("dani_norma_fail") ?? "Failed");
+    }
+
+    // A label already shown is left alone: its animation has run.
+    private void go(string path, string label, bool play)
+    {
+        if (_labels.GetValueOrDefault(path) == label) return;
+        _labels[path] = label;
+        detail.TryGotoLabel(path, label, play);
     }
 }

@@ -1277,9 +1277,9 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         "attract_numberofsong" => word("attract_numberofsong_pre", _players?.Stage ?? 1),
         // The results bar starts immediately after the soul icon, leaving no target column.
         "clear_theme_soul_gauge" when _danResult is not null =>
-            $"{_catalog.Wordlist.GetValueOrDefault(key, "Soul Gauge")} {DanTarget(_danResult.Course, "requirement_soul_gauge")}".TrimEnd(),
+            $"{_catalog.Wordlist.GetValueOrDefault(key, "Soul Gauge")} {DanTarget(_danResult.Course, "requirement_soul_gauge", _catalog.Wordlist)}".TrimEnd(),
         "requirement_soul_gauge" when _danResult is not null => "",
-        _ when _danResult is not null && key.StartsWith("requirement_", StringComparison.Ordinal) => DanTarget(_danResult.Course, key),
+        _ when _danResult is not null && key.StartsWith("requirement_", StringComparison.Ordinal) => DanTarget(_danResult.Course, key, _catalog.Wordlist),
         _ when _event is not null && key == $"folder_{EventFolder(_event)}" => _event.Name,
         _ when _event is not null && key == $"folder_intro_{EventFolder(_event)}" => _event.Intro,
         "credit_rest_1p" => creditText(1),

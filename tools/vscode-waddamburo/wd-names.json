@@ -330,6 +330,14 @@
       "sample": "1240"
     },
     {
+      "name": "dan.gauge",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "The soul gauge the dan course asks for at its end, in percent; no value when it asks for none. The dan.exam lists leave the gauge out when they are full.",
+      "sample": "95"
+    },
+    {
       "name": "dan.exam.count",
       "kind": "state",
       "type": "number",
@@ -368,6 +376,14 @@
       "scope": "play",
       "description": "Where the play stands on the requirement.",
       "sample": "3"
+    },
+    {
+      "name": "dan.exam.perSong",
+      "kind": "list",
+      "type": "bool",
+      "scope": "play",
+      "description": "The requirement is counted on each song alone: its value starts again, and its target changes, with dan.song.",
+      "sample": "false"
     },
     {
       "name": "dan.exam.possible",

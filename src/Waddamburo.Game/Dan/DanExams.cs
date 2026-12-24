@@ -25,9 +25,10 @@ public sealed class DanExams
         ArgumentNullException.ThrowIfNull(course);
         _course = course;
         _notes = course.Songs.Sum(static song => song.Notes);
-        // Traced 五級: gauge, hits, then the limit on bads, whatever order the course file lists them in.
+        // Traced 五級 (Green): gauge, hits, then the limit on bads, whatever order the course file lists them in.
+        // Nijiiro's panel keeps the course's own order.
         Requirements = [.. course.Requirements.Where(static requirement => requirement.Red.Any(static value => value != 0))
-            .OrderBy(static requirement => requirement.Type is "bads" or "oks")];
+            .OrderBy(requirement => course.Rules != "nijiiro" && (requirement.Type is "bads" or "oks"))];
     }
 
     /// <summary>The requirements red asks for.</summary>

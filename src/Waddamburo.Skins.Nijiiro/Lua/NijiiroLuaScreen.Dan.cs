@@ -32,7 +32,7 @@ public sealed partial class NijiiroLuaScreen
             for (var i = 0; i < status.Songs.Count; i++)
             {
                 var song = status.Songs[i].Song;
-                tracks[i + 1] = table(("uid", songs.GetValueOrDefault(song.SongKey, -1)), ("course", song.Course));
+                tracks[i + 1] = table(("uid", songs.GetValueOrDefault(song.SongKey, -1)), ("course", song.Course + 1)) /* EnsoLevelType + 1 */;
             }
             var borders = new LuaTable();
             for (var i = 0; i < 4; i++)
@@ -132,13 +132,13 @@ public sealed partial class NijiiroLuaScreen
             {
                 if (exam.Type == "soul_gauge")
                 {
-                    label("set_gauge", "txt_num_border_gauge", $"≥ {exam.Red[0]}%");
+                    label("set_gauge", "txt_num_border_gauge", NijiiroDanPanel.Requirement(_catalog.Wordlist, exam.Type, exam.Red[0]));
                     continue;
                 }
                 row++;
                 for (var i = 0; i < exam.Red.Length; i++)
                     label($"set_score_{row}/set_theme_{i + 1}", "txt_need_score",
-                        exam.Type is "bads" or "oks" ? $"< {exam.Red[i]}" : $"≥ {exam.Red[i]}");
+                        NijiiroDanPanel.Requirement(_catalog.Wordlist, exam.Type, exam.Red[i]));
             }
             if (SelectedDan >= Extra)
                 movie.SetInstanceText($"main/task_name_{panel}/txt_task_name/txt_clear_label", course.Course.Name);

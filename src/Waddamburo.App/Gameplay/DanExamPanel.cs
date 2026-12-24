@@ -28,6 +28,8 @@ internal sealed class DanExamPanel(DanCourse course,
             publish("dan.rank", LumenHostValue.FromNumber(course.Rank));
             publish("dan.name", LumenHostValue.FromString(course.Name));
             publish("dan.exam.count", LumenHostValue.FromNumber(_exams.OnPanel.Count));
+            if (_exams.Requirements.FirstOrDefault(static requirement => requirement.Type == "soul_gauge") is { } gauge)
+                publish("dan.gauge", LumenHostValue.FromNumber(gauge.Red[0]));
             // ponytail: the catalogue's titles (Japanese); the results' come from the library.
             for (var index = 0; index < course.Songs.Count; index++)
                 publishItem("dan.songTitle", index, LumenHostValue.FromString(course.Songs[index].Title ?? course.Songs[index].SongKey));
@@ -63,6 +65,7 @@ internal sealed class DanExamPanel(DanCourse course,
         for (var index = 0; index < shown.Count; index++)
         {
             publishItem("dan.exam.type", index, LumenHostValue.FromString(shown[index].Type));
+            publishItem("dan.exam.perSong", index, LumenHostValue.FromBoolean(shown[index].Red.Length > 1));
             publishItem("dan.exam.target", index, LumenHostValue.FromNumber(DanExams.Target(shown[index].Red, _song)));
             publishItem("dan.exam.gold", index, LumenHostValue.FromNumber(shown[index].Gold.Length == 0 ? 0 : DanExams.Target(shown[index].Gold, _song)));
         }

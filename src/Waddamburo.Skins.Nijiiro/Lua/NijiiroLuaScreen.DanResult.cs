@@ -6,18 +6,17 @@ namespace Waddamburo.Skins.Nijiiro.Lua;
 public sealed partial class NijiiroLuaScreen
 {
     // The movie requests the current course's thresholds as dynamic word-list keys.
-    internal static string? DanTarget(DanCourse course, string key)
+    internal static string? DanTarget(DanCourse course, string key, IReadOnlyDictionary<string, string>? words)
     {
         if (key == "requirement_soul_gauge")
             return course.Requirements.Find(e => e.Type == "soul_gauge") is { Red.Length: > 0 } gauge
-                ? $"≥ {gauge.Red[0]}%" : "";
+                ? NijiiroDanPanel.Requirement(words, gauge.Type, gauge.Red[0]) : "";
         if (key.Split('_') is not ["requirement", _, _, var row, var song]
             || !int.TryParse(row, out var index) || index is < 1 or > 3
             || !int.TryParse(song, out var column) || column is < 1 or > 3
             || course.Requirements.Where(e => e.Type != "soul_gauge").ElementAtOrDefault(index - 1) is not { Red.Length: > 0 } exam)
             return null;
-        var target = DanExams.Target(exam.Red, column - 1);
-        return exam.Type is "bads" or "oks" ? $"< {target}" : $"≥ {target}";
+        return NijiiroDanPanel.Requirement(words, exam.Type, DanExams.Target(exam.Red, column - 1));
     }
 
     internal static void InstallDanResult(LuaTable g, DanCourseResult result)

@@ -124,6 +124,15 @@ public sealed class DanExamsTests
     }
 
     [Fact]
+    public void NijiirosRequirementsKeepTheirOrderAndGreensLimitsGoLast()
+    {
+        var plan = course(exam("goods", 500, 600), exam("bads", 55, 44), exam("rolls", 100, 120));
+
+        Assert.Equal(["goods", "rolls", "bads"], new DanExams(plan).Requirements.Select(static each => each.Type));
+        Assert.Equal(["goods", "bads", "rolls"], new DanExams(plan with { Rules = "nijiiro" }).Requirements.Select(static each => each.Type));
+    }
+
+    [Fact]
     public void TheResultsPutWhatWasMissedFirst()
     {
         var exams = new DanExams(course(exam("soul_gauge", 94, 97), exam("goods", 500, 600), exam("bads", 55, 44), exam("rolls", 100, 120)));

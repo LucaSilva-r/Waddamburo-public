@@ -470,6 +470,14 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             case "song.title" when _songInfo is not null:
                 _songInfo.SetInstanceText("text_song_title_mc/song_name", value.AsString());
                 break;
+            // The dojo's pill takes turns: the genre, "Song 1 / 3 Songs".
+            case "dan.song" when _songInfo is not null:
+                _songInfo.SetInstanceText("song_number/text_song_count", counted("attract_numberofsong_pre", "Song %s", (int)value.AsNumber()));
+                _songInfo.SetInstanceText("song_number/text_song_max", counted("attract_numberofstage_pre", "%s Songs", _danSongs));
+                _songInfo.TryGotoLabel("", "loop", play: true);
+                string counted(string key, string fallback, int count) =>
+                    (_wordlist?.GetValueOrDefault(key) ?? fallback).Replace("%s", count.ToString(System.Globalization.CultureInfo.InvariantCulture)).Trim();
+                break;
             // The pill's colour by label, its name in genre_name.
             case "song.genre" when _songInfo is not null && Genres.TryGetValue(value.AsString(), out var genre):
                 _songInfo.TryGotoLabel("genre", genre.Label, play: false);
@@ -574,7 +582,13 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             _combo.TryGotoLabel($"{clip}/{shown}/digit_{digit}", $"number_{combo % 10}", play: true);
     }
 
-    public void Item(string name, int index, LumenHostValue value) => _dan?.Item(name, index, value);
+    public void Item(string name, int index, LumenHostValue value)
+    {
+        _dan?.Item(name, index, value);
+        if (name == "dan.songTitle") _danSongs = Math.Max(_danSongs, index + 1);
+    }
+
+    private int _danSongs;
 
     public void Event(string name, ReadOnlySpan<LumenHostValue> arguments)
     {
