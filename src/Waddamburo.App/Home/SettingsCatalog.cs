@@ -379,6 +379,7 @@ internal static class SettingsCatalog
             Shown: static s => s.Frontend == FrontendKind.Green && s.Home && !PlatformInfo.IsMobile),
         new(SettingsPage.Game),
         new(Shown: static s => !s.WaddamburoFrontend, Setting: toggle("service.timer_freeze", static s => s.TimerFreeze, static (s, v) => s with { TimerFreeze = v })),
+        new(Shown: static s => s.NijiiroFrontend, Setting: toggle("settings.glitch_ura", static s => s.GlitchUra, static (s, v) => s with { GlitchUra = v })),
         new(SettingsPage.GreenVisuals),
         new(Setting: choice("settings.green_visual_preset", static s => (int)s.VisualPreset,
             static (s, v) => s with { VisualPreset = (GreenVisualPreset)v },

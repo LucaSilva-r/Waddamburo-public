@@ -686,6 +686,8 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
 
     public bool English => Shell.Arcade.Language != "ja";
 
+    public bool GlitchUra => Shell.Arcade.GlitchUra;
+
     public bool JoinedBefore(int side) => _joining && Shell.Players.JoinedSides.Contains(side);
 
     public bool HasAccount(int side) => TaikoGuest.Profiles.ElementAtOrDefault(mapSide(side)) is not null;

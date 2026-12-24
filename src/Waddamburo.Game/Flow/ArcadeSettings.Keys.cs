@@ -147,6 +147,7 @@ public sealed partial record ArcadeSettings
         flag("fast_song_scroll", static s => s.FastSongScroll, static (s, v) => s with { FastSongScroll = v }),
         flag("show_oni", static s => s.ShowOni, static (s, v) => s with { ShowOni = v }),
         flag("random_song_folder", static s => s.RandomSongFolder, static (s, v) => s with { RandomSongFolder = v }),
+        flag("glitch_ura", static s => s.GlitchUra, static (s, v) => s with { GlitchUra = v }),
         flag("autoplay", static s => s.Autoplay, static (s, v) => s with { Autoplay = v }),
         flag("arcade_score", static s => s.ArcadeScore, static (s, v) => s with { ArcadeScore = v }),
         flag("arcade_hud", static s => s.ArcadeHud, static (s, v) => s with { ArcadeHud = v }),

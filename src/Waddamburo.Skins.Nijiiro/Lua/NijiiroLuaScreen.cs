@@ -37,6 +37,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
     private readonly NijiiroCatalogData _catalog;
     private readonly INijiiroPlayerData? _players;
     private readonly Dictionary<int, NijiiroSongEntry> _songsByUniqueId = [];
+    private bool _glitchSound;
 
     /// <summary>The genre folders' ids by musicinfo genre number.</summary>
     private static readonly string[] Genres = ["pops", "anime", "kids", "vocaloid", "game", "namco", "variety", "classic"];
@@ -443,6 +444,8 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         // "The movie stands on frame 32: play" is true for both updates of a tick: the cue sounds once.
         void play(string bank, string tone, int slot)
         {
+            if (_glitchSound && tone == "appear_ura")
+                (_glitchSound, tone) = (false, "appear_ura_ymkk");
             if (_tickCues.Add((bank, tone, slot)))
                 _sound?.PlaySound(bank, tone, slot);
         }
@@ -1175,6 +1178,12 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             target = c[2];
         }
         if (player is null) return;
+        // The script plays the flip's sound next (its flip back to oni has the same one, and stays plain).
+        if (_players?.GlitchUra == true && target.String == "change_ura" && player.TryGotoLabel(path, "change_ura_ymkk", play))
+        {
+            _glitchSound = true;
+            return;
+        }
         if (target.IsNumber) player.TryGotoFrame(path, Math.Max(0, (int)target.Number - 1), play);
         else if (target.String is { Length: > 0 } label && !(play && AlreadyOpen(player, path, label)))
             player.TryGotoLabel(path, label, play);

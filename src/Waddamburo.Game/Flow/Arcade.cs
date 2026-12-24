@@ -391,6 +391,12 @@ public sealed partial record ArcadeSettings
 
         """,
         """
+        # glitch_ura (also in the Settings menu): on Nijiiro's course boards, every song's ura comes in with the
+        # broken-up flip the game keeps for one song (彁 by LeaF).
+        glitch_ura = false
+
+        """,
+        """
         # autoplay (also in the Settings menu, home only): every song plays itself, as a replay you can pause, seek and
         # speed up; nothing is saved.
         autoplay = false
@@ -530,6 +536,9 @@ public sealed partial record ArcadeSettings
 
     /// <summary>Song select has the random-song spine (the movie's roll folder; not in the original).</summary>
     public bool RandomSongFolder { get; init; }
+
+    /// <summary>Nijiiro: every song's ura board flips in as the game's one glitching song does.</summary>
+    public bool GlitchUra { get; init; }
 
     /// <summary>Home: songs play themselves (a reviewed play, never saved).</summary>
     public bool Autoplay { get; init; }

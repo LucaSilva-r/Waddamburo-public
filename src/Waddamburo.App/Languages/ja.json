@@ -91,6 +91,8 @@
   "settings.title_language": "曲名",
   "settings.title_language.hint": "曲名とサブタイトルを英語（ある曲のみ）か日本語の原題で表示します。再起動後に反映されます。",
   "settings.show_oni": "おにを表示",
+  "settings.glitch_ura": "裏譜面のグリッチ演出",
+  "settings.glitch_ura.hint": "おに（裏）に切りかえるときの、LeaF「彁」だけの乱れた演出を、すべての曲で表示します。",
   "settings.random_song_folder": "ランダム曲",
   "settings.random_song_folder.hint": "曲選択: 曲名がくるくる変わり、開くたびにランダムな曲をえらぶ背表紙を追加します。オリジナルにはありません。",
   "settings.autoplay": "オート演奏",

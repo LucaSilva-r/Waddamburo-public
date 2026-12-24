@@ -219,6 +219,9 @@ public interface INijiiroPlayerData
     bool TimerFrozen => false;
     bool English => false;
 
+    /// <summary>Every song's ura board flips in as song 993's does (the scripts' own exception).</summary>
+    bool GlitchUra => false;
+
     /// <summary>The side was playing before a second player joined from Song Select: the entry opens on its mode select.</summary>
     bool JoinedBefore(int side) => false;
 
