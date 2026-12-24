@@ -393,6 +393,15 @@ public sealed partial class LumenPlayer
                             Source: Inspect ? describe(instance, $"native fill '{slot}'") : null));
                         continue;
                     }
+                    // A mask is its shape: one without a picture is solid (texture * 0 + opaque), or all it clips would vanish.
+                    if (_maskLevel > 0)
+                    {
+                        quads.Add(new LumenRenderQuad(checked(BaseTextureOffset),
+                            transformVertex(geometry.Vertices[0], transform), transformVertex(geometry.Vertices[1], transform),
+                            transformVertex(geometry.Vertices[2], transform), transformVertex(geometry.Vertices[3], transform),
+                            LumenRenderColor.Transparent, new LumenRenderColor(0, 0, 0, 1), LumenRenderBlend.Normal, MaskDepth: maskDepth));
+                        continue;
+                    }
                     reportOnce("LUM_NATIVE_FILL_DEFERRED", instance.CharacterId, instance.Frame, "Fill-zero/native shape '{0}' has no host surface yet.", slot);
                     continue;
                 }

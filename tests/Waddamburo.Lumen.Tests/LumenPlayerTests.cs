@@ -2292,6 +2292,19 @@ public sealed class LumenPlayerTests
     }
 
     [Fact]
+    public void AMaskWithoutAPictureIsSolid()
+    {
+        var movie = createMovie(geometryFlags: 0);
+        var sprite = movie.Sprites.Single();
+        var placement = sprite.Timeline.OfKind(LmbCommandKind.PlaceObject).First();
+        movie = movie with { Sprites = [sprite with { Timeline = [
+            LmbTimelineCommand.ShowFrame(0, 2, default), placement with { Depth = 0, ClipDepth = 1 }, placement with { Depth = 1 }] }] };
+        // What it clips is a native slot too here, with no picture: only the mask draws.
+        var quad = Assert.Single(new LumenPlayer(movie, 1280, 720).CreateRenderSnapshot().Quads, q => q.MaskOperation == LumenRenderMaskOperation.Push);
+        Assert.Equal((0f, 1f), (quad.MultiplyColor.Alpha, quad.AddColor.Alpha));
+    }
+
+    [Fact]
     public void CrossingMasksAndNestedSpriteMasksComposeWithoutLeakingToOtherLayers()
     {
         var movie = createMovie();
