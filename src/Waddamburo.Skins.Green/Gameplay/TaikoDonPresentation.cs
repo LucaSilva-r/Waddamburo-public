@@ -223,7 +223,7 @@ public sealed class TaikoDonPresentation : ILaneCharacter
             (true, false) => $"{_kusu}_failure",
             (false, true) => "don_balloon_success",
             _ => "don_balloon_failure",
-        }, null));
+        }, _returned ? idle : null)); // in the overlay he holds the pose until it goes
     }
 
     /// <summary>A one-shot motion that returns to the current idle (e.g. the end-of-song full combo).</summary>
