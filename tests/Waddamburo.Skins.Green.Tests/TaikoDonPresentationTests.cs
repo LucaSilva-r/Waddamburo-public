@@ -76,8 +76,11 @@ public sealed class TaikoDonPresentationTests
         don.SetBalloonVisible(true);
         don.Closed(new PlayableLongNote(TimeSpan.Zero, TimeSpan.FromSeconds(1), PlayableLongNoteKind.Balloon, 5), popped: true);
 
-        // Back in his own movie at once: nothing later would end the jump until the next note.
-        Assert.Equal(new(0, "don_balloon_success", "don_normal"), controller.Motions[^1]);
+        // He jumps in the balloon's movie while it plays its end, then is back in his own.
+        Assert.Equal(new(0, "don_balloon_success", null), controller.Motions[^1]);
+        Assert.Equal([true], inside);
+        don.SetBalloonVisible(false);
+        Assert.Equal(new(0, null, "don_normal"), controller.Motions[^1]);
         Assert.Equal([true, false], inside);
     }
 

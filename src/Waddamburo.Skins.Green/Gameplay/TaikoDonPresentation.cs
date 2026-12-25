@@ -36,7 +36,6 @@ public sealed class TaikoDonPresentation : ILaneCharacter
     private readonly bool _keepCamera; // AI battle's stage: its own view through balloons and kusudama
     private bool _goGo;
     private bool _balloonVisible;
-    private bool _returned; // Nijiiro's balloon movie hides its Don as it closes: he is back in his own movie already
     private readonly (LumenPlayer Balloon, LumenPlayer? Kusudama, string Marker)? _markers;
     private TaikoGaugeState _gauge;
     private int _combo;
@@ -147,8 +146,6 @@ public sealed class TaikoDonPresentation : ILaneCharacter
 
     public void SetBalloonVisible(bool visible)
     {
-        _returned &= visible;
-        visible &= !_returned;
         var wasVisible = _balloonVisible;
         _balloonVisible = visible;
         if (_stageFill is var (stage, state, placement) && wasVisible != visible)
@@ -195,7 +192,6 @@ public sealed class TaikoDonPresentation : ILaneCharacter
     // A balloon or kusudama (TaikoLongNotePresentation): the overlay shows the Don while it is up.
     public void Opened(PlayableLongNoteKind overlay)
     {
-        _returned = false;
         InOverlay?.Invoke(true);
         if (_markers is var (balloonMovie, kusudamaMovie, marker))
             (overlay == PlayableLongNoteKind.Kusudama ? kusudamaMovie : balloonMovie)?.SetNativeFill(marker, _surface);
@@ -218,11 +214,6 @@ public sealed class TaikoDonPresentation : ILaneCharacter
 
     public void Closed(PlayableLongNote note, bool popped)
     {
-        if (_markers is not null && note.Kind == PlayableLongNoteKind.Balloon)
-        {
-            SetBalloonVisible(false);
-            _returned = true;
-        }
         _controller.SetMotion(new(_player,
         (note.Kind == PlayableLongNoteKind.Kusudama, popped) switch
         {
@@ -230,7 +221,7 @@ public sealed class TaikoDonPresentation : ILaneCharacter
             (true, false) => $"{_kusu}_failure",
             (false, true) => "don_balloon_success",
             _ => "don_balloon_failure",
-        }, _returned ? idle : null)); // in the overlay he holds the pose until it goes
+        }, null)); // in the overlay he holds the pose until it goes
     }
 
     /// <summary>A one-shot motion that returns to the current idle (e.g. the end-of-song full combo).</summary>

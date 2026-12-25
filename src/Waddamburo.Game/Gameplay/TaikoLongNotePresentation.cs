@@ -62,8 +62,8 @@ public interface ITaikoLongNoteMovies
     /// <summary>A hit on the roll this movie draws.</summary>
     void Struck(LumenPlayer note);
 
-    /// <summary>Whether the kusudama's movie still plays its break after its root stopped.</summary>
-    bool Breaking(LumenPlayer kusudama);
+    /// <summary>Whether the balloon's or kusudama's movie still plays its end after its root stopped.</summary>
+    bool Breaking(LumenPlayer overlay);
 }
 
 /// <summary>
@@ -202,7 +202,7 @@ public sealed class TaikoLongNotePresentation
         if (_active is null)
         {
             if (_balloonVisible && !_overlay.Player.IsPlaying
-                && !(_overlay == _kusudama && _movies?.Breaking(_overlay.Player) == true))
+                && _movies?.Breaking(_overlay.Player) != true)
             {
                 _balloonVisible = false;
             }

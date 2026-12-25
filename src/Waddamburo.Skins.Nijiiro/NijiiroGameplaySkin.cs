@@ -664,8 +664,8 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 // The balloon count occupies the same space as the outgoing roll fan.
                 if (_rollCounter is not null) _rollCounter.Hidden = true;
                 break;
-            // Burst: "break"; else "miss", its balloon at the stage it reached. The root then plays its 19 frames: the
-            // lane keeps the overlay up while it plays.
+            // Burst: "break"; else "miss", its balloon at the stage it reached. The lane keeps the overlay up, Don in it,
+            // while either plays (Breaking).
             case "balloon.ended" when _balloon is not null:
                 var burst = arguments[0].AsBoolean();
                 _balloon.TryGotoLabel("main", burst ? "break" : "miss", play: true);
@@ -680,7 +680,6 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                     }, play: true);
                 if (burst)
                     _balloon.TryGotoLabel("main/breakfusen", "breakstart", play: true);
-                _balloon.GotoFrame(1, play: true);
                 _longNoteLeft = 0;
                 break;
             case "kusudama.started" when _kusudama is not null:
@@ -1115,10 +1114,12 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
 
     // The kusudama's root and main clip stop early: the burst (or the miss) plays on in its own clip, main holding on
     // "success_high" (or "miss"). The game takes the ball away on the burst's frame 70, or the miss's "finish".
-    public bool Breaking(LumenPlayer kusudama) => kusudama.InstanceFrame("main")?.Frame switch
+    // The balloon's main clip plays "break" or "miss" itself, then goes back to its idle frame.
+    public bool Breaking(LumenPlayer overlay) => overlay == _balloon ? overlay.InstanceFrame("main") is { Frame: >= 34, Playing: true }
+        : overlay.InstanceFrame("main")?.Frame switch
     {
-        >= 41 and < 53 => kusudama.InstanceFrame("main/kusudama_success_high") is { Frame: > 0 and < 69 },
-        >= 33 and < 41 => kusudama.InstanceFrame("main/kusudama_miss") is { Frame: < 150 },
+        >= 41 and < 53 => overlay.InstanceFrame("main/kusudama_success_high") is { Frame: > 0 and < 69 },
+        >= 33 and < 41 => overlay.InstanceFrame("main/kusudama_miss") is { Frame: < 150 },
         _ => false,
     };
 }
