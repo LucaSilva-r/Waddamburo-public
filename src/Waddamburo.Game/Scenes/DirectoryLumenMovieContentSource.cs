@@ -92,9 +92,17 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
     /// </summary>
     public string? NulmRoot { get; set; }
 
+    /// <summary>
+    /// A loose movie as it is played, made of others where a frontend says so (its path, it as read, a reader for others).
+    /// </summary>
+    public Func<string, LumenMovieContent, Func<string, LumenMovieContent>, LumenMovieContent>? Compose { get; set; }
+
     private LumenMovieContent nulm(string archiveId)
     {
-        var content = decoded(archiveId, LumenMovieContent.LoadNulm(Path.Combine(NulmRoot!, archiveId), _limits));
+        LumenMovieContent read(string path) => decoded(path, LumenMovieContent.LoadNulm(Path.Combine(NulmRoot!, path), _limits));
+        var content = read(archiveId);
+        content = Compose?.Invoke(archiveId, content, read) ?? content;
+        content.HashTextures();
         Lumen.Runtime.LumenPlayer.Compile(content.Definition);
         return content;
     }

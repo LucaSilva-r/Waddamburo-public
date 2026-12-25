@@ -21,7 +21,7 @@ namespace Waddamburo.App.Frontends;
 /// (<see cref="NijiiroLuaScreen"/>) over the empty scene the shell shows. A song picked in its Song Select starts the
 /// engine's gameplay; the engine's results come back to its results scene.
 /// </summary>
-internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelect) : FlowScene(shell), INijiiroPlayerData
+internal sealed partial class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelect) : FlowScene(shell), INijiiroPlayerData
 {
     private Dictionary<string, SongDescriptor>? _songs;
     private Installation? _installation;
@@ -125,6 +125,13 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
         var nijiiro = _installation;
         if (nijiiro is null)
             return;
+        if (own)
+        {
+            _screen = null;
+            enterOwn();
+            songSelect.Enter(scene);
+            return;
+        }
         var dan = scene == FlowScenes.Result ? Shell.Dan.Result : null;
         // A player's first AI battle opens with its story and tutorial, as Green's does.
         var intro = scene == FlowScenes.SongSelect && Shell.Credit.AiBattle && !Shell.Credit.AiTutorialSeen && Shell.AiBattle.IntroDue();
@@ -159,6 +166,8 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
 
     public override void Exit(SceneId scene)
     {
+        if (own)
+            songSelect.Exit(scene);
         _installation?.Audio.StopAll();
         if (scene == FlowScenes.Result && Shell.Dan.Result is not null)
         {
@@ -175,6 +184,11 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
 
     public override void Advance(LumenInputSnapshot input)
     {
+        if (own)
+        {
+            songSelect.Advance(input);
+            return;
+        }
         base.Advance(input);
         _installation?.Audio.Pump();
         _screen?.Advance(input, fadeFinished: !_opening);
@@ -183,6 +197,18 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
     public override void Tick(FlowInput input)
     {
         _installation?.UploadAhead();
+        if (own)
+        {
+            openOwn();
+            tellOwn();
+            songSelect.Tick(input);
+            if (Shell.PlayRequests.Pending is { } request && !_leaving)
+            {
+                _leaving = true;
+                prepareResults(request);
+            }
+            return;
+        }
         if (Shell.Scenes.FinishFade())
             return;
         // Leaving under a cover: the switch (its loading) once it stands closed.
@@ -756,21 +782,11 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
                     && _installation?.Catalog.Songs.FirstOrDefault(entry => entry.Id == picked.SongId)?.IsPapaMama == true,
             };
         }
-        if (!Shell.PlayRequests.TryRequestPlay(new PlayRequest(Shell.SongCatalog.Revision, song.Key, song.AudioAsset, players)))
+        var request = new PlayRequest(Shell.SongCatalog.Revision, song.Key, song.AudioAsset, players);
+        if (!Shell.PlayRequests.TryRequestPlay(request))
             return false;
         LastSelection = picked;
-        _lastSong = picked.SongId;
-        // Score saving runs before Results. Keep each lane's previous score for its own chart.
-        for (var lane = 0; lane < players.Length; lane++)
-        {
-            var side = (int)players[lane].Player;
-            _previousBest[lane] = Shell.Arcade.ArcadeScore ? 0 : Shell.Best(side, players[lane].Chart.ToString())?.Score ?? 0;
-            TaikoGuest.LastCourse[side] = Math.Min((int)players[lane].Course, (int)TaikoCourse.Oni);
-        }
-        if (Shell.Skin.Gameplay is NijiiroGameplaySkin skin)
-            (skin.PreviousBests, skin.CreditSongs) = (_previousBest, Shell.Arcade.Home ? 0 : Stages);
-        _lastStage = !Shell.Arcade.Home && Stage >= Stages;
-        NijiiroScreens.Instance.Song = picked.SongId;
+        prepareResults(request);
         return true;
     }
 
@@ -930,6 +946,7 @@ internal sealed class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelec
             }
         }
         NijiiroIndicators.Words = catalog.Wordlist;
+        LumenPlayer.GameWord = catalog.Wordlist.GetValueOrDefault;
         if (Shell.Skin.Gameplay is Waddamburo.Skins.Nijiiro.NijiiroGameplaySkin skin)
             (skin.Wordlist, skin.English) = (catalog.Wordlist, English);
         Console.WriteLine($"Nijiiro: {catalog.Songs.Count} songs by genre: " + string.Join(", ",

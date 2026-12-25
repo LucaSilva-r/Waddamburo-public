@@ -86,6 +86,12 @@ public sealed record SongSelectCategory(
     public string? FeatureArt { get; init; }
 }
 
+/// <summary>
+/// A game's own Song Select folder: its art's label (a genre's, or one of the built-in folders'), its songs in its order, and
+/// for a themed folder (no such genre) its name and text.
+/// </summary>
+public sealed record SongSelectFolder(string Label, string Name, string? Description, IReadOnlyList<SongKey> Songs);
+
 /// <summary>A search's query and matching songs, in order (any library).</summary>
 public sealed record SongSearchResults(string Query, IReadOnlyList<SongKey> Songs);
 
@@ -169,6 +175,8 @@ public sealed class SongSelectCatalogView
     /// <paramref name="browse"/> (the osu!lazer library only) groups its songs into folders and sorts
     /// them, with a Group and a Sort spine after the folders to change either.
     /// <paramref name="onlySong"/> lists that song alone.
+    /// <paramref name="folders"/> puts the folders and their songs in a game's own order, with its themed folders.
+    /// <paramref name="recommend"/> lists the recommended folder (Green's).
     /// <paramref name="eventFolder"/> lists the running event's stock songs in a folder of its name (none listed: no folder).
     /// <paramref name="byGame"/> (the Wii and Wii U libraries) lists one folder per disc instead of the genres; a Group spine switches.
     /// </summary>
@@ -180,7 +188,8 @@ public sealed class SongSelectCatalogView
         Func<SongKey, SongDescriptor?>? received = null, bool courseStar = false, IReadOnlyList<string>? recentCharts = null, Random? random = null, bool rollFolder = false,
         SongSelectEvent? eventFolder = null, bool byGame = false, bool everyLibrary = false, int? folderLimit = null,
         Func<SongDescriptor, IEnumerable<SongDescriptor>>? entries = null, IReadOnlyList<string>? aiChallenge = null,
-        bool hasAiChallengeArt = false)
+        bool hasAiChallengeArt = false, IReadOnlyList<SongSelectFolder>? folders = null,
+        bool recommend = true)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         _entries = entries;
@@ -258,7 +267,10 @@ public sealed class SongSelectCatalogView
         // Its boards keep the title outline of the folder each song comes from (user-observed on the game).
         foreach (var genre in genres)
             foreach (var song in genre.Songs)
+            {
                 _homeStyles.TryAdd(song.Descriptor.Key, genre.BoardStyle);
+                _homeLabels.TryAdd(song.Descriptor.Key, genre.AuthoredLabel);
+            }
         var courseStarFolder = _courseStarPool.IsEmpty ? [] : new[]
         {
             new SongSelectCategory(CourseStarKey, "Difficulty", CourseStarLabel,
@@ -322,7 +334,7 @@ public sealed class SongSelectCatalogView
         }
         // The player's own folders come last, as the game assigns them (traced with a card: genres, dan dojo, お気に入り,
         // 最近あそんだ曲; おすすめ, which it never lists, before them as in the movie's developer set). Our tree has them first.
-        var own = recommendFolder.Concat(favouriteFolder).Concat(historyFolder).ToArray();
+        var own = (recommend ? recommendFolder : []).Concat(favouriteFolder).Concat(historyFolder).ToArray();
         var categories = searchFolder.Concat(tutorialFolder).Concat(courseStarFolder).Concat(extraFolders).Concat(everyLibrary ? own : []).Concat(genres)
             .Concat(danDojo && mode == SongSelectMode.Normal && library is null or SongSourceKind.Stock ? new[]
             {
@@ -356,13 +368,34 @@ public sealed class SongSelectCatalogView
             categories = categories.Append(new SongSelectCategory(new CategoryKey(SongSourceKind.Stock, "mode-switch"),
                 mode == SongSelectMode.Waiwai ? "To Normal" : "To Waiwai", ModeSwitchLabel,
                 SongCategoryPresentation.FolderEnd, boardStyle(""), []));
-        Categories = [.. categories];
+        Categories = folders?.SelectMany(static folder => folder.Songs).FirstOrDefault()?.Source is { } home
+            ? arranged([.. categories], folders, home) : [.. categories];
         // An online guest picks a course on the host's song: it alone, in a folder of its own.
         if (onlySong is not null && (Categories.SelectMany(static category => category.Songs)
                 .FirstOrDefault(entry => entry.Descriptor.Key == onlySong)
                 ?? (received?.Invoke(onlySong) is { } sent ? CreateSong(sent) : null)) is { } only)
             Categories = [new SongSelectCategory(new CategoryKey(onlySong.Source, "online-song"), "Online", FeatureLabel,
                 SongCategoryPresentation.AlwaysVisible, boardStyle(""), [only])];
+    }
+
+    // A game's folders in its order; those it does not know after them (the other libraries), the search before.
+    private static ImmutableArray<SongSelectCategory> arranged(SongSelectCategory[] categories, IReadOnlyList<SongSelectFolder> folders, SongSourceKind library)
+    {
+        var songs = categories.Where(category => category.Library == library).SelectMany(static category => category.Songs)
+            .DistinctBy(static song => song.Descriptor.Key).ToDictionary(static song => song.Descriptor.Key);
+        var result = categories.Where(static category => category.Key == SearchKey).ToList();
+        foreach (var folder in folders)
+        {
+            SongSelectSong[] listed = [.. folder.Songs.Distinct().Where(songs.ContainsKey).Select(key => songs[key])];
+            if (Array.Find(categories, category => category.AuthoredLabel == folder.Label
+                && (category.Library is null || category.Library == library)) is { } known)
+                result.Add(listed.Length == 0 ? known : known with { Songs = [.. listed.Concat(known.Songs).DistinctBy(static song => song.Descriptor.Key)] });
+            else if (listed.Length > 0)
+                result.Add(new SongSelectCategory(new CategoryKey(library, "folder:" + folder.Label), folder.Name, folder.Label,
+                    SongCategoryPresentation.AlwaysVisible, boardStyle(""), [.. listed]) { Library = library, Description = folder.Description });
+        }
+        var placed = result.Select(static category => category.Key).ToHashSet();
+        return [.. result, .. categories.Where(category => !placed.Contains(category.Key))];
     }
 
     public SongSelectMode Mode { get; }
@@ -473,6 +506,10 @@ public sealed class SongSelectCatalogView
     private readonly SongCatalogSnapshot _snapshot;
     private readonly ImmutableArray<SongSelectSong> _courseStarPool;
     private readonly Dictionary<SongKey, SongBoardTextureStyle> _homeStyles = [];
+    private readonly Dictionary<SongKey, string> _homeLabels = [];
+
+    /// <summary>The art label of the genre folder a song is from, whichever folder lists it.</summary>
+    public string? HomeLabel(SongKey song) => _homeLabels.GetValueOrDefault(song);
 
     /// <summary>The songs the random-pick folder's shuffling titles come from (its pool, shuffled).</summary>
     public ImmutableArray<SongSelectSong> RollPool { get; }
@@ -488,10 +525,10 @@ public sealed class SongSelectCatalogView
 
     // A course's ★ as the panel counts it (1-10). ponytail: Oni only on the おに board; Ura charts are left out.
     private static int? star(SongSelectSong song, int course) =>
-        (uint)course < 4 && song.Level((TaikoCourse)course) is { } level ? Math.Clamp(level, 1, MostStars[course]) : null;
+        (uint)course < 5 && song.Level((TaikoCourse)course) is { } level ? Math.Clamp(level, 1, MostStars[course]) : null;
 
     // The screen's ★ scale ends here for each course: a custom chart above it counts as the last ★.
-    private static readonly int[] MostStars = [5, 7, 8, 10];
+    private static readonly int[] MostStars = [5, 7, 8, 10, 10];
 
     /// <summary>
     /// How many listed songs each course has at each ★ (index course * 10 + ★ - 1), or only those
@@ -499,21 +536,21 @@ public sealed class SongSelectCatalogView
     /// </summary>
     public int[] CourseStarCounts(Func<SongSelectSong, int, bool>? counts = null)
     {
-        var totals = new int[40];
+        var totals = new int[50];
         foreach (var song in _courseStarPool)
-            for (var course = 0; course < 4; course++)
+            for (var course = 0; course < 5; course++)
                 if (star(song, course) is { } stars && counts?.Invoke(song, course) != false)
                     totals[course * 10 + stars - 1]++;
         return totals;
     }
 
-    /// <summary>How many listed songs have <paramref name="course"/> (0 easy..3 oni) at <paramref name="stars"/>.</summary>
+    /// <summary>How many listed songs have <paramref name="course"/> (0 easy..4 ura) at <paramref name="stars"/>.</summary>
     public int CourseStarCount(int course, int stars) => _courseStarPool.Count(song => star(song, course) == stars);
 
     /// <summary>The listed songs whose <paramref name="course"/> is at <paramref name="stars"/>.</summary>
     public IEnumerable<SongSelectSong> CourseStarSongs(int course, int stars) => _courseStarPool.Where(song => star(song, course) == stars);
 
-    /// <summary>A song's ★ on a course (0 easy..3 oni) as the panel counts it; null without that course.</summary>
+    /// <summary>A song's ★ on a course (0 easy..4 ura) as the panel counts it; null without that course.</summary>
     public static int? CourseStar(SongSelectSong song, int course) => star(song, course);
 
     /// <summary>Fills the by-difficulty folder with the songs of that course and ★ (library order).</summary>

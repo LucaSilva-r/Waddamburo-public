@@ -854,8 +854,8 @@ internal sealed partial class GameShell : IDisposable
             _spectrum = Audio is null ? null : new AudioSpectrum(Audio.Mixer.Format.SampleRate);
             Previews = Audio is null
                 ? null
-                : new SongPreviewController(Audio, Assets, FindJingle("JINGLE_GENRE.nub"), FindJingle("JINGLE_WAIGENRE.nub"),
-                    FindJingle("JINGLE_AIBTL_GENRE.nub"))
+                : new SongPreviewController(Audio, Assets, FindJingle("JINGLE_GENRE.nub") ?? nijiiroTune("bgm_senkyoku_v12a"),
+                    FindJingle("JINGLE_WAIGENRE.nub"), FindJingle("JINGLE_AIBTL_GENRE.nub") ?? nijiiroTune("bgm_aisenkyoku_v12g"))
                 {
                     // A song's beat comes from its first chart (they share their audio and its tempo).
                     Beats = new MusicBeats(song => FindSong(song)?.Descriptor.Charts.FirstOrDefault() is { } chart
@@ -1005,12 +1005,11 @@ internal sealed partial class GameShell : IDisposable
             if (Frontend.GreenOverlays && Boot.HasGreenData)
                 MovieContent.FrontendTextures = LobbyArt.ForPackage;
             MovieContent.FrontendRoot = Frontend.GreenOverlays ? Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays : null;
-            static string? greenScript(string scene) =>
-                new[] { SkinDevReload.Folder, InstalledSkins.GreenOverlays }.OfType<string>()
-                    .Select(folder => Path.Combine(folder, scene, "main.as")).FirstOrDefault(File.Exists);
+            static string? script(string scripts, string scene) => new[] { SkinDevReload.Folder, scripts }.OfType<string>()
+                .Select(folder => Path.Combine(folder, scene, "main.as")).FirstOrDefault(File.Exists);
             // Green's player entry and song select run our scripts (the --skin-dev folder's first, so edits need no build).
-            GreenSkin.EntryScript = Frontend.GameMovies ? greenScript("entry") : null;
-            Waddamburo.Skins.Green.GreenSongSelectRewrite.Script = Frontend.GameMovies ? greenScript("song_select") : null;
+            GreenSkin.EntryScript = Frontend.GameMovies ? script(InstalledSkins.GreenOverlays, "entry") : null;
+            Waddamburo.Skins.Green.GreenSongSelectRewrite.Script = Frontend.GameMovies ? script(InstalledSkins.GreenOverlays, "song_select") : null;
             // Waddamburo's screens: the skin's scenes.json (the user's movies folder before the bundled one) over the built-in ones.
             Frontends.WaddamburoScreens.Instance.Skin = Waddamburo.Game.Scenes.SkinScenes.Find([MovieContent.PackageRoot, MovieContent.BundledRoot],
                 static problem => Console.Error.WriteLine($"Skin scenes ignored: {problem}"));
@@ -1037,7 +1036,11 @@ internal sealed partial class GameShell : IDisposable
             // Waddamburo's frontend never shows a movie of the game's: a slot without one of ours shows a placeholder.
             MovieContent.PackagesOnly = () => !Frontend.GameMovies;
             if (Frontend.ScriptedScreens)
+            {
+                Waddamburo.Skins.Nijiiro.NijiiroSongSelectRewrite.Script = DiagnosticSwitches.NijiiroOwn ? script(InstalledSkins.NijiiroScripts, "song_select") : null;
+                MovieContent.Compose = Waddamburo.Skins.Nijiiro.NijiiroSongSelectRewrite.Compose;
                 Frontends.NijiiroSceneFlow.UseEnsoMovies(MovieContent, Arcade);
+            }
             _presenter = new ScenePresenter(Application, MovieContent, () => Arcade.UpscaleTextures && Application.ShowUpscaled ? Upscale?.Scale ?? 0 : 0);
             Scenes = new SceneSwitcher(this, _presenter, flowOf, blackLoadingFrame);
             MovieContent.Reuse = _presenter.Reuse;
@@ -1146,6 +1149,9 @@ internal sealed partial class GameShell : IDisposable
             throw _boot.Fail(exception);
         }
     }
+
+    private string? nijiiroTune(string bank) => Frontend.ScriptedScreens && Frontends.NijiiroSceneFlow.DataFolder(Arcade) is { } data
+        && Path.Combine(data, "sound", bank + ".nus3bank") is var path && File.Exists(path) ? path : null;
 
     public string? FindJingle(string fileName)
     {

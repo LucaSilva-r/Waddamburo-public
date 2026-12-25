@@ -34,6 +34,12 @@ internal sealed class SongSelectSetup(
     /// </summary>
     public Func<bool>? LibraryTree { get; init; }
 
+    /// <summary>The folders that are Green's own are offered: to Waiwai (two players), How to Play, the recommended songs.</summary>
+    public bool GreenFolders { get; init; } = true;
+
+    /// <summary>The home library's folders as its game orders them (null: genres in the catalog's order).</summary>
+    public Func<IReadOnlyList<SongSelectFolder>>? Folders { get; set; }
+
     /// <summary>The player is in an online room: songs are played together, so no dan dojo.</summary>
     public Func<bool>? InOnlineRoom { get; init; }
 
@@ -50,6 +56,9 @@ internal sealed class SongSelectSetup(
     public Func<SongSelectEvent?>? Event { get; init; }
     public Func<bool>? HasAiChallengeArt { get; init; }
     public Func<IReadOnlyList<string>?>? AiChallenge { get; init; }
+
+    /// <summary>The library Song Select first opens on; null (or not there): the first.</summary>
+    public SongSourceKind? HomeLibrary { init => Memory.Home = value; }
 
     /// <summary>What the next Song Select starts on (the library, the osu! grouping, a search, an online song).</summary>
     public SongSelectMemory Memory { get; } = new(catalog, arcadeSettings);
@@ -134,7 +143,7 @@ internal sealed class SongSelectSetup(
         var tree = LibraryTree?.Invoke() == true;
         var linked = Credit.Waiwai || tree ? Array.Empty<SongSourceKind>() : memory.Libraries();
         return new SongSelectCatalogView(catalog.Without(lockedSongs()), Credit.Waiwai ? SongSelectMode.Waiwai : SongSelectMode.Normal,
-            modeSwitch: Credit.TwoPlayers, library: linked.Length > 0 && memory.OnlineSong is null ? memory.Library : null,
+            modeSwitch: Credit.TwoPlayers && GreenFolders, library: linked.Length > 0 && memory.OnlineSong is null ? memory.Library : null,
             everyLibrary: tree && memory.OnlineSong is null,
             // Green's movie lists up to 999 songs a folder; ours has no limit.
             folderLimit: tree ? null : Waddamburo.Skins.Green.Screens.SongSelectLimits.MaxFolderSongs,
@@ -143,7 +152,7 @@ internal sealed class SongSelectSetup(
             links: linked.Where(library => library != memory.Library), favourites: Favourites?.Songs,
             // ponytail: no How to Play in our tree (Waddamburo's frontend) until it has a tutorial of its own (user, 2026-12-05).
             // Nor in an online room (it plays alone; the room's Song Select lays itself out again, as for the dan dojo).
-            tutorial: !tree && HomeTutorialSeen?.Invoke() != true && InOnlineRoom?.Invoke() != true
+            recommend: GreenFolders, tutorial: !tree && GreenFolders && HomeTutorialSeen?.Invoke() != true && InOnlineRoom?.Invoke() != true
                 && !(Credit.AiBattle ? Credit.AiTutorialSeen : Credit.Waiwai ? Credit.WaiwaiTutorialSeen : Credit.TutorialSeen),
             browse: memory.OsuBrowse, search: memory.Search, // As on the game: no dan dojo for two players, or without an account (it works offline once its list is saved); Waddamburo's frontend enters Dan Dojo from the entry screen instead.
             danDojo: !tree && !Credit.AiBattle && Dan?.Available == true && !Credit.TwoPlayers && TaikoGuest.Profiles[Credit.PlayerSide] is not null
@@ -154,6 +163,7 @@ internal sealed class SongSelectSetup(
             hasAiChallengeArt: Credit.AiBattle && HasAiChallengeArt?.Invoke() == true,
             aiChallenge: Credit.AiBattle && memory.OnlineSong is null ? AiChallenge?.Invoke() : null,
             eventFolder: memory.OnlineSong is null ? Event?.Invoke() : null, byGame: memory.WiiByGame,
+            folders: linked.Length == 0 || memory.Library == memory.Home ? Folders?.Invoke() : null,
             recentCharts: Credit.TwoPlayers || memory.OnlineSong is not null ? null : RecentCharts?.Invoke(Credit.PlayerSide));
     }
 }

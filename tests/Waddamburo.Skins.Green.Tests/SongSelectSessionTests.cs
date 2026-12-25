@@ -137,6 +137,24 @@ public sealed class SongSelectSessionTests
     }
 
     [Fact]
+    public async Task AGamesFoldersComeInItsOrderWithItsThemedOnes()
+    {
+        using var catalog = new GlobalSongCatalog([new SyntheticProvider()]);
+        var snapshot = await catalog.RefreshAsync();
+        var song = Assert.Single(snapshot.Songs.Keys);
+        var view = new SongSelectCatalogView(snapshot, library: song.Source, courseStar: true, recommend: false, folders:
+        [
+            new("event1", "Themed", "Its text", [song]),
+            new("event2", "Nothing of it here", null, [new(song.Source, "other")]),
+            new("アニメ", "Anime", null, [song]),
+            new(SongSelectCatalogView.CourseStarLabel, "Difficulty", null, []),
+        ]);
+        Assert.Equal(["event1", "アニメ", SongSelectCatalogView.CourseStarLabel], view.Categories.Select(static category => category.AuthoredLabel));
+        Assert.Equal(("Themed", "Its text"), (view.Categories[0].Name, view.Categories[0].Description));
+        Assert.Equal("アニメ", view.HomeLabel(song));
+    }
+
+    [Fact]
     public async Task CourseStarFolderListsSongsOfTheChosenCourseAndStar()
     {
         using var catalog = new GlobalSongCatalog([new SyntheticProvider()]);

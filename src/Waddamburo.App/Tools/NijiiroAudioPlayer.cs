@@ -106,7 +106,7 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
                     else if (!_disposed && !tone.Loop && tone.TotalSamples < 6L * tone.SampleRate)
                         try
                         {
-                            _warmed.Enqueue(((path, tone.StreamIndex), decodeClip(path, tone, format)));
+                            _warmed.Enqueue(((path, tone.StreamIndex), DecodeClip(path, tone, format)));
                         }
                         catch (Exception exception) when (exception is IOException or InvalidDataException or InvalidOperationException)
                         {
@@ -423,7 +423,7 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
         if (!_decoding.ContainsKey(key))
         {
             var format = _audio!.Mixer.Format;
-            _decoding[key] = Task.Run(() => decodeClip(path, tone, format));
+            _decoding[key] = Task.Run(() => DecodeClip(path, tone, format));
         }
 
         if (isBgm)
@@ -433,7 +433,7 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
         _deferred.Add(pending);
     }
 
-    private static AudioClip decodeClip(string path, Nus3BankTone tone, SdlAudioFormat format)
+    internal static AudioClip DecodeClip(string path, Nus3BankTone tone, SdlAudioFormat format)
     {
         var clip = AudioClip.Load(path, format, TimeSpan.FromMinutes(2), sourceStreamIndex: tone.Subsong);
         if (tone.Loop && clip.LoopRegion is null && tone.LoopEndSample > tone.LoopStartSample && tone.SampleRate > 0)

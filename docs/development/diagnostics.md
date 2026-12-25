@@ -283,6 +283,7 @@ that uses it). A switch is on with `1` unless its line says otherwise.
 | `WADDAMBURO_ICON_GALLERY` | 1: Show sample song icons and top-ten popularity badges in Green song select. | Game |
 | `WADDAMBURO_INPUT_TRACE` | 1: presses printed in --press format (KEY@tick). | App |
 | `WADDAMBURO_NAME` | Player 1's name board shows this name. | App |
+| `WADDAMBURO_NIJIIRO_OWN` | 1: Nijiiro's song select on our own script (skins/nijiiro) instead of the game's, while it is being written. | App |
 | `WADDAMBURO_NO_ATLAS` | 1: every texture on its own, no atlas pages (comparisons; a GPU that misdraws the atlas). | Platform.Sdl |
 | `WADDAMBURO_NO_GENRE_PATCH` | 1: Song Select's movie runs without the genre patch. | Game |
 | `WADDAMBURO_ONLINE_ECHO` | Online play alone: your own hits come back as the partner's lane, this many ms later. | App |

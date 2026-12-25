@@ -70,6 +70,9 @@ internal static class DiagnosticSwitches
     /// <summary>WADDAMBURO_NAME: Player 1's name board shows this name.</summary>
     public static string? Name => Environment.GetEnvironmentVariable("WADDAMBURO_NAME");
 
+    /// <summary>WADDAMBURO_NIJIIRO_OWN=1: Nijiiro's Song Select on our own script (skins/nijiiro), being built; else its Lua.</summary>
+    public static bool NijiiroOwn => Environment.GetEnvironmentVariable("WADDAMBURO_NIJIIRO_OWN") == "1";
+
     /// <summary>WADDAMBURO_ONLINE_ECHO: Online play alone: your own hits come back as the partner's lane, this many ms later.</summary>
     public static string? OnlineEcho => Environment.GetEnvironmentVariable("WADDAMBURO_ONLINE_ECHO");
 

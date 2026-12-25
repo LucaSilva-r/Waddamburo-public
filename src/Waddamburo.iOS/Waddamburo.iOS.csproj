@@ -54,5 +54,6 @@
     <BundleResource Include="../../skins/starter/**/*" Exclude="../../skins/starter/.git;../../skins/starter/.editor/**"
                     Link="skins/starter/%(RecursiveDir)%(Filename)%(Extension)" />
     <BundleResource Include="../../skins/green/**/*" Link="skins/green/%(RecursiveDir)%(Filename)%(Extension)" />
+    <BundleResource Include="../../skins/nijiiro/**/*" Link="skins/nijiiro/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

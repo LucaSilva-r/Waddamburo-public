@@ -37,6 +37,7 @@
     <!-- The Green frontend's own overlays (leaderboard, notices…) in Green's look: not a skin to choose. Not its waddamburo/
          (a run with the skin folder as the game root leaves its downloaded fonts and logs there: 17 MB). -->
     <Content Include="../../skins/green/**/*" Exclude="../../skins/green/.*;../../skins/green/.*/**;../../skins/green/waddamburo/**" LinkBase="skins/green" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../skins/nijiiro/**/*" Exclude="../../skins/nijiiro/.*;../../skins/nijiiro/.*/**" LinkBase="skins/nijiiro" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- Bundled fonts (SIL OFL 1.1; BundledFonts.cs, THIRD_PARTY_NOTICES.md), gzipped. -->

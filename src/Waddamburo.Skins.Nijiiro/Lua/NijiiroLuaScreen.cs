@@ -29,6 +29,10 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
     private static string donMotion(string name) => DonMotions.TryGetValue(name, out var file) ? file
         : name.StartsWith("don_", StringComparison.Ordinal) ? name : "don_" + name;
 
+    /// <summary>A side's Don-chan by the game's motion names, for a screen on our own script.</summary>
+    public static void MoveDon(int side, string? motion, string? loop) =>
+        Don?.Motion(side, motion is null ? null : donMotion(motion), loop is null ? null : donMotion(loop));
+
     private readonly HashSet<int> _availableTones = [];
     private readonly DonMotionTick[] _donMotions = [new(), new()];
 
@@ -127,7 +131,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         if (Don is { } don)
         {
             don.Reset();
-            bindDon(rootLayer.Player);
+            BindDon(rootLayer.Player);
         }
         var layers = new List<LumenSceneLayer> { rootLayer };
         if (id == NijiiroScreenId.Entry && _players?.Card is not null && source.Exists(CardWindowMovie))
@@ -668,7 +672,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             var record = prepared.Remove(side, out var next) && next.Song == song && next.Course == course
                 ? next.Best : read(side, song, course);
             if (traceCalls) Console.WriteLine($"[lua-call] record {side} {song} {course} -> {record}");
-            c.Return(table(("crown", record?.Crown ?? 0), ("scoreRank", scoreRank(record?.Score ?? 0)),
+            c.Return(table(("crown", record?.Crown ?? 0), ("scoreRank", ScoreRank(record?.Score ?? 0)),
                 ("isPlay", record.HasValue),
                 ("crown_section", list([.. (sectionCrowns?.Invoke(side, song, course) ?? []).Select(static crown => (LuaValue)crown)])),
                 ("hiScore", highScore(record))));
@@ -685,7 +689,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             {
                 var record = read(side, song, course);
                 crowns[course + 1] = record?.Crown ?? 0;
-                ranks[course + 1] = scoreRank(record?.Score ?? 0);
+                ranks[course + 1] = ScoreRank(record?.Score ?? 0);
                 if (record is { } current && (highest is null || current.Score > highest.Value.Score))
                     highest = current;
             }
@@ -717,7 +721,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         foreach (var (score, crown) in _players.Bests(side, course))
         {
             crowns[Math.Clamp(crown, 0, 3)]++;
-            ranks[scoreRank(score)]++;
+            ranks[ScoreRank(score)]++;
         }
         records["crown_num"] = list([.. crowns.Select(static n => (LuaValue)n)]);
         records["scorerank_num"] = list([.. ranks.Select(static n => (LuaValue)n)]);
@@ -848,7 +852,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         g["g_dramrollNum"] = pair(play => play.RollHits);
         g["g_tamashiiGage"] = pair(play => play.GaugeSegments);
         g["g_crown"] = pair(crown);
-        g["g_scoreRank"] = pair(play => scoreRank(play.RankedScore));
+        g["g_scoreRank"] = pair(play => ScoreRank(play.RankedScore));
         g["g_resultType"] = pair(play => play.Cleared ? (play.Miss == 0 ? 2 : 1) : 0);
         g["g_isCardUser"] = list(players?.HasAccount(0) == true, second is not null && players?.HasAccount(1) == true);
         g["g_resultDispOffDonKatsu"] = list(false, false);
@@ -900,7 +904,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         g["g_ensoResult_"] = !r.Cleared ? 0 : r.Miss != 0 ? 1 : r.Good != 0 ? 2 : 3;
         g["g_difficulty_"] = r.CourseIndex;
         g["g_crown_"] = crown(r);
-        g["g_scoreRank_"] = scoreRank(r.RankedScore);
+        g["g_scoreRank_"] = ScoreRank(r.RankedScore);
         g["g_tamashiiGage_"] = r.GaugeSegments;
         g["g_scoreNum_"] = r.Score;
         g["g_goodNum_"] = r.Great;
@@ -953,10 +957,10 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         g["g_totalDifficulty_"] = each(plays, static play => play.CourseIndex);
         g["g_totalScoreNum_"] = each(plays, static play => play.Score);
         g["g_totalCrown_"] = each(plays, static play => crown(play));
-        g["g_totalscoreRank_"] = each(plays, static play => scoreRank(play.RankedScore));
+        g["g_totalscoreRank_"] = each(plays, static play => ScoreRank(play.RankedScore));
         g["g_totalBestScoreNum_"] = each(plays, static play => play.PreviousBest ?? 0);
         g["g_totalBestCrown_"] = each(plays, static _ => 0);
-        g["g_totalBestScoreRank_"] = each(plays, static play => scoreRank(play.PreviousBest ?? 0));
+        g["g_totalBestScoreRank_"] = each(plays, static play => ScoreRank(play.PreviousBest ?? 0));
         g["g_totalSectionCrown_"] = each(plays, static play => each(play.Ai!.Sections, static section => section.Crown));
         g["g_totalSectionTotalScore_"] = each(plays, static play => each(play.Ai!.Scores, static score => score));
         g["g_totalBestSectionCrown_"] = each(plays, static play => each(bests(play.Ai!), static section => section.Crown));
@@ -1215,7 +1219,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
 
     // The event's folder comes first: the event's own themed folder where the game has one, else おすすめ楽曲特集, whose
     // songs only the arcade's server knew. It holds the event's songs alone (the ones that earn tickets).
-    internal static IReadOnlyList<NijiiroFolder> EventFirst(IReadOnlyList<NijiiroFolder> folders, NijiiroEvent running,
+    public static IReadOnlyList<NijiiroFolder> EventFirst(IReadOnlyList<NijiiroFolder> folders, NijiiroEvent running,
         IReadOnlyList<NijiiroSongEntry> catalog)
     {
         var id = EventFolder(running);
@@ -1224,10 +1228,10 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
             : [own with { Songs = songs, Swapped = [] }, .. folders.Where(folder => folder.Id != id)];
     }
 
-    internal static string EventFolder(NijiiroEvent running) => running.Key switch { "touhou" => "event1", "imas" => "event2", _ => "event3" };
+    public static string EventFolder(NijiiroEvent running) => running.Key switch { "touhou" => "event1", "imas" => "event2", _ => "event3" };
 
     // The installation's folders, or the genres and the sort without its folder table.
-    internal static IReadOnlyList<NijiiroFolder> SongFolders(NijiiroCatalogData catalog)
+    public static IReadOnlyList<NijiiroFolder> SongFolders(NijiiroCatalogData catalog)
     {
         if (catalog.Folders.Count > 0)
             return catalog.Folders;
@@ -1442,7 +1446,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         child.Advance(LumenInputSnapshot.Empty);
         var id = _movies.Count;
         _movies.Add(child);
-        bindDon(child);
+        BindDon(child);
         if (Id == NijiiroScreenId.SongSelect && Path.GetFileNameWithoutExtension(stripLumenPrefix(moviePath)) == "common_song_select_main_diff_board")
         {
             // The flip between Oni and Ura creates fresh title clips on the board timeline.
@@ -1498,7 +1502,8 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
     }
 
     /// <summary>ScoreRank's value for a score (kIkiWhite from 500 000, up a rank each 100 000 to kKiwami at 1 000 000).</summary>
-    private static int scoreRank(long score) => score switch
+    /// <summary>A score's rank: 0 none, 1 to 7.</summary>
+    public static int ScoreRank(long score) => score switch
     {
         >= 1_000_000 => 7, >= 950_000 => 6, >= 900_000 => 5, >= 800_000 => 4,
         >= 700_000 => 3, >= 600_000 => 2, >= 500_000 => 1, _ => 0,
@@ -1523,7 +1528,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         return t;
     }
 
-    private static void bindDon(LumenPlayer movie)
+    public static void BindDon(LumenPlayer movie)
     {
         if (Don is not { } don) return;
         // Each don1p / don2p clip's quad is a whole 16:9 frame of the Don render (1920x1080 in entry, 960x540 in

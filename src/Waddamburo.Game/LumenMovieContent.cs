@@ -8,6 +8,7 @@ using Waddamburo.Formats.Diagnostics;
 using Waddamburo.Formats.IO;
 using Waddamburo.Formats.Lmb;
 using Waddamburo.Formats.Nut;
+using Waddamburo.Formats.Package;
 using Waddamburo.Lumen.Runtime;
 
 namespace Waddamburo.Game;
@@ -35,6 +36,19 @@ public sealed class LumenMovieContent
 
     /// <summary>The same movie (textures shared) with another definition: a rescripted one (MovieRescript).</summary>
     public LumenMovieContent WithDefinition(LmbMovieDefinition definition) => new(Name, definition, Textures, Diagnostics);
+
+    /// <summary>This movie with others in its clips for good (<see cref="MovieMerge"/>), their textures after its own.</summary>
+    /// <param name="children">Each movie and the clips it goes into.</param>
+    public LumenMovieContent WithMovies(params IEnumerable<(LumenMovieContent Movie, string[] Clips)> children)
+    {
+        var (definition, textures) = (Definition, Textures);
+        foreach (var (movie, clips) in children)
+        {
+            definition = MovieMerge.Mount(definition, clips, movie.Definition, textures.Length);
+            textures = [.. textures, .. movie.Textures];
+        }
+        return new(Name, definition, textures, Diagnostics);
+    }
 
     public ImmutableArray<ParseDiagnostic> Diagnostics { get; }
 

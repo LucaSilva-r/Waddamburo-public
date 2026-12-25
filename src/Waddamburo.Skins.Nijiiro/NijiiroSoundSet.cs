@@ -48,8 +48,13 @@ public sealed class NijiiroSoundSet(string soundRoot, ISoundSet fallback) : ISou
         {
             "drum.don" or "drum.ka" => cue($"se_neiro_{Math.Clamp(request.Tone, 0, 19):00}_v12a",
                 $"{(request.Name == "drum.don" ? "don" : "katsu")}_{side}", SoundBus.Drum),
-            "ui.don" => cue("se_common_v12a", "don_c", SoundBus.Drum),
-            "ui.ka" => cue("se_common_v12a", "katsu_c", SoundBus.Drum),
+            "ui.don" => cue("se_common_v12a", $"don_{side}", SoundBus.Drum),
+            "ui.ka" => cue("se_common_v12a", $"katsu_{side}", SoundBus.Drum),
+            "ui.cancel" => cue("se_common_v12a", $"primal_cancel_{side}", SoundBus.Drum),
+            "ui.error" => cue("se_common_v12a", $"beep_{side}"),
+            // Our scripts name the game's own: bank/tone.
+            var name when name.Split('/') is [var bank, var tone] =>
+                cue(bank, tone, bank.StartsWith("voice_", StringComparison.Ordinal) ? SoundBus.Voice : SoundBus.Menu),
             "roll.voice" => cue("voice_enso_v12a", $"renda_{side}", SoundBus.Voice),
             "balloon.popped" => cue("se_enso_v12a", $"balloon_success_{side}"),
             "kusudama.popped" => cue("se_enso_v12a", "kusudama_success"),

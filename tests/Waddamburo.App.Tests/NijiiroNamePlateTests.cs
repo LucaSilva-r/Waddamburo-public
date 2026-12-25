@@ -35,14 +35,14 @@ public sealed class NijiiroNamePlateTests
             validationContext: new LmbSemanticValidationContext(0));
         var player = new LumenPlayer(definition.Value, 1280, 720);
         player.Advance(LumenInputSnapshot.Empty);
-        NijiiroLaneMovies.SetNamePlate(player, side, "Sample", "Champion", plate);
+        NijiiroGameplaySkin.SetNamePlate(player, side, "Sample", "Champion", plate);
         for (var frame = 0; frame < 17; frame++) player.Advance(LumenInputSnapshot.Empty);
         Assert.Equal((side + 2, false), player.InstanceFrame("main"));
         Assert.Equal((expected, false), player.InstanceFrame("main/title_instance"));
         var labels = player.CreateRenderSnapshot().Quads.Select(q => q.NativeSurface?.Value).ToArray();
         Assert.Contains(labels, key => key?.EndsWith(":Sample", StringComparison.Ordinal) == true);
         Assert.Contains(labels, key => key?.EndsWith(":Champion", StringComparison.Ordinal) == true);
-        NijiiroLaneMovies.SetNamePlate(player, side, "Guest", "", 0);
+        NijiiroGameplaySkin.SetNamePlate(player, side, "Guest", "", 0);
         Assert.Equal((side, false), player.InstanceFrame("main"));
         Assert.False(player.IsInstanceVisible("main/title_instance"));
     }

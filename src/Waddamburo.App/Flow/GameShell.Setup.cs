@@ -80,7 +80,9 @@ internal sealed partial class GameShell
             InOnlineRoom = () => Room.Session is not null,
             Received = ReceivedSongs.Find,
             RandomSongFolder = () => Arcade.RandomSongFolder,
-            LibraryTree = () => !Frontend.GameMovies,
+            LibraryTree = () => Frontend.LibraryTree,
+            GreenFolders = !Frontend.ScriptedScreens,
+            HomeLibrary = Frontend.ScriptedScreens ? SongSourceKind.Nijiiro : null,
             HomeTutorialSeen = () => Arcade.Home && Arcade.TutorialSeen,
         };
 
@@ -254,6 +256,7 @@ internal sealed partial class GameShell
         BenchmarkFlow benchmark)
     {
         var scenes = new Frontends.NijiiroSceneFlow(this, songSelect);
+        Select.Folders = scenes.SongFolders;
         return new()
         {
             [FlowScenes.Boot] = scenes,

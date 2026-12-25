@@ -13,7 +13,7 @@ internal sealed partial class SongSelectFlow
     // The list of what the session's catalog holds, rows built and crowns hooked up.
     private LibraryRows songRows(SongSelectSession session, List<LibraryNode>? tree = null)
     {
-        var loaded = _songRows = new LibraryRows(tree ?? songTree(session.Catalog, Shell.Frontend.GameMovies), oneOpen: true);
+        var loaded = _songRows = new LibraryRows(tree ?? songTree(session.Catalog, Shell.Frontend.GameMovies, !Shell.Frontend.LibraryTree), oneOpen: true);
         Array.Fill(_bestChartKey, null); // read the bests again: a song may have been played since
         Array.Fill(_bestPlayer, long.MinValue);
         _crowns.Clear();
@@ -40,6 +40,16 @@ internal sealed partial class SongSelectFlow
                 _ => "",
             }));
         };
+        loaded.CourseScores = (node, side) =>
+        {
+            if (node.Tag is not SongTag tag || !catalog.TryGetSong(tag.Folder, tag.Song, out var song))
+                return null;
+            var scores = new long?[CourseNames.Length];
+            foreach (var chart in song.Descriptor.Charts)
+                if (chart.Course is { } course && (uint)course < CourseNames.Length && Shell.Best(side, chart.Key.ToString()) is { } best)
+                    scores[(int)course] = Math.Max(scores[(int)course] ?? 0, best.Score);
+            return Array.TrueForAll(scores, static score => score is null) ? null : string.Join(",", scores);
+        };
         loaded.ChartCrown = (node, side) => node.Tag is ChartTag tag && earned[side] is { Count: > 0 } crowns
             && catalog.TryGetSong(tag.Folder, tag.Song, out var song) && (uint)tag.Chart < (uint)song.Descriptor.Charts.Length
             && crowns.TryGetValue(song.Descriptor.Charts[tag.Chart].Key.ToString(), out var crown)
@@ -52,6 +62,7 @@ internal sealed partial class SongSelectFlow
             : null;
         var libraryStyles = Shell.Frontend.GameMovies && _songMovie is { } movie
             ? GreenLibraryArt.Bind(movie, session, Shell.Credit.AiBattle) : null;
+        loaded.Genre = node => node.Tag is SongTag tag && catalog.TryGetSong(tag.Folder, tag.Song, out var song) ? catalog.HomeLabel(song.Descriptor.Key) : null;
         loaded.Style = node => node.Tag switch
         {
             FolderTag folder => libraryStyles?.GetValueOrDefault(folder.Folder) ?? catalog.Categories.ElementAtOrDefault(folder.Folder)?.AuthoredLabel,
@@ -143,12 +154,12 @@ internal sealed partial class SongSelectFlow
     // (drums close the folder without the trill), never first or last: opening another folder closes this one
     // (LibraryRows.OneOpen), and the back key closes it.
     // rollBoard: the random folder is one rolling song board at the top, as Green's movie has it, not a folder.
-    private static List<LibraryNode> songTree(SongSelectCatalogView catalog, bool rollBoard)
+    private static List<LibraryNode> songTree(SongSelectCatalogView catalog, bool rollBoard, bool descriptions)
     {
         var top = new List<LibraryNode>();
         var libraries = new Dictionary<SongSourceKind, LibraryNode>();
         var grouped = catalog.Categories.Select(static category => category.Library).OfType<SongSourceKind>().Distinct().Skip(1).Any();
-        foreach (var folder in songFolders(catalog))
+        foreach (var folder in songFolders(catalog, descriptions))
         {
             var category = catalog.Categories[((FolderTag)folder.Tag!).Folder];
             if (rollBoard && (category.Presentation & SongCategoryPresentation.Roll) != 0)
@@ -181,7 +192,7 @@ internal sealed partial class SongSelectFlow
 
     private static readonly TaikoCourse[] AllCourses = Enum.GetValues<TaikoCourse>();
 
-    private static List<LibraryNode> songFolders(SongSelectCatalogView catalog)
+    private static List<LibraryNode> songFolders(SongSelectCatalogView catalog, bool descriptions)
     {
         var folders = new List<LibraryNode>(catalog.Categories.Length);
         for (var index = 0; index < catalog.Categories.Length; index++)
@@ -192,6 +203,7 @@ internal sealed partial class SongSelectFlow
             var folder = new LibraryNode(LibraryNodeKind.Folder, category.Name)
             {
                 Tag = new FolderTag(categoryIndex, choice),
+                Subtitle = descriptions ? category.Description ?? category.Art?.Lines : null,
                 ReplacesList = category.Link is not null,
                 ExitsList = choice && category.Link is null,
                 InitialCount = choice ? 0 : category.Songs.Length,
@@ -376,7 +388,7 @@ internal sealed partial class SongSelectFlow
         _rebuilding = Task.Run(() =>
         {
             var view = Shell.Select.CreateView();
-            return (view, songTree(view, Shell.Frontend.GameMovies));
+            return (view, songTree(view, Shell.Frontend.GameMovies, !Shell.Frontend.LibraryTree));
         });
     }
 

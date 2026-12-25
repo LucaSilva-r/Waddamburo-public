@@ -28,7 +28,7 @@ internal sealed partial class SongSelectFlow
     private SongSourceKind? _openLibrary;
     internal bool HasSongProvider => _songMovie is not null && _songRows is not null && ReferenceEquals(_songScene, Shell.Active);
 
-    internal bool BrowsingGreenList => _songMovie is not null && Shell.Hosts.SongSelect?.Session.Report("mode") is "list";
+    internal bool BrowsingSongList => _songMovie is not null && Shell.Hosts.SongSelect?.Session.Report("mode") is "list";
 
     internal bool GreenSongFocused => _songMovie is not null && Shell.Hosts.SongSelect?.Session.Report("songFocused") is true;
 
@@ -65,6 +65,9 @@ internal sealed partial class SongSelectFlow
     }
 
     private LumenGameSceneInstance? _songScene;
+
+    /// <summary>A frontend whose script moves its Don-chan (don.motion): the drum's side, the motion, the loop after it.</summary>
+    public Action<int, string?, string?>? DonMotion { get; set; }
 
     // Our song select's options menu (Green's sets them on its course boards): one step of a drum's option.
     private static string? stepOption(LumenPlayer movie, int side, string option, int step)
@@ -120,8 +123,8 @@ internal sealed partial class SongSelectFlow
                     && arguments[1].Kind == LumenHostValueKind.Text && arguments[2].Kind == LumenHostValueKind.Text
                     ? rows(loaded => drawRowArt(loaded, host.Session, movie, row, arguments[1].AsString(), arguments[2].AsString()))
                     : "row.art takes a row, a fill slot and an art form")
-                .Handle("stars.choose", arguments => at(arguments, 0) is { } stars and >= 0 and < 40
-                    ? rows(loaded => chooseStars(loaded, host.Session.Catalog, stars)) : "stars.choose takes an index of stars.songs (0 to 39)")
+                .Handle("stars.choose", arguments => at(arguments, 0) is { } stars and >= 0 and < 50
+                    ? rows(loaded => chooseStars(loaded, host.Session.Catalog, stars)) : "stars.choose takes an index of stars.songs (0 to 49)")
                 .Handle("song.preview", _ => rows(loaded => previewSong(loaded, host.Session)))
                 .Handle("song.stop", arguments =>
                 {
@@ -168,6 +171,16 @@ internal sealed partial class SongSelectFlow
                 })
                 .Handle("select.extend", arguments => arguments is [{ Kind: LumenHostValueKind.Text } phase]
                     && host.Session.ExtendCountdown(phase.AsString()) ? null : "no extension due for this phase")
+                .Handle("don.motion", arguments =>
+                {
+                    if (DonMotion is null)
+                        return "this frontend's Don-chan moves by himself";
+                    if (arguments.Length < 3 || at(arguments, 2) is not (1 or 2))
+                        return "don.motion takes a motion, the loop after it (either may be undefined) and a drum (1 or 2)";
+                    var names = arguments.Take(2).Select(static name => name.Kind == LumenHostValueKind.Text ? name.AsString() : null).ToArray();
+                    DonMotion(at(arguments, 2)!.Value - 1, names[0], names[1]);
+                    return null;
+                })
                 .Handle("drum.sounds", arguments =>
                 {
                     Shell.OwnDrumSounds = arguments is [{ Kind: LumenHostValueKind.Boolean } on] && !on.AsBoolean() ? movie : null;

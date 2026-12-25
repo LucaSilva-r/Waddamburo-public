@@ -1,0 +1,131 @@
+using Waddamburo.Catalog;
+using Waddamburo.Game;
+using Waddamburo.Game.Flow;
+using Waddamburo.Game.Gameplay;
+using Waddamburo.Game.Scenes;
+using Waddamburo.Game.SongSelect;
+using Waddamburo.Lumen.Runtime;
+using Waddamburo.Skins.Nijiiro;
+using Waddamburo.Skins.Nijiiro.Lua;
+
+namespace Waddamburo.App.Frontends;
+
+/// <summary>
+/// Song Select on our own script (skins/nijiiro/song_select): its flow is the engine's (SongSelectFlow); this adds what is
+/// Nijiiro's own on that screen (name plates, Don-chan, the records board) and keeps what the results ask for.
+/// </summary>
+internal sealed partial class NijiiroSceneFlow
+{
+    private bool own => Shell.Active.Id == FlowScenes.SongSelect && NijiiroScreens.OwnSongSelect(Shell.Credit.AiBattle);
+
+    private LumenPlayer? _own; // the movie told
+    private (object?, object?, string?, string?) _ownTold;
+
+    /// <summary>The installation's folders for the engine's Song Select (SongSelectSetup.Folders).</summary>
+    public IReadOnlyList<SongSelectFolder> SongFolders() => (_installation ??= open())?.Catalog is { } catalog ? songFolders(catalog) : [];
+
+    private void enterOwn()
+    {
+        _own = null;
+        songSelect.DonMotion = NijiiroLuaScreen.MoveDon;
+        if (NijiiroLuaScreen.Don is not { } don)
+            return;
+        don.Reset();
+    }
+
+    // The plates, the records and the songs of the credit: told again when a player changes under the screen.
+    private void tellOwn()
+    {
+        if (Shell.Active.Player.Layers.Select(static layer => layer.Player).FirstOrDefault(static movie => movie.UsesProvider) is not { } movie)
+            return;
+        var now = (TaikoGuest.Profiles[0], TaikoGuest.Profiles[1], Name(0), Name(1));
+        if (movie == _own && now == _ownTold)
+            return;
+        (_own, _ownTold) = (movie, now);
+        NijiiroLuaScreen.BindDon(movie);
+        movie.Publish("song.stage", LumenHostValue.FromNumber(Stage));
+        movie.Publish("song.stages", Shell.Arcade.Home ? LumenHostValue.Undefined : LumenHostValue.FromNumber(Stages));
+        for (var side = 0; side < 2; side++)
+        {
+            Shell.Don?.SetLook(side, Look(side));
+            NijiiroGameplaySkin.SetNamePlate(movie, side, Name(side) ?? "", Title(side) ?? "", TitlePlate(side), $"main/plate_{side + 1}p_instance/main");
+            var course = Math.Clamp(CrownCourse(side), 0, 3);
+            movie.Publish("player.recordCourse", LumenHostValue.FromNumber(course), side + 1);
+            var record = new int[10];
+            if (HasAccount(side))
+                foreach (var (score, crown) in Bests(side, course))
+                {
+                    if (crown is >= 1 and <= 3)
+                        record[crown - 1]++;
+                    if (NijiiroLuaScreen.ScoreRank(score) is > 0 and var rank)
+                        record[2 + rank]++;
+                }
+            for (var index = 0; index < record.Length; index++)
+                movie.PublishItem("player.record", index, HasAccount(side) ? LumenHostValue.FromNumber(record[index]) : LumenHostValue.Undefined, side + 1);
+        }
+    }
+
+    // The engine's labels of the folders it makes itself (or knows by genre); a themed folder keeps the game's own name.
+    private static readonly Dictionary<string, string> s_folderLabels = new(StringComparer.Ordinal)
+    {
+        ["pops"] = "J-POP", ["anime"] = "アニメ", ["kids"] = "童謡", ["vocaloid"] = "ボーカロイド", ["game"] = "ゲームミュージック",
+        ["namco"] = "ナムコオリジナル", ["variety"] = "バラエティ", ["classic"] = "クラシック",
+        ["sort_select"] = SongSelectCatalogView.CourseStarLabel, ["favorite"] = SongSelectCatalogView.FavouritesLabel,
+        ["recent"] = SongSelectCatalogView.HistoryLabel, ["howto"] = SongSelectCatalogView.TutorialLabel, ["dani"] = SongSelectCatalogView.DanLabel,
+    };
+
+    // The installation's folders in its order, the running event's first.
+    // ponytail: the songs a themed folder shows by their subtitle while closed (NijiiroFolder.Swapped) show their title.
+    private IReadOnlyList<SongSelectFolder> songFolders(NijiiroCatalogData catalog)
+    {
+        var running = Event;
+        var folders = NijiiroLuaScreen.SongFolders(catalog);
+        if (running is not null)
+            folders = NijiiroLuaScreen.EventFirst(folders, running, catalog.Songs);
+        var songs = catalog.Songs.DistinctBy(static song => song.UniqueId).ToDictionary(static song => song.UniqueId, static song => song.Id);
+        return [.. folders.Select(folder =>
+        {
+            var live = running is not null && folder.Id == NijiiroLuaScreen.EventFolder(running);
+            return new SongSelectFolder(s_folderLabels.GetValueOrDefault(folder.Id, folder.Id),
+                live ? running!.Name : catalog.Wordlist.GetValueOrDefault("folder_" + folder.Id, folder.Id),
+                live ? running!.Intro : catalog.Wordlist.GetValueOrDefault("folder_intro_" + folder.Id),
+                [.. folder.Songs.Where(songs.ContainsKey).Select(id => new SongKey(SongSourceKind.Nijiiro, songs[id]))]);
+        })];
+    }
+
+    // The cover our Song Select is entered under opens once the list is up.
+    private void openOwn()
+    {
+        if (!Shell.Overlay.IsShown || Shell.Scenes.FadePending)
+            _opening = false;
+        if (!_opening || Shell.Overlay.Player is not { } cover || Shell.Tick - _enteredAt < 2 || !songSelect.HasSongProvider)
+            return;
+        if (!_revealing)
+        {
+            Shell.Overlay.Reveal();
+            _revealing = true;
+        }
+        else if (!cover.IsPlaying)
+        {
+            Shell.Overlay.Clear();
+            _opening = false;
+        }
+    }
+
+    // What the results and the song's own parts need of a pick, whichever Song Select made it.
+    private void prepareResults(PlayRequest request)
+    {
+        _lastSong = request.Song.StableId;
+        for (var lane = 0; lane < request.Players.Length; lane++)
+        {
+            var side = (int)request.Players[lane].Player;
+            // Score saving runs before Results. Keep each lane's previous score for its own chart.
+            _previousBest[lane] = Shell.Arcade.ArcadeScore ? 0 : Shell.Best(side, request.Players[lane].Chart.ToString())?.Score ?? 0;
+            TaikoGuest.LastCourse[side] = Math.Min((int)request.Players[lane].Course, (int)TaikoCourse.Oni);
+        }
+        if (Shell.Skin.Gameplay is NijiiroGameplaySkin skin)
+            (skin.PreviousBests, skin.CreditSongs) = (_previousBest, Shell.Arcade.Home ? 0 : Stages);
+        _lastStage = !Shell.Arcade.Home && Stage >= Stages;
+        NijiiroScreens.Instance.Song = request.Song.Source == SongSourceKind.Nijiiro ? request.Song.StableId : null;
+    }
+}

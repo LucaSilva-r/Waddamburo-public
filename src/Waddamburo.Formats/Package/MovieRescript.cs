@@ -35,8 +35,52 @@ public static class MovieRescript
             else if (command.Kind == LmbCommandKind.DoAction && frame == 0)
                 firstFrame.Add(command.ActionIndex);
         }
+        // A root without a script there (Nijiiro's entry) gets one, last in its first frame.
         if (firstFrame.Count == 0)
-            throw new FormatException($"{file}: the movie's root has no first-frame script to replace.");
+        {
+            var added = new LmbAction(movie.Actions.Length, [0x00], -1) { Code = new Avm1CodeBlock(0, 0, []) };
+            var timeline = root.Timeline.ToList();
+            var start = timeline.FindIndex(static each => each.Kind == LmbCommandKind.ShowFrame);
+            if (start < 0)
+                throw new FormatException($"{file}: the movie's root has no frame to run a script on.");
+            var end = timeline.FindIndex(start + 1, static each => each.Kind is LmbCommandKind.ShowFrame or LmbCommandKind.FrameKey);
+            timeline.Insert(end < 0 ? timeline.Count : end, LmbTimelineCommand.DoAction((uint)added.Index, 0, timeline[start].RawRecord));
+            timeline[start] = timeline[start] with { DeclaredCommandCount = timeline[start].DeclaredCommandCount + 1 };
+            movie = movie with
+            {
+                Actions = [.. movie.Actions, added],
+                Sprites = [.. movie.Sprites.Select(each => each.CharacterId == rootId ? each with { Timeline = [.. timeline] } : each)],
+            };
+            firstFrame.Add((uint)added.Index);
+        }
+
+        // Timelines may share one action (a bare stop()): the root's are its own, or our script would run on the others too.
+        var uses = movie.Sprites.SelectMany(static each => each.Timeline).Where(static each => each.Kind == LmbCommandKind.DoAction)
+            .CountBy(static each => each.ActionIndex).ToDictionary();
+        var own = new List<LmbAction>();
+        var timelineNow = movie.Sprites.First(each => each.CharacterId == rootId).Timeline.ToArray();
+        var at0 = 0u;
+        for (int i = 0, n = 0; i < timelineNow.Length; i++)
+        {
+            if (timelineNow[i].Kind == LmbCommandKind.ShowFrame)
+                at0 = timelineNow[i].Frame;
+            else if (timelineNow[i].Kind == LmbCommandKind.DoAction && at0 == 0)
+            {
+                if (uses[firstFrame[n]] > 1)
+                {
+                    own.Add(movie.Actions[(int)firstFrame[n]] with { Index = movie.Actions.Length + own.Count });
+                    firstFrame[n] = (uint)own[^1].Index;
+                    timelineNow[i] = timelineNow[i] with { ActionIndex = firstFrame[n] };
+                }
+                n++;
+            }
+        }
+        if (own.Count > 0)
+            movie = movie with
+            {
+                Actions = [.. movie.Actions, .. own],
+                Sprites = [.. movie.Sprites.Select(each => each.CharacterId == rootId ? each with { Timeline = [.. timelineNow] } : each)],
+            };
 
         var strings = movie.Strings.ToList();
         var index = new Dictionary<string, ushort>(StringComparer.Ordinal);

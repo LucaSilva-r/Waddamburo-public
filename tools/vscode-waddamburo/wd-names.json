@@ -442,6 +442,14 @@
       "sample": "2"
     },
     {
+      "name": "song.stages",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "How many songs the credit has; undefined at home.",
+      "sample": "3"
+    },
+    {
       "name": "song.finalStage",
       "kind": "state",
       "type": "bool",
@@ -544,6 +552,30 @@
       "scope": "select",
       "description": "This drum's last course column, 0 (Easy) to 3 (Oni), undefined before a choice.",
       "sample": "0"
+    },
+    {
+      "name": "player.record",
+      "kind": "list",
+      "type": "number",
+      "scope": "select",
+      "description": "Per drum, the songs with each result on player.recordCourse: 0 to 2 cleared, full combo, all good; 3 to 9 the seven score ranks. Undefined without an account.",
+      "sample": "12"
+    },
+    {
+      "name": "player.recordCourse",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "Per drum, the course player.record counts, 0 (Easy) to 3 (Oni).",
+      "sample": "3"
+    },
+    {
+      "name": "don.motion",
+      "kind": "request",
+      "type": "motion: text, loop: text, drum: number (1 or 2)",
+      "scope": "select",
+      "description": "A drum's Don-chan plays a motion, then loops the second (either may be undefined). Frontends whose Don-chan the script drives.",
+      "sample": "\"full_combo\", \"result_clear_loop\", 1"
     },
     {
       "name": "player.lastChart",
@@ -738,6 +770,14 @@
       "sample": "clear,,fullCombo,,"
     },
     {
+      "name": "row.scores",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "Per drum, comma-separated best scores from easy to ura, empty where never played. Undefined without any.",
+      "sample": "812000,,654300,,"
+    },
+    {
       "name": "row.crown",
       "kind": "list",
       "type": "text",
@@ -783,6 +823,14 @@
       "type": "text",
       "scope": "select",
       "description": "A row's art style: Green's genre art label of the folder it is (or is in), such as アニメ or おすすめ; no value for a row without one (a library).",
+      "sample": "アニメ"
+    },
+    {
+      "name": "row.genre",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "A song's own genre's art style (as row.style), whichever folder lists it; no value for other rows.",
       "sample": "アニメ"
     },
     {
@@ -974,7 +1022,7 @@
       "kind": "list",
       "type": "number",
       "scope": "select",
-      "description": "The by-difficulty folder: how many songs a course has at a ★, by index course * 10 + ★ - 1 (course 0 Easy to 3 Oni); undefined without that folder.",
+      "description": "The by-difficulty folder: how many songs a course has at a ★, by index course * 10 + ★ - 1 (course 0 Easy to 4 Ura); undefined without that folder.",
       "sample": "12"
     },
     {
@@ -1230,7 +1278,7 @@
       "kind": "state",
       "type": "bool",
       "scope": "select",
-      "description": "Green home song select receives pointer navigation while overlays are closed.",
+      "description": "A game's song list at home (Green, Nijiiro) receives pointer navigation while overlays are closed.",
       "sample": "true"
     },
     {
@@ -1238,7 +1286,7 @@
       "kind": "state",
       "type": "number",
       "scope": "select",
-      "description": "Held rim direction on Green home song select. Left is -1, right is 1 and neutral is 0.",
+      "description": "Held rim direction on a game's song list at home (Green, Nijiiro). Left is -1, right is 1 and neutral is 0.",
       "sample": "0"
     },
     {

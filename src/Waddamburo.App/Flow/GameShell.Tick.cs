@@ -184,7 +184,7 @@ internal sealed partial class GameShell
         if (Reload.Tick() || !_home.MenuOpen && overlaysTake(keys, escape))
         {
             scene = flowOf(Active.Id);
-            if (greenListActive())
+            if (scrollListActive())
                 SongSelectFlow.PublishNavigation(0, false, toolbarEdge(true));
             publishAppState(scene);
             // An overlay that only types (the lobby's prompt, which the lobby movie draws) leaves the pointer to the
@@ -223,7 +223,7 @@ internal sealed partial class GameShell
             return;
         if (!Scenes.OnLane)
             menuDrumHits(keys);
-        if (greenList)
+        if (scrollListActive())
         {
             // Movies normally receive one pulse per hit. Keep that path intact and expose sustained input separately.
             bool rim(int index) => held.IsDown(SdlInputBindings.Pads[index]);
@@ -403,8 +403,11 @@ internal sealed partial class GameShell
 
     private bool providerEntry() => Active.Id == FlowScenes.Entry && _playerSetup is not null && Hosts.Entry?.Movie?.UsesProvider == true;
 
-    private bool greenListActive() => Arcade.Home && Frontend.GameMovies && Active.Id == FlowScenes.SongSelect
+    // A game's song list on our own script, at home: it scrolls under a held key, a mouse or a finger.
+    private bool scrollListActive() => Arcade.Home && Frontend.GreenOverlays && Active.Id == FlowScenes.SongSelect
         && SongSelectFlow.HasSongProvider;
+
+    private bool greenListActive() => Frontend.GameMovies && scrollListActive();
 
     // Who takes the pointer now (PointerInput: the screen; OverlayPointer: the open overlay), and whether the skin's
     // leaderboard or notices panel is that overlay. Again when a frame is drawn: a menu opened since the tick shows no
@@ -424,7 +427,7 @@ internal sealed partial class GameShell
         Application.BackInMenus = !Frontend.GameMovies || Arcade.FreeMovies || pointer;
         Application.RightClickBack = pointer && !builtIn;
         // A held direction already plays one Ka per passing board. SDL repeats would add unrelated hits.
-        Application.ContinuousNavigation = greenList && !builtIn && SongSelectFlow.BrowsingGreenList;
+        Application.ContinuousNavigation = scrollListActive() && !builtIn && SongSelectFlow.BrowsingSongList;
         Application.PointerInput = builtIn || pointer || Frontend.GameMovies && (Active.Id == FlowScenes.Online || Active.Id == FlowScenes.DonRoom)
             || !Frontend.GameMovies && !Scenes.OnLane && Active.Id != FlowScenes.Boot
             && Active.Id != FlowScenes.Logo && Active.Id != FlowScenes.Title && Active.Id != FlowScenes.Caution && Active.Id != FlowScenes.Movie;

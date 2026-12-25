@@ -21,6 +21,9 @@ public static class InstalledSkins
     /// <summary>The Green frontend's own overlay movies (indicator/scores, notices…), drawn over Green's movies.</summary>
     public static string GreenOverlays => Path.Combine(ContentDirectory, "skins", "green");
 
+    /// <summary>The Nijiiro frontend's scripts, run on its installed movies.</summary>
+    public static string NijiiroScripts => Path.Combine(ContentDirectory, "skins", "nijiiro");
+
     public static InstalledSkin[] List(string home)
     {
         var root = Path.Combine(home, "skins");

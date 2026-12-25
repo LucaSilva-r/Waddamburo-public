@@ -308,6 +308,12 @@ public sealed class LibraryRows
         }
     }
 
+    /// <summary>A song's own genre's art label, in a folder that lists several (row.genre).</summary>
+    public Func<LibraryNode, string?>? Genre { get; set; }
+
+    /// <summary>Best scores by course for a row and zero-based player side (row.scores).</summary>
+    public Func<LibraryNode, int, string?>? CourseScores { get; set; }
+
     /// <summary>A dan course's best pass for row.medal: red or gold; null for none (the host's score store answers).</summary>
     public Func<LibraryNode, string?>? Medal
     {
@@ -386,7 +392,10 @@ public sealed class LibraryRows
             movie.PublishItem("row.support", index, text(Support?.Invoke(node)));
             movie.PublishItem("row.folder", index, LumenHostValue.FromString(_rows[_tops[index]].Node.Title));
             for (var side = 0; side < 2; side++)
+            {
                 movie.PublishItem("row.crowns", index, text(CourseCrowns?.Invoke(node, side)), side + 1);
+                movie.PublishItem("row.scores", index, text(CourseScores?.Invoke(node, side)), side + 1);
+            }
             var crown = Crown?.Invoke(node);
             movie.PublishItem("row.crown", index, text(crown?.Crown));
             movie.PublishItem("row.crownCourse", index, text(crown?.Course));
@@ -394,6 +403,7 @@ public sealed class LibraryRows
                 ? LumenHostValue.FromNumber(course.Course.Rank) : LumenHostValue.Undefined);
             movie.PublishItem("row.medal", index, text(Medal?.Invoke(node)));
             movie.PublishItem("row.style", index, text(Style?.Invoke(node)));
+            movie.PublishItem("row.genre", index, text(Genre?.Invoke(node)));
             _published.Add(index);
         }
         SelectionChanged = false;
@@ -451,10 +461,13 @@ public sealed class LibraryRows
     {
         foreach (var name in Names) movie.PublishItem(name, index, LumenHostValue.Undefined);
         for (var drum = 1; drum <= 2; drum++)
+        {
             movie.PublishItem("row.crowns", index, LumenHostValue.Undefined, drum);
+            movie.PublishItem("row.scores", index, LumenHostValue.Undefined, drum);
+        }
     }
 
-    private static readonly string[] Names = ["row.kind", "row.depth", "row.opened", "row.title", "row.subtitle", "row.count", "row.replacesList", "row.exitsList", "row.rolls",
+    private static readonly string[] Names = ["row.kind", "row.genre", "row.depth", "row.opened", "row.title", "row.subtitle", "row.count", "row.replacesList", "row.exitsList", "row.rolls",
         "row.stars", "row.course", "row.playable", "row.levels", "row.icons", "row.songRank", "row.branches", "row.support",
         "row.crown", "row.crownCourse", "row.folder", "row.rank", "row.medal"];
 

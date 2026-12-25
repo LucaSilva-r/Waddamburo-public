@@ -16,6 +16,7 @@ namespace Waddamburo.Lumen.Runtime;
 //                          every frame): the same number twice, nothing the engine tells it changed in between
 //   Wd.setting(key)        the player's value of one of the skin's own settings (skin.json "settings"); undefined
 //                          when the skin declares no such setting
+//   Wd.word(key)           a text of the game's own word list, in the player's language; undefined without one
 // Without a player a movie gets its own drum's: a part made once serves either drum and never learns its number. A
 // movie that belongs to no drum (one both share, like the song's title) gets player 1's.
 // The engine side is Publish (state) and Emit (event). Scopes are a check, not a wall: any name may be asked for at
@@ -39,6 +40,9 @@ public sealed partial class LumenPlayer
     /// The skin's own settings as <c>Wd.setting(key)</c> reads them (the app sets it once; undefined: no such setting).
     /// </summary>
     public static Func<string, LumenHostValue>? SkinSetting { get; set; }
+
+    /// <summary>The game's own word list as <c>Wd.word(key)</c> reads it (its frontend sets it once; null: no such word).</summary>
+    public static Func<string, string?>? GameWord { get; set; }
 
     /// <summary>The movie's scripts name the provider (or it has asked it for something): it is one of ours, made for it.</summary>
     public bool UsesProvider { get; private set; }
@@ -255,6 +259,8 @@ public sealed partial class LumenPlayer
         });
         wd.Properties["setting"] = new Avm1MethodWrapper((_, arguments) => new Avm1Lookup(true,
             arguments.Count > 0 && arguments[0].String is { } key && SkinSetting?.Invoke(key) is { } value ? fromHostValue(value) : Avm1Value.Undefined));
+        wd.Properties["word"] = new Avm1MethodWrapper((_, arguments) => new Avm1Lookup(true,
+            arguments.Count > 0 && arguments[0].String is { } key && GameWord?.Invoke(key) is { } word ? word : Avm1Value.Undefined));
         // Wd.format(value, "+{,}"): the value as a bound field's "format" shows it (LumenFormat).
         wd.Properties["format"] = new Avm1MethodWrapper((_, arguments) => new Avm1Lookup(true, arguments.Count < 1 ? ""
             : LumenFormat.Apply(arguments.Count > 1 ? arguments[1].String : null, toHostValue(arguments[0]), toAvmString(arguments[0]))));

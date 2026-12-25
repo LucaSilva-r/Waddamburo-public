@@ -470,6 +470,8 @@ The default selection still checks the existing `USRDIR/waddamburo/movies/` over
   under the skin picker. Drumhead and Starter declare `screen` and effect switches (`noteMotion`, `flights`, `goGo`, `comboSigns`, `points`, `gauge`, `counts`, `drumHit`, `judgement`). Taiko Green's own settings (random song folder, arcade HUD, texture language, Show Oni,
   fast song scroll, song skins, tutorials, timer freeze) are its frontend's page the same way (`HomeMenu.GreenSection`);
   the attract and Don-chan voice volumes stay in Sound, shown when the frontend has an attract loop or a mascot.
+- `Wd.word("key")` reads a text of the player's own game installation (Nijiiro's word list), in the game's language;
+  undefined without one. Only scripts for a game's own movies (`skins/nijiiro`) use it: a skin brings its own texts.
 - `scenes.json` (`Game/Scenes/SkinScenes.cs`): Waddamburo's frontend's screens as data, which movies make each screen
   and where. `{"format": 1, "scenes": {"<screen>": {"layers": [{"movie": "entry/entry", "role": "player-entry",
   "x": 0, "y": 0, "side": 0}]}}}`. `movie` is the package folder under the skin; `role` is the host that drives it

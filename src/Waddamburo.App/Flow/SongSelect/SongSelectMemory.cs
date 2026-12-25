@@ -15,10 +15,13 @@ internal sealed class SongSelectMemory(SongCatalogSnapshot catalog, Func<ArcadeS
     /// <summary>The song library normal Song Select lists (home mode switches between them).</summary>
     public SongSourceKind Library
     {
-        get => _library ??= Libraries().FirstOrDefault();
+        get => _library ??= Home is { } home && Libraries().Contains(home) ? home : Libraries().FirstOrDefault();
         set => (_libraryLeft, _library) = (Library, value);
     }
     private SongSourceKind? _library, _libraryLeft;
+
+    /// <summary>The library to start on (null: the first).</summary>
+    public SongSourceKind? Home { get; set; }
 
     /// <summary>The osu!lazer library's grouping and order (from the settings; its spines cycle them).</summary>
     public SongBrowse OsuBrowse { get; set; } = arcadeSettings().OsuBrowse;

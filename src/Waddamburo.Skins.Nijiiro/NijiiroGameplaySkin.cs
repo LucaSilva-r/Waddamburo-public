@@ -14,6 +14,22 @@ namespace Waddamburo.Skins.Nijiiro;
 /// </summary>
 public sealed class NijiiroGameplaySkin : IGameplaySkin
 {
+    /// <summary>A name_plate movie: the drum, the name, and its title on the title's background.</summary>
+    /// <param name="main">The plate's main clip, where the movie is part of another.</param>
+    public static void SetNamePlate(LumenPlayer board, int side, string name, string title, int plate, string main = "main")
+    {
+        var drum = side == 1 ? "2p" : "1p";
+        var titled = !string.IsNullOrWhiteSpace(title);
+        // Both timelines are selectors. Playing either one advances into the other layouts or backgrounds.
+        board.TryGotoLabel(main, drum + (titled ? "_shougou" : "_coin"), play: false);
+        board.TryGotoLabel(main + "/plate_player_no", drum, play: false);
+        board.TryGotoLabel(main + "/title_instance", NijiiroLaneMovies.TitleLabel(plate), play: false);
+        board.SetInstanceHidden(main + "/title_instance", !titled);
+        board.SetInstanceHidden(main + "/ai_title_instance", true);
+        board.SetInstanceText(main + "/text_title", titled ? title : "");
+        board.SetInstanceText(main + "/text_name", name);
+    }
+
     public LumenSceneLayer? KadonCopy(LumenSceneLayer layer, LumenMovieContent content) => null;
 
     // The lane's flights, made just before its movies: they also play the movies' stacked copies (Pops).
@@ -770,20 +786,6 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         "toho_y22_qr", "toho_y22_1", "toho_y22_2", "toho_y22_3", "toho_y22_4", "toho_y22_5",
         "aprilfool_1", "aprilfool_2", "aprilfool_3", "aprilfool_4", "aprilfool_5", "aprilfool_6"];
 
-    internal static void SetNamePlate(LumenPlayer board, int side, string name, string title, int plate)
-    {
-        var drum = side == 1 ? "2p" : "1p";
-        var titled = !string.IsNullOrWhiteSpace(title);
-        // Both timelines are selectors. Playing either one advances into the other layouts or backgrounds.
-        board.TryGotoLabel("main", drum + (titled ? "_shougou" : "_coin"), play: false);
-        board.TryGotoLabel("main/plate_player_no", drum, play: false);
-        board.TryGotoLabel("main/title_instance", TitleLabel(plate), play: false);
-        board.SetInstanceHidden("main/title_instance", !titled);
-        board.SetInstanceHidden("main/ai_title_instance", true);
-        board.SetInstanceText("main/text_title", titled ? title : "");
-        board.SetInstanceText("main/text_name", name);
-    }
-
     public void SetUpBoard(bool twoPlayers, int side, bool sharedVoltage, TaikoCourse course, bool dan)
     {
         _previousBest = _bests.ElementAtOrDefault(twoPlayers ? side : 0);
@@ -817,7 +819,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             if (_aiDon = sharedVoltage)
             {
                 _lane?.TryGotoLabel("", "ai", play: false);
-                SetNamePlate(_namePlate, side, "", "", 0);
+                NijiiroGameplaySkin.SetNamePlate(_namePlate, side, "", "", 0);
                 _namePlate.TryGotoLabel("main", "ai", play: false);
                 _namePlate.Advance(LumenInputSnapshot.Empty);
                 _namePlate.SetInstanceText("main/text_name", _wordlist?.GetValueOrDefault("ai_result_rival_name_default") ?? "AIどん");
@@ -826,7 +828,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             {
                 // A lone right-drum player is shown as 1P, as on Song Select (the game's entry makes them 1P).
                 var shown = twoPlayers ? side : 0;
-                SetNamePlate(_namePlate, shown, TaikoGuest.Profiles[side] is null && _wordlist?.GetValueOrDefault($"name_entry_default_name_0{shown + 1}")
+                NijiiroGameplaySkin.SetNamePlate(_namePlate, shown, TaikoGuest.Profiles[side] is null && _wordlist?.GetValueOrDefault($"name_entry_default_name_0{shown + 1}")
                     is { Length: > 0 } name ? name : TaikoGuest.Name(side), TaikoGuest.Title(side), TaikoGuest.TitlePlate(side));
             }
         _steps = NijiiroGameplaySkin.ComboSteps(course);
