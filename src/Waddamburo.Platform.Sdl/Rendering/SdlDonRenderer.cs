@@ -59,6 +59,10 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
             0, 0, -0.05f, 0,
             0, 0, 0.5f, 1);
 
+    /// <summary>The same camera standing as far to the model's other side (x negated).</summary>
+    public static Matrix4x4 FromOtherSide(Matrix4x4 camera) =>
+        Matrix4x4.CreateScale(-1, 1, 1) * camera * Matrix4x4.CreateScale(-1, 1, 1);
+
     private static Matrix4x4 withDonDepth(Matrix4x4 camera)
     {
         // The menu camera is stored as a combined matrix. Replace only its depth
@@ -478,9 +482,12 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
             _ => PlayerOneCamera,
         };
         // Both gameplay lanes face the same way; only menu scenes stand the second player opposite.
-        // Nijiiro's AI-Don is mirrored on the battle's panel but not in its balloon.
-        var reflectedCamera = _nijiiro ? _reversed[playerIndex] && _layouts[playerIndex] != DonCameraLayout.Balloon
-            : playerIndex == 1 && _mirrorPlayerTwoCamera && _layouts[playerIndex] != DonCameraLayout.Gameplay;
+        // Nijiiro looks at a reversed Don-chan from the other side, unmirrored (its AI-Don: on the battle's panel but not
+        // in its balloon); Green mirrors the picture.
+        var otherSide = _nijiiro && _reversed[playerIndex] && _layouts[playerIndex] != DonCameraLayout.Balloon;
+        if (otherSide)
+            camera = FromOtherSide(camera);
+        var reflectedCamera = !_nijiiro && playerIndex == 1 && _mirrorPlayerTwoCamera && _layouts[playerIndex] != DonCameraLayout.Gameplay;
         if (reflectedCamera)
         {
             camera.M11 = -camera.M11;
@@ -543,7 +550,7 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
             : matrices[1];
         // Still in the preview: its motion's first frame, the sprite the picture picked.
         var accessoryMeshes = accessory?.Pose(playerIndex == PreviewSlot ? 0 : _accessoryTicks[playerIndex], placement, accessoryCamera,
-            MemoryMarshal.Cast<float, Matrix4x4>(_accessoryUniforms.AsSpan()), playerIndex == PreviewSlot ? PreviewPuchiFrame : null);
+            MemoryMarshal.Cast<float, Matrix4x4>(_accessoryUniforms.AsSpan()), playerIndex == PreviewSlot ? PreviewPuchiFrame : null, otherSide);
         if (playerIndex == PreviewSlot)
             PreviewPuchiArea = accessory is null ? default : puchiArea(accessory.Bounds, camera);
 
@@ -1081,11 +1088,11 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
         /// Writes the camera and the accessory palette (its bones on top of Don's placement bone) and
         /// returns the current sprite's meshes.
         /// </summary>
-        public List<GpuMesh> Pose(double ticks, Matrix4x4 donPlacement, Matrix4x4 camera, Span<Matrix4x4> uniforms, int? sprite = null)
+        public List<GpuMesh> Pose(double ticks, Matrix4x4 donPlacement, Matrix4x4 camera, Span<Matrix4x4> uniforms, int? sprite = null, bool otherSide = false)
         {
             Span<Matrix4x4> world = stackalloc Matrix4x4[Skeleton?.Channels.Length ?? 1];
             if (Loop is null || Skeleton is null)
-                world[0] = nijiiroPuchiFloat(ticks);
+                world[0] = nijiiroPuchiFloat(ticks, otherSide);
             else
             {
                 var position = ticks % Loop.FrameCount;

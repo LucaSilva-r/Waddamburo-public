@@ -99,8 +99,8 @@ public sealed unsafe partial class SdlDonRenderer
         return new Accessory(frames, null, [Matrix4x4.Identity], null, [.. corners.Select(static corner => (corner, Vector4.UnitX, Vector4.Zero))]);
     }
 
-    private static Matrix4x4 nijiiroPuchiFloat(double ticks) =>
-        Matrix4x4.CreateTranslation(-15f / NijiiroScale, (15.25f - (float)Math.Cos(ticks * Math.Tau / 80)) / NijiiroScale, 10f / NijiiroScale);
+    private static Matrix4x4 nijiiroPuchiFloat(double ticks, bool otherSide) =>
+        Matrix4x4.CreateTranslation((otherSide ? 15f : -15f) / NijiiroScale, (15.25f - (float)Math.Cos(ticks * Math.Tau / 80)) / NijiiroScale, 10f / NijiiroScale);
 
     private void setNijiiroCostume(int playerIndex, int? whole, int head, int body, int paint, int variant)
     {
@@ -128,10 +128,8 @@ public sealed unsafe partial class SdlDonRenderer
             if (paint < 0 || !assetExists(face))
                 face = Path.Combine("model", "paint", "paint_000000.nutexb");
         }
-        // The second player's own face atlas where the game has one (face_NNNr).
-        var mirrored = Path.ChangeExtension(face, null) + "r.nutexb";
         _meshes[playerIndex] = meshes;
-        _faceTextures[playerIndex] = nijiiroFaces(playerIndex == 1 && assetExists(mirrored) ? mirrored : face);
+        _faceTextures[playerIndex] = nijiiroFaces(face); // the game never loads its few face_NNNr files
     }
 
     private List<GpuMesh> nijiiroModel(string relativePath)
