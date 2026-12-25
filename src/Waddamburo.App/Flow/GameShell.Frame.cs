@@ -131,6 +131,8 @@ internal sealed partial class GameShell
 
     public RenderTextureId? ResolveSurface(LumenNativeSurfaceKey surface) =>
         surface == Presentation.BackgroundVideo.Surface ? _gameplay.ResolveVideo(surface)
+        // A text not drawn yet (or that can't be) is nobody else's to look for.
+        : surface.Value.StartsWith(LumenTextSurface.Prefix, StringComparison.Ordinal) ? _art.ResolveText(surface)
         : _attract.Movie?.Resolve(surface) ?? Don?.Resolve(surface)
         ?? _art.Resolve(surface)
         ?? DonRoom.Resolve(surface)

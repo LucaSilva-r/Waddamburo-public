@@ -870,7 +870,7 @@ internal sealed partial class GameShell : IDisposable
                 squash: () => Arcade.SquashTitles, assetRoot: assetRoot);
             _songBackgrounds = new SongBackgroundService(Application, Assets);
             _pill = new PairingPill(Application, options.FontPath);
-            _art = new NativeArt(Application, options.FontPath, dataRoot);
+            _art = new NativeArt(Application, options.FontPath, dataRoot, asynchronous: !Headless);
             // Costume icons are pixel art: bilinear drawing rounded their corners (reported by the user).
             Waddamburo.Platform.Sdl.Rendering.LumenRenderFrameAdapter.NearestSurfaces = Waddamburo.Skins.Green.Art.CostumeIconTextures.IsIcon;
             AiBattle.Levels = Waddamburo.Game.Gameplay.GhostTuning.Load(dataRoot);

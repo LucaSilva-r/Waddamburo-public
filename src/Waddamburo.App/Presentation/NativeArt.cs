@@ -11,10 +11,10 @@ namespace Waddamburo.App.Presentation;
 /// (<c>DanChallengeArt.Key</c>, <c>CopyrightArt.Key</c>...); the frame asks <see cref="Resolve"/> for its texture, which
 /// each part decodes from the user's NUT archives or draws the first time it is asked.
 /// </summary>
-internal sealed class NativeArt(SdlApplication application, string fontPath, string dataRoot) : IDisposable
+internal sealed class NativeArt(SdlApplication application, string fontPath, string dataRoot, bool asynchronous) : IDisposable
 {
     private readonly NutData _nut = new(texture => SceneTextures.UploadOne(application, texture), dataRoot);
-    private readonly TextFieldTextures _textFields = new(application, fontPath);
+    private readonly TextFieldTextures _textFields = new(application, fontPath, asynchronous);
     private readonly NameTextTextures _nameTexts = new(application, fontPath);
     private readonly CourseLabelTextures _courseLabels = new(application, fontPath);
     private ToneArt? _tones;
@@ -49,6 +49,9 @@ internal sealed class NativeArt(SdlApplication application, string fontPath, str
     /// <summary>Whether this Green has a feature folder art ("release:index"); see <see cref="FeatureBoardArt.Has"/>.</summary>
     public bool HasFeatureBoard(string art) => featureBoards.Has(art);
 
+    /// <summary>A movie's text field (a <see cref="LumenTextSurface"/> key); null: not drawn yet, or it can't be.</summary>
+    public RenderTextureId? ResolveText(LumenNativeSurfaceKey surface) => _textFields.Resolve(surface);
+
     public RenderTextureId? Resolve(LumenNativeSurfaceKey surface)
     {
         if (_art.TryGetValue(surface, out var known))
@@ -56,7 +59,7 @@ internal sealed class NativeArt(SdlApplication application, string fontPath, str
         if ((danArt.Resolve(surface) ?? seasonArt.Resolve(surface) ?? copyright.Resolve(surface) ?? featureBoards.Resolve(surface)
             ?? costumeIcons.Resolve(surface) ?? waiwaiResults.Resolve(surface) ?? aiRewards.Resolve(surface) ?? tones.Resolve(surface)) is { } art)
             return _art[surface] = art;
-        return _textFields.Resolve(surface) ?? _nameTexts.Resolve(surface) ?? _courseLabels.Resolve(surface);
+        return _nameTexts.Resolve(surface) ?? _courseLabels.Resolve(surface);
     }
 
     public void Dispose()

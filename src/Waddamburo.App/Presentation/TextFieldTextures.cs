@@ -1,3 +1,4 @@
+using System.Buffers;
 using Waddamburo.Formats.Text;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Lumen.Rendering;
@@ -13,8 +14,9 @@ namespace Waddamburo.App.Presentation;
 /// game font with the field's size, alignment and colour when it has none) on first use. The least recently drawn go
 /// once more than <see cref="Kept"/> are held (every score is a new text); all go when the skin's text changes.
 /// </summary>
-/// <remarks>ponytail: drawn on the frame that first shows it (a 7-digit bordered score: ~0.15 ms at 1x, ~1.3 ms at 3x);
-/// a worker with the previous text kept on screen, as the song titles do, if a busy screen drops frames.</remarks>
+/// <remarks>Drawn on the frame that first shows it (a 7-digit bordered score: ~0.15 ms at 1x, ~1.3 ms at 3x), but a text in
+/// a game's own letters (<see cref="GameGlyphs"/>: ~10 ms a title at 1x, ~40 ms at 2x) on a worker, shown once it is done.
+/// ponytail: such a field is empty until then, a few frames; keep its previous text if one that changes in place blinks.</remarks>
 internal sealed class TextFieldTextures : IDisposable
 {
     private readonly LabelRenderer _labels = new();
@@ -68,7 +70,7 @@ internal sealed class TextFieldTextures : IDisposable
         // A Nijiiro field's own "gameFit" setting (LumenMovieContent.placeNulmTexts): line, pitch and ink in font sizes,
         // the smallest size, and how far its box was moved for the ink of its full size; and its "gameFont", the game's own
         // font it is in (GameGlyphs). Null: not such a field.
-        private (float[]? Fit, string? Font) gameFit(int settings)
+        public (float[]? Fit, string? Font) GameFit(int settings)
         {
             if (!_gameFits.TryGetValue(settings, out var fit))
             {
@@ -88,13 +90,11 @@ internal sealed class TextFieldTextures : IDisposable
             return fit >= 1 || fit <= 0 ? 1 : Math.Max(fit * size, smallest) / size;
         }
 
+        /// <summary>Draws a text in our fonts (the game's own letters: GameGlyphs).</summary>
         public RgbaTextSurface Render(string path, string text, TextStyle style, int settings, int scale,
             uint width, uint height, byte[]? buffer = null)
         {
-            var game = gameFit(settings);
-            if (game is { Fit: [_, _, var least, _, var down], Font: { } sheet } && !style.Vertical
-                && GameGlyphs.Current?.Render(sheet, text, style, least, down, scale, width, height, buffer) is { } own)
-                return own;
+            var game = GameFit(settings);
             var offset = 0;
             if (!style.Vertical && style.VerticalAlign == TextAlign.Center)
             {
@@ -133,12 +133,23 @@ internal sealed class TextFieldTextures : IDisposable
     }
 
     private const int Kept = 256;
+    // Texts waiting for the worker; more are asked for again by the next frame, if they are still shown.
+    private const int MostDrawing = 8;
     private readonly SdlApplication application;
     private readonly string fontPath;
+    private readonly bool asynchronous;
+    private readonly Dictionary<(LumenNativeSurfaceKey Key, int Scale), Task<RgbaTextSurface?>> _drawing = [];
+    // Texts the game's letters lack, drawn in our font.
+    private readonly HashSet<LumenNativeSurfaceKey> _lacking = [];
+    // One text at a time: the letters already drawn are kept in GameGlyphs, which only this chain uses.
+    private Task _worker = Task.CompletedTask;
     private readonly Dictionary<int, float> _margins = [];
 
-    public TextFieldTextures(SdlApplication application, string fontPath)
+    /// <remarks><paramref name="asynchronous"/>: the game's own letters are drawn on a worker; else, and in runs of a tick
+    /// a frame, the frame waits for them.</remarks>
+    public TextFieldTextures(SdlApplication application, string fontPath, bool asynchronous = true)
     {
+        this.asynchronous = asynchronous;
         this.application = application;
         this.fontPath = fontPath;
         LumenTextSurface.Margin = margin;
@@ -235,6 +246,25 @@ internal sealed class TextFieldTextures : IDisposable
         var grown = settings != 0 ? margin(settings) * 2 : 0;
         uint w = (uint)Math.Max(1, (int)MathF.Ceiling(width + grown)) * (uint)scale, h = (uint)Math.Max(1, (int)MathF.Ceiling(height + grown)) * (uint)scale;
         var (style, font) = SkinText.Current.Resolve(LumenTextSurface.Settings(settings), size, align, rgb);
+        if (GameGlyphs.Current is { } letters && !style.Vertical && !_lacking.Contains(key)
+            && _labels.GameFit(settings) is { Fit: [_, _, var least, _, var down], Font: { } sheet })
+        {
+            if (!_drawing.TryGetValue((key, scale), out var drawing))
+            {
+                takeDrawn();
+                if (_drawing.Count >= MostDrawing)
+                    return null;
+                _drawing[(key, scale)] = drawing = draw(letters, sheet, text, style, least, down, scale, w, h);
+                _worker = drawing;
+            }
+            if (!asynchronous || application.OneTickPerFrame)
+                Task.WaitAny(drawing);
+            if (!drawing.IsCompleted)
+                return null;
+            takeDrawn();
+            if (_uploaded.TryGetValue((key, scale), out kept))
+                return kept.Texture;
+        }
         RgbaTextSurface surface;
         try
         {
@@ -249,13 +279,61 @@ internal sealed class TextFieldTextures : IDisposable
             _failed = true;
             return null;
         }
-        // The renderer's output is premultiplied; textures are straight alpha.
+        straighten(surface);
+        return upload((key, scale), surface);
+    }
+
+    private Task<RgbaTextSurface?> draw(GameGlyphs letters, string sheet, string text, TextStyle style, float least, float down, int scale, uint w, uint h) =>
+        _worker.ContinueWith(_ =>
+        {
+            // Pooled: a title's pixels are over a megabyte at 2x, and new ones per title made the collector stop the game.
+            var buffer = ArrayPool<byte>.Shared.Rent(checked((int)(w * h * 4)));
+            if (letters.Render(sheet, text, style, least, down, scale, w, h, buffer) is { } surface)
+            {
+                straighten(surface);
+                return surface;
+            }
+            ArrayPool<byte>.Shared.Return(buffer);
+            return null;
+        }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+
+    // What the worker has finished goes to the GPU, still shown or not (scrolled past, it may come back).
+    private void takeDrawn()
+    {
+        foreach (var (id, drawing) in _drawing)
+        {
+            if (!drawing.IsCompleted)
+                continue;
+            _drawing.Remove(id);
+            if (drawing is { IsCompletedSuccessfully: true, Result: { } surface })
+            {
+                upload(id, surface);
+                ArrayPool<byte>.Shared.Return(surface.Pixels);
+                continue;
+            }
+            if (drawing.Exception is { } error && !_failed)
+            {
+                Console.Error.WriteLine($"Text fields not drawn in the game's letters: {error.InnerException?.Message}");
+                _failed = true;
+            }
+            _lacking.Add(id.Key);
+        }
+    }
+
+    // The renderers' output is premultiplied; textures are straight alpha.
+    private static void straighten(RgbaTextSurface surface)
+    {
         var pixels = surface.Pixels.AsSpan(0, checked((int)(surface.Width * surface.Height * 4)));
         for (var i = 0; i < pixels.Length; i += 4)
             if (pixels[i + 3] is > 0 and < 255 and var alpha)
                 for (var c = 0; c < 3; c++)
                     pixels[i + c] = (byte)Math.Min(255, pixels[i + c] * 255 / alpha);
         Spread(pixels, checked((int)surface.Width));
+    }
+
+    private RenderTextureId upload((LumenNativeSurfaceKey, int) id, RgbaTextSurface surface)
+    {
+        var pixels = surface.Pixels.AsSpan(0, checked((int)(surface.Width * surface.Height * 4)));
         var now = Environment.TickCount64;
         RenderTextureId texture;
         if (_uploaded.Count >= Kept)
@@ -272,7 +350,7 @@ internal sealed class TextFieldTextures : IDisposable
                 _uploaded.Remove(sameKey);
                 texture = sameTexture;
                 application.UpdateRgba8(texture, sw, sh, pixels);
-                _uploaded[(key, scale)] = (texture, now, sw, sh);
+                _uploaded[id] = (texture, now, sw, sh);
                 return texture;
             }
             var oldest = _uploaded.MinBy(static pair => pair.Value.Used);
@@ -280,7 +358,7 @@ internal sealed class TextFieldTextures : IDisposable
             _uploaded.Remove(oldest.Key);
         }
         texture = application.UploadRgba8(surface.Width, surface.Height, pixels);
-        _uploaded[(key, scale)] = (texture, now, surface.Width, surface.Height);
+        _uploaded[id] = (texture, now, surface.Width, surface.Height);
         return texture;
     }
 
@@ -294,9 +372,10 @@ internal sealed class TextFieldTextures : IDisposable
         var height = colours.Length / width;
         List<int> edge = [], next = [];
         for (var at = 0; at < colours.Length; at++)
-            if (colours[at] >> 24 != 0)
+            if (colours[at] >> 24 != 0 && besideClear(colours, at))
                 edge.Add(at);
-        var taken = new bool[colours.Length];
+        var taken = ArrayPool<bool>.Shared.Rent(colours.Length);
+        taken.AsSpan(0, colours.Length).Clear();
         for (; reach > 0; reach--)
         {
             foreach (var at in edge)
@@ -310,6 +389,16 @@ internal sealed class TextFieldTextures : IDisposable
                         }
             (edge, next) = (next, edge);
             next.Clear();
+        }
+        ArrayPool<bool>.Shared.Return(taken);
+
+        bool besideClear(Span<uint> all, int at)
+        {
+            for (var y = Math.Max(0, at / width - 1); y <= Math.Min(height - 1, at / width + 1); y++)
+                for (var x = Math.Max(0, at % width - 1); x <= Math.Min(width - 1, at % width + 1); x++)
+                    if (all[y * width + x] >> 24 == 0)
+                        return true;
+            return false;
         }
     }
 
@@ -327,6 +416,8 @@ internal sealed class TextFieldTextures : IDisposable
         foreach (var (texture, _, _, _) in _uploaded.Values)
             application.ReleaseTexture(texture);
         _uploaded.Clear();
+        _drawing.Clear(); // drawn for nothing: another text version
+        _lacking.Clear();
         _labels.Clear();
     }
 
