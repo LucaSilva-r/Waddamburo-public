@@ -27,7 +27,7 @@ public sealed class TaikoDonPresentation : ILaneCharacter
     // (0.430 + 0.352t, 0.391 + 0.234t, 0.117t) with a pulse t in 0..1; it replaces the darkening.
     // ponytail: t is fixed at the reference frame's 0.173; the pulse's shape and period are unknown.
     private static readonly LumenRenderColor FullGaugeGlow = new(0.4906f, 0.4312f, 0.0203f, 0);
-    // Lying down after a long miss streak: the character's colours are halved.
+    // Lying down after a long miss streak: the character's colours are halved (Green; Nijiiro's stays bright).
     private static readonly LumenRenderColor MissDarken = new(0.5f, 0.5f, 0.5f, 1);
     // AI battle: the Don's fill in the battle movie, taken off while a balloon shows it (Green: the stage's Dons vanish
     // during balloons, user-confirmed).
@@ -227,11 +227,12 @@ public sealed class TaikoDonPresentation : ILaneCharacter
     /// <summary>A one-shot motion that returns to the current idle (e.g. the end-of-song full combo).</summary>
     public void React(string motion) => react(motion);
 
-    public void React(CharacterMoment moment) => react(moment switch
+    // Green's Don has no motion of its own for a song cleared or failed; Nijiiro's rises or droops.
+    public void React(CharacterMoment moment)
     {
-        CharacterMoment.FullCombo => "don_full_combo",
-        _ => throw new ArgumentOutOfRangeException(nameof(moment)),
-    });
+        if (moment == CharacterMoment.FullCombo) react("don_full_combo");
+        else if (_otherMovie) react(moment == CharacterMoment.Cleared ? "don_norm_up" : "don_norm_down");
+    }
 
     /// <summary>Turns the model in the gameplay view (a modchart's yaw, pitch and roll, degrees).</summary>
     public void Turn(double yaw, double pitch, double roll) => _controller.SetModelRotation(_player, (float)yaw, (float)pitch, (float)roll);
@@ -257,7 +258,7 @@ public sealed class TaikoDonPresentation : ILaneCharacter
             return _balloonVisible || _stageFill is not null
                 ? new LumenRenderSnapshot(scene.StageWidth, scene.StageHeight, scene.Quads.Where(quad => quad.NativeSurface != _surface))
                 : scene;
-        if (opacity == 1 && _gauge != TaikoGaugeState.Full && _missStreak < LongMissStreak) return scene;
+        if (opacity == 1 && (_otherMovie || _gauge != TaikoGaugeState.Full && _missStreak < LongMissStreak)) return scene;
         return scene.Map((Don: this, Opacity: opacity), static (state, quad) => state.Don.tinted(quad, state.Opacity));
     }
 
@@ -266,7 +267,7 @@ public sealed class TaikoDonPresentation : ILaneCharacter
         {
             if (quad.NativeSurface != _surface) return quad;
             var glow = _gauge == TaikoGaugeState.Full && !_otherMovie;
-            var color = !glow && _missStreak >= LongMissStreak ? MissDarken : quad.MultiplyColor;
+            var color = !glow && !_otherMovie && _missStreak >= LongMissStreak ? MissDarken : quad.MultiplyColor;
             var add = glow ? FullGaugeGlow : quad.AddColor;
             return quad with
             {

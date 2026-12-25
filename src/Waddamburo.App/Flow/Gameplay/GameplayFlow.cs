@@ -935,8 +935,8 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
     // song_info's 720x64 title slot: fixed height, right-aligned, squeezed to fit.
     private void showSongTitle(SongSelectSong song)
     {
-        Shell.Gameplay.Publish("song.title", LumenHostValue.FromString(song.Descriptor.Title.English ?? song.Descriptor.Title.Primary));
-        Shell.Gameplay.Publish("song.subtitle", song.Descriptor.Subtitle is { Length: > 0 } subtitle
+        Shell.Gameplay.Publish("song.title", LumenHostValue.FromString(Shell.TitleOf(song.Descriptor.Title)));
+        Shell.Gameplay.Publish("song.subtitle", Shell.SubtitleOf(song.Descriptor) is { Length: > 0 } subtitle
             ? LumenHostValue.FromString(subtitle) : LumenHostValue.Undefined);
         Shell.Gameplay.Publish("song.artist", song.Descriptor.Artist is { Length: > 0 } artist
             ? LumenHostValue.FromString(artist) : LumenHostValue.Undefined);

@@ -71,6 +71,9 @@ public sealed partial class LumenPlayer
     /// <summary>Where the scene draws this movie's origin across (its layer's place, before its anchor).</summary>
     public float SceneX { get; set; }
 
+    /// <summary>The archive a scene loaded this movie from; its <see cref="Name"/> there may be only its role.</summary>
+    public string? Archive { get; set; }
+
     /// <summary>The movie this player runs (for <see cref="Inspect"/>).</summary>
     public string? Name
     {
@@ -592,6 +595,16 @@ public sealed partial class LumenPlayer
         {
             Multiply = instance.Color.Multiply with { Alpha = alpha },
         };
+        resetInterpolation(instance);
+        return true;
+    }
+
+    /// <summary>Sets the colour a named clip is multiplied by, keeping its alpha.</summary>
+    public bool SetInstanceTint(string instancePath, float red, float green, float blue)
+    {
+        if (hostFind(instancePath, "tint") is not { } instance)
+            return false;
+        instance.Color = instance.Color with { Multiply = new(red, green, blue, instance.Color.Multiply.Alpha) };
         resetInterpolation(instance);
         return true;
     }

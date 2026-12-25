@@ -106,6 +106,8 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
     /// </summary>
     public static void Decoded(string archive, LumenMovieContent content)
     {
+        if (archive.Contains("/renda_effect/", StringComparison.OrdinalIgnoreCase))
+            NijiiroRollEffect.Decoded(content);
         if (!archive.EndsWith("/lane_hit.nulm", StringComparison.OrdinalIgnoreCase))
             return;
         var definition = content.Definition;
@@ -130,19 +132,23 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
 
     /// <summary>
     /// onp_jump: root "start", then base/types held on the kind's label and its clip played from frame 0. The clip flies
-    /// the note to the gauge (frames 0..29) and lights it (30..49); it does not stop by itself.
+    /// the note to the gauge (frames 0..29) and lights it (30..49); it does not stop by itself. As in the game, each takes
+    /// the next copy, and a lane sends off one every other frame at most: the last note struck by then.
     /// </summary>
     internal sealed class NijiiroFlights(LumenSceneLayer[] layers) : INoteFlights
     {
         private const int Length = 50;
         private readonly int[] _left = new int[layers.Length];
         private int _next;
+        private uint _ticks;
+        private (string Type, string Clip) _struck; // waits for its frame
         // Stacked copies of other movies (each judgement's pop, each score drop): every one plays to its end.
         private readonly List<(LumenSceneLayer Layer, LumenPlayer Source, int Left)> _pops = [];
         private readonly Dictionary<LumenPlayer, Stack<LumenSceneLayer>> _spare = [];
 
         public IEnumerable<LumenSceneLayer> ActiveLayers =>
-            layers.Where((_, index) => _left[index] > 0).Concat(_pops.Select(static pop => pop.Layer));
+            Enumerable.Range(_next, layers.Length).Select(index => index % layers.Length).Where(index => _left[index] > 0) // the newest on top
+                .Select(index => layers[index]).Concat(_pops.Select(static pop => pop.Layer));
 
         public bool Owns(LumenPlayer player) => Array.Exists(layers, layer => layer.Player == player)
             || _pops.Exists(pop => pop.Layer.Player == player);
@@ -161,14 +167,14 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
         {
             if (judgement.StrongHitCompleted || judgement.Result is not (TaikoHitResult.Great or TaikoHitResult.Good))
                 return;
-            fly(judgement.HitObject.Kind switch
+            _struck = judgement.HitObject.Kind switch
             {
                 PlayableNoteKind.Don => ("don1p", "don1p"),
                 PlayableNoteKind.Ka => ("katsu1p", "katsu1p"),
                 PlayableNoteKind.BigDon => ("daiDon1p", "daidon1p"),
                 PlayableNoteKind.BigKa => ("daiKatsu1p", "daikatsu1p"),
                 _ => default,
-            });
+            };
         }
 
         public void Trigger(TaikoLongNoteProgress progress)
@@ -176,31 +182,35 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
             if (progress.LastAction is not { } action)
                 return;
             var don = action is TaikoInputAction.LeftDon or TaikoInputAction.RightDon;
-            fly(progress.Note.Kind switch
+            var kind = progress.Note.Kind switch
             {
                 // As Green: a popped balloon flies the rainbow (geki), a kusudama nothing.
                 PlayableLongNoteKind.Balloon => progress.IsPopped ? ("geki1p", "geki1p") : default,
                 PlayableLongNoteKind.Kusudama => default,
-                PlayableLongNoteKind.BigRoll => don ? ("daiRenda1p", "dairenda_don1p") : ("daiRendaKatsu1p", "dairenda_katsu1p"),
+                // The big notes and their sparkle; the movie's own daiRenda, without it, is never used.
+                PlayableLongNoteKind.BigRoll => don ? ("daiDon1p", "daidon1p") : ("daiKatsu1p", "daikatsu1p"),
                 _ => don ? ("don1p", "don1p") : ("katsu1p", "katsu1p"),
-            });
+            };
+            if (kind.Item1 is not null)
+                _struck = kind;
         }
 
         public bool LowerLane { get; set; }
 
+        /// <summary>One player, on the right drum: the upper lane, with the 2P's flower at the gauge.</summary>
+        public bool RightDrum { get; set; }
+
         private void fly((string Type, string Clip) kind)
         {
-            if (kind.Type is null)
-                return;
-            var index = Array.FindIndex(_left, left => left == 0);
-            if (index < 0)
-                index = _next;
+            var index = _next;
             _next = (index + 1) % layers.Length;
             var player = layers[index].Player;
             player.GotoLabel("start", play: true);
             player.Advance(LumenInputSnapshot.Empty);
             if (LowerLane)
                 kind = (kind.Type.Replace("1p", "2p", StringComparison.Ordinal), kind.Clip.Replace("1p", "2p", StringComparison.Ordinal));
+            else if (RightDrum)
+                kind.Type += "_b";
             player.TryGotoLabel("base/types", kind.Type, play: false);
             player.Advance(LumenInputSnapshot.Empty);
             player.TryGotoFrame("base/types/" + kind.Clip, 0, play: true);
@@ -212,6 +222,11 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
             for (var index = 0; index < layers.Length; index++)
                 if (_left[index] > 0 && --_left[index] > 0)
                     layers[index].Player.Advance(LumenInputSnapshot.Empty);
+            if ((_ticks++ & 1) == (LowerLane ? 1u : 0u) && _struck.Type is not null)
+            {
+                fly(_struck);
+                _struck = default;
+            }
             for (var index = _pops.Count - 1; index >= 0; index--)
             {
                 var (layer, source, left) = _pops[index];
@@ -276,23 +291,24 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     private string _bubbleClip = "main_1p";
     private TaikoCourse _courseNow = TaikoCourse.Oni;
     private readonly LumenPlayer? _drum;
-    private readonly LumenPlayer? _rollDancers;
+    private NijiiroRollEffect? _rollEffect;
+    private readonly LumenPlayer? _goGoSplash;
     private readonly LumenPlayer? _rollCounter;
     private int _roll;
     private readonly LumenPlayer? _songInfo;
     private readonly LumenPlayer? _helpingHand, _skip;
     private int _helpingHandFrame;
-    private int _skipHits;
     private readonly LumenPlayer? _course, _options, _lane, _obi;
     private readonly LumenPlayer? _banner;
     private readonly LumenPlayer? _dancers;
     private readonly LumenPlayer? _donBackdrop;
-    private int _dancersShown = 1;
-    private int _dancersWanted = 1;
+    // The ordinary dancers start as three and are five at the clear line; the themed ones start as one.
+    private readonly bool _dancersAsThree;
+    private int _dancersOut; // slots 0.._dancersOut-1 are on stage
+    private readonly int[] _dancerFrame = new int[5]; // each slot's last frame: a lower one tells it went round
+    private readonly bool[] _dancerLeaving = new bool[5];
     // Each slot holds the movie's versions stacked (Dancer1..N): one shows, its number per slot (0: none).
     private readonly int[] _dancerVariant = new int[5];
-    // A dancer's dance loop, "dance" to "out" (its "in" is the frames before "dance").
-    private readonly int _danceLength;
 
     // The dancer movies whose slots each show a random one of their versions; in the others slot n shows Dancer(n+1)
     // (their five versions are five different dancers). Learnt from the game, by movie name.
@@ -417,23 +433,26 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         _banner = movie("action_result");
         foreach (var version in Banners)
             _banner?.SetInstanceHidden(version, true);
-        // Dancers: pos0 (centre) from the start, pos1..4 join (Green's rule, one per quarter of the clear line).
+        // Dancers: three (or one) from the start, the others join and leave with the gauge.
         _dancers = movie("dance");
         if (_dancers is not null)
         {
             var versions = Enumerable.Range(1, 9).TakeWhile(n => _dancers.InstanceFrame($"pos0/Dancer{n}") is not null).Count();
-            var random = RandomDancers.Contains(_dancers.Name ?? "");
+            var troupe = Path.GetFileNameWithoutExtension(_dancers.Archive) ?? "";
+            var random = RandomDancers.Contains(troupe);
             for (var slot = 0; slot < 5; slot++)
             {
                 _dancerVariant[slot] = random ? Random.Shared.Next(versions) + 1 : slot < versions ? slot + 1 : 0;
                 for (var variant = 1; variant <= versions; variant++)
                     _dancers.SetInstanceHidden($"pos{slot}/Dancer{variant}", variant != _dancerVariant[slot]);
-                _dancers.SetInstanceHidden($"pos{slot}", slot > 0 || _dancerVariant[slot] == 0);
+                _dancers.SetInstanceHidden($"pos{slot}", true);
             }
-            var centre = $"pos0/Dancer{Math.Max(1, _dancerVariant[0])}";
-            _danceLength = _dancers.TryGetLabelFrame(centre, "dance", out var dance) && _dancers.TryGetLabelFrame(centre, "out", out var leave)
-                ? leave - dance : 160;
+            _dancersAsThree = random || troupe.StartsWith("dancer_", StringComparison.OrdinalIgnoreCase);
+            callDancers(Dancers(_dancersAsThree, 0, 1));
         }
+        // Go-Go's splash waits on "wait".
+        _goGoSplash = movie("gogo_effect");
+        _goGoSplash?.TryGotoLabel("", "wait", play: false);
         _donBackdrop = movie("donbg");
         _feverBackdrop = movie("bg_fever");
         _fever = movie("fever");
@@ -450,8 +469,9 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         _balloon?.TryGotoLabel("main/don", "solo", play: false);
         // Two players share the first lane's ball; either lane's chart may be the one that has it.
         _kusudama = sharedKusudama ?? layers.Layer("action_kusudama")?.Player;
-        _rollDancers = movie("renda");
-        if (_rollDancers is not null) _rollDancers.Hidden = true;
+        // One picture flies over the backdrop for each hit on a roll.
+        if (movie("renda") is { } rollEffect)
+            _rollEffect = new(rollEffect, duet: false);
         // renda_number: hidden until a roll's first hit.
         _rollCounter = movie("renda_num");
         if (_rollCounter is not null) _rollCounter.Hidden = true;
@@ -501,6 +521,12 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 break;
             case "play.goGo" when _laneHit is not null:
                 _laneHit.TryGotoLabel("gogo", value.AsBoolean() ? "in" : "out", play: true);
+                if (value.AsBoolean() && _goGoSplash?.TryGotoLabel("", "splash", play: true) == true)
+                {
+                    _goGoSplash.Advance(LumenInputSnapshot.Empty);
+                    for (var jet = 1; jet <= 6; jet++)
+                        _goGoSplash.TryGotoFrame($"splash{jet}", 0, play: true);
+                }
                 break;
             // song_info: the title (both its slots: one right-aligned, one centred) and the genre's colour.
             case "song.title" when _songInfo is not null:
@@ -547,7 +573,6 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 count(_kusudama, "main/renda_counter", ballLeft, "number_");
                 break;
             case "play.roll":
-                if (_rollDancers is not null) _rollDancers.Hidden = value.Kind != LumenHostValueKind.Number;
                 showRoll(value.Kind == LumenHostValueKind.Number ? (int)value.AsNumber() : 0);
                 break;
         }
@@ -765,6 +790,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         if (twoPlayers)
         {
             _rollLayout = "duet";
+            if (_rollEffect is { } effect) _rollEffect = new(effect.Movie, duet: true);
             _rollClip = "main_duet_mc";
             _balloonLayout = side == 0 ? "duet_player1" : "duet_player2";
             var label = side == 0 ? "duet1p" : "duet2p";
@@ -784,6 +810,8 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 _gauge?.TryGotoLabel("", _gaugeClip["main_".Length..], play: _gauge.Labels.ContainsKey("easy_2p"));
             }
         }
+        else if (_pops is not null)
+            _pops.RightDrum = side == 1;
         if (_namePlate is not null)
             // Only AI battle tells a lane it shares: AI-Don's (Nijiiro has no Waiwai).
             if (_aiDon = sharedVoltage)
@@ -930,29 +958,62 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             _kusudamaClosing = false;
             _kusudama.TryGotoLabel("main", "init", play: false);
         }
-        joinDancers();
+        dance();
+        _rollEffect?.Tick();
     }
 
-    // A joining dancer's "in" ends as the centre one's dance loop starts over, so all dance in step: it starts at the
-    // centre's frame minus one loop, once the centre is far enough into its loop (at most half a loop's wait).
-    private void joinDancers()
+    /// <summary>Dancers on stage at a gauge value: three to five, or one to five, all five at the clear line.</summary>
+    internal static int Dancers(bool asThree, int gauge, int clear) =>
+        Math.Clamp(asThree ? 3 + gauge * 2 / clear : 1 + gauge * 4 / clear, asThree ? 3 : 1, 5);
+
+    private string dancer(int slot) => $"pos{slot}/Dancer{_dancerVariant[slot]}";
+
+    // A dancer comes on at once with its "in", and leaves with its "out".
+    private void callDancers(int wanted)
     {
-        if (_dancers is null || _dancersShown >= _dancersWanted
-            || _dancers.InstanceFrame($"pos0/Dancer{_dancerVariant[0]}") is not { Frame: var centre }
-            || centre < _danceLength)
-            return;
-        var start = centre - _danceLength;
-        for (; _dancersShown < _dancersWanted; _dancersShown++)
+        if (_dancers is null) return;
+        for (; _dancersOut < wanted; _dancersOut++)
         {
-            if (_dancerVariant[_dancersShown] == 0)
+            if (_dancerVariant[_dancersOut] == 0) continue;
+            _dancers.SetInstanceHidden($"pos{_dancersOut}", false);
+            _dancers.TryGotoLabel(dancer(_dancersOut), "in", play: true);
+            _dancerLeaving[_dancersOut] = false;
+            _dancerFrame[_dancersOut] = 0;
+        }
+        while (_dancersOut > wanted)
+        {
+            if (_dancerVariant[--_dancersOut] == 0) continue;
+            _dancers.TryGotoLabel(dancer(_dancersOut), "out", play: true);
+            _dancerLeaving[_dancersOut] = true;
+            _dancerFrame[_dancersOut] = 0;
+        }
+    }
+
+    // As its loop starts over, a dancer falls in step with the centre one; one that has left is taken off.
+    private void dance()
+    {
+        if (_dancers is null) return;
+        for (var slot = 0; slot < 5; slot++)
+        {
+            if (_dancerVariant[slot] == 0 || slot >= _dancersOut && !_dancerLeaving[slot]
+                || _dancers.InstanceFrame(dancer(slot)) is not { Frame: var frame })
                 continue;
-            _dancers.SetInstanceHidden($"pos{_dancersShown}", false);
-            _dancers.TryGotoFrame($"pos{_dancersShown}/Dancer{_dancerVariant[_dancersShown]}", start, play: true);
+            var over = frame < _dancerFrame[slot];
+            _dancerFrame[slot] = frame;
+            if (!over) continue;
+            if (_dancerLeaving[slot])
+            {
+                _dancers.SetInstanceHidden($"pos{slot}", true);
+                _dancerLeaving[slot] = false;
+            }
+            else if (slot > 0 && _dancers.InstanceFrame(dancer(0)) is { Frame: var centre } && centre != frame)
+                _dancers.TryGotoFrame(dancer(slot), _dancerFrame[slot] = centre, play: true);
         }
     }
 
     public void LongNoteFace(LumenPlayer note)
     {
+        if (_rolls.TryGetValue(note, out var roll)) roll.Cool(); // once a tick
         face(note, _comboNow, _beat);
     }
 
@@ -996,15 +1057,15 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         });
     }
 
-    // As Green's skin presentation: the backdrop shows hit / miss and the clear line, the dancers join with the gauge.
+    // The backdrop shows the clear line, the dancers come and go with the gauge.
     public void Counted(TaikoNoteJudgement judgement, TaikoSoulGauge gauge)
     {
         if (judgement.StrongHitCompleted || judgement.Result is not { } result)
             return;
         _allGreat &= result == TaikoHitResult.Great;
-        _dancersWanted = Math.Max(_dancersWanted, Math.Min(5, 1 + gauge.Value * 4 / gauge.Clear));
-        // donbg: normal, fever (clear line reached) or miss, each change by its own transition label (normal_miss...).
-        var state = result == TaikoHitResult.Miss ? "miss" : gauge.State != TaikoGaugeState.BelowClear ? "fever" : "normal";
+        callDancers(Dancers(_dancersAsThree, gauge.Value, gauge.Clear));
+        // donbg: normal or fever (clear line reached). Its miss labels, which dim it, are not used by the game.
+        var state = gauge.State != TaikoGaugeState.BelowClear ? "fever" : "normal";
         if (state != _backdropState)
         {
             _donBackdrop?.TryGotoLabel("", $"{_backdropState}_{state}", play: true);
@@ -1022,9 +1083,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         }
     }
 
-    public void RollHit()
-    {
-    }
+    public void RollHit() => _rollEffect?.Hit();
 
     public void Tick()
     {
@@ -1039,16 +1098,16 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         }
     }
 
-    // ponytail: the panel comes in on the first rim hit and leaves when the count starts over; the game's timing is untraced.
+    // The panel comes in with a count of one, also when a wrong hit started the count over, and leaves at none.
     public void SongSkip(int hits)
     {
         if (_skip is null) return;
         _skip.Hidden = false;
-        if (hits == 0 || _skipHits == 0)
+        if (hits is 0 or 1)
             _skip.TryGotoLabel("skip_end", hits == 0 ? "out" : "in", play: true);
         if (hits > 0)
             _skip.TryGotoLabel("skip_end/skip_end_panel", $"count_{Math.Min(hits, 10)}", play: true);
-        _skipHits = hits;
+        _skip.TryGotoLabel("skip_end/skip_end_panel/lang_skip_text", NijiiroGameplaySkin.LanguageLabel(_english), play: false);
     }
 
     public void KeepHitLight()
@@ -1083,11 +1142,20 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         note.TryGotoLabel("onp_base/onp0/moji/language", label, play: false);
         foreach (var piece in new[] { "head", "body", "tail" })
             note.TryGotoLabel("onp_base/onp0/moji/" + piece, NoteLanguage, play: false);
-        if (kind == PlayableLongNoteKind.BigRoll)
-            _bigRolls.Add(note, null);
+        if (kind is PlayableLongNoteKind.Roll or PlayableLongNoteKind.BigRoll)
+            _rolls.Add(note, new() { Big = kind == PlayableLongNoteKind.BigRoll });
     }
 
-    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<LumenPlayer, object?> _bigRolls = [];
+    // Hits heat a roll: its body and tail lose green and blue, all of it at Heat 100, and it cools between hits.
+    private sealed class RollNote
+    {
+        public bool Big { get; init; }
+        public int Heat { get; private set; }
+        public void Hit() => Heat = Math.Min(150, Heat + 20);
+        public void Cool() => Heat = Math.Max(0, Heat - 1);
+    }
+
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<LumenPlayer, RollNote> _rolls = [];
 
     // A roll's body (72 wide, centred at 36) spans head to tail, its tail cap (left edge at 72) at the end; the text's
     // body (24 wide, from 40; a big roll's from 80) likewise up to its tail piece, 8 short of the roll's end.
@@ -1098,7 +1166,11 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         const string onp = "onp_base/onp0/onp/", moji = "onp_base/onp0/moji/";
         note.SetInstanceOffset(onp + "body", units / 2 - 36, 0, units / 72);
         note.SetInstanceOffset(onp + "tail", units - 72, 0);
-        var start = _bigRolls.TryGetValue(note, out _) ? 80 : 40;
+        var roll = _rolls.TryGetValue(note, out var known) ? known : null;
+        var cold = 1 - Math.Min(1, (roll?.Heat ?? 0) / 100f);
+        note.SetInstanceTint(onp + "body", 1, cold, cold);
+        note.SetInstanceTint(onp + "tail", 1, cold, cold);
+        var start = roll is { Big: true } ? 80 : 40;
         var text = Math.Max(24, units - 8 - start);
         note.SetInstanceOffset(moji + "body", text / 2 - 12, 0, text / 24);
         note.SetInstanceOffset(moji + "tail", text - 24, 0);
@@ -1110,6 +1182,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
 
     public void Struck(LumenPlayer note)
     {
+        if (_rolls.TryGetValue(note, out var roll)) roll.Hit();
     }
 
     // The kusudama's root and main clip stop early: the burst (or the miss) plays on in its own clip, main holding on

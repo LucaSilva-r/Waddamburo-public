@@ -51,7 +51,7 @@ internal sealed class WaddamburoResultFlow(GameShell shell, GameplayFlow gamepla
     {
         if (Shell.Dan.Result is { } dan)
         {
-            string?[] titles = [.. gameplay.CourseSongs.Select(static song => song.Descriptor.Title.English ?? song.Descriptor.Title.Primary)];
+            string?[] titles = [.. gameplay.CourseSongs.Select(song => Shell.TitleOf(song.Descriptor.Title))];
             ResultNames.PublishDan(movie, dan, Shell.Credit.PlayerSide + 1, titles);
             return;
         }

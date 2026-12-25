@@ -353,7 +353,8 @@ public sealed partial class LumenPlayer
                 }
                 if ((geometry.Flags >> 16) == 0)
                 {
-                    if (SolidShapes && geometry.TextureIndex < _movie.ColorTransforms.Length)
+                    // A mask of any other corner count too (four corners go on below: a host may fill them).
+                    if ((SolidShapes || _maskLevel > 0 && geometry.Vertices.Length != 4) && geometry.TextureIndex < _movie.ColorTransforms.Length)
                     {
                         // Its colour stands in the texture's place: texture * 0 + the colour.
                         var own = _movie.ColorTransforms[(int)geometry.TextureIndex];

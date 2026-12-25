@@ -153,8 +153,14 @@ internal sealed partial class GameShell : IDisposable
     private readonly SongBackgroundService _songBackgrounds;
 
     // The menu's song's title, as the song list shows it.
-    private string? jukeboxTitle() => Jukebox?.Song?.Descriptor.Title is { } title
-        ? (Arcade.EnglishTitles ? title.English : title.Japanese) ?? title.Primary : null;
+    private string? jukeboxTitle() => Jukebox?.Song?.Descriptor.Title is { } title ? TitleOf(title) : null;
+
+    /// <summary>A song's title in the language the title setting picks.</summary>
+    public string TitleOf(SongTitle title) => (Arcade.EnglishTitles ? title.English : title.Japanese) ?? title.Primary;
+
+    /// <summary>A song's subtitle, likewise.</summary>
+    public string? SubtitleOf(SongDescriptor song) => Arcade.EnglishTitles ? song.EnglishSubtitle ?? song.Subtitle : song.Subtitle;
+
     public SongTitleTextureCache Titles { get; }
     public CoinBank? Coins { get; internal set; } // the cabinet controls replace it as the service menu closes
 

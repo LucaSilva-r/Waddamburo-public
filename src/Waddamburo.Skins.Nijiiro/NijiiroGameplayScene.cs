@@ -80,7 +80,8 @@ public static class NijiiroGameplayScene
 
     /// <summary>
     /// The song's parts over enso_post's: its own set (one of its two at random when it has two), else each part picked
-    /// at random from its pool. A part whose movie the install lacks (<paramref name="exists"/> false) keeps enso_post's.
+    /// at random from its pool. A part whose movie the install lacks (<paramref name="exists"/> false) keeps enso_post's,
+    /// but a song's own dancers' floor is left out: GUMI's songs name one that is not there, and the game shows none.
     /// </summary>
     // ponytail: the two sets picked at random (ensoPartsID1/2 unread); confirm the exe's rule if a song's sets differ visibly.
     public static (Layout First, Layout? Second) ForSong(Layout parts, Layout? second,
@@ -98,6 +99,8 @@ public static class NijiiroGameplayScene
             var path = index >= 0 ? choices![index] : set?.GetValueOrDefault(field);
             if (path is not null && exists?.Invoke(path) != false)
                 first[part] = at with { Path = path };
+            else if (part == 2 && index < 0 && path is not null)
+                first.Remove(part);
 
             if (lower is null || !lower.TryGetValue(part, out var other)) continue;
             // Keep the same song set and roll effect. The two background pools pair by index.
@@ -131,7 +134,8 @@ public static class NijiiroGameplayScene
             // AI battle's panel is its whole backdrop: under everything, though the table has it last.
             // The stage (3, 4) goes under Don-chan's strip: themed ones (Miku, Touhou, IA) come down through it at the clear,
             // a glitch of the real game (its table has the strip first) that we leave out on purpose.
-            foreach (var (part, at) in layout.OrderBy(static row => row.Key switch { 39 => 0, 3 or 4 => 1, _ => 2 }))
+            // The kusudama (28) covers the song's title (seen on the cabinet; the table has the title after it).
+            foreach (var (part, at) in layout.OrderBy(static row => row.Key switch { 39 => 0, 3 or 4 => 1, 28 => 3, _ => 2 }))
             {
                 if (!Roles.TryGetValue(part, out var roles)) continue;
                 foreach (var role in roles)

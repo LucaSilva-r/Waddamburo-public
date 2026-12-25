@@ -152,8 +152,8 @@ internal sealed partial class SongSelectFlow
             if (course is not null && Shell.Screens is Frontends.NijiiroScreens)
                 player.Publish("dan.rank", LumenHostValue.FromNumber(course.Rank));
             var song = find(request.Song).Song.Descriptor;
-            player.Publish("song.title", LumenHostValue.FromString(song.Title.English ?? song.Title.Primary));
-            player.Publish("song.subtitle", song.Subtitle is { Length: > 0 } subtitle ? LumenHostValue.FromString(subtitle) : LumenHostValue.Undefined);
+            player.Publish("song.title", LumenHostValue.FromString(Shell.TitleOf(song.Title)));
+            player.Publish("song.subtitle", Shell.SubtitleOf(song) is { Length: > 0 } subtitle ? LumenHostValue.FromString(subtitle) : LumenHostValue.Undefined);
             Shell.Skin.Transitions.ShowTitle(player,
                 gameplay.RainbowTitle ?? throw new InvalidOperationException("Rainbow transition has no song title."));
             // Traced session30: a course's first song opens under the plain rainbow, no title.

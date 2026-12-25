@@ -100,7 +100,7 @@ internal sealed class CreditEndFlow(GameShell shell, GameplayFlow gameplay) : Fl
     // A course's results for a results movie of ours.
     private void publishDanResult(Waddamburo.Game.Dan.DanCourseResult dan, IEnumerable<LumenPlayer> movies)
     {
-        string?[] titles = [.. gameplay.CourseSongs.Select(static song => song.Descriptor.Title.English ?? song.Descriptor.Title.Primary)];
+        string?[] titles = [.. gameplay.CourseSongs.Select(song => Shell.TitleOf(song.Descriptor.Title))];
         foreach (var movie in movies)
             ResultNames.PublishDan(movie, dan, Shell.Credit.PlayerSide + 1, titles);
     }

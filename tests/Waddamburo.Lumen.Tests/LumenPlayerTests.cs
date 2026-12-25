@@ -2305,6 +2305,23 @@ public sealed class LumenPlayerTests
     }
 
     [Fact]
+    public void AMaskMayHaveAnyNumberOfCorners()
+    {
+        var movie = createMovie(geometryFlags: 0);
+        var sprite = movie.Sprites.Single();
+        var placement = sprite.Timeline.OfKind(LmbCommandKind.PlaceObject).First();
+        var shape = movie.Shapes.First();
+        var geometry = shape.Geometry[0];
+        movie = movie with
+        {
+            Shapes = [shape with { Geometry = [geometry with { Vertices = [.. geometry.Vertices, geometry.Vertices[0]], Indices = [0, 1, 2, 0, 2, 3, 0, 3, 4], TextureIndex = 0 }] }],
+            Sprites = [sprite with { Timeline = [
+                LmbTimelineCommand.ShowFrame(0, 2, default), placement with { Depth = 0, ClipDepth = 1 }, placement with { Depth = 1 }] }],
+        };
+        Assert.Equal(3, new LumenPlayer(movie, 1280, 720).CreateRenderSnapshot().Quads.Count(q => q.MaskOperation == LumenRenderMaskOperation.Push));
+    }
+
+    [Fact]
     public void CrossingMasksAndNestedSpriteMasksComposeWithoutLeakingToOtherLayers()
     {
         var movie = createMovie();

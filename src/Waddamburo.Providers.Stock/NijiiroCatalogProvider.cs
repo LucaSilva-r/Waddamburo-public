@@ -231,7 +231,9 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
                 continue;
             var japanese = text(entry, "japaneseText");
             var english = text(entry, "englishUsText");
-            var chosen = preferEnglish ? (english ?? japanese) : (japanese ?? english);
+            // The line under a song's name is the original title, for other languages only: blank in Japanese, not the English one.
+            var chosen = preferEnglish ? (english ?? japanese)
+                : japanese ?? (key.StartsWith("song_detail_", StringComparison.Ordinal) ? "" : english);
             if (chosen is not null)
                 result.TryAdd(key, chosen);
         }

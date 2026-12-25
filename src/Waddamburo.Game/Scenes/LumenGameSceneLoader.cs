@@ -85,6 +85,7 @@ public sealed class LumenGameSceneInstance : IGameSceneInstance
                 }
             });
         player.Name = old.Player.Name;
+        player.Archive = old.Player.Archive;
         player.RequestHandler = old.Player.RequestHandler;
         player.ProviderTap = old.Player.ProviderTap;
         host.Initialize?.Invoke(player);
@@ -196,6 +197,7 @@ public sealed class LumenGameSceneLoader : IGameSceneLoader
                 var player = content.CreatePlayer(_stageWidth, _stageHeight, new InGameBinding(host.Binding),
                     beforeFirstFrame: prepare is null ? null : made => prepare(definition.Id, made));
                 player.Name = layer.MovieId;
+                player.Archive = layer.ArchiveId;
                 host.Initialize?.Invoke(player);
                 var textureCount = checked((uint)content.Textures.Length);
                 loaded.Add(new LoadedLumenLayer(layer, content, textureOffset, textureCount));

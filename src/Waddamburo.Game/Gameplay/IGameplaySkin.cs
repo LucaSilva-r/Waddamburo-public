@@ -122,6 +122,12 @@ public interface ILaneMovies : ITaikoLongNoteMovies
 public enum CharacterMoment
 {
     FullCombo,
+
+    /// <summary>The song ended cleared, without a full combo.</summary>
+    Cleared,
+
+    /// <summary>The song ended below the clear line.</summary>
+    Failed,
 }
 
 /// <summary>The lane's character: the engine says what happens, the skin's character shows it.</summary>

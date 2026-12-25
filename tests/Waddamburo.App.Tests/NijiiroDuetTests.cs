@@ -1,5 +1,7 @@
+using System.Numerics;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Lumen.Lua;
+using Waddamburo.Platform.Sdl.Rendering;
 using Waddamburo.Skins.Nijiiro;
 using Waddamburo.Skins.Nijiiro.Lua;
 
@@ -43,6 +45,38 @@ public sealed class NijiiroDuetTests
         Assert.Equal(["stage.nulm", "clear.nulm", "strip.nulm", "dancers.nulm", "lane.nulm"],
             NijiiroGameplayScene.Create(new("test"), parts).Layers.Take(5).Select(layer => layer.ArchiveId));
     }
+
+    [Fact]
+    public void AReversedDonIsSeenFromTheOtherSideUnmirrored()
+    {
+        static Matrix4x4 from(float x) => Matrix4x4.CreateLookAt(new(x, 0.2f, 1), new(0, 0.175f, 0), Vector3.UnitY);
+        var (expected, actual) = (from(0.5332f), SdlDonRenderer.FromOtherSide(from(-0.5332f)));
+        foreach (var point in new Vector3[] { new(1, 2, 3), new(-4, 5, 0) })
+            Assert.True(Vector3.Distance(Vector3.Transform(point, expected), Vector3.Transform(point, actual)) < 1e-4f);
+        Assert.True(actual.GetDeterminant() > 0);
+    }
+
+    [Fact]
+    public void TheKusudamaCoversTheSongsTitle() =>
+        Assert.Equal(["song.nulm", "skip.nulm", "ball.nulm"], NijiiroGameplayScene.Create(new("test"),
+            new Dictionary<int, (string, float, float)> { [28] = ("ball", 0, 0), [16] = ("song", 0, 0), [30] = ("skip", 0, 0) })
+            .Layers.Take(3).Select(layer => layer.ArchiveId));
+
+    [Fact]
+    public void ASongsMissingDancerFloorIsLeftOut()
+    {
+        var parts = new Dictionary<int, (string, float, float)> { [2] = ("floor", 0, 0), [3] = ("stage", 0, 0) };
+        IReadOnlyDictionary<string, string>[] song = [new Dictionary<string, string> { ["dancerDai"] = "none", ["danceNormalBg"] = "none" }];
+        var first = NijiiroGameplayScene.ForSong(parts, null, song, new Dictionary<int, string[]>(), new Random(1), _ => false).First;
+        Assert.False(first.ContainsKey(2));
+        Assert.Equal("stage", first[3].Path);
+    }
+
+    [Theory]
+    [InlineData(true, 0, 3), InlineData(true, 40, 4), InlineData(true, 80, 5), InlineData(true, 100, 5)]
+    [InlineData(false, 0, 1), InlineData(false, 40, 3), InlineData(false, 80, 5)]
+    public void DancersComeWithTheGauge(bool asThree, int gauge, int dancers) =>
+        Assert.Equal(dancers, NijiiroLaneMovies.Dancers(asThree, gauge, clear: 80));
 
     [Fact]
     public void ResultsKeepEachPlayersChartScoreAndCrown()
