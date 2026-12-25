@@ -329,6 +329,9 @@ internal sealed class SoundBank : ISoundPlayer
     private static AudioClip decode(SoundSource source, SdlAudioFormat format)
     {
         var clip = AudioClip.Load(source.Path, format, sourceStreamIndex: checked((uint)source.Stream));
+        // Nijiiro's compressed effects decode one codec frame late (its PCM ones, the drum tones, don't).
+        if (source.Path.EndsWith(".nus3bank", StringComparison.OrdinalIgnoreCase))
+            clip = clip.WithoutLead(TimeSpan.FromMilliseconds(20));
         if (source.Settings?.Invoke() is not { } settings)
             return clip;
         return clip.WithPitch(settings.PitchCents).WithPan(settings.PanDegrees).WithLeadingSilence(settings.Delay).WithGain(settings.Gain);

@@ -5,6 +5,17 @@ namespace Waddamburo.Architecture.Tests;
 public sealed class AudioMixerTests
 {
     [Fact]
+    public void ACodecsDelayIsCutUpToTheAttackAndNoFurther()
+    {
+        var format = new SdlAudioFormat(1000, 2);
+        float[] late = [0f, 0f, 0.01f, 0f, 0f, 0.5f, 1f, 1f];
+        Assert.Equal(2, new AudioClip(format, late).WithoutLead(TimeSpan.FromMilliseconds(20)).FrameCount); // the frame the attack is in stays whole
+        Assert.Equal(3, new AudioClip(format, late).WithoutLead(TimeSpan.FromMilliseconds(1)).FrameCount);
+        Assert.Equal(4, new AudioClip(format, late, new AudioLoopRegion(1, 4)).WithoutLead(TimeSpan.FromMilliseconds(20)).FrameCount);
+        Assert.Equal(2, new AudioClip(format, new float[4]).WithoutLead(TimeSpan.FromMilliseconds(20)).FrameCount); // silence
+    }
+
+    [Fact]
     public void ScheduledSongStartsWithinAMixerBlockAndKeepsTheTransportAliveAfterEof()
     {
         using var source = new ScheduledAudioSource(

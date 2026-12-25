@@ -140,6 +140,23 @@ public sealed class AudioClip
             ? new AudioLoopRegion(loop.StartFrame + frames, loop.EndFrame + frames) : null) { Pan = Pan };
     }
 
+    /// <summary>
+    /// This clip from its attack on, less at most <paramref name="most"/> of near-silence before it: a codec's delay,
+    /// left in the decoded sound, makes it late and leaves gaps in a fast run of it. A looping clip stays as it is.
+    /// </summary>
+    public AudioClip WithoutLead(TimeSpan most)
+    {
+        var peak = 0f;
+        foreach (var sample in _samples)
+            peak = Math.Max(peak, Math.Abs(sample));
+        var limit = Math.Min(_samples.Length, (int)(most.TotalSeconds * Format.SampleRate) * Format.Channels);
+        var lead = 0;
+        while (lead < limit && Math.Abs(_samples[lead]) < peak * 0.05f)
+            lead++;
+        lead -= lead % Format.Channels;
+        return lead == 0 || lead == _samples.Length || LoopRegion is not null ? this : new AudioClip(Format, _samples.AsSpan(lead)) { Pan = Pan };
+    }
+
     /// <summary>The clip scaled by an amplitude factor (the mixer clamps the sum).</summary>
     public AudioClip WithGain(float gain)
     {
