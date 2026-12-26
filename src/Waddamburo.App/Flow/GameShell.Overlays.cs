@@ -53,7 +53,7 @@ internal sealed partial class GameShell
     public bool OpenSearch() => _search.OpenByPointer();
 
     /// <summary>The Don-chan room (the online lobby's TaikOnline button): Green's costume editor screen.</summary>
-    internal DonRoomFlow DonRoom { get; }
+    internal DonRoomFlow DonRoom { get; private set; }
 
     // The skin's search movie (Waddamburo's frontend): none, or one that does not load, leaves the built-in search.
     private void loadSearchMovie()

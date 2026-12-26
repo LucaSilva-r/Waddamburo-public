@@ -142,10 +142,18 @@ function draw() {
     for (var g = 0; g < groups; g++)
         if (Wd.get("group.item", g) <= selected) current = g;
     for (var r = 0; r < groups; r++) {
-        // They fill the board, down to a height that still looks like a bar.
-        var step = Math.min(76 * k, 582 / groups);
-        var item = attach(board.groups, "parts:bevel", 0, r * step);
-        item.setSize(348, step + 2); // the art has 3 clear pixels all round
+        // They fill the board, down to a height that still looks like a bar. A kit with a broad-edged board and no clear
+        // pixels round its bars asks for room between them (bevel.gap).
+        var item = attach(board.groups, "parts:bevel", 0, 0);
+        var gap = item.gap == undefined ? -2 : item.gap(); // Green's art has 3 clear pixels all round
+        if (r == 0 && gap > 0) {
+            board.rail._y = 80;
+            board.rail._yscale = 640 / 140 * 100;
+            board.groups._y = 118;
+        }
+        var step = Math.min(76 * k, (gap > 0 ? 574 : 582) / groups);
+        item._y = r * step;
+        item.setSize(348, step - gap);
         item.setLabel(Wd.get("group.label", r));
         item.setPicked(r == current);
         item.onRelease = sectionTap(Wd.get("group.item", r));

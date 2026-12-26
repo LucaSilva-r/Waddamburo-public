@@ -25,7 +25,7 @@ namespace Waddamburo.App.Flow;
 /// picture (drawn on screen as it will be saved, any parts). The skin's movie draws the page (scope don). The worn
 /// sets are saved to TaikOnline on the way out; the picture when the player saves it.
 /// </summary>
-internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
+internal partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
 {
     // The movie's grid width: the arrows move by whole rows. ponytail: Green's 5; a skin could say its own.
     private const int Columns = 5;
@@ -83,12 +83,12 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
     private ScoreProfile? signedIn() =>
         Shell.Players.JoinedSides.ToArray() is [var side] && TaikoGuest.Profiles[side] is { Token: not null } profile ? profile : null;
 
-    /// <summary>Whether the room can open: the skin has its screen, one player signed in, a server.</summary>
-    public bool Available => Shell.Screens is Waddamburo.Skins.Green.GreenScreens && Shell.DonRenderer is not null
+    /// <summary>Whether the room can open: the frontend has its screen, one player signed in, a server.</summary>
+    public bool Available => Shell.Catalog.Contains(FlowScenes.DonRoom) && Shell.DonRenderer is not null
         && signedIn() is not null && Online.UpdateGate.Server(Shell.Arcade) is not null;
 
     /// <summary>Make and puchi pictures (native surfaces "don-part:...").</summary>
-    public RenderTextureId? Resolve(LumenNativeSurfaceKey key) => key == PictureSurface ? Shell.DonRenderer?.GetTexture(PictureSlot)
+    public virtual RenderTextureId? Resolve(LumenNativeSurfaceKey key) => key == PictureSurface ? Shell.DonRenderer?.GetTexture(PictureSlot)
         : key.Value.StartsWith("don-part:", StringComparison.Ordinal) ? (_icons ??= new DonPartIcons(Shell.Application, () => donRoot)).Resolve(key) : null;
 
     public override ScreenKind ScreenFor(SceneId scene) => ScreenKind.Online;
@@ -108,11 +108,7 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         _presetFocus = -1;
         _previewPage = -1;
         _puchiFrame = 0;
-        // The Don's own motions (not the bind pose), named for the pose tab.
-        _motions = donRoot is { } root && Directory.Exists(Path.Combine(root, "ani"))
-            ? [.. Directory.EnumerateFiles(Path.Combine(root, "ani"), "don_*.bin").Select(static file => Path.GetFileNameWithoutExtension(file))
-                .Where(static name => name != "don_bind").Order(StringComparer.Ordinal)]
-            : [IdleMotion];
+        _motions = motions(donRoot) is { Length: > 0 } motionNames ? motionNames : [IdleMotion];
         _pendingTap = null;
         _page = CostumeSection; // the keys start at the top
         _player = signedIn();
@@ -129,8 +125,40 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         music(true);
     }
 
+    /// <summary>The Don's own motions (not the bind pose), named for the pose tab.</summary>
+    protected virtual string[] motions(string? root) => motionFiles(root, "ani", ".bin");
+
+    protected static string[] motionFiles(string? root, string folder, string extension) =>
+        root is not null && Directory.Exists(Path.Combine(root, folder))
+            ? [.. Directory.EnumerateFiles(Path.Combine(root, folder), "don_*" + extension).Select(static file => Path.GetFileNameWithoutExtension(file))
+                .Where(static name => name != "don_bind").Order(StringComparer.Ordinal)] : [];
+
+    /// <summary>The costume ids the installation has a model for, by part (<see cref="CostumeEditor.Parts"/>).</summary>
+    protected virtual IReadOnlyDictionary<string, int[]> parts(string? root)
+    {
+        var known = Sync.AssetBridge.Parts(root);
+        return new Dictionary<string, int[]>(known) { ["make"] = known.GetValueOrDefault("face", []) };
+    }
+
+    /// <summary>A costume part's picture (an index into <see cref="CostumeEditor.Parts"/>; id 0 the plain Don-chan).</summary>
+    protected virtual LumenNativeSurfaceKey? partPicture(int part, int id) => id == 0 ? CostumeIconTextures.Centred(1, 0)
+        : part <= 2 ? id < Shell.Art.CostumeCount(part) ? CostumeIconTextures.Centred(part, id) : null
+        : DonPartIcons.Key(CostumeEditor.Parts[part], id);
+
+    /// <summary>The player's name board, with the title being tried (false: not on stage yet).</summary>
+    protected virtual bool showBoard(LumenPlayer[] movies, ScoreProfile profile)
+    {
+        if (movies.FirstOrDefault(static movie => movie.Name == "player_name/player_name.lm") is not { } board)
+            return false;
+        Waddamburo.Skins.Green.GuestNameBoard.Show(board, Shell.Credit.PlayerSide, profile: profile);
+        return true;
+    }
+
+    /// <summary>Another costume is about to show: smoke over it (Green's entry movie reads don.puff itself), and its sound.</summary>
+    protected virtual void puff(LumenPlayer[] movies) => play("ui.costume");
+
     // The reward shop's music on loop (the lobby's entry music comes back with the lobby); it gives way to a song preview.
-    private void music(bool on)
+    protected virtual void music(bool on)
     {
         if (on && _bgm is null && Shell.Audio is { } audio && Shell.FindJingle("JINGLE_GOHOBI.nub") is { } jingle)
             _bgm = audio.PlayLoop(jingle, AudioBus.Bgm);
@@ -198,12 +226,8 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         }
         var title = _section == TitleSection && _titles?.Current is { Kind: not "banner" } piece
             ? compose(replaced(piece)) : _player?.Title ?? "";
-        if (_boardTitle != title && _player is { } profile
-            && movies.FirstOrDefault(m => m.Name == "player_name/player_name.lm") is { } board)
-        {
+        if (_boardTitle != title && _player is { } profile && showBoard(movies, profile with { Title = title }))
             _boardTitle = title;
-            Waddamburo.Skins.Green.GuestNameBoard.Show(board, Shell.Credit.PlayerSide, profile: profile with { Title = title });
-        }
         // The left panel: Don-chan, the picture, or a shop's good under the cursor.
         var fill = _section == PictureSection ? PictureSurface
             : !shopShown || _section == TitleSection || tryOn(_shop?.Current) is not null ? DonSurface : goodArt(_shop?.Current);
@@ -592,8 +616,7 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
     // worn set looks).
     private void start(DonRoomState state)
     {
-        var available = Sync.AssetBridge.Parts(donRoot) is var parts
-            ? new Dictionary<string, int[]>(parts) { ["make"] = parts.GetValueOrDefault("face", []) } : [];
+        var available = parts(donRoot);
         _costumes = new CostumeEditor(state, available);
         var worn = _costumes.Worn;
         var made = state.Avatar is { Colors: not null } avatar ? avatar : null;
@@ -857,8 +880,7 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         }
     }
 
-    // The cards' pictures, when the movie's window or the part changed: Green's icons for kigurumi, heads and bodies,
-    // pictures drawn from don3d for make and puchi.
+    // The cards' pictures, when the movie's window or the part changed.
     private void fillArt(LumenPlayer movie)
     {
         var (first, count) = _window;
@@ -870,10 +892,7 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         for (var card = 0; card < count; card++)
         {
             var id = part >= CostumeEditor.ColoursTab || first + card >= items.Count ? -1 : items[first + card];
-            LumenNativeSurfaceKey? art = id < 0 ? null
-                : id == 0 ? CostumeIconTextures.Centred(1, 0)
-                : part <= 2 ? id < Shell.Art.CostumeCount(part) ? CostumeIconTextures.Centred(part, id) : null
-                : id > 0 ? DonPartIcons.Key(part == 3 ? "make" : "puchi", id) : null;
+            LumenNativeSurfaceKey? art = id < 0 ? null : partPicture(part, id);
             if (art is { } surface)
                 movie.SetNativeFill($"c{card}/art", surface);
             else
@@ -906,7 +925,7 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         if (++_stableTicks == SettleTicks)
         {
             _puff = ++_sequence;
-            play("ui.costume");
+            puff(_asking);
         }
         if (_stableTicks < SettleTicks + CoverTicks)
             return true;

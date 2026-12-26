@@ -57,11 +57,22 @@ public sealed class LumenGameSceneInstance : IGameSceneInstance
         _hostLifetimes = hostLifetimes;
     }
 
-    public SceneId Id { get; }
+    public SceneId Id { get; private set; }
+
+    public void ContinueAs(SceneId scene) => Id = scene;
 
     public LumenScenePlayer Player { get; }
 
     public ImmutableArray<LoadedLumenLayer> Layers { get; private set; }
+
+    /// <summary>The movie on the layer with this role (its host id), or null.</summary>
+    public LumenPlayer? Movie(string hostId)
+    {
+        for (var index = 0; index < Layers.Length; index++)
+            if (Layers[index].Definition.HostId == hostId)
+                return Player.Layers[index].Player;
+        return null;
+    }
 
     private readonly ImmutableArray<LumenLayerHost> _hosts;
 

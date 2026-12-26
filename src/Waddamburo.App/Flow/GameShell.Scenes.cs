@@ -65,7 +65,7 @@ internal sealed partial class GameShell
         // Everyone still in stands on their drum there: one who joined after the credit started was left out, but played on.
         if (Players.JoinedSides.Count > 0)
             Credit.EntryTrigger = Players.JoinedSides.Count == 2 ? 2 : Players.JoinedSides.Min;
-        Reload.Start(static () => { }, FlowScenes.Entry, Screens.Fade);
+        changeTo(FlowScenes.Entry);
         return null;
     }
 
@@ -112,8 +112,17 @@ internal sealed partial class GameShell
         if (!Lobby.Available)
             return "online needs one player with a TaikOnline account and a server";
         Players.ChooseMode(aiBattle: false);
-        Reload.Start(static () => { }, FlowScenes.Online, Screens.Fade);
+        changeTo(FlowScenes.Online);
         return null;
+    }
+
+    // Under the fade, or without a change on screen where both are the same movies.
+    private void changeTo(SceneId scene)
+    {
+        if (Screens.Continues(Active.Id, scene))
+            Scenes.Continue(scene);
+        else
+            Reload.Start(static () => { }, scene, Screens.Fade);
     }
 
     private static bool refusedOnline(string why)

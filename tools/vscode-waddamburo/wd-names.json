@@ -613,7 +613,7 @@
       "name": "don.motion",
       "kind": "request",
       "type": "motion: text, loop: text, drum: number (1 or 2)",
-      "scope": "select entry",
+      "scope": "select entry online",
       "description": "A drum's Don-chan plays a motion, then loops the second (either may be undefined). Frontends whose Don-chan the script drives.",
       "sample": "\"full_combo\", \"result_clear_loop\", 1"
     },
@@ -1317,7 +1317,7 @@
       "name": "drum.sounds",
       "kind": "request",
       "type": "engine: bool",
-      "scope": "select entry",
+      "scope": "select entry online",
       "description": "Pass false and the engine stops playing ui.don and ui.ka on the drums' hits: the movie plays them itself, only where a hit does something. Ask again until it answers true.",
       "sample": "false"
     },
@@ -1677,7 +1677,7 @@
       "name": "entry.music",
       "kind": "request",
       "type": "name: text",
-      "scope": "entry",
+      "scope": "entry online",
       "description": "Plays this music of the game's in a loop in place of the one before (Nijiiro: bank/tone).",
       "sample": "\"bgm_entry_v12a/primal_loop\""
     },
@@ -1685,7 +1685,7 @@
       "name": "entry.voice",
       "kind": "request",
       "type": "name: text",
-      "scope": "entry",
+      "scope": "entry online",
       "description": "Says this line of the game's (Nijiiro: bank/tone) in place of the one before, over and over when it is a loop; without a name the voice stops.",
       "sample": "\"voice_common_v12a/insert_credit_loop\""
     },
@@ -4328,6 +4328,22 @@
       "scope": "online",
       "description": "What the lobby shows: warning (the first time: how online play connects; lobby.connect picks direct or relay, lobby.answer false goes back), share (may your own song go to the other player; lobby.answer), home (quick play, host, rooms, join by code), rooms (the public rooms), prompt (typing a room's name, password or code), searching (quick play looking for someone) or room.",
       "sample": "home"
+    },
+    {
+      "name": "lobby.problem",
+      "kind": "state",
+      "type": "text",
+      "scope": "online",
+      "description": "A failed join or closed room, dismissed with lobby.back.",
+      "sample": ""
+    },
+    {
+      "name": "rooms.refreshing",
+      "kind": "state",
+      "type": "bool",
+      "scope": "online",
+      "description": "A request for the public room list is in progress.",
+      "sample": "false"
     },
     {
       "name": "lobby.status",

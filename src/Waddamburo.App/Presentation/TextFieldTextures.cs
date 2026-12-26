@@ -69,7 +69,7 @@ internal sealed class TextFieldTextures : IDisposable
 
         // A Nijiiro field's own "gameFit" setting (LumenMovieContent.placeNulmTexts): line, pitch and ink in font sizes,
         // the smallest size, and how far its box was moved for the ink of its full size; and its "gameFont", the game's own
-        // font it is in (GameGlyphs). Null: not such a field.
+        // font it is in (GameGlyphs). Null: not such a field. A font alone: one of our movies' fields on that frontend.
         public (float[]? Fit, string? Font) GameFit(int settings)
         {
             if (!_gameFits.TryGetValue(settings, out var fit))
@@ -77,6 +77,8 @@ internal sealed class TextFieldTextures : IDisposable
                 if (LumenTextSurface.Settings(settings) is { } json && System.Text.Json.Nodes.JsonNode.Parse(json) is { } node
                     && node["gameFit"] is System.Text.Json.Nodes.JsonArray { Count: 5 } values)
                     fit = ([.. values.Select(static value => (float)value!)], (string?)node["gameFont"]);
+                else if (settings != 0 && LumenTextSurface.Settings(settings) is { } own && System.Text.Json.Nodes.JsonNode.Parse(own)?["gameFont"] is { } name)
+                    fit = (null, (string?)name);
                 _gameFits[settings] = fit;
             }
             return fit;
@@ -102,7 +104,8 @@ internal sealed class TextFieldTextures : IDisposable
                 if (!_baselines.TryGetValue(band, out offset))
                     _baselines[band] = offset = referenceOffset(path, style, scale, buffer);
             }
-            float? reach = null;
+            // (a field made for the game's letters, which lack one of this text's)
+            float? reach = game is { Fit: null, Font: not null } && GameGlyphs.Current is not null && GameGlyphs.Wears(style) ? GameGlyphs.Room(style) - 1 : null;
             if (game.Fit is [var line, var pitch, var smallest, var ink, var moved] && !style.Vertical)
             {
                 var margin = style.Reach > 0 ? style.Reach + 1 : 0;
@@ -181,6 +184,9 @@ internal sealed class TextFieldTextures : IDisposable
             var (style, font) = SkinText.Current.Resolve(LumenTextSurface.Settings(settings), size, align, rgb);
             try
             {
+                if (GameGlyphs.Current is { } letters && _labels.GameFit(settings) is { Fit: null, Font: { } sheet } && GameGlyphs.Wears(style)
+                    && letters.Measure(sheet, text, style, w, h) is var (wide, tall))
+                    return _measured[key] = ((width - wide) * 0.5f * (int)style.Align, (height - tall) * 0.5f * (int)style.VerticalAlign, wide, tall);
                 var laid = NativeVerticalTextRasterizer.MeasureStyled(font is not null && fontExists(font) ? font : fontPath, text, style, 1, w, h);
                 found = style.Vertical ? (0, 0, width, height)
                     : ((width - laid.Width) * 0.5f * (int)style.Align, (height - laid.Height) * 0.5f * (int)style.VerticalAlign, laid.Width, laid.Height);
@@ -204,8 +210,11 @@ internal sealed class TextFieldTextures : IDisposable
             release();
         }
         if (!_margins.TryGetValue(settings, out var known))
-            _margins[settings] = known = SkinText.Current.Resolve(LumenTextSurface.Settings(settings), 24, 'l', 0).Style.Reach is > 0 and var reach
-                ? reach + 1 : 0;
+        {
+            var style = SkinText.Current.Resolve(LumenTextSurface.Settings(settings), 24, 'l', 0).Style;
+            var letters = GameGlyphs.Current is not null && _labels.GameFit(settings) is { Fit: null, Font: not null } && GameGlyphs.Wears(style);
+            _margins[settings] = known = letters ? GameGlyphs.Room(style) : style.Reach > 0 ? style.Reach + 1 : 0;
+        }
         return known;
     }
     private readonly Dictionary<(LumenNativeSurfaceKey, int), (RenderTextureId Texture, long Used, uint Width, uint Height)> _uploaded = [];
@@ -247,8 +256,9 @@ internal sealed class TextFieldTextures : IDisposable
         uint w = (uint)Math.Max(1, (int)MathF.Ceiling(width + grown)) * (uint)scale, h = (uint)Math.Max(1, (int)MathF.Ceiling(height + grown)) * (uint)scale;
         var (style, font) = SkinText.Current.Resolve(LumenTextSurface.Settings(settings), size, align, rgb);
         if (GameGlyphs.Current is { } letters && !style.Vertical && !_lacking.Contains(key)
-            && _labels.GameFit(settings) is { Fit: [_, _, var least, _, var down], Font: { } sheet })
+            && _labels.GameFit(settings) is { Font: { } sheet } game && (game.Fit is not null || GameGlyphs.Wears(style)))
         {
+            var (least, down) = game.Fit is { } fit ? (fit[2], fit[4]) : (0, float.NaN);
             if (!_drawing.TryGetValue((key, scale), out var drawing))
             {
                 takeDrawn();

@@ -85,6 +85,14 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
 
     public override void Enter(SceneId scene)
     {
+        // Back from online play: the entry is as it was.
+        if (Shell.Scenes.Continuing)
+        {
+            (_screen, _covered, _leaving, _onResults, _opening, _rightSolo) = (null, null, false, false, false, false);
+            entry.Requests = entryRequests;
+            entry.Enter(scene);
+            return;
+        }
         _leaving = false;
         _onResults = scene == FlowScenes.Result;
         if (scene == FlowScenes.Boot)
@@ -163,7 +171,8 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
         if (ownEntry)
             exitEntry();
         ownFlow?.Exit(scene);
-        _installation?.Audio.StopAll();
+        if (!Shell.Scenes.Continuing)
+            _installation?.Audio.StopAll();
         if (scene == FlowScenes.Result && Shell.Dan.Result is not null)
         {
             if (!Shell.Arcade.Home)
@@ -175,28 +184,6 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
         }
         _screen = null;
         _joining = scene == FlowScenes.SongSelect && Shell.Credit.EntryRejoined is not null;
-    }
-
-    /// <summary>The online lobby, with the entry's music.</summary>
-    internal sealed class OnlineLobbyFlow(GameShell shell, NijiiroSceneFlow screens) : OnlineFlow(shell)
-    {
-        public override void Enter(SceneId scene)
-        {
-            base.Enter(scene);
-            screens._installation?.Audio.PlayBgm("bgm_entry_v12a", "primal_loop");
-        }
-
-        public override void Advance(LumenInputSnapshot input)
-        {
-            base.Advance(input);
-            screens._installation?.Audio.Pump();
-        }
-
-        public override void Exit(SceneId scene)
-        {
-            screens._installation?.Audio.StopAll();
-            base.Exit(scene);
-        }
     }
 
     public override void Advance(LumenInputSnapshot input)
@@ -465,6 +452,22 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
         // The mode board the game has not got.
         words["mode_select_online"] = Strings.T("nijiiro.online");
         words["mode_select_comment_online"] = Strings.T("nijiiro.online_comment");
+        foreach (var (board, title, comment) in new[]
+        {
+            ("quick", "nijiiro.board_quick", "nijiiro.board_quick_comment"),
+            ("host", "nijiiro.board_host", "nijiiro.board_host_comment"),
+            ("find", "nijiiro.board_find", "nijiiro.board_find_comment"),
+            ("code", "nijiiro.board_code", "nijiiro.board_code_comment"),
+            ("taikonline", "nijiiro.board_taikonline", "nijiiro.board_taikonline_comment"),
+            ("refresh", "nijiiro.board_refresh", "nijiiro.board_refresh_comment"),
+            ("back", "nijiiro.board_back", "nijiiro.board_back_comment"),
+        })
+        {
+            words["mode_select_" + board] = Strings.T(title);
+            words["mode_select_comment_" + board] = Strings.T(comment);
+        }
+        words["room_host"] = Strings.T("nijiiro.room_host");
+        words["room_locked"] = Strings.T("nijiiro.room_locked");
         if (Shell.Arcade.EnglishTitles != Shell.Arcade.Language is not "ja")
             foreach (var (key, text) in provider.ReadWordlist(preferEnglish: Shell.Arcade.EnglishTitles))
                 if (key.StartsWith("song_", StringComparison.Ordinal))
@@ -744,6 +747,7 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
         if (DataFolder(arcade) is not { } data)
             return;
         movies.NulmRoot = Path.Combine(data, "lumen");
+        Presentation.GameGlyphs.Use(Path.Combine(data, "font"), english: arcade.Language != "ja");
         NijiiroScreens.Instance.MovieFolder = Path.Combine(data, "movie");
         try
         {
@@ -816,7 +820,6 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
             Console.Error.WriteLine("Nijiiro's frontend needs nijiiro_folder (a Nijiiro installation's Data/x64) in config.cfg.");
             return null;
         }
-        Presentation.GameGlyphs.Use(Path.Combine(data, "font"), english: Shell.Arcade.Language != "ja");
         var catalog = NijiiroCatalogData.Empty;
         var provider = new NijiiroCatalogProvider(data, keys: NijiiroKeys.Parse(Shell.Arcade.NijiiroDatatableKey, Shell.Arcade.NijiiroFumenKey));
         try

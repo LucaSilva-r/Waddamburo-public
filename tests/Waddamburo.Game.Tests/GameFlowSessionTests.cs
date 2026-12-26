@@ -134,6 +134,24 @@ public sealed class GameFlowSessionTests
     }
 
     [Fact]
+    public async Task ASceneGoesOnAsAnotherWithoutLoadingIt()
+    {
+        var loader = new SyntheticSceneLoader();
+        await using var coordinator = new GameFlowCoordinator(createCatalog(includeRoute: true), loader);
+        await coordinator.StartAsync(new SceneId("entry"));
+        var entry = Assert.IsType<SyntheticSceneInstance>(coordinator.ActiveScene);
+
+        coordinator.Continue(new SceneId("song-select"));
+
+        Assert.Same(entry, coordinator.ActiveScene);
+        Assert.Equal(new SceneId("song-select"), entry.Id);
+        Assert.Equal(GameFlowState.Active, coordinator.Flow.State);
+        Assert.Equal(new SceneId("song-select"), coordinator.Flow.CurrentScene);
+        Assert.Equal(0, entry.DisposeCount);
+        Assert.Equal([new SceneId("entry")], loader.LoadedIds);
+    }
+
+    [Fact]
     public async Task AuthoredRequestLoadsAndSwapsItsCatalogMappedScene()
     {
         var loader = new SyntheticSceneLoader();
@@ -411,7 +429,9 @@ public sealed class GameFlowSessionTests
 
     private sealed class SyntheticSceneInstance(SceneId id) : IGameSceneInstance
     {
-        public SceneId Id { get; } = id;
+        public SceneId Id { get; private set; } = id;
+
+        public void ContinueAs(SceneId scene) => Id = scene;
 
         public int DisposeCount { get; private set; }
 

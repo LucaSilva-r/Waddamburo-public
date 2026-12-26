@@ -30,6 +30,8 @@ internal sealed class GameGlyphs
         public Dictionary<char, byte[]> Alpha { get; } = [];
         /// <summary>How far below its line's centre the letter H comes out, in font sizes.</summary>
         public float Ink;
+        /// <summary>What our movies' sizes, made for a broad font, are times in this one: the English letters are narrow.</summary>
+        public float Broad = 1;
     }
 
     private readonly record struct MaskKey(Font Font, char Letter, float ScaleX, float ScaleY, float Grow);
@@ -73,25 +75,99 @@ internal sealed class GameGlyphs
         }
     }
 
+    /// <summary>Whether these letters can wear a style: one of our movies' (their own have nothing else). Flat outlines
+    /// only; a shadow, a gradient or a tilt is our renderer's.</summary>
+    public static bool Wears(TextStyle style) => !style.Vertical && style.Slant == 0 && style.LetterSpacing == 0
+        && style.Layers.All(static layer => layer is { OffsetX: 0, OffsetY: 0, Blur: 0, Wrap: false } && layer.Top == layer.Bottom);
+
+    /// <summary>How far a field of our movies' is drawn past its box on every side: a box made for a broad font's letters
+    /// is too low for these ones' tails.</summary>
+    public static float Room(TextStyle style) => Math.Max(style.Reach + 1, 7);
+
+    /// <summary>
+    /// One of our movies' fields: how its text is laid out in a box, as our own renderer would (centred on the letters'
+    /// ink, broken and shrunk as the style says). Null when no sheet has all its letters.
+    /// </summary>
+    private Laid? lay(string name, string text, TextStyle style, float boxWidth, float boxHeight)
+    {
+        if (pick(name, text) is not { } font)
+            return null;
+        style = style with { Size = style.Size * font.Broad };
+        var margin = Room(style);
+        var (width, height) = (boxWidth - margin * 2, boxHeight - margin * 2);
+        var pitch = style.LineHeight > 0 ? style.LineHeight : 1.2f;
+        var least = style.Fit is TextFit.Clip || style is { Fit: TextFit.Ellipsis, MinSize: 0 } ? style.Size : Math.Min(style.MinSize, style.Size);
+        for (var size = style.Size; ; size *= 0.94f)
+        {
+            var unit = size / font.Point;
+            var lines = style.Fit == TextFit.Wrap ? broken(font, text, width / unit) : text.Split('\n');
+            var (wide, tall) = (lines.Max(line => advance(font, line)) * unit, (1 + pitch * (lines.Length - 1)) * size);
+            var last = size * 0.94f < least || size < 4;
+            var fits = tall <= height + 1 && (style.MaxLines == 0 || lines.Length <= style.MaxLines);
+            if (style.Fit != TextFit.Wrap)
+            {
+                // One line: straight to its size.
+                var shrink = Math.Min(1, width / Math.Max(1, wide));
+                size = Math.Max(size * shrink, least);
+                return new(font, lines, size, pitch, wide * size / style.Size, (1 + pitch * (lines.Length - 1)) * size);
+            }
+            if (fits || last)
+                return new(font, lines, size, pitch, wide, tall);
+        }
+    }
+
+    private sealed record Laid(Font Font, string[] Lines, float Size, float Pitch, float Width, float Height);
+
+    /// <summary>The size a field of our movies' takes on screen (its letters, not its outline).</summary>
+    public (float Width, float Height)? Measure(string name, string text, TextStyle style, float boxWidth, float boxHeight) =>
+        lay(name, text, style, boxWidth, boxHeight) is { } laid ? (Math.Min(laid.Width, boxWidth), laid.Height) : null;
+
+    // Lines no wider than the box: at spaces, or between any two letters that are not Latin.
+    private static string[] broken(Font font, string text, float width)
+    {
+        var lines = new List<string>();
+        foreach (var paragraph in text.Split('\n'))
+        {
+            var (start, split, wide) = (0, 0, 0f);
+            for (var at = 0; at < paragraph.Length; at++)
+            {
+                if (at > start && (paragraph[at] == ' ' || paragraph[at] >= 0x2E80 && !"、。！？）」』ー".Contains(paragraph[at]) || paragraph[at - 1] >= 0x2E80))
+                    split = at;
+                wide += font.Glyphs[paragraph[at]].Width;
+                if (wide <= width || paragraph[at] == ' ' || split <= start)
+                    continue;
+                lines.Add(paragraph[start..split].TrimEnd());
+                start = split;
+                while (start < paragraph.Length && paragraph[start] == ' ')
+                    start++;
+                (at, split, wide) = (start - 1, start, 0);
+            }
+            lines.Add(paragraph[start..].TrimEnd());
+        }
+        return [.. lines];
+    }
+
     /// <summary>
     /// Draws a field's text; null when no sheet has all its letters. <paramref name="name"/>: the Japanese sheet's name
-    /// (30, 64, 32_B ...). <paramref name="moved"/>: how far the field's box was moved down for our own font.
+    /// (30, 64, 32_B ...). <paramref name="moved"/>: how far the field's box was moved down for our own font; NaN: a field
+    /// of our movies', laid out as our renderer does.
     /// </summary>
     public RgbaTextSurface? Render(string name, string text, TextStyle style, float smallest, float moved, int scale,
         uint width, uint height, byte[]? buffer = null)
     {
-        if (pick(name, text) is not { } font)
+        var own = float.IsNaN(moved) ? lay(name, text, style, width / (float)scale, height / (float)scale) : null;
+        if ((own?.Font ?? pick(name, text)) is not { } font)
             return null;
-        var lines = text.Split('\n');
+        var lines = own?.Lines ?? text.Split('\n');
         var unit = style.Size / font.Point;
         var natural = lines.Max(line => advance(font, line)) * unit;
-        var margin = style.Reach > 0 ? style.Reach + 1 : 0;
+        var margin = own is not null ? Room(style) : style.Reach > 0 ? style.Reach + 1 : 0;
         var box = width / (float)scale - margin * 2;
-        var shrink = TextFieldTextures.LabelRenderer.Shrink(natural, (font.Line + font.Pitch * (lines.Length - 1)) * unit, style.Size,
+        var shrink = own is not null ? Math.Min(own.Size / style.Size, 1) : TextFieldTextures.LabelRenderer.Shrink(natural, (font.Line + font.Pitch * (lines.Length - 1)) * unit, style.Size,
             style.Reach, box, height / (float)scale - margin * 2, smallest);
         var reach = style.Reach * shrink;
-        unit *= shrink;
-        natural *= shrink;
+        unit = own is not null ? own.Size / font.Point : unit * shrink;
+        natural = lines.Max(line => advance(font, line)) * unit;
         // Too long even at the smallest size (the game lets it run out): squeezed when that is enough, else cut.
         var squeeze = Math.Min(1, (box - reach * 2) / Math.Max(1, natural));
         if (squeeze <= 0.8f && lines.Length == 1 && font.Glyphs.ContainsKey('…'))
@@ -111,6 +187,13 @@ internal sealed class GameGlyphs
         // The other languages' letters are moved to where the Japanese ones come out.
         var japanese = load("jp", name) ?? font;
         var top = height / 2f - (moved + (font.Line + font.Pitch * (lines.Length - 1)) * unit / 2 - (japanese.Ink - font.Ink) * style.Size * shrink) * scale;
+        var pitch = font.Pitch * scaleY;
+        if (own is not null)
+        {
+            pitch = own.Pitch * own.Size * scale;
+            var room = (height / (float)scale - margin * 2 - own.Height) / 2 * ((int)style.VerticalAlign - 1);
+            top = height / 2f + (room - font.Line * unit / 2 - font.Ink * own.Size) * scale - pitch * (lines.Length - 1) / 2;
+        }
         foreach (var layer in style.Layers)
         {
             if ((layer.Top & 0xff) == 0)
@@ -130,7 +213,7 @@ internal sealed class GameGlyphs
                     {
                         var mask = this.mask(new(font, letter, scaleX, scaleY, layer.Grow * shrink * scale));
                         paint(pixels, (int)width, (int)height, mask, (int)MathF.Round(pen) - mask.Pad,
-                            (int)MathF.Round(top + font.Pitch * line * scaleY) - mask.Pad, layer.Top);
+                            (int)MathF.Round(top + pitch * line) - mask.Pad, layer.Top);
                     }
                     pen += font.Glyphs[letter].Width * scaleX;
                 }
@@ -159,18 +242,26 @@ internal sealed class GameGlyphs
     {
         // Only the Japanese 32 comes in weights.
         var file = $"{language}_{(language == "jp" ? name : name.Split('_')[0])}";
-        if (_fonts.TryGetValue(file, out var known))
-            return known;
+        // Texts are drawn on a worker and measured on the main thread.
+        lock (_fonts)
+            return _fonts.TryGetValue(file, out var known) ? known : _fonts[file] = open(file);
+    }
+
+    private Font? open(string file)
+    {
         try
         {
-            known = read(Path.Combine(_folder, file));
+            var made = read(Path.Combine(_folder, file));
+            if (made is not null && file.StartsWith("en_", StringComparison.Ordinal))
+                made.Broad = 1.2f;
+            return made;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException
             or System.Xml.XmlException or FormatException or OverflowException)
         {
             Console.Error.WriteLine($"Nijiiro: font {file} is left out ({exception.Message}).");
+            return null;
         }
-        return _fonts[file] = known;
     }
 
     private static Font? read(string path)

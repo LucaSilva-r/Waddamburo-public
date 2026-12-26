@@ -98,7 +98,28 @@ public sealed class LumenStageTests
         Assert.Equal(40f, quad.TopRight.X - quad.TopLeft.X, 2);
     }
 
-    private static LumenPlayer package(string layers, string shapes)
+    // A board's picture lies under its frame at its own size whatever the board's: repeated on a larger one (cut where the
+    // shown part ends), or scaled up evenly.
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 3)]
+    public void ABoardsPictureIsNeverStretched(bool repeats, float grown)
+    {
+        var player = package("""{ "character": "board", "keys": [ { "frame": 0, "scaleX": 3.2, "scaleY": 1.1 } ] }""",
+            """ "board": { "texture": "t", "rect": [0, 0, 100, 100], "slice": [20, 20, 20, 20] } """,
+            Enumerable.Range(0, 9).ToDictionary(static id => (uint)id, id => new LumenPlayer.ShapeFill(0, 100, 50, 10, repeats)));
+        player.Advance();
+        var picture = player.CreateRenderSnapshot().Quads.Where(static quad => quad.Slice == 0).ToArray();
+        Assert.Equal((10f, 310f), (picture.Min(static quad => quad.TopLeft.X), picture.Max(static quad => quad.BottomRight.X)));
+        Assert.Equal((10f, 100f), (picture.Min(static quad => quad.TopLeft.Y), picture.Max(static quad => quad.BottomRight.Y)));
+        Assert.All(picture, quad =>
+        {
+            Assert.Equal(100 * grown, (quad.TopRight.X - quad.TopLeft.X) / (quad.TopRight.U - quad.TopLeft.U), 1);
+            Assert.Equal(50 * grown, (quad.BottomLeft.Y - quad.TopLeft.Y) / (quad.BottomLeft.V - quad.TopLeft.V), 1);
+        });
+    }
+
+    private static LumenPlayer package(string layers, string shapes, IReadOnlyDictionary<uint, LumenPlayer.ShapeFill>? fills = null)
     {
         var movie = $$"""
             { "format": 1, "root": "main", "textures": { "t": "t.png" },
@@ -111,6 +132,7 @@ public sealed class LumenStageTests
         {
             ClipAnchors = assembled.Anchors.ToDictionary(static each => (each.Sprite, (long)each.Depth), static each => LumenStage.Parse(each.Anchor)),
             ShapeSlices = assembled.Slices.ToDictionary(static each => each.Shape, static each => (each.Left, each.Top, each.Right, each.Bottom)),
+            ShapeFills = fills,
         };
     }
 

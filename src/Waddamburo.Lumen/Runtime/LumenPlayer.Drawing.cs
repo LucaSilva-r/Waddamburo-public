@@ -201,6 +201,8 @@ public sealed partial class LumenPlayer
         instance.TextDrawing = _texts.GetValueOrDefault(instance.CharacterId);
         instance.ShapeDrawing = _shapes.GetValueOrDefault(instance.CharacterId);
         instance.SliceDrawing = ShapeSlices is { Count: > 0 } slices && slices.TryGetValue(instance.CharacterId, out var slice) ? slice : null;
+        instance.FillDrawing = ShapeFills is { Count: > 0 } fills && fills.TryGetValue(instance.CharacterId, out var fill)
+            ? fill with { Texture = checked(BaseTextureOffset + fill.Texture) } : null;
         instance.DrawingResolved = true;
     }
 
@@ -428,7 +430,7 @@ public sealed partial class LumenPlayer
 
                 if (instance.SliceDrawing is { } slice && geometry.Vertices.Length == 4)
                 {
-                    appendSliced(geometry, slice, instance.Transform, transform, color, blend, maskDepth, quads);
+                    appendSliced(geometry, slice, instance.FillDrawing, instance.Transform, transform, color, blend, maskDepth, quads);
                     continue;
                 }
                 if (hasIndices)
@@ -777,8 +779,8 @@ public sealed partial class LumenPlayer
     // columns marked (LumenRenderQuad.Slice) so a stretch moves the corners and caps and widens only the middle.
     // A 9-sliced shape: its corners and caps keep their size when the shape itself is scaled (as Flash's scale9Grid; a
     // parent's scale scales them too), and when a stretch anchor widens it (stretch).
-    private static void appendSliced(LmbShapeGeometry geometry, (float Left, float Top, float Right, float Bottom) slice, LumenMatrix own,
-        LumenMatrix transform, ColorState color, LumenRenderBlend blend, byte maskDepth, ImmutableArray<LumenRenderQuad>.Builder quads)
+    private static void appendSliced(LmbShapeGeometry geometry, (float Left, float Top, float Right, float Bottom) slice,
+        ShapeFill? fill, LumenMatrix own, LumenMatrix transform, ColorState color, LumenRenderBlend blend, byte maskDepth, ImmutableArray<LumenRenderQuad>.Builder quads)
     {
         // Drawn insets shrink by the shape's own scale; the texture's stay as authored (the corners sample the whole cap).
         var drawn = slice;
@@ -797,10 +799,10 @@ public sealed partial class LumenPlayer
                 bottomRight = vertex;
         }
         float scaleX = MathF.Sqrt(own.M11 * own.M11 + own.M12 * own.M12), scaleY = MathF.Sqrt(own.M21 * own.M21 + own.M22 * own.M22);
+        float fit = 1;
         if (scaleX > 0 && scaleY > 0)
         {
             // Squeezed below its corners (a thin pill): every corner shrinks by the same factor, so round stays round.
-            float fit = 1;
             if (slice.Left + slice.Right > 0)
                 fit = Math.Min(fit, (x1 - x0) * scaleX / (slice.Left + slice.Right));
             if (slice.Top + slice.Bottom > 0)
@@ -810,6 +812,30 @@ public sealed partial class LumenPlayer
         float width = x1 - x0, height = y1 - y0;
         if (width <= 0 || height <= 0)
             return;
+        // The picture under the frame, before it: as much of it as shows at its own size, never stretched.
+        if (fill is { Width: > 0, Height: > 0 } under && scaleX > 0 && scaleY > 0
+            && width * scaleX - 2 * under.Inset * fit is > 0 and var shownWidth && height * scaleY - 2 * under.Inset * fit is > 0 and var shownHeight)
+        {
+            var grown = under.Repeats ? 1 : Math.Max(1, Math.Max(shownWidth / under.Width, shownHeight / under.Height));
+            float tileWidth = under.Width * grown, tileHeight = under.Height * grown;
+            // From the tile holding the shown part's corner (one lies in the shape's middle), each cut to that part.
+            float left = tiled(shownWidth, tileWidth), top = tiled(shownHeight, tileHeight);
+            static float tiled(float shown, float tile) => (shown - tile) / 2 - MathF.Ceiling(Math.Max(0, (shown - tile) / 2 / tile)) * tile;
+            float originX = x0 + under.Inset * fit / scaleX, originY = y0 + under.Inset * fit / scaleY;
+            for (var y = top; y < shownHeight - 0.01f; y += tileHeight)
+                for (var x = left; x < shownWidth - 0.01f; x += tileWidth)
+                {
+                    float fromX = Math.Max(0, x), toX = Math.Min(shownWidth, x + tileWidth), fromY = Math.Max(0, y), toY = Math.Min(shownHeight, y + tileHeight);
+                    quads.Add(new LumenRenderQuad(under.Texture, corner(fromX, fromY), corner(toX, fromY), corner(toX, toY), corner(fromX, toY),
+                        color.Multiply, color.Add, blend, MaskDepth: maskDepth));
+
+                    LumenRenderVertex corner(float atX, float atY)
+                    {
+                        var (px, py) = transform.Transform(originX + atX / scaleX, originY + atY / scaleY);
+                        return new(px, py, (atX - x) / tileWidth, (atY - y) / tileHeight);
+                    }
+                }
+        }
         Span<float> xs = [x0, x0 + Math.Min(drawn.Left, width / 2), x1 - Math.Min(drawn.Right, width / 2), x1];
         Span<float> ys = [y0, y0 + Math.Min(drawn.Top, height / 2), y1 - Math.Min(drawn.Bottom, height / 2), y1];
         // The texture's columns and rows: the authored insets, as a share of the shape mapped onto its UVs.

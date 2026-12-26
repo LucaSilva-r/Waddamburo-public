@@ -5,6 +5,9 @@ namespace Waddamburo.Game.Scenes;
 public interface IGameSceneInstance : IAsyncDisposable
 {
     SceneId Id { get; }
+
+    /// <summary>The same movies go on as another scene (<see cref="GameFlowCoordinator.Continue"/>).</summary>
+    void ContinueAs(SceneId scene) => throw new NotSupportedException("This scene cannot go on as another.");
 }
 
 public interface IGameSceneLoader
@@ -97,6 +100,24 @@ public sealed class GameFlowCoordinator : IAsyncDisposable
             Flow.CancelPendingTransition();
             Flow.LoadScene(target);
             await loadAndActivateAsync(definition, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            leaveOperation();
+        }
+    }
+
+    /// <summary>The scene on screen goes on as <paramref name="target"/>, made of the same movies: nothing is loaded.</summary>
+    public void Continue(SceneId target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        enterOperation();
+        try
+        {
+            var scene = ActiveScene ?? throw new InvalidOperationException("No active scene exists.");
+            scene.ContinueAs(target);
+            Flow.LoadScene(target);
+            Flow.ActivateLoadedScene();
         }
         finally
         {

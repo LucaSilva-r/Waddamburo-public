@@ -27,6 +27,9 @@ public interface IScreenCompositions
     /// <summary>AI battle's gameplay screen: the player's lane, AI-don's and what is between them.</summary>
     SceneDefinition AiBattle(SceneId id, Formats.Layout.EnsoLayout layout) => GameplaySceneComposition.CreateAiBattle(id, layout);
 
+    /// <summary>Both screens are the same movies: the one on screen goes on as the other, with no cover and no load.</summary>
+    bool Continues(SceneId from, SceneId to) => false;
+
     SceneDefinition Results { get; }
 
     SceneDefinition DaniResults { get; }

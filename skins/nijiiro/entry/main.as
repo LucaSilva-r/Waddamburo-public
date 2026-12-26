@@ -16,6 +16,14 @@ var ICONS = 5;
 var ORDER = [8, 6, 4, 2, 1, 3, 5, 7]; // the boards' clips from the top; the fifth is the middle one
 var MIDDLE = 4;
 var MODES = {ai: "ai", enso: "normal", dani: "dan", online: "online"}; // the boards' names, and the engine's
+// A board's look: its colour (the movie's six: enso pink, dani blue, ai teal, collabo025 red, collabo026 purple, aprilfool
+// sky) and the characters at its sides: that colour's own, or a song folder's (pair; "none": nobody).
+var LOOK = {
+    ai: {art: "ai", one: true}, enso: {art: "enso"}, dani: {art: "dani", one: true}, online: {art: "aprilfool", pair: "event1"},
+    quick: {art: "enso", pair: "namco"}, host: {art: "collabo025", pair: "shop"}, find: {art: "ai", pair: "favorite"},
+    code: {art: "collabo026", pair: "custom"}, taikonline: {art: "dani", pair: "variety"},
+    room: {art: "ai", pair: "sort_select"}, refresh: {art: "aprilfool", pair: "none"}, back: {art: "collabo025", pair: "none"}
+};
 var FOCUS = {ai: "focus_ai_loop", enso: "focus_enso_loop", dani: "focus_danidojo_loop"};
 
 var SMOKE_TIME = 14; // the cloud covers Don-chan while his looks change
@@ -23,6 +31,9 @@ var DECIDE_TIME = 45; // a choice blinks before its window goes
 var FADE_TIME = 12;
 var BOARDS_INSIDE = 36; // the boards around the middle one come after it
 var BOARDS_INPUT = 90;
+var SWAP_INPUT = 50; // other boards in place of these: sooner
+var SWAP_TIME = 20;
+var BLINK_TIME = 30;
 var OUT_TIME = 45; // Don-chan leaves his stand for the outfit window
 var OUTFIT_INPUT = 60;
 var OUTFIT_VOICE = 30;
@@ -35,6 +46,12 @@ var state = "start";
 var ticks = 0;
 var held = [0, 0];
 var wins = [];
+var level = "modes"; // whose boards: modes, online (its choices), rooms (the public ones), none (the lobby movie has the screen)
+var last = {}; // the board left on each level
+var rooms = {}; // by its board's name: at (its place in the engine's list), title, info
+var listed; // what the rooms' boards show
+var inputAt = BOARDS_INPUT;
+var onStand = [false, false];
 var modes = [];
 var cur = 0;
 var moving = 0;
@@ -315,17 +332,49 @@ function closeSeats() {
 // ---- The mode boards. ----
 
 function boardAt(k) { return root.mode_select_instance.mode_select_list_instance["kanban_" + ORDER[k]]; }
+// Online play is this screen with other boards; its engine side says where it is (lobby.*).
+function levelNow() {
+    if (Wd.get("lobby.page") == undefined) return "modes";
+    var under = Wd.get("lobby.under");
+    return under == "home" ? "online" : under == "rooms" ? "rooms" : "none";
+}
+// A question or a prompt of the lobby movie is up over the boards.
+function covered() {
+    var page = Wd.get("lobby.page");
+    return page != undefined && (page != "home" && page != "rooms" || Wd.get("lobby.problem") != undefined);
+}
 function readModes() {
     var before = modes.join();
-    var kept = modes[cur];
+    var kept = modes[cur] == undefined ? last[level] : modes[cur];
     modes = [];
-    if (Wd.get("entry.battle") == true) modes.push("ai");
-    modes.push("enso");
-    if (Wd.get("entry.dan") == true) modes.push("dani");
-    if (!arcade && Wd.get("lobby.available") == true) modes.push("online");
-    for (var i = 0; i < modes.length; i++) if (modes[i] == (kept == undefined ? "enso" : kept)) cur = i;
+    if (level == "online") modes = ["quick", "host", "find", "code", "taikonline", "back"];
+    else if (level == "rooms") {
+        rooms = {};
+        var count = Wd.get("rooms.count");
+        for (var k = 0; k < count; k++) {
+            var name = Wd.get("rooms.name", k);
+            var host = Wd.get("rooms.host", k);
+            var id = "room " + name + " " + host;
+            var info = host == undefined ? "" : fill("room_host", host);
+            if (Wd.get("rooms.locked", k) == true) info += "\n" + Wd.word("room_locked");
+            rooms[id] = {at: k, title: name, info: info};
+            modes.push(id);
+        }
+        modes.push("refresh", "code", "back");
+    } else {
+        if (Wd.get("entry.battle") == true) modes.push("ai");
+        modes.push("enso");
+        if (Wd.get("entry.dan") == true) modes.push("dani");
+        if (!arcade && Wd.get("lobby.available") == true) modes.push("online");
+        if (kept == undefined) kept = "enso";
+    }
+    for (var i = 0; i < modes.length; i++) if (modes[i] == kept) cur = i;
     if (modes[cur] == undefined) cur = modes.length - 1;
     return modes.join() != before;
+}
+function showLook(clip, art) {
+    clip.gotoAndStop("enso"); // (a release may not have them all)
+    clip.gotoAndStop(art);
 }
 function dressBoards() {
     for (var k = 0; k < ORDER.length; k++) {
@@ -334,63 +383,133 @@ function dressBoards() {
         clip._visible = mode != undefined;
         if (mode == undefined) continue;
         var b = clip.board_main_instance;
-        var art = mode == "online" ? "enso" : mode; // (the movie has none of its own for it)
-        b.board_bg_top_instance.gotoAndStop(art);
-        b.board_bg_center_instance.gotoAndStop(art);
-        b.board_bg_bottom_instance.gotoAndStop(art);
-        b.board_chara_l_instance.gotoAndStop(art);
-        b.board_chara_r_instance.gotoAndStop(art);
+        var room = rooms[mode];
+        var look = LOOK[room == undefined ? mode : "room"];
+        showLook(b.board_bg_top_instance, look.art);
+        showLook(b.board_bg_center_instance, look.art);
+        showLook(b.board_bg_bottom_instance, look.art);
+        showLook(b.text_title_instance, look.art);
+        b.board_chara_l_instance.gotoAndStop(look.art);
+        b.board_chara_r_instance.gotoAndStop(look.art);
         b.board_chara_r_instance.chara_year_instance.text_year.text = Wd.word("mode_select_dani_sub");
-        b.text_title_instance.gotoAndStop(art);
-        b.text_title_instance.text_instance_1.text_title.text = Wd.word("mode_select_" + mode);
-        b.text_title_instance.text_instance_2.text_title.text = Wd.word("mode_select_" + mode);
-        b.text_info_instance.text_info.text = Wd.word("mode_select_comment_" + mode);
-        var small = Wd.word("mode_select_small_" + mode);
+        // The folders' characters stand in two clips of the board's this script has no other use for.
+        var own = look.pair == undefined;
+        b.board_chara_l_instance._visible = b.board_chara_r_instance._visible = own;
+        b.board_tiral_instance.pair = b.banner_instance.pair = look.pair;
+        var title = room == undefined ? Wd.word("mode_select_" + mode) : room.title;
+        b.text_title_instance.text_instance_1.text_title.text = title;
+        b.text_title_instance.text_instance_2.text_title.text = title;
+        var info = room == undefined ? Wd.word("mode_select_comment_" + mode) : room.info;
+        if (mode == "refresh" && modes[0] == mode && Wd.get("lobby.status") != undefined) info = Wd.get("lobby.status");
+        b.text_info_instance.text_info.text = info;
+        var small = room == undefined ? Wd.word("mode_select_small_" + mode) : undefined;
         b.text_info_instance.text_info_small.text = small == undefined ? "" : small;
-        b.board_icon_instance.gotoAndStop(art == "enso" ? "none" : "only_1");
+        b.board_icon_instance.gotoAndStop(look.one ? "only_1" : "none");
         b.board_icon_instance.language_only1P.gotoAndStop(Wd.get("app.language") == "ja" ? "jpn" : "en_us");
-        b.board_tiral_instance.gotoAndStop("none");
-        b.banner_instance._visible = false;
     }
 }
-function openBoards() {
-    enter("boards");
+// The folders' characters come out and go as the board's own do. (Every tick: the timeline makes these clips anew.)
+function movePairs() {
+    for (var k = 0; k < ORDER.length; k++) {
+        var b = boardAt(k).board_main_instance;
+        follow(b.board_tiral_instance, b.board_chara_l_instance);
+        follow(b.banner_instance, b.board_chara_r_instance);
+    }
+}
+function follow(clip, other) {
+    clip._visible = clip.pair != undefined;
+    if (!clip._visible) return;
+    clip.main.gotoAndStop(clip.pair);
+    clip._x = other._x;
+    clip._y = other._y;
+    clip._alpha = other._alpha;
+}
+// The Don-chans step onto their stands, and the boards come.
+function openStage() {
     Wd.request("entry.music", "bgm_entry_v12a/primal_loop");
+    for (var p = 0; p < 2; p++) {
+        onStand[p] = false;
+        root["don_" + (p + 1) + "p"]._visible = false;
+        if (joined(p)) stepUp(p);
+    }
+    play("voice_common_v12a/entry_join" + (both() ? "_c" : sideOf(joined(0) ? 0 : 1, true)));
+    level = levelNow();
+    last = level == "online" ? {online: "taikonline"} : {}; // (only TaikOnline's screen comes back to these; a song, to the room)
+    openBoards(BOARDS_INPUT);
+}
+function stepUp(p) {
+    var stand = root["don_" + (p + 1) + "p"];
+    stand._visible = onStand[p] = true;
+    stand.gotoAndPlay("framein");
+    motion(p, "entry_in", "select_loop");
+}
+// Online the other drum is the room's other player: they come and go.
+function watchPartner() {
+    if (level == "modes") return;
+    for (var p = 0; p < 2; p++) {
+        if (joined(p) == onStand[p]) continue;
+        if (joined(p)) {
+            stepUp(p);
+            play("voice_common_v12a/entry_join" + sideOf(p, true));
+        } else {
+            onStand[p] = false;
+            root["don_" + (p + 1) + "p"].gotoAndPlay("out");
+        }
+    }
+}
+function openBoards(input) {
     chosen = undefined;
     moving = 0;
     voiceIn = 0;
     cur = 0;
     modes = [];
+    listed = undefined;
+    inputAt = input;
+    if (level == "none") {
+        root.mode_select_instance._visible = false;
+        return enter("away");
+    }
+    enter("boards");
     readModes();
     for (var k = 0; k < ORDER.length; k++) {
         boardAt(k).gotoAndStop("start");
         boardAt(k).board_main_instance.gotoAndStop("init");
     }
-    root.mode_select_instance._visible = true;
+    root.mode_select_instance._visible = false; // (rewound, the middle board shows closed for a tick)
     run(root.mode_select_instance.mode_select_list_instance, "in");
-    for (var p = 0; p < 2; p++) {
-        var stand = root["don_" + (p + 1) + "p"];
-        stand._visible = joined(p);
-        if (!joined(p)) continue;
-        stand.gotoAndPlay("framein");
-        motion(p, "entry_in", "select_loop");
-    }
-    play("voice_common_v12a/entry_join" + (both() ? "_c" : sideOf(joined(0) ? 0 : 1, true)));
+}
+// These boards go, and another level's take their place.
+function swapBoards() {
+    last[level] = modes[cur];
+    if (level != "modes") last.modes = "online"; // (this screen may have opened on online play)
+    level = levelNow();
+    if (state == "boards") boardsAway();
+    enter("swap");
 }
 function tickBoards() {
     var middle = boardAt(MIDDLE).board_main_instance;
     if (ticks == 1) { // (the boards' clips are new after "start")
         run(middle, "in");
-        dressBoards();
+        root.mode_select_instance._visible = true;
     }
+    if (ticks <= BOARDS_INSIDE) dressBoards();
     if (ticks == BOARDS_INSIDE) {
         for (var k = 0; k < ORDER.length; k++) if (k != MIDDLE) run(boardAt(k).board_main_instance, "inside");
         dressBoards();
         guideOn(modes.length > 1);
     }
-    if (ticks == BOARDS_INPUT) {
+    if (ticks == inputAt && inputAt == BOARDS_INPUT) {
         say("mode_choose");
         voiceIn = 120;
+    }
+    if (level == "rooms" && moving == 0 && ticks > BOARDS_INSIDE) {
+        var now = Wd.get("rooms.count") + " " + Wd.get("lobby.status");
+        for (var r = 0; r < Wd.get("rooms.count"); r++) now += "\n" + Wd.get("rooms.name", r) + " " + Wd.get("rooms.host", r) + " " + Wd.get("rooms.locked", r);
+        if (now != listed) {
+            listed = now;
+            readModes();
+            dressBoards();
+        }
     }
     if (voiceIn > 0 && --voiceIn == 0 && FOCUS[modes[cur]] != undefined) say(FOCUS[modes[cur]]);
     var list = root.mode_select_instance.mode_select_list_instance;
@@ -407,7 +526,7 @@ function tickBoards() {
         voiceIn = 30;
     }
 }
-function free() { return state == "boards" && moving == 0 && (arcade ? phase == "main" : ticks >= BOARDS_INPUT); }
+function free() { return state == "boards" && moving == 0 && (arcade ? phase == "main" : ticks >= inputAt && !covered() && levelNow() == level); }
 var up = false;
 function step(way, p) {
     if (!free() || modes[cur + way] == undefined) return;
@@ -427,6 +546,10 @@ function step(way, p) {
 function decide(p) {
     if (!free()) return;
     chosen = modes[cur];
+    if (chosen == "code" || chosen == "refresh" || chosen == "back") {
+        play(act() ? chosen == "back" ? "ui.cancel" : "ui.don" : "ui.error", p);
+        return;
+    }
     enter("chosen");
     se("don_big");
     play("voice_common_v12a/glad_c");
@@ -436,6 +559,26 @@ function decide(p) {
         root["don_" + (q + 1) + "p"].gotoAndPlay("mode_select");
         motion(q, "full_combo", "select_loop");
     }
+}
+// The chosen board's request, of those that leave the players where they are.
+function act() {
+    if (chosen == "online") return Wd.request("session.start", "online");
+    if (chosen == "quick") return Wd.request("lobby.quickPlay");
+    if (chosen == "host") return Wd.request("room.host");
+    if (chosen == "find" || chosen == "refresh") return Wd.request("rooms.show", true);
+    if (chosen == "code") return Wd.request("room.joinCode");
+    if (chosen == "taikonline") return Wd.request("lobby.donRoom");
+    if (chosen == "back") return Wd.request("lobby.back");
+    return Wd.request("room.join", rooms[chosen].at);
+}
+function stays(mode) { return level != "modes" || mode == "online"; }
+function acted() {
+    if (!act()) play("ui.error");
+    // The boards wait for what comes of it.
+    enter("boards");
+    ticks = inputAt;
+    boardAt(MIDDLE).board_main_instance.gotoAndStop("on");
+    dressBoards();
 }
 function boardsAway() {
     for (var k = 0; k < ORDER.length; k++) boardAt(k).gotoAndPlay("finish");
@@ -524,13 +667,13 @@ function go() {
     play("ui.error");
     for (var p = 0; p < 2; p++) closeWindow(wins[p]);
     if (arcade) openCabinetBoards();
-    else openBoards();
+    else openStage();
 }
 function invite() {
     for (var p = 0; p < 2; p++) {
         var cloud = root["credit_side_instance_" + (p + 1)];
         var calls = state == "seats" ? Wd.get("seat.waiting", p + 1) == true && Wd.get("seat.next") != "songs"
-            : state == "boards" && !joined(p);
+            : state == "boards" && level == "modes" && !joined(p);
         if (calls && !cloud._visible) cloud.gotoAndPlay("main");
         cloud._visible = calls;
         if (!calls) continue;
@@ -555,7 +698,7 @@ function hit(p, way) {
         if (way == 0) takeOutfit(wins[p]);
         else pickOutfit(wins[p], wins[p].pick + way);
     } else if (free()) {
-        if (!joined(p)) Wd.request("player.join", p + 1);
+        if (level == "modes" && !joined(p)) Wd.request("player.join", p + 1);
         else if (way == 0) decide(p);
         else step(way, p);
     }
@@ -1339,6 +1482,10 @@ function startCabinet() {
 }
 
 this.onEnterFrame = function() {
+    tick();
+    if (root.mode_select_instance._visible) movePairs();
+};
+function tick() {
     if (state == "start") {
         if (Wd.get("entry.setup") == undefined) return;
         Wd.request("drum.sounds", false);
@@ -1367,7 +1514,8 @@ this.onEnterFrame = function() {
         if (ticks > 12) {
             if (open) openSeats();
             // (Back from the songs the players are in at once, before the engine has said which modes there are.)
-            else if ((joined(0) || joined(1)) && Wd.get("entry.dan") != undefined) openBoards();
+            // (Online: back from a song or TaikOnline's screen.)
+            else if ((joined(0) || joined(1)) && Wd.get("entry.dan") != undefined) openStage();
         }
     } else if (state == "seats") {
         if (open) tickSeats();
@@ -1377,16 +1525,24 @@ this.onEnterFrame = function() {
         if (ticks == DECIDE_TIME) for (var c = 0; c < 2; c++) closeWindow(wins[c]);
         if (ticks == DECIDE_TIME + FADE_TIME) {
             if (songs) outfitsOrGo();
-            else openBoards();
+            else openStage();
         }
     } else if (state == "boards") {
         if (open) {
             boardsAway();
             for (var o = 0; o < 2; o++) if (joined(o)) root["don_" + (o + 1) + "p"].gotoAndPlay("out");
             enter("reseat");
-        } else tickBoards();
+        } else if (moving == 0 && levelNow() != level) swapBoards();
+        else tickBoards();
+    } else if (state == "swap") {
+        level = levelNow();
+        if (ticks == SWAP_TIME) openBoards(SWAP_INPUT);
+    } else if (state == "away") {
+        if (levelNow() != level) swapBoards();
     } else if (state == "reseat") {
         if (ticks == 20) openSeats();
+    } else if (state == "chosen" && stays(chosen)) {
+        if (ticks == BLINK_TIME) acted();
     } else if (state == "chosen") {
         if (ticks == 30) boardsAway();
         if (ticks == 40 && (needsOutfit(0) || needsOutfit(1)))
@@ -1398,9 +1554,10 @@ this.onEnterFrame = function() {
     } else if (state == "outfits") tickOutfits();
     else if (state == "dressed" && ticks == DRESSED_TIME) go();
     for (var w = 0; w < 2; w++) tickWindow(wins[w]);
+    watchPartner();
     invite();
     plates();
-};
+}
 
 Wd.on("entry.back", function() {
     if (arcade || !free()) return;

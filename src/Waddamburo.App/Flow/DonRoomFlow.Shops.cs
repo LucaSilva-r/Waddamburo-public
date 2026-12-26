@@ -1,20 +1,18 @@
 using Waddamburo.Game.SongSelect;
 using Waddamburo.Catalog;
 using Waddamburo.App.Home;
-using Waddamburo.App.Presentation;
 using System.Globalization;
 using Waddamburo.Features.DonRoom;
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.Platform.Sdl;
-using Waddamburo.Skins.Green.Art;
 using static Waddamburo.App.Strings;
 
 namespace Waddamburo.App.Flow;
 
 // TaikOnline's shops in the same screen: the Katsu Medal shop and the running event's exchange. Each is a ShopBrowser
 // (tabs over a grid of goods); the left panel shows the good under the cursor, and a purchase is asked first.
-internal sealed partial class DonRoomFlow
+internal partial class DonRoomFlow
 {
     private const int KatsuSection = 2, EventSection = 3;
 
@@ -258,15 +256,8 @@ internal sealed partial class DonRoomFlow
     }
 
     // The good under the cursor's picture, for a song or drum sound (null: none); costumes show on Don-chan instead.
-    private LumenNativeSurfaceKey? goodArt(ShopGood? good) => good is null ? null : good.Kind switch
-    {
-        "kigurumi" or "head" or "body" when costumePart(good.Kind) is var part && (part > 0 || good.Id > 0)
-            && good.Id < Shell.Art.CostumeCount(part) => CostumeIconTextures.Centred(part, good.Id),
-        "make" or "puchi" when good.Id > 0 => DonPartIcons.Key(good.Kind, good.Id),
-        _ => null,
-    };
-
-    private static int costumePart(string kind) => kind switch { "kigurumi" => 0, "head" => 1, _ => 2 };
+    private LumenNativeSurfaceKey? goodArt(ShopGood? good) =>
+        good is { Id: > 0 } && Array.IndexOf(CostumeEditor.Parts, good.Kind) is >= 0 and var part ? partPicture(part, good.Id) : null;
 
     private void publishShop(LumenPlayer movie, string? message)
     {

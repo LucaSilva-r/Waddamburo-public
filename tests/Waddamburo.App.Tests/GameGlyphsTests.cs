@@ -65,6 +65,29 @@ public sealed class GameGlyphsTests : IDisposable
     }
 
     [NativeTextureFact]
+    public void OurOwnFieldsAreCentredShrunkAndBrokenIntoLines()
+    {
+        sheet("jp_30", "Hあ ", 16);
+        GameGlyphs.Use(_folder, english: false);
+        var letters = GameGlyphs.Current!;
+        (int Left, int Top, int Width, int Height) draw(string text, uint width, uint height, TextStyle style) =>
+            ink(letters.Render("30", text, style, 0, float.NaN, 1, width, height)!);
+        const uint room = 14; // drawn 7 past the box on every side: the letters' tails
+        // The ink sits on the box's centre, where the game's own fields keep the line's.
+        Assert.Equal((42, 16, 16, 8), draw("H", 100, 40, White));
+        Assert.Equal((16f, 16f), letters.Measure("30", "H", White, 100, 40));
+        // Too wide: smaller, unless it may not be.
+        Assert.InRange(draw("HHHH", 32 + room, 40, White).Width, 28, 32);
+        Assert.Equal(32, letters.Measure("30", "HHHH", White, 32 + room, 40)!.Value.Width);
+        // Broken at the space, then between Japanese letters; two lines of 1.2 sizes.
+        var wrap = White with { Fit = TextFit.Wrap };
+        Assert.Equal((32f, 16 * 2.2f), letters.Measure("30", "HH HH", wrap, 40 + room, 60));
+        Assert.Equal((32f, 16 * 2.2f), letters.Measure("30", "ああああ", wrap, 40 + room, 60));
+        Assert.Equal((64f, 16f), letters.Measure("30", "ああああ", wrap, 70 + room, 60));
+        Assert.False(GameGlyphs.Wears(White with { Layers = [new(OffsetX: 2)] }));
+    }
+
+    [NativeTextureFact]
     public void LettersComeFromTheGamesSheetsAndShrinkToTheirBox()
     {
         sheet("jp_30", "Hあ", 16);

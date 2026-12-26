@@ -17,7 +17,7 @@ public enum DonCameraLayout { Standard, Gameplay, Retry, RetrySuccess, Balloon, 
 public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepass
 {
     // Stage units covered by each player's target: menus use 600x600, gameplay the game's 448x256 slot.
-    private readonly (float Width, float Height)[] _targetSizes = [(600, 600), (600, 600), (600, 600), (600, 600)];
+    private readonly (float Width, float Height)[] _targetSizes = [(600, 600), (600, 600), (600, 600), (600, 600), (PortraitUnits * 2, PortraitUnits * 2)]; // (a costume picture's outlines twice as thick: small)
     private const int PaletteSize = 40;
     private const string ShaderPrefix = "Waddamburo.Shaders.";
     private const float DonNear = 256;
@@ -82,25 +82,25 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
     private readonly ImmutableArray<Matrix4x4> _bindWorld;
     private readonly Dictionary<string, Motion> _animations = new(StringComparer.Ordinal);
     // Per player: the costume's meshes and face atlas, shared through the caches below.
-    private readonly List<GpuMesh>[] _meshes = [[], [], [], []];
-    private readonly Dictionary<uint, bgfx.TextureHandle>[] _faceTextures = [[], [], [], []];
+    private readonly List<GpuMesh>[] _meshes = [[], [], [], [], []];
+    private readonly Dictionary<uint, bgfx.TextureHandle>[] _faceTextures = [[], [], [], [], []];
     private readonly Dictionary<string, List<GpuMesh>> _modelCache = new(StringComparer.Ordinal);
     private readonly Dictionary<(string Path, bool Recolor), Dictionary<uint, bgfx.TextureHandle>> _faceCache = [];
     private readonly List<bgfx.TextureHandle> _ownedTextures = [];
     private readonly List<GpuMesh> _ownedMeshes = [];
     // Slots 0 and 1: the players; 2: the entry's card dialog Don (donExM), drawn only while shown; 3: the
-    // preview a TaikOnline page watches (PreviewActive), read back to the CPU, never on screen.
-    private readonly Player[] _players = [new(), new(), new(), new()];
+    // preview a TaikOnline page watches (PreviewActive), read back to the CPU, never on screen; 4: the costume pictures' (Portrait).
+    private readonly Player[] _players = [new(), new(), new(), new(), new()];
     private readonly float[] _pose = new float[DonSkeleton.CharacterValuesPerFrame];
     // Per player: the puchi chara (parts/acc) and its own loop position in ticks.
-    private readonly Accessory?[] _accessories = new Accessory?[4];
-    private readonly double[] _accessoryTicks = new double[4];
+    private readonly Accessory?[] _accessories = new Accessory?[5];
+    private readonly double[] _accessoryTicks = new double[5];
     private readonly Dictionary<int, Accessory> _accessoryCache = [];
     private readonly float[] _accessoryUniforms = new float[16 * (PaletteSize + 1)];
 
     /// <summary>Display-rate position between the last two ticks (0 = previous, 1 = latest).</summary>
     public float Interpolation { get; set; } = 1;
-    private readonly Target[] _targets = new Target[4];
+    private readonly Target[] _targets = new Target[5];
     private readonly float[] _poseUniforms = new float[16 * (PaletteSize + 1)];
     private Matrix4x4[]? _animatedWorld; // reused each frame (EvaluateWorld into it)
     private readonly bgfx.ProgramHandle _modelProgram;
@@ -120,8 +120,8 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
     private readonly bgfx.TextureHandle _whiteTexture;
     private bool _mirrorPlayerTwoCamera = true;
     // Nijiiro: each player faces either way (its scripts' CameraReverse) and may be frozen (PauseAnimation).
-    private readonly bool[] _reversed = [false, true, false, false];
-    private readonly bool[] _paused = new bool[4];
+    private readonly bool[] _reversed = [false, true, false, false, false];
+    private readonly bool[] _paused = new bool[5];
 
     /// <summary>Nijiiro: a player seen from the other side (facing left).</summary>
     public void SetReversed(int playerIndex, bool reversed) => _reversed[playerIndex] = reversed;
@@ -129,9 +129,9 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
     /// <summary>Nijiiro: a player's motion held where it is.</summary>
     public void SetPaused(int playerIndex, bool paused) => _paused[playerIndex] = paused;
     // Per player: in two-player gameplay one Don can be in a balloon while the other plays on.
-    private readonly DonCameraLayout[] _layouts = new DonCameraLayout[4];
+    private readonly DonCameraLayout[] _layouts = new DonCameraLayout[5];
     // A modchart's turn of each player's model (yaw, pitch, roll in degrees), in the gameplay view only.
-    private readonly Vector3[] _modelTurns = new Vector3[4];
+    private readonly Vector3[] _modelTurns = new Vector3[5];
     // What the model turns about: the gameplay camera's look-at point, roughly Don-chan's middle.
     private static readonly Vector3 TurnCentre = new(6.6f, 15.6f, 0);
     // The preview turns about the menu Don's own centre (measured: about it his outline stays put at every angle).
@@ -147,7 +147,7 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
     }
 
     // A player's own colours (face, body, limb as 0xRRGGBB); null: Don-chan's, or Katsu-chan's in slot 1.
-    private readonly (uint Face, uint Body, uint Limb)?[] _colors = new (uint, uint, uint)?[4];
+    private readonly (uint Face, uint Body, uint Limb)?[] _colors = new (uint, uint, uint)?[5];
 
     /// <summary>Colours a Don: the texture's green channel is the face, red the body, blue the limbs.</summary>
     public void SetColors(int playerIndex, (uint Face, uint Body, uint Limb)? colors)
@@ -162,9 +162,11 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
 
     /// <summary>The slot drawn for <see cref="PreviewCaptured"/>: a Don nobody sees on screen.</summary>
     public const int PreviewSlot = 3;
-    private const uint PreviewPixels = 512;
+    private const uint PreviewPixels = 512; // read back; on screen alone it is drawn for the screen (_previewPixels)
+    private const float PreviewUnits = 364;
+    private uint _previewPixels = PreviewPixels;
     // After everything on screen (ImGui is 19): the preview's model and post passes, then its copy for the CPU.
-    private const ushort PreviewModelView = 20, PreviewBlitView = 22;
+    private const ushort PreviewModelView = 20, PreviewBlitView = 22, PortraitModelView = 23;
 
     /// <summary>Draw <see cref="PreviewSlot"/> and read it back: frames arrive in <see cref="PreviewCaptured"/>.</summary>
     public bool PreviewActive { get; set; }
@@ -280,7 +282,8 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
         SetCostume(1, null, 0, 0, 0);
         SetCostume(2, null, 0, 0, 0);
         SetCostume(PreviewSlot, null, 0, 0, 0);
-        for (var index = 0; index < _targets.Length; index++)
+        SetCostume(PortraitSlot, null, 0, 0, 0);
+        for (var index = 0; index < PortraitSlot; index++) // (a costume picture is a target of its own)
             _targets[index] = createTarget((600, 600));
         var idle = loadMotion("don_select_loop");
         foreach (var player in _players)
@@ -324,8 +327,8 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentOutOfRangeException.ThrowIfNegative(playerIndex);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(playerIndex, _players.Length);
-        if (_nijiiro)
-            layout = DonCameraLayout.Frame; // Nijiiro has the one camera
+        if (_nijiiro && layout != DonCameraLayout.Room)
+            layout = DonCameraLayout.Frame; // Nijiiro has the one camera; the TaikOnline room is ours
         _layouts[playerIndex] = layout;
         _targetSizes[playerIndex] = layout switch
         {
@@ -383,7 +386,10 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
         // user, and the kusudama and balloon camera's big target then took a Celeron's GPU from 16 to 25 ms a frame.
         var scale = Math.Min(width / 1280f, height / 720f) * ResolutionScale;
         uint pixels(float units) => (uint)Math.Clamp(MathF.Round(units * scale / 8) * 8, 64, 4096);
-        for (var index = 0; index < _players.Length; index++)
+        if (_portraitsWanted.TryDequeue(out var wanted))
+            recordPortrait(wanted, (uint)Math.Clamp(MathF.Round(PortraitUnits * 2 * scale / 8) * 8, 128, 768));
+        _previewPixels = Math.Max(PreviewPixels, pixels(PreviewUnits * 1.5f));
+        for (var index = 0; index < PortraitSlot; index++)
         {
             if (index == 2 && !DialogVisible)
                 continue;
@@ -400,6 +406,68 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
             resizeTarget(index, (pixels(_targetSizes[index].Width), pixels(_targetSizes[index].Height)));
             recordPlayer(index);
         }
+    }
+
+    private const int PortraitSlot = PreviewSlot + 1;
+    private const float PortraitUnits = 128; // about a card's picture; drawn at twice its pixels, the shrinking smooths it
+    private const int PortraitsKept = 48; // three pages of cards (100 MB at 4K): the longest unseen goes first
+    private readonly Dictionary<(int Type, int Id), Target> _portraits = [];
+    private readonly LinkedList<(int Type, int Id)> _portraitsSeen = [];
+    private readonly Queue<(int Type, int Id)> _portraitsWanted = [];
+    private readonly HashSet<(int Type, int Id)> _portraitsAsked = [];
+    private RenderTextureId? _clear;
+    private Vector3 _portraitView;
+
+    /// <summary>
+    /// A costume's picture, Don-chan in it standing still: for an installation without pictures of its own (Nijiiro's).
+    /// Types as <see cref="HasCostume"/>'s, and 6 a make. Drawn once, a picture a frame; clear until then.
+    /// </summary>
+    public RenderTextureId Portrait(int type, int id)
+    {
+        if (_portraits.TryGetValue((type, id), out var drawn))
+        {
+            if (_portraitsSeen.Last?.Value != (type, id))
+            {
+                _portraitsSeen.Remove((type, id));
+                _portraitsSeen.AddLast((type, id));
+            }
+            return drawn.TextureId;
+        }
+        if (_portraitsAsked.Add((type, id)))
+            _portraitsWanted.Enqueue((type, id));
+        return _clear ??= _compositor.RegisterBorrowedTexture(clearTexture());
+
+        bgfx.TextureHandle clearTexture()
+        {
+            var texture = BgfxSupport.CreateRgba8(1, 1, [0, 0, 0, 0]);
+            _ownedTextures.Add(texture);
+            return texture;
+        }
+    }
+
+    private void recordPortrait((int Type, int Id) costume, uint pixels)
+    {
+        var (type, id) = costume;
+        _portraitView = type switch // (moved by, closer by)
+        {
+            5 => new(0, -0.15f, 1.35f), // the head, room for hats
+            6 => new(0, 0, 1.7f), // the face: plain Don-chan fills it
+            _ => new(0.05f, -0.08f, 1.15f), // the widest costumes just fit: what they carry stands behind and over him
+        };
+        SetCostume(PortraitSlot, type == 3 && id > 0 ? id : null, type == 5 ? id : 0, type == 4 ? id : 0, type == 6 ? id : 0);
+        var target = _targets[PortraitSlot] = createTarget((pixels, pixels));
+        recordPlayer(PortraitSlot);
+        // Drawn this frame and never again: its first pass goes (bgfx keeps it until the frame is out).
+        bgfx.destroy_frame_buffer(target.Model);
+        _portraits[costume] = target;
+        _portraitsSeen.AddLast(costume);
+        if (_portraitsSeen.Count <= PortraitsKept || _portraitsSeen.First is not { Value: var oldest })
+            return;
+        _portraitsSeen.RemoveFirst();
+        _portraitsAsked.Remove(oldest);
+        _portraits.Remove(oldest, out var gone);
+        _compositor.UnregisterBorrowedTexture(gone.TextureId);
+        bgfx.destroy_frame_buffer(gone.Post);
     }
 
     private void recordPreview()
@@ -433,7 +501,8 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
         if (!PreviewShown && System.Diagnostics.Stopwatch.GetElapsedTime(_previewDrawn) < TimeSpan.FromSeconds(1 / 30.0))
             return;
         _previewDrawn = System.Diagnostics.Stopwatch.GetTimestamp();
-        resizeTarget(PreviewSlot, (PreviewPixels, PreviewPixels));
+        var side = !PreviewActive && _captureOnce is null ? _previewPixels : PreviewPixels;
+        resizeTarget(PreviewSlot, (side, side));
         recordPlayer(PreviewSlot);
         // On screen only: no read back (a read is in flight while one is wanted).
         if (!PreviewActive && _captureOnce is null || _readbackFrame is not null)
@@ -459,9 +528,11 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
         if (_readbackPixels != null)
             NativeMemory.Free(_readbackPixels); // ponytail: a read still in flight at exit writes freed memory
         _compositor.RemovePrepass(this);
-        foreach (var target in _targets)
+        foreach (var target in _targets[..PortraitSlot].Concat(_portraits.Values))
             if (target.TextureId.Value != 0)
                 _compositor.UnregisterBorrowedTexture(target.TextureId);
+        if (_clear is { } clear)
+            _compositor.UnregisterBorrowedTexture(clear);
         releaseResources();
         _disposed = true;
     }
@@ -472,7 +543,7 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
         var target = _targets[playerIndex];
         var matrices = MemoryMarshal.Cast<float, Matrix4x4>(_poseUniforms.AsSpan());
         var targetSize = _targetSizes[playerIndex];
-        var camera = _layouts[playerIndex] switch
+        var camera = playerIndex >= PreviewSlot ? PlayerOneCamera : _layouts[playerIndex] switch
         {
             DonCameraLayout.Gameplay => GameplayCamera,
             DonCameraLayout.Retry => RetryCamera,
@@ -496,12 +567,15 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
             camera.M41 = -camera.M41;
         }
         // The preview is the menu view filled by the Don: zoomed about the image's centre (its puchi zooms with it).
-        if (playerIndex == PreviewSlot)
+        if (playerIndex >= PreviewSlot)
             camera *= Matrix4x4.CreateScale(1.6f, 1.6f, 1);
+        // A costume picture is small: closer still, on what it is of.
+        if (playerIndex == PortraitSlot)
+            camera *= Matrix4x4.CreateScale(_portraitView.Z, _portraitView.Z, 1) * Matrix4x4.CreateTranslation(_portraitView.X, _portraitView.Y, 0);
         // The room's: zoomed a little less, room for his jumps (his body is not held still there).
-        else if (_layouts[playerIndex] == DonCameraLayout.Room)
+        else if (playerIndex < PreviewSlot && _layouts[playerIndex] == DonCameraLayout.Room)
             camera *= Matrix4x4.CreateScale(1.45f, 1.45f, 1);
-        var aboutCentre = playerIndex == PreviewSlot || _layouts[playerIndex] == DonCameraLayout.Room;
+        var aboutCentre = playerIndex >= PreviewSlot || _layouts[playerIndex] == DonCameraLayout.Room;
         matrices[0] = camera;
         var turn = _modelTurns[playerIndex];
         var turned = (_layouts[playerIndex] == DonCameraLayout.Gameplay || aboutCentre) && turn != Vector3.Zero
@@ -511,7 +585,7 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
             : Matrix4x4.Identity;
         int expression;
         if (_skeleton is null)
-            expression = poseNijiiro(player, matrices[1..], turned);
+            expression = poseNijiiro(player, matrices[1..], turned, centred: playerIndex >= PreviewSlot);
         else
         {
             player.Sample(Interpolation, _pose, _skeleton.ExpressionOffset);
@@ -529,8 +603,10 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
                 else
                     matrices[index + 1] = Matrix4x4.Identity;
             }
-            expression = playerIndex == PreviewSlot && PreviewExpression is { } held ? held : _skeleton.GetExpression(frame);
+            expression = _skeleton.GetExpression(frame);
         }
+        if (playerIndex == PreviewSlot && PreviewExpression is { } held)
+            expression = held;
 
         var accessory = _accessories[playerIndex];
         // The puchi is drawn straight into the post target, one render-target pass fewer than Don: where
@@ -554,7 +630,7 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
         if (playerIndex == PreviewSlot)
             PreviewPuchiArea = accessory is null ? default : puchiArea(accessory.Bounds, camera);
 
-        var modelView = playerIndex == PreviewSlot ? PreviewModelView : (ushort)(playerIndex * 2);
+        var modelView = playerIndex == PreviewSlot ? PreviewModelView : playerIndex == PortraitSlot ? PortraitModelView : (ushort)(playerIndex * 2);
         var postView = (ushort)(modelView + 1);
         var (pixelWidth, pixelHeight) = ((ushort)target.Pixels.Width, (ushort)target.Pixels.Height);
         bgfx.set_view_frame_buffer(modelView, target.Model);
@@ -941,11 +1017,13 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
 
     private void releaseResources()
     {
-        foreach (var target in _targets)
+        foreach (var target in _targets[..PortraitSlot])
         {
             if (target.Model.Valid) bgfx.destroy_frame_buffer(target.Model);
             if (target.Post.Valid) bgfx.destroy_frame_buffer(target.Post);
         }
+        foreach (var portrait in _portraits.Values)
+            bgfx.destroy_frame_buffer(portrait.Post);
         foreach (var mesh in _ownedMeshes)
         {
             bgfx.destroy_vertex_buffer(mesh.VertexBuffer);

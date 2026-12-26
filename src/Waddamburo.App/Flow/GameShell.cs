@@ -839,6 +839,8 @@ internal sealed partial class GameShell : IDisposable
                 TaikoGuest.Profiles[0] = ScoreProfile.LocalGuest with { Title = titleText, TitlePlate = plate - '0', AccountName = diagnosticName };
             else if (diagnosticName is { Length: > 0 })
                 TaikoGuest.Profiles[0] = ScoreProfile.LocalGuest with { AccountName = diagnosticName };
+            else if (DiagnosticSwitches.SignedIn && Options.Accounts?.Default is { } account)
+                TaikoGuest.Profiles[0] = account.Profile;
             // Diagnostic: WADDAMBURO_DON_PUCHI=id puts that puchi chara beside P1 at start.
             if (Don is not null && int.TryParse(DiagnosticSwitches.DonPuchi, out var puchiSetting))
                 Don.SetAccessory(0, puchiSetting);
@@ -1000,6 +1002,7 @@ internal sealed partial class GameShell : IDisposable
             if (Frontend.GreenOverlays && Boot.HasGreenData)
                 MovieContent.FrontendTextures = LobbyArt.ForPackage;
             MovieContent.FrontendRoot = Frontend.GreenOverlays ? Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays : null;
+            MovieContent.OwnRoot = Frontend.ScriptedScreens ? InstalledSkins.NijiiroScripts : null;
             static string? script(string scripts, string scene) => new[] { SkinDevReload.Folder, scripts }.OfType<string>()
                 .Select(folder => Path.Combine(folder, scene, "main.as")).FirstOrDefault(File.Exists);
             // Green's player entry and song select run our scripts (the --skin-dev folder's first, so edits need no build).
@@ -1023,7 +1026,7 @@ internal sealed partial class GameShell : IDisposable
                 _ => LumenHostValue.Undefined,
             };
             // Green's frontend: its overlays' fonts too (skins/green/text.json, names of their own).
-            Waddamburo.Game.Scenes.SkinText.Current = Waddamburo.Game.Scenes.SkinText.Find([TranslationProject, MovieContent.PackageRoot, MovieContent.BundledRoot,
+            Waddamburo.Game.Scenes.SkinText.Current = Waddamburo.Game.Scenes.SkinText.Find([TranslationProject, MovieContent.PackageRoot, MovieContent.OwnRoot, MovieContent.BundledRoot,
                     Frontend.GreenOverlays ? Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays : null],
                 static problem => Console.Error.WriteLine($"Skin text styles ignored: {problem}"));
             Application.SetSkinShaderRoots([MovieContent.PackageRoot ?? "", MovieContent.BundledRoot]);
@@ -1037,6 +1040,10 @@ internal sealed partial class GameShell : IDisposable
                 MovieContent.Compose = static (archive, content, load) => Waddamburo.Skins.Nijiiro.NijiiroEntryRewrite.Compose(archive,
                     Waddamburo.Skins.Nijiiro.NijiiroSongSelectRewrite.Compose(archive, content, load), load);
                 Frontends.NijiiroSceneFlow.UseEnsoMovies(MovieContent, Arcade);
+                // Our own screens' packages wear Nijiiro's art (read again for each load, then let go).
+                if (MovieContent.NulmRoot is { } lumen)
+                    MovieContent.FrontendTextures = (_, archive, _) => archive.StartsWith("online/", StringComparison.Ordinal)
+                        || archive.StartsWith("indicator/", StringComparison.Ordinal) ? new Waddamburo.Skins.Nijiiro.NijiiroArtwork(InstalledSkins.NijiiroScripts, lumen).Texture : null;
             }
             _presenter = new ScenePresenter(Application, MovieContent, () => Arcade.UpscaleTextures && Application.ShowUpscaled ? Upscale?.Scale ?? 0 : 0);
             Scenes = new SceneSwitcher(this, _presenter, flowOf, blackLoadingFrame);
@@ -1048,6 +1055,7 @@ internal sealed partial class GameShell : IDisposable
                 _overlayContent = new DirectoryLumenMovieContentSource(Path.Combine(Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays, "none"))
                 {
                     PackageRoot = Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays,
+                    OwnRoot = MovieContent.OwnRoot,
                     DecodeImage = GameMovieContent.DecodeImage,
                     DecodeSized = GameMovieContent.DecodeSized,
                     PixelsPerUnit = static () => GameMovieContent.PixelsPerUnit,

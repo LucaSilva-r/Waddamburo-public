@@ -18,6 +18,19 @@ Choose a frontend under **System → Frontend**. The game restarts after confirm
   Note Position shifts the notes one lane pixel per step and leaves judgement timing unchanged.
   With Skip Song enabled in solo play, alternate the unused drum's left and right rims ten times,
   starting on the left. A skip consumes the stage and saves no score.
+  Its TaikOnline pages are Green's `online/don` package and its overlays Green's `indicator/` ones, both with Nijiiro's
+  shared parts (`skins/nijiiro/parts`: the same names and widget methods as `skins/green/parts`; keep both in step). The
+  lobby's choices and public rooms are boards of the entry's own list (`skins/nijiiro/entry/main.as`); its rooms,
+  questions and prompts are a package over that screen (`skins/nijiiro/online/lobby`). Entry and lobby are the same
+  movies, so the entry goes on as the lobby and back without loading (`IScreenCompositions.Continues`,
+  `SceneSwitcher.Continue`).
+  `skins/nijiiro/art.json` names the installed shape each texture of these packages stands for (`NijiiroArtwork`); the
+  package's SVG shows where the installation lacks it. Their texts use the installation's letters (`GameGlyphs`) when the
+  style is flat: coloured layers with `grow` only. An offset, blur, gradient, slant or spacing keeps our own font.
+  A nine-sliced board with a pattern is never cut from the art whole (its middle would stretch the pattern): its entry
+  names our vector frame, drawn in the shape's own proportions, and one period of the pattern, which lies under it at its
+  own size, repeated (`LumenPlayer.ShapeFills`). Plain pills are our own SVGs.
+  Nijiiro has no costume icons: `SdlDonRenderer.Portrait` draws each once from its model.
 - **Waddamburo's frontend** (`frontend = waddamburo` in `waddamburo/config.cfg`): home rules, no attract loop (boot,
   then the entry with nobody joined), and only the features it offers: no AI battle, Waiwai or reward shop. Two
   players play side by side. Home only for now. **Nothing of the game's**: its own screen compositions

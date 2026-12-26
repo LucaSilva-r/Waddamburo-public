@@ -10,7 +10,7 @@ namespace Waddamburo.App.Flow;
 // TaikOnline's title parts gacha and title builder (Donder Hiroba's: a part, a connector, a part), a ShopBrowser too:
 // the gacha's banners (a pull asked once or five times), then a tab for each piece of the title. Choosing a piece wears
 // the title at once; the left panel shows Don-chan, the detail the title the piece would make.
-internal sealed partial class DonRoomFlow
+internal partial class DonRoomFlow
 {
     private const int TitleSection = 4;
     private const int GachaTab = 0, FirstTab = 1, ConnectorTab = 2, SecondTab = 3;

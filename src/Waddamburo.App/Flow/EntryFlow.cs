@@ -29,6 +29,7 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
     public override void Enter(SceneId scene)
     {
         Shell.MuteAttract(false);
+        _asking = []; // (the movies may have asked another screen since)
         // Nothing picked before the entry plays after it (with the players it was picked for).
         Shell.SongSelectFlow.DiscardPick();
         // Home has no credit to end: each time here is a new visit to the reward shop, with the medals earned since.

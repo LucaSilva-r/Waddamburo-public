@@ -421,12 +421,14 @@ public sealed class LumenMovieContent
     /// </param>
     /// <param name="pixelsPerUnit">How many pixels a shape unit gets when SVG textures are drawn for their size.</param>
     /// <param name="resolveTexture">Given: the texture to use for a file of the package (and its index), as one the player's install has; null: the package's own file.</param>
+    /// <param name="partsFolder">Given: the shared parts to use in place of the package's own skin's (another skin's look on its movies).</param>
+    /// <param name="gameFontSheet">Given: the fields are drawn in this font of the installed game's (GameGlyphs), where it has their letters.</param>
     public static LumenMovieContent LoadPackage(string directory,
         Func<byte[], (int Width, int Height, byte[] Rgba)?> decodeImage, ParserLimits? limits = null,
         ICollection<Formats.Package.ActionScriptException>? scriptErrors = null, string? movieJson = null,
         Func<string, byte[]>? readFile = null,
         Func<byte[], int, int, (int Width, int Height, byte[] Rgba)?>? decodeSized = null, float pixelsPerUnit = 2,
-        Func<string, int, LumenTextureContent?>? resolveTexture = null)
+        Func<string, int, LumenTextureContent?>? resolveTexture = null, string? partsFolder = null, string? gameFontSheet = null)
     {
         ArgumentNullException.ThrowIfNull(directory);
         ArgumentNullException.ThrowIfNull(decodeImage);
@@ -434,7 +436,7 @@ public sealed class LumenMovieContent
         var root = Path.GetFullPath(directory);
         var json = movieJson ?? File.ReadAllText(Path.Combine(root, Formats.Package.MoviePackage.FileName));
         // The skin's shared parts ("parts:name") are copied in; their files are read from the parts folder.
-        var parts = Formats.Package.MovieParts.FolderOf(root);
+        var parts = partsFolder ?? Formats.Package.MovieParts.FolderOf(root);
         json = Formats.Package.MovieParts.Resolve(json, () => parts is null ? null
             : File.ReadAllText(Path.Combine(parts, Formats.Package.MoviePackage.FileName)));
         var shownAt = new Dictionary<string, (float Width, float Height)>(StringComparer.Ordinal);
@@ -471,15 +473,19 @@ public sealed class LumenMovieContent
                 : throw new InvalidDataException($"Movie package '{folder}': a file path leaves the package: {file}");
         }
         var textures = ImmutableArray.CreateBuilder<LumenTextureContent>(assembled.TextureFiles.Length);
+        var boards = new Dictionary<uint, LumenBoardPicture>();
         var textureNames = decodeSized is null ? [] : textureNamesOf(json);
         foreach (var file in assembled.TextureFiles)
         {
-            if (resolveTexture?.Invoke(file, textures.Count) is { } installed)
+            var installed = resolveTexture?.Invoke(file, textures.Count);
+            if (installed is { Under: null })
             {
                 textures.Add(installed);
                 continue;
             }
-            var bytes = read(file);
+            if (installed is { Under: { } picture })
+                boards.Add((uint)textures.Count, picture);
+            var bytes = installed?.Svg ?? read(file);
             var sized = decodeSized is not null && file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)
                 && textures.Count < textureNames.Length && shownAt.TryGetValue(textureNames[textures.Count], out var shown)
                 ? shown : ((float Width, float Height)?)null;
@@ -495,14 +501,29 @@ public sealed class LumenMovieContent
                 Upscalable = false, Svg = sized is null ? null : bytes, ShownUnits = sized ?? default,
             });
         }
+        // The boards' pictures come after the package's own textures, one each however many frames lie over it.
+        var pictures = new Dictionary<LumenTextureContent, uint>(ReferenceEqualityComparer.Instance);
+        foreach (var board in boards.Values)
+            if (pictures.TryAdd(board.Texture, (uint)textures.Count))
+                textures.Add(board.Texture with { Index = textures.Count });
         var semantic = LmbSemanticReader.Read(LmbFile.Parse(assembled.Lmb, parserLimits), parserLimits,
             new LmbSemanticValidationContext(textures.Count));
+        var boardShapes = semantic.Value.Shapes.Where(static shape => !shape.Geometry.IsEmpty)
+            .Select(shape => (Id: shape.CharacterId, Board: boards.GetValueOrDefault(shape.Geometry[0].TextureIndex)))
+            .Where(static shape => shape.Board is not null).ToDictionary(static shape => shape.Id, static shape => shape.Board!);
         var name = Path.GetFileName(root);
-        return new LumenMovieContent($"{name}/{name}.lm", semantic.Value with { RawFile = null, UninterpretedRecords = [] }, textures.MoveToImmutable(), semantic.Diagnostics)
+        var definition = semantic.Value with { RawFile = null, UninterpretedRecords = [] };
+        if (gameFontSheet is not null)
+            definition = definition with { Strings = [.. definition.Strings.Select(text => text with
+                { Value = text.Value.Replace("<!--wd {", $$"""<!--wd {"gameFont":"{{gameFontSheet}}",""", StringComparison.Ordinal) })] };
+        return new LumenMovieContent($"{name}/{name}.lm", definition, textures.ToImmutable(), semantic.Diagnostics)
         {
             PackageDirectory = directory,
             ClipAnchors = assembled.Anchors.ToDictionary(static each => (each.Sprite, (long)each.Depth), static each => Lumen.Rendering.LumenStage.Parse(each.Anchor)),
-            ShapeSlices = assembled.Slices.ToDictionary(static each => each.Shape, static each => (each.Left, each.Top, each.Right, each.Bottom)),
+            ShapeSlices = assembled.Slices.ToDictionary(static each => each.Shape, each => boardShapes.TryGetValue(each.Shape, out var board)
+                ? (board.Slice, board.Slice, board.Slice, board.Slice) : (each.Left, each.Top, each.Right, each.Bottom)),
+            ShapeFills = boardShapes.ToDictionary(static each => each.Key,
+                each => new LumenPlayer.ShapeFill(pictures[each.Value.Texture], each.Value.Width, each.Value.Height, each.Value.Inset, each.Value.Repeats)),
             Layouts = assembled.Layouts.ToDictionary(static each => each.Sprite, static each => each.Layout),
             Items = assembled.Items.ToDictionary(static each => (each.Sprite, (long)each.Depth), static each => each.Item),
             Shows = assembled.Shows.ToDictionary(static each => (each.Sprite, (long)each.Depth), static each => each.Show),
@@ -612,7 +633,7 @@ public sealed class LumenMovieContent
         ILumenHostBinding? hostBinding = null,
         Func<string, LumenLoadedMovie?>? movieLoader = null,
         Action<LumenPlayer>? beforeFirstFrame = null) =>
-        new(Definition, stageWidth, stageHeight, hostBinding: hostBinding, movieLoader: movieLoader, beforeFirstFrame: beforeFirstFrame) { Name = Name, StandIn = IsStandIn, ClipAnchors = ClipAnchors, ShapeSlices = ShapeSlices, Layouts = Layouts, Items = Items,
+        new(Definition, stageWidth, stageHeight, hostBinding: hostBinding, movieLoader: movieLoader, beforeFirstFrame: beforeFirstFrame) { Name = Name, StandIn = IsStandIn, ClipAnchors = ClipAnchors, ShapeSlices = ShapeSlices, ShapeFills = ShapeFills, Layouts = Layouts, Items = Items,
             Shows = Shows, Ons = Ons, Tints = Tints, Wheels = Wheels };
 
     /// <summary>A package's clips anchored to a stage edge (by sprite id and depth; MoviePackage.Assembled.Anchors).</summary>
@@ -623,6 +644,9 @@ public sealed class LumenMovieContent
 
     /// <summary>A package's 9-sliced shapes (by character id; MoviePackage.Assembled.Slices).</summary>
     public IReadOnlyDictionary<uint, (float Left, float Top, float Right, float Bottom)>? ShapeSlices { get; private init; }
+
+    /// <summary>The pictures under a package's sliced frames (by character id; <see cref="LumenTextureContent.Under"/>).</summary>
+    public IReadOnlyDictionary<uint, LumenPlayer.ShapeFill>? ShapeFills { get; private init; }
 
     /// <summary>A package's layers sized by their row or fitted to the stage (MoviePackage.Assembled.Items).</summary>
     public IReadOnlyDictionary<(uint Sprite, long Depth), Waddamburo.Formats.Package.MovieItem>? Items { get; private init; }
@@ -727,6 +751,10 @@ public sealed class LumenMovieContent
 /// <summary>The GPU block formats a game texture can stay in (NTP3's own).</summary>
 public enum LumenBlockFormat { Bc1, Bc3 }
 
+/// <summary>A board's picture (<see cref="LumenTextureContent.Under"/>), in units: its own size, how far in from the
+/// shape's sides it lies (hidden under the frame), the frame's nine-slice insets, and whether a larger shape repeats it.</summary>
+public sealed record LumenBoardPicture(LumenTextureContent Texture, float Width, float Height, float Inset, float Slice, bool Repeats);
+
 public sealed record LumenTextureContent(
     int Index,
     int Width,
@@ -752,6 +780,12 @@ public sealed record LumenTextureContent(
     public byte[]? Svg { get; init; }
 
     public (float Width, float Height) ShownUnits { get; init; }
+
+    /// <summary>
+    /// Installed art for a sliced shape as a frame (<see cref="Svg"/>, drawn for the shape's size) over a picture that is
+    /// cropped to the shape or repeated, never stretched; null: plain art.
+    /// </summary>
+    public LumenBoardPicture? Under { get; init; }
 
     /// <summary>
     /// The texture's own BC1/BC3 blocks, kept in place of <see cref="Rgba8"/> (a slice of its archive's buffer: hold

@@ -1,0 +1,1935 @@
+// Online play over the entry's screen: a room, the course list, the questions and the prompts.
+{
+ "format": 2,
+ "frameRate": 60,
+ "root": "main",
+ "textures": {
+  "rowTab": "textures/rowTab.svg",
+  "arrow": "textures/arrow.svg",
+  "chev": "textures/chev.svg",
+  "prev": "textures/prev.svg",
+  "barYellow": "textures/barYellow.svg",
+  "barRed": "textures/barRed.svg",
+  "plankLight": "textures/plankLight.svg",
+  "vsBadge": "textures/vsBadge.svg",
+  "infoBox": "textures/infoBox.svg",
+  "panel": "textures/panel.svg",
+  "keyField": "textures/keyField.svg",
+  "pillRing": "textures/pillRing.svg"
+ },
+ "shapes": {
+  "rowTab": {
+   "texture": "rowTab",
+   "rect": [
+    0,
+    0,
+    48,
+    46
+   ],
+   "slice": [
+    16,
+    16,
+    4,
+    16
+   ]
+  },
+  "arrow": {
+   "texture": "arrow",
+   "rect": [
+    -24,
+    -18,
+    24,
+    36
+   ]
+  },
+  "chev": {
+   "texture": "chev",
+   "rect": [
+    -8,
+    -6,
+    16,
+    12
+   ]
+  },
+  "prev": {
+   "texture": "prev",
+   "rect": [
+    -33,
+    -33,
+    66,
+    66
+   ]
+  },
+  "barYellow": {
+   "texture": "barYellow",
+   "rect": [
+    0,
+    0,
+    304,
+    72
+   ],
+   "slice": [
+    36,
+    36,
+    36,
+    36
+   ]
+  },
+  "barRed": {
+   "texture": "barRed",
+   "rect": [
+    0,
+    0,
+    304,
+    72
+   ],
+   "slice": [
+    36,
+    36,
+    36,
+    36
+   ]
+  },
+  "plankLight": {
+   "texture": "plankLight",
+   "rect": [
+    -172,
+    -66,
+    343,
+    132
+   ],
+   "slice": [
+    29,
+    29,
+    29,
+    29
+   ]
+  },
+  "vsBadge": {
+   "texture": "vsBadge",
+   "rect": [
+    -53,
+    -42,
+    106,
+    84
+   ]
+  },
+  "infoBox": {
+   "texture": "infoBox",
+   "rect": [
+    0,
+    0,
+    1280,
+    480
+   ],
+   "slice": [
+    29,
+    29,
+    29,
+    29
+   ]
+  },
+  "panel": {
+   "texture": "panel",
+   "rect": [
+    0,
+    0,
+    768,
+    340
+   ],
+   "slice": [
+    29,
+    29,
+    29,
+    29
+   ]
+  },
+  "keyField": {
+   "texture": "keyField",
+   "rect": [
+    0,
+    0,
+    48,
+    52
+   ],
+   "slice": [
+    15,
+    15,
+    15,
+    15
+   ]
+  },
+  "pillRing": {
+   "texture": "pillRing",
+   "rect": [
+    0,
+    0,
+    100,
+    100
+   ],
+   "slice": [
+    50,
+    50,
+    50,
+    50
+   ]
+  }
+ },
+ "texts": {
+  "heading": {
+   "rect": [
+    0,
+    -24,
+    700,
+    48
+   ],
+   "font": "game",
+   "size": 32,
+   "align": "left",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 3,
+     "color": "#1a1a1a"
+    },
+    {
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "chipText": {
+   "rect": [
+    0,
+    -10,
+    200,
+    20
+   ],
+   "font": "game",
+   "size": 18,
+   "align": "left",
+   "fit": "clip",
+   "text": "",
+   "valign": "center",
+   "color": "#ffffff"
+  },
+  "codeCaption": {
+   "rect": [
+    -150,
+    -14,
+    300,
+    28
+   ],
+   "font": "game",
+   "size": 25,
+   "align": "center",
+   "fit": "shrink",
+   "text": "ROOM CODE",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 4,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "rowTabText": {
+   "rect": [
+    -55,
+    -12,
+    110,
+    24
+   ],
+   "font": "game",
+   "size": 19,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 2,
+     "color": "#1a1a1a"
+    },
+    {
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "rowMain": {
+   "rect": [
+    0,
+    -15,
+    420,
+    30
+   ],
+   "font": "game",
+   "size": 26,
+   "align": "left",
+   "fit": "ellipsis",
+   "text": "",
+   "valign": "center",
+   "color": "#1a1a1a"
+  },
+  "rowRight": {
+   "rect": [
+    -160,
+    -11,
+    160,
+    22
+   ],
+   "font": "game",
+   "size": 16,
+   "align": "right",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "color": "#6b5a3a"
+  },
+  "stars": {
+   "rect": [
+    -60,
+    -14,
+    60,
+    28
+   ],
+   "font": "game",
+   "size": 24,
+   "align": "right",
+   "fit": "clip",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 2,
+     "color": "#1a1a1a"
+    },
+    {
+     "color": "#ffd21a"
+    }
+   ]
+  },
+  "plateTitle": {
+   "rect": [
+    0,
+    -20,
+    560,
+    40
+   ],
+   "font": "game",
+   "size": 32,
+   "align": "left",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "color": "#1a1a1a"
+  },
+  "plateSub": {
+   "rect": [
+    0,
+    -10,
+    560,
+    20
+   ],
+   "font": "game",
+   "size": 20,
+   "align": "left",
+   "fit": "ellipsis",
+   "text": "",
+   "valign": "center",
+   "color": "#6b5a3a"
+  },
+  "moreText": {
+   "rect": [
+    0,
+    -16,
+    140,
+    32
+   ],
+   "font": "game",
+   "size": 21,
+   "align": "left",
+   "fit": "clip",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 4,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "status": {
+   "rect": [
+    -500,
+    -13,
+    1000,
+    26
+   ],
+   "font": "game",
+   "size": 21,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "bind": "lobby.status",
+   "empty": "",
+   "layers": [
+    {
+     "grow": 4,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "keysText": {
+   "rect": [
+    0,
+    -11,
+    600,
+    22
+   ],
+   "font": "game",
+   "size": 20,
+   "align": "left",
+   "fit": "clip",
+   "text": "",
+   "valign": "center",
+   "color": "#ffffff"
+  },
+  "codeChar": {
+   "rect": [
+    -30,
+    -32,
+    60,
+    64
+   ],
+   "font": "game",
+   "size": 52,
+   "align": "center",
+   "fit": "clip",
+   "text": "",
+   "valign": "center",
+   "color": "#1a1a1a"
+  },
+  "field": {
+   "rect": [
+    0,
+    -22,
+    500,
+    44
+   ],
+   "font": "game",
+   "size": 30,
+   "align": "left",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "color": "#1a1a1a"
+  },
+  "festivalTitle": {
+   "rect": [
+    0,
+    -40,
+    438,
+    80
+   ],
+   "style": "red-1",
+   "font": "game",
+   "size": 38,
+   "align": "left",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center"
+  },
+  "statusHome": {
+   "rect": [
+    -335,
+    -26,
+    670,
+    52
+   ],
+   "font": "game",
+   "size": 27,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "bind": "lobby.status",
+   "empty": "",
+   "layers": [
+    {
+     "grow": 4,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "roomName": {
+   "rect": [
+    0,
+    -26,
+    490,
+    52
+   ],
+   "font": "game",
+   "size": 32,
+   "align": "left",
+   "fit": "ellipsis",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 5,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "codeValue": {
+   "rect": [
+    -150,
+    -34,
+    300,
+    68
+   ],
+   "font": "game",
+   "size": 54,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 6,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "partnerNote": {
+   "rect": [
+    -160,
+    -22,
+    320,
+    44
+   ],
+   "font": "game",
+   "size": 30,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 5,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "rowValue": {
+   "rect": [
+    -70,
+    -16,
+    140,
+    32
+   ],
+   "font": "game",
+   "size": 26,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "answerText": {
+   "rect": [
+    -140,
+    -26,
+    280,
+    52
+   ],
+   "font": "game",
+   "size": 32,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 5,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "modalQuestion": {
+   "rect": [
+    -360,
+    -24,
+    720,
+    48
+   ],
+   "font": "game",
+   "size": 34,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 5,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "infoHeading": {
+   "style": "red-1",
+   "rect": [
+    -460,
+    -32,
+    920,
+    64
+   ],
+   "font": "game",
+   "size": 40,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center"
+  },
+  "infoBody": {
+   "rect": [
+    -440,
+    -110,
+    880,
+    220
+   ],
+   "font": "game",
+   "size": 23,
+   "align": "left",
+   "fit": "wrap",
+   "text": "",
+   "valign": "top",
+   "lineHeight": 1.25,
+   "layers": [
+    {
+     "grow": 4,
+     "color": "#100e10"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "linkNote": {
+   "rect": [
+    -200,
+    -20,
+    400,
+    40
+   ],
+   "font": "game",
+   "size": 24,
+   "align": "center",
+   "fit": "shrink",
+   "text": "",
+   "valign": "center",
+   "layers": [
+    {
+     "grow": 4,
+     "color": "#161010"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  },
+  "message": {
+   "rect": [
+    -440,
+    -110,
+    880,
+    220
+   ],
+   "font": "game",
+   "size": 32,
+   "align": "center",
+   "fit": "wrap",
+   "text": "",
+   "valign": "center",
+   "lineHeight": 1.25,
+   "layers": [
+    {
+     "grow": 4,
+     "color": "#100e10"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
+  }
+ },
+ "sprites": {
+  "dots": {
+   "frames": 1,
+   "layers": [
+    {
+     "name": "d0",
+     "character": "parts:disc",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 7.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
+      }
+     ]
+    },
+    {
+     "name": "d1",
+     "character": "parts:disc",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 23.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
+      }
+     ]
+    },
+    {
+     "name": "d2",
+     "character": "parts:disc",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 39.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
+      }
+     ]
+    },
+    {
+     "name": "d3",
+     "character": "parts:disc",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 55.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
+      }
+     ]
+    },
+    {
+     "name": "d4",
+     "character": "parts:disc",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 71.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
+      }
+     ]
+    },
+    {
+     "name": "d5",
+     "character": "parts:disc",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 87.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
+      }
+     ]
+    },
+    {
+     "name": "d6",
+     "character": "parts:disc",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 103.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
+      }
+     ]
+    },
+    {
+     "name": "d7",
+     "character": "parts:disc",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 119.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
+      }
+     ]
+    },
+    {
+     "name": "d8",
+     "character": "parts:disc",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 135.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
+      }
+     ]
+    },
+    {
+     "name": "d9",
+     "character": "parts:disc",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 151.0,
+       "scaleX": 0.35,
+       "scaleY": 0.35
+      }
+     ]
+    }
+   ]
+  },
+  "row": {
+   "frames": 1,
+   "layers": [
+    {
+     "name": "line",
+     "character": "keyField",
+     "keys": [
+      {
+       "frame": 0,
+       "scaleX": 17.5,
+       "scaleY": 1.192308
+      }
+     ]
+    },
+    {
+     "name": "tick",
+     "character": "keyField",
+     "keys": [
+      {
+       "frame": 0,
+       "scaleX": 17.5,
+       "scaleY": 1.1923076923076923,
+       "tint": [
+        1,
+        0.84,
+        0.24
+       ]
+      }
+     ],
+     "tint": "#ffe680"
+    },
+    {
+     "name": "tab",
+     "character": "rowTab",
+     "keys": [
+      {
+       "frame": 0,
+       "scaleX": 2.4583333333333335,
+       "scaleY": 1.3478260869565217
+      }
+     ]
+    },
+    {
+     "name": "tabText",
+     "character": "rowTabText",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 59,
+       "y": 31
+      }
+     ]
+    },
+    {
+     "name": "main",
+     "character": "rowMain",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 134,
+       "y": 31
+      }
+     ]
+    },
+    {
+     "name": "right",
+     "character": "rowRight",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 820,
+       "y": 31
+      }
+     ]
+    },
+    {
+     "name": "hostBack",
+     "character": "parts:capsule",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 14.0,
+       "scaleY": 0.85
+      }
+     ]
+    },
+    {
+     "name": "host",
+     "character": "chipText",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 31
+      }
+     ]
+    },
+    {
+     "name": "dots",
+     "character": "dots",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 620,
+       "y": 31
+      }
+     ]
+    },
+    {
+     "name": "stars",
+     "character": "stars",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 820,
+       "y": 31
+      }
+     ]
+    },
+    {
+     "name": "arrow",
+     "character": "arrow",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -12,
+       "y": 31
+      }
+     ]
+    },
+    {
+     "name": "edge",
+     "character": "parts:cursor",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -6,
+       "y": -6,
+       "scaleX": 8.52,
+       "scaleY": 0.74
+      }
+     ]
+    },
+    {
+     "name": "hit",
+     "character": "parts:px",
+     "keys": [
+      {
+       "frame": 0,
+       "scaleX": 210.0,
+       "scaleY": 15.5
+      }
+     ]
+    }
+   ],
+   "export": "row"
+  },
+  "plate": {
+   "frames": 1,
+   "layers": [
+    {
+     "name": "fill",
+     "character": "parts:box",
+     "keys": [
+      {
+       "frame": 0,
+       "scaleX": 17.5,
+       "scaleY": 1.615385
+      }
+     ]
+    },
+    {
+     "name": "title",
+     "character": "plateTitle",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 26,
+       "y": 32
+      }
+     ]
+    },
+    {
+     "name": "sub",
+     "character": "plateSub",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 26,
+       "y": 62
+      }
+     ]
+    },
+    {
+     "name": "countBack",
+     "character": "parts:round",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 25.0,
+       "scaleY": 0.85
+      }
+     ]
+    },
+    {
+     "name": "count",
+     "character": "chipText",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 42
+      }
+     ]
+    },
+    {
+     "name": "fromBack",
+     "character": "parts:round",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 25.0,
+       "scaleY": 0.85
+      }
+     ]
+    },
+    {
+     "name": "from",
+     "character": "chipText",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 42
+      }
+     ]
+    }
+   ]
+  },
+  "codeBoxes": {
+   "frames": 1,
+   "layers": [
+    {
+     "name": "box0",
+     "character": "parts:box",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -234.0,
+       "scaleX": 1.375,
+       "scaleY": 1.692308
+      }
+     ]
+    },
+    {
+     "name": "c0",
+     "character": "codeChar",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -201,
+       "y": 44
+      }
+     ]
+    },
+    {
+     "name": "box1",
+     "character": "parts:box",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -156.0,
+       "scaleX": 1.375,
+       "scaleY": 1.692308
+      }
+     ]
+    },
+    {
+     "name": "c1",
+     "character": "codeChar",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -123,
+       "y": 44
+      }
+     ]
+    },
+    {
+     "name": "box2",
+     "character": "parts:box",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -78.0,
+       "scaleX": 1.375,
+       "scaleY": 1.692308
+      }
+     ]
+    },
+    {
+     "name": "c2",
+     "character": "codeChar",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -45,
+       "y": 44
+      }
+     ]
+    },
+    {
+     "name": "box3",
+     "character": "parts:box",
+     "keys": [
+      {
+       "frame": 0,
+       "scaleX": 1.375,
+       "scaleY": 1.692308
+      }
+     ]
+    },
+    {
+     "name": "c3",
+     "character": "codeChar",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 33,
+       "y": 44
+      }
+     ]
+    },
+    {
+     "name": "box4",
+     "character": "parts:box",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 78.0,
+       "scaleX": 1.375,
+       "scaleY": 1.692308
+      }
+     ]
+    },
+    {
+     "name": "c4",
+     "character": "codeChar",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 111,
+       "y": 44
+      }
+     ]
+    },
+    {
+     "name": "box5",
+     "character": "parts:box",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 156.0,
+       "scaleX": 1.375,
+       "scaleY": 1.692308
+      }
+     ]
+    },
+    {
+     "name": "c5",
+     "character": "codeChar",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 189,
+       "y": 44
+      }
+     ]
+    },
+    {
+     "name": "caret",
+     "character": "parts:px",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 70.0,
+       "scaleX": 9.0,
+       "scaleY": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  "modal": {
+   "frames": 1,
+   "layers": [
+    {
+     "name": "veil",
+     "character": "parts:px",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -640.0,
+       "y": -360.0,
+       "scaleX": 320.0,
+       "scaleY": 180.0
+      }
+     ]
+    },
+    {
+     "name": "board",
+     "character": "panel",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -384,
+       "y": -170,
+       "scaleY": 1
+      }
+     ]
+    },
+    {
+     "name": "line",
+     "character": "modalQuestion",
+     "keys": [
+      {
+       "frame": 0,
+       "y": -112
+      }
+     ]
+    },
+    {
+     "name": "codes",
+     "character": "codeBoxes",
+     "keys": [
+      {
+       "frame": 0,
+       "y": -40
+      }
+     ]
+    },
+    {
+     "name": "fieldBox",
+     "character": "parts:box",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -280.0,
+       "y": -70,
+       "scaleX": 11.666667,
+       "scaleY": 1.346154
+      }
+     ]
+    },
+    {
+     "name": "field",
+     "character": "field",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -256,
+       "y": -35
+      }
+     ]
+    },
+    {
+     "name": "ok",
+     "character": "answer",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -324,
+       "y": 58
+      }
+     ]
+    },
+    {
+     "name": "cancel",
+     "character": "answer",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 20,
+       "y": 58
+      }
+     ]
+    }
+   ]
+  },
+  "keys": {
+   "frames": 1,
+   "layers": [
+    {
+     "name": "back",
+     "character": "parts:round",
+     "keys": [
+      {
+       "frame": 0,
+       "scaleY": 1.1
+      }
+     ]
+    },
+    {
+     "name": "rimDot",
+     "character": "parts:disc",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 22.0,
+       "y": 22.0,
+       "scaleX": 0.8,
+       "scaleY": 0.8
+      }
+     ]
+    },
+    {
+     "name": "label",
+     "character": "keysText",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 44,
+       "y": 22
+      }
+     ]
+    },
+    {
+     "name": "faceDot",
+     "character": "parts:disc",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 22.0,
+       "scaleX": 0.8,
+       "scaleY": 0.8
+      }
+     ]
+    },
+    {
+     "name": "label2",
+     "character": "keysText",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 22
+      }
+     ]
+    }
+   ]
+  },
+  "main": {
+   "frames": 1,
+   "layers": [
+    {
+     "name": "festivalTitle",
+     "character": "festivalTitle",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 22,
+       "y": 44
+      }
+     ]
+    },
+    {
+     "name": "linkNote",
+     "character": "linkNote",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 640,
+       "y": 634
+      }
+     ]
+    },
+    {
+     "name": "shade",
+     "character": "parts:px",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 0,
+       "y": 0,
+       "scaleX": 320,
+       "scaleY": 180,
+       "alpha": 0.55,
+       "tint": [
+        0,
+        0,
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "name": "board",
+     "character": "panel",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 84,
+       "y": 22,
+       "scaleX": 1.4479166666666667,
+       "scaleY": 1.8823529411764706
+      }
+     ]
+    },
+    {
+     "name": "heading",
+     "character": "heading",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 148,
+       "y": 58
+      }
+     ]
+    },
+    {
+     "name": "codePlaque",
+     "character": "codePlaque",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 640,
+       "y": 125
+      }
+     ]
+    },
+    {
+     "name": "vsBadge",
+     "character": "vsBadge",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 640,
+       "y": 244
+      }
+     ]
+    },
+    {
+     "name": "roomStatus",
+     "character": "statusHome",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 640,
+       "y": 307
+      }
+     ]
+    },
+    {
+     "name": "partnerNote",
+     "character": "partnerNote",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 1130,
+       "y": 399
+      }
+     ]
+    },
+    {
+     "name": "setList",
+     "character": "parts:holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 370,
+       "y": 350
+      }
+     ]
+    },
+    {
+     "name": "plate",
+     "character": "plate",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 200,
+       "y": 100
+      }
+     ]
+    },
+    {
+     "name": "moreUp",
+     "character": "parts:holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 640,
+       "y": 206
+      }
+     ]
+    },
+    {
+     "name": "list",
+     "character": "parts:holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 200,
+       "y": 222
+      }
+     ]
+    },
+    {
+     "name": "moreDown",
+     "character": "parts:holder",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 640,
+       "y": 610
+      }
+     ]
+    },
+    {
+     "name": "track",
+     "character": "parts:round",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 1104.0,
+       "y": 222.0,
+       "scaleX": 0.45,
+       "scaleY": 9.5
+      }
+     ]
+    },
+    {
+     "name": "thumb",
+     "character": "parts:round",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 1108.0,
+       "y": 226.0,
+       "scaleX": 0.25
+      }
+     ]
+    },
+    {
+     "name": "status",
+     "character": "status",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 640,
+       "y": 628
+      }
+     ]
+    },
+    {
+     "name": "keys",
+     "character": "keys",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 668
+      }
+     ],
+     "fit": {
+      "ui": true,
+      "about": [
+       640,
+       720
+      ]
+     }
+    },
+    {
+     "name": "infoDialog",
+     "character": "infoDialog",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 640,
+       "y": 360
+      }
+     ]
+    },
+    {
+     "name": "modal",
+     "character": "modal",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 640,
+       "y": 360
+      }
+     ]
+    }
+   ],
+   "scripts": {
+    "0": "scripts/main.as"
+   }
+  },
+  "more": {
+   "frames": 1,
+   "layers": [
+    {
+     "name": "chev",
+     "character": "chev",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -40
+      }
+     ]
+    },
+    {
+     "name": "n",
+     "character": "moreText",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -24
+      }
+     ]
+    }
+   ],
+   "export": "more"
+  },
+  "roomRow": {
+   "frames": 1,
+   "layers": [
+    {
+     "name": "barYellow",
+     "character": "barYellow",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "name": "barRed",
+     "character": "barRed",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "name": "edge",
+     "character": "pillRing",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -6,
+       "y": -6,
+       "scaleX": 3.16,
+       "scaleY": 0.84
+      }
+     ]
+    },
+    {
+     "name": "name",
+     "character": "roomName",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 76,
+       "y": 35
+      }
+     ]
+    },
+    {
+     "name": "valueBack",
+     "character": "parts:capsule",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "name": "value",
+     "character": "rowValue",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "name": "less",
+     "character": "prev",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 350,
+       "y": 26,
+       "scaleX": 0.42,
+       "scaleY": 0.42
+      }
+     ]
+    },
+    {
+     "name": "more",
+     "character": "prev",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 510,
+       "y": 26,
+       "scaleX": -0.42,
+       "scaleY": 0.42
+      }
+     ]
+    },
+    {
+     "name": "hit",
+     "character": "parts:px",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    }
+   ],
+   "export": "roomRow"
+  },
+  "codePlaque": {
+   "frames": 1,
+   "layers": [
+    {
+     "name": "plank",
+     "character": "plankLight",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "name": "caption",
+     "character": "codeCaption",
+     "keys": [
+      {
+       "frame": 0,
+       "y": -34
+      }
+     ]
+    },
+    {
+     "name": "code",
+     "character": "codeValue",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 12
+      }
+     ]
+    }
+   ]
+  },
+  "answer": {
+   "frames": 1,
+   "layers": [
+    {
+     "name": "barYellow",
+     "character": "barYellow",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "name": "barRed",
+     "character": "barRed",
+     "keys": [
+      {
+       "frame": 0
+      }
+     ]
+    },
+    {
+     "name": "edge",
+     "character": "pillRing",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -6,
+       "y": -6,
+       "scaleX": 3.16,
+       "scaleY": 0.84
+      }
+     ]
+    },
+    {
+     "name": "label",
+     "character": "answerText",
+     "keys": [
+      {
+       "frame": 0,
+       "x": 152,
+       "y": 36
+      }
+     ]
+    },
+    {
+     "name": "hit",
+     "character": "parts:px",
+     "keys": [
+      {
+       "frame": 0,
+       "scaleX": 76,
+       "scaleY": 18
+      }
+     ]
+    }
+   ],
+   "export": "answer"
+  },
+  "infoDialog": {
+   "frames": 1,
+   "layers": [
+    {
+     "name": "veil",
+     "character": "parts:px",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -640,
+       "y": -360,
+       "scaleX": 320,
+       "scaleY": 180
+      }
+     ]
+    },
+    {
+     "name": "box",
+     "character": "infoBox",
+     "keys": [
+      {
+       "frame": 0,
+       "x": -500,
+       "y": -258,
+       "scaleX": 0.78125,
+       "scaleY": 1.07
+      }
+     ]
+    },
+    {
+     "name": "heading",
+     "character": "infoHeading",
+     "keys": [
+      {
+       "frame": 0,
+       "y": -178
+      }
+     ]
+    },
+    {
+     "name": "body",
+     "character": "infoBody",
+     "keys": [
+      {
+       "frame": 0,
+       "y": -28
+      }
+     ]
+    },
+    {
+     "name": "message",
+     "character": "message",
+     "keys": [
+      {
+       "frame": 0,
+       "y": -22
+      }
+     ]
+    },
+    {
+     "name": "a0",
+     "character": "answer",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 112
+      }
+     ]
+    },
+    {
+     "name": "a1",
+     "character": "answer",
+     "keys": [
+      {
+       "frame": 0,
+       "y": 112
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

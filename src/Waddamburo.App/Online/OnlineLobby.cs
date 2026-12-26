@@ -52,6 +52,14 @@ internal sealed class OnlineLobby(GameShell shell) : IDisposable
     /// <summary>The first time: playing online shows the player's IP address. Asked until accepted (see <see cref="Arm"/>).</summary>
     public bool Warning { get; private set; }
 
+    /// <summary>Why a room could not be had, or is gone, while <see cref="ShowsProblems"/>.</summary>
+    public string? Problem { get; private set; }
+    /// <summary>The page says so itself (lobby.problem) rather than a notice.</summary>
+    public bool ShowsProblems { get; set; }
+    /// <summary>The public rooms are being asked for.</summary>
+    public bool Refreshing => _listing is { IsCompleted: false };
+    public void DismissProblem() => Problem = null;
+
     /// <summary>The first time a song of the player's is sent: whether they may share it (the answer is called).</summary>
     public Action<bool>? Share { get; private set; }
 
@@ -84,6 +92,7 @@ internal sealed class OnlineLobby(GameShell shell) : IDisposable
     /// <summary>The lobby is shown: the first time's warning comes first, the public rooms are fetched afresh.</summary>
     public void Arm()
     {
+        Problem = null;
         Warning = !shell.Arcade.OnlineWarningAccepted;
         Browsing = false;
         _listedAt = 0;
@@ -418,7 +427,10 @@ internal sealed class OnlineLobby(GameShell shell) : IDisposable
             : null;
         if (problem is null)
             return;
-        warn(problem);
+        if (ShowsProblems)
+            Problem = problem;
+        else
+            warn(problem);
         Leave();
     }
 

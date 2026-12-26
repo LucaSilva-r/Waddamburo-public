@@ -63,13 +63,21 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
     /// </summary>
     public string? FrontendRoot { get; set; }
 
+    /// <summary>
+    /// A packages-only frontend's own packages (Nijiiro's, skins/nijiiro): before <see cref="FrontendRoot"/>'s, which play
+    /// with this one's shared parts, and before the bundled skin's.
+    /// </summary>
+    public string? OwnRoot { get; set; }
+
     /// <summary>Optional local artwork for a frontend package, scoped to one load.</summary>
     public Func<string, string, string, Func<string, int, LumenTextureContent?>?>? FrontendTextures { get; set; }
 
     private LumenMovieContent loadPackage(string folder, string archive, string movie, float density) =>
         LumenMovieContent.LoadPackage(folder, DecodeImage!, _limits, decodeSized: DecodeSized, pixelsPerUnit: density,
-            resolveTexture: FrontendTextures?.Invoke(_assetRoot, archive, movie));
-
+            resolveTexture: FrontendTextures?.Invoke(_assetRoot, archive, movie),
+            partsFolder: OwnRoot is { } own && Directory.Exists(Path.Combine(own, Formats.Package.MovieParts.FolderName))
+                ? Path.Combine(own, Formats.Package.MovieParts.FolderName) : null,
+            gameFontSheet: OwnRoot is null ? null : "64"); // (the 30 is spaced for outlines: plain words fall apart)
 
     /// <summary>Whether a bundled package replaces a movie the game data has (the free_movies setting, read live).</summary>
     public Func<bool>? PreferBundled { get; set; }
@@ -115,7 +123,7 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
     {
         if (DecodeImage is null)
             return null;
-        string?[] roots = archiveMissing ? [FrontendRoot, BundledRoot] : [PackageRoot, PreferBundled?.Invoke() == true ? BundledRoot : null];
+        string?[] roots = archiveMissing ? [FrontendRoot, BundledRoot] : [PackageRoot, OwnRoot, OwnRoot is null ? null : FrontendRoot, PreferBundled?.Invoke() == true ? BundledRoot : null];
         foreach (var root in roots)
             if (root is not null && PackageFolder(root, archiveId, movieId) is { } directory)
                 return directory;

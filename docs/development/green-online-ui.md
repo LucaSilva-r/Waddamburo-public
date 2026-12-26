@@ -54,6 +54,9 @@ every `online/` and `indicator/` package, the shared parts' files included.
 `indicator/settings` draws any `OverlayMenu` page: a new engine menu needs no movie of its own, only a way into
 `HomeControls.SkinnedMenu` or `GameShell.PromptMenu`.
 
+The Nijiiro frontend plays these same packages with its own parts and art: see [Frontends](frontends.md). A part added or
+renamed here needs its twin in `skins/nijiiro/parts`.
+
 ## Home reference implementation
 
 The package is [online/lobby](../../skins/green/online/lobby/movie.json). Its

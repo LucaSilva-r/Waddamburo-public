@@ -76,6 +76,42 @@ internal sealed class SceneSwitcher(
         presenter.Want(ScreenGraph.Reachable(Active.Id, shell, shell.Arcade.UpscaleTextures && shell.Application.ShowUpscaled ? 1 : int.MaxValue));
     }
 
+    /// <summary>The scene is going on as another (<see cref="Continue"/>), while the flows leave and enter it: its movies,
+    /// music and Don-chan stay as they are.</summary>
+    public bool Continuing { get; private set; }
+
+    private SceneId? _continueAs;
+
+    /// <summary>On the next tick the scene on screen goes on as <paramref name="scene"/>, made of the same movies
+    /// (<see cref="IScreenCompositions.Continues"/>): only the flow changes.</summary>
+    public void Continue(SceneId scene) => _continueAs = scene;
+
+    /// <summary>Between ticks (a movie asks for it while it runs).</summary>
+    public void FinishContinue()
+    {
+        if (_continueAs is not { } scene)
+            return;
+        _continueAs = null;
+        if (shell.Reload.Busy || FadePending || shell.Coordinator.Flow.State != GameFlowState.Active)
+            return;
+        var from = Active.Id;
+        Continuing = true;
+        try
+        {
+            flowOf(from).Exit(from);
+            shell.Coordinator.Continue(scene);
+            PerformanceRecorder.Scene = scene.ToString();
+            shell.Application.SetWindowTitle($"{Waddamburo.App.Hosting.SelfUpdate.WindowTitle} — {scene}");
+            shell.SelectMemory.Entered(scene);
+            flowOf(scene).Enter(scene);
+        }
+        finally
+        {
+            Continuing = false;
+        }
+        Console.WriteLine($"Scene: {from} goes on as {shell.DescribeScene()} at tick {shell.Tick}.");
+    }
+
     /// <summary>Fades to black (the intermission fade's "in", 1 s at normal speed), then shows <paramref name="scene"/>.</summary>
     public void FadeTo(SceneId scene)
     {

@@ -108,6 +108,7 @@ internal sealed partial class GameShell
             return;
         var presses = _input.Take(keys);
         _presence.Report();
+        Scenes.FinishContinue();
         Lobby.Tick(Room.IsOpen || Active.Id == FlowScenes.Online);
         Match.Tick();
         // F1 (back to the attract loop) is a home shortcut; a cabinet only gets there through its movies.
@@ -163,7 +164,7 @@ internal sealed partial class GameShell
         }
         // The Don-chan room is a page of the lobby: Escape (B, Backspace) goes back to it, not to the pause menu. The
         // Green lobby likewise steps back (a page, out of the room, then to the entry): it has no back control of its own.
-        if (escape && !overlayOpen && (scene is DonRoomFlow || scene is OnlineFlow && !freeMovies))
+        if (escape && !overlayOpen && (scene is DonRoomFlow || scene is OnlineFlow && taikOnlinePage()))
         {
             if (scene is DonRoomFlow room)
                 room.Leave();
@@ -402,6 +403,9 @@ internal sealed partial class GameShell
     private bool scrollListActive() => Arcade.Home && Frontend.GreenOverlays && Active.Id == FlowScenes.SongSelect
         && SongSelectFlow.HasSongProvider;
 
+    // The online lobby and TaikOnline's screen of the games' frontends: the engine draws their back and notices buttons.
+    private bool taikOnlinePage() => Frontend.GreenOverlays && (Active.Id == FlowScenes.Online || Active.Id == FlowScenes.DonRoom);
+
     private bool greenListActive() => Frontend.GameMovies && scrollListActive();
 
     // Who takes the pointer now (PointerInput: the screen; OverlayPointer: the open overlay), and whether the skin's
@@ -423,7 +427,7 @@ internal sealed partial class GameShell
         Application.RightClickBack = pointer && !builtIn;
         // A held direction already plays one Ka per passing board. SDL repeats would add unrelated hits.
         Application.ContinuousNavigation = scrollListActive() && !builtIn && SongSelectFlow.BrowsingSongList;
-        Application.PointerInput = builtIn || pointer || Frontend.GameMovies && (Active.Id == FlowScenes.Online || Active.Id == FlowScenes.DonRoom)
+        Application.PointerInput = builtIn || pointer || taikOnlinePage()
             || !Frontend.GameMovies && !Scenes.OnLane && Active.Id != FlowScenes.Boot
             && Active.Id != FlowScenes.Logo && Active.Id != FlowScenes.Title && Active.Id != FlowScenes.Caution && Active.Id != FlowScenes.Movie;
         // A skinned overlay up takes it: the menus' movie, or the leaderboard's.

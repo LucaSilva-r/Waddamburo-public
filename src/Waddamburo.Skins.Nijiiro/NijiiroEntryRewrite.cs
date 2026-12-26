@@ -14,7 +14,8 @@ public static class NijiiroEntryRewrite
     /// <summary>Our script's path; null: the game's Lua runs the screen.</summary>
     public static string? Script { get; set; }
 
-    private const string Common = "000_default/common/", Here = "000_default/entry/";
+    private const string Common = "000_default/common/", Here = "000_default/entry/",
+        Folders = "000_default/common_songselect/common_song_select_main_genre_board_character_";
 
     private static readonly (string Movie, string[] Clips)[] Main =
     [
@@ -34,6 +35,8 @@ public static class NijiiroEntryRewrite
 
     private static readonly Dictionary<string, (string Movie, string[] Clips)[]> Parts = new()
     {
+        // The song folders' side characters, for the boards of ours, in clips our script has no other use for.
+        [Here + "mode_select"] = [(Folders + "l", ["board_main_instance/board_tiral_instance"]), (Folders + "r", ["board_main_instance/banner_instance"])],
         [Here + "costume"] = [(Common + "control_guide_s",
             ["costume_1p_instance/board_instance/guide_instance", "costume_2p_instance/board_instance/guide_instance"])],
         [Here + "banapass_entry"] = [(Common + "control_guide_s", ["main_instance/guide_instance"]),

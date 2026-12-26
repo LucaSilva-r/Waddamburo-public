@@ -51,7 +51,8 @@ internal sealed partial class NijiiroSceneFlow
         NijiiroLuaScreen.Don?.Reset();
     }
 
-    private void entryRequests(WdRequests requests) => requests
+    // What the entry's script asks for on both screens it is.
+    private WdRequests stageRequests(WdRequests requests) => requests
         .Handle("don.motion", static arguments =>
         {
             if (arguments is not [var motion, var loop, { Kind: LumenHostValueKind.Number } drum] || drum.AsNumber() is not (1 or 2))
@@ -74,7 +75,9 @@ internal sealed partial class NijiiroSceneFlow
             if (arguments is [{ Kind: LumenHostValueKind.Text } name] && name.AsString().Split('/') is [var bank, var tone])
                 _installation?.Audio.PlaySound(bank, tone, slot);
             return null;
-        })
+        });
+
+    private void entryRequests(WdRequests requests) => stageRequests(requests)
         .Handle("entry.leave", _ =>
         {
             if (Shell.Arcade.Home)
@@ -221,7 +224,8 @@ internal sealed partial class NijiiroSceneFlow
         }
         for (var side = 0; side < 2; side++)
         {
-            var profile = columns is not null ? columns[side].Choice.Profile : TaikoGuest.Profiles[side];
+            var profile = columns is not null ? columns[side].Choice.Profile
+                : _partner is not null && !Shell.Players.JoinedSides.Contains(side) ? _partner : TaikoGuest.Profiles[side];
             if (!_seated[side].Known || _seated[side].Profile != profile)
             {
                 _seated[side] = (profile, true);

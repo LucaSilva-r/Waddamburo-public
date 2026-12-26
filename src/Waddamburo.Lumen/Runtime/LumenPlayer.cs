@@ -307,6 +307,8 @@ public sealed partial class LumenPlayer : IAvm1Host
         public LmbTextDefinition? TextDrawing { get; set; }
         public LmbShapeDefinition? ShapeDrawing { get; set; }
         public (float Left, float Top, float Right, float Bottom)? SliceDrawing { get; set; }
+
+        public ShapeFill? FillDrawing { get; set; }
         public long AnchorDepth { get; set; } = long.MinValue;
         public Rendering.LumenAnchor? Anchor { get; set; }
 

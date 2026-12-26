@@ -22,16 +22,33 @@ internal sealed class NijiiroScreens : IScreenCompositions
 
     public IReadOnlyList<SceneDefinition> Initial(IReadOnlyList<SceneDefinition> gameplayAndResults) =>
         [.. ours.Initial(gameplayAndResults).Select(scene => scene.Id == FlowScenes.SongSelect ? SongSelect([])
-            : scene.Id == FlowScenes.Entry ? Entry
-            : scripted(scene.Id) ? empty(scene.Id) : scene), empty(FlowScenes.AiStory), empty(FlowScenes.AiTutorial)];
+            : scene.Id == FlowScenes.Entry || scene.Id == FlowScenes.Online ? entry(scene.Id)
+            : scripted(scene.Id) ? empty(scene.Id) : scene), DonRoom, empty(FlowScenes.AiStory), empty(FlowScenes.AiTutorial)];
+
+    /// <inheritdoc/>
+    // Online play is the entry's screen with other boards.
+    public bool Continues(SceneId from, SceneId to) =>
+        from == FlowScenes.Entry && to == FlowScenes.Online || from == FlowScenes.Online && to == FlowScenes.Entry;
+
+    // TaikOnline's screen: Green's pages in Nijiiro's art (its shared parts), the smoke of the entry's outfits over Don-chan
+    // and the player's name plate under him.
+    private static SceneDefinition DonRoom => new(SceneDefinition.CurrentVersion, FlowScenes.DonRoom, [
+        new SceneLayerDefinition("online/packeddata.ddp", "don/don.lm", LumenMatrix.Identity, "don-room"),
+        new SceneLayerDefinition("000_default/entry/costume.nulm", "don-room-effect", new LumenMatrix(0.6f, 0, 0, 0.6f, -47, 23), "don-room-effect"),
+        plate("don-room-board", 210, 566)]);
+
+    private static SceneLayerDefinition plate(string role, float x, float y) =>
+        new("000_default/common/name_plate.nulm", role, new LumenMatrix(Scale, 0, 0, Scale, x, y), role);
 
     public SceneDefinition SongSelect(IReadOnlyList<int> sides, bool waiwai = false, bool aiBattle = false) =>
         new(SceneDefinition.CurrentVersion, FlowScenes.SongSelect, [new SceneLayerDefinition(
             aiBattle ? NijiiroSongSelectRewrite.AiMovie : NijiiroSongSelectRewrite.Movie, "song-select",
             new LumenMatrix(Scale, 0, 0, Scale, 0, 0), "song-select")]);
 
-    private static SceneDefinition Entry => new(SceneDefinition.CurrentVersion, FlowScenes.Entry, [new SceneLayerDefinition(
-        NijiiroEntryRewrite.Movie, "entry", new LumenMatrix(Scale, 0, 0, Scale, 0, 0), "player-entry")]);
+    // The mode boards, online play's too; over them the rooms, questions and prompts of online play (skins/nijiiro/online/lobby).
+    private static SceneDefinition entry(SceneId id) => new(SceneDefinition.CurrentVersion, id, [
+        new SceneLayerDefinition(NijiiroEntryRewrite.Movie, "entry", new LumenMatrix(Scale, 0, 0, Scale, 0, 0), "player-entry"),
+        new SceneLayerDefinition("online/packeddata.ddp", "lobby/lobby.lm", LumenMatrix.Identity, "online-lobby")]);
 
     public SceneDefinition DaniSelect(int side) => empty(FlowScenes.DaniSelect);
 

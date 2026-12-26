@@ -1,0 +1,30 @@
+// Which shape of the player's installed Nijiiro movies each package texture stands for (NijiiroArtwork):
+// "<movie under lumen/000_default>#<shape>", or a part of it in its pixels "...#<shape>@x,y,width,height".
+// A sliced board is an object: our frame over one period of the art's pattern ("repeat"), or over a picture that is cropped.
+{
+ "textures/shopsun.svg": "entry/entry#1@230,0,1458,287",
+ "textures/shopboard.svg": { "frame": "parts/textures/panelFrame.svg", "art": "entry/banapass_entry#1@80,132,472,530", "inset": 24, "slice": 51, "repeat": true },
+ "textures/shopgold.svg": { "frame": "parts/textures/plate.svg", "art": "common_songselect/common_song_select_shop#58@40,48,120,120", "inset": 7, "slice": 21, "repeat": true },
+ "textures/shopmint.svg": { "frame": "parts/textures/plate.svg", "art": "common_songselect/common_song_select_shop#56@40,48,120,120", "inset": 7, "slice": 21, "repeat": true },
+ "textures/shopsilver.svg": { "frame": "parts/textures/plate.svg", "art": "common_songselect/common_song_select_shop#60@40,48,120,120", "inset": 7, "slice": 21, "repeat": true },
+ "textures/shopdisc.svg": "common_songselect/common_song_select_shop#15@5,5,78,78",
+ "textures/cursorPill.svg": "common_songselect/common_song_select_shop#35@12,12,232,80",
+ "textures/shopsound.svg": "common/control_guide#8",
+ "textures/prev.svg": "common_songselect/common_song_select_sort_window#21",
+ "textures/qBox.svg": { "frame": "parts/textures/boxFrame.svg", "art": "enso_dani/dani_select/dani_select_window#44@57,57,1276,396", "inset": 10, "slice": 29 },
+ "textures/shopcoin.svg": "result/result_reward#79",
+ "textures/medal0.svg": "result/result_reward#7@4,0,40,48",
+ "textures/medal1.svg": "result/result_reward#9@4,0,40,48",
+ "textures/medal2.svg": "result/result_reward#11@4,0,40,48",
+ "textures/medal3.svg": "result/result_reward#13@4,0,40,48",
+ "textures/medal4.svg": "result/result_reward#15@4,0,40,48",
+ "textures/medal5.svg": "result/result_reward#17@4,0,40,48",
+ "textures/medal6.svg": "result/result_reward#19@4,0,40,48",
+ "textures/medal7.svg": "result/result_reward#21@4,0,40,48",
+ "textures/medal8.svg": "result/result_reward#23@4,0,40,48",
+ "textures/medal9.svg": "result/result_reward#25@4,0,40,48",
+ "textures/vsBadge.svg": "common_songselect/common_song_select_song_board_icon#84",
+ "textures/plankLight.svg": { "frame": "online/lobby/textures/plaqueFrame.svg", "art": "common_songselect/common_song_select_shop#54@40,67,400,122", "inset": 10, "slice": 29, "repeat": true },
+ "textures/infoBox.svg": { "frame": "online/lobby/textures/infoFrame.svg", "art": "common_songselect/common_song_select_shop#52@40,122,471,176", "inset": 10, "slice": 29, "repeat": true },
+ "textures/panel.svg": { "frame": "online/lobby/textures/panelFrame.svg", "art": "common_songselect/common_song_select_shop#3@40,122,471,176", "inset": 10, "slice": 29, "repeat": true }
+}

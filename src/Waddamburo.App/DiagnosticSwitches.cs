@@ -109,6 +109,9 @@ internal static class DiagnosticSwitches
     /// <summary>WADDAMBURO_SETUP_TRACE: 1: the home player setup's columns on the console.</summary>
     public static bool SetupTrace => Environment.GetEnvironmentVariable("WADDAMBURO_SETUP_TRACE") == "1";
 
+    /// <summary>WADDAMBURO_SIGNED_IN: 1: --start-scene runs begin with the default account as player 1 (TaikOnline's screen needs one).</summary>
+    public static bool SignedIn => Environment.GetEnvironmentVariable("WADDAMBURO_SIGNED_IN") == "1";
+
     /// <summary>WADDAMBURO_TICK_STATS: 1: the game logic's average time and allocation per tick, every 600 ticks.</summary>
     public static bool TickStats => Environment.GetEnvironmentVariable("WADDAMBURO_TICK_STATS") == "1";
 

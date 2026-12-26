@@ -59,6 +59,16 @@ public sealed partial class LumenPlayer
     /// <summary>9-sliced shapes by character id: insets from each side, in the shape's units (a package's "slice").</summary>
     public IReadOnlyDictionary<uint, (float Left, float Top, float Right, float Bottom)>? ShapeSlices { get; init; }
 
+    /// <summary>
+    /// Sliced shapes with a picture under their frame (a board's pattern), by character id: its texture, its own size and
+    /// how far in from the shape's sides it lies, in units. Shown at its own size about the shape's middle, never stretched:
+    /// one larger than it repeats it, or scales it up evenly.
+    /// </summary>
+    public IReadOnlyDictionary<uint, ShapeFill>? ShapeFills { get; init; }
+
+    /// <summary>A sliced shape's picture (<see cref="ShapeFills"/>).</summary>
+    public readonly record struct ShapeFill(uint Texture, float Width, float Height, float Inset, bool Repeats);
+
     /// <summary>Where the scene holds this movie (its layer's anchor): its clips' anchors are kept to the stage's edges.</summary>
     public Rendering.LumenAnchor SceneAnchor { get; set; }
 

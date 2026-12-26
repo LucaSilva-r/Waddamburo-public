@@ -34,12 +34,12 @@ internal sealed class DonPartIcons(SdlApplication application, Func<string?> don
                 _ => null,
             })
                 if (picture is not null)
-                    id = upload(picture);
+                    id = Upload(application, picture);
         return _uploaded[key.Value] = id;
     }
 
     // Straight RGBA, as uploads take it (the pictures are drawn premultiplied).
-    private RenderTextureId upload(SKBitmap picture)
+    internal static RenderTextureId Upload(SdlApplication application, SKBitmap picture)
     {
         var info = new SKImageInfo(picture.Width, picture.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
         using var straight = new SKBitmap(info);

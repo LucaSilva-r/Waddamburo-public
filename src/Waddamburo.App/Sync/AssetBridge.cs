@@ -206,12 +206,11 @@ internal sealed partial class AssetBridge : IDisposable
     }
 
     /// <summary>A puchi chara's sprite: the left frame of a two-frame strip, cropped to the figure (drawn off-centre),
-    /// centred in a square with a small margin.</summary>
-    internal static SKBitmap Puchi(SKBitmap sprite)
+    /// centred in a square of <paramref name="size"/> pixels with a small margin.</summary>
+    internal static SKBitmap Puchi(SKBitmap sprite, int size = 96)
     {
         using (sprite)
         {
-            const int size = 96;
             var icon = new SKBitmap(size, size, SKColorType.Rgba8888, SKAlphaType.Premul);
             if (Drawn(sprite, sprite.Width == 2 * sprite.Height ? sprite.Height : sprite.Width) is not { } box)
                 return icon;

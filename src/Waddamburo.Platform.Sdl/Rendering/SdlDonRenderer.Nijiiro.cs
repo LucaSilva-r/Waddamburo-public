@@ -45,20 +45,24 @@ public sealed unsafe partial class SdlDonRenderer
     }
 
     /// <summary>Writes the palette (bones 1..) for a player's current frame; returns the face expression.</summary>
-    private int poseNijiiro(Player player, Span<Matrix4x4> palette, Matrix4x4 turned)
+    /// <param name="centred">The body stays put (a picture), as Green's preview does.</param>
+    private int poseNijiiro(Player player, Span<Matrix4x4> palette, Matrix4x4 turned, bool centred)
     {
         var frame = player.DrawnFrame(Interpolation);
         var curves = player.Motion.Curves!;
         _nijiiroPose.Evaluate(curves, frame, _nijiiroWorld);
+        if (centred)
+            turned = Matrix4x4.CreateTranslation((_nijiiroSkeleton.Bones[BodyBone].World.Translation - _nijiiroWorld[BodyBone].Translation) * NijiiroScale) * turned;
         var placement = Matrix4x4.CreateScale(NijiiroScale) * turned;
         for (var index = 0; index < PaletteSize; index++)
             palette[index] = index < _nijiiroWorld.Length ? _nijiiroInverseBind[index] * _nijiiroWorld[index] * placement : Matrix4x4.Identity;
         return curves.Face?.Step(frame) ?? 0;
     }
 
-    private static string nijiiroModelPath(string kind, int id)
+    // variant: the dan costume's model for a rank (cos_036001-025, the 25 ranks as TaikOnline numbers them).
+    private static string nijiiroModelPath(string kind, int id, int variant = 0)
     {
-        var name = $"{kind}_{id:000}000";
+        var name = $"{kind}_{id:000}{variant:000}";
         return Path.Combine("model", kind, name, name, name + ".numdlb");
     }
 
@@ -104,7 +108,6 @@ public sealed unsafe partial class SdlDonRenderer
 
     private void setNijiiroCostume(int playerIndex, int? whole, int head, int body, int paint, int variant)
     {
-        _ = variant; // ponytail: Green's costume variants; Nijiiro's ids carry none.
         if (whole is { } wanted && !nijiiroCostumeExists(3, wanted))
             (whole, head, body) = (null, 0, 0);
         if (!nijiiroCostumeExists(4, body))
@@ -115,7 +118,8 @@ public sealed unsafe partial class SdlDonRenderer
         string face;
         if (whole is { } costume)
         {
-            meshes.AddRange(nijiiroModel(nijiiroModelPath("cos", costume)));
+            meshes.AddRange(nijiiroModel(variant > 0
+                && nijiiroModelPath("cos", costume, variant) is var ranked && assetExists(ranked) ? ranked : nijiiroModelPath("cos", costume)));
             face = Path.Combine("model", "face", $"face_{costume:000}000.nutexb");
             if (!assetExists(face))
                 face = Path.Combine("model", "face", "face_000000.nutexb");
@@ -241,6 +245,14 @@ public sealed unsafe partial class SdlDonRenderer
 
     private bgfx.TextureHandle uploadNutexbLayer(NutexbLayer layer)
     {
+        // As it is where the GPU reads its blocks: a costume decoded first took 30-60 ms, and four times the memory.
+        if (layer.Format == NutexbFile.FormatBc3 && layer.Width % 4 == 0 && layer.Height % 4 == 0 && BgfxSupport.Supports(TextureBlockFormat.Bc3))
+        {
+            var texture = BgfxSupport.CreateBlocks(TextureBlockFormat.Bc3, (uint)layer.Width, (uint)layer.Height,
+                layer.Data.Span[..(layer.Width * layer.Height)]);
+            _ownedTextures.Add(texture);
+            return texture;
+        }
         var pixels = layer.Format switch
         {
             NutexbFile.FormatRgba8 => layer.Data.Span[..(layer.Width * layer.Height * 4)].ToArray(),
