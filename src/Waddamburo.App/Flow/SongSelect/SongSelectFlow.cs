@@ -302,7 +302,8 @@ internal sealed partial class SongSelectFlow(GameShell shell, GameplayFlow gamep
                 return;
             results = null!;
         }
-        if (Shell.Frontend.GameMovies && HasSongProvider)
+        // The tree's skins aren't told to open the folder (rows.rebuilt's second argument): they still reload.
+        if (!Shell.Frontend.LibraryTree && HasSongProvider)
             rebuild(() => Shell.SelectMemory.Search = results, openSearch: results is not null);
         else
             Shell.Reload.Start(() => Shell.SelectMemory.Search = results);

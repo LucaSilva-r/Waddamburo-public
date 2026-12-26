@@ -866,6 +866,14 @@
       "sample": "アニメ"
     },
     {
+      "name": "row.source",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "The library a song, or the folder of a whole library, comes from: stock, nijiiro, tja, osuLazer, osuStable, wii or wiiU; no value for other rows.",
+      "sample": "tja"
+    },
+    {
       "name": "row.art",
       "kind": "request",
       "type": "row: number, fill: text, form: text (spine, banner, icon, image, rollingSpine or rollingBanner)",

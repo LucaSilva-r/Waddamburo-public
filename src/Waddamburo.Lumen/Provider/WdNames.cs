@@ -139,6 +139,7 @@ public static class WdNames
         new("row.folder", WdKind.List, "text", "select", "The name of the top row a row is under (a top row's own): its genre or folder, however far the row is from it.", "Anime"),
         new("row.style", WdKind.List, "text", "select", "A row's art style: Green's genre art label of the folder it is (or is in), such as アニメ or おすすめ; no value for a row without one (a library).", "アニメ"),
         new("row.genre", WdKind.List, "text", "select", "A song's own genre's art style (as row.style), whichever folder lists it; no value for other rows.", "アニメ"),
+        new("row.source", WdKind.List, "text", "select", "The library a song, or the folder of a whole library, comes from: stock, nijiiro, tja, osuLazer, osuStable, wii or wiiU; no value for other rows.", "tja"),
         new("row.art", WdKind.Request, "row: number, fill: text, form: text (spine, banner, icon, image, rollingSpine or rollingBanner)", "select", "Draws a row's vertical spine or banner into a named fill. Event folders also provide an icon and image. Missing pictures clear the fill. The rolling forms draw another random song's title on every call.", "12, \"song_name3\", \"spine\""),
         new("selected.row", WdKind.State, "number", "select", "The row under the cursor.", "3"),
         new("selected.kind", WdKind.State, "text", "select", "The kind of node under the cursor.", "course"),

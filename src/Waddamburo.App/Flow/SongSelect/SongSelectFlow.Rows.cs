@@ -63,6 +63,13 @@ internal sealed partial class SongSelectFlow
         var libraryStyles = Shell.Frontend.GameMovies && _songMovie is { } movie
             ? GreenLibraryArt.Bind(movie, session, Shell.Credit.AiBattle) : null;
         loaded.Genre = node => node.Tag is SongTag tag && catalog.TryGetSong(tag.Folder, tag.Song, out var song) ? catalog.HomeLabel(song.Descriptor.Key) : null;
+        loaded.Source = node => (node.Tag switch
+        {
+            SongTag tag when node.Kind == LibraryNodeKind.Song && catalog.TryGetSong(tag.Folder, tag.Song, out var song) => song.Descriptor.Key.Source,
+            FolderTag folder => catalog.Categories.ElementAtOrDefault(folder.Folder)?.Link,
+            LibraryTag library => library.Library,
+            _ => (SongSourceKind?)null,
+        }) is { } source ? sourceName(source) : null;
         loaded.Style = node => node.Tag switch
         {
             FolderTag folder => libraryStyles?.GetValueOrDefault(folder.Folder) ?? catalog.Categories.ElementAtOrDefault(folder.Folder)?.AuthoredLabel,
@@ -71,6 +78,8 @@ internal sealed partial class SongSelectFlow
         };
         return loaded;
     }
+
+    private static string sourceName(SongSourceKind source) => char.ToLowerInvariant(source.ToString()[0]) + source.ToString()[1..];
 
     private static string? songStyle(SongSelectCatalogView catalog, Dictionary<int, string>? customStyles, SongTag song)
     {

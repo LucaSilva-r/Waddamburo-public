@@ -311,6 +311,9 @@ public sealed class LibraryRows
     /// <summary>A song's own genre's art label, in a folder that lists several (row.genre).</summary>
     public Func<LibraryNode, string?>? Genre { get; set; }
 
+    /// <summary>The library a song, or a folder of a whole library, comes from (row.source).</summary>
+    public Func<LibraryNode, string?>? Source { get; set; }
+
     /// <summary>Best scores by course for a row and zero-based player side (row.scores).</summary>
     public Func<LibraryNode, int, string?>? CourseScores { get; set; }
 
@@ -404,6 +407,7 @@ public sealed class LibraryRows
             movie.PublishItem("row.medal", index, text(Medal?.Invoke(node)));
             movie.PublishItem("row.style", index, text(Style?.Invoke(node)));
             movie.PublishItem("row.genre", index, text(Genre?.Invoke(node)));
+            movie.PublishItem("row.source", index, text(Source?.Invoke(node)));
             _published.Add(index);
         }
         SelectionChanged = false;
@@ -467,7 +471,7 @@ public sealed class LibraryRows
         }
     }
 
-    private static readonly string[] Names = ["row.kind", "row.genre", "row.depth", "row.opened", "row.title", "row.subtitle", "row.count", "row.replacesList", "row.exitsList", "row.rolls",
+    private static readonly string[] Names = ["row.kind", "row.genre", "row.source", "row.depth", "row.opened", "row.title", "row.subtitle", "row.count", "row.replacesList", "row.exitsList", "row.rolls",
         "row.stars", "row.course", "row.playable", "row.levels", "row.icons", "row.songRank", "row.branches", "row.support",
         "row.crown", "row.crownCourse", "row.folder", "row.rank", "row.medal"];
 

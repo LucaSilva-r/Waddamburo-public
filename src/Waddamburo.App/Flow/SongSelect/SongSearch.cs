@@ -12,7 +12,7 @@ namespace Waddamburo.App.Flow.SongSelect;
 /// Song Select's search, a page of the overlay menu (the settings' and online lobby's look): Tab opens it, typed text
 /// searches every library (words and filters, see <see cref="SongBrowse.Matches"/>) with a cursor that ←/→ move, ↑/↓ go
 /// through the last searches (picking one fills the field), Enter lists the matches in a "Search: …" folder first and
-/// Song Select reloads on it (<see cref="SongSelectReload"/>); Escape or Tab again closes it. The footer lists the keys
+/// Song Select opens it (<see cref="SongSelectFlow.ShowSearch"/>); Escape or Tab again closes it. The footer lists the keys
 /// and filters. While it is open the movie gets no input (the drum keys type, so the menu's own input is not used).
 /// </summary>
 internal sealed class SongSearch(GameShell shell, SongCatalogSnapshot catalog) : IInputOverlay, IDisposable
@@ -111,6 +111,8 @@ internal sealed class SongSearch(GameShell shell, SongCatalogSnapshot catalog) :
         if (_pressed is { } pressed)
         {
             _pressed = null;
+            if (pressed <= _history.Count)
+                sound(don: true); // (Clear plays its own)
             if (pressed == 0)
                 _openWhenDone = true;
             else if (pressed <= _history.Count)

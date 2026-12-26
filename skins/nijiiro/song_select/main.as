@@ -56,6 +56,10 @@ GENRES["むずかしさから曲をえらぶ"] = "sort_select";
 _global.styleNamed = function(label) {
     return label != undefined && String(label).indexOf("event") == 0 ? label : GENRES[label];
 };
+// A library's colour, on its folder and on its songs among a search's results (as on Green).
+_global.SOURCES = {stock: "pops", nijiiro: "random", tja: "variety", osuLazer: "game", osuStable: "anime", wii: "vocaloid", wiiU: "howto"};
+// The rainbow is only on song boards: elsewhere the white boards that have the rainbow backdrop.
+_global.plain = function(style) { return style == "random" ? "event1" : style; };
 _global.MIXED = {custom: true, sort_select: true}; // their songs keep their own genre's colours
 _global.VOICES = {pops: "pops", anime: "anime", game: "gamemusic", kids: "kids", vocaloid: "vocaloid", namco: "namcooriginal",
     variety: "variety", classic: "classic", recent: "recent", howto: "howtoplay", dani: "dani", sort_select: "muzukashisa",
@@ -142,7 +146,7 @@ class NijiiroList {
     var pos; var goal; var shift; var holds; var shows; var front; var crossed; var counted;
     var dragging; var velocity; var openAfter; var heldDir; var heldTicks; var skipAgain;
     var scanning; var scanNext; var scanWait; var rowCount; var rows; var pending; var moved; var said;
-    var rest; var skipWay; var skipWait; var skipRest; var backdrop; var iconTicks; var iconStep; var previewing; var picked;
+    var searched; var rest; var skipWay; var skipWait; var skipRest; var backdrop; var iconTicks; var iconStep; var previewing; var picked;
 
     function NijiiroList(root) {
         this.root = root;
@@ -191,7 +195,9 @@ class NijiiroList {
             var row = {kind: Wd.get("row.kind", r), depth: Wd.get("row.depth", r), opened: Wd.get("row.opened", r) == true,
                 replaces: Wd.get("row.replacesList", r) == true, exits: Wd.get("row.exitsList", r) == true,
                 rolls: Wd.get("row.rolls", r) == true, title: Wd.get("row.title", r), subtitle: Wd.get("row.subtitle", r), count: Wd.get("row.count", r)};
-            row.style = styleNamed(Wd.get("row.style", r));
+            row.label = Wd.get("row.style", r);
+            row.source = Wd.get("row.source", r);
+            row.style = styleNamed(row.label);
             row.genre = styleNamed(Wd.get("row.genre", r));
             if (row.style == undefined) row.style = "custom";
             if (row.kind == "song") {
@@ -315,8 +321,8 @@ class NijiiroList {
         var slot = wrap(n, SLOTS);
         var e = this.entryAt(n);
         this.holds[slot] = n;
-        this.shows[slot] = e.kind == "genre" ? "genre" : "song";
-        if (e.kind == "genre") this.dressGenre(this.genre(slot).main.board, this.rows[e.row]);
+        this.shows[slot] = e.kind == "genre" && this.libraryStyle(e) != "random" ? "genre" : "song";
+        if (this.shows[slot] == "genre") this.dressGenre(this.genre(slot).main.board, this.rows[e.row]);
         else this.dressSong(this.song(slot).main.board, e);
     }
 
@@ -371,15 +377,22 @@ class NijiiroList {
         return (u < 0 ? -3 : 3) * (out ? t * t : (1 - t) * (1 - t));
     }
 
+    // The colour of a folder that is a whole library, by its source.
+    function libraryStyle(e) {
+        var row = this.rows[e.row];
+        return e.kind == "genre" && row.replaces ? SOURCES[row.source] : undefined;
+    }
+
     function dressGenre(board, row) {
         var parts = ["character_l", "character_r", "board_pattern", "board_top", "board_center", "board_bottom"];
-        for (var i = 0; i < parts.length; i++) board["instance_" + parts[i]].main.gotoAndStop(row.style);
+        var style = row.replaces && SOURCES[row.source] != undefined ? SOURCES[row.source] : row.style;
+        for (var i = 0; i < parts.length; i++) board["instance_" + parts[i]].main.gotoAndStop(i < 2 ? row.style : style);
         var named = row.style != "custom" && !row.replaces && row.style.indexOf("event") != 0;
         var title = named ? Wd.word("folder_" + row.style) : undefined;
         var intro = named ? Wd.word("folder_intro_" + row.style) : undefined;
-        write(board, "text_kanban_title_genre", title == undefined ? row.title : title, row.style);
+        write(board, "text_kanban_title_genre", title == undefined ? row.title : title, style);
         write(board, "text_kanban_intro_genre", intro != undefined ? intro
-            : row.replaces && row.subtitle != undefined ? row.subtitle.split("\n").join(" ") : row.subtitle, row.style); // (a library's: written for a narrow board)
+            : row.replaces && row.subtitle != undefined ? row.subtitle.split("\n").join(" ") : row.subtitle, style); // (a library's: written for a narrow board)
     }
 
     // Inside a genre folder its songs take the folder's colour; where genres mix, their own.
@@ -387,32 +400,38 @@ class NijiiroList {
         if (e.kind == "back" || e.kind == "random") return e.kind;
         if (e.kind == "reselect") return "sort";
         var row = this.rows[e.row];
+        // Songs with another style than their folder's are a search's results.
+        if (e.kind == "genre") return this.libraryStyle(e);
+        if (e.folder >= 0 && row.label != this.rows[e.folder].label && SOURCES[row.source] != undefined) return SOURCES[row.source];
         var folder = e.folder >= 0 ? this.rows[e.folder].style : row.style;
         return (MIXED[folder] || folder == undefined) && row.genre != undefined ? row.genre : folder == "sort_select" ? "sort" : folder;
     }
 
     function dressSong(board, e) {
         var style = this.styleOf(e);
-        this.dressBoard(board, e.kind == "song" ? this.rows[e.row] : undefined, style, style, e.kind);
+        var row = e.kind == "song" || e.kind == "genre" ? this.rows[e.row] : undefined;
+        this.dressBoard(board, row, style, row == undefined ? style : plain(style), e.kind);
     }
 
-    // A song's board, or a back or random one (no row). As the random board draws, it shows songs on its own art.
+    // A song's board, or a back or random one (no row). As the random board draws, it shows songs on its own art. A
+    // library's folder comes here for its colour (dressSlot), without courses and crowns.
     function dressBoard(board, row, art, style, kind) {
         var back = row == undefined;
+        var bare = back || kind == "genre";
         board.instance_board_top.main.gotoAndStop(art);
         board.instance_board_center.main.gotoAndStop(art);
         board.instance_board_bottom.main.gotoAndStop(art);
         board.top_white._visible = board.center_white._visible = board.bottom_white._visible = !back;
         write(board, "text_kanban_title_back", back ? Wd.word(kind == "random" ? "random_select" : kind == "reselect" ? "sort_reselect" : "select_back") : undefined, style);
         write(board, "text_kanban_title_song", back ? undefined : row.title, style);
-        write(board, "text_song_title_sub", back ? undefined : row.subtitle, style);
+        write(board, "text_song_title_sub", back || row.subtitle == undefined ? undefined : row.subtitle.split("\n").join(" "), style);
         write(board, "text_song_title_ruby", undefined, style);
-        this.dressCourses(board.song_kanban_info, back ? undefined : row);
+        this.dressCourses(board.song_kanban_info, bare ? undefined : row);
         for (var p = 0; p < 2; p++) {
             var side = p + 1;
             var seat = this.root.playerAt(p);
-            this.dressCrown(board["crown_" + side], back || seat < 0 ? [] : row.crowns[seat], p);
-            this.dressRank(board["rank_" + side], back || seat < 0 ? [] : row.scores[seat], p);
+            this.dressCrown(board["crown_" + side], bare || seat < 0 ? [] : row.crowns[seat], p);
+            this.dressRank(board["rank_" + side], bare || seat < 0 ? [] : row.scores[seat], p);
             board["lock_normal_" + side].gotoAndStop("off");
             board["lock_small_" + side].gotoAndStop("off");
         }
@@ -470,7 +489,8 @@ class NijiiroList {
     // The folder's backdrop: the second copy takes the new one, the first fades off it.
     function setBackdrop() {
         var e = this.centre();
-        var style = this.rows[e.folder >= 0 ? e.folder : e.row].style;
+        var style = this.libraryStyle(e);
+        style = style != undefined ? plain(style) : this.rows[e.folder >= 0 ? e.folder : e.row].style;
         if (style == "sort_select") style = "sort";
         if (style == this.backdrop) return;
         var top = this.root.main.bg_instance_1;
@@ -614,7 +634,8 @@ class NijiiroList {
         else this.decide();
     }
 
-    function decide() {
+    // silent: the search that opens its folder has had its don.
+    function decide(silent) {
         var e = this.centre();
         var row = this.rows[e.row];
         this.skipWait = this.skipRest = 0;
@@ -632,7 +653,7 @@ class NijiiroList {
         if (e.kind == "genre" && !row.replaces && !row.exits && !(row.count > 0)) return Wd.request("sound.play", "ui.error", this.root.drum);
         if (e.kind == "back") return this.close(e);
         this.quiet();
-        Wd.request("sound.play", "ui.don", this.root.drum);
+        if (!silent) Wd.request("sound.play", "ui.don", this.root.drum);
         this.root.don("full_combo");
         if (row.exits) {
             this.state = "left";
@@ -690,9 +711,20 @@ class NijiiroList {
         this[kind](this.middle()).main.board.gotoAndPlay(LEAVE[kind] + ticks);
     }
 
-    // The list replaced by another library's (or this one's left).
-    function rebuilt() {
-        if (this.state == "open") this.pending = {};
+    // The list replaced by another library's (or this one's left), or with a search's folder in it, to open at once.
+    function rebuilt(search) {
+        this.searched = search == true;
+        if (this.searched) {
+            this.pending = undefined;
+            this.dragging = this.openAfter = false;
+            this.heldTicks = 0;
+            this.moved = true;
+            this.sort.hide();
+            this.root.guide(true); // it had grown over the list while the search was typed
+            if (this.root.courses.state != "closed") this.root.courses.leave();
+            if (this.state == "return") return; // read once the list is back (tick)
+            this.state = "load";
+        } else if (this.state == "open") this.pending = {};
         else this.state = "load";
         this.scan();
     }
@@ -702,7 +734,7 @@ class NijiiroList {
         var row = this.pending.title == undefined ? undefined : this.rowNamed(this.pending.title);
         if (row == undefined) row = Math.max(0, Wd.get("selected.row"));
         // Nothing to return to: the first genre, as the game starts.
-        if (row == 0 && this.state == "load")
+        if (row == 0 && this.state == "load" && !this.searched)
             for (var r = 0; r < this.rowCount; r++) if (this.rows[r].depth == 0 && this.rows[r].style == "pops" && !this.rows[r].replaces) row = r;
         this.jumpTo(this.entryOf(row));
     }
@@ -745,6 +777,10 @@ class NijiiroList {
             if (!still(this.root.main)) return;
             this.root.main.course_select._visible = this.root.main.option._visible = false;
             this.state = "idle";
+            if (this.searched) {
+                this.state = "load";
+                this.scan();
+            }
         }
         if (this.state == "load") {
             if (this.scanning) return;
@@ -755,6 +791,11 @@ class NijiiroList {
             this.arrive();
             if (!this.moved) Wd.request("sound.play", "voice_senkuoku_v12a/senkyoku_loop");
             Wd.request("select.ready");
+            if (!this.searched) return;
+            this.searched = false;
+            var found = this.rows[this.centre().row];
+            this.lastPos[found.title] = undefined; // the same search again starts on its first song too
+            if (this.centre().kind == "genre" && found.count > 0) this.decide(true);
             return;
         }
         if (this.state == "open" || this.state == "close") {
@@ -1133,7 +1174,7 @@ class NijiiroCourses {
 
     function dress() {
         var b = this.board;
-        b.instance_backboard.main.gotoAndStop(this.root.list.styleOf(this.e));
+        b.instance_backboard.main.gotoAndStop(plain(this.root.list.styleOf(this.e)));
         b.text_title_song.text_title_song.text = this.row.title;
         b.text_song_title_sub.text_song_title_sub.text = this.row.subtitle == undefined ? "" : this.row.subtitle;
         b.text_song_title_ruby.text_song_title_ruby.text = "";
@@ -1385,6 +1426,13 @@ class NijiiroCourses {
         this.root.main.control_guide_instance._visible = true;
         this.state = "closed";
         this.root.list.comeBack();
+    }
+
+    // The list was replaced under the courses.
+    function leave() {
+        this.sheets[0].reset();
+        this.sheets[1].reset();
+        this.back();
     }
 
     // Home: out of the options first, then of the courses.
@@ -1801,7 +1849,7 @@ this.onEnterFrame = function() {
     this.mode = mode;
 };
 _global.SS = this;
-Wd.on("rows.rebuilt", function() { SS.list.rebuilt(); });
+Wd.on("rows.rebuilt", function(replace, search) { SS.list.rebuilt(search); });
 Wd.on("select.back", function() { SS.list.back(); });
 
 // The list under a mouse or a finger: it follows the pull, a tap chooses, the wheel steps.
