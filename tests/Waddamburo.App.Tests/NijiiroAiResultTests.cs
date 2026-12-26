@@ -60,6 +60,21 @@ public sealed class NijiiroAiResultTests
     }
 
     [Fact]
+    public void AnotherLibrarysSongBringsItsTitle()
+    {
+        var play = new NijiiroEnsoResult("a", 3, 3200, 20, 6, 1, 15, 2, 45, true) { Ai = NijiiroAiResult.Of(Battle, 3200, false) };
+        var globals = new LuaTable();
+        NijiiroLuaScreen.InstallAiResultGlobals(globals, null, [play, play with { SongId = "b", Title = "My: Song" }, play with { SongId = "c", Title = "My: Song" }]);
+        var words = globals["g_totalSongName_"].Table!;
+        Assert.Equal("song_a", words[1].String);
+        Assert.Null(NijiiroEnsoResult.TitleOf("song_a"));
+        Assert.Equal("My: Song", NijiiroEnsoResult.TitleOf(words[2].String!));
+        Assert.NotEqual(words[2].String, words[3].String); // two songs of one title stay two
+        NijiiroLuaScreen.InstallResultGlobals(globals, null, play with { Title = "My: Song" });
+        Assert.Equal("My: Song", NijiiroEnsoResult.TitleOf(globals["g_songTitle"].String!));
+    }
+
+    [Fact]
     public void ARewardIsWornUntilTheProfilesOwnChanges()
     {
         var path = Path.GetTempFileName();

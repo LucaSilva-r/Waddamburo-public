@@ -159,6 +159,8 @@ internal sealed partial class NijiiroSceneFlow
     private void prepareResults(PlayRequest request)
     {
         _lastSong = request.Song.StableId;
+        _lastTitle = request.Song.Source != SongSourceKind.Nijiiro && Shell.FindSong(request.Song) is { } song
+            ? Shell.TitleOf(song.Descriptor.Title) : null;
         _randomUsed |= Shell.Hosts.SongSelect?.Session.Report("randomUsed") is true;
         for (var lane = 0; lane < request.Players.Length; lane++)
         {

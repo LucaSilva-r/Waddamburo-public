@@ -474,7 +474,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         foreach (var name in new[] { "g_isGameOver", "g_isTournamentMode", "g_isQRCodeImageValid" })
             g[name] = false;
         g["g_isLastSong"] = r.LastSong;
-        g["g_songTitle"] = $"song_{r.SongId}";
+        g["g_songTitle"] = r.SongWord;
         g["g_difficulty"] = list(r.CourseIndex, second?.CourseIndex ?? r.CourseIndex);
         g["g_totalScore"] = pair(play => play.Score);
         g["g_goodNum"] = pair(play => play.Great);
@@ -531,7 +531,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         g["g_winCount_"] = ai.Wins ?? 0;
         g["g_nextReward_"] = ai.NextRewardWins;
         g["g_winCountDisplay_"] = !ai.Wins.HasValue ? 0 : ai.NextRewardWins == 0 ? 1 : 2;
-        g["g_songTitle_"] = $"song_{r.SongId}";
+        g["g_songTitle_"] = r.SongWord;
         g["g_result_"] = ai.Won ? 1 : 2;
         g["g_ensoResult_"] = !r.Cleared ? 0 : r.Miss != 0 ? 1 : r.Good != 0 ? 2 : 3;
         g["g_difficulty_"] = r.CourseIndex;
@@ -585,7 +585,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         // One play's in the results, every play's in the summary.
         g["g_isAllOnpuEnd_"] = g["g_isAllOnpuEnd_"].Table is null ? ai.PlayedToEnd : each(plays, static play => play.Ai!.PlayedToEnd);
         g["g_totalSectionNum_"] = each(plays, static play => play.Ai!.Sections.Count);
-        g["g_totalSongName_"] = each(plays, static play => $"song_{play.SongId}");
+        g["g_totalSongName_"] = each(plays, static play => play.SongWord);
         g["g_totalDifficulty_"] = each(plays, static play => play.CourseIndex);
         g["g_totalScoreNum_"] = each(plays, static play => play.Score);
         g["g_totalCrown_"] = each(plays, static play => crown(play));
@@ -840,7 +840,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         var text = arg3 ?? arg2 ?? arg1;
         if (wordlist && text.Length > 0)
         {
-            if (playerText(text) is { } own) text = own;
+            if ((playerText(text) ?? NijiiroEnsoResult.TitleOf(text)) is { } own) text = own;
             else if (_catalog.Wordlist.TryGetValue(text, out var localized)) text = localized;
             else if (_danResult is not null && text.StartsWith("song_", StringComparison.Ordinal)
                 && _danResult.Course.Songs.Find(song => song.SongKey == text[5..]) is { } track)

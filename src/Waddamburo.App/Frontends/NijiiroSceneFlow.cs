@@ -32,7 +32,7 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
     private int _enteredAt;
     private bool _revealing, _opening;
     private Action? _covered; // done once the cover stands closed
-    private string? _lastSong;
+    private string? _lastSong, _lastTitle; // the title: another library's song's
     private readonly long[] _previousBest = new long[2];
     private bool _lastStage, _onResults;
     private readonly List<NijiiroEnsoResult> _aiPlays = [];
@@ -676,7 +676,7 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
             return new NijiiroEnsoResult(_lastSong ?? "", (int)play.Course, (int)play.Score, play.Great, play.Good, play.Miss,
                 play.MaxCombo, play.Rolls + play.BalloonHits, play.GaugeSegments,
                 play.Cleared && !Shell.GameplayFlow.Skipped, _previousBest[index], _lastStage)
-                { RankedScore = (int)Shell.Gameplay.Results[index].Score };
+                { RankedScore = (int)Shell.Gameplay.Results[index].Score, Title = _lastTitle };
         }
         if (plays.Count == 0) return null;
         // The other lane of a battle is AI-Don's.

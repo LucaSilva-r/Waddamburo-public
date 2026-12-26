@@ -126,6 +126,17 @@ public sealed record NijiiroEnsoResult(
 {
     /// <summary>The score its rank (粋, 雅, 極) comes from, when <see cref="Score"/> shows the chart's own scoring.</summary>
     public int RankedScore { get; init; } = Score;
+
+    /// <summary>The title of a song from another library; null: the game's own word for <see cref="SongId"/>.</summary>
+    public string? Title { get; init; }
+
+    private const string TitlePrefix = "title:";
+
+    // What the scripts pass on as the song's word. The id stays in: the summary tells its plays apart by it.
+    internal string SongWord => Title is null ? $"song_{SongId}" : $"{TitlePrefix}{SongId}\n{Title}";
+
+    internal static string? TitleOf(string word) =>
+        word.StartsWith(TitlePrefix, StringComparison.Ordinal) ? word[(word.IndexOf('\n') + 1)..] : null;
 }
 
 /// <summary>
