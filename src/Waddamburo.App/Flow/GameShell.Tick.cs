@@ -183,6 +183,7 @@ internal sealed partial class GameShell
         if (Reload.Tick() || !_home.MenuOpen && overlaysTake(keys, escape))
         {
             scene = flowOf(Active.Id);
+            scene.HoldRim(0);
             if (scrollListActive())
                 SongSelectFlow.PublishNavigation(0, false, toolbarEdge(true));
             publishAppState(scene);
@@ -219,14 +220,16 @@ internal sealed partial class GameShell
             return;
         if (!Scenes.OnLane)
             menuDrumHits(keys);
-        if (scrollListActive())
+        if (Arcade.Home && !Scenes.OnLane)
         {
             // Movies normally receive one pulse per hit. Keep that path intact and expose sustained input separately.
             bool rim(int index) => held.IsDown(SdlInputBindings.Pads[index]);
             var right = rim(3) || rim(7) || held.IsDown(SdlKeyboardKey.Right) || held.IsDown(SdlKeyboardKey.Down);
             var left = rim(0) || rim(4) || held.IsDown(SdlKeyboardKey.Left) || held.IsDown(SdlKeyboardKey.Up);
-            int direction = (right ? 1 : 0) - (left ? 1 : 0);
-            SongSelectFlow.PublishNavigation(pointerFree ? direction : 0, pointerFree, toolbarEdge(pointerFree));
+            var direction = pointerFree ? (right ? 1 : 0) - (left ? 1 : 0) : 0;
+            scene.HoldRim(direction);
+            if (scrollListActive())
+                SongSelectFlow.PublishNavigation(direction, pointerFree, toolbarEdge(pointerFree));
         }
         publishAppState(scene);
         // The pointer's events reach the movies before their tick, as Flash's do between frames.

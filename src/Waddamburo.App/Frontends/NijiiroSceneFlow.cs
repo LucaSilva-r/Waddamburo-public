@@ -199,6 +199,8 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
         _screen?.Advance(input, fadeFinished: !_opening);
     }
 
+    public override void HoldRim(int direction) => _entryMovie?.Publish("entry.held", LumenHostValue.FromNumber(direction));
+
     public override void Tick(FlowInput input)
     {
         _installation?.UploadAhead();

@@ -34,6 +34,15 @@ var BOARDS_INPUT = 90;
 var SWAP_INPUT = 50; // other boards in place of these: sooner
 var SWAP_TIME = 20;
 var BLINK_TIME = 30;
+// The home boards slide as Song Select's list does (its constants): one place takes the movie's own time, a longer way
+// starts faster and eases in. On a cabinet they go one by one, on the movie's timeline.
+var MOVE_TIME = 9;
+var MAX_STEP = 0.5; // places a tick
+var EASE = 5;
+var HOLD_WAIT = 18; // a rim held this long scrolls
+var OPEN_WAIT = 14; // from the last hit to the middle board opening
+var GAP = 191; // between two closed boards; the open one keeps its neighbours at NEAR
+var NEAR = 305;
 var OUT_TIME = 45; // Don-chan leaves his stand for the outfit window
 var OUTFIT_INPUT = 60;
 var OUTFIT_VOICE = 30;
@@ -54,7 +63,19 @@ var inputAt = BOARDS_INPUT;
 var onStand = [false, false];
 var modes = [];
 var cur = 0;
-var moving = 0;
+var moving = 0; // 1: the boards slide, 2: the middle one opens
+var pos = 0; // where the list stands, in boards (on its way to cur)
+var base = 0; // the board the middle clip showed when the list was laid out: the clips go round from there
+var holds = []; // by clip: the board it shows
+var dragging = false;
+var velocity = 0;
+var holding = false; // a held rim scrolls
+var heldDir = 0;
+var heldTicks = 0;
+var waited = 0;
+var openAfter = false; // chosen on the way: taken once it is open
+var counted = false; // scrolled by hand: every board that passes is heard
+var crossed = 0;
 var voiceIn = 0;
 var guiding = false;
 var chosen;
@@ -331,6 +352,8 @@ function closeSeats() {
 
 // ---- The mode boards. ----
 
+function wrap(n) { return ((n % ORDER.length) + ORDER.length) % ORDER.length; }
+function middleClip() { return boardAt(arcade ? MIDDLE : wrap(cur - base + MIDDLE)).board_main_instance; }
 function boardAt(k) { return root.mode_select_instance.mode_select_list_instance["kanban_" + ORDER[k]]; }
 // Online play is this screen with other boards; its engine side says where it is (lobby.*).
 function levelNow() {
@@ -377,36 +400,36 @@ function showLook(clip, art) {
     clip.gotoAndStop(art);
 }
 function dressBoards() {
-    for (var k = 0; k < ORDER.length; k++) {
-        var clip = boardAt(k);
-        var mode = modes[cur + k - MIDDLE];
-        clip._visible = mode != undefined;
-        if (mode == undefined) continue;
-        var b = clip.board_main_instance;
-        var room = rooms[mode];
-        var look = LOOK[room == undefined ? mode : "room"];
-        showLook(b.board_bg_top_instance, look.art);
-        showLook(b.board_bg_center_instance, look.art);
-        showLook(b.board_bg_bottom_instance, look.art);
-        showLook(b.text_title_instance, look.art);
-        b.board_chara_l_instance.gotoAndStop(look.art);
-        b.board_chara_r_instance.gotoAndStop(look.art);
-        b.board_chara_r_instance.chara_year_instance.text_year.text = Wd.word("mode_select_dani_sub");
-        // The folders' characters stand in two clips of the board's this script has no other use for.
-        var own = look.pair == undefined;
-        b.board_chara_l_instance._visible = b.board_chara_r_instance._visible = own;
-        b.board_tiral_instance.pair = b.banner_instance.pair = look.pair;
-        var title = room == undefined ? Wd.word("mode_select_" + mode) : room.title;
-        b.text_title_instance.text_instance_1.text_title.text = title;
-        b.text_title_instance.text_instance_2.text_title.text = title;
-        var info = room == undefined ? Wd.word("mode_select_comment_" + mode) : room.info;
-        if (mode == "refresh" && modes[0] == mode && Wd.get("lobby.status") != undefined) info = Wd.get("lobby.status");
-        b.text_info_instance.text_info.text = info;
-        var small = room == undefined ? Wd.word("mode_select_small_" + mode) : undefined;
-        b.text_info_instance.text_info_small.text = small == undefined ? "" : small;
-        b.board_icon_instance.gotoAndStop(look.one ? "only_1" : "none");
-        b.board_icon_instance.language_only1P.gotoAndStop(Wd.get("app.language") == "ja" ? "jpn" : "en_us");
-    }
+    for (var k = 0; k < ORDER.length; k++) dressBoard(k, modes[arcade ? cur + k - MIDDLE : holds[k]]);
+}
+function dressBoard(k, mode) {
+    var clip = boardAt(k);
+    clip._visible = mode != undefined;
+    if (mode == undefined) return;
+    var b = clip.board_main_instance;
+    var room = rooms[mode];
+    var look = LOOK[room == undefined ? mode : "room"];
+    showLook(b.board_bg_top_instance, look.art);
+    showLook(b.board_bg_center_instance, look.art);
+    showLook(b.board_bg_bottom_instance, look.art);
+    showLook(b.text_title_instance, look.art);
+    b.board_chara_l_instance.gotoAndStop(look.art);
+    b.board_chara_r_instance.gotoAndStop(look.art);
+    b.board_chara_r_instance.chara_year_instance.text_year.text = Wd.word("mode_select_dani_sub");
+    // The folders' characters stand in two clips of the board's this script has no other use for.
+    var own = look.pair == undefined;
+    b.board_chara_l_instance._visible = b.board_chara_r_instance._visible = own;
+    b.board_tiral_instance.pair = b.banner_instance.pair = look.pair;
+    var title = room == undefined ? Wd.word("mode_select_" + mode) : room.title;
+    b.text_title_instance.text_instance_1.text_title.text = title;
+    b.text_title_instance.text_instance_2.text_title.text = title;
+    var info = room == undefined ? Wd.word("mode_select_comment_" + mode) : room.info;
+    if (mode == "refresh" && modes[0] == mode && Wd.get("lobby.status") != undefined) info = Wd.get("lobby.status");
+    b.text_info_instance.text_info.text = info;
+    var small = room == undefined ? Wd.word("mode_select_small_" + mode) : undefined;
+    b.text_info_instance.text_info_small.text = small == undefined ? "" : small;
+    b.board_icon_instance.gotoAndStop(look.one ? "only_1" : "none");
+    b.board_icon_instance.language_only1P.gotoAndStop(Wd.get("app.language") == "ja" ? "jpn" : "en_us");
 }
 // The folders' characters come out and go as the board's own do. (Every tick: the timeline makes these clips anew.)
 function movePairs() {
@@ -471,6 +494,7 @@ function openBoards(input) {
     }
     enter("boards");
     readModes();
+    layBoards();
     for (var k = 0; k < ORDER.length; k++) {
         boardAt(k).gotoAndStop("start");
         boardAt(k).board_main_instance.gotoAndStop("init");
@@ -487,7 +511,7 @@ function swapBoards() {
     enter("swap");
 }
 function tickBoards() {
-    var middle = boardAt(MIDDLE).board_main_instance;
+    var middle = middleClip();
     if (ticks == 1) { // (the boards' clips are new after "start")
         run(middle, "in");
         root.mode_select_instance._visible = true;
@@ -507,28 +531,135 @@ function tickBoards() {
         for (var r = 0; r < Wd.get("rooms.count"); r++) now += "\n" + Wd.get("rooms.name", r) + " " + Wd.get("rooms.host", r) + " " + Wd.get("rooms.locked", r);
         if (now != listed) {
             listed = now;
+            var on = middleClip();
             readModes();
+            layBoards();
+            if (middleClip() != on) {
+                on.gotoAndStop("off");
+                middleClip().gotoAndStop("on");
+            }
             dressBoards();
         }
     }
     if (voiceIn > 0 && --voiceIn == 0 && FOCUS[modes[cur]] != undefined) say(FOCUS[modes[cur]]);
-    var list = root.mode_select_instance.mode_select_list_instance;
-    if (moving == 1 && still(list)) {
-        // In place: the list goes back under the new boards, and the middle one opens.
-        if (this.up) cur--;
-        list.gotoAndStop("wait");
-        for (var i = 0; i < ORDER.length; i++) boardAt(i).board_main_instance.gotoAndStop("off");
-        run(middle, "select_on");
-        dressBoards();
-        moving = 2;
-    } else if (moving == 2 && still(middle)) {
-        moving = 0;
-        voiceIn = 30;
-    }
+    slide();
 }
 function free() { return state == "boards" && moving == 0 && (arcade ? phase == "main" : ticks >= inputAt && !covered() && levelNow() == level); }
+// The home boards take hits while they slide.
+function ready() { return !arcade && state == "boards" && ticks >= inputAt && !covered() && levelNow() == level; }
+// The list at rest: every clip in its own place, the middle one on cur.
+function layBoards() {
+    pos = base = crossed = cur;
+    moving = 0;
+    dragging = holding = openAfter = false;
+    for (var k = 0; k < ORDER.length; k++) {
+        holds[k] = cur + k - MIDDLE;
+        place(k);
+    }
+}
+function boardX(u) { return Math.abs(u) <= 1 ? 50 * u : (u < 0 ? -10 : 10) + 40 * u; }
+function boardY(u) { return Math.abs(u) <= 1 ? NEAR * u : (u < 0 ? GAP - NEAR : NEAR - GAP) + GAP * u; }
+// The clips' places are the movie's own; the board in one is moved from there.
+function place(k) {
+    var board = boardAt(k).board_main_instance;
+    board._x = boardX(holds[k] - pos) - boardX(k - MIDDLE);
+    board._y = boardY(holds[k] - pos) - boardY(k - MIDDLE);
+}
+function aim(n) {
+    n = Math.max(0, Math.min(modes.length - 1, n));
+    voiceIn = 0;
+    waited = 0;
+    openAfter = false;
+    if (moving != 1) {
+        closeMiddle();
+        moving = 1;
+    }
+    cur = n;
+}
+// The open board closes behind the list; one still opening, from as far as it got.
+function closeMiddle() {
+    var board = middleClip();
+    var frame = board._currentframe - 1;
+    for (var k = 0; k < ORDER.length; k++) if (boardAt(k).board_main_instance != board) boardAt(k).board_main_instance.gotoAndStop("off");
+    if (moving == 0 || frame >= 42) board.gotoAndPlay("select_off");
+    else if (frame < 32) board.gotoAndStop("off");
+    else board.gotoAndPlay((frame <= 37 ? 93 - frame : 56 - ((frame - 38) >> 1)) + 1);
+    dressBoards();
+}
+function slide() {
+    var way = ready() ? Wd.get("entry.held") : 0;
+    if (way == undefined) way = 0;
+    heldTicks = way != 0 && way == heldDir ? heldTicks + 1 : 0;
+    heldDir = way;
+    holding = heldTicks >= HOLD_WAIT && modes.length > 1;
+    if (dragging && !ready()) release();
+    if (holding && (way < 0 ? pos > 0 : pos < modes.length - 1))
+        drive(way * Math.min(1 / 3, 1 / MOVE_TIME + (heldTicks - HOLD_WAIT) * 0.004));
+    if (moving == 1) {
+        waited++;
+        if (!dragging && !holding) glide();
+        pass();
+        layout();
+        if (dragging || pos != cur || waited < OPEN_WAIT && !openAfter) return;
+        run(middleClip(), "select_on");
+        dressBoards();
+        moving = 2;
+    } else if (moving == 2 && still(middleClip())) {
+        moving = 0;
+        voiceIn = 30;
+        if (openAfter) {
+            openAfter = false;
+            decide(joined(0) ? 0 : 1);
+        }
+    }
+}
+function glide() {
+    var far = Math.abs(cur - pos);
+    var by = far <= 1 ? 1 / MOVE_TIME : Math.min(MAX_STEP, far / EASE);
+    if (far - by < 0.001) pos = cur;
+    else pos += cur < pos ? -by : by;
+}
+// Moved by hand (a finger, a held rim), not toward a board; not past the ends.
+function drive(amount) {
+    counted = true;
+    var to = Math.max(0, Math.min(modes.length - 1, pos + amount));
+    var near = dragging ? Math.round(to) : amount < 0 ? Math.floor(to) : Math.ceil(to);
+    if (moving != 1 || near != cur) aim(near);
+    pos = to;
+    waited = 0;
+}
+// Let go: on with its speed, to the board where that runs out.
+function release() {
+    dragging = false;
+    aim(Math.round(pos + velocity * EASE));
+}
+function pass() {
+    var near = Math.round(pos);
+    if (near == crossed) return;
+    crossed = near;
+    if (counted) play("ui.ka");
+}
+function layout() {
+    var first = Math.floor(pos) - 3;
+    for (var i = 0; i < ORDER.length; i++) {
+        var k = wrap(first + i - base + MIDDLE);
+        if (holds[k] != first + i) {
+            holds[k] = first + i;
+            boardAt(k).board_main_instance.gotoAndStop("off");
+            dressBoard(k, modes[holds[k]]);
+        }
+        place(k);
+    }
+}
 var up = false;
 function step(way, p) {
+    if (!arcade) {
+        // (A held key repeats: the scroll has it.)
+        if (!ready() || holding && way == heldDir || modes[cur + way] == undefined) return;
+        play("ui.ka", p);
+        counted = false;
+        return aim(cur + way);
+    }
     if (!free() || modes[cur + way] == undefined) return;
     play("ui.ka", p);
     voiceIn = 0;
@@ -544,6 +675,7 @@ function step(way, p) {
     moving = 1;
 }
 function decide(p) {
+    if (ready() && moving != 0 && !dragging && !holding) openAfter = true;
     if (!free()) return;
     chosen = modes[cur];
     if (chosen == "code" || chosen == "refresh" || chosen == "back") {
@@ -553,7 +685,7 @@ function decide(p) {
     enter("chosen");
     se("don_big");
     play("voice_common_v12a/glad_c");
-    run(boardAt(MIDDLE).board_main_instance, "choose");
+    run(middleClip(), "choose");
     dressBoards();
     for (var q = 0; q < 2; q++) if (joined(q)) {
         root["don_" + (q + 1) + "p"].gotoAndPlay("mode_select");
@@ -577,7 +709,7 @@ function acted() {
     // The boards wait for what comes of it.
     enter("boards");
     ticks = inputAt;
-    boardAt(MIDDLE).board_main_instance.gotoAndStop("on");
+    middleClip().gotoAndStop("on");
     dressBoards();
 }
 function boardsAway() {
@@ -697,7 +829,7 @@ function hit(p, way) {
         if (!wins[p].open) return;
         if (way == 0) takeOutfit(wins[p]);
         else pickOutfit(wins[p], wins[p].pick + way);
-    } else if (free()) {
+    } else if (ready()) {
         if (level == "modes" && !joined(p)) Wd.request("player.join", p + 1);
         else if (way == 0) decide(p);
         else step(way, p);
@@ -1560,13 +1692,13 @@ function tick() {
 }
 
 Wd.on("entry.back", function() {
-    if (arcade || !free()) return;
+    if (arcade || !ready()) return;
     Wd.request("entry.consumeBack");
     if (Wd.request("seat.choose")) play("ui.cancel");
 });
 
-// The mouse or a finger: a tap on an icon goes to it, on the chosen one takes it; the boards also take a pull and the
-// wheel.
+// The mouse or a finger: a tap on an icon or a board goes to it, on the chosen one takes it; the boards also follow a
+// pull, and go on with its speed, and take the wheel.
 function tapWindow(w, x, y) {
     if (!w.open || w.done || !w.base.board_instance.hitTest(x, y)) return false;
     var seat = w.kind == "seat";
@@ -1591,17 +1723,30 @@ var pointer = new Object();
 pointer.onMouseDown = function() {
     this.x = root._xmouse;
     this.y = root._ymouse;
+    this.last = this.y;
+    this.boards = ready();
+    this.pulled = false;
     this.down = true;
+    velocity = 0;
+};
+pointer.onMouseMove = function() {
+    if (!this.down || !this.boards || !ready()) return;
+    var y = root._ymouse;
+    if (y == this.last || !this.pulled && Math.abs(y - this.y) < 15) return;
+    this.pulled = dragging = true;
+    var places = (this.last - y) / GAP;
+    velocity = Math.max(-MAX_STEP, Math.min(MAX_STEP, places));
+    this.last = y;
+    drive(places);
 };
 pointer.onMouseUp = function() {
     if (!this.down) return;
     this.down = false;
     var x = root._xmouse;
     var y = root._ymouse;
-    var pulled = y - this.y;
     var first = joined(0) ? 0 : 1;
-    if (Math.abs(pulled) > 60) {
-        if (free()) step(pulled < 0 ? 1 : -1, first);
+    if (this.pulled) {
+        if (dragging) release();
         return;
     }
     if (state == "seats" || state == "outfits") {
@@ -1614,10 +1759,23 @@ pointer.onMouseUp = function() {
         else hit(p, 0);
         return;
     }
-    if (!free()) return;
-    if (boardAt(MIDDLE).hitTest(x, y)) decide(first);
-    else if (Math.abs(x - 960) < 560) step(y < root.mode_select_instance._y ? -1 : 1, first);
+    if (!ready() || Math.abs(x - 960) >= 560) return;
+    var off = y - root.mode_select_instance._y;
+    var far = Math.abs(off);
+    if (far < 200) return decide(first);
+    var to = Math.round(pos) + (off < 0 ? -1 : 1) * Math.max(1, Math.round((far - NEAR + GAP) / GAP));
+    if (modes[to] == undefined) return;
+    counted = true;
+    aim(to);
 };
-pointer.onMouseLeave = function() { this.down = false; };
-pointer.onMouseWheel = function(delta) { if (delta != 0) step(delta < 0 ? 1 : -1, joined(0) ? 0 : 1); };
+pointer.onMouseLeave = function() {
+    if (this.down && dragging) release();
+    this.down = false;
+};
+pointer.onMouseWheel = function(delta) {
+    if (delta == 0 || this.down || !ready()) return;
+    counted = true;
+    var to = cur + (delta < 0 ? 1 : -1);
+    if (modes[to] != undefined) aim(to);
+};
 if (!arcade) Mouse.addListener(pointer);

@@ -78,6 +78,8 @@ internal sealed partial class NijiiroSceneFlow
             base.Exit(scene);
         }
 
+        public override void HoldRim(int direction) => screens.HoldRim(direction);
+
         protected override WdRequests Requests() => screens.stageRequests(base.Requests())
             .Handle("drum.sounds", static _ => null);
 

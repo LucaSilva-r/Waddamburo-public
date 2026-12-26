@@ -1650,6 +1650,14 @@
       "sample": "42"
     },
     {
+      "name": "entry.held",
+      "kind": "state",
+      "type": "number",
+      "scope": "entry online",
+      "description": "Held rim direction over Nijiiro's boards at home. Left is -1, right is 1 and neutral is 0.",
+      "sample": "0"
+    },
+    {
       "name": "entry.setup",
       "kind": "state",
       "type": "bool",

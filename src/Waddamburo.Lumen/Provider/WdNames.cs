@@ -237,6 +237,7 @@ public static class WdNames
         new("player.guest", WdKind.State, "bool", "session", "This drum's player has no account (a guest): only their own plays on this PC, no leaderboards (read with the drum's number: Wd.get(\"player.guest\", 1)).", "false"),
         new("player.joined", WdKind.State, "bool", "session", "This drum's player is in the session (read with the drum's number: Wd.get(\"player.joined\", 2)).", "true"),
         new("entry.timeLeft", WdKind.State, "number", "entry", "Seconds left on the entry's countdown, which starts with the first join; no value while none runs. At 0 a movie starts the session as it is.", "42"),
+        new("entry.held", WdKind.State, "number", "entry online", "Held rim direction over Nijiiro's boards at home. Left is -1, right is 1 and neutral is 0.", "0"),
         new("entry.setup", WdKind.State, "bool", "entry", "The home player setup is open over the entry: it has the drums. When it closes, player.joined says who plays.", "false"),
         new("entry.battle", WdKind.State, "bool", "entry", "Show AI battle. With two players its board is disabled.", "true"),
         new("entry.dan", WdKind.State, "bool", "entry", "The dan dojo can be entered (session.start \"dan\"): it is installed and one player is in.", "true"),

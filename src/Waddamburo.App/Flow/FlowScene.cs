@@ -63,6 +63,11 @@ internal abstract class FlowScene(GameShell shell)
     /// <summary>The back button: the scene's movie steps back itself (true), or has no such step.</summary>
     public virtual bool Back() => false;
 
+    /// <summary>At home, each tick: the rim (or arrow key) held down, left -1, right 1, neither 0. For a movie whose list scrolls while it is.</summary>
+    public virtual void HoldRim(int direction)
+    {
+    }
+
     /// <summary>Per display frame (live input reaches only this callback).</summary>
     public virtual void UpdateFrame(SdlKeyboardSnapshot keys)
     {
