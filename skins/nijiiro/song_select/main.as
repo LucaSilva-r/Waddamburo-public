@@ -60,7 +60,7 @@ _global.MIXED = {custom: true, sort_select: true}; // their songs keep their own
 _global.VOICES = {pops: "pops", anime: "anime", game: "gamemusic", kids: "kids", vocaloid: "vocaloid", namco: "namcooriginal",
     variety: "variety", classic: "classic", recent: "recent", howto: "howtoplay", dani: "dani", sort_select: "muzukashisa",
     event1: "touhou", event2: "imas", event5: "ghibli", event6: "youkai", event7: "uuum"};
-_global.ICONS = {time_new: "icon_new"};
+_global.ICONS = {new: "icon_new", time_new: "icon_new", helping_hand: "icon_papamama"};
 _global.RANKS = ["none", "white", "bronze", "silver", "gold", "pink", "violet", "rainbow"];
 _global.RANK_SCORES = [500000, 600000, 700000, 800000, 900000, 950000, 1000000];
 _global.BOARD_COURSES = ["easy", "normal", "hard", "oni", "oniura"]; // as the records board spells them
@@ -74,6 +74,23 @@ _global.SORT_END = 120; // the last choice shows, then the folder opens
 _global.GUIDE_WAIT = 600; // without a hit, the guide grows to the middle
 _global.STEP_WAIT = 30; // the time is up: before each step off a board that is no song
 _global.HOME_MOTION = "result_clear_loop";
+// Course select.
+_global.PUSHES = 10; // past the last course: oni comes, then ura and oni by turns
+_global.DECIDE_REST = 3;
+_global.START_WAIT = 120; // from the chosen course's name at rest to the song
+_global.CROWN_BADGES = {clear: 1, fullCombo: 2, dondaful: 3};
+// The option sheet's rows, as their words end.
+_global.OPTIONS = ["speed", "doron", "abekobe", "random", "skip", "position", "voice", "neiro"];
+_global.SKIP_ROW = 4;
+_global.POSITION_ROW = 5;
+_global.VOICE_ROW = 6;
+_global.TONE_ROW = 7;
+_global.SHEET_WAIT = 60; // the first row takes no hit while the sheet comes in
+_global.TONE_WAIT = 12; // the drum sound chosen is heard, don and ka by turns
+_global.TONE_EVERY = 30;
+_global.TONES = ["taiko", "maturi", "inuneko", "wonderfultaiko", "drum", "tambourine", "wadadon", "clapping", "conga", "8bittaiko", "soya",
+    "mekadon", "funassyi", "wrap", "isogai", "akemi", "synthdrum", "shuriken", "puchipuchi", "electric guitar"];
+_global.SPEED_ICONS = ["1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "2", "2.5", "3", "3.5", "4"]; // from the second speed
 
 _global.wrap = function(i, n) { return ((i % n) + n) % n; };
 // A text the movies keep three clips deep, each by the same name; the outer one's label is its outline's colour.
@@ -89,6 +106,22 @@ _global.write = function(board, name, text, label) {
 _global.insert = function(list, at, value) {
     for (var i = list.length; i > at; i--) list[i] = list[i - 1];
     list[at] = value;
+};
+
+// A timeline played, and whether it has come to rest since: on the same frame two ticks running.
+_global.run = function(clip, label) {
+    clip.gotoAndPlay(label);
+    clip.seen = undefined;
+};
+_global.still = function(clip) {
+    var rests = clip.seen == clip._currentframe;
+    clip.seen = clip._currentframe;
+    return rests;
+};
+_global.rankOf = function(score) {
+    var rank = 0;
+    while (rank < 7 && score > RANK_SCORES[rank] - 1) rank++; // (undefined >= n is true here)
+    return rank;
 };
 
 // A number on clips n1_ins (the ones) up; the counter's label says how many show.
@@ -109,7 +142,7 @@ class NijiiroList {
     var pos; var goal; var shift; var holds; var shows; var front; var crossed; var counted;
     var dragging; var velocity; var openAfter; var heldDir; var heldTicks; var skipAgain;
     var scanning; var scanNext; var scanWait; var rowCount; var rows; var pending; var moved; var said;
-    var rest; var skipWay; var skipWait; var skipRest; var backdrop; var iconTicks; var iconStep; var previewing;
+    var rest; var skipWay; var skipWait; var skipRest; var backdrop; var iconTicks; var iconStep; var previewing; var picked;
 
     function NijiiroList(root) {
         this.root = root;
@@ -222,11 +255,12 @@ class NijiiroList {
             if (this.rows[r].depth == 1 && this.rows[r].kind != "back") list.push(r);
         var songs = list.length;
         var sorted = this.rows[folder].style == "sort_select";
+        var draws = Wd.get("song.randomUsed") != true;
         if (sorted) {
             list = this.ordered(list);
-            for (var s = SORT_RANDOM_EVERY; s <= list.length; s += SORT_RANDOM_EVERY) insert(list, s - 1, s % (2 * SORT_RANDOM_EVERY) == 0 ? -3 : -2);
-            if (songs < SORT_RANDOM_EVERY) list.push(-2);
-        } else if (songs > 0 && this.rows[list[0]].kind == "song" && !this.rows[list[0]].rolls && this.root.offersRandom()) {
+            for (var s = SORT_RANDOM_EVERY; s <= list.length; s += SORT_RANDOM_EVERY) insert(list, s - 1, s % (2 * SORT_RANDOM_EVERY) == 0 || !draws ? -3 : -2);
+            if (songs < SORT_RANDOM_EVERY) list.push(draws ? -2 : -3);
+        } else if (draws && songs > 0 && this.rows[list[0]].kind == "song" && !this.rows[list[0]].rolls && this.root.offersRandom()) {
             for (var i = RANDOM_EVERY; i <= list.length; i += RANDOM_EVERY) insert(list, i - 1, -2);
             if (songs < RANDOM_EVERY) list.push(-2);
         }
@@ -377,8 +411,8 @@ class NijiiroList {
         for (var p = 0; p < 2; p++) {
             var side = p + 1;
             var seat = this.root.playerAt(p);
-            this.dressCrown(board["crown_" + side], back || seat < 0 ? [] : row.crowns[seat], seat);
-            this.dressRank(board["rank_" + side], back || seat < 0 ? [] : row.scores[seat], seat);
+            this.dressCrown(board["crown_" + side], back || seat < 0 ? [] : row.crowns[seat], p);
+            this.dressRank(board["rank_" + side], back || seat < 0 ? [] : row.scores[seat], p);
             board["lock_normal_" + side].gotoAndStop("off");
             board["lock_small_" + side].gotoAndStop("off");
         }
@@ -390,7 +424,7 @@ class NijiiroList {
     }
 
     function dressCourses(info, row) {
-        var oni = Wd.get("player.showOni", 1) == true || Wd.get("player.showOni", 2) == true;
+        var oni = this.root.oni();
         if (row == undefined) return info.gotoAndStop("none");
         var ura = oni && row.levels[4] != "" && row.levels[4] != undefined;
         if (ura) info.gotoAndPlay("ura");
@@ -407,19 +441,18 @@ class NijiiroList {
     }
 
     // The crown of the course the player plays, else of the hardest with one.
-    function dressCrown(clip, won, seat) {
-        var course = Wd.get("player.recordCourse", seat + 1);
+    function dressCrown(clip, won, side) {
+        var course = Wd.get("player.recordCourse", side + 1);
         for (var c = 4; !won[course] && c >= 0; c--) course = c;
         var crown = CROWNS[won[course]];
         clip.gotoAndStop(crown == undefined ? "none" : crown);
         if (crown != undefined) clip[crown].gotoAndStop(COURSES[course]);
     }
 
-    function dressRank(clip, scores, seat) {
-        var course = Wd.get("player.recordCourse", seat + 1);
+    function dressRank(clip, scores, side) {
+        var course = Wd.get("player.recordCourse", side + 1);
         for (var c = 4; !(scores[course] > 0) && c >= 0; c--) course = c;
-        var rank = 0;
-        while (rank < 7 && scores[course] > RANK_SCORES[rank] - 1) rank++; // (undefined >= n is true here)
+        var rank = rankOf(scores[course]);
         clip.gotoAndStop(RANKS[rank]);
         if (rank > 0) clip[RANKS[rank]].gotoAndStop(COURSES[course]);
     }
@@ -429,7 +462,9 @@ class NijiiroList {
         var icon = board.instance_icon;
         var name = names.length > 0 ? ICONS[names[this.iconStep % names.length]] : undefined;
         icon._visible = name != undefined;
-        if (name != undefined) icon.main.icon.gotoAndStop(name);
+        if (name == undefined) return;
+        icon.main.icon.gotoAndStop(name);
+        icon.main.icon.papamama.gotoAndStop(Wd.get("app.language") == "ja" ? "jpn" : "en_us");
     }
 
     // The folder's backdrop: the second copy takes the new one, the first fades off it.
@@ -526,7 +561,7 @@ class NijiiroList {
     // The middle board is chosen, another one comes to the middle and is chosen there.
     function tap(y) {
         var far = Math.abs(y);
-        if (far < 200) return this.pos == this.goal ? this.decide() : undefined;
+        if (far < 200) return this.hit(false, false, true);
         var places = Math.max(1, Math.round((far - 120) / 135));
         this.wheel(y < 0 ? -places : places);
         this.openAfter = true;
@@ -573,7 +608,10 @@ class NijiiroList {
             return this.move(way);
         }
         if (this.skipRest == 0 && this.skipAgain) return this.jump();
-        if (don && this.pos == this.goal) this.decide();
+        if (!don || this.pos != this.goal) return;
+        // At rest but not open yet: it opens first (tick), so that the engine's cursor is on it too.
+        if (this.state == "move") this.openAfter = true;
+        else this.decide();
     }
 
     function decide() {
@@ -587,7 +625,10 @@ class NijiiroList {
             this.state = "sort";
             return this.sort.start();
         }
-        if (e.kind == "song") return this.root.songDecided(e, row);
+        if (e.kind == "song") {
+            Wd.request("sound.play", "ui.don", this.root.drum);
+            return this.pick();
+        }
         if (e.kind == "genre" && !row.replaces && !row.exits && !(row.count > 0)) return Wd.request("sound.play", "ui.error", this.root.drum);
         if (e.kind == "back") return this.close(e);
         this.quiet();
@@ -694,6 +735,17 @@ class NijiiroList {
         this.openTicks++;
         if (this.skipWait > 0) this.skipWait--;
         if (this.skipRest > 0) this.skipRest--;
+        if (this.state == "courses") return;
+        if (this.state == "picked") {
+            if (!still(this.song(this.middle()).main.board)) return;
+            this.state = "courses";
+            return this.root.courses.open(this.centre(), this.rows[this.centre().row], this.expired, this.picked);
+        }
+        if (this.state == "return") {
+            if (!still(this.root.main)) return;
+            this.root.main.course_select._visible = this.root.main.option._visible = false;
+            this.state = "idle";
+        }
         if (this.state == "load") {
             if (this.scanning) return;
             this.place();
@@ -773,8 +825,9 @@ class NijiiroList {
     function draw() {
         var folder = this.centre().folder;
         this.random = [[], [], []];
-        var seat = this.root.playerAt(this.root.drum == 2 ? 1 : 0);
-        var course = Wd.get("player.recordCourse", seat + 1);
+        var side = this.root.drum == 2 ? 1 : 0;
+        var seat = this.root.playerAt(side);
+        var course = Wd.get("player.recordCourse", side + 1);
         for (var i = 0; i < this.entries.length; i++) {
             var e = this.entries[i];
             if (e.kind != "song" || e.folder != folder) continue;
@@ -828,10 +881,33 @@ class NijiiroList {
         if (this.randomTicks < RANDOM_TIME + 30) return;
         this.state = "idle";
         this.previewing = true;
-        this.root.songDecided(this.centre(), this.rows[this.centre().row]);
+        this.pick(true);
+    }
+
+    // The song in the middle is taken: its board flashes, then the courses come.
+    function pick(drawn) {
+        this.picked = drawn == true;
+        this.state = "picked";
+        this.root.don("full_combo");
+        run(this.song(this.middle()).main.board, "song_decide");
+    }
+
+    // From the courses.
+    function comeBack() {
+        this.kanban.gotoAndStop("wait");
+        this.dress();
+        this.play(this.middle(), "on");
+        this.rest = 0;
+        this.state = "return";
+    }
+
+    // The course the open by-difficulty folder is of, for one of its songs.
+    function sortedCourse(e) {
+        return e.folder >= 0 && this.rows[e.folder].style == "sort_select" && this.sort.picks != undefined ? this.sort.picks[0] : undefined;
     }
 
     function back() {
+        if (this.state == "courses") return this.root.courses.cancel();
         if (this.state == "sort") return this.sort.cancel();
         if (this.state != "idle") return;
         var e = this.centre();
@@ -897,7 +973,7 @@ class NijiiroSort {
     function most(row) {
         if (row == 1) return 9;
         if (row == 2) return 3;
-        return Wd.get("player.showOni", 1) == true || Wd.get("player.showOni", 2) == true ? 4 : 2;
+        return this.root.oni() ? 4 : 2;
     }
 
     function show(i) {
@@ -963,6 +1039,561 @@ class NijiiroSort {
     }
 }
 
+// ---- Course select: back, options, then the courses, each side of the screen its own cursor. ----
+
+class NijiiroCourses {
+    // state: closed, in (the boards slide in), cursor (the cursors do), choose, reveal (the oni board comes or turns),
+    // decided, started. Places: 0 back, 1 options, 2 to 4 easy to hard, 5 oni or ura.
+    var root; var clip; var board; var sheets; var state; var ticks; var e; var row; var drawn;
+    var at; var done; var pushes; var rest; var turner; var extended;
+    var late; // the list's time ran out: no way back
+    var bare; // this screen's did, over the options: the courses alone are left
+    var showsOni; var showsUra;
+
+    function NijiiroCourses(root) {
+        this.root = root;
+        this.clip = root.main.course_select;
+        this.board = this.clip.main.board;
+        this.sheets = [new NijiiroSheet(root, 0), new NijiiroSheet(root, 1)];
+        this.state = "closed";
+        this.at = [0, 0];
+        this.done = [false, false];
+        this.turner = -1;
+        this.clip._visible = root.main.option._visible = false;
+        this.board.enemy_instance._visible = this.board.player_instance._visible = false;
+        this.board.aprilfool_1p_instance._visible = this.board.aprilfool_2p_instance._visible = false;
+    }
+
+    function open(e, row, late, drawn) {
+        this.e = e;
+        this.row = row;
+        this.late = late == true;
+        this.drawn = drawn == true;
+        this.bare = this.extended = false;
+        this.rest = 0;
+        this.turner = -1;
+        this.done = [false, false];
+        this.pushes = [0, 0];
+        var sorted = this.root.list.sortedCourse(e);
+        // A song without an easier course shows its last one at once.
+        this.showsOni = this.root.oni() || !(row.levels[0] > 0 || row.levels[1] > 0 || row.levels[2] > 0);
+        this.showsUra = row.levels[4] > 0 && this.showsOni && (sorted == 4 || !(row.levels[3] > 0));
+        this.dress();
+        for (var side = 0; side < 2; side++) this.seat(side, sorted);
+        this.clip._visible = this.root.main.option._visible = true;
+        this.root.main.control_guide_instance._visible = false;
+        run(this.root.main, "change_courseselect");
+        Wd.request("sound.play", "voice_senkuoku_v12a/select_song");
+        var left = Wd.get("timer.left");
+        if (left != undefined && left < 30) Wd.request("select.extend", "course");
+        this.state = "in";
+    }
+
+    // Where a side's cursor starts: the sorted folder's course, else the one played last; back on a credit's first song.
+    function seat(side, sorted) {
+        var p = this.root.playerAt(side);
+        var last = p < 0 || (Wd.get("song.stages") != undefined && Wd.get("song.stage") < 2) ? undefined : Wd.get("player.lastCourse", p + 1);
+        if (sorted != undefined) last = Math.min(3, sorted);
+        this.at[side] = last != undefined && this.has(last + 2) ? last + 2 : this.has(0) ? 0 : this.step(0, 1);
+        this.show(side);
+        this.mark(side);
+        var n = side + 1;
+        this.board["player_cursor_" + n].cursor.gotoAndStop("in");
+        this.board["course_frame_" + n].frame.gotoAndStop("in");
+        this.board["panel_frame_" + n].frame.gotoAndStop("in");
+    }
+
+    // Somebody joined while the courses are open.
+    function joined() {
+        if (this.state == "closed" || this.state == "decided" || this.state == "started") return;
+        this.dress();
+        for (var side = 0; side < 2; side++) if (!this.done[side]) this.seat(side);
+        this.enter();
+    }
+
+    function has(place) {
+        if (place == 0) return !this.late && !this.bare;
+        if (place == 1) return !this.bare && this.root.offersRandom();
+        if (place < 5) return this.row.levels[place - 2] > 0;
+        return this.showsOni && (this.row.levels[3] > 0 || this.row.levels[4] > 0);
+    }
+
+    function step(from, way) {
+        for (var place = from + way; place >= 0 && place <= 5; place += way) if (this.has(place)) return place;
+        return from;
+    }
+
+    // The course a side stands on (0 easy to 4 ura); undefined on back and options.
+    function course(side) {
+        var place = this.at[side];
+        return place < 2 ? undefined : place == 5 && this.showsUra ? 4 : place - 2;
+    }
+
+    // ---- The boards. ----
+
+    function dress() {
+        var b = this.board;
+        b.instance_backboard.main.gotoAndStop(this.root.list.styleOf(this.e));
+        b.text_title_song.text_title_song.text = this.row.title;
+        b.text_song_title_sub.text_song_title_sub.text = this.row.subtitle == undefined ? "" : this.row.subtitle;
+        b.text_song_title_ruby.text_song_title_ruby.text = "";
+        b.instance_return_board.gotoAndStop("return");
+        b.instance_option_board.gotoAndStop("option");
+        this.dressSides();
+        b.instance_guide._visible = false;
+        for (var c = 0; c < 3; c++) {
+            var one = b["instance_board_" + (c + 1)];
+            one.gotoAndStop("normal");
+            this.dressCourse(one.main, c, "");
+        }
+        this.dressHelp();
+        b.instance_board_4.gotoAndStop("oni");
+        this.turned(this.showsOni ? this.showsUra ? "course_ura" : "course_oni" : "off", false);
+    }
+
+    function dressSides() {
+        var option = this.board.instance_option_board.option_main;
+        this.board.instance_return_board.return_main.gotoAndStop(this.has(0) ? "on" : "off");
+        option.gotoAndStop(this.has(1) ? "on" : "off");
+        option._visible = this.root.offersRandom();
+    }
+
+    // The fourth board at one of its labels; both its faces are dressed, as a turn shows them together.
+    function turned(label, plays) {
+        var oni = this.board.instance_board_4.oni_main;
+        if (plays) run(oni, label);
+        else oni.gotoAndStop(label);
+        this.dressCourse(oni.board_oni, 3, "_oni");
+        this.dressCourse(oni.board_ura, 4, "_ura");
+        oni.ura_popup.gotoAndStop("none");
+    }
+
+    function dressCourse(clip, c, face) {
+        var stars = Number(this.row.levels[c]);
+        clip.gotoAndStop(stars > 0 ? "diff_" + Math.min(11, stars) : "none");
+        clip.diff_background.gotoAndStop(COURSES[c]);
+        clip["text_course_title" + face].text_course_title.text = Wd.word("course_" + (c == 3 ? "mania" : COURSES[c]));
+        var branch = clip["branch" + face];
+        branch.gotoAndStop((this.row.branches >> c) & 1 ? "branch" : "none");
+        branch.text_course_branch.text_course_branch.text = Wd.word("courseselect_branch");
+        clip.support.gotoAndStop("none");
+        clip.instance_icon.main.board_com_icon_mc.com_select.gotoAndStop("none");
+        for (var side = 0; side < 2; side++) {
+            var p = this.root.playerAt(side);
+            var crown = p < 0 ? undefined : CROWN_BADGES[this.row.crowns[p][c]];
+            // The ranks on the course the player's records are of; oni's and ura's are one.
+            var rank = p >= 0 && Math.min(3, c) == Wd.get("player.recordCourse", side + 1) ? rankOf(this.row.scores[p][c]) : 0;
+            var crowns = clip["crown_" + (side + 1) + "p"];
+            var ranks = clip["rank_" + (side + 1) + "p"];
+            crowns._visible = crown != undefined; // (without one no empty socket either)
+            ranks._visible = rank > 0;
+            if (crowns._visible) crowns.gotoAndStop("badge_crown_" + crown);
+            if (ranks._visible) ranks.gotoAndStop("badge_rank_" + rank);
+        }
+    }
+
+    // The helping hand on Easy: for one player, whose other drum isn't the song skip.
+    function dressHelp() {
+        var p = this.root.playerAt(0);
+        var support = this.board.instance_board_1.main.support;
+        var on = this.root.playerAt(1) < 0 && Wd.get("song.helpingHand") == true && Wd.get("player.songSkip", p + 1) != true;
+        support.gotoAndStop(on ? "support" : "none");
+        if (!on) return;
+        support.papamama.gotoAndStop(Wd.get("app.language") == "ja" ? "jpn" : "en_us");
+        support.text_course_support.text_course_support.text = Wd.word("courseselect_support");
+    }
+
+    // ---- The cursors, their frames, and the course's name behind each Don-chan. ----
+
+    function show(side) {
+        var n = side + 1;
+        var place = this.at[side];
+        var cursor = this.board["player_cursor_" + n];
+        var frame = this.board["course_frame_" + n];
+        var panel = this.board["panel_frame_" + n];
+        cursor._visible = frame._visible = panel._visible = this.root.playerAt(side) >= 0 && this.turner != side;
+        cursor.gotoAndStop((this.root.playerAt(1) >= 0 && this.at[0] == this.at[1] ? "pos_" : "pos_center_") + (place + 1));
+        cursor.cursor.player_icon.gotoAndStop(n + "p");
+        panel.gotoAndStop(place == 0 ? "back" : place == 1 ? "option" : "none");
+        frame.gotoAndStop(place > 1 ? "pos_" + (place - 1) : "none");
+    }
+
+    function mark(side) {
+        var clip = this.board["instance_mark_" + (side + 1) + "p"];
+        clip._visible = this.root.playerAt(side) >= 0;
+        var course = this.course(side);
+        var label = course == undefined ? "none" : "course_" + (course + 1);
+        clip.main.gotoAndPlay("start");
+        clip.main.mark_course.gotoAndStop(label);
+        clip.main.mark_course_white.gotoAndStop(label);
+        clip.main.mark_course_white_2.gotoAndStop(label);
+    }
+
+    function frames(label) {
+        for (var n = 1; n <= 2; n++) {
+            this.board["panel_frame_" + n].frame.gotoAndPlay(label);
+            this.board["course_frame_" + n].frame.gotoAndPlay(label);
+        }
+    }
+
+    function enter() {
+        run(this.board.player_cursor_1.cursor, "in");
+        run(this.board.player_cursor_2.cursor, "in");
+        this.frames("in");
+        this.state = "cursor";
+    }
+
+    // ---- Playing it. ----
+
+    function tick(hits) {
+        if (this.state == "closed" || this.state == "started") return;
+        if (this.state == "in") {
+            if (!still(this.root.main)) return;
+            var guide = this.board.instance_guide;
+            guide._visible = true;
+            guide.gotoAndPlay("fadein");
+            guide.main.gotoAndStop("s_menfuchi_kr");
+            guide.main.select_instance.text_guide_instance.text_guide.text = Wd.word("select");
+            guide.main.decide_instance.text_guide_instance.text_guide.text = Wd.word("decide");
+            return this.enter();
+        }
+        if (this.state == "cursor") {
+            if (!still(this.board.player_cursor_1.cursor)) return;
+            this.frames("select");
+            this.state = "choose";
+            return;
+        }
+        if (this.state == "decided") return this.starting();
+        for (var s = 0; s < 2; s++) {
+            var busy = this.sheets[s].state != "closed";
+            if (busy) this.sheets[s].tick(hits[s]);
+            if (busy && this.sheets[s].saved) {
+                this.sheets[s].saved = false;
+                this.root.dressOptions(s);
+                this.dressHelp();
+            }
+            hits[s].taken = busy;
+        }
+        if (this.state == "reveal") {
+            if (still(this.board.instance_board_4.oni_main)) this.revealed();
+            return;
+        }
+        var left = Wd.get("timer.left");
+        if (left == 0 && !this.extended) return this.expire();
+        if (left > 0) this.extended = false;
+        if (this.rest > 0) {
+            this.rest--;
+            return;
+        }
+        for (var side = 0; side < 2; side++) {
+            var hit = hits[side];
+            if (this.state != "choose" || this.done[side] || hit.taken || this.root.playerAt(side) < 0) continue;
+            if (hit.don) {
+                Wd.request("sound.play", "ui.don", this.root.drumOf(side));
+                this.rest = DECIDE_REST;
+                this.choose(side);
+            } else if (hit.left != hit.right) this.move(side, hit.left ? -1 : 1);
+        }
+    }
+
+    function move(side, way) {
+        Wd.request("sound.play", "ui.ka", this.root.drumOf(side));
+        if (way < 0) this.pushes[side] = 0;
+        var to = this.step(this.at[side], way);
+        if (to != this.at[side]) {
+            this.at[side] = to;
+            this.board["player_cursor_" + (side + 1)].cursor.gotoAndPlay("move");
+            this.show(0);
+            this.show(1);
+            return this.mark(side);
+        }
+        if (way < 0 || ++this.pushes[side] < PUSHES) return;
+        var levels = this.row.levels;
+        if (!this.showsOni && (levels[3] > 0 || levels[4] > 0)) this.reveal(side, "oni_in", "appear_oni");
+        else if (this.showsOni && levels[3] > 0 && levels[4] > 0)
+            this.reveal(side, this.showsUra ? "change_oni" : "change_ura", "appear_ura");
+    }
+
+    // Pushed past the end long enough: the oni board comes, or turns over. Its cursor waits out of sight.
+    // ponytail: one song has a turn of its own (change_ura_ymkk, appear_ura_ymkk); the rows don't say which it is.
+    function reveal(side, label, sound) {
+        this.pushes = [0, 0];
+        this.showsUra = label == "change_ura";
+        this.showsOni = this.root.unlocked = true;
+        this.turner = side;
+        this.show(side);
+        this.turned(label, true);
+        Wd.request("sound.play", "se_senkyoku_v12a/" + sound);
+        this.state = "reveal";
+    }
+
+    function revealed() {
+        this.at[this.turner] = 5;
+        this.turner = -1;
+        this.state = "choose";
+        for (var side = 0; side < 2; side++) {
+            this.show(side);
+            if (this.at[side] == 5 && !this.done[side]) this.mark(side);
+        }
+    }
+
+    function choose(side) {
+        if (this.at[side] == 0) return this.back();
+        if (this.at[side] == 1) return this.sheets[side].open();
+        this.decide(side);
+        for (var other = 0; other < 2; other++)
+            if (this.root.playerAt(other) >= 0 && !this.done[other])
+                return Wd.request("don.motion", undefined, "entry_select_loop_p" + (side + 1), side + 1);
+        this.confirm();
+    }
+
+    function decide(side) {
+        this.done[side] = true;
+        this.board["course_frame_" + (side + 1)].frame.gotoAndPlay("choose");
+        run(this.board["instance_mark_" + (side + 1) + "p"].main, "course_decide_start");
+    }
+
+    // Everybody has a course.
+    function confirm() {
+        for (var side = 0; side < 2; side++) {
+            var p = this.root.playerAt(side);
+            if (p < 0) continue;
+            this.decide(side);
+            Wd.request("sound.play", "voice_senkuoku_v12a/select_difficulty_" + this.root.letter(side));
+            Wd.request("don.motion", "select_out_p" + (side + 1), undefined, side + 1); // (he stays as it ends)
+            Wd.request("select.course", COURSES[this.course(side)], p + 1);
+        }
+        this.state = "decided";
+        this.ticks = 0;
+    }
+
+    function starting() {
+        if (this.ticks == 0 && !still(this.board.instance_mark_1p.main)) return;
+        if (++this.ticks < START_WAIT) return;
+        this.state = "started";
+        if (this.drawn) Wd.request("select.state", "randomUsed", true, 0);
+        if (Wd.request("song.start")) return;
+        Wd.request("sound.play", "ui.error", this.root.drum);
+        this.back();
+    }
+
+    function back() {
+        run(this.root.main, "change_songselect");
+        for (var side = 1; side <= 2; side++) Wd.request("don.motion", undefined, HOME_MOTION, side);
+        var left = Wd.get("timer.left");
+        if (left != undefined && left < 30) Wd.request("select.extend", "course");
+        this.root.main.control_guide_instance._visible = true;
+        this.state = "closed";
+        this.root.list.comeBack();
+    }
+
+    // Home: out of the options first, then of the courses.
+    function cancel() {
+        if (this.state != "choose" || Wd.get("app.arcade") == true) return;
+        Wd.request("sound.play", "ui.cancel", this.root.drum);
+        var sheet = this.sheets[this.root.drum == 2 ? 1 : 0];
+        if (sheet.state != "closed") sheet.close();
+        else this.back();
+    }
+
+    // The time ran out. Over the options: ten seconds more, with nothing but the courses. Else what the cursors are on.
+    function expire() {
+        Wd.request("sound.play", "se_common_v12a/don_big");
+        this.extended = true;
+        var options = false;
+        var leaves = false;
+        for (var s = 0; s < 2; s++) {
+            if (this.root.playerAt(s) < 0 || this.done[s]) continue;
+            options = options || this.at[s] == 1 || this.sheets[s].state != "closed";
+            leaves = leaves || this.at[s] == 0;
+        }
+        if (options) {
+            this.bare = true;
+            this.dressSides();
+            Wd.request("select.extend", "options");
+        } else if (leaves) return this.back();
+        for (var side = 0; side < 2; side++) {
+            if (this.root.playerAt(side) < 0 || this.done[side]) continue;
+            if (!options) {
+                this.choose(side);
+                continue;
+            }
+            if (this.sheets[side].state != "closed") this.sheets[side].close();
+            this.at[side] = this.step(1, 1);
+        }
+        if (!options) return;
+        for (var n = 0; n < 2; n++) {
+            this.show(n);
+            if (!this.done[n]) this.mark(n);
+        }
+    }
+}
+
+// ---- The option sheet of a side: a row after the other, kept once the last is done. ----
+
+class NijiiroSheet {
+    var root; var side; var player; var board; var at; var state; var ticks; var picks; var place; var boxed; var tones; var saved;
+    var skip; var position;
+
+    function NijiiroSheet(root, side) {
+        this.root = root;
+        this.side = side;
+        this.board = root.main.option.main[side == 0 ? "board_left" : "board_right"];
+        this.reset();
+    }
+
+    function reset() {
+        this.state = "closed";
+        this.saved = false;
+        this.board.gotoAndStop("in");
+        this.board._visible = false;
+    }
+
+    function open() {
+        var p = this.root.playerAt(this.side);
+        this.player = p + 1;
+        var b = this.board.board;
+        var alone = this.root.playerAt(1) < 0;
+        this.tones = [];
+        for (var t = 0; t < Wd.get("tone.count"); t++) if (Wd.get("tone.available", t, this.player) != false) this.tones.push(t);
+        var tone = 0;
+        for (var i = 0; i < this.tones.length; i++) if (this.tones[i] == Wd.get("player.tone", this.player)) tone = i;
+        this.place = this.number("player.notePosition");
+        this.picks = [this.number("player.speedIndex"), this.flag("player.doron"), this.flag("player.abekobe"), this.number("player.random"),
+            this.flag("player.songSkip"), this.place != 0 ? 1 : 0, this.flag("player.voiceOff"), tone];
+        b.text_option_title.text_option_title.text = Wd.word("option_title");
+        b.player_icon.gotoAndStop(this.side == 0 ? "1p" : "2p");
+        b.player_icon_base.gotoAndStop(this.side == 0 ? "1p" : "2p");
+        // Each half has both halves' windows: its own beside it.
+        var own = this.side == 0 ? "l" : "r";
+        b.position_left._visible = b.position_right._visible = b.skip_left._visible = b.skip_right._visible = false;
+        b.onp_position_l_mc._visible = b.onp_position_r_mc._visible = b.enso_skip_l_mc._visible = b.enso_skip_r_mc._visible = false;
+        this.skip = b["enso_skip_" + own + "_mc"];
+        this.position = b["onp_position_" + own + "_mc"];
+        this.skip.enso_skip_text.enso_skip_text.text = Wd.word("option_enso_skip_window");
+        this.position["onp_position_text_" + own].close_text.close_text.text = Wd.word("option_position_window");
+        for (var r = 0; r < OPTIONS.length; r++) {
+            var row = this.row(r);
+            row.gotoAndStop(r == SKIP_ROW && !alone ? "grayout" : "default");
+            row.text_option_name.text_option_name.text = Wd.word("option_" + OPTIONS[r]);
+            this.light(r, false);
+            this.show(r);
+        }
+        this.boxed = false;
+        this.saved = false;
+        this.at = 0;
+        this.light(0, true);
+        this.ticks = 0;
+        this.state = "open";
+        this.board._visible = true;
+        run(this.board, "in");
+        Wd.request("sound.play", "voice_senkuoku_v12a/select_option_" + this.root.letter(this.side));
+    }
+
+    function number(name) { return Number(Wd.get(name, this.player)) || 0; }
+    function flag(name) { return Wd.get(name, this.player) == true ? 1 : 0; }
+    function row(r) { return this.board.board["selector_" + (r + 1)]; }
+    function choices(r) { return r == 0 ? 15 : r == 3 ? 3 : r == TONE_ROW ? this.tones.length : 2; }
+
+    function light(r, on) {
+        var row = this.row(r);
+        row.select_cursor.gotoAndStop(on ? "on" : "off");
+        row.arrow_left.gotoAndStop(on ? "on" : "off");
+        row.arrow_right.gotoAndStop(on ? "on" : "off");
+    }
+
+    function show(r) {
+        var pick = this.picks[r];
+        var word = r == 0 ? "option_speed_0" + (pick < 9 ? "0" : "") + (pick + 1)
+            : r == 3 ? ["option_no", "option_kimagure", "option_detarame"][pick]
+            : r == VOICE_ROW ? ["option_yes", "option_no"][pick]
+            : r == TONE_ROW ? "neiro_" + TONES[this.tones[pick]] : pick == 1 ? "option_on" : "option_off";
+        this.row(r).text_item_name.text_item_name.text = Wd.word(word);
+        this.row(r).option_select_change_mc.gotoAndStop(pick == 0 ? "default" : "change");
+    }
+
+    // The note position's window: five places either way.
+    function showPlace() {
+        var select = this.position.onp_position_select;
+        select.gotoAndStop(this.place == 0 ? "0" : (this.place < 0 ? "left" : "right") + Math.abs(this.place));
+        var n = this.place + 6;
+        select.text_onp_position.text_position.text = Wd.word("option_position_0" + (n < 10 ? "0" : "") + n);
+    }
+
+    function tick(hit) {
+        if (this.state == "out") {
+            if (still(this.board)) this.reset();
+            return;
+        }
+        this.ticks++;
+        if (this.at == 0 && this.ticks < SHEET_WAIT) return;
+        if (this.at == TONE_ROW && this.ticks >= TONE_WAIT && (this.ticks - TONE_WAIT) % TONE_EVERY == 0)
+            Wd.request("sound.play", "se_neiro_" + (this.tones[this.picks[TONE_ROW]] < 10 ? "0" : "") + this.tones[this.picks[TONE_ROW]] + "_v12a/"
+                + ((this.ticks - TONE_WAIT) / TONE_EVERY % 2 == 0 ? "don_c" : "katsu_c"));
+        if (hit.don) {
+            Wd.request("sound.play", "ui.don", this.root.drumOf(this.side));
+            return this.next();
+        }
+        if (hit.left == hit.right) return;
+        Wd.request("sound.play", "ui.ka", this.root.drumOf(this.side));
+        var way = hit.left ? -1 : 1;
+        if (this.boxed) {
+            this.place = Math.max(-5, Math.min(5, this.place + way));
+            this.showPlace();
+            this.position.onp_position_select["option_select_arrow_" + (way < 0 ? "left" : "right")].gotoAndPlay("select");
+            return;
+        }
+        this.picks[this.at] = wrap(this.picks[this.at] + way, this.choices(this.at));
+        this.show(this.at);
+        this.row(this.at)[way < 0 ? "arrow_left" : "arrow_right"].gotoAndPlay("select");
+        if (this.at == SKIP_ROW) this.skip.gotoAndPlay(this.picks[SKIP_ROW] == 1 ? "skip_on" : "skip_off");
+    }
+
+    function next() {
+        if (this.at == POSITION_ROW && this.picks[POSITION_ROW] == 1 && !this.boxed) {
+            this.boxed = true;
+            this.position.gotoAndPlay("open");
+            return this.showPlace();
+        }
+        if (this.at == POSITION_ROW) this.position.gotoAndStop("on"); // (its first frame shows nothing)
+        this.boxed = false;
+        this.light(this.at, false);
+        if (this.at == SKIP_ROW) {
+            if (this.picks[SKIP_ROW] == 1) this.skip.gotoAndPlay("skip_off");
+            else this.skip.gotoAndStop("skip_on");
+        }
+        if (++this.at == SKIP_ROW && this.root.playerAt(1) >= 0) this.at++;
+        this.ticks = 0;
+        if (this.at >= OPTIONS.length) {
+            this.save();
+            return this.close();
+        }
+        this.light(this.at, true);
+        if (this.at == SKIP_ROW) {
+            this.skip._visible = true;
+            if (this.picks[SKIP_ROW] == 1) this.skip.gotoAndPlay("skip_on");
+            else this.skip.gotoAndStop("skip_on");
+        }
+        if (this.at == POSITION_ROW) {
+            this.position._visible = true;
+            this.position.gotoAndPlay("on");
+        }
+    }
+
+    function save() {
+        var keys = ["speed", "doron", "abekobe", "random", "skip", "position", "voiceOff"];
+        for (var r = 0; r < keys.length; r++)
+            Wd.request("options.set", keys[r], r == POSITION_ROW ? this.picks[r] * this.place : this.picks[r], this.player);
+        if (this.tones.length > 0) Wd.request("tone.choose", this.tones[this.picks[TONE_ROW]], this.player, false);
+        this.saved = true;
+    }
+
+    function close() {
+        this.state = "out";
+        run(this.board, "out");
+    }
+}
+
 // ---- The screen around the list. ----
 
 var held = [0, 0];
@@ -990,8 +1621,12 @@ this.don = function(motion) { Wd.request("don.motion", motion, HOME_MOTION, this
 this.offersRandom = function() {
     return Wd.get("song.stages") == undefined || Wd.get("player.record", 0, 1) != undefined || Wd.get("player.record", 0, 2) != undefined;
 };
-// ponytail: the course select is the next step; a song only answers for now.
-this.songDecided = function(e, row) { Wd.request("sound.play", "ui.error", this.drum); };
+// Oni and ura show: to who may see them at once, and to all once somebody has called oni up.
+var unlocked = false;
+this.oni = function() { return this.unlocked || Wd.get("player.showOni", 1) == true || Wd.get("player.showOni", 2) == true; };
+// What a side's sounds and voices are for: with one player neither drum's (centred).
+this.drumOf = function(side) { return this.playerAt(1) < 0 ? undefined : side + 1; };
+this.letter = function(side) { return this.playerAt(1) < 0 ? "c" : side == 0 ? "l" : "r"; };
 
 // The two sides' own parts, again when somebody joins.
 var seated;
@@ -1011,16 +1646,14 @@ this.seats = function() {
         invite._visible = !here && (Wd.get("song.stages") == undefined || Wd.get("song.stage") < 2);
         invite.gotoAndPlay("main");
         this.dressRecord(m["playerinfo_instance_" + side], p);
+        this.dressOptions(p);
     }
     return true;
 };
 
 this.setUp = function() {
     var m = this.main;
-    // Later screens' parts, shown by their own steps.
-    m.course_select._visible = m.option._visible = m.shop._visible = false;
-    m.dummy_option_icon_1p._visible = m.dummy_option_icon_2p._visible = false;
-    m.event1p._visible = m.event2p._visible = false;
+    m.shop._visible = m.event1p._visible = m.event2p._visible = false;
     var songs = m.song_of_number_instance;
     songs._visible = Wd.get("song.stages") != undefined;
     songs.main.number_of_songs.text_total_songs.text = fill("attract_numberofstage_pre", Wd.get("song.stages"));
@@ -1051,9 +1684,28 @@ this.dressRecord = function(board, side) {
     info.bestscore_instance._visible = false;
 };
 
-// The best score of the song under the cursor, on the course the player plays (oni and ura by turns).
+// The options a side plays with, by its plate; the right side's from the other end.
+this.dressOptions = function(side) {
+    var clip = this.main["dummy_option_icon_" + (side + 1) + "p"];
+    var p = this.playerAt(side) + 1;
+    clip._visible = p > 0;
+    if (p == 0) return;
+    clip.gotoAndStop("menu");
+    var icons = [];
+    var speed = Wd.get("player.speedIndex", p);
+    var random = Wd.get("player.random", p);
+    if (speed > 0) icons.push("speedx" + SPEED_ICONS[speed - 1]);
+    if (Wd.get("player.doron", p) == true) icons.push("doron");
+    if (Wd.get("player.abekobe", p) == true) icons.push("abekobe");
+    if (random > 0) icons.push(random == 1 ? "kimagure" : "detarame");
+    if (Number(Wd.get("player.notePosition", p)) != 0) icons.push("note_pos");
+    for (var i = 0; i < 5; i++) clip.option["option" + (side == 0 ? i : 4 - i)].gotoAndStop(i < icons.length ? icons[i] : "none");
+};
+
+// The best score of the song under the cursor, on the course chosen, else the one the player plays (oni and ura by turns).
 this.showBest = function() {
-    var e = this.list.state == "idle" ? this.list.centre() : undefined;
+    var courses = this.list.state == "courses";
+    var e = courses || this.list.state == "idle" || this.list.state == "picked" ? this.list.centre() : undefined;
     for (var side = 0; side < 2; side++) {
         var best = this.main["playerinfo_instance_" + (side + 1)].main_instance.bestscore_instance;
         var p = this.playerAt(side);
@@ -1061,7 +1713,8 @@ this.showBest = function() {
         if (!best._visible) continue;
         var row = this.list.rows[e.row];
         var course = Wd.get("player.recordCourse", side + 1);
-        if (course == 3 && row.levels[4] > 0 && Math.floor(this.list.rest / 90) % 2 == 1) course = 4;
+        if (courses && this.courses.course(side) != undefined) course = this.courses.course(side);
+        else if (course == 3 && row.levels[4] > 0 && Math.floor(this.list.rest / 90) % 2 == 1) course = 4;
         best.score_icon_instance.gotoAndStop(BOARD_COURSES[course]);
         count(best.score_instance, Number(row.scores[p][course]) > 0 ? Number(row.scores[p][course]) : 0);
     }
@@ -1113,11 +1766,16 @@ this.onEnterFrame = function() {
         Wd.request("drum.sounds", false);
         this.seats();
         this.setUp();
+        this.courses = new NijiiroCourses(this);
         this.list = new NijiiroList(this);
         return;
     }
     // The boards show both players' crowns; a list being swapped is dressed when it is there.
-    if (this.seats() && !this.list.scanning && (this.list.state == "idle" || this.list.state == "move")) this.list.dress();
+    if (this.seats() && !this.list.scanning) {
+        if (this.list.state == "idle" || this.list.state == "move") this.list.dress();
+        this.courses.joined();
+    }
+    var hits = [{}, {}];
     var left = false;
     var right = false;
     var don = false;
@@ -1126,14 +1784,16 @@ this.onEnterFrame = function() {
         var r = this.pressed(p, RIGHT, 2);
         var d = this.pressed(p, DON, 4);
         if (!this.joined(p)) continue;
+        hits[this.playerAt(1) >= 0 ? p : 0] = {left: l, right: r, don: d};
         left = left || l;
         right = right || r;
         don = don || d;
         if ((l || r || d) && this.playerAt(1) >= 0) this.drum = p + 1;
     }
-    this.clock();
+    if (this.courses.state != "decided" && this.courses.state != "started") this.clock(); // (it stops with the choice)
     this.invite();
-    this.guide(left || right || don || (this.list.state == "move" && this.list.ticks == 0));
+    this.guide(left || right || don || this.list.state == "courses" || (this.list.state == "move" && this.list.ticks == 0));
+    this.courses.tick(hits);
     this.list.tick(left && !right, right && !left, don);
     this.showBest();
     var mode = this.list.state == "idle" || this.list.state == "move" ? "list" : this.list.state;

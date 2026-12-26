@@ -708,7 +708,10 @@ public sealed class SongSelectCatalogView
             if (chart.Level is { } level && (levels[(int)course] is null || level > levels[(int)course]))
                 levels[(int)course] = level;
         }
-        return new SongSelectSong(descriptor, bits, [.. levels]);
+        return new SongSelectSong(descriptor, bits, [.. levels])
+        {
+            Icons = [.. descriptor.IsNew ? ["new"] : Array.Empty<string>(), .. descriptor.HelpingHand ? ["helping_hand"] : Array.Empty<string>()],
+        };
     }
 
     // TJA box.def #GENRE values (TJAPlayer3/OpenTaiko spellings) and the game's own labels.

@@ -1,6 +1,4 @@
 using Waddamburo.Catalog;
-using Waddamburo.Game;
-using Waddamburo.Game.Flow;
 using Waddamburo.Game.Gameplay;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Game.SongSelect;
@@ -24,6 +22,9 @@ internal sealed partial class NijiiroSceneFlow
     /// <summary>The installation's folders for the engine's Song Select (SongSelectSetup.Folders).</summary>
     public IReadOnlyList<SongSelectFolder> SongFolders() => (_installation ??= open())?.Catalog is { } catalog ? songFolders(catalog) : [];
 
+    // A credit draws one song at random: the song drawn was played (the script reports it).
+    private bool _randomUsed;
+
     private void enterOwn()
     {
         _own = null;
@@ -45,6 +46,7 @@ internal sealed partial class NijiiroSceneFlow
         NijiiroLuaScreen.BindDon(movie);
         movie.Publish("song.stage", LumenHostValue.FromNumber(Stage));
         movie.Publish("song.stages", Shell.Arcade.Home ? LumenHostValue.Undefined : LumenHostValue.FromNumber(Stages));
+        movie.Publish("song.randomUsed", LumenHostValue.FromBoolean(_randomUsed && !Shell.Arcade.Home));
         for (var side = 0; side < 2; side++)
         {
             Shell.Don?.SetLook(side, Look(side));
@@ -116,6 +118,7 @@ internal sealed partial class NijiiroSceneFlow
     private void prepareResults(PlayRequest request)
     {
         _lastSong = request.Song.StableId;
+        _randomUsed |= Shell.Hosts.SongSelect?.Session.Report("randomUsed") is true;
         for (var lane = 0; lane < request.Players.Length; lane++)
         {
             var side = (int)request.Players[lane].Player;

@@ -135,6 +135,15 @@ public sealed record SongDescriptor
 
     public CatalogAssetKey? AudioAsset { get; }
 
+    /// <summary>Its Easy chart offers a lone player a helping hand: the other drum plays along (Nijiiro's パパママサポート).</summary>
+    public bool HelpingHand { get; init; }
+
+    /// <summary>The installation marks it as new.</summary>
+    public bool IsNew { get; init; }
+
+    /// <summary>The helping hand is on for a lone player on this course; the song skip takes the other drum instead.</summary>
+    public bool HelpingHandOn(TaikoCourse course, bool songSkip) => HelpingHand && course == TaikoCourse.Easy && !songSkip;
+
     /// <summary>The song's background image (e.g. osu! beatmap background or TJA BGIMAGE/PREIMAGE), when available.</summary>
     public CatalogAssetKey? BackgroundAsset { get; init; }
 

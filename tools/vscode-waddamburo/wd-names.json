@@ -450,6 +450,14 @@
       "sample": "3"
     },
     {
+      "name": "song.randomUsed",
+      "kind": "state",
+      "type": "bool",
+      "scope": "select",
+      "description": "A cabinet's credit has played the one song it may draw at random (the script tells with select.state \"randomUsed\").",
+      "sample": "false"
+    },
+    {
       "name": "song.finalStage",
       "kind": "state",
       "type": "bool",
@@ -535,6 +543,30 @@
       "type": "bool",
       "scope": "play",
       "description": "The true-score option is on.",
+      "sample": "false"
+    },
+    {
+      "name": "player.notePosition",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "Where the notes are drawn on the lane, -5 (left) to 5 (right).",
+      "sample": "0"
+    },
+    {
+      "name": "player.songSkip",
+      "kind": "state",
+      "type": "bool",
+      "scope": "play",
+      "description": "The song skip option is on: rim hits on a lone player's unused drum end the song.",
+      "sample": "false"
+    },
+    {
+      "name": "player.voiceOff",
+      "kind": "state",
+      "type": "bool",
+      "scope": "play",
+      "description": "The voices during a song are off.",
       "sample": "false"
     },
     {
@@ -726,7 +758,7 @@
       "kind": "list",
       "type": "text",
       "scope": "select",
-      "description": "Song icon labels in display order, comma separated. Undefined without icons.",
+      "description": "Song icon labels in display order, comma separated (new and helping_hand for Nijiiro's own songs). Undefined without icons.",
       "sample": "time_new,time_limited"
     },
     {
@@ -1064,6 +1096,14 @@
       "scope": "select",
       "description": "Fills the closed by-difficulty folder with the songs of that course and ★ (an index of stars.songs), for row.open.",
       "sample": "37"
+    },
+    {
+      "name": "song.helpingHand",
+      "kind": "state",
+      "type": "bool",
+      "scope": "select",
+      "description": "The song under the cursor has a helping hand on Easy: a lone player's other drum plays along, unless player.songSkip is on.",
+      "sample": "false"
     },
     {
       "name": "song.start",
@@ -1954,6 +1994,14 @@
       "sample": "false"
     },
     {
+      "name": "app.language",
+      "kind": "state",
+      "type": "text",
+      "scope": "app",
+      "description": "The language of the game's texts: en, ja and so on (for art drawn per language).",
+      "sample": "en"
+    },
+    {
       "name": "allow.scores",
       "kind": "state",
       "type": "bool",
@@ -2432,6 +2480,14 @@
       "scope": "select online",
       "description": "One step of that drum's play option (the course picker's options menu; online, the lobby's course page: the drum is ignored, the player's own options change): speed moves along the engine's speeds (1.0 to 4.0, stopping at the ends), random cycles off, a little, a lot, the others flip. player.speed, player.doron, player.abekobe, player.random and player.shinuchi follow (Wd.get(name, drum)); the player keeps them for the next songs.",
       "sample": ""
+    },
+    {
+      "name": "options.set",
+      "kind": "request",
+      "type": "option: text (speed, doron, abekobe, random, shinuchi, skip, position, voiceOff), value: number, drum: number (1 left, 2 right)",
+      "scope": "select",
+      "description": "Sets that drum's play option: speed an index of options.speeds, random 0 to 2, position -5 to 5, the others 0 or 1. The option's player.* value follows; the player keeps it for the next songs.",
+      "sample": "\"position\", -2, 1"
     },
     {
       "name": "note.length",

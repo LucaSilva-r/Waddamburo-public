@@ -41,7 +41,6 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, SongSelectFlow s
     private bool _joining;
     private readonly int[] _costumes = new int[2];
     private readonly int[][]?[] _guestOutfits = new int[][]?[2]; // this credit's, for players without an account
-    private readonly NijiiroOptions[] _settings = new NijiiroOptions[2];
     // Beside the settings file; memory only without one.
     private readonly NijiiroRewards _rewards = new(shell.Options.ArcadePath is { } arcade
         ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(arcade))!, NijiiroRewards.FileName) : null);
@@ -102,8 +101,8 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, SongSelectFlow s
         {
             Array.Clear(_costumes);
             Array.Clear(_guestOutfits);
-            Array.Clear(_settings);
             LastSelection = null;
+            _randomUsed = false;
         }
         dress();
         // AI battle's own results, and every play of the credit for its summary.
@@ -505,18 +504,14 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, SongSelectFlow s
     {
         side = mapSide(side);
         var options = TaikoGuest.Options[side];
-        return _settings[side] with
-        {
-            Speed = options.SpeedIndex, Doron = options.Doron, Reverse = options.Abekobe,
-            Random = (int)options.Random, Tone = TaikoGuest.Tones[side], NoteDrawAdjust = options.NotePosition,
-        };
+        return new NijiiroOptions(options.SpeedIndex, options.Doron, options.Abekobe, (int)options.Random, TaikoGuest.Tones[side],
+            options.NotePosition, options.SongSkip ? 1 : 0, options.VoiceOff ? 1 : 0);
     }
 
     public void SetOptions(int side, NijiiroOptions options)
     {
         var tone = options.Tone is >= 0 and < 20 && ToneAllowed(side, options.Tone) ? options.Tone : 0;
         side = mapSide(side);
-        _settings[side] = options;
         TaikoGuest.Tones[side] = tone;
         TaikoGuest.Options[side] = TaikoGuest.Options[side] with
         {
@@ -525,6 +520,8 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, SongSelectFlow s
             Doron = options.Doron,
             Abekobe = options.Reverse,
             Random = (TaikoRandom)Math.Clamp(options.Random, 0, 2),
+            SongSkip = options.EnsoSkip != 0,
+            VoiceOff = options.VoiceSkip != 0,
         };
     }
 
@@ -775,11 +772,7 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, SongSelectFlow s
             players[lane] = new PlayerChartRequest((LocalPlayerSlot)side, chart.Key, chart.ChartAsset, course)
             {
                 Options = TaikoGuest.Options[side],
-                MuteVoices = _settings[side].VoiceSkip != 0,
-                AllowSongSkip = !TwoPlayers && _settings[side].EnsoSkip != 0,
-                // The Easy charts of the songs marked for it, unless the song skip takes the other drum.
-                HelpingHand = !TwoPlayers && course == TaikoCourse.Easy && _settings[side].EnsoSkip == 0
-                    && _installation?.Catalog.Songs.FirstOrDefault(entry => entry.Id == picked.SongId)?.IsPapaMama == true,
+                HelpingHand = !TwoPlayers && song.HelpingHandOn(course, TaikoGuest.Options[side].SongSkip),
             };
         }
         var request = new PlayRequest(Shell.SongCatalog.Revision, song.Key, song.AudioAsset, players);

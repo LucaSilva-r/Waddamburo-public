@@ -25,6 +25,12 @@ public readonly record struct TaikoPlayOptions(bool Shinuchi, int SpeedIndex, bo
     /// <summary>Visual note displacement in lane pixels. Does not change judgement or the song clock.</summary>
     public int NotePosition { get; init; }
 
+    /// <summary>Nijiiro's song skip: rim hits on a lone player's unused drum end the song.</summary>
+    public bool SongSkip { get; init; }
+
+    /// <summary>No voices during the song (combo, rolls).</summary>
+    public bool VoiceOff { get; init; }
+
     /// <summary>Nijiiro's speeds: 1.0 to 2.0 by 0.1, then to 4.0 by 0.5.</summary>
     public static readonly double[] Speeds = [1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.5, 3.0, 3.5, 4.0];
 
@@ -45,6 +51,23 @@ public readonly record struct TaikoPlayOptions(bool Shinuchi, int SpeedIndex, bo
         "abekobe" => this with { Abekobe = !Abekobe },
         "shinuchi" => this with { Shinuchi = !Shinuchi },
         "random" => this with { Random = (TaikoRandom)(((int)Random + (step < 0 ? 2 : 1)) % 3) },
+        _ => null,
+    };
+
+    /// <summary>
+    /// An option set to a value (Wd.request("options.set")): speed is an index of <see cref="Speeds"/>, random 0 to 2,
+    /// position -5 to 5, the others (doron, abekobe, shinuchi, skip, voiceOff) 0 or 1. Null for another name.
+    /// </summary>
+    public TaikoPlayOptions? Set(string option, int value) => option switch
+    {
+        "speed" => this with { SpeedIndex = Math.Clamp(value, 0, Speeds.Length - 1) },
+        "doron" => this with { Doron = value != 0 },
+        "abekobe" => this with { Abekobe = value != 0 },
+        "shinuchi" => this with { Shinuchi = value != 0 },
+        "random" => this with { Random = (TaikoRandom)Math.Clamp(value, 0, 2) },
+        "skip" => this with { SongSkip = value != 0 },
+        "position" => this with { NotePosition = Math.Clamp(value, -5, 5) },
+        "voiceOff" => this with { VoiceOff = value != 0 },
         _ => null,
     };
 

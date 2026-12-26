@@ -177,7 +177,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         _mode.Begin();
         var request = Shell.PlayRequests.ActivatePending();
         _play.LastRequest = request;
-        _rimSkip = request.Players is [{ AllowSongSkip: true } solo] && request.Review is null && request.Ghost is null
+        _rimSkip = request.Players is [{ Options.SongSkip: true } solo] && request.Review is null && request.Ghost is null
             && !Shell.Match.InSong ? new RimSkip(solo.Player) : null;
         _play.CustomUploadsAtStart = Shell.Arcade.UploadCustomSongs;
         _play.UploadProtectedCharts = request.Players.Where(player => Shell.Assets.UploadBlocked(player.ChartAsset))
@@ -293,7 +293,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         _mode.LanesStarted(active, players);
         if (Shell.Sounds is { } sounds)
         {
-            sounds.Gameplay.MuteVoices = [.. players.Select(static player => player.MuteVoices)];
+            sounds.Gameplay.MuteVoices = [.. players.Select(static player => player.Options.VoiceOff)];
             // Per lane: AI-don's lane 1 is padded with the player, so it follows the player's course.
             sounds.Gameplay.RollVoicesOff = [.. players.Select(static player => player.Course >= TaikoCourse.Normal)];
             sounds.Gameplay.PrepareSong([.. _play.Charts.Select((chart, lane) => (players[Math.Min(lane, players.Length - 1)].Course, chart.NoteCount))],

@@ -134,6 +134,7 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
         }
 
         var themes = ensoThemes(diagnostics);
+        var fresh = ReadNewSongs();
         var songs = new List<SongDescriptor>();
         var categories = new SortedDictionary<int, List<SongKey>>();
         var stars = new Dictionary<string, int[]>(StringComparer.Ordinal);
@@ -198,6 +199,8 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
                 ScenePresets = themes.GetValueOrDefault(id, []),
                 Bpm = tempo?.Bpm,
                 Length = tempo?.Length,
+                IsNew = fresh.Contains(entry.TryGetProperty("uniqueId", out var unique) && unique.TryGetInt32(out var uid) ? uid : -1),
+                HelpingHand = entry.TryGetProperty("papamama", out var hand) && hand.ValueKind == JsonValueKind.True,
             });
             var genre = entry.TryGetProperty("genreNo", out var number) && number.TryGetInt32(out var genreNo)
                 && genreNo >= 0 && genreNo < Genres.Length ? genreNo : Genres.Length;

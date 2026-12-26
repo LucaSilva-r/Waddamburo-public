@@ -70,11 +70,14 @@ internal sealed partial class SongSelectFlow
     public Action<int, string?, string?>? DonMotion { get; set; }
 
     // Our song select's options menu (Green's sets them on its course boards): one step of a drum's option.
-    private static string? stepOption(LumenPlayer movie, int side, string option, int step)
+    private static string? stepOption(LumenPlayer movie, int side, string option, int step) =>
+        setOption(movie, side, option, TaikoGuest.Options[side].Step(option, step));
+
+    private static string? setOption(LumenPlayer movie, int side, string option, TaikoPlayOptions? next)
     {
-        if (TaikoGuest.Options[side].Step(option, step) is not { } next)
-            return $"no option '{option}' (speed, doron, abekobe, random, shinuchi)";
-        TaikoGuest.Options[side] = next;
+        if (next is not { } options)
+            return $"no option '{option}'";
+        TaikoGuest.Options[side] = options;
         publishOptions(movie, side);
         return null;
     }
@@ -91,6 +94,9 @@ internal sealed partial class SongSelectFlow
         movie.Publish("player.abekobe", LumenHostValue.FromBoolean(options.Abekobe), to);
         movie.Publish("player.random", LumenHostValue.FromNumber((int)options.Random), to);
         movie.Publish("player.shinuchi", LumenHostValue.FromBoolean(options.Shinuchi), to);
+        movie.Publish("player.notePosition", LumenHostValue.FromNumber(options.NotePosition), to);
+        movie.Publish("player.songSkip", LumenHostValue.FromBoolean(options.SongSkip), to);
+        movie.Publish("player.voiceOff", LumenHostValue.FromBoolean(options.VoiceOff), to);
     }
 
     private void tellSongSelect(LumenPlayer movie, ISongSelectScreen host)
@@ -212,6 +218,10 @@ internal sealed partial class SongSelectFlow
                 .Handle("options.step", arguments => arguments.Length > 0 && arguments[0].Kind == LumenHostValueKind.Text
                     && at(arguments, 1) is { } step && at(arguments, 2) is { } drum and (1 or 2)
                     ? stepOption(movie, drum - 1, arguments[0].AsString(), step) : "options.step takes an option, a step and a drum (1 or 2)")
+                .Handle("options.set", arguments => arguments.Length > 0 && arguments[0].Kind == LumenHostValueKind.Text
+                    && at(arguments, 1) is { } value && at(arguments, 2) is { } drum and (1 or 2)
+                    ? setOption(movie, drum - 1, arguments[0].AsString(), TaikoGuest.Options[drum - 1].Set(arguments[0].AsString(), value))
+                    : "options.set takes an option, a value and a drum (1 or 2)")
                 .Install(Shell.Active.Player.Layers.Select(static layer => layer.Player));
             for (var index = 0; index < TaikoPlayOptions.Speeds.Length; index++)
                 movie.PublishItem("options.speeds", index, LumenHostValue.FromNumber(TaikoPlayOptions.Speeds[index]));
@@ -433,6 +443,7 @@ internal sealed partial class SongSelectFlow
     private static void publishLastCharts(LumenPlayer movie, SongSelectSession session, LibraryRows rows)
     {
         var song = rows.Selected?.Tag is SongTag tag && session.Catalog.TryGetSong(tag.Folder, tag.Song, out var found) ? found : null;
+        movie.Publish("song.helpingHand", LumenHostValue.FromBoolean(song?.Descriptor.HelpingHand == true));
         for (var side = 0; side < 2; side++)
         {
             var index = -1;

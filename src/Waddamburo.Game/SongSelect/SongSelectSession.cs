@@ -386,7 +386,8 @@ public sealed class SongSelectSession
         {
             playerOne is null ? null : request(LocalPlayerSlot.PlayerOne, playerOne, duet) with { Options = options?.ElementAtOrDefault(0) ?? default },
             playerTwo is null ? null : request(LocalPlayerSlot.PlayerTwo, playerTwo, duet) with { Options = options?.ElementAtOrDefault(1) ?? default },
-        }.OfType<PlayerChartRequest>();
+        }.OfType<PlayerChartRequest>()
+            .Select(player => player with { HelpingHand = !duet && selected.Descriptor.HelpingHandOn(player.Course, player.Options.SongSkip) });
         var playRequest = new PlayRequest(
             Catalog.Revision,
             selected.Descriptor.Key,

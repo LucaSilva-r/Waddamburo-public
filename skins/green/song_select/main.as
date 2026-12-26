@@ -115,7 +115,7 @@ _global.songBadges = function(row) {
     var icons = String(labels).split(",");
     for (var i = 0; i < icons.length; i++) {
         var label = icons[i];
-        if (!label || label == "none") continue;
+        if (!label || label == "none" || label == "new" || label == "helping_hand") continue; // (the last two: Nijiiro's boards)
         badges.spine.push(label);
         if (label != "feature" && label != "entry2players") badges.detail.push(label);
     }

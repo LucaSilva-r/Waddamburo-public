@@ -160,6 +160,7 @@ internal sealed partial class GameShell
             movie.Publish("screen.name", screen);
             movie.Publish("app.platform", s_platform);
             movie.Publish("app.arcade", LumenHostValue.FromBoolean(!Arcade.Home));
+            movie.Publish("app.language", text(Arcade.Language));
             movie.Publish("allow.scores", LumenHostValue.FromBoolean(ScoresAllowed));
             movie.Publish("screen.from", text(screenFrom));
             movie.Publish("seat.open", LumenHostValue.FromBoolean(Setup?.IsOpen == true || _playerSetup?.IsOpen == true && movie == Hosts.Entry?.Movie));
