@@ -88,7 +88,11 @@ public sealed record NijiiroCatalogData(
 }
 
 /// <summary>A song select folder: its id and number, and its songs' unique ids in order.</summary>
-public sealed record NijiiroFolder(string Id, int UniqueId, IReadOnlyList<int> Songs);
+public sealed record NijiiroFolder(string Id, int UniqueId, IReadOnlyList<int> Songs)
+{
+    /// <summary>The songs that show their subtitle here while their board is closed.</summary>
+    public IReadOnlyList<int> Swapped { get; init; } = [];
+}
 
 /// <summary>TaikOnline's running event: its key, its folder's name and text, and its songs' ids.</summary>
 public sealed record NijiiroEvent(string Key, string Name, string Intro, IReadOnlyList<string> Songs)

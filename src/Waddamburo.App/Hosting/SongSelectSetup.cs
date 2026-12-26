@@ -49,6 +49,9 @@ internal sealed class SongSelectSetup(
     /// <summary>The songs marked favourite (a folder per library, a red coin icon on their boards).</summary>
     public SongFavourites? Favourites { get; init; }
 
+    /// <summary>Each account's last course and ★ in the by-difficulty folder.</summary>
+    public DifficultyChoices DifficultyChoices { get; init; } = new(null);
+
     /// <summary>The dan dojo's courses (null: no such folder in this run).</summary>
     public Waddamburo.Features.Dan.DanModule? Dan { get; set; }
 

@@ -43,6 +43,9 @@ public sealed record SongSelectSong(
     /// <summary>Song's place in a top-ten list, independent of player scores.</summary>
     public int? SongRank { get; init; }
 
+    /// <summary>In this folder its title and subtitle trade places while its board is closed (Nijiiro's themed folders).</summary>
+    public bool SubtitleFirst { get; init; }
+
     public bool HasCourse(TaikoCourse course) => (AvailableCourses & bit(course)) != 0;
 
     public int? Level(TaikoCourse course) => Levels[(int)course];
@@ -88,9 +91,12 @@ public sealed record SongSelectCategory(
 
 /// <summary>
 /// A game's own Song Select folder: its art's label (a genre's, or one of the built-in folders'), its songs in its order, and
-/// for a themed folder (no such genre) its name and text.
+/// for a themed folder (no such genre) its name and text. SubtitleFirst: the songs that show their subtitle while closed.
 /// </summary>
-public sealed record SongSelectFolder(string Label, string Name, string? Description, IReadOnlyList<SongKey> Songs);
+public sealed record SongSelectFolder(string Label, string Name, string? Description, IReadOnlyList<SongKey> Songs)
+{
+    public IReadOnlySet<SongKey> SubtitleFirst { get; init; } = new HashSet<SongKey>();
+}
 
 /// <summary>A search's query and matching songs, in order (any library).</summary>
 public sealed record SongSearchResults(string Query, IReadOnlyList<SongKey> Songs);
@@ -385,7 +391,8 @@ public sealed class SongSelectCatalogView
         var result = categories.Where(static category => category.Key == SearchKey).ToList();
         foreach (var folder in folders)
         {
-            SongSelectSong[] listed = [.. folder.Songs.Distinct().Where(songs.ContainsKey).Select(key => songs[key])];
+            SongSelectSong[] listed = [.. folder.Songs.Distinct().Where(songs.ContainsKey).Select(key =>
+                folder.SubtitleFirst.Contains(key) ? songs[key] with { SubtitleFirst = true } : songs[key])];
             if (Array.Find(categories, category => category.AuthoredLabel == folder.Label
                 && (category.Library is null || category.Library == library)) is { } known)
                 result.Add(listed.Length == 0 ? known : known with { Songs = [.. listed.Concat(known.Songs).DistinctBy(static song => song.Descriptor.Key)] });

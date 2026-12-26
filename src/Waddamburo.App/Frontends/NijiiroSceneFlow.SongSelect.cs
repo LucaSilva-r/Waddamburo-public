@@ -120,7 +120,6 @@ internal sealed partial class NijiiroSceneFlow
     };
 
     // The installation's folders in its order, the running event's first.
-    // ponytail: the songs a themed folder shows by their subtitle while closed (ReadFolders' Swapped) show their title.
     private IReadOnlyList<SongSelectFolder> songFolders(NijiiroCatalogData catalog)
     {
         var running = runningEvent;
@@ -132,7 +131,10 @@ internal sealed partial class NijiiroSceneFlow
             return new SongSelectFolder(s_folderLabels.GetValueOrDefault(folder.Id, folder.Id),
                 live ? running!.Name : catalog.Wordlist.GetValueOrDefault("folder_" + folder.Id, folder.Id),
                 live ? running!.Intro : catalog.Wordlist.GetValueOrDefault("folder_intro_" + folder.Id),
-                [.. folder.Songs.Where(songs.ContainsKey).Select(id => new SongKey(SongSourceKind.Nijiiro, songs[id]))]);
+                [.. folder.Songs.Where(songs.ContainsKey).Select(id => new SongKey(SongSourceKind.Nijiiro, songs[id]))])
+            {
+                SubtitleFirst = folder.Swapped.Where(songs.ContainsKey).Select(id => new SongKey(SongSourceKind.Nijiiro, songs[id])).ToHashSet(),
+            };
         })];
     }
 

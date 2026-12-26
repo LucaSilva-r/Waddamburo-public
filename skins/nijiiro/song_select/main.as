@@ -222,7 +222,8 @@ class NijiiroList {
         for (var r = first; r < end; r++) {
             var row = {kind: Wd.get("row.kind", r), depth: Wd.get("row.depth", r), opened: Wd.get("row.opened", r) == true,
                 replaces: Wd.get("row.replacesList", r) == true, exits: Wd.get("row.exitsList", r) == true,
-                rolls: Wd.get("row.rolls", r) == true, title: Wd.get("row.title", r), subtitle: Wd.get("row.subtitle", r), count: Wd.get("row.count", r)};
+                rolls: Wd.get("row.rolls", r) == true, title: Wd.get("row.title", r), subtitle: Wd.get("row.subtitle", r),
+                swaps: Wd.get("row.subtitleFirst", r) == true, count: Wd.get("row.count", r)};
             row.label = Wd.get("row.style", r);
             row.source = Wd.get("row.source", r);
             row.style = styleNamed(row.label);
@@ -337,6 +338,21 @@ class NijiiroList {
     function play(slot, label) {
         this.genre(slot).main.board.gotoAndPlay(label);
         this.song(slot).main.board.gotoAndPlay(label);
+        this.face(slot, label == "on" || label == "select_on");
+    }
+
+    // Some songs show their subtitle in their title's place until their board opens.
+    function face(slot, opened) {
+        var e = this.entryAt(this.holds[slot]);
+        if (e.kind != "song" || !this.rows[e.row].swaps) return;
+        this.titles(this.song(slot).main.board, this.rows[e.row], plain(this.styleOf(e)), !opened);
+    }
+
+    function titles(board, row, style, swapped) {
+        var sub = row.subtitle == undefined ? undefined : row.subtitle.split("\n").join(" ");
+        if (sub == undefined) swapped = false;
+        write(board, "text_kanban_title_song", swapped ? sub : row.title, style);
+        write(board, "text_song_title_sub", swapped ? row.title : sub, style);
     }
 
     // Every board again where it is: the list, or what it says, changed.
@@ -362,6 +378,7 @@ class NijiiroList {
         this.shift = i - this.goal;
         this.cur = i;
         this.dress();
+        this.face(this.middle(), true); // it is open, or opens as it comes in
     }
 
     function first() { return Math.floor(this.pos) - 3; }
@@ -454,8 +471,10 @@ class NijiiroList {
         board.instance_board_bottom.main.gotoAndStop(art);
         board.top_white._visible = board.center_white._visible = board.bottom_white._visible = !back;
         write(board, "text_kanban_title_back", back ? Wd.word(kind == "random" ? "random_select" : kind == "reselect" ? "sort_reselect" : "select_back") : undefined, style);
-        write(board, "text_kanban_title_song", back ? undefined : row.title, style);
-        write(board, "text_song_title_sub", back || row.subtitle == undefined ? undefined : row.subtitle.split("\n").join(" "), style);
+        if (back) {
+            write(board, "text_kanban_title_song", undefined, style);
+            write(board, "text_song_title_sub", undefined, style);
+        } else this.titles(board, row, style, row.swaps && kind == "song");
         write(board, "text_song_title_ruby", undefined, style);
         this.dressCourses(board.song_kanban_info, bare ? undefined : row);
         for (var p = 0; p < 2; p++) {
@@ -750,7 +769,7 @@ class NijiiroList {
         this.fold("open");
         this.pending = {title: this.rows[folder].title};
         if (e.kind == "reselect") Wd.request("row.close", folder);
-        Wd.request("stars.choose", this.sort.picks[0] * 10 + this.sort.picks[1]);
+        Wd.request("stars.choose", this.sort.picks[0] * 10 + this.sort.picks[1], this.sort.picks[2], this.sort.seat + 1);
         Wd.request("row.open", folder);
         this.scan();
     }
@@ -918,21 +937,26 @@ class NijiiroList {
         }
         if (this.state == "random") return this.drawTick();
         if (this.state == "sort") {
-            if (Wd.get("timer.left") == 0) this.sort.hide();
+            if (this.timeIsUp()) this.sort.hide();
             else this.sort.tick(left, right, don);
             if (!this.sort.open) this.state = "idle";
             if (this.sort.chosen) this.openSorted();
             return;
         }
-        if (this.state == "idle" && Wd.get("timer.left") == 0) return this.timeUp();
+        if (this.state == "idle" && this.timeIsUp()) return this.timeUp();
         // Online, the other player's song: straight to its courses.
         if (this.state == "idle" && Wd.get("select.forced") == true) return this.centre().kind == "song" ? this.pick() : this.decide(true);
-        if (!this.dragging) this.hit(left, right, don);
+        if (!this.dragging && !this.expired) this.hit(left, right, don);
     }
+
+    function timeIsUp() { return this.expired || Wd.get("timer.left") == 0; }
 
     // The time ran out: a folder opens, a song is taken; whatever is neither is stepped over.
     function timeUp() {
-        if (!this.expired) Wd.request("sound.play", "se_common_v12a/don_big");
+        if (!this.expired) {
+            Wd.request("sound.play", "se_common_v12a/don_big");
+            Wd.request("select.extend", "list"); // the clock stands at 30 until the courses
+        }
         this.expired = true;
         if (++this.expiredWait < STEP_WAIT) return;
         this.expiredWait = 0;
@@ -1033,6 +1057,7 @@ class NijiiroList {
         this.dress();
         this.play(this.middle(), "on");
         this.rest = 0;
+        this.expired = false;
         this.state = "return";
     }
 
@@ -1071,9 +1096,11 @@ class NijiiroSort {
     function start() {
         this.seat = this.root.playerAt(this.root.drum == 2 ? 1 : 0);
         if (this.picks == undefined) {
-            // ponytail: the course and stars played last; the game keeps the last choice with the account.
-            var last = Wd.get("stars.last", this.seat + 1);
-            this.picks = last == undefined ? [0, 0, 0] : [Math.floor(last / 10), last % 10, 0];
+            // What the account chose last, on any day; before a choice, the course and stars played last.
+            var last = Wd.get("stars.choice", this.seat + 1);
+            var order = last == undefined ? 0 : Wd.get("stars.choiceOrder", this.seat + 1);
+            if (last == undefined) last = Wd.get("stars.last", this.seat + 1);
+            this.picks = last == undefined ? [0, 0, 0] : [Math.floor(last / 10), last % 10, order];
         }
         this.picks[0] = Math.min(this.picks[0], this.most(0));
         var m = this.clip.main_instance;
@@ -1266,7 +1293,7 @@ class NijiiroCourses {
         run(this.root.main, "change_courseselect");
         Wd.request("sound.play", "voice_senkuoku_v12a/select_song");
         var left = Wd.get("timer.left");
-        if (left != undefined && left < 30) Wd.request("select.extend", "course");
+        if (left != undefined && (left < 30 || this.late)) Wd.request("select.extend", "course");
         this.state = "in";
     }
 
@@ -2092,6 +2119,7 @@ this.dressRecord = function(board, side) {
     if (!board._visible) return;
     var info = board.main_instance;
     info.gotoAndStop("default");
+    info.shows = undefined;
     var totals = info.player_board_instance;
     totals.bg_instance.gotoAndStop(BOARD_COURSES[Wd.get("player.recordCourse", side + 1)]);
     var clips = ["crown_instance_1", "crown_instance_2", "crown_instance_3", "iki_instance_1", "iki_instance_2", "iki_instance_3",
@@ -2100,6 +2128,42 @@ this.dressRecord = function(board, side) {
     info.token_instance._visible = info.token_event_instance._visible = false;
     info.bestscore_instance.text_score_title.text = Wd.word("playerboard_scoretitle");
     info.bestscore_instance._visible = false;
+};
+
+// In the open by-difficulty folder the board turns to that course and star: its songs, and the player's crowns on them.
+this.turnRecords = function() {
+    var e = this.list.state == "load" ? undefined : this.list.centre();
+    var course = e == undefined ? undefined : this.list.sortedCourse(e);
+    var shows = course == undefined ? undefined : course * 10 + this.list.sort.picks[1];
+    if (shows != undefined && this.list.scanning) return; // other songs are on their way
+    for (var side = 0; side < 2; side++) {
+        var board = this.main["playerinfo_instance_" + (side + 1)];
+        var info = board.main_instance;
+        if (!board._visible || this.ai || info.shows == shows) continue;
+        info.gotoAndPlay(shows == undefined ? "defalut_open" : "diff_open"); // (the movie's spelling)
+        info.shows = shows;
+        if (shows != undefined) this.dressSorted(info.player_board_diff_instance, this.playerAt(side), e.folder, course);
+    }
+};
+this.dressSorted = function(board, p, folder, course) {
+    var songs = 0;
+    var won = [0, 0, 0]; // cleared, full combo, all good: each counts in those before it
+    var rows = this.list.rows;
+    for (var r = folder + 1; r < this.list.rowCount && rows[r].depth > 0; r++) {
+        if (rows[r].depth != 1 || rows[r].kind != "song") continue;
+        songs++;
+        var crown = rows[r].crowns[p][course];
+        if (crown == "clear" || crown == "fullCombo" || crown == "dondaful") won[0]++;
+        if (crown == "fullCombo" || crown == "dondaful") won[1]++;
+        if (crown == "dondaful") won[2]++;
+    }
+    var star = this.list.sort.picks[1] + 1;
+    board.bg_instance.gotoAndStop(BOARD_COURSES[course]);
+    board.num_star_instance.gotoAndStop(star < 10 ? "ns_0" + star : "ns_10");
+    for (var i = 0; i < 3; i++) {
+        count(board["num_crown_instance_" + (i + 1)], won[i]);
+        count(board["max_crown_instance_" + (i + 1)], songs);
+    }
 };
 
 // ---- AI battle: AI-Don across the room, the player's wins, and the way into the battle. ----
@@ -2333,6 +2397,7 @@ this.onEnterFrame = function() {
     }
     this.courses.tick(hits);
     this.list.tick(left && !right, right && !left, don);
+    this.turnRecords();
     this.showBest();
     var mode = this.list.state == "idle" || this.list.state == "move" ? "list" : this.list.state;
     if (mode != this.mode) Wd.request("select.state", "mode", mode, 0); // (in the list a held key doesn't repeat)

@@ -706,6 +706,14 @@
       "sample": "Kurousa-P"
     },
     {
+      "name": "row.subtitleFirst",
+      "kind": "list",
+      "type": "bool",
+      "scope": "select",
+      "description": "A song whose title and subtitle trade places while its board is closed (some of Nijiiro's themed folders).",
+      "sample": "false"
+    },
+    {
       "name": "row.replacesList",
       "kind": "list",
       "type": "bool",
@@ -1098,6 +1106,22 @@
       "sample": "37"
     },
     {
+      "name": "stars.choice",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "The course and ★ this drum's account chose last with stars.choose, on any day (read with the drum's number), as an index of stars.songs; undefined before a choice and for a cabinet's guest.",
+      "sample": "37"
+    },
+    {
+      "name": "stars.choiceOrder",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "The order that went with stars.choice (read with the drum's number): 0 default, 1 not cleared, 2 no full combo, 3 not all 良.",
+      "sample": "0"
+    },
+    {
       "name": "stars.recommended",
       "kind": "state",
       "type": "number",
@@ -1108,10 +1132,10 @@
     {
       "name": "stars.choose",
       "kind": "request",
-      "type": "index: number",
+      "type": "index: number, order: number, drum: number",
       "scope": "select",
-      "description": "Fills the closed by-difficulty folder with the songs of that course and ★ (an index of stars.songs), for row.open.",
-      "sample": "37"
+      "description": "Fills the closed by-difficulty folder with the songs of that course and ★ (an index of stars.songs), for row.open. With the drum that chose, its account keeps the choice (stars.choice); the order (stars.choiceOrder) may be undefined: the one kept stays.",
+      "sample": "37, 0, 1"
     },
     {
       "name": "song.helpingHand",
@@ -1310,7 +1334,7 @@
       "kind": "request",
       "type": "phase: text",
       "scope": "select",
-      "description": "Raise a running countdown to 30 seconds for course selection (course), give 10 seconds after options expire (options), or in AI battle at least 15 for the support drawer (support) and 30 after options expire (aiOptions).",
+      "description": "Raise a running countdown to 30 seconds for course selection (course), give 10 seconds after options expire (options), or in AI battle at least 15 for the support drawer (support) and 30 after options expire (aiOptions). With list, a clock that ran out in the list shows 30 seconds and stands still until course.",
       "sample": "\"course\""
     },
     {

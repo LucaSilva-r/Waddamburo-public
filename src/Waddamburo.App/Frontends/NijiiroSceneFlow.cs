@@ -830,7 +830,7 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
                 songEntries(provider))
             {
                 AiRewards = [.. provider.ReadAiRewards().Select(static r => new NijiiroReward(r.Wins, r.Type, r.UniqueId, r.NameKey, r.Plate))],
-                Folders = [.. provider.ReadFolders().Select(static f => new NijiiroFolder(f.Id, f.UniqueId, f.Songs))],
+                Folders = [.. provider.ReadFolders().Select(static f => new NijiiroFolder(f.Id, f.UniqueId, f.Songs) { Swapped = f.Swapped })],
                 GuestCostumes = provider.ReadGuestCostumes(),
             };
             Waddamburo.Skins.Nijiiro.Lua.NijiiroLuaScreen.DonMotions = provider.ReadDonMotions();

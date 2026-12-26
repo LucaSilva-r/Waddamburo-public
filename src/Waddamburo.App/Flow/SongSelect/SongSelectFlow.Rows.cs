@@ -166,7 +166,7 @@ internal sealed partial class SongSelectFlow
     // (drums close the folder without the trill), never first or last: opening another folder closes this one
     // (LibraryRows.OneOpen), and the back key closes it.
     // rollBoard: the random folder is one rolling song board at the top, as Green's movie has it, not a folder.
-    private static List<LibraryNode> songTree(SongSelectCatalogView catalog, bool rollBoard, bool descriptions)
+    private List<LibraryNode> songTree(SongSelectCatalogView catalog, bool rollBoard, bool descriptions)
     {
         var top = new List<LibraryNode>();
         var libraries = new Dictionary<SongSourceKind, LibraryNode>();
@@ -204,7 +204,7 @@ internal sealed partial class SongSelectFlow
 
     private static readonly TaikoCourse[] AllCourses = Enum.GetValues<TaikoCourse>();
 
-    private static List<LibraryNode> songFolders(SongSelectCatalogView catalog, bool descriptions)
+    private List<LibraryNode> songFolders(SongSelectCatalogView catalog, bool descriptions)
     {
         var folders = new List<LibraryNode>(catalog.Categories.Length);
         for (var index = 0; index < catalog.Categories.Length; index++)
@@ -226,7 +226,7 @@ internal sealed partial class SongSelectFlow
         return folders;
     }
 
-    private static void populateFolder(SongSelectCategory category, int categoryIndex, List<LibraryNode> children)
+    private void populateFolder(SongSelectCategory category, int categoryIndex, List<LibraryNode> children)
     {
         for (var position = 0; position < category.Songs.Length; position++)
         {
@@ -252,7 +252,8 @@ internal sealed partial class SongSelectFlow
             {
                 ReplacesList = option,
                 ExitsList = danSeries,
-                Subtitle = entry.Descriptor.Subtitle,
+                Subtitle = Shell.SubtitleOf(entry.Descriptor),
+                SubtitleFirst = entry.SubtitleFirst,
                 Artist = entry.Descriptor.Artist,
                 Tag = new SongTag(categoryIndex, songIndex),
                 Levels = levels,

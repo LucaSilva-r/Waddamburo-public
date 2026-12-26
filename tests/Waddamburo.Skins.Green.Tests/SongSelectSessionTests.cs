@@ -37,6 +37,23 @@ public sealed class SongSelectSessionTests
     }
 
     [Fact]
+    public async Task ClockThatRanOutInTheListStandsStillUntilTheCourses()
+    {
+        using var catalog = new GlobalSongCatalog([new SyntheticProvider()]);
+        var session = new SongSelectSession(new SongSelectCatalogView(await catalog.RefreshAsync()),
+            new RecordingTextureService(), new RecordingPreviewController(), new PlayRequestState());
+        session.StartCountdown(0);
+        Assert.True(session.ExtendCountdown("list"));
+        Assert.Equal(30, session.TimeLeft);
+        Assert.False(session.Timer.IsRunning);
+        Assert.False(session.ExtendCountdown("list"));
+        Assert.True(session.ExtendCountdown("course"));
+        Assert.True(session.Timer.IsRunning);
+        session.StopCountdown();
+        Assert.Null(session.TimeLeft);
+    }
+
+    [Fact]
     public void DanBoardsResolveEmbeddedTitlesWithoutSongSelectFolders()
     {
         var textures = new RecordingTextureService();

@@ -130,8 +130,12 @@ public sealed class SongSelectSession
 
     public event Action? CountdownStopped;
 
+    // The clock ran out in the list: it stands at its 30 seconds until the courses (Nijiiro).
+    private bool _held;
+
     public void StartCountdown(double seconds)
     {
+        _held = false;
         Timer.Start(seconds);
         if (!Counting)
             Timer.Stop();
@@ -145,7 +149,8 @@ public sealed class SongSelectSession
             return false;
         var seconds = phase switch
         {
-            "course" when left < 30 => 30,
+            "course" when _held || left < 30 => 30,
+            "list" when left == 0 => 30,
             "options" when left == 0 => 10,
             // AI battle (ghost_song_select's TIME table): the support drawer opens with at least 15 seconds, and
             // its option panels get 30 when the clock runs out.
@@ -156,12 +161,18 @@ public sealed class SongSelectSession
         if (seconds == 0)
             return false;
         StartCountdown(seconds);
+        if (phase == "list")
+        {
+            Timer.Stop();
+            _held = true;
+        }
         return true;
     }
 
     public void StopCountdown()
     {
         Timer.Stop();
+        _held = false;
         RecordPick();
         CountdownStopped?.Invoke();
     }
@@ -181,7 +192,7 @@ public sealed class SongSelectSession
     }
 
     /// <summary>Seconds left on the countdown; null while none runs (home, or the countdown off).</summary>
-    public int? TimeLeft => Counting && Timer.IsRunning ? (int)Math.Ceiling(Timer.Remaining.TotalSeconds) : null;
+    public int? TimeLeft => Counting && (Timer.IsRunning || _held) ? (int)Math.Ceiling(Timer.Remaining.TotalSeconds) : null;
 
     /// <summary>The list's cursor settled on a folder (its voice plays).</summary>
     public event Action<int>? FolderCursorMoved;

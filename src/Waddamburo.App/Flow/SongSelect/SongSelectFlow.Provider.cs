@@ -133,7 +133,8 @@ internal sealed partial class SongSelectFlow
                     ? rows(loaded => drawRowArt(loaded, host.Session, movie, row, arguments[1].AsString(), arguments[2].AsString()))
                     : "row.art takes a row, a fill slot and an art form")
                 .Handle("stars.choose", arguments => at(arguments, 0) is { } stars and >= 0 and < 50
-                    ? rows(loaded => chooseStars(loaded, host.Session.Catalog, stars)) : "stars.choose takes an index of stars.songs (0 to 49)")
+                    ? rows(loaded => chooseStars(loaded, host.Session.Catalog, stars, at(arguments, 1), at(arguments, 2)))
+                    : "stars.choose takes an index of stars.songs (0 to 49)")
                 .Handle("song.preview", _ => rows(loaded => previewSong(loaded, host.Session)))
                 .Handle("song.stop", arguments =>
                 {
@@ -413,15 +414,26 @@ internal sealed partial class SongSelectFlow
                     break;
                 }
             movie.Publish("stars.last", lastIndex is { } l ? LumenHostValue.FromNumber(l) : LumenHostValue.Undefined, side + 1);
+            var choice = listed && choiceAccount(side) is { } account ? Shell.Select.DifficultyChoices.Of(account) : null;
+            movie.Publish("stars.choice", choice is { } chosen ? LumenHostValue.FromNumber(chosen.Stars) : LumenHostValue.Undefined, side + 1);
+            movie.Publish("stars.choiceOrder", choice is { } ordered ? LumenHostValue.FromNumber(ordered.Order) : LumenHostValue.Undefined, side + 1);
             movie.Publish("stars.recommended", recommended is { } r ? LumenHostValue.FromNumber(r) : LumenHostValue.Undefined, side + 1);
         }
     }
 
-    private string? chooseStars(LibraryRows rows, SongSelectCatalogView catalog, int stars)
+    // Whose by-difficulty choice a drum's is: its account, at home the guests' together, nobody for a cabinet's guest.
+    private long? choiceAccount(int side) => !Shell.Players.JoinedSides.Contains(side) ? null
+        : TaikoGuest.Profiles[side]?.Baid ?? (Shell.Arcade.Home ? ScoreProfile.LocalGuestBaid : null);
+
+    private string? chooseStars(LibraryRows rows, SongSelectCatalogView catalog, int stars, int? order, int? drum)
     {
+        if (order is < 0 or > 3)
+            return "stars.choose takes an order from 0 to 3";
         var folder = catalog.CourseStarCategory;
         if (folder < 0 || rows.Rows.FirstOrDefault(row => row.Node.Tag is FolderTag tag && tag.Folder == folder).Node is not { } node)
             return "the by-difficulty folder is not listed";
+        if (drum is 1 or 2 && choiceAccount(drum.Value - 1) is { } account)
+            Shell.Select.DifficultyChoices.Keep(account, stars, order);
         catalog.SelectCourseStar(stars / 10, stars % 10 + 1);
         var category = catalog.Categories[folder];
         // Its songs' crowns are kept by place in the folder.

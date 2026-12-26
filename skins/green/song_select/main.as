@@ -1500,6 +1500,7 @@ class GreenStars {
     var clip; var boards; var types; var at; var by; var outer; var baseY; var shown; var fade;
     var type; var course; var star; var filled; // the pick, kept for the next time; filled: what the folder lists
     var rest; var restAt; var fresh;
+    var who; // the drum whose hit chose
 
     function GreenStars(root) {
         this.root = root;
@@ -1549,7 +1550,19 @@ class GreenStars {
         cs.modeTitle_.gotoAndPlay("fadein");
         cs.backshadow_._alpha = 0;
         this.hideNumbers();
+        this.recall();
         this.toCourses();
+    }
+
+    // The first time, the scene starts on what the account chose last, on any day (stars.choice).
+    function recall() {
+        for (var p = 0; p < 2 && this.filled == undefined; p++) {
+            var kept = this.root.joined(p) ? Wd.get("stars.choice", p + 1) : undefined;
+            if (kept == undefined) continue;
+            this.type = this.course = Math.min(3, Math.floor(kept / 10)); // (Nijiiro's ura is on the oni board)
+            this.star = Math.min(STAR_MOST[this.course], kept % 10 + 1);
+            return;
+        }
     }
 
     function hide() {
@@ -1660,7 +1673,7 @@ class GreenStars {
 
     function decided() {
         if (!this.holder().decided) return;
-        var p = this.by;
+        var p = this.who = this.by;
         this.by = -1;
         if (this.phase == "which") {
             this.phase = "whichClosing";
@@ -3134,7 +3147,7 @@ class GreenListLogic {
         this.hits = [];
         var stars = this.root.stars;
         var c = this.centre();
-        if (stars.type == STAR_BACK || !Wd.request("stars.choose", stars.pick())) return;
+        if (stars.type == STAR_BACK || !Wd.request("stars.choose", stars.pick(), undefined, stars.who + 1)) return;
         this.fresh = stars.filled != stars.pick(); // other songs: not where the last ones were left
         stars.filled = stars.pick();
         // The decide's own sound: no drum was hit for it.

@@ -65,13 +65,16 @@ internal sealed partial class GameShell
                 new SceneTransitionRoute(FlowScenes.Entry, new LumenSceneRequest(0, 0, 0), FlowScenes.Logo),
             ]);
 
+    private string? besideSettings(string file) =>
+        Options.ArcadePath is { } arcade ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(arcade))!, file) : null;
+
     private SongSelectSetup createSelect(SongCatalogSnapshot snapshot) =>
         new(Credit, snapshot, Titles, Previews is null ? TracePreviewController.Instance : Previews, PlayRequests, () => Arcade)
         {
             // Next to the settings file (USRDIR/waddamburo); memory only without one. Home only: the list is
             // the machine's, not a player's, so a cabinet's guests and card players get no folder (#6).
-            Favourites = !Arcade.Home ? null : new SongFavourites(Options.ArcadePath is { } arcade
-                ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(arcade))!, "favourites.txt") : null),
+            Favourites = !Arcade.Home ? null : new SongFavourites(besideSettings("favourites.txt")),
+            DifficultyChoices = new DifficultyChoices(besideSettings("difficulty_choices.txt")),
             RecentCharts = side => Sync.Scores is not { } scores ? null
                 : TaikoGuest.Profiles[side] is { } profile ? scores.RecentCharts(profile.Baid)
                 : Arcade.Home ? scores.RecentCharts(ScoreProfile.LocalGuestBaid) : null,

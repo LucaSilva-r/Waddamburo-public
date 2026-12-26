@@ -11,6 +11,8 @@ public sealed class LibraryNode(LibraryNodeKind kind, string title)
     public LibraryNodeKind Kind => kind;
     public string Title => title;
     public string? Subtitle { get; init; }
+    /// <summary>Title and subtitle trade places while the row's board is closed.</summary>
+    public bool SubtitleFirst { get; init; }
     public string? Artist { get; init; }
     /// <summary>A chart's stars (a course's: its songs' are its charts).</summary>
     public int? Stars { get; init; }
@@ -382,6 +384,7 @@ public sealed class LibraryRows
             movie.PublishItem("row.opened", index, LumenHostValue.FromBoolean(_open.Contains(node)));
             movie.PublishItem("row.title", index, LumenHostValue.FromString(node.Title));
             movie.PublishItem("row.subtitle", index, text(node.Subtitle));
+            movie.PublishItem("row.subtitleFirst", index, LumenHostValue.FromBoolean(node.SubtitleFirst));
             movie.PublishItem("row.replacesList", index, LumenHostValue.FromBoolean(node.ReplacesList));
             movie.PublishItem("row.exitsList", index, LumenHostValue.FromBoolean(node.ExitsList));
             movie.PublishItem("row.rolls", index, LumenHostValue.FromBoolean(node.Rolls));
@@ -476,7 +479,7 @@ public sealed class LibraryRows
         }
     }
 
-    private static readonly string[] Names = ["row.kind", "row.genre", "row.source", "row.depth", "row.opened", "row.title", "row.subtitle", "row.count", "row.replacesList", "row.exitsList", "row.rolls",
+    private static readonly string[] Names = ["row.kind", "row.genre", "row.source", "row.depth", "row.opened", "row.title", "row.subtitle", "row.subtitleFirst", "row.count", "row.replacesList", "row.exitsList", "row.rolls",
         "row.stars", "row.course", "row.playable", "row.levels", "row.icons", "row.songRank", "row.branches", "row.support",
         "row.crown", "row.crownCourse", "row.folder", "row.rank", "row.medal"];
 
