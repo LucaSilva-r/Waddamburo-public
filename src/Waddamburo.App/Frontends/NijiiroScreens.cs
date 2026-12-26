@@ -27,8 +27,8 @@ internal sealed class NijiiroScreens : IScreenCompositions
 
     /// <inheritdoc/>
     // Online play is the entry's screen with other boards.
-    public bool Continues(SceneId from, SceneId to) =>
-        from == FlowScenes.Entry && to == FlowScenes.Online || from == FlowScenes.Online && to == FlowScenes.Entry;
+    public bool Continues(SceneId shown, SceneId coming) =>
+        shown == FlowScenes.Entry && coming == FlowScenes.Online || shown == FlowScenes.Online && coming == FlowScenes.Entry;
 
     // TaikOnline's screen: Green's pages in Nijiiro's art (its shared parts), the smoke of the entry's outfits over Don-chan
     // and the player's name plate under him.

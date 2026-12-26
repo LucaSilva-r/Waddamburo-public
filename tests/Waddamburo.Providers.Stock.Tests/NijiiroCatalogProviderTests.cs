@@ -163,7 +163,7 @@ public sealed class NijiiroCatalogProviderTests
             Directory.CreateDirectory(Path.Combine(data, "fumen", "nosound"));
             File.WriteAllBytes(Path.Combine(data, "fumen", "nosound", "nosound_e.bin"), []);
             File.WriteAllBytes(Path.Combine(data, "sound", "song_nosound.nus3bank"), []);
-            Assert.Equal(2, (await new NijiiroCatalogProvider(install, keys: keys) { MetadataCache = cache }.ScanAsync(null, default)).Songs.Count());
+            Assert.Equal(2, (await new NijiiroCatalogProvider(install, keys: keys) { MetadataCache = cache }.ScanAsync(null, default)).Songs.Length);
             await cache.Revalidations; // the warm scan's background check writes the cache: done before the folder goes
         }
         finally

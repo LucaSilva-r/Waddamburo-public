@@ -158,7 +158,7 @@ internal sealed class WaddamburoSkin : ISkin
         {
         }
 
-        public bool Breaking(LumenPlayer kusudama) => false;
+        public bool Breaking(LumenPlayer overlay) => false;
     }
 
     // Our intermissions read transition.phase: covering is at once, revealing is theirs.

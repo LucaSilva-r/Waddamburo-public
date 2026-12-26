@@ -10,6 +10,8 @@ namespace Waddamburo.App.Audio;
 /// </summary>
 internal sealed class GameplaySounds(SoundBank bank, ISoundSet set)
 {
+    private static readonly string[] NoteVoices = ["roll.voice", "balloon.popped", "kusudama.popped"];
+
     private readonly Dictionary<SoundRequest, IReadOnlyList<SoundCue>> _described = [];
 
     /// <summary>Waiwai gameplay plays its own drum tone.</summary>
@@ -84,7 +86,7 @@ internal sealed class GameplaySounds(SoundBank bank, ISoundSet set)
             int? lane = lanes.Count == 2 ? index : null;
             if (silent(lane))
                 continue;
-            var requests = new[] { "roll.voice", "balloon.popped", "kusudama.popped" }.Select(name => request(name, lane))
+            var requests = NoteVoices.Select(name => request(name, lane))
                 .Concat(Enumerable.Range(1, Math.Min(lanes[index].Notes, 5000) / 10).Select(static ten => ten * 10)
                     .Where(combo => callsCombo(lanes[index].Course, combo)).Select(combo => request("combo.voice", lane, combo)))
                 .Concat([request("kusudama.failed", lane), request("banner.fail", lane), request("banner.clear", lane),

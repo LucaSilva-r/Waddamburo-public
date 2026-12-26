@@ -278,7 +278,7 @@ public sealed class GameplayGameMovies(
 
     // The game's kusudama root stops right after EndResult; its 'kusudama' clip then plays the break
     // (ResultHigh/Low/Miss) and stops once the ball has faded out.
-    public bool Breaking(LumenPlayer kusudama) => game(kusudama)?.IsInstancePlaying("kusudama") == true;
+    public bool Breaking(LumenPlayer overlay) => game(overlay)?.IsInstancePlaying("kusudama") == true;
 
     /// <summary>The target's hit ring (a GOOD's), alone: no judgement, combo or score (the audio calibration).</summary>
     public void FlashTarget() => game(target)?.TryGotoLabel("hit_effect", "hit_ryo");

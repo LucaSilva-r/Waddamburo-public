@@ -2,12 +2,13 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Skins.Nijiiro;
-using Xunit;
 
 namespace Waddamburo.App.Tests;
 
 public sealed class NijiiroArtworkTests
 {
+    private static readonly string[] PartKinds = ["shapes", "texts", "sprites"];
+
     [Fact]
     public void ShapesAndPartsOfThemAreNamedInOneString()
     {
@@ -45,7 +46,7 @@ public sealed class NijiiroArtworkTests
         {
             var json = JsonNode.Parse(File.ReadAllText(Path.Combine(skin, "parts", "movie.json")), documentOptions:
                 new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true })!;
-            return [.. new[] { "shapes", "texts", "sprites" }.SelectMany(kind => json[kind]!.AsObject().Select(part => $"{kind}/{part.Key}"))];
+            return [.. PartKinds.SelectMany(kind => json[kind]!.AsObject().Select(part => $"{kind}/{part.Key}"))];
         }
         Assert.Empty(parts(InstalledSkins.GreenOverlays).Except(parts(InstalledSkins.NijiiroScripts)));
     }

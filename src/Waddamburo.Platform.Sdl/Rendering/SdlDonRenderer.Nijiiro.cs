@@ -45,6 +45,9 @@ public sealed unsafe partial class SdlDonRenderer
     }
 
     /// <summary>Writes the palette (bones 1..) for a player's current frame; returns the face expression.</summary>
+    /// <param name="player">Whose Don-chan is posed.</param>
+    /// <param name="palette">Receives the bones' matrices.</param>
+    /// <param name="turned">The turn of the whole body.</param>
     /// <param name="centred">The body stays put (a picture), as Green's preview does.</param>
     private int poseNijiiro(Player player, Span<Matrix4x4> palette, Matrix4x4 turned, bool centred)
     {
@@ -193,6 +196,8 @@ public sealed unsafe partial class SdlDonRenderer
         }
 
         var meshes = new List<GpuMesh>();
+        Span<float> weights = stackalloc float[4];
+        Span<float> bones = stackalloc float[4];
         foreach (var item in mesh.Objects)
         {
             var label = model.Entries.FirstOrDefault(entry => entry.MeshObject == item.Name && entry.SubIndex == item.SubIndex)?.Material ?? "";
@@ -206,8 +211,8 @@ public sealed unsafe partial class SdlDonRenderer
             var vertices = new GpuVertex[item.Positions.Length];
             for (var v = 0; v < vertices.Length; v++)
             {
-                Span<float> weights = stackalloc float[4];
-                Span<float> bones = stackalloc float[4];
+                weights.Clear();
+                bones.Clear();
                 var influences = item.Influences.IsDefaultOrEmpty ? [] : item.Influences[v];
                 if (influences.IsEmpty)
                     (weights[0], bones[0]) = (1, rigid);

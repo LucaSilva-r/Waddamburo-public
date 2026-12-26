@@ -245,7 +245,7 @@ public sealed class NijiiroLumenFormatTests
     }
 
     [Fact]
-    public void Nus3BankIndex_ParsesPlayableTonesContainersAndHeaders()
+    public void Nus3BankIndexParsesPlayableTonesContainersAndHeaders()
     {
         using var tone = new MemoryStream();
         writeU32(tone, 5); // playable, container, empty, playable looping, playable alias target

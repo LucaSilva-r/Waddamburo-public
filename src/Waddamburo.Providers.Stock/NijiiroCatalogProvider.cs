@@ -24,6 +24,7 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
     private const string Courses = "enhmx";
     private static readonly string[] StarFields = ["starEasy", "starNormal", "starHard", "starMania", "starUra"];
     private static readonly string[] BranchFields = ["branchEasy", "branchNormal", "branchHard", "branchMania", "branchUra"];
+    private static readonly string[] PartSets = ["", "1"];
     // genreNo 0-7, named as the Song Select categories are (their art and colours).
     private static readonly string[] Genres = ["J-POP", "Anime", "Kids", "Vocaloid", "Game Music", "Namco Original", "Variety", "Classical"];
 
@@ -406,7 +407,7 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
         {
             if (text(entry, "id") is not { } id)
                 continue;
-            var sets = new[] { "", "1" }
+            var sets = PartSets
                 .Select(suffix => (IReadOnlyDictionary<string, string>)names
                     .Select(name => (name, path: text(entry, name + suffix)))
                     .Where(static pair => !string.IsNullOrEmpty(pair.path))

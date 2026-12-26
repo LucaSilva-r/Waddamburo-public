@@ -1,4 +1,3 @@
-using Waddamburo.Catalog;
 
 namespace Waddamburo.Skins.Green.Screens;
 

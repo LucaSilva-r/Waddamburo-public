@@ -1286,9 +1286,9 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                 layers.Layer("onp_kadon"),
                 // One onp_moji player per text label (a traced clone per note, parked on its label). Nijiiro's notes carry
                 // their own text: no onp_moji.
-                !layers.ContainsKey("onp_moji") ? null : NoteTextLabels.ToDictionary(label => label, label =>
+                !layers.TryGetValue("onp_moji", out var textLayer) ? null : NoteTextLabels.ToDictionary(label => label, label =>
                     {
-                        var text = layers["onp_moji"] with { Player = content("onp_moji").CreatePlayer() };
+                        var text = textLayer with { Player = content("onp_moji").CreatePlayer() };
                         if (!text.Player.TryGotoLabel("", label, play: false))
                             throw new InvalidDataException($"Note text movie is missing label '{label}'.");
                         return text;
@@ -1299,9 +1299,9 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                 // Each scene movie's role, the modcharts' universal markers (dancers, gauge, …).
                 roles: layers.GroupBy(static pair => pair.Value.Player).ToDictionary(static group => group.Key, static group => group.First().Key),
                 flies: _flights.Owns, artScale: gameplaySkin.LaneArtScale,
-                shortNotes: !layers.ContainsKey("onp_do") ? null : new Dictionary<string, LumenSceneLayer>
+                shortNotes: !layers.TryGetValue("onp_do", out var shortDo) ? null : new Dictionary<string, LumenSceneLayer>
                 {
-                    ["do"] = layers["onp_do"],
+                    ["do"] = shortDo,
                     ["ko"] = layers["onp_ko"],
                     ["ka"] = layers["onp_ka"],
                 });

@@ -15,7 +15,13 @@ namespace Waddamburo.Skins.Nijiiro;
 public sealed class NijiiroGameplaySkin : IGameplaySkin
 {
     /// <summary>A name_plate movie: the drum, the name, and its title on the title's background.</summary>
+    /// <param name="board">The movie holding the plate.</param>
+    /// <param name="side">0 = 1P, 1 = 2P.</param>
+    /// <param name="name">The player's name.</param>
+    /// <param name="title">Their title; empty = none shown.</param>
+    /// <param name="plate">The title's background.</param>
     /// <param name="main">The plate's main clip, where the movie is part of another.</param>
+    /// <param name="seated">False for an entry not yet at a drum: no drum mark.</param>
     public static void SetNamePlate(LumenPlayer board, int side, string name, string title, int plate, string main = "main", bool seated = true)
     {
         var drum = side == 1 ? "2p" : "1p";

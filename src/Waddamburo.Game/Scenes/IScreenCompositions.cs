@@ -28,7 +28,7 @@ public interface IScreenCompositions
     SceneDefinition AiBattle(SceneId id, Formats.Layout.EnsoLayout layout) => GameplaySceneComposition.CreateAiBattle(id, layout);
 
     /// <summary>Both screens are the same movies: the one on screen goes on as the other, with no cover and no load.</summary>
-    bool Continues(SceneId from, SceneId to) => false;
+    bool Continues(SceneId shown, SceneId coming) => false;
 
     SceneDefinition Results { get; }
 

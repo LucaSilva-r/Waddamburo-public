@@ -77,5 +77,5 @@ public sealed class GreenLaneMovies : ILaneMovies
 
     public void Struck(LumenPlayer note) => _movies.Struck(note);
 
-    public bool Breaking(LumenPlayer kusudama) => _movies.Breaking(kusudama);
+    public bool Breaking(LumenPlayer overlay) => _movies.Breaking(overlay);
 }
