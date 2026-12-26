@@ -231,7 +231,7 @@ internal sealed partial class SongSelectFlow(GameShell shell, GameplayFlow gamep
     /// The back button on Song Select / Dan Select: our movie hears select.back and steps back itself (true); the
     /// game's movie has no such step (false).
     /// </summary>
-    public bool Back()
+    public override bool Back()
     {
         if (Shell.Active.Id == FlowScenes.DaniSelect)
         {

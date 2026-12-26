@@ -113,7 +113,11 @@ public static class MovieMerge
                 .. child.Shapes.Select(each => each with
                 {
                     CharacterId = each.CharacterId + characters,
-                    Geometry = [.. each.Geometry.Select(quad => quad with { TextureIndex = quad.TextureIndex + (uint)textureOffset })],
+                    Geometry = [.. each.Geometry.Select(quad => quad with
+                    {
+                        // (A shape without a texture names its colour there.)
+                        TextureIndex = quad.TextureIndex + (quad.Flags >> 16 == 0 ? colours : (uint)textureOffset),
+                    })],
                 }),
             ],
             Texts =

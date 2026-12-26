@@ -68,6 +68,7 @@ internal sealed class PlayerSetupFlow : IDisposable
         public long Baid;
         public bool Ready;
         public bool Touched; // this drum picked something (an untouched idle drum never plays)
+        public int Idle; // ticks since its last hit
         public ScoreProfile? Visitor; // a friend's profile (Friend) once paired
         public string? Code;
         public string? QrUrl; // the page the code is entered on, code filled in (scanned from the stand)
@@ -132,8 +133,11 @@ internal sealed class PlayerSetupFlow : IDisposable
         loadAvatars();
     }
 
-    /// <summary>Reopens from the entry with its players preselected (a guest on Guest, a visitor on Friend).</summary>
-    public void Reopen(IReadOnlyList<ScoreProfile?> profiles, IReadOnlyCollection<int> joined)
+    /// <summary>
+    /// Reopens from the entry with its players preselected (a guest on Guest, a visitor on Friend);
+    /// <paramref name="ready"/>: the drum locked in already, for the other one to choose.
+    /// </summary>
+    public void Reopen(IReadOnlyList<ScoreProfile?> profiles, IReadOnlyCollection<int> joined, int ready = -1)
     {
         IsOpen = true;
         _starter = -1;
@@ -144,6 +148,7 @@ internal sealed class PlayerSetupFlow : IDisposable
         {
             var profile = profiles[index];
             _sides[index].Touched = true;
+            _sides[index].Ready = index == ready;
             if (profile is null)
                 select(_sides[index], SetupChoiceKind.Guest);
             else if (_book.Accounts.All(account => account.Baid != profile.Baid))
@@ -176,6 +181,21 @@ internal sealed class PlayerSetupFlow : IDisposable
     /// <summary>What each column shows now.</summary>
     public SetupColumn[] Columns() => [column(0), column(1)];
 
+    /// <summary>What the drums choose from, in order.</summary>
+    public IReadOnlyList<SetupChoice> Choices => choices();
+
+    /// <summary>Which of <see cref="Choices"/> a column shows.</summary>
+    public int Position(int index) => position(index, choices());
+
+    /// <summary>
+    /// A free drum's first hit only sits down (it picks nothing yet), and the start waits for everybody seated to lock
+    /// in, unless they have not hit for <see cref="IdleTicks"/>.
+    /// </summary>
+    public bool SeatFirst { get; set; }
+
+    /// <summary>15 seconds: a drum hit by accident does not hold the other player forever.</summary>
+    public const int IdleTicks = 900;
+
     private int _starter = -1; // the drum Open started on (its column shows its default account before any hit)
 
     /// <summary>Per tick while open, with that tick's key presses.</summary>
@@ -199,6 +219,8 @@ internal sealed class PlayerSetupFlow : IDisposable
         // the mouse wheel go to the left column, or the right one (ArrowsRight).
         bool up = keys.IsDown(SdlKeyboardKey.Left) || keys.IsDown(SdlKeyboardKey.WheelUp),
             down = keys.IsDown(SdlKeyboardKey.Right) || keys.IsDown(SdlKeyboardKey.WheelDown);
+        foreach (var side in _sides)
+            side.Idle++;
         input(0, keys.IsDown(SdlKeyboardKey.D) || !ArrowsRight && up, keys.IsDown(SdlKeyboardKey.K) || !ArrowsRight && down,
             keys.IsDown(SdlKeyboardKey.F) || keys.IsDown(SdlKeyboardKey.J));
         input(1, keys.IsDown(SdlKeyboardKey.Z) || ArrowsRight && up, keys.IsDown(SdlKeyboardKey.V) || ArrowsRight && down,
@@ -232,6 +254,14 @@ internal sealed class PlayerSetupFlow : IDisposable
     private void input(int index, bool left, bool right, bool centre)
     {
         var side = _sides[index];
+        if (left || right || centre)
+            side.Idle = 0;
+        if (SeatFirst && (left || right || centre) && !side.Touched && index != _starter)
+        {
+            side.Touched = true;
+            Hit?.Invoke(index, centre);
+            return;
+        }
         if (left || right)
         {
             Hit?.Invoke(index, false);
@@ -285,7 +315,8 @@ internal sealed class PlayerSetupFlow : IDisposable
         // confirm); options (Join with code, Sign in) stay out, and one mid-code holds the start.
         var playing = Enumerable.Range(0, 2).Select(playsIfStarted).ToArray();
         if (!_sides.Any(static side => side.Ready) || _sides.Any(static side => !side.Ready && side.Code is not null)
-            || playing.All(static value => value) && sameAccount())
+            || playing.All(static value => value) && sameAccount()
+            || SeatFirst && _sides.Any(static side => side.Touched && !side.Ready && side.Idle < IdleTicks))
             return;
         var profiles = new ScoreProfile?[2];
         for (var index = 0; index < 2; index++)
@@ -371,6 +402,7 @@ internal sealed class PlayerSetupFlow : IDisposable
         select(side, choice);
         side.Ready = false;
         side.Touched = false;
+        side.Idle = 0;
         side.Visitor = null;
         side.Code = null;
         side.Message = null;

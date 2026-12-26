@@ -93,7 +93,7 @@ internal sealed partial class GameShell
         {
             StartScene.Boot => FlowScenes.Boot,
             StartScene.Attract => Frontend.ScriptedScreens ? FlowScenes.Boot : FlowScenes.Logo,
-            StartScene.Entry => FlowScenes.Entry,
+            StartScene.Entry => Setup is { SeatFirst: true } ? Home() : FlowScenes.Entry,
             StartScene.SongSelect or StartScene.SongSelect2P or StartScene.AiSongSelect => FlowScenes.SongSelect,
             StartScene.DaniSelect => FlowScenes.DaniSelect,
             StartScene.ResultFail or StartScene.ResultAlmost or StartScene.ResultClear or StartScene.WaiwaiResult

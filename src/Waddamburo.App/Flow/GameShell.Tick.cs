@@ -156,21 +156,19 @@ internal sealed partial class GameShell
                 if (!select.Back() && Match.Picked)
                     OpenMenu();
             }
-            else if (scene is EntryFlow entry)
-                entry.Back();
-            else if (scene is OnlineFlow online)
-                online.Back();
             else if (scene is DonRoomFlow room)
                 room.StepBack();
+            else
+                scene.Back();
         }
         // The Don-chan room is a page of the lobby: Escape (B, Backspace) goes back to it, not to the pause menu. The
         // Green lobby likewise steps back (a page, out of the room, then to the entry): it has no back control of its own.
         if (escape && !overlayOpen && (scene is DonRoomFlow || scene is OnlineFlow && !freeMovies))
         {
             if (scene is DonRoomFlow room)
-                room.Back();
+                room.Leave();
             else
-                ((OnlineFlow)scene).Back();
+                scene.Back();
             escape = false;
         }
         // A second player's join from Song Select: back goes to the songs, not to the pause menu.

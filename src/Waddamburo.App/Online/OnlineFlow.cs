@@ -134,7 +134,11 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
     }
 
     /// <summary>The back button: a page back, out of the room, then to the entry.</summary>
-    public void Back() => back();
+    public override bool Back()
+    {
+        back();
+        return true;
+    }
 
     private string? back()
     {

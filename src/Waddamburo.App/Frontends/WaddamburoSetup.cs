@@ -35,6 +35,16 @@ internal sealed class WaddamburoSetup : IDisposable
 
     public bool IsOpen => _flow.IsOpen;
 
+    /// <inheritdoc cref="PlayerSetupFlow.SeatFirst"/>
+    public bool SeatFirst { get => _flow.SeatFirst; init => _flow.SeatFirst = value; }
+
+    public SetupColumn[] Columns() => _flow.Columns();
+
+    public IReadOnlyList<SetupChoice> Choices => _flow.Choices;
+
+    /// <summary>The sign-in under way (its code is not a column's) and its drum.</summary>
+    public (PendingSignIn SignIn, int Side)? SignIn => _flow.SignIn is { } pending ? (pending, _flow.WorkSide) : null;
+
     /// <summary>After the choice: the mode dial (a new session), or straight back to the songs (a join from Song Select).</summary>
     public string Next => _toSongs ? "songs" : "modes";
 
@@ -52,12 +62,24 @@ internal sealed class WaddamburoSetup : IDisposable
     /// </summary>
     public void Rejoin(int joining, bool toSongs)
     {
+        remember(toSongs);
+        // The joining drum starts on Guest, touched: it plays unless it chooses otherwise.
+        _flow.Reopen(_before!, [.. _beforeJoined!, joining], ready: SeatFirst ? 1 - joining : -1);
+    }
+
+    /// <summary>Back from the modes: the players in choose again.</summary>
+    public void Reopen()
+    {
+        remember(toSongs: false);
+        _flow.Reopen(_before!, _beforeJoined!);
+    }
+
+    private void remember(bool toSongs)
+    {
         _toSongs = toSongs;
         _shownTicks = 0;
         _before = [.. TaikoGuest.Profiles];
         _beforeJoined = [.. shell.Players.JoinedSides];
-        // The joining drum starts on Guest, touched: it plays unless it chooses otherwise.
-        _flow.Reopen(_before, [.. _beforeJoined, joining]);
     }
 
     /// <summary>One tick: the flow takes the drums while it is up (true: the keys are spent).</summary>
@@ -97,6 +119,10 @@ internal sealed class WaddamburoSetup : IDisposable
         movie.Publish("seat.next", LumenHostValue.FromString(next));
         if (!flow.IsOpen)
             return;
+        var choices = flow.Choices;
+        movie.Publish("seat.picks", LumenHostValue.FromNumber(choices.Count));
+        for (var index = 0; index < choices.Count; index++)
+            movie.PublishItem("seat.picks.kind", index, LumenHostValue.FromString(kind(choices[index])));
         var columns = flow.Columns();
         var signIn = flow.SignIn;
         static LumenHostValue text(string? value) => value is null ? LumenHostValue.Undefined : LumenHostValue.FromString(value);
@@ -105,13 +131,8 @@ internal sealed class WaddamburoSetup : IDisposable
             var column = columns[side];
             var drum = side + 1;
             var signing = signIn is not null && flow.WorkSide == side;
-            movie.Publish("seat.choice", LumenHostValue.FromString(column.Choice.Kind switch
-            {
-                SetupChoiceKind.Account => "account",
-                SetupChoiceKind.Friend => column.Choice.Baid != 0 ? "friend" : "code",
-                SetupChoiceKind.AddAccount => "signIn",
-                _ => "guest",
-            }), drum);
+            movie.Publish("seat.pick", LumenHostValue.FromNumber(flow.Position(side)), drum);
+            movie.Publish("seat.choice", LumenHostValue.FromString(kind(column.Choice)), drum);
             movie.Publish("seat.label", LumenHostValue.FromString(column.Choice.Label), drum);
             movie.Publish("seat.ready", LumenHostValue.FromBoolean(column.Ready), drum);
             movie.Publish("seat.waiting", LumenHostValue.FromBoolean(column.Waiting), drum);
@@ -127,6 +148,14 @@ internal sealed class WaddamburoSetup : IDisposable
         }
     }
 
+    private static string kind(SetupChoice choice) => choice.Kind switch
+    {
+        SetupChoiceKind.Account => "account",
+        SetupChoiceKind.Friend => choice.Baid != 0 ? "friend" : "code",
+        SetupChoiceKind.AddAccount => "signIn",
+        _ => "guest",
+    };
+
     // The players chosen: their profiles first, then they join the entry on screen (the movie goes on from there).
     private void confirmed(ScoreProfile?[] profiles, bool[] playing)
     {
@@ -135,7 +164,10 @@ internal sealed class WaddamburoSetup : IDisposable
         for (var side = 0; side < 2; side++)
         {
             if (!playing[side])
+            {
+                shell.Hosts.Entry?.Session?.Leave(side); // in before, and no longer
                 continue;
+            }
             TaikoGuest.Profiles[side] = profiles[side];
             if (profiles[side] is { } profile)
             {

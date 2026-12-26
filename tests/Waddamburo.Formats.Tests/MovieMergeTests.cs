@@ -14,12 +14,13 @@ public sealed class MovieMergeTests
     {
         // Root 3 holds "main" (2), which holds "left" and "right" (both the empty 1).
         var movie = Movie(3, ["", "main", "left", "right"],
-            Sprite(1), Sprite(2, Place(1, 2, 0), Place(1, 3, 1)), Sprite(3, Place(2, 1, 0)));
+            Sprite(1), Sprite(2, Place(1, 2, 0), Place(1, 3, 1)), Sprite(3, Place(2, 1, 0))) with { ColorTransforms = [default, default] };
         // The child: its own "right" string has another number, and its art its own texture 0.
         var child = Movie(2, ["", "art", "right"], Sprite(2, Place(1, 1, 0), LmbTimelineCommand.FrameLabel(2, 0, 0, default),
             LmbTimelineCommand.DoAction(0, 0, default))) with
         {
-            Shapes = [new(1, 1, [], [new([], 0, 0, default)], default)],
+            // (Without a texture a shape names its colour in its place.)
+            Shapes = [new(1, 1, [], [new([], 0, 0x410000, default), new([], 0, 0, default)], default)],
             Translations = [new(5, 6)],
             // gotoAndPlay("right"), then end.
             Actions = [Action([0x8C, 0x02, 0x00, 0x02, 0x00, 0x06, 0x00])],
@@ -36,7 +37,7 @@ public sealed class MovieMergeTests
         var art = root.Timeline.FirstOfKind(LmbCommandKind.PlaceObject)!.Value;
         Assert.Equal("art", merged.Strings[(int)art.NameStringIndex].Value);
         Assert.Equal(new(5, 6), merged.Translations[art.PositionIndex]);
-        Assert.Equal(7u, merged.Shapes.Single(shape => shape.CharacterId == art.CharacterId).Geometry[0].TextureIndex);
+        Assert.Equal([7u, 2u], merged.Shapes.Single(shape => shape.CharacterId == art.CharacterId).Geometry.Select(static each => each.TextureIndex));
         var action = merged.Actions[(int)root.Timeline.FirstOfKind(LmbCommandKind.DoAction)!.Value.ActionIndex];
         Assert.Equal("right", merged.Strings[action.Bytecode[3]].Value);
     }

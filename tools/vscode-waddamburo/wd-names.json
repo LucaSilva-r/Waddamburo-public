@@ -605,7 +605,7 @@
       "name": "don.motion",
       "kind": "request",
       "type": "motion: text, loop: text, drum: number (1 or 2)",
-      "scope": "select",
+      "scope": "select entry",
       "description": "A drum's Don-chan plays a motion, then loops the second (either may be undefined). Frontends whose Don-chan the script drives.",
       "sample": "\"full_combo\", \"result_clear_loop\", 1"
     },
@@ -1658,6 +1658,30 @@
       "sample": "true"
     },
     {
+      "name": "entry.dan",
+      "kind": "state",
+      "type": "bool",
+      "scope": "entry",
+      "description": "The dan dojo can be entered (session.start \"dan\"): it is installed and one player is in.",
+      "sample": "true"
+    },
+    {
+      "name": "entry.music",
+      "kind": "request",
+      "type": "name: text",
+      "scope": "entry",
+      "description": "Plays this music of the game's in a loop in place of the one before (Nijiiro: bank/tone).",
+      "sample": "\"bgm_entry_v12a/primal_loop\""
+    },
+    {
+      "name": "costume.preset",
+      "kind": "request",
+      "type": "preset: number (0 the usual look, 1 to 4), drum: number (1 or 2)",
+      "scope": "entry",
+      "description": "This drum's guest puts on one of the outfits offered (Nijiiro).",
+      "sample": "2, 1"
+    },
+    {
       "name": "costume.whole",
       "kind": "list",
       "type": "number",
@@ -1784,6 +1808,46 @@
       "scope": "entry",
       "description": "The name of this drum's choice: the account's or friend's, or the option's.",
       "sample": "Don-chan"
+    },
+    {
+      "name": "seat.picks",
+      "kind": "state",
+      "type": "number",
+      "scope": "entry",
+      "description": "How many choices who's playing? offers.",
+      "sample": "4"
+    },
+    {
+      "name": "seat.picks.kind",
+      "kind": "list",
+      "type": "text",
+      "scope": "entry",
+      "description": "What each choice is: guest, account, code or signIn, as seat.choice.",
+      "sample": "account"
+    },
+    {
+      "name": "seat.pick",
+      "kind": "state",
+      "type": "number",
+      "scope": "entry",
+      "description": "Which of the choices this drum shows: an index of seat.picks.",
+      "sample": "1"
+    },
+    {
+      "name": "seat.heading",
+      "kind": "state",
+      "type": "text",
+      "scope": "entry",
+      "description": "What this drum's window says over the choice, with the seconds left while a code is up (Nijiiro).",
+      "sample": "Who is playing?"
+    },
+    {
+      "name": "seat.choose",
+      "kind": "request",
+      "type": "",
+      "scope": "entry",
+      "description": "Who's playing? again, with the players in choosing (back from the modes).",
+      "sample": ""
     },
     {
       "name": "seat.waiting",

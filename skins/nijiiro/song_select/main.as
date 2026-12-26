@@ -2166,7 +2166,12 @@ this.onEnterFrame = function() {
         var l = this.pressed(p, LEFT, 1);
         var r = this.pressed(p, RIGHT, 2);
         var d = this.pressed(p, DON, 4);
-        if (!this.joined(p)) continue;
+        if (!this.joined(p)) {
+            // At home the free drum's player says who they are on the entry, then the songs are back.
+            if ((l || r || d) && this.main.credit_side_instance_2._visible && Wd.get("song.stages") == undefined && this.list.state != "picked")
+                Wd.request("select.join", p + 1);
+            continue;
+        }
         hits[this.playerAt(1) >= 0 ? p : 0] = {left: l, right: r, don: d};
         left = left || l;
         right = right || r;

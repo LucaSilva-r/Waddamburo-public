@@ -964,10 +964,10 @@ internal sealed partial class GameShell : IDisposable
                 _avatars = new Frontends.AvatarCache(Options.Accounts,
                     Path.Combine(Path.GetDirectoryName(options.ScoresPath) ?? ".", "avatars"),
                     Online.UpdateGate.Server(Arcade) is { } avatarServer ? Waddamburo.Services.Scores.ScoreClient.CreateHttp(avatarServer, Arcade.ServerInsecure) : null);
-            // Nijiiro's entry seats its players itself: no setup of ours takes the drums there, only the account choice before it.
-            var ownEntry = Frontend.ScriptedScreens;
+            // Nijiiro's own entry script seats its players itself: no setup of ours takes the drums there, only the account choice before it.
+            var ownEntry = Frontend.ScriptedScreens && !DiagnosticSwitches.NijiiroOwn;
             if (!ownEntry && !Frontend.Attract && Arcade.Home && Options.Accounts is { } waddamburoBook)
-                Setup = new Frontends.WaddamburoSetup(this, waddamburoBook, options.ScoresPath);
+                Setup = new Frontends.WaddamburoSetup(this, waddamburoBook, options.ScoresPath) { SeatFirst = Frontend.ScriptedScreens };
             else if (!ownEntry && Arcade.Home && Options.Accounts is { } setupBook)
                 _playerSetup = new PlayerSetupController(this, setupBook, options.FontPath, options.ServiceFontPath ?? options.FontPath, options.ScoresPath);
             else if (ownEntry && Arcade.Home && _avatars is { } pictures)
@@ -1038,7 +1038,12 @@ internal sealed partial class GameShell : IDisposable
             if (Frontend.ScriptedScreens)
             {
                 Waddamburo.Skins.Nijiiro.NijiiroSongSelectRewrite.Script = DiagnosticSwitches.NijiiroOwn ? script(InstalledSkins.NijiiroScripts, "song_select") : null;
-                MovieContent.Compose = Waddamburo.Skins.Nijiiro.NijiiroSongSelectRewrite.Compose;
+                // ponytail: at home only; a cabinet's coins and cards still run the game's own entry.
+                Waddamburo.Skins.Nijiiro.NijiiroEntryRewrite.Script = DiagnosticSwitches.NijiiroOwn && Setup is not null ? script(InstalledSkins.NijiiroScripts, "entry") : null;
+                if (Frontends.NijiiroScreens.OwnEntry)
+                    Catalog.Replace(Frontends.NijiiroScreens.Entry);
+                MovieContent.Compose = static (archive, content, load) => Waddamburo.Skins.Nijiiro.NijiiroEntryRewrite.Compose(archive,
+                    Waddamburo.Skins.Nijiiro.NijiiroSongSelectRewrite.Compose(archive, content, load), load);
                 Frontends.NijiiroSceneFlow.UseEnsoMovies(MovieContent, Arcade);
             }
             _presenter = new ScenePresenter(Application, MovieContent, () => Arcade.UpscaleTextures && Application.ShowUpscaled ? Upscale?.Scale ?? 0 : 0);
@@ -1134,7 +1139,7 @@ internal sealed partial class GameShell : IDisposable
             var entry = new EntryFlow(this);
             var ending = new CreditEndFlow(this, _gameplay);
             var songSelect = SongSelectFlow = new SongSelectFlow(this, _gameplay, calibration);
-            _scenes = Frontend.ScriptedScreens ? nijiiroFlows(songSelect, _gameplay, calibration, benchmarkSong)
+            _scenes = Frontend.ScriptedScreens ? nijiiroFlows(entry, songSelect, _gameplay, calibration, benchmarkSong)
                 : !Frontend.Attract
                 ? waddamburoFlows(entry, songSelect, _gameplay, calibration, benchmarkSong)
                 : flowTable(_attract, entry, songSelect, _gameplay, calibration, benchmarkSong, ending, new OnlineFlow(this), DonRoom);

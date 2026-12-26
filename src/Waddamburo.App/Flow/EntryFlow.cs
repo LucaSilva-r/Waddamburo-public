@@ -16,6 +16,12 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
     private readonly string? _jingle = shell.Options.JinglePath ?? shell.FindJingle("JINGLE_ENTRY.nub");
     private AudioPlaybackHandle? _bgm;
 
+    /// <summary>A frontend whose entry has its own music and requests: no jingle or menu songs of ours; it adds the requests.</summary>
+    public Action<WdRequests>? Requests { get; set; }
+
+    /// <summary>Our movie is set up: the players and the setup are told to it.</summary>
+    public bool Ready => _ready && ReferenceEquals(_oursScene, Shell.Active);
+
     public override ScreenKind ScreenFor(SceneId scene) => ScreenKind.Entry;
 
     public override bool AcceptsCards => !Shell.Hosts.EntryCardPending;
@@ -36,7 +42,7 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
         // Song Select comes next: its ~1,400 textures decode and upload in the background meanwhile
         // (loading it at the switch froze the game ~0.7 s). Its movies are the same for either side.
         Shell.Scenes.Prefetch(Shell.Screens.SongSelect([0]));
-        if (_jingle is null || Shell.Audio is not { } audio)
+        if (Requests is not null || _jingle is null || Shell.Audio is not { } audio)
             return;
         // --play-jingle plays it once (a sync check); the scene itself loops it.
         _bgm = Shell.Options.JinglePath is null ? audio.PlayLoop(_jingle, AudioBus.Bgm) : audio.PlayOneShot(_jingle, AudioBus.Bgm);
@@ -90,7 +96,7 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
     private const int EntrySeconds = 50; // the game's entry asks StartTimer(50)
 
     /// <summary>The back button on Entry: our movie hears entry.back and steps back out of its mode dial.</summary>
-    public bool Back()
+    public override bool Back()
     {
         if (_ours is not { } movie || !ReferenceEquals(_oursScene, Shell.Active))
             return false;
@@ -146,7 +152,9 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
         var movies = Shell.Active.Player.Layers.Select(static layer => layer.Player).ToArray();
         if (!movies.SequenceEqual(_asking))
         {
-            new WdRequests("entry").Handle("session.start", startMode).Handle("player.join", join)
+            var requests = new WdRequests("entry");
+            Requests?.Invoke(requests);
+            requests.Handle("session.start", startMode).Handle("player.join", join)
                 .Handle("entry.consumeBack", _ => { _backHandled = true; return null; })
                 .Handle("drum.sounds", arguments =>
                 {
@@ -155,6 +163,13 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
                 })
                 .Handle("seat.press", arguments => Shell.Setup is { } setup ? setup.Press(arguments)
                     : Shell.PlayerSetup is { } home ? home.Press(arguments) : "this frontend has no player setup")
+                .Handle("seat.choose", _ =>
+                {
+                    if (Shell.Setup is not { IsOpen: false } setup)
+                        return "who's playing? is up already, or not here";
+                    setup.Reopen();
+                    return null;
+                })
                 .Install(movies);
             _asking = movies;
         }
@@ -175,7 +190,7 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
             _ready = true;
             host.InitInfo();
             // Our menu plays the libraries' songs (the music player) instead of the entry's jingle; Green keeps its jingle.
-            if (!Shell.Frontend.GameMovies && Shell.Jukebox is { Active: false } jukebox && Shell.Options.JinglePath is null)
+            if (Requests is null && !Shell.Frontend.GameMovies && Shell.Jukebox is { Active: false } jukebox && Shell.Options.JinglePath is null)
             {
                 if (_bgm is { } bgm)
                     Shell.Audio?.Mixer.Stop(bgm, TimeSpan.FromMilliseconds(20));

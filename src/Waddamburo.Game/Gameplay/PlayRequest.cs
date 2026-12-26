@@ -25,9 +25,12 @@ public static class TaikoGuest
     /// <summary>The longest official title; the name board is laid out for it (servers may send more).</summary>
     public const int MaxTitleLength = 20;
 
-    public static string Title(int side)
+    public static string Title(int side) => Title(Profiles.ElementAtOrDefault(side));
+
+    /// <summary>A player's title as the name board can hold it.</summary>
+    public static string Title(Scores.ScoreProfile? profile)
     {
-        var title = new System.Globalization.StringInfo(Profiles.ElementAtOrDefault(side)?.Title ?? "");
+        var title = new System.Globalization.StringInfo(profile?.Title ?? "");
         return title.LengthInTextElements > MaxTitleLength ? title.SubstringByTextElements(0, MaxTitleLength) : title.String;
     }
 

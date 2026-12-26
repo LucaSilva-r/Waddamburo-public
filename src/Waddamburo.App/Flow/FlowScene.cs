@@ -60,6 +60,9 @@ internal abstract class FlowScene(GameShell shell)
     {
     }
 
+    /// <summary>The back button: the scene's movie steps back itself (true), or has no such step.</summary>
+    public virtual bool Back() => false;
+
     /// <summary>Per display frame (live input reaches only this callback).</summary>
     public virtual void UpdateFrame(SdlKeyboardSnapshot keys)
     {

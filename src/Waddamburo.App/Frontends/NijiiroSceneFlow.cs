@@ -21,7 +21,7 @@ namespace Waddamburo.App.Frontends;
 /// (<see cref="NijiiroLuaScreen"/>) over the empty scene the shell shows. A song picked in its Song Select starts the
 /// engine's gameplay; the engine's results come back to its results scene.
 /// </summary>
-internal sealed partial class NijiiroSceneFlow(GameShell shell, SongSelectFlow songSelect) : FlowScene(shell), INijiiroPlayerData
+internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry, SongSelectFlow songSelect) : FlowScene(shell), INijiiroPlayerData
 {
     private Dictionary<string, SongDescriptor>? _songs;
     private Installation? _installation;
@@ -96,7 +96,7 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, SongSelectFlow s
             _attract = _installation is null ? 0 : AttractTitle;
         }
         _gameOver = false;
-        if (scene == FlowScenes.Entry && !_joining)
+        if (scene == FlowScenes.Entry && !_joining && !(ownEntry && backToSongs))
         {
             Array.Clear(_costumes);
             Array.Clear(_guestOutfits);
@@ -123,11 +123,14 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, SongSelectFlow s
         var nijiiro = _installation;
         if (nijiiro is null)
             return;
-        if (own)
+        if (own || ownEntry)
         {
             _screen = null;
-            enterOwn();
-            songSelect.Enter(scene);
+            if (own)
+                enterOwn();
+            else
+                enterEntry();
+            ownFlow!.Enter(scene);
             return;
         }
         var dan = scene == FlowScenes.Result ? Shell.Dan.Result : null;
@@ -161,8 +164,9 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, SongSelectFlow s
 
     public override void Exit(SceneId scene)
     {
-        if (own)
-            songSelect.Exit(scene);
+        if (ownEntry)
+            exitEntry();
+        ownFlow?.Exit(scene);
         _installation?.Audio.StopAll();
         if (scene == FlowScenes.Result && Shell.Dan.Result is not null)
         {
@@ -179,9 +183,10 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, SongSelectFlow s
 
     public override void Advance(LumenInputSnapshot input)
     {
-        if (own)
+        if (ownFlow is { } flow)
         {
-            songSelect.Advance(input);
+            _installation?.Audio.Pump();
+            flow.Advance(input);
             return;
         }
         base.Advance(input);
@@ -192,9 +197,16 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, SongSelectFlow s
     public override void Tick(FlowInput input)
     {
         _installation?.UploadAhead();
+        if (ownEntry)
+        {
+            openOwn(entry.Ready);
+            tellEntry();
+            entry.Tick(input);
+            return;
+        }
         if (own)
         {
-            openOwn();
+            openOwn(songSelect.HasSongProvider);
             tellOwn();
             songSelect.Tick(input);
             if (Shell.PlayRequests.Pending is { } request && !_leaving)

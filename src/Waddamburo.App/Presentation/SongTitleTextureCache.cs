@@ -76,12 +76,23 @@ internal sealed class SongTitleTextureCache : ISongBoardTextureService, IDisposa
         return key;
     }
 
+    public string FontPath => _fontPath;
+
     /// <summary>A PNG or a vector illustration rasterized at the current title scale.</summary>
     public LumenNativeSurfaceKey GetImage(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var key = new LumenNativeSurfaceKey($"image:{path}");
         _requests[key] = new TitleRequest(path, null, TitleTextureKind.Image, 0);
+        return key;
+    }
+
+    /// <summary>A picture <paramref name="draw"/> makes (given the pixels per unit), kept under <paramref name="name"/>: one name, one picture.</summary>
+    public LumenNativeSurfaceKey GetDrawn(string name, Func<int, RgbaTextSurface> draw)
+    {
+        var key = new LumenNativeSurfaceKey($"drawn:{name}");
+        if (!_requests.ContainsKey(key))
+            _requests[key] = new TitleRequest(name, null, TitleTextureKind.Drawn, 0) { Draw = draw };
         return key;
     }
 
@@ -198,7 +209,7 @@ internal sealed class SongTitleTextureCache : ISongBoardTextureService, IDisposa
                 TitleTextureKind.Compact => SongTitleTextProfile.Compact,
                 TitleTextureKind.Expanded => SongTitleTextProfile.Expanded,
                 TitleTextureKind.Transition => SongTitleTextProfile.Transition,
-                TitleTextureKind.Gameplay or TitleTextureKind.Banner or TitleTextureKind.Image
+                TitleTextureKind.Gameplay or TitleTextureKind.Banner or TitleTextureKind.Image or TitleTextureKind.Drawn
                     or TitleTextureKind.Art or TitleTextureKind.Description or TitleTextureKind.SongList => SongTitleTextProfile.GameplayTitle,
                 _ => throw new ArgumentOutOfRangeException(nameof(key)),
             };
@@ -273,6 +284,8 @@ internal sealed class SongTitleTextureCache : ISongBoardTextureService, IDisposa
     {
         if (request.Kind == TitleTextureKind.Image)
             return ReadImage(request.Text, rasterScale);
+        if (request.Draw is { } draw)
+            return supersampled(rasterScale, scale => draw((int)scale));
         if (request.Kind == TitleTextureKind.Description)
             return supersampled(rasterScale, scale => FolderArtPainter.Description(request.Text, _fontPath, request.OutlineRgb, (int)scale));
         if (request.Kind == TitleTextureKind.SongList)
@@ -392,6 +405,7 @@ internal sealed class SongTitleTextureCache : ISongBoardTextureService, IDisposa
     {
         public FolderArt? Art { get; init; }
         public FolderArtPart Part { get; init; }
+        public Func<int, RgbaTextSurface>? Draw { get; init; }
     }
     private enum TitleTextureKind
     {
@@ -404,6 +418,7 @@ internal sealed class SongTitleTextureCache : ISongBoardTextureService, IDisposa
         Art,
         Description,
         SongList,
+        Drawn,
     }
     private readonly record struct RasterKey(LumenNativeSurfaceKey Surface, uint RasterScale, bool Squash);
     private sealed record ResidentTexture(RenderTextureId Texture, LinkedListNode<RasterKey> Node);

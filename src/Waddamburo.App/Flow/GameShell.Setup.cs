@@ -51,7 +51,10 @@ internal sealed partial class GameShell
                     : _diagnosticWaiwai is null ? Screens.Results : Waddamburo.Skins.Green.GreenScenes.WaiwaiResults,
             ]),
             // The entry's start (ours asks the same): Song Select. Waddamburo's frontend has no other way out of it.
-            !Frontend.GameMovies ? [new SceneTransitionRoute(FlowScenes.Entry, new LumenSceneRequest(1, 0, 0), FlowScenes.SongSelect)] : [
+            !Frontend.GameMovies ? [new SceneTransitionRoute(FlowScenes.Entry, new LumenSceneRequest(1, 0, 0), FlowScenes.SongSelect),
+                // Nijiiro's AI battle board.
+                .. Frontend.ScriptedScreens ? [new SceneTransitionRoute(FlowScenes.Entry, new LumenSceneRequest(10, 0, 0), FlowScenes.SongSelect)]
+                    : Array.Empty<SceneTransitionRoute>()] : [
                 new SceneTransitionRoute(FlowScenes.Entry, new LumenSceneRequest(1, 0, 0), FlowScenes.SongSelect),
                 // Mode select's AI battle (traced SetNextScene(10, 0, 0)): its own song select (Players.ChooseMode).
                 new SceneTransitionRoute(FlowScenes.Entry, new LumenSceneRequest(10, 0, 0), FlowScenes.SongSelect),
@@ -252,10 +255,10 @@ internal sealed partial class GameShell
     };
 
     // Nijiiro's frontend: its Lua scenes around the engine's gameplay (Song Select's flow starts the songs it picks).
-    private Dictionary<SceneId, FlowScene> nijiiroFlows(SongSelectFlow songSelect, GameplayFlow gameplay, CalibrationFlow calibration,
+    private Dictionary<SceneId, FlowScene> nijiiroFlows(EntryFlow entry, SongSelectFlow songSelect, GameplayFlow gameplay, CalibrationFlow calibration,
         BenchmarkFlow benchmark)
     {
-        var scenes = new Frontends.NijiiroSceneFlow(this, songSelect);
+        var scenes = new Frontends.NijiiroSceneFlow(this, entry, songSelect);
         Select.Folders = scenes.SongFolders;
         return new()
         {

@@ -92,14 +92,21 @@ public static class NijiiroSongSelectRewrite
         var ai = archive.Equals(AiMovie, StringComparison.OrdinalIgnoreCase);
         if (Script is not { } script || !ai && !archive.Equals(Movie, StringComparison.OrdinalIgnoreCase))
             return content;
-        var whole = with(content, ai ? AiMain : Main, load);
-        return whole.WithDefinition(MovieRescript.Apply(whole.Definition, File.ReadAllText(script), Path.GetFileName(script)));
+        return Assemble(content, ai ? AiMain : Main, Parts, script, load);
     }
 
-    private static LumenMovieContent with(LumenMovieContent movie, (string Movie, string[] Clips)[] parts, Func<string, LumenMovieContent> load) =>
-        movie.WithMovies(parts.AsParallel().AsOrdered().Select(part =>
-        {
-            var content = load(part.Movie + ".nulm");
-            return (Parts.TryGetValue(part.Movie, out var inner) ? with(content, inner, load) : content, part.Clips);
-        }).ToArray());
+    /// <summary>A movie with <paramref name="main"/>'s movies in its clips (each with its own <paramref name="parts"/>) and our script on it.</summary>
+    internal static LumenMovieContent Assemble(LumenMovieContent content, (string Movie, string[] Clips)[] main,
+        Dictionary<string, (string Movie, string[] Clips)[]> parts, string script, Func<string, LumenMovieContent> load)
+    {
+        var whole = with(content, main);
+        return whole.WithDefinition(MovieRescript.Apply(whole.Definition, File.ReadAllText(script), Path.GetFileName(script)));
+
+        LumenMovieContent with(LumenMovieContent movie, (string Movie, string[] Clips)[] list) =>
+            movie.WithMovies(list.AsParallel().AsOrdered().Select(part =>
+            {
+                var loaded = load(part.Movie + ".nulm");
+                return (parts.TryGetValue(part.Movie, out var inner) ? with(loaded, inner) : loaded, part.Clips);
+            }).ToArray());
+    }
 }

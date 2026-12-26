@@ -169,7 +169,7 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
     }
 
     /// <summary>Back to the online lobby (Escape, B, the close button).</summary>
-    public string? Back()
+    public string? Leave()
     {
         if (shopBack())
             return null;
@@ -248,7 +248,7 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         _pressed = null;
         if (pressed is ("close", _))
         {
-            Back();
+            Leave();
             return;
         }
         var keys = input.Keys;
@@ -377,7 +377,7 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         switch (at.Line)
         {
             case StripLine when at.Index == SectionLabels.Length:
-                Back();
+                Leave();
                 return true;
             case StripLine:
                 showSection(at.Index);
@@ -408,7 +408,7 @@ internal sealed partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
             return;
         if (_page is not null)
         {
-            Back();
+            Leave();
             return;
         }
         feedback("cancel");

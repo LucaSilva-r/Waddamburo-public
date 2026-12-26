@@ -32,6 +32,13 @@ internal sealed class NijiiroScreens : IScreenCompositions
     /// <summary>Song Select runs our script, not the game's Lua.</summary>
     public static bool OwnSongSelect => NijiiroSongSelectRewrite.Script is not null;
 
+    /// <summary>The entry runs our script too.</summary>
+    public static bool OwnEntry => NijiiroEntryRewrite.Script is not null;
+
+    /// <summary>The entry on our script (the shell puts it in the catalog once it knows there is one).</summary>
+    public static SceneDefinition Entry => new(SceneDefinition.CurrentVersion, FlowScenes.Entry, [new SceneLayerDefinition(
+        NijiiroEntryRewrite.Movie, "entry", new LumenMatrix(Scale, 0, 0, Scale, 0, 0), "player-entry")]);
+
     public SceneDefinition DaniSelect(int side) => empty(FlowScenes.DaniSelect);
 
     public SceneDefinition Gameplay(SceneId id, Random random, Formats.Layout.EnsoLayout layout, GameplaySceneComposition.ThemedSkin? theme = null,

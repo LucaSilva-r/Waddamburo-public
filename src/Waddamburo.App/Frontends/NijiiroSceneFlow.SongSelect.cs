@@ -16,6 +16,11 @@ internal sealed partial class NijiiroSceneFlow
 {
     private bool own => Shell.Active.Id == FlowScenes.SongSelect && NijiiroScreens.OwnSongSelect;
 
+    // The engine's flow under a screen on our script; null: the game's Lua runs it.
+    private FlowScene? ownFlow => own ? songSelect : ownEntry ? entry : null;
+
+    public override bool Back() => ownFlow?.Back() == true;
+
     private LumenPlayer? _own; // the movie told
     private (object?, object?, string?, string?) _ownTold;
 
@@ -120,12 +125,12 @@ internal sealed partial class NijiiroSceneFlow
         })];
     }
 
-    // The cover our Song Select is entered under opens once the list is up.
-    private void openOwn()
+    // The cover a screen of ours is entered under opens once it is up.
+    private void openOwn(bool ready)
     {
         if (!Shell.Overlay.IsShown || Shell.Scenes.FadePending)
             _opening = false;
-        if (!_opening || Shell.Overlay.Player is not { } cover || Shell.Tick - _enteredAt < 2 || !songSelect.HasSongProvider)
+        if (!_opening || Shell.Overlay.Player is not { } cover || Shell.Tick - _enteredAt < 2 || !ready)
             return;
         if (!_revealing)
         {
