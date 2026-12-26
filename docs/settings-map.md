@@ -15,7 +15,7 @@ Use left and right when you aren't editing a value to jump between sections. The
 | Display | Fullscreen, Resolution, Refresh Rate, VSync, Frame Queue, Frame Limit, Interface Size, Long Titles | Scaling & Borders, Performance |
 | Skin · Waddamburo | Skin picker and the active skin's options. The stock skin includes screen shape, note animation, flying notes, Go-Go effects, combo announcements, points, gauge, judgement counts, drum animation and hit judgement. | |
 | Gameplay visuals · Green | Arcade Timer & Song Number, Gameplay skin, Preset, Reset Visual Effects | Stage & Characters, Notes & Hit Effects, Score & HUD, Background Video, Lyrics |
-| Libraries · non-mobile | Custom TJA Songs, osu!lazer Songs, osu!stable Songs, Add a Release or Nijiiro, Cache Folder, Rehash Library | Arcade Releases, Wii / Wii U, Nijiiro |
+| Libraries · non-mobile | Custom TJA Songs, osu!lazer Songs, osu!stable Songs, Add a Release or Nijiiro, Cache Folder, Rehash Library | Arcade Releases, Wii / Wii U, Nijiiro; Other Libraries in Arcade |
 | Network | Discord Status, Upload Custom Songs, Upload Disabled Banner | Devices in Home, Server Connection |
 | Coins & Cards · arcade | Coin Value, 1P Game Cost, 2P Game Cost, Free Play | Cards & Pairing |
 | Bookkeeping · arcade | Power and play times, play ratio, play, coin and power counts, initialization | |

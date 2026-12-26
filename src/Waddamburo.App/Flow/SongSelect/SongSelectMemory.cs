@@ -119,12 +119,12 @@ internal sealed class SongSelectMemory(SongCatalogSnapshot catalog, Func<ArcadeS
     }
 
     /// <summary>
-    /// Home mode keeps each source in its own library (arcade lists the stock songs as the game does); one source
+    /// Each source in its own library (a cabinet without arcade_libraries lists the game's songs as the game does); one source
     /// needs no switching (empty).
     /// </summary>
     public SongSourceKind[] Libraries()
     {
         var sources = catalog.Categories.Select(static category => category.Key.Source).Distinct().Order().ToArray();
-        return arcadeSettings().Home && sources.Length > 1 ? sources : [];
+        return arcadeSettings().EveryLibrary && sources.Length > 1 ? sources : [];
     }
 }

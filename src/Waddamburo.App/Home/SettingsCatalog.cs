@@ -156,6 +156,8 @@ internal static class SettingsCatalog
         new(Setting: toggle("settings.upload_banner", static s => s.UploadBanner, static (s, v) => s with { UploadBanner = v })),
         new(Setting: toggle("settings.online_relay_only", static s => s.OnlineRelayOnly, static (s, v) => s with { OnlineRelayOnly = v })),
         new(SettingsPage.Libraries),
+        new(Setting: toggle("settings.arcade_libraries", static s => s.ArcadeLibraries, static (s, v) => s with { ArcadeLibraries = v }),
+            Shown: static s => !s.Home),
         // Cache folder: this PC's user cache (the default; follows the user wherever the game is), the game
         // folder, or a path written in config.cfg (shown as custom, kept when chosen again).
         new(Setting: new(T("settings.cache_folder"),

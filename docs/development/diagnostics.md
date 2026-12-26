@@ -270,7 +270,6 @@ that uses it). A switch is on with `1` unless its line says otherwise.
 | `WADDAMBURO_BENCHMARK_ATTRACT` | --benchmark: seconds of attract loop before the song (default 180). | App |
 | `WADDAMBURO_BOOT_FAIL` | Boot fails at the named check (BootChecks), to see its error screen. | App |
 | `WADDAMBURO_CRASH_AT` | The game throws at this tick, to see its crash screen. | App |
-| `WADDAMBURO_CUSTOM_TJA` | 1: the custom TJA library in arcade mode too. | App |
 | `WADDAMBURO_DECODE_TEXTURES` | 1: scene textures decoded to RGBA instead of kept compressed. | App |
 | `WADDAMBURO_DON_COSTUME` | Don-chan's costume at start (slot:id list). | App |
 | `WADDAMBURO_DON_PUCHI` | This puchi chara beside player 1 at start. | App |

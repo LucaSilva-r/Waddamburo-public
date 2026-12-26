@@ -152,7 +152,7 @@ public sealed partial record ArcadeSettings
 
         """,
         """
-        # Song folders (home mode; also set from the Settings menu). tja_folder: custom TJA songs, empty =
+        # Song folders (home mode, or arcade_libraries; also set from the Settings menu). tja_folder: custom TJA songs, empty =
         # custom_songs beside the game data. nijiiro_folder: a Nijiiro installation, empty = none.
         tja_folder =
         nijiiro_folder =
@@ -385,6 +385,12 @@ public sealed partial record ArcadeSettings
 
         """,
         """
+        # arcade_libraries (also in the service menu's Song Libraries): a cabinet lists the other libraries
+        # set above too (custom TJA, osu!, other releases), as home mode does; false = the game's own songs only.
+        arcade_libraries = false
+
+        """,
+        """
         # random_song_folder (also in the Settings menu): song select gets a spine that flips through song
         # titles and gives a random song each time it's decided (the movie's own roll folder, unused by Green).
         random_song_folder = false
@@ -533,6 +539,12 @@ public sealed partial record ArcadeSettings
 
     /// <summary>Song select shows Oni at once instead of after repeated right-rim hits (the original).</summary>
     public bool ShowOni { get; init; } = true;
+
+    /// <summary>A cabinet lists the other song libraries too, as home mode does (off: the game's own songs only).</summary>
+    public bool ArcadeLibraries { get; init; }
+
+    /// <summary>Whether every library set is listed, or only the game's own.</summary>
+    public bool EveryLibrary => Home || ArcadeLibraries;
 
     /// <summary>Song select has the random-song spine (the movie's roll folder; not in the original).</summary>
     public bool RandomSongFolder { get; init; }

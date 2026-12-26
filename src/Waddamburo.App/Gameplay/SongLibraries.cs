@@ -177,19 +177,19 @@ internal sealed class SongLibraries : IDisposable
             WalkInstallations = Interlocked.Exchange(ref Sync.ReceivedLibraries.Changed, false),
         };
         List<(string, string)> problems = [];
-        if (arcade.Home && arcade.TjaFolder is not null && !Directory.Exists(tja))
+        if (arcade.EveryLibrary && arcade.TjaFolder is not null && !Directory.Exists(tja))
             problems.Add((tja, "Folder not found"));
-        if (arcade.Home && !string.IsNullOrEmpty(arcade.OsuFolder) && OsuLazerCatalogProvider.FindDataFolder(arcade.OsuFolder) is null)
+        if (arcade.EveryLibrary && !string.IsNullOrEmpty(arcade.OsuFolder) && OsuLazerCatalogProvider.FindDataFolder(arcade.OsuFolder) is null)
             problems.Add((arcade.OsuFolder, "No osu!lazer data in this folder"));
-        if (arcade.Home && !string.IsNullOrEmpty(arcade.OsuStableFolder) && OsuLazerCatalogProvider.FindStableFolder(arcade.OsuStableFolder) is null)
+        if (arcade.EveryLibrary && !string.IsNullOrEmpty(arcade.OsuStableFolder) && OsuLazerCatalogProvider.FindStableFolder(arcade.OsuStableFolder) is null)
             problems.Add((arcade.OsuStableFolder, "No osu!stable install (osu!.db) in this folder"));
-        // Custom TJA is a home-mode library of its own (arcade matches the game 1:1); WADDAMBURO_CUSTOM_TJA=1 lists it
-        // in arcade too. TJA libraries mirrored from other devices join it (the local copy of a song wins).
-        List<ISongCatalogProvider> tjas = arcade.Home || DiagnosticSwitches.CustomTja
+        // Custom TJA is a library of its own; a cabinet has the game's songs only, as the game, unless arcade_libraries
+        // is on. TJA libraries mirrored from other devices join it (the local copy of a song wins).
+        List<ISongCatalogProvider> tjas = arcade.EveryLibrary
             ? [.. new[] { tja }.Where(Directory.Exists).Concat(Sync.ReceivedLibraries.Folders("tja").Select(static folder => Path.Combine(folder, "tja")))
                 .Where(Directory.Exists).Select(root => new TjaCatalogProvider(root) { MetadataCache = metadataCache })]
             : [];
-        // osu! (home mode): the folder set in the settings (none: off; the startup offers the installs found), else one
+        // osu!: the folder set in the settings (none: off; the startup offers the installs found), else one
         // mirrored from another device.
         var osu = (string.IsNullOrEmpty(arcade.OsuFolder) ? null : OsuLazerCatalogProvider.FindDataFolder(arcade.OsuFolder))
             ?? Sync.ReceivedLibraries.Folders("osu-lazer").Select(static folder => Path.Combine(folder, "osu"))
@@ -201,10 +201,10 @@ internal sealed class SongLibraries : IDisposable
             .. stock(dataRoot, arcade, problems, metadataCache),
             .. tjas.Count switch { 0 => [], 1 => tjas, _ => [new MergedCatalogProvider(tjas)] },
             // Nijiiro cabinets also need their own song library.
-            .. arcade.Home || arcade.NijiiroFrontend ? nijiiro(arcade, problems, metadataCache) : [],
+            .. arcade.EveryLibrary || arcade.NijiiroFrontend ? nijiiro(arcade, problems, metadataCache) : [],
             // osu!lazer's native taiko beatmaps and osu!stable's, each a library of its own.
-            .. arcade.Home && osu is not null ? [new OsuLazerCatalogProvider(osu)] : Array.Empty<ISongCatalogProvider>(),
-            .. arcade.Home && stable is not null ? [new OsuLazerCatalogProvider(stable) { StableSongsFolder = localStable is null ? Path.Combine(stable, "Songs") : null }] : Array.Empty<ISongCatalogProvider>(),
+            .. arcade.EveryLibrary && osu is not null ? [new OsuLazerCatalogProvider(osu)] : Array.Empty<ISongCatalogProvider>(),
+            .. arcade.EveryLibrary && stable is not null ? [new OsuLazerCatalogProvider(stable) { StableSongsFolder = localStable is null ? Path.Combine(stable, "Songs") : null }] : Array.Empty<ISongCatalogProvider>(),
         ], percent);
         metadataCache.ForgetUnopenedInventories();
         libraries.MetadataCache = metadataCache;
@@ -229,12 +229,12 @@ internal sealed class SongLibraries : IDisposable
         return libraries;
     }
 
-    // The game's own songs, then (home mode) other releases' that it lacks, newest release first.
+    // The game's own songs, then (every library) other releases' that it lacks, newest release first.
     private static ISongCatalogProvider[] stock(string dataRoot, ArcadeSettings arcade, List<(string, string)> problems, CatalogMetadataCache metadataCache)
     {
         // Other releases mirrored from another device join those set here.
         IEnumerable<string> received = [.. Sync.ReceivedLibraries.Folders("stock"), .. Sync.ReceivedLibraries.Folders("wii"), .. Sync.ReceivedLibraries.Folders("wiiu")];
-        var others = arcade.Home ? ArcadeSettings.Folders(arcade.StockFolders).Concat(Boot.StockFolders).Concat(received)
+        var others = arcade.EveryLibrary ? ArcadeSettings.Folders(arcade.StockFolders).Concat(Boot.StockFolders).Concat(received)
             .Where(static folder => WiiCatalogProvider.FindRoot(folder) is null && WiiUCatalogProvider.FindRoot(folder) is null)
             .Select(folder => StockCatalogProvider.FindDataRoot(folder) is { } root ? root : warnMissing(folder, problems))
             .OfType<string>()
@@ -245,7 +245,7 @@ internal sealed class SongLibraries : IDisposable
         // The running game's data is Green, the newest release: it comes first whatever the others are.
         List<string> roots = [.. StockCatalogProvider.IsStockData(dataRoot) ? [dataRoot] : Array.Empty<string>(), .. others];
         // Wii and Wii U discs set among them: the WII and WII U libraries.
-        var folders = arcade.Home ? [.. ArcadeSettings.Folders(arcade.StockFolders), .. Boot.StockFolders, .. received] : Array.Empty<string>();
+        var folders = arcade.EveryLibrary ? [.. ArcadeSettings.Folders(arcade.StockFolders), .. Boot.StockFolders, .. received] : Array.Empty<string>();
         List<WiiUCatalogProvider> wiiU = [.. folders.Select(WiiUCatalogProvider.FindRoot).OfType<string>()
             .Distinct(StringComparer.Ordinal).Select(static root => new WiiUCatalogProvider(root))];
         List<WiiCatalogProvider> wii = [.. folders.Select(WiiCatalogProvider.FindRoot).OfType<string>()
@@ -277,7 +277,7 @@ internal sealed class SongLibraries : IDisposable
                 AlternateKeys = [.. keys.Skip(1)],
             });
         });
-        var installs = (arcade.Home ? configured.Concat(received) : configured)
+        var installs = (arcade.EveryLibrary ? configured.Concat(received) : configured)
             .Where(install => usable(install.Folder, install.Installation, problems))
             .Select(static install => install.Installation)
             .OrderByDescending(static installation => installation.NewestSong)

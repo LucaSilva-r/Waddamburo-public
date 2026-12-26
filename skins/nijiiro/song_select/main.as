@@ -106,6 +106,24 @@ _global.write = function(board, name, text, label) {
     clip[name][name].text = text;
 };
 
+// Whether a song has a course below Extreme.
+_global.easier = function(row) { return row.levels[0] > 0 || row.levels[1] > 0 || row.levels[2] > 0; };
+_global.PAGE = 4; // an osu! set's charts on a page
+_global.PAGE_FADE = 6;
+_global.isSet = function(row) { return String(row.source).indexOf("osu") == 0; };
+// The charts of the osu! set under the cursor (chart.*); undefined for a song with courses.
+_global.readCharts = function(row) {
+    var count = Wd.get("chart.count");
+    if (!isSet(row) || !(count > 0)) return undefined;
+    var charts = [];
+    for (var k = 0; k < count; k++)
+        charts.push({name: Wd.get("chart.name", k), stars: Wd.get("chart.stars", k), crowns: [Wd.get("chart.crown", k, 1), Wd.get("chart.crown", k, 2)]});
+    return charts;
+};
+
+// Which of a row's arrows a point is on: -1, 1, or 0 for neither.
+_global.arrowOf = function(left, right, x, y) { return left.hitTest(x, y) ? -1 : right.hitTest(x, y) ? 1 : 0; };
+
 // ponytail: our runtime has no Array.splice, unshift or concat.
 _global.insert = function(list, at, value) {
     for (var i = list.length; i > at; i--) list[i] = list[i - 1];
@@ -139,7 +157,7 @@ _global.count = function(clip, value) {
 };
 
 class NijiiroList {
-    var sort; var order;
+    var sort; var order; var setRow; // (the osu! set whose charts the open board still waits for)
     var randomTicks; var drawn; var random; var expired; var expiredWait; var fetched;
     var root; var kanban; var state; var ticks; var entries; var cur; var open; var openTicks; var lastPos;
     // The position: boards stand at whole numbers without end, board n shows entry n + shift. pos goes after goal.
@@ -443,8 +461,10 @@ class NijiiroList {
     }
 
     function dressCourses(info, row) {
-        var oni = this.root.oni();
+        for (var i = 0; i < 3; i++) if (info["set_oni" + i] != undefined) info["set_oni" + i]._visible = false;
         if (row == undefined) return info.gotoAndStop("none");
+        if (isSet(row)) return this.dressSet(info, row);
+        var oni = this.root.oni() || !easier(row);
         var ura = oni && row.levels[4] != "" && row.levels[4] != undefined;
         if (ura) info.gotoAndPlay("ura");
         else info.gotoAndStop(oni ? "oni" : "default");
@@ -456,6 +476,30 @@ class NijiiroList {
             course.branch.gotoAndStop((row.branches >> c) & 1 ? "on" : "off");
             if (course.support != undefined) course.support.gotoAndStop("off");
             course["text_course_" + COURSES[c]].text = Wd.word("course_" + (c == 3 ? "mania" : COURSES[c]));
+        }
+    }
+
+    // An osu! set's first charts, each on a copy of the oni box. The engine tells the charts of the song under its
+    // cursor only, so the boxes stay empty until the board is open (tick).
+    function dressSet(info, row) {
+        var charts = row == this.rows[Wd.get("selected.row")] ? readCharts(row) : undefined;
+        if (charts == undefined) return info.gotoAndStop("none");
+        info.gotoAndStop("oni");
+        for (var c = 0; c < PAGE; c++) {
+            var box = info.oni;
+            if (c < 3) {
+                var place = info[COURSES[c]];
+                place.gotoAndStop("none");
+                box = info["set_oni" + c];
+                if (box == undefined) box = info.oni.duplicateMovieClip("set_oni" + c, 200 + c);
+                box._x = place._x;
+                box._y = info.oni._y;
+                box._visible = true;
+            }
+            var chart = charts[c];
+            box.gotoAndStop(chart == undefined ? "none" : "diff_" + Math.min(11, chart.stars));
+            box.branch.gotoAndStop("off");
+            box.text_course_oni.text = chart == undefined ? "" : chart.name;
         }
     }
 
@@ -756,6 +800,7 @@ class NijiiroList {
         this.open = true;
         this.state = "idle";
         var song = this.centre().kind == "song";
+        this.setRow = song && isSet(this.rows[this.centre().row]) ? this.centre().row : undefined;
         Wd.request("select.row", this.centre().row);
         if (this.previewing && !song) Wd.request("song.stop", true); // the menu's own music again
         this.previewing = song;
@@ -763,6 +808,11 @@ class NijiiroList {
 
     function tick(left, right, don) {
         if (this.scanning) this.scanTick();
+        if (this.setRow != undefined && this.setRow == Wd.get("selected.row")) {
+            if (this.open && !this.scanning && this.setRow == this.centre().row)
+                this.dressCourses(this.song(this.middle()).main.board.song_kanban_info, this.rows[this.setRow]);
+            this.setRow = undefined;
+        }
         this.ticks++;
         this.openTicks++;
         if (this.skipWait > 0) this.skipWait--;
@@ -1050,23 +1100,50 @@ class NijiiroSort {
             return;
         }
         if (don) {
-            if (this.at == 1 && this.songs == 0) return Wd.request("sound.play", "ui.error", this.root.drum);
+            if (this.at >= 1 && this.songs == 0) return Wd.request("sound.play", "ui.error", this.root.drum);
             Wd.request("sound.play", "ui.don", this.root.drum);
             this.rows[this.at].cursor_instance.gotoAndStop("off");
             if (++this.at < 3) this.rows[this.at].cursor_instance.gotoAndPlay("on");
             else this.ending = SORT_END;
             return;
         }
-        if (!left && !right) return;
+        if (left || right) this.change(left);
+    }
+
+    function change(left) {
         this.picks[this.at] = Math.max(0, Math.min(this.most(this.at), this.picks[this.at] + (left ? -1 : 1)));
         this.show(this.at);
-        this.rows[this.at][left ? "left_arrow_instance" : "right_arrow_instance"].gotoAndPlay("select");
+        // (The movie names its arrows the wrong way round.)
+        this.rows[this.at][left ? "right_arrow_instance" : "left_arrow_instance"].gotoAndPlay("select");
         Wd.request("sound.play", "ui.ka", this.root.drum);
     }
 
     function hide() {
         this.clip.gotoAndStop("wait");
         this.open = this.chosen = false;
+    }
+
+    // A row's arrows step it, the row itself is chosen (one the cursor isn't on gets it first), beside the window is Back.
+    function tap(x, y) {
+        if (this.wait > 0 || this.ending != undefined) return;
+        if (!this.clip.main_instance.hitTest(x, y)) {
+            this.at = 0; // out of the window from any row
+            return this.cancel();
+        }
+        for (var i = 0; i < 3; i++) {
+            var row = this.rows[i];
+            if (!row.hitTest(x, y)) continue;
+            var other = i != this.at;
+            if (other) {
+                this.rows[this.at].cursor_instance.gotoAndStop("off");
+                this.at = i;
+                row.cursor_instance.gotoAndPlay("on");
+            }
+            var way = arrowOf(row.right_arrow_instance, row.left_arrow_instance, x, y);
+            if (way != 0) return this.change(way < 0);
+            if (!other) return this.tick(false, false, true);
+            return Wd.request("sound.play", "ui.ka", this.root.drum);
+        }
     }
 
     // Home only: a row back, or out of the window. The original has no way back.
@@ -1090,6 +1167,8 @@ class NijiiroCourses {
     var late; // the list's time ran out: no way back
     var bare; // this screen's did, over the options: the courses alone are left
     var showsOni; var showsUra;
+    // An osu! set lists its charts (all Extreme) instead, four a page: row is then the page, as a song of four courses.
+    var charts; var page; var chosen; var turning;
 
     function NijiiroCourses(root) {
         this.root = root;
@@ -1117,8 +1196,21 @@ class NijiiroCourses {
         this.pushes = [0, 0];
         var sorted = this.root.list.sortedCourse(e);
         // A song without an easier course shows its last one at once.
-        this.showsOni = this.root.oni() || !(row.levels[0] > 0 || row.levels[1] > 0 || row.levels[2] > 0);
+        this.showsOni = this.root.oni() || !easier(row);
         this.showsUra = row.levels[4] > 0 && this.showsOni && (sorted == 4 || !(row.levels[3] > 0));
+        this.charts = readCharts(row);
+        this.chosen = [];
+        if (this.charts != undefined) {
+            this.page = 0;
+            for (var p = 1; p >= 0; p--) {
+                var chart = this.root.joined(p) ? Wd.get("player.lastChart", p + 1) : undefined;
+                if (chart != undefined) this.page = Math.floor(chart / PAGE);
+            }
+            this.showsOni = true;
+            this.showsUra = false;
+            sorted = undefined;
+            this.fillPage();
+        }
         this.dress();
         for (var side = 0; side < 2; side++) this.seat(side, sorted);
         this.clip._visible = this.root.main.option._visible = true;
@@ -1135,6 +1227,10 @@ class NijiiroCourses {
         var p = this.root.playerAt(side);
         var last = p < 0 || (Wd.get("song.stages") != undefined && Wd.get("song.stage") < 2) ? undefined : Wd.get("player.lastCourse", p + 1);
         if (sorted != undefined) last = Math.min(3, sorted);
+        if (this.charts != undefined) {
+            var chart = Wd.get("player.lastChart", p + 1);
+            last = p >= 0 && chart != undefined && Math.floor(chart / PAGE) == this.page ? chart % PAGE : undefined;
+        }
         this.at[side] = last != undefined && this.has(last + 2) ? last + 2 : this.has(0) ? 0 : this.step(0, 1);
         this.show(side);
         this.mark(side);
@@ -1142,6 +1238,45 @@ class NijiiroCourses {
         this.board["player_cursor_" + n].cursor.gotoAndStop("in");
         this.board["course_frame_" + n].frame.gotoAndStop("in");
         this.board["panel_frame_" + n].frame.gotoAndStop("in");
+    }
+
+    function fillPage() {
+        var from = this.row;
+        this.row = {title: from.title, subtitle: from.subtitle, levels: ["", "", "", "", ""], names: [], crowns: [[], []], scores: [[], []]};
+        for (var c = 0; c < PAGE; c++) {
+            var chart = this.charts[this.page * PAGE + c];
+            if (chart == undefined) break;
+            this.row.levels[c] = chart.stars;
+            this.row.names[c] = chart.name;
+            this.row.crowns[0][c] = chart.crowns[0];
+            this.row.crowns[1][c] = chart.crowns[1];
+        }
+    }
+
+    // The next page of charts or the one before, round the ends; the boards fade over (turned at the darkest).
+    function turnPage(side, way) {
+        this.turning = {side: side, way: way, ticks: 0};
+        this.state = "page";
+    }
+
+    function turnTick() {
+        var t = ++this.turning.ticks;
+        for (var c = 1; c <= PAGE; c++) this.board["instance_board_" + c]._alpha = 100 * Math.abs(PAGE_FADE - t) / PAGE_FADE;
+        if (t == PAGE_FADE) {
+            var pages = Math.ceil(this.charts.length / PAGE);
+            this.page = (this.page + this.turning.way + pages) % pages;
+            this.fillPage();
+            this.dressBoards();
+            for (var side = 0; side < 2; side++) {
+                if (this.at[side] >= 2 && !this.done[side]) {
+                    if (side == this.turning.side) this.at[side] = this.turning.way > 0 ? this.step(1, 1) : this.step(6, -1);
+                    else if (!this.has(this.at[side])) this.at[side] = this.step(this.at[side], -1);
+                }
+            }
+            this.show(0);
+            this.show(1);
+        }
+        if (t == 2 * PAGE_FADE) this.state = "choose";
     }
 
     // Somebody joined while the courses are open.
@@ -1177,11 +1312,18 @@ class NijiiroCourses {
         b.instance_backboard.main.gotoAndStop(plain(this.root.list.styleOf(this.e)));
         b.text_title_song.text_title_song.text = this.row.title;
         b.text_song_title_sub.text_song_title_sub.text = this.row.subtitle == undefined ? "" : this.row.subtitle;
-        b.text_song_title_ruby.text_song_title_ruby.text = "";
         b.instance_return_board.gotoAndStop("return");
         b.instance_option_board.gotoAndStop("option");
         this.dressSides();
         b.instance_guide._visible = false;
+        this.dressBoards();
+    }
+
+    function dressBoards() {
+        var b = this.board;
+        var pages = this.charts == undefined ? 1 : Math.ceil(this.charts.length / PAGE);
+        b.text_song_title_ruby.text_song_title_ruby.text = pages > 1 ? (this.page + 1) + " / " + pages : "";
+        for (var i = 0; i < PAGE; i++) b["instance_board_" + (i + 1)]._visible = this.charts == undefined || this.row.levels[i] > 0;
         for (var c = 0; c < 3; c++) {
             var one = b["instance_board_" + (c + 1)];
             one.gotoAndStop("normal");
@@ -1212,8 +1354,9 @@ class NijiiroCourses {
     function dressCourse(clip, c, face) {
         var stars = Number(this.row.levels[c]);
         clip.gotoAndStop(stars > 0 ? "diff_" + Math.min(11, stars) : "none");
-        clip.diff_background.gotoAndStop(COURSES[c]);
-        clip["text_course_title" + face].text_course_title.text = Wd.word("course_" + (c == 3 ? "mania" : COURSES[c]));
+        clip.diff_background.gotoAndStop(this.charts != undefined ? "oni" : COURSES[c]);
+        clip["text_course_title" + face].text_course_title.text = this.charts != undefined ? this.row.names[c]
+            : Wd.word("course_" + (c == 3 ? "mania" : COURSES[c]));
         var branch = clip["branch" + face];
         branch.gotoAndStop((this.row.branches >> c) & 1 ? "branch" : "none");
         branch.text_course_branch.text_course_branch.text = Wd.word("courseselect_branch");
@@ -1252,7 +1395,8 @@ class NijiiroCourses {
         var cursor = this.board["player_cursor_" + n];
         var frame = this.board["course_frame_" + n];
         var panel = this.board["panel_frame_" + n];
-        cursor._visible = frame._visible = panel._visible = this.root.playerAt(side) >= 0 && this.turner != side;
+        cursor._visible = frame._visible = panel._visible = this.root.playerAt(side) >= 0 && this.turner != side
+            && (this.charts == undefined || !this.done[side] || Math.floor(this.chosen[side] / PAGE) == this.page); // (decided on another page)
         cursor.gotoAndStop((this.root.playerAt(1) >= 0 && this.at[0] == this.at[1] ? "pos_" : "pos_center_") + (place + 1));
         cursor.cursor.player_icon.gotoAndStop(n + "p");
         panel.gotoAndStop(place == 0 ? "back" : place == 1 ? "option" : "none");
@@ -1263,7 +1407,7 @@ class NijiiroCourses {
         var clip = this.board["instance_mark_" + (side + 1) + "p"];
         clip._visible = this.root.playerAt(side) >= 0;
         var course = this.course(side);
-        var label = course == undefined ? "none" : "course_" + (course + 1);
+        var label = course == undefined ? "none" : "course_" + (this.charts != undefined ? 4 : course + 1);
         clip.main.gotoAndPlay("start");
         clip.main.mark_course.gotoAndStop(label);
         clip.main.mark_course_white.gotoAndStop(label);
@@ -1315,6 +1459,7 @@ class NijiiroCourses {
             }
             hits[s].taken = busy;
         }
+        if (this.state == "page") return this.turnTick();
         if (this.state == "reveal") {
             if (still(this.board.instance_board_4.oni_main)) this.revealed();
             return;
@@ -1337,9 +1482,55 @@ class NijiiroCourses {
         }
     }
 
+    // ---- Mouse and touch: a tap on a board chooses it; for two players the first who hasn't yet. ----
+
+    function tap(x, y) {
+        if (this.state != "choose" || this.rest > 0) return;
+        for (var s = 0; s < 2; s++) if (this.sheets[s].state != "closed") return this.sheets[s].tap(x, y);
+        var side = this.done[0] ? 1 : 0;
+        for (var place = 0; place <= 5; place++) {
+            var clip = this.board[["instance_return_board", "instance_option_board"][place]];
+            if (place > 1) clip = this.board["instance_board_" + (place - 1)];
+            if (!this.has(place) || !clip.hitTest(x, y)) continue;
+            if (place != this.at[side]) {
+                this.at[side] = place;
+                this.show(0);
+                this.show(1);
+                this.mark(side);
+            }
+            Wd.request("sound.play", "ui.don", this.root.drumOf(side));
+            this.rest = DECIDE_REST;
+            return this.choose(side);
+        }
+    }
+
+    // Swept aside or wheeled: another page of an osu! set, or the oni board called up or turned over.
+    function sweep(way) {
+        if (this.state != "choose" || this.sheets[0].state != "closed" || this.sheets[1].state != "closed") return;
+        var side = this.done[0] ? 1 : 0;
+        var paged = this.charts != undefined && this.charts.length > PAGE;
+        if (!paged && !this.turns()) return;
+        Wd.request("sound.play", "ui.ka", this.root.drumOf(side));
+        if (paged) this.turnPage(side, way);
+        else this.call(side);
+    }
+
+    // Whether there is more behind the last board: oni not shown yet, or a song with oni and ura.
+    function turns() {
+        var levels = this.row.levels;
+        return this.charts == undefined && (this.showsOni ? levels[3] > 0 && levels[4] > 0 : levels[3] > 0 || levels[4] > 0);
+    }
+
+    function call(side) {
+        if (!this.showsOni) this.reveal(side, "oni_in", "appear_oni");
+        else this.reveal(side, this.showsUra ? "change_oni" : "change_ura", "appear_ura");
+    }
+
     function move(side, way) {
         Wd.request("sound.play", "ui.ka", this.root.drumOf(side));
         if (way < 0) this.pushes[side] = 0;
+        var pages = this.charts != undefined && this.charts.length > PAGE;
+        if (pages && way < 0 && this.page > 0 && this.at[side] == 2) return this.turnPage(side, way);
         var to = this.step(this.at[side], way);
         if (to != this.at[side]) {
             this.at[side] = to;
@@ -1348,11 +1539,8 @@ class NijiiroCourses {
             this.show(1);
             return this.mark(side);
         }
-        if (way < 0 || ++this.pushes[side] < PUSHES) return;
-        var levels = this.row.levels;
-        if (!this.showsOni && (levels[3] > 0 || levels[4] > 0)) this.reveal(side, "oni_in", "appear_oni");
-        else if (this.showsOni && levels[3] > 0 && levels[4] > 0)
-            this.reveal(side, this.showsUra ? "change_oni" : "change_ura", "appear_ura");
+        if (pages && way > 0) return this.turnPage(side, way);
+        if (way > 0 && ++this.pushes[side] >= PUSHES && this.turns()) this.call(side);
     }
 
     // Pushed past the end long enough: the oni board comes, or turns over. Its cursor waits out of sight.
@@ -1381,6 +1569,7 @@ class NijiiroCourses {
     function choose(side) {
         if (this.at[side] == 0) return this.back();
         if (this.at[side] == 1) return this.sheets[side].open();
+        if (this.charts != undefined) this.chosen[side] = this.page * PAGE + this.course(side);
         this.decide(side);
         for (var other = 0; other < 2; other++)
             if (this.root.playerAt(other) >= 0 && !this.done[other])
@@ -1402,7 +1591,8 @@ class NijiiroCourses {
             this.decide(side);
             Wd.request("sound.play", "voice_senkuoku_v12a/select_difficulty_" + this.root.letter(side));
             Wd.request("don.motion", "select_out_p" + (side + 1), undefined, side + 1); // (he stays as it ends)
-            Wd.request("select.course", COURSES[this.course(side)], p + 1);
+            if (this.charts != undefined) Wd.request("select.chart", this.chosen[side], p + 1);
+            else Wd.request("select.course", COURSES[this.course(side)], p + 1);
         }
         this.state = "decided";
         this.ticks = 0;
@@ -1582,9 +1772,37 @@ class NijiiroSheet {
             Wd.request("sound.play", "ui.don", this.root.drumOf(this.side));
             return this.next();
         }
-        if (hit.left == hit.right) return;
+        if (hit.left != hit.right) this.change(hit.left ? -1 : 1);
+    }
+
+    // Arrows step a row, the row itself is chosen (one the cursor isn't on gets it first), beside the sheet it is kept.
+    function tap(x, y) {
+        if (this.state != "open" || (this.at == 0 && this.ticks < SHEET_WAIT)) return;
+        var drum = this.root.drumOf(this.side);
+        if (this.boxed) {
+            var select = this.position.onp_position_select;
+            var step = arrowOf(select.option_select_arrow_left, select.option_select_arrow_right, x, y);
+            if (step != 0) return this.change(step);
+        }
+        for (var r = 0; r < OPTIONS.length; r++) {
+            var row = this.row(r);
+            if (!row.hitTest(x, y)) continue;
+            if (r == SKIP_ROW && this.root.playerAt(1) >= 0) return;
+            var other = r != this.at;
+            if (other) this.turnTo(r);
+            var way = this.boxed ? 0 : arrowOf(row.arrow_left, row.arrow_right, x, y);
+            if (way != 0) return this.change(way);
+            Wd.request("sound.play", other ? "ui.ka" : "ui.don", drum);
+            if (!other) this.next();
+            return;
+        }
+        if (this.board.board.hitTest(x, y)) return;
+        Wd.request("sound.play", "ui.don", drum);
+        this.turnTo(OPTIONS.length);
+    }
+
+    function change(way) {
         Wd.request("sound.play", "ui.ka", this.root.drumOf(this.side));
-        var way = hit.left ? -1 : 1;
         if (this.boxed) {
             this.place = Math.max(-5, Math.min(5, this.place + way));
             this.showPlace();
@@ -1603,6 +1821,11 @@ class NijiiroSheet {
             this.position.gotoAndPlay("open");
             return this.showPlace();
         }
+        this.turnTo(this.at + 1 == SKIP_ROW && this.root.playerAt(1) >= 0 ? this.at + 2 : this.at + 1);
+    }
+
+    // On to a row; past the last one the choices are kept.
+    function turnTo(r) {
         if (this.at == POSITION_ROW) this.position.gotoAndStop("on"); // (its first frame shows nothing)
         this.boxed = false;
         this.light(this.at, false);
@@ -1610,7 +1833,7 @@ class NijiiroSheet {
             if (this.picks[SKIP_ROW] == 1) this.skip.gotoAndPlay("skip_off");
             else this.skip.gotoAndStop("skip_on");
         }
-        if (++this.at == SKIP_ROW && this.root.playerAt(1) >= 0) this.at++;
+        this.at = r;
         this.ticks = 0;
         if (this.at >= OPTIONS.length) {
             this.save();
@@ -1650,6 +1873,7 @@ var guideTicks = 0;
 var guideOpen = false;
 var second;
 var mode;
+var touched = false; // a mouse or a finger, as good as a hit for the guide
 
 this.joined = function(p) { return Wd.get("player.joined", p + 1) != false; };
 this.pressed = function(p, codes, bit) {
@@ -1757,7 +1981,7 @@ this.showBest = function() {
     for (var side = 0; side < 2; side++) {
         var best = this.main["playerinfo_instance_" + (side + 1)].main_instance.bestscore_instance;
         var p = this.playerAt(side);
-        best._visible = p >= 0 && e != undefined && e.kind == "song";
+        best._visible = p >= 0 && e != undefined && e.kind == "song" && !(courses && this.courses.charts != undefined); // (a set's charts: no scores of each)
         if (!best._visible) continue;
         var row = this.list.rows[e.row];
         var course = Wd.get("player.recordCourse", side + 1);
@@ -1840,7 +2064,8 @@ this.onEnterFrame = function() {
     }
     if (this.courses.state != "decided" && this.courses.state != "started") this.clock(); // (it stops with the choice)
     this.invite();
-    this.guide(left || right || don || this.list.state == "courses" || (this.list.state == "move" && this.list.ticks == 0));
+    this.guide(left || right || don || this.touched || this.list.state == "courses" || (this.list.state == "move" && this.list.ticks == 0));
+    this.touched = false;
     this.courses.tick(hits);
     this.list.tick(left && !right, right && !left, don);
     this.showBest();
@@ -1852,9 +2077,18 @@ _global.SS = this;
 Wd.on("rows.rebuilt", function(replace, search) { SS.list.rebuilt(search); });
 Wd.on("select.back", function() { SS.list.back(); });
 
-// The list under a mouse or a finger: it follows the pull, a tap chooses, the wheel steps.
+// The list under a mouse or a finger: it follows the pull, a tap chooses, the wheel steps. The courses and the
+// windows take taps, the courses a sweep too.
 var pointer = new Object();
+pointer.panel = function() {
+    var state = SS.list == undefined || Wd.get("select.pointer") != true || Wd.get("timer.left") == 0 ? undefined : SS.list.state;
+    return state == "courses" ? SS.courses : state == "sort" ? SS.list.sort : undefined;
+};
 pointer.onMouseDown = function() {
+    SS.touched = true;
+    this.pressed = this.panel();
+    this.startX = SS._xmouse;
+    this.startY = SS._ymouse;
     this.down = SS.list != undefined && SS.list.free();
     this.y = SS.main._ymouse;
     this.x = SS.main._xmouse;
@@ -1871,8 +2105,15 @@ pointer.onMouseMove = function() {
     SS.list.drag(way / 135);
 };
 pointer.onMouseUp = function() {
+    SS.touched = true;
     var down = this.down;
     this.down = false;
+    if (this.pressed != undefined && this.pressed == this.panel()) {
+        var across = SS._xmouse - this.startX;
+        if (this.pressed == SS.courses && Math.abs(across) > 80) return SS.courses.sweep(across < 0 ? 1 : -1);
+        if (Math.abs(across) < 15 && Math.abs(SS._ymouse - this.startY) < 15) this.pressed.tap(SS._xmouse, SS._ymouse);
+        return;
+    }
     if (!down) return;
     if (this.pulled) SS.list.release();
     else if (SS.list.free() && Math.abs(this.x) < 560) SS.list.tap(this.y);
@@ -1880,8 +2121,11 @@ pointer.onMouseUp = function() {
 pointer.onMouseLeave = function() {
     if (this.down && this.pulled) SS.list.release();
     this.down = false;
+    this.pressed = undefined;
 };
 pointer.onMouseWheel = function(delta) {
+    SS.touched = true;
+    if (delta != 0 && this.panel() == SS.courses && SS.courses != undefined) return SS.courses.sweep(delta < 0 ? 1 : -1);
     if (delta != 0 && !this.down && SS.list != undefined && SS.list.free()) SS.list.wheel(delta < 0 ? 1 : -1);
 };
 Mouse.addListener(pointer);

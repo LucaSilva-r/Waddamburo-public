@@ -187,12 +187,11 @@ public sealed class SongSelectCatalogView
         IReadOnlyList<(string Id, string Name)>? danSeries = null, SongKey? onlySong = null,
         Func<SongKey, SongDescriptor?>? received = null, bool courseStar = false, IReadOnlyList<string>? recentCharts = null, Random? random = null, bool rollFolder = false,
         SongSelectEvent? eventFolder = null, bool byGame = false, bool everyLibrary = false, int? folderLimit = null,
-        Func<SongDescriptor, IEnumerable<SongDescriptor>>? entries = null, IReadOnlyList<string>? aiChallenge = null,
+        IReadOnlyList<string>? aiChallenge = null,
         bool hasAiChallengeArt = false, IReadOnlyList<SongSelectFolder>? folders = null,
         bool recommend = true)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        _entries = entries;
         Revision = snapshot.Revision;
         Mode = mode;
         _snapshot = snapshot;
@@ -227,7 +226,7 @@ public sealed class SongSelectCatalogView
         var searchFolder = search is null || found.Length == 0 ? [] : new[]
         {
             new SongSelectCategory(SearchKey, $"Search: {search.Query}", FeatureLabel, SongCategoryPresentation.AlwaysVisible,
-                boardStyle(""), [.. found.SelectMany(entriesOf)])
+                boardStyle(""), [.. found.Select(CreateSong)])
             {
                 Tint = (255, 200, 40),
                 Art = new FolderArt(FolderArtStyle.Search, $"Search: {search.Query}", $"Results for\n{search.Query}\n{songs(found.Length)}"),
@@ -246,7 +245,7 @@ public sealed class SongSelectCatalogView
                     category.Descriptor?.OutlineColour is { } outline ? new SongBoardTextureStyle(outline) : boardStyle(label == FeatureLabel ? category.Name : label),
                     [.. category.Songs
                         .Where(song => mode == SongSelectMode.Normal || song.WaiwaiComposition is not null)
-                        .SelectMany(entriesOf)])
+                        .Select(CreateSong)])
                 {
                     Library = category.Key.Source,
                     Tint = category.Key.Source is var tinted && tinted.IsOsu() && browse is not null && sources.Contains(tinted) ? LibraryTint(tinted)
@@ -591,7 +590,7 @@ public sealed class SongSelectCatalogView
         .Where(key => (_library is null || key.Source == _library) && _snapshot.Songs.ContainsKey(key))
         .Select(key => _snapshot.Songs[key])
         .Where(song => Mode == SongSelectMode.Normal || song.WaiwaiComposition is not null)
-        .SelectMany(entriesOf)];
+        .Select(CreateSong)];
 
     /// <summary>Index of the folder that switches to <paramref name="library"/>, or -1.</summary>
     public int LinkCategory(SongSourceKind library) => Categories.ToList().FindIndex(category => category.Link == library);
@@ -690,12 +689,6 @@ public sealed class SongSelectCatalogView
     }
 
     /// <summary>A song as Song Select lists it: its courses and their levels.</summary>
-    // How a song is listed: as itself, or as the entries a song select with one chart a course deals it into (Green's).
-    private readonly Func<SongDescriptor, IEnumerable<SongDescriptor>>? _entries;
-
-    private IEnumerable<SongSelectSong> entriesOf(SongDescriptor descriptor) =>
-        (_entries?.Invoke(descriptor) ?? [descriptor]).Select(CreateSong);
-
     public static SongSelectSong CreateSong(SongDescriptor descriptor)
     {
         var bits = SongCourseBits.None;

@@ -37,9 +37,6 @@ internal static class DiagnosticSwitches
     /// <summary>WADDAMBURO_CRASH_AT: The game throws at this tick, to see its crash screen.</summary>
     public static string? CrashAt => Environment.GetEnvironmentVariable("WADDAMBURO_CRASH_AT");
 
-    /// <summary>WADDAMBURO_CUSTOM_TJA: 1: the custom TJA library in arcade mode too.</summary>
-    public static bool CustomTja => Environment.GetEnvironmentVariable("WADDAMBURO_CUSTOM_TJA") == "1";
-
     /// <summary>WADDAMBURO_DECODE_TEXTURES: 1: scene textures decoded to RGBA instead of kept compressed.</summary>
     public static string? DecodeTextures => Environment.GetEnvironmentVariable("WADDAMBURO_DECODE_TEXTURES");
 

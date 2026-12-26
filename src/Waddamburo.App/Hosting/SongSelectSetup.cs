@@ -109,8 +109,7 @@ internal sealed class SongSelectSetup(
         var tree = LibraryTree?.Invoke() == true;
         return new SongSelectCatalogView(catalog.Without(lockedSongs()), browse: Memory.OsuBrowse with { Group = SongGroupMode.All },
                 byGame: Memory.WiiByGame, everyLibrary: true,
-                folderLimit: tree ? null : Waddamburo.Skins.Green.Screens.SongSelectLimits.MaxFolderSongs,
-                entries: tree ? null : Waddamburo.Skins.Green.Screens.SongSelectLimits.Entries)
+                folderLimit: tree ? null : Waddamburo.Skins.Green.Screens.SongSelectLimits.MaxFolderSongs)
             .Categories.Where(static category => category.Library is not null);
     }
 
@@ -147,7 +146,6 @@ internal sealed class SongSelectSetup(
             everyLibrary: tree && memory.OnlineSong is null,
             // Green's movie lists up to 999 songs a folder; ours has no limit.
             folderLimit: tree ? null : Waddamburo.Skins.Green.Screens.SongSelectLimits.MaxFolderSongs,
-            entries: tree ? null : Waddamburo.Skins.Green.Screens.SongSelectLimits.Entries,
             // AI battle too: its song select takes the custom folders (SongSelectGenrePatch), the other libraries' among them.
             links: linked.Where(library => library != memory.Library), favourites: Favourites?.Songs,
             // ponytail: no How to Play in our tree (Waddamburo's frontend) until it has a tutorial of its own (user, 2026-12-05).

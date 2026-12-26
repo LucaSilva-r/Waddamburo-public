@@ -2,8 +2,8 @@ namespace Waddamburo.Providers.OsuLazer;
 
 /// <summary>
 /// How osu! difficulties show as Taiko charts: every one is an Oni chart (osu! difficulties follow no Taiko course
-/// scheme, and they are judged as Oni), its stars osu!'s star rating. A song select with one chart a course deals a set's
-/// charts out itself (Green's: SongSelectLimits.Entries).
+/// scheme, and they are judged as Oni), its stars osu!'s star rating. A song select pages
+/// through a set's charts.
 /// </summary>
 public static class OsuCourseLayout
 {
