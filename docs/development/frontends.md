@@ -25,7 +25,8 @@ Choose a frontend under **System → Frontend**. The game restarts after confirm
   movies, so the entry goes on as the lobby and back without loading (`IScreenCompositions.Continues`,
   `SceneSwitcher.Continue`).
   `skins/nijiiro/art.json` names the installed shape each texture of these packages stands for (`NijiiroArtwork`); the
-  package's SVG shows where the installation lacks it. Their texts use the installation's letters (`GameGlyphs`) when the
+  package's SVG shows where the installation lacks it. A small picture marked `sharp` is enlarged once by the upscaler's model,
+  whatever the upscaling setting, and kept in its cache. Their texts use the installation's letters (`GameGlyphs`) when the
   style is flat: coloured layers with `grow` only. An offset, blur, gradient, slant or spacing keeps our own font.
   A nine-sliced board with a pattern is never cut from the art whole (its middle would stretch the pattern): its entry
   names our vector frame, drawn in the shape's own proportions, and one period of the pattern, which lies under it at its

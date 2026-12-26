@@ -30,6 +30,14 @@ public sealed class NijiiroArtworkTests
     }
 
     [Fact]
+    public void ASmallPictureIsNamedWithoutAFrame()
+    {
+        var table = NijiiroArtwork.Read("""{ "a.svg": { "art": "m/n#1", "sharp": true }, "b.svg": "m/n#2" }""");
+        Assert.Equal(new NijiiroArtwork.Art("m/n#1", Sharp: true), table["a.svg"]);
+        Assert.Equal(new NijiiroArtwork.Art("m/n#2"), table["b.svg"]);
+    }
+
+    [Fact]
     public void NijiirosPartsHaveEveryPartOfGreens()
     {
         // Green's packages play with Nijiiro's parts: one missing there breaks them on that frontend only.

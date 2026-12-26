@@ -383,6 +383,19 @@ internal sealed class UpscaleTool : IDisposable
         };
     }
 
+    /// <summary>
+    /// A small picture enlarged whatever the upscaling setting: from the cache, or upscaled here the first time (about
+    /// half a second for an icon, on the thread loading its movie).
+    /// </summary>
+    public LumenTextureContent Enlarged(LumenTextureContent texture, bool bc7)
+    {
+        var source = new UpscaleSource(texture);
+        var key = Key(source);
+        if (Load(key) is null)
+            Upscale(source, threads: 4);
+        return ApplyCached(texture, key, bc7);
+    }
+
     public void Dispose()
     {
         _textures.Dispose();

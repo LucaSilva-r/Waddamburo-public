@@ -14,6 +14,7 @@ namespace Waddamburo.Skins.Nijiiro;
 /// A sliced board with a pattern is an object: <c>{ "frame": "parts/textures/plate.svg", "art": "...", "inset": 6, "slice": 20, "repeat": true }</c>,
 /// our frame (from skins/nijiiro) over the art, which is never stretched: cropped to the board, and on a larger one repeated
 /// (the art cut to one period of its pattern) or scaled up evenly; inset and slice in units.
+/// <c>{ "art": "...", "sharp": true }</c> is a small picture shown larger than the game does: <see cref="Sharpen"/> enlarges it.
 /// A texture it does not name, or a shape this release lacks, keeps the package's own drawing.
 /// </summary>
 public sealed class NijiiroArtwork
@@ -40,14 +41,23 @@ public sealed class NijiiroArtwork
     {
         using var document = JsonDocument.Parse(json, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
         return document.RootElement.EnumerateObject().ToDictionary(static entry => entry.Name, static entry => entry.Value.ValueKind == JsonValueKind.Object
-            ? new Art(entry.Value.GetProperty("art").GetString() ?? "", entry.Value.GetProperty("frame").GetString(),
-                entry.Value.GetProperty("inset").GetSingle(), entry.Value.GetProperty("slice").GetSingle(),
-                entry.Value.TryGetProperty("repeat", out var repeat) && repeat.GetBoolean())
+            ? entry.Value.TryGetProperty("frame", out var frame)
+                ? new Art(entry.Value.GetProperty("art").GetString() ?? "", frame.GetString(),
+                    entry.Value.GetProperty("inset").GetSingle(), entry.Value.GetProperty("slice").GetSingle(), flag(entry.Value, "repeat"))
+                : new Art(entry.Value.GetProperty("art").GetString() ?? "", Sharp: flag(entry.Value, "sharp"))
             : new Art(entry.Value.GetString() ?? ""), StringComparer.Ordinal);
     }
 
-    /// <summary>A texture's art: the installed shape, and for a board its frame's file, the art's inset, the frame's slices and whether it repeats.</summary>
-    public sealed record Art(string Shape, string? Frame = null, float Inset = 0, float Slice = 0, bool Repeats = false);
+    private static bool flag(JsonElement entry, string name) => entry.TryGetProperty(name, out var value) && value.GetBoolean();
+
+    /// <summary>
+    /// A texture's art: the installed shape, and for a board its frame's file, the art's inset, the frame's slices and
+    /// whether it repeats; for a small picture whether it is enlarged.
+    /// </summary>
+    public sealed record Art(string Shape, string? Frame = null, float Inset = 0, float Slice = 0, bool Repeats = false, bool Sharp = false);
+
+    /// <summary>Enlarges a small picture without blurring it (the game's upscaler); null: shown as it is.</summary>
+    public Func<LumenTextureContent, LumenTextureContent>? Sharpen { get; init; }
 
     /// <summary>A package texture's art (its file in the package, a shared part's with the "parts:" prefix), or null.</summary>
     public LumenTextureContent? Texture(string file, int index)
@@ -56,6 +66,8 @@ public sealed class NijiiroArtwork
             file = file["parts:".Length..];
         if (!_shapes.TryGetValue(file, out var named) || _cut.GetOrAdd(named.Shape, cut) is not { } art)
             return null;
+        if (named.Sharp && Sharpen is not null)
+            art = Sharpen(art with { UpscaleFactor = 3 });
         return named.Frame is null ? art with { Index = index } : new LumenTextureContent(index, 0, 0, [])
         {
             Svg = File.ReadAllBytes(Path.Combine(_skin, named.Frame)),

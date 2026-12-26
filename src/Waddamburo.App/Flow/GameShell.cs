@@ -1043,7 +1043,10 @@ internal sealed partial class GameShell : IDisposable
                 // Our own screens' packages wear Nijiiro's art (read again for each load, then let go).
                 if (MovieContent.NulmRoot is { } lumen)
                     MovieContent.FrontendTextures = (_, archive, _) => archive.StartsWith("online/", StringComparison.Ordinal)
-                        || archive.StartsWith("indicator/", StringComparison.Ordinal) ? new Waddamburo.Skins.Nijiiro.NijiiroArtwork(InstalledSkins.NijiiroScripts, lumen).Texture : null;
+                        || archive.StartsWith("indicator/", StringComparison.Ordinal) ? new Waddamburo.Skins.Nijiiro.NijiiroArtwork(InstalledSkins.NijiiroScripts, lumen)
+                        {
+                            Sharpen = Upscale is { } tool ? texture => tool.Enlarged(texture, Application.SupportsBc7) : null,
+                        }.Texture : null;
             }
             _presenter = new ScenePresenter(Application, MovieContent, () => Arcade.UpscaleTextures && Application.ShowUpscaled ? Upscale?.Scale ?? 0 : 0);
             Scenes = new SceneSwitcher(this, _presenter, flowOf, blackLoadingFrame);
