@@ -272,7 +272,7 @@ internal sealed partial class GameShell
             [FlowScenes.Gameplay] = gameplay,
             [FlowScenes.Calibration] = calibration,
             [FlowScenes.Benchmark] = benchmark,
-            [FlowScenes.Online] = new OnlineFlow(this),
+            [FlowScenes.Online] = new Frontends.NijiiroSceneFlow.OnlineLobbyFlow(this, scenes),
         };
     }
 

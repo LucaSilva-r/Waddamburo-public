@@ -1094,7 +1094,7 @@ internal sealed partial class GameShell : IDisposable
             _scores = new ScoreListOverlay(this, Painter, new OptionIcons(Application, options.AssetRoot, () => Frontend.GameMovies));
             Lobby = new OnlineLobby(this);
             Room = new RoomOverlay(this, Painter);
-            OnlineMode = Frontend.GameMovies ? new GreenOnlineFrontend(this) : new OnlineFrontend(this);
+            OnlineMode = Frontend.GameMovies || Frontend.ScriptedScreens ? new SongSelectOnlineFrontend(this) : new OnlineFrontend(this);
             Lobby.Alone += OnlineMode.Alone;
             Match = new OnlineMatch(this);
             CustomUploadPrompt = new CustomUploadPrompt(this, options.ServiceFontPath ?? options.FontPath);

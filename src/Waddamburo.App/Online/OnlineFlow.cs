@@ -13,7 +13,7 @@ namespace Waddamburo.App.Online;
 /// engine types into the prompt (the keyboard goes to <see cref="RoomOverlay"/> while one is up) and decides. The back
 /// button steps back a page, out of the room, then to the entry. docs/development/online-mode-plan.md.
 /// </summary>
-internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
+internal class OnlineFlow(GameShell shell) : FlowScene(shell)
 {
     private LumenPlayer[] _asking = [];
     private AudioPlaybackHandle? _bgm;
@@ -154,7 +154,7 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
         else if (lobby.InRoom)
             Shell.Room.Leave();
         else
-            return toEntry();
+            return Shell.BackToEntry();
         return null;
     }
 
@@ -169,14 +169,6 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
         if (Shell.Reload.Busy || Shell.Coordinator.Flow.State != GameFlowState.Active)
             return "the screen is already changing";
         Shell.Reload.Start(static () => { }, FlowScenes.DonRoom, Shell.Screens.Fade);
-        return null;
-    }
-
-    private string? toEntry()
-    {
-        if (Shell.Reload.Busy || Shell.Coordinator.Flow.State != GameFlowState.Active)
-            return "the screen is already changing";
-        Shell.Reload.Start(static () => { }, FlowScenes.Entry, Shell.Screens.Fade);
         return null;
     }
 
@@ -249,7 +241,7 @@ internal sealed class OnlineFlow(GameShell shell) : FlowScene(shell)
         var refusedWarning = !yes && lobby.Share is null;
         lobby.Answer(yes);
         // Refusing to be seen online: back to the entry.
-        return refusedWarning ? toEntry() : null;
+        return refusedWarning ? Shell.BackToEntry() : null;
     }
 
     private string? roomSet(LumenHostValue[] arguments)

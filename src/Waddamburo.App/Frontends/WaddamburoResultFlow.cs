@@ -16,7 +16,7 @@ internal sealed class WaddamburoResultFlow(GameShell shell, GameplayFlow gamepla
     private const int MusicDelayTicks = 60;
 
     // Online the results go on by themselves after this long: neither player waits on the other.
-    private const int RoomResultTicks = 20 * 60;
+    internal const int RoomResultTicks = 20 * 60;
     private long _startTick;
     private bool _continued;
 

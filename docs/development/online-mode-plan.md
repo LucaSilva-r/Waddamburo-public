@@ -8,9 +8,14 @@ Select, opened by a hit on the Online spine; no skin can draw it. Starter and Dr
 
 Green's frontend keeps its overlay as it is (frozen, like its other workarounds); both drive the same logic.
 **Green adapts to the engine, not the reverse** (user, 2026-12-06): the lobby screen is the online system; Green's
-Song Select dance (the chooser's song opening on Song Select for the course) is `GreenOnlineFrontend`'s
+Song Select dance (the chooser's song opening on Song Select for the course) is `SongSelectOnlineFrontend`'s
 (`App/Online/OnlineFrontend.cs`), picked with the frontend in `GameShell`. Flows ask `Shell.OnlineMode`, never which
 frontend runs. Green lobby movies later read the same names and drop the adapter.
+
+Nijiiro (2026-12-26) uses the same adapter: its entry has an Online board (home, one player who may play online), the
+lobby is Waddamburo's own movie with the entry's music, and its Song Select shows the other player as the second side.
+Cursor boards travel in Green's numbering (0 back, 1 options, 2 drum sound, then the courses); `skins/nijiiro` has no
+drum sound board and converts both ways. Its results return to the room by themselves after 20 seconds.
 
 ## Decisions (user, 2026-12-06)
 

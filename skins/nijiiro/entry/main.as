@@ -15,7 +15,7 @@ var LOOK_VOICES = [undefined, "costume_kakkoii", "costume_kawaii", "costume_omos
 var ICONS = 5;
 var ORDER = [8, 6, 4, 2, 1, 3, 5, 7]; // the boards' clips from the top; the fifth is the middle one
 var MIDDLE = 4;
-var MODES = {ai: "ai", enso: "normal", dani: "dan"}; // the boards' names, and the engine's
+var MODES = {ai: "ai", enso: "normal", dani: "dan", online: "online"}; // the boards' names, and the engine's
 var FOCUS = {ai: "focus_ai_loop", enso: "focus_enso_loop", dani: "focus_danidojo_loop"};
 
 var SMOKE_TIME = 14; // the cloud covers Don-chan while his looks change
@@ -322,6 +322,7 @@ function readModes() {
     if (Wd.get("entry.battle") == true) modes.push("ai");
     modes.push("enso");
     if (Wd.get("entry.dan") == true) modes.push("dani");
+    if (!arcade && Wd.get("lobby.available") == true) modes.push("online");
     for (var i = 0; i < modes.length; i++) if (modes[i] == (kept == undefined ? "enso" : kept)) cur = i;
     if (modes[cur] == undefined) cur = modes.length - 1;
     return modes.join() != before;
@@ -333,19 +334,20 @@ function dressBoards() {
         clip._visible = mode != undefined;
         if (mode == undefined) continue;
         var b = clip.board_main_instance;
-        b.board_bg_top_instance.gotoAndStop(mode);
-        b.board_bg_center_instance.gotoAndStop(mode);
-        b.board_bg_bottom_instance.gotoAndStop(mode);
-        b.board_chara_l_instance.gotoAndStop(mode);
-        b.board_chara_r_instance.gotoAndStop(mode);
+        var art = mode == "online" ? "enso" : mode; // (the movie has none of its own for it)
+        b.board_bg_top_instance.gotoAndStop(art);
+        b.board_bg_center_instance.gotoAndStop(art);
+        b.board_bg_bottom_instance.gotoAndStop(art);
+        b.board_chara_l_instance.gotoAndStop(art);
+        b.board_chara_r_instance.gotoAndStop(art);
         b.board_chara_r_instance.chara_year_instance.text_year.text = Wd.word("mode_select_dani_sub");
-        b.text_title_instance.gotoAndStop(mode);
+        b.text_title_instance.gotoAndStop(art);
         b.text_title_instance.text_instance_1.text_title.text = Wd.word("mode_select_" + mode);
         b.text_title_instance.text_instance_2.text_title.text = Wd.word("mode_select_" + mode);
         b.text_info_instance.text_info.text = Wd.word("mode_select_comment_" + mode);
         var small = Wd.word("mode_select_small_" + mode);
         b.text_info_instance.text_info_small.text = small == undefined ? "" : small;
-        b.board_icon_instance.gotoAndStop(mode == "enso" ? "none" : "only_1");
+        b.board_icon_instance.gotoAndStop(art == "enso" ? "none" : "only_1");
         b.board_icon_instance.language_only1P.gotoAndStop(Wd.get("app.language") == "ja" ? "jpn" : "en_us");
         b.board_tiral_instance.gotoAndStop("none");
         b.banner_instance._visible = false;
@@ -390,7 +392,7 @@ function tickBoards() {
         say("mode_choose");
         voiceIn = 120;
     }
-    if (voiceIn > 0 && --voiceIn == 0) say(FOCUS[modes[cur]]);
+    if (voiceIn > 0 && --voiceIn == 0 && FOCUS[modes[cur]] != undefined) say(FOCUS[modes[cur]]);
     var list = root.mode_select_instance.mode_select_list_instance;
     if (moving == 1 && still(list)) {
         // In place: the list goes back under the new boards, and the middle one opens.

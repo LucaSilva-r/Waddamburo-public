@@ -51,10 +51,11 @@ internal sealed class NijiiroIndicators(LumenGameSceneInstance scene, Func<int?>
 
     public bool Rejoin => false;
 
-    // ponytail: no credit line in gameplay (the game's own placement there is not traced); elsewhere always.
+    // ponytail: no credit line in gameplay (the game's own placement there is not traced), nor over the online lobby's own bottom line.
     public void SetScene(ScreenKind screen)
     {
-        _creditsShown = screen is not (ScreenKind.Play or ScreenKind.Boot);
+        _creditsShown = screen is not (ScreenKind.Play or ScreenKind.Boot or ScreenKind.Online)
+            && !(screen is ScreenKind.Entry && cards?.Invoke() is null); // (at home the fourth mode board stands there)
         (_card, _qr, _bar) = PartsOn(screen);
     }
 

@@ -27,6 +27,7 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
     private Installation? _installation;
     private NijiiroLuaScreen? _screen;
     private bool _leaving;
+    private PlayRequest? _prepared; // the pick the results are told of
     private int _attract; // the attract screen shown (AttractScreens)
     private bool _gameOver;
     private int _enteredAt;
@@ -176,6 +177,28 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
         _joining = scene == FlowScenes.SongSelect && Shell.Credit.EntryRejoined is not null;
     }
 
+    /// <summary>The online lobby, with the entry's music.</summary>
+    internal sealed class OnlineLobbyFlow(GameShell shell, NijiiroSceneFlow screens) : OnlineFlow(shell)
+    {
+        public override void Enter(SceneId scene)
+        {
+            base.Enter(scene);
+            screens._installation?.Audio.PlayBgm("bgm_entry_v12a", "primal_loop");
+        }
+
+        public override void Advance(LumenInputSnapshot input)
+        {
+            base.Advance(input);
+            screens._installation?.Audio.Pump();
+        }
+
+        public override void Exit(SceneId scene)
+        {
+            screens._installation?.Audio.StopAll();
+            base.Exit(scene);
+        }
+    }
+
     public override void Advance(LumenInputSnapshot input)
     {
         if (ownFlow is { } flow)
@@ -207,11 +230,12 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
             openOwn(songSelect.HasSongProvider);
             tellOwn();
             songSelect.Tick(input);
-            if (Shell.PlayRequests.Pending is { } request && !_leaving)
-            {
-                _leaving = true;
-                prepareResults(request);
-            }
+            // (Online a pick can be taken back, and becomes another request once both have one.)
+            var pending = Shell.PlayRequests.Pending;
+            _leaving = pending is not null;
+            if (pending is not null && pending != _prepared)
+                prepareResults(pending);
+            _prepared = pending;
             return;
         }
         if (Shell.Scenes.FinishFade())
@@ -316,9 +340,11 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
             return;
         }
         // The results' script says when they are over, then the last song's shows the end screen. At home a decide leaves
-        // as soon as the effects are done.
+        // as soon as the effects are done. In an online room they don't keep the other player waiting for long.
         if (at == FlowScenes.Result && Shell.Dan.Result is null && _screen is { } results
-            && (results.ResultsOver || _gameOver || Shell.Arcade.Home && results.AwaitingNextScene && confirmedSide is not null))
+            && (results.ResultsOver || _gameOver
+                || Shell.Lobby.Session is not null && Shell.Tick - _enteredAt >= WaddamburoResultFlow.RoomResultTicks
+                || Shell.Arcade.Home && results.AwaitingNextScene && confirmedSide is not null))
         {
             if (_lastStage && !_gameOver)
             {
@@ -337,7 +363,7 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
                     Shell.Players.Reset();
                     Shell.Credit.SongsPlayed = 0;
                 }
-                leave(_lastStage ? FlowScenes.Boot : FlowScenes.SongSelect, NijiiroScreens.Instance.ResultFade);
+                leave(_lastStage ? FlowScenes.Boot : Shell.Lobby.Session is not null ? FlowScenes.Online : FlowScenes.SongSelect, NijiiroScreens.Instance.ResultFade);
             }
             return;
         }
@@ -436,6 +462,9 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
     private Dictionary<string, string> wordlist(NijiiroCatalogProvider provider)
     {
         var words = provider.ReadWordlist(preferEnglish: Shell.Arcade.Language != "ja");
+        // The mode board the game has not got.
+        words["mode_select_online"] = Strings.T("nijiiro.online");
+        words["mode_select_comment_online"] = Strings.T("nijiiro.online_comment");
         if (Shell.Arcade.EnglishTitles != Shell.Arcade.Language is not "ja")
             foreach (var (key, text) in provider.ReadWordlist(preferEnglish: Shell.Arcade.EnglishTitles))
                 if (key.StartsWith("song_", StringComparison.Ordinal))
@@ -443,7 +472,8 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
         return words;
     }
 
-    private int mapSide(int side) => _rightSolo && (uint)side < 2 ? 1 - side : side;
+    // (With an online partner beside them everyone stays on their own drum's side.)
+    private int mapSide(int side) => _rightSolo && Shell.Credit.PartnerSide is null && (uint)side < 2 ? 1 - side : side;
 
     public NijiiroOptions Options(int side)
     {

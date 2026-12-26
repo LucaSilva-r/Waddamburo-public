@@ -968,6 +968,8 @@
   "nijiiro.sign_in": "アカウントを追加",
   "nijiiro.scan": "スキャンまたは コードを入力",
   "nijiiro.press": "太鼓をたたいてスタート",
+  "nijiiro.online": "オンライン",
+  "nijiiro.online_comment": "はなれた人と\nいっしょに演奏しよう！",
   "nijiiro.code_seconds": "のこり{0}秒",
   "nijiiro.event_intro": "{0}までチケットをあつめよう！",
   "shop.tickets": "チケット",

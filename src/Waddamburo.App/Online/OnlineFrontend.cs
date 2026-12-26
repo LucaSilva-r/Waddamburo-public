@@ -11,7 +11,7 @@ namespace Waddamburo.App.Online;
 /// <summary>
 /// How a frontend fits online play: the engine's own way is the lobby screen (<see cref="OnlineFlow"/> over
 /// <see cref="OnlineLobby"/> and <see cref="OnlineMatch"/>), where the waiting player also picks their course. A frontend
-/// whose movies can't do that adapts here (<see cref="GreenOnlineFrontend"/>); the flows never ask which frontend runs.
+/// whose own Song Select does it adapts here (<see cref="SongSelectOnlineFrontend"/>); the flows never ask which frontend runs.
 /// </summary>
 internal class OnlineFrontend(GameShell shell)
 {
@@ -42,7 +42,7 @@ internal class OnlineFrontend(GameShell shell)
     /// <summary>Escape gives up the wait for the other player's course (the pick taken back).</summary>
     public virtual bool EscapeCancelsWait => true;
 
-    /// <summary>The chooser's song is asked about and agreed on first, both players then choosing their courses on it (Green).</summary>
+    /// <summary>The chooser's song is asked about and agreed on first, both players then choosing their courses on it.</summary>
     public virtual bool ProposesSong => false;
 
     /// <summary>
@@ -122,13 +122,13 @@ internal class OnlineFrontend(GameShell shell)
 }
 
 /// <summary>
-/// Green's frontend: the lobby screen, entered from the entry's Online board (EntryOnlinePatch), and the song agreed on in
+/// Green's and Nijiiro's frontends: the lobby screen, entered from the entry's Online board, and the song agreed on in
 /// Song Select itself: the chooser's decided course stays on screen while the other player is dropped into the course select
 /// of that song (the chooser's cursor and options shown as the second drum's); when both have decided, the rainbow. Back
 /// out of Song Select leaves the room, once confirmed. Its <see cref="RoomOverlay"/> shows the partner's Don-chan and name
 /// board on the game's screens.
 /// </summary>
-internal sealed class GreenOnlineFrontend(GameShell shell) : OnlineFrontend(shell)
+internal sealed class SongSelectOnlineFrontend(GameShell shell) : OnlineFrontend(shell)
 {
     public override IInputOverlay Overlay => Shell.Room;
 

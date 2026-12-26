@@ -968,6 +968,8 @@
   "nijiiro.sign_in": "Add an account",
   "nijiiro.scan": "Scan, or type the code",
   "nijiiro.press": "Hit the drum to start",
+  "nijiiro.online": "Online",
+  "nijiiro.online_comment": "Play songs together\nwith a player far away!",
   "nijiiro.code_seconds": "{0} s left",
   "nijiiro.event_intro": "Earn event tickets until {0}!",
   "shop.tickets": "tickets",
