@@ -14,7 +14,7 @@ namespace Waddamburo.App.Frontends;
 /// </summary>
 internal sealed partial class NijiiroSceneFlow
 {
-    private bool own => Shell.Active.Id == FlowScenes.SongSelect && NijiiroScreens.OwnSongSelect;
+    private bool own => Shell.Active.Id == FlowScenes.SongSelect;
 
     // The engine's flow under a screen on our script; null: the game's Lua runs it.
     private FlowScene? ownFlow => own ? songSelect : ownEntry ? entry : null;
@@ -46,6 +46,7 @@ internal sealed partial class NijiiroSceneFlow
     {
         if (Shell.Active.Player.Layers.Select(static layer => layer.Player).FirstOrDefault(static movie => movie.UsesProvider) is not { } movie)
             return;
+        movie.Publish("song.uraGlitch", LumenHostValue.FromBoolean(Shell.Arcade.GlitchUra || cursorUid() == GlitchSong));
         var now = (TaikoGuest.Profiles[0], TaikoGuest.Profiles[1], Name(0), Name(1));
         if (movie == _own && now == _ownTold)
             return;
@@ -56,7 +57,7 @@ internal sealed partial class NijiiroSceneFlow
         movie.Publish("song.randomUsed", LumenHostValue.FromBoolean(_randomUsed && !Shell.Arcade.Home));
         if (Shell.Credit.AiBattle)
         {
-            var (wins, toNext) = AiBattleWins;
+            var (wins, toNext) = aiBattleWins;
             movie.Publish("ai.mood", LumenHostValue.FromNumber(Shell.Credit.AiMood));
             movie.Publish("ai.wins", LumenHostValue.FromNumber(wins));
             movie.Publish("ai.toReward", HasAccount(0) ? LumenHostValue.FromNumber(toNext) : LumenHostValue.Undefined);
@@ -74,14 +75,19 @@ internal sealed partial class NijiiroSceneFlow
         }
     }
 
+    private const int GlitchSong = 993; // 彁, the one whose board breaks up as it turns to ura
+
+    private int? cursorUid() => songSelect.Cursor()?.Song.Descriptor.Key is { Source: SongSourceKind.Nijiiro } key
+        ? _installation?.Catalog.Songs.FirstOrDefault(song => song.Id == key.StableId)?.UniqueId : null;
+
     // The songs with each result, for the player's board.
     private void tellRecord(LumenPlayer movie, int side)
     {
-        var course = Math.Clamp(CrownCourse(side), 0, 3);
+        var course = Math.Clamp(crownCourse(side), 0, 3);
         movie.Publish("player.recordCourse", LumenHostValue.FromNumber(course), side + 1);
         var record = new int[10];
         if (HasAccount(side))
-            foreach (var (score, crown) in Bests(side, course))
+            foreach (var (score, crown) in bests(side, course))
             {
                 if (crown is >= 1 and <= 3)
                     record[crown - 1]++;
@@ -114,17 +120,15 @@ internal sealed partial class NijiiroSceneFlow
     };
 
     // The installation's folders in its order, the running event's first.
-    // ponytail: the songs a themed folder shows by their subtitle while closed (NijiiroFolder.Swapped) show their title.
+    // ponytail: the songs a themed folder shows by their subtitle while closed (ReadFolders' Swapped) show their title.
     private IReadOnlyList<SongSelectFolder> songFolders(NijiiroCatalogData catalog)
     {
-        var running = Event;
-        var folders = NijiiroLuaScreen.SongFolders(catalog);
-        if (running is not null)
-            folders = NijiiroLuaScreen.EventFirst(folders, running, catalog.Songs);
+        var running = runningEvent;
+        var folders = running is null ? catalog.SongFolders() : catalog.SongFolders(running);
         var songs = catalog.Songs.DistinctBy(static song => song.UniqueId).ToDictionary(static song => song.UniqueId, static song => song.Id);
         return [.. folders.Select(folder =>
         {
-            var live = running is not null && folder.Id == NijiiroLuaScreen.EventFolder(running);
+            var live = running is not null && folder.Id == running.Folder;
             return new SongSelectFolder(s_folderLabels.GetValueOrDefault(folder.Id, folder.Id),
                 live ? running!.Name : catalog.Wordlist.GetValueOrDefault("folder_" + folder.Id, folder.Id),
                 live ? running!.Intro : catalog.Wordlist.GetValueOrDefault("folder_intro_" + folder.Id),
@@ -151,7 +155,7 @@ internal sealed partial class NijiiroSceneFlow
         }
     }
 
-    // What the results and the song's own parts need of a pick, whichever Song Select made it.
+    // What the results and the song's own parts need of a pick.
     private void prepareResults(PlayRequest request)
     {
         _lastSong = request.Song.StableId;

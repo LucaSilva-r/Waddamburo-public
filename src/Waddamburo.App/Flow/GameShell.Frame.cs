@@ -233,8 +233,6 @@ internal sealed partial class GameShell
         }
         if (!Editor.IsOpen && _gameplay.Reviewing && _gameplay.Review is { } review)
             quads.AddRange(_reviewBar.Quads(review, _gameplay.Training, _gameplay.AutoplayReview && _gameplay.Training is null));
-        if (_accountPicker is { IsOpen: true })
-            addFitted(quads, _accountPicker.Quads(), centred: true);
         if (_playerSetup is not null)
             addFitted(quads, _playerSetup.Quads(interpolation), centred: true);
         addIndicators(quads, overIntermission: false, interpolation);

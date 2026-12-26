@@ -226,7 +226,6 @@ internal sealed partial class GameShell : IDisposable
 
     // Home: the "who's playing?" screen before the entry (stored accounts, guests, friends, in-game login).
     private readonly PlayerSetupController? _playerSetup;
-    private readonly Frontends.AccountPicker? _accountPicker;
     internal PlayerSetupController? PlayerSetup => _playerSetup;
 
     // Waddamburo's frontend: the players' avatar pictures (none on Green's frontend).
@@ -964,14 +963,10 @@ internal sealed partial class GameShell : IDisposable
                 _avatars = new Frontends.AvatarCache(Options.Accounts,
                     Path.Combine(Path.GetDirectoryName(options.ScoresPath) ?? ".", "avatars"),
                     Online.UpdateGate.Server(Arcade) is { } avatarServer ? Waddamburo.Services.Scores.ScoreClient.CreateHttp(avatarServer, Arcade.ServerInsecure) : null);
-            // Nijiiro's own entry script seats its players itself: no setup of ours takes the drums there, only the account choice before it.
-            var ownEntry = Frontend.ScriptedScreens && !DiagnosticSwitches.NijiiroOwn;
-            if (!ownEntry && !Frontend.Attract && Arcade.Home && Options.Accounts is { } waddamburoBook)
+            if (!Frontend.Attract && Arcade.Home && Options.Accounts is { } waddamburoBook)
                 Setup = new Frontends.WaddamburoSetup(this, waddamburoBook, options.ScoresPath) { SeatFirst = Frontend.ScriptedScreens };
-            else if (!ownEntry && Arcade.Home && Options.Accounts is { } setupBook)
+            else if (Arcade.Home && Options.Accounts is { } setupBook)
                 _playerSetup = new PlayerSetupController(this, setupBook, options.FontPath, options.ServiceFontPath ?? options.FontPath, options.ScoresPath);
-            else if (ownEntry && Arcade.Home && _avatars is { } pictures)
-                _accountPicker = new Frontends.AccountPicker(Application, options.FontPath, Options.Accounts, pictures);
             // The settings file sits in USRDIR/waddamburo, the caches under it unless cache_folder moves them.
             var cacheRoot = options.ArcadePath is { } settings
                 ? ArcadeSettings.CacheRoot(Path.GetDirectoryName(Path.GetFullPath(settings))!, Arcade.CacheFolder) : null;
@@ -1037,10 +1032,8 @@ internal sealed partial class GameShell : IDisposable
             MovieContent.PackagesOnly = () => !Frontend.GameMovies;
             if (Frontend.ScriptedScreens)
             {
-                Waddamburo.Skins.Nijiiro.NijiiroSongSelectRewrite.Script = DiagnosticSwitches.NijiiroOwn ? script(InstalledSkins.NijiiroScripts, "song_select") : null;
-                Waddamburo.Skins.Nijiiro.NijiiroEntryRewrite.Script = DiagnosticSwitches.NijiiroOwn ? script(InstalledSkins.NijiiroScripts, "entry") : null;
-                if (Frontends.NijiiroScreens.OwnEntry)
-                    Catalog.Replace(Frontends.NijiiroScreens.Entry);
+                Waddamburo.Skins.Nijiiro.NijiiroSongSelectRewrite.Script = script(InstalledSkins.NijiiroScripts, "song_select");
+                Waddamburo.Skins.Nijiiro.NijiiroEntryRewrite.Script = script(InstalledSkins.NijiiroScripts, "entry");
                 MovieContent.Compose = static (archive, content, load) => Waddamburo.Skins.Nijiiro.NijiiroEntryRewrite.Compose(archive,
                     Waddamburo.Skins.Nijiiro.NijiiroSongSelectRewrite.Compose(archive, content, load), load);
                 Frontends.NijiiroSceneFlow.UseEnsoMovies(MovieContent, Arcade);
@@ -1240,7 +1233,6 @@ internal sealed partial class GameShell : IDisposable
         }
         Editor?.Close();
         _playerSetup?.Dispose();
-        _accountPicker?.Dispose();
         Setup?.Dispose();
         _art?.Dispose();
         Painter.Dispose();

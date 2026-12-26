@@ -51,35 +51,17 @@ public sealed class NijiiroOptionsTests
         Assert.True(skip.Skipped);
     }
 
-    private static NijiiroSongEntry song(int id) => new(id, $"song{id}", 0, [1, 2, 3, 4, 0], new bool[5], false, "");
-
-    [Theory]
-    [InlineData(1, "3201")]
-    [InlineData(2, "0321")]
-    [InlineData(3, "0132")]
-    [InlineData(4, "2013")]
-    public void MissingCrownPriorityKeepsOrderWithinEachGroup(int priority, string expected)
-    {
-        var ordered = NijiiroLuaScreen.Prioritize([song(3), song(2), song(0), song(1)], priority, entry => entry.UniqueId);
-        Assert.Equal(expected, string.Concat(ordered.Select(entry => entry.UniqueId)));
-    }
+    private static NijiiroSongEntry song(int id) => new(id, $"song{id}", 0, [1, 2, 3, 4, 0]);
 
     [Theory]
     [InlineData("touhou", "event1:2,1|pops:3|event3:")]
     [InlineData("pad", "event3:2,1|pops:3|event1:1,3")]
     public void TheEventsFolderComesFirstWithItsSongsOnly(string key, string expected)
     {
-        NijiiroFolder[] folders = [new("pops", 100, "", [3], []), new("event1", 1, "", [1, 3], []), new("event3", 3, "", [], [])];
+        NijiiroFolder[] folders = [new("pops", 100, [3]), new("event1", 1, [1, 3]), new("event3", 3, [])];
         static string text(IEnumerable<NijiiroFolder> shown) => string.Join('|', shown.Select(f => $"{f.Id}:{string.Join(',', f.Songs)}"));
-        NijiiroSongEntry[] catalog = [song(1), song(2), song(3)];
-        Assert.Equal(expected, text(NijiiroLuaScreen.EventFirst(folders, new(key, "", "", ["song2", "missing", "song1"]), catalog)));
-        Assert.Equal(text(folders), text(NijiiroLuaScreen.EventFirst(folders, new(key, "", "", ["missing"]), catalog)));
-    }
-
-    [Fact]
-    public void PersonalFoldersFollowSavedOrderAndSkipMissingAndDuplicateSongs()
-    {
-        var entries = NijiiroLuaScreen.PersonalFolder([song(1), song(2), song(3)], ["song3", "missing", "song1", "song3"]);
-        Assert.Equal([3, 1], entries.Select(entry => entry.UniqueId));
+        var catalog = new NijiiroCatalogData(new Dictionary<string, string>(), [song(1), song(2), song(3)]) { Folders = folders };
+        Assert.Equal(expected, text(catalog.SongFolders(new(key, "", "", ["song2", "missing", "song1", "song2"]))));
+        Assert.Equal(text(folders), text(catalog.SongFolders(new(key, "", "", ["missing"]))));
     }
 }

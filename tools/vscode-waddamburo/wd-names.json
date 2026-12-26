@@ -458,6 +458,14 @@
       "sample": "false"
     },
     {
+      "name": "song.uraGlitch",
+      "kind": "state",
+      "type": "bool",
+      "scope": "select",
+      "description": "Nijiiro: the song under the cursor breaks up as its board turns to Ura (one song does; with glitch_ura in the settings, all).",
+      "sample": "false"
+    },
+    {
       "name": "song.finalStage",
       "kind": "state",
       "type": "bool",

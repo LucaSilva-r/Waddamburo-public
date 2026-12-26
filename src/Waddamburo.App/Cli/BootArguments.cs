@@ -24,12 +24,6 @@ internal sealed record BootArguments(string[] Raw)
     /// <summary>--nulm=: a loose x64 Lumen movie (*.nulm + companion *.nutexb) in the viewer.</summary>
     public string? NulmPath { get; init; }
 
-    /// <summary>--nijiiro=: run the Nijiiro skin adapter against a Data/x64 (or Data/x64/lumen) folder.</summary>
-    public string? NijiiroRoot { get; init; }
-
-    /// <summary>--config=: optional path to a config.cfg file (used by --nijiiro for nijiiro_*_key).</summary>
-    public string? ConfigPath { get; init; }
-
     /// <summary>--rescript: with --archive/--movie, our script runs on the movie in place of its own code (MovieRescript).</summary>
     public string? RescriptPath { get; init; }
 
@@ -119,8 +113,6 @@ internal sealed record BootArguments(string[] Raw)
             MovieName = option(args, "--movie="),
             PackagePath = option(args, "--package="),
             NulmPath = option(args, "--nulm="),
-            NijiiroRoot = option(args, "--nijiiro="),
-            ConfigPath = option(args, "--config="),
             RescriptPath = option(args, "--rescript="),
             SkinPath = option(args, "--skin=") ?? (args.Contains("--skin") ? "" : null),
             TranslatePath = option(args, "--translate=") ?? (args.Contains("--translate") ? "" : null),
@@ -183,7 +175,6 @@ internal sealed record BootArguments(string[] Raw)
             || parsed.ArchivePath is not null
             || parsed.PackagePath is not null
             || parsed.NulmPath is not null
-            || parsed.NijiiroRoot is not null
             || parsed.SkinPath is not null
             || parsed.TranslatePath is not null
             || parsed.LintSkinPath is not null

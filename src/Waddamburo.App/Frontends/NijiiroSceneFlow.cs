@@ -17,9 +17,9 @@ using Waddamburo.Skins.Nijiiro.Screens;
 namespace Waddamburo.App.Frontends;
 
 /// <summary>
-/// Nijiiro's frontend's boot (its title), entry, Song Select and results: each runs Nijiiro's own Lua scene
-/// (<see cref="NijiiroLuaScreen"/>) over the empty scene the shell shows. A song picked in its Song Select starts the
-/// engine's gameplay; the engine's results come back to its results scene.
+/// Nijiiro's frontend. The attract, the dan select, AI battle's story and the results each run Nijiiro's own Lua scene
+/// (<see cref="NijiiroLuaScreen"/>) over the empty scene the shell shows; the entry and Song Select are the engine's on
+/// our own scripts (NijiiroSceneFlow.Entry.cs, NijiiroSceneFlow.SongSelect.cs).
 /// </summary>
 internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry, SongSelectFlow songSelect) : FlowScene(shell), INijiiroPlayerData
 {
@@ -43,7 +43,6 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
     // Beside the settings file; memory only without one.
     private readonly NijiiroRewards _rewards = new(shell.Options.ArcadePath is { } arcade
         ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(arcade))!, NijiiroRewards.FileName) : null);
-    public NijiiroSongSelection? LastSelection { get; private set; }
 
     private sealed record Installation(NijiiroMovieSource Source, NijiiroTexturePool Textures, NijiiroMovieBuilder Builder,
         NijiiroAudioPlayer Audio, NijiiroCatalogData Catalog)
@@ -55,8 +54,7 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
         // small GPU runs out.
         public void LoadAhead() => _ = Task.Run(() =>
         {
-            foreach (var movie in Source.MoviesOf("entry", "common", "common_song_select", "song_select", "result", "ai_song_select", "ai_result")
-                .Prepend("000_default/common/banapass_load").Prepend("000_default/attract/title").Where(Source.Exists))
+            foreach (var movie in Source.MoviesOf("common", "result", "ai_result").Prepend("000_default/attract/title").Where(Source.Exists))
                 try
                 {
                     _decoded.Enqueue(Source.Load(movie));
@@ -100,7 +98,6 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
         {
             Array.Clear(_costumes);
             Array.Clear(_guestOutfits);
-            LastSelection = null;
             _randomUsed = false;
         }
         dress();
@@ -112,7 +109,7 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
             _aiPlays.Clear();
         if (played?.Ai is not null)
             _aiPlays.Add(played);
-        // The script's solo Song Select and Results use slot 0. Gameplay uses the joined physical drum.
+        // A solo player's Song Select, dan select and Results show them as 1P. Gameplay uses the joined physical drum.
         _rightSolo = (scene == FlowScenes.SongSelect || scene == FlowScenes.Result || scene == FlowScenes.DaniSelect)
             && Shell.Credit.PlayerSide == 1 && !Shell.Credit.TwoPlayers;
         _songs = null; // the libraries may have changed
@@ -137,10 +134,8 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
         var (id, script) = scene == FlowScenes.AiStory ? (NijiiroScreenId.AiIntro, "ai_story/ai_story")
             : scene == FlowScenes.AiTutorial ? (NijiiroScreenId.AiIntro, "ai_tutorial/ai_tutorial")
             : scene == FlowScenes.Boot ? (NijiiroScreenId.Title, AttractScreens[_attract])
-            : scene == FlowScenes.Entry ? (NijiiroScreenId.Entry, "entry/entry")
             : scene == FlowScenes.DaniSelect ? (NijiiroScreenId.DaniSelect, "dani_select/dani_select")
-            : scene == FlowScenes.Result ? (NijiiroScreenId.Result, dan is not null ? "dani_result/DaniResult" : played?.Ai is not null ? "ai_result/AiResult" : "result/Result")
-            : (NijiiroScreenId.SongSelect, Shell.Credit.AiBattle ? "ai_song_select/ai_song_select" : "song_select/song_select");
+            : (NijiiroScreenId.Result, dan is not null ? "dani_result/DaniResult" : played?.Ai is not null ? "ai_result/AiResult" : "result/Result");
         try
         {
             if (id == NijiiroScreenId.DaniSelect)
@@ -178,8 +173,7 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
             Shell.Dan.Result = null;
         }
         _screen = null;
-        // Our Song Select sends the other drum's player to the entry itself.
-        _joining = scene == FlowScenes.SongSelect && (_joining || Shell.Credit.EntryRejoined is not null);
+        _joining = scene == FlowScenes.SongSelect && Shell.Credit.EntryRejoined is not null;
     }
 
     public override void Advance(LumenInputSnapshot input)
@@ -232,14 +226,13 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
             }
             return;
         }
-        // A cover the screen was entered under (gameplay's shutter, the results' fade) stays closed until the script has
-        // set the screen up, then opens.
+        // A cover the screen was entered under (gameplay's shutter, the results' fade) opens once it is up.
         // (Only that one: a fade the shell clears as the screen comes in is gone by the next tick; later covers, the rainbow
-        // over a pick, are someone else's.)
+        // over a dan course, are someone else's.)
         if (!Shell.Overlay.IsShown)
             _opening = false;
         if (_opening && Shell.Overlay.Player is { } shutter && !Shell.Scenes.FadePending
-            && Shell.Tick - _enteredAt >= 2 && _screen is not { Ready: false })
+            && Shell.Tick - _enteredAt >= 2)
         {
             if (!_revealing)
             {
@@ -252,12 +245,12 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
                 _opening = false;
             }
         }
-        // A pick: the engine's rainbow covers Nijiiro's Song Select and opens on gameplay (as from our Song Select).
+        // A dan course picked: the engine's cover closes over its select and opens on gameplay.
         if (Shell.PlayRequests.Pending is not null)
         {
             songSelect.CoverPending();
-            // The script runs on under the cover, and would start the stopped preview again. (A tick may still come after
-            // the screen has gone: it must not silence the next one.)
+            // The script runs on under the cover, and may start its music again. (A tick may still come after the screen has
+            // gone: it must not silence the next one.)
             if (songSelect.MusicStopped && _screen is not null)
                 _installation?.Audio.EndMusic();
             return;
@@ -268,13 +261,6 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
         // Every bound drum or controller input reads as its pad's key (SdlInputBindings.Pads: 1P D F J K, 2P Z X C V); the
         // shell adds the pads to the arrows and Enter.
         // The keys down this tick are the ones pressed since the last (live presses reach the tick as pulses, not Presses).
-        if (Shell.Active.Id == FlowScenes.SongSelect && GameActions.Down(input.Keys, GameAction.Favourite)
-            && Shell.Select.Favourites is { } favourites && _screen?.FocusedSong is { } focused
-            && songs().TryGetValue(focused, out var descriptor))
-        {
-            var added = favourites.Toggle(descriptor.Key);
-            Shell.Sync.Notices.AddLocal((added ? "♥ " : "♡ ") + descriptor.Title.Primary, lifetime: TimeSpan.FromSeconds(2));
-        }
         int? confirmedSide = null;
         var defaultSide = Shell.Players.JoinedSides.Count == 0 && Shell.Arcade.FirstControllerP2 ? 1 : Shell.Credit.PlayerSide;
         foreach (var key in input.Keys.PressedKeys)
@@ -377,59 +363,6 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
             else leave(FlowScenes.DaniSelect);
             return;
         }
-        if (next == NijiiroScreenId.Enso && _screen.SelectedSong is { } picked)
-        {
-            if (start(picked))
-                _leaving = true;
-            else
-            {
-                // The script has finished: without this it stays on its last frame for good.
-                Console.Error.WriteLine($"Nijiiro: '{picked.SongId}' can't be played; back to Song Select.");
-                leave(FlowScenes.SongSelect);
-            }
-            return;
-        }
-        if (at == FlowScenes.Entry && next is NijiiroScreenId.SongSelect or NijiiroScreenId.DaniSelect)
-        {
-            // The Home picker may have preselected one drum. Only paid entries determine the lanes.
-            if (_screen.BothEntered)
-            {
-                Shell.Players.Join(0);
-                Shell.Players.Join(1);
-            }
-            else if (_screen.SoloEntrySide is { } enteredSide)
-            {
-                Shell.Players.JoinedSides.Remove(1 - enteredSide);
-                Shell.Players.Join(enteredSide);
-                // A card nobody paid for leaves with the entry.
-                if (!Shell.Arcade.Home)
-                    TaikoGuest.Profiles[1 - enteredSide] = null;
-            }
-            var seat = Shell.Players.JoinedSides.Min;
-            Shell.Players.ChooseMode(_screen.AiBattlePicked);
-            // AI battle seats a lone right-drum player as 1P: the outfit they chose goes with them.
-            if (Shell.Players.JoinedSides.Min != seat)
-            {
-                (_costumes[0], _costumes[1]) = (_costumes[1], _costumes[0]);
-                (_guestOutfits[0], _guestOutfits[1]) = (_guestOutfits[1], _guestOutfits[0]);
-                Shell.Don?.SetLook(1 - seat, Look(1 - seat));
-            }
-        }
-        if (next == NijiiroScreenId.DaniSelect)
-        {
-            if (Shell.StartDanDojo() is null) _leaving = true;
-            return;
-        }
-        if (at == FlowScenes.Entry && next == NijiiroScreenId.Title && !Shell.Arcade.Home)
-            Shell.Players.Reset(); // a card that took a drum goes with its credit
-        _joining = at == FlowScenes.SongSelect && next == NijiiroScreenId.Entry;
-        // A player's first AI battle opens with its story and tutorial, as Green's does.
-        if (at == FlowScenes.Entry && Shell.Credit.AiBattle && !Shell.Credit.AiTutorialSeen && Shell.AiBattle.IntroDue())
-        {
-            Shell.Credit.AiTutorialSeen = true;
-            leave(FlowScenes.AiStory);
-            return;
-        }
         leave(next switch
         {
             NijiiroScreenId.Title => FlowScenes.Boot,
@@ -440,10 +373,8 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
 
     public override RenderTextureId[] Textures(RenderTextureId[] scene) => _screen is null ? scene : _installation!.Textures.All;
 
-    // Black until the script has set its screen up (the game's fade covers it there).
-    public override LumenRenderSnapshot CreateSnapshot(float interpolation) => _screen is { Ready: false }
-        ? new LumenScenePlayer(1280, 720, []).CreateRenderSnapshot(interpolation)
-        : _screen?.Scene.CreateRenderSnapshot(interpolation, buffer: Shell.SceneQuads) ?? base.CreateSnapshot(interpolation);
+    public override LumenRenderSnapshot CreateSnapshot(float interpolation) =>
+        _screen?.Scene.CreateRenderSnapshot(interpolation, buffer: Shell.SceneQuads) ?? base.CreateSnapshot(interpolation);
 
     /// <summary>
     /// The attract: the notices and logo once, then the title and the safety caution in turns.
@@ -556,12 +487,6 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
         };
     }
 
-    public void DecideCostume(int side, int preset)
-    {
-        _costumes[mapSide(side)] = preset;
-        Shell.Don?.SetLook(mapSide(side), Look(side));
-    }
-
     // What the players wear from their rewards, over the profiles they were seated with (or a newer one the server sent).
     private void dress()
     {
@@ -641,56 +566,33 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
     public bool ToneAllowed(int side, int tone) =>
         TaikoGuest.Profiles.ElementAtOrDefault(mapSide(side))?.Locked?.Tones?.Contains(tone) != true;
 
-    // Profile song locks apply to Stock keys. The installed Nijiiro catalog has its own keys.
-    public bool SongAvailable(int side, string songId) => songs().ContainsKey(songId);
-
-    public IReadOnlyList<string> Favourites => Shell.Select.Favourites?.Songs
-        .Where(song => song.Source == SongSourceKind.Nijiiro && songs().ContainsKey(song.StableId))
-        .Select(static song => song.StableId).ToArray() ?? [];
-
-    public IReadOnlyList<string> RecentSongs
-    {
-        get
-        {
-            if (Shell.Select.RecentCharts?.Invoke(mapSide(0)) is not { Count: > 0 } recent) return [];
-            var byChart = new Dictionary<string, string>();
-            foreach (var (id, song) in songs())
-                foreach (var chart in song.Charts)
-                    byChart[chart.Key.ToString()] = id;
-            return [.. recent.Where(byChart.ContainsKey).Select(key => byChart[key]).Distinct()];
-        }
-    }
-
-    public NijiiroEvent? Event => Shell.Events.Current is { } running
+    private NijiiroEvent? runningEvent => Shell.Events.Current is { } running
         ? new(running.Key, running.Name, Strings.T("nijiiro.event_intro", running.EndsAt.ToLocalTime().AddSeconds(-1).ToString(English ? "MMM d" : "M/d",
             System.Globalization.CultureInfo.InvariantCulture)), running.MusicIds) : null;
 
-    public int CrownCourse(int side) => TaikoGuest.LastCourse[mapSide(side)] ?? (int)TaikoCourse.Oni;
+    private int crownCourse(int side) => TaikoGuest.LastCourse[mapSide(side)] ?? (int)TaikoCourse.Oni;
 
     public int Stages => Shell.Arcade.Home ? 1 : Shell.Arcade.SongsPerSession;
 
     // The song being picked or played; on the results, which come after it is counted, the one just played.
     public int Stage => Shell.Arcade.Home ? 1 : Math.Clamp(Shell.Credit.SongsPlayed + (_onResults ? 0 : 1), 1, Stages);
 
-    public CoinBank? Coins => Shell.Coins;
 
-    public bool DanAvailable => Shell.Dan.Ready && NijiiroScreens.Instance.DojoParts is { Count: > 0 }
+    private bool danAvailable => Shell.Dan.Ready && NijiiroScreens.Instance.DojoParts is { Count: > 0 }
         && Shell.Dan.AllSeries.Any(static series => series.Id == "green" || series.Id.StartsWith("nijiiro-20", StringComparison.Ordinal));
 
     // One player whose wins are kept: an account, or at home this PC's guest.
-    // (The entry asks before anyone joined: its script offers it to card players only.)
-    public bool AiBattleAvailable => NijiiroScreens.Instance.AiParts is { Count: > 0 }
+    private bool aiBattleAvailable => NijiiroScreens.Instance.AiParts is { Count: > 0 }
         && (!Shell.Arcade.Home || Shell.AiBattle.Player(Shell.Credit.PlayerSide) is not null);
 
-    public bool GuestAiBattle => Shell.Arcade.Home && AiBattleAvailable;
 
     private readonly NijiiroCardTouch _card = new();
 
     public NijiiroCardTouch? Card => Shell.Arcade.Home ? null : _card;
 
-    public bool CardPlaying => _card.Card is { } card && TaikoGuest.Profiles.Any(profile => profile?.Baid == card.Baid);
+    private bool cardPlaying => _card.Card is { } card && TaikoGuest.Profiles.Any(profile => profile?.Baid == card.Baid);
 
-    public void ClaimCard(int side)
+    private void claimCard(int side)
     {
         if (_card.Card is not { } read)
             return;
@@ -699,7 +601,7 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
         Shell.Don?.SetLook(side, card.Look);
     }
 
-    // The scripts open the reader (from the attract's logo on) and close it once the mode is decided.
+    // The attract (from its logo on) and the entry open the reader; the entry closes it once the mode is decided.
     public override bool AcceptsCards => !Shell.Arcade.Home && !_leaving && _card.Status == NijiiroConnectStatus.Wait
         && (Shell.Active.Id == FlowScenes.Boot || Shell.Active.Id == FlowScenes.Entry);
 
@@ -715,7 +617,7 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
             _card.Accept(card);
     }
 
-    public (int Wins, int ToNextReward) AiBattleWins => Shell.AiBattle.Standing().Wins is var wins
+    private (int Wins, int ToNextReward) aiBattleWins => Shell.AiBattle.Standing().Wins is var wins
         ? (wins, HasAccount(0) ? Math.Max(NijiiroAiResult.Next(wins) - wins, 0) : 0) : default;
 
     public bool TwoPlayers => Shell.Credit.TwoPlayers;
@@ -724,9 +626,7 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
 
     public bool English => Shell.Arcade.Language != "ja";
 
-    public bool GlitchUra => Shell.Arcade.GlitchUra;
 
-    public bool JoinedBefore(int side) => _joining && Shell.Players.JoinedSides.Contains(side);
 
     public bool HasAccount(int side) => TaikoGuest.Profiles.ElementAtOrDefault(mapSide(side)) is not null;
 
@@ -737,8 +637,8 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
 
     public string? Title(int side) => (uint)side < 2 ? TaikoGuest.Title(mapSide(side)) : null;
 
-    public IEnumerable<(long Score, int Crown)> Bests(int side, int course) =>
-        [.. songs().Keys.Select(song => Best(side, song, course)).OfType<(long Score, int Crown)>()];
+    private IEnumerable<(long Score, int Crown)> bests(int side, int course) =>
+        [.. songs().Keys.Select(song => best(side, song, course)).OfType<(long Score, int Crown)>()];
 
     private Dictionary<string, SongDescriptor> songs() => _songs ??= Shell.SongCatalog.Categories
         .SelectMany(static category => category.Songs)
@@ -747,20 +647,15 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
         .DistinctBy(static descriptor => descriptor.Key.StableId)
         .ToDictionary(static descriptor => descriptor.Key.StableId);
 
-    public (long Score, int Crown)? Best(int side, string songId, int course)
+    private (long Score, int Crown)? best(int side, string songId, int course)
     {
         if (!songs().TryGetValue(songId, out var song) || song.Charts.FirstOrDefault(chart => chart.Course == (TaikoCourse)course) is not { } chart)
             return null;
-        return Shell.Best(mapSide(side), chart.Key.ToString()) is { } best ? (best.Score, (int)best.Crown) : null;
+        return Shell.Best(mapSide(side), chart.Key.ToString()) is { } kept ? (kept.Score, (int)kept.Crown) : null;
     }
 
-    // The script reads them every frame; a finished battle clears them.
+    // Asked for every song shown; a finished battle clears them.
     private readonly Dictionary<(long Baid, string Chart), IReadOnlyList<int>> _sectionCrowns = [];
-
-    public IReadOnlyList<int> SectionCrowns(int side, string songId, int course) =>
-        Shell.Credit.AiBattle && Shell.AiBattle.Player(mapSide(side)) is { } player
-            && songs().GetValueOrDefault(songId)?.Charts.FirstOrDefault(chart => chart.Course == (TaikoCourse)course) is { } chart
-            ? sectionCrowns(player.Baid, chart) : [];
 
     private IReadOnlyList<int> sectionCrowns(long baid, SongChartDescriptor chart)
     {
@@ -769,34 +664,6 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
             return known;
         return _sectionCrowns[(baid, key)] = Shell.Sync.Scores is { } scores && scores.ChartHashOf(key) is { } sha
             && scores.AiSectionBest(baid, sha) is { } best ? [.. best.Select(static section => section.Crown)] : [];
-    }
-
-    private bool start(NijiiroSongSelection picked)
-    {
-        if (!songs().TryGetValue(picked.SongId, out var song) || TwoPlayers != picked.SecondCourse.HasValue)
-            return false;
-        var players = new PlayerChartRequest[TwoPlayers ? 2 : 1];
-        for (var lane = 0; lane < players.Length; lane++)
-        {
-            var side = mapSide(lane);
-            var course = (TaikoCourse)(lane == 0 ? picked.CourseIndex : picked.SecondCourse!.Value);
-            if (song.Charts.FirstOrDefault(chart => chart.Course == course) is not { } chart)
-            {
-                Console.Error.WriteLine($"Nijiiro: missing course {course} for drum {side + 1}.");
-                return false;
-            }
-            players[lane] = new PlayerChartRequest((LocalPlayerSlot)side, chart.Key, chart.ChartAsset, course)
-            {
-                Options = TaikoGuest.Options[side],
-                HelpingHand = !TwoPlayers && song.HelpingHandOn(course, TaikoGuest.Options[side].SongSkip),
-            };
-        }
-        var request = new PlayRequest(Shell.SongCatalog.Revision, song.Key, song.AudioAsset, players);
-        if (!Shell.PlayRequests.TryRequestPlay(request))
-            return false;
-        LastSelection = picked;
-        prepareResults(request);
-        return true;
     }
 
     private NijiiroEnsoResult? result()
@@ -873,8 +740,7 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
     }
 
     private static NijiiroSongEntry[] songEntries(NijiiroCatalogProvider provider) =>
-        [.. provider.ReadMusicEntries().Select(static e => new NijiiroSongEntry(e.UniqueId, e.Id, e.GenreNo, e.Stars, e.Branches,
-            e.IsPapaMama, e.SongBankName) { AiSections = e.AiSections })];
+        [.. provider.ReadMusicEntries().Select(static e => new NijiiroSongEntry(e.UniqueId, e.Id, e.GenreNo, e.Stars) { AiSections = e.AiSections })];
 
     // The screens' movies, their textures upscaled as the settings say (gameplay's go through the shell's movie source).
     private (NijiiroMovieSource, NijiiroTexturePool) movies(string data)
@@ -929,8 +795,7 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
                 songEntries(provider))
             {
                 AiRewards = [.. provider.ReadAiRewards().Select(static r => new NijiiroReward(r.Wins, r.Type, r.UniqueId, r.NameKey, r.Plate))],
-                Folders = [.. provider.ReadFolders().Select(static f => new NijiiroFolder(f.Id, f.UniqueId, f.Voice, f.Songs, f.Swapped))],
-                NewSongs = provider.ReadNewSongs(),
+                Folders = [.. provider.ReadFolders().Select(static f => new NijiiroFolder(f.Id, f.UniqueId, f.Songs))],
                 GuestCostumes = provider.ReadGuestCostumes(),
             };
             Waddamburo.Skins.Nijiiro.Lua.NijiiroLuaScreen.DonMotions = provider.ReadDonMotions();

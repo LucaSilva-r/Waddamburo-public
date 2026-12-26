@@ -88,6 +88,7 @@ public static class WdNames
         new("song.stage", WdKind.State, "number", "session", "Which song of the credit or dan course this is, from 1; no value where the game shows no stage number (home).", "2"),
         new("song.stages", WdKind.State, "number", "app", "How many songs the credit has; undefined at home.", "3"),
         new("song.randomUsed", WdKind.State, "bool", "select", "A cabinet's credit has played the one song it may draw at random (the script tells with select.state \"randomUsed\").", "false"),
+        new("song.uraGlitch", WdKind.State, "bool", "select", "Nijiiro: the song under the cursor breaks up as its board turns to Ura (one song does; with glitch_ura in the settings, all).", "false"),
         new("song.finalStage", WdKind.State, "bool", "session", "This is the credit's last song.", "false"),
         new("song.subtitle", WdKind.State, "text", "play", "The song's subtitle; no value when it has none.", "Kurousa-P feat. Hatsune Miku"),
         new("player.name", WdKind.State, "text", "session", "The name of this drum's player (read with the drum's number outside a drum's own movie); none while the drum has no player.", "Don-chan"),

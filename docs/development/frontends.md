@@ -5,8 +5,10 @@ Choose a frontend under **System → Frontend**. The game restarts after confirm
 - **Green's frontend**: Taiko Green's screens and flow, faithful to the game (attract, entry, credit, revival, game
   over, AI battle, Waiwai, the reward shop). Its movies are the game's (`Waddamburo.Skins.Green` drives them), or
   ours in their slots with `free_movies = true`.
-- **Taiko Nijiiro** (`frontend = nijiiro`) uses the first configured Nijiiro installation for its Lua screens,
-  movies and sound banks. Configure the installation and keys before switching. Both Home and Arcade modes
+- **Taiko Nijiiro** (`frontend = nijiiro`) uses the first configured Nijiiro installation for its movies and
+  sound banks. The entry and Song Select run our own scripts on them (`skins/nijiiro`), at home and on a cabinet; the
+  attract, the dan select, AI battle's story and all results still run the installation's Lua screens
+  (`NijiiroLuaScreen`). Configure the installation and keys before switching. Both Home and Arcade modes
   are available. The selected Waddamburo skin is saved for when you switch back.
   In Home mode, press **P** on a song to toggle a machine-wide favorite. Song Select lists Favorites
   and Recently Played when the corresponding list contains installed songs. The folder list refreshes

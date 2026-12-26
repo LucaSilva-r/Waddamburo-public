@@ -6,14 +6,14 @@ namespace Waddamburo.App.Tests;
 
 public sealed class NijiiroCatalogMergeTests
 {
-    private static NijiiroSongEntry song(int number, string id, int genre) => new(number, id, genre, [1, 2, 3, 4, 0], new bool[5], false, "song_" + id);
+    private static NijiiroSongEntry song(int number, string id, int genre) => new(number, id, genre, [1, 2, 3, 4, 0]);
 
     [Fact]
     public void AnotherInstallationsMissingSongsJoinTheirGenresFolders()
     {
         var newer = new NijiiroCatalogData(new Dictionary<string, string> { ["song_a"] = "A new" }, [song(1, "a", 0), song(5, "e", 1)])
         {
-            Folders = [new("pops", 100, "", [1], []), new("anime", 101, "", [5], []), new("recent", 1001, "", [], [])],
+            Folders = [new("pops", 100, [1]), new("anime", 101, [5]), new("recent", 1001, [])],
         };
         // "clash" has a number the newer one uses for another song.
         var older = new NijiiroCatalogData(new Dictionary<string, string> { ["song_a"] = "A old", ["song_b"] = "B" },

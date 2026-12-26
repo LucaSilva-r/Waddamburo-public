@@ -13,7 +13,6 @@ namespace Waddamburo.App.Tools;
 internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
 {
     private readonly string _soundRoot;
-    private readonly SdlAudioDevice? _device;
     private readonly AudioEngine? _audio;
     private readonly Dictionary<string, Task<Nus3BankIndex?>> _bankIndices = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<(string Path, uint Stream), AudioClip> _clips = [];
@@ -31,7 +30,6 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
     private bool _musicEnded;
     private AudioPlaybackHandle? _bgmHandle;
     private bool _disposed;
-    private readonly bool _ownsAudio = true;
 
     private sealed record PendingPlay(
         (string Path, uint Stream) Key,
@@ -50,32 +48,11 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
         public bool Muted { get; set; }
     }
 
-    public NijiiroAudioPlayer(string dataRoot, bool headless)
-    {
-        _soundRoot = Path.Combine(dataRoot, "sound");
-        if (headless)
-            return;
-        try
-        {
-            _device = new SdlAudioDevice();
-            _audio = new AudioEngine(_device);
-            Console.WriteLine($"Audio: SDL output ready ({_device.Format.SampleRate} Hz, {_device.Format.Channels} ch).");
-        }
-        catch (Exception ex)
-        {
-            Console.Error.WriteLine($"Audio: disabled ({ex.Message})");
-            _device?.Dispose();
-            _device = null;
-            _audio = null;
-        }
-    }
-
     /// <summary>On the game's mixer (its buses, so the volume settings apply); null: silent.</summary>
     public NijiiroAudioPlayer(string dataRoot, AudioEngine? shared)
     {
         _soundRoot = Path.Combine(dataRoot, "sound");
         _audio = shared;
-        _ownsAudio = false;
     }
 
     internal AudioEngine? Engine => _audio;
@@ -569,9 +546,5 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
             return;
         _disposed = true;
         StopAll();
-        if (!_ownsAudio)
-            return;
-        _audio?.Dispose();
-        _device?.Dispose();
     }
 }

@@ -65,7 +65,7 @@ public sealed class NijiiroDanTests
         DanCourse course = new(7, "Example", "hash", [new("soul_gauge", [90], [95]), new("bads", [3, 2, 1], [1, 1, 1])],
             [song, song, song]);
         NijiiroLuaScreen.InstallDan(lua.Globals, records, [new(course, [track, track, track])],
-            new(new Dictionary<string, string>(), [new(123, "demo", 0, [1, 2, 3], [], false, "")]),
+            new(new Dictionary<string, string>(), [new(123, "demo", 0, [1, 2, 3])]),
             new Dictionary<string, int> { ["hash"] = 2 });
         var board = lua.Call(cabinet["DaniInfo"], 1)[0].Table!;
         Assert.Equal(2, records["normal_rank"].Table![1].Number);

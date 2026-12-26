@@ -6,8 +6,9 @@ using Waddamburo.Skins.Nijiiro;
 namespace Waddamburo.App.Frontends;
 
 /// <summary>
-/// Nijiiro's frontend's screens: Waddamburo's, except that boot, entry, Song Select and results load no movie of ours.
-/// Nijiiro's Lua scenes draw those themselves (<see cref="NijiiroSceneFlow"/>); the shell keeps an empty scene under them.
+/// Nijiiro's frontend's screens: its entry and Song Select movies with our scripts, and Waddamburo's for the rest, except
+/// that boot, the dan select, AI battle's story and the results load no movie of ours: Nijiiro's Lua scenes draw those
+/// themselves (<see cref="NijiiroSceneFlow"/>) and the shell keeps an empty scene under them.
 /// </summary>
 internal sealed class NijiiroScreens : IScreenCompositions
 {
@@ -15,28 +16,21 @@ internal sealed class NijiiroScreens : IScreenCompositions
 
     private static readonly WaddamburoScreens ours = WaddamburoScreens.Instance;
 
-    private static bool scripted(SceneId id) => id == FlowScenes.Boot || id == FlowScenes.Entry || id == FlowScenes.SongSelect || id == FlowScenes.DaniSelect;
+    private static bool scripted(SceneId id) => id == FlowScenes.Boot || id == FlowScenes.DaniSelect;
 
     private static SceneDefinition empty(SceneId id) => new(SceneDefinition.CurrentVersion, id, []);
 
     public IReadOnlyList<SceneDefinition> Initial(IReadOnlyList<SceneDefinition> gameplayAndResults) =>
         [.. ours.Initial(gameplayAndResults).Select(scene => scene.Id == FlowScenes.SongSelect ? SongSelect([])
+            : scene.Id == FlowScenes.Entry ? Entry
             : scripted(scene.Id) ? empty(scene.Id) : scene), empty(FlowScenes.AiStory), empty(FlowScenes.AiTutorial)];
 
-    public SceneDefinition SongSelect(IReadOnlyList<int> sides, bool waiwai = false, bool aiBattle = false) => !OwnSongSelect
-        ? empty(FlowScenes.SongSelect)
-        : new(SceneDefinition.CurrentVersion, FlowScenes.SongSelect, [new SceneLayerDefinition(
+    public SceneDefinition SongSelect(IReadOnlyList<int> sides, bool waiwai = false, bool aiBattle = false) =>
+        new(SceneDefinition.CurrentVersion, FlowScenes.SongSelect, [new SceneLayerDefinition(
             aiBattle ? NijiiroSongSelectRewrite.AiMovie : NijiiroSongSelectRewrite.Movie, "song-select",
             new LumenMatrix(Scale, 0, 0, Scale, 0, 0), "song-select")]);
 
-    /// <summary>Song Select runs our script, not the game's Lua.</summary>
-    public static bool OwnSongSelect => NijiiroSongSelectRewrite.Script is not null;
-
-    /// <summary>The entry runs our script too.</summary>
-    public static bool OwnEntry => NijiiroEntryRewrite.Script is not null;
-
-    /// <summary>The entry on our script (the shell puts it in the catalog once it knows there is one).</summary>
-    public static SceneDefinition Entry => new(SceneDefinition.CurrentVersion, FlowScenes.Entry, [new SceneLayerDefinition(
+    private static SceneDefinition Entry => new(SceneDefinition.CurrentVersion, FlowScenes.Entry, [new SceneLayerDefinition(
         NijiiroEntryRewrite.Movie, "entry", new LumenMatrix(Scale, 0, 0, Scale, 0, 0), "player-entry")]);
 
     public SceneDefinition DaniSelect(int side) => empty(FlowScenes.DaniSelect);

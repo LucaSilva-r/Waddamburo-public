@@ -1,16 +1,7 @@
 namespace Waddamburo.Skins.Nijiiro.Lua;
 
-/// <summary>
-/// A playable song entry supplied to Nijiiro's Lua Song Select scripts.
-/// </summary>
-public sealed record NijiiroSongEntry(
-    int UniqueId,
-    string Id,
-    int GenreNo,
-    int[] Stars,
-    bool[] Branches,
-    bool IsPapaMama,
-    string SongBankName)
+/// <summary>A song of the installation.</summary>
+public sealed record NijiiroSongEntry(int UniqueId, string Id, int GenreNo, int[] Stars)
 {
     /// <summary>The AI battle sections (3 or 5) of each course, easy to ura.</summary>
     public IReadOnlyList<int> AiSections { get; init; } = [5, 5, 5, 5, 5];
@@ -45,8 +36,27 @@ public sealed record NijiiroCatalogData(
     /// <summary>Song select's folders in order; empty when the installation has no folder table.</summary>
     public IReadOnlyList<NijiiroFolder> Folders { get; init; } = [];
 
-    /// <summary>The unique ids of the songs marked new.</summary>
-    public IReadOnlySet<int> NewSongs { get; init; } = new HashSet<int>();
+    /// <summary>The genre folders' ids by musicinfo genre number.</summary>
+    private static readonly string[] Genres = ["pops", "anime", "kids", "vocaloid", "game", "namco", "variety", "classic"];
+
+    /// <summary>The installation's folders, or the genres and the sort without its folder table.</summary>
+    public IReadOnlyList<NijiiroFolder> SongFolders() => Folders.Count > 0 ? Folders
+        : [.. Genres.Select((id, genre) => new NijiiroFolder(id, 100 + genre,
+                [.. Songs.Where(song => song.GenreNo == genre).Select(static song => song.UniqueId)])),
+            new("sort_select", 1006, []), new("favorite", 1000, []), new("recent", 1001, [])];
+
+    /// <summary>
+    /// The event's folder first: the event's own themed folder where the game has one, else おすすめ楽曲特集, whose songs
+    /// only the arcade's server knew. It holds the event's songs alone (the ones that earn tickets).
+    /// </summary>
+    public IReadOnlyList<NijiiroFolder> SongFolders(NijiiroEvent running)
+    {
+        var folders = SongFolders();
+        var byId = Songs.DistinctBy(static song => song.Id).ToDictionary(static song => song.Id, static song => song.UniqueId);
+        int[] songs = [.. running.Songs.Distinct().Where(byId.ContainsKey).Select(id => byId[id])];
+        return songs.Length == 0 || folders.FirstOrDefault(folder => folder.Id == running.Folder) is not { } own ? folders
+            : [own with { Songs = songs }, .. folders.Where(folder => folder.Id != own.Id)];
+    }
 
     /// <summary>
     /// With the songs only <paramref name="other"/> (another installation) has, at the end of their genres' folders.
@@ -77,25 +87,21 @@ public sealed record NijiiroCatalogData(
         new(new Dictionary<string, string>(StringComparer.Ordinal), []);
 }
 
-/// <summary>
-/// A song select folder: its id and number, its focus voice, its songs' unique ids in order and those whose closed
-/// panel swaps its subtitle.
-/// </summary>
-public sealed record NijiiroFolder(string Id, int UniqueId, string Voice, IReadOnlyList<int> Songs, IReadOnlyList<int> Swapped);
+/// <summary>A song select folder: its id and number, and its songs' unique ids in order.</summary>
+public sealed record NijiiroFolder(string Id, int UniqueId, IReadOnlyList<int> Songs);
 
 /// <summary>TaikOnline's running event: its key, its folder's name and text, and its songs' ids.</summary>
-public sealed record NijiiroEvent(string Key, string Name, string Intro, IReadOnlyList<string> Songs);
+public sealed record NijiiroEvent(string Key, string Name, string Intro, IReadOnlyList<string> Songs)
+{
+    /// <summary>The game's folder it shows as.</summary>
+    public string Folder => Key switch { "touhou" => "event1", "imas" => "event2", _ => "event3" };
+}
 
 /// <summary>
 /// What an AI battle win count gives. Type: 0 title, 1 head, 2 body, 3 face, 4 puchi chara, 5 whole costume, 6 song;
 /// NameKey: its name in the word list; Plate: a title's.
 /// </summary>
 public sealed record NijiiroReward(int Wins, int Type, int UniqueId, string NameKey, int Plate = 0);
-
-/// <summary>
-/// The song and course confirmed by Nijiiro's Song Select Lua scene before transitioning to Enso.
-/// </summary>
-public sealed record NijiiroSongSelection(string SongId, int CourseIndex, int? SecondCourse = null);
 
 /// <summary>A player's 演奏オプション as the scripts keep them: speed (index into 1.0 .. 4.0), ドロン, あべこべ, random (0 off, 1 きまぐれ, 2 でたらめ).</summary>
 public readonly record struct NijiiroOptions(int Speed, bool Doron, bool Reverse, int Random, int Tone = 0,
@@ -172,28 +178,13 @@ public interface INijiiroPlayerData
 
     void SetOptions(int side, NijiiroOptions options);
 
-    /// <summary>The course (0 easy .. 3 oni) whose crowns Song Select shows for the side.</summary>
-    int CrownCourse(int side);
-
     Waddamburo.Game.Scores.DonLook? Look(int side) => null;
 
-    void DecideCostume(int side, int preset) { }
     int TitlePlate(int side) => 0;
     /// <summary>A reward's title or costume ([kigurumi, head, body, face, puchi]) put on, or the old title (id 0) put back.</summary>
     void Wear(int side, int titleId, string title, int plate) { }
     void Wear(int side, int[] costume) { }
-    NijiiroSongSelection? LastSelection => null;
-
     bool ToneAllowed(int side, int tone) => true;
-
-    /// <summary>Whether the side can play this catalog song.</summary>
-    bool SongAvailable(int side, string songId) => true;
-
-    IReadOnlyList<string> Favourites => [];
-    IReadOnlyList<string> RecentSongs => [];
-
-    /// <summary>The event running now, for its song select folder.</summary>
-    NijiiroEvent? Event => null;
 
     /// <summary>Songs a credit plays.</summary>
     int Stages { get; }
@@ -201,29 +192,11 @@ public interface INijiiroPlayerData
     /// <summary>The song being picked now (1-based).</summary>
     int Stage { get; }
 
-    Waddamburo.Game.Flow.CoinBank? Coins => null;
     bool TwoPlayers => false;
-    bool DanAvailable => false;
-    bool AiBattleAvailable => false;
-    /// <summary>Home: the guest plays AI battle too (a cabinet keeps it for cards).</summary>
-    bool GuestAiBattle => false;
-
-    /// <summary>The cabinet's card reader; null at home, where the player setup chooses the accounts.</summary>
+    /// <summary>The cabinet's card reader; null at home.</summary>
     NijiiroCardTouch? Card => null;
-    /// <summary>The card just read is one already on a drum.</summary>
-    bool CardPlaying => false;
-    /// <summary>A drum takes the card just read.</summary>
-    void ClaimCard(int side) { }
-    /// <summary>The first player's AI battle wins, and how many more the next reward takes (0: none left).</summary>
-    (int Wins, int ToNextReward) AiBattleWins => (0, 1);
     bool TimerFrozen => false;
     bool English => false;
-
-    /// <summary>Every song's ura board flips in as song 993's does (the scripts' own exception).</summary>
-    bool GlitchUra => false;
-
-    /// <summary>The side was playing before a second player joined from Song Select: the entry opens on its mode select.</summary>
-    bool JoinedBefore(int side) => false;
 
     /// <summary>The side plays on an account (scores and crowns): the scripts treat it as a card player.</summary>
     bool HasAccount(int side);
@@ -233,13 +206,4 @@ public interface INijiiroPlayerData
 
     /// <summary>The side's title (shougou), or null for none.</summary>
     string? Title(int side);
-
-    /// <summary>The side's bests on every song's course (the player board's crown and rank totals).</summary>
-    IEnumerable<(long Score, int Crown)> Bests(int side, int course);
-
-    /// <summary>The side's best on a song's course (0 = easy .. 4 = ura): score and crown (0 none .. 3 perfect).</summary>
-    (long Score, int Crown)? Best(int side, string songId, int course);
-
-    /// <summary>In AI battle, the crowns (0 none .. 3 rainbow) of a song's course's sections; empty: not played.</summary>
-    IReadOnlyList<int> SectionCrowns(int side, string songId, int course) => [];
 }

@@ -80,25 +80,7 @@ internal sealed partial class GameShell
         Credit.EntryTrigger = 3; // nobody joined: the entry waits for the picker's player
         _avatars?.Preload();
         Setup?.Open(side);
-        _accountPicker?.Open(profile => seat(profile, side), side);
         return FlowScenes.Entry;
-    }
-
-    // The picker's player takes the drum that opened it.
-    private void seat(Waddamburo.Game.Scores.ScoreProfile? profile, int side)
-    {
-        Players.Reset();
-        Credit.SongsPlayed = 0;
-        TaikoGuest.Profiles[side] = profile;
-        if (profile is not null)
-        {
-            Sync.RefreshBests(profile);
-            RefreshPlayer(side);
-        }
-        Console.WriteLine($"Account picker: {(profile is null ? "guest" : $"{profile.Name} (baid {profile.Baid})")}.");
-        Players.Join(side);
-        Credit.EntryTrigger = side;
-        Scenes.Show(FlowScenes.Entry);
     }
 
     /// <summary>

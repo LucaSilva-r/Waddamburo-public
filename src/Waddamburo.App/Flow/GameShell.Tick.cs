@@ -209,9 +209,6 @@ internal sealed partial class GameShell
         // Home: the player setup runs inside the entry and takes the drums; the movie only animates.
         if (_playerSetup is not null && _playerSetup.Tick(ref keys))
             return;
-        // Nijiiro's account choice takes the drums while it is up; the entry under it waits.
-        if (_accountPicker?.Tick(keys) == true)
-            return;
         // Waddamburo's "who's playing?" takes the drums while it is up (each drum its own choice).
         // Over a lane the only pointer events are touches on the skin's own buttons (SdlApplication.TouchButtonAt).
         var pointerFree = (Application.PointerInput || Scenes.OnLane && !Frontend.GameMovies) && !Application.OverlayOpen;

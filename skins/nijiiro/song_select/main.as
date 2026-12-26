@@ -1570,15 +1570,16 @@ class NijiiroCourses {
     }
 
     // Pushed past the end long enough: the oni board comes, or turns over. Its cursor waits out of sight.
-    // ponytail: one song has a turn of its own (change_ura_ymkk, appear_ura_ymkk); the rows don't say which it is.
+    // One song breaks up as it turns to ura.
     function reveal(side, label, sound) {
         this.pushes = [0, 0];
         this.showsUra = label == "change_ura";
         this.showsOni = this.root.unlocked = true;
         this.turner = side;
         this.show(side);
-        this.turned(label, true);
-        Wd.request("sound.play", "se_senkyoku_v12a/" + sound);
+        var glitch = this.showsUra && Wd.get("song.uraGlitch") == true ? "_ymkk" : "";
+        this.turned(label + glitch, true);
+        Wd.request("sound.play", "se_senkyoku_v12a/" + sound + glitch);
         this.state = "reveal";
     }
 

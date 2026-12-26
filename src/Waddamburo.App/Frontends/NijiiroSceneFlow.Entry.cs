@@ -17,7 +17,7 @@ namespace Waddamburo.App.Frontends;
 /// </summary>
 internal sealed partial class NijiiroSceneFlow
 {
-    private bool ownEntry => Shell.Active.Id == FlowScenes.Entry && NijiiroScreens.OwnEntry;
+    private bool ownEntry => Shell.Active.Id == FlowScenes.Entry;
 
     // A second player joining from Song Select: the first one's outfit stays.
     private bool backToSongs => Shell.Setup is { IsOpen: true, Next: "songs" };
@@ -122,7 +122,7 @@ internal sealed partial class NijiiroSceneFlow
                 return "no card was read";
             var side = (int)drum.AsNumber() - 1;
             var before = seatedLook(side);
-            ClaimCard(side);
+            claimCard(side);
             _cardChanges[side] = !sameLook(before, seatedLook(side));
             // Without the credits it holds the drum until somebody pays for it.
             if (session.CanPay)
@@ -153,7 +153,7 @@ internal sealed partial class NijiiroSceneFlow
         movie.Publish("card.step", _card.Status switch
         {
             NijiiroConnectStatus.Doing => LumenHostValue.FromString("reading"),
-            NijiiroConnectStatus.Success => LumenHostValue.FromString(CardPlaying ? "playing" : "read"),
+            NijiiroConnectStatus.Success => LumenHostValue.FromString(cardPlaying ? "playing" : "read"),
             NijiiroConnectStatus.Error => LumenHostValue.FromString("failed"),
             _ => LumenHostValue.Undefined,
         });
@@ -197,8 +197,8 @@ internal sealed partial class NijiiroSceneFlow
             one = Shell.Players.JoinedSides is { Count: 1 } alone && TaikoGuest.Profiles[alone.Min] is not null && TaikoGuest.Profiles[1 - alone.Min] is null;
             tellCards(movie);
         }
-        movie.Publish("entry.dan", LumenHostValue.FromBoolean(one && DanAvailable));
-        movie.Publish("entry.battle", LumenHostValue.FromBoolean(one && AiBattleAvailable));
+        movie.Publish("entry.dan", LumenHostValue.FromBoolean(one && danAvailable));
+        movie.Publish("entry.battle", LumenHostValue.FromBoolean(one && aiBattleAvailable));
         var setup = Shell.Setup is { IsOpen: true } open ? open : null;
         var columns = setup?.Columns();
         if (setup is not null)
