@@ -122,6 +122,9 @@ public sealed class SongSelectSession
     /// <summary>False: the countdown is off (home, the cabinet setting): it holds its full time.</summary>
     public bool Counting { get; init; } = true;
 
+    /// <summary>False: no song gets a helping hand (an AI battle: the other drum's lane is AI-Don's).</summary>
+    public bool HelpingHands { get; init; } = true;
+
     /// <summary>The countdown was started (seconds).</summary>
     public event Action<double>? CountdownStarted;
 
@@ -387,7 +390,7 @@ public sealed class SongSelectSession
             playerOne is null ? null : request(LocalPlayerSlot.PlayerOne, playerOne, duet) with { Options = options?.ElementAtOrDefault(0) ?? default },
             playerTwo is null ? null : request(LocalPlayerSlot.PlayerTwo, playerTwo, duet) with { Options = options?.ElementAtOrDefault(1) ?? default },
         }.OfType<PlayerChartRequest>()
-            .Select(player => player with { HelpingHand = !duet && selected.Descriptor.HelpingHandOn(player.Course, player.Options.SongSkip) });
+            .Select(player => player with { HelpingHand = !duet && HelpingHands && selected.Descriptor.HelpingHandOn(player.Course, player.Options.SongSkip) });
         var playRequest = new PlayRequest(
             Catalog.Revision,
             selected.Descriptor.Key,

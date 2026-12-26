@@ -55,6 +55,9 @@ internal sealed partial class SongSelectFlow
             && crowns.TryGetValue(song.Descriptor.Charts[tag.Chart].Key.ToString(), out var crown)
                 ? crown switch { TaikoCrown.Clear => "clear", TaikoCrown.FullCombo => "fullCombo", TaikoCrown.Dondaful => "dondaful", _ => null }
                 : null;
+        loaded.ChartSections = node => ChartSections is { } sections && node.Tag is ChartTag tag
+            && catalog.TryGetSong(tag.Folder, tag.Song, out var song) && (uint)tag.Chart < (uint)song.Descriptor.Charts.Length
+                ? sections(song.Descriptor, song.Descriptor.Charts[tag.Chart]) : null;
         loaded.Crown = node => node.Tag is SongTag tag ? crownOf(catalog, tag) : null;
         loaded.Support = Shell.Credit.AiBattle
             ? node => node.Tag is SongTag tag && catalog.TryGetSong(tag.Folder, tag.Song, out var song)

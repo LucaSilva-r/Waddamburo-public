@@ -21,15 +21,16 @@ internal sealed class NijiiroScreens : IScreenCompositions
 
     public IReadOnlyList<SceneDefinition> Initial(IReadOnlyList<SceneDefinition> gameplayAndResults) =>
         [.. ours.Initial(gameplayAndResults).Select(scene => scene.Id == FlowScenes.SongSelect ? SongSelect([])
-            : scripted(scene.Id) ? empty(scene.Id) : scene)];
+            : scripted(scene.Id) ? empty(scene.Id) : scene), empty(FlowScenes.AiStory), empty(FlowScenes.AiTutorial)];
 
-    public SceneDefinition SongSelect(IReadOnlyList<int> sides, bool waiwai = false, bool aiBattle = false) => !OwnSongSelect(aiBattle)
+    public SceneDefinition SongSelect(IReadOnlyList<int> sides, bool waiwai = false, bool aiBattle = false) => !OwnSongSelect
         ? empty(FlowScenes.SongSelect)
-        : new(SceneDefinition.CurrentVersion, FlowScenes.SongSelect, [new SceneLayerDefinition(NijiiroSongSelectRewrite.Movie, "song-select",
+        : new(SceneDefinition.CurrentVersion, FlowScenes.SongSelect, [new SceneLayerDefinition(
+            aiBattle ? NijiiroSongSelectRewrite.AiMovie : NijiiroSongSelectRewrite.Movie, "song-select",
             new LumenMatrix(Scale, 0, 0, Scale, 0, 0), "song-select")]);
 
-    /// <summary>Song Select runs our script, not the game's Lua (AI battle's still does).</summary>
-    public static bool OwnSongSelect(bool aiBattle) => !aiBattle && NijiiroSongSelectRewrite.Script is not null;
+    /// <summary>Song Select runs our script, not the game's Lua.</summary>
+    public static bool OwnSongSelect => NijiiroSongSelectRewrite.Script is not null;
 
     public SceneDefinition DaniSelect(int side) => empty(FlowScenes.DaniSelect);
 

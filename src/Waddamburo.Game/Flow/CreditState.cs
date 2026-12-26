@@ -53,6 +53,7 @@ public class CreditState
             if (value == 0)
             {
                 (TutorialSeen, WaiwaiTutorialSeen, AiTutorialSeen) = (false, false, false);
+                _aiMood = null;
                 Started?.Invoke();
             }
         }
@@ -75,6 +76,10 @@ public class CreditState
     public bool TutorialSeen { get; set; }
     public bool WaiwaiTutorialSeen { get; set; }
     public bool AiTutorialSeen { get; set; }
+
+    /// <summary>AI-Don's mood in AI battle's song select, 1 (worst) to 5 (best): drawn once a credit, only for show.</summary>
+    public int AiMood => _aiMood ??= Random.Shared.Next(1, 6);
+    private int? _aiMood;
 
     // --- The next entry ---
 

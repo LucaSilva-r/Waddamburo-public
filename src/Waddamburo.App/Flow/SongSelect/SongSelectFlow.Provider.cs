@@ -69,6 +69,9 @@ internal sealed partial class SongSelectFlow
     /// <summary>A frontend whose script moves its Don-chan (don.motion): the drum's side, the motion, the loop after it.</summary>
     public Action<int, string?, string?>? DonMotion { get; set; }
 
+    /// <summary>AI battle: the player's best on each section of a chart (chart.sections).</summary>
+    public Func<SongDescriptor, SongChartDescriptor, string?>? ChartSections { get; set; }
+
     // Our song select's options menu (Green's sets them on its course boards): one step of a drum's option.
     private static string? stepOption(LumenPlayer movie, int side, string option, int step) =>
         setOption(movie, side, option, TaikoGuest.Options[side].Step(option, step));
@@ -443,7 +446,7 @@ internal sealed partial class SongSelectFlow
     private static void publishLastCharts(LumenPlayer movie, SongSelectSession session, LibraryRows rows)
     {
         var song = rows.Selected?.Tag is SongTag tag && session.Catalog.TryGetSong(tag.Folder, tag.Song, out var found) ? found : null;
-        movie.Publish("song.helpingHand", LumenHostValue.FromBoolean(song?.Descriptor.HelpingHand == true));
+        movie.Publish("song.helpingHand", LumenHostValue.FromBoolean(session.HelpingHands && song?.Descriptor.HelpingHand == true));
         for (var side = 0; side < 2; side++)
         {
             var index = -1;

@@ -13,11 +13,14 @@ public static class NijiiroSongSelectRewrite
     /// <summary>The scene's movie, under lumen/.</summary>
     public const string Movie = "000_default/enso_normal/song_select/song_select_main_genre.nulm";
 
+    /// <summary>AI battle's: the same clips in another room, with AI-Don's.</summary>
+    public const string AiMovie = "000_default/enso_ai/song_select/ai_song_select_main_genre.nulm";
+
     /// <summary>Our script's path; null: the game's Lua runs the screen.</summary>
     public static string? Script { get; set; }
 
     private const string Shared = "000_default/common_songselect/common_song_select_", Common = "000_default/common/",
-        Here = "000_default/enso_normal/song_select/";
+        Here = "000_default/enso_normal/song_select/", Ai = "000_default/enso_ai/song_select/ai_song_select_", AiShared = "000_default/common_ai_songselect/ai_song_select_";
 
     // Every movie with the clips it goes into: a movie in this list with parts of its own (Parts) gets them first.
     private static readonly (string Movie, string[] Clips)[] Main =
@@ -35,6 +38,20 @@ public static class NijiiroSongSelectRewrite
         (Common + "name_plate", ["main/plate_1p_instance", "main/plate_2p_instance"]),
         (Common + "player_board", ["main/playerinfo_instance_1", "main/playerinfo_instance_2"]),
         (Common + "credit_player_side", ["main/credit_side_instance_1", "main/credit_side_instance_2"]),
+    ];
+
+    // AI battle: its own room, options and records boards, and no second player to invite.
+    private static readonly (string Movie, string[] Clips)[] AiMain =
+    [
+        (Ai + "bg", ["main/bg_instance_1"]),
+        .. Main.Where(static part => !part.Movie.StartsWith(Here, StringComparison.Ordinal)
+            && part.Movie is not (Common + "player_board" or Common + "credit_player_side" or Common + "option")),
+        (AiShared + "main_diff_option", ["main/option"]),
+        (Common + "option", ["main/dummy_option_icon_1p"]),
+        (AiShared + "player_board", ["main/playerinfo_instance_1"]),
+        (Ai + "win_count", ["main/totalwins_instance"]),
+        (Ai + "tension", ["main/tension_instance"]),
+        (Ai + "before_load", ["main/derivation_instance"]),
     ];
 
     private static readonly Dictionary<string, (string Movie, string[] Clips)[]> Parts = new()
@@ -72,9 +89,10 @@ public static class NijiiroSongSelectRewrite
     /// <param name="load">Reads another movie by its path.</param>
     public static LumenMovieContent Compose(string archive, LumenMovieContent content, Func<string, LumenMovieContent> load)
     {
-        if (Script is not { } script || !archive.Equals(Movie, StringComparison.OrdinalIgnoreCase))
+        var ai = archive.Equals(AiMovie, StringComparison.OrdinalIgnoreCase);
+        if (Script is not { } script || !ai && !archive.Equals(Movie, StringComparison.OrdinalIgnoreCase))
             return content;
-        var whole = with(content, Main, load);
+        var whole = with(content, ai ? AiMain : Main, load);
         return whole.WithDefinition(MovieRescript.Apply(whole.Definition, File.ReadAllText(script), Path.GetFileName(script)));
     }
 

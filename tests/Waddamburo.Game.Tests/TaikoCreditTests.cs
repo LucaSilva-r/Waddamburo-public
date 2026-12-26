@@ -4,6 +4,22 @@ namespace Waddamburo.Game.Tests;
 
 public sealed class TaikoCreditTests
 {
+    [Fact]
+    public void AiDonsMoodStaysForTheCreditAndIsDrawnAgainWithTheNext()
+    {
+        var credit = new CreditState();
+        var seen = new HashSet<int>();
+        for (var i = 0; i < 200; i++)
+        {
+            credit.SongsPlayed = 0;
+            var mood = credit.AiMood;
+            credit.SongsPlayed++;
+            Assert.Equal(mood, credit.AiMood);
+            seen.Add(mood);
+        }
+        Assert.Equal([1, 2, 3, 4, 5], seen.Order());
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]

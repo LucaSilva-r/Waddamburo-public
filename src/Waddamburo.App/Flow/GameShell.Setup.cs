@@ -264,6 +264,8 @@ internal sealed partial class GameShell
             [FlowScenes.SongSelect] = scenes,
             [FlowScenes.Result] = scenes,
             [FlowScenes.DaniSelect] = scenes,
+            [FlowScenes.AiStory] = scenes,
+            [FlowScenes.AiTutorial] = scenes,
             [FlowScenes.Gameplay] = gameplay,
             [FlowScenes.Calibration] = calibration,
             [FlowScenes.Benchmark] = benchmark,

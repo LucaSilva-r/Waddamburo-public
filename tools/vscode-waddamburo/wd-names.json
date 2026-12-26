@@ -1162,6 +1162,14 @@
       "sample": "fullCombo"
     },
     {
+      "name": "chart.sections",
+      "kind": "list",
+      "type": "text",
+      "scope": "select",
+      "description": "AI battle: the player's best on each section of a chart, comma-separated: 0 not won, 1 won, 2 without a BAD, 3 all GOOD. Undefined outside AI battle.",
+      "sample": "1,2,0,0,0"
+    },
+    {
       "name": "chart.art",
       "kind": "request",
       "type": "chart: number, fill: text, style: text",
@@ -2296,6 +2304,30 @@
       "scope": "play",
       "description": "Waiwai: the voltage reached the norm (once a song).",
       "sample": ""
+    },
+    {
+      "name": "ai.wins",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "AI battle: the player's wins so far.",
+      "sample": "12"
+    },
+    {
+      "name": "ai.toReward",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "AI battle: the wins still missing for the next reward, 0 when there is none left; no value without an account.",
+      "sample": "3"
+    },
+    {
+      "name": "ai.mood",
+      "kind": "state",
+      "type": "number",
+      "scope": "select",
+      "description": "AI battle: AI-Don's mood this credit, 1 (worst) to 5 (best); it changes nothing in the battle.",
+      "sample": "3"
     },
     {
       "name": "ai.sections",

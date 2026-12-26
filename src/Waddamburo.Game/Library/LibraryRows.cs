@@ -317,6 +317,9 @@ public sealed class LibraryRows
     /// <summary>Best scores by course for a row and zero-based player side (row.scores).</summary>
     public Func<LibraryNode, int, string?>? CourseScores { get; set; }
 
+    /// <summary>AI battle: the player's best on a chart's sections (chart.sections).</summary>
+    public Func<LibraryNode, string?>? ChartSections { get; set; }
+
     /// <summary>A dan course's best pass for row.medal: red or gold; null for none (the host's score store answers).</summary>
     public Func<LibraryNode, string?>? Medal
     {
@@ -430,6 +433,7 @@ public sealed class LibraryRows
                 movie.PublishItem("chart.name", count, LumenHostValue.FromString(chart.Title));
                 movie.PublishItem("chart.course", count, chart.Course is { } course ? LumenHostValue.FromString(course) : LumenHostValue.Undefined);
                 movie.PublishItem("chart.stars", count, chart.Stars is { } stars ? LumenHostValue.FromNumber(stars) : LumenHostValue.Undefined);
+                movie.PublishItem("chart.sections", count, ChartSections?.Invoke(chart) is { } sections ? LumenHostValue.FromString(sections) : LumenHostValue.Undefined);
                 for (var side = 0; side < 2; side++)
                     movie.PublishItem("chart.crown", count, ChartCrown?.Invoke(chart, side) is { } crown
                         ? LumenHostValue.FromString(crown) : LumenHostValue.Undefined, side + 1);
@@ -442,6 +446,7 @@ public sealed class LibraryRows
             movie.PublishItem("chart.name", index, LumenHostValue.Undefined);
             movie.PublishItem("chart.course", index, LumenHostValue.Undefined);
             movie.PublishItem("chart.stars", index, LumenHostValue.Undefined);
+            movie.PublishItem("chart.sections", index, LumenHostValue.Undefined);
             for (var drum = 1; drum <= 2; drum++)
                 movie.PublishItem("chart.crown", index, LumenHostValue.Undefined, drum);
         }

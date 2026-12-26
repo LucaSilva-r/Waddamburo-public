@@ -35,7 +35,6 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, SongSelectFlow s
     private string? _lastSong;
     private readonly long[] _previousBest = new long[2];
     private bool _lastStage, _onResults;
-    private int _introLeft;
     private readonly List<NijiiroEnsoResult> _aiPlays = [];
     private bool _rightSolo;
     private bool _joining;
@@ -132,11 +131,8 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, SongSelectFlow s
             return;
         }
         var dan = scene == FlowScenes.Result ? Shell.Dan.Result : null;
-        // A player's first AI battle opens with its story and tutorial, as Green's does.
-        var intro = scene == FlowScenes.SongSelect && Shell.Credit.AiBattle && !Shell.Credit.AiTutorialSeen && Shell.AiBattle.IntroDue();
-        if (intro) Shell.Credit.AiTutorialSeen = true;
-        _introLeft = intro ? 1 : 0;
-        var (id, script) = intro ? (NijiiroScreenId.AiIntro, "ai_story/ai_story")
+        var (id, script) = scene == FlowScenes.AiStory ? (NijiiroScreenId.AiIntro, "ai_story/ai_story")
+            : scene == FlowScenes.AiTutorial ? (NijiiroScreenId.AiIntro, "ai_tutorial/ai_tutorial")
             : scene == FlowScenes.Boot ? (NijiiroScreenId.Title, AttractScreens[_attract])
             : scene == FlowScenes.Entry ? (NijiiroScreenId.Entry, "entry/entry")
             : scene == FlowScenes.DaniSelect ? (NijiiroScreenId.DaniSelect, "dani_select/dani_select")
@@ -347,12 +343,7 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, SongSelectFlow s
             return;
         if (_screen.Id == NijiiroScreenId.AiIntro)
         {
-            fadeTo(() =>
-            {
-                _installation?.Audio.StopAll();
-                return _introLeft-- > 0 ? open(NijiiroScreenId.AiIntro, "ai_tutorial/ai_tutorial")
-                    : open(NijiiroScreenId.SongSelect, "ai_song_select/ai_song_select");
-            });
+            leave(at == FlowScenes.AiStory ? FlowScenes.AiTutorial : FlowScenes.SongSelect);
             return;
         }
         if (at == FlowScenes.Result && Shell.Dan.Result is not null)
@@ -416,6 +407,13 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, SongSelectFlow s
         if (at == FlowScenes.Entry && next == NijiiroScreenId.Title && !Shell.Arcade.Home)
             Shell.Players.Reset(); // a card that took a drum goes with its credit
         _joining = at == FlowScenes.SongSelect && next == NijiiroScreenId.Entry;
+        // A player's first AI battle opens with its story and tutorial, as Green's does.
+        if (at == FlowScenes.Entry && Shell.Credit.AiBattle && !Shell.Credit.AiTutorialSeen && Shell.AiBattle.IntroDue())
+        {
+            Shell.Credit.AiTutorialSeen = true;
+            leave(FlowScenes.AiStory);
+            return;
+        }
         leave(next switch
         {
             NijiiroScreenId.Title => FlowScenes.Boot,
@@ -741,18 +739,20 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, SongSelectFlow s
     }
 
     // The script reads them every frame; a finished battle clears them.
-    private readonly Dictionary<(long Baid, string Song, int Course), IReadOnlyList<int>> _sectionCrowns = [];
+    private readonly Dictionary<(long Baid, string Chart), IReadOnlyList<int>> _sectionCrowns = [];
 
-    public IReadOnlyList<int> SectionCrowns(int side, string songId, int course)
+    public IReadOnlyList<int> SectionCrowns(int side, string songId, int course) =>
+        Shell.Credit.AiBattle && Shell.AiBattle.Player(mapSide(side)) is { } player
+            && songs().GetValueOrDefault(songId)?.Charts.FirstOrDefault(chart => chart.Course == (TaikoCourse)course) is { } chart
+            ? sectionCrowns(player.Baid, chart) : [];
+
+    private IReadOnlyList<int> sectionCrowns(long baid, SongChartDescriptor chart)
     {
-        if (!Shell.Credit.AiBattle || Shell.AiBattle.Player(mapSide(side)) is not { } player)
-            return [];
-        if (_sectionCrowns.TryGetValue((player.Baid, songId, course), out var known))
+        var key = chart.Key.ToString();
+        if (_sectionCrowns.TryGetValue((baid, key), out var known))
             return known;
-        var chart = songs().GetValueOrDefault(songId)?.Charts.FirstOrDefault(chart => chart.Course == (TaikoCourse)course);
-        return _sectionCrowns[(player.Baid, songId, course)] = chart is not null && Shell.Sync.Scores is { } scores
-            && scores.ChartHashOf(chart.Key.ToString()) is { } sha && scores.AiSectionBest(player.Baid, sha) is { } best
-            ? [.. best.Select(static section => section.Crown)] : [];
+        return _sectionCrowns[(baid, key)] = Shell.Sync.Scores is { } scores && scores.ChartHashOf(key) is { } sha
+            && scores.AiSectionBest(baid, sha) is { } best ? [.. best.Select(static section => section.Crown)] : [];
     }
 
     private bool start(NijiiroSongSelection picked)

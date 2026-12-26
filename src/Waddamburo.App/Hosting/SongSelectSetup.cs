@@ -97,6 +97,7 @@ internal sealed class SongSelectSetup(
             StartCategory = start,
             StartSong = startSong,
             ForcePick = memory.OnlineSong is not null,
+            HelpingHands = !Credit.AiBattle,
         };
     }
 

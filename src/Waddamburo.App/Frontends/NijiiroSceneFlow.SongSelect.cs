@@ -14,7 +14,7 @@ namespace Waddamburo.App.Frontends;
 /// </summary>
 internal sealed partial class NijiiroSceneFlow
 {
-    private bool own => Shell.Active.Id == FlowScenes.SongSelect && NijiiroScreens.OwnSongSelect(Shell.Credit.AiBattle);
+    private bool own => Shell.Active.Id == FlowScenes.SongSelect && NijiiroScreens.OwnSongSelect;
 
     private LumenPlayer? _own; // the movie told
     private (object?, object?, string?, string?) _ownTold;
@@ -29,6 +29,7 @@ internal sealed partial class NijiiroSceneFlow
     {
         _own = null;
         songSelect.DonMotion = NijiiroLuaScreen.MoveDon;
+        songSelect.ChartSections = sections;
         if (NijiiroLuaScreen.Don is not { } don)
             return;
         don.Reset();
@@ -47,8 +48,20 @@ internal sealed partial class NijiiroSceneFlow
         movie.Publish("song.stage", LumenHostValue.FromNumber(Stage));
         movie.Publish("song.stages", Shell.Arcade.Home ? LumenHostValue.Undefined : LumenHostValue.FromNumber(Stages));
         movie.Publish("song.randomUsed", LumenHostValue.FromBoolean(_randomUsed && !Shell.Arcade.Home));
+        if (Shell.Credit.AiBattle)
+        {
+            var (wins, toNext) = AiBattleWins;
+            movie.Publish("ai.mood", LumenHostValue.FromNumber(Shell.Credit.AiMood));
+            movie.Publish("ai.wins", LumenHostValue.FromNumber(wins));
+            movie.Publish("ai.toReward", HasAccount(0) ? LumenHostValue.FromNumber(toNext) : LumenHostValue.Undefined);
+        }
         for (var side = 0; side < 2; side++)
         {
+            if (side == 1 && Shell.Credit.AiBattle)
+            {
+                Shell.Don?.SetLook(side, NijiiroLuaScreen.AiDonLook);
+                continue; // the script names him
+            }
             Shell.Don?.SetLook(side, Look(side));
             NijiiroGameplaySkin.SetNamePlate(movie, side, Name(side) ?? "", Title(side) ?? "", TitlePlate(side), $"main/plate_{side + 1}p_instance/main");
             var course = Math.Clamp(CrownCourse(side), 0, 3);
@@ -65,6 +78,18 @@ internal sealed partial class NijiiroSceneFlow
             for (var index = 0; index < record.Length; index++)
                 movie.PublishItem("player.record", index, HasAccount(side) ? LumenHostValue.FromNumber(record[index]) : LumenHostValue.Undefined, side + 1);
         }
+    }
+
+    // AI battle: the player's best crowns on a chart's sections, none yet as 0.
+    private string? sections(SongDescriptor song, SongChartDescriptor chart)
+    {
+        if (!Shell.Credit.AiBattle || Shell.AiBattle.Player(Shell.Credit.PlayerSide) is not { } player)
+            return null;
+        if (sectionCrowns(player.Baid, chart) is { Count: > 0 } best)
+            return string.Join(",", best);
+        var planned = song.Key.Source == SongSourceKind.Nijiiro && chart.Course is { } course
+            ? _installation?.Catalog.Songs.FirstOrDefault(known => known.Id == song.Key.StableId)?.AiSections.ElementAtOrDefault((int)course) : null;
+        return string.Join(",", new int[planned ?? 5]);
     }
 
     // The engine's labels of the folders it makes itself (or knows by genre); a themed folder keeps the game's own name.

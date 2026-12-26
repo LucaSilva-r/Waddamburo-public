@@ -82,6 +82,14 @@ _global.HOME_MOTION = "result_clear_loop";
 _global.PUSHES = 10; // past the last course: oni comes, then ura and oni by turns
 _global.DECIDE_REST = 3;
 _global.START_WAIT = 120; // from the chosen course's name at rest to the song
+// AI battle: the last moments before the loading screen.
+_global.AI_START_WAIT = 90;
+_global.AI_SOUNDS = {_43: "ai_loading_running", _77: "ai_loading_finish"}; // by the frame of the loading words
+_global.AI_MOODS = ["worst", "bad", "normal", "good", "best"];
+_global.AI_MOTIONS = ["result_percious_loop", "result_failure_loop", "result_clear_loop", "balloon_loop", "select_loop"];
+_global.CHEER_EVERY = 210; // at his best he cheers: at rest first, then the cheer
+_global.CHEER_AT = 150;
+_global.SECTION_CROWNS = ["none", "silver", "gold", "rainbow"];
 _global.CROWN_BADGES = {clear: 1, fullCombo: 2, dondaful: 3};
 // The option sheet's rows, as their words end.
 _global.OPTIONS = ["speed", "doron", "abekobe", "random", "skip", "position", "voice", "neiro"];
@@ -222,6 +230,8 @@ class NijiiroList {
                 row.levels = String(Wd.get("row.levels", r)).split(",");
                 row.branches = Wd.get("row.branches", r);
                 row.icons = Wd.get("row.icons", r);
+                if (this.root.ai && row.icons != undefined) // (no helping hand against him)
+                    row.icons = row.icons == "helping_hand" ? undefined : row.icons.split(",helping_hand").join("");
                 row.crowns = [];
                 row.scores = [];
                 for (var p = 0; p < 2; p++) {
@@ -405,6 +415,7 @@ class NijiiroList {
         var parts = ["character_l", "character_r", "board_pattern", "board_top", "board_center", "board_bottom"];
         var style = row.replaces && SOURCES[row.source] != undefined ? SOURCES[row.source] : row.style;
         for (var i = 0; i < parts.length; i++) board["instance_" + parts[i]].main.gotoAndStop(i < 2 ? row.style : style);
+        if (this.root.ai) board.instance_character_l._visible = board.instance_character_r._visible = false; // (AI-Don stands there)
         var named = row.style != "custom" && !row.replaces && row.style.indexOf("event") != 0;
         var title = named ? Wd.word("folder_" + row.style) : undefined;
         var intro = named ? Wd.word("folder_intro_" + row.style) : undefined;
@@ -532,6 +543,7 @@ class NijiiroList {
 
     // The folder's backdrop: the second copy takes the new one, the first fades off it.
     function setBackdrop() {
+        if (this.root.ai) return; // (one room for all)
         var e = this.centre();
         var style = this.libraryStyle(e);
         style = style != undefined ? plain(style) : this.rows[e.folder >= 0 ? e.folder : e.row].style;
@@ -1589,8 +1601,9 @@ class NijiiroCourses {
             var p = this.root.playerAt(side);
             if (p < 0) continue;
             this.decide(side);
-            Wd.request("sound.play", "voice_senkuoku_v12a/select_difficulty_" + this.root.letter(side));
-            Wd.request("don.motion", "select_out_p" + (side + 1), undefined, side + 1); // (he stays as it ends)
+            Wd.request("sound.play", "voice_senkuoku_v12a/select_difficulty_" + (this.root.ai ? "ai_" : "") + this.root.letter(side));
+            if (this.root.ai) for (var n = 1; n <= 2; n++) Wd.request("don.motion", "entry_select_loop_p2", undefined, n);
+            else Wd.request("don.motion", "select_out_p" + (side + 1), undefined, side + 1); // (he stays as it ends)
             if (this.charts != undefined) Wd.request("select.chart", this.chosen[side], p + 1);
             else Wd.request("select.course", COURSES[this.course(side)], p + 1);
         }
@@ -1600,17 +1613,19 @@ class NijiiroCourses {
 
     function starting() {
         if (this.ticks == 0 && !still(this.board.instance_mark_1p.main)) return;
-        if (++this.ticks < START_WAIT) return;
+        if (++this.ticks < (this.root.ai ? AI_START_WAIT : START_WAIT)) return;
+        if (this.root.ai && !this.root.loaded(this.ticks == AI_START_WAIT)) return;
         this.state = "started";
         if (this.drawn) Wd.request("select.state", "randomUsed", true, 0);
         if (Wd.request("song.start")) return;
         Wd.request("sound.play", "ui.error", this.root.drum);
+        this.root.dressAi();
         this.back();
     }
 
     function back() {
         run(this.root.main, "change_songselect");
-        for (var side = 1; side <= 2; side++) Wd.request("don.motion", undefined, HOME_MOTION, side);
+        for (var side = 1; side <= 2; side++) this.root.rest(side);
         var left = Wd.get("timer.left");
         if (left != undefined && left < 30) Wd.request("select.extend", "course");
         this.root.main.control_guide_instance._visible = true;
@@ -1900,6 +1915,19 @@ this.oni = function() { return this.unlocked || Wd.get("player.showOni", 1) == t
 this.drumOf = function(side) { return this.playerAt(1) < 0 ? undefined : side + 1; };
 this.letter = function(side) { return this.playerAt(1) < 0 ? "c" : side == 0 ? "l" : "r"; };
 
+// A side's Don-chan at rest; AI-Don by his mood.
+this.rest = function(side) {
+    Wd.request("don.motion", undefined, side == 2 && this.ai ? AI_MOTIONS[Wd.get("ai.mood") - 1] : HOME_MOTION, side);
+};
+
+var cheerTicks = 0;
+this.cheer = function() {
+    if (!this.ai || Wd.get("ai.mood") != AI_MOODS.length) return;
+    this.cheerTicks = (this.cheerTicks + 1) % CHEER_EVERY;
+    if (this.cheerTicks == CHEER_AT) Wd.request("don.motion", undefined, "full_combo", 2);
+    else if (this.cheerTicks == 0) this.rest(2);
+};
+
 // The two sides' own parts, again when somebody joins.
 var seated;
 this.seats = function() {
@@ -1910,12 +1938,12 @@ this.seats = function() {
     var m = this.main;
     for (var p = 0; p < 2; p++) {
         var side = p + 1;
-        var here = this.playerAt(p) >= 0;
+        var here = this.playerAt(p) >= 0 || this.ai; // (AI-Don's side)
         m["don_" + side + "p"]._visible = here;
         m["plate_" + side + "p_instance"]._visible = here;
-        if (here) Wd.request("don.motion", undefined, HOME_MOTION, side);
+        if (here) this.rest(side);
         var invite = m["credit_side_instance_" + side];
-        invite._visible = !here && (Wd.get("song.stages") == undefined || Wd.get("song.stage") < 2);
+        invite._visible = !here && !this.ai && (Wd.get("song.stages") == undefined || Wd.get("song.stage") < 2);
         invite.gotoAndPlay("main");
         this.dressRecord(m["playerinfo_instance_" + side], p);
         this.dressOptions(p);
@@ -1925,7 +1953,8 @@ this.seats = function() {
 
 this.setUp = function() {
     var m = this.main;
-    m.shop._visible = m.event1p._visible = m.event2p._visible = false;
+    m.shop._visible = m.event1p._visible = m.event2p._visible = m.event_totalwins_instance._visible = false;
+    this.dressAi();
     var songs = m.song_of_number_instance;
     songs._visible = Wd.get("song.stages") != undefined;
     songs.main.number_of_songs.text_total_songs.text = fill("attract_numberofstage_pre", Wd.get("song.stages"));
@@ -1956,6 +1985,82 @@ this.dressRecord = function(board, side) {
     info.bestscore_instance._visible = false;
 };
 
+// ---- AI battle: AI-Don across the room, the player's wins, and the way into the battle. ----
+
+var ai;
+this.dressAi = function() {
+    if (!this.ai) return;
+    var m = this.main;
+    var plate = m.plate_2p_instance.main;
+    plate.gotoAndStop("ai");
+    plate.plate_player_no._visible = false;
+    plate.text_name.text = Wd.word("ai_result_rival_name_default");
+    var mood = m.tension_instance.main;
+    var name = AI_MOODS[Wd.get("ai.mood") - 1];
+    mood.gotoAndStop(name);
+    mood.text_tension_name.text_tension_name.text = Wd.word("ai_song_select_tension_name");
+    mood.text_tension.text_tension.text = Wd.word("ai_song_select_tension_" + name);
+    var words = m.derivation_instance.main;
+    words.gotoAndStop(1);
+    m.derivation_instance._visible = false;
+    this.dressWins();
+};
+this.dressWins = function() {
+    var panel = this.main.totalwins_instance;
+    var left = Wd.get("ai.toReward");
+    panel._visible = left != undefined;
+    if (left == undefined) return;
+    panel.main.gotoAndStop(left > 0 ? "normal" : "max");
+    digits(panel.main.num_total_wins, Math.min(999999, Wd.get("ai.wins")), "s_0", "n_");
+    digits(panel.main.num_next_reward, Math.min(9999, left), "n_0", "n_");
+    panel.main.text_total_wins.text_total_wins.text = Wd.word("ai_song_select_total_wins");
+    panel.main.text_next_reward.text_next_reward.text = Wd.word("ai_song_select_need_wins");
+};
+_global.digits = function(clip, value, zero, prefix) {
+    var shown = String(value);
+    clip.gotoAndStop("n_digit_" + shown.length);
+    for (var i = 0; i < shown.length; i++) {
+        var digit = shown.charAt(shown.length - 1 - i);
+        clip["n" + (i + 1) + "_ins"].gotoAndStop(digit == "0" ? zero : prefix + digit);
+    }
+};
+// The player's best on each section of the song shown, on that course.
+this.showSections = function(row, course) {
+    var clip = this.main.playerinfo_instance_1.main_instance.crown_section;
+    var best;
+    var count = row == undefined || Wd.get("selected.row") != this.list.centre().row ? 0 : Wd.get("chart.count");
+    for (var i = 0; i < count; i++) if (Wd.get("chart.course", i) == COURSES[course]) best = Wd.get("chart.sections", i);
+    clip._visible = best != undefined;
+    if (best == undefined) return;
+    var crowns = best.split(",");
+    clip.gotoAndStop(crowns.length < 5 ? "section_3" : "section_5");
+    clip.section_bg.gotoAndStop(BOARD_COURSES[course]);
+    clip.section_bg_3.gotoAndStop(BOARD_COURSES[course]);
+    clip.section_bg_5.gotoAndStop(BOARD_COURSES[course]);
+    for (var s = 0; s < crowns.length; s++) {
+        var section = clip["crown_section_" + (s + 1)];
+        section.text_section_name.text_section_name.text = Wd.word("ai_song_select_section_" + (s + 1));
+        section.crown_level.gotoAndStop(SECTION_CROWNS[Number(crowns[s])]);
+    }
+};
+// The loading words between the choice and the song: true once they are through.
+this.loaded = function(first) {
+    var words = this.main.derivation_instance.main;
+    if (first) {
+        this.main.derivation_instance._visible = true;
+        words.txt_loading.txt_derivation.text = Wd.word("ai_song_select_derivation_loading");
+        words.txt_start.txt_derivation.text = Wd.word("ai_song_select_derivation_start");
+        run(words, "init");
+        this.main.don_1p.gotoAndPlay("don_effect");
+        this.main.don_2p.gotoAndPlay("aidon_effect");
+        for (var side = 1; side <= 2; side++) Wd.request("don.motion", undefined, "balloon_loop", side);
+        return false;
+    }
+    var sound = AI_SOUNDS["_" + words._currentframe];
+    if (sound != undefined && words.seen != words._currentframe) Wd.request("sound.play", "se_senkyoku_v12a/" + sound);
+    return still(words);
+};
+
 // The options a side plays with, by its plate; the right side's from the other end.
 this.dressOptions = function(side) {
     var clip = this.main["dummy_option_icon_" + (side + 1) + "p"];
@@ -1981,14 +2086,19 @@ this.showBest = function() {
     for (var side = 0; side < 2; side++) {
         var best = this.main["playerinfo_instance_" + (side + 1)].main_instance.bestscore_instance;
         var p = this.playerAt(side);
+        if (this.ai && side == 1) continue;
         best._visible = p >= 0 && e != undefined && e.kind == "song" && !(courses && this.courses.charts != undefined); // (a set's charts: no scores of each)
-        if (!best._visible) continue;
+        if (!best._visible) {
+            if (this.ai) this.showSections();
+            continue;
+        }
         var row = this.list.rows[e.row];
         var course = Wd.get("player.recordCourse", side + 1);
         if (courses && this.courses.course(side) != undefined) course = this.courses.course(side);
         else if (course == 3 && row.levels[4] > 0 && Math.floor(this.list.rest / 90) % 2 == 1) course = 4;
         best.score_icon_instance.gotoAndStop(BOARD_COURSES[course]);
         count(best.score_instance, Number(row.scores[p][course]) > 0 ? Number(row.scores[p][course]) : 0);
+        if (this.ai) this.showSections(row, course);
     }
 };
 
@@ -2036,6 +2146,7 @@ this.onEnterFrame = function() {
         // The rows and the players come with the engine's first word.
         if (Wd.get("song.stage") == undefined) return;
         Wd.request("drum.sounds", false);
+        this.ai = this.main.tension_instance != undefined;
         this.seats();
         this.setUp();
         this.courses = new NijiiroCourses(this);
@@ -2062,7 +2173,10 @@ this.onEnterFrame = function() {
         don = don || d;
         if ((l || r || d) && this.playerAt(1) >= 0) this.drum = p + 1;
     }
-    if (this.courses.state != "decided" && this.courses.state != "started") this.clock(); // (it stops with the choice)
+    if (this.courses.state != "decided" && this.courses.state != "started") { // (they stop with the choice)
+        this.clock();
+        this.cheer();
+    }
     this.invite();
     this.guide(left || right || don || this.touched || this.list.state == "courses" || (this.list.state == "move" && this.list.ticks == 0));
     this.touched = false;

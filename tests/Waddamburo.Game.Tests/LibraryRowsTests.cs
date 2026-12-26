@@ -15,6 +15,22 @@ public sealed class LibraryRowsTests
     private static LibraryNode chart(string name) => new(LibraryNodeKind.Chart, name) { Stars = 7 };
 
     [Fact]
+    public void AChartsSectionsGoWithTheSongUnderTheCursor()
+    {
+        var song = new LibraryNode(LibraryNodeKind.Song, "Battle");
+        song.Children.AddRange([chart("Easy"), chart("Oni")]);
+        var rows = new LibraryRows([song, new LibraryNode(LibraryNodeKind.Song, "Plain")])
+            { ChartSections = node => node.Title == "Oni" ? "1,2,0" : null };
+        var movie = FreeMovies.Load("song_select/song_select");
+        rows.Publish(movie);
+        Assert.Equal(LumenHostValueKind.Undefined, movie.ProvidedItem("chart.sections", 0).Kind);
+        Assert.Equal("1,2,0", movie.ProvidedItem("chart.sections", 1).AsString());
+        Assert.Null(rows.Select(1));
+        rows.Publish(movie);
+        Assert.Equal(LumenHostValueKind.Undefined, movie.ProvidedItem("chart.sections", 1).Kind);
+    }
+
+    [Fact]
     public void SongBadgesAreIndependentOfDanRankAndClearedWithTheirRow()
     {
         var song = new LibraryNode(LibraryNodeKind.Song, "Badges")
