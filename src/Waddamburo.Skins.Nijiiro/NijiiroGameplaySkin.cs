@@ -16,14 +16,15 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
 {
     /// <summary>A name_plate movie: the drum, the name, and its title on the title's background.</summary>
     /// <param name="main">The plate's main clip, where the movie is part of another.</param>
-    public static void SetNamePlate(LumenPlayer board, int side, string name, string title, int plate, string main = "main")
+    public static void SetNamePlate(LumenPlayer board, int side, string name, string title, int plate, string main = "main", bool seated = true)
     {
         var drum = side == 1 ? "2p" : "1p";
         var titled = !string.IsNullOrWhiteSpace(title);
         // Both timelines are selectors. Playing either one advances into the other layouts or backgrounds.
-        board.TryGotoLabel(main, drum + (titled ? "_shougou" : "_coin"), play: false);
+        board.TryGotoLabel(main, seated ? drum + (titled ? "_shougou" : "_coin") : titled ? "newentry_shougou" : "newentry", play: false);
         board.TryGotoLabel(main + "/plate_player_no", drum, play: false);
         board.TryGotoLabel(main + "/title_instance", NijiiroLaneMovies.TitleLabel(plate), play: false);
+        board.SetInstanceHidden(main + "/plate_player_no", !seated);
         board.SetInstanceHidden(main + "/title_instance", !titled);
         board.SetInstanceHidden(main + "/ai_title_instance", true);
         board.SetInstanceText(main + "/text_title", titled ? title : "");

@@ -34,6 +34,7 @@ internal sealed partial class NijiiroSceneFlow
     {
         _own = null;
         songSelect.DonMotion = NijiiroLuaScreen.MoveDon;
+        songSelect.MovieJoins = true;
         songSelect.ChartSections = sections;
         if (NijiiroLuaScreen.Don is not { } don)
             return;
@@ -69,20 +70,26 @@ internal sealed partial class NijiiroSceneFlow
             }
             Shell.Don?.SetLook(side, Look(side));
             NijiiroGameplaySkin.SetNamePlate(movie, side, Name(side) ?? "", Title(side) ?? "", TitlePlate(side), $"main/plate_{side + 1}p_instance/main");
-            var course = Math.Clamp(CrownCourse(side), 0, 3);
-            movie.Publish("player.recordCourse", LumenHostValue.FromNumber(course), side + 1);
-            var record = new int[10];
-            if (HasAccount(side))
-                foreach (var (score, crown) in Bests(side, course))
-                {
-                    if (crown is >= 1 and <= 3)
-                        record[crown - 1]++;
-                    if (NijiiroLuaScreen.ScoreRank(score) is > 0 and var rank)
-                        record[2 + rank]++;
-                }
-            for (var index = 0; index < record.Length; index++)
-                movie.PublishItem("player.record", index, HasAccount(side) ? LumenHostValue.FromNumber(record[index]) : LumenHostValue.Undefined, side + 1);
+            tellRecord(movie, side);
         }
+    }
+
+    // The songs with each result, for the player's board.
+    private void tellRecord(LumenPlayer movie, int side)
+    {
+        var course = Math.Clamp(CrownCourse(side), 0, 3);
+        movie.Publish("player.recordCourse", LumenHostValue.FromNumber(course), side + 1);
+        var record = new int[10];
+        if (HasAccount(side))
+            foreach (var (score, crown) in Bests(side, course))
+            {
+                if (crown is >= 1 and <= 3)
+                    record[crown - 1]++;
+                if (NijiiroLuaScreen.ScoreRank(score) is > 0 and var rank)
+                    record[2 + rank]++;
+            }
+        for (var index = 0; index < record.Length; index++)
+            movie.PublishItem("player.record", index, HasAccount(side) ? LumenHostValue.FromNumber(record[index]) : LumenHostValue.Undefined, side + 1);
     }
 
     // AI battle: the player's best crowns on a chart's sections, none yet as 0.

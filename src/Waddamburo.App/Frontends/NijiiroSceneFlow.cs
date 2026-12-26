@@ -178,7 +178,8 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
             Shell.Dan.Result = null;
         }
         _screen = null;
-        _joining = scene == FlowScenes.SongSelect && _joining;
+        // Our Song Select sends the other drum's player to the entry itself.
+        _joining = scene == FlowScenes.SongSelect && (_joining || Shell.Credit.EntryRejoined is not null);
     }
 
     public override void Advance(LumenInputSnapshot input)
@@ -199,7 +200,10 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
         _installation?.UploadAhead();
         if (ownEntry)
         {
+            if (Shell.Scenes.FinishFade())
+                return;
             openOwn(entry.Ready);
+            readCard();
             tellEntry();
             entry.Tick(input);
             return;

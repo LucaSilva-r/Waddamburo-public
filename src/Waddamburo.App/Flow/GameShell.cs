@@ -1038,8 +1038,7 @@ internal sealed partial class GameShell : IDisposable
             if (Frontend.ScriptedScreens)
             {
                 Waddamburo.Skins.Nijiiro.NijiiroSongSelectRewrite.Script = DiagnosticSwitches.NijiiroOwn ? script(InstalledSkins.NijiiroScripts, "song_select") : null;
-                // ponytail: at home only; a cabinet's coins and cards still run the game's own entry.
-                Waddamburo.Skins.Nijiiro.NijiiroEntryRewrite.Script = DiagnosticSwitches.NijiiroOwn && Setup is not null ? script(InstalledSkins.NijiiroScripts, "entry") : null;
+                Waddamburo.Skins.Nijiiro.NijiiroEntryRewrite.Script = DiagnosticSwitches.NijiiroOwn ? script(InstalledSkins.NijiiroScripts, "entry") : null;
                 if (Frontends.NijiiroScreens.OwnEntry)
                     Catalog.Replace(Frontends.NijiiroScreens.Entry);
                 MovieContent.Compose = static (archive, content, load) => Waddamburo.Skins.Nijiiro.NijiiroEntryRewrite.Compose(archive,

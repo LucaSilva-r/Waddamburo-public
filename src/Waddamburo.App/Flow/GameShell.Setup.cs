@@ -110,7 +110,7 @@ internal sealed partial class GameShell
         var select = Select = createSelect(snapshot);
         var rankings = Rankings = Sync.Online ? new Waddamburo.Features.Rankings.RankingsModule(Sync.RankingClient, ChartHashes) : null;
         if (!Frontend.GameMovies)
-            return new Frontends.WaddamburoScreenHosts(Credit, select.CreateSession, Players.Join, () => Options.Countdown && !Arcade.TimerFreeze);
+            return new Frontends.WaddamburoScreenHosts(Credit, select.CreateSession, Players.Join, () => Options.Countdown && !Arcade.TimerFreeze) { Coins = Coins };
         return new Waddamburo.Skins.Green.GreenScreenHosts(
             Credit,
             Shop,

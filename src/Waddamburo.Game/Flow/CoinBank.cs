@@ -38,6 +38,10 @@ public sealed class CoinBank(ArcadeSettings settings)
     /// <summary>Credits still missing for the next join (0 when affordable).</summary>
     public int Missing(int joinedPlayers) => Math.Max(0, JoinCost(joinedPlayers) - Credits);
 
+    /// <summary>Credits still missing for both players to be in (0 when affordable).</summary>
+    public int MissingForPair(int joinedPlayers) => joinedPlayers > 1 ? 0
+        : Math.Max(0, Settings.CreditsTwoPlayers - (joinedPlayers == 0 ? 0 : Settings.CreditsOnePlayer) - Credits);
+
     public bool TryJoin(int joinedPlayers)
     {
         var cost = JoinCost(joinedPlayers);

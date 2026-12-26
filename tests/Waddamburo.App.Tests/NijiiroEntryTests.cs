@@ -183,4 +183,16 @@ public sealed class NijiiroEntryTests
         Assert.Same(left, players[0]);
         Assert.Same(right, players[1]);
     }
+
+    [Fact]
+    public void TheCreditsForTwoCountWhatTheFirstPlayerPaid()
+    {
+        var bank = new CoinBank(new ArcadeSettings { CreditsOnePlayer = 1, CreditsTwoPlayers = 3 });
+        Assert.Equal(3, bank.MissingForPair(0));
+        bank.ServiceCredit();
+        Assert.Equal(2, bank.MissingForPair(0));
+        Assert.True(bank.TryJoin(0));
+        Assert.Equal(2, bank.MissingForPair(1));
+        Assert.Equal(0, bank.MissingForPair(2));
+    }
 }

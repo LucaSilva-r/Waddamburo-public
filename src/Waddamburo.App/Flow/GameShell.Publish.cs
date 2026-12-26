@@ -201,6 +201,7 @@ internal sealed partial class GameShell
             movie.Publish("credits.count", number(Coins?.Credits));
             movie.Publish("credits.service", Coins is { } bank ? LumenHostValue.FromBoolean(bank.Service) : LumenHostValue.Undefined);
             movie.Publish("credits.toJoin", number(Coins?.Missing(joined.Count)));
+            movie.Publish("credits.toPair", number(Coins?.MissingForPair(joined.Count)));
             movie.Publish("credits.shown", LumenHostValue.FromBoolean(!HideArcadeHud));
             movie.Publish("network.state", network);
             movie.Publish("timer.left", timer);

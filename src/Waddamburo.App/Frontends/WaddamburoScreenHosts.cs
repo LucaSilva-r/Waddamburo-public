@@ -11,7 +11,8 @@ namespace Waddamburo.App.Frontends;
 /// <summary>
 /// Waddamburo's frontend's screens. Every movie is ours and reads the provider, so no layer gets a binding of the game's
 /// kind: the hosts only keep the engine's sessions a screen runs on (the entry's joins, Song Select's list) and say when
-/// a screen has ended. Home only: no coins, cards, revival or Green's credit ends; every song leads to the next one.
+/// a screen has ended. No revival or Green's credit ends: every song leads to the next one. Coins and cards are Nijiiro's
+/// cabinet only.
 /// </summary>
 /// <remarks><paramref name="counting"/>: Whether screens count down (Song Select's time limit), as on Green's.</remarks>
 internal sealed class WaddamburoScreenHosts(CreditState credit, Func<bool, SongSelectSession> createSelectSession,
@@ -41,7 +42,11 @@ internal sealed class WaddamburoScreenHosts(CreditState credit, Func<bool, SongS
     {
         if (layer.HostId == "player-entry")
         {
-            var session = new EntrySession { SetupMode = credit.EntrySetup, Card = credit.EntryCard };
+            var session = new EntrySession { SetupMode = credit.EntrySetup, Card = credit.EntryCard, Coins = Coins };
+            // Back from Song Select for the other drum's join: the first one is in, and has paid.
+            if (credit.EntryRejoined is { } rejoined)
+                session.PreJoin(rejoined);
+            credit.EntryRejoined = null;
             session.Joined += playerJoined;
             session.Entered += playerJoined;
             credit.EntryCard = null;

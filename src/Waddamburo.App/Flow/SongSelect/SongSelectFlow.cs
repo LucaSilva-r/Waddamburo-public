@@ -130,7 +130,7 @@ internal sealed partial class SongSelectFlow(GameShell shell, GameplayFlow gamep
             Shell.Reload.Start(() => Shell.Players.Join(guest), FlowScenes.SongSelect);
             return;
         }
-        if ((!Shell.Arcade.Home || Shell.Frontend.GameMovies && Shell.Room.Session is null && !input.Keys.IsDown(SdlKeyboardKey.Enter))
+        if (!MovieJoins && (!Shell.Arcade.Home || Shell.Frontend.GameMovies && Shell.Room.Session is null && !input.Keys.IsDown(SdlKeyboardKey.Enter))
             && Shell.Players.JoinedSides.Count == 1 && input.DrumSide is { } joining
             && !Shell.Players.JoinedSides.Contains(joining) && Shell.PlayRequests.Pending is null
             && (Shell.Coins is null || Shell.Coins.Missing(1) == 0))

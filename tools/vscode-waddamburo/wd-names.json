@@ -589,7 +589,7 @@
       "name": "player.record",
       "kind": "list",
       "type": "number",
-      "scope": "select",
+      "scope": "select entry",
       "description": "Per drum, the songs with each result on player.recordCourse: 0 to 2 cleared, full combo, all good; 3 to 9 the seven score ranks. Undefined without an account.",
       "sample": "12"
     },
@@ -597,7 +597,7 @@
       "name": "player.recordCourse",
       "kind": "state",
       "type": "number",
-      "scope": "select",
+      "scope": "select entry",
       "description": "Per drum, the course player.record counts, 0 (Easy) to 3 (Oni).",
       "sample": "3"
     },
@@ -1206,7 +1206,7 @@
       "kind": "request",
       "type": "drum: number (1 left, 2 right)",
       "scope": "select",
-      "description": "The drum not playing joins (home): who's playing? on the entry, with the players in and that drum choosing, then the songs again. A movie plays its own exit first.",
+      "description": "The drum not playing joins: who's playing? on the entry, with the players in and that drum choosing, then the songs again (Nijiiro's cabinet: its entry, for the credits). A movie plays its own exit first.",
       "sample": "2"
     },
     {
@@ -1672,6 +1672,30 @@
       "scope": "entry",
       "description": "Plays this music of the game's in a loop in place of the one before (Nijiiro: bank/tone).",
       "sample": "\"bgm_entry_v12a/primal_loop\""
+    },
+    {
+      "name": "entry.voice",
+      "kind": "request",
+      "type": "name: text",
+      "scope": "entry",
+      "description": "Says this line of the game's (Nijiiro: bank/tone) in place of the one before, over and over when it is a loop; without a name the voice stops.",
+      "sample": "\"voice_common_v12a/insert_credit_loop\""
+    },
+    {
+      "name": "entry.account",
+      "kind": "state",
+      "type": "bool",
+      "scope": "entry",
+      "description": "Per drum: an account's player is on it, in or not (player.joined): on a cabinet a card whose credits are still missing.",
+      "sample": "true"
+    },
+    {
+      "name": "entry.leave",
+      "kind": "request",
+      "type": "",
+      "scope": "entry",
+      "description": "A cabinet's entry ends without a game: back to the attract loop.",
+      "sample": ""
     },
     {
       "name": "costume.preset",
@@ -2146,6 +2170,14 @@
       "sample": "1"
     },
     {
+      "name": "credits.toPair",
+      "kind": "state",
+      "type": "number",
+      "scope": "app",
+      "description": "Coin mode: the credits still missing for both players to be in (0: enough). No value in free play.",
+      "sample": "2"
+    },
+    {
       "name": "credits.shown",
       "kind": "state",
       "type": "bool",
@@ -2168,6 +2200,14 @@
       "scope": "app",
       "description": "Seconds left on the screen's countdown (the entry, song select, the pause menu's resume); no value while none runs.",
       "sample": "42"
+    },
+    {
+      "name": "timer.frozen",
+      "kind": "state",
+      "type": "bool",
+      "scope": "entry",
+      "description": "The cabinet's clocks stand still (a service setting).",
+      "sample": "false"
     },
     {
       "name": "timer.shown",
@@ -2224,6 +2264,54 @@
       "scope": "app",
       "description": "The name of a player whose card was paired and waits for the credit to start; no value when none waits.",
       "sample": "Don-chan"
+    },
+    {
+      "name": "card.step",
+      "kind": "state",
+      "type": "text",
+      "scope": "entry",
+      "description": "The card on a cabinet's reader: reading, read (card.seat gives it a drum), playing (its player is in already) or failed; no value while none is there.",
+      "sample": "read"
+    },
+    {
+      "name": "card.open",
+      "kind": "request",
+      "type": "",
+      "scope": "entry",
+      "description": "The cabinet's reader waits for a (new) card.",
+      "sample": ""
+    },
+    {
+      "name": "card.close",
+      "kind": "request",
+      "type": "unpaid: bool (optional, false)",
+      "scope": "entry",
+      "description": "The reader takes no more cards; true: and the players whose card nobody paid for go.",
+      "sample": "true"
+    },
+    {
+      "name": "card.show",
+      "kind": "request",
+      "type": "drum: number (1 or 2; 0 none)",
+      "scope": "entry",
+      "description": "This drum's Don-chan looks like the player of the card just read, facing the other way; the other one stands still. 0: both as before.",
+      "sample": "1"
+    },
+    {
+      "name": "card.seat",
+      "kind": "request",
+      "type": "drum: number (1 or 2)",
+      "scope": "entry",
+      "description": "The player of the card just read takes this drum, paying when the credits are there (player.joined says so).",
+      "sample": "1"
+    },
+    {
+      "name": "card.changes",
+      "kind": "state",
+      "type": "bool",
+      "scope": "entry",
+      "description": "Per drum: the card it took last brought other looks than its Don-chan had.",
+      "sample": "true"
     },
     {
       "name": "card.dialog",

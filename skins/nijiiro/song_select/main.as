@@ -76,6 +76,7 @@ _global.SORT_BACK_EVERY = 6;
 _global.SORT_WAIT = 60; // the window takes no hit while it comes in
 _global.SORT_END = 120; // the last choice shows, then the folder opens
 _global.GUIDE_WAIT = 600; // without a hit, the guide grows to the middle
+_global.JOIN_TIME = 96; // a cabinet's other player joined: this long to the entry
 _global.STEP_WAIT = 30; // the time is up: before each step off a board that is no song
 _global.HOME_MOTION = "result_clear_loop";
 // Course select.
@@ -655,7 +656,18 @@ class NijiiroList {
         this.skipAgain = false;
         Wd.request("sound.play", "se_senkyoku_v12a/skip_songs");
         this.root.don("combo");
-        this.move(this.skipWay * SKIP_STEP);
+        if (Wd.get("app.arcade") == true) this.leap(this.skipWay, SKIP_STEP);
+        else this.move(this.skipWay * SKIP_STEP);
+    }
+
+    // A cabinet's jump is one slide: the boards say what is around the new place, and move by one. During another
+    // slide that one starts over.
+    function leap(way, step) {
+        var on = this.pos == this.goal ? way : 0;
+        this.shift += way * step - on;
+        this.aim(this.goal + on);
+        this.pos = this.goal - way;
+        this.dress();
     }
 
     function hit(left, right, don) {
@@ -680,6 +692,8 @@ class NijiiroList {
             this.skipRest = 0;
             this.skipWay = way;
             this.skipWait = SKIP_WINDOW;
+            // A cabinet's list takes one place a slide: a hit during it counts toward a jump only.
+            if (this.pos != this.goal && Wd.get("app.arcade") == true) return;
             Wd.request("sound.play", "ui.ka", this.root.drum);
             return this.move(way);
         }
@@ -1886,6 +1900,7 @@ var held = [0, 0];
 var drum; // the drum a sound is for: undefined with one player (centred)
 var guideTicks = 0;
 var guideOpen = false;
+var guided = false;
 var second;
 var mode;
 var touched = false; // a mouse or a finger, as good as a hit for the guide
@@ -2133,9 +2148,11 @@ this.invite = function() {
     }
 };
 
-// Nobody hits: the guide grows to the middle, and goes back at the next hit.
+// Nobody hits: the guide grows to the middle, and goes back at the next hit. On a cabinet only before the first one.
 this.guide = function(hit) {
     this.guideTicks = hit ? 0 : this.guideTicks + 1;
+    if (hit) this.guided = Wd.get("app.arcade") == true;
+    else if (this.guided) return;
     if (this.guideOpen ? !hit : this.guideTicks != GUIDE_WAIT) return;
     this.guideOpen = !hit;
     this.main.control_guide_instance.main.gotoAndPlay(hit ? "to_default" : "to_center");
@@ -2153,6 +2170,11 @@ this.onEnterFrame = function() {
         this.list = new NijiiroList(this);
         return;
     }
+    if (this.joinTicks > 0) {
+        if (--this.joinTicks == 0) Wd.request("select.join", this.joining);
+        return;
+    }
+    if (this.joining != undefined) return; // (the entry takes over)
     // The boards show both players' crowns; a list being swapped is dressed when it is there.
     if (this.seats() && !this.list.scanning) {
         if (this.list.state == "idle" || this.list.state == "move") this.list.dress();
@@ -2168,7 +2190,17 @@ this.onEnterFrame = function() {
         var d = this.pressed(p, DON, 4);
         if (!this.joined(p)) {
             // At home the free drum's player says who they are on the entry, then the songs are back.
-            if ((l || r || d) && this.main.credit_side_instance_2._visible && Wd.get("song.stages") == undefined && this.list.state != "picked")
+            if (Wd.get("app.arcade") == true) {
+                // A cabinet's joins with a don, once it is paid for.
+                if (d && this.main["credit_side_instance_" + (p + 1)]._visible && !(Wd.get("credits.toJoin") > 0)
+                    && this.list.state != "picked" && this.courses.state != "decided" && this.courses.state != "started") {
+                    Wd.request("sound.play", "se_common_v12a/don_" + (p == 0 ? "l" : "r"));
+                    Wd.request("sound.play", "se_common_v12a/entry_2p_add");
+                    this.joining = p + 1;
+                    this.joinTicks = JOIN_TIME;
+                    return;
+                }
+            } else if ((l || r || d) && this.main.credit_side_instance_2._visible && Wd.get("song.stages") == undefined && this.list.state != "picked")
                 Wd.request("select.join", p + 1);
             continue;
         }
@@ -2183,8 +2215,13 @@ this.onEnterFrame = function() {
         this.cheer();
     }
     this.invite();
+    var wasOpen = this.guideOpen;
     this.guide(left || right || don || this.touched || this.list.state == "courses" || (this.list.state == "move" && this.list.ticks == 0));
     this.touched = false;
+    if (wasOpen && Wd.get("app.arcade") == true) { // (a cabinet's hit sends it back and does nothing else)
+        hits = [{}, {}];
+        left = right = don = false;
+    }
     this.courses.tick(hits);
     this.list.tick(left && !right, right && !left, don);
     this.showBest();

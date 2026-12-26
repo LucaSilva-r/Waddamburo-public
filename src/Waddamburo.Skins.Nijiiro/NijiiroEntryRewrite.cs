@@ -24,12 +24,20 @@ public static class NijiiroEntryRewrite
         (Common + "control_guide", ["controlguide_instance"]),
         (Common + "name_plate", ["nameplate_instance_1", "nameplate_instance_2"]),
         (Common + "credit_player_side", ["credit_side_instance_1", "credit_side_instance_2"]),
+        // A cabinet's: the credits, the card window and its drum dialog, the clock and the card players' records.
+        (Here + "entry_credit", ["entrycredit_instance"]),
+        (Here + "banapass_entry", ["taiko_select_instance"]),
+        (Common + "banapass_load", ["banapassload_instance"]),
+        (Common + "timer", ["timer_instance"]),
+        (Common + "player_board", ["playerinfo_instance_1", "playerinfo_instance_2"]),
     ];
 
     private static readonly Dictionary<string, (string Movie, string[] Clips)[]> Parts = new()
     {
         [Here + "costume"] = [(Common + "control_guide_s",
             ["costume_1p_instance/board_instance/guide_instance", "costume_2p_instance/board_instance/guide_instance"])],
+        [Here + "banapass_entry"] = [(Common + "control_guide_s", ["main_instance/guide_instance"]),
+            (Common + "name_plate", ["main_instance/info_instance/nameplate_instance"])],
     };
 
     /// <summary>The whole screen as one movie with our script on it; any other movie as it is.</summary>

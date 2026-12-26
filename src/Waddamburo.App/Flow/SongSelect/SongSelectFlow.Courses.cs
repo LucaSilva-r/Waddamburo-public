@@ -17,6 +17,9 @@ internal sealed partial class SongSelectFlow
     // Each drum's course (two players may play different ones); select.course without a drum sets both.
     private readonly int[] _drumCourses = [(int)TaikoCourse.Oni, (int)TaikoCourse.Oni];
 
+    /// <summary>On a cabinet too the movie asks for the other drum's player itself (select.join), its own exit played.</summary>
+    public bool MovieJoins { get; set; }
+
     // select.join(drum): the other drum's player joins: "who's playing?" on the entry with the players in and that drum
     // choosing, then the songs again. Our movie asks once its exit (the drum back to the entry's) has played.
     private string? joinFromSongs(LumenHostValue[] arguments)
@@ -24,13 +27,23 @@ internal sealed partial class SongSelectFlow
         if (arguments is not [{ Kind: LumenHostValueKind.Number } drum] || drum.AsNumber() is not (1 or 2))
             return "select.join takes the drum's number, 1 or 2";
         var side = (int)drum.AsNumber() - 1;
-        if (Shell.Setup is not { } setup || !Shell.Arcade.Home)
+        if (Shell.Arcade.Home ? Shell.Setup is null : !MovieJoins)
             return "who's playing? is home only";
         if (Shell.Players.JoinedSides.Contains(side) || Shell.Players.JoinedSides.Count != 1)
             return "that drum is already in";
         if (Shell.PlayRequests.Pending is not null)
             return "a song is starting";
+        if (Shell.Coins is { } coins && coins.Missing(1) > 0)
+            return "the credits are missing";
         Shell.Hosts.SongSelect?.RememberCurrentSong();
+        if (Shell.Setup is not { } setup)
+        {
+            // The cabinet's entry joins (and charges) the new drum; the first one is in.
+            Shell.Credit.EntryTrigger = side;
+            Shell.Credit.EntryRejoined = Shell.Players.JoinedSides.Min;
+            Shell.Scenes.FadeTo(FlowScenes.Entry);
+            return null;
+        }
         Shell.Sounds?.Play("select.join");
         Shell.Credit.EntryTrigger = 3;
         setup.Rejoin(side, toSongs: true);
