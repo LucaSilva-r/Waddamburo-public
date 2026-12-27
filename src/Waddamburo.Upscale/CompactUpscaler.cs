@@ -277,7 +277,8 @@ public sealed class CompactUpscaler : IDisposable
     }
 
     // 3x3 convolution, eight output channels at a time in registers, each input load shared by all
-    // eight; weights packed [block][input][tap][8] in load order.
+    // eight; weights packed [block][input][tap][8] in load order. MultiplyAddEstimate, not FusedMultiplyAdd: on a CPU
+    // without FMA (Pentium, Celeron) the latter is a library call for each number, 20 times slower.
     private static void convolve(Layer layer, float[] input, float[] output, int w, int h, int stride, int planeSize)
     {
         var lanes = Vector<float>.Count;
@@ -306,14 +307,14 @@ public sealed class CompactUpscaler : IDisposable
                             for (var kx = 0; kx < 3; kx++, wi += 8)
                             {
                                 var v = Unsafe.As<float, Vector<float>>(ref input[at + kx]);
-                                a0 = Vector.FusedMultiplyAdd(new Vector<float>(packed[wi]), v, a0);
-                                a1 = Vector.FusedMultiplyAdd(new Vector<float>(packed[wi + 1]), v, a1);
-                                a2 = Vector.FusedMultiplyAdd(new Vector<float>(packed[wi + 2]), v, a2);
-                                a3 = Vector.FusedMultiplyAdd(new Vector<float>(packed[wi + 3]), v, a3);
-                                a4 = Vector.FusedMultiplyAdd(new Vector<float>(packed[wi + 4]), v, a4);
-                                a5 = Vector.FusedMultiplyAdd(new Vector<float>(packed[wi + 5]), v, a5);
-                                a6 = Vector.FusedMultiplyAdd(new Vector<float>(packed[wi + 6]), v, a6);
-                                a7 = Vector.FusedMultiplyAdd(new Vector<float>(packed[wi + 7]), v, a7);
+                                a0 = Vector.MultiplyAddEstimate(new Vector<float>(packed[wi]), v, a0);
+                                a1 = Vector.MultiplyAddEstimate(new Vector<float>(packed[wi + 1]), v, a1);
+                                a2 = Vector.MultiplyAddEstimate(new Vector<float>(packed[wi + 2]), v, a2);
+                                a3 = Vector.MultiplyAddEstimate(new Vector<float>(packed[wi + 3]), v, a3);
+                                a4 = Vector.MultiplyAddEstimate(new Vector<float>(packed[wi + 4]), v, a4);
+                                a5 = Vector.MultiplyAddEstimate(new Vector<float>(packed[wi + 5]), v, a5);
+                                a6 = Vector.MultiplyAddEstimate(new Vector<float>(packed[wi + 6]), v, a6);
+                                a7 = Vector.MultiplyAddEstimate(new Vector<float>(packed[wi + 7]), v, a7);
                             }
                     }
                     var target = (y + 1) * stride + x + 1;

@@ -376,10 +376,12 @@ public sealed class ScoreClient(HttpClient http)
     /// <summary>
     /// An arcade credit's end: its songs uploaded (after any upload already running), then TaikOnline checks the credit's
     /// condition titles and answers every reward the player has not seen (Green's medal screen shows them).
+    /// What may be uploaded is as for <see cref="SyncAsync"/>, and has to be given.
     /// </summary>
-    public async Task<List<PendingReward>> CreditEndAsync(ScoreStore store, long? baid, Guid creditId, CancellationToken cancellationToken = default)
+    public async Task<List<PendingReward>> CreditEndAsync(ScoreStore store, long? baid, Guid creditId, Func<bool> uploadCustomSongs,
+        Func<string, bool> canUploadChart, CancellationToken cancellationToken = default)
     {
-        await SyncAsync(store, baid, cancellationToken: cancellationToken).ConfigureAwait(false);
+        await SyncAsync(store, baid, uploadCustomSongs, canUploadChart, cancellationToken).ConfigureAwait(false);
         using var response = await http.PostAsJsonAsync("api/wdb/medals/credit-end", new CreditEndRequest(creditId, baid),
             ScoreJson.Default.CreditEndRequest, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();

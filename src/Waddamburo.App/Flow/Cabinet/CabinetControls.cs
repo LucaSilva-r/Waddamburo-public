@@ -1,5 +1,4 @@
 using Waddamburo.App.Home;
-using Waddamburo.Game.Scenes;
 using Waddamburo.Game.Flow;
 using Waddamburo.Platform.Sdl;
 
@@ -118,7 +117,7 @@ internal sealed class CabinetControls(GameShell shell, InputLatches input, Actio
             indicators.Coins = shell.Coins;
             indicators.CoinsChanged();
         }
-        shell.Scenes.Show(shell.Frontend.ScriptedScreens ? FlowScenes.Boot : shell.Home());
+        shell.Scenes.Show(shell.Home());
         Console.WriteLine("Service menu left: back to the attract.");
     }
 

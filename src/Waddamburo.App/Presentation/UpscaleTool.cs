@@ -384,16 +384,41 @@ internal sealed class UpscaleTool : IDisposable
     }
 
     /// <summary>
-    /// A small picture enlarged whatever the upscaling setting: from the cache, or upscaled here the first time (about
-    /// half a second for an icon, on the thread loading its movie).
+    /// A small picture enlarged whatever the upscaling setting, from the cache. The first time it is upscaled in the
+    /// background and shown as it is until its movie loads again: a slow CPU takes seconds for an icon, and movies load
+    /// on the main thread. Left alone where the screen shows it at about its own size.
     /// </summary>
     public LumenTextureContent Enlarged(LumenTextureContent texture, bool bc7)
     {
+        if (Scale <= 1)
+            return texture;
         var source = new UpscaleSource(texture);
         var key = Key(source);
-        if (Load(key) is null)
-            Upscale(source, threads: 4);
-        return ApplyCached(texture, key, bc7);
+        if (IsCached(key))
+            return ApplyCached(texture, key, bc7);
+        lock (_enlarging)
+            if (_enlarging.Add(key))
+                new Thread(() => enlarge(source, key)) { IsBackground = true, Name = "Icon upscaler", Priority = ThreadPriority.BelowNormal }.Start();
+        return texture;
+    }
+
+    private readonly HashSet<string> _enlarging = new(StringComparer.Ordinal);
+    private readonly Lock _enlargeOne = new();
+
+    private void enlarge(UpscaleSource source, string key)
+    {
+        try
+        {
+            lock (_enlargeOne)
+            {
+                Upscale(source, threads: 1);
+                Load(key); // makes the copy for this resolution too
+            }
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine($"Icon upscale failed: {exception.Message}");
+        }
     }
 
     public void Dispose()

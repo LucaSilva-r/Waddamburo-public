@@ -69,6 +69,7 @@ internal partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
     private DonPreset? _dressed;
     private DonColors? _coloured;
     private DonPartIcons? _icons;
+    private LoadingIcon? _loadingIcon;
     private LumenPlayer[] _asking = [];
     private string? _boardTitle;
     private int _revision;
@@ -89,7 +90,11 @@ internal partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
 
     /// <summary>Make and puchi pictures (native surfaces "don-part:...").</summary>
     public virtual RenderTextureId? Resolve(LumenNativeSurfaceKey key) => key == PictureSurface ? Shell.DonRenderer?.GetTexture(PictureSlot)
-        : key.Value.StartsWith("don-part:", StringComparison.Ordinal) ? (_icons ??= new DonPartIcons(Shell.Application, () => donRoot)).Resolve(key) : null;
+        : key.Value.StartsWith("don-part:", StringComparison.Ordinal) ? icons.Resolve(key) : null;
+
+    protected LoadingIcon loadingIcon => _loadingIcon ??= new(Shell.Application);
+
+    protected DonPartIcons icons => _icons ??= new(Shell.Application, loadingIcon, () => donRoot);
 
     public override ScreenKind ScreenFor(SceneId scene) => ScreenKind.Online;
 
@@ -922,6 +927,9 @@ internal partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         }
         if (costume == _displayed)
             return false;
+        // The smoke waits for his files, so it covers the change however slow the disk is.
+        if (_stableTicks == SettleTicks - 1 && !ready(costume))
+            return true;
         if (++_stableTicks == SettleTicks)
         {
             _puff = ++_sequence;
@@ -932,6 +940,9 @@ internal partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
         _displayed = costume;
         return false;
     }
+
+    private bool ready(DonPreset worn) => Shell.DonRenderer?.CostumeReady(worn.Kigurumi > 0 ? worn.Kigurumi : null, worn.Head, worn.Body, worn.Make,
+        danModel(worn.Kigurumi)) != false;
 
     // Don-chan in the worn set, in the player's colours, dancing his song select loop.
     // In a shop, a costume good on a plain Don-chan in his own colours (tryOn).

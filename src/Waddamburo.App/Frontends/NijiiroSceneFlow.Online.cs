@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using SkiaSharp;
-using Waddamburo.App.Presentation;
 using Waddamburo.Formats.Nut;
 using Waddamburo.Game.Flow;
 using Waddamburo.Game.Gameplay;
@@ -120,7 +119,6 @@ internal sealed partial class NijiiroSceneFlow
         // Renderer.HasCostume's types, by CostumeEditor.Parts' order; a make has none there, 6 is its picture's.
         private static readonly int[] s_types = [3, 5, 4, 6, 7];
         private const string Portrait = "don-portrait:";
-        private readonly Dictionary<int, RenderTextureId?> _puchi = [];
 
         public override void Enter(SceneId scene)
         {
@@ -164,11 +162,12 @@ internal sealed partial class NijiiroSceneFlow
             if (key.Value[Portrait.Length..].Split(':') is not [var kind, var number] || Shell.DonRenderer is not { } renderer)
                 return null;
             var (type, id) = (int.Parse(kind, System.Globalization.CultureInfo.InvariantCulture), int.Parse(number, System.Globalization.CultureInfo.InvariantCulture));
-            return type != 7 || id == 0 ? renderer.Portrait(type, id) : _puchi.TryGetValue(id, out var known) ? known : _puchi[id] = puchi(renderer.AssetRoot, id);
+            return type == 7 && id != 0 ? icons.Picture(key.Value, () => puchi(renderer.AssetRoot, id))
+                : renderer.TryPortrait(type, id, out var picture) ? picture : loadingIcon.Texture;
         }
 
         // A puchi chara's first sprite, as Green's cards show theirs.
-        private RenderTextureId? puchi(string root, int id)
+        private static SKBitmap? puchi(string root, int id)
         {
             var path = Path.Combine(root, "model", "acce", $"acce_{id:000}000.nutexb");
             if (!File.Exists(path) || NutexbFile.Parse(File.ReadAllBytes(path)).Layers is not [var layer, ..])
@@ -183,8 +182,7 @@ internal sealed partial class NijiiroSceneFlow
                 return null;
             var sprite = new SKBitmap(new SKImageInfo(layer.Width, layer.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul));
             Marshal.Copy(rgba, 0, sprite.GetPixels(), rgba.Length);
-            using var icon = Sync.AssetBridge.Puchi(sprite, 256); // (disposes the sprite)
-            return DonPartIcons.Upload(Shell.Application, icon);
+            return Sync.AssetBridge.Puchi(sprite, 256); // (disposes the sprite)
         }
 
         protected override bool showBoard(LumenPlayer[] movies, ScoreProfile profile) =>
