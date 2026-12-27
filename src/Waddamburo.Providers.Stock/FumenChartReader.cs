@@ -32,8 +32,9 @@ internal static class FumenChartReader
     {
         if (data.Length < HeaderSize)
             throw new InvalidDataException("The fumen is shorter than its header.");
-        // The byte order is the one that gives a plausible measure count.
-        var bigEndian = BinaryPrimitives.ReadInt32BigEndian(data[MeasureCountOffset..]) is > 0 and <= 100_000;
+        // The byte order is the one that gives the smaller measure count: read the wrong way round it is 65536 or more.
+        var bigEndian = BinaryPrimitives.ReadUInt32BigEndian(data[MeasureCountOffset..])
+            < BinaryPrimitives.ReadUInt32LittleEndian(data[MeasureCountOffset..]);
         var reader = new Reader(data, bigEndian) { Position = MeasureCountOffset };
         var measureCount = reader.Int32();
         if (measureCount <= 0 || measureCount > maximumMeasures)
