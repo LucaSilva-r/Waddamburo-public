@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Numerics;
 using System.IO.Compression;
 using ImGuiNET;
@@ -48,9 +49,10 @@ public sealed unsafe class ImGuiLayer : IDisposable
                     ImFontConfigPtr merge = ImGuiNative.ImFontConfig_ImFontConfig();
                     merge.MergeMode = true;
                     io.Fonts.AddFontFromFileTTF(japanese, 15 * density, merge, io.Fonts.GetGlyphRangesJapanese());
+                    io.Fonts.AddFontFromFileTTF(japanese, 15 * density, merge, Marshal.UnsafeAddrOfPinnedArrayElement(Symbols, 0));
                     merge.Destroy();
                 }
-                io.FontGlobalScale = 1 / density;
+                _fontScale = 1 / density;
             }
             io.Fonts.GetTexDataAsRGBA32(out nint pixels, out int width, out int height);
             _font = renderer.UploadRgba8((uint)width, (uint)height, new ReadOnlySpan<byte>((void*)pixels, checked(width * height * 4)));
@@ -68,6 +70,16 @@ public sealed unsafe class ImGuiLayer : IDisposable
     /// <summary>A TrueType font with Japanese glyphs, for the layers attached after it is set (null: Latin only).</summary>
     public static string? JapaneseFontPath { get; set; }
 
+    // The font's stars, arrows and other signs, from-to, ended by 0. ImGui reads them until its atlas is built.
+    private static readonly ushort[] Symbols = pinned(0x2010, 0x2027, 0x2190, 0x27bf, 0);
+
+    private static ushort[] pinned(params ReadOnlySpan<ushort> values)
+    {
+        var array = GC.AllocateArray<ushort>(values.Length, pinned: true);
+        values.CopyTo(array);
+        return array;
+    }
+
     /// <summary>Host shortcuts which should reach the UI even when its windows are unfocused.</summary>
     public Func<ImGuiKey, bool>? CaptureKey { get; set; }
     public bool CaptureControlShortcuts { get; set; }
@@ -77,6 +89,14 @@ public sealed unsafe class ImGuiLayer : IDisposable
     /// the UI turns it off again.
     /// </summary>
     public bool KeysToMovie { get; set; }
+
+    /// <summary>How much larger than usual text is.</summary>
+    public float Zoom { get; set; } = 1;
+
+    private readonly float _fontScale = 1;
+
+    /// <summary>A window layout as ImGui writes it, to use from the next frame on.</summary>
+    public string? NextLayout { get; set; }
 
     /// <summary>A file dragged from the desktop was dropped on the window (its path).</summary>
     public Action<string>? FileDropped { get; set; }
@@ -89,6 +109,12 @@ public sealed unsafe class ImGuiLayer : IDisposable
         io.DisplaySize = windowSize;
         io.DisplayFramebufferScale = pixelSize / windowSize;
         io.DeltaTime = Math.Clamp(deltaSeconds, .000001f, .25f);
+        io.FontGlobalScale = _fontScale * Zoom;
+        if (NextLayout is { } layout)
+        {
+            NextLayout = null;
+            ImGui.LoadIniSettingsFromMemory(layout);
+        }
         ImGui.NewFrame();
         _inFrame = true;
         try { _draw(); }
@@ -197,6 +223,14 @@ public sealed unsafe class ImGuiLayer : IDisposable
         >= SDL_Scancode.SDL_SCANCODE_1 and <= SDL_Scancode.SDL_SCANCODE_9 => ImGuiKey._1 + (scan - SDL_Scancode.SDL_SCANCODE_1),
         SDL_Scancode.SDL_SCANCODE_0 => ImGuiKey._0,
         >= SDL_Scancode.SDL_SCANCODE_F1 and <= SDL_Scancode.SDL_SCANCODE_F12 => ImGuiKey.F1 + (scan - SDL_Scancode.SDL_SCANCODE_F1),
+        >= SDL_Scancode.SDL_SCANCODE_KP_1 and <= SDL_Scancode.SDL_SCANCODE_KP_9 => ImGuiKey.Keypad1 + (scan - SDL_Scancode.SDL_SCANCODE_KP_1),
+        SDL_Scancode.SDL_SCANCODE_KP_0 => ImGuiKey.Keypad0,
+        SDL_Scancode.SDL_SCANCODE_KP_PERIOD => ImGuiKey.KeypadDecimal,
+        SDL_Scancode.SDL_SCANCODE_KP_DIVIDE => ImGuiKey.KeypadDivide,
+        SDL_Scancode.SDL_SCANCODE_KP_MULTIPLY => ImGuiKey.KeypadMultiply,
+        SDL_Scancode.SDL_SCANCODE_KP_MINUS => ImGuiKey.KeypadSubtract,
+        SDL_Scancode.SDL_SCANCODE_KP_PLUS => ImGuiKey.KeypadAdd,
+        SDL_Scancode.SDL_SCANCODE_KP_ENTER => ImGuiKey.KeypadEnter,
         SDL_Scancode.SDL_SCANCODE_TAB => ImGuiKey.Tab,
         SDL_Scancode.SDL_SCANCODE_RETURN => ImGuiKey.Enter,
         SDL_Scancode.SDL_SCANCODE_ESCAPE => ImGuiKey.Escape,

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using Waddamburo.Providers.Tja;
 
@@ -7,9 +8,11 @@ namespace Waddamburo.Editor;
 /// A TJA being charted: the open difficulty's timeline, the cursor and its grid, what is selected, undo. The keys and
 /// the drawing are <see cref="ChartEditorSession"/>'s. It behaves the way PeepoDrumKit's users expect.
 /// </summary>
-public sealed class ChartEditing
+public sealed partial class ChartEditing
 {
-    private sealed record Step(TjaDocument Document, int Chart, string Route, TjaItem[] Selected, TjaBeat Cursor);
+    private sealed record Step(TjaDocument Document, int Chart, string Route, TjaItem[] Selected, TjaBeat Cursor, string Name, TimeSpan At);
+
+    private readonly long _opened = Stopwatch.GetTimestamp();
 
     /// <summary>The grids stepped through: notes in a 4/4 bar.</summary>
     public static readonly int[] Divisions = [1, 2, 4, 8, 12, 16, 24, 32, 48, 64, 96, 192],
@@ -64,17 +67,42 @@ public sealed class ChartEditing
     // Changes
 
     /// <summary>One undo step. Changes in a row with the same <paramref name="merge"/> (a dragged value) are one.</summary>
-    public bool Edit(IEnumerable<TjaItem> remove, IEnumerable<TjaItem> add, IEnumerable<TjaItem>? select = null, string? merge = null) =>
-        change(() => Timeline.Edit(remove, add), select, merge);
+    public bool Edit(IEnumerable<TjaItem> remove, IEnumerable<TjaItem> add, IEnumerable<TjaItem>? select = null, string? merge = null, string? name = null)
+    {
+        var (old, added) = (remove.ToArray(), add.ToArray());
+        return change(() => Timeline.Edit(old, added), select, merge, name ?? describe(old, added));
+    }
+
+    private static string describe(TjaItem[] old, TjaItem[] added)
+    {
+        var items = added.Length > 0 ? added : old;
+        if (items.Length == 0) return "Edit";
+        var what = items.All(item => item.Row == items[0].Row) ? RowName(items[0].Row) : "Items";
+        return $"{(old.Length == 0 ? "Add" : added.Length == 0 ? "Remove" : "Change")} {what}{(items.Length > 1 ? $" ({items.Length})" : "")}";
+    }
+
+    public static string RowName(TjaRow row) => row switch
+    {
+        TjaRow.Meter => "Time Signature",
+        TjaRow.Scroll => "Scroll Speed",
+        TjaRow.BarLine => "Bar Line Visibility",
+        TjaRow.GoGo => "Go-Go Time",
+        TjaRow.ScrollType => "Scroll Type",
+        TjaRow.JudgeMove => "JPOS Scroll",
+        TjaRow.Other => "Other Commands",
+        TjaRow.Lyric => "Lyrics",
+        TjaRow.Comment => "Comments",
+        _ => row.ToString(),
+    };
 
     /// <summary>A change to the file around the notes: headers, difficulties.</summary>
-    public bool Change(TjaDocument document, int? chart = null, string? merge = null) =>
-        change(() => new(document, chart ?? Math.Min(Chart, document.Charts.Length - 1), Route), null, merge);
+    public bool Change(TjaDocument document, int? chart = null, string? merge = null, string? name = null) =>
+        change(() => new(document, chart ?? Math.Min(Chart, document.Charts.Length - 1), Route), null, merge, name ?? (merge is null ? "Change Chart" : $"Change {merge}"));
 
     /// <summary>The next change is a step of its own.</summary>
     public void EndMerge() => _merging = null;
 
-    private bool change(Func<TjaTimeline> make, IEnumerable<TjaItem>? select, string? merge)
+    private bool change(Func<TjaTimeline> make, IEnumerable<TjaItem>? select, string? merge, string name)
     {
         TjaTimeline changed;
         try { changed = make(); }
@@ -85,7 +113,7 @@ public sealed class ChartEditing
         }
         Problem = null;
         if (ReferenceEquals(changed.Document, Document)) return true;
-        if (merge is null || merge != _merging) _undo.Add(step());
+        if (merge is null || merge != _merging) _undo.Add(step(name));
         _merging = merge;
         _redo.Clear();
         Timeline = changed;
@@ -99,14 +127,25 @@ public sealed class ChartEditing
     private void restore(List<Step> from, List<Step> to)
     {
         if (from.Count == 0) return;
-        to.Add(step());
-        var (document, chart, route, selected, cursor) = from[^1];
+        to.Add(step(from[^1].Name) with { At = from[^1].At });
+        var (document, chart, route, selected, cursor, _, _) = from[^1];
         from.RemoveAt(from.Count - 1);
         (Timeline, Cursor, _merging, _drag, Problem) = (new(document, chart, route), cursor, null, null, null);
         keepSelected(selected);
     }
 
-    private Step step() => new(Document, Chart, Route, [.. _selected], Cursor);
+    private Step step(string name) => new(Document, Chart, Route, [.. _selected], Cursor, name, Stopwatch.GetElapsedTime(_opened));
+
+    /// <summary>Every change since the chart was opened, those undone last; <see cref="Position"/> of them count.</summary>
+    public IEnumerable<(string Name, TimeSpan At)> History => _undo.Concat(Enumerable.Reverse(_redo)).Select(static step => (step.Name, step.At));
+
+    public int Position => _undo.Count;
+
+    public void GoTo(int position)
+    {
+        while (Position > position && CanUndo) Undo();
+        while (Position < position && CanRedo) Redo();
+    }
 
     private void keepSelected(IEnumerable<TjaItem> items)
     {
@@ -149,7 +188,7 @@ public sealed class ChartEditing
     }
 
     /// <summary>The next grid of a list, finer or coarser; past the list's end by <paramref name="beyond"/>.</summary>
-    public void StepDivision(int direction, int[] divisions, int beyond) => Division = direction > 0
+    public void StepDivision(int direction, IReadOnlyList<int> divisions, int beyond) => Division = direction > 0
         ? Division >= divisions[^1] ? Division + beyond : divisions.First(division => division > Division)
         : Division > divisions[^1] ? Math.Max(divisions[^1], Division - beyond) : divisions.LastOrDefault(division => division < Division, 1);
 
@@ -175,7 +214,6 @@ public sealed class ChartEditing
         else if (playing || there.Start != at) return;
         else if (there.IsLong || isKa(there.Value[0]) == isKa(symbol)) Edit([there], []);
         else Edit([there], [there with { Value = symbol.ToString() }]);
-        if (StepAfterNote && !playing) StepCursor(1);
     }
 
     /// <summary>A note on every grid step of the range that is free.</summary>
@@ -194,40 +232,34 @@ public sealed class ChartEditing
     }
 
     /// <summary>A roll or balloon between two places, over whatever is there.</summary>
-    public void PlaceLong(char symbol, TjaBeat from, TjaBeat to)
+    public void PlaceLong(char symbol, TjaBeat from, TjaBeat to, double hitsPerSecond = 16)
     {
         var (start, end) = from < to ? (from, to) : (to, from);
         if (start == end) return;
-        var hits = symbol is '7' or '9' ? Math.Max(1, (int)Math.Round((Timeline.TimeAt(end.Value) - Timeline.TimeAt(start.Value)) * 16)) : 0;
+        var hits = symbol is '7' or '9' ? Math.Max(1, (int)Math.Round((Timeline.TimeAt(end.Value) - Timeline.TimeAt(start.Value)) * hitsPerSecond)) : 0;
         Edit([], [note(symbol, start, end - start, hits)]);
     }
 
-    public void FlipSelected() => replace(static item => item with { Value = item.Value switch { "1" => "2", "2" => "1", "3" => "4", "4" => "3", var other => other } });
+    public void FlipSelected() => replace("Flip Note Types", static item => item with { Value = item.Value switch { "1" => "2", "2" => "1", "3" => "4", "4" => "3", var other => other } });
 
-    public void ResizeSelected() => replace(static item => item with
+    public void ResizeSelected() => replace("Toggle Note Sizes", static item => item with
     {
         Value = item.Value switch { "1" => "3", "3" => "1", "2" => "4", "4" => "2", "5" => "6", "6" => "5", "7" => "9", "9" => "7", var other => other },
     });
 
-    public void SetSelectedNotes(char symbol) => replace(item => item.IsLong == TjaItem.IsLongSymbol(symbol) ? item with { Value = symbol.ToString() } : item);
+    public void SetSelectedNotes(char symbol) => replace("Change Note Types", item => item.IsLong == TjaItem.IsLongSymbol(symbol) ? item with { Value = symbol.ToString() } : item);
 
     /// <summary>The selected notes changed, as one step; other selected items stay.</summary>
-    private void replace(Func<TjaItem, TjaItem> change)
+    private void replace(string name, Func<TjaItem, TjaItem> change)
     {
         var old = _selected.Where(static item => item.Row == TjaRow.Notes).ToArray();
         var changed = old.Select(change).ToArray();
-        Edit(old, changed, _selected.Except(old).Concat(changed));
+        Edit(old, changed, _selected.Except(old).Concat(changed), name: name);
     }
 
-    public void QuantizeSelected()
-    {
-        var old = _selected.Where(movable).ToArray();
-        var moved = old.Select(item => Round(item.Start) is var start && item.Length > 0
-            ? item with { Start = start, Length = TjaBeat.Max(GridStep, Round(item.End) - start) } : item with { Start = Round(item.Start) }).ToArray();
-        Edit(old, moved, moved);
-    }
+    public void QuantizeSelected() => ScaleSelected(1, 1, new(false, false, false, false, ToGrid: true));
 
-    public void DeleteSelected() => Edit(_selected, [], []);
+    public void DeleteSelected() => Edit(_selected, [], [], name: "Remove Items");
 
     private static TjaItem note(char symbol, TjaBeat at, TjaBeat length = default, int hits = 0) => new(TjaRow.Notes, at, symbol.ToString(), length, hits);
 
@@ -256,7 +288,7 @@ public sealed class ChartEditing
             // One Go-Go may end where the next starts.
             && (item.Row != TjaRow.GoGo || (item.Start != other.End && other.Start != item.End))))) return;
         _drag = (timeline, items, by);
-        change(() => timeline.Edit(items, moved), moved, "drag");
+        change(() => timeline.Edit(items, moved), moved, "drag", tail ? "Change Length" : "Move Items");
     }
 
     public void EndDrag() => (_drag, _merging) = (null, null);
@@ -271,8 +303,7 @@ public sealed class ChartEditing
         else _selected = [.. items];
     }
 
-    /// <summary>Everything, or what is in the range.</summary>
-    public void SelectAll() => Select(FullRange is var (start, end) ? Timeline.Items.Where(item => item.Start >= start && item.Start <= end) : Timeline.Items);
+    public void SelectAll() => Select(Timeline.Items);
 
     /// <summary>Each selected item's neighbour in its row instead.</summary>
     public void ShiftSelected(int direction)
@@ -287,17 +318,68 @@ public sealed class ChartEditing
         _selected = shifted;
     }
 
-    /// <summary>Of the selected notes only those an x is over, the pattern ("xoo") repeating.</summary>
+    /// <summary>In each row, of the selected items only those an x is over, the pattern ("xoo") repeating.</summary>
     public void SelectPattern(string pattern)
     {
-        var notes = _selected.Where(static item => item.Row == TjaRow.Notes).OrderBy(static item => item.Start).ToArray();
-        _selected = [.. notes.Where((_, index) => pattern[index % pattern.Length] == 'x')];
+        if (pattern.Length == 0) return;
+        _selected = [.. _selected.GroupBy(static item => item.Row)
+            .SelectMany(row => row.OrderBy(static item => item.Start).Where((_, index) => pattern[index % pattern.Length] == 'x'))];
+    }
+
+    public void InvertSelection() => Select(Timeline.Items, toggle: true);
+
+    public void SelectToEnd() => Select(Timeline.Items.Where(item => item.Start >= Cursor), add: true);
+
+    public void SelectInRange()
+    {
+        if (FullRange is var (start, end)) Select(within(start, end), add: true);
+    }
+
+    /// <summary>Adds what <paramref name="which"/> says to the selection, in the range when there is one.</summary>
+    public void SelectWhere(Func<TjaItem, bool> which) =>
+        Select((FullRange is var (start, end) ? within(start, end) : Timeline.Items).Where(which), add: true);
+
+    private IEnumerable<TjaItem> within(TjaBeat start, TjaBeat end) => Timeline.Items.Where(item => item.Start <= end && item.End >= start);
+
+    /// <summary>A place to come back to.</summary>
+    public TjaBeat? Marker { get; private set; }
+
+    public void ToggleMarker() => Marker = Marker == Floor(Cursor) ? null : Floor(Cursor);
+
+    public void RangeToMarker()
+    {
+        if (Marker is { } marker && marker != Floor(Cursor)) Range = (marker, Floor(Cursor));
     }
 
     // Events
 
     /// <summary>A tempo, scroll speed... at the cursor.</summary>
     public bool SetEvent(TjaRow row, string value, string? merge = null) => Edit([], [new(row, Floor(Cursor), value)], merge: merge is null ? null : $"{merge} {Floor(Cursor)}");
+
+    /// <summary>What is in force at the cursor written there, to change it next.</summary>
+    public bool AddEvent(TjaRow row) => SetEvent(row, valueAt(row, Cursor));
+
+    /// <summary>The chart up to the measure a place is in: longer, or without the empty measures after it.</summary>
+    public void SetEnd(TjaBeat beat)
+    {
+        if (beat > Timeline.End)
+        {
+            var bar = Timeline.BarAt(beat);
+            var end = bar.Start == beat ? beat : bar.End;
+            Change(Document.Extended(Chart, checked((int)((end - Timeline.End) / bar.Length).Numerator)), name: "Change Chart Duration");
+            return;
+        }
+        change(() => shortened(Timeline, beat), null, null, "Change Chart Duration");
+    }
+
+    private static TjaTimeline shortened(TjaTimeline timeline, TjaBeat beat)
+    {
+        var measures = timeline.Document.Charts[timeline.Chart].Measures;
+        var keep = measures.Length;
+        while (keep > 1 && measures[keep - 1].Notes.IsEmpty && measures[keep - 1].Lines.All(static line => line.Text.Trim().Length == 0)
+            && timeline.Bars.LastOrDefault(bar => bar.Measure == keep - 1) is { Length.Numerator: > 0 } last && last.Start >= beat) keep--;
+        return keep == measures.Length ? timeline : new(timeline.Document.WithMeasures(timeline.Chart, measures.Take(keep)), timeline.Chart, timeline.Route);
+    }
 
     public TjaItem? EventAt(TjaRow row) => Floor(Cursor) is var at ? Timeline.Items.FirstOrDefault(item => item.Row == row && item.Start == at) : null;
 
@@ -307,12 +389,46 @@ public sealed class ChartEditing
         if (FullRange is var (start, end)) Edit([], [new(TjaRow.GoGo, start, "", end - start)]);
     }
 
-    /// <summary>A scroll speed for each selected item's place, the one it has: to change them next.</summary>
-    public void SelectedToScroll()
+    /// <summary>
+    /// An event of a row at each selected item's place, with the value it has there: to change them next. Go-Go is a grid
+    /// step long, or up to the next.
+    /// </summary>
+    public void InsertAtSelected(TjaRow row, bool keepOld = true, bool selectNew = true)
     {
-        var added = _selected.Select(static item => item.Start).Distinct()
-            .Select(at => new TjaItem(TjaRow.Scroll, at, Timeline.ValueAt(TjaRow.Scroll, at) ?? "1")).ToArray();
-        Edit([], added, added);
+        var places = _selected.Where(item => item.Row != row).Select(static item => item.Start).Distinct().Order().ToArray();
+        if (places.Length == 0) return;
+        var there = Timeline.Items.Where(item => item.Row == row).ToArray();
+        TjaItem[] old = [], added;
+        if (row == TjaRow.GoGo)
+        {
+            places = [.. places.Where(at => !there.Any(item => item.Start == at))];
+            old = [.. there.Where(item => places.Any(at => at > item.Start && at < item.End))];
+            var kept = there.Except(old).Concat(old.Select(item => item with { Length = places.First(at => at > item.Start) - item.Start })).ToArray();
+            added = [.. kept.Where(item => !there.Contains(item)), .. places.Select(at => new TjaItem(row, at, "",
+                TjaBeat.Min(GridStep, kept.Select(static item => item.Start).Concat(places).Where(next => next > at).Select(next => next - at).Append(GridStep).Min())))];
+        }
+        else added = [.. places.Where(at => !there.Any(item => item.Start == at)).Select(at => new TjaItem(row, at, valueAt(row, at)))];
+        var chosen = there.Where(item => places.Contains(item.Start)).Concat(added.Where(item => places.Contains(item.Start)));
+        Edit(old, added, (keepOld ? _selected.AsEnumerable() : []).Concat(selectNew ? chosen : []), name: $"Insert {RowName(row)}");
+        if (added.Length == 0) Select(chosen, add: true);
+    }
+
+    /// <summary>A row's value at a place, or what a chart starts with.</summary>
+    private string valueAt(TjaRow row, TjaBeat beat) => Timeline.ValueAt(row, beat)
+        ?? row switch { TjaRow.Scroll => "1", TjaRow.BarLine => "ON", TjaRow.ScrollType => "NM", TjaRow.JudgeMove => "0 0", TjaRow.Sudden => "0 0", TjaRow.Delay => "0", _ => "" };
+
+    /// <summary>A time signature takes a bar: at the line of the cursor's.</summary>
+    public bool SetMeter(string value) => Edit([], [new(TjaRow.Meter, Timeline.BarAt(Cursor).Start, value)]);
+
+    /// <summary>A time signature as long as the range.</summary>
+    public void SetMeterFromRange()
+    {
+        if (FullRange is not var (start, end)) return;
+        var bar = (end - start) / 4;
+        var by = Math.Max(1, 4 / gcd(4, bar.Denominator));
+        SetMeter($"{bar.Numerator * by}/{bar.Denominator * by}");
+
+        static long gcd(long a, long b) => b == 0 ? a : gcd(b, a % b);
     }
 
     // Clipboard
@@ -331,8 +447,12 @@ public sealed class ChartEditing
     {
         if (ChartClipboard.Read(text) is not { Count: > 0 } items) return false;
         var at = Floor(Cursor);
-        var pasted = items.Select(item => item with { Start = item.Start + at }).ToArray();
-        return Edit([], pasted, pasted);
+        // What is there stays; what would lie over it is left out.
+        var there = Timeline.Items.Where(static item => item.Row != TjaRow.Other).ToLookup(static item => item.Row);
+        var pasted = items.Select(item => item with { Start = item.Start + at })
+            .Where(item => !there[item.Row].Any(other => item.Start <= other.End && other.Start <= item.End
+                && (item.Row != TjaRow.GoGo || (item.Start != other.End && other.Start != item.End)))).ToArray();
+        return Edit([], pasted, pasted, name: "Paste Items");
     }
 
     /// <summary>A number the way this program writes them, or null.</summary>

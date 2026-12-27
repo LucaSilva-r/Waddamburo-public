@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Numerics;
 using ImGuiNET;
 using Waddamburo.Platform.Sdl;
@@ -8,30 +9,49 @@ using Waddamburo.Providers.Tja;
 namespace Waddamburo.Editor;
 
 /// <summary>
-/// The chart editor's window: a TJA's timeline over the song's waveform, its properties, and a lane that plays along.
-/// Keys, mouse and the order of things are PeepoDrumKit's; the state is <see cref="ChartEditing"/>'s.
+/// The chart editor's window: a TJA's timeline over the song's waveform, panels docked around it, and a lane that plays
+/// along. Keys, mouse, panels and the order of things are PeepoDrumKit's; the state is <see cref="ChartEditing"/>'s.
 /// </summary>
 public sealed partial class ChartEditorSession : IDisposable
 {
+    private const uint DockSpace = 0x57414444;
+
     private readonly SdlApplication _application;
     private readonly ImGuiLayer _layer;
     private readonly Action<string, ChartTestPlay>? _testPlay;
+    private readonly string? _settingsPath;
+    private readonly ChartEditorSettings _settings;
+    private readonly (string Name, Action Draw)[] _windows;
     private ChartEditing _chart;
-    private float _split = .42f;
 
     /// <param name="application">The window.</param>
     /// <param name="audio">Null: silent, on the computer's clock.</param>
     /// <param name="sounds">The folder with don.wav, ka.wav and tick.wav.</param>
     /// <param name="path">A TJA to open, a song to chart, or null.</param>
     /// <param name="testPlay">Plays a TJA (its path) in the game.</param>
-    public ChartEditorSession(SdlApplication application, AudioEngine? audio, string sounds, string? path = null, Action<string, ChartTestPlay>? testPlay = null)
+    /// <param name="settings">Where the editor's settings are kept; null: nowhere.</param>
+    public ChartEditorSession(SdlApplication application, AudioEngine? audio, string sounds, string? path = null, Action<string, ChartTestPlay>? testPlay = null, string? settings = null)
     {
         ArgumentNullException.ThrowIfNull(application);
-        (_application, _audio, _testPlay) = (application, audio, testPlay);
-        _chart = new(TjaDocument.Create("", "", 120));
+        (_application, _audio, _testPlay, _settingsPath) = (application, audio, testPlay, settings);
+        _settings = settings is null ? new() : ChartEditorSettings.Load(settings);
+        _written = _settings.Write();
+        _chart = editing(TjaDocument.Create("", "", 120));
+        _windows =
+        [
+            ("BPM & Offset", tempoWindow), ("Chart Lyrics", lyricsWindow), ("Chart Events", eventsWindow),
+            ("Usage Guide", guideWindow), ("Settings", settingsWindow), ("Game Preview", preview),
+            ("Undo History", historyWindow), ("Chart Branches", branchesWindow), ("Chart Properties", properties), ("Stats", statsWindow),
+            ("Chart Inspector", inspector), ("Chart Timeline", timeline),
+            ("Templates", templatesWindow), ("Comments", commentsWindow), ("Text Editor", textWindow), ("Utilities", utilitiesWindow),
+        ];
+        addCommands();
         openSounds(sounds);
         _layer = application.AttachImGui(draw);
-        EditorTheme.ApplyNeutral();
+        var io = ImGui.GetIO();
+        io.ConfigFlags |= ImGuiConfigFlags.DockingEnable;
+        (io.KeyRepeatDelay, io.KeyRepeatRate, io.ConfigWindowsMoveFromTitleBarOnly) = (.45f, .05f, true);
+        (_layer.NextLayout, _arrange) = (_settings.Layout ?? defaultLayout(), _settings.Layout is null);
         _layer.CaptureControlShortcuts = true;
         _layer.CaptureKey = static _ => true;
         _layer.FileDropped = path => _requests.Enqueue(path);
@@ -40,12 +60,39 @@ public sealed partial class ChartEditorSession : IDisposable
         updateTitle();
     }
 
+    private ChartEditing editing(TjaDocument document) => new(document)
+    {
+        Division = _chart?.Division ?? 16, GridFromBar = _settings.GridFromBar, StepAfterNote = _settings.StepAfterNote,
+    };
+
+    // Settings
+
+    private string _written;
+    private long _writtenAt = Stopwatch.GetTimestamp();
+
+    private void keepSettings(bool now = false)
+    {
+        if (_settingsPath is null || (!now && Stopwatch.GetElapsedTime(_writtenAt) < TimeSpan.FromSeconds(5))) return;
+        _writtenAt = Stopwatch.GetTimestamp();
+        // ImGui's own flag waits for its timer; the layout is small enough to compare.
+        _settings.Layout = ImGui.SaveIniSettingsToMemory();
+        var text = _settings.Write();
+        if (text == _written) return;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
+            EffectEditorFiles.AtomicWrite(_settingsPath, System.Text.Encoding.UTF8.GetBytes(text));
+            _written = text;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { say($"Settings not saved: {error.Message}"); }
+    }
+
+    // What is not saved, beside the chart (or in the temporary folder) every few seconds, for when the program dies.
+    // Not named .tja: a song library must not find it.
     private long _rescuedAt = Stopwatch.GetTimestamp();
     private TjaDocument? _rescued;
     private string? _rescuePath;
 
-    // What is not saved, beside the chart (or in the temporary folder) every few seconds, for when the program dies.
-    // Not named .tja: a song library must not find it.
     private void rescue()
     {
         if (!_chart.IsChanged) forgetRescue();
@@ -73,65 +120,130 @@ public sealed partial class ChartEditorSession : IDisposable
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
+    // The window
+
+    private float _styled;
+    private int _frame;
+    private bool _arrange; // the layout is the default one
+    private string? _focused, _toFocus;
+
     private void draw()
     {
+        if (_styled != _settings.Zoom)
+        {
+            // The whole style again: sizes scaled twice would drift.
+            _styled = _ui = _settings.Zoom;
+            EditorTheme.ApplyNeutral();
+            ImGui.GetStyle().WindowMenuButtonPosition = ImGuiDir.None;
+            ImGui.GetStyle().ScaleAllSizes(_ui);
+            _layer.Zoom = _ui;
+        }
         pollFiles();
         rescue();
+        keepSettings();
         updatePlayback();
         if (!ImGui.IsAnyItemActive() && _gesture == Gesture.None) _chart.EndMerge();
         var io = ImGui.GetIO();
+        var asking = ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel);
         // The arrows, Space and Tab are the timeline's, but in a menu or a question.
-        if (ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel)) io.ConfigFlags |= ImGuiConfigFlags.NavEnableKeyboard;
+        if (asking) io.ConfigFlags |= ImGuiConfigFlags.NavEnableKeyboard;
         else
         {
             io.ConfigFlags &= ~ImGuiConfigFlags.NavEnableKeyboard;
-            if (!io.WantTextInput) shortcuts();
+            if (_binding is not null) readBinding();
+            else if (!io.WantTextInput) shortcuts();
         }
+        endLong();
 
         menu();
-        var size = io.DisplaySize;
-        var top = ImGui.GetFrameHeight();
-        if (size.X < 64 || size.Y < 128) return;
-        var middle = top + (size.Y - top) * _split;
-        var (left, right) = (MathF.Round(size.X * .27f), MathF.Round(size.X * .27f));
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 0);
-        if (panel("Chart", 0, top, left, middle - top)) properties();
-        ImGui.End();
-        if (panel("Preview", left, top, size.X - left - right, middle - top)) preview();
-        ImGui.End();
-        if (panel("At the cursor", size.X - right, top, right, middle - top)) events();
-        ImGui.End();
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
-        if (panel("##timeline", 0, middle, size.X, size.Y - middle, ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse)) timeline();
-        ImGui.End();
-        ImGui.PopStyleVar(2);
+        if (io.DisplaySize.X < 64 || io.DisplaySize.Y < 128) return;
+        ImGui.DockSpaceOverViewport(DockSpace, ImGui.GetMainViewport());
+        _focused = null;
+        foreach (var (name, draw) in _windows)
+        {
+            if (_settings.Closed.Contains(name)) continue;
+            var open = true;
+            var timeline = name == "Chart Timeline";
+            if (timeline) ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(8, 8) * _ui);
+            // One that was never placed floats in the middle.
+            ImGui.SetNextWindowSize(new Vector2(520, 420) * _ui, ImGuiCond.FirstUseEver);
+            ImGui.SetNextWindowPos(io.DisplaySize / 2, ImGuiCond.FirstUseEver, new(.5f));
+            var flags = timeline ? ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse : ImGuiWindowFlags.None;
+            var shown = timeline ? ImGui.Begin(name, flags) : ImGui.Begin(name, ref open, flags);
+            if (timeline) ImGui.PopStyleVar();
+            if (ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)) _focused = name;
+            if (shown) draw();
+            ImGui.End();
+            if (!open) _settings.Closed.Add(name);
+        }
+        // Of each new pile of tabs the one PeepoDrumKit shows.
+        if (_frame < 10 && _frame++ - 3 is >= 0 and < 4 and var tab && _arrange) ImGui.SetWindowFocus(((string[])["Chart Events", "Game Preview", "Chart Properties", "Chart Timeline"])[tab]);
+        if (_toFocus is { } focus)
+        {
+            ImGui.SetWindowFocus(focus);
+            _toFocus = null;
+        }
         dialogs();
-        splitter(middle, top, size);
+        drawStatus();
     }
 
-    private static bool panel(string name, float x, float y, float width, float height, ImGuiWindowFlags flags = 0)
+    /// <summary>Opens a panel, or brings it to the front.</summary>
+    private void show(string window)
     {
-        ImGui.SetNextWindowPos(new(x, y));
-        ImGui.SetNextWindowSize(new(Math.Max(32, width), Math.Max(32, height)));
-        return ImGui.Begin(name, flags | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoCollapse
-            | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoBringToFrontOnFocus);
+        _settings.Closed.Remove(window);
+        _toFocus = window;
     }
 
-    private bool _splitting;
-
-    private void splitter(float at, float top, Vector2 size)
+    private void drawStatus()
     {
-        var mouse = ImGui.GetMousePos();
-        var over = Math.Abs(mouse.Y - at) < 4 && _gesture == Gesture.None && !ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel);
-        if (over && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) _splitting = true;
-        if (!ImGui.IsMouseDown(ImGuiMouseButton.Left)) _splitting = false;
-        if (over || _splitting) ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeNS);
-        if (_splitting) _split = Math.Clamp((mouse.Y - top) / (size.Y - top), .1f, .75f);
+        if (_status is not var (text, at)) return;
+        var age = Stopwatch.GetElapsedTime(at).TotalSeconds;
+        if (age > 2) _status = null;
+        var draw = ImGui.GetForegroundDrawList();
+        var size = ImGui.CalcTextSize(text);
+        var place = new Vector2(ImGui.GetIO().DisplaySize.X / 2 - size.X / 2, ImGui.GetIO().DisplaySize.Y - size.Y - 28 * _ui);
+        var alpha = (float)Math.Clamp((2 - age) * 3, 0, 1);
+        draw.AddRectFilled(place - new Vector2(12, 7) * _ui, place + size + new Vector2(12, 7) * _ui, rgb(0x1e1e1e, .92f * alpha), 5 * _ui);
+        draw.AddText(place, rgb(0xdedede, alpha), text);
+    }
+
+    // PeepoDrumKit's arrangement, for a window of 1280x720; docks keep their shares in any other.
+    private static string defaultLayout()
+    {
+        var text = new System.Text.StringBuilder();
+        void window(uint dock, params string[] names)
+        {
+            for (var index = 0; index < names.Length; index++) text.Append(CultureInfo.InvariantCulture, $"[Window][{names[index]}]\nCollapsed=0\nDockId=0x{dock:X8},{index}\n\n");
+        }
+        window(1, "BPM & Offset", "Chart Lyrics", "Chart Events");
+        window(2, "Usage Guide", "Settings", "Game Preview", "Templates", "Comments", "Text Editor", "Utilities");
+        window(3, "Undo History", "Chart Branches", "Chart Properties", "Stats");
+        window(4, "Chart Inspector");
+        window(5, "Chart Timeline");
+        // The host's own id: ImGui's hash of the name it gives the window over the whole viewport.
+        text.Append(CultureInfo.InvariantCulture, $"[Docking][Data]\nDockSpace     ID=0x{DockSpace:X8} Window=0x1BBC0F80 Pos=0,22 Size=1280,718 Split=Y\n");
+        text.Append("  DockNode    ID=0x00000010 Parent=0x57414444 SizeRef=1280,323 Split=X\n");
+        text.Append("    DockNode  ID=0x00000001 Parent=0x00000010 SizeRef=383,323\n");
+        text.Append("    DockNode  ID=0x00000011 Parent=0x00000010 SizeRef=895,323 Split=X\n");
+        text.Append("      DockNode ID=0x00000002 Parent=0x00000011 SizeRef=535,323\n");
+        text.Append("      DockNode ID=0x00000012 Parent=0x00000011 SizeRef=358,323 Split=Y\n");
+        text.Append("        DockNode ID=0x00000003 Parent=0x00000012 SizeRef=358,192\n");
+        text.Append("        DockNode ID=0x00000004 Parent=0x00000012 SizeRef=358,129\n");
+        text.Append("  DockNode    ID=0x00000005 Parent=0x57414444 SizeRef=1280,393\n");
+        return text.ToString();
+    }
+
+    private void resetLayout()
+    {
+        _layer.NextLayout = defaultLayout();
+        _settings.Closed = new ChartEditorSettings().Closed;
+        (_arrange, _frame) = (true, 0);
     }
 
     public void Dispose()
     {
         if (_quitting || !_chart.IsChanged) forgetRescue();
+        if (_frame > 3) keepSettings(now: true);
         _application.ConfirmClose = null;
         _layer.Dispose();
         if (_audio is not null && _transport is not null) _audio.Mixer.Stop(_transport.Handle);

@@ -54,6 +54,7 @@ public readonly record struct TjaBeat : IComparable<TjaBeat>
     public static bool operator <=(TjaBeat left, TjaBeat right) => left.CompareTo(right) <= 0;
     public static bool operator >=(TjaBeat left, TjaBeat right) => left.CompareTo(right) >= 0;
 
+    public static TjaBeat Min(TjaBeat left, TjaBeat right) => right < left ? right : left;
     public static TjaBeat Max(TjaBeat left, TjaBeat right) => left < right ? right : left;
 
     public override string ToString() => Denominator == 1 ? $"{Numerator}" : $"{Numerator}/{Denominator}";

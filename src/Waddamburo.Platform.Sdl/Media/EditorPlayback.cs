@@ -10,12 +10,12 @@ public sealed class EditorPlayback(SdlAudioFormat format) : IAudioStreamSource
 {
     private const int BlockFrames = 256;
     private readonly object _gate = new();
-    private readonly List<(AudioClip Clip, int At)> _sounding = [];
+    private readonly List<(AudioClip Clip, int At, float Volume)> _sounding = [];
     // Where the song was from an output frame on: changes are heard a little after they are asked for.
     private readonly List<(long Frame, double Position, double Rate)> _changes = [(0, 0, 0)];
     private float[]? _pcm;
     private ScrubAudioSource? _song;
-    private (double Time, AudioClip Clip)[] _sounds = [];
+    private EditorSound[] _sounds = [];
     private double _position, _rate;
     private bool _changed;
     private long _produced;
@@ -45,7 +45,7 @@ public sealed class EditorPlayback(SdlAudioFormat format) : IAudioStreamSource
     }
 
     /// <summary>What sounds over the song, by time.</summary>
-    public void SetSounds((double Time, AudioClip Clip)[] sounds)
+    public void SetSounds(EditorSound[] sounds)
     {
         lock (_gate) _sounds = sounds;
     }
@@ -108,8 +108,8 @@ public sealed class EditorPlayback(SdlAudioFormat format) : IAudioStreamSource
         }
         for (var index = _sounding.Count - 1; index >= 0; index--)
         {
-            var (clip, at) = _sounding[index];
-            _sounding[index] = (clip, mix(block, clip, at));
+            var (clip, at, volume) = _sounding[index];
+            _sounding[index] = (clip, mix(block, clip, at, volume), volume);
             if (_sounding[index].At >= clip.FrameCount) _sounding.RemoveAt(index);
         }
         if (_rate > 0)
@@ -117,20 +117,20 @@ public sealed class EditorPlayback(SdlAudioFormat format) : IAudioStreamSource
             var end = _position + frames * _rate / format.SampleRate;
             for (var index = firstFrom(_position); index < _sounds.Length && _sounds[index].Time < end; index++)
             {
-                var (time, clip) = _sounds[index];
+                var (time, clip, volume) = _sounds[index];
                 var start = Math.Clamp((int)((time - _position) / _rate * format.SampleRate), 0, frames - 1);
-                if (mix(block[(start * channels)..], clip, 0) is var at && at < clip.FrameCount) _sounding.Add((clip, at));
+                if (mix(block[(start * channels)..], clip, 0, volume) is var at && at < clip.FrameCount) _sounding.Add((clip, at, volume));
             }
             _position = end;
         }
         _produced += frames;
     }
 
-    private int mix(Span<float> block, AudioClip clip, int at)
+    private int mix(Span<float> block, AudioClip clip, int at, float volume)
     {
         var samples = clip.Samples[(at * format.Channels)..];
         var count = Math.Min(samples.Length, block.Length);
-        var volume = SoundVolume;
+        volume *= SoundVolume;
         for (var index = 0; index < count; index++) block[index] += samples[index] * volume;
         return at + count / format.Channels;
     }
@@ -156,3 +156,6 @@ public sealed class EditorPlayback(SdlAudioFormat format) : IAudioStreamSource
         public override long GetTimestamp() => 0;
     }
 }
+
+/// <summary>A short sound at a place in the song, in seconds.</summary>
+public readonly record struct EditorSound(double Time, AudioClip Clip, float Volume = 1);

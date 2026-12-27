@@ -368,4 +368,4 @@ original project-authored assets.
 - The header order, command order and measure layout match the files [PeepoDrumKit](https://github.com/Blazinbeats440/PeepoDrumKit) writes (revision `abd22e3`, copyright 2022 Samyuu, no license granted), so that charters get the files they expect. Its source was read to learn that behaviour and its output compared with ours; no code was copied or translated. The document model, exact positions and lossless writing are original.
 
 - Destination: `src/Waddamburo.Editor/Charts/`
-- The chart editor's default keys, mouse gestures, row order, note colours and clipboard text are those of the same PeepoDrumKit revision, learnt by reading its source, so that its users can go on as they are used to. No code, artwork or sound of it was copied or translated.
+- The chart editor's default keys, mouse gestures, panels, menus and their words, tools, row order, colours and clipboard text are those of the same PeepoDrumKit revision, learnt by reading its source, so that its users can go on as they are used to. No code, artwork or sound of it was copied or translated.

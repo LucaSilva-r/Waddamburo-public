@@ -248,7 +248,7 @@ public sealed unsafe partial class SdlApplication
                 {
                     // F11: borderless desktop fullscreen <-> window, like a browser.
                     if (!currentEvent.key.repeat)
-                        SDL_SetWindowFullscreen(_window, (SDL_GetWindowFlags(_window) & SDL_WindowFlags.SDL_WINDOW_FULLSCREEN) == 0);
+                        ToggleFullscreen();
                     continue;
                 }
                 // The keyboard's media keys (the menu's music player), whatever has the keyboard.

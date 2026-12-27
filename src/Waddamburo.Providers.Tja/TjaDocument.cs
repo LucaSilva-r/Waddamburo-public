@@ -127,13 +127,17 @@ public sealed class TjaDocument
     public string? Header(int chart, string name) => find(chart, name.ToUpperInvariant()) is { } found ? value(_headers[found.Block][found.Line]) : null;
 
     /// <summary>Changes the header the chart reads, in place, or adds it where PeepoDrumKit would write it.</summary>
-    public TjaDocument WithHeader(int chart, string name, string value)
+    /// <param name="chart">Of the file.</param>
+    /// <param name="name">Without its colon.</param>
+    /// <param name="value">One line.</param>
+    /// <param name="course">Where a header of a name not known here is added: with the course's own.</param>
+    public TjaDocument WithHeader(int chart, string name, string value, bool course = false)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)chart, (uint)Charts.Length, nameof(chart));
         name = name.ToUpperInvariant();
         if (name.Length == 0 || name.AsSpan().IndexOfAny(":#/\r\n") >= 0 || value.AsSpan().IndexOfAny('\r', '\n') >= 0)
             throw new ArgumentException($"\"{name}:{value}\" does not fit a TJA header.", nameof(value));
-        if (Header(chart, name) == value.Trim()) return this;
+        if (find(chart, name) is not null && Header(chart, name) == value.Trim()) return this;
         if (find(chart, name) is { } found)
         {
             var line = _headers[found.Block][found.Line];
@@ -142,16 +146,56 @@ public sealed class TjaDocument
             return withBlock(found.Block, _headers[found.Block].SetItem(found.Line, line[..(line.IndexOf(':', StringComparison.Ordinal) + 1)] + value + comment + line[content..]));
         }
 
-        var scoped = isCourseHeader(name);
-        var block = scoped && find(chart, "COURSE") is { } course ? course.Block : scoped ? chart : 0;
+        var scoped = course || isCourseHeader(name);
+        var block = scoped && find(chart, "COURSE") is { } own ? own.Block : scoped ? chart : 0;
         return insert(block, name, value, scoped);
     }
+
+    /// <summary>The headers of a chart's course, or with null the file's, in their order.</summary>
+    public IEnumerable<(string Name, string Value)> Headers(int? chart) =>
+        region(chart) is var (block, from, to) ? _headers[block].Take(from..to).Where(static line => key(line).Length > 0).Select(static line => (key(line), value(line))) : [];
+
+    /// <summary>The comment lines among a chart's course's headers, or with null the file's, without their "//".</summary>
+    public IEnumerable<string> Comments(int? chart) =>
+        region(chart) is var (block, from, to) ? _headers[block].Take(from..to).Where(isComment).Select(static line => line.TrimStart()[2..].TrimEnd('\r', '\n')) : [];
+
+    public TjaDocument WithComments(int? chart, IReadOnlyList<string> comments)
+    {
+        if (comments.Any(static line => line.AsSpan().IndexOfAny('\r', '\n') >= 0)) throw new ArgumentException("A comment is one line.", nameof(comments));
+        if (comments.SequenceEqual(Comments(chart))) return this;
+        var (block, from, to) = region(chart);
+        var lines = _headers[block][from..to].ToList();
+        // Where the first was; new ones above the file's headers, and below a course's.
+        var at = lines.FindIndex(isComment);
+        if (at < 0 && chart is not null)
+            for (at = lines.Count; at > 0 && string.IsNullOrWhiteSpace(lines[at - 1]);) at--;
+        lines.RemoveAll(isComment);
+        lines.InsertRange(Math.Max(0, at), comments.Select(line => $"//{line}{_newLine}"));
+        return withBlock(block, [.. _headers[block].Take(from), .. lines, .. _headers[block].Skip(to)]);
+    }
+
+    private static bool isComment(string line) => line.AsSpan().TrimStart().StartsWith("//");
+
+    // The lines of the file's headers, or of a chart's course.
+    private (int Block, int From, int To) region(int? chart)
+    {
+        var block = chart ?? 0;
+        var course = _headers[block].ToList().FindLastIndex(static line => key(line) == "COURSE");
+        if (chart is null) return (0, 0, course < 0 ? _headers[0].Length : course);
+        return (block, course < 0 ? block == 0 ? _headers[0].Length : 0 : course, _headers[block].Length);
+    }
+
+    /// <summary>The chart as one player's half of a double ("P1", "P2"), or with "" as everyone's.</summary>
+    public TjaDocument WithPlayer(int chart, string player) => Charts[chart].Player == player ? this
+        : new(_headers, Charts.SetItem(chart, Charts[chart].For(player, _newLine)), _encoding, _newLine, _original, _originalText);
 
     /// <summary>
     /// The chart with other measures. Balloon counts go with their notes: when they changed, the chart's BALLOON headers
     /// are written again.
     /// </summary>
-    public TjaDocument WithMeasures(int chart, IEnumerable<TjaMeasure> measures) => withChart(chart, Charts[chart].With([.. measures]));
+    public TjaDocument WithMeasures(int chart, IEnumerable<TjaMeasure> measures) => WithMeasures(chart, measures, null);
+
+    internal TjaDocument WithMeasures(int chart, IEnumerable<TjaMeasure> measures, TjaMeasure? closing) => withChart(chart, Charts[chart].With([.. measures], closing));
 
     public TjaDocument WithMeasure(int chart, int measure, TjaMeasure edited) => WithMeasures(chart, Charts[chart].Measures.SetItem(measure, edited));
 
@@ -176,6 +220,27 @@ public sealed class TjaDocument
         var needed = index + 1 < Charts.Length && !_headers[index + 1].Any(static line => key(line) == "COURSE");
         var kept = _headers[index].Where(line => needed || (index == 0 && key(line).Length > 0 && !isCourseHeader(key(line))));
         return new(_headers.RemoveAt(index).SetItem(index, [.. kept, .. _headers[index + 1]]), Charts.RemoveAt(index), _encoding, _newLine, _original, _originalText);
+    }
+
+    /// <summary>The file with another text, in the encoding it had.</summary>
+    public TjaDocument WithText(string text)
+    {
+        var read = Read([.. Utf8WithBom.Preamble, .. Utf8WithBom.GetBytes(text)]);
+        return new(read._headers, read.Charts, _encoding, _newLine, _original, _originalText);
+    }
+
+    /// <summary>With two charts, each with its own headers, in each other's place.</summary>
+    public TjaDocument WithSwapped(int one, int other)
+    {
+        // What they read from a header above another chart would change: each needs its own COURSE.
+        if (one == other || Enumerable.Range(0, Charts.Length).Any(chart => !_headers[chart].Any(static line => key(line) == "COURSE"))) return this;
+        var file = _headers[0].TakeWhile(static line => key(line) != "COURSE").ToImmutableArray();
+        var blocks = _headers.SetItem(0, _headers[0][file.Length..]).ToArray();
+        // The empty lines between two charts stay between them.
+        int blank(int block) => blocks[block].TakeWhile(static line => string.IsNullOrWhiteSpace(line)).Count();
+        (blocks[one], blocks[other]) = ([.. blocks[one][..blank(one)], .. blocks[other][blank(other)..]], [.. blocks[other][..blank(other)], .. blocks[one][blank(one)..]]);
+        blocks[0] = [.. file, .. blocks[0]];
+        return new([.. blocks], Charts.SetItem(one, Charts[other]).SetItem(other, Charts[one]), _encoding, _newLine, _original, _originalText);
     }
 
     private TjaDocument withChart(int index, TjaChart chart)

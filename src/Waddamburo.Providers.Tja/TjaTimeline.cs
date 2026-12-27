@@ -204,7 +204,7 @@ public sealed class TjaTimeline
     /// unless the file has a command there, and other charts of the file then change with it. A changed meter moves the
     /// bar lines, not the notes.
     /// </summary>
-    /// <exception cref="InvalidOperationException">A meter change in a chart with branches.</exception>
+    /// <exception cref="InvalidOperationException">A meter change that a branch cannot follow.</exception>
     /// <exception cref="ArgumentException">An item the game could not read.</exception>
     public TjaTimeline Edit(IEnumerable<TjaItem> remove, IEnumerable<TjaItem> add)
     {
@@ -320,7 +320,7 @@ public sealed class TjaTimeline
         void addLine(TjaBeat beat, TjaRow row, string text)
         {
             // Where routes part, these are a route's own; the others are for all of them, in front of the branch.
-            if (row is not (TjaRow.Scroll or TjaRow.Delay or TjaRow.GoGo) && _branchStarts.FindIndex(branch => branch.Beat == beat) is >= 0 and var at)
+            if (row is not (TjaRow.Scroll or TjaRow.Delay or TjaRow.GoGo) && !text.StartsWith("#LEVELHOLD", StringComparison.OrdinalIgnoreCase) && _branchStarts.FindIndex(branch => branch.Beat == beat) is >= 0 and var at)
             {
                 edit(_branchStarts[at].Measure).Common.Add(new(default, text));
                 return;
@@ -359,7 +359,7 @@ public sealed class TjaTimeline
     // Everything where it is in time, in measures of other lengths. A meter that no longer falls on a bar line starts at the next.
     private TjaTimeline withMeters(ImmutableArray<TjaItem> meters)
     {
-        if (HasBranches) throw new InvalidOperationException("The time signature of a chart with branches cannot be changed here.");
+        if (HasBranches) return withBranchedMeters(meters);
         var old = Document.Charts[Chart].Measures;
         var measures = new List<TjaMeasure>();
         TjaBeat start = 0, length = 4;
@@ -397,6 +397,76 @@ public sealed class TjaTimeline
             }
         }
         return new(Document.WithMeasures(Chart, measures), Chart, Route);
+    }
+
+    // Each route's bars between the same lines; a branch has to start and end on one of them.
+    private TjaTimeline withBranchedMeters(ImmutableArray<TjaItem> meters)
+    {
+        var branches = TjaBranches.Read(Document, Chart);
+        var normal = Route == "#N" ? this : new(Document, Chart);
+        if (branches is null || branches.Bars.Length != normal.Bars.Length
+            || ((string[])["#E", "#M"]).Any(route => !new TjaTimeline(Document, Chart, route).Bars.Select(static bar => bar.Length).SequenceEqual(normal.Bars.Select(static bar => bar.Length))))
+            throw new InvalidOperationException("The routes of a branch have measures of their own: their time signatures cannot be changed here.");
+        TjaBeat beatOf(int bar) => bar < normal.Bars.Length ? normal.Bars[bar].Start : normal.End;
+        var bars = ImmutableArray.CreateBuilder<TjaBranches.Bar>();
+        var made = new List<TjaBranch>();
+        var (at, length, next, value) = (0, (TjaBeat)4, 0, "4/4");
+        foreach (var branch in branches.Items)
+        {
+            section(branch.Start, false);
+            var start = bars.Count;
+            section(branch.End, true);
+            made.Add(branch with { Start = start, End = bars.Count });
+        }
+        section(branches.Bars.Length, false);
+        return new(branches.Write(bars.ToImmutable(), made), Chart, Route);
+
+        void section(int until, bool branched)
+        {
+            var first = at;
+            for (var start = beatOf(at); start < beatOf(until);)
+            {
+                var before = length;
+                for (; next < meters.Length && meters[next].Start <= start; next++)
+                    if (TryMeter(meters[next].Value, out var beats)) (length, value) = (beats, meters[next].Value);
+                var (from, end) = (start, start + length);
+                if (end > beatOf(until) && until < branches.Bars.Length)
+                    throw new InvalidOperationException("With this time signature a branch would not start or end on a measure line.");
+                var stated = length != before || meters.Any(item => item.Start == from && from > 0) || (from == 0 && branches.Bars[0].Normal.Lines.Any(static line => line.Command == "#MEASURE"));
+                // Where routes part, each starts from the measures before the branch.
+                bars.Add(new(measure(static bar => bar.Normal)!, branched ? measure(static bar => bar.Expert) : null, branched ? measure(static bar => bar.Master) : null,
+                    at < branches.Bars.Length && beatOf(at) == from ? [.. branches.Bars[at].Before.Where(static line => line.Command != "#MEASURE")] : []));
+                while (at < until && beatOf(at + 1) <= end) at++;
+                if (at > 0 && beatOf(at) == end && branches.Bars[at - 1].After is { } after) bars[^1] = bars[^1] with { After = after };
+                start = end;
+
+                TjaMeasure? measure(Func<TjaBranches.Bar, TjaMeasure?> route)
+                {
+                    var notes = new List<TjaNote>();
+                    var lines = new List<TjaLine>();
+                    TjaMeasure? same = null;
+                    for (var index = Math.Max(first, at - 1); index < until && beatOf(index) < end; index++)
+                    {
+                        var source = route(branches.Bars[index])!;
+                        if (beatOf(index) == from && beatOf(index + 1) == end) same = source;
+                        foreach (var note in source.Notes)
+                            if (beatOf(index) + normal.Bars[index].Length * TjaTimeline.at(note.Position) is var beat && beat >= from && beat < end) notes.Add(note with { Position = position(beat) });
+                        foreach (var line in source.Lines)
+                            if (beatOf(index) + normal.Bars[index].Length * TjaTimeline.at(line.Position) is var beat && beat >= from && beat < end && line.Command != "#MEASURE") lines.Add(line with { Position = position(beat) });
+                    }
+                    var split = new TjaMeasure(notes, lines, same?.Tail ?? "");
+                    if (stated) split = split.WithCommand(new(default, "#MEASURE " + value));
+                    return same is not null && same.Notes.SequenceEqual(split.Notes) && same.Lines.SequenceEqual(split.Lines) ? same : split;
+
+                    TjaPosition position(TjaBeat beat)
+                    {
+                        var place = (beat - from) / (end - from);
+                        return new(place.Numerator, place.Denominator);
+                    }
+                }
+            }
+            at = until;
+        }
     }
 
     private ImmutableArray<TjaItem> items(string bpm)

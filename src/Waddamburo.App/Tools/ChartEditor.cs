@@ -19,7 +19,9 @@ internal static class ChartEditor
         using var audio = openAudio();
         Process? played = null;
         using var session = new ChartEditorSession(application, audio, Path.Combine(Waddamburo.Game.Scenes.InstalledSkins.Bundled, "sounds"),
-            arguments.ChartPath is { Length: > 0 } path ? Path.GetFullPath(path) : null, testPlay);
+            arguments.ChartPath is { Length: > 0 } path ? Path.GetFullPath(path) : null, testPlay,
+            // One started for a screenshot leaves nobody's settings changed.
+            arguments.ScreenshotPath is null ? ChartEditorSettings.DefaultPath : null);
         try
         {
             var empty = new RenderFrame(new RenderColor(.1f, .1f, .1f, 1), []);

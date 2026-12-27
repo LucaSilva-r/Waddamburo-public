@@ -96,6 +96,14 @@ public sealed unsafe partial class SdlApplication
         _pixelSize = null;
     }
 
+    /// <summary>Borderless desktop fullscreen, or back to a window.</summary>
+    public void ToggleFullscreen()
+    {
+        ensureOwnerThread();
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        SDL_SetWindowFullscreen(_window, (SDL_GetWindowFlags(_window) & SDL_WindowFlags.SDL_WINDOW_FULLSCREEN) == 0);
+    }
+
     /// <summary>What the game renders with and on, for a performance report.</summary>
     public IReadOnlyList<string> DescribeRendering()
     {

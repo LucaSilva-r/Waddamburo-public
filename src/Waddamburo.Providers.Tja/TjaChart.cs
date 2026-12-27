@@ -211,6 +211,8 @@ public sealed class TjaChart
         var player => player,
     };
 
+    internal TjaChart For(string player, string newLine) => new((player.Length > 0 ? "#START " + player : "#START") + newLine, Measures, Closing, End);
+
     /// <summary>
     /// The chart longer by <paramref name="count"/> empty measures. Commands written before #END stay at the time they were
     /// at: the start of the first new measure.

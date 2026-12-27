@@ -14,7 +14,7 @@ public sealed class EditorPlaybackTests
         var playback = new EditorPlayback(Format);
         playback.SetSong(pcm);
         var click = new AudioClip(Format, [1f, 1f, 1f]);
-        playback.SetSounds([(0.1, click), (0.5, click)]);
+        playback.SetSounds([new(0.1, click), new(0.5, click)]);
 
         var output = new float[4096];
         Assert.Equal(output.Length, playback.Read(output)); // stopped: silent, but running
