@@ -263,7 +263,7 @@ internal static class SceneTextures
         {
             var bc7 = application.UploadBc7(width, height, texture.Bc7.Span);
             if (texture.Upscalable)
-                application.MarkSharp(bc7);
+                application.MarkSharp(bc7, texture.Width, texture.Height);
             QueueBc7(bc7, texture);
             return bc7;
         }

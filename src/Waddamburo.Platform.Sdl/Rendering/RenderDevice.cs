@@ -888,6 +888,7 @@ internal sealed unsafe partial class RenderDevice : IDisposable
 
     private void submitQuads(ushort view, ReadOnlySpan<RenderQuad> quads)
     {
+        quads = onTexels(quads);
         if (Trims)
             quads = _trimmer.Trim(quads, _cellsOf ??= cellsOf, _regionOf ??= regionOf, stageOnly: _map == (0, 0, 1, 1));
         if (quads.IsEmpty)
@@ -1060,17 +1061,54 @@ internal sealed unsafe partial class RenderDevice : IDisposable
     /// </summary>
     public bool? FilterSharpArt { get; set; }
 
-    private readonly HashSet<uint> _sharpArt = [];
+    private readonly Dictionary<uint, (float Width, float Height)> _sharpArt = [];
+    private readonly List<RenderQuad> _onTexels = [];
     private bool _drawsSharp;
 
     /// <summary>A texture <see cref="FilterSharpArt"/> is about (until released). Its upscale, when shown, is always filtered.</summary>
-    public void MarkSharp(RenderTextureId id) => _sharpArt.Add(id.Value);
+    public void MarkSharp(RenderTextureId id, int width, int height) => _sharpArt[id.Value] = (width, height);
+
+    private bool unfiltered(uint id) => _drawsSharp && _sharpArt.ContainsKey(id) && !(ShowReplacements && _replacements.ContainsKey(id));
+
+    // Unfiltered art is read from edge to edge. The loader takes half a texel off every side of a sprite, against seams when
+    // it is filtered; unfiltered, a sprite between two pixels would lose a row or a column of its texels to that.
+    private ReadOnlySpan<RenderQuad> onTexels(ReadOnlySpan<RenderQuad> quads)
+    {
+        if (!_drawsSharp || _sharpArt.Count == 0)
+            return quads;
+        _onTexels.Clear();
+        foreach (ref readonly var quad in quads)
+            _onTexels.Add(unfiltered(quad.Texture.Value) ? OnTexels(quad, _sharpArt[quad.Texture.Value]) : quad);
+        return CollectionsMarshal.AsSpan(_onTexels);
+    }
+
+    /// <summary>The quad with sides that end in the middle of a texel (the loader's inset) moved out to that texel's edge.</summary>
+    internal static RenderQuad OnTexels(in RenderQuad quad, (float Width, float Height) texture)
+    {
+        var (a, b, c, d) = (quad.TopLeft, quad.TopRight, quad.BottomRight, quad.BottomLeft);
+        var (minU, maxU) = (Math.Min(Math.Min(a.U, b.U), Math.Min(c.U, d.U)), Math.Max(Math.Max(a.U, b.U), Math.Max(c.U, d.U)));
+        var (minV, maxV) = (Math.Min(Math.Min(a.V, b.V), Math.Min(c.V, d.V)), Math.Max(Math.Max(a.V, b.V), Math.Max(c.V, d.V)));
+        return quad with { TopLeft = moved(a), TopRight = moved(b), BottomRight = moved(c), BottomLeft = moved(d) };
+
+        RenderVertex moved(RenderVertex vertex) => vertex with
+        {
+            U = edge(vertex.U, minU, maxU, texture.Width), V = edge(vertex.V, minV, maxV, texture.Height),
+        };
+
+        static float edge(float at, float low, float high, float size)
+        {
+            var texel = at * size;
+            if (low >= high || (at != low && at != high) || Math.Abs(texel - MathF.Floor(texel) - 0.5f) > 0.01f)
+                return at;
+            return (at == low ? MathF.Floor(texel) : MathF.Ceiling(texel)) / size;
+        }
+    }
 
     private uint samplerFor(in RenderQuad quad)
     {
         var id = quad.Texture.Value;
         var flags = quad.Sampling is RenderSampling.Nearest
-            || _drawsSharp && _sharpArt.Contains(id) && !(ShowReplacements && _replacements.ContainsKey(id))
+            || unfiltered(id)
             ? bgfx.SamplerFlags.MinPoint | bgfx.SamplerFlags.MagPoint | bgfx.SamplerFlags.MipPoint
             : bgfx.SamplerFlags.None;
         // Authored shapes tile a texture by giving UVs beyond 0..1; everything else clamps so

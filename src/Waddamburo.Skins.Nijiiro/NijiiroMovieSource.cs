@@ -187,7 +187,7 @@ public sealed class NijiiroTexturePool(SdlApplication application)
     {
         var id = uploadAs(texture);
         if (texture.Upscalable)
-            application.MarkSharp(id);
+            application.MarkSharp(id, texture.Width, texture.Height);
         return id;
     }
 
