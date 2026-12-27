@@ -3407,8 +3407,21 @@ class GreenListLogic {
             this.root.mode = "list";
             this.root.gotoAndStop("music");
             this.root.ranks.hide();
+            this.root.pageArrows(false);
+            this.root.state = ["out", "out"];
+            this.root.ensureCourseTime();
+            this.timedOut = false;
+            // Straight from the course select (a search): the list as at rest, without its way back.
+            this.hideOtherLayers();
+            var g = this.clip();
+            g._visible = true;
+            g.gotoAndStop("init");
+            for (var i = 0; i < SLOTS.length; i++) this.slot(i)._x = this.home[i];
+            g.musicDetail_._alpha = g.genreFolderTab._alpha = 100;
+            this.hideCentre();
+            this.ls = "wait";
             this.root.showMusicTitle();
-            this.clip()._visible = true;
+            this.root.refreshIcons();
         }
         if (openAfter) {
             this.clip().stop();

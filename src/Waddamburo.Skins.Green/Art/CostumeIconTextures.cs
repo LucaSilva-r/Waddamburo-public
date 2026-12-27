@@ -17,6 +17,7 @@ public sealed class CostumeIconTextures(SdlApplication application, NutData nutD
         ["costume_icon", "costume_head_icon", "costume_body_icon", "costume_name", "costume_head_name", "costume_body_name"];
 
     private readonly Dictionary<(int Type, int Id, bool Centred), RenderTextureId?> _icons = [];
+    private RenderTextureId? _missing;
     // ponytail: Green's cabinet folder; other titles keep their icons under their own id.
     private readonly string[] _folders = Directory.Exists(Path.Combine(dataRoot, "nutdata", "S11100-1", "appendable"))
         ? [.. Directory.GetDirectories(Path.Combine(dataRoot, "nutdata", "S11100-1", "appendable")).Select(Path.GetFileName).Order(StringComparer.Ordinal)!]
@@ -78,7 +79,8 @@ public sealed class CostumeIconTextures(SdlApplication application, NutData nutD
             var (width, height, pixels) = PixelArt.Enlarge(sourceWidth, sourceHeight, source);
             return _icons[(type, id, centred)] = application.UploadRgba8((uint)width, (uint)height, pixels);
         }
-        return null;
+        // Not in this Green (an account can wear a body with no name plate): nothing to see, rather than no surface at all.
+        return _missing ??= application.UploadRgba8(1, 1, new byte[4]);
     }
 
     /// <summary>RGBA cut to its drawn pixels (alpha above 0) and centred in a clear square at least as large as its longer side.</summary>

@@ -8,8 +8,9 @@ namespace Waddamburo.App.Presentation;
 
 /// <summary>
 /// A chart's name on Green's course boards (chart.art): a white patch over the board's baked course name with the name
-/// in vertical black type, the layout of the Brazilian translation's course board overrides (104x584: patch 50x145
-/// at 26,70, text from the top of 54x135, squeezed). Drawn at twice the board's size. Never evicted (a few names per song).
+/// in vertical black type, the layout of the Brazilian translation's course board overrides (104x584: patch 50 wide
+/// at 26,70, text from its top, squeezed), 138 tall: the baked name ends above that and a tenth star starts 142 down.
+/// Drawn at twice the board's size. Never evicted (a few names per song).
 /// </summary>
 internal sealed class CourseLabelTextures(SdlApplication application, string fontPath) : IDisposable
 {
@@ -20,7 +21,7 @@ internal sealed class CourseLabelTextures(SdlApplication application, string fon
     private const int MaxLetters = 12; // longer: the first 11 and an ellipsis
 
     /// <summary>The label's size in board pixels, from the top left of the script's clip (placed at 25,70 of the board art).</summary>
-    public static readonly LumenNativeSurfacePlacement Placement = new(0, 0, 54, 145);
+    public static readonly LumenNativeSurfacePlacement Placement = new(0, 0, 54, 138);
 
     public static LumenNativeSurfaceKey Key(string name, bool detail = false) => new((detail ? DetailPrefix : Prefix) + name);
 
