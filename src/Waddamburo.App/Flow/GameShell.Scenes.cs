@@ -70,13 +70,22 @@ internal sealed partial class GameShell
     }
 
     /// <summary>
-    /// Where a session starts and ends: Green's attract loop, or on Waddamburo's frontend (no attract) the entry with
-    /// nobody joined yet.
+    /// Where a session starts and ends: Green's or Nijiiro's attract loop, or on Waddamburo's frontend (no attract) the
+    /// entry.
     /// </summary>
-    public SceneId Home(int side = 0)
+    public SceneId Home()
     {
         if (Frontend.Attract)
             return FlowScenes.Logo;
+        if (!Frontend.ScriptedScreens)
+            return NewEntry();
+        Setup?.Close(); // left open, it would take the drum hits that start the entry
+        return FlowScenes.Boot;
+    }
+
+    /// <summary>The entry with nobody joined yet, asking who's playing.</summary>
+    public SceneId NewEntry(int side = 0)
+    {
         Credit.EntryTrigger = 3; // nobody joined: the entry waits for the picker's player
         _avatars?.Preload();
         Setup?.Open(side);

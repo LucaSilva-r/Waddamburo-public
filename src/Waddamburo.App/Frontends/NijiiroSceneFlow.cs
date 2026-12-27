@@ -325,7 +325,7 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
             // starts the entry, and the drum does nothing. A card starts it too (the entry shows it, or its error).
             if (Shell.Arcade.Home ? confirmedSide is not null || input.Skip
                 : _card.Ended || _attract >= AttractTitle && (Shell.Coins is { } coins ? coins.Credits > 0 : confirmedSide is not null))
-                leave(Shell.Arcade.Home ? Shell.Home(confirmedSide ?? defaultSide) : FlowScenes.Entry);
+                leave(Shell.Arcade.Home ? Shell.NewEntry(confirmedSide ?? defaultSide) : FlowScenes.Entry);
             else if (_screen?.PendingTransition is not null)
                 nextAttract();
             return;

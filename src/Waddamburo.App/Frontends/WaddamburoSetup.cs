@@ -56,6 +56,9 @@ internal sealed class WaddamburoSetup : IDisposable
         _flow.Open(starter, touched: false); // nobody has hit a drum yet: only a drum that chooses plays
     }
 
+    /// <summary>Back to the title: nobody is chosen.</summary>
+    public void Close() => _flow.Close();
+
     /// <summary>
     /// A drum joins later (on the modes, or from Song Select: <paramref name="toSongs"/>): the setup again with the players
     /// in and that drum choosing; then the modes, or the songs.

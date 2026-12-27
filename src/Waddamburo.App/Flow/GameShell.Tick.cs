@@ -537,7 +537,7 @@ internal sealed partial class GameShell
         Credit.SongsPlayed = 0;
         _returnToAttract = false;
         Coins?.Clear();
-        Scenes.Show(Frontend.ScriptedScreens ? FlowScenes.Boot : Home());
+        Scenes.Show(Home());
         Audio?.Mixer.StopAll(); // anything the switch started
         Console.WriteLine($"Service menu: game reset at tick {Tick}.");
     }
