@@ -266,6 +266,8 @@ that uses it). A switch is on with `1` unless its line says otherwise.
 
 | Variable | Does | Read in |
 |---|---|---|
+| `WADDAMBURO_BATCH_STATS` | 1: at exit, why quads went into separate draws and how many stages of pixels a frame painted. | Platform.Sdl |
+| `WADDAMBURO_TRIM_CHECK` | 1: every screenshot's frame drawn again whole, and the pixels that differ counted (`QuadTrimmer`). | Platform.Sdl |
 | `WADDAMBURO_AI_TRACE` | AI battle: each section's decisions and scores on the console. | App |
 | `WADDAMBURO_BENCHMARK_ATTRACT` | --benchmark: seconds of attract loop before the song (default 180). | App |
 | `WADDAMBURO_BOOT_FAIL` | Boot fails at the named check (BootChecks), to see its error screen. | App |
@@ -285,6 +287,7 @@ that uses it). A switch is on with `1` unless its line says otherwise.
 | `WADDAMBURO_SIGNED_IN` | `1`: `--start-scene` runs begin with the default account as player 1 (TaikOnline's screen needs one). | App |
 | `WADDAMBURO_NO_ATLAS` | 1: every texture on its own, no atlas pages (comparisons; a GPU that misdraws the atlas). | Platform.Sdl |
 | `WADDAMBURO_NO_GENRE_PATCH` | 1: Song Select's movie runs without the genre patch. | Game |
+| `WADDAMBURO_NO_TRIM` | 1: every quad and Don-chan's targets drawn whole, invisible pixels too (comparisons). | Platform.Sdl |
 | `WADDAMBURO_ONLINE_ECHO` | Online play alone: your own hits come back as the partner's lane, this many ms later. | App |
 | `WADDAMBURO_ONLINE_LAN` | 1: LAN addresses offered to strangers too. | App |
 | `WADDAMBURO_ONLINE_LOCAL` | 1: online play between games on this machine, no server or account (eng/online-local.sh). | App |

@@ -49,7 +49,7 @@ public enum AudioOutputMode
 /// <summary>Picture quality (config.cfg upscale; the Settings menu's Upscaling).</summary>
 public enum UpscaleLevel
 {
-    /// <summary>The basic version of everything: the game drawn at 720p (Nijiiro: 1080p) and scaled to the screen.</summary>
+    /// <summary>The basic version of everything: the game drawn at 720p and scaled to the screen.</summary>
     Off,
     /// <summary>Drawn at the screen's resolution: Don-chan and text sharp, the game's textures as they are.</summary>
     Text,
@@ -166,8 +166,8 @@ public sealed partial record ArcadeSettings
         # Picture quality (also in the Settings menu). upscale: off = the basic version of everything, the game
         # drawn at 720p and scaled to the screen (lightest, for weak PCs); text = drawn at the screen's
         # resolution (Don-chan and text sharp); full = that and the game's textures upscaled 3x (made on this
-        # PC, kept in waddamburo/cache/upscaled). nijiiro_upscale: the same for Nijiiro's frontend: off = 1080p,
-        # full = its textures 2x, on a screen above 1080p; auto = off if upscale is, else text. upscale_threads: CPU threads upscaling textures not yet in the
+        # PC, kept in waddamburo/cache/upscaled). nijiiro_upscale: the same for Nijiiro's frontend: its art
+        # is 1080p, so full = its textures 2x, on a screen above 1080p; auto = off if upscale is, else text. upscale_threads: CPU threads upscaling textures not yet in the
         # cache while the game runs (paused during songs); 0 = off.
         upscale = text
         nijiiro_upscale = auto
@@ -847,8 +847,8 @@ public sealed partial record ArcadeSettings
     /// <summary>Textures shown upscaled from the cache (<see cref="UpscaleLevel.Full"/>).</summary>
     public bool UpscaleTextures => ShownUpscale == UpscaleLevel.Full;
 
-    /// <summary>The stage's drawn resolution in lines (0: the screen's own): at <see cref="UpscaleLevel.Off"/> the art's own, 1080 for Nijiiro, else 720.</summary>
-    public int RenderHeight => ShownUpscale != UpscaleLevel.Off ? 0 : NijiiroFrontend ? 1080 : 720;
+    /// <summary>The stage's drawn resolution in lines (0: the screen's own): 720 at <see cref="UpscaleLevel.Off"/>, for Nijiiro's 1080p art too: 1080 left a weak PC nothing lighter.</summary>
+    public int RenderHeight => ShownUpscale != UpscaleLevel.Off ? 0 : 720;
 
     /// <summary>CPU threads upscaling missing textures in the background; 0 = off.</summary>
     public int UpscaleThreads { get; init; }

@@ -251,7 +251,7 @@ internal sealed partial class GameShell
                     if (Arcade.Home || _service?.IsOpen != true)
                         flowOf(Active.Id).UpdateFrame(keyboard);
                 },
-                profileFrame: () => Active.Id == FlowScenes.Gameplay && !Overlay.IsShown,
+                profileFrame: () => Active.Id is var scene && (scene == FlowScenes.Gameplay || scene == FlowScenes.Benchmark) && !Overlay.IsShown,
                 togglePerformanceOverlay: _performance.Toggle,
                 pointerMoved: (x, y) => { _performance.SetPointer(x, y); _pointer = (x, y); },
                 inspectScrolled: notches => _pickDepth += notches < 0 ? 1 : -1,

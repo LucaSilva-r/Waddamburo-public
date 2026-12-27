@@ -651,6 +651,13 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
         bgfx.set_view_frame_buffer(postView, target.Post);
         bgfx.set_view_rect(postView, 0, 0, pixelWidth, pixelHeight, 0, 1);
         bgfx.set_view_mode(postView, bgfx.ViewMode.Sequential);
+        // Only where he is; cleared around it (an earlier frame's pose may be there).
+        var drawn = playerIndex < PreviewSlot && RenderDevice.Trims
+            ? drawnRegion(_meshes[playerIndex], accessoryMeshes, targetSize, target) : RenderRectangle.Full;
+        bgfx.set_view_clear(postView, (ushort)bgfx.ClearFlags.Color, 0, 1, 0);
+        bgfx.set_view_scissor(postView, (ushort)(drawn.X * pixelWidth), (ushort)(drawn.Y * pixelHeight),
+            (ushort)MathF.Round(drawn.Width * pixelWidth), (ushort)MathF.Round(drawn.Height * pixelHeight));
+        _compositor.SetBorrowedRegion(target.TextureId, drawn);
         bgfx.set_state((ulong)(bgfx.StateFlags.WriteRgb | bgfx.StateFlags.WriteA), 0);
         bgfx.set_texture(0, _characterSampler, bgfx.get_texture(target.Model, 0), uint.MaxValue);
         // Silhouette: 3 stage pixels (Green); Nijiiro's ring is 4 of its 1280x720 target's (outlineParam 1/320, 1/180).
@@ -886,7 +893,8 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
                         bgfx.create_vertex_buffer(BgfxSupport.Copy(MemoryMarshal.AsBytes(vertices.AsSpan())), layout, 0),
                         bgfx.create_index_buffer(BgfxSupport.Copy(MemoryMarshal.AsBytes(polygon.TriangleIndices.AsSpan())), 0),
                         polygon.Materials,
-                        textures);
+                        textures,
+                        boneBoxes(vertices));
                     _ownedMeshes.Add(mesh);
                     meshes.Add(mesh);
                 }
@@ -1217,7 +1225,75 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
         bgfx.VertexBufferHandle VertexBuffer,
         bgfx.IndexBufferHandle IndexBuffer,
         ImmutableArray<NudMaterial> Materials,
-        Dictionary<uint, bgfx.TextureHandle> Textures);
+        Dictionary<uint, bgfx.TextureHandle> Textures,
+        (int Bone, Vector3 Min, Vector3 Max)[]? Boxes);
+
+    // The box of each bone's vertices, unposed: posed, every vertex lies between its bones' boxes. Null: weights that do
+    // not add up to one, whose vertices may be elsewhere.
+    private static (int, Vector3, Vector3)[]? boneBoxes(ReadOnlySpan<GpuVertex> vertices)
+    {
+        var boxes = new Dictionary<int, (Vector3 Min, Vector3 Max)>();
+        foreach (var vertex in vertices)
+        {
+            if (Math.Abs(vertex.Weights.X + vertex.Weights.Y + vertex.Weights.Z + vertex.Weights.W - 1) > 0.01f)
+                return null;
+            for (var index = 0; index < 4; index++)
+                if (vertex.Weights[index] != 0)
+                {
+                    var bone = (int)vertex.BoneIndices[index];
+                    boxes[bone] = boxes.TryGetValue(bone, out var box)
+                        ? (Vector3.Min(box.Min, vertex.Position), Vector3.Max(box.Max, vertex.Position)) : (vertex.Position, vertex.Position);
+                }
+        }
+        return [.. boxes.Select(static pair => (pair.Key, pair.Value.Min, pair.Value.Max))];
+    }
+
+    // Grows a box in clip space by the meshes as posed (uniforms: the camera, then the bones); false when it is not known.
+    private static bool growBy(List<GpuMesh> meshes, ReadOnlySpan<float> uniforms, ref Vector2 min, ref Vector2 max)
+    {
+        var matrices = MemoryMarshal.Cast<float, Matrix4x4>(uniforms);
+        foreach (var mesh in meshes)
+        {
+            if (mesh.Boxes is null)
+                return false;
+            foreach (var (bone, low, high) in mesh.Boxes)
+            {
+                if (bone is < 0 or >= PaletteSize)
+                    return false;
+                var place = matrices[bone + 1] * matrices[0];
+                for (var corner = 0; corner < 8; corner++)
+                {
+                    var at = Vector4.Transform(new Vector4((corner & 1) == 0 ? low.X : high.X, (corner & 2) == 0 ? low.Y : high.Y,
+                        (corner & 4) == 0 ? low.Z : high.Z, 1), place);
+                    if (at.W <= 0)
+                        return false;
+                    var point = new Vector2(at.X, at.Y) / at.W;
+                    (min, max) = (Vector2.Min(min, point), Vector2.Max(max, point));
+                }
+            }
+        }
+        return true;
+    }
+
+    // Where on his target the posed Don-chan and his puchi are (0..1 from the top left), outlines included: on Nijiiro's
+    // whole-frame target the silhouette pass and the blend onto the stage were mostly clear pixels.
+    private RenderRectangle drawnRegion(List<GpuMesh> meshes, List<GpuMesh>? accessory, (float Width, float Height) targetSize, Target target)
+    {
+        var (min, max) = (new Vector2(float.MaxValue), new Vector2(float.MinValue));
+        if (!growBy(meshes, _poseUniforms, ref min, ref max) || accessory is not null && !growBy(accessory, _accessoryUniforms, ref min, ref max)
+            || min.X > max.X)
+            return RenderRectangle.Full;
+        // The outlines (at most 3 + 4 of its units) and a pixel for filtering; whole pixels.
+        var margin = new Vector2(8 / targetSize.Width + 2f / target.Pixels.Width, 8 / targetSize.Height + 2f / target.Pixels.Height);
+        var (left, right) = ((min.X + 1) / 2 - margin.X, (max.X + 1) / 2 + margin.X);
+        var (top, bottom) = ((1 - max.Y) / 2 - margin.Y, (1 - min.Y) / 2 + margin.Y);
+        if (bgfx.get_caps()->originBottomLeft != 0) // a pass flips the picture there: both ways round
+            (top, bottom) = (Math.Min(top, 1 - bottom), Math.Max(bottom, 1 - top));
+        var (width, height) = (target.Pixels.Width, target.Pixels.Height);
+        (left, right) = (MathF.Floor(Math.Clamp(left, 0, 1) * width) / width, MathF.Ceiling(Math.Clamp(right, 0, 1) * width) / width);
+        (top, bottom) = (MathF.Floor(Math.Clamp(top, 0, 1) * height) / height, MathF.Ceiling(Math.Clamp(bottom, 0, 1) * height) / height);
+        return new RenderRectangle(left, top, right - left, bottom - top);
+    }
 
     private readonly record struct Target(bgfx.FrameBufferHandle Model, bgfx.FrameBufferHandle Post,
         RenderTextureId TextureId, (uint Width, uint Height) Pixels);

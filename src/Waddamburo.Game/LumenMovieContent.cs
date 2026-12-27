@@ -468,6 +468,9 @@ public sealed class LumenMovieContent
         // A shared package is untrusted: its files stay inside its folder.
         static string inside(string file, string folder)
         {
+            // Both the long way: Windows gives %TEMP% as C:\Users\LONGNA~1 for a long user name, and only the file's was
+            // written out, so every part seemed to be somewhere else.
+            folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
             var path = Path.GetFullPath(file, folder);
             return path.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.Ordinal) ? path
                 : throw new InvalidDataException($"Movie package '{folder}': a file path leaves the package: {file}");

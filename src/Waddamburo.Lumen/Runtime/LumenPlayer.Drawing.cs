@@ -436,14 +436,12 @@ public sealed partial class LumenPlayer
                 if (hasIndices)
                 {
                     var source = Inspect ? describe(instance, $"texture {geometry.TextureIndex}") : null;
-                    for (var i = 0; i + 2 < geometry.Indices.Length; i += 3)
+                    foreach (var (a, b, c, d) in ShapeQuads.Of(geometry))
                     {
-                        var v0 = transformVertex(geometry.Vertices[geometry.Indices[i]], transform);
-                        var v1 = transformVertex(geometry.Vertices[geometry.Indices[i + 1]], transform);
-                        var v2 = transformVertex(geometry.Vertices[geometry.Indices[i + 2]], transform);
                         quads.Add(new LumenRenderQuad(
                             checked(BaseTextureOffset + geometry.TextureIndex),
-                            v0, v1, v2, v2,
+                            transformVertex(geometry.Vertices[a], transform), transformVertex(geometry.Vertices[b], transform),
+                            transformVertex(geometry.Vertices[c], transform), transformVertex(geometry.Vertices[d], transform),
                             color.Multiply,
                             color.Add,
                             blend, geometry.PixelArt, MaskDepth: maskDepth,

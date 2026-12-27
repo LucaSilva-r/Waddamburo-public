@@ -98,7 +98,7 @@ public sealed unsafe partial class SdlDonRenderer
                 var gpu = new GpuMesh(
                     bgfx.create_vertex_buffer(BgfxSupport.Copy(MemoryMarshal.AsBytes(vertices.AsSpan())), layout, 0),
                     bgfx.create_index_buffer(BgfxSupport.Copy(MemoryMarshal.AsBytes(indices.AsSpan())), 0),
-                    [material], new() { [0] = uploadNutexbLayer(layers[sprite]) });
+                    [material], new() { [0] = uploadNutexbLayer(layers[sprite]) }, boneBoxes(vertices));
                 _ownedMeshes.Add(gpu);
                 frames[sprite] = [gpu];
             }
@@ -240,7 +240,7 @@ public sealed unsafe partial class SdlDonRenderer
                     // Nijiiro's black lines (DonBlackLinePass, as captured): the mesh again as an inverted hull, front faces
                     // culled (0x404), pushed out along the screen normal by the vertex colour's green, drawn black.
                     kind == FaceKind ? [material] : [material, new NudMaterial(3, 0, 0, 0, 0, 0x404, material.TextureIds)],
-                    textureMap);
+                    textureMap, boneBoxes(vertices));
                 _ownedMeshes.Add(gpu);
                 meshes.Add(gpu);
             }

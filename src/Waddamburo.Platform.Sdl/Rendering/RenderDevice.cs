@@ -105,9 +105,13 @@ internal sealed unsafe partial class RenderDevice : IDisposable
         if ((ulong)pixels.Length != checked((ulong)width * height * 4))
             throw new ArgumentException("RGBA8 data must contain exactly width * height * 4 bytes.", nameof(pixels));
         if (atlas && tryAtlasRgba8(width, height, pixels) is { } atlased)
+        {
+            setCells(atlased, TextureCells.FromRgba8(pixels, (int)width, (int)height));
             return atlased;
+        }
         var id = new RenderTextureId(_nextTextureId++);
         _textures.Add(id.Value, BgfxSupport.CreateRgba8(width, height, pixels));
+        setCells(id, TextureCells.FromRgba8(pixels, (int)width, (int)height));
         return id;
     }
 
@@ -128,6 +132,7 @@ internal sealed unsafe partial class RenderDevice : IDisposable
             throw new ArgumentException($"Texture {id.Value} is not an owned standalone texture.", nameof(id));
         if ((ulong)pixels.Length != checked((ulong)width * height * 4))
             throw new ArgumentException("RGBA8 data must contain exactly width * height * 4 bytes.", nameof(pixels));
+        _cells.Remove(id.Value);
         bgfx.update_texture_2d(texture, 0, 0, 0, 0, (ushort)width, (ushort)height, BgfxSupport.Copy(pixels), ushort.MaxValue);
     }
 
@@ -148,6 +153,7 @@ internal sealed unsafe partial class RenderDevice : IDisposable
         {
             bgfx.destroy_texture(_textures[id.Value]);
             _textures[id.Value] = created;
+            _cells.Remove(id.Value);
             if (_replacements.Remove(id.Value, out var previous))
                 bgfx.destroy_texture(previous);
         }
@@ -191,6 +197,7 @@ internal sealed unsafe partial class RenderDevice : IDisposable
         checkBc7(width, height, blocks);
         var id = new RenderTextureId(_nextTextureId++);
         _textures.Add(id.Value, BgfxSupport.CreateBc7(width, height, blocks));
+        setCells(id, TextureCells.FromBlocks(TextureBlockFormat.Bc7, blocks, (int)width, (int)height));
         return id;
     }
 
@@ -209,9 +216,13 @@ internal sealed unsafe partial class RenderDevice : IDisposable
             || (ulong)blocks.Length != (ulong)width / 4 * (height / 4) * (format == TextureBlockFormat.Bc1 ? 8u : 16u))
             throw new ArgumentException($"{format} textures need sizes that are multiples of 4 and whole blocks.", nameof(blocks));
         if (atlas && tryAtlasBlocks(format, width, height, blocks) is { } atlased)
+        {
+            setCells(atlased, TextureCells.FromBlocks(format, blocks, (int)width, (int)height));
             return atlased;
+        }
         var id = new RenderTextureId(_nextTextureId++);
         _textures.Add(id.Value, BgfxSupport.CreateBlocks(format, width, height, blocks));
+        setCells(id, TextureCells.FromBlocks(format, blocks, (int)width, (int)height));
         return id;
     }
 
@@ -237,6 +248,7 @@ internal sealed unsafe partial class RenderDevice : IDisposable
             throw new ArgumentException($"Texture {id.Value} is owned by a render prepass.", nameof(id));
         if (!_textures.Remove(id.Value, out var texture))
             throw new ArgumentException($"Texture {id.Value} is not owned by this render device.", nameof(id));
+        _cells.Remove(id.Value);
         if (_atlased.Remove(id.Value, out var entry))
             releaseAtlased(entry);
         else
@@ -262,8 +274,53 @@ internal sealed unsafe partial class RenderDevice : IDisposable
         _textures[id.Value] = texture;
     }
 
+    // What of a texture shows (TextureCells), and the part of a borrowed one its prepass drew.
+    private readonly Dictionary<uint, TextureCells> _cells = [];
+    private readonly Dictionary<uint, RenderRectangle> _regions = [];
+    private readonly QuadTrimmer _trimmer = new();
+    private Func<uint, TextureCells?>? _cellsOf;
+    private Func<uint, RenderRectangle?>? _regionOf;
+
+    /// <summary>Quads and Don-chan's targets drawn without their invisible pixels (WADDAMBURO_NO_TRIM=1: whole).</summary>
+    internal static bool Trims { get; private set; } = Environment.GetEnvironmentVariable("WADDAMBURO_NO_TRIM") != "1";
+
+    // WADDAMBURO_TRIM_CHECK=1: every captured frame is drawn again whole, and any pixel that differs reported.
+    private static readonly bool s_trimCheck = Environment.GetEnvironmentVariable("WADDAMBURO_TRIM_CHECK") == "1";
+
+    private void checkTrim(RenderFrame frame, RenderCapture trimmed)
+    {
+        Trims = false;
+        var whole = Present(frame, capture: true)!;
+        Trims = true;
+        var (a, b) = (trimmed.Rgba8, whole.Rgba8);
+        var (different, most, first) = (0, 0, -1);
+        for (var index = 0; index < a.Length; index++)
+            if (Math.Abs(a[index] - b[index]) is var by and > 0)
+            {
+                (different, most) = (different + 1, Math.Max(most, by));
+                if (first < 0 && by > 2) first = index / 4;
+            }
+        Console.Error.WriteLine($"Trim check: {different} of {a.Length} values differ, by at most {most}"
+            + (first < 0 ? "." : $"; first past 2 at {first % trimmed.Width},{first / trimmed.Width}."));
+    }
+
+    private void setCells(RenderTextureId id, TextureCells? cells)
+    {
+        if (cells is not null)
+            _cells[id.Value] = cells;
+    }
+
+    // An upscaled copy may show a little past the original's edges: drawn whole.
+    private TextureCells? cellsOf(uint id) => ShowReplacements && _replacements.ContainsKey(id) ? null : _cells.GetValueOrDefault(id);
+
+    private RenderRectangle? regionOf(uint id) => _regions.TryGetValue(id, out var region) ? region : null;
+
+    /// <summary>The part of a borrowed texture (0..1) that holds a picture; the rest of it is clear and not drawn.</summary>
+    internal void SetBorrowedRegion(RenderTextureId id, RenderRectangle region) => _regions[id.Value] = region;
+
     internal void UnregisterBorrowedTexture(RenderTextureId id)
     {
+        _regions.Remove(id.Value);
         if (!_borrowedTextures.Remove(id.Value) || !_textures.Remove(id.Value))
             throw new ArgumentException($"Texture {id.Value} is not borrowed by this render device.", nameof(id));
     }
@@ -485,8 +542,11 @@ internal sealed unsafe partial class RenderDevice : IDisposable
         // The request is served while a later frame renders.
         for (var attempt = 0; attempt < 4 && BgfxSupport.Callbacks.Capture is null; attempt++)
             BgfxSupport.Frame();
-        return BgfxSupport.Callbacks.Capture
+        var captured = BgfxSupport.Callbacks.Capture
             ?? throw new InvalidOperationException("bgfx did not deliver the screenshot.");
+        if (s_trimCheck && Trims)
+            checkTrim(frame, captured);
+        return captured;
     }
 
     // Editor previews: frames drawn into textures of their own, shown by ImGui. Views 4-10 are free (the Don prepasses
@@ -817,6 +877,8 @@ internal sealed unsafe partial class RenderDevice : IDisposable
 
     private void submitQuads(ushort view, ReadOnlySpan<RenderQuad> quads)
     {
+        if (Trims)
+            quads = _trimmer.Trim(quads, _cellsOf ??= cellsOf, _regionOf ??= regionOf, stageOnly: _map == (0, 0, 1, 1));
         if (quads.IsEmpty)
             return;
         var vertexCount = (uint)quads.Length * 6;
@@ -856,6 +918,8 @@ internal sealed unsafe partial class RenderDevice : IDisposable
             corners[5] = vertex(quad.BottomLeft, multiply, add);
         }
 
+        if (s_batchStats && view == MainView)
+            countPainted(quads[..quadCount]);
         // One draw per run of quads that share texture, sampling and blend/stencil state.
         var start = 0;
         for (var index = 1; index <= quadCount; index++)
@@ -917,9 +981,30 @@ internal sealed unsafe partial class RenderDevice : IDisposable
         corner with { U = rect.U + corner.U * rect.Width, V = rect.V + corner.V * rect.Height };
 
     // The texture itself is compared by the caller (its page: atlased textures batch together).
-    // WADDAMBURO_BATCH_STATS=1: why consecutive quads went into separate draws, per frame, in the exit summary.
+    // WADDAMBURO_BATCH_STATS=1: why consecutive quads went into separate draws and how much they paint, per frame, in the exit summary.
     private static readonly bool s_batchStats = Environment.GetEnvironmentVariable("WADDAMBURO_BATCH_STATS") == "1";
     private readonly Dictionary<string, int> _breaks = [];
+
+    // How many stages of pixels the quads paint (overdraw), invisible ones apart, and the textures that paint the most.
+    private readonly Dictionary<uint, double> _painted = [];
+    private double _paintedInvisible;
+
+    private void countPainted(ReadOnlySpan<RenderQuad> quads)
+    {
+        foreach (var quad in quads)
+        {
+            var (a, b, c, d) = (quad.TopLeft, quad.TopRight, quad.BottomRight, quad.BottomLeft);
+            var (left, right) = (Math.Min(Math.Min(a.X, b.X), Math.Min(c.X, d.X)), Math.Max(Math.Max(a.X, b.X), Math.Max(c.X, d.X)));
+            var (top, bottom) = (Math.Min(Math.Min(a.Y, b.Y), Math.Min(c.Y, d.Y)), Math.Max(Math.Max(a.Y, b.Y), Math.Max(c.Y, d.Y)));
+            // The box on the stage times the share of its box a turned quad fills.
+            double box = (right - left) * (bottom - top);
+            if (box <= 0) continue;
+            var fill = Math.Abs((c.X - a.X) * (d.Y - b.Y) - (d.X - b.X) * (c.Y - a.Y)) / 2 / box;
+            var area = Math.Max(0, Math.Min(right, 1) - Math.Max(left, 0)) * Math.Max(0d, Math.Min(bottom, 1) - Math.Max(top, 0)) * fill;
+            if (quad.MultiplyColor.Alpha <= 0 && quad.AddColor.Alpha <= 0) _paintedInvisible += area;
+            else _painted[quad.Texture.Value] = _painted.GetValueOrDefault(quad.Texture.Value) + area;
+        }
+    }
 
     private void countBreak(in RenderQuad a, in RenderQuad b)
     {
@@ -1028,7 +1113,7 @@ internal sealed unsafe partial class RenderDevice : IDisposable
         if (_framesPresented > 0)
             Console.WriteLine(FormattableString.Invariant(
                 $"Draws: {(double)_drawsSubmitted / _framesPresented:F1} quad draws a frame over {_framesPresented} frames; {_pages.Count} atlas pages, {_atlased.Count} atlased textures.")
-                + (s_batchStats ? FormattableString.Invariant($" Breaks a frame: {string.Join(", ", _breaks.OrderByDescending(p => p.Value).Select(p => FormattableString.Invariant($"{p.Key} {(double)p.Value / _framesPresented:F1}")))}.") : ""));
+                + (s_batchStats ? FormattableString.Invariant($" Breaks a frame: {string.Join(", ", _breaks.OrderByDescending(p => p.Value).Select(p => FormattableString.Invariant($"{p.Key} {(double)p.Value / _framesPresented:F1}")))}. Painted: {_painted.Values.Sum() / _framesPresented:F2} stages a frame ({_paintedInvisible / _framesPresented:F2} more invisible); most by texture {string.Join(", ", _painted.OrderByDescending(p => p.Value).Take(12).Select(p => FormattableString.Invariant($"{p.Key}{(_borrowedTextures.Contains(p.Key) ? "*" : "")} {p.Value / _framesPresented:F2}")))}.") : ""));
         foreach (var (id, texture) in _textures)
             if (!_borrowedTextures.Contains(id) && !_atlased.ContainsKey(id))
                 bgfx.destroy_texture(texture);

@@ -39,6 +39,23 @@ alpha blending. Ordered quads may also select additive or screen blending, which
 keep the normal alpha equation. The sample app uploads a synthetic checkerboard
 through this same path.
 
+### Pixels left out
+
+Weak GPUs are limited by how many pixels a frame paints, not by its draws. Nijiiro's songs
+stack ten half-screen layers, mostly clear or covered, so before drawing `QuadTrimmer`
+walks the quads from the front and drops what changes nothing:
+
+- a big texture's fully transparent cells (`TextureCells`, 32-pixel cells found at upload
+  from the alpha, or from the blocks of BC1/BC3/BC7 without decoding them);
+- anything under fully opaque cells, on a grid of 128x72 tiles;
+- the clear part of Don-chan's target. His outline pass (17 samples a pixel) and his quad
+  only cover the box his posed bones reach. Nijiiro's camera draws him in a whole frame.
+
+Turned, tiled, masked-over and custom-shader quads go whole. On an Intel HD 530 at 1080p a
+Nijiiro song went from 16.2 to 8.6 ms of GPU time a frame, and to 3.3 ms with Upscaling off
+(720 lines, for both frontends). `WADDAMBURO_TRIM_CHECK=1` proves a change here: each
+screenshot is also drawn whole and the differing pixels are counted (up to 3/255 is rounding).
+
 Lumen owns its renderer-independent `LumenRenderSnapshot`: logical stage size,
 ordered quad vertices, texture indices, colors, blend, and sampling intent. The SDL adapter
 normalizes those coordinates and resolves texture indices to opaque GPU IDs. This
