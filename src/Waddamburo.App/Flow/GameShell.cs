@@ -328,7 +328,7 @@ internal sealed partial class GameShell : IDisposable
     private Waddamburo.Features.Shop.ShopModule? _shop;
 
     /// <summary>Don Medals and rewards: the credit end's medal screen, home's "New rewards".</summary>
-    public Waddamburo.Features.Rewards.RewardsModule Rewards => _rewards ??= new(Credit, Sync.ServerFor, () => Sync.Scores);
+    public Waddamburo.Features.Rewards.RewardsModule Rewards => _rewards ??= new(Credit, Sync.ServerFor, () => Sync.Scores, () => Arcade.UploadCustomSongs, CanUploadChart);
     private Waddamburo.Features.Rewards.RewardsModule? _rewards;
 
     /// <summary>AI battle: ranks, AI-don levels, standings, what a battle earns, the last battle's results.</summary>

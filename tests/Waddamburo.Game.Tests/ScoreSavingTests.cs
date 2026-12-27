@@ -320,6 +320,7 @@ public sealed class ScoreSavingTests
             var enabled = false;
             Assert.Equal(2, await client.SyncAsync(reopened, baid, uploadCustomSongs: () => enabled));
             Assert.Equal(0, await client.SyncAsync(reopened, baid, uploadCustomSongs: () => enabled));
+            Assert.Empty(await client.CreditEndAsync(reopened, baid, Guid.NewGuid(), () => enabled, static _ => true)); // (an arcade credit's end too)
             Assert.DoesNotContain(customId.ToString(), server.Plays);
             Assert.Null(server.Chart);
             Assert.Equal(60, reopened.PendingPlays(42, 100).Count);
@@ -554,6 +555,8 @@ public sealed class ScoreSavingTests
             }
             if (request.RequestUri!.AbsolutePath == "/api/wdb/medals/songs")
                 return new HttpResponseMessage(HttpStatusCode.NotFound); // a server without medals
+            if (request.RequestUri!.AbsolutePath == "/api/wdb/medals/credit-end")
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"rewards\":[]}", System.Text.Encoding.UTF8, "application/json") };
             Plays += body;
             var id = JsonDocument.Parse(body).RootElement.GetProperty("plays")[0].GetProperty("id").GetString();
             return new HttpResponseMessage(HttpStatusCode.OK)

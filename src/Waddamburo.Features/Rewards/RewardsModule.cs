@@ -20,8 +20,10 @@ public sealed record MedalScreen(int Side, int MedalsBefore, MedalCredit Credit,
 /// <remarks>
 /// <paramref name="serverFor"/>: A player's server and baid; null: offline.<br/>
 /// <paramref name="scores"/>: The score store a credit's end uploads from; null: none.<br/>
+/// <paramref name="uploadCustomSongs"/>, <paramref name="canUploadChart"/>: What of it may be uploaded.<br/>
 /// </remarks>
-public sealed class RewardsModule(CreditState credit, Func<ScoreProfile, (ScoreClient Client, long? Baid)?> serverFor, Func<ScoreStore?> scores)
+public sealed class RewardsModule(CreditState credit, Func<ScoreProfile, (ScoreClient Client, long? Baid)?> serverFor, Func<ScoreStore?> scores,
+    Func<bool> uploadCustomSongs, Func<string, bool> canUploadChart)
 {
     private Task<(int Side, List<PendingReward> Rewards)>? _creditEnd;
     private Action? _seen;
@@ -51,7 +53,7 @@ public sealed class RewardsModule(CreditState credit, Func<ScoreProfile, (ScoreC
             {
                 try
                 {
-                    return (side, await client.CreditEndAsync(store, baid, creditId).ConfigureAwait(false));
+                    return (side, await client.CreditEndAsync(store, baid, creditId, uploadCustomSongs, canUploadChart).ConfigureAwait(false));
                 }
                 catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
                 {
