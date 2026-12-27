@@ -127,7 +127,8 @@ public sealed class TjaMeasure
         var rank = Rank(line.Command);
         var at = 0;
         for (var index = 0; index < Lines.Length; index++)
-            if (Lines[index].Position < line.Position || (Lines[index].Position == line.Position && Rank(Lines[index].Command) <= rank))
+            if (Lines[index].Position < line.Position || (Lines[index].Position == line.Position && Rank(Lines[index].Command) <= rank
+                && !(line.Command == "#GOGOEND" && Lines[index].Command == "#GOGOSTART"))) // one Go-Go ends where the next starts
                 at = index + 1;
         return new(Notes, Lines.Insert(at, line), Tail);
     }
