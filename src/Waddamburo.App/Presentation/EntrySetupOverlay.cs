@@ -34,7 +34,7 @@ internal sealed class EntrySetupOverlay(SdlApplication application, string fontP
     public IEnumerable<RenderQuad> Quads(IReadOnlyList<SetupColumn>? setup, IReadOnlyList<string?> tags,
         IReadOnlyList<bool> ranked, IReadOnlyList<bool> standVisible)
     {
-        var scale = (uint)Math.Clamp((application.GetPixelSize().Height + 719) / 720, 1, 3);
+        var scale = (uint)Math.Clamp((application.DrawnHeight + 719) / 720, 1, 3);
         var quads = new List<RenderQuad>();
         for (var side = 0; side < 2; side++)
         {

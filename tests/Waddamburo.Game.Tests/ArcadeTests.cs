@@ -157,29 +157,29 @@ public sealed class ArcadeTests
     }
 
     [Fact]
-    public void UpscalingHasThreeLevelsAndReadsTheOldOnOffKey()
+    public void TheRenderResolutionIsReadAndTheOldUpscaleKeyWithIt()
     {
-        Assert.Equal(UpscaleLevel.Text, ArcadeSettings.Parse("").Upscale);
-        Assert.Equal((UpscaleLevel.Off, 720), (ArcadeSettings.Parse("upscale = off").Upscale, ArcadeSettings.Parse("upscale = off").RenderHeight));
-        Assert.True(ArcadeSettings.Parse("upscale = full").UpscaleTextures);
-        // Nijiiro's own: Green's upscaled textures are not its, a weak PC's off is until it is chosen.
-        static UpscaleLevel nijiiro(string settings) => ArcadeSettings.Parse("frontend = nijiiro\n" + settings).ShownUpscale;
-        Assert.Equal((UpscaleLevel.Text, UpscaleLevel.Text, UpscaleLevel.Off), (nijiiro(""), nijiiro("upscale = full"), nijiiro("upscale = off")));
-        Assert.Equal((UpscaleLevel.Full, UpscaleLevel.Text), (nijiiro("nijiiro_upscale = full"), nijiiro("upscale = off\nnijiiro_upscale = text")));
-        Assert.Equal(UpscaleLevel.Text, ArcadeSettings.Parse("nijiiro_upscale = full").ShownUpscale);
-        Assert.Equal((720, 0), (ArcadeSettings.Parse("frontend = nijiiro\nupscale = off").RenderHeight, ArcadeSettings.Parse("frontend = nijiiro").RenderHeight));
-        Assert.Equal(UpscaleLevel.Full, ArcadeSettings.Parse("upscale_textures = true").Upscale);
-        Assert.Equal(UpscaleLevel.Text, ArcadeSettings.Parse("upscale_textures = false").Upscale);
+        static (int, bool) read(string settings) => ArcadeSettings.Parse(settings) is var s ? (s.RenderHeight, s.UpscaleTextures) : default;
+        Assert.Equal((0, false), read(""));
+        Assert.Equal((0, false), read("render_resolution = native"));
+        Assert.Equal((360, true), read("render_resolution = 360\nupscale_textures = true"));
+        Assert.Throws<InvalidDataException>(() => read("render_resolution = tall"));
+        // One key before: off was 720 lines.
+        Assert.Equal(((720, false), (0, false), (0, true)), (read("upscale = off"), read("upscale = text"), read("upscale = full")));
+        // Nijiiro's textures are its own; the resolution is shared.
+        Assert.Equal((720, false), read("frontend = nijiiro\nrender_resolution = 720\nupscale_textures = true"));
+        Assert.Equal((0, true), read("frontend = nijiiro\nnijiiro_upscale = full"));
+        Assert.Equal((0, false), read("nijiiro_upscale_textures = true"));
         var path = Path.GetTempFileName();
         try
         {
             // The old line is rewritten in place: no second key left to disagree with the new one.
-            File.WriteAllText(path, "upscale_textures = true\n");
-            ArcadeSettings.SaveMenuSettings(path, new ArcadeSettings { Upscale = UpscaleLevel.Off });
+            File.WriteAllText(path, "upscale = off\n");
+            ArcadeSettings.SaveMenuSettings(path, ArcadeSettings.Parse("upscale = off"));
             var text = File.ReadAllText(path);
-            Assert.StartsWith("upscale = off\n", text, StringComparison.Ordinal);
-            Assert.DoesNotContain("upscale_textures", text, StringComparison.Ordinal);
-            Assert.Equal(UpscaleLevel.Off, ArcadeSettings.Parse(text).Upscale);
+            Assert.StartsWith("upscale_textures = false\n", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("upscale = ", text, StringComparison.Ordinal);
+            Assert.Equal((720, false), read(text));
         }
         finally
         {

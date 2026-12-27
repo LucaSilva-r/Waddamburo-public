@@ -664,8 +664,11 @@ internal sealed partial class GameShell : IDisposable
             exclusive && mode.Fullscreen || uncapped ? 0 : Arcade.FpsCap, Arcade.RenderHeight, Arcade.FrameLatency);
         Application.ApplyDisplay(display);
         // The stage is 720 lines: 1080p loads textures at 1.5x, 1440p at 2x, 4K at the model's 3x.
+        var lines = Application.StageHeight(display);
+        if (lines > 0)
+            SettingsCatalog.ScreenLines = lines;
         if (Upscale is not null)
-            Upscale.Scale = Math.Clamp(Math.Ceiling(Application.StageHeight(display) / 720d * 2) / 2, 1, 3);
+            Upscale.Scale = Math.Clamp(Math.Ceiling((Arcade.RenderHeight > 0 ? Math.Min(Arcade.RenderHeight, lines) : lines) / 720d * 2) / 2, 1, 3);
     }
 
     private GameShell(GameOptions options)
@@ -996,7 +999,7 @@ internal sealed partial class GameShell : IDisposable
             MovieContent.DecodeImage = GameMovieContent.DecodeImage;
             MovieContent.DecodeSized = GameMovieContent.DecodeSized;
             MovieContent.PixelsPerUnit = static () => GameMovieContent.PixelsPerUnit;
-            GameMovieContent.PixelsPerUnit = GameMovieContent.PixelsPerUnitFor(Application.GetPixelSize().Height);
+            GameMovieContent.PixelsPerUnit = GameMovieContent.PixelsPerUnitFor(Application.DrawnHeight);
             MovieContent.BundledRoot = Waddamburo.Game.Scenes.InstalledSkins.Bundled;
             // Nijiiro's frontend shows Green's overlays too: their art comes from the Green install, when there is one.
             if (Frontend.GreenOverlays && Boot.HasGreenData)

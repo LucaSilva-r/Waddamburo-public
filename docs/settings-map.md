@@ -12,7 +12,7 @@ Use left and right when you aren't editing a value to jump between sections. The
 | Gameplay | Auto Play, Audio Offset, Input Offset, Timing Indicator, Green's Timer Freeze, arcade Number of Stages, Calibrate Audio from Home song selection | Song Select on Green, Background Video and Lyrics on the stock skin |
 | Controls | Mouse Controls, Drum Debounce, Retry Hold, Green's Mouse Buttons | Controller, Drum Pad Bindings, Button Bindings, Touch Drum on mobile, I/O Test |
 | Sound | Master, music, drum, effects, voice, menu and attract volumes, stereo panning, mute in background, drum sound in songs | Advanced Audio |
-| Display | Fullscreen, Resolution, Refresh Rate, VSync, Frame Queue, Frame Limit, Interface Size, Long Titles | Scaling & Borders, Performance |
+| Display | Fullscreen, Resolution, Refresh Rate, Render Resolution (not on mobile), VSync, Frame Queue, Frame Limit, Interface Size, Long Titles | Scaling & Borders, Performance |
 | Skin · Waddamburo | Skin picker and the active skin's options. The stock skin includes screen shape, note animation, flying notes, Go-Go effects, combo announcements, points, gauge, judgement counts, drum animation and hit judgement. | |
 | Gameplay visuals · Green | Arcade Timer & Song Number, Gameplay skin, Preset, Reset Visual Effects | Stage & Characters, Notes & Hit Effects, Score & HUD, Background Video, Lyrics |
 | Libraries · non-mobile | Custom TJA Songs, osu!lazer Songs, osu!stable Songs, Add a Release or Nijiiro, Cache Folder, Rehash Library | Arcade Releases, Wii / Wii U, Nijiiro; Other Libraries in Arcade |
@@ -34,7 +34,7 @@ Use left and right when you aren't editing a value to jump between sections. The
 | Controls → Touch Drum | Mode, layout and opacity. Single has size, tilt and height. Split has edit and reset. |
 | Controls → I/O Test | Test pad inputs. Arcade also tests drum sounds in Sound. |
 | Sound → Advanced Audio | Output Mode on Windows and Linux. Shared has Audio Buffer, Exclusive has Exclusive Period, ASIO has driver, outputs and buffer. Non-mobile, non-ASIO output also has a device picker. |
-| Display → Scaling & Borders | Letterbox Size, X and Y below 100%, Upscaling and Background Upscaling. Non-mobile only. |
+| Display → Scaling & Borders | Letterbox Size, X and Y below 100%, Upscale Textures (Nijiiro's its own) and Background Upscaling. Non-mobile only. |
 | Display → Performance | Performance Overlay, Record Performance on non-mobile, Bake All Textures and Run Benchmark on non-mobile Home |
 | Gameplay visuals → Stage & Characters | Backgrounds, stage floor, dancers, crowd, runners, drumroll dancers, character backdrop and player character |
 | Gameplay visuals → Notes & Hit Effects | Go-Go effects, note animation, drum lights, flashes, hit explosions, flying notes, note labels, bar lines and three judgement effects |

@@ -28,7 +28,7 @@ internal sealed class PairingPill(SdlApplication application, string fontPath, f
     {
         if (_shown is not { } shown)
             return [];
-        var scale = (uint)Math.Clamp((application.GetPixelSize().Height + 719) / 720, 1, 4);
+        var scale = (uint)Math.Clamp((application.DrawnHeight + 719) / 720, 1, 4);
         if (_drawn != (shown.Text, shown.Badge, scale))
         {
             if (_texture is { } old)

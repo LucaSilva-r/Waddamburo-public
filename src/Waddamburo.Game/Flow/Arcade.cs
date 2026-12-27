@@ -46,17 +46,6 @@ public enum AudioOutputMode
     Asio,
 }
 
-/// <summary>Picture quality (config.cfg upscale; the Settings menu's Upscaling).</summary>
-public enum UpscaleLevel
-{
-    /// <summary>The basic version of everything: the game drawn at 720p and scaled to the screen.</summary>
-    Off,
-    /// <summary>Drawn at the screen's resolution: Don-chan and text sharp, the game's textures as they are.</summary>
-    Text,
-    /// <summary>That, and the game's textures upscaled 3x.</summary>
-    Full,
-}
-
 public sealed partial record ArcadeSettings
 {
     public const string FileName = "config.cfg";
@@ -163,14 +152,15 @@ public sealed partial record ArcadeSettings
 
         """,
         """
-        # Picture quality (also in the Settings menu). upscale: off = the basic version of everything, the game
-        # drawn at 720p and scaled to the screen (lightest, for weak PCs); text = drawn at the screen's
-        # resolution (Don-chan and text sharp); full = that and the game's textures upscaled 3x (made on this
-        # PC, kept in waddamburo/cache/upscaled). nijiiro_upscale: the same for Nijiiro's frontend: its art
-        # is 1080p, so full = its textures 2x, on a screen above 1080p; auto = off if upscale is, else text. upscale_threads: CPU threads upscaling textures not yet in the
+        # Picture quality (also in the Settings menu). render_resolution: how many lines the game is drawn at, then
+        # scaled to the screen: 360, 480, 720, 1080... or native = the screen's own. Lower is lighter: try 720 or less
+        # on a PC without a graphics card. upscale_textures: the game's textures upscaled 3x (made on this PC, kept
+        # in waddamburo/cache/upscaled). nijiiro_upscale_textures: the same for Nijiiro's frontend, 2x: its art is
+        # 1080p, so only for a screen above that. upscale_threads: CPU threads upscaling textures not yet in the
         # cache while the game runs (paused during songs); 0 = off.
-        upscale = text
-        nijiiro_upscale = auto
+        render_resolution = native
+        upscale_textures = false
+        nijiiro_upscale_textures = false
         upscale_threads = 0
 
         """,
@@ -831,24 +821,20 @@ public sealed partial record ArcadeSettings
     /// <summary>Two players' sounds panned to their own side; false: centred, shared.</summary>
     public bool StereoPanning { get; init; } = true;
 
-    /// <summary>Picture quality: the game drawn at 720p, at the screen's resolution, or that with upscaled textures.</summary>
-    public UpscaleLevel Upscale { get; init; } = UpscaleLevel.Text;
-
     /// <summary>
-    /// The same for Nijiiro's frontend, on its own: its art is 1080p already, and upscaling it takes long. Null (not
-    /// chosen yet): never upscaled textures, and as light as <see cref="Upscale"/> when that is off (a weak PC).
+    /// The stage's drawn resolution in lines, scaled to the screen; 0: the screen's own. Don-chan and text are drawn for it
+    /// too. Lower is lighter on the graphics chip.
     /// </summary>
-    public UpscaleLevel? NijiiroUpscale { get; init; }
+    public int RenderHeight { get; init; }
 
-    /// <summary>The picture quality of the frontend in use.</summary>
-    public UpscaleLevel ShownUpscale => !NijiiroFrontend ? Upscale
-        : NijiiroUpscale ?? (Upscale == UpscaleLevel.Off ? UpscaleLevel.Off : UpscaleLevel.Text);
+    /// <summary>The game's textures shown upscaled 3x from the cache (Green's and Waddamburo's frontends).</summary>
+    public bool Upscale { get; init; }
 
-    /// <summary>Textures shown upscaled from the cache (<see cref="UpscaleLevel.Full"/>).</summary>
-    public bool UpscaleTextures => ShownUpscale == UpscaleLevel.Full;
+    /// <summary>The same for Nijiiro's frontend, on its own: its art is 1080p already, and upscaling it takes long.</summary>
+    public bool NijiiroUpscale { get; init; }
 
-    /// <summary>The stage's drawn resolution in lines (0: the screen's own): 720 at <see cref="UpscaleLevel.Off"/>, for Nijiiro's 1080p art too: 1080 left a weak PC nothing lighter.</summary>
-    public int RenderHeight => ShownUpscale != UpscaleLevel.Off ? 0 : 720;
+    /// <summary>Textures shown upscaled from the cache by the frontend in use.</summary>
+    public bool UpscaleTextures => NijiiroFrontend ? NijiiroUpscale : Upscale;
 
     /// <summary>CPU threads upscaling missing textures in the background; 0 = off.</summary>
     public int UpscaleThreads { get; init; }
@@ -1115,7 +1101,7 @@ public sealed partial record ArcadeSettings
         var lines = (File.Exists(path) ? File.ReadAllText(path) : DefaultFileText).Split('\n');
         for (var index = 0; index < lines.Length; index++)
             foreach (var (key, value) in values)
-                // upscale_textures (on/off) became upscale, audio_exclusive audio_output: their lines are rewritten in place.
+                // upscale became upscale_textures, audio_exclusive audio_output: their lines are rewritten in place.
                 if (isKey(lines[index], key) || KeysByName.TryGetValue(key, out var known) && known.Replaces is { } older && isKey(lines[index], older))
                 {
                     lines[index] = string.Create(CultureInfo.InvariantCulture, $"{key} = {value}");

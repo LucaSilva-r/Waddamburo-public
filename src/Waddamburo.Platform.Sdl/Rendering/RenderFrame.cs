@@ -211,6 +211,12 @@ public sealed class RenderFrame
     /// </summary>
     public int BlurredQuads { get => _blurredQuads; init => _blurredQuads = value; }
 
+    /// <summary>
+    /// The last this many quads (without masks) are drawn at the window's own resolution, over a stage drawn at another
+    /// (<see cref="DisplaySettings.RenderHeight"/>): the performance overlay stays readable.
+    /// </summary>
+    public int SharpQuads { get; set; }
+
     public float BackdropBrightness { get => _backdropBrightness; init => _backdropBrightness = value; }
 
     public RenderViewport ResolveViewport(uint surfaceWidth, uint surfaceHeight) =>

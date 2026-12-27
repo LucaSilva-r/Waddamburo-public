@@ -18,7 +18,7 @@ internal sealed class NameTextTextures(SdlApplication application, string fontPa
     public RenderTextureId? Resolve(LumenNativeSurfaceKey key)
     {
         // A name drawn already (every frame, each board): found before its key is parsed (parsing makes strings).
-        var scale = Math.Clamp((application.GetPixelSize().Height + 719) / 720, 1, 3);
+        var scale = Math.Clamp((application.DrawnHeight + 719) / 720, 1, 3);
         if (_uploaded.TryGetValue((key.Value, scale), out var texture))
             return texture;
         if (SpeedText.TryParse(key, out var speedWidth, out var speedHeight, out var speed))
@@ -38,7 +38,7 @@ internal sealed class NameTextTextures(SdlApplication application, string fontPa
     // A play speed on the option board, lettered as the names are.
     private RenderTextureId speedLabel(string text, int width, int height)
     {
-        var scale = Math.Clamp((application.GetPixelSize().Height + 719) / 720, 1, 3);
+        var scale = Math.Clamp((application.DrawnHeight + 719) / 720, 1, 3);
         var key = ($"{SpeedText.Prefix}{width}x{height}:{text}", scale);
         if (_uploaded.TryGetValue(key, out var texture))
             return texture;

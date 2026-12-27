@@ -192,8 +192,7 @@ internal sealed class SongTitleTextureCache : ISongBoardTextureService, IDisposa
         if (!_requests.TryGetValue(key, out var request))
             throw new KeyNotFoundException($"No title content is registered for native surface '{key}'.");
 
-        var pixelSize = _application.GetPixelSize();
-        var rasterScale = (uint)Math.Clamp((pixelSize.Height + 719) / 720, 1, 4);
+        var rasterScale = (uint)Math.Clamp((_application.DrawnHeight + 719) / 720, 1, 4);
         var rasterKey = new RasterKey(key, rasterScale, _squash());
         if (_resident.TryGetValue(rasterKey, out var cached))
         {

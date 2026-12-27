@@ -101,6 +101,16 @@ internal static class SettingsCatalog
         [.. DisplayModes.Where(m => (m.Width, m.Height) == (s.FullscreenWidth == 0 ? NativeResolution : (s.FullscreenWidth, s.FullscreenHeight)) && m.RefreshRate > 0)
             .Select(static m => m.RefreshRate).Distinct().OrderDescending()];
 
+    // The Render Resolution row's choices: these below the screen's own lines, then the screen's.
+    private static readonly int[] RenderHeights = [360, 480, 540, 720, 900, 1080, 1440, 2160];
+
+    /// <summary>The lines the stage has on the whole screen (kept by the host).</summary>
+    public static int ScreenLines { get; set; } = 1080;
+
+    private static int drawnLines(ArcadeSettings s) => s.RenderHeight == 0 ? ScreenLines : Math.Min(s.RenderHeight, ScreenLines);
+
+    private static string named(int lines) => lines == 2160 ? "4K" : $"{lines}p";
+
     private static readonly int[] FpsCaps = [0, 60, 120, 144, 165, 240, 360, 480, 1000];
 
     /// <summary>The gameplay skins in the player's data, by name (set once by the host).</summary>
@@ -295,6 +305,14 @@ internal static class SettingsCatalog
         {
             FormatFor = static s => s.RefreshRate == 0 ? T("settings.refresh_rate.highest") : T("settings.refresh_rate.value", s.RefreshRate),
         }),
+        new(Shown: static _ => !PlatformInfo.IsMobile, Setting: new(T("settings.render_resolution"),
+            static s => RenderHeights.TakeWhile(lines => lines < drawnLines(s)).Count(),
+            static (s, v) => s with { RenderHeight = v < RenderHeights.Length && RenderHeights[v] < ScreenLines ? RenderHeights[v] : 0 },
+            static (value, step) => value + Math.Sign(step), 0, static _ => "", int.MaxValue, Hint: T("settings.render_resolution.hint"))
+        {
+            FormatFor = static s => s.RenderHeight == 0 || s.RenderHeight >= ScreenLines
+                ? T("settings.render_resolution.native", named(ScreenLines)) : named(s.RenderHeight),
+        }),
         new(Setting: toggle("settings.vsync", static s => s.Vsync, static (s, v) => s with { Vsync = v })),
         new(Shown: static s => s.Vsync, Setting: new(T("settings.frame_latency"), static s => s.FrameLatency,
             static (s, v) => s with { FrameLatency = v }, static (value, step) => Math.Clamp(value + Math.Sign(step), 1, 3), 1,
@@ -322,15 +340,9 @@ internal static class SettingsCatalog
         new(SettingsPage.Performance),
         new(Setting: toggle("settings.performance_overlay", static s => s.PerformanceOverlay, static (s, v) => s with { PerformanceOverlay = v })),
         new(SettingsPage.Scaling),
-        new(Setting: new(T("settings.upscale"), static s => (int)s.Upscale, static (s, v) => s with { Upscale = (UpscaleLevel)v },
-            static (value, step) => value + Math.Sign(step), 0,
-            static value => T(value switch { 0 => "value.off", 1 => "settings.upscale.text", _ => "settings.upscale.full" }), 2,
-            Hint: T("settings.upscale.hint")),
+        new(Setting: toggle("settings.upscale", static s => s.Upscale, static (s, v) => s with { Upscale = v }),
             Shown: static s => !PlatformInfo.IsMobile && !s.NijiiroFrontend),
-        new(Setting: new(T("settings.nijiiro_upscale"), static s => (int)s.ShownUpscale, static (s, v) => s with { NijiiroUpscale = (UpscaleLevel)v },
-            static (value, step) => value + Math.Sign(step), 0,
-            static value => T(value switch { 0 => "value.off", 1 => "settings.upscale.text", _ => "settings.upscale.full" }), 2,
-            Hint: T("settings.nijiiro_upscale.hint")),
+        new(Setting: toggle("settings.nijiiro_upscale", static s => s.NijiiroUpscale, static (s, v) => s with { NijiiroUpscale = v }),
             Shown: static s => !PlatformInfo.IsMobile && s.NijiiroFrontend),
         new(Setting: new(T("settings.background_upscaling"), static s => s.UpscaleThreads, static (s, v) => s with { UpscaleThreads = v },
             static (value, step) => value + Math.Sign(step), 0,

@@ -33,7 +33,7 @@ internal sealed class OverlayPainter(SdlApplication application, string fontPath
     public uint Scale => Scale720(application);
 
     public static uint Scale720(SdlApplication application) =>
-        (uint)Math.Clamp((application.GetPixelSize().Height + 719) / 720, 1, 3);
+        (uint)Math.Clamp((application.DrawnHeight + 719) / 720, 1, 3);
 
     /// <summary>A filled rectangle (stage units).</summary>
     public RenderQuad Rect(float x, float y, float width, float height, RenderColor colour)

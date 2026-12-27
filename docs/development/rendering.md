@@ -52,8 +52,11 @@ walks the quads from the front and drops what changes nothing:
   only cover the box his posed bones reach. Nijiiro's camera draws him in a whole frame.
 
 Turned, tiled, masked-over and custom-shader quads go whole. On an Intel HD 530 at 1080p a
-Nijiiro song went from 16.2 to 8.6 ms of GPU time a frame, and to 3.3 ms with Upscaling off
-(720 lines, for both frontends). `WADDAMBURO_TRIM_CHECK=1` proves a change here: each
+Nijiiro song went from 16.2 to 8.6 ms of GPU time a frame, and to 3.3 ms drawn at 720 lines.
+On Windows (x64) the stage draws into a target of its own at any resolution and is copied to
+the window once: overdraw in Direct3D's window buffer costs that GPU twice as much (8.6 to
+5.8 ms). `render_resolution` (Display → Render Resolution) sets the target's lines on every
+platform; Don-chan, text and SVG art are rasterized for `SdlApplication.DrawnHeight`. `WADDAMBURO_TRIM_CHECK=1` proves a change here: each
 screenshot is also drawn whole and the differing pixels are counted (up to 3/255 is rounding).
 
 Lumen owns its renderer-independent `LumenRenderSnapshot`: logical stage size,

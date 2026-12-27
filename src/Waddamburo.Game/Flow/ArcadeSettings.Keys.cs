@@ -85,10 +85,12 @@ public sealed partial record ArcadeSettings
         number("asio_buffer_frames", static s => s.AsioBufferFrames, static (s, v) => s with { AsioBufferFrames = v }, 0, 8192),
         number("asio_output_pair", static s => s.AsioOutputPair, static (s, v) => s with { AsioOutputPair = v }, 0, 63),
         flag("stereo_panning", static s => s.StereoPanning, static (s, v) => s with { StereoPanning = v }),
-        choice("upscale", static s => s.Upscale, static (s, v) => s with { Upscale = v },
-            [("off", UpscaleLevel.Off), ("text", UpscaleLevel.Text), ("full", UpscaleLevel.Full)]) with { Replaces = "upscale_textures" },
-        choice<UpscaleLevel?>("nijiiro_upscale", static s => s.NijiiroUpscale, static (s, v) => s with { NijiiroUpscale = v },
-            [("auto", null), ("off", UpscaleLevel.Off), ("text", UpscaleLevel.Text), ("full", UpscaleLevel.Full)]),
+        new("render_resolution", static (s, value, line) => s with
+        {
+            RenderHeight = value.Equals("native", StringComparison.OrdinalIgnoreCase) ? 0 : integer(value, line, 180, 4320),
+        }, static s => s.RenderHeight == 0 ? "native" : format(s.RenderHeight)),
+        flag("upscale_textures", static s => s.Upscale, static (s, v) => s with { Upscale = v }) with { Replaces = "upscale" },
+        flag("nijiiro_upscale_textures", static s => s.NijiiroUpscale, static (s, v) => s with { NijiiroUpscale = v }) with { Replaces = "nijiiro_upscale" },
         number("upscale_threads", static s => s.UpscaleThreads, static (s, v) => s with { UpscaleThreads = v }, 0, 1024),
         flag("squash_titles", static s => s.SquashTitles, static (s, v) => s with { SquashTitles = v }),
         flag("mute_in_background", static s => s.MuteInBackground, static (s, v) => s with { MuteInBackground = v }),
@@ -251,11 +253,18 @@ public sealed partial record ArcadeSettings
                 _ => throw new InvalidDataException($"{FileName} line {line}: renderer is auto, vulkan, gles, opengl, d3d11 or metal, not '{value}'."),
             },
         }, null, Saved.Never),
-        // Before audio_output (true = exclusive), and before upscale (on or off; off kept the game drawn at the screen's
-        // resolution): a save rewrites their lines as the new keys.
+        // Before audio_output (true = exclusive), and before render_resolution and upscale_textures (one key for both: off
+        // was 720 lines, text the screen's, full that and the textures): a save rewrites their lines as the new keys.
         new("audio_exclusive", static (s, value, line) => boolean(value, line) ? s with { AudioOutput = AudioOutputMode.Exclusive } : s,
             null, Saved.Never),
-        new("upscale_textures", static (s, value, line) => s with { Upscale = boolean(value, line) ? UpscaleLevel.Full : UpscaleLevel.Text },
+        new("upscale", static (s, value, line) => value.ToLowerInvariant() switch
+        {
+            "off" => s with { Upscale = false, RenderHeight = 720 },
+            "text" => s with { Upscale = false },
+            "full" => s with { Upscale = true },
+            _ => throw new InvalidDataException($"{FileName} line {line}: upscale is off, text or full, not '{value}'."),
+        }, null, Saved.Never),
+        new("nijiiro_upscale", static (s, value, _) => s with { NijiiroUpscale = value.Equals("full", StringComparison.OrdinalIgnoreCase) },
             null, Saved.Never),
     ];
 

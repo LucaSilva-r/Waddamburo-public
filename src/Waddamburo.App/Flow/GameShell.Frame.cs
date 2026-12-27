@@ -180,7 +180,7 @@ internal sealed partial class GameShell
     private RenderFrame createFrame(double interpolationFraction)
     {
         // Packages loaded from now on draw their SVGs for the window's size (the stage is 720 units tall).
-        Presentation.GameMovieContent.PixelsPerUnit = Presentation.GameMovieContent.PixelsPerUnitFor(Application.GetPixelSize().Height);
+        Presentation.GameMovieContent.PixelsPerUnit = Presentation.GameMovieContent.PixelsPerUnitFor(Application.DrawnHeight);
         // And those already up are drawn again for a resized window.
         Presentation.SceneTextures.Sharpen(Application, Presentation.GameMovieContent.PixelsPerUnit);
         if (Modal.Timed)
@@ -524,11 +524,13 @@ internal sealed partial class GameShell
             top.Add(Painter.Text(BuildInfo.Mark, 1272, 708, 260, 18, anchor: 1, alpha: 0.75f));
         top.AddRange(_performance.Quads());
         FitInPlace(top, hudFrom);
+        _hudQuads = top.Count - hudFrom;
         return frame.WithOnTop(top, _topFrame) is var withTop && withTop != frame ? _topFrame = withTop : withTop;
     }
 
     // The frame objects over the reused lists, pointed at each new frame (no object per frame).
     private RenderFrame? _sceneFrame, _topFrame, _widenedFrame;
+    private int _hudQuads; // the frame's last quads: the HUD and the version mark
 
     // The touch buttons for what a keyboard does here that the drum can't (each presses the key the scene already reads):
     // song select's scores list, a replay's and practice's play controls (their lane drags: TouchDragArea). None under an
@@ -643,7 +645,9 @@ internal sealed partial class GameShell
         Waddamburo.App.Home.OverlayMenu.Scale = pixelHeight <= 0 ? 1
             : Arcade.UiSize >= 100 ? Math.Min(Arcade.UiSize / 100f, MaxUiScale) : autoUiScale(pixelHeight / Application.DisplayScale);
         Waddamburo.Lumen.Rendering.LumenStage.UiScale = Waddamburo.App.Home.OverlayMenu.Scale; // only skin layers ("fit" ui) grow: Green's own movies have none
+        _hudQuads = 0;
         var frame = widen(onTop(createFrame(interpolation)));
+        frame.SharpQuads = _hudQuads;
         _frameBuildTicks += System.Diagnostics.Stopwatch.GetTimestamp() - start;
         _framesBuilt++;
         return frame;

@@ -173,6 +173,12 @@ public sealed unsafe partial class SdlApplication
     /// <summary>Pixels per point on the window's display (1 on a plain desktop, ~2.75 on a phone); 1 when unknown.</summary>
     public float DisplayScale => SDL_GetWindowDisplayScale(_window) is var scale && scale > 0 ? scale : 1;
 
+    /// <summary>The lines the stage is drawn at when set (<see cref="DisplaySettings.RenderHeight"/>); 0: the window's own.</summary>
+    public int RenderHeight => _display?.RenderHeight ?? 0;
+
+    /// <summary>The lines the stage is drawn at in this window: what text and drawings are rasterized for.</summary>
+    public int DrawnHeight => RenderHeight > 0 ? Math.Min(RenderHeight, GetPixelSize().Height) : GetPixelSize().Height;
+
     public (int Width, int Height) GetPixelSize()
     {
         ensureOwnerThread();

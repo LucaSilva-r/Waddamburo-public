@@ -517,8 +517,8 @@ internal sealed unsafe partial class RenderDevice : IDisposable
             frosted(quads[..backdrop], blur, stage, frame.BackdropBrightness);
             quads = quads[backdrop..];
         }
-        submitQuads(MainView, quads);
-        _map = (0, 0, 1, 1);
+        var sharp = scaled ? Math.Clamp(frame.SharpQuads, 0, quads.Length) : 0;
+        submitQuads(MainView, quads[..^sharp]);
         if (scaled)
         {
             bgfx.set_view_rect(PresentView, (short)viewport.X, (short)viewport.Y, (ushort)viewport.Width, (ushort)viewport.Height, 0, 1);
@@ -527,7 +527,9 @@ internal sealed unsafe partial class RenderDevice : IDisposable
             // Copied with the quad shader: one fetch, not the blur's five (11.5 ms -> a few on a Mali-G57 at 1920x1200). The
             // target is opaque (cleared opaque, drawn premultiplied), so its straight-to-premultiplied step changes nothing.
             fullscreen(PresentView, _stage!.Color, _quadProgram, 0, 0, 1, blend: false);
+            submitQuads(PresentView, quads[^sharp..]);
         }
+        _map = (0, 0, 1, 1);
 
         drawPreviews();
         if (ImGuiLayer is { } gui)
@@ -944,7 +946,8 @@ internal sealed unsafe partial class RenderDevice : IDisposable
             };
             var stencil = (uint)(bgfx.StencilFlags.TestEqual | bgfx.StencilFlags.OpFailSKeep | bgfx.StencilFlags.OpFailZKeep | stencilOperation)
                 | first.MaskDepth | (0xffu << (int)bgfx.StencilFlags.FuncRmaskShift);
-            bgfx.set_stencil(stencil, (uint)bgfx.StencilFlags.None);
+            if (view != PresentView) // the window's own stencil: no masks there, and it may not have been cleared
+                bgfx.set_stencil(stencil, (uint)bgfx.StencilFlags.None);
             bgfx.set_texture(0, _textureSampler, drawn(first.Texture.Value), samplerFor(first));
             bgfx.set_transient_vertex_buffer(0, &buffer, (uint)start * 6, (uint)(index - start) * 6);
             bgfx.ProgramHandle program;
