@@ -478,8 +478,9 @@ internal sealed unsafe partial class RenderDevice : IDisposable
         StageViewport = viewport;
         // Below the window's own resolution (RenderHeight), the stage draws into a target of that size, scaled up at
         // the end; the Don prepasses then draw at that size too.
-        var scaled = RenderHeight > 0 && viewport.Height > RenderHeight;
-        var stage = scaled ? stageTarget(viewport) : viewport;
+        var lowered = RenderHeight > 0 && viewport.Height > RenderHeight;
+        var scaled = lowered || s_offscreen;
+        var stage = scaled ? stageTarget(viewport, lowered ? RenderHeight : viewport.Height) : viewport;
         // The whole window (letterbox bars included) takes the clear colour; the stage draws inside. Skipped when a
         // scaled stage covers the window on a desktop GPU: its copy writes every pixel and it keeps its own stencil (0.9 ms
         // of an HD 530 at 1080p). Tiled GPUs (phones, Switch) keep it: there a clear spares loading the last frame.
@@ -612,10 +613,16 @@ internal sealed unsafe partial class RenderDevice : IDisposable
 
     private StageTarget? _stage;
 
-    // The target the stage draws into below the window's resolution: the viewport's shape at RenderHeight lines.
-    private RenderViewport stageTarget(RenderViewport viewport)
+    // The stage draws into a target of its own at the window's resolution too, copied once: overdraw straight into
+    // Direct3D's window buffer costs an Intel GPU twice as much a pixel (HD 530 at 1080p, a Nijiiro song: 115 -> 169 fps).
+    // ponytail: only where it was measured; ARM's tiled GPUs would pay for a pass more, Linux is untested on a weak GPU.
+    private static readonly bool s_offscreen = OperatingSystem.IsWindows()
+        && System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.X64;
+
+    // The target the stage draws into: the viewport's shape at this many lines.
+    private RenderViewport stageTarget(RenderViewport viewport, int lines)
     {
-        var size = ((ushort)Math.Max(1, Math.Round(viewport.Width * (double)RenderHeight / viewport.Height)), (ushort)RenderHeight);
+        var size = ((ushort)Math.Max(1, Math.Round(viewport.Width * (double)lines / viewport.Height)), (ushort)lines);
         if (_stage is not { } stage || stage.Size != size)
         {
             _stage?.Dispose();
