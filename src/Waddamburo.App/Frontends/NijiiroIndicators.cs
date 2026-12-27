@@ -32,6 +32,22 @@ internal sealed class NijiiroIndicators(LumenGameSceneInstance scene, Func<int?>
         Movies.Select(static path => new SceneLayerDefinition(path, Path.GetFileNameWithoutExtension(path),
             new LumenMatrix(Scale, 0, 0, Scale, 0, 0), LayerRoles.SystemIndicators)));
 
+    /// <summary>The countdown out of a paused song: the game's own clock (common/timer), where its song select has it.</summary>
+    public static Home.ResumeTimer ResumeTimer { get; } = new(
+        new SceneLayerDefinition("000_default/common/timer.nulm", "timer", new LumenMatrix(Scale, 0, 0, Scale, 1789 * Scale, 132 * Scale),
+            LayerRoles.SystemIndicators), showSecond, "se_common_v12a/timer_count");
+
+    // One digit is enough: the count starts at 3.
+    private static void showSecond(LumenPlayer timer, int left)
+    {
+        const string Clock = "timer_main_instance/time_count_instance/", Counter = Clock + "counter_instance";
+        timer.SetInstanceHidden(Clock + "shadow", true);
+        timer.TryGotoLabel(Counter, "num1_effect", play: false);
+        timer.TryGotoLabel(Counter + "/digit0", $"_{left}", play: false);
+        timer.TryGotoLabel(Counter + "/digit0_effect/body", $"_{left}", play: false);
+        timer.TryGotoLabel(Counter + "/digit0_effect", "start");
+    }
+
     private Func<int>? _network;
     private int _shownNetwork = -1;
     private string? _shownCredit;

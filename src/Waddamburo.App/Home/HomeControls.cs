@@ -2,6 +2,7 @@ using Waddamburo.Platform.Sdl.Media;
 using Waddamburo.App.Presentation;
 using Waddamburo.Game.Flow;
 using Waddamburo.Game.Scenes;
+using Waddamburo.Game.Sound;
 using Waddamburo.Platform.Sdl;
 using Waddamburo.Platform.Sdl.Rendering;
 using Waddamburo.Skins.Green.Sound;
@@ -29,6 +30,8 @@ internal sealed class HomeControls : IDisposable
 
     /// <summary>The menu's artwork, for other panels drawn the same way.</summary>
     private ResumeCountdown? _resume;
+    private string? _resumeTick; // the frontend's own sound for a second passed
+    private int _resumeSecond;
     private RenderTextureId[] _resumeTextures = [];
     private readonly CountdownCues _resumeCues = new(); // Green's tick sounds; silent on ours (no Green sounds)
     private bool _focused = true;
@@ -238,13 +241,16 @@ internal sealed class HomeControls : IDisposable
     private SceneId active => _shell.Active.Id;
 
     /// <summary>Home: loads the resume countdown drawn over a song coming out of pause.</summary>
-    public void LoadResume(LumenGameSceneLoader loader)
+    /// <param name="loader">Reads the movie.</param>
+    /// <param name="own">The frontend's own timer; null: the indicators' time_counter.</param>
+    public void LoadResume(LumenGameSceneLoader loader, ResumeTimer? own = null)
     {
         if (!home)
             return;
         _resume = new ResumeCountdown((LumenGameSceneInstance)loader
-            .LoadAsync(ResumeCountdown.Definition(new SceneId("resume-countdown")), CancellationToken.None)
-            .AsTask().GetAwaiter().GetResult());
+            .LoadAsync(ResumeCountdown.Definition(new SceneId("resume-countdown"), own), CancellationToken.None)
+            .AsTask().GetAwaiter().GetResult(), own);
+        _resumeTick = own?.Tick;
         _resumeTextures = SceneTextures.Upload(_shell.Application, _resume.Scene);
     }
 
@@ -445,6 +451,9 @@ internal sealed class HomeControls : IDisposable
         }
         else if (countdown.Advance(seconds =>
                  {
+                     if (_resumeTick is { } tick && seconds > 0 && seconds < _resumeSecond)
+                         _shell.Sounds?.Play(new SoundRequest(tick));
+                     _resumeSecond = seconds;
                      foreach (var (bank, cue) in _resumeCues.Advance(seconds))
                          _shell.GreenSounds?.Green.Play(bank, cue, trace: false);
                  }))
@@ -570,6 +579,7 @@ internal sealed class HomeControls : IDisposable
                 && !_gameplay.Demo:
                 resume.Start();
                 _resumeCues.Reset();
+                _resumeSecond = ResumeCountdown.Seconds;
                 _resumeCues.Advance(ResumeCountdown.Seconds);
                 break;
             case HomeMenuAction.Resume:

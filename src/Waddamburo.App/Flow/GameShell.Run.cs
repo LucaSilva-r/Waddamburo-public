@@ -184,7 +184,7 @@ internal sealed partial class GameShell
                 : nijiiroIndicators ? new Frontends.NijiiroIndicators(indicators, () => Coins?.Credits,
                     () => Arcade.Home ? null : Sync.CardsTaken, () => Sync.Notices.Banner ?? Arcade.AttractMessage, () => Arcade.SongsPerSession)
                 : new Frontends.WaddamburoIndicators(indicators);
-            _home.LoadResume(_loader);
+            _home.LoadResume(_loader, nijiiroIndicators ? Frontends.NijiiroIndicators.ResumeTimer : null);
             loadNoticeMovie();
             loadCardMovie();
             loadSettingsMovie();
