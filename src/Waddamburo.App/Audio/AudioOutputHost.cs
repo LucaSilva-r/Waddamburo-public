@@ -137,7 +137,7 @@ internal sealed class AudioOutputHost(GameShell shell) : IDisposable
                 var (setting, device, frames, rate) = (settings.AudioExclusivePeriod, settings.AudioDevice, exclusive.HardwareBufferFrames, exclusive.Format.SampleRate);
                 Home.SettingsCatalog.OutputInUse = () => (AudioOutputMode.Exclusive, setting, device, frames, rate);
                 Console.WriteLine($"Audio: WASAPI exclusive, {exclusive.HardwareBufferFrames} frames "
-                    + $"({1000.0 * exclusive.HardwareBufferFrames / exclusive.Format.SampleRate:0.##} ms), {exclusive.Driver}.");
+                    + $"({1000.0 * exclusive.HardwareBufferFrames / exclusive.Format.SampleRate:0.##} ms), {exclusive.Driver}, {exclusive.DeviceName}.");
                 output = exclusive;
                 return true;
             }

@@ -175,6 +175,9 @@ public static partial class ReleaseConsole
             }
             new Thread(static () =>
             {
+                // The machine, for bug reports. Here: the registry reads don't hold up the start.
+                foreach (var part in SystemInfo.Describe().Skip(1)) // (the first line has the system)
+                    Console.WriteLine($"Machine: {part.Replace("\t", " ", StringComparison.Ordinal)}");
                 while (true)
                 {
                     Thread.Sleep(250);
@@ -199,6 +202,8 @@ public static partial class ReleaseConsole
                     while (Pending.TryDequeue(out var line))
                         _file.WriteLine(line);
                     _file.Flush();
+                    // Onto the disk: a PC that froze whole lost the last seconds, those that say where, with its reset.
+                    (_file.BaseStream as FileStream)?.Flush(flushToDisk: true);
                 }
                 catch (IOException)
                 {

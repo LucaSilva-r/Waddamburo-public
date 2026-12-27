@@ -103,6 +103,10 @@ public sealed unsafe class WasapiExclusiveOutput : IPullAudioOutput
     public SdlAudioFormat Format { get; }
     public SdlAudioFormat HardwareFormat { get; }
     public int HardwareBufferFrames { get; private set; }
+
+    /// <summary>The endpoint's friendly name, for the log.</summary>
+    public string DeviceName { get; private set; } = "unnamed device";
+
     public string Driver => _pcm16 ? "wasapi-exclusive (PCM16)" : "wasapi-exclusive (float)";
     public ulong SubmittedFrames => (ulong)Interlocked.Read(ref _submittedFrames);
 
@@ -156,6 +160,7 @@ public sealed unsafe class WasapiExclusiveOutput : IPullAudioOutput
                 check(call(enumerator, 4, 0, 0, (nint)(&fallback)), "get the default playback device"); // eRender, eConsole
                 _device = fallback;
             }
+            DeviceName = friendlyName(_device) ?? DeviceName;
             _client = activate(_device);
             // Float first (no conversion); most hardware only takes integer PCM in exclusive mode.
             _pcm16 = !supported(pcm16: false);
