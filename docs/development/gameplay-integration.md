@@ -200,7 +200,7 @@ are not yet verified as fixed. Captures and diagnostic output remain private.
 
 Long-note input and authored graphics, plus chart-load error recovery, are now
 implemented; see [TJA compatibility](custom-tja.md#gameplay-compatibility).
-Dynamic branching, complete theme composition, two-player
+Complete theme composition, two-player
 play, pause/calibration/device recovery, transactional scene preparation, and
 recovery from audio/scene-loading failures remain incomplete. Do not describe this as
 full gameplay compatibility. Synthetic tests verify the time mapping, scheduled

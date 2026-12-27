@@ -42,6 +42,7 @@ public static class NijiiroGameplayScene
         [22] = ["combo_number"],
         [23] = ["score"],
         [24] = ["renda_num"],
+        [25] = ["branch_effect"],
         [26] = ["don_fukidashi"],
         [27] = ["action_fusen_1p"],
         [28] = ["action_kusudama"],

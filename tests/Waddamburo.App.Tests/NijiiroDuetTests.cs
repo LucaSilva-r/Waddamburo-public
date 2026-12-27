@@ -15,13 +15,13 @@ public sealed class NijiiroDuetTests
         var parts = new Dictionary<int, (string, float, float)>
         {
             [20] = ("course", 0, 276), [21] = ("option", 0, 276),
-            [24] = ("counter", 0, 0), [27] = ("balloon", 0, 0),
+            [24] = ("counter", 0, 0), [25] = ("level", 0, 0), [27] = ("balloon", 0, 0),
             [10] = ("lane", 0, 276), [16] = ("song", 0, 0), [28] = ("shared", 0, 0),
         };
         var second = new Dictionary<int, (string, float, float)>
         {
             [10] = ("lower", 15, 603), [20] = ("course", 0, 615), [21] = ("option", 0, 618),
-            [24] = ("counter", 0, 930), [27] = ("balloon", 0, 405),
+            [24] = ("counter", 0, 930), [25] = ("level", 0, 390), [27] = ("balloon", 0, 405),
         };
         var layers = NijiiroGameplayScene.Create(new("test"), parts, second).Layers;
         var lower = layers.Where(layer => layer.HostId == GameplaySceneComposition.PlayerTwoHostId)
@@ -33,6 +33,7 @@ public sealed class NijiiroDuetTests
         Assert.Equal(412f, lower["option"].Transform.Y, 3);
         Assert.Equal(270f, lower["action_fusen_1p"].Transform.Y, 3);
         Assert.Equal(620f, lower["renda_num"].Transform.Y, 3);
+        Assert.Equal(260f, lower["branch_effect"].Transform.Y, 3); // each lane has its own Level Up and Down
         Assert.Single(layers, layer => layer.MovieId == "song_info");
         Assert.Single(layers, layer => layer.MovieId == "action_kusudama");
     }

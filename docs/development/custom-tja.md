@@ -98,16 +98,17 @@ matrix, not a guarantee for every simulator extension or malformed chart.
 | `7`, `9` | Silently omitted | Balloon/kusudama quotas; Don hits pop them; `8` closes either and a second `9` closes kusudama |
 | `A`, `B` | Rejected | Single-player big Don/Ka interpretation of partner notes |
 | BPM, measure, scroll, Go-Go, barline, delay commands | Between measures only | Commands retain their subdivision position within measures; non-negative delays |
-| `#SECTION`, `#LEVELHOLD` | Rejected | Accepted under the fixed-route policy below |
-| `#BRANCHSTART`, `#N`, `#E`, `#M`, `#BRANCHEND` | Rejected | Flatten one route, prefer Normal; never concatenate route timelines |
+| `#SECTION`, `#LEVELHOLD` | Rejected | Accepted; see branches below |
+| `#BRANCHSTART`, `#N`, `#E`, `#M`, `#BRANCHEND` | Rejected | Every route is kept and played by performance |
 | `#SENOTECHANGE`, `#LYRIC` | Rejected | Accepted without sound-syllable/lyric presentation |
 | Bomb, fuse, hidden/adlib and other extended symbols (`C` onward) | Rejected | Still unsupported |
 | Complex scroll, sudden visibility, lane movement, scripted gimmicks, medleys | Rejected or ignored as headers | Outside the supported gameplay scope |
 
-Branch selection is currently fixed, **not performance-dependent**. Normal is
-preferred; if absent, the first declared route is used. Empty branch blocks are
+Branches follow the performance: a check one measure before `#BRANCHSTART` counts
+the points earned since the last one and picks Normal, Expert or Master
+(`TaikoJudgementSession`). A song starts on Normal. Empty branch blocks are
 accepted. Another branch start or chart end may close the preceding branch.
-Unused routes do not change timing or effects. Global `BALLOON` entries are
+Global `BALLOON` entries are
 consumed in file order including unused routes; when branch-specific
 `BALLOONNOR`/`BALLOONEXP`/`BALLOONMAS` lists exist, branch balloons consume their
 own list and common balloons consume `BALLOON`.

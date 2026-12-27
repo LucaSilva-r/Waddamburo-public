@@ -37,6 +37,13 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
         board.SetInstanceText(main + "/text_name", name);
     }
 
+    public bool ShowBranchBar(LumenPlayer bar)
+    {
+        bar.Advance(LumenInputSnapshot.Empty); // its clips exist from the first frame on
+        bar.SetInstanceHidden("onp_base", true);
+        return bar.TryGotoLabel("bar_base/bar0", "branchbar", play: false);
+    }
+
     public LumenSceneLayer? KadonCopy(LumenSceneLayer layer, LumenMovieContent content) => null;
 
     // The lane's flights, made just before its movies: they also play the movies' stacked copies (Pops).
@@ -308,6 +315,10 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
 
     private readonly Func<int> _gaugeSegments;
     private readonly LumenPlayer? _laneHit;
+    private readonly LumenPlayer? _branchEffect; // "Level Up" and "Level Down" as a 譜面分岐 check changes the route
+    private int _route = -1; // the route shown (Routes); -1 on a chart without them
+    private static readonly string[] Routes = ["normal", "expert", "master"];
+    private static readonly string[] RouteLabels = ["normal", "kurouto", "tatsujin"]; // lane_hit's names for them
     private readonly LumenPlayer? _hitEffect;
     private readonly LumenPlayer? _gauge;
     private string _gaugeClip;
@@ -411,6 +422,8 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         (_obi = movie("lane_obi"))?.TryGotoLabel("", "solo", play: false);
         _laneHit = movie("lane_hit");
         _laneHit?.TryGotoLabel("branch", "no_bunki", play: false);
+        _branchEffect = movie("branch_effect");
+        _branchEffect?.TryGotoLabel("", "wait", play: false);
         _laneHit?.TryGotoLabel("gogo", "normal", play: false);
         _laneHit?.TryGotoLabel("hit_effect", "hit_no", play: false);
         _hitEffect = movie("lane_hit_effect");
@@ -565,6 +578,14 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                         _goGoSplash.TryGotoFrame($"splash{jet}", 0, play: true);
                 }
                 break;
+            // The first value is where the song starts. From then on the lane changes to the route a check picked.
+            case "play.branch" when Array.IndexOf(Routes, value.AsString()) is var route and >= 0 && route != _route:
+                _laneHit?.TryGotoLabel("branch", _route < 0 ? "normal_start" : $"{RouteLabels[_route]}_{RouteLabels[route]}", play: true);
+                if (_route >= 0)
+                    _branchEffect?.TryGotoLabel("", route > _route ? "level_up" : "level_down", play: true);
+                _route = route;
+                branchTexts();
+                break;
             // song_info: the title (both its slots: one right-aligned, one centred) and the genre's colour.
             case "song.title" when _songInfo is not null:
                 _songInfo.SetInstanceText("text_song_title_mc/song_name", value.AsString());
@@ -613,6 +634,17 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 showRoll(value.Kind == LumenHostValueKind.Number ? (int)value.AsNumber() : 0);
                 break;
         }
+    }
+
+    private void branchTexts()
+    {
+        _laneHit?.Advance(LumenInputSnapshot.Empty);
+        _branchEffect?.Advance(LumenInputSnapshot.Empty);
+        // The game calls 玄人 "pro" and 達人 "expert".
+        foreach (var (clip, key, fallback) in new[] { ("normal", "bunki_normal", "普通譜面"), ("pro", "bunki_pro", "玄人譜面"), ("expert", "bunki_expert", "達人譜面") })
+            _laneHit?.SetInstanceText($"branch/{clip}_moji/{clip}_text", _wordlist?.GetValueOrDefault(key) ?? fallback);
+        foreach (var (clip, key, fallback) in new[] { ("level_up", "bunki_up", "レベルアップ"), ("level_down", "bunki_down", "レベルダウン") })
+            _branchEffect?.SetInstanceText(clip + "_text", _wordlist?.GetValueOrDefault(key) ?? fallback);
     }
 
     private string _rollLayout = "solo";

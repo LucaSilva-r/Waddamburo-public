@@ -1304,7 +1304,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                             throw new InvalidDataException($"Note text movie is missing label '{label}'.");
                         return text;
                     }),
-                // The bar line of a 譜面分岐 check: lane_syousetsu's yellow "bunki" frame.
+                // The yellow bar line of a 譜面分岐 check.
                 chart.Branching is null || branchBar() is not { } bunki ? null : layers["lane_syousetsu"] with { Player = bunki },
                 layers.Layer("fukidashi_level_1p")?.Player,
                 // Each scene movie's role, the modcharts' universal markers (dancers, gauge, …).
@@ -1319,11 +1319,11 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             // The game's flight movies are flown from here (ours hear note.judged and roll.hit and fly themselves).
             _source.Judged += _flights.Trigger;
             _longNotes.Struck += _flights.Trigger;
-            // Null: the skin draws its branch bars itself (Nijiiro's bar movie has no "bunki").
+            // Null: the skin draws its branch bars itself.
             LumenPlayer? branchBar()
             {
                 var player = content("lane_syousetsu").CreatePlayer();
-                return player.TryGotoLabel("", "bunki", play: false) ? player : null;
+                return gameplaySkin.ShowBranchBar(player) ? player : null;
             }
             hitPoint = _presentation.HitPoint;
             // A modchart turns Don-chan's model (yaw, pitch, roll); 0 when it doesn't.

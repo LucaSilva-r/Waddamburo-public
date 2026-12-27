@@ -20,6 +20,9 @@ public interface IGameplaySkin
     /// <summary>The note flights to the gauge, on copies of the flight movie (and its Kadon copies).</summary>
     INoteFlights Flights(IEnumerable<LumenSceneLayer> layers, IEnumerable<LumenSceneLayer>? kadonLayers, LumenSceneLayer sceneOwn);
 
+    /// <summary>Turns a new player of the bar line movie into the yellow bar of a 譜面分岐 check; false: the skin draws its own.</summary>
+    bool ShowBranchBar(LumenPlayer bar) => bar.TryGotoLabel("", "bunki", play: false);
+
     /// <summary>A lane's movies, by role; <paramref name="gaugeRole"/> is the gauge the lane shows.</summary>
     ILaneMovies LaneMovies(IReadOnlyDictionary<string, LumenSceneLayer> layers, string gaugeRole, Func<int> gaugeSegments,
         LumenSceneLayer? kusudama);
