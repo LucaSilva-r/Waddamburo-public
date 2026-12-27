@@ -146,7 +146,8 @@
           "Waddamburo.Catalog": "[0.0.0-dev, )",
           "Waddamburo.Game": "[0.0.0-dev, )",
           "Waddamburo.Lumen": "[0.0.0-dev, )",
-          "Waddamburo.Platform.Sdl": "[0.0.0-dev, )"
+          "Waddamburo.Platform.Sdl": "[0.0.0-dev, )",
+          "Waddamburo.Providers.Tja": "[0.0.0-dev, )"
         }
       },
       "waddamburo.formats": {
@@ -173,6 +174,12 @@
           "Waddamburo.Formats": "[0.0.0-dev, )",
           "Waddamburo.Lumen": "[0.0.0-dev, )",
           "ppy.SDL3-CS": "[2026.722.0, )"
+        }
+      },
+      "waddamburo.providers.tja": {
+        "type": "Project",
+        "dependencies": {
+          "Waddamburo.Catalog": "[0.0.0-dev, )"
         }
       },
       "ImGui.NET": {

@@ -64,7 +64,7 @@ public sealed partial class AudioMixer
             transport.Gapless = true;
         else if (source is DecodingClipSource decoding)
             decoding.ReadAhead = true;
-        var voice = new DeviceVoice(handle, bus, volume, _createStream(), clip, loop, source, source is ScrubAudioSource);
+        var voice = new DeviceVoice(handle, bus, volume, _createStream(), clip, loop, source, source is ScrubAudioSource or AudioStreamTransport { Live: true });
         voice.Stream.Gain = gainOf(voice);
         _deviceVoices.Add(voice);
         // What can go now goes now (a clip whole): the pump only tops up.

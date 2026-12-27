@@ -21,6 +21,9 @@ public sealed class ScheduledAudioSource : IAudioStreamSource
     }
 
     public SdlAudioFormat Format => _source.Format;
+
+    /// <summary>It answers its host as it plays, so little of it may be queued ahead.</summary>
+    internal bool Live => _source is EditorPlayback;
     public bool IsCompleted => _ended;
     public Exception? Failure => _failure ?? _source.Failure;
     public long ProducedFrames => Interlocked.Read(ref _position);

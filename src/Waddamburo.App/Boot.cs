@@ -465,6 +465,8 @@ public static class Boot
             MovieViewer.RunTranslation(a.TranslatePath, a.WindowSize.Width, a.WindowSize.Height, a.FrameLimit, a.TickLimit, a.ScreenshotPath, a.InputTimeline);
             return 0;
         }
+        if (a.ChartPath is not null)
+            return ChartEditor.Run(a);
         if (a.SkinPath is not null)
         {
             MovieViewer.RunSkin(a.SkinPath, a.WindowSize.Width, a.WindowSize.Height, a.FrameLimit, a.TickLimit, a.ScreenshotPath, a.InputTimeline);

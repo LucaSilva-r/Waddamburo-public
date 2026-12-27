@@ -319,6 +319,14 @@ public sealed record PlayableChart
     public ImmutableArray<ChartBarLine> BarLines { get; }
     public ImmutableArray<PlayableLongNote> LongNotes { get; init; }
     public int NoteCount => HitObjects.Length;
+
+    /// <summary>Without the notes before a time: to play it from there.</summary>
+    public PlayableChart From(TimeSpan time) => this with
+    {
+        HitObjects = [.. HitObjects.Where(note => note.StartTime >= time)],
+        LongNotes = [.. LongNotes.Where(note => note.StartTime >= time)],
+    };
+
     /// <summary>Authored star rating, when the source has one.</summary>
     public int? Level { get; init; }
     /// <summary>Optional TJA base score and ten-combo increment.</summary>

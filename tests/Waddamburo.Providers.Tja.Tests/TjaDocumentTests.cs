@@ -117,4 +117,17 @@ public sealed class TjaDocumentTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new TjaPosition(5, 4));
         Assert.Equal(default, new TjaPosition(0, 16));
     }
+
+    [Fact]
+    public void ChartsComeAndGo()
+    {
+        var one = TjaDocument.Read("TITLE:A\nBPM:120\nCOURSE:Oni\nLEVEL:9\nBALLOON:7\n#START\n70000008,\n#END\n"u8);
+        var two = one.WithNewChart("Hard", 5, copied: 0);
+        Assert.Equal("Hard", two.Header(1, "COURSE"));
+        Assert.Equal("7", two.Header(1, "BALLOON"));
+        Assert.Equal(one.ToString() + "\nCOURSE:Hard\nLEVEL:5\nBALLOON:7\n\n#START\n70000008,\n#END\n", two.ToString());
+        Assert.Equal(one.ToString(), two.WithoutChart(1).ToString());
+        Assert.Equal("TITLE:A\nBPM:120\n\nCOURSE:Hard\nLEVEL:5\nBALLOON:7\n\n#START\n70000008,\n#END\n", two.WithoutChart(0).ToString());
+        Assert.Throws<InvalidOperationException>(() => one.WithoutChart(0));
+    }
 }

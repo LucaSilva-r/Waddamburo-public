@@ -52,7 +52,7 @@ public sealed class EffectEditorFiles(string playerPath, TaikoCourse course, str
         AtomicWrite(path, ChartModFile.WriteCourse(File.Exists(path) ? File.ReadAllBytes(path) : [], Course, document.Tracks));
     }
 
-    private static void AtomicWrite(string path, byte[] bytes)
+    internal static void AtomicWrite(string path, byte[] bytes)
     {
         var folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
         Directory.CreateDirectory(folder);

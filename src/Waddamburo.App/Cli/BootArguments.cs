@@ -33,6 +33,9 @@ internal sealed record BootArguments(string[] Raw)
     /// <summary>--translate[=folder]: the Green archive &amp; translation studio (overview + .ddp/.nut editing).</summary>
     public string? TranslatePath { get; init; }
 
+    /// <summary>--chart[=file]: the chart editor, on a TJA or a song to chart.</summary>
+    public string? ChartPath { get; init; }
+
     /// <summary>--lint-skin[=folder]: a skin's problems printed, exit 1 when one is an error (CI).</summary>
     public string? LintSkinPath { get; init; }
 
@@ -116,6 +119,7 @@ internal sealed record BootArguments(string[] Raw)
             RescriptPath = option(args, "--rescript="),
             SkinPath = option(args, "--skin=") ?? (args.Contains("--skin") ? "" : null),
             TranslatePath = option(args, "--translate=") ?? (args.Contains("--translate") ? "" : null),
+            ChartPath = option(args, "--chart=") ?? (args.Contains("--chart") ? "" : null),
             LintSkinPath = option(args, "--lint-skin=") ?? (args.Contains("--lint-skin") ? "" : null),
             CompileShadersPath = option(args, "--compile-shaders=") ?? (args.Contains("--compile-shaders") ? "" : null),
             LintJson = args.Contains("--json"),
@@ -124,7 +128,9 @@ internal sealed record BootArguments(string[] Raw)
                 ? new Waddamburo.App.Flow.DirectPlay(Path.GetFullPath(playChart),
                     Enum.Parse<Waddamburo.Catalog.TaikoCourse>(option(args, "--play-course=") ?? "oni", ignoreCase: true),
                     option(args, "--play-players=") == "2" ? 2 : 1,
-                    option(args, "--play-layout="), option(args, "--play-enso="))
+                    option(args, "--play-layout="), option(args, "--play-enso="),
+                    args.Contains("--play-test") ? new Waddamburo.App.Flow.DirectPlayTest(option(args, "--play-song="),
+                        TimeSpan.FromSeconds(double.Parse(option(args, "--play-from=") ?? "0", System.Globalization.CultureInfo.InvariantCulture))) : null)
                 : null,
             ScenePath = option(args, "--scene="),
             GameDataRoot = option(args, "--game-data="),
@@ -177,6 +183,7 @@ internal sealed record BootArguments(string[] Raw)
             || parsed.NulmPath is not null
             || parsed.SkinPath is not null
             || parsed.TranslatePath is not null
+            || parsed.ChartPath is not null
             || parsed.LintSkinPath is not null
             || parsed.CompileShadersPath is not null
             || parsed.DumpWdPath is not null

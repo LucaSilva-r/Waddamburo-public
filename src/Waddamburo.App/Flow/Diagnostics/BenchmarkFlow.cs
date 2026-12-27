@@ -27,6 +27,9 @@ internal sealed class BenchmarkFlow(GameShell shell) : FlowScene(shell)
     private GameplayAutoplay? _bot;
     private GameplayTimeline? _timeline;
     private AudioStreamTransport? _transport;
+    // A test play's: notes come up for this long before the first can be hit.
+    private static readonly TimeSpan TestLead = TimeSpan.FromSeconds(2);
+    private DirectPlayTest? _test;
     private readonly Stopwatch _clock = new(); // without audio
 
     /// <summary>The chart has ended (and a little after), or <see cref="Limit"/> has passed.</summary>
@@ -78,6 +81,9 @@ internal sealed class BenchmarkFlow(GameShell shell) : FlowScene(shell)
             _chart = ChartModFile.ApplyLayout(_chart, tracks);
             Shell.Application.Squeeze43 = tracks.TryGetValue("camera.aspect", out var aspect) && aspect.Any(key => key.Value < 1);
         }
+        _test = Play?.Test;
+        if (_test is not null)
+            _chart = _chart.From(_test.From);
         _timeline = new GameplayTimeline(_chart.AuthoredOffset, Beat * 8);
         PlayableChart[] charts = TwoPlayers ? [_chart, _chart] : [_chart];
         if (TwoPlayers && Play?.Layout is not null)
@@ -91,7 +97,15 @@ internal sealed class BenchmarkFlow(GameShell shell) : FlowScene(shell)
         _bot = new GameplayAutoplay(charts, 0);
         _clock.Restart();
         // --play headless keeps time by ticks: no click to follow.
-        if (Shell.Audio is { } audio && !(Play is not null && Shell.Headless))
+        if (_test is not null && Shell.Audio is { } output)
+        {
+            var song = new EditorPlayback(output.Mixer.Format);
+            if (_test.Song is { } file)
+                song.SetSong(EditorPlayback.Decode(file, output.Mixer.Format));
+            song.Play((_test.From - TestLead - _chart.AuthoredOffset).TotalSeconds, 1);
+            _transport = output.PlayTransport(new ScheduledAudioSource(song, TimeSpan.Zero, TimeSpan.Zero));
+        }
+        else if (Shell.Audio is { } audio && !(Play is not null && Shell.Headless))
         {
             var clicks = new ClickTrack(audio.Mixer.Format, Beat, ClickTrack.Tone(audio.Mixer.Format, 2000), ClickTrack.Tone(audio.Mixer.Format, 1000));
             _transport = audio.PlayTransport(new ScheduledAudioSource(clicks, TimeSpan.Zero, TimeSpan.Zero), AudioBus.Metronome);
@@ -110,7 +124,9 @@ internal sealed class BenchmarkFlow(GameShell shell) : FlowScene(shell)
     }
 
     // Headless: by ticks, so a run repeats exactly.
-    private TimeSpan chartTime() => _timeline!.ChartTime(_transport is { } transport && Shell.Audio is { } audio
+    private TimeSpan chartTime() => _test is { } test
+        ? (_transport is { } song ? Shell.Audio!.GetPosition(song) : _clock.Elapsed) + test.From - TestLead - TimeSpan.FromMilliseconds(Shell.Arcade.AudioOffsetMs)
+        : _timeline!.ChartTime(_transport is { } transport && Shell.Audio is { } audio
         ? audio.GetPosition(transport) : Shell.Headless ? TimeSpan.FromSeconds((Shell.Tick - _startTick) / 60d) : _clock.Elapsed);
 
     public override void Advance(LumenInputSnapshot input)
@@ -128,13 +144,18 @@ internal sealed class BenchmarkFlow(GameShell shell) : FlowScene(shell)
     public override LumenRenderSnapshot CreateSnapshot(float interpolation) =>
         Shell.Gameplay.CreateSnapshot(chartTime(), interpolation);
 
-    // The bot's presses only: the player's keys do nothing here.
+    // The bot's presses only: the player's keys do nothing here, but in a test play.
     public override void UpdateFrame(SdlKeyboardSnapshot keys)
     {
         if (_chart is null)
             return;
         var time = chartTime();
-        Shell.Gameplay.Advance(_bot!.Apply(new SdlKeyboardSnapshot([], null, keys.Timestamp), time), time);
+        if (_test is null)
+            Shell.Gameplay.Advance(_bot!.Apply(new SdlKeyboardSnapshot([], null, keys.Timestamp), time), time);
+        else
+            Shell.Gameplay.Advance(keys, time - TimeSpan.FromMilliseconds(Shell.Arcade.InputOffsetMs));
+        if (_test is not null && keys.Presses.Any(static press => press.Key == SdlKeyboardKey.Escape))
+            Done = true;
         if (time > _chart.Duration + After || time > Limit)
             Done = true;
     }

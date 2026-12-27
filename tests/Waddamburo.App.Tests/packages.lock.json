@@ -297,7 +297,8 @@
           "Waddamburo.Catalog": "[0.0.0-dev, )",
           "Waddamburo.Game": "[0.0.0-dev, )",
           "Waddamburo.Lumen": "[0.0.0-dev, )",
-          "Waddamburo.Platform.Sdl": "[0.0.0-dev, )"
+          "Waddamburo.Platform.Sdl": "[0.0.0-dev, )",
+          "Waddamburo.Providers.Tja": "[0.0.0-dev, )"
         }
       },
       "waddamburo.features": {

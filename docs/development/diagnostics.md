@@ -346,6 +346,9 @@ and `--play-enso=miku` to select an installed theme. Use `--window-size=960x720`
 With `--play-players=2`, supply a two-player layout so each lane uses its own tracks.
 Omitting the theme keeps the repeatable original mix. These options leave player settings unchanged.
 
+`--play-test` lets a person play instead of the bot, over `--play-song=/path/to/song.ogg` and from
+`--play-from=SECONDS` of the chart; Escape ends it. It is the [chart editor](chart-editor.md)'s test play.
+
 The bot plays a TJA chart on the gameplay screen straight after start-up, with no menus, then the game quits
 (`Waddamburo.App/Flow/BenchmarkFlow`, the benchmark's song with another chart). Headless (`--screenshot`) the
 song's time follows ticks and, while it plays, each loop runs exactly one tick as fast as the CPU allows (vsync

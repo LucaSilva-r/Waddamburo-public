@@ -75,6 +75,12 @@
           "ppy.SDL3-CS": "[2026.722.0, )"
         }
       },
+      "waddamburo.providers.tja": {
+        "type": "Project",
+        "dependencies": {
+          "Waddamburo.Catalog": "[0.0.0-dev, )"
+        }
+      },
       "ImGui.NET": {
         "type": "CentralTransitive",
         "requested": "[1.91.6.1, )",

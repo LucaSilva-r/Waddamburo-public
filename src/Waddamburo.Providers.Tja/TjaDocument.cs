@@ -158,6 +158,26 @@ public sealed class TjaDocument
     /// <summary>The chart longer by some empty measures.</summary>
     public TjaDocument Extended(int chart, int count) => withChart(chart, Charts[chart].Extended(count));
 
+    /// <summary>Another chart at the file's end, empty or with the measures of one that is there.</summary>
+    public TjaDocument WithNewChart(string course, int level, int? copied = null)
+    {
+        var index = Charts.Length;
+        string[] headers = ["", $"COURSE:{course}", $"LEVEL:{Number(level)}", ""];
+        var added = new TjaDocument(_headers.Insert(index, [.. headers.Select(line => line + _newLine)]),
+            Charts.Add(new("#START" + _newLine, [TjaMeasure.Empty], TjaMeasure.Empty, "#END" + _newLine)), _encoding, _newLine, _original, _originalText);
+        return copied is { } from ? added.WithMeasures(index, Charts[from].Measures) : added;
+    }
+
+    /// <summary>Without a chart and its own headers; the file keeps at least one.</summary>
+    public TjaDocument WithoutChart(int index)
+    {
+        if (Charts.Length < 2) throw new InvalidOperationException("The last chart of a file cannot be removed.");
+        // P2's half of a double chart may read its headers off P1's.
+        var needed = index + 1 < Charts.Length && !_headers[index + 1].Any(static line => key(line) == "COURSE");
+        var kept = _headers[index].Where(line => needed || (index == 0 && key(line).Length > 0 && !isCourseHeader(key(line))));
+        return new(_headers.RemoveAt(index).SetItem(index, [.. kept, .. _headers[index + 1]]), Charts.RemoveAt(index), _encoding, _newLine, _original, _originalText);
+    }
+
     private TjaDocument withChart(int index, TjaChart chart)
     {
         var edited = new TjaDocument(_headers, Charts.SetItem(index, chart), _encoding, _newLine, _original, _originalText);
