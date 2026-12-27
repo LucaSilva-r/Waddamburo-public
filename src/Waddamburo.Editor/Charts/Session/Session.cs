@@ -184,6 +184,7 @@ public sealed partial class ChartEditorSession : IDisposable
             _toFocus = null;
         }
         dialogs();
+        drawProblem();
         drawStatus();
     }
 
@@ -192,6 +193,29 @@ public sealed partial class ChartEditorSession : IDisposable
     {
         _settings.Closed.Remove(window);
         _toFocus = window;
+    }
+
+    private string? _dismissed;
+
+    // What went wrong, over the timeline's lower edge until it is right again or sent away.
+    private void drawProblem()
+    {
+        if ((_chart.Problem ?? _message ?? _readProblem) is not { } problem) _dismissed = null;
+        else if (problem != _dismissed)
+        {
+            var display = ImGui.GetIO().DisplaySize;
+            ImGui.SetNextWindowPos(new(display.X / 2, display.Y - 60 * _ui), ImGuiCond.Always, new(.5f, 1));
+            ImGui.SetNextWindowSizeConstraints(default, new(display.X * .7f, display.Y));
+            if (ImGui.Begin("##problem", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav))
+            {
+                if (ImGui.SmallButton("x")) _dismissed = problem;
+                ImGui.SameLine();
+                ImGui.PushTextWrapPos(display.X * .66f);
+                ImGui.TextColored(new Vector4(1, .75f, .4f, 1), problem);
+                ImGui.PopTextWrapPos();
+            }
+            ImGui.End();
+        }
     }
 
     private void drawStatus()

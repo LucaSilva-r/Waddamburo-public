@@ -369,3 +369,4 @@ original project-authored assets.
 
 - Destination: `src/Waddamburo.Editor/Charts/`
 - The chart editor's default keys, mouse gestures, panels, menus and their words, tools, row order, colours and clipboard text are those of the same PeepoDrumKit revision, learnt by reading its source, so that its users can go on as they are used to. No code, artwork or sound of it was copied or translated.
+- The meaning of a Malody taiko chart's fields (note styles, `bar_begin`, the sample note's offset) was learnt from the same PeepoDrumKit source, whose rules follow mc2tja; the reader is original.

@@ -69,7 +69,9 @@ public sealed class ChartEditorSettings
     public float BalloonVolume { get; set; } = 1;
     public float MetronomeVolume { get; set; } = 1;
 
-    public static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Waddamburo", "chart-editor.json");
+    public static string DefaultPath => Path.Combine(
+        // Without Create a folder that is not there yet is "", and the file would land in the current one.
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "Waddamburo", "chart-editor.json");
 
     /// <summary>The settings of a file; the defaults when there is none or it cannot be read.</summary>
     public static ChartEditorSettings Load(string path)
