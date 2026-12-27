@@ -60,4 +60,27 @@ public sealed class UpscaleToolTests
             Directory.Delete(cache, recursive: true);
         }
     }
+
+    // An icon is never upscaled while its movie loads (minutes on a Pentium, the game standing still): it is shown as it
+    // is, and enlarged the next time.
+    [NativeTextureFact]
+    public void AnIconIsEnlargedInTheBackground()
+    {
+        var cache = Directory.CreateTempSubdirectory("waddamburo-upscale").FullName;
+        try
+        {
+            using var tool = UpscaleTool.Find(cache, adopt: false)!;
+            var icon = new Waddamburo.Game.LumenTextureContent(0, 16, 16, [.. Enumerable.Repeat((byte)200, 16 * 16 * 4)]) { UpscaleFactor = 3 };
+            tool.Scale = 1;
+            Assert.Same(icon, tool.Enlarged(icon, bc7: true));
+            tool.Scale = 1.5;
+            Assert.Same(icon, tool.Enlarged(icon, bc7: true));
+            Assert.True(SpinWait.SpinUntil(() => tool.Load(UpscaleTool.Key(new UpscaleSource(icon))) is not null, TimeSpan.FromSeconds(30)));
+            Assert.Equal((24, 24, false), tool.Enlarged(icon, bc7: true) is var made ? (made.Width, made.Height, made.Upscalable) : default);
+        }
+        finally
+        {
+            Directory.Delete(cache, recursive: true);
+        }
+    }
 }
