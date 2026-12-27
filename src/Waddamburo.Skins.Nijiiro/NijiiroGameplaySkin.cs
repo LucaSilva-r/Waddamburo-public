@@ -1042,7 +1042,6 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             if (_dancerVariant[--_dancersOut] == 0) continue;
             _dancers.TryGotoLabel(dancer(_dancersOut), "out", play: true);
             _dancerLeaving[_dancersOut] = true;
-            _dancerFrame[_dancersOut] = 0;
         }
     }
 
@@ -1055,17 +1054,20 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             if (_dancerVariant[slot] == 0 || slot >= _dancersOut && !_dancerLeaving[slot]
                 || _dancers.InstanceFrame(dancer(slot)) is not { Frame: var frame })
                 continue;
+            if (_dancerLeaving[slot])
+            {
+                // "out" stops on its last frame.
+                if (frame < _dancers.InstanceFrameCount(dancer(slot)) - 1) continue;
+                _dancers.SetInstanceHidden($"pos{slot}", true);
+                _dancerLeaving[slot] = false;
+                continue;
+            }
             _dancers.TryGetLabelFrame(dancer(slot), "dance", out var danceStart);
             var over = frame < _dancerFrame[slot]; // its loop starts over
             var entered = _dancerFrame[slot] < danceStart && frame >= danceStart;
             _dancerFrame[slot] = frame;
             if (!over && !entered) continue;
-            if (_dancerLeaving[slot])
-            {
-                _dancers.SetInstanceHidden($"pos{slot}", true);
-                _dancerLeaving[slot] = false;
-            }
-            else if (slot > 0 && _dancers.InstanceFrame(dancer(0)) is { Frame: var centre } && centre >= danceStart && centre != frame)
+            if (slot > 0 && _dancers.InstanceFrame(dancer(0)) is { Frame: var centre } && centre >= danceStart && centre != frame)
                 _dancers.TryGotoFrame(dancer(slot), _dancerFrame[slot] = centre, play: true);
         }
     }

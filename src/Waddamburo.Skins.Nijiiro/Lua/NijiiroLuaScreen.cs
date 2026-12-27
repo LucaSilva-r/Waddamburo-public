@@ -133,6 +133,9 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
     /// <summary>The results are done (their WaitNextScene): the game decides when to leave.</summary>
     public bool AwaitingNextScene { get; private set; }
 
+    /// <summary>The script does not see the presses of this tick.</summary>
+    public void ForgetInput() => _triggeredInputs.Clear();
+
     /// <summary>The results' own time to leave: its script takes a decide only after a while, and leaves by itself after a minute.</summary>
     public bool ResultsOver => _lua.Globals["g_isFinishAllEffect"].IsTruthy;
 

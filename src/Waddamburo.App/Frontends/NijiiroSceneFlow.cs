@@ -349,12 +349,18 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
             }
             if (!_gameOver || results.GameOverShown)
             {
+                // Left before the script takes a decide: the don it would have played.
+                if (confirmedSide is not null && !results.ResultsOver)
+                {
+                    results.ForgetInput();
+                    _installation?.Audio.PlaySound("se_common_v12a", "don_c", -1);
+                }
                 if (_lastStage)
                 {
                     Shell.Players.Reset();
                     Shell.Credit.SongsPlayed = 0;
                 }
-                leave(_lastStage ? FlowScenes.Boot : Shell.Lobby.Session is not null ? FlowScenes.Online : FlowScenes.SongSelect, NijiiroScreens.Instance.ResultFade);
+                leave(_lastStage ? FlowScenes.Boot : Shell.Lobby.Session is not null ? FlowScenes.Online : FlowScenes.SongSelect, Shell.Screens.Fade);
             }
             return;
         }

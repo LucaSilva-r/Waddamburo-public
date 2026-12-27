@@ -113,9 +113,6 @@ internal sealed class NijiiroScreens : IScreenCompositions
 
     public SceneDefinition DanExitCover => field ??= loading("dan-exit-cover", "loading_kuro", ours.DanExitCover);
 
-    /// <summary>The results' way out (loading_kuro_result, a slower black).</summary>
-    public SceneDefinition ResultFade => field ??= loading("result-fade", "loading_kuro_result", ours.Fade);
-
     public SceneDefinition DanShutter => field ??= loading("dan-shutter", "loading_kuro", ours.DanShutter);
 
     public SceneDefinition DanSong => field ??= MovieFolder is not null
