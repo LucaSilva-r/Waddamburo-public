@@ -160,6 +160,63 @@ public sealed class ActionScriptTests
         Assert.Equal(0, player.CurrentFrame);
     }
 
+    [Fact]
+    public void AttachingAnUnknownExportIsReported()
+    {
+        // run fails on any diagnostic, with its code.
+        var failure = Assert.ThrowsAny<Exception>(() => run("this.attachMovie('No such clip', 'x', 5); stop();"));
+        Assert.Contains("LUM_AVM_ATTACH_EXPORT_NOT_FOUND", failure.Message, StringComparison.Ordinal);
+    }
+
+    // The walk collects only clips that may have a handler (children first, the highest depth first): one given its first
+    // handler while the walk runs still gets its turn if that is yet to come; a clip made meanwhile waits for the next tick.
+    [Fact]
+    public void AHandlerGivenDuringTheEnterFrameWalkRunsInItsTurn()
+    {
+        var (player, reports) = run("""
+            var low = this.createEmptyMovieClip("low", 101);
+            var inner = low.createEmptyMovieClip("inner", 1);
+            var giver = this.createEmptyMovieClip("giver", 102);
+            var high = this.createEmptyMovieClip("high", 103);
+            giver.onEnterFrame = function() {
+                report("giver");
+                if (_root.given) return;
+                _root.given = true;
+                high.onEnterFrame = function() { report("high"); };
+                inner.onEnterFrame = function() { report("inner"); };
+                low.onEnterFrame = function() { report("low"); };
+                _root.onEnterFrame = function() { report("root"); };
+                var made = _root.createEmptyMovieClip("made", 100);
+                made.onEnterFrame = function() { report("made"); };
+            };
+            stop();
+            """);
+        player.Advance();
+        Assert.Equal(["giver", "inner", "low", "root"], reports);
+        reports.Clear();
+        player.Advance();
+        Assert.Equal(["high", "giver", "inner", "low", "made", "root"], reports);
+    }
+
+    // Only branches that changed are walked for the next motion's start: a clip deep in still ones, moved, comes to rest
+    // there, and moves from there again.
+    [Fact]
+    public void AMovedClipStartsItsNextMotionWhereItCameToRest()
+    {
+        var (player, _) = run("""
+            var tick = 0;
+            this.onEnterFrame = function() { tick++; if (tick == 3 || tick == 6) clip._x += 10; };
+            stop();
+            """, beforeFirstFrame: movie => movie.SetNativeFill("clip", new Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey("fill")));
+        var moved = new List<float>();
+        for (var tick = 0; tick < 7; tick++)
+        {
+            player.Advance();
+            moved.Add(player.CreateRenderSnapshot(1).Quads[0].TopLeft.X - player.CreateRenderSnapshot(0).Quads[0].TopLeft.X);
+        }
+        Assert.Equal([0, 0, 10, 0, 0, 10, 0], moved);
+    }
+
     [Theory]
     [InlineData("report(1 + 2 * 3, (1 + 2) * 3, 7 % 4, 10 / 4, -3, 2 - 5);", "7,9,3,2.5,-3,-3")]
     // Flash 8's String methods: negative starts from the end where Flash takes them, a missing length to the end.

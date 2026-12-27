@@ -104,7 +104,7 @@ public sealed partial class LumenPlayer
     void IAvm1Host.WriteVariable(Avm1ExecutionContext context, string name, Avm1Value value)
     {
         var instance = (DisplayInstance)context.Owner;
-        instance.Variables[name] = value;
+        writeVariable(instance, name, value);
     }
 
     // The context has already looked in the transient tables of its call chain.
@@ -430,7 +430,7 @@ public sealed partial class LumenPlayer
             var exported = _movie.Sprites
                 .Select(sprite => _sprites[sprite.CharacterId])
                 .FirstOrDefault(timeline => timeline.ExportName == linkage);
-            if (exported.ExportName is null)
+            if (exported is null)
             {
                 reportOnce(
                     "LUM_AVM_ATTACH_EXPORT_NOT_FOUND",

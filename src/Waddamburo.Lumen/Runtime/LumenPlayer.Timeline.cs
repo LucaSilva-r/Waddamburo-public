@@ -16,7 +16,7 @@ public sealed partial class LumenPlayer
         _root.Playing = play;
         enqueueCurrentFrameActions(_root);
         drainActions();
-        resetInterpolation(_root);
+        snapshotInstances(_root);
     }
 
     /// <summary>
@@ -152,6 +152,8 @@ public sealed partial class LumenPlayer
         var timeline = _sprites[instance.CharacterId];
         if ((uint)targetFrame >= (uint)timeline.Frames.Length)
             throw new ArgumentOutOfRangeException(nameof(targetFrame));
+        if (timeline.Frames.Length > 1)
+            instance.Mark(ClipMarks.Animated);
 
         var keyFrame = -1;
         foreach (var (frame, _) in timeline.KeyFrames)
@@ -188,7 +190,7 @@ public sealed partial class LumenPlayer
     {
         if (!instance.Playing)
             return;
-        var timeline = _sprites[instance.CharacterId];
+        var timeline = timelineOf(instance);
         if (timeline.Frames.Length == 0)
             return;
         // Flash: a one-frame timeline has nowhere to go, so playing it neither loops nor re-runs its
@@ -204,12 +206,15 @@ public sealed partial class LumenPlayer
         enterFrame(instance, nextFrame, queueActions);
     }
 
+    // rewindTimeline's lists, reused: short loops rewind every few ticks.
+    private readonly Stack<Dictionary<long, DisplayInstance>> _reusableChildren = new();
+
     private void rewindTimeline(DisplayInstance instance, int targetFrame, bool queueActions)
     {
         // The timeline's children come out from the end (RemoveAt shifts what follows; nothing does there): a song
         // select scroll rewinds clips with many children every tick.
         var children = instance.Children;
-        var reusable = new Dictionary<long, DisplayInstance>();
+        var reusable = _reusableChildren.TryPop(out var free) ? free : [];
         for (var index = children.Count - 1; index >= 0; index--)
         {
             var child = children.GetValueAtIndex(index);
@@ -231,20 +236,27 @@ public sealed partial class LumenPlayer
             foreach (var child in reusable.Values)
                 child.Removed = true;
             instance.ReusableTimelineChildren = null;
+            reusable.Clear();
+            _reusableChildren.Push(reusable);
         }
         foreach (var child in childrenOf(instance))
         {
             child.PreviousTransform = null;
             child.PreviousMultiply = null;
+            child.Mark(ClipMarks.Moved);
         }
     }
 
+    private SpriteTimeline timelineOf(DisplayInstance instance) => instance.Timeline ??= _sprites[instance.CharacterId];
+
     private void enterFrame(DisplayInstance instance, int frame, bool queueActions)
     {
-        var timeline = _sprites[instance.CharacterId];
+        var timeline = timelineOf(instance);
         if ((uint)frame >= (uint)timeline.Frames.Length)
             return;
         instance.Frame = frame;
+        if (timeline.Frames.Length > 1)
+            instance.Mark(ClipMarks.Animated);
         _frameDepth++;
         try
         {
@@ -262,6 +274,7 @@ public sealed partial class LumenPlayer
     private void queueConstruction(DisplayInstance instance, Avm1FunctionValue function)
     {
         instance.ScriptPrototype = function.GetProperty("prototype").Value.Object as Avm1Object;
+        markScripted(instance);
         _pendingConstructions.Add((instance, function));
     }
 
@@ -288,25 +301,25 @@ public sealed partial class LumenPlayer
         ImmutableArray<LmbTimelineCommand> commands,
         bool queueActions)
     {
-        foreach (var command in commands)
+        foreach (ref readonly var command in commands.AsSpan())
         {
-            switch (command)
+            switch (command.Kind)
             {
-                case { Kind: LmbCommandKind.PlaceObject } place:
-                    applyPlacement(instance, place, queueActions);
+                case LmbCommandKind.PlaceObject:
+                    applyPlacement(instance, command, queueActions);
                     break;
-                case { Kind: LmbCommandKind.RemoveObject } remove:
+                case LmbCommandKind.RemoveObject:
                     // From PackedDepth, the word the file carries: a command made `with { PackedDepth = ... }` (the movie editor's
                     // clears) keeps its template's Depth.
-                    var depth = TimelineDepthBase + (int)(remove.PackedDepth >> 16);
+                    var depth = TimelineDepthBase + (int)(command.PackedDepth >> 16);
                     if (instance.Children.TryGetValue(depth, out var removed))
                     {
                         instance.Children.Remove(depth);
                         removed.Removed = true;
                     }
                     break;
-                case { Kind: LmbCommandKind.DoAction } action when queueActions:
-                    enqueueAction(instance, action);
+                case LmbCommandKind.DoAction when queueActions:
+                    enqueueAction(instance, command);
                     break;
             }
         }
@@ -350,7 +363,7 @@ public sealed partial class LumenPlayer
         while (_pendingActions.Count > 0 && processed < _limits.MaxPendingActions)
         {
             var remaining = _limits.MaxPendingActions - processed;
-            var batch = _pendingActions
+            var batch = _pendingActions.Count == 1 ? [_pendingActions[0]] : _pendingActions
                 .OrderBy(action => action.Instance.HierarchyDepth)
                 .ThenBy(action => action.Sequence)
                 .Take(remaining)
@@ -439,6 +452,58 @@ public sealed partial class LumenPlayer
     private void dispatchEnterFrameHandlers(DisplayInstance? subtree, List<DisplayInstance> instances)
     {
         collectInstancesPostOrder(subtree ?? _root, instances);
+        var newest = Avm1Ids.Last;
+        var late = _lateHandlers.Count;
+        _dispatching++;
+        try { runEnterFrameHandlers(subtree ?? _root, instances, newest, late); }
+        finally
+        {
+            if (--_dispatching == 0)
+                _lateHandlers.Clear();
+        }
+    }
+
+    // Clips given their first handler while handlers run: not collected, but one a full walk would still have come to runs.
+    private readonly List<DisplayInstance> _lateHandlers = [];
+    private int _dispatching;
+
+    private void markScripted(DisplayInstance instance)
+    {
+        instance.Mark(ClipMarks.Scripted);
+        if (_dispatching > 0)
+            _lateHandlers.Add(instance);
+    }
+
+    private void writeVariable(DisplayInstance instance, string name, Avm1Value value)
+    {
+        instance.Variables[name] = value;
+        if (name == "onEnterFrame")
+            markScripted(instance);
+    }
+
+    private static bool holds(DisplayInstance top, DisplayInstance? clip)
+    {
+        while (clip is not null && !ReferenceEquals(clip, top))
+            clip = clip.Parent;
+        return clip is not null;
+    }
+
+    /// <summary>Whether the enter-frame walk (children before their holder, the last child first) comes to a clip before another.</summary>
+    private static bool runsBefore(DisplayInstance clip, DisplayInstance other)
+    {
+        // Both of one tree (holds): up to the two siblings that hold them.
+        var (left, right) = (clip, other);
+        while (left.HierarchyDepth > other.HierarchyDepth) left = left.Parent!;
+        while (right.HierarchyDepth > clip.HierarchyDepth) right = right.Parent!;
+        if (ReferenceEquals(left, right))
+            return clip.HierarchyDepth > other.HierarchyDepth;
+        while (!ReferenceEquals(left.Parent, right.Parent))
+            (left, right) = (left.Parent!, right.Parent!);
+        return left.Depth > right.Depth;
+    }
+
+    private void runEnterFrameHandlers(DisplayInstance top, List<DisplayInstance> instances, int newest, int late)
+    {
         if (instances.Count > _limits.MaxPendingActions)
         {
             reportOnce(
@@ -448,8 +513,9 @@ public sealed partial class LumenPlayer
                 $"Enter-frame candidate count {instances.Count} exceeds the {_limits.MaxPendingActions}-event limit.");
             instances.RemoveRange(_limits.MaxPendingActions, instances.Count - _limits.MaxPendingActions);
         }
-        foreach (var instance in instances)
+        for (var at = 0; at < instances.Count; at++)
         {
+            var instance = instances[at];
             if (instance.Removed)
                 continue;
             // Its own handler or its class's (as readMember finds them, without the child names, built-in properties and
@@ -461,11 +527,21 @@ public sealed partial class LumenPlayer
             {
                 function.ProfileName ??= "onEnterFrame";
                 invokeFunction(instance, function, instance, []);
+                for (; late < _lateHandlers.Count; late++)
+                {
+                    var added = _lateHandlers[late];
+                    if (added.AvmId > newest || !holds(top, added) || !runsBefore(instance, added) || instances.Contains(added))
+                        continue; // made since the walk, outside it, its turn passed, or collected
+                    var place = at + 1;
+                    while (place < instances.Count && runsBefore(instances[place], added))
+                        place++;
+                    instances.Insert(place, added);
+                }
             }
         }
     }
 
-    private void enqueueAction(DisplayInstance instance, LmbTimelineCommand action)
+    private void enqueueAction(DisplayInstance instance, in LmbTimelineCommand action)
     {
         if (_pendingActions.Count >= _limits.MaxPendingActions)
         {

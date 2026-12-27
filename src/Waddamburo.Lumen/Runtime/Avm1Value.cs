@@ -17,6 +17,8 @@ internal static class Avm1Ids
 
     // ponytail: not atomic; two threads racing only share a number, which a hash tolerates.
     public static int Next() => ++s_next;
+
+    public static int Last => s_next;
 }
 
 internal enum Avm1Kind : byte

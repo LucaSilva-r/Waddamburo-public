@@ -839,6 +839,8 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             };
             // Waiwai has no player gauge: both play on the shared voltage.
             var gaugeMovie = layers.Layer(gaugeName)?.Player;
+            // The other courses' gauges: never drawn, so never advanced (three of them were a third of Nijiiro's movie time).
+            bool otherGauge(string name) => name.StartsWith("gage_don_1p_", StringComparison.Ordinal) && name != gaugeName;
             var gauge = TaikoSoulGauge.For(chart, course, dan?.ExactGauge == true);
             var score = new TaikoScore(chart, WindowsFor(chart, course).Good);
             long shownScore() => arcadeScore ? score.Arcade : score.Shown;
@@ -986,7 +988,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                 || NoteMovieNames.Contains(pair.Key)).Select(pair => pair.Value)];
             _dancers = layers.Layer("dance")?.Player;
             // Shared movies are advanced by the first lane only.
-            _fixedLayers = [.. layers.Values.Except(_beatLayers)];
+            _fixedLayers = [.. layers.Where(pair => !otherGauge(pair.Key)).Select(static pair => pair.Value).Except(_beatLayers)];
             // What the score, combo, gauge and results count: the play itself (an online partner's shadow), not what's shown.
             ITaikoJudgementSource counted = _live is null ? _source : _session;
             counted.LongNoteHit += progress =>
@@ -1231,7 +1233,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             // courses' gauges and the movies both players share are left out; so are skin movies
             // without a traced depth.
             bool drawn(string name) => name != "don3d" && name != "lane_syousetsu" && !name.StartsWith("onp_", StringComparison.Ordinal)
-                && !(name.StartsWith("gage_don_1p_", StringComparison.Ordinal) && name != gaugeName)
+                && !otherGauge(name)
                 && !(players == 2 && GameplaySceneComposition.SharedRoles.Contains(name));
             var background = layers.Where(pair => drawn(pair.Key) && GameplaySceneComposition.Depth(pair.Key) > 2000).ToArray();
             var foreground = layers.Where(pair => GameplaySceneComposition.Depth(pair.Key) <= 1000

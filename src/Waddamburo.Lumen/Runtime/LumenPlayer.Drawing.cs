@@ -9,7 +9,7 @@ public sealed partial class LumenPlayer
 {
     private void applyPlacement(
         DisplayInstance parent,
-        LmbTimelineCommand placement,
+        in LmbTimelineCommand placement,
         bool queueActions)
     {
         var depth = TimelineDepthBase + placement.Depth;
@@ -102,7 +102,7 @@ public sealed partial class LumenPlayer
             };
     }
 
-    private void applyPlacementFields(DisplayInstance instance, LmbTimelineCommand placement, bool isNew)
+    private void applyPlacementFields(DisplayInstance instance, in LmbTimelineCommand placement, bool isNew)
     {
         if (placement.NameStringIndex != 0 && placement.NameStringIndex < _movie.Strings.Length)
             instance.Name = _movie.Strings[checked((int)placement.NameStringIndex)].Value;
@@ -655,10 +655,10 @@ public sealed partial class LumenPlayer
         }
     }
 
-    // The tree walks run every tick over every clip: index loops (SortedList's enumerators are heap objects).
+    // The tree walks run every tick: only the branches marked for them (ClipMarks), by index loops (SortedList's enumerators are heap objects).
     private static void collectPlayingInstances(DisplayInstance instance, List<DisplayInstance> destination)
     {
-        if (instance.Removed)
+        if (instance.Removed || (instance.Marks & ClipMarks.Animated) == 0)
             return;
         if (instance.Frame >= 0)
             destination.Add(instance);
@@ -669,7 +669,7 @@ public sealed partial class LumenPlayer
 
     private static void collectInstancesPostOrder(DisplayInstance instance, List<DisplayInstance> destination)
     {
-        if (instance.Removed)
+        if (instance.Removed || (instance.Marks & ClipMarks.Scripted) == 0)
             return;
         var children = instance.Children.Values;
         for (var index = children.Count - 1; index >= 0; index--)
@@ -677,10 +677,12 @@ public sealed partial class LumenPlayer
         destination.Add(instance);
     }
 
+    // What is on screen becomes where the next motion starts. An unmarked branch has not changed since it was last asked.
     private static void snapshotInstances(DisplayInstance instance)
     {
-        if (instance.Removed)
+        if (instance.Removed || (instance.Marks & ClipMarks.Moved) == 0)
             return;
+        instance.Marks &= ~ClipMarks.Moved;
         instance.PreviousTransform = instance.Transform;
         instance.PreviousMultiply = instance.Color.Multiply;
         instance.PreviousVisible = instance.Visible;
@@ -704,17 +706,6 @@ public sealed partial class LumenPlayer
 
             public bool MoveNext() => ++_index < list.Count;
         }
-    }
-
-    private static void resetInterpolation(DisplayInstance instance)
-    {
-        if (instance.Removed)
-            return;
-        instance.PreviousTransform = instance.Transform;
-        instance.PreviousMultiply = instance.Color.Multiply;
-        instance.PreviousVisible = instance.Visible;
-        foreach (var child in childrenOf(instance))
-            resetInterpolation(child);
     }
 
     private static void clearChildren(DisplayInstance instance)
@@ -997,7 +988,7 @@ public sealed partial class LumenPlayer
         new(color.Red / 256f, color.Green / 256f, color.Blue / 256f, color.Alpha / 256f);
 
     /// <summary>A clip's children by depth; every change counts in <see cref="Version"/> (DisplayInstance.ChildNamed).</summary>
-    private sealed class ChildList : SortedList<long, DisplayInstance>
+    private sealed class ChildList(DisplayInstance owner) : SortedList<long, DisplayInstance>
     {
         public int Version;
 
@@ -1008,6 +999,7 @@ public sealed partial class LumenPlayer
             {
                 base[depth] = value;
                 Version++;
+                owner.Mark(value.Marks);
             }
         }
 
@@ -1015,6 +1007,7 @@ public sealed partial class LumenPlayer
         {
             base.Add(depth, child);
             Version++;
+            owner.Mark(child.Marks);
         }
 
         public new bool Remove(long depth)

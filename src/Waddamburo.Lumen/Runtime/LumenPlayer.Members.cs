@@ -64,6 +64,7 @@ public sealed partial class LumenPlayer
             clone.Variables.Add(variableName, value);
         foreach (var (depth, child) in source.Children)
             clone.Children.Add(depth, cloneInstance(child, clone, child.Name));
+        clone.Mark(source.Marks);
         return clone;
     }
 
@@ -313,6 +314,7 @@ public sealed partial class LumenPlayer
     private void constructInstance(DisplayInstance instance, Avm1FunctionValue function)
     {
         instance.ScriptPrototype = function.GetProperty("prototype").Value.Object as Avm1Object;
+        markScripted(instance);
         var result = invokeFunction(instance, function, instance, []);
         if (result.Found)
         {
@@ -386,7 +388,7 @@ public sealed partial class LumenPlayer
                 foreach (var action in childTimeline.Frames[child.Frame].OfKind(LmbCommandKind.DoAction))
                     enqueueAction(child, action);
             }
-            resetInterpolation(instance);
+            snapshotInstances(instance);
         }
         instance.Playing = play;
     }
@@ -560,7 +562,7 @@ public sealed partial class LumenPlayer
                         instance.Shader = (instance.Shader ?? new Rendering.LumenShader("", default, default)) with { Name = shaderName };
                     return;
                 default:
-                    instance.Variables[name] = value;
+                    writeVariable(instance, name, value);
                     return;
             }
         }

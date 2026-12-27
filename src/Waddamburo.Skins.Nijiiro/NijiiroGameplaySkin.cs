@@ -410,7 +410,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         _laneHit?.TryGotoLabel("gogo", "normal", play: false);
         _laneHit?.TryGotoLabel("hit_effect", "hit_no", play: false);
         _hitEffect = movie("lane_hit_effect");
-        if (_hitEffect is not null) _hitEffect.Hidden = true;
+        if (_hitEffect is not null) _hitEffect.Hidden = _hitEffect.Resting = true; // only its copies show
         // tamashii_gage: one movie, the course's clear line by label, its bar main_<course>_1p.
         var course = gaugeRole switch
         {
@@ -456,6 +456,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         _banner = movie("action_result");
         foreach (var version in Banners)
             _banner?.SetInstanceHidden(version, true);
+        if (_banner is not null) _banner.Resting = true; // until song.ended
         // Dancers: three (or one) from the start, the others join and leave with the gauge.
         _dancers = movie("dance");
         if (_dancers is not null)
@@ -697,6 +698,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 var (version, text) = !cleared ? ("failMc", "fail")
                     : !arguments[1].AsBoolean() ? ("successMc", "clear")
                     : (_allGreat ? "dondafullMc" : "fullcomboMc", "full");
+                _banner.Resting = false;
                 _banner.SetInstanceHidden(version, false);
                 _banner.TryGotoLabel(version, "start", play: true);
                 _banner.Advance(LumenInputSnapshot.Empty);

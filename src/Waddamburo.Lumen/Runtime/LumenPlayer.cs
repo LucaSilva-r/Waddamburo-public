@@ -295,7 +295,15 @@ public sealed partial class LumenPlayer : IAvm1Host
 
         public bool Playing { get; set; } = true;
 
-        public bool Visible { get; set; } = true;
+        public bool Visible
+        {
+            get;
+            set
+            {
+                if (field != value) Mark(ClipMarks.Moved);
+                field = value;
+            }
+        } = true;
         public bool HiddenByHost { get; set; }
         public float HostRenderScale { get; set; } = 1;
 
@@ -351,9 +359,35 @@ public sealed partial class LumenPlayer : IAvm1Host
 
         public Rendering.LumenShader? Shader { get; set; }
 
-        public LumenMatrix Transform { get; set; } = LumenMatrix.Identity;
+        public LumenMatrix Transform
+        {
+            get;
+            set
+            {
+                if (field != value) Mark(ClipMarks.Moved);
+                field = value;
+            }
+        } = LumenMatrix.Identity;
 
-        public ColorState Color { get; set; } = ColorState.Identity;
+        public ColorState Color
+        {
+            get;
+            set
+            {
+                if (field.Multiply != value.Multiply) Mark(ClipMarks.Moved);
+                field = value;
+            }
+        } = ColorState.Identity;
+
+        /// <summary>What holds for it or for a clip below it: a walk made every tick leaves out the branches without its mark.</summary>
+        public ClipMarks Marks { get; set; } = ClipMarks.Moved;
+
+        /// <summary>Marks it and every clip that holds it (a marked clip's holders are marked already).</summary>
+        public void Mark(ClipMarks marks)
+        {
+            for (var clip = this; clip is not null && (clip.Marks & marks) != marks; clip = clip.Parent)
+                clip.Marks |= marks;
+        }
 
         public LumenMatrix? PreviousTransform { get; set; }
 
@@ -363,7 +397,7 @@ public sealed partial class LumenPlayer : IAvm1Host
 
         // A sorted list, not a SortedDictionary: enumerating that allocated a stack and its node array per clip per
         // frame (~45 MiB/s uncapped); a clip has tens of children, so its array insertion costs nothing.
-        public ChildList Children { get; } = [];
+        public ChildList Children => field ??= new(this);
 
         // The first live child of each name, in depth order: every member read on a clip asks it (a variable read
         // misses it), so it is a map rebuilt only when the children, a name or a removal changed.
@@ -388,6 +422,9 @@ public sealed partial class LumenPlayer : IAvm1Host
 
         public Dictionary<long, DisplayInstance>? ReusableTimelineChildren { get; set; }
 
+        /// <summary>Its sprite's timeline once asked for (LumenPlayer.timelineOf).</summary>
+        public SpriteTimeline? Timeline { get; set; }
+
         public Dictionary<string, Avm1Value> Variables { get; } = new(StringComparer.Ordinal);
 
         public Avm1Object? ScriptPrototype { get; set; }
@@ -395,7 +432,22 @@ public sealed partial class LumenPlayer : IAvm1Host
         public Avm1FunctionValue? ConstructedClass { get; set; }
     }
 
-    private readonly record struct SpriteTimeline(
+    [Flags]
+    private enum ClipMarks : byte
+    {
+        None = 0,
+
+        /// <summary>Its place, colour or visibility changed since the last snapshot (LumenPlayer.snapshotInstances clears it).</summary>
+        Moved = 1,
+
+        /// <summary>A timeline of more than one frame: the others never advance. Never cleared.</summary>
+        Animated = 2,
+
+        /// <summary>A class or an onEnterFrame of its own: it may have a handler to run each tick. Never cleared.</summary>
+        Scripted = 4,
+    }
+
+    private sealed record SpriteTimeline(
         uint CharacterId,
         string? ExportName,
         ImmutableArray<ImmutableArray<LmbTimelineCommand>> Frames,

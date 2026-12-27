@@ -316,6 +316,8 @@ public sealed partial class LumenPlayer
     public void Advance(LumenInputSnapshot inputSnapshot)
     {
         ArgumentNullException.ThrowIfNull(inputSnapshot);
+        if (Resting)
+            return;
         if (!LumenScriptProfiler.Enabled)
         {
             advance(inputSnapshot);
@@ -420,7 +422,7 @@ public sealed partial class LumenPlayer
             _pendingActions.Clear();
             _root.Frame = frame;
             _root.Playing = play;
-            resetInterpolation(_root);
+            snapshotInstances(_root);
         }
         else
             seekCore(frame, play);
@@ -508,7 +510,7 @@ public sealed partial class LumenPlayer
             edge("goto", $"{instancePath} '{label}'{(play ? "" : " stop")}");
         jumpInstance(instance, frame, play);
         drainActions();
-        resetInterpolation(instance);
+        snapshotInstances(instance);
         return true;
     }
 
@@ -522,7 +524,7 @@ public sealed partial class LumenPlayer
             return false;
         jumpInstance(instance, frame, play);
         drainActions();
-        resetInterpolation(instance);
+        snapshotInstances(instance);
         return true;
     }
 
@@ -605,7 +607,7 @@ public sealed partial class LumenPlayer
         {
             Multiply = instance.Color.Multiply with { Alpha = alpha },
         };
-        resetInterpolation(instance);
+        snapshotInstances(instance);
         return true;
     }
 
@@ -615,7 +617,7 @@ public sealed partial class LumenPlayer
         if (hostFind(instancePath, "tint") is not { } instance)
             return false;
         instance.Color = instance.Color with { Multiply = new(red, green, blue, instance.Color.Multiply.Alpha) };
-        resetInterpolation(instance);
+        snapshotInstances(instance);
         return true;
     }
 
@@ -719,7 +721,7 @@ public sealed partial class LumenPlayer
         switch (readScriptValue(path[..split]))
         {
             case DisplayInstance instance:
-                instance.Variables[name] = written;
+                writeVariable(instance, name, written);
                 return true;
             case Avm1ArrayObject array:
                 return array.TrySetIndexedProperty(name, written, _limits.MaxStackValues);
@@ -766,6 +768,9 @@ public sealed partial class LumenPlayer
         get => _root.HiddenByHost;
         set => _root.HiddenByHost = value;
     }
+
+    /// <summary>Holds the whole movie where it is: <see cref="Advance()"/> does nothing. For one out of sight with nothing to do.</summary>
+    public bool Resting { get; set; }
 
     /// <summary>Keeps a clip from being drawn whatever its script does with _visible, until asked otherwise.</summary>
     public bool SetInstanceHidden(string instancePath, bool hidden)
@@ -865,7 +870,7 @@ public sealed partial class LumenPlayer
         clip.ScriptTransformed = true;
         clip.Transform = scale ? compose(clip.Transform, x, y, decompose(clip.Transform).Rotation)
             : clip.Transform with { X = x, Y = y };
-        resetInterpolation(clip);
+        snapshotInstances(clip);
     }
 
     public void SetInstanceColour(string path, LumenRenderColor multiply, LumenRenderColor? add = null)
@@ -873,7 +878,7 @@ public sealed partial class LumenPlayer
         if (findInstance(path) is not { } clip) return;
         clip.ScriptColored = true;
         clip.Color = new ColorState(multiply, add ?? LumenRenderColor.Transparent);
-        resetInterpolation(clip);
+        snapshotInstances(clip);
     }
 
     private DisplayInstance? findTextTarget(DisplayInstance root)
@@ -1050,7 +1055,7 @@ public sealed partial class LumenPlayer
         used(value, "write", clipPath, LumenEdgeLog.Enabled ? ":" + member : null);
         if (findInstance(clipPath) is not { } instance)
             return false;
-        instance.Variables[member] = value;
+        writeVariable(instance, member, value);
         return true;
     }
 

@@ -85,12 +85,16 @@ internal abstract class SkinOverlayMovie
     // that's gone) does nothing in Flash and is no failure.
     private static readonly string[] Broken = ["LUM_AVM_CALL_UNRESOLVED", "LUM_AVM_CONSTRUCTOR_UNRESOLVED",
         "LUM_AVM_STACK_UNDERFLOW", "LUM_AVM_CALL_LIMIT", "LUM_ACTION_LIMIT", "LUM_HOST_CALL_FAILED"];
-    private int _ticks;
+    private int _ticks, _unseen;
 
     /// <summary>One tick: the movie plays; an answer overdue, or a script error, fails it.</summary>
     public void Advance()
     {
         if (Failed)
+            return;
+        // Out of sight a second, its last revision drawn: it rests until it shows or has something new to draw.
+        _unseen = Hidden && _answered >= _revision ? _unseen + 1 : 0;
+        if (_unseen > 60)
             return;
         // The interface size (app scope): an overlay that lays out rows by script fits fewer when it grows.
         Player.Publish("ui.scale", LumenHostValue.FromNumber(Math.Round(Home.OverlayMenu.Scale, 3))); // Green's too

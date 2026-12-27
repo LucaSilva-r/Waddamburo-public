@@ -147,7 +147,7 @@ public sealed partial class LumenPlayer
             return false;
         jumpInstance(instance, frame, play);
         drainActions();
-        resetInterpolation(instance);
+        snapshotInstances(instance);
         return true;
     }
 
