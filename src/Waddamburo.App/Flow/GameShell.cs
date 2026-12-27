@@ -639,6 +639,10 @@ internal sealed partial class GameShell : IDisposable
             (Strings.T("display.keep"), () => complete(true)), _home.BuiltInSettings || !Arcade.Home);
     }
 
+    // The settings file sits in USRDIR/waddamburo, the caches under it unless cache_folder moves them.
+    private string? cacheRoot => Options.ArcadePath is { } settings
+        ? ArcadeSettings.CacheRoot(Path.GetDirectoryName(Path.GetFullPath(settings))!, Arcade.CacheFolder) : null;
+
     // Don-chan's face, body and limbs.
     private static readonly (uint, uint, uint) DonColors = (0xF94C2Cu, 0x6CC3C6u, 0xF8F0DCu);
 
@@ -797,6 +801,8 @@ internal sealed partial class GameShell : IDisposable
             // Nijiiro's frontend: its own Don-chan (Data/x64's model and animation folders).
             var donRoot = Frontend.ScriptedScreens ? Frontends.NijiiroSceneFlow.DataFolder(Arcade) : options.DonRoot;
             DonRenderer = donRoot is null || !Frontend.Mascot ? null : Application.CreateDonRenderer(donRoot);
+            if (DonRenderer is not null && cacheRoot is { } pictures)
+                DonRenderer.PortraitCache = Path.Combine(pictures, "costume-pictures");
             Don = DonRenderer is null ? null : new DonPresentationController(DonRenderer);
             GreenSkin.Don = Don;
             if (Skin.Gameplay is Waddamburo.Skins.Nijiiro.NijiiroGameplaySkin nijiiro && Don is { } nijiiroDon)
@@ -973,9 +979,6 @@ internal sealed partial class GameShell : IDisposable
                 Setup = new Frontends.WaddamburoSetup(this, waddamburoBook, options.ScoresPath) { SeatFirst = Frontend.ScriptedScreens };
             else if (Arcade.Home && Options.Accounts is { } setupBook)
                 _playerSetup = new PlayerSetupController(this, setupBook, options.FontPath, options.ServiceFontPath ?? options.FontPath, options.ScoresPath);
-            // The settings file sits in USRDIR/waddamburo, the caches under it unless cache_folder moves them.
-            var cacheRoot = options.ArcadePath is { } settings
-                ? ArcadeSettings.CacheRoot(Path.GetDirectoryName(Path.GetFullPath(settings))!, Arcade.CacheFolder) : null;
             (MovieContent, Upscale) = GameMovieContent.Create(Application, Skin, Path.GetFullPath(assetRoot), cacheRoot, () => Arcade);
             // Movie packages (USRDIR/waddamburo/movies/<archive>/<movie>) replace the game's movies one by one.
             var skinHome = options.ArcadePath is { } home ? Path.GetDirectoryName(Path.GetFullPath(home)) : null;

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Bgfx;
@@ -109,7 +110,8 @@ public sealed unsafe partial class SdlDonRenderer
     private static Matrix4x4 nijiiroPuchiFloat(double ticks, bool otherSide) =>
         Matrix4x4.CreateTranslation((otherSide ? 15f : -15f) / NijiiroScale, (15.25f - (float)Math.Cos(ticks * Math.Tau / 80)) / NijiiroScale, 10f / NijiiroScale);
 
-    private void setNijiiroCostume(int playerIndex, int? whole, int head, int body, int paint, int variant)
+    // What a costume is put together from: its models and its face atlas (those this install lacks: the plain ones).
+    private (string[] Models, string Face) nijiiroCostume(int? whole, int head, int body, int paint, int variant)
     {
         if (whole is { } wanted && !nijiiroCostumeExists(3, wanted))
             (whole, head, body) = (null, 0, 0);
@@ -117,44 +119,101 @@ public sealed unsafe partial class SdlDonRenderer
             body = 0;
         if (!nijiiroCostumeExists(5, head))
             head = 0;
-        var meshes = new List<GpuMesh>();
-        string face;
         if (whole is { } costume)
         {
-            meshes.AddRange(nijiiroModel(variant > 0
-                && nijiiroModelPath("cos", costume, variant) is var ranked && assetExists(ranked) ? ranked : nijiiroModelPath("cos", costume)));
-            face = Path.Combine("model", "face", $"face_{costume:000}000.nutexb");
-            if (!assetExists(face))
-                face = Path.Combine("model", "face", "face_000000.nutexb");
+            var model = variant > 0 && nijiiroModelPath("cos", costume, variant) is var ranked && assetExists(ranked) ? ranked : nijiiroModelPath("cos", costume);
+            var own = Path.Combine("model", "face", $"face_{costume:000}000.nutexb"); // the game never loads its few face_NNNr files
+            return ([model], assetExists(own) ? own : Path.Combine("model", "face", "face_000000.nutexb"));
         }
-        else
+        var face = Path.Combine("model", "paint", $"paint_{paint:000}000.nutexb");
+        return ([nijiiroModelPath("body", body), nijiiroModelPath("head", head)],
+            paint >= 0 && assetExists(face) ? face : Path.Combine("model", "paint", "paint_000000.nutexb"));
+    }
+
+    private void setNijiiroCostume(int playerIndex, int? whole, int head, int body, int paint, int variant)
+    {
+        var (models, face) = nijiiroCostume(whole, head, body, paint, variant);
+        var missing = missingParts(models, face);
+        uploadNijiiroParts(readNijiiroParts(missing.Models, missing.Face));
+        _meshes[playerIndex] = [.. models.SelectMany(model => _modelCache[model])];
+        _faceTextures[playerIndex] = _faceCache[(face, false)];
+    }
+
+    // A costume's parts read from the disk, not on the GPU yet.
+    private sealed record NijiiroParts(Dictionary<string, List<MeshData>> Models, string? Face, NutexbFile? FaceAtlas);
+
+    private sealed record MeshData(GpuVertex[] Vertices, ushort[] Indices, ImmutableArray<NudMaterial> Materials, NutexbLayer? Texture,
+        (int, Vector3, Vector3)[]? Boxes);
+
+    private (string[] Models, string? Face) missingParts(string[] models, string face) =>
+        ([.. models.Where(model => !_modelCache.ContainsKey(model))], _faceCache.ContainsKey((face, false)) ? null : face);
+
+    // On any thread.
+    private NijiiroParts readNijiiroParts(string[] models, string? face) => new(models.ToDictionary(static model => model, readNijiiroModel),
+        face, face is null ? null : NutexbFile.Parse(File.ReadAllBytes(resolveAsset(face))));
+
+    // Into the caches; returns what they lacked.
+    private (List<string> Models, string? Face) uploadNijiiroParts(NijiiroParts parts)
+    {
+        var added = new List<string>();
+        foreach (var (path, meshes) in parts.Models)
+            if (!_modelCache.ContainsKey(path))
+            {
+                _modelCache[path] = [.. meshes.Select(upload)];
+                added.Add(path);
+            }
+        if (parts is not { Face: { } face, FaceAtlas: { } atlas } || _faceCache.ContainsKey((face, false)))
+            return (added, null);
+        _faceCache[(face, false)] = atlas.Layers.ToDictionary(static layer => (uint)layer.Index, uploadNutexbLayer);
+        return (added, face);
+
+        GpuMesh upload(MeshData mesh)
         {
-            meshes.AddRange(nijiiroModel(nijiiroModelPath("body", body)));
-            meshes.AddRange(nijiiroModel(nijiiroModelPath("head", head)));
-            face = Path.Combine("model", "paint", $"paint_{paint:000}000.nutexb");
-            if (paint < 0 || !assetExists(face))
-                face = Path.Combine("model", "paint", "paint_000000.nutexb");
+            fixed (bgfx.VertexLayout* layout = &_meshLayout)
+            {
+                var gpu = new GpuMesh(
+                    bgfx.create_vertex_buffer(BgfxSupport.Copy(MemoryMarshal.AsBytes(mesh.Vertices.AsSpan())), layout, 0),
+                    bgfx.create_index_buffer(BgfxSupport.Copy(MemoryMarshal.AsBytes(mesh.Indices.AsSpan())), 0),
+                    mesh.Materials, mesh.Texture is { } texture ? new() { [0] = uploadNutexbLayer(texture) } : [], mesh.Boxes);
+                _ownedMeshes.Add(gpu);
+                return gpu;
+            }
         }
-        _meshes[playerIndex] = meshes;
-        _faceTextures[playerIndex] = nijiiroFaces(face); // the game never loads its few face_NNNr files
     }
 
-    private List<GpuMesh> nijiiroModel(string relativePath)
+    private Task<NijiiroParts>? _costumeRead;
+
+    /// <summary>
+    /// Reads a costume's files on a worker, so that <see cref="SetCostume"/> does not stop the game for them. True: it can
+    /// be worn now; else ask again. Green's are read as they are worn.
+    /// </summary>
+    public bool CostumeReady(int? whole, int head, int body, int paint, int variant = 0)
     {
-        if (!_modelCache.TryGetValue(relativePath, out var meshes))
-            _modelCache[relativePath] = meshes = loadNijiiroModel(relativePath);
-        return meshes;
+        if (!_nijiiro)
+            return true;
+        var (models, face) = nijiiroCostume(whole, head, body, paint, variant);
+        var missing = missingParts(models, face);
+        if (missing is ([], null))
+            return true;
+        if (_costumeRead is { } read)
+        {
+            if (!read.IsCompleted)
+                return false;
+            // (A file that cannot be read: wearing it tells.)
+            if (!read.IsCompletedSuccessfully || missing.Models.All(read.Result.Models.ContainsKey) && (missing.Face is null || missing.Face == read.Result.Face))
+                return true;
+        }
+        _costumeRead = Task.Run(() => readNijiiroParts(missing.Models, missing.Face));
+        return false;
     }
 
-    private Dictionary<uint, bgfx.TextureHandle> nijiiroFaces(string relativePath)
+    private void takeReadCostume()
     {
-        if (_faceCache.TryGetValue((relativePath, false), out var faces))
-            return faces;
-        faces = [];
-        var atlas = NutexbFile.Parse(File.ReadAllBytes(resolveAsset(relativePath)));
-        foreach (var layer in atlas.Layers)
-            faces[(uint)layer.Index] = uploadNutexbLayer(layer);
-        return _faceCache[(relativePath, false)] = faces;
+        if (_costumeRead is not { IsCompleted: true } read)
+            return;
+        _costumeRead = null;
+        if (read.IsCompletedSuccessfully)
+            uploadNijiiroParts(read.Result);
     }
 
     private SsbhSkeleton readNijiiroSkeleton(string modelPath)
@@ -164,7 +223,7 @@ public sealed unsafe partial class SdlDonRenderer
         return SsbhSkeleton.Parse(File.ReadAllBytes(resolveAsset(Path.Combine(folder, model.Skeleton))));
     }
 
-    private List<GpuMesh> loadNijiiroModel(string modelPath)
+    private List<MeshData> readNijiiroModel(string modelPath)
     {
         var folder = Path.GetDirectoryName(modelPath)!;
         var model = SsbhModel.Parse(File.ReadAllBytes(resolveAsset(modelPath)));
@@ -195,7 +254,7 @@ public sealed unsafe partial class SdlDonRenderer
             return 0;
         }
 
-        var meshes = new List<GpuMesh>();
+        var meshes = new List<MeshData>();
         Span<float> weights = stackalloc float[4];
         Span<float> bones = stackalloc float[4];
         foreach (var item in mesh.Objects)
@@ -222,28 +281,19 @@ public sealed unsafe partial class SdlDonRenderer
                     new Vector4(weights[0], weights[1], weights[2], weights[3]), new Vector4(bones[0], bones[1], bones[2], bones[3]));
             }
             var indices = item.Indices.Select(static index => checked((ushort)index)).ToArray();
-            var textureMap = new Dictionary<uint, bgfx.TextureHandle>();
-            if (kind != FaceKind && textures.TryGetValue(label, out var texturePath) && assetExists(texturePath))
-                textureMap[0] = uploadNutexbLayer(NutexbFile.Parse(File.ReadAllBytes(resolveAsset(texturePath))).Layers[0]);
+            var texture = kind != FaceKind && textures.TryGetValue(label, out var texturePath) && assetExists(texturePath)
+                ? NutexbFile.Parse(File.ReadAllBytes(resolveAsset(texturePath))).Layers[0] : null;
             // The face disc is a blended decal over the drum, and a costume's glass (AI-Don's visor) blends over what is
             // behind it: the material's label carries its blend (_A_AB_) and no alpha test (AT_ZERO).
             // ponytail: blended cut-outs (AT_ONE: hair, prints) stay opaque, with their depth and black lines.
             // Back faces culled (0x405, GL_BACK): the materials' RasterizerState0 says Back. ponytail: hard-coded, not read from the numatb.
             var blended = kind == FaceKind || label.Contains("_A_AB_", StringComparison.Ordinal)
                 && label.Contains("AT_ZERO", StringComparison.Ordinal);
-            var material = new NudMaterial(kind, (ushort)(blended ? 1 : 0), 0, 0, 0, 0x405, textureMap.Count > 0 ? [0u] : []);
-            fixed (bgfx.VertexLayout* layout = &_meshLayout)
-            {
-                var gpu = new GpuMesh(
-                    bgfx.create_vertex_buffer(BgfxSupport.Copy(MemoryMarshal.AsBytes(vertices.AsSpan())), layout, 0),
-                    bgfx.create_index_buffer(BgfxSupport.Copy(MemoryMarshal.AsBytes(indices.AsSpan())), 0),
-                    // Nijiiro's black lines (DonBlackLinePass, as captured): the mesh again as an inverted hull, front faces
-                    // culled (0x404), pushed out along the screen normal by the vertex colour's green, drawn black.
-                    kind == FaceKind ? [material] : [material, new NudMaterial(3, 0, 0, 0, 0, 0x404, material.TextureIds)],
-                    textureMap, boneBoxes(vertices));
-                _ownedMeshes.Add(gpu);
-                meshes.Add(gpu);
-            }
+            var material = new NudMaterial(kind, (ushort)(blended ? 1 : 0), 0, 0, 0, 0x405, texture is not null ? [0u] : []);
+            // Nijiiro's black lines (DonBlackLinePass, as captured): the mesh again as an inverted hull, front faces
+            // culled (0x404), pushed out along the screen normal by the vertex colour's green, drawn black.
+            meshes.Add(new(vertices, indices, kind == FaceKind ? [material] : [material, new NudMaterial(3, 0, 0, 0, 0, 0x404, material.TextureIds)],
+                texture, boneBoxes(vertices)));
         }
         return meshes;
     }
