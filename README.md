@@ -15,8 +15,9 @@
 - Uncapped FPS, one- and two-player support, and custom drum bindings.
 - **Online scores and rankings** through [TaikOnline](https://taikonline.com), optional.
 
-**Optional:** if you have your own copy of Taiko no Tatsujin Green Ver. (2019), Waddamburo can also
-[use its screens and songs](#optional-use-your-own-copy-of-green). **No Bandai Namco game code, artwork, music or
+**Optional:** if you have your own copy of Taiko no Tatsujin Green Ver. (2019) or Nijiiro Ver., Waddamburo can also
+use its screens and songs ([Green](#optional-use-your-own-copy-of-green),
+[Nijiiro](#optional-use-your-own-copy-of-nijiiro)). **No Bandai Namco game code, artwork, music or
 charts are included**, and Waddamburo does not help you get them.
 
 ## Getting started
@@ -54,6 +55,21 @@ legitimately obtained copy. Other versions are unverified.
    restart.
 
 On these screens, **"Waddamburo"** and its version always show in a corner: this is not the original game.
+
+<a name="optional-use-your-own-copy-of-nijiiro"></a>
+
+## Optional: use your own copy of Nijiiro
+
+Waddamburo can also show the screens and play the songs of **Taiko no Tatsujin Nijiiro Ver.** from your own,
+legitimately obtained copy. It is tested with version 39; other versions may miss songs or screens. Green is not needed.
+
+1. Put **vgmstream-cli** next to Waddamburo, from its
+   [official releases](https://github.com/vgmstream/vgmstream/releases). Nijiiro's music needs it.
+2. Choose your copy in **Settings → Libraries → Add a Release or Nijiiro**. If its files are encrypted, their keys go in
+   `waddamburo/config.cfg` first (`nijiiro_datatable_key` and `nijiiro_fumen_key`); Waddamburo does not include them.
+3. For its songs alone, you are done. For its screens too, pick **Taiko Nijiiro** in **Settings → General → Frontend**.
+
+The **"Waddamburo"** mark shows on these screens as well.
 
 ## Play online with TaikOnline
 
@@ -104,8 +120,7 @@ See the [settings map](docs/settings-map.md) for all sections and submenus.
 
 - **Songs:** choose your TJA or osu! library in **Settings → Libraries**. With a copy of Green, TJA charts in
   `USRDIR/custom_songs` are found too.
-- **Nijiiro:** songs from your own copy load up to **version 39**. Newer versions, including the one in arcades, are
-  not supported and will not be.
+- **Slow PC?** Lower **Settings → Display → Render Resolution**.
 
 Press **F8 during a local single-player song** to open the effects editor. The current run becomes
 unranked. **File → Open TJA** opens an external chart and watches it for saves; effects save beside it as
@@ -130,7 +145,7 @@ contributions, see the [Build and development guide](BUILDING.md).
 - FPS制限なし、1人・2人プレイ、カスタム操作設定に対応しています。
 - [TaikOnline](https://taikonline.com)での**スコア保存とランキング**（任意）。
 
-**任意：** 太鼓の達人 グリーンVer.（2019年）をお持ちの場合は、[その画面と曲を使う](#green-ja)こともできます。
+**任意：** 太鼓の達人 [グリーンVer.（2019年）](#green-ja)または[ニジイロVer.](#nijiiro-ja)をお持ちの場合は、その画面と曲を使うこともできます。
 **バンダイナムコのゲームコード、画像、音楽、譜面は一切含まれておらず**、入手方法の案内も行っていません。
 
 ### インストールと起動
@@ -162,6 +177,21 @@ chmod +x Waddamburo-x86_64.AppImage
    **DFPKanTeiRyu-XB**を`USRDIR/data/font/font.ttf`に置き（`font`フォルダーがなければ作成）、再起動してください。
 
 これらの画面では、隅に**「Waddamburo」**とバージョンが常に表示されます。オリジナルのゲームではありません。
+
+<a name="nijiiro-ja"></a>
+
+### 任意：お持ちのニジイロVer.を使う
+
+正規に入手した**太鼓の達人 ニジイロVer.**をお持ちの場合も、その画面と曲をWaddamburoで使えます。バージョン39で動作を
+確認しています。他のバージョンでは、一部の曲や画面が使えないことがあります。グリーンVer.は必要ありません。
+
+1. [公式リリース](https://github.com/vgmstream/vgmstream/releases)の**vgmstream-cli**をWaddamburoと同じフォルダーに置きます。
+   ニジイロの音楽の再生に必要です。
+2. **Settings → Libraries → Add a Release or Nijiiro**でお持ちのデータを選びます。データが暗号化されている場合は、先に
+   `waddamburo/config.cfg`へキー（`nijiiro_datatable_key`と`nijiiro_fumen_key`）を設定してください。キーは同梱していません。
+3. 曲だけを使う場合はこれで完了です。画面も使う場合は、**Settings → General → Frontend**で**Taiko Nijiiro**を選びます。
+
+これらの画面にも**「Waddamburo」**の表示が出ます。
 
 ### TaikOnlineでオンラインプレイ
 
@@ -212,8 +242,7 @@ chmod +x Waddamburo-x86_64.AppImage
 
 - **曲：** **Settings → Libraries**でTJAまたはosu!のライブラリを指定してください。グリーンVer.をお持ちの場合は、
   `USRDIR/custom_songs`のTJA譜面も読み込まれます。
-- **ニジイロ：** お持ちのデータの曲を**バージョン39まで**読み込めます。現在稼働中のものを含む、それより新しいバージョンには
-  対応しておらず、今後も対応しません。
+- **動作が重い場合：** **Settings → Display → Render Resolution**を下げてください。
 
 Windows・Linuxでのビルド、テスト、リリース用ファイルの作成、開発・翻訳への参加については、
 [ビルド・開発ガイド（英語）](BUILDING.md)を参照してください。
