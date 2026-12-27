@@ -62,6 +62,7 @@ internal static partial class TjaPlayableChartReader
         var levelHold = new HashSet<ChartBranch>();
         var routeBlocks = new List<TjaRouteBlock>();
         var ownRoutes = new Dictionary<string, TjaRouteStreams>();
+        var changedBefore = (Timing: false, Scroll: false, Effects: false);
         var timing = timingPoints;
         var scrolls = scrollPoints;
         var effects = effectPoints;
@@ -191,6 +192,13 @@ internal static partial class TjaPlayableChartReader
                 if (measureData.Length != 0)
                     throw new InvalidDataException("TJA branch must begin between measures.");
                 closeBranch();
+                // Commands between the last measure and the branch are every route's, not the first one's.
+                var before = (timing[^1], scrolls[^1], effects[^1]);
+                foreach (var command in commands)
+                    applyCommand(command.Line, ref numerator, ref denominator, ref bpm, ref scroll,
+                        ref isGoGo, ref isBarlineVisible, ref cursorSeconds, timing, scrolls, effects, drawn, true);
+                commands.Clear();
+                changedBefore = (timing[^1] != before.Item1, scrolls[^1] != before.Item2, effects[^1] != before.Item3);
                 var start = chartTime(cursorSeconds);
                 // Judged a measure before the branch, at the previous bar line (TJA: "calculated one measure
                 // before #BRANCHSTART").
@@ -235,14 +243,16 @@ internal static partial class TjaPlayableChartReader
                 else
                 {
                     // Seeded with the state at the branch, just before it: commands are placed after the last point,
-                    // and the main route may already have gone past this route's.
-                    var seed = TimeSpan.FromTicks(Math.Max(chartTime(atBranch.Cursor).Ticks - 1, 0));
+                    // and the main route may already have gone past this route's. At the branch itself where a command
+                    // right in front of it made that state: routeStream leaves the main route's point there out.
+                    var start = chartTime(atBranch.Cursor);
+                    TimeSpan seed(bool changed) => changed ? start : TimeSpan.FromTicks(Math.Max(start.Ticks - 1, 0));
                     timing = ImmutableArray.CreateBuilder<ChartTimingPoint>();
-                    timing.Add(new ChartTimingPoint(seed, (double)atBranch.Bpm, atBranch.Numerator, atBranch.Denominator));
+                    timing.Add(new ChartTimingPoint(seed(changedBefore.Timing), (double)atBranch.Bpm, atBranch.Numerator, atBranch.Denominator));
                     scrolls = ImmutableArray.CreateBuilder<ChartScrollPoint>();
-                    scrolls.Add(scrollPoint(seed, atBranch.Scroll));
+                    scrolls.Add(scrollPoint(seed(changedBefore.Scroll), atBranch.Scroll));
                     effects = ImmutableArray.CreateBuilder<ChartEffectPoint>();
-                    effects.Add(new ChartEffectPoint(seed, atBranch.GoGo));
+                    effects.Add(new ChartEffectPoint(seed(changedBefore.Effects), atBranch.GoGo));
                     bars = ImmutableArray.CreateBuilder<ChartBarLine>();
                 }
                 continue;

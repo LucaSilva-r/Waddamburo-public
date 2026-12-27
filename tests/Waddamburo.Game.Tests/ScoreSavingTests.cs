@@ -681,7 +681,7 @@ public sealed class ScoreSavingTests
                 read.CommandText = "PRAGMA user_version";
                 version = Convert.ToInt32(read.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
                 using var back = connection.CreateCommand();
-                back.CommandText = $"ALTER TABLE plays DROP COLUMN ai_challenge; ALTER TABLE plays DROP COLUMN ai_version; PRAGMA user_version = {version - 3}"; // before the osu! key step: it runs again
+                back.CommandText = $"ALTER TABLE plays DROP COLUMN ai_challenge; ALTER TABLE plays DROP COLUMN ai_version; PRAGMA user_version = {version - 4}"; // before the osu! key step: it runs again
                 back.ExecuteNonQuery();
             }
             using var updated = new ScoreStore(path);

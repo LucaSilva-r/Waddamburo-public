@@ -818,6 +818,27 @@ public sealed class TjaCatalogProviderTests
     }
 
     [Fact]
+    public async Task CommandsRightBeforeABranchAreEveryRoutes()
+    {
+        // 120 BPM, then 240 from 2.5 s: half a second late, a measure of the block takes a second.
+        var chart = await loadSynthetic("1,\n#DELAY 0.5\n#BPMCHANGE 240\n#SCROLL 2\n#GOGOSTART\n#BARLINEOFF\n#BRANCHSTART p,50,80\n#N\n11,\n#E\n22,\n#M\n#SCROLL 3\n33,\n#BRANCHEND\n1,");
+        Assert.Equal(TimeSpan.FromSeconds(2.5), Assert.Single(chart.Branching!.Checks).Start);
+        foreach (var route in Enum.GetValues<ChartBranch>())
+        {
+            Assert.Equal([2.5, 3], chart.HitObjects.Where(note => note.Branch == route).Select(static note => note.StartTime.TotalSeconds));
+            var inside = TimeSpan.FromSeconds(2.75);
+            Assert.Equal(240, chart.BeatsPerMinuteAt(inside, route));
+            Assert.Equal(route == ChartBranch.Master ? 3 : 2, chart.ScrollAt(inside, route));
+            Assert.True(chart.IsGoGoAt(inside, route));
+            Assert.Equal([true, false, false], chart.BarLinesOn(route).Select(static bar => bar.IsVisible));
+        }
+        // The same chart with the commands written in every route.
+        const string commands = "#BPMCHANGE 240\n#SCROLL 2\n#GOGOSTART\n#BARLINEOFF\n";
+        var spelled = await loadSynthetic($"1,\n#DELAY 0.5\n#BRANCHSTART p,50,80\n#N\n{commands}11,\n#E\n{commands}22,\n#M\n{commands}#SCROLL 3\n33,\n#BRANCHEND\n1,");
+        Assert.Equal(ChartHash.Compute(spelled, TaikoCourse.Oni), ChartHash.Compute(chart, TaikoCourse.Oni));
+    }
+
+    [Fact]
     public async Task PercentConditionsBecomePointsOfTheMeasuresBeforeTheCheck()
     {
         // Judged at the bar line before the branch (2 s) over the four notes before it: 80 points at most.

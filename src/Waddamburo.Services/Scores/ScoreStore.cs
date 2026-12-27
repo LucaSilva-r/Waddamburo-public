@@ -427,6 +427,8 @@ public sealed class ScoreStore : IDisposable
         "ALTER TABLE plays ADD COLUMN ai_challenge INTEGER NOT NULL DEFAULT 0;",
         // The battle rules a battle was played with: the ones from before this column are version 1's.
         "ALTER TABLE plays ADD COLUMN ai_version INTEGER NOT NULL DEFAULT 1;",
+        // Commands right before a TJA's #BRANCHSTART now reach every route: those charts' hashes moved.
+        "DELETE FROM chart_hashes WHERE chart_key GLOB 'Tja:*';",
     ];
 
     private readonly SqliteConnection _connection;
