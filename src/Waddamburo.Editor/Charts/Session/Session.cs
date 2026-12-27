@@ -31,7 +31,7 @@ public sealed partial class ChartEditorSession : IDisposable
         _chart = new(TjaDocument.Create("", "", 120));
         openSounds(sounds);
         _layer = application.AttachImGui(draw);
-        EditorTheme.Apply();
+        EditorTheme.ApplyNeutral();
         _layer.CaptureControlShortcuts = true;
         _layer.CaptureKey = static _ => true;
         _layer.FileDropped = path => _requests.Enqueue(path);

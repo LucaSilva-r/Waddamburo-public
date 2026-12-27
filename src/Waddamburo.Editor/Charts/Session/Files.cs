@@ -302,7 +302,7 @@ public sealed partial class ChartEditorSession
             foreach (var index in Enumerable.Range(0, (Help.Length + 1) / 2).SelectMany(row => (int[])[row, row + (Help.Length + 1) / 2]))
             {
                 var (keys, what) = index < Help.Length ? Help[index] : ("", "");
-                ImGui.TableNextColumn(); ImGui.TextColored(new(.65f, .78f, .91f, 1), keys);
+                ImGui.TableNextColumn(); ImGui.TextColored(EditorTheme.Accent, keys);
                 ImGui.TableNextColumn(); ImGui.TextUnformatted(what + "    ");
             }
             ImGui.EndTable();

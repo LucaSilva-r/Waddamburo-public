@@ -38,4 +38,28 @@ internal static class EditorTheme
         style.Colors[(int)ImGuiCol.SliderGrabActive] = new(.7f, .81f, .92f, 1);
         style.Colors[(int)ImGuiCol.Separator] = new(.27f, .29f, .32f, 1);
     }
+
+    /// <summary>The same theme in neutral greys with the timeline cursor's green, for the chart editor.</summary>
+    public static void ApplyNeutral()
+    {
+        Apply();
+        var colors = ImGui.GetStyle().Colors;
+        for (var index = 0; index < colors.Count; index++)
+        {
+            var color = colors[index];
+            var grey = color.X * .3f + color.Y * .59f + color.Z * .11f;
+            colors[index] = new(grey, grey, grey, color.W);
+        }
+        foreach (var strong in (ImGuiCol[])[ImGuiCol.CheckMark, ImGuiCol.SliderGrab, ImGuiCol.SliderGrabActive, ImGuiCol.TabSelectedOverline,
+            ImGuiCol.SeparatorHovered, ImGuiCol.SeparatorActive, ImGuiCol.NavCursor, ImGuiCol.DragDropTarget])
+            colors[(int)strong] = Accent;
+        colors[(int)ImGuiCol.TextSelectedBg] = Accent with { W = .35f };
+        colors[(int)ImGuiCol.MenuBarBg] = colors[(int)ImGuiCol.TitleBg];
+        colors[(int)ImGuiCol.ModalWindowDimBg] = new(0, 0, 0, .5f);
+        colors[(int)ImGuiCol.Tab] = new(.19f, .19f, .19f, 1);
+        colors[(int)ImGuiCol.TabHovered] = new(.33f, .41f, .30f, 1);
+        colors[(int)ImGuiCol.TabSelected] = new(.27f, .35f, .24f, 1);
+    }
+
+    public static readonly System.Numerics.Vector4 Accent = new(0x85 / 255f, 0xad / 255f, 0x75 / 255f, 1);
 }
