@@ -156,7 +156,8 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
     /// <summary>
     /// onp_jump: root "start", then base/types held on the kind's label and its clip played from frame 0. The clip flies
     /// the note to the gauge (frames 0..29) and lights it (30..49); it does not stop by itself. As in the game, each takes
-    /// the next copy, and a lane sends off one every other frame at most: the last note struck by then.
+    /// the next copy, and a lane sends off one every other frame at most: the last note struck by then. A note is never
+    /// seen on the hit circle itself (cabinet footage): it is gone for a frame, then on its way; a roll's notes the same.
     /// </summary>
     internal sealed class NijiiroFlights(LumenSceneLayer[] layers) : INoteFlights
     {
@@ -170,7 +171,7 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
         private readonly Dictionary<LumenPlayer, Stack<LumenSceneLayer>> _spare = [];
 
         public IEnumerable<LumenSceneLayer> ActiveLayers =>
-            Enumerable.Range(_next, layers.Length).Select(index => index % layers.Length).Where(index => _left[index] > 0) // the newest on top
+            Enumerable.Range(_next, layers.Length).Select(index => index % layers.Length).Where(index => _left[index] is > 0 and < Length) // the newest on top
                 .Select(index => layers[index]).Concat(_pops.Select(static pop => pop.Layer));
 
         public bool Owns(LumenPlayer player) => Array.Exists(layers, layer => layer.Player == player)
@@ -236,14 +237,15 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
                 kind.Type += "_b";
             player.TryGotoLabel("base/types", kind.Type, play: false);
             player.Advance(LumenInputSnapshot.Empty);
-            player.TryGotoFrame("base/types/" + kind.Clip, 0, play: true);
+            // Frame 0 is the circle. Length: unseen until the next tick.
+            player.TryGotoFrame("base/types/" + kind.Clip, 1, play: true);
             _left[index] = Length;
         }
 
         public void Advance()
         {
             for (var index = 0; index < layers.Length; index++)
-                if (_left[index] > 0 && --_left[index] > 0)
+                if (_left[index] > 0 && --_left[index] is > 0 and < Length - 1)
                     layers[index].Player.Advance(LumenInputSnapshot.Empty);
             if ((_ticks++ & 1) == (LowerLane ? 1u : 0u) && _struck.Type is not null)
             {
@@ -361,6 +363,8 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     private readonly LumenSceneLayer? _scoreLayer;
     private string _scoreLayout = "solo";
     private string _scoreDrop = "add_score_l_mc";
+    private string _rankClip = "scorerank_1p";
+    private int _rank; // the score rank last shown
     private static readonly string[] HiddenScoreDropParts =
         ["add_score_l_mc", "base", "score", "scorerank_2p", "scorerank_1p", "add_score_r_2p_mc", "add_score_r_1p_mc", "high_score_anim"];
     private const int ScoreDropTicks = 32; // add_score_l_mc's "score" to its stop
@@ -519,6 +523,15 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
                 var hideGlow = _previousBest <= 0 || score <= _previousBest;
                 _score.SetInstanceHidden("score/high_score_bg", hideGlow);
                 _score.SetInstanceHidden("score/kirakira", hideGlow);
+                // A score rank reached: its emblem slides in at the top left and leaves by itself. ponytail: not in a dan course
+                // (its score spans several songs).
+                var rank = Lua.NijiiroLuaScreen.ScoreRank(score);
+                if (rank > _rank && _dan is null && _score.TryGotoLabel(_rankClip, "in", play: true))
+                {
+                    _score.Advance(LumenInputSnapshot.Empty);
+                    _score.TryGotoLabel(_rankClip + "/scorerank_panel", $"rank_{rank}", play: false);
+                }
+                _rank = rank;
                 for (var digit = 1; digit <= 7; digit++, score /= 10)
                     _score.TryGotoLabel($"score/digit{digit}", digit > 1 && score == 0 ? "none" : $"number_{score % 10}", play: true);
                 break;
@@ -809,6 +822,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             _obi?.TryGotoLabel("", label, play: false);
             _scoreDrop = side == 0 ? "add_score_l_mc" : "add_score_r_2p_mc";
             _scoreLayout = side == 0 ? "duet_player1" : "duet_player2";
+            _rankClip = side == 0 ? "scorerank_1p" : "scorerank_2p";
             _score?.TryGotoLabel("", _scoreLayout, play: false);
             if (side == 1)
             {
@@ -1000,7 +1014,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         }
     }
 
-    // As its loop starts over, a dancer falls in step with the centre one; one that has left is taken off.
+    // Once its entrance is over, a dancer falls in step with the centre one; one that has left is taken off.
     private void dance()
     {
         if (_dancers is null) return;
@@ -1009,15 +1023,17 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
             if (_dancerVariant[slot] == 0 || slot >= _dancersOut && !_dancerLeaving[slot]
                 || _dancers.InstanceFrame(dancer(slot)) is not { Frame: var frame })
                 continue;
-            var over = frame < _dancerFrame[slot];
+            _dancers.TryGetLabelFrame(dancer(slot), "dance", out var danceStart);
+            var over = frame < _dancerFrame[slot]; // its loop starts over
+            var entered = _dancerFrame[slot] < danceStart && frame >= danceStart;
             _dancerFrame[slot] = frame;
-            if (!over) continue;
+            if (!over && !entered) continue;
             if (_dancerLeaving[slot])
             {
                 _dancers.SetInstanceHidden($"pos{slot}", true);
                 _dancerLeaving[slot] = false;
             }
-            else if (slot > 0 && _dancers.InstanceFrame(dancer(0)) is { Frame: var centre } && centre != frame)
+            else if (slot > 0 && _dancers.InstanceFrame(dancer(0)) is { Frame: var centre } && centre >= danceStart && centre != frame)
                 _dancers.TryGotoFrame(dancer(slot), _dancerFrame[slot] = centre, play: true);
         }
     }

@@ -34,7 +34,7 @@ internal sealed class SongSelectSetup(
     /// </summary>
     public Func<bool>? LibraryTree { get; init; }
 
-    /// <summary>The folders that are Green's own are offered: to Waiwai (two players), How to Play, the recommended songs.</summary>
+    /// <summary>The folders that are Green's own are offered: to Waiwai (two players), How to Play, the recommended songs, the dan dojo.</summary>
     public bool GreenFolders { get; init; } = true;
 
     /// <summary>The home library's folders as its game orders them (null: genres in the catalog's order).</summary>
@@ -157,7 +157,7 @@ internal sealed class SongSelectSetup(
             recommend: GreenFolders, tutorial: !tree && GreenFolders && HomeTutorialSeen?.Invoke() != true && InOnlineRoom?.Invoke() != true
                 && !(Credit.AiBattle ? Credit.AiTutorialSeen : Credit.Waiwai ? Credit.WaiwaiTutorialSeen : Credit.TutorialSeen),
             browse: memory.OsuBrowse, search: memory.Search, // As on the game: no dan dojo for two players, or without an account (it works offline once its list is saved); Waddamburo's frontend enters Dan Dojo from the entry screen instead.
-            danDojo: !tree && !Credit.AiBattle && Dan?.Available == true && !Credit.TwoPlayers && TaikoGuest.Profiles[Credit.PlayerSide] is not null
+            danDojo: !tree && GreenFolders && !Credit.AiBattle && Dan?.Available == true && !Credit.TwoPlayers && TaikoGuest.Profiles[Credit.PlayerSide] is not null
                 && InOnlineRoom?.Invoke() != true,
             danSeries: arcade.Home ? Dan?.AllSeries : null,
             onlySong: memory.OnlineSong, received: Received,

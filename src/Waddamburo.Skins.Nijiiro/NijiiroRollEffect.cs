@@ -20,7 +20,7 @@ internal sealed class NijiiroRollEffect
         ["renda_effect_hamaya"] = (new(0, 1100, 960, 1100), new(0, 300, 1500, 300)),
         ["renda_effect_shuriken"] = (new(-50, 100, -50, 1000), new(-50, 70, -50, 200)),
         ["renda_b_001"] = (new(1900, 600, 1980, 780), new(1900, 0, 1980, 180)),
-        ["renda_b_002"] = (new(400, 300, 880, 320), new(400, -30, 880, -20)),
+        ["renda_b_002"] = (new(600, 450, 1320, 480), new(600, -45, 1320, -30)), // its effect clip is drawn 1.5 times larger, its spots with it
         ["renda_b_003"] = (new(1900, 600, 1980, 780), new(1900, 0, 1980, 180)),
         ["renda_b_004"] = (new(1900, 600, 1980, 780), new(1900, 0, 1980, 180)),
         ["renda_b_005"] = (new(-150, 1080, 1350, 1230), new(-150, 300, 1350, 342)),

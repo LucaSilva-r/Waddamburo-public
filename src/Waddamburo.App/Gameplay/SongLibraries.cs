@@ -197,11 +197,12 @@ internal sealed class SongLibraries : IDisposable
         var localStable = string.IsNullOrEmpty(arcade.OsuStableFolder) ? null : OsuLazerCatalogProvider.FindStableFolder(arcade.OsuStableFolder);
         var stable = localStable ?? Sync.ReceivedLibraries.Folders("osu-stable").Select(static folder => Path.Combine(folder, "osu"))
             .FirstOrDefault(OsuStableReader.IsInstall);
+        // A Nijiiro cabinet lists its own songs, not Green's beside them.
+        var nijiiros = arcade.EveryLibrary || arcade.NijiiroFrontend ? nijiiro(arcade, problems, metadataCache) : [];
         var libraries = new SongLibraries([
-            .. stock(dataRoot, arcade, problems, metadataCache),
+            .. arcade.EveryLibrary || nijiiros.Length == 0 ? stock(dataRoot, arcade, problems, metadataCache) : [],
             .. tjas.Count switch { 0 => [], 1 => tjas, _ => [new MergedCatalogProvider(tjas)] },
-            // Nijiiro cabinets also need their own song library.
-            .. arcade.EveryLibrary || arcade.NijiiroFrontend ? nijiiro(arcade, problems, metadataCache) : [],
+            .. nijiiros,
             // osu!lazer's native taiko beatmaps and osu!stable's, each a library of its own.
             .. arcade.EveryLibrary && osu is not null ? [new OsuLazerCatalogProvider(osu)] : Array.Empty<ISongCatalogProvider>(),
             .. arcade.EveryLibrary && stable is not null ? [new OsuLazerCatalogProvider(stable) { StableSongsFolder = localStable is null ? Path.Combine(stable, "Songs") : null }] : Array.Empty<ISongCatalogProvider>(),

@@ -134,8 +134,8 @@ public static class NijiiroGameplayScene
             // AI battle's panel is its whole backdrop: under everything, though the table has it last.
             // The stage (3, 4) goes under Don-chan's strip: themed ones (Miku, Touhou, IA) come down through it at the clear,
             // a glitch of the real game (its table has the strip first) that we leave out on purpose.
-            // The kusudama (28) covers the song's title (seen on the cabinet; the table has the title after it).
-            foreach (var (part, at) in layout.OrderBy(static row => row.Key switch { 39 => 0, 3 or 4 => 1, 28 => 3, _ => 2 }))
+            // The song's title (16) stays over the kusudama (28), as the table has it.
+            foreach (var (part, at) in layout.OrderBy(static row => row.Key switch { 39 => 0, 3 or 4 => 1, _ => 2 }))
             {
                 if (!Roles.TryGetValue(part, out var roles)) continue;
                 foreach (var role in roles)

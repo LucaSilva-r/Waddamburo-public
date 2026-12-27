@@ -33,6 +33,7 @@ var BOARDS_INSIDE = 36; // the boards around the middle one come after it
 var BOARDS_INPUT = 90;
 var SWAP_INPUT = 50; // other boards in place of these: sooner
 var SWAP_TIME = 20;
+var FINISH_TIME = 19;
 var BLINK_TIME = 30;
 // The home boards slide as Song Select's list does (its constants): one place takes the movie's own time, a longer way
 // starts faster and eases in. On a cabinet they go one by one, on the movie's timeline.
@@ -78,6 +79,7 @@ var counted = false; // scrolled by hand: every board that passes is heard
 var crossed = 0;
 var voiceIn = 0;
 var guiding = false;
+var fading = 0; // ticks until the leaving boards are gone
 var chosen;
 var dressed = [false, false]; // in before the other one joined from the songs: no new outfit
 
@@ -499,6 +501,8 @@ function openBoards(input) {
         boardAt(k).gotoAndStop("start");
         boardAt(k).board_main_instance.gotoAndStop("init");
     }
+    fading = 0;
+    if (!arcade) showBoards(100);
     root.mode_select_instance._visible = false; // (rewound, the middle board shows closed for a tick)
     run(root.mode_select_instance.mode_select_list_instance, "in");
 }
@@ -714,7 +718,15 @@ function acted() {
 }
 function boardsAway() {
     for (var k = 0; k < ORDER.length; k++) boardAt(k).gotoAndPlay("finish");
+    if (!arcade) fading = FINISH_TIME;
     guideOff();
+}
+// "finish" fades the boards, but not those the home list has moved: a clip a script moves no longer follows its timeline.
+function fadeBoards() {
+    if (fading > 0) showBoards(--fading * 100 / FINISH_TIME);
+}
+function showBoards(alpha) {
+    for (var k = 0; k < ORDER.length; k++) boardAt(k).board_main_instance._alpha = alpha;
 }
 function guideOn(many) {
     var guide = root.controlguide_instance;
@@ -1685,6 +1697,7 @@ function tick() {
         if (ticks == 40 + OUT_TIME) outfitsOrGo();
     } else if (state == "outfits") tickOutfits();
     else if (state == "dressed" && ticks == DRESSED_TIME) go();
+    fadeBoards();
     for (var w = 0; w < 2; w++) tickWindow(wins[w]);
     watchPartner();
     invite();

@@ -540,8 +540,17 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         backs.Clear();
         if (_backgrounds.Length != 0 && Video is not { CoversStage: true })
             backs.AddRange(_backgrounds);
-        foreach (var (back, _) in parts)
-            backs.AddRange(back);
+        // Both lanes' scenery first (up to the last backdrop, whoever stands before it): the second lane's roll pictures
+        // fly up out of its strip, behind the first lane.
+        for (var pass = 0; pass < 2; pass++)
+            for (var index = 0; index < _lanes.Length; index++)
+            {
+                var back = parts[index].Back;
+                var scenery = back.Count;
+                while (scenery > 0 && !_lanes[index].IsBackdrop(back[scenery - 1])) scenery--;
+                for (var at = pass == 0 ? 0 : scenery; at < (pass == 0 ? scenery : back.Count); at++)
+                    backs.Add(back[at]);
+            }
         // A background video goes over every lane's backdrops (they are drawn first, all of them: two lanes' backdrops
         // and lanes do not overlap) and under everything else.
         var backdrops = _backdrops;

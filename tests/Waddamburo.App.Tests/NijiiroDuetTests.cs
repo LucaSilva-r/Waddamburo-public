@@ -57,8 +57,8 @@ public sealed class NijiiroDuetTests
     }
 
     [Fact]
-    public void TheKusudamaCoversTheSongsTitle() =>
-        Assert.Equal(["song.nulm", "skip.nulm", "ball.nulm"], NijiiroGameplayScene.Create(new("test"),
+    public void TheSongsTitleStaysOverTheKusudama() =>
+        Assert.Equal(["ball.nulm", "song.nulm", "skip.nulm"], NijiiroGameplayScene.Create(new("test"),
             new Dictionary<int, (string, float, float)> { [28] = ("ball", 0, 0), [16] = ("song", 0, 0), [30] = ("skip", 0, 0) })
             .Layers.Take(3).Select(layer => layer.ArchiveId));
 

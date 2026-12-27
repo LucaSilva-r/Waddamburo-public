@@ -248,7 +248,7 @@ internal sealed partial class SongSelectFlow
                 chartCount++;
                 if (chart.HasBranches) branches |= 1 << (int)course;
             }
-            var song = new LibraryNode(spine ? LibraryNodeKind.Folder : LibraryNodeKind.Song, title.English ?? title.Primary)
+            var song = new LibraryNode(spine ? LibraryNodeKind.Folder : LibraryNodeKind.Song, Shell.TitleOf(title))
             {
                 ReplacesList = option,
                 ExitsList = danSeries,

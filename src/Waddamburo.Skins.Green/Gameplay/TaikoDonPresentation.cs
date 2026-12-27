@@ -164,9 +164,13 @@ public sealed class TaikoDonPresentation : ILaneCharacter
         {
             InOverlay?.Invoke(false);
             _controller.SetCameraLayout(_player, _view);
-            _controller.SetMotion(new(_player, null, idle));
+            // Nijiiro's plays his balloon motion to its end, back in his place (cabinet footage).
+            if (_otherMovie && _inBalloon) _controller.SetIdle(_player, idle);
+            else _controller.SetMotion(new(_player, null, idle));
         }
     }
+
+    private bool _inBalloon; // the overlay last opened: a balloon, not a kusudama
 
     public void OnJudged(TaikoNoteJudgement judgement)
     {
@@ -192,6 +196,7 @@ public sealed class TaikoDonPresentation : ILaneCharacter
     // A balloon or kusudama (TaikoLongNotePresentation): the overlay shows the Don while it is up.
     public void Opened(PlayableLongNoteKind overlay)
     {
+        _inBalloon = overlay != PlayableLongNoteKind.Kusudama;
         InOverlay?.Invoke(true);
         if (_markers is var (balloonMovie, kusudamaMovie, marker))
             (overlay == PlayableLongNoteKind.Kusudama ? kusudamaMovie : balloonMovie)?.SetNativeFill(marker, _surface);
