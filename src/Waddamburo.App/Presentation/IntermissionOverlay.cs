@@ -138,6 +138,7 @@ internal static class SceneTextures
     /// <summary>Uploads a movie's textures from <paramref name="from"/> on, then drops its pixels.</summary>
     public static void UploadRest(SdlApplication application, LumenMovieContent content, RenderTextureId[] uploaded, int from)
     {
+        Formats.Diagnostics.HangWatch.At("uploading textures");
         for (var index = from; index < uploaded.Length; index++)
             uploaded[index] = Acquire(application, content, index);
         content.ReleaseDecodedTexturePixels();

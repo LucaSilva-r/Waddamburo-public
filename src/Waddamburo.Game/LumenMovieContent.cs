@@ -488,6 +488,7 @@ public sealed class LumenMovieContent
             }
             if (installed is { Under: { } picture })
                 boards.Add((uint)textures.Count, picture);
+            HangWatch.At(file);
             var bytes = installed?.Svg ?? read(file);
             var sized = decodeSized is not null && file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)
                 && textures.Count < textureNames.Length && shownAt.TryGetValue(textureNames[textures.Count], out var shown)

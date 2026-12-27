@@ -181,6 +181,9 @@ public static partial class ReleaseConsole
                 while (true)
                 {
                     Thread.Sleep(250);
+                    // Straight to the file: the main thread may have stopped inside the console's own lock.
+                    if (Formats.Diagnostics.HangWatch.Check() is { } hang)
+                        Pending.Enqueue($"[{DateTime.Now:HH:mm:ss.fff}] {hang}");
                     Drain();
                 }
             }) { IsBackground = true, Name = "Log file" }.Start();

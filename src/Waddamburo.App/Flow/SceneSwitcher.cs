@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Waddamburo.App.Presentation;
+using Waddamburo.Formats.Diagnostics;
 using Waddamburo.Game.Flow;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Platform.Sdl;
@@ -67,8 +68,10 @@ internal sealed class SceneSwitcher(
             ?? throw new InvalidOperationException("The active scene is not a Lumen scene instance.");
         PerformanceRecorder.Scene = Active.Id.ToString();
         shell.Application.SetWindowTitle($"{Waddamburo.App.Hosting.SelfUpdate.WindowTitle} — {Active.Id}");
+        HangWatch.At($"showing {Active.Id}");
         presenter.Activate(Active);
         shell.SelectMemory.Entered(Active.Id);
+        HangWatch.At($"starting {Active.Id}");
         flowOf(Active.Id).Enter(Active.Id);
         // Every screen there is room for (the texture budget decides); with upscaled textures only the next screens
         // (an upscale is 9x the bytes: the whole graph would fill a GPU's memory).
@@ -123,6 +126,7 @@ internal sealed class SceneSwitcher(
             Show(scene);
             return;
         }
+        HangWatch.At("the fade");
         shell.Overlay.Show(shell.Screens.Fade);
         shell.Overlay.Cover();
         _fadeTarget = scene;
@@ -163,12 +167,14 @@ internal sealed class SceneSwitcher(
         var allocated = GC.GetTotalAllocatedBytes();
         int gen0 = GC.CollectionCount(0), gen1 = GC.CollectionCount(1), gen2 = GC.CollectionCount(2);
         presenter.Hold(shell.Tick, black: shell.Overlay.IsShown || Active.Id == FlowScenes.Movie, loadingFrame);
+        HangWatch.At($"leaving {from}");
         flowOf(Active.Id).Exit(Active.Id);
         presenter.ReleaseScene(Active.Id != FlowScenes.Boot ? Active : null);
         var released = Stopwatch.GetTimestamp();
         presenter.Switching = true;
         try
         {
+            HangWatch.At("loading the next scene");
             transition();
         }
         finally
@@ -241,6 +247,7 @@ internal sealed class SceneSwitcher(
         // Switch: 100-500 ms collections, the heap growing 650 -> 1000 MiB a session). Pausing in a switch is fine; the
         // mixer plays on (it is native), and the mix queues past it where it is not.
         var started = Stopwatch.GetTimestamp();
+        HangWatch.At("cleaning up memory");
         shell.Audio?.FillAhead(_collectCover);
         collect();
         _afterCollect = GC.GetTotalMemory(false);

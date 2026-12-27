@@ -234,6 +234,7 @@ internal sealed class SoundBank : ISoundPlayer
     /// <summary>Everything but the coin channel stops (leaving a scene that owns all its sounds).</summary>
     public void StopAll()
     {
+        Formats.Diagnostics.HangWatch.At("stopping the sounds");
         foreach (var bus in Enum.GetValues<AudioBus>().Where(static bus => bus != AudioBus.Coin))
             _audio.Mixer.StopBus(bus);
         _deferred.Clear();

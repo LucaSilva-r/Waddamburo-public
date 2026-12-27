@@ -539,6 +539,7 @@ internal sealed unsafe partial class RenderDevice : IDisposable
 
         if (!capture)
         {
+            Formats.Diagnostics.HangWatch.At("waiting for the graphics driver");
             BgfxSupport.Frame();
             return null;
         }

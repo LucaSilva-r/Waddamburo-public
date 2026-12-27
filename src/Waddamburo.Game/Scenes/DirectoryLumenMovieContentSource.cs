@@ -107,7 +107,11 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
 
     private LumenMovieContent nulm(string archiveId)
     {
-        LumenMovieContent read(string path) => decoded(path, LumenMovieContent.LoadNulm(Path.Combine(NulmRoot!, path), _limits));
+        LumenMovieContent read(string path)
+        {
+            Formats.Diagnostics.HangWatch.At(path);
+            return decoded(path, LumenMovieContent.LoadNulm(Path.Combine(NulmRoot!, path), _limits));
+        }
         var content = read(archiveId);
         content = Compose?.Invoke(archiveId, content, read) ?? content;
         content.HashTextures();

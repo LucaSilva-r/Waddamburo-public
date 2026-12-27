@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using SDL;
+using Waddamburo.Formats.Diagnostics;
 using Waddamburo.Platform.Sdl.Rendering;
 using Waddamburo.Platform.Sdl.Timing;
 using static SDL.SDL3;
@@ -54,6 +55,8 @@ public sealed unsafe partial class SdlApplication
     {
         ensureOwnerThread();
         ObjectDisposedException.ThrowIf(_disposed, this);
+        HangWatch.Beat();
+        HangWatch.At("boot screen");
         escape = false;
         var open = true;
         SDL_Event currentEvent;
@@ -202,6 +205,7 @@ public sealed unsafe partial class SdlApplication
         SdlKeyboardSnapshot keyboard = SdlKeyboardSnapshot.Empty;
         void tick()
         {
+            HangWatch.At("a tick");
             simulationTick(delivered ? new SdlKeyboardSnapshot(_pressedKeys, timestamp: eventTime) : keyboard);
             delivered = true;
         }
@@ -210,6 +214,8 @@ public sealed unsafe partial class SdlApplication
         _pixelSize = null; // re-query on loop entry in case fullscreen/HiDPI negotiated during boot
         while (running && !_quitRequested && (frameLimit is null || renderedFrames < frameLimit))
         {
+            HangWatch.Beat();
+            HangWatch.At("window events");
             if (Interlocked.Exchange(ref s_surfaceReady, 0) == 1)
             {
                 BgfxSupport.SurfaceReturned();
@@ -617,8 +623,10 @@ public sealed unsafe partial class SdlApplication
             CaptureNextFrame = null;
             var interpolationFraction = reachedTickLimit ? 1d : clock.InterpolationFraction;
             var renderStart = Stopwatch.GetTimestamp();
+            HangWatch.At("building the picture");
             var built = createFrame(interpolationFraction);
             var buildTime = Stopwatch.GetElapsedTime(renderStart);
+            HangWatch.At("drawing");
             var capture = _renderer!.Present(built, shouldCapture || captureRequest is not null);
             if (capture is not null)
                 captureRequest?.Invoke(capture);
