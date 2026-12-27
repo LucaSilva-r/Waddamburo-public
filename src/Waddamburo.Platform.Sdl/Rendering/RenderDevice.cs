@@ -896,26 +896,24 @@ internal sealed unsafe partial class RenderDevice : IDisposable
         var quadCount = (int)vertexCount / 6;
         for (var index = 0; index < quadCount; index++)
         {
-            var quad = quads[index];
+            ref readonly var quad = ref quads[index];
+            var (topLeft, topRight, bottomRight, bottomLeft) = (quad.TopLeft, quad.TopRight, quad.BottomRight, quad.BottomLeft);
             // A skin shader gets its texture's own 0..1 UVs; u_skin_uv_rect places them in the atlas page.
             if (quad.Shader is null && atlasRect(quad.Texture.Value) is { } rect)
-                quad = quad with
-                {
-                    TopLeft = inAtlas(quad.TopLeft, rect), TopRight = inAtlas(quad.TopRight, rect),
-                    BottomRight = inAtlas(quad.BottomRight, rect), BottomLeft = inAtlas(quad.BottomLeft, rect),
-                };
+                (topLeft, topRight, bottomRight, bottomLeft) =
+                    (inAtlas(topLeft, rect), inAtlas(topRight, rect), inAtlas(bottomRight, rect), inAtlas(bottomLeft, rect));
             var multiply = quad.MultiplyColor;
             // An additive quad tells fs_quad by its multiply alpha, stored as -1 - alpha (normal ones are 0..1).
             if (quad.Blend == RenderBlend.Add && quad.LumaKey <= 0 && quad.Shader is null)
                 multiply = multiply with { Alpha = -1 - multiply.Alpha };
             var add = quad.AddColor;
             var corners = vertices.Slice(index * 6, 6);
-            corners[0] = vertex(quad.TopLeft, multiply, add);
-            corners[1] = vertex(quad.TopRight, multiply, add);
-            corners[2] = vertex(quad.BottomRight, multiply, add);
+            corners[0] = vertex(topLeft, multiply, add);
+            corners[1] = vertex(topRight, multiply, add);
+            corners[2] = vertex(bottomRight, multiply, add);
             corners[3] = corners[0];
             corners[4] = corners[2];
-            corners[5] = vertex(quad.BottomLeft, multiply, add);
+            corners[5] = vertex(bottomLeft, multiply, add);
         }
 
         if (s_batchStats && view == MainView)
@@ -929,7 +927,7 @@ internal sealed unsafe partial class RenderDevice : IDisposable
                 continue;
             if (s_batchStats && index < quadCount)
                 countBreak(quads[start], quads[index]);
-            var first = quads[start];
+            ref readonly var first = ref quads[start];
             bgfx.set_state(stateFor(first), 0);
             var stencilOperation = first.MaskOperation switch
             {

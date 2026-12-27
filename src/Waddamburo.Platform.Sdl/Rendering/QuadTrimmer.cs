@@ -13,7 +13,8 @@ internal sealed class QuadTrimmer
     // walked from the front).
     private const int TilesX = 128, TilesY = 72;
     private readonly UInt128[] _covered = new UInt128[TilesY];
-    private readonly ulong[] _tileColumns = new ulong[TilesX];
+    private readonly UInt128[] _cellTiles = new UInt128[64]; // the tiles each column of cells touches
+    private bool _anyCovered;
     private readonly List<RenderQuad> _kept = [];
 
     // Below this share of the stage a quad goes as it is, or whole when nearly all of it shows.
@@ -28,6 +29,7 @@ internal sealed class QuadTrimmer
         Func<uint, RenderRectangle?> region, bool stageOnly)
     {
         Array.Clear(_covered);
+        _anyCovered = false;
         _kept.Clear();
         for (var index = quads.Length - 1; index >= 0; index--)
         {
@@ -83,14 +85,37 @@ internal sealed class QuadTrimmer
         Span<ulong> shown = stackalloc ulong[64];
         var all = bits(left, right);
         var (count, of) = (0, (right - left + 1) * (bottom - top + 1));
+        // The columns past the stage's sides, and those that may be hidden: by what covers every tile they touch.
+        ulong gone = 0, may = 0;
+        for (var column = left; column <= right; column++)
+        {
+            var (x0, x1) = (x(column * map.CellU), x((column + 1) * map.CellU));
+            sort(ref x0, ref x1);
+            if (!stageOnly && (x0 < 0 || x1 > 1)) continue;
+            (x0, x1) = (Math.Max(x0, 0), Math.Min(x1, 1));
+            if (x0 >= x1) gone |= 1ul << column;
+            else may |= 1ul << column;
+            _cellTiles[column] = tiles((int)(x0 * TilesX), Math.Min(TilesX, (int)MathF.Ceiling(x1 * TilesX)));
+        }
         for (var row = top; row <= bottom; row++)
         {
             var left64 = map.Visible[row] & all;
-            for (var rest = left64; rest != 0; rest &= rest - 1)
+            var (y0, y1) = (y(row * map.CellV), y((row + 1) * map.CellV));
+            sort(ref y0, ref y1);
+            if (left64 != 0 && (stageOnly || y0 >= 0 && y1 <= 1))
             {
-                var column = BitOperations.TrailingZeroCount(rest);
-                if (hidden(x(column * map.CellU), y(row * map.CellV), x((column + 1) * map.CellU), y((row + 1) * map.CellV), stageOnly))
-                    left64 &= ~(1ul << column);
+                (y0, y1) = (Math.Max(y0, 0), Math.Min(y1, 1));
+                left64 = y0 >= y1 ? 0 : left64 & ~gone;
+                if (_anyCovered && left64 != 0)
+                {
+                    var under = UInt128.MaxValue;
+                    var last = Math.Min(TilesY, (int)MathF.Ceiling(y1 * TilesY));
+                    for (var tile = (int)(y0 * TilesY); tile < last && under != 0; tile++) under &= _covered[tile];
+                    if (under != 0)
+                        for (var rest = left64 & may; rest != 0; rest &= rest - 1)
+                            if (BitOperations.TrailingZeroCount(rest) is var column && (under & _cellTiles[column]) == _cellTiles[column])
+                                left64 &= ~(1ul << column);
+                }
             }
             shown[row - top] = left64;
             count += BitOperations.PopCount(left64);
@@ -124,27 +149,38 @@ internal sealed class QuadTrimmer
     // The tiles wholly under solid cells.
     private void coverSolid(TextureCells map, RenderVertex a, float xScale, float yScale, float uLow, float uHigh, float vLow, float vHigh)
     {
-        // Each column of tiles: the columns of cells over it (0: the quad does not reach across it).
-        for (var tile = 0; tile < TilesX; tile++)
-            _tileColumns[tile] = span(tile / (float)TilesX, (tile + 1) / (float)TilesX, a.X, a.U, xScale, uLow, uHigh, map.CellU, map.Columns) is var (from, to)
-                ? bits(from, to) : 0;
+        ulong any = 0;
+        for (var row = cell(vLow, map.CellV, map.Rows); row <= cell(vHigh, map.CellV, map.Rows); row++) any |= map.Solid[row];
+        any &= bits(cell(uLow, map.CellU, map.Columns), cell(uHigh, map.CellU, map.Columns));
+        if (any == 0)
+            return;
+        // A tile's row is covered as the rows of cells over it have in common; the next is mostly the same.
+        var (known, over) = (0ul, UInt128.Zero);
         for (var tile = 0; tile < TilesY; tile++)
         {
-            if (span(tile / (float)TilesY, (tile + 1) / (float)TilesY, a.Y, a.V, yScale, vLow, vHigh, map.CellV, map.Rows) is not var (from, to))
+            var (first, last) = (a.V + (tile / (float)TilesY - a.Y) / yScale, a.V + ((tile + 1) / (float)TilesY - a.Y) / yScale);
+            sort(ref first, ref last);
+            if (first < vLow - 1e-5f || last > vHigh + 1e-5f)
                 continue;
-            var solid = ulong.MaxValue;
-            for (var row = from; row <= to; row++) solid &= map.Solid[row];
-            if (solid == 0) continue;
-            for (var column = 0; column < TilesX; column++)
-                if (_tileColumns[column] is var needed and not 0 && (solid & needed) == needed)
-                    _covered[tile] |= UInt128.One << column;
-        }
-
-        static (int From, int To)? span(float start, float end, float at, float uv, float scale, float low, float high, float size, int count)
-        {
-            var (first, last) = (uv + (start - at) / scale, uv + (end - at) / scale);
-            if (first > last) (first, last) = (last, first);
-            return first < low - 1e-5f || last > high + 1e-5f ? null : (cell(first, size, count), cell(last, size, count));
+            var solid = any;
+            for (var (row, to) = (cell(first, map.CellV, map.Rows), cell(last, map.CellV, map.Rows)); row <= to; row++) solid &= map.Solid[row];
+            if (solid == 0)
+                continue;
+            if (solid != known)
+            {
+                (known, over) = (solid, 0);
+                for (var rest = solid; rest != 0;)
+                {
+                    var from = BitOperations.TrailingZeroCount(rest);
+                    var length = BitOperations.TrailingZeroCount(~(rest >> from));
+                    rest &= ~bits(from, from + length - 1);
+                    var (x0, x1) = (a.X + (Math.Max(from * map.CellU, uLow) - a.U) * xScale, a.X + (Math.Min((from + length) * map.CellU, uHigh) - a.U) * xScale);
+                    sort(ref x0, ref x1);
+                    over |= tiles((int)MathF.Ceiling(Math.Clamp(x0, 0, 1) * TilesX - 1e-3f), (int)MathF.Floor(Math.Clamp(x1, 0, 1) * TilesX + 1e-3f));
+                }
+            }
+            _covered[tile] |= over;
+            _anyCovered |= over != 0;
         }
     }
 
@@ -155,7 +191,7 @@ internal sealed class QuadTrimmer
         var (left, right) = ((int)MathF.Ceiling(Math.Clamp(x0, 0, 1) * TilesX), (int)MathF.Floor(Math.Clamp(x1, 0, 1) * TilesX));
         var (top, bottom) = ((int)MathF.Ceiling(Math.Clamp(y0, 0, 1) * TilesY), (int)MathF.Floor(Math.Clamp(y1, 0, 1) * TilesY));
         for (var row = top; row < bottom && left < right; row++)
-            _covered[row] |= tiles(left, right);
+            (_covered[row], _anyCovered) = (_covered[row] | tiles(left, right), true);
     }
 
     private bool hidden(float x0, float y0, float x1, float y1, bool stageOnly)
@@ -168,6 +204,7 @@ internal sealed class QuadTrimmer
             (x0, y0, x1, y1) = (Math.Max(x0, 0), Math.Max(y0, 0), Math.Min(x1, 1), Math.Min(y1, 1));
             if (x0 >= x1 || y0 >= y1) return true;
         }
+        if (!_anyCovered) return false;
         var wanted = tiles((int)(x0 * TilesX), Math.Min(TilesX, (int)MathF.Ceiling(x1 * TilesX)));
         var bottom = Math.Min(TilesY, (int)MathF.Ceiling(y1 * TilesY));
         for (var row = (int)(y0 * TilesY); row < bottom; row++)
