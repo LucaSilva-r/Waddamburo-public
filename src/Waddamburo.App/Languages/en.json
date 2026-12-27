@@ -95,6 +95,8 @@
   "settings.glitch_ura.hint": "Every song's Ura board breaks up as it flips in, the way the game does it for one song only (彁 by LeaF).",
   "settings.arcade_libraries": "Other Libraries",
   "settings.arcade_libraries.hint": "Song Select lists the custom TJA, osu! and other game libraries set here too. Off: the game's own songs only, as on a cabinet. Used from the next start.",
+  "settings.waiwai_first": "2 Players Start in Waiwai",
+  "settings.waiwai_first.hint": "Two players start in Waiwai's Song Select, as in the original. Off: they start in the normal one, and its last folder goes to Waiwai.",
   "settings.random_song_folder": "Random Song Spine",
   "settings.random_song_folder.hint": "Song Select gets a spine that flips through song titles and picks a random song each time you open it. Not in the original.",
   "settings.autoplay": "Auto Play",

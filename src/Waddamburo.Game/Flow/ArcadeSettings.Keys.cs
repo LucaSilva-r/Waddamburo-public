@@ -152,6 +152,7 @@ public sealed partial record ArcadeSettings
         flag("show_oni", static s => s.ShowOni, static (s, v) => s with { ShowOni = v }),
         flag("arcade_libraries", static s => s.ArcadeLibraries, static (s, v) => s with { ArcadeLibraries = v }),
         flag("random_song_folder", static s => s.RandomSongFolder, static (s, v) => s with { RandomSongFolder = v }),
+        flag("waiwai_first", static s => s.WaiwaiFirst, static (s, v) => s with { WaiwaiFirst = v }),
         flag("glitch_ura", static s => s.GlitchUra, static (s, v) => s with { GlitchUra = v }),
         flag("autoplay", static s => s.Autoplay, static (s, v) => s with { Autoplay = v }),
         flag("arcade_score", static s => s.ArcadeScore, static (s, v) => s with { ArcadeScore = v }),

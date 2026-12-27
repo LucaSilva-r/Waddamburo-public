@@ -392,6 +392,12 @@ public sealed partial record ArcadeSettings
 
         """,
         """
+        # waiwai_first (also in the Settings menu): on Green, two players start in Waiwai's song select, as in the
+        # original; false = in the normal one, whose last folder goes to Waiwai.
+        waiwai_first = true
+
+        """,
+        """
         # glitch_ura (also in the Settings menu): on Nijiiro's course boards, every song's ura comes in with the
         # broken-up flip the game keeps for one song (彁 by LeaF).
         glitch_ura = false
@@ -543,6 +549,9 @@ public sealed partial record ArcadeSettings
 
     /// <summary>Song select has the random-song spine (the movie's roll folder; not in the original).</summary>
     public bool RandomSongFolder { get; init; }
+
+    /// <summary>Green: two players start in Waiwai's song select (off: in the normal one, which has a folder to it).</summary>
+    public bool WaiwaiFirst { get; init; } = true;
 
     /// <summary>Nijiiro: every song's ura board flips in as the game's one glitching song does.</summary>
     public bool GlitchUra { get; init; }

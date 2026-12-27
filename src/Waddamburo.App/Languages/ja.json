@@ -95,6 +95,8 @@
   "settings.glitch_ura.hint": "おに（裏）に切りかえるときの、LeaF「彁」だけの乱れた演出を、すべての曲で表示します。",
   "settings.arcade_libraries": "ほかのライブラリ",
   "settings.arcade_libraries.hint": "曲選択に、ここで設定したカスタムTJA、osu!、ほかのゲームの曲も表示します。オフ: 筐体どおり、このゲームの曲だけ。次の起動から使われます。",
+  "settings.waiwai_first": "2人プレイはワイワイから",
+  "settings.waiwai_first.hint": "2人プレイのとき、オリジナルどおりワイワイの曲選択からはじめます。オフ: 通常の曲選択からはじめ、最後のフォルダーでワイワイへ移動できます。",
   "settings.random_song_folder": "ランダム曲",
   "settings.random_song_folder.hint": "曲選択: 曲名がくるくる変わり、開くたびにランダムな曲をえらぶ背表紙を追加します。オリジナルにはありません。",
   "settings.autoplay": "オート演奏",

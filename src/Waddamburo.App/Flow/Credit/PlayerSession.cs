@@ -163,9 +163,9 @@ internal sealed class PlayerSession(GameShell shell)
         var first = JoinedSides.Count == 0 ? 0 : JoinedSides.Min;
         shell.Credit.PlayerSide = first;
         shell.Credit.TwoPlayers = two;
-        // Two players start in Waiwai's song select (traced); one player only has the normal one. Waddamburo's
-        // frontend has no Waiwai: two players play side by side.
-        shell.Credit.Waiwai = two && !shell.Credit.AiBattle && shell.Frontend.Waiwai;
+        // Two players start in Waiwai's song select (traced), unless the setting says the normal one; one player only has
+        // the normal one. Waddamburo's frontend has no Waiwai: two players play side by side.
+        shell.Credit.Waiwai = two && !shell.Credit.AiBattle && shell.Frontend.Waiwai && shell.Arcade.WaiwaiFirst;
         // Green's indicators are told who plays; ours read player.joined from the provider.
         if (shell.Indicators is Waddamburo.Skins.Green.Screens.SystemIndicators indicators)
         {
