@@ -83,22 +83,25 @@ internal static class TjaMetadataReader
         return new TjaMetadata(headers, charts);
     }
 
-    internal static string Decode(ReadOnlySpan<byte> bytes)
+    internal static string Decode(ReadOnlySpan<byte> bytes) => Decode(bytes, out _);
+
+    /// <summary>The text without its byte order mark, and the <paramref name="encoding"/> that writes it back, mark included.</summary>
+    internal static string Decode(ReadOnlySpan<byte> bytes, out Encoding encoding)
     {
         if (bytes.StartsWith(new byte[] { 0xEF, 0xBB, 0xBF }))
-            return StrictUtf8.GetString(bytes[3..]);
+            return (encoding = new UTF8Encoding(true, true)).GetString(bytes[3..]);
         if (bytes.StartsWith(new byte[] { 0xFF, 0xFE }))
-            return Encoding.Unicode.GetString(bytes[2..]);
+            return (encoding = Encoding.Unicode).GetString(bytes[2..]);
         if (bytes.StartsWith(new byte[] { 0xFE, 0xFF }))
-            return Encoding.BigEndianUnicode.GetString(bytes[2..]);
+            return (encoding = Encoding.BigEndianUnicode).GetString(bytes[2..]);
         try
         {
-            return StrictUtf8.GetString(bytes);
+            return (encoding = StrictUtf8).GetString(bytes);
         }
         catch (DecoderFallbackException)
         {
-            var shiftJis = Encoding.GetEncoding(932, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
-            return shiftJis.GetString(bytes);
+            encoding = Encoding.GetEncoding(932, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
+            return encoding.GetString(bytes);
         }
     }
 

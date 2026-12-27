@@ -134,6 +134,20 @@ Synthetic regressions cover subdivision timing, branch state isolation, quotas,
 long-note spans, note limits, repeated hits, popping, expiry, and presentation callback lifecycles.
 No user-library corpus or asset-backed visual compatibility claim is implied.
 
+## Editing
+
+`TjaDocument` is the editable form of a TJA, for the chart editor. Playing still goes through
+`TjaPlayableChartReader`, which drops what it does not play.
+
+- Unedited text is written back byte for byte: encoding, line ends, comments, unknown headers, commands and notes.
+- An edited measure is written as PeepoDrumKit writes one: a single line in the fewest characters that place
+  everything, broken only by commands. Unlike PeepoDrumKit, places are exact fractions (47 notes stay 47
+  characters) and numbers keep the digits they had.
+- Measures are in file order. A branch's routes follow one another, `#BRANCHSTART` and `#N`/`#E`/`#M` being lines
+  of the measure after them.
+- Balloon counts live on their notes; the `BALLOON` headers are rewritten only when the counts changed.
+- A document is immutable: keep the old one to undo.
+
 ## Custom dan dojo
 
 ### Embedded TJA courses

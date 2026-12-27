@@ -361,3 +361,8 @@ The remaining library and
 utility folder illustrations (`Nijiiro`, `Tja`, `Wii`, `WiiU`,
 `Search`, `Group`, `Sort`) and all `pattern.svg` background patterns are
 original project-authored assets.
+
+### TJA editing
+
+- Destination: `src/Waddamburo.Providers.Tja/TjaDocument.cs`, `src/Waddamburo.Providers.Tja/TjaChart.cs`
+- The header order, command order and measure layout match the files [PeepoDrumKit](https://github.com/Blazinbeats440/PeepoDrumKit) writes (revision `abd22e3`, copyright 2022 Samyuu, no license granted), so that charters get the files they expect. Its source was read to learn that behaviour and its output compared with ours; no code was copied or translated. The document model, exact positions and lossless writing are original.
