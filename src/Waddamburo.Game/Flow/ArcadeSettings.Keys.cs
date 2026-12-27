@@ -91,6 +91,8 @@ public sealed partial record ArcadeSettings
         }, static s => s.RenderHeight == 0 ? "native" : format(s.RenderHeight)),
         flag("upscale_textures", static s => s.Upscale, static (s, v) => s with { Upscale = v }) with { Replaces = "upscale" },
         flag("nijiiro_upscale_textures", static s => s.NijiiroUpscale, static (s, v) => s with { NijiiroUpscale = v }) with { Replaces = "nijiiro_upscale" },
+        choice("nijiiro_texture_filtering", static s => s.NijiiroFiltering, static (s, v) => s with { NijiiroFiltering = v },
+            [("auto", TextureFiltering.Auto), ("on", TextureFiltering.On), ("off", TextureFiltering.Off)]),
         number("upscale_threads", static s => s.UpscaleThreads, static (s, v) => s with { UpscaleThreads = v }, 0, 1024),
         flag("squash_titles", static s => s.SquashTitles, static (s, v) => s with { SquashTitles = v }),
         flag("mute_in_background", static s => s.MuteInBackground, static (s, v) => s with { MuteInBackground = v }),

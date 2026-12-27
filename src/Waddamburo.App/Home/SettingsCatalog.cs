@@ -344,6 +344,8 @@ internal static class SettingsCatalog
             Shown: static s => !PlatformInfo.IsMobile && !s.NijiiroFrontend),
         new(Setting: toggle("settings.nijiiro_upscale", static s => s.NijiiroUpscale, static (s, v) => s with { NijiiroUpscale = v }),
             Shown: static s => !PlatformInfo.IsMobile && s.NijiiroFrontend),
+        new(Setting: choice("settings.nijiiro_filtering", static s => (int)s.NijiiroFiltering, static (s, v) => s with { NijiiroFiltering = (TextureFiltering)v },
+            "value.auto", "value.on", "value.off"), Shown: static s => s.NijiiroFrontend),
         new(Setting: new(T("settings.background_upscaling"), static s => s.UpscaleThreads, static (s, v) => s with { UpscaleThreads = v },
             static (value, step) => value + Math.Sign(step), 0,
             static value => value == 0 ? T("value.off") : value == 1 ? T("settings.background_upscaling.one")

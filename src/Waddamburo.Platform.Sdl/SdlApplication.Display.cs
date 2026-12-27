@@ -75,6 +75,7 @@ public sealed unsafe partial class SdlApplication
         _frameInterval = display.FpsCap > 0 ? Stopwatch.Frequency / display.FpsCap : 0;
         _renderer!.Letterbox = (display.LetterboxSize, display.LetterboxX, display.LetterboxY);
         _renderer.RenderHeight = display.RenderHeight;
+        _renderer.FilterSharpArt = display.FilterSharpArt;
         if (_display is { } previous && previous.Fullscreen == display.Fullscreen && previous.Exclusive == display.Exclusive
             && previous.Width == display.Width && previous.Height == display.Height && previous.RefreshRate == display.RefreshRate)
         {
@@ -196,7 +197,8 @@ public sealed unsafe partial class SdlApplication
 /// <summary>
 /// The display settings <see cref="SdlApplication.ApplyDisplay"/> takes. Width/Height 0: the desktop's; RefreshRate 0: the
 /// highest; FpsCap 0: none; RenderHeight: the stage drawn at this many lines and scaled up (0: the window's own);
-/// FrameLatency: frames queued with vsync (1-3).
+/// FrameLatency: frames queued with vsync (1-3); FilterSharpArt: 1080-line game art filtered (null: except at 1080 lines).
 /// </summary>
 public readonly record struct DisplaySettings(bool Vsync, bool Fullscreen, bool Exclusive, int Width, int Height, int RefreshRate,
-    float LetterboxSize, float LetterboxX, float LetterboxY, int FpsCap = 0, int RenderHeight = 0, int FrameLatency = 1);
+    float LetterboxSize, float LetterboxX, float LetterboxY, int FpsCap = 0, int RenderHeight = 0, int FrameLatency = 1,
+    bool? FilterSharpArt = null);

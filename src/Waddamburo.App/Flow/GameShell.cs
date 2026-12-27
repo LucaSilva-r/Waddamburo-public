@@ -661,7 +661,8 @@ internal sealed partial class GameShell : IDisposable
         var uncapped = Options.Benchmark is BenchmarkMode.Quit or BenchmarkMode.Restart;
         var display = new DisplaySettings(Arcade.Vsync && !uncapped, mode.Fullscreen, exclusive, mode.FullscreenWidth,
             mode.FullscreenHeight, mode.RefreshRate, Arcade.LetterboxSize / 100f, Arcade.LetterboxX / 100f, Arcade.LetterboxY / 100f,
-            exclusive && mode.Fullscreen || uncapped ? 0 : Arcade.FpsCap, Arcade.RenderHeight, Arcade.FrameLatency);
+            exclusive && mode.Fullscreen || uncapped ? 0 : Arcade.FpsCap, Arcade.RenderHeight, Arcade.FrameLatency,
+            Arcade.NijiiroFiltering switch { TextureFiltering.On => true, TextureFiltering.Off => false, _ => null });
         Application.ApplyDisplay(display);
         // The stage is 720 lines: 1080p loads textures at 1.5x, 1440p at 2x, 4K at the model's 3x.
         var lines = Application.StageHeight(display);

@@ -16,6 +16,9 @@ public sealed unsafe partial class SdlApplication
     /// <summary>Whether BC7 textures can be drawn (natively, or decoded by bgfx).</summary>
     public bool SupportsBc7 => _renderer?.SupportsBc7 ?? false;
 
+    /// <summary>A movie texture of 1080-line art: drawn unfiltered as <see cref="DisplaySettings.FilterSharpArt"/> says.</summary>
+    public void MarkSharp(RenderTextureId texture) => _renderer!.MarkSharp(texture);
+
     /// <summary>Overlays can blur what is under them (frosted glass); else they darken it.</summary>
     public bool BlursBackdrop => _renderer?.BlursBackdrop ?? false;
 

@@ -249,6 +249,7 @@ internal sealed unsafe partial class RenderDevice : IDisposable
         if (!_textures.Remove(id.Value, out var texture))
             throw new ArgumentException($"Texture {id.Value} is not owned by this render device.", nameof(id));
         _cells.Remove(id.Value);
+        _sharpArt.Remove(id.Value);
         if (_atlased.Remove(id.Value, out var entry))
             releaseAtlased(entry);
         else
@@ -481,6 +482,7 @@ internal sealed unsafe partial class RenderDevice : IDisposable
         var lowered = RenderHeight > 0 && viewport.Height > RenderHeight;
         var scaled = lowered || s_offscreen;
         var stage = scaled ? stageTarget(viewport, lowered ? RenderHeight : viewport.Height) : viewport;
+        _drawsSharp = !(FilterSharpArt ?? stage.Height != 1080);
         // The whole window (letterbox bars included) takes the clear colour; the stage draws inside. Skipped when a
         // scaled stage covers the window on a desktop GPU: its copy writes every pixel and it keeps its own stencil (0.9 ms
         // of an HD 530 at 1080p). Tiled GPUs (phones, Switch) keep it: there a clear spares loading the last frame.
@@ -1052,9 +1054,23 @@ internal sealed unsafe partial class RenderDevice : IDisposable
             | BgfxSupport.BlendSeparate(source, destination, bgfx.StateFlags.BlendOne, bgfx.StateFlags.BlendInvSrcAlpha);
     }
 
-    private static uint samplerFor(in RenderQuad quad)
+    /// <summary>
+    /// Whether game art drawn for 1080 lines (<see cref="MarkSharp"/>) is filtered. Null: not on a stage of 1080 lines, where
+    /// a texel is a pixel: the arcade draws it unfiltered (screenshots match to the pixel).
+    /// </summary>
+    public bool? FilterSharpArt { get; set; }
+
+    private readonly HashSet<uint> _sharpArt = [];
+    private bool _drawsSharp;
+
+    /// <summary>A texture <see cref="FilterSharpArt"/> is about (until released). Its upscale, when shown, is always filtered.</summary>
+    public void MarkSharp(RenderTextureId id) => _sharpArt.Add(id.Value);
+
+    private uint samplerFor(in RenderQuad quad)
     {
+        var id = quad.Texture.Value;
         var flags = quad.Sampling is RenderSampling.Nearest
+            || _drawsSharp && _sharpArt.Contains(id) && !(ShowReplacements && _replacements.ContainsKey(id))
             ? bgfx.SamplerFlags.MinPoint | bgfx.SamplerFlags.MagPoint | bgfx.SamplerFlags.MipPoint
             : bgfx.SamplerFlags.None;
         // Authored shapes tile a texture by giving UVs beyond 0..1; everything else clamps so

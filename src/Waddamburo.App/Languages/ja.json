@@ -336,6 +336,8 @@
   "settings.upscale.hint": "ゲームのテクスチャをこのPCで3倍に高画質化します（キャッシュに保存、次に読み込む画面から反映）。720p以下では何も変わりません。",
   "settings.nijiiro_upscale": "テクスチャの高画質化（ニジイロ）",
   "settings.nijiiro_upscale.hint": "ニジイロだけの設定です（グリーンの設定とは別）。ゲームのテクスチャをこのPCで2倍に高画質化します。もとの絵が1080pなので、1080p以下では何も変わりません。それより上では、作成に時間がかかり、ビデオメモリも多く使います。",
+  "settings.nijiiro_filtering": "テクスチャのフィルタリング（ニジイロ）",
+  "settings.nijiiro_filtering.hint": "オフにするとニジイロのテクスチャを実機のようにくっきり表示し、オンにするとなめらかにします。自動: 1080pで描くときはオフ（実機と同じ画素になります）、それ以外の解像度ではオンになります。",
   "settings.background_upscaling": "バックグラウンド高画質化",
   "settings.background_upscaling.one": "1 スレッド",
   "settings.background_upscaling.many": "{0} スレッド",

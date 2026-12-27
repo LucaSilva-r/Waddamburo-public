@@ -336,6 +336,8 @@
   "settings.upscale.hint": "The game's textures upscaled 3x on this PC (kept in its cache; applies to screens loaded next). Does nothing at 720p or less.",
   "settings.nijiiro_upscale": "Upscale Textures (Nijiiro)",
   "settings.nijiiro_upscale.hint": "Nijiiro's own setting; Green keeps its own. The game's textures upscaled 2x on this PC. Its art is 1080p already, so this does nothing at 1080p or less; above that it is slow to make and takes a lot of video memory.",
+  "settings.nijiiro_filtering": "Texture Filtering (Nijiiro)",
+  "settings.nijiiro_filtering.hint": "Off shows Nijiiro's textures as sharp pixels, as the arcade does; On smooths them. Auto: Off when the game is drawn at 1080p, where every pixel matches the arcade's, On at any other resolution.",
   "settings.background_upscaling": "Background Upscaling",
   "settings.background_upscaling.one": "1 thread",
   "settings.background_upscaling.many": "{0} threads",

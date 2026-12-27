@@ -24,6 +24,9 @@ public enum BackgroundVideoMode { On, UnderLane, Off }
 /// <summary>How a video fills the gameplay area when their aspect ratios differ.</summary>
 public enum VideoScaling { Cover, Fit, Stretch }
 
+/// <summary>A game's art smoothed or shown pixel by pixel (<see cref="ArcadeSettings.NijiiroFiltering"/>).</summary>
+public enum TextureFiltering { Auto, On, Off }
+
 /// <summary>The touch drum's shape (config.cfg touch_drum_layout): one half drum at the bottom, or two don circles the
 /// player places (anywhere else is ka, by the screen's side).</summary>
 public enum TouchDrumLayout { Whole, Split }
@@ -156,11 +159,13 @@ public sealed partial record ArcadeSettings
         # scaled to the screen: 360, 480, 720, 1080... or native = the screen's own. Lower is lighter: try 720 or less
         # on a PC without a graphics card. upscale_textures: the game's textures upscaled 3x (made on this PC, kept
         # in waddamburo/cache/upscaled). nijiiro_upscale_textures: the same for Nijiiro's frontend, 2x: its art is
-        # 1080p, so only for a screen above that. upscale_threads: CPU threads upscaling textures not yet in the
+        # 1080p, so only for a screen above that. nijiiro_texture_filtering: Nijiiro's textures smoothed (on) or shown
+        # as sharp pixels (off); auto = off when drawn at 1080 lines, as on the arcade. upscale_threads: CPU threads upscaling textures not yet in the
         # cache while the game runs (paused during songs); 0 = off.
         render_resolution = native
         upscale_textures = false
         nijiiro_upscale_textures = false
+        nijiiro_texture_filtering = auto
         upscale_threads = 0
 
         """,
@@ -832,6 +837,9 @@ public sealed partial record ArcadeSettings
 
     /// <summary>The same for Nijiiro's frontend, on its own: its art is 1080p already, and upscaling it takes long.</summary>
     public bool NijiiroUpscale { get; init; }
+
+    /// <summary>Nijiiro's art smoothed when it is drawn; Auto: except at 1080 lines, where the arcade's pixels are shown as they are.</summary>
+    public TextureFiltering NijiiroFiltering { get; init; }
 
     /// <summary>Textures shown upscaled from the cache by the frontend in use.</summary>
     public bool UpscaleTextures => NijiiroFrontend ? NijiiroUpscale : Upscale;

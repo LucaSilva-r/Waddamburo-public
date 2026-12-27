@@ -185,6 +185,14 @@ public sealed class NijiiroTexturePool(SdlApplication application)
 
     private RenderTextureId upload(LumenTextureContent texture)
     {
+        var id = uploadAs(texture);
+        if (texture.Upscalable)
+            application.MarkSharp(id);
+        return id;
+    }
+
+    private RenderTextureId uploadAs(LumenTextureContent texture)
+    {
         if (!texture.Bc7.IsEmpty)
         {
             if (application.SupportsBc7 && texture.Width % 4 == 0 && texture.Height % 4 == 0)
