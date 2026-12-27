@@ -108,6 +108,8 @@ Branches follow the performance: a check one measure before `#BRANCHSTART` count
 the points earned since the last one and picks Normal, Expert or Master
 (`TaikoJudgementSession`). A song starts on Normal. Empty branch blocks are
 accepted. Another branch start or chart end may close the preceding branch.
+Commands between the last measure and `#BRANCHSTART` apply to every route; those
+after a route's last measure are that route's.
 Global `BALLOON` entries are
 consumed in file order including unused routes; when branch-specific
 `BALLOONNOR`/`BALLOONEXP`/`BALLOONMAS` lists exist, branch balloons consume their
