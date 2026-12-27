@@ -382,6 +382,22 @@ public sealed class RenderSnapshotTests
         Assert.Single(snapshot.Quads);
     }
 
+    // Nijiiro's open board: its top ends at 420 pixels of 1080, its stretched middle starts at 420.0038.
+    [Fact]
+    public void EdgesAHairApartAreDrawnAsOne()
+    {
+        var snapshot = new LumenRenderSnapshot(1280, 720,
+        [
+            quad(0, new(320, 280, 0, 0)), quad(0, new(320, 280.0025f, 0, 0)), // the edges as the movie gives them
+            quad(0, new(320 + 2 / 3f, 280.5f, 0, 0)), // a pixel at 1080 lines across, half a one at 720 down
+        ]);
+        var quads = LumenRenderFrameAdapter.Compose(snapshot, new(0, 0, 0, 1), static _ => new(1)).Quads;
+
+        Assert.Equal(quads[0].TopLeft, quads[1].TopLeft);
+        Assert.Equal((320 + 2 / 3f) / 1280, quads[2].TopLeft.X, 6);
+        Assert.Equal(280.5f / 720, quads[2].TopLeft.Y, 6);
+    }
+
     [Theory]
     [InlineData(0, 720)]
     [InlineData(1280, float.NaN)]

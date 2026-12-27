@@ -46,6 +46,7 @@ public static class LumenRenderFrameAdapter
     {
         var inverseWidth = 1f / snapshot.StageWidth;
         var inverseHeight = 1f / snapshot.StageHeight;
+        var middle = snapshot.StageWidth / 2f;
         for (var index = 0; index < snapshot.Count; index++)
         {
             ref readonly var quad = ref snapshot[index];
@@ -64,10 +65,10 @@ public static class LumenRenderFrameAdapter
             // Through the interface (a list or a builder): a method group passed as a delegate allocated one a call.
             into.Add(new RenderQuad(
                 texture.Value,
-                convert(quad.TopLeft, inverseWidth, inverseHeight),
-                convert(quad.TopRight, inverseWidth, inverseHeight),
-                convert(quad.BottomRight, inverseWidth, inverseHeight),
-                convert(quad.BottomLeft, inverseWidth, inverseHeight),
+                convert(quad.TopLeft, middle, inverseWidth, inverseHeight),
+                convert(quad.TopRight, middle, inverseWidth, inverseHeight),
+                convert(quad.BottomRight, middle, inverseWidth, inverseHeight),
+                convert(quad.BottomLeft, middle, inverseWidth, inverseHeight),
                 convert(quad.MultiplyColor),
                 convert(quad.AddColor),
                 convert(quad.Blend),
@@ -86,8 +87,17 @@ public static class LumenRenderFrameAdapter
         }
     }
 
-    private static RenderVertex convert(LumenRenderVertex vertex, float inverseWidth, float inverseHeight) =>
-        new(vertex.X * inverseWidth, vertex.Y * inverseHeight, vertex.U, vertex.V);
+    // Pieces of one board come from clips of their own, stretched by scales the movie stores rounded: Nijiiro's open board
+    // leaves 0.004 pixels between its top and its middle. At heights that put such an edge on a pixel's centre (1017 and
+    // 1071 lines) neither piece drew that pixel: a line across the board. On this grid both edges are the same number.
+    // A 24th of a unit: whole and half pixels at 720 and at 1080 lines are on it, so art placed on them does not move.
+    // From the stage's middle, where most is placed on wider stages. ponytail: art placed from a side of a stage that is not
+    // 16:9 can be off the grid, its vertical seams as before; round before the anchor's shift if one shows.
+    private const float SeamGrid = 24;
+
+    private static RenderVertex convert(LumenRenderVertex vertex, float middle, float inverseWidth, float inverseHeight) =>
+        new((middle + MathF.Round((vertex.X - middle) * SeamGrid) / SeamGrid) * inverseWidth,
+            MathF.Round(vertex.Y * SeamGrid) / SeamGrid * inverseHeight, vertex.U, vertex.V);
 
     private static RenderColor convert(LumenRenderColor color) =>
         new(color.Red, color.Green, color.Blue, color.Alpha);
