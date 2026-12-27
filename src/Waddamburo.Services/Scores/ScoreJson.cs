@@ -28,6 +28,7 @@ namespace Waddamburo.Services.Scores;
 [JsonSerializable(typeof(ScoreClient.DanPlaysResult))]
 [JsonSerializable(typeof(ScoreClient.MedalSongsRequest))]
 [JsonSerializable(typeof(ScoreClient.CreditEndRequest))]
+[JsonSerializable(typeof(ScoreClient.NijiiroSongRequest))]
 [JsonSerializable(typeof(ScoreClient.CreditEndResult))]
 [JsonSerializable(typeof(ScoreClient.MedalSongsResult))]
 [JsonSerializable(typeof(ShopState))]

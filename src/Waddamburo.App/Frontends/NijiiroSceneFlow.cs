@@ -173,6 +173,7 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
         ownFlow?.Exit(scene);
         if (!Shell.Scenes.Continuing)
             _installation?.Audio.StopAll();
+        songRewardsShown();
         if (scene == FlowScenes.Result && Shell.Dan.Result is not null)
         {
             if (!Shell.Arcade.Home)
@@ -196,6 +197,7 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
         }
         base.Advance(input);
         _installation?.Audio.Pump();
+        handSongRewards();
         _screen?.Advance(input, fadeFinished: !_opening);
     }
 
@@ -710,8 +712,8 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
             var play = plays[index];
             return new NijiiroEnsoResult(_lastSong ?? "", (int)play.Course, (int)play.Score, play.Great, play.Good, play.Miss,
                 play.MaxCombo, play.Rolls + play.BalloonHits, play.GaugeSegments,
-                play.Cleared && !Shell.GameplayFlow.Skipped, _previousBest[index], _lastStage)
-                { RankedScore = (int)Shell.Gameplay.Results[index].Score, Title = _lastTitle };
+                play.Cleared && !Shell.GameplayFlow.Skipped, _previousBest.ElementAtOrDefault(index), _lastStage)
+                { RankedScore = (int)(Shell.Gameplay.Results.ElementAtOrDefault(index)?.Score ?? play.Score), Title = _lastTitle };
         }
         if (plays.Count == 0) return null;
         // The other lane of a battle is AI-Don's.
@@ -729,7 +731,53 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
             }
             return lane(0) with { Ai = ai };
         }
-        return lane(0) with { Second = plays.Count > 1 ? lane(1) : null };
+        // The song was just saved: what it gives is asked for while the scores count up.
+        // ponytail: not after an AI battle (its win rewards have their own lists): those show with the next song's.
+        for (var index = 0; index < plays.Count && Shell.Dan.Result is null; index++)
+        {
+            var side = plays.Count > 1 ? index : Shell.Credit.PlayerSide;
+            if (side != Shell.Credit.PartnerSide && TaikoGuest.Profiles[side] is { } profile && Shell.Sync.ServerFor(profile) is not null)
+                _songRewards.Add(new(index, profile, Shell.Sync.SongRewards(profile, creditEnd: _lastStage)));
+        }
+        NijiiroEnsoResult asked(int index) => lane(index) with { RewardsExpected = _songRewards.Any(asked => asked.Lane == index) };
+        return asked(0) with { Second = plays.Count > 1 ? asked(1) : null };
+    }
+
+    // The rewards of the song whose results show, by lane; Handed: those on their way to the screen.
+    private sealed record SongRewards(int Lane, ScoreProfile Profile, Task<List<PendingReward>> Answer)
+    {
+        public List<(PendingReward Reward, string NameKey)>? Handed { get; set; }
+    }
+
+    private readonly List<SongRewards> _songRewards = [];
+
+    // TaikOnline's item types to the scripts': titles, whole costumes, bodies, heads, faces, puchi chara.
+    private static int rewardType(int type) => type switch { 0 => 0, 3 => 5, 4 => 2, 5 => 1, 6 => 3, 7 => 4, _ => -1 };
+
+    // The answers that came go to the results; a few rewards a song, as the rest wait for the next.
+    private void handSongRewards()
+    {
+        if (_screen is not { } screen || _installation is not { } installed)
+            return;
+        foreach (var asked in _songRewards.Where(static asked => asked.Handed is null && asked.Answer.IsCompletedSuccessfully))
+        {
+            var rewards = asked.Answer.Result.Select(reward => (Reward: reward, Type: rewardType(reward.Type)))
+                .Select(static entry => (entry.Reward, entry.Type, NameKey: NijiiroCatalogProvider.RewardNameKey(entry.Type, entry.Reward.Id)))
+                .Where(entry => installed.Catalog.Wordlist.ContainsKey(entry.NameKey)) // a part this release does not have
+                .Take(NijiiroAiResult.MostRewards).ToArray();
+            asked.Handed = [.. rewards.Select(static entry => (entry.Reward, entry.NameKey))];
+            screen.SetRewards(asked.Lane, [.. rewards.Select(entry => new NijiiroReward(0, entry.Type, entry.Reward.Id, entry.NameKey,
+                entry.Type == 0 ? installed.Catalog.TitlePlates.GetValueOrDefault(entry.Reward.Id) : 0))]);
+        }
+    }
+
+    // The results are over: what they showed is told to the server; the rest comes again.
+    private void songRewardsShown()
+    {
+        foreach (var asked in _songRewards)
+            if (asked.Handed?.Where(entry => _screen?.HasWritten(entry.NameKey) == true).Select(static entry => entry.Reward).ToList() is { Count: > 0 } shown)
+                Shell.Rewards.Seen(asked.Profile, shown);
+        _songRewards.Clear();
     }
 
     /// <summary>
@@ -830,6 +878,7 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
                 songEntries(provider))
             {
                 AiRewards = [.. provider.ReadAiRewards().Select(static r => new NijiiroReward(r.Wins, r.Type, r.UniqueId, r.NameKey, r.Plate))],
+                TitlePlates = provider.ReadTitlePlates(),
                 Folders = [.. provider.ReadFolders().Select(static f => new NijiiroFolder(f.Id, f.UniqueId, f.Songs) { Swapped = f.Swapped })],
                 GuestCostumes = provider.ReadGuestCostumes(),
             };

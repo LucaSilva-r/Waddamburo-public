@@ -17,6 +17,9 @@ public sealed record NijiiroCatalogData(
     /// <summary>AI battle's rewards, by win count.</summary>
     public IReadOnlyList<NijiiroReward> AiRewards { get; init; } = [];
 
+    /// <summary>Each title's plate, by its id.</summary>
+    public IReadOnlyDictionary<int, int> TitlePlates { get; init; } = new Dictionary<int, int>();
+
     /// <summary>The parts of a guest's outfits, and the styles (cool, cute, joke, any) each belongs to.</summary>
     public IReadOnlyList<(string Part, int Id, bool[] Styles)> GuestCostumes { get; init; } = [];
 
@@ -133,6 +136,12 @@ public sealed record NijiiroEnsoResult(
 
     /// <summary>The title of a song from another library; null: the game's own word for <see cref="SongId"/>.</summary>
     public string? Title { get; init; }
+
+    /// <summary>
+    /// The rewards of this play are still being asked for: the results stop for them, and go on at once when none came
+    /// (<see cref="NijiiroLuaScreen.SetRewards(int, IReadOnlyList{NijiiroReward})"/>).
+    /// </summary>
+    public bool RewardsExpected { get; init; }
 
     private const string TitlePrefix = "title:";
 

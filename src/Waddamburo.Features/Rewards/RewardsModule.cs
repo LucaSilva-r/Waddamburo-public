@@ -117,6 +117,9 @@ public sealed class RewardsModule(CreditState credit, Func<ScoreProfile, (ScoreC
         Showing = null;
     }
 
+    /// <summary>The server hears that these were shown (by a screen other than the medal one).</summary>
+    public void Seen(ScoreProfile profile, List<PendingReward> rewards) => seen(profile, rewards)?.Invoke();
+
     private Action? seen(ScoreProfile profile, List<PendingReward> rewards) => serverFor(profile) is var (client, baid)
         ? () => _ = Task.Run(async () =>
         {

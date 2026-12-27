@@ -169,3 +169,12 @@ everything from them.
   not yet located.
 - Resolved: the "Awakener" titles use where the pick stops Song Select's timer (it ticks once more after the pick);
   the medal song upload carries it (arcade only).
+
+## Nijiiro's results
+
+Nijiiro has no reward screen at a credit's end: its results hand out what the song just played gives (a title, then its
+costume parts) and ask whether to wear it. When the results open, the game uploads the play and asks TaikOnline
+(`POST api/wdb/rewards/nijiiro/song`), which checks the song, or the whole credit when it ended, and answers every title and part
+not shown yet. The answer goes into the script's lists while the scores count up (`NijiiroSceneFlow`,
+`NijiiroLuaScreen.SetRewards`), at most three a song. What came too late, or was not shown, comes with the next song's
+results; what was shown is reported (`rewards/seen`). AI battles have their own rewards, by wins; dan courses give none.

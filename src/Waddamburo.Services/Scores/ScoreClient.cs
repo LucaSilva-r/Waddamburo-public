@@ -225,6 +225,20 @@ public sealed class ScoreClient(HttpClient http)
         return (await response.Content.ReadFromJsonAsync(ScoreJson.Default.NijiiroRewardsAnswer, cancellationToken).ConfigureAwait(false))?.Refused ?? [];
     }
 
+    /// <summary>
+    /// What Nijiiro's results hand out after the player's last song (uploaded before this): the titles (type 0) and costume
+    /// parts not shown yet, the newest first. <paramref name="creditEnd"/>: its arcade credit ended with it.
+    /// </summary>
+    public async Task<List<PendingReward>> NijiiroSongRewardsAsync(bool creditEnd, long? baid = null, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsJsonAsync("api/wdb/rewards/nijiiro/song", new NijiiroSongRequest(creditEnd, baid),
+            ScoreJson.Default.NijiiroSongRequest, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            return []; // an older server
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync(ScoreJson.Default.CreditEndResult, cancellationToken).ConfigureAwait(false))?.Rewards ?? [];
+    }
+
     /// <summary>The game showed these rewards (Song Select's reward animation): they leave the profile's pending ones.</summary>
     public async Task RewardsSeenAsync(IEnumerable<PendingReward> rewards, long? baid = null, CancellationToken cancellationToken = default)
     {
@@ -533,6 +547,8 @@ public sealed class ScoreClient(HttpClient http)
     internal sealed record MedalSongsRequest(List<UploadMedalSong> Songs);
 
     internal sealed record CreditEndRequest(Guid CreditId, long? Baid);
+
+    internal sealed record NijiiroSongRequest(bool CreditEnd, long? Baid);
 
     internal sealed record CreditEndResult(List<PendingReward>? Rewards);
 

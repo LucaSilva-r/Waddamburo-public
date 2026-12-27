@@ -348,27 +348,38 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
         var rows = table("reward").Where(static entry => number(entry, "releaseType") == 42 && number(entry, "value") > 0).ToArray();
         if (rows.Length == 0)
             return [];
-        var plates = table("shougou").DistinctBy(static entry => number(entry, "uniqueId"))
-            .ToDictionary(static entry => number(entry, "uniqueId"), static entry => number(entry, "rarity"));
+        var plates = ReadTitlePlates();
         var songs = musicinfo().DistinctBy(static entry => number(entry, "uniqueId"))
             .ToDictionary(static entry => number(entry, "uniqueId"), static entry => text(entry, "id"));
         return [.. rows.Select(entry =>
             {
                 var (type, id) = (number(entry, "rewardType"), number(entry, "rewardUniqueId"));
-                var key = type switch
-                {
-                    0 => $"syougou_{id}",
-                    1 => $"costume_head_{id}",
-                    2 => $"costume_body_{id}",
-                    3 => $"costume_face_{id}",
-                    4 => $"costume_puchi_{id}",
-                    5 => $"costume_kigurumi_{id}",
-                    6 when songs.GetValueOrDefault(id) is { } song => $"song_{song}",
-                    _ => "",
-                };
-                return (Wins: number(entry, "value"), Type: type, UniqueId: id, NameKey: key, Plate: type == 0 ? Math.Max(plates.GetValueOrDefault(id), 0) : 0);
+                var key = type == 6 && songs.GetValueOrDefault(id) is { } song ? $"song_{song}" : RewardNameKey(type, id);
+                return (Wins: number(entry, "value"), Type: type, UniqueId: id, NameKey: key, Plate: type == 0 ? plates.GetValueOrDefault(id) : 0);
             })
             .Where(static reward => reward.NameKey.Length > 0).OrderBy(static reward => reward.Wins)];
+    }
+
+    /// <summary>The word list key of a reward's name (<see cref="ReadAiRewards"/>'s kinds, songs aside); empty: no such kind.</summary>
+    public static string RewardNameKey(int type, int id) => type switch
+    {
+        0 => $"syougou_{id}",
+        1 => $"costume_head_{id}",
+        2 => $"costume_body_{id}",
+        3 => $"costume_face_{id}",
+        4 => $"costume_puchi_{id}",
+        5 => $"costume_kigurumi_{id}",
+        _ => "",
+    };
+
+    /// <summary>Each title's plate, by its id (<c>datatable/shougou</c>).</summary>
+    public IReadOnlyDictionary<int, int> ReadTitlePlates()
+    {
+        static int number(JsonElement entry, string name) => entry.TryGetProperty(name, out var value) && value.TryGetInt32(out var n) ? n : 0;
+        return File.Exists(Path.Combine(_root, "datatable", "shougou.bin"))
+            ? table("shougou").DistinctBy(static entry => number(entry, "uniqueId"))
+                .ToDictionary(static entry => number(entry, "uniqueId"), static entry => Math.Max(number(entry, "rarity"), 0))
+            : new Dictionary<int, int>();
     }
 
     /// <summary>

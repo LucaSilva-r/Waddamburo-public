@@ -60,6 +60,26 @@ public sealed class NijiiroAiResultTests
     }
 
     [Fact]
+    public void ASongsRewardsGoIntoTheListsTheResultsAlreadyHold()
+    {
+        var play = new NijiiroEnsoResult("a", 3, 3200, 20, 6, 1, 15, 2, 45, true);
+        var globals = new LuaTable();
+        NijiiroLuaScreen.InstallResultGlobals(globals, null, play);
+        Assert.True(globals["g_rewardTokenId1p"].Table![0].IsNil); // nothing asked: the results do not stop for rewards
+        NijiiroLuaScreen.InstallResultGlobals(globals, null, play with { Second = play with { RewardsExpected = true } });
+        Assert.True(globals["g_rewardTokenId1p"].Table![0].IsNil);
+        Assert.Equal(-1, globals["g_rewardTokenId2p"].Table![0].Number);
+
+        var (names, count) = (globals["g_rewardNameKey2p"].Table!, globals["g_getRewardNum"].Table!);
+        NijiiroLuaScreen.SetRewards(globals, 1, [new(0, 0, 836, "syougou_836", 3), new(0, 5, 154, "costume_kigurumi_154")]);
+        Assert.Equal("costume_kigurumi_154", names[2].String);
+        Assert.Equal((0, 2), (count[1].Number, count[2].Number));
+        Assert.Equal(3, globals["g_rewardValue2p"].Table![1].Number); // the title's plate
+        Assert.Equal(154, globals["g_rewardValue2p"].Table![2].Number);
+        Assert.Equal(-1, globals["g_rewardTokenId2p"].Table![2].Number);
+    }
+
+    [Fact]
     public void AnotherLibrarysSongBringsItsTitle()
     {
         var play = new NijiiroEnsoResult("a", 3, 3200, 20, 6, 1, 15, 2, 45, true) { Ai = NijiiroAiResult.Of(Battle, 3200, false) };

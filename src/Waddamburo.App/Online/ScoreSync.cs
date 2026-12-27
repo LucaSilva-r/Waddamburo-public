@@ -211,6 +211,29 @@ internal sealed class ScoreSync : IDisposable
             uploader.SyncInBackground(Scores, profile.Baid, Jobs.Start(Strings.T("job.upload_scores")), () => RefreshBests(profile), _uploadCustomSongs, _canUploadChart);
     }
 
+    /// <summary>
+    /// The rewards Nijiiro's results show after the song just saved, in the background: once it is uploaded, the server
+    /// checks it. Empty: none, a guest, or no answer (they wait for the next song's results).
+    /// </summary>
+    public Task<List<PendingReward>> SongRewards(ScoreProfile profile, bool creditEnd)
+    {
+        if (Scores is not { } scores || ServerFor(profile) is not var (client, baid))
+            return Task.FromResult<List<PendingReward>>([]);
+        return Task.Run(async () =>
+        {
+            try
+            {
+                await client.SyncAsync(scores, baid ?? profile.Baid, _uploadCustomSongs, _canUploadChart, _stopping.Token).ConfigureAwait(false);
+                return await client.NijiiroSongRewardsAsync(creditEnd, baid, _stopping.Token).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+            {
+                Console.Error.WriteLine($"Warning REWARDS: the song's rewards did not come ({exception.Message}).");
+                return [];
+            }
+        });
+    }
+
     public async Task<AiBattleSession?> BeginAiBattleAsync(ScoreProfile? profile, string chartSha256, string baseSha256,
         Waddamburo.Catalog.TaikoCourse course, int options, int supportLevel)
     {

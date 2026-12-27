@@ -513,10 +513,43 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         g["g_optionNoteDrawAdjust"] = list(options.NoteDrawAdjust, other.NoteDrawAdjust);
         foreach (var name in new[] { "g_getRewardNum", "g_resultMessageRate", "g_resultPuchiCharaID" })
             g[name] = list(0, 0);
-        foreach (var name in new[] { "g_rewardTokenId1p", "g_rewardTokenId2p", "g_qrcodeWindowGuideTextList", "g_qrcodeWindowTitleTextList",
+        // The script looks from index 0 on, while it loads, for a reward of no event (-1): it then stops for the rewards.
+        g["g_rewardTokenId1p"] = r.RewardsExpected ? table0(-1) : new LuaTable();
+        g["g_rewardTokenId2p"] = second?.RewardsExpected == true ? table0(-1) : new LuaTable();
+        static LuaTable table0(LuaValue value) => new() { [0] = value };
+        foreach (var name in new[] { "g_qrcodeWindowGuideTextList", "g_qrcodeWindowTitleTextList",
                      "g_qrcodeWindowTitleTextSubList" })
             g[name] = new LuaTable();
     }
+
+    /// <summary>
+    /// The rewards of a lane's play (0, 1), into the lists the script holds since it opened: in time until its scores
+    /// have counted up.
+    /// </summary>
+    internal static void SetRewards(LuaTable g, int lane, IReadOnlyList<NijiiroReward> rewards)
+    {
+        var side = lane == 0 ? "1p" : "2p";
+        void fill(string name, Func<NijiiroReward, LuaValue> read)
+        {
+            for (var i = 0; i < rewards.Count; i++)
+                g[name + side].Table![i + 1] = read(rewards[i]);
+        }
+        fill("g_rewardType", static reward => reward.Type);
+        fill("g_rewardUniqueId", static reward => reward.UniqueId);
+        fill("g_rewardMessage", static _ => "result_reward_get");
+        fill("g_rewardValue", static reward => reward.Type == 0 ? reward.Plate : reward.UniqueId);
+        fill("g_rewardNameKey", static reward => reward.NameKey);
+        fill("g_rewardTokenId", static _ => -1); // no event's
+        g["g_getRewardNum"].Table![lane + 1] = rewards.Count;
+    }
+
+    /// <inheritdoc cref="SetRewards(LuaTable, int, IReadOnlyList{NijiiroReward})"/>
+    public void SetRewards(int lane, IReadOnlyList<NijiiroReward> rewards) => SetRewards(_lua.Globals, lane, rewards);
+
+    /// <summary>Whether a movie wrote this word list key: a reward's name, once it is handed out.</summary>
+    public bool HasWritten(string key) => _written.Contains(key);
+
+    private readonly HashSet<string> _written = [];
 
     /// <summary>AI battle's results (the last play) and the credit's summary (every play).</summary>
     internal static void InstallAiResultGlobals(LuaTable g, INijiiroPlayerData? players, IReadOnlyList<NijiiroEnsoResult> plays)
@@ -840,6 +873,7 @@ public sealed partial class NijiiroLuaScreen : INijiiroScreen
         var text = arg3 ?? arg2 ?? arg1;
         if (wordlist && text.Length > 0)
         {
+            _written.Add(text);
             if ((playerText(text) ?? NijiiroEnsoResult.TitleOf(text)) is { } own) text = own;
             else if (_catalog.Wordlist.TryGetValue(text, out var localized)) text = localized;
             else if (_danResult is not null && text.StartsWith("song_", StringComparison.Ordinal)
