@@ -76,7 +76,9 @@ public sealed class LumenMovieContent
                 keepCompressed, parserLimits));
         }
 
-        var file = LmbFile.Parse(movie.Data, parserLimits);
+        // The movie keeps a copy of its own LMB bytes: its records slice what they parse, and a slice of the
+        // archive would keep the whole archive (textures and other movies) alive as long as the movie.
+        var file = LmbFile.Parse(movie.Data.ToArray(), parserLimits);
         var semantic = LmbSemanticReader.Read(
             file,
             parserLimits,
@@ -747,6 +749,7 @@ public sealed class LumenMovieContent
         }
         foreach (var tail in data[(words.Length * 8)..])
             (a, b) = ((a ^ tail) * p1, (b + tail) * p2);
+        GC.KeepAlive(texture); // as in Pixels
         a ^= BitOperations.RotateLeft(b, 17); b ^= a >> 29; a *= p2; b *= p1; a ^= a >> 32; b ^= b >> 32;
         return new UInt128(a, b) | 1;
     }
@@ -837,8 +840,11 @@ public sealed record LumenTextureContent(
             return decode(Bc7, Width, Height);
         if (Blocks.IsEmpty)
             throw new InvalidOperationException($"Texture {Index} has no pixels to decode.");
-        return BlockFormat == LumenBlockFormat.Bc1
+        var pixels = BlockFormat == LumenBlockFormat.Bc1
             ? BlockCompressionDecoder.DecodeBc1(Blocks.Span, Width, Height)
             : BlockCompressionDecoder.DecodeBc3(Blocks.Span, Width, Height);
+        // Blocks may be a slice of a mapped archive, which its span alone does not keep mapped.
+        GC.KeepAlive(this);
+        return pixels;
     }
 }

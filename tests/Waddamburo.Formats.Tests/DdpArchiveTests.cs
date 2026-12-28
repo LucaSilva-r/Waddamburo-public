@@ -162,6 +162,36 @@ public sealed class DdpArchiveTests
     }
 
     [Fact]
+    public void OpensAFileMappedAndSharesItWhileInUse()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"waddamburo-{Guid.NewGuid():N}.ddp");
+        File.WriteAllBytes(path, createArchive(
+            [new MovieFixture("only/only.lm", 0, 3, 0, 1)],
+            [new DataFixture(0, 2)],
+            [0x10, 0x11, 0x12],
+            [0xA0, 0xA1]));
+        try
+        {
+            var archive = DdpArchive.OpenFile(path);
+            var movie = archive.OpenMovie("only/only.lm");
+
+            Assert.Equal(new byte[] { 0x10, 0x11, 0x12 }, movie.Data.ToArray());
+            Assert.Equal(new byte[] { 0xA0, 0xA1 }, movie.Textures[0].Data.ToArray());
+            Assert.False(MemoryMarshal.TryGetArray(movie.Data, out _));
+            Assert.Same(archive, DdpArchive.OpenFile(path));
+            GC.KeepAlive(archive);
+        }
+        finally
+        {
+            // Windows keeps a mapped file until the mapping goes: collect it first.
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            try { File.Delete(path); } catch (IOException) { }
+        }
+    }
+
+    [Fact]
     public void EntryFromAnotherArchiveCannotBeUsedForExtraction()
     {
         var first = DdpArchive.Open(createArchive([new MovieFixture("a", 0, 0, 0, 0)]));

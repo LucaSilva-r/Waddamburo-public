@@ -178,7 +178,7 @@ internal sealed class TextureBake
                     yield return new UpscaleSource(texture);
             yield break;
         }
-        var ddp = DdpArchive.Open(File.ReadAllBytes(Path.Combine(lumenRoot, archive.Key)));
+        var ddp = DdpArchive.OpenFile(Path.Combine(lumenRoot, archive.Key));
         foreach (var (_, movie) in archive)
         {
             LumenMovieContent content;

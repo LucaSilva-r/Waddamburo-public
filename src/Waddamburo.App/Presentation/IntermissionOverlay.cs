@@ -272,6 +272,8 @@ internal static class SceneTextures
         if (!texture.Blocks.IsEmpty && application.Supports(format))
         {
             var compressed = application.UploadBlocks(format, width, height, texture.Blocks.Span, atlas);
+            // The blocks may be a slice of a mapped archive, which their span alone does not keep mapped.
+            GC.KeepAlive(texture);
             // A queued texture keeps its own copy of the blocks (a slice would keep its whole archive alive),
             // decoded only if the upscaler gets to it.
             if (texture.Upscalable && Upscaler is { } queue && queue.Wants(width, height))

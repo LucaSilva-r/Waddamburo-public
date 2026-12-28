@@ -194,7 +194,7 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
                 archives.Add(movie);
         foreach (var archive in archives.GroupBy(static movie => movie.ArchiveId))
         {
-            var opened = Task.Run(() => DdpArchive.Open(File.ReadAllBytes(resolveArchivePath(archive.Key)), _limits));
+            var opened = Task.Run(() => DdpArchive.OpenFile(resolveArchivePath(archive.Key), _limits));
             foreach (var movie in archive)
                 fresh[movie] = opened.ContinueWith(
                     task => decoded(archive.Key, LumenMovieContent.Load(task.GetAwaiter().GetResult().OpenMovie(movie.MovieId), _limits, KeepCompressed)),
@@ -225,7 +225,7 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
             return Task.FromResult(LumenMovieContent.Placeholder(movieId, slot));
         }
         if (_warmArchive is not { } last || last.ArchiveId != archiveId)
-            _warmArchive = last = (archiveId, Task.Run(() => DdpArchive.Open(File.ReadAllBytes(resolveArchivePath(archiveId)), _limits)));
+            _warmArchive = last = (archiveId, Task.Run(() => DdpArchive.OpenFile(resolveArchivePath(archiveId), _limits)));
         return last.Archive.ContinueWith(task => decoded(archiveId,
                 LumenMovieContent.Load(task.GetAwaiter().GetResult().OpenMovie(movieId), _limits, KeepCompressed)),
             CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
@@ -357,8 +357,7 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
             var reused = _archives.TryGetValue(archivePath, out var archive);
             if (!reused)
             {
-                var bytes = await File.ReadAllBytesAsync(archivePath, cancellationToken).ConfigureAwait(false);
-                archive = DdpArchive.Open(bytes, owner._limits);
+                archive = DdpArchive.OpenFile(archivePath, owner._limits);
                 _archives.Add(archivePath, archive);
             }
             var read = profile ? Stopwatch.GetTimestamp() : 0;

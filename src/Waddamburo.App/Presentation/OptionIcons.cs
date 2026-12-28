@@ -74,7 +74,7 @@ internal sealed class OptionIcons : IDisposable
     {
         try
         {
-            var archive = DdpArchive.Open(File.ReadAllBytes(Path.Combine(assetRoot, "enso_system", "common", "packeddata.ddp")));
+            var archive = DdpArchive.OpenFile(Path.Combine(assetRoot, "enso_system", "common", "packeddata.ddp"));
             var textures = archive.OpenMovie("lane_obi/lane_obi.lm").Textures;
             if (textures.Length < First + Count)
                 throw new InvalidDataException("lane_obi has fewer textures than expected.");
