@@ -42,9 +42,9 @@ internal sealed partial class SongSelectFlow(GameShell shell, GameplayFlow gamep
             syncProvider();
         }
         else if (scene == FlowScenes.WaiwaiTutorial)
-            Shell.Sounds?.PrepareMusic("music.tutorial.waiwai", loop: true)?.Invoke();
+            Shell.Sounds?.StartScreenMusic("music.tutorial.waiwai");
         else if (scene == FlowScenes.AiTutorial)
-            Shell.Sounds?.PrepareMusic("music.tutorial.ai", loop: true)?.Invoke();
+            Shell.Sounds?.StartScreenMusic("music.tutorial.ai"); // the movie starts its own in its place
         else if (scene == FlowScenes.AiStory) { } // its own SetBGM (JINGLE_AIBTL_PROLOGUE)
         else // the tutorial's music (traced: bgm/nub/JINGLE_DOJO opened as it loads)
             Shell.Sounds?.PlayMusic("music.tutorial", loop: true);

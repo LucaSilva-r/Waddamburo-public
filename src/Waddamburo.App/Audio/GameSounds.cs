@@ -55,14 +55,13 @@ internal sealed class GameSounds
         (_screenMusic, _screenMusicName) = (PlayMusic(name, loop), name);
     }
 
+    public bool ScreenMusicPlaying => Bank.IsPlaying(_screenMusic);
+
     public void StopScreenMusic(TimeSpan? fade = null)
     {
         Bank.Stop(_screenMusic, fade);
         (_screenMusic, _screenMusicName) = (null, null);
     }
-
-    /// <summary>Decodes the skin's track for an engine name now; what starts it.</summary>
-    public Action? PrepareMusic(string name, bool loop) => music(name) is { } track ? Bank.PrepareMusic(track, loop) : null;
 
     private SoundSource? music(string name) => Set.Describe(new(name)) is [var first, ..] ? first.Source : null;
 

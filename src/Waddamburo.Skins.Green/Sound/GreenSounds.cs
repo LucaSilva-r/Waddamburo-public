@@ -23,10 +23,6 @@ public sealed class GreenSounds(GreenSoundSet set, ISoundPlayer player)
     /// <summary>Starts a bgm/nub track; null when it is unavailable.</summary>
     public SoundHandle? PlayMusic(string name, bool loop) => Player.PlayMusic(Set.Music(name), loop);
 
-    /// <summary>A tutorial's music, decoded now (JINGLE_SILENCE plays once: it is the silence between tracks).</summary>
-    public Action? PrepareTutorialMusic(string name) =>
-        Path.GetFileName(name) != name ? null : Player.PrepareMusic(Set.Music(name), loop: name != "JINGLE_SILENCE");
-
     /// <summary>Every cue of <paramref name="bank"/> still sounding stops.</summary>
     public void StopBank(string bank) => Player.StopFile(Set.Cue(bank, 0).Path);
 

@@ -24,11 +24,43 @@ _global.Green = {
         if (name == "DonMot") Green.motion(player, once, loop);
     },
 
-    // AI battle's results and standing movies: PlaySound(type, cue), by their own SoundConstants.
-    AI_BANKS: { b0: "VO_COM", b1: "SE_COM", b420: "VO_AIBTL_RSLT", b421: "SE_AIBTL_RSLT" },
+    // AI battle's movies: PlaySound(type, cue), by their own SoundConstants.
+    AI_BANKS: { b0: "VO_COM", b1: "SE_COM", b415: "VO_AIBTL_INFO", b416: "SE_AIBTL_INFO", b420: "VO_AIBTL_RSLT", b421: "SE_AIBTL_RSLT" },
     aiSound: function(type, cue) {
         var bank = Green.AI_BANKS["b" + type];
         if (bank != undefined) Wd.request("sound.play", bank + "#" + cue);
+    },
+
+    // What the mode tutorials ask, through any of three objects: their music and their two minutes.
+    tutorial: function() {
+        var track, playing = false, left = -1;
+        var asked = {
+            PlaySound: Green.aiSound,
+            SetBGM: function(music) {
+                var name = music.jingle != undefined ? music.jingle : music;
+                if (name == track) return;
+                track = name;
+                playing = false;
+            },
+            IsReadyStream: function() { return track != undefined; },
+            PlayStream: function() {
+                if (playing || track == undefined) return;
+                playing = true;
+                Wd.request("screen.music", track, track == "JINGLE_SILENCE");
+            },
+            Pause: function() { return false; },
+            // Asked on every page; the time only runs on.
+            StartTimer: function() {
+                if (left < 0) left = 120 * 60;
+                Wd.request("timer.resume");
+            },
+            IsTimeup: function() { return left == 0; }
+        };
+        asked.SetBGMTutorial = asked.SetBGM;
+        asked.IsReadyStreamTutorial = asked.IsReadyStream;
+        asked.PlayStreamTutorial = asked.PlayStream;
+        _root.createEmptyMovieClip("translatorTimer", 99999).onEnterFrame = function() { if (left > 0) left--; };
+        return _global.Lumen = _global.LumenMethod = _global.LumenTutorial = asked;
     },
 
     // A results movie's name board. These calls end with the board (the first for a lone player), not the player.

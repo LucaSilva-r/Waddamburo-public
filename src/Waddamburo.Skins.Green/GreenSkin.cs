@@ -64,6 +64,12 @@ public sealed class GreenSkin : ISkin
         ["network_icon/network_icon.lm"] = "network_icon",
         ["msg_banapass/msg_banapass.lm"] = "msg_banapass",
         ["msg_coins/msg_coins.lm"] = "msg_coins",
+        ["kidou/kidou.lm"] = "boot",
+        ["logo_namco/logo_namco.lm"] = "attract",
+        ["title/title.lm"] = "attract",
+        ["keikoku/keikoku.lm"] = "attract",
+        ["tutorial/tutorial.lm"] = "tutorial",
+        ["waiwai_tutorial/waiwai_tutorial.lm"] = "waiwai_tutorial",
         ["result/result.lm"] = "result",
         ["result_normal/result_normal.lm"] = "result",
         ["result_section/result_section.lm"] = "result_section",
@@ -101,7 +107,9 @@ public sealed class GreenSkin : ISkin
         // None of the movie's code at all: our script on its timelines (the genre art patch below still applies; the
         // patches that hook the movie's own code don't).
         GreenSongSelectRewrite.Apply(content);
-        if (Translated.GetValueOrDefault(content.Name) is { } screen)
+        // AI battle's how-to-play has the normal one's name.
+        var screen = archive == "ghost/tutorial/packeddata.ddp" ? "ai_tutorial" : Translated.GetValueOrDefault(content.Name);
+        if (screen is not null)
             foreach (var part in new[] { screen, "shared" }) // the last put in front runs first
                 if (Translator?.Invoke(part) is { } translator)
                     content.Replace(MovieRescript.Translate(content.Definition, File.ReadAllText(translator), $"{part}/translate.as"), content.Textures);

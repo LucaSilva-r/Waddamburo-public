@@ -3,7 +3,6 @@ using Waddamburo.Game.SongSelect;
 using Waddamburo.App.Presentation;
 using Waddamburo.Catalog;
 using Waddamburo.Game.Flow;
-using Waddamburo.Skins.Green;
 using Waddamburo.Platform.Sdl;
 
 namespace Waddamburo.App.Frontends;
@@ -287,7 +286,8 @@ internal sealed class AttractFlow(GameShell shell, GameplayFlow gameplay, string
         try
         {
             Movie = new AttractMovie(Shell.Application, Shell.Audio, opening.GetAwaiter().GetResult());
-            AttractHostBinding.ShowVideo(Shell.Active.Player.Layers.Single().Player, AttractMovie.Surface);
+            // movie.lm's full-screen slot; every shipped CM is 1280x720, so its other sizes stay empty.
+            Shell.Active.Player.Layers.Single().Player.SetNativeFill("movie1280x720", AttractMovie.Surface);
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException
             or NotSupportedException or DllNotFoundException or EntryPointNotFoundException)

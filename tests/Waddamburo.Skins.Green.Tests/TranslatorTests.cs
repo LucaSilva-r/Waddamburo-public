@@ -34,6 +34,8 @@ public sealed class TranslatorTests
         for (var i = 0; i < names.length; i++) export(names[i]);
         flash.external.ExternalInterface.addCallback("Told", this, function() { return _root.told; });
         flash.external.ExternalInterface.addCallback("AskMotion", this, function(p, a, b) { flash.external.ExternalInterface.call("DonMot", p, a, b); });
+        flash.external.ExternalInterface.addCallback("AskTrigger", this, function(p, t) { flash.external.ExternalInterface.call("DonTrig", p, t); });
+        flash.external.ExternalInterface.addCallback("AskCommand", this, function(n, v) { return flash.external.ExternalInterface.call("Command", n, v); });
         flash.external.ExternalInterface.addCallback("AskEffect", this, function(g, c) { LumenMethod.SE_REQUEST(g, c); });
         flash.external.ExternalInterface.addCallback("AskVoice", this, function(g, c) { LumenMethod.VOICE_REQUEST(g, c); });
         flash.external.ExternalInterface.addCallback("AskClose", this, function() { LumenMethod.NotifyCloseNormalResult(); });
@@ -49,6 +51,19 @@ public sealed class TranslatorTests
     private static readonly TaikoPlayResult Almost = new(TaikoCourse.Normal, 250_000, 60, 20, 40, 30, 0, 20, false);
 
     private readonly List<string> _asked = [];
+
+    // The app's own requests (sound.play, screen.music) in _asked too: one handler for the whole process, and this class's
+    // tests run one at a time.
+    private void hearTheApp()
+    {
+        var app = Lumen.Provider.WdRequests.App = new Lumen.Provider.WdRequests("app");
+        foreach (var name in new[] { "sound.play", "screen.music" })
+            app.Handle(name, arguments =>
+            {
+                _asked.Add(name + " " + arguments[0].AsString());
+                return null;
+            });
+    }
 
     private LumenPlayer show(IReadOnlyList<TaikoPlayResult> plays, CreditState credit, TaikoCreditNext next = TaikoCreditNext.NextSong) =>
         show("result", player =>
@@ -330,6 +345,98 @@ public sealed class TranslatorTests
             calls += tick("entry", 1, credits: 0);
         Assert.Contains("SetVisibieMsg(true,", calls, StringComparison.Ordinal);
         Assert.Contains("SetVisibleSplitPanel(false,false,", tick("entry", 3, credits: 0), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheTutorialMovesDonBetweenTheLaneAndTheBalloons()
+    {
+        hearTheApp();
+        var player = show("tutorial", static player => player.Publish("player.joined", LumenHostValue.FromBoolean(true), 1));
+        Assert.Contains("SetPlayerStatus(true,", told(player), StringComparison.Ordinal);
+        Assert.Equal(["don.stand don1p,gameplay", "don.motion -,don_normal,1", "sound.play VO_HOWTOPLAY#0"], _asked);
+        _asked.Clear();
+        foreach (var trigger in new double[] { 17, 16, 18, 21, 21, 23 }) // traced
+            ask(player, "AskTrigger", 0, trigger);
+        Assert.Equal(["don.stand don1pM,balloon", "don.motion don_balloon_loop,don_balloon_nobeat,1", "don.motion don_balloon_success,don_balloon_nobeat,1",
+            "don.stand don1pM,kusudama", "don.motion don_kusu1P_in,don_kusu1P_nobeat,1", "don.stand don1pM,kusudama", "don.motion don_kusu1P_loop,don_kusu1P_nobeat,1",
+            "don.stand don1p,gameplay", "don.motion -,don_normal,1"], _asked);
+        _asked.Clear();
+        ask(player, "AskEffect", 0, 1);
+        ask(player, "AskEffect", 0, 4);
+        ask(player, "AskVoice", 0, 2);
+        Assert.Equal(["sound.play SE_COM#3", "sound.play SE_HOWTOPLAY#2", "sound.play VO_HOWTOPLAY#1"], _asked);
+    }
+
+    [Fact]
+    public void TheModeTutorialsAskByTheirOwnNumbersAndEnd()
+    {
+        hearTheApp();
+        LumenHostValue lumen(LumenPlayer player, string name, params LumenHostValue[] arguments)
+        {
+            Assert.True(player.TryInvokeCallback("AskLumen", [LumenHostValue.FromString(name), .. arguments], out var answer));
+            return answer;
+        }
+        static LumenHostValue number(double value) => LumenHostValue.FromNumber(value);
+
+        var waiwai = show("waiwai_tutorial", static _ => { });
+        Assert.Single(told(waiwai).Split("Start(")[1..]);
+        for (var id = 0; id <= 5; id += 5)
+            lumen(waiwai, "PlayVO", number(id));
+        foreach (var id in new[] { 0, 8, 9, 12, 13, 14, 15 }) // traced; the last is none of its
+            lumen(waiwai, "PlaySE", number(id), number(-1));
+        Assert.Equal(["sound.play VO_WAIATTR#0", "sound.play VO_WAIATTR#6", "sound.play SE_WAITUTOR#0", "sound.play SE_WAITUTOR#8", "sound.play SE_WAITUTOR#10",
+            "sound.play SE_WAITUTOR#13", "sound.play SE_WAITUTOR#15", "sound.play SE_WAITUTOR#17"], _asked);
+        Assert.False(over(waiwai));
+        lumen(waiwai, "AllFinish");
+        Assert.True(over(waiwai));
+
+        _asked.Clear();
+        var ai = show("ai_tutorial", static player => player.Publish("player.joined", LumenHostValue.FromBoolean(true), 2));
+        Assert.Contains("SetPlayerJoin(undefined,true,", told(ai), StringComparison.Ordinal);
+        Assert.True(told(ai).Split("Start(").Length > 4); // every frame
+        // Its music starts once, however often it is asked for.
+        lumen(ai, "PlayStream");
+        for (var time = 0; time < 2; time++)
+        {
+            lumen(ai, "SetBGM", LumenHostValue.FromString("JINGLE_AIBTL_TUTOR"));
+            lumen(ai, "PlayStream");
+        }
+        lumen(ai, "PlaySound", number(415), number(3));
+        Assert.Equal(["screen.music JINGLE_AIBTL_TUTOR", "sound.play VO_AIBTL_INFO#3"], _asked);
+        // Two minutes from the first page that starts its time.
+        lumen(ai, "StartTimer");
+        for (var tick = 0; tick < 7100; tick++)
+        {
+            if (tick == 3000)
+                lumen(ai, "StartTimer");
+            ai.Advance();
+        }
+        Assert.False(over(ai));
+        for (var tick = 0; tick < 110; tick++)
+            ai.Advance();
+        Assert.True(over(ai));
+    }
+
+    [Fact]
+    public void TheAttractsCommandsPlayAndEnd()
+    {
+        hearTheApp();
+        var title = show("attract", static _ => { });
+        LumenHostValue command(string name, params LumenHostValue[] arguments)
+        {
+            Assert.True(title.TryInvokeCallback("AskCommand", [LumenHostValue.FromString(name), .. arguments], out var answer));
+            return answer;
+        }
+        command("AssignStream", LumenHostValue.FromString("JINGLE_OPENING"));
+        Assert.True(command("IsReadyStream").AsBoolean());
+        command("PlayStream");
+        command("SEPlay", LumenHostValue.FromNumber(2));
+        command("VOPlay", LumenHostValue.FromNumber(0));
+        command("VOPlay", LumenHostValue.FromNumber(-1));
+        Assert.Equal(["screen.music JINGLE_OPENING", "sound.play SE_ATTRACT#2", "sound.play VO_ATTRACT#0"], _asked);
+        Assert.False(over(title));
+        command("End");
+        Assert.True(over(title));
     }
 
     [Fact]

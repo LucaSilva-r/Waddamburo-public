@@ -103,6 +103,7 @@ internal sealed partial class GameShell
             StartScene.AiRankUp => FlowScenes.AiRankUp,
             StartScene.AiReward => FlowScenes.AiReward,
             StartScene.RewardShop or StartScene.RewardShop2P => FlowScenes.RewardShop,
+            StartScene.Tutorial => FlowScenes.Tutorial,
             StartScene.WaiwaiTutorial => FlowScenes.WaiwaiTutorial,
             StartScene.AiTutorial => FlowScenes.AiTutorial,
             StartScene.AiStory => FlowScenes.AiStory,
@@ -142,6 +143,8 @@ internal sealed partial class GameShell
                 Credit.TwoPlayers = true;
             }
         }
+        if (Options.StartScene is StartScene.Tutorial or StartScene.WaiwaiTutorial or StartScene.AiTutorial or StartScene.AiStory)
+            Players.Join(0);
         if (Options.StartScene == StartScene.WaiwaiTutorial) Credit.Waiwai = true;
         // Direct song select skips entry, so join the requested drums here.
         if (Options.StartScene == StartScene.SongSelect2P)

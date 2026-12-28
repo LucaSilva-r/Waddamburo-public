@@ -192,26 +192,6 @@ internal sealed class SoundBank : ISoundPlayer
             _audio.Preload(music.Path);
     }
 
-    private AudioPlaybackHandle? _preparedMusic;
-
-    public Action? PrepareMusic(SoundSource music, bool loop)
-    {
-        try
-        {
-            var clip = AudioClip.Load(music.Path, _audio.Mixer.Format, TimeSpan.FromMinutes(2));
-            return () =>
-            {
-                if (_preparedMusic is { } previous) _audio.Mixer.Stop(previous);
-                _preparedMusic = _audio.Mixer.Play(clip, AudioBus.Bgm, loop: loop);
-            };
-        }
-        catch (Exception exception) when (exception is IOException or InvalidDataException or NotSupportedException)
-        {
-            Console.Error.WriteLine($"Music {music.Label} unavailable: {exception.Message}");
-            return null;
-        }
-    }
-
     public bool IsPlaying(SoundHandle? handle) => SoundBank.handle(handle) is { } value && _audio.Mixer.IsPlaying(value);
 
     private bool isPlaying(AudioPlaybackHandle? handle) => handle is { } value && _audio.Mixer.IsPlaying(value);

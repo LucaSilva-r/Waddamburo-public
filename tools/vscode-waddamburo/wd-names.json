@@ -613,7 +613,7 @@
       "name": "don.motion",
       "kind": "request",
       "type": "motion: text, loop: text, drum: number (1 or 2)",
-      "scope": "select entry online result retry",
+      "scope": "select entry online result retry tutorial",
       "description": "A drum's Don-chan plays a motion, then loops the second (either may be undefined). Frontends whose Don-chan the script drives.",
       "sample": "\"full_combo\", \"result_clear_loop\", 1"
     },
@@ -4504,6 +4504,30 @@
       "scope": "app",
       "description": "The screen has waited long enough for the player: it ends now.",
       "sample": ""
+    },
+    {
+      "name": "don.stand",
+      "kind": "request",
+      "type": "clip: text, view: text",
+      "scope": "tutorial",
+      "description": "The player's Don-chan stands in that clip and no other, seen as in a song: gameplay (his place by the lane), balloon or kusudama.",
+      "sample": "\"don1pM\", \"balloon\""
+    },
+    {
+      "name": "timer.resume",
+      "kind": "request",
+      "type": "",
+      "scope": "tutorial",
+      "description": "The screen's counter runs on (it stands until asked).",
+      "sample": ""
+    },
+    {
+      "name": "boot.credits",
+      "kind": "state",
+      "type": "number",
+      "scope": "boot",
+      "description": "How many pages of music credits the boot shows; the fills copyright1, copyright2... have them.",
+      "sample": "2"
     },
     {
       "name": "screen.told",

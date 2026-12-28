@@ -56,14 +56,12 @@ public sealed class GreenScreenHosts(
                 : LumenPlayerCalls.IsEnd(movies[0]);
         if (screen == FlowScenes.AiRemind || screen == FlowScenes.AiRankUp || screen == FlowScenes.AiReward)
             return LumenPlayerCalls.IsEnd(movies[1]); // remind, rankup or reward, over their backdrop
-        if (screen == FlowScenes.Tutorial)
-            return LumenPlayerCalls.IsEnd(movies[0]);
-        if (screen == FlowScenes.WaiwaiTutorial || screen == FlowScenes.AiTutorial || screen == FlowScenes.AiStory)
-            return ModeTutorial?.Finished == true;
-        if (screen == FlowScenes.Boot)
-            return AttractHostBinding.IsBootEnd(movies.Single());
-        if (screen == FlowScenes.Logo || screen == FlowScenes.Title || screen == FlowScenes.Caution || screen == FlowScenes.Movie)
-            return Attract?.Finished == true;
+        // A stand-in for a boot movie that exists nowhere has nothing to show: over at once.
+        if (screen == FlowScenes.Boot && movies.Single().StandIn)
+            return true;
+        // The title waits for the end of its jingle (traced).
+        if (screen == FlowScenes.Title && sounds?.MusicPlaying == true)
+            return false;
         // reward_shop's NotifyEndSequence (exit, or the 100 s are up).
         if (screen == FlowScenes.RewardShop)
             return RewardShop?.Ended == true;
@@ -100,8 +98,6 @@ public sealed class GreenScreenHosts(
         else
         {
             // Song Select's flow: its tutorials and the course list too.
-            if (screen == FlowScenes.WaiwaiTutorial || screen == FlowScenes.AiTutorial || screen == FlowScenes.AiStory)
-                ModeTutorial?.Poll();
             // The provider movie has no native init callback. Wait for the companion movies here.
             if (screen == FlowScenes.SongSelect && _pendingSelectParts is { } parts && parts.PollReady())
             {
@@ -140,7 +136,7 @@ public sealed class GreenScreenHosts(
     {
         _unready.Clear();
         if (screen == FlowScenes.Title)
-            sounds?.Attract.StopAttractStream();
+            sounds?.StopMusic();
         else if (screen == FlowScenes.GameOver)
         {
             sounds?.StopMusic();
@@ -166,8 +162,9 @@ public sealed class GreenScreenHosts(
 
     public void MuteAttract(bool muted)
     {
-        if (sounds is not null)
-            sounds.Attract.Muted = muted;
+        if (muted && !_attractMuted)
+            sounds?.Green.StopBank("SE_ATTRACT"); // short one-shots: stopping them is as good as muting
+        _attractMuted = muted;
     }
 
     public void TimeOut(SceneId screen)
@@ -277,9 +274,6 @@ public sealed class GreenScreenHosts(
 
     // --- The credit's state, set by the flow ---
 
-    public ModeTutorialHostBinding? ModeTutorial { get; private set; }
-
-
     /// <summary>The course list on screen.</summary>
     public DaniSelectHostBinding? DaniSelect { get; private set; }
 
@@ -335,9 +329,6 @@ public sealed class GreenScreenHosts(
     private object? _selectDeparted;
     private readonly CountdownCues _selectCues = new();
     private int? _lastSelectSecond;
-
-    /// <summary>The loaded attract movie's host.</summary>
-    public AttractHostBinding? Attract { get; private set; }
 
     /// <summary>What follows the results (see <see cref="TaikoCredit"/>).</summary>
     // Home: an endless credit, song after song, no revival and no end message.
@@ -430,17 +421,16 @@ public sealed class GreenScreenHosts(
             "waitinput" => new LumenLayerHost(null), // the game never calls its Start (traced)
             "retry" => retryHost(),
             "tutorial" => tutorialHost(),
-            "waiwai-tutorial" => modeTutorialHost(false),
-            "ai-tutorial" => modeTutorialHost(true),
-            // The story speaks the AI tutorial's protocol (SetPlayerJoin, Start each frame, SetBGM/PlayStream, isAllEnd).
-            "ai-story" => modeTutorialHost(true),
-            "ai-tutorial-timer" => new LumenLayerHost(null, movie => ModeTutorial?.AttachTimer(movie)),
+            "waiwai-tutorial" => modeTutorialHost(),
+            "ai-tutorial" => modeTutorialHost(),
+            "ai-story" => modeTutorialHost(),
+            "ai-tutorial-timer" => new LumenLayerHost(null, setUpTutorialCounter),
             "dani-select" => daniSelectHost(),
             "gameover" => gameOverHost(),
             "reward-shop" => rewardShopHost(),
             "reward-shop-visit" => rewardShopVisitHost(),
             "attract" => attractHost(),
-            "boot" => new LumenLayerHost(null, bootCredits),
+            "boot" => translated("boot", null, bootCredits),
             "online-guide" or "online-board-0" or "online-board-1" => new LumenLayerHost(null),
             "online-lobby" => new LumenLayerHost(null), // provider-driven (OnlineFlow publishes online.*)
             "don-room-effect" => new LumenLayerHost(null, static movie => movie.ClearStage()),
@@ -450,8 +440,12 @@ public sealed class GreenScreenHosts(
         };
     }
 
-    private void bootCredits(LumenPlayer player) =>
-        AttractHostBinding.ShowCredits(player, CopyrightPages, CopyrightArt.Key);
+    private void bootCredits(LumenPlayer player)
+    {
+        for (var page = 1; page <= CopyrightPages; page++)
+            player.SetNativeFill($"copyright{page}", CopyrightArt.Key(page));
+        player.Publish("boot.credits", LumenHostValue.FromNumber(CopyrightPages));
+    }
 
     private LumenLayerHost entryHost(EntrySceneHost entry) => new(
         new LumenFrontendHostBinding(frontend, flow, don, entry),
@@ -677,21 +671,51 @@ public sealed class GreenScreenHosts(
         }));
     }
 
-    private LumenLayerHost modeTutorialHost(bool aiBattle)
+    // AI battle's how-to-play has a counter beside it, which stands until the tutorial asks (timer.resume).
+    private LumenPlayer? _tutorialCounter;
+
+    private LumenLayerHost modeTutorialHost() => translated("tutorial", null, more: (requests, _) => requests.Handle("timer.resume", _ =>
     {
-        Action? music = null;
-        var binding = ModeTutorial = new ModeTutorialHostBinding(aiBattle, Credit.PlayerSide, Credit.TwoPlayers,
-            sounds is null ? null : sounds.Frontend.PlayCue,
-            name => (music = sounds?.Green.PrepareTutorialMusic(name)) is not null,
-            () => music?.Invoke());
-        return new LumenLayerHost(binding, binding.Attach);
+        _tutorialCounter?.TryInvokeCallback("Resume", []);
+        return null;
+    }));
+
+    private void setUpTutorialCounter(LumenPlayer counter)
+    {
+        _tutorialCounter = counter;
+        counter.TryInvokeCallback("SetMusicNum", [LumenHostValue.FromNumber(0)]);
+        counter.TryInvokeCallback("Start", [LumenHostValue.FromNumber(120), LumenHostValue.FromBoolean(true)]);
+        counter.TryInvokeCallback("Pause", []);
     }
 
-    private LumenLayerHost tutorialHost()
+    private LumenLayerHost tutorialHost() => translated("tutorial", DonPresentationLayout.Gameplay, more: (requests, player) =>
     {
-        var binding = new TutorialHostBinding(Credit.PlayerSide, Credit.TwoPlayers, sounds is null ? null : sounds.Frontend.PlayCue, don);
-        return new LumenLayerHost(binding, binding.Attach);
-    }
+        // Two markers: the lane's (top left, 448x256) and the balloons' square one. Only the one he stands in shows him.
+        string? stood = null;
+        player.RemoveNativeFill("don1pM");
+        player.RemoveNativeFill("don2pM");
+        requests.Handle("don.stand", arguments =>
+        {
+            if (arguments is not [{ Kind: LumenHostValueKind.Text } clip, { Kind: LumenHostValueKind.Text } view]
+                || view.AsString() switch
+                {
+                    "gameplay" => DonPresentationLayout.Gameplay,
+                    "balloon" => DonPresentationLayout.Balloon,
+                    "kusudama" => DonPresentationLayout.Kusudama,
+                    _ => (DonPresentationLayout?)null,
+                } is not { } layout)
+                return "don.stand takes a clip and a view (gameplay, balloon or kusudama)";
+            if (don is null)
+                return null;
+            don.SetCameraLayout(0, layout);
+            if (stood is not null && stood != clip.AsString())
+                player.RemoveNativeFill(stood);
+            stood = clip.AsString();
+            player.SetNativeFill(stood, don.GetSurface(0),
+                layout == DonPresentationLayout.Gameplay ? LumenNativeSurfacePlacement.Centered(448, 256) : DonLumenBinding.Placement);
+            return null;
+        });
+    });
 
     private LumenLayerHost daniSelectHost()
     {
@@ -848,9 +872,12 @@ public sealed class GreenScreenHosts(
         return rewardShopLayer(binding, state.SeasonId);
     }
 
-    private LumenLayerHost attractHost()
+    private bool _attractMuted;
+
+    // The attract's screens; under a menu their cues (which share the menu sounds' bus) play nothing.
+    private LumenLayerHost attractHost() => translated("attract", null, tell: player =>
     {
-        var binding = Attract = new AttractHostBinding(sounds?.Attract);
-        return new LumenLayerHost(binding);
-    }
+        var take = player.RequestHandler;
+        player.RequestHandler = (name, arguments) => _attractMuted && name == "sound.play" ? null : take?.Invoke(name, arguments);
+    });
 }
