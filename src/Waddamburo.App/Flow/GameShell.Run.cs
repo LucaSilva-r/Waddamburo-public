@@ -223,10 +223,9 @@ internal sealed partial class GameShell
                     _input.Frame(keyboard);
                     // ponytail: WADDAMBURO_SHOTS=first:every:last:folder saves a screenshot every few ticks (frame
                     // sequences to compare two movies' animations headless).
-                    if (s_shots is { } shots && Tick >= Math.Max(shots.First, _nextShot) && Tick <= shots.Last)
+                    if (s_shots is { } shots && Tick - ShotsFrom is { } at && at >= Math.Max(shots.First, _nextShot) && at <= shots.Last)
                     {
-                        var at = Tick;
-                        _nextShot = Tick + shots.Every;
+                        _nextShot = at + shots.Every;
                         Application.CaptureNextFrame = capture => ScreenshotWriter.Write(Path.Combine(shots.Folder, $"t{at:00000}.png"), capture);
                     }
                     if (_gameplay.Reviewing && !keyboard.Presses.IsEmpty && !GameActions.Pressed(keyboard, GameAction.Screenshot))

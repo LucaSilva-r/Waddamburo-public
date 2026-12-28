@@ -92,7 +92,7 @@ Nijiiro's are modules; Waddamburo's is the engine's own.
 A game's movie calls functions its game gave it and waits to be told things. A **translator** is a script of ours that does
 that in ActionScript instead of a C# host: `skins/green/<screen>/translate.as`, run in front of the movie's own code, all of
 which stays and runs (`MovieRescript.Translate`, in memory). `GreenSkin.Translated` lists the movies that have one (since
-2026-12-28: the results, AI battle's results and standing screens, the dan and Waiwai results, the revival, the game overs, the system indicators, the boot, the attract loop, the tutorials, the name boards, the timer, the drums' legend, the message band, AI battle's panels, the reward shop and the dan course list); each
+2026-12-28: the results, AI battle's results and standing screens, the dan and Waiwai results, the revival, the game overs, the system indicators, the boot, the attract loop, the tutorials, the name boards, the timer, the drums' legend, the message band, AI battle's panels, the reward shop, the dan course list and the gameplay lanes); each
 replaced its C# binding and sound table with the same calls, sounds and pictures.
 
 - `skins/green/shared/translate.as` runs before each: the game's one numbering of Don-chan's motions, the name board.
@@ -109,6 +109,14 @@ replaced its C# binding and sound table with the same calls, sounds and pictures
   name in `WdNames`, useful to any skin, not one for the movie.
 - A bank's cue plays as `Wd.request("sound.play", "SE_RESULT#3")` (Green's sound set), a music track
   as `Wd.request("screen.music", "JINGLE_RENDA")`.
+- The gameplay lanes' translators are in `skins/green/enso`, listed by role (`GreenSkin.TranslatedLane`: every side's,
+  character's and mode's variant of a movie is told alike). They hear what the lane publishes for any skin (`play.*`,
+  `note.shown`, `kusudama.*`); `screen.ready` comes once a lane is built, and again when it is built again on the same movies
+  (a seek back): set the movie up again, but listen once. The notes, their flights and the hidden visuals stay in C#: the
+  engine makes and steps many of them a frame.
+- A clip a callback creates runs its own code when the listener ends: what that code exports is called from a second
+  listener (`enso/score_add`).
+- An `onEnterFrame` of ours runs after the frame's clips have moved: a call there shows its first step a frame later.
 - Keep its variables inside a function: it shares the root timeline with the movie. It runs once, also when the root loops.
 - `LumenPlayer.Translated` tells such a movie from one of ours where the engine must (drum presses tick on our screens).
 - To check one: `WADDAMBURO_EDGE_LOG=file` before and after, comparing the movie's `in` lines, `don` and the sounds.

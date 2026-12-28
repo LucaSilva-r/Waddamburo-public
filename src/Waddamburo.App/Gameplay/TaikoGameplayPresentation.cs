@@ -164,6 +164,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             _lanes[index].Publish("play.lane", LumenHostValue.FromNumber(index));
             _lanes[index].Publish("play.lanes", LumenHostValue.FromNumber(_lanes.Length));
         }
+        foreach (var movie in everyone) movie.Emit("screen.ready");
     }
 
     private void start(IReadOnlyList<PlayableChart> charts, LumenGameSceneInstance scene,
@@ -1028,6 +1029,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             DanSongCombos = songCombos;
             var songCombo = 0;
             var danPanel = dan is null ? null : new DanExamPanel(dan, publish, publishItem);
+            danPanel?.Begin();
             void publishPlay()
             {
                 publish("play.score", LumenHostValue.FromNumber(shownScore()));
@@ -1042,6 +1044,8 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                 var judged = great + good + miss;
                 publish("play.accuracy", LumenHostValue.FromNumber(judged == 0 ? 1 : (great + good * .5) / judged));
             }
+            publish("play.gaugeShared", LumenHostValue.FromBoolean(stage is not null || donStage is not null && lane == 1));
+            publish("play.kusudamaPlayers", LumenHostValue.FromNumber(kusudama?.Players ?? 1));
             publish("play.course", LumenHostValue.FromString(course.ToString().ToLowerInvariant()));
             publish("play.gaugeClearLine", LumenHostValue.FromNumber((double)gauge.Clear / TaikoSoulGauge.Max));
             _publish = publish;
@@ -1215,12 +1219,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                 publishPlay();
                 if (!judgement.StrongHitCompleted && judgement.Result is { } told)
                 {
-                    emit("note.judged", LumenHostValue.FromString(told switch
-                    {
-                        TaikoHitResult.Great => "good",
-                        TaikoHitResult.Good => "ok",
-                        _ => "bad",
-                    }), LumenHostValue.FromBoolean(judgement.HitObject.IsStrong),
+                    emit("note.judged", resultName(told), LumenHostValue.FromBoolean(judgement.HitObject.IsStrong),
                         LumenHostValue.FromString(judgement.HitObject.Kind is PlayableNoteKind.Ka or PlayableNoteKind.BigKa ? "ka" : "don"),
                         LumenHostValue.FromBoolean(!judgement.TimedOut));
                     if (score.Combo > 0 && score.Combo % 100 == 0)
@@ -1330,8 +1329,8 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             _presentation.DonTurn = (yaw, pitch, roll) => _character?.Turn(yaw, pitch, roll);
             if (_live is not null)
                 _source.Judged += judgement => _character?.OnJudged(judgement);
-            _presentation.Shown += judgement => gameMovies.Shown(judgement.Result ?? TaikoHitResult.Miss, judgement.HitObject.IsStrong,
-                judgement.HitObject.Kind is PlayableNoteKind.Ka or PlayableNoteKind.BigKa);
+            _presentation.Shown += judgement => emit("note.shown", resultName(judgement.Result), LumenHostValue.FromBoolean(judgement.HitObject.IsStrong),
+                LumenHostValue.FromString(judgement.HitObject.Kind is PlayableNoteKind.Ka or PlayableNoteKind.BigKa ? "ka" : "don"));
             _presentation.Doron = options.Doron;
             _presentation.NoteOffsetX = options.NotePosition;
             gameMovies.ShowOptions(options);
@@ -1348,7 +1347,8 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                 LumenHostValue.FromString(action is TaikoInputAction.LeftDon or TaikoInputAction.LeftKa ? "left" : "right"),
                 LumenHostValue.FromString(action is TaikoInputAction.LeftDon or TaikoInputAction.RightDon ? "don" : "ka"),
                 LumenHostValue.FromNumber(Drum));
-            // No value on a chart without routes.
+            // No value on a chart without routes; none either while lanes are built again (a seek back): the route starts over.
+            foreach (var movie in mine) movie.Publish("play.branch", LumenHostValue.Undefined);
             if (chart.Branching is not null) publish("play.branch", LumenHostValue.FromString("normal"));
             _presentation.BranchChanged += route => publish("play.branch", LumenHostValue.FromString(route.ToString().ToLowerInvariant()));
             _presentation.GoGoChanged += active =>
@@ -1359,6 +1359,13 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                 Console.WriteLine($"Gameplay Go-Go (lane {lane}): {(active ? "start" : "end")} at {_source.CurrentTime.TotalSeconds:F3}s.");
             };
         }
+
+        private static LumenHostValue resultName(TaikoHitResult? result) => LumenHostValue.FromString(result switch
+        {
+            TaikoHitResult.Great => "good",
+            TaikoHitResult.Good => "ok",
+            _ => "bad",
+        });
 
         /// <summary>A balloon/kusudama result is still animating; the song should not end under it.</summary>
         public bool OverlayActive => !_stopped && _longNotes.BalloonVisible;
@@ -1499,7 +1506,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                 _relay?.Record(hit, eventTime);
                 // ponytail: live play only; a replay's second hand still shows its press flash.
                 if (_session.SubmitInput(hit, eventTime) == TaikoInputResult.SecondHand)
-                    _gameMovies.KeepHitLight();
+                    _emit("note.secondHand", []);
             }
             _session.AdvanceTo(chartTime);
             _relay?.SetClock(chartTime);

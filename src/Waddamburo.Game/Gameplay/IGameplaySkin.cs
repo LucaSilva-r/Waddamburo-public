@@ -111,18 +111,13 @@ public interface ILaneMovies : ITaikoLongNoteMovies
     /// <summary>Frames a long note's movie plays this tick.</summary>
     int LongNoteSteps(LumenPlayer note, double beat);
 
-    /// <summary>A judgement as shown on the lane.</summary>
-    void Shown(TaikoHitResult result, bool big, bool ka);
-
     /// <summary>A judgement counted, with the gauge after it (the backdrop's runners, dancers, fever).</summary>
     void Counted(TaikoNoteJudgement judgement, TaikoSoulGauge gauge);
 
     void RollHit();
 
-    /// <summary>Once a 60 Hz tick, before the movies advance; never per display frame (the dan panel, the score counter).</summary>
+    /// <summary>Once a 60 Hz tick, before the movies advance; never per display frame.</summary>
     void Tick();
-
-    void KeepHitLight();
 
     void FlashTarget();
 }

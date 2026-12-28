@@ -248,7 +248,7 @@ public sealed class TaikoLumenPresentation
             elements.Add(element);
         }
         // Board children move in their parent's coordinates. Measure the live artwork after its timeline and offsets.
-        if (!_board.UsesProvider && layers.Find(l => l.Player == _board) is { } board)
+        if (!ours(_board) && layers.Find(l => l.Player == _board) is { } board)
         {
             var parent = place(board, character, time).Transform;
             foreach (var (target, path) in new[] { ("score", "score_plate/score"), ("course", "icon_course") })
@@ -495,9 +495,12 @@ public sealed class TaikoLumenPresentation
         if (_compactScore) positionBoardClips();
     }
 
+    // A skin's own movie places its parts itself; the game's (told by a translator) are arranged from here.
+    private static bool ours(LumenPlayer movie) => movie is { UsesProvider: true, Translated: false };
+
     private void positionBoardClips()
     {
-        if (_roles?.GetValueOrDefault(_board) != "lane_obi" || _board.UsesProvider) return;
+        if (_roles?.GetValueOrDefault(_board) != "lane_obi" || ours(_board)) return;
         var framing = _layout.IsEmpty ? _mods : _layout;
         var crop = -(float)framing.Value("board", "x", TimeSpan.Zero);
         _compactScore = _geometry.LaneExtension > 0 && crop >= 176;
@@ -506,7 +509,7 @@ public sealed class TaikoLumenPresentation
             var role = _roles.GetValueOrDefault(layer.Player);
             if (role == "score_add_don_1p")
                 layer.Player.AdjustClipPlacement = _compactScore ? alignGain : null;
-            else if (StageEffects.TargetOf(role) == "combo" && !layer.Player.UsesProvider)
+            else if (StageEffects.TargetOf(role) == "combo" && !ours(layer.Player))
                 layer.Player.AdjustClipPlacement = _compactScore ? bonusPlacement(layer) : null;
         }
         // The seven digits are centred at x=88 on the board. The pocket is centred

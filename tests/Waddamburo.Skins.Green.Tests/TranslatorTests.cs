@@ -9,7 +9,7 @@ using Waddamburo.Lumen.Runtime;
 namespace Waddamburo.Skins.Green.Tests;
 
 /// <summary>Our translators in front of a game's movie (a stand-in with the original's callbacks): what they tell and ask.</summary>
-public sealed class TranslatorTests
+public sealed partial class TranslatorTests
 {
     // Its root loops, as the original's does. Writes down every callback it is told; "Ask" makes it ask for what the original asks.
     private const string Movie = """
@@ -35,7 +35,11 @@ public sealed class TranslatorTests
             "Fadein", "Fadeout", "SetMusicNum", "SetTime", "SetShadow", "SetFinalStage", "Tween_FadeIn", "Stop", "Pause", "Resume", "SetType",
             "TweenVisible", "Settings", "Telop", "PushGoods", "SetAcquiredGoods", "SetGenreGoods", "SetStarGoods", "SetPlayerEnter", "SetPlayerBonus",
             "SetPlayerMedal", "PushReward", "UpdateMedal", "ResponseServer", "FinishCostumeLoad",
-            "AssignDani", "SetDaniStatus", "SetChallengeID", "AssignMusic", "AssignCondition"];
+            "AssignDani", "SetDaniStatus", "SetChallengeID", "AssignMusic", "AssignCondition",
+            "SetEntryType", "SetWaiwai", "SetPlaySide", "SetSpeed", "SetDoron", "SetAbekobe", "SetRandomLevel", "SetSeriousMode", "SetComboCount",
+            "SetTaikoHit", "SetCurrentGauge", "SetRendaCount", "RendaEnd", "Reset", "SetGekiRendaCount", "GekiRendaEnd", "SetPlayerNum", "SetWaiWai",
+            "AddNorma", "SetGogoTime", "SetCount", "EndResult", "SetBranchAvailable", "SetBranch", "SetGogo", "Create", "SetComboBonus",
+            "SetChallengeLevel", "SetConditionNum", "SetConditionType", "SetLeftNotes", "SetConditionValue", "SetConditionValid"];
         _global.BoardContainer = function() {};
         _global.BoardContainer.prototype.ResetBoards = function() { _root.told += "ResetBoards" + this.name + " "; };
         _global.CppConnection = {};

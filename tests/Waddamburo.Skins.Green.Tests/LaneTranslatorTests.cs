@@ -1,0 +1,173 @@
+using Waddamburo.Lumen.Runtime;
+
+namespace Waddamburo.Skins.Green.Tests;
+
+// The gameplay lane's translators (skins/green/enso).
+public sealed partial class TranslatorTests
+{
+    private static LumenHostValue n(double value) => LumenHostValue.FromNumber(value);
+
+    private static LumenHostValue t(string value) => LumenHostValue.FromString(value);
+
+    private static LumenHostValue b(bool value) => LumenHostValue.FromBoolean(value);
+
+    private static string lane(LumenPlayer player) => told(player).Replace(",undefined", "", StringComparison.Ordinal).Trim();
+
+    private LumenPlayer board(Action<LumenPlayer>? more = null) => show("enso/board", player =>
+    {
+        player.Publish("player.side", n(1));
+        player.Publish("play.lanes", n(1));
+        player.Publish("play.course", t("ura"));
+        player.Publish("player.speed", n(2.5));
+        player.Publish("player.doron", b(true));
+        player.Publish("player.abekobe", b(false));
+        player.Publish("player.random", n(2));
+        player.Publish("player.shinuchi", b(false));
+        player.Publish("play.score", n(0));
+        player.Publish("play.combo", n(0));
+        more?.Invoke(player);
+    });
+
+    [Fact]
+    public void TheBoardIsSetUpForItsDrumCourseAndOptions()
+    {
+        Assert.Equal("SetEntryType(2) SetPlaySide(1) SetCourse(extreme) SetSpeed(3) SetDoron(true) SetAbekobe(false) SetRandomLevel(2) "
+            + "SetSeriousMode(false) SetScore(0) SetComboCount(0)", lane(board()));
+        Assert.StartsWith("SetEntryType(3) SetWaiwai(true) SetPlaySide(1) SetCourse(dani) SetDani(undefined) SetSpeed(3)", lane(board(static player =>
+        {
+            player.Publish("play.lanes", n(2));
+            player.Publish("play.gaugeShared", b(true));
+            player.Publish("dan.rank", n(3));
+        })), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheScoreCounterTakesAHitsPointsLaterAndALowerScoreAtOnce()
+    {
+        var player = board();
+        var before = lane(player).Length;
+        string since() => lane(player)[before..].Trim();
+        player.Publish("play.score", n(480));
+        for (var tick = 0; tick < 28; tick++) player.Advance();
+        Assert.Equal("", since());
+        player.Advance();
+        Assert.Equal("SetScore(480)", since());
+        player.Publish("play.score", n(960));
+        player.Publish("play.score", n(0));
+        for (var tick = 0; tick < 60; tick++) player.Advance();
+        Assert.Equal("SetScore(480) SetScore(0)", since());
+    }
+
+    [Fact]
+    public void TheBoardHearsTheComboAtEveryJudgedNoteAndTheDrum()
+    {
+        var player = board();
+        var before = lane(player).Length;
+        player.Emit("note.judged", t("bad"), b(false), t("don"), b(false)); // told at the set-up already
+        player.Emit("note.judged", t("bad"), b(false), t("don"), b(false)); // a miss on a combo of 0
+        player.Publish("play.combo", n(1));
+        player.Emit("note.judged", t("good"), b(false), t("don"), b(true));
+        player.Emit("drum.hit", t("left"), t("ka"), n(1));
+        player.Emit("drum.hit", t("right"), t("don"), n(1));
+        Assert.Equal("SetComboCount(0) SetComboCount(1) SetTaikoHit(left_katsu) SetTaikoHit(right_don)", lane(player)[before..].Trim());
+    }
+
+    [Fact]
+    public void TheGaugeIsToldItsSegments()
+    {
+        var player = show("enso/gauge", static player => player.Publish("play.gauge", n(0)));
+        foreach (var gauge in new[] { .001, .02, .0399, .58, 1 }) player.Publish("play.gauge", n(gauge));
+        Assert.Equal("SetCurrentGauge(0) SetCurrentGauge(1) SetCurrentGauge(29) SetCurrentGauge(50)", lane(player));
+    }
+
+    [Fact]
+    public void TheRollCounterShowsEachCountAndEndsOnlyAfterAHit()
+    {
+        var player = show("enso/roll_count", static _ => { });
+        foreach (var hits in new[] { n(0), LumenHostValue.Undefined, n(1), n(2), LumenHostValue.Undefined }) player.Publish("play.roll", hits);
+        Assert.Equal("SetRendaCount(1) SetRendaCount(2) RendaEnd(undefined)", lane(player));
+    }
+
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 1)]
+    public void TheBalloonOpensCountsDownAndEnds(bool popped, int result)
+    {
+        var player = show("enso/balloon", static _ => { });
+        player.Emit("balloon.started", n(2), b(false));
+        player.Publish("play.balloon", n(1));
+        player.Publish("play.balloon", n(0)); // the burst is told by the end
+        player.Emit("balloon.ended", b(popped));
+        player.Publish("play.balloon", LumenHostValue.Undefined);
+        Assert.Equal($"Reset(undefined) SetGekiRendaCount(0) SetGekiRendaCount(1) GekiRendaEnd({result})", lane(player));
+    }
+
+    [Fact]
+    public void TheKusudamaIsToldItsPlayersQuotaAndOnlyChangedCounts()
+    {
+        var player = show("enso/kusudama", static player =>
+        {
+            player.Publish("play.lanes", n(2), 1);
+            player.Publish("play.kusudamaPlayers", n(2), 1);
+            player.Publish("play.voltageNorma", n(7000), 1);
+        });
+        foreach (var drum in new[] { 1, 2 }) player.EmitFor(drum, "kusudama.started", n(3), b(true));
+        foreach (var drum in new[] { 1, 2 }) player.Publish("play.kusudama", n(3), drum); // AddNorma showed it already
+        player.Publish("play.kusudama", n(2), 1);
+        player.EmitFor(1, "kusudama.ended", b(true));
+        player.EmitFor(2, "kusudama.ended", b(false));
+        Assert.Equal("SetPlayerNum(2) SetWaiWai(true) SetPlayerNum(2) SetWaiWai(true) AddNorma(3) SetGogoTime(true) AddNorma(3) SetGogoTime(true) "
+            + "SetCount(2) EndResult(0) EndResult(2)", lane(player));
+    }
+
+    [Fact]
+    public void TheTargetFollowsTheRouteAndStartsOverWhenTheLaneIsBuiltAgain()
+    {
+        var player = show("enso/hit_target", static player => player.Publish("play.branch", t("normal")));
+        player.Publish("play.goGo", b(true));
+        player.Publish("play.branch", t("master"));
+        player.Publish("play.branch", LumenHostValue.Undefined);
+        player.Publish("play.branch", t("normal"));
+        player.Emit("screen.ready");
+        player.Publish("play.branch", t("expert"));
+        Assert.Equal("SetBranchAvailable(true) SetGogo(true) SetBranch(2) SetBranchAvailable(true) SetBranch(1)", lane(player));
+        Assert.Equal("SetBranchAvailable(false)", lane(show("enso/hit_target", static _ => { })));
+    }
+
+    [Fact]
+    public void ThePopupAndTheComboSignShowTheirNumbers()
+    {
+        var points = show("enso/score_add", static _ => { });
+        points.Emit("score.added", n(960));
+        Assert.Equal("Create(undefined) SetCount(960)", lane(points));
+        var combo = show("enso/combo_bonus", static _ => { });
+        combo.Emit("combo.milestone", n(200));
+        Assert.Equal("SetComboBonus(200)", lane(combo));
+    }
+
+    [Fact]
+    public void TheDanPanelTellsWhatEachSongAsksThenOnlyHowThePlayStands()
+    {
+        var player = show("enso/dan_panel", static player =>
+        {
+            player.Publish("dan.rank", n(29)); // a challenge
+            player.Publish("dan.exam.count", n(2));
+            foreach (var (index, type, target) in new[] { (0, "bads", 10), (1, "score", 5000) })
+            {
+                player.PublishItem("dan.exam.type", index, t(type));
+                player.PublishItem("dan.exam.target", index, n(target));
+            }
+        });
+        Assert.Equal("SetChallengeLevel(101) SetConditionNum(2) SetConditionType(0,3,10) SetConditionType(1,6,5000)", lane(player));
+        var before = lane(player).Length;
+        player.Publish("dan.notesLeft", n(99));
+        for (var index = 0; index < 2; index++)
+        {
+            player.PublishItem("dan.exam.value", index, n(index));
+            player.PublishItem("dan.exam.possible", index, b(index == 0));
+        }
+        player.Advance();
+        player.Advance();
+        Assert.Equal("SetLeftNotes(99) SetConditionValue(0,0) SetConditionValid(0,1) SetConditionValue(1,1) SetConditionValid(1,0)", lane(player)[before..].Trim());
+    }
+}

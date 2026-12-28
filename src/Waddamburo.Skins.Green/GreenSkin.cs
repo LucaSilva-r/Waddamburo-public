@@ -93,6 +93,29 @@ public sealed class GreenSkin : ISkin
         ["dani_gameover/dani_gameover.lm"] = "gameover",
     };
 
+    // The gameplay lanes' the same way, by role: every character's, side's and mode's variant of a movie is told alike.
+    private static readonly Dictionary<string, string> TranslatedLane = new(StringComparer.Ordinal)
+    {
+        ["lane_obi"] = "enso/board",
+        ["gage_don_1p_easy"] = "enso/gauge",
+        ["gage_don_1p_normal"] = "enso/gauge",
+        ["gage_don_1p_hard"] = "enso/gauge",
+        ["gage_don_1p_dani"] = "enso/gauge",
+        ["gage_fire_1p"] = "enso/gauge_fire",
+        ["score_add_don_1p"] = "enso/score_add",
+        ["combo_bonus_don_1p"] = "enso/combo_bonus",
+        ["sinuchi_combo_bonus_don_1p"] = "enso/combo_bonus",
+        ["action_gogotime"] = "enso/gogo_splash",
+        ["action_result"] = "enso/end_banner",
+        ["lane_hit"] = "enso/hit_target",
+        ["lane_hit_effect"] = "enso/judgement",
+        ["fukidashi_level_1p"] = "enso/route_bubble",
+        ["renda_num"] = "enso/roll_count",
+        ["action_fusen_1p"] = "enso/balloon",
+        ["action_kusudama"] = "enso/kusudama",
+        ["dani_enso"] = "enso/dan_panel",
+    };
+
     public void Decoded(string archive, LumenMovieContent content, Action applyUpscales, Action<byte[]> made)
     {
         if (archive == "entry/packeddata.ddp" && EntryBackup is { } backup)
@@ -117,7 +140,8 @@ public sealed class GreenSkin : ISkin
         // patches that hook the movie's own code don't).
         GreenSongSelectRewrite.Apply(content);
         // AI battle's how-to-play has the normal one's name.
-        var screen = archive == "ghost/tutorial/packeddata.ddp" ? "ai_tutorial" : Translated.GetValueOrDefault(content.Name);
+        var screen = archive == "ghost/tutorial/packeddata.ddp" ? "ai_tutorial"
+            : Translated.GetValueOrDefault(content.Name) ?? TranslatedLane.GetValueOrDefault(GameplaySceneComposition.Role(Path.GetFileNameWithoutExtension(content.Name)));
         if (screen is not null)
             foreach (var part in new[] { screen, "shared" }) // the last put in front runs first
                 if (Translator?.Invoke(part) is { } translator)

@@ -282,6 +282,22 @@
       "sample": "2"
     },
     {
+      "name": "play.gaugeShared",
+      "kind": "state",
+      "type": "bool",
+      "scope": "play",
+      "description": "This lane has no soul gauge of its own: Waiwai's lanes (play.voltage is both players') and AI-don's in AI battle.",
+      "sample": "false"
+    },
+    {
+      "name": "play.kusudamaPlayers",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "How many drums hit each kusudama: 2 when two players share the one ball, else 1.",
+      "sample": "1"
+    },
+    {
       "name": "play.laneBottom",
       "kind": "state",
       "type": "bool",
@@ -2760,6 +2776,22 @@
       "scope": "play",
       "description": "A note of this drum was hit or missed; hit is false for a note that passed unhit (a bad with no stroke).",
       "sample": "good, false, don, true"
+    },
+    {
+      "name": "note.shown",
+      "kind": "event",
+      "type": "result: text (good, ok, bad), big: bool, kind: text (don, ka)",
+      "scope": "play",
+      "description": "This lane shows a note struck: note.judged without the notes that passed unhit, and on an online partner's lane their live play (note.judged follows the lane's own count there).",
+      "sample": "good, false, don"
+    },
+    {
+      "name": "note.secondHand",
+      "kind": "event",
+      "type": "",
+      "scope": "play",
+      "description": "A big note's other hand landed: no judgement of its own, the drum.hit before it belongs to the note.",
+      "sample": ""
     },
     {
       "name": "score.added",

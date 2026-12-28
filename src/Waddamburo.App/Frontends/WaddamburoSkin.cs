@@ -118,10 +118,6 @@ internal sealed class WaddamburoSkin : ISkin
         // Ours play one frame a tick.
         public int LongNoteSteps(LumenPlayer note, double beat) => 1;
 
-        public void Shown(TaikoHitResult result, bool big, bool ka)
-        {
-        }
-
         public void Counted(TaikoNoteJudgement judgement, TaikoSoulGauge gauge)
         {
         }
@@ -131,10 +127,6 @@ internal sealed class WaddamburoSkin : ISkin
         }
 
         public void Tick()
-        {
-        }
-
-        public void KeepHitLight()
         {
         }
 

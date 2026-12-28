@@ -736,6 +736,10 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
     {
         switch (name)
         {
+            case "note.shown":
+                shown(arguments[0].AsString() switch { "good" => TaikoHitResult.Great, "ok" => TaikoHitResult.Good, _ => TaikoHitResult.Miss },
+                    arguments[1].AsBoolean(), arguments[2].AsString() == "ka");
+                break;
             case "dan.songStart":
                 _dan?.ShowSong();
                 break;
@@ -1086,7 +1090,7 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
 
     private bool _noteFlash; // a note was hit this tick
 
-    public void Shown(TaikoHitResult result, bool big, bool ka)
+    private void shown(TaikoHitResult result, bool big, bool ka)
     {
         // The lane flashes yellow over the drum's colour when a note was hit.
         if (result != TaikoHitResult.Miss)
@@ -1172,10 +1176,6 @@ internal sealed class NijiiroLaneMovies : ILaneMovies
         if (hits > 0)
             _skip.TryGotoLabel("skip_end/skip_end_panel", $"count_{Math.Min(hits, 10)}", play: true);
         _skip.TryGotoLabel("skip_end/skip_end_panel/lang_skip_text", NijiiroGameplaySkin.LanguageLabel(_english), play: false);
-    }
-
-    public void KeepHitLight()
-    {
     }
 
     public void FlashTarget()

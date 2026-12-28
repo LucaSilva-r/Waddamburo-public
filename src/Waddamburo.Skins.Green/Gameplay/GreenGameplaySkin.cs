@@ -25,7 +25,7 @@ public sealed class GreenGameplaySkin : IGameplaySkin
         new TaikoHitFlights(layers, kadonLayers, sceneOwn);
 
     public ILaneMovies LaneMovies(IReadOnlyDictionary<string, LumenSceneLayer> layers, string gaugeRole, Func<int> gaugeSegments,
-        LumenSceneLayer? kusudama) => new GreenLaneMovies(layers, gaugeRole, gaugeSegments, kusudama);
+        LumenSceneLayer? kusudama) => new GreenLaneMovies(layers);
 
     /// <summary>Don-chan's 3D presentation (null without Green's Don data: no character).</summary>
     public IDonPresentationController? Don { get; set; }

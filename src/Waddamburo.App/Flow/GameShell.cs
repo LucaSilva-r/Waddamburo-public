@@ -309,6 +309,9 @@ internal sealed partial class GameShell : IDisposable
             ? (long.Parse(first, CultureInfo.InvariantCulture), long.Parse(every, CultureInfo.InvariantCulture), long.Parse(last, CultureInfo.InvariantCulture), folder) : null;
     private long _nextShot;
 
+    /// <summary>The tick WADDAMBURO_SHOTS counts from: the start, or with --play its song's (loading takes a different time each run).</summary>
+    public long? ShotsFrom { get => field ?? (Options.Play is null ? 0 : null); set; }
+
     public int Tick { get; private set; }
     public LumenGameSceneInstance Active => Scenes.Active;
 

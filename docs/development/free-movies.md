@@ -223,10 +223,10 @@ carousel and an osu!-style list are two skins over the same data (user, 2026-11-
 ## The game's movies: the adapter (`Waddamburo.Skins.Green`)
 
 Everything that drives the game's movies lives in `src/Waddamburo.Skins.Green` (`Screens/`, `Patching/`,
-`Gameplay/GameplayGameMovies`, `GameIntermissions`, `GameDanCard`, `TaikoNoteFaces`, `TaikoDonPresentation`, the
+`Gameplay/`, `GameIntermissions`, `GameDanCard`, `TaikoNoteFaces`, `TaikoDonPresentation`, the
 flight pool), as stock songs live in `Providers.Stock`. Only the App references it (`DependencyRulesTests`). The
 engine never names a game movie, callback or label; it publishes names, and the adapter subscribes like any movie
-and translates (`play.score` → `SetScore`, `drum.hit` → `SetTaikoHit`, `play.branch` → `SetBranch` / route bubble,
+and translates, more and more of it in ActionScript in front of the movie (frontends.md, Translators): (`play.score` → `SetScore`, `drum.hit` → `SetTaikoHit`, `play.branch` → `SetBranch` / route bubble,
 long-note events → the balloon's and kusudama's calls, `transition.phase` → the rainbow's labels, ...). The reverse
 too: a game movie's `NotifyEndCourseSelect` becomes the same start one of ours requests.
 

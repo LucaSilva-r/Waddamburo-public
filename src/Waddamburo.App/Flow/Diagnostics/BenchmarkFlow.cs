@@ -86,6 +86,7 @@ internal sealed class BenchmarkFlow(GameShell shell) : FlowScene(shell)
         var course = Play?.Course ?? TaikoCourse.Oni;
         Shell.Gameplay.Start(charts, Shell.Active, [.. charts.Select(_ => course)]);
         _startTick = Shell.Tick;
+        Shell.ShotsFrom = Shell.Tick;
         // Only the song runs flat out: boot and loading wait on real time, and ticks raced through them would differ.
         Shell.Application.OneTickPerFrame = Play is not null && Shell.Headless;
         _bot = new GameplayAutoplay(charts, 0);
