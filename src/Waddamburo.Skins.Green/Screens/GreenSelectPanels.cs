@@ -1,7 +1,7 @@
 using Waddamburo.Game.SongSelect;
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
-using Waddamburo.Skins.Green.Don;
+using Waddamburo.Game.Don;
 
 namespace Waddamburo.Skins.Green;
 

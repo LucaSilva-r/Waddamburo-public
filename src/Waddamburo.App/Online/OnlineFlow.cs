@@ -44,7 +44,7 @@ internal class OnlineFlow(GameShell shell) : FlowScene(shell)
             Shell.Players.PlayOnlineAsTwoPlayers(false);
         if (OwnMascots && Shell.Don is { } don)
         {
-            don.Reset(Waddamburo.Skins.Green.Don.DonPresentationLayout.Standard);
+            don.Reset(Waddamburo.Game.Don.DonPresentationLayout.Standard);
             don.SetLook(side(), TaikoGuest.Profiles[side()]?.Look);
             don.SetIdle(side(), Idle);
         }

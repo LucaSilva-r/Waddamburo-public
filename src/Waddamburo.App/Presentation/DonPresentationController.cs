@@ -1,9 +1,10 @@
 using Waddamburo.Game.Scores;
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
+using Waddamburo.Game.Don;
 using Waddamburo.Platform.Sdl.Rendering;
 
-namespace Waddamburo.Skins.Green.Don;
+namespace Waddamburo.App.Presentation;
 
 /// <summary>The Lumen hosts' view of the 3D Don renderer: player slots, cameras, motions, costumes.</summary>
 public sealed class DonPresentationController(SdlDonRenderer renderer) : IDonPresentationController

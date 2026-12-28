@@ -6,8 +6,7 @@ using Waddamburo.Game.Scenes;
 using Waddamburo.Game.Sound;
 using Waddamburo.Platform.Sdl.Rendering;
 using Waddamburo.Providers.Stock;
-using Waddamburo.Skins.Green.Don;
-using Waddamburo.Skins.Green.Gameplay;
+using Waddamburo.Game.Don;
 using Waddamburo.Skins.Nijiiro;
 using Waddamburo.Skins.Nijiiro.Lua;
 

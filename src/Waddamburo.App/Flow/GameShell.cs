@@ -8,7 +8,7 @@ using Waddamburo.App.Tools;
 using Waddamburo.Catalog;
 using Waddamburo.Formats.Layout;
 using Waddamburo.Game.Dan;
-using Waddamburo.Skins.Green.Don;
+using Waddamburo.Game.Don;
 using Waddamburo.Game.Flow;
 using Waddamburo.Game.Gameplay;
 using Waddamburo.Game.Scenes;

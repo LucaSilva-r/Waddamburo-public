@@ -1,5 +1,5 @@
 using Waddamburo.Game;
-using Waddamburo.Skins.Green.Don;
+using Waddamburo.Game.Don;
 using Waddamburo.Game.Gameplay;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.Skins.Green.Patching;

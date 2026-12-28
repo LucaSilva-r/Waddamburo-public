@@ -19,7 +19,7 @@ public sealed class GreenSkin : ISkin
     public IGameplaySkin Gameplay => _gameplay;
 
     /// <summary>Don-chan, Green's own: its gameplay lanes stand him on don3d (null: no Don data, no character).</summary>
-    public Waddamburo.Skins.Green.Don.IDonPresentationController? Don { get => _gameplay.Don; set => _gameplay.Don = value; }
+    public Waddamburo.Game.Don.IDonPresentationController? Don { get => _gameplay.Don; set => _gameplay.Don = value; }
 
     public ITransitionSkin Transitions { get; } = new GreenTransitions();
 

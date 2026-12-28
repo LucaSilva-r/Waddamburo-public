@@ -2,7 +2,7 @@ using Waddamburo.Lumen.Rendering;
 
 using Waddamburo.Game.Scores;
 
-namespace Waddamburo.Skins.Green.Don;
+namespace Waddamburo.Game.Don;
 
 public readonly record struct DonMotionRequest(int PlayerIndex, string? OneShot, string? Loop);
 

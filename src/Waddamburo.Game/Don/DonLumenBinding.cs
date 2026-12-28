@@ -1,8 +1,7 @@
-using Waddamburo.Skins.Green.Don;
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
 
-namespace Waddamburo.Skins.Green.Screens;
+namespace Waddamburo.Game.Don;
 
 /// <summary>Connects the authored Don fill markers in a Lumen movie to native render targets.</summary>
 public static class DonLumenBinding

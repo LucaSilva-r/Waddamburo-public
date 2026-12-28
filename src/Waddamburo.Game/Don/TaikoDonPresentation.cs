@@ -1,11 +1,9 @@
 using Waddamburo.Catalog;
-using Waddamburo.Skins.Green.Don;
 using Waddamburo.Game.Gameplay;
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
-using Waddamburo.Skins.Green.Screens;
 
-namespace Waddamburo.Skins.Green.Gameplay;
+namespace Waddamburo.Game.Don;
 
 /// <summary>
 /// Owns gameplay motions and the authored native-model marker. The idle loop follows the play

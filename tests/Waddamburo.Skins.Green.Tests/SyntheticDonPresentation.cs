@@ -1,5 +1,5 @@
 using Waddamburo.Lumen.Rendering;
-using Waddamburo.Skins.Green.Don;
+using Waddamburo.Game.Don;
 
 namespace Waddamburo.Game.Tests;
 

@@ -1,9 +1,8 @@
 using Waddamburo.Catalog;
-using Waddamburo.Skins.Green.Don;
+using Waddamburo.Game.Don;
 using Waddamburo.Formats.Lmb;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.Game.Gameplay;
-using Waddamburo.Skins.Green.Gameplay;
 using Waddamburo.Lumen.Rendering;
 
 namespace Waddamburo.Skins.Green.Tests;
