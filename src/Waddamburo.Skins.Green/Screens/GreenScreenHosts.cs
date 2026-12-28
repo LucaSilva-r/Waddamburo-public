@@ -31,7 +31,6 @@ public sealed class GreenScreenHosts(
     AiBattleModule ai,
     DanModule dan,
     Func<bool, SongSelectSession> createSelectSession,
-    GameFlowSession flow,
     SongCatalogSnapshot catalog,
     ISongBoardTextureService textures,
     GreenScreenSounds? sounds,
@@ -211,7 +210,6 @@ public sealed class GreenScreenHosts(
 
     // Without audio: the game's sound requests are traced.
     private readonly ISongSelectSoundController songSelectSounds = sounds is null ? TraceSoundController.Instance : sounds.Frontend;
-    private readonly ILumenFrontendServices frontend = new ViewerFrontendServices(sounds?.Frontend, arcadeSettings().FreePlay);
 
     // Live: the service menu changes settings (e.g. songs per session) while the game runs.
     private ArcadeSettings arcade => arcadeSettings();
@@ -348,6 +346,7 @@ public sealed class GreenScreenHosts(
             {
                 PlayVoice = sounds is null ? null : sounds.Frontend.PlayEntryVoice,
                 PlayCue = sounds is null ? null : sounds.Frontend.PlayCue,
+                StopVoice = sounds is null ? null : sounds.Frontend.StopVoice,
                 CostumeIcon = static (type, id, name) => type is < 0 or > 2 ? null
                     : name ? CostumeIconTextures.NameKey(type, id) : CostumeIconTextures.Key(type, id),
                 Don = don,
@@ -438,7 +437,7 @@ public sealed class GreenScreenHosts(
     }
 
     private LumenLayerHost entryHost(EntrySceneHost entry) => new(
-        new LumenFrontendHostBinding(frontend, flow, don, entry),
+        entry,
         player =>
         {
             initializeEntry(player);
@@ -536,14 +535,7 @@ public sealed class GreenScreenHosts(
         {
             if (don is not null)
                 DonLumenBinding.Attach(player, don, layout);
-            requests.Handle("don.motion", arguments =>
-            {
-                if (arguments is not [var once, var loop, { Kind: LumenHostValueKind.Number } drum] || drum.AsNumber() is not (1 or 2))
-                    return "don.motion takes a motion, the loop after it (either may be undefined) and a drum (1 or 2)";
-                don?.SetMotion(new DonMotionRequest((int)drum.AsNumber() - 1, text(once), text(loop)));
-                return null;
-                static string? text(LumenHostValue value) => value.Kind == LumenHostValueKind.Text ? value.AsString() : null;
-            });
+            TakeMotions(requests, don);
         }
         if (scope == "result")
             requests.Handle("name.show", arguments =>
@@ -562,6 +554,17 @@ public sealed class GreenScreenHosts(
         else
             _unready.Add(player);
     });
+
+    /// <summary>don.motion: a movie moves the drums' Don-chan.</summary>
+    internal static void TakeMotions(WdRequests requests, IDonPresentationController? don) =>
+        requests.Handle("don.motion", arguments =>
+        {
+            if (arguments is not [var once, var loop, { Kind: LumenHostValueKind.Number } drum] || drum.AsNumber() is not (1 or 2))
+                return "don.motion takes a motion, the loop after it (either may be undefined) and a drum (1 or 2)";
+            don?.SetMotion(new DonMotionRequest((int)drum.AsNumber() - 1, text(once), text(loop)));
+            return null;
+            static string? text(LumenHostValue value) => value.Kind == LumenHostValueKind.Text ? value.AsString() : null;
+        });
 
     // Those without callbacks yet: told as they get them (Poll).
     private readonly List<LumenPlayer> _unready = [];

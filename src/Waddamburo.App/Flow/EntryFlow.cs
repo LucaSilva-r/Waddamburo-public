@@ -155,6 +155,7 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
         {
             var requests = new WdRequests("entry");
             Requests?.Invoke(requests);
+            Shell.Hosts.Entry?.Take(requests);
             requests.Handle("session.start", startMode).Handle("player.join", join)
                 .Handle("entry.consumeBack", _ => { _backHandled = true; return null; })
                 .Handle("drum.sounds", arguments =>

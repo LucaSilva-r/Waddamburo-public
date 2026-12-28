@@ -95,6 +95,10 @@ which stays and runs (`MovieRescript.Translate`, in memory). `GreenSkin.Translat
 2026-12-28: the results, AI battle's results and standing screens, the dan and Waiwai results, the revival, the game overs, the system indicators, the boot, the attract loop, the tutorials, the name boards, the timer, the drums' legend, the message band, AI battle's panels, the reward shop, the dan course list and the gameplay lanes); each
 replaced its C# binding and sound table with the same calls, sounds and pictures.
 
+No Green screen is answered by C# functions of the game's any more. The entry and Song Select are not translated: their
+whole code is ours (`skins/green/entry`, `skins/green/song_select`), on the installed movies' timelines, and asks through
+`Wd` too. Only the movie viewer still gives a game's movie a `Lumen` object, one that writes its calls to the console.
+
 - `skins/green/shared/translate.as` runs before each: the game's one numbering of Don-chan's motions, the name board.
 - The system indicators (network, card prompt, credit line) have no C# of their own: `WaddamburoIndicators` draws them as ours,
   the scripts read the app's state at `screen.told`, each tick before they move.

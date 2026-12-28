@@ -1,5 +1,4 @@
 using Waddamburo.Game.Tests;
-using Waddamburo.Lumen.Runtime;
 using Waddamburo.Skins.Green.Gameplay;
 
 namespace Waddamburo.Skins.Green.Tests;

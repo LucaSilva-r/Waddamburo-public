@@ -14,7 +14,7 @@ public enum GameFlowState
 /// transition; the composition root resolves that request to a product scene and
 /// explicitly completes its load before activation.
 /// </summary>
-public sealed class GameFlowSession : ISceneTransitionSink
+public sealed class GameFlowSession
 {
     public GameFlowState State { get; private set; } = GameFlowState.Stopped;
 

@@ -5,7 +5,7 @@ using Waddamburo.Game.Sound;
 namespace Waddamburo.Skins.Green.Sound;
 
 /// <summary>
-/// The game's sounds (data/sound): nuSound2 bank cues (se/*.nub, named by config/nuSound2BankStr.bin) with the
+/// The game's sounds (data/sound): nuSound2 bank cues (se/*.nub) with the
 /// settings authored in each bank's header (gain, pan, pitch, leading silence), and music (bgm/nub). Also which cue
 /// each engine sound name is (traced, see the cases).
 /// </summary>
@@ -13,7 +13,6 @@ public sealed class GreenSoundSet : ISoundSet
 {
     private readonly string _bankRoot;
     private readonly string _musicRoot;
-    private readonly Lazy<NuSoundBankCatalog> _catalog;
     private readonly Dictionary<(string Bank, int Cue), SoundSource> _cues = [];
 
     public GreenSoundSet(string soundRoot)
@@ -22,14 +21,11 @@ public sealed class GreenSoundSet : ISoundSet
         var root = Path.GetFullPath(soundRoot);
         _bankRoot = Path.Combine(root, "se");
         _musicRoot = Path.Combine(root, "bgm", "nub");
-        _catalog = new(() => NuSoundBankCatalog.Load(Path.Combine(root, "config", "nuSound2BankStr.bin")));
     }
 
     /// <summary>Green's drum sounds in bank order. Waiwai has its own, 100.</summary>
     public IReadOnlyList<string> Tones { get; } = ["太鼓", "お祭り", "いぬねこ", "豪華な太鼓", "ドラム", "タンバリン",
         "和田どん", "手拍子", "コンガ", "8ビット太鼓", "ソイヤ", "メカドン", "ふなっしー", "ラップ", "細貝さん", "朱美ちゃん", "シンセドラム"];
-
-    public bool TryGetBankName(int bankId, out string name) => _catalog.Value.TryGetName(bankId, out name);
 
     /// <summary>A bank's cue: its stream in the bank, its settings from the bank's header.</summary>
     public SoundSource Cue(string bank, int cue)
@@ -97,6 +93,9 @@ public sealed class GreenSoundSet : ISoundSet
             "ui.don" => [new(Cue("SE_COM", 0), SoundBus.Drum)],
             "ui.cancel" => [new(Cue("SE_COM", 6), SoundBus.Drum)],
             "ui.ka" => [new(Cue("SE_COM", 3), SoundBus.Drum)],
+            // The entry's drums each have their own pair, panned to their side; Song Select uses the centred one.
+            "entry.don" => [new(Cue("SE_COM", 1 + (request.Side ?? 0)), SoundBus.Drum)],
+            "entry.ka" => [new(Cue("SE_COM", 4 + (request.Side ?? 0)), SoundBus.Drum)],
             // SE_COM's coin cue (traced per credited coin) and its service credit cue (traced session-service-coin).
             "coin.insert" => [new(Cue("SE_COM", 9), SoundBus.Coin)],
             "coin.service" => [new(Cue("SE_COM", 10), SoundBus.Coin)],

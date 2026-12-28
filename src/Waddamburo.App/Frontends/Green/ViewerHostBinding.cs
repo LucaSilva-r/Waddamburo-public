@@ -1,68 +1,40 @@
-using Waddamburo.Game.Flow;
-using Waddamburo.Skins.Green;
 using Waddamburo.Lumen.Runtime;
 
 namespace Waddamburo.App.Frontends;
 
 /// <summary>
-/// Selects movies' native-host path while keeping unimplemented game services
-/// explicit. Concrete native methods belong in product host bindings, not AVM.
+/// The Lumen object for the movie viewer: a game's movie takes its in-game path, and what it calls is written to the
+/// console. Nothing is played: in the game the screens' translators (skins/green) answer.
 /// </summary>
-internal sealed class ViewerHostBinding : ILumenHostBinding, ILumenFrontendServices, ISceneTransitionSink
+internal sealed class ViewerHostBinding : ILumenHostBinding
 {
     public static ViewerHostBinding Instance { get; } = new();
+
+    // The viewer has no cabinet: a coin is always taken, so that input-driven movies can be tried.
+    private static readonly string[] Granted = ["IsReady", "IsStartLumen", "EntryCoin"];
+    private static readonly string[] Traced = ["RequestSE", "RequestSystemSE", "NotifyPlayLoopVO", "StopVoice", "SetNextScene"];
 
     private ViewerHostBinding()
     {
     }
 
     public void Install(LumenHostContext context)
-        => new LumenFrontendHostBinding(this, this).Install(context);
-
-    public bool IsReady => true;
-
-    public bool IsStartLumen => true;
-
-    public bool IsFreePlay => false;
-
-    public void Initialize()
     {
+        context.RegisterExternalInterfaceCall(static call => traced("ExternalInterface.call", call));
+        context.RegisterObject("Lumen", static lumen =>
+        {
+            foreach (var name in Granted)
+                lumen.RegisterMethod(name, static _ => LumenHostValue.FromBoolean(true));
+            lumen.RegisterMethod("IsFreePlay", static _ => LumenHostValue.FromBoolean(false));
+            lumen.RegisterMethod("InitInfo", static _ => LumenHostValue.Undefined);
+            foreach (var name in Traced)
+                lumen.RegisterMethod(name, call => traced("Lumen." + name, call));
+        });
     }
 
-    // The standalone viewer has no cabinet credit service. Accept an authored
-    // entry request so input-driven scenes remain testable.
-    public bool TryEnterPlayer() => true;
-
-    public void RequestSound(LumenFrontendSoundRequest request)
+    private static LumenHostValue traced(string name, LumenHostCall call)
     {
-        Console.WriteLine(
-            $"Lumen.{request.Kind}({string.Join(", ", request.Arguments.Select(formatValue))})");
-    }
-
-    public void StopVoice(int? cue = null)
-    {
-        Console.WriteLine($"Lumen.StopVoice({cue})");
-    }
-
-    public LumenHostValue CallExternalInterface(LumenHostCall hostCall)
-    {
-        Console.WriteLine($"ExternalInterface.call({string.Join(", ", hostCall.Arguments.Select(formatValue))})");
+        Console.WriteLine($"{name}({string.Join(", ", call.Arguments.Select(HostValueText.Format))})");
         return LumenHostValue.Undefined;
     }
-
-    public bool TryRequestTransition(LumenSceneRequest request)
-    {
-        Console.WriteLine($"Lumen.SetNextScene({request.SceneNumber}, {request.Argument1}, {request.Argument2})");
-        return true;
-    }
-
-    private static string formatValue(LumenHostValue value) => value.Kind switch
-    {
-        LumenHostValueKind.Undefined => "undefined",
-        LumenHostValueKind.Null => "null",
-        LumenHostValueKind.Boolean => value.AsBoolean() ? "true" : "false",
-        LumenHostValueKind.Number => value.AsNumber().ToString("G15", System.Globalization.CultureInfo.InvariantCulture),
-        LumenHostValueKind.Text => $"\"{value.AsString()}\"",
-        _ => "undefined",
-    };
 }

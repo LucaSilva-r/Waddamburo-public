@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Waddamburo.Game.Flow;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Lumen.Runtime;
@@ -118,19 +117,6 @@ public sealed class GameFlowSessionTests
         Assert.Equal(GameFlowState.Stopped, flow.State);
         Assert.Null(flow.CurrentScene);
         Assert.Null(flow.Failure);
-    }
-
-    [Fact]
-    public void LumenSceneRequestRequiresThreeFiniteIntegers()
-    {
-        var request = LumenSceneRequest.FromHostCall(call(1, 0, -1));
-
-        Assert.Equal(new LumenSceneRequest(1, 0, -1), request);
-        Assert.Throws<ArgumentException>(() => LumenSceneRequest.FromHostCall(call(1, 0)));
-        Assert.Throws<ArgumentException>(() => LumenSceneRequest.FromHostCall(new LumenHostCall(
-            [LumenHostValue.FromString("1"), LumenHostValue.FromNumber(0), LumenHostValue.FromNumber(0)])));
-        Assert.Throws<ArgumentOutOfRangeException>(() => LumenSceneRequest.FromHostCall(call(1.5, 0, 0)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => LumenSceneRequest.FromHostCall(call(double.NaN, 0, 0)));
     }
 
     [Fact]
@@ -368,9 +354,6 @@ public sealed class GameFlowSessionTests
         flow.ActivateLoadedScene();
         return flow;
     }
-
-    private static LumenHostCall call(params double[] values) => new(
-        values.Select(LumenHostValue.FromNumber).ToImmutableArray());
 
     private static SceneCatalog createCatalog(bool includeRoute)
     {

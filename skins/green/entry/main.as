@@ -67,17 +67,21 @@ var openedAt = 0;
 var standIn = false;
 var joinVoiceAt = 0;
 
+function say(cue) {
+    Wd.request("sound.play", "VO_ENTRY#" + cue);
+}
+
 // Only the face joins: a stray rim never spends a credit.
 function joinDrum(d, part) {
     if (part != "don") return;
     if (arcade && Wd.get("credits.toJoin") > 0) return;
-    if (Wd.request("player.join", d)) Lumen.RequestSystemSE(d - 1, 0);
+    if (Wd.request("player.join", d)) Wd.request("sound.play", "entry.don", d);
 }
 
 function finishCard(d) {
-    if (d == 0) Lumen.NotifyDataSelect(0);
+    if (d == 0) Wd.request("card.take", 0);
     else {
-        Lumen.EntryData(d - 1);
+        Wd.request("card.take", d);
         claimed[d] = true;
         change(d);
         if (!joined(d)) joinDrum(d, "don");
@@ -88,12 +92,12 @@ function finishCard(d) {
     }
     entryScreen.cardDialog._visible = false;
     reading = false;
-    if (choosing) Lumen.ResumeTimer();
+    if (choosing) Wd.request("timer.run", true);
 }
 
 function cardHit(side, part, d) {
     if (Wd.get("card.dialog") <= 0) return;
-    Lumen.RequestSystemSE(d - 1, part == "don" ? 0 : 1);
+    Wd.request("sound.play", part == "don" ? "entry.don" : "entry.ka", d);
     if (part != "don") {
         if (confirming) useCard = side == "left";
         else cardSide = Math.max(-1, Math.min(1, cardSide + (side == "left" ? -1 : 1)));
@@ -143,14 +147,14 @@ function cabinet() {
             dialog.lastSide = 2;
             cardSide = 0;
             confirming = false;
-            Lumen.PauseTimer();
+            Wd.request("timer.run", false);
         }
         if (left == 0) finishCard(0);
         else if (left > 0) paintCard(dialog, left);
         return;
     }
     dialog._visible = false;
-    if (reading && choosing) Lumen.ResumeTimer();
+    if (reading && choosing) Wd.request("timer.run", true);
     reading = false;
     if (!choosing || leaving || Wd.get("entry.timeLeft") != 0) return;
     selected = 0;
@@ -197,9 +201,7 @@ function outfit(d, slot, field) {
 }
 
 function dressDon(d, whole, head, body, paint, puchi) {
-    if (whole > 0) Lumen.ChangeCostume(d - 1, whole);
-    else Lumen.ChangeDivideCostume(d - 1, head, body, paint);
-    Lumen.ChangeAccessory(d - 1, puchi, 0);
+    Wd.request("costume.wear", d, whole, head, body, paint, puchi);
 }
 
 function dressSet(d, slot) {
@@ -222,12 +224,12 @@ function paintIcons(d) {
         p.box.root_icons.gotoAndStop("cos_" + p.cursor);
         return;
     }
-    var kind = p.part == "whole" ? 0 : (p.part == "head" ? 1 : 2);
+    var suffix = d == 1 ? "L" : "R";
     for (var j = 0; j < 5; j++) {
         var index = (p.cursor + j - 2 + p.count * 2) % p.count;
         var id = Wd.get("costume." + p.part, index, d);
-        Lumen.UpdateFillrect((d - 1) * 5 + j, id, kind);
-        if (j == 2) Lumen.UpdateFillrect(9 + d, id, kind);
+        Wd.request("costume.icon", "icon_" + j + suffix, p.part, id);
+        if (j == 2) Wd.request("costume.icon", "name_" + suffix, p.part, id, true);
     }
 }
 
@@ -249,8 +251,8 @@ function panelReached(box, label) {
     var p = panels[d];
     if (!dressing || p.done) return;
     if (label == "slidein_end") {
-        if (p.part != "") Lumen.RequestSE(4, (p.part == "whole" ? 24 : (p.part == "body" ? 26 : 28)) + d - 1);
-        else if (d == 1 || !joined(1)) Lumen.RequestSE(4, 53);
+        if (p.part != "") say((p.part == "whole" ? 24 : (p.part == "body" ? 26 : 28)) + d - 1);
+        else if (d == 1 || !joined(1)) say(53);
     } else if (label == "expand_effect") {
         box.effect_.gotoAndPlay("start");
     } else if (label == "fadein") {
@@ -265,13 +267,13 @@ function panelReached(box, label) {
         box.effect_.gotoAndStop("init");
         p.wait = 0;
         if (!arcade || p.part != "" || (d == 2 && joined(1))) return;
-        if (Wd.get("entry.timeLeft") < 15) Lumen.StartTimer(15);
-        Lumen.ResumeTimer();
+        if (Wd.get("entry.timeLeft") < 15) Wd.request("timer.set", 15);
+        Wd.request("timer.run", true);
     }
 }
 
 function openPanels() {
-    if (arcade) Lumen.PauseTimer();
+    if (arcade) Wd.request("timer.run", false);
     dressing = true;
     leaving = false;
     fadeOut = 0;
@@ -279,7 +281,7 @@ function openPanels() {
         var box = entryScreen["costume_" + d + "p"];
         var initial = claimed[d] || Wd.get("player.guest", d) == false ? 1 : 0;
         panels[d] = {box:box, cursor:initial, part:"", count:7, done:!joined(d), wait:74};
-        if (joined(d)) Lumen.EntryDress(d - 1);
+        if (joined(d)) Wd.request("don.motion", "don_entry" + d + "P_cosch_in", "don_entry_loop", d);
     }
 }
 
@@ -294,7 +296,7 @@ function category(d, part) {
 function pick(d, delta) {
     var p = panels[d];
     if (p.done || p.wait != 0 || (delta == 0 && smoke[d])) return;
-    Lumen.RequestSystemSE(d - 1, delta == 0 ? 0 : 1);
+    Wd.request("sound.play", delta == 0 ? "entry.don" : "entry.ka", d);
     if (delta != 0) {
         p.cursor = (p.cursor + delta + p.count) % p.count;
         p.wait = 5;
@@ -308,7 +310,7 @@ function pick(d, delta) {
     } else {
         p.done = true;
         p.box._visible = false;
-        Lumen.SetIndicator(d - 1, 0); // No more hints for a drum that is done.
+        Wd.request("legend.set", d, 0); // No more hints for a drum that is done.
         if (panels[1].done && panels[2].done) leaveDress();
     }
 }
@@ -330,7 +332,7 @@ Wd.on("entry.back", function() {
         panels[d].box._visible = false;
         if (joined(d)) {
             dressSet(d, 0);
-            Lumen.SetIndicator(d - 1, 2);
+            Wd.request("legend.set", d, 2);
         }
     }
     dressing = false;
@@ -377,7 +379,7 @@ function paintFloor() {
 
 function showModes() {
     paintFloor();
-    if (arcade && !choosing) Lumen.RequestSE(4, 47);
+    if (arcade && !choosing) say(47);
     choosing = true;
     modes = availableModes();
     var row = this.modeSelect;
@@ -391,7 +393,7 @@ function showModes() {
 
 function move(i, d) {
     if (slide > 0 || leaving || i < 0 || i >= modes.length || i == selected) return;
-    Lumen.RequestSystemSE(d - 1, 1);
+    Wd.request("sound.play", "entry.ka", d);
     selected = i;
     slide = 8;
     focus();
@@ -401,11 +403,11 @@ function decide(d) {
     var mode = modes[selected];
     if (slide > 0 || leaving || mode.locked) return;
     if (mode.id == "online") {
-        if (Wd.request("session.start", "online")) Lumen.RequestSystemSE(d - 1, 0);
+        if (Wd.request("session.start", "online")) Wd.request("sound.play", "entry.don", d);
         return;
     }
-    Lumen.RequestSystemSE(d - 1, 0);
-    if (mode.voice != undefined) Lumen.RequestSE(4, mode.voice);
+    Wd.request("sound.play", "entry.don", d);
+    if (mode.voice != undefined) say(mode.voice);
     this.modeSelect["board" + selected].gotoAndPlay(modes.length <= 3 ? "決定_wide" : "決定");
     leaving = true;
 }
@@ -435,8 +437,11 @@ function hit(side, part, d) {
 }
 
 function depart() {
-    Lumen.EntryDeparture();
-    for (var d = 1; d <= 2; d++) if (joined(d)) stands[d].body.gotoAndPlay("gamestart");
+    for (var d = 1; d <= 2; d++) {
+        if (!joined(d)) continue;
+        Wd.request("don.motion", "don_entry" + d + "P_out", undefined, d);
+        stands[d].body.gotoAndPlay("gamestart");
+    }
 }
 
 // Board centres relative to the row. The focused board expands into the gaps on both sides.
@@ -502,12 +507,12 @@ this.onEnterFrame = function() {
     age++;
     if (arcade) cabinet();
     // Voice delays and board reveal are independent of the stand animation.
-    if (arcade && revealAt > 0 && age == revealAt + 98 && !leaving && !dressing && !reading) Lumen.RequestSE(4, 55);
+    if (arcade && revealAt > 0 && age == revealAt + 98 && !leaving && !dressing && !reading) say(55);
     if (!arcade && standIn && joinVoiceAt == 0 && age >= openedAt + 91) {
-        Lumen.RequestSE(4, 47);
+        say(47);
         joinVoiceAt = age;
     }
-    if (!arcade && joinVoiceAt > 0 && age == joinVoiceAt + 99 && !choosing) Lumen.RequestSE(4, 55);
+    if (!arcade && joinVoiceAt > 0 && age == joinVoiceAt + 99 && !choosing) say(55);
     // Back from Online the players are already in: new boards run their own first frame before they can be played.
     if (age > 2 && !choosing && !Wd.get("entry.setup") && (joined(1) || joined(2))) {
         if (arcade && revealAt == 0) revealAt = age + 84;

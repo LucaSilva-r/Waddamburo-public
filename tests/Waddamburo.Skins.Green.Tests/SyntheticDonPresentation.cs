@@ -14,4 +14,12 @@ internal sealed class SyntheticDonPresentation : IDonPresentationController
     public LumenNativeSurfaceKey GetSurface(int playerIndex) => new($"don:{playerIndex}");
 
     public void SetMotion(DonMotionRequest request) => Requests.Add(request);
+
+    public List<(int Side, DonCostume Costume)> Costumes { get; } = [];
+
+    public List<(int Side, int Puchi)> Accessories { get; } = [];
+
+    public void SetCostume(int playerIndex, DonCostume costume) => Costumes.Add((playerIndex, costume));
+
+    public void SetAccessory(int playerIndex, int puchi) => Accessories.Add((playerIndex, puchi));
 }

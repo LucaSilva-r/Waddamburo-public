@@ -65,21 +65,16 @@ fades it immediately and restarts `JINGLE_GENRE`. Moving among non-song boards
 leaves an already playing jingle untouched, including a Return confirmation that
 closes a category. The jingle and previews therefore never play concurrently.
 
-Entry and Song Select now forward their authored `RequestSE`, `RequestSystemSE`,
-`RequestPlayerSE`, `NotifyPlayLoopVO`, and `StopVoice` calls across typed host
-contracts. In the Entry-to-Song-Select diagnostic, `--sound-root=` points at a
-user-owned nuSound2 tree containing `config/nuSound2BankStr.bin` and `se/*.nub`.
-The bounded table parser maps authored numeric bank IDs to sanitized bank names;
-`RequestSE(bank, cue)` selects the one-based NUB substream `cue + 1`. `VO_` banks
+Every Green screen asks for its sounds with `sound.play`: an engine name (`ui.don`) or
+a bank's cue (`VO_ENTRY#47`), which is the one-based NUB substream `cue + 1`
+(`GreenSoundSet`). In the Entry-to-Song-Select diagnostic, `--sound-root=` points at a
+user-owned nuSound2 tree with the banks in `se/*.nub`. `VO_` banks
 play exclusively on the voice bus, while other banks play on the menu-sound bus.
 A `vag` stream header carries a start delay in milliseconds at `+0x4C` (e.g. the
 end-of-song full-combo voice waits 1200 ms for its banner text); the cue plays after
 that much silence.
-An authored loop notification replays the latest voice once only when it is no
-longer active; it does not create an unbounded PCM loop. Category announcements
-also play once and continue when their folder opens. `StopVoice` stops any active
-voice. Entry keeps an accepted scene
-transition pending until the ordinary or replayed voice completes.
+Category announcements play once and continue when their folder opens. Entry keeps an
+accepted scene transition pending until its voice completes.
 Song Select's observed player-effect protocol carries a drum-tone ID and a semantic
 hit kind. Browser feedback uses the common `SE_COM` bank: cue 0 for Don (centre)
 and cue 3 for Ka (rim). The close-folder hit kind substitutes `SE_COM` cue 6 for
@@ -87,9 +82,8 @@ Don. This remains driven by authored
 `RequestPlayerSE` calls, not by platform-specific key bindings, and plays on the
 dedicated drum-hit bus.
 Unknown system and player-effect shapes are traced.
-Player Entry's observed `RequestSystemSE(0, hit)` shape routes hit `0` to the
-common-bank Don cue and hit `1` to Ka. Song Select uses its separate observed
-`RequestPlayerSE(player, hit)` shape for the same samples.
+The entry's drums have their own pair, panned to their side (`entry.don`, `entry.ka`: cues
+1/2 and 4/5); Song Select uses the centred one.
 Revival forwards its observed `SE_REQUEST(group, cue)` and
 `VOICE_REQUEST(group, cue)` calls through a typed scene host contract. The verified
 request pairs select `SE_REVIVAL`, `VO_REVIVAL`, or `SE_COM` on the existing buses;

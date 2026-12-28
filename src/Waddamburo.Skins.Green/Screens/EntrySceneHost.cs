@@ -1,6 +1,7 @@
 using Waddamburo.Game.Don;
 using Waddamburo.Game.Flow;
 using Waddamburo.Game.Scores;
+using Waddamburo.Lumen.Provider;
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.Skins.Green.Sound;
@@ -9,10 +10,10 @@ namespace Waddamburo.Skins.Green;
 
 /// <summary>
 /// Player entry (traced free-play guest flow, research/traces) for our entry script on the movie's timelines
-/// (skins/green/entry/main.as): what it reads from the provider, the Lumen methods it still calls, its countdown
-/// (shown by the indicator parts) and what the game does when a player joins. One instance per loaded entry scene.
+/// (skins/green/entry/main.as): what it reads from the provider and asks for, its countdown (shown by the indicator
+/// parts) and what the game does when a player joins. One instance per loaded entry scene.
 /// </summary>
-public sealed class EntrySceneHost : IEntryScreen
+public sealed class EntrySceneHost : IEntryScreen, ILumenHostBinding, IDisposable
 {
     private const int EntrySeconds = 50;
 
@@ -62,6 +63,9 @@ public sealed class EntrySceneHost : IEntryScreen
 
     /// <summary>Plays a VO_ENTRY cue the game itself requests (join and coin-mode prompts).</summary>
     public Action<int>? PlayVoice { get; init; }
+
+    /// <summary>Stops the voice (as the entry leaves).</summary>
+    public Action? StopVoice { get; init; }
 
     /// <summary>Plays a cue the game itself plays (countdown ticks and voices, the card band).</summary>
     public Action<string, int>? PlayCue { get; init; }
@@ -366,110 +370,120 @@ public sealed class EntrySceneHost : IEntryScreen
     /// <summary>The entry's IsReady poll; the game answers 0 until its parts are set up.</summary>
     public bool PollReady() => Parts.PollReady();
 
-    /// <summary>The Lumen methods our entry script still calls, beyond the common front-end ones.</summary>
-    public void Register(LumenHostObject lumen)
+    /// <summary>What our entry script asks of the game's side, beyond the engine's own requests of an entry.</summary>
+    public void Take(WdRequests requests)
     {
-        ArgumentNullException.ThrowIfNull(lumen);
-        lumen.RegisterMethod("EntryDress", call =>
-        {
-            if (call.Arguments is [var drum] && drum.AsNumber() is 0 or 1)
+        ArgumentNullException.ThrowIfNull(requests);
+        GreenScreenHosts.TakeMotions(requests, Don);
+        requests
+            .Handle("timer.set", arguments =>
             {
-                var side = (int)drum.AsNumber();
-                Don?.SetMotion(new(side, $"don_entry{side + 1}P_cosch_in", "don_entry_loop"));
-            }
-            return LumenHostValue.Undefined;
-        });
-        lumen.RegisterMethod("EntryDeparture", _ =>
-        {
-            for (var side = 0; side < 2; side++)
-                if (Session.IsJoined(side))
-                    Don?.SetMotion(new(side, $"don_entry{side + 1}P_out", null));
-            return LumenHostValue.Undefined;
-        });
-        lumen.RegisterMethod("StartTimer", call =>
-        {
-            // Runs from ResumeTimer, as the counter does.
-            Session.StartCountdown(call.Arguments.Length > 0 ? call.Arguments[0].AsNumber() : EntrySeconds);
-            return LumenHostValue.Undefined;
-        });
-        lumen.RegisterMethod("ResumeTimer", _ =>
-        {
-            if (Parts.Countdown) Session.ResumeCountdown();
-            else Parts.ResumeCountdown();
-            return LumenHostValue.Undefined;
-        });
-        lumen.RegisterMethod("PauseTimer", _ =>
-        {
-            Session.PauseCountdown();
-            Parts.PauseCountdown();
-            return LumenHostValue.Undefined;
-        });
-        lumen.RegisterMethod("SetIndicator", call =>
-        {
-            // The entry also asks for "wait" on a player who has not joined (e.g. while P1 dresses up);
-            // ponytail: unverified against the game, which is believed to keep that legend hidden.
-            if (call.Arguments.Length >= 2)
+                if (arguments is not [{ Kind: LumenHostValueKind.Number } seconds])
+                    return "timer.set takes the seconds";
+                Session.StartCountdown(seconds.AsNumber()); // runs from timer.run, as the counter does
+                return null;
+            })
+            .Handle("timer.run", arguments =>
             {
-                var player = (int)call.Arguments[0].AsNumber();
-                Parts.SetIndicator(player, Session.IsJoined(player) ? (int)call.Arguments[1].AsNumber() : 0);
-            }
-            return LumenHostValue.Undefined;
-        });
-        // Each dialog has five icon slots and a selected-item name plate. The right dialog's
-        // indices follow the left one's (5-9 and 11 respectively).
-        lumen.RegisterMethod("UpdateFillrect", call =>
-        {
-            if (call.Arguments.Length < 3 || _entry is not { } entry || CostumeIcon is null)
-                return LumenHostValue.Undefined;
-            var index = (int)call.Arguments[0].AsNumber();
-            if (index is < 0 or > 11)
-                return LumenHostValue.Undefined;
-            var name = index is 10 or 11;
-            var side = index is >= 5 and <= 9 or 11 ? 'R' : 'L';
-            var slot = side == 'R' ? index - 5 : index;
-            if (CostumeIcon((int)call.Arguments[2].AsNumber(), (int)call.Arguments[1].AsNumber(), name) is { } surface)
-                entry.SetNativeFill(name ? $"name_{side}" : $"icon_{slot}{side}", surface);
-            return LumenHostValue.Undefined;
-        });
-        // NotifyDataSelect(1): a read card waits for a drum (its board fades in); 0: the game hides the
-        // boards right after (traced).
-        lumen.RegisterMethod("NotifyDataSelect", call =>
-        {
-            if (Card is not null && call.Arguments.Length > 0 && call.Arguments[0] is var waiting
-                && (waiting.Kind == LumenHostValueKind.Boolean ? waiting.AsBoolean() : waiting.AsNumber() != 0))
+                if (arguments is not [{ Kind: LumenHostValueKind.Boolean } on])
+                    return "timer.run takes true or false";
+                if (!on.AsBoolean())
+                {
+                    Session.PauseCountdown();
+                    Parts.PauseCountdown();
+                }
+                else if (Parts.Countdown) Session.ResumeCountdown();
+                else Parts.ResumeCountdown();
+                return null;
+            })
+            .Handle("legend.set", arguments =>
             {
-                openCardDialog();
-            }
-            // 0: no card choice is open. The movie also sends it right after ReplyServer, before the dialog opens
-            // (traced session-freeplay-card, free play); the card is only given up when an open dialog closes
-            // without a drum taking it (つかわない or its countdown).
-            else if (_dialogAt >= 0 || Card is null)
+                if (arguments is not [var drum, { Kind: LumenHostValueKind.Number } legend] || sideOf(drum) is not { } side)
+                    return "legend.set takes a drum (1 or 2) and a legend's number";
+                Parts.SetIndicator(side, Session.IsJoined(side) ? (int)legend.AsNumber() : 0);
+                return null;
+            })
+            .Handle("costume.wear", arguments =>
             {
-                if (Card is not null)
-                    closeCardDialog();
-                Card = null;
-                Parts.HideNameBoards();
-            }
-            return LumenHostValue.Undefined;
-        });
-        // EntryData(side): the drum hit that takes the read card (traced session13-card). ponytail: a side that
-        // already joined as a guest takes the card as it is (the replace is untraced).
-        lumen.RegisterMethod("EntryData", request =>
-        {
-            if (Card is { } card && request.Arguments.Length > 0 && (int)request.Arguments[0].AsNumber() is var side and (0 or 1))
+                if (arguments is not [var drum, ..] || sideOf(drum) is not { } side || integers(arguments.AsSpan(1)) is not [var whole, var head, var body, var paint, var puchi])
+                    return "costume.wear takes a drum (1 or 2) and the ids of a whole costume, a head, a body, a paint and an accessory";
+                Don?.SetCostume(side, whole > 0 ? DonCostume.FromWhole(whole) : new DonCostume(null, head, body, paint));
+                Don?.SetAccessory(side, puchi);
+                CostumeChanged(side);
+                return null;
+            })
+            .Handle("costume.icon", arguments =>
             {
-                Session.ClaimCard(side); // the drum's Don takes the card player's look (constructor)
-                Parts.ShowEntryName(side, TaikoPlayerName(card), Session.IsJoined(side), Arcade ? card : null);
-                if (Arcade && _entry is { } movie)
-                    publishModes(movie);
-                _cardNames[side] = TaikoPlayerName(card);
-                closeCardDialog();
-                if (_entry is { } entry)
-                    assignCostumes(entry, side, card.Look);
-            }
-            return LumenHostValue.Undefined;
-        });
+                if (arguments is not [{ Kind: LumenHostValueKind.Text } slot, { Kind: LumenHostValueKind.Text } part, { Kind: LumenHostValueKind.Number } id, ..]
+                    || Array.IndexOf(CostumeParts, part.AsString()) is var type && type < 0)
+                    return "costume.icon takes a fill slot, a part (whole, head or body) and a costume's id";
+                var name = arguments is [_, _, _, { Kind: LumenHostValueKind.Boolean } plate, ..] && plate.AsBoolean();
+                if (CostumeIcon?.Invoke(type, (int)id.AsNumber(), name) is { } surface)
+                    _entry?.SetNativeFill(slot.AsString(), surface);
+                return null;
+            })
+            .Handle("card.take", arguments =>
+            {
+                if (arguments is [{ Kind: LumenHostValueKind.Number } none] && none.AsNumber() == 0)
+                {
+                    dropCard();
+                    return null;
+                }
+                if (arguments is not [var drum] || sideOf(drum) is not { } side)
+                    return "card.take takes a drum (1 or 2), or 0";
+                if (Card is not { } card)
+                    return "no card is read";
+                takeCard(side, card);
+                return null;
+            });
     }
+
+    private static readonly string[] CostumeParts = ["whole", "head", "body"];
+
+    private static int? sideOf(LumenHostValue drum) =>
+        drum.Kind == LumenHostValueKind.Number && drum.AsNumber() is 1 or 2 ? (int)drum.AsNumber() - 1 : null;
+
+    private static int[]? integers(ReadOnlySpan<LumenHostValue> values)
+    {
+        var ids = new int[values.Length];
+        for (var i = 0; i < ids.Length; i++)
+        {
+            if (values[i].Kind != LumenHostValueKind.Number || !double.IsInteger(values[i].AsNumber()))
+                return null;
+            ids[i] = (int)values[i].AsNumber();
+        }
+        return ids;
+    }
+
+    // The card is only given up when an open dialog closes without a drum taking it (つかわない or its countdown).
+    private void dropCard()
+    {
+        if (_dialogAt < 0 && Card is not null)
+            return;
+        if (Card is not null)
+            closeCardDialog();
+        Card = null;
+        Parts.HideNameBoards();
+    }
+
+    // The drum hit that takes the read card (traced session13-card). ponytail: a side that already joined as a guest takes
+    // the card as it is (the replace is untraced).
+    private void takeCard(int side, ScoreProfile card)
+    {
+        Session.ClaimCard(side); // the drum's Don takes the card player's look (constructor)
+        Parts.ShowEntryName(side, TaikoPlayerName(card), Session.IsJoined(side), Arcade ? card : null);
+        if (Arcade && _entry is { } movie)
+            publishModes(movie);
+        _cardNames[side] = TaikoPlayerName(card);
+        closeCardDialog();
+        if (_entry is { } entry)
+            assignCostumes(entry, side, card.Look);
+    }
+
+    void ILumenHostBinding.Install(LumenHostContext context) { } // our script needs no object of the game's
+
+    /// <summary>The entry leaves: its voice stops.</summary>
+    public void Dispose() => StopVoice?.Invoke();
 
     // A drum joined the session: what the game does inside EntryCoin before answering 1.
     private void joined(int player)

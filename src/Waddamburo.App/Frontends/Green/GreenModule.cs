@@ -98,7 +98,6 @@ internal sealed class GreenModule : FrontendModule
             shell.AiBattle,
             shell.Dan,
             shell.Select.CreateSession,
-            flow,
             songs,
             shell.Titles,
             shell.Sounds is null ? null : _sounds,

@@ -134,7 +134,7 @@ account's avatar); in a song the lane does. The game's code leaves all three alo
 reads of app names never redirect to player 1.
 
 Cards on our entry (user-checked 2026-11-15): our entry has no card dialog, so the drum that joins takes the card
-waiting (`EntrySceneHost.ClaimCard`, the game's `EntryData`), and the waiting card's player shows on the centre board
+waiting (`EntrySession.ClaimCard`; Green's entry asks `card.take`), and the waiting card's player shows on the centre board
 and the card prompt. To adjust later (user): how a card's player chooses their side; a card arriving after every drum
 joined as a guest is not given to anyone.
 
@@ -195,7 +195,8 @@ sprites and movies loaded into its clips ask the same. Not built: a package decl
 (`Handle`) and installs it on the screen's movies; anything else is refused with the reason. Built:
 
 - Entry: `player.join(drum)`, `session.start(mode)` (`normal`, `dan`); states `player.joined`, `entry.timeLeft`,
-  `entry.setup`.
+  `entry.setup`. What only one frontend's entry asks is taken by its screen (`IEntryScreen.Take`): Green's `timer.set` /
+  `timer.run`, `legend.set`, `costume.wear`, `costume.icon`, `card.take`, `don.motion`.
 - Results: `result.continue`; states `result.*` per drum.
 - Select (dan select and song select): `rows.window`, `select.row`, `row.open`, `row.close`, `course.start`,
   `song.start`.

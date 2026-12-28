@@ -95,12 +95,6 @@ public interface ISoundPlayer
 
     void StopVoice();
 
-    /// <summary>Stops the voices when the latest one is the sound <paramref name="latest"/> picks.</summary>
-    void StopVoiceIf(Func<SoundSource, bool> latest);
-
-    /// <summary>The latest voice once more, unless a voice is sounding.</summary>
-    void ReplayLatestVoice();
-
     /// <summary>Everything but the coin channel stops.</summary>
     void StopAll();
 }

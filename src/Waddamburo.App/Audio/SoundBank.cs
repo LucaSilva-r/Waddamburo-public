@@ -15,8 +15,6 @@ internal sealed class SoundBank : ISoundPlayer
     private readonly Dictionary<(string Path, int Stream, string Variant), AudioClip> _clips = [];
     private readonly HashSet<(string Path, int Stream, string Variant)> _reportedFailures = [];
     private readonly Dictionary<(string Path, int Stream, string Variant), AudioPlaybackHandle> _lastPlayed = [];
-    private AudioClip? _latestVoice;
-    private SoundSource? _latestVoiceSource;
     // Per side (-1 left, 0 centre, 1 right; the sound's authored pan): two players' voices (full combo 154/155,
     // combo 1/2) play together, each cutting only its own side's; a centred voice cuts them all.
     private readonly Dictionary<int, AudioPlaybackHandle> _oneShotVoices = [];
@@ -81,8 +79,6 @@ internal sealed class SoundBank : ISoundPlayer
                 }
                 else
                     stopVoiceSide(Math.Sign(clip.Pan));
-                _latestVoice = clip;
-                _latestVoiceSource = source;
             }
             // A fade, as a hard cut clicks. Drum hits release over 20 ms: fitted to a Green roll recorded
             // on rpcs3 (60 hits/s), where 3 ms sounded thin; other cues keep a few milliseconds.
@@ -220,18 +216,11 @@ internal sealed class SoundBank : ISoundPlayer
         _deferred.Clear();
         _oneShotVoices.Clear();
         _loopVoice = null;
-        _latestVoice = null;
     }
 
     // A voice still decoding counts: whoever waits for the voice to end must not go on before it starts.
     public bool IsVoicePlaying => _oneShotVoices.Values.Any(handle => isPlaying(handle)) || isPlaying(_loopVoice)
         || _deferred.Exists(static entry => entry.Bus == AudioBus.Voice);
-
-    public void StopVoiceIf(Func<SoundSource, bool> latest)
-    {
-        if (_latestVoice is not null && _latestVoiceSource is { } source && latest(source))
-            StopVoice();
-    }
 
     public void StopVoice()
     {
@@ -247,7 +236,6 @@ internal sealed class SoundBank : ISoundPlayer
             _audio.Mixer.Stop(looped);
         _oneShotVoices.Clear();
         _loopVoice = null;
-        _latestVoice = null;
     }
 
     // A side's voice replaces that side's and the centred one (and the loop), not the other player's.
@@ -259,16 +247,6 @@ internal sealed class SoundBank : ISoundPlayer
         if (_loopVoice is { } looped)
             _audio.Mixer.Stop(looped);
         _loopVoice = null;
-        _latestVoice = null;
-    }
-
-    /// <summary>The movies' LoopVoice: the latest voice once more, unless a voice is playing.</summary>
-    public void ReplayLatestVoice()
-    {
-        if (_latestVoice is null || IsVoicePlaying)
-            return;
-        _loopVoice = _audio.Mixer.Play(_latestVoice, AudioBus.Voice);
-        Console.WriteLine("Authored voice replay -> Voice.");
     }
 
     /// <summary>

@@ -2,6 +2,7 @@ using Waddamburo.Game.Dan;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Game.Scores;
 using Waddamburo.Game.SongSelect;
+using Waddamburo.Lumen.Provider;
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
 
@@ -107,6 +108,9 @@ public interface IEntryScreen
 
     /// <summary>The players' panels and the coin state are reset (as the entry starts).</summary>
     void InitInfo();
+
+    /// <summary>The requests this entry's movie makes of its host, beyond the engine's own.</summary>
+    void Take(WdRequests requests) { }
 
     /// <summary>The setup's choice for a side: its stand shows the profile's name board.</summary>
     void SetSetupProfile(int side, ScoreProfile? profile);

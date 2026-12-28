@@ -2616,8 +2616,9 @@ public sealed partial class SkinScenesShippedTests
         player.SendPointer(new(LumenPointerKind.Up, 1026, 215));
         Assert.Equal(0d, player.ReadScriptValue("panels.1.cursor"));
         Assert.Equal(1d, player.ReadScriptValue("panels.2.cursor"));
+        requests.Clear();
         player.Emit("entry.back");
-        Assert.Equal(["entry.consumeBack"], requests);
+        Assert.Equal(["entry.consumeBack", "costume.wear", "legend.set", "costume.wear", "legend.set"], requests);
         Assert.Equal(false, player.ReadScriptValue("dressing"));
         Assert.Equal(true, player.ReadScriptValue("choosing"));
     }

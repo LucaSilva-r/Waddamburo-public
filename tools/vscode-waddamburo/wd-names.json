@@ -1762,6 +1762,22 @@
       "sample": "2, 1"
     },
     {
+      "name": "costume.wear",
+      "kind": "request",
+      "type": "drum: number (1 or 2), whole: number (0: the parts), head: number, body: number, paint: number, accessory: number",
+      "scope": "entry",
+      "description": "This drum's Don-chan puts these on (ids of costume.whole, costume.head, costume.body, costume.outfit).",
+      "sample": "1, 0, 10, 2, 0, 0"
+    },
+    {
+      "name": "costume.icon",
+      "kind": "request",
+      "type": "slot: text, part: text (whole, head or body), id: number, name: bool (optional: its name plate, not its icon)",
+      "scope": "entry",
+      "description": "A costume's icon, or its name plate, is drawn in that fill slot.",
+      "sample": "\"icon_0L\", \"head\", 10"
+    },
+    {
       "name": "costume.whole",
       "kind": "list",
       "type": "number",
@@ -2375,6 +2391,14 @@
       "type": "drum: number (1 or 2)",
       "scope": "entry",
       "description": "The player of the card just read takes this drum, paying when the credits are there (player.joined says so).",
+      "sample": "1"
+    },
+    {
+      "name": "card.take",
+      "kind": "request",
+      "type": "drum: number (1 or 2; 0 nobody)",
+      "scope": "entry",
+      "description": "The card just read is this drum's: its Don-chan and name board show the player (player.join lets a drum in that is not yet). 0: the card is given up.",
       "sample": "1"
     },
     {
@@ -4578,6 +4602,14 @@
       "sample": ""
     },
     {
+      "name": "timer.set",
+      "kind": "request",
+      "type": "seconds: number",
+      "scope": "entry",
+      "description": "The screen's countdown stands at that many seconds until timer.run.",
+      "sample": "15"
+    },
+    {
       "name": "timer.start",
       "kind": "event",
       "type": "seconds: number",
@@ -4608,6 +4640,14 @@
       "scope": "session",
       "description": "A game's own name board: show and hide at once, fadeIn, fadeOut, wait (hidden, greyed: its drum has not joined yet) or set (hidden or shown as before). show, wait and set take the player's name, title and dan anew.",
       "sample": "show"
+    },
+    {
+      "name": "legend.set",
+      "kind": "request",
+      "type": "drum: number (1 or 2), legend: number",
+      "scope": "entry",
+      "description": "The legend under a drum (player.legend's numbers); none while its player is not in.",
+      "sample": "1, 2"
     },
     {
       "name": "player.legend",
@@ -4933,7 +4973,7 @@
       "name": "timer.run",
       "kind": "request",
       "type": "on: bool",
-      "scope": "shop",
+      "scope": "shop entry",
       "description": "The screen's countdown runs (it starts with the first), or stands.",
       "sample": "true"
     },

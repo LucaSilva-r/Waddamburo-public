@@ -144,7 +144,7 @@ public sealed partial class LumenPlayer : IAvm1Host
         // A movie whose scripts name the provider is one of ours from the start, before its first frame has run (the
         // engine may drive a fresh note movie in the same tick). None of the game's 701 movies has the string.
         UsesProvider = movie.Strings.Any(static text => text.Value == "Wd");
-        hostBinding?.Install(new LumenHostContext(_globals, _externalInterface, findNumericVariableName));
+        hostBinding?.Install(new LumenHostContext(_globals, _externalInterface));
         // What the engine already knows (Publish) is there when the first frame's scripts read it.
         beforeFirstFrame?.Invoke(this);
         bootstrapPackageClasses();
@@ -228,23 +228,6 @@ public sealed partial class LumenPlayer : IAvm1Host
                 }
             }
         }
-    }
-
-    private string? findNumericVariableName(string prefix, double value)
-    {
-        if (_activeContext is null)
-            return null;
-        foreach (var name in _movie.Strings
-                     .Select(static value => value.Value)
-                     .Where(name => name.StartsWith(prefix, StringComparison.Ordinal))
-                     .Distinct(StringComparer.Ordinal)
-                     .Order(StringComparer.Ordinal))
-        {
-            var candidate = _activeContext.GetVariable(name);
-            if (candidate.Found && candidate.Value.TryGetNumber(out var number) && number == value)
-                return name;
-        }
-        return null;
     }
 
     private sealed class DisplayInstance(uint characterId, int hierarchyDepth, DisplayInstance? parent) : IAvm1Identity
