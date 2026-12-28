@@ -53,7 +53,7 @@ public static class LmbSemanticReader
                             EvidenceStatus.Candidate,
                             "Movie properties appear more than once; the last record is retained."));
                     }
-                    properties = new LmbMovieProperties(readWords(record, 0, le), record.Info);
+                    properties = new LmbMovieProperties(readWords(record, 0, le).ToImmutableArray(), record.Info);
                     break;
                 case LmbTags.StringPool:
                     reportDuplicatePool(record, diagnostics);
@@ -91,7 +91,7 @@ public static class LmbSemanticReader
                         currentShape = new ShapeBuilder(
                             words[0],
                             words[countIndex],
-                            words[1..countIndex],
+                            words[1..countIndex].ToImmutableArray(),
                             record);
                         shapes.Add(currentShape);
                         break;
@@ -136,7 +136,7 @@ public static class LmbSemanticReader
                 case LmbTags.DefineText:
                     {
                         var words = readWords(record, 16, le);
-                        texts.Add(new LmbTextDefinition(words[0], words[2], words[5], toSingle(words[11]), words, record.Info));
+                        texts.Add(new LmbTextDefinition(words[0], words[2], words[5], toSingle(words[11]), words.ToImmutableArray(), record.Info));
                         break;
                     }
                 case LmbTags.DefineSprite:
@@ -148,8 +148,9 @@ public static class LmbSemanticReader
                             words[4],
                             words[5],
                             words[6],
-                            words[1..3],
-                            record);
+                            words[1..3].ToImmutableArray(),
+                            record,
+                            timelineLength(file.Records, record.Index + 1));
                         sprites.Add(currentSprite);
                         break;
                     }
@@ -322,7 +323,7 @@ public static class LmbSemanticReader
 
             var storageLength = align4(checked((int)byteLength));
             requireBytes(record, cursor, storageLength, "action bytecode");
-            var bytecode = ImmutableArray.CreateRange(span.Slice(cursor, (int)byteLength).ToArray());
+            var bytecode = ImmutableArray.Create(span.Slice(cursor, (int)byteLength));
             var actionOffset = record.PayloadOffset + cursor;
             destination.Add(new LmbAction(
                 destination.Count,
@@ -440,7 +441,7 @@ public static class LmbSemanticReader
             destination.Add(new LmbTextureBounds(toSingle(words[index]), toSingle(words[index + 1]), toSingle(words[index + 2]), toSingle(words[index + 3])));
     }
 
-    private static ImmutableArray<uint> readCountedWords(LmbRecord record, int stride, ParserLimits limits, bool isLittleEndian)
+    private static Words readCountedWords(LmbRecord record, int stride, ParserLimits limits, bool isLittleEndian)
     {
         var count = readCount(record, limits.MaxRecordCount, isLittleEndian);
         var requiredWords = checked(1L + ((long)count * stride));
@@ -460,14 +461,42 @@ public static class LmbSemanticReader
         return checked((int)count);
     }
 
-    private static ImmutableArray<uint> readWords(LmbRecord record, int minimumCount, bool isLittleEndian)
+    private static Words readWords(LmbRecord record, int minimumCount, bool isLittleEndian)
     {
         if (record.WordCount < minimumCount)
             throw new FormatReadException("LMB semantic record is too short", record.PayloadOffset, minimumCount * 4L, record.PayloadLength);
-        var words = ImmutableArray.CreateBuilder<uint>(checked((int)record.WordCount));
-        for (var offset = 0; offset < record.Payload.Length; offset += 4)
-            words.Add(readUInt32(record.Payload.Span, offset, isLittleEndian));
-        return words.MoveToImmutable();
+        return new Words(record.Payload.Span, isLittleEndian);
+    }
+
+    // A record's words, read where they are: a movie has tens of thousands of timeline records.
+    private readonly ref struct Words(ReadOnlySpan<byte> bytes, bool isLittleEndian)
+    {
+        private readonly ReadOnlySpan<byte> _bytes = bytes;
+
+        public int Length => _bytes.Length / 4;
+
+        public uint this[int index] => readUInt32(_bytes, index * 4, isLittleEndian);
+
+        public Words Slice(int start, int length) => new(_bytes.Slice(start * 4, length * 4), isLittleEndian);
+
+        public ImmutableArray<uint> ToImmutableArray()
+        {
+            var words = ImmutableArray.CreateBuilder<uint>(Length);
+            for (var index = 0; index < Length; index++)
+                words.Add(this[index]);
+            return words.MoveToImmutable();
+        }
+    }
+
+    // The timeline records from a sprite's definition to the next definition.
+    private static int timelineLength(ImmutableArray<LmbRecord> records, int from)
+    {
+        var count = 0;
+        for (var index = from; index < records.Length && records[index].Tag is not (LmbTags.DefineSprite or LmbTags.DefineShape); index++)
+            if (records[index].Tag is LmbTags.ShowFrame or LmbTags.FrameKey or LmbTags.FrameLabel or LmbTags.PlaceObject
+                or LmbTags.RemoveObject or LmbTags.DoAction)
+                count++;
+        return count;
     }
 
     private static uint readUInt32(ReadOnlySpan<byte> span, int offset, bool isLittleEndian) =>
@@ -573,9 +602,10 @@ public static class LmbSemanticReader
         uint repeatedLabelCount,
         uint flags,
         ImmutableArray<uint> uninterpretedHeaderWords,
-        LmbRecord rawRecord)
+        LmbRecord rawRecord,
+        int timelineLength)
     {
-        public List<LmbTimelineCommand> Timeline { get; } = [];
+        public ImmutableArray<LmbTimelineCommand>.Builder Timeline { get; } = ImmutableArray.CreateBuilder<LmbTimelineCommand>(timelineLength);
 
         public LmbSpriteDefinition Build() => new(
             characterId,
@@ -584,7 +614,7 @@ public static class LmbSemanticReader
             repeatedLabelCount,
             flags,
             uninterpretedHeaderWords,
-            Timeline.ToImmutableArray(),
+            Timeline.DrainToImmutable(),
             rawRecord.Info);
     }
 }
