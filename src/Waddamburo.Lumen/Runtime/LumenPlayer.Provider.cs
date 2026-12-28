@@ -29,6 +29,7 @@ public sealed partial class LumenPlayer
     private readonly Dictionary<(string Name, int Index, int Drum), LumenHostValue> _provided = [];
     private readonly Dictionary<(string Name, int Drum), List<(Avm1FunctionValue Function, Avm1Value This)>> _providerListeners = [];
     private HashSet<string>? _providerWarned;
+    private readonly HashSet<string> _missingCallbacks = new(StringComparer.Ordinal);
     private readonly HashSet<string> _providerAsked = new(StringComparer.Ordinal);
     private bool _hasOwnDrum;
 
@@ -37,6 +38,9 @@ public sealed partial class LumenPlayer
     /// decides; WdRequests). None set: no screen takes requests from this movie.
     /// </summary>
     public Func<string, LumenHostValue[], string?>? RequestHandler { get; set; }
+
+    /// <summary>The callbacks <c>Wd.call</c> asked for that the movie does not have.</summary>
+    public IReadOnlyCollection<string> MissingCallbacks => _missingCallbacks;
 
     /// <summary>
     /// The skin's own settings as <c>Wd.setting(key)</c> reads them (the app sets it once; undefined: no such setting).
@@ -271,7 +275,7 @@ public sealed partial class LumenPlayer
             var name = arguments.Count > 0 ? toAvmString(arguments[0]) : "";
             if (name.Length > 0 && TryInvokeCallback(name, [.. arguments.Skip(1).Select(toHostValue)], out var result))
                 return new Avm1Lookup(true, fromHostValue(result));
-            if ((_providerWarned ??= []).Add("callback " + name))
+            if (_missingCallbacks.Add(name))
                 Console.Error.WriteLine($"{Name ?? "A movie"}: Wd.call(\"{name}\"): the movie has no such callback.");
             return new Avm1Lookup(true, Avm1Value.Undefined);
         });

@@ -10,7 +10,7 @@
         Wd.call("SetScene", screen == "entry" ? 1 : 0);
         Wd.call("SetOnline", screen == "boot" ? 0 : 1);
         Wd.call("SetCamera", 0);
-        Wd.call("SetBncoin", 0); // White has none
+        Wd.call("SetBncoin", 0);
         Wd.call("SetBurst", false, 0);
     });
 })();

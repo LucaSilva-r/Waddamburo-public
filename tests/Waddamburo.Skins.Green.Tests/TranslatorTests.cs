@@ -28,7 +28,9 @@ public sealed class TranslatorTests
             "SetMsgType", "SetRareOnpNum", "SetHitRareOnp", "SetNorma", "SetPlayerBasicData",
             "SetPlayerJoin", "SetWinOrLoseSection", "SetWinTokenNumber", "SetRankNumber", "SetNextRankNumber", "SetNextRewardNumber",
             "SetRyoNoteNumber", "SetWinNumber", "SetWinTotalFlag", "SetNextWinPointNumber", "SetExitSignal", "Start",
-            "SetScene", "SetVisibieMsg", "SetVisibleCoinType", "SetVisibleSplitPanel", "SetCoinType", "SetCoinNum", "SetMsgNum"];
+            "SetScene", "SetVisibieMsg", "SetVisibleCoinType", "SetVisibleSplitPanel", "SetCoinType", "SetCoinNum", "SetMsgNum",
+            "SetDuetPercent", "SetRevive", "SetMsgDisp", "SetPlayerEntry", "SetMedleyCourse", "SetLevelUp", "SetDaniPlate", "SetHandsColor",
+            "SetBonusNumberFlag", "SetKaNoteNumber", "SetFukaNoteNumber", "SetRendaNoteNumber"];
         for (var i = 0; i < names.length; i++) export(names[i]);
         flash.external.ExternalInterface.addCallback("Told", this, function() { return _root.told; });
         flash.external.ExternalInterface.addCallback("AskMotion", this, function(p, a, b) { flash.external.ExternalInterface.call("DonMot", p, a, b); });
@@ -91,6 +93,7 @@ public sealed class TranslatorTests
 
     private static string told(LumenPlayer player)
     {
+        Assert.Empty(player.MissingCallbacks);
         Assert.True(player.TryInvokeCallback("Told", [], out var told));
         return told.AsString();
     }

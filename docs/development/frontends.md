@@ -103,8 +103,8 @@ replaced its C# binding and sound table with the same calls, sounds and pictures
   `_global.isAllEnd` is set: a movie that calls its host instead has its translator set it.
 
 - It defines what the movie calls (`_global.LumenMethod`, `flash.external.ExternalInterface.call`) in terms of `Wd.request`,
-  and tells the movie with `Wd.call(name, ...)`, one of its own callbacks. A callback this version of the movie lacks is
-  said once and skipped, so one translator can serve several releases.
+  and tells the movie with `Wd.call(name, ...)`, one of its own callbacks. A callback the movie lacks
+  (a typo, a damaged install) is said once and skipped in the game; the tests and `eng/flow-smoke.sh` fail on it.
 - The engine side publishes `Wd` names and takes requests; it knows none of the movie's functions. What it lacks is a new
   name in `WdNames`, useful to any skin, not one for the movie.
 - A bank's cue plays as `Wd.request("sound.play", "SE_RESULT#3")` (Green's sound set), a music track

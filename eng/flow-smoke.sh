@@ -88,5 +88,5 @@ for log in "$out"/*.log; do
         *) echo "$lines" ;;
     esac
 done > "$out/transitions.txt"
-grep -l "Smoke failed\|Unhandled exception" "$out"/*.log 2>/dev/null | sed 's/^/FAILED: /'
+grep -l "Smoke failed\|Unhandled exception\|no such callback" "$out"/*.log 2>/dev/null | sed 's/^/FAILED: /'
 echo "transitions: $out/transitions.txt"
