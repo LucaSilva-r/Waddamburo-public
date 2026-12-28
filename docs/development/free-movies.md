@@ -223,7 +223,7 @@ carousel and an osu!-style list are two skins over the same data (user, 2026-11-
 ## The game's movies: the adapter (`Waddamburo.Skins.Green`)
 
 Everything that drives the game's movies lives in `src/Waddamburo.Skins.Green` (`Screens/`, `Patching/`,
-`Gameplay/`, `GameIntermissions`, `GameDanCard`, `TaikoNoteFaces`, `TaikoDonPresentation`, the
+`Gameplay/`, `GameIntermissions`, `TaikoNoteFaces`, `TaikoDonPresentation`, the
 flight pool), as stock songs live in `Providers.Stock`. Only the App references it (`DependencyRulesTests`). The
 engine never names a game movie, callback or label; it publishes names, and the adapter subscribes like any movie
 and translates, more and more of it in ActionScript in front of the movie (frontends.md, Translators): (`play.score` → `SetScore`, `drum.hit` → `SetTaikoHit`, `play.branch` → `SetBranch` / route bubble,
@@ -586,8 +586,8 @@ well as the wiring, and that logic still talks to the game's bindings:
 | `Hosting/LayerHostFactory` | `EntrySceneHost`, `SongSelectHostBinding`, `IndicatorParts`, every screen's `*HostBinding`, `SongSelectGenrePatch`, `GuestNameBoard`, `AiBattlePanels`, `SystemIndicators` | picks the game's host per movie layer by host id; builds the game's bindings |
 | `Flow/GameShell` | `IndicatorScene` (9), `SystemIndicators`, `AiBattlePanels`, `GreenSoundSet` | the indicators overlay, screen kinds, the sound chain |
 | `Flow/CreditEndFlow` | `RetryGameHostBinding`, `ResultHostBinding`, `DaniResultHostBinding`, `IndicatorScene` | the game's end-of-movie flags (`_global.isAllEnd`), slot fills |
-| `Flow/GameplayFlow` | `TaikoSongInfoPresentation`, `GameDanCard`, `GameAiBattleMovies`, `IndicatorScene` | creates the game's adapters |
-| `Gameplay/TaikoGameplayPresentation` | `GameplayGameMovies`, `KadonNotePatch`, `TaikoHitFlights`, `TaikoGameplayHostBinding`, `GameWaiwaiMovies`, `TaikoSkinPresentation`, `TaikoDonPresentation`, `NameText`, `GuestNameBoard` | creates and feeds the gameplay adapters |
+| `Flow/GameplayFlow` | `TaikoSongInfoPresentation`, `GameAiBattleMovies`, `IndicatorScene` | creates the game's adapters |
+| `Gameplay/TaikoGameplayPresentation` | `GameplayGameMovies`, `KadonNotePatch`, `TaikoHitFlights`, `TaikoDonPresentation`, `NameText`, `GuestNameBoard` | creates and feeds the gameplay adapters |
 | `Audio/GameSounds` | `GreenSounds`, `GreenSoundSet`, the six screen sound controllers | the sound wiring |
 | `Flow/SongSelectFlow`, `EntryFlow`, `AttractFlow` | `SongSelectHostBinding` (its `Own…` calls), `EntrySceneHost`, `AttractHostBinding`, `GameIntermissions`, `IndicatorScene` | **engine state kept in the game's hosts** (below) |
 | `Flow/FlowScene`, `BenchmarkFlow`, `CalibrationFlow`, `Scenes/FlowScenes` | `IndicatorScene`, `IndicatorParts` | the screen kind enum is Green's; scene layouts use the parts' host id |

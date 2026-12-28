@@ -2642,6 +2642,22 @@
       "sample": "true"
     },
     {
+      "name": "ai.started",
+      "kind": "event",
+      "type": "",
+      "scope": "play",
+      "description": "AI battle: the battle begins: ai.sections is known, and every movie of the screen has played its first frame.",
+      "sample": ""
+    },
+    {
+      "name": "ai.counted",
+      "kind": "event",
+      "type": "side: number (1 the player, 2 AI-don)",
+      "scope": "play",
+      "description": "AI battle: that side's counts this section changed (ai.good, ai.ok, ai.bad, ai.rolls, ai.needle all told before it).",
+      "sample": "1"
+    },
+    {
       "name": "ai.sectionCue",
       "kind": "event",
       "type": "middle: bool",

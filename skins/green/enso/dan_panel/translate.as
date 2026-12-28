@@ -6,6 +6,9 @@
     var EXAMS = { soul_gauge: 0, goods: 1, oks: 2, bads: 3, combo: 4, hits: 5, score: 6, rolls: 7 };
     var ready = false, set = false, asked = false, moved = false;
 
+    // Its one sound: a requirement can no longer be met.
+    flash.external.ExternalInterface.call = function(name) { if (name == "CallSE") Wd.request("sound.play", "SE_GAME#16"); };
+
     function asks() { asked = true; }
     function moves() { moved = true; }
     Wd.on("dan.song", asks);

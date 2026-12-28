@@ -41,7 +41,9 @@ public sealed partial class TranslatorTests
             "AddNorma", "SetGogoTime", "SetCount", "EndResult", "SetBranchAvailable", "SetBranch", "SetGogo", "Create", "SetComboBonus",
             "SetChallengeLevel", "SetConditionNum", "SetConditionType", "SetLeftNotes", "SetConditionValue", "SetConditionValid",
             "CreateTamashii", "SetHit", "SetFever", "SetDancerNum", "SetWaiwaiVoltage", "SetWaiwaiVoltageLevelupNorma", "SetCutinSolo", "SetCutinSynchro",
-            "SetLight", "SetDefaultPlay", "Voltage_ReachNorm"];
+            "SetLight", "SetDefaultPlay", "Voltage_ReachNorm", "AIEnsoBGInitialize", "StartReadyAction", "UpdateTargetGaugeNum", "OnSectionMiddle",
+            "OnSectionClosing", "StartSectionWin", "StartSectionLose", "ChangeAIEmotion", "SetSectionType", "SetProgress", "ChangeNextSection",
+            "SetPlayerSide", "UpdateValue", "AIEnsoWinIconInitialize", "AIEnsoWinIconMove", "StartAction"];
         _global.BoardContainer = function() {};
         _global.BoardContainer.prototype.ResetBoards = function() { _root.told += "ResetBoards" + this.name + " "; };
         _global.CppConnection = {};
@@ -56,6 +58,8 @@ public sealed partial class TranslatorTests
         flash.external.ExternalInterface.addCallback("AskCommand", this, function(n, v) { return flash.external.ExternalInterface.call("Command", n, v); });
         flash.external.ExternalInterface.addCallback("AskEffect", this, function(g, c) { LumenMethod.SE_REQUEST(g, c); });
         flash.external.ExternalInterface.addCallback("AskVoice", this, function(g, c) { LumenMethod.VOICE_REQUEST(g, c); });
+        flash.external.ExternalInterface.addCallback("AskSongInfo", this, function(name) { return LumenSongInfo[name](); });
+        flash.external.ExternalInterface.addCallback("AskCall", this, function(name, a, b) { flash.external.ExternalInterface.call(name, a, b); });
         flash.external.ExternalInterface.addCallback("AskClose", this, function() { LumenMethod.NotifyCloseNormalResult(); });
         flash.external.ExternalInterface.addCallback("AskCamera", this, function() { flash.external.ExternalInterface.call("SetDonCameraSuccess"); });
         flash.external.ExternalInterface.addCallback("AskLumen", this, function(name, a, b, c) { _root.answer = Lumen[name](a, b, c); return _root.answer; });

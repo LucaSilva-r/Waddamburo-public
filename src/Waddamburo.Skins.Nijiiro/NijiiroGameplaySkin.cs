@@ -111,8 +111,6 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
     // don_enso's glow shows at full gauge only (user-confirmed look).
     private static readonly string[] Glow = ["light", "kirakira"];
 
-    public ILumenHostBinding? LongNoteHost() => null;
-
     /// <summary>
     /// The combos where the counter first shows, turns silver and turns gold. The notes start moving their mouths, speed
     /// up and change their eyes at the same ones (AC16; every course shared Oni-like steps before).

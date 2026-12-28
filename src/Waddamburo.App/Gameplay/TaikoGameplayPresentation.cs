@@ -948,7 +948,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                     PlayableLongNoteKind.Kusudama => "onp_kusudama",
                     _ => "onp_fusen",
                 };
-                return layers[name] with { Player = content(name).CreatePlayer(hostBinding: gameplaySkin.LongNoteHost()) };
+                return layers[name] with { Player = content(name).CreatePlayer() };
             }, layers["renda_num"], layers["action_fusen_1p"],
                 kusudama is null ? layers["action_kusudama"] : null,
                 (kind, succeeded) =>
@@ -966,7 +966,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                 createText: !layers.ContainsKey("onp_renda_moji") ? null : kind =>
                 {
                     var name = kind == PlayableLongNoteKind.BigRoll ? "onp_renda_dai_moji" : "onp_renda_moji";
-                    return layers[name] with { Player = content(name).CreatePlayer(hostBinding: gameplaySkin.LongNoteHost()) };
+                    return layers[name] with { Player = content(name).CreatePlayer() };
                 }, movies: gameMovies);
             // The roll, balloon and kusudama as they go: their counts at once (and again each tick, for the shared
             // kusudama the other drum counts down), their starts and ends as events.

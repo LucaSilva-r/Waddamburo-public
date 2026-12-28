@@ -34,6 +34,12 @@ _global.Green = {
         if (bank != undefined) Wd.request("sound.play", bank + "#" + cue);
     },
 
+    // What a battle's movies ask in a song: their sounds (traced cue for cue), and that the last section's effect ended.
+    battleSounds: {
+        PlayGhostSound: function(kind, cue) { Wd.request("sound.play", (kind == 1 ? "VO_AIBTL_ENSO#" : "SE_AIBTL_ENSO#") + cue); },
+        FinishLastSectionEffect: function() {}
+    },
+
     // What the mode tutorials ask, through any of three objects: their music and their two minutes.
     tutorial: function() {
         var track, playing = false, left = -1;

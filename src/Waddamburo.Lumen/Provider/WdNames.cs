@@ -361,6 +361,8 @@ public static class WdNames
         new("ai.bad", WdKind.State, "number", "play", "AI battle: BADs this section, per side.", "0"),
         new("ai.rolls", WdKind.State, "number", "play", "AI battle: drumroll hits this section, per side (AI-don's copy the player's).", "12"),
         new("ai.won", WdKind.List, "bool", "play", "AI battle: whether the player won each ended section.", "true"),
+        new("ai.started", WdKind.Event, "", "play", "AI battle: the battle begins: ai.sections is known, and every movie of the screen has played its first frame.", ""),
+        new("ai.counted", WdKind.Event, "side: number (1 the player, 2 AI-don)", "play", "AI battle: that side's counts this section changed (ai.good, ai.ok, ai.bad, ai.rolls, ai.needle all told before it).", "1"),
         new("ai.sectionCue", WdKind.Event, "middle: bool", "play", "AI battle: a third (true) or two thirds (false) of the section have passed.", "true"),
         new("ai.sectionEnded", WdKind.Event, "won: bool, last: bool", "play", "AI battle: a section ended: whether the player won it, whether it was the last.", "true, false"),
         new("ai.result", WdKind.Event, "won: bool, fullCombo: bool", "play", "AI battle: the battle's result shows: whether the player won, whether their play was a full combo.", "true, false"),

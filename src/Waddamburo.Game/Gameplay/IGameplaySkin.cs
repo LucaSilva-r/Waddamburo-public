@@ -41,9 +41,6 @@ public interface IGameplaySkin
     /// </summary>
     bool StartAiBattle(AiBattleProgress battle, Scenes.LumenGameSceneInstance scene, Action<string> play) => false;
 
-    /// <summary>The host of a long note's movie made for a note.</summary>
-    ILumenHostBinding? LongNoteHost();
-
     /// <summary>Whether the character calls this combo (up to Green: 50, then every hundred).</summary>
     bool CallsCombo(TaikoCourse course, int combo) => combo == 50 || combo > 0 && combo % 100 == 0;
 }

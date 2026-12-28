@@ -5,7 +5,7 @@ namespace Waddamburo.Game.Gameplay;
 /// <summary>
 /// An AI battle through a song (traced session-ai-battle-3): its sections, each side's 良 / 可 / 不可 / 連打 this
 /// section, the territory between them, who won each section, AI-don's mood and when the battle's result shows.
-/// The engine's rules only: the game's movies are told by the skin's adapter, from the events (in the traced order).
+/// The engine's rules only: the movies are told what comes of them (ai.*), in the order traced from the game.
 /// </summary>
 public sealed class AiBattleProgress(PlayableChart chart, TaikoCourse course)
 {

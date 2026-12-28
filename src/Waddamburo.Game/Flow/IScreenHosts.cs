@@ -165,9 +165,6 @@ public interface IGameplayScreen
     /// <summary>The song's title art on the panel (drawn only when the skin has a panel for it).</summary>
     void ShowTitle(Func<LumenNativeSurfaceKey> title);
 
-    /// <summary>A course's next song begins: its genre (song_info's genre labels) and number.</summary>
-    void ShowNextSong(string genre, Gameplay.TaikoSongInfo info);
-
     /// <summary>The card between a course's songs, with the next song's title.</summary>
     void ShowCourseCard(LumenNativeSurfaceKey title);
 

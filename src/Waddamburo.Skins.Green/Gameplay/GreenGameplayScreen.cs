@@ -6,8 +6,8 @@ using Waddamburo.Lumen.Runtime;
 
 namespace Waddamburo.Skins.Green.Gameplay;
 
-/// <summary>The game's gameplay movies outside the lanes: song_info (or ai_song_info), the course's between card, AI battle's.</summary>
-public sealed class GreenGameplayScreen(LumenGameSceneInstance scene, Action<string, int>? cue) : IGameplayScreen
+/// <summary>What the engine draws into the game's gameplay movies outside the lanes: the song's title and the mode; the rest is their translators'.</summary>
+public sealed class GreenGameplayScreen(LumenGameSceneInstance scene) : IGameplayScreen
 {
     public LumenGameSceneInstance Scene => scene;
 
@@ -41,16 +41,9 @@ public sealed class GreenGameplayScreen(LumenGameSceneInstance scene, Action<str
             TaikoSongInfoPresentation.SetTitle(info, title());
     }
 
-    public void ShowNextSong(string genre, TaikoSongInfo info)
-    {
-        if (movie("song_info") is { } panel)
-            TaikoSongInfoPresentation.ShowNextSong(panel, genre, info);
-    }
-
     public void ShowCourseCard(LumenNativeSurfaceKey title)
     {
-        if (movie("between") is { } between)
-            GameDanCard.Show(between, title);
+        movie("between")?.SetNativeFill("next_song_name", title);
     }
 
     public void UpdateVisibility(bool showStage, bool showInfo)
@@ -59,5 +52,9 @@ public sealed class GreenGameplayScreen(LumenGameSceneInstance scene, Action<str
             TaikoSongInfoPresentation.UpdateVisibility(info, showStage, showInfo);
     }
 
-    public void StartAiBattle(AiBattleProgress battle) => _ = new GameAiBattleMovies(battle, scene, cue);
+    private static readonly string[] BattleMovies = ["ai_enso_bg", "ai_hit_effect", "time", "section_win_icon"];
+
+    // Their callbacks register on their first frame: nothing is told before.
+    public void StartAiBattle(AiBattleProgress battle) =>
+        battle.Ready = () => !BattleMovies.Any(name => movie(name) is { HasCallbacks: false });
 }

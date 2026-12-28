@@ -229,4 +229,70 @@ public sealed partial class TranslatorTests
             + "SetCutinSolo(1,true) SetCutinSolo(1,false) SetCutinSolo(0,true) SetCutinSolo(0,false) SetCutinSynchro(true)", told("waiwai_cut_in", sections));
         Assert.Equal("SetDefaultPlay(true) SetLight(0,true) SetLight(1,true) SetLight(1,false) SetLight(0,true) SetLight(0,false)", told("waiwai_solo", sections));
     }
+
+    [Fact]
+    public void AnAiBattlesMoviesFollowItsSections()
+    {
+        hearTheApp();
+        string told(string part)
+        {
+            _asked.Clear();
+            var player = show("enso/" + part, static player =>
+            {
+                player.Publish("ai.sections", n(5));
+                player.Publish("ai.emotion", n(2));
+            });
+            player.Emit("ai.started");
+            player.Publish("ai.progress", n(0));
+            foreach (var (name, value) in new[] { ("ai.good", 7), ("ai.ok", 1), ("ai.bad", 2), ("ai.rolls", 30) }) player.Publish(name, n(value), 2);
+            player.Publish("ai.needle", n(-3));
+            player.Emit("ai.counted", n(2));
+            player.Emit("ai.sectionCue", b(true));
+            player.Emit("ai.sectionCue", b(false));
+            player.Emit("ai.sectionEnded", b(true), b(false));
+            player.Publish("ai.emotion", n(4));
+            player.Emit("ai.sectionEnded", b(false), b(true));
+            player.Emit("ai.result", b(true), b(false));
+            return lane(player).Replace("(undefined)", "", StringComparison.Ordinal);
+        }
+        Assert.Equal("AIEnsoBGInitialize(5) StartReadyAction UpdateTargetGaugeNum(-3) OnSectionMiddle OnSectionClosing StartSectionWin "
+            + "StartSectionLose", told("ai_backdrop"));
+        Assert.Equal("AIEnsoBGInitialize(5) StartReadyAction UpdateTargetGaugeNum(-3) StartSectionWin ChangeAIEmotion(4) StartSectionLose", told("ai_fight"));
+        Assert.Equal("SetSectionType(1) SetProgress(0) ChangeNextSection", told("ai_timer"));
+        Assert.Equal("SetPlayerSide(1) UpdateValue(7,1,2,30) Reset", told("ai_score_board"));
+        Assert.Equal("StartAction(true,false)", told("ai_result"));
+        Assert.Empty(_asked);
+        Assert.Equal("AIEnsoWinIconInitialize(5) AIEnsoWinIconMove(true) AIEnsoWinIconMove(false)", told("ai_win_icons"));
+        Assert.Equal(["sound.play VO_AIBTL_ENSO#0", "sound.play VO_AIBTL_ENSO#3", "sound.play VO_AIBTL_ENSO#8"], _asked);
+        _asked.Clear();
+        Assert.True(show("enso/ai_backdrop", static _ => { }).TryInvokeCallback("AskLumen", [t("PlayGhostSound"), n(0), n(12)], out _));
+        Assert.Equal(["sound.play SE_AIBTL_ENSO#12"], _asked);
+    }
+
+    [Fact]
+    public void TheSongsInfoIsAnsweredAndTheDanCardAsksForItsSounds()
+    {
+        var info = show("enso/song_info", static player =>
+        {
+            player.Publish("song.genre", t("classic"));
+            player.Publish("song.stage", n(6));
+        });
+        double ask(string method)
+        {
+            Assert.True(info.TryInvokeCallback("AskSongInfo", [t(method)], out var answer));
+            return answer.AsNumber();
+        }
+        Assert.Equal((5, 4), (ask("GetGenrNumber"), ask("GetPlayCount")));
+        info.Publish("song.stage", n(3));
+        info.Publish("song.finalStage", b(true));
+        Assert.Equal(7, ask("GetPlayCount")); // the red numbers
+        info.Publish("song.stage", LumenHostValue.Undefined); // home: no number shows
+        info.Publish("song.finalStage", b(false));
+        Assert.Equal(1, ask("GetPlayCount"));
+
+        hearTheApp();
+        foreach (var (part, moment) in new[] { ("dan_card", "Start"), ("dan_card", "Close"), ("dan_card", "Open"), ("dan_panel", "Fail") })
+            Assert.True(show("enso/" + part, static _ => { }).TryInvokeCallback("AskCall", [t("CallSE"), t("x"), t(moment)], out _));
+        Assert.Equal(["sound.play SE_GAME#17", "sound.play SE_GAME#19", "sound.play SE_GAME#20", "sound.play SE_GAME#16"], _asked);
+    }
 }

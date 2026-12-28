@@ -161,10 +161,6 @@ internal sealed class WaddamburoScreenHosts(CreditState credit, Func<bool, SongS
         {
         }
 
-        public void ShowNextSong(string genre, TaikoSongInfo info)
-        {
-        }
-
         public void ShowCourseCard(LumenNativeSurfaceKey title)
         {
         }

@@ -37,8 +37,6 @@ internal sealed class WaddamburoSkin : ISkin
             LumenSceneLayer? kusudama) => new LaneMovies();
 
         public ILaneCharacter? Character(LumenSceneLayer layer, int lane, bool stage, (LumenPlayer Balloon, LumenPlayer? Kusudama) overlays) => null;
-
-        public ILumenHostBinding? LongNoteHost() => null;
     }
 
     // Our flight movie is a scene layer of its own: it hears note.judged and roll.hit and flies the notes itself. The

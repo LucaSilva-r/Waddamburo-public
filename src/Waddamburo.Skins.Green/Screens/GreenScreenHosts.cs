@@ -8,7 +8,6 @@ using Waddamburo.Game.Dan;
 using Waddamburo.Game.Don;
 using Waddamburo.Game.Flow;
 using Waddamburo.Game.Gameplay;
-using Waddamburo.Skins.Green.Gameplay;
 using Waddamburo.Skins.Green.Sound;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Game.Scores;
@@ -153,8 +152,7 @@ public sealed class GreenScreenHosts(
     private Gameplay.GreenGameplayScreen? _gameplay;
 
     public IGameplayScreen Gameplay(LumenGameSceneInstance scene) =>
-        _gameplay is { } shown && shown.Scene == scene ? shown
-            : _gameplay = new(scene, sounds is null ? null : sounds.Frontend.PlayCue);
+        _gameplay is { } shown && shown.Scene == scene ? shown : _gameplay = new(scene);
 
     public void MuteAttract(bool muted)
     {
@@ -393,7 +391,7 @@ public sealed class GreenScreenHosts(
                 Path.GetFileNameWithoutExtension(layer.MovieId)),
             "song-select" => songSelectHost(),
             GameplaySceneComposition.StaticHostId or GameplaySceneComposition.PlayerTwoHostId =>
-                new LumenLayerHost(new TaikoGameplayHostBinding(() => Credit.SongInfo, sounds is null ? null : sounds.Frontend.PlayCue)),
+                new LumenLayerHost(null),
             RainbowTransitionComposition.StaticHostId => new LumenLayerHost(null),
             LayerRoles.SystemIndicators => new LumenLayerHost(null),
             "result" => resultHost(aiBattle: false),
