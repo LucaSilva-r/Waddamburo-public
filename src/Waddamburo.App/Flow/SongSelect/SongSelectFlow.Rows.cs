@@ -12,7 +12,7 @@ internal sealed partial class SongSelectFlow
     // The list of what the session's catalog holds, rows built and crowns hooked up.
     private LibraryRows songRows(SongSelectSession session, List<LibraryNode>? tree = null)
     {
-        var loaded = _songRows = new LibraryRows(tree ?? songTree(session.Catalog, Shell.Frontend.GameMovies, !Shell.Frontend.LibraryTree), oneOpen: true);
+        var loaded = _songRows = new LibraryRows(tree ?? songTree(session.Catalog), oneOpen: true);
         Array.Fill(_bestChartKey, null); // read the bests again: a song may have been played since
         Array.Fill(_bestPlayer, long.MinValue);
         _crowns.Clear();
@@ -164,15 +164,15 @@ internal sealed partial class SongSelectFlow
     // (drums close the folder without the trill), never first or last: opening another folder closes this one
     // (LibraryRows.OneOpen), and the back key closes it.
     // rollBoard: the random folder is one rolling song board at the top, as Green's movie has it, not a folder.
-    private List<LibraryNode> songTree(SongSelectCatalogView catalog, bool rollBoard, bool descriptions)
+    private List<LibraryNode> songTree(SongSelectCatalogView catalog)
     {
         var top = new List<LibraryNode>();
         var libraries = new Dictionary<SongSourceKind, LibraryNode>();
         var grouped = catalog.Categories.Select(static category => category.Library).OfType<SongSourceKind>().Distinct().Skip(1).Any();
-        foreach (var folder in songFolders(catalog, descriptions))
+        foreach (var folder in songFolders(catalog, descriptions: !Shell.Frontend.LibraryTree))
         {
             var category = catalog.Categories[((FolderTag)folder.Tag!).Folder];
-            if (rollBoard && (category.Presentation & SongCategoryPresentation.Roll) != 0)
+            if (Shell.Frontend.RollBoard && (category.Presentation & SongCategoryPresentation.Roll) != 0)
             {
                 top.AddRange(folder.Children);
                 continue;
@@ -399,7 +399,7 @@ internal sealed partial class SongSelectFlow
         _rebuilding = Task.Run(() =>
         {
             var view = Shell.Select.CreateView();
-            return (view, songTree(view, Shell.Frontend.GameMovies, !Shell.Frontend.LibraryTree));
+            return (view, songTree(view));
         });
     }
 

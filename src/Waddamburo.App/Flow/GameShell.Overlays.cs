@@ -19,7 +19,7 @@ internal sealed partial class GameShell
     // Green's round back button on an overlay's empty clip, as its song select and entry have.
     private void addBack(Game.Scenes.LumenGameSceneInstance scene, string clip)
     {
-        if (Frontend.GameMovies)
+        if (!Frontend.TakesPointer)
             scene.Player.Layers[0].Player.SetInstanceOverlay(clip, new("songTool_app.back"), new(-33, -33, 70, 70));
     }
 
@@ -78,7 +78,7 @@ internal sealed partial class GameShell
     public bool ScoresAllowed => Arcade.Home && !Credit.TwoPlayers && !Credit.Waiwai && Room.Session is null;
 
     /// <summary>The leaderboard's song: our song select's cursor row (and its shown chart), else the host's song.</summary>
-    internal (SongSelectSong Song, int Chart)? ScoreCursor() => greenListActive() && !SongSelectFlow.GreenSongFocused
+    internal (SongSelectSong Song, int Chart)? ScoreCursor() => greenListActive() && !SongSelectFlow.SongFocused
         ? null : flowOf(Active.Id) is SongSelect.SongSelectFlow select && select.Cursor() is { } cursor
         ? cursor : Hosts.SongSelect?.SongUnderCursor is { } song ? (song, -1) : null;
 

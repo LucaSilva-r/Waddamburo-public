@@ -479,7 +479,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             link(Page.Drums),
             link(Page.Sound),
             link(Page.Display),
-            .. _settings.NijiiroFrontend ? (Row[])[] : [link(_settings.WaddamburoFrontend ? Page.Skin : Page.GreenVisuals)],
+            .. _settings.WaddamburoFrontend ? [link(Page.Skin)] : Frontends.Frontend.For(_settings).Layouts ? [link(Page.GreenVisuals)] : (Row[])[],
             .. PlatformInfo.IsMobile ? (Row[])[] : [link(Page.Libraries)],
             link(Page.Network),
             .. _home ? (Row[])[] : [link(Page.Coin), link(Page.Bookkeeping)],
@@ -553,7 +553,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
                 ? [new Row(Strings.T("settings.calibrate"), 400, Enter: () => run(HomeMenuAction.Calibrate),
                     Hint: Strings.T("settings.calibrate.hint"))] : (Row[])[],
             // What shows during a song is with Green's visuals; Waddamburo's Skin page is the skin's own.
-            .. _settings.Frontend != FrontendKind.Green ? songVisuals() : [submenu(Page.SongSelect, "section.song_select.hint")],
+            .. !Frontends.Frontend.For(_settings).Layouts ? songVisuals() : [submenu(Page.SongSelect, "section.song_select.hint")],
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
         ],
         // A song's lyrics (#45): on/off and their look, previewed over the menu while this page is open.

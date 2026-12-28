@@ -38,7 +38,7 @@ internal sealed partial class GameShell
         // Green's screens that only wait for a don: a tap anywhere is one, no drum over them. Retry, dan select, the reward
         // shop, the tutorials and the AI story (rims page, the face confirms) and the arcade's entry and song select need
         // both: they keep the drum.
-        Application.TapPad = !Frontend.GameMovies || Scenes.OnLane ? null
+        Application.TapPad = Frontend.TakesPointer || Scenes.OnLane ? null
             : Active.Id == FlowScenes.Result || Active.Id == FlowScenes.GameOver || Active.Id == FlowScenes.AiRemind
                 || Active.Id == FlowScenes.AiRankUp || Active.Id == FlowScenes.AiReward ? 1 : null;
         SdlDonRenderer.ResolutionScale = Arcade.DonResolution / 100f;
@@ -63,11 +63,11 @@ internal sealed partial class GameShell
         // Green's song select and entry draw the top-right buttons in their movie (songTool_*: ResolveSurface).
         var movieTools = (greenListActive() || providerEntry()) && !Application.OverlayOpen;
         var taikOnline = taikOnlinePage();
-        var skinButtons = movieTools || !Frontend.GameMovies && !taikOnline && (Application.PointerInput && (!Application.OverlayOpen || _skinOverlay) || startup && !Application.OverlayOpen);
+        var skinButtons = movieTools || Frontend.TakesPointer && !taikOnline && (Application.PointerInput && (!Application.OverlayOpen || _skinOverlay) || startup && !Application.OverlayOpen);
         // Over a lane: the skin's own buttons (a pause button) take their touches, and Green's back button goes while it
         // has any. ponytail: whether it has any is looked at once a second (a drawing pass), not every frame.
-        var lane = Scenes.OnLane && !Frontend.GameMovies && !Application.OverlayOpen;
-        Application.TouchButtonAt ??= (x, y) => Scenes.OnLane && !Frontend.GameMovies && Active.Player.ButtonAt(x, y);
+        var lane = Scenes.OnLane && Frontend.TakesPointer && !Application.OverlayOpen;
+        Application.TouchButtonAt ??= (x, y) => Scenes.OnLane && Frontend.TakesPointer && Active.Player.ButtonAt(x, y);
         if (lane && Tick - _laneButtonsTick >= 60)
         {
             _laneButtonsTick = Tick;
@@ -77,7 +77,7 @@ internal sealed partial class GameShell
         var attract = (startup || _gameplay.Demo && Scenes.OnLane) && !Application.OverlayOpen;
         // In Green's top-right row, a skin's panel (notices, leaderboard) has its own close there: no back over it.
         Application.TouchBack = !skinButtons && !attract && !(lane && Active.Player.HasButtons)
-            && !((Frontend.GameMovies || taikOnline) && Application.OverlayOpen && _skinOverlay);
+            && !((!Frontend.TakesPointer || taikOnline) && Application.OverlayOpen && _skinOverlay);
         Application.TouchSearch = !skinButtons && !Application.OverlayOpen && Active.Id == FlowScenes.SongSelect;
         Application.TouchFavourite = Application.TouchSearch && Arcade.Home; // favourites are home only
         // As the notices key: not over a lane (the attract's demo excepted), nor while search takes the letters.
@@ -89,17 +89,17 @@ internal sealed partial class GameShell
         // over a lane, where Escape pauses (the back arrow there is for touch).
         var touch = PlatformInfo.IsMobile || Application.TouchActive;
         // Nor over the results, whose top right they covered (an overlay opened there has them).
-        Application.MouseTouchButtons = (Frontend.GameMovies || taikOnline) && Arcade.Home && Arcade.GreenMouseButtons && !Scenes.OnLane
+        Application.MouseTouchButtons = (!Frontend.TakesPointer || taikOnline) && Arcade.Home && Arcade.GreenMouseButtons && !Scenes.OnLane
             && (Active.Id != FlowScenes.Result || Application.OverlayOpen);
         var buttons = touch || Application.MouseTouchButtons;
         Application.TouchKeys = !skinButtons && buttons ? touchKeys() : [];
         // Green: its screens' titles are at the top left, so the corner buttons go in one row at the top right, left of
         // the scene's key there (Scores); the notices' toasts move down under it. Over a lane the song's title is at the
         // top right: the back button (all there is there) goes to the top left.
-        TouchDrum.TopRightRow = (Frontend.GameMovies || taikOnline) && !Scenes.OnLane;
+        TouchDrum.TopRightRow = (!Frontend.TakesPointer || taikOnline) && !Scenes.OnLane;
         // Over a lane the corners get hit by mistake while drumming: the back button goes to the top centre.
         TouchDrum.BackCentred = Scenes.OnLane;
-        TouchDrum.RowRight = Frontend.GameMovies && Application.TouchKeys is [{ Y: < .05f } corner, ..] ? corner.X - 4 / 1280f : 1;
+        TouchDrum.RowRight = !Frontend.TakesPointer && Application.TouchKeys is [{ Y: < .05f } corner, ..] ? corner.X - 4 / 1280f : 1;
         TouchDrum.TopTaken = TouchDrum.TopRightRow && buttons
             && (movieTools || Application.TouchBack || Application.TouchSearch || Application.TouchNotices) ? 80 : 0;
         // A review's lane drags (not while practice plays live: the drum is played there).

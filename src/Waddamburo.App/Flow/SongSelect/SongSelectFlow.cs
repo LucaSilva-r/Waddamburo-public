@@ -122,7 +122,7 @@ internal sealed partial class SongSelectFlow(GameShell shell, GameplayFlow gamep
         // where both choose a profile; Enter is the player's own (menuKeys), and an online room stays one player's.
         // At home in Waddamburo's frontend a hit of the other drum joins its player (a guest) right here: Song Select
         // comes back for two on the same song. With "who's playing?" our movie asks (select.join) once its exit played.
-        if (Shell.Arcade.Home && !Shell.Frontend.GameMovies && Shell.Setup is null && Shell.Players.JoinedSides.Count == 1 && input.DrumSide is { } guest
+        if (Shell.Arcade.Home && !Shell.Frontend.JoinsThroughEntry && Shell.Setup is null && Shell.Players.JoinedSides.Count == 1 && input.DrumSide is { } guest
             && !Shell.Players.JoinedSides.Contains(guest) && Shell.PlayRequests.Pending is null)
         {
             Shell.Hosts.SongSelect?.RememberCurrentSong();
@@ -130,7 +130,7 @@ internal sealed partial class SongSelectFlow(GameShell shell, GameplayFlow gamep
             Shell.Reload.Start(() => Shell.Players.Join(guest), FlowScenes.SongSelect);
             return;
         }
-        if (!MovieJoins && (!Shell.Arcade.Home || Shell.Frontend.GameMovies && Shell.Room.Session is null && !input.Keys.IsDown(SdlKeyboardKey.Enter))
+        if (!MovieJoins && (!Shell.Arcade.Home || Shell.Frontend.JoinsThroughEntry && Shell.Room.Session is null && !input.Keys.IsDown(SdlKeyboardKey.Enter))
             && Shell.Players.JoinedSides.Count == 1 && input.DrumSide is { } joining
             && !Shell.Players.JoinedSides.Contains(joining) && Shell.PlayRequests.Pending is null
             && (Shell.Coins is null || Shell.Coins.Missing(1) == 0))

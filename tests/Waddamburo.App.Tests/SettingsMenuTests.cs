@@ -5,16 +5,15 @@ using Page = Waddamburo.App.Home.SettingsPage;
 
 namespace Waddamburo.App.Tests;
 
-public sealed class SettingsMenuTests
+public sealed partial class SettingsMenuTests
 {
     private static OverlayPage child(OverlayPage parent, Page page) =>
         Assert.Single(parent.Rows().Where(row => row.Opens != null).Select(row => row.Opens!()), p => Equals(p.Tag, page));
 
-    [Theory]
-    [InlineData(true, true)]
-    [InlineData(false, true)]
-    [InlineData(false, false)]
-    public void CategoriesKeepFrontendAndModeSpecificOptions(bool native, bool home)
+    [Fact]
+    public void CategoriesKeepWaddamburosOptions() => checkCategories(native: true, home: true);
+
+    private static void checkCategories(bool native, bool home)
     {
         using var service = new ServiceMenu(null!, "", new Bookkeeping(null));
         var settings = new ArcadeSettings { WaddamburoFrontend = native, Home = home };

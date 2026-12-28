@@ -64,4 +64,25 @@ public sealed class DependencyRulesTests
             directory = directory.Parent;
         return directory?.FullName ?? throw new DirectoryNotFoundException("Waddamburo repository root not found.");
     }
+
+    /// <summary>
+    /// A frontend's differences are declared one by one (docs/development/frontends.md, "How it stands"): the flows never ask
+    /// which game runs through "its movies may load".
+    /// </summary>
+    [Fact]
+    public void FlowsAskWhatAFrontendDeclaresNotWhichGameItIs()
+    {
+        var flow = Path.Combine(Root, "src", "Waddamburo.App", "Flow");
+        string[] files =
+        [
+            .. new[] { "SongSelect", "Gameplay", "Credit", "Cabinet" }.SelectMany(folder =>
+                Directory.EnumerateFiles(Path.Combine(flow, folder), "*.cs")),
+            Path.Combine(flow, "GameShell.Touch.cs"), Path.Combine(flow, "GameShell.Tick.cs"), Path.Combine(flow, "EntryFlow.cs"),
+        ];
+        var offenders = files.Where(static path => Path.GetFileName(path) != "SongSearch.cs") // the game's movie lists 999 songs
+            .Where(static path => File.ReadAllText(path) is var text
+                && (text.Contains("Frontend.GameMovies", StringComparison.Ordinal) || text.Contains("FrontendKind.", StringComparison.Ordinal)))
+            .Select(Path.GetFileName);
+        Assert.Empty(offenders);
+    }
 }

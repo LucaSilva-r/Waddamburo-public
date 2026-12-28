@@ -464,7 +464,7 @@ internal sealed partial class GameShell : IDisposable
                 Console.Error.WriteLine($"Warning CONTROLS: {ArcadeSettings.FileName}: {problem}.");
             } : null);
         Application.PadsAsGamepad = !Arcade.PadMenusAsDrum;
-        Application.BackInMenus = !Frontend.GameMovies || Arcade.FreeMovies;
+        Application.BackInMenus = backInMenus;
         Application.SwapFirstControllers = Arcade.FirstControllerP2;
         Application.MouseControls = Arcade.MouseControls && !PlatformInfo.Emulated; // a phone acted on a desktop: the mouse is its finger
         return problems;
@@ -1051,7 +1051,7 @@ internal sealed partial class GameShell : IDisposable
             _scores = new ScoreListOverlay(this, Painter, new OptionIcons(Application, options.AssetRoot, () => Frontend.GameMovies, () => TextureOverrides));
             Lobby = new OnlineLobby(this);
             Room = new RoomOverlay(this, Painter);
-            OnlineMode = Frontend.GameMovies || Frontend.ScriptedScreens ? new SongSelectOnlineFrontend(this) : new OnlineFrontend(this);
+            OnlineMode = Frontend.GreenOverlays ? new SongSelectOnlineFrontend(this) : new OnlineFrontend(this);
             Lobby.Alone += OnlineMode.Alone;
             Match = new OnlineMatch(this);
             CustomUploadPrompt = new CustomUploadPrompt(this, options.ServiceFontPath ?? options.FontPath);

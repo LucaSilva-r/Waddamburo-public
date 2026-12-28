@@ -147,11 +147,11 @@ internal sealed partial class GameShell
         var now = SdlApplication.TicksNs;
         return surface.Value switch
         {
-            "songTool_scores.show" => TouchDrumOverlay.ScoresQuad(Painter, SongSelectFlow.GreenSongFocused && ScoresAllowed).Texture,
+            "songTool_scores.show" => TouchDrumOverlay.ScoresQuad(Painter, SongSelectFlow.SongFocused && ScoresAllowed).Texture,
             "songTool_search.open" => TouchDrumOverlay.SearchQuad(Painter, hits, now).Texture,
             "songTool_favourite.toggle" => TouchDrumOverlay.FavouriteQuad(Painter, hits, now,
                 marked: SongSelectFlow.Cursor() is { } cursor && Select.Favourites?.Contains(cursor.Song.Descriptor.Key) == true,
-                enabled: SongSelectFlow.GreenSongFocused, movie: true).Texture,
+                enabled: SongSelectFlow.SongFocused, movie: true).Texture,
             "songTool_notices.open" => TouchDrumOverlay.NoticesQuad(Painter, hits, now).Texture,
             "songTool_app.back" => TouchDrumOverlay.BackQuad(Painter, hits, now).Texture,
             _ => null
@@ -548,7 +548,7 @@ internal sealed partial class GameShell
         static TouchKey[] row(params (SdlKeyboardKey Key, string Label)[] keys) =>
             [.. keys.Select((entry, index) => key(entry.Key, entry.Label, 100 + index * 150, 8, 140, 63))];
         if (Active.Id == FlowScenes.SongSelect && !_search.IsOpen)
-            return [key(GameActions.Key(GameAction.Scores), Strings.T("touch.scores"), Frontend.GameMovies ? 1122 : 1052, 8, 150, 63)];
+            return [key(GameActions.Key(GameAction.Scores), Strings.T("touch.scores"), Frontend.TakesPointer ? 1052 : 1122, 8, 150, 63)];
         if (_gameplay.Reviewing && _gameplay.Training is not null)
             return row((SdlKeyboardKey.Space, Strings.T("touch.pause")),
                 (SdlKeyboardKey.Down, Strings.T("touch.slower")), (SdlKeyboardKey.Up, Strings.T("touch.faster")),

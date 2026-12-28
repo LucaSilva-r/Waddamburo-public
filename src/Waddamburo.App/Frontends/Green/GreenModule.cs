@@ -23,7 +23,14 @@ internal static partial class FrontendModules
 internal sealed class GreenModule : FrontendModule
 {
     private static readonly Frontend Offers = new("green", GameMovies: true, GameSounds: true, Mascot: true, Attract: true, Waiwai: true,
-        AiBattle: true, Rewards: true);
+        AiBattle: true, Rewards: true)
+    {
+        TakesPointer = false, // ponytail: its screens keep the old mouse and the touch drum until they get touch layouts
+        Layouts = true,
+        JoinsThroughEntry = true,
+        FolderFirst = true,
+        RollBoard = true,
+    };
 
     private readonly LobbyArtwork _lobbyArt = new();
     private GreenSoundSet? _set;

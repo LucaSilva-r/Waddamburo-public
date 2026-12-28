@@ -72,8 +72,8 @@ internal sealed class BenchmarkFlow(GameShell shell) : FlowScene(shell)
         var authored = _chart;
         if (Play?.Layout is { } path)
         {
-            if (!Shell.Frontend.GameMovies)
-                throw new ArgumentException("--play-layout requires the Green frontend.");
+            if (!Shell.Frontend.Layouts)
+                throw new ArgumentException("--play-layout needs a frontend with layouts (Green's).");
             var tracks = ChartModFile.ReadTracks(File.ReadAllBytes(path), null);
             _chart = ChartModFile.ApplyLayout(_chart, tracks);
             Shell.Application.Squeeze43 = tracks.TryGetValue("camera.aspect", out var aspect) && aspect.Any(key => key.Value < 1);

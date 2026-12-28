@@ -94,6 +94,10 @@ Nijiiro's are modules; Waddamburo's is the engine's own.
   Select and gameplay flows are the engine's and shared. What differs is asked of `Shell.Frontend` (`Frontend`: game
   movies, game sounds, mascot, attract loop, Waiwai, AI battle, rewards), never of the setting. The results' provider
   names are the engine's (`Game.Flow.ResultNames`).
+- `GameMovies` says only whether the game's movies may load. How a frontend's screens behave is declared beside it, with a
+  skin of ours as the default: `TakesPointer` (their own buttons; else the engine's corner buttons, the touch drum, a click
+  is a don), `Layouts` (layouts, the 4:3 squeeze, hidden visuals), `JoinsThroughEntry`, `FolderFirst`, `RollBoard`. A new
+  difference between frontends is a new such property, never a second meaning of an old one.
 - Screen hosts are the frontend's own: `GreenScreenHosts` (Skins.Green) for the game's movies, `WaddamburoScreenHosts`
   (App/Frontends) for ours: no bindings, only the engine's sessions (entry, Song Select) and when a screen ends.
 - Waddamburo's "who's playing?" is the player setup per drum (`WaddamburoSetup`, `seat.*`).
