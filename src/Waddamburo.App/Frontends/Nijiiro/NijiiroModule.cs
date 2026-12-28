@@ -33,7 +33,10 @@ internal sealed class NijiiroModule : FrontendModule
 
     public override IScreenCompositions Screens => NijiiroScreens.Instance;
 
-    public override ISkin CreateSkin() => new NijiiroSkin();
+    public override ISkin CreateSkin() => new NijiiroSkin
+    {
+        Translator = static movie => GameShell.SkinScript(Scripts, movie, "translate.as"),
+    };
 
     public override string? PackageRoot => Scripts;
 

@@ -126,6 +126,11 @@ whole code is ours (`skins/green/entry`, `skins/green/song_select`), on the inst
 - One translator, `skins/green/intermission`, covers the screen with the rainbow, the fade, the dan covers and the shutters
   (`transition.*`). `IntermissionOverlay` plays a movie's first frame as it loads it, so its listeners (and the shutters'
   `Close`) are there before it is told to cover.
+- Nijiiro's gameplay movies have theirs in `skins/nijiiro/enso`, in a folder named after the movie
+  (`NijiiroGameplaySkin.TranslatorOf`; the backdrops, dancers and crowds, whose movies are many, share one each and tell which
+  they are by `_root._url`), with `skins/nijiiro/shared` before each. Its movies have neither code nor callbacks (the game drove
+  them from its program), so these scripts play the movies' own labels. The notes, their flights and the roll pictures stay in
+  C#, as Green's do, and so does the name plate, which its menus share.
 - `LumenPlayer.Translated` tells such a movie from one of ours where the engine must (drum presses tick on our screens).
 - To check one: `WADDAMBURO_EDGE_LOG=file` before and after, comparing the movie's `in` lines, `don` and the sounds.
 

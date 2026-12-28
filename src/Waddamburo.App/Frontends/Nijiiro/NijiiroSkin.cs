@@ -1,3 +1,4 @@
+using Waddamburo.Formats.Package;
 using Waddamburo.Game;
 using Waddamburo.Game.Gameplay;
 using Waddamburo.Game.Scenes;
@@ -67,11 +68,17 @@ internal sealed class NijiiroSkin : ISkin
         public bool Covered(LumenPlayer movie) => !movie.IsPlaying;
     }
 
+    /// <summary>Our translator for one of the game's movies (skins/nijiiro/&lt;movie&gt;/translate.as): null when there is none.</summary>
+    public Func<string, string?>? Translator { get; init; }
+
     public void Decoded(string archive, LumenMovieContent content, Action applyUpscales, Action<byte[]> made)
     {
         if (archive.EndsWith(".nulm", StringComparison.OrdinalIgnoreCase))
         {
             NijiiroGameplaySkin.Decoded(archive, content);
+            if (Translator is not null && NijiiroGameplaySkin.TranslatorOf(archive) is { } movie && Translator(movie) is { } script)
+                foreach (var (part, file) in new[] { (movie, script), ("shared", Translator("shared")!) }) // the last put in front runs first
+                    content.Replace(MovieRescript.Translate(content.Definition, File.ReadAllText(file), $"{part}/translate.as"), content.Textures);
             NijiiroPixelArt.Mark(archive, content);
             applyUpscales();
         }

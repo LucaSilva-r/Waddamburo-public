@@ -24,8 +24,6 @@ public sealed class GreenLaneMovies : ILaneMovies
 
     public void State(string name, LumenHostValue value) => _movies.State(name, value);
 
-    public void Item(string name, int index, LumenHostValue value) { }
-
     public void Event(string name, ReadOnlySpan<LumenHostValue> arguments) => _movies.Event(name, arguments);
 
     public void SetUpBoard(bool twoPlayers, int side, bool sharedVoltage, TaikoCourse course, bool dan) { }
@@ -50,8 +48,6 @@ public sealed class GreenLaneMovies : ILaneMovies
     public void Counted(TaikoNoteJudgement judgement, TaikoSoulGauge gauge) { }
 
     public void RollHit() { }
-
-    public void Tick() { }
 
     public void FlashTarget() => _movies.FlashTarget();
 

@@ -432,7 +432,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
 
     public void SongSkip(int hits)
     {
-        if (_lanes.Length == 1) _lanes[0].SongSkip(hits);
+        if (_lanes.Length == 1) _lanes[0].Publish("play.skipHits", LumenHostValue.FromNumber(hits));
     }
 
     /// <summary>A course's judgement windows (osu! charts are judged as Oni).</summary>
@@ -883,7 +883,6 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                 published[key] = value;
                 foreach (var movie in mine) movie.PublishItem(name, index, value);
                 foreach (var movie in Everyone) movie.PublishItem(name, index, value, Drum);
-                gameMovies.Item(name, index, value);
             }
             void emit(string name, params ReadOnlySpan<LumenHostValue> arguments)
             {
@@ -1052,6 +1051,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             publish("player.doron", LumenHostValue.FromBoolean(options.Doron));
             publish("player.abekobe", LumenHostValue.FromBoolean(options.Abekobe));
             publish("player.random", LumenHostValue.FromNumber((int)options.Random));
+            publish("player.notePosition", LumenHostValue.FromNumber(options.NotePosition));
             publish("player.shinuchi", LumenHostValue.FromBoolean(options.Shinuchi));
             publishPlay();
             var bannerTime = dan is not null ? TaikoResultBanner.DanTime(chart) : TaikoResultBanner.Time(chart);
@@ -1346,7 +1346,11 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                 LumenHostValue.FromString(action is TaikoInputAction.LeftDon or TaikoInputAction.RightDon ? "don" : "ka"),
                 LumenHostValue.FromNumber(Drum));
             // No value on a chart without routes; none either while lanes are built again (a seek back): the route starts over.
-            foreach (var movie in mine) movie.Publish("play.branch", LumenHostValue.Undefined);
+            foreach (var movie in mine)
+            {
+                movie.Publish("play.branch", LumenHostValue.Undefined);
+                movie.Publish("play.goGo", LumenHostValue.Undefined);
+            }
             if (chart.Branching is not null) publish("play.branch", LumenHostValue.FromString("normal"));
             _presentation.BranchChanged += route => publish("play.branch", LumenHostValue.FromString(route.ToString().ToLowerInvariant()));
             _presentation.GoGoChanged += active =>
@@ -1375,7 +1379,6 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             if (_stopped) return 0;
             chartTime = shown(chartTime);
             var delta = _animationClock.Advance(chartTime);
-            _gameMovies.Tick(); // here, not with the judging: that runs every display frame
             foreach (var layer in _fixedLayers) layer.Player.Advance(input);
             // The dance movies bring their first dancer in on their first frame; the game holds them until the
             // song starts (reported on Discord: the dancers were already in when the stage appeared).
@@ -1455,8 +1458,6 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         public void FollowBranch(Lane leader) => _session.FollowBranch = leader._session.BranchAt;
 
         private readonly bool _helpingHand;
-
-        public void SongSkip(int hits) => _gameMovies.SongSkip(hits);
 
         public void Advance(SdlKeyboardSnapshot keyboard, TimeSpan chartTime, TimeSpan debounce = default, double clockSpeed = 1)
         {

@@ -69,10 +69,6 @@ internal sealed class WaddamburoSkin : ISkin
         {
         }
 
-        public void Item(string name, int index, LumenHostValue value)
-        {
-        }
-
         public void Event(string name, ReadOnlySpan<LumenHostValue> arguments)
         {
         }
@@ -117,10 +113,6 @@ internal sealed class WaddamburoSkin : ISkin
         }
 
         public void RollHit()
-        {
-        }
-
-        public void Tick()
         {
         }
 

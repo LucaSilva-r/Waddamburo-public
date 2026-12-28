@@ -1,3 +1,4 @@
+using System.Globalization;
 using Waddamburo.Game.Dan;
 using Waddamburo.Lumen.Lua;
 
@@ -132,16 +133,29 @@ public sealed partial class NijiiroLuaScreen
             {
                 if (exam.Type == "soul_gauge")
                 {
-                    label("set_gauge", "txt_num_border_gauge", NijiiroDanPanel.Requirement(_catalog.Wordlist, exam.Type, exam.Red[0]));
+                    label("set_gauge", "txt_num_border_gauge", Requirement(_catalog.Wordlist, exam.Type, exam.Red[0]));
                     continue;
                 }
                 row++;
                 for (var i = 0; i < exam.Red.Length; i++)
                     label($"set_score_{row}/set_theme_{i + 1}", "txt_need_score",
-                        NijiiroDanPanel.Requirement(_catalog.Wordlist, exam.Type, exam.Red[i]));
+                        Requirement(_catalog.Wordlist, exam.Type, exam.Red[i]));
             }
             if (SelectedDan >= Extra)
                 movie.SetInstanceText($"main/task_name_{panel}/txt_task_name/txt_clear_label", course.Course.Name);
         }
+    }
+
+    /// <summary>A requirement as the game words it: "34 or more", "Less than 8", "100% or higher".</summary>
+    internal static string Requirement(IReadOnlyDictionary<string, string>? words, string type, long target)
+    {
+        var (key, fallback) = type switch
+        {
+            "soul_gauge" => ("requirement_soul_gauge_pre", "%s%% or higher"),
+            "bads" or "oks" => ("requirement_less_than_pre", "Less than %s"),
+            _ => ("requirement_or_higher_pre", "%s or more"),
+        };
+        var format = words?.GetValueOrDefault(key) is { Length: > 0 } word ? word : fallback;
+        return format.Replace("%s", target.ToString(CultureInfo.InvariantCulture)).Replace("%%", "%");
     }
 }

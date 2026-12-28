@@ -10,13 +10,13 @@ public sealed partial class NijiiroLuaScreen
     {
         if (key == "requirement_soul_gauge")
             return course.Requirements.Find(e => e.Type == "soul_gauge") is { Red.Length: > 0 } gauge
-                ? NijiiroDanPanel.Requirement(words, gauge.Type, gauge.Red[0]) : "";
+                ? Requirement(words, gauge.Type, gauge.Red[0]) : "";
         if (key.Split('_') is not ["requirement", _, _, var row, var song]
             || !int.TryParse(row, out var index) || index is < 1 or > 3
             || !int.TryParse(song, out var column) || column is < 1 or > 3
             || course.Requirements.Where(e => e.Type != "soul_gauge").ElementAtOrDefault(index - 1) is not { Red.Length: > 0 } exam)
             return null;
-        return NijiiroDanPanel.Requirement(words, exam.Type, DanExams.Target(exam.Red, column - 1));
+        return Requirement(words, exam.Type, DanExams.Target(exam.Red, column - 1));
     }
 
     internal static void InstallDanResult(LuaTable g, DanCourseResult result)

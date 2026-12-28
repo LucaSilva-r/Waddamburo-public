@@ -1,10 +1,7 @@
 using Waddamburo.Game.Dan;
 using Waddamburo.Lumen.Lua;
 using Waddamburo.Skins.Nijiiro.Lua;
-using Waddamburo.Formats.Lmb;
-using Waddamburo.Formats.Package;
 using Waddamburo.Game.Scenes;
-using Waddamburo.Lumen.Runtime;
 using Waddamburo.Skins.Nijiiro;
 
 namespace Waddamburo.App.Tests;
@@ -90,95 +87,5 @@ public sealed class NijiiroDanTests
         Assert.Equal(400f, scene.Layers[2].Transform.X);
         Assert.Equal(300f, scene.Layers[2].Transform.Y);
         Assert.All(scene.Layers.Take(7), layer => Assert.NotNull(GameplaySceneComposition.Depth(layer.MovieId)));
-    }
-
-    [Fact]
-    public void GaugeUsesItsOwnBorderAndLeavesTheFirstRowForHits()
-    {
-        const string movie = """
-            {
-              "format":1, "root":"root",
-              "sprites":{
-                "gauge":{"frames":2,"labels":{"border_46":1},"layers":[]},
-                "row":{"frames":2,"labels":{"all":0,"none":1},"layers":[]},
-                "panel":{"frames":1,"layers":[
-                  {"character":"row","name":"gage1","keys":[{"frame":0}]},
-                  {"character":"row","name":"gage2","keys":[{"frame":0}]}
-                ]},
-                "root":{"frames":1,"layers":[
-                  {"character":"panel","name":"main","keys":[{"frame":0}]},
-                  {"character":"gauge","name":"gauge_mc","keys":[{"frame":0}]}
-                ]}
-              }
-            }
-            """;
-        var definition = LmbSemanticReader.Read(LmbFile.Parse(MoviePackage.Assemble(movie, _ => "").Lmb),
-            validationContext: new LmbSemanticValidationContext(0));
-        var player = new LumenPlayer(definition.Value, 1920, 1080);
-        player.Advance(LumenInputSnapshot.Empty);
-        var panel = new NijiiroDanPanel(player, null, player, null, null);
-        panel.State("dan.exam.count", LumenHostValue.FromNumber(2));
-        panel.Item("dan.exam.type", 0, LumenHostValue.FromString("soul_gauge"));
-        panel.State("dan.gauge", LumenHostValue.FromNumber(92));
-        panel.Item("dan.exam.type", 1, LumenHostValue.FromString("hits"));
-        panel.Item("dan.exam.target", 1, LumenHostValue.FromNumber(100));
-        panel.Update();
-        player.Advance(LumenInputSnapshot.Empty);
-        Assert.Equal((1, false), player.InstanceFrame("gauge_mc"));
-        Assert.Equal((0, false), player.InstanceFrame("main/gage1"));
-        Assert.Equal((1, false), player.InstanceFrame("main/gage2"));
-    }
-
-    [Fact]
-    public void AFinishedSongMovesToItsSmallBarBeforeTheNextOneIsCounted()
-    {
-        const string movie = """
-            {
-              "format":1, "root":"root",
-              "sprites":{
-                "digit":{"frames":400,"labels":{"none":0,"num3":100,"num5":200},"layers":[]},
-                "front":{"frames":1,"layers":[{"character":"digit","name":"digit7","keys":[{"frame":0}]}]},
-                "num":{"frames":1,"layers":[{"character":"front","name":"score_front_mc","keys":[{"frame":0}]}]},
-                "small":{"frames":1,"layers":[{"character":"num","name":"score_gauge_num_mc","keys":[{"frame":0}]}]},
-                "songs":{"frames":100,"labels":{"1st":5,"1st_end":10,"2nd_start":75},"layers":[
-                  {"character":"num","name":"score_gauge_num_mc","keys":[{"frame":0}]},
-                  {"character":"small","name":"score_gauge_s1_mc","keys":[{"frame":0}]}
-                ]},
-                "row":{"frames":2,"labels":{"01":0,"none":1},"layers":[{"character":"songs","name":"score_01_mc","keys":[{"frame":0}]}]},
-                "panel":{"frames":1,"layers":[{"character":"row","name":"gage1","keys":[{"frame":0}]}]},
-                "root":{"frames":1,"layers":[{"character":"panel","name":"main","keys":[{"frame":0}]}]}
-              }
-            }
-            """;
-        var definition = LmbSemanticReader.Read(LmbFile.Parse(MoviePackage.Assemble(movie, _ => "").Lmb),
-            validationContext: new LmbSemanticValidationContext(0));
-        var player = new LumenPlayer(definition.Value, 1920, 1080);
-        player.Advance(LumenInputSnapshot.Empty);
-        var panel = new NijiiroDanPanel(player, null, player, null, null);
-        int digit(string bar) => player.InstanceFrame($"main/gage1/score_01_mc/{bar}score_gauge_num_mc/score_front_mc/digit7")!.Value.Frame / 100;
-        void tick(int ticks)
-        {
-            for (; ticks > 0; ticks--)
-            {
-                panel.Update();
-                player.Advance(LumenInputSnapshot.Empty);
-            }
-        }
-        panel.State("dan.exam.count", LumenHostValue.FromNumber(1));
-        panel.State("dan.song", LumenHostValue.FromNumber(1));
-        panel.Item("dan.exam.type", 0, LumenHostValue.FromString("oks"));
-        panel.Item("dan.exam.perSong", 0, LumenHostValue.FromBoolean(true));
-        panel.Item("dan.exam.target", 0, LumenHostValue.FromNumber(4));
-        panel.Item("dan.exam.value", 0, LumenHostValue.FromNumber(1));
-        tick(1);
-        Assert.Equal(1, digit("")); // "Less than 4" with one made: 3 left
-
-        panel.State("dan.song", LumenHostValue.FromNumber(2));
-        panel.Item("dan.exam.target", 0, LumenHostValue.FromNumber(5));
-        panel.Item("dan.exam.value", 0, LumenHostValue.FromNumber(0));
-        tick(5);
-        Assert.Equal((1, 1), (digit("score_gauge_s1_mc/"), digit("")));
-        tick(80);
-        Assert.Equal((1, 2), (digit("score_gauge_s1_mc/"), digit("")));
     }
 }

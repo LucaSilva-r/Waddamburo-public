@@ -10,6 +10,22 @@
       "sample": "123450"
     },
     {
+      "name": "play.best",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "This player's best score on this chart before this play; no value without one (a guest, a first play, a dan course).",
+      "sample": "987650"
+    },
+    {
+      "name": "play.skipHits",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "The song skip's rim hits so far (player.songSkip), 0 when the count was given up; no value before the first.",
+      "sample": "4"
+    },
+    {
       "name": "play.combo",
       "kind": "state",
       "type": "number",

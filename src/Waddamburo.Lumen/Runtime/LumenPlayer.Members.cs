@@ -426,6 +426,7 @@ public sealed partial class LumenPlayer
                 "_parent" => new Avm1Lookup(instance.Parent is not null, instance.Parent),
                 "_root" => new Avm1Lookup(true, rootOf(instance)),
                 "_name" => new Avm1Lookup(true, instance.Name),
+                "_url" => new Avm1Lookup(true, Archive ?? Name ?? ""),
                 "_visible" => new Avm1Lookup(true, instance.Visible),
                 "_x" => new Avm1Lookup(true, (double)instance.Transform.X),
                 "_y" => new Avm1Lookup(true, (double)instance.Transform.Y),

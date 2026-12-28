@@ -171,8 +171,6 @@ internal sealed partial class NijiiroSceneFlow
             _previousBest[lane] = Shell.Arcade.ArcadeScore ? 0 : Shell.Best(side, request.Players[lane].Chart.ToString())?.Score ?? 0;
             TaikoGuest.LastCourse[side] = Math.Min((int)request.Players[lane].Course, (int)TaikoCourse.Oni);
         }
-        if (Shell.Skin.Gameplay is NijiiroGameplaySkin skin)
-            (skin.PreviousBests, skin.CreditSongs) = (_previousBest, Shell.Arcade.Home ? 0 : Stages);
         _lastStage = !Shell.Arcade.Home && Stage >= Stages;
         NijiiroScreens.Instance.Song = request.Song.Source == SongSourceKind.Nijiiro ? request.Song.StableId : null;
     }

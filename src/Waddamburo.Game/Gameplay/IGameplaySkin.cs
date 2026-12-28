@@ -38,12 +38,6 @@ public interface IGameplaySkin
     ILaneCharacter? Character(LumenSceneLayer layer, int lane, bool stage,
         (LumenPlayer Balloon, LumenPlayer? Kusudama) overlays);
 
-    /// <summary>
-    /// AI battle starts on <paramref name="scene"/>: the skin's battle movies follow it, with their sounds by name
-    /// (<paramref name="play"/>). False: the skin has none of its own (the screen's host drives them).
-    /// </summary>
-    bool StartAiBattle(AiBattleProgress battle, Scenes.LumenGameSceneInstance scene, Action<string> play) => false;
-
     /// <summary>Whether the character calls this combo (up to Green: 50, then every hundred).</summary>
     bool CallsCombo(TaikoCourse course, int combo) => combo == 50 || combo > 0 && combo % 100 == 0;
 }
@@ -74,8 +68,6 @@ public interface ILaneMovies : ITaikoLongNoteMovies
     /// <summary>A provider state of the lane changed (or is told for the first time).</summary>
     void State(string name, LumenHostValue value);
 
-    void Item(string name, int index, LumenHostValue value);
-
 #pragma warning disable CA1716 // a VB keyword; the engine is C# only
     void Event(string name, ReadOnlySpan<LumenHostValue> arguments);
 #pragma warning restore CA1716
@@ -90,9 +82,6 @@ public interface ILaneMovies : ITaikoLongNoteMovies
     void ShowDanChallenge(LumenNativeSurfaceKey art);
 
     void ShowOptions(TaikoPlayOptions options);
-
-    /// <summary>The song skip's alternating rim hits so far changed (0: started over).</summary>
-    void SongSkip(int hits) { }
 
     /// <summary>The play starts (whether the chart has routes, the kusudama's players, Waiwai).</summary>
     void Start(bool routes, int kusudamaPlayers, bool waiwai);
@@ -112,9 +101,6 @@ public interface ILaneMovies : ITaikoLongNoteMovies
     void Counted(TaikoNoteJudgement judgement, TaikoSoulGauge gauge);
 
     void RollHit();
-
-    /// <summary>Once a 60 Hz tick, before the movies advance; never per display frame.</summary>
-    void Tick();
 
     void FlashTarget();
 }

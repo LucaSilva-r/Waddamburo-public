@@ -2,23 +2,12 @@ using Waddamburo.App.Flow.Gameplay;
 using Waddamburo.Platform.Sdl;
 using Waddamburo.Game.Gameplay;
 using Waddamburo.Lumen.Lua;
-using Waddamburo.Skins.Nijiiro;
 using Waddamburo.Skins.Nijiiro.Lua;
 
 namespace Waddamburo.App.Tests;
 
 public sealed class NijiiroOptionsTests
 {
-    [Fact]
-    public void BoardIconsUseTheExactSpeedAndOnlyActiveModifiers()
-    {
-        Assert.Empty(NijiiroLaneMovies.OptionLabels(default));
-        Assert.Equal(["speedx1.3", "doron", "abekobe", "kimagure"],
-            NijiiroLaneMovies.OptionLabels(new(false, 3, true, true, TaikoRandom.Kimagure)));
-        Assert.Equal(["speedx4", "detarame", "note_pos"],
-            NijiiroLaneMovies.OptionLabels(new(false, 14, false, false, TaikoRandom.Detarame) { NotePosition = -3 }));
-    }
-
     [Fact]
     public void CourseBoardUpdatesPreserveUnchangedSettings()
     {

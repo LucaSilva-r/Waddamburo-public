@@ -2,7 +2,6 @@ using Waddamburo.App.Frontends;
 using Waddamburo.Game.Gameplay;
 using Waddamburo.Game.Scores;
 using Waddamburo.Lumen.Lua;
-using Waddamburo.Skins.Nijiiro;
 using Waddamburo.Skins.Nijiiro.Lua;
 
 namespace Waddamburo.App.Tests;
@@ -14,18 +13,6 @@ public sealed class NijiiroAiResultTests
     {
         ScoresAt = [1000, 2500, 3000],
     };
-
-    // Green's traced battles: 1-2 AI-Don needs one more, 2-2 both do, 2-1 has no line of its own, the last has none.
-    [Theory]
-    [InlineData("1", "section_win")]
-    [InlineData("10", "section_lose")]
-    [InlineData("100", "section_ai_reach")]
-    [InlineData("011", "section_win")]
-    [InlineData("0110", "section_match")]
-    [InlineData("1000", "section_lose")]
-    [InlineData("01100", null)]
-    public void DonchanSpeaksAtASectionsEnd(string sections, string? voice) =>
-        Assert.Equal(voice, NijiiroAiBattleMovies.SectionVoice([.. sections.Select(static won => won == '1')], 5));
 
     [Fact]
     public void SectionScoresAddUpToTheSongs()

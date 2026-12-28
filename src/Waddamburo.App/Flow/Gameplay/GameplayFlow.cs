@@ -277,6 +277,11 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
             Shell.Gameplay.Publish("player.replay", LumenHostValue.FromBoolean(request.Review is not null || lane == request.Ghost?.ReplayLane), lane);
             Shell.Gameplay.Publish("play.level", lane < players.Length && _song?.Level(players[lane].Course) is { } stars
                 ? LumenHostValue.FromNumber(stars) : LumenHostValue.Undefined, lane);
+            // Told before the play's own score is saved. Not beside an arcade score, which is on another scale.
+            var best = lane < players.Length && !_mode.SeveralSongs && !Shell.Arcade.ArcadeScore
+                ? Shell.Best((int)players[lane].Player, players[lane].Chart.ToString()) : null;
+            Shell.Gameplay.Publish("play.best", best is { Score: > 0 and var score }
+                ? LumenHostValue.FromNumber(score) : LumenHostValue.Undefined, lane);
             Shell.Gameplay.Publish("player.name", LumenHostValue.FromString(
                 TaikoGuest.Profiles[_play.Charts.Length == 2 ? lane : _side]?.DisplayName ?? Strings.T("setup.guest")), lane);
             // The name board's account picture, as on the menus' boards.
@@ -942,6 +947,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         var source = song.Descriptor.Key.Source.ToString();
         Shell.Gameplay.Publish("song.source", LumenHostValue.FromString(char.ToLowerInvariant(source[0]) + source[1..]));
         Shell.Gameplay.Publish("song.stage", showStage ? LumenHostValue.FromNumber(Shell.Credit.SongInfo.Stage) : LumenHostValue.Undefined);
+        Shell.Gameplay.Publish("song.stages", Shell.Arcade.Home ? LumenHostValue.Undefined : LumenHostValue.FromNumber(Shell.Arcade.SongsPerSession));
         Shell.Gameplay.Publish("song.finalStage", LumenHostValue.FromBoolean(Shell.Credit.SongInfo.Final));
         screen.ShowTitle(() =>
         {

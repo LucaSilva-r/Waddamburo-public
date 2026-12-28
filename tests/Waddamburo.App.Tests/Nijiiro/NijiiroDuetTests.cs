@@ -73,12 +73,6 @@ public sealed class NijiiroDuetTests
         Assert.Equal("stage", first[3].Path);
     }
 
-    [Theory]
-    [InlineData(true, 0, 3), InlineData(true, 40, 4), InlineData(true, 80, 5), InlineData(true, 100, 5)]
-    [InlineData(false, 0, 1), InlineData(false, 40, 3), InlineData(false, 80, 5)]
-    public void DancersComeWithTheGauge(bool asThree, int gauge, int dancers) =>
-        Assert.Equal(dancers, NijiiroLaneMovies.Dancers(asThree, gauge, clear: 80));
-
     [Fact]
     public void ResultsKeepEachPlayersChartScoreAndCrown()
     {
