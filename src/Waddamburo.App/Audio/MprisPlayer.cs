@@ -21,7 +21,8 @@ internal sealed class MprisPlayer : IMethodHandler, IDisposable
     private Timer? _poll;
     private (string Status, string? Title, string? Artist) _told;
 
-    private MprisPlayer(MenuJukebox jukebox, Func<string?> title) => (_jukebox, _title) = (jukebox, title);
+    internal MprisPlayer(MenuJukebox jukebox, Func<string?> title, Connection? connection = null) =>
+        (_jukebox, _title, _connection) = (jukebox, title, connection);
 
     /// <summary>Registers on the session bus in the background (null off Linux); a failure is printed, the game goes on.</summary>
     public static MprisPlayer? Start(MenuJukebox jukebox, Func<string?> title)
@@ -44,7 +45,7 @@ internal sealed class MprisPlayer : IMethodHandler, IDisposable
             _connection = connection;
             _told = state();
             // The song and pause change from the game: told to the desktop as they change.
-            _poll = new Timer(_ => tell(), null, TimeSpan.FromMilliseconds(250), TimeSpan.FromMilliseconds(250));
+            _poll = new Timer(_ => Poll(), null, TimeSpan.FromMilliseconds(250), TimeSpan.FromMilliseconds(250));
         }
         catch (Exception error)
         {
@@ -65,6 +66,21 @@ internal sealed class MprisPlayer : IMethodHandler, IDisposable
     private (string Status, string? Title, string? Artist) state() =>
         (!_jukebox.Active || _jukebox.Song is null ? "Stopped" : _jukebox.Paused ? "Paused" : "Playing",
             _jukebox.Active ? _title() : null, _jukebox.Active ? _jukebox.Song?.Descriptor.Artist : null);
+
+    // The bus may go away at any time (the session ending, the game closing between two polls); thrown on the timer's
+    // thread, that would end the game.
+    internal void Poll()
+    {
+        try
+        {
+            tell();
+        }
+        catch (Exception error)
+        {
+            _poll?.Dispose();
+            Console.Error.WriteLine($"Media keys: the desktop media player (MPRIS) stopped: {error.Message}");
+        }
+    }
 
     private void tell()
     {
