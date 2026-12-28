@@ -58,7 +58,7 @@ internal sealed class GreenModule : FrontendModule
     // Without sound data the bank still stands (its cues find nothing).
     public override ISoundSet GameSounds(string? soundRoot) => _set = new GreenSoundSet(soundRoot ?? Path.Combine(AppContext.BaseDirectory, "sounds"));
 
-    public override void SetUpSounds(GameSounds sounds) => _sounds = new(new GreenSounds(_set!, sounds.Bank), sounds.StartScreenMusic, sounds.StopScreenMusic, () => sounds.ScreenMusicPlaying);
+    public override void SetUpSounds(GameSounds sounds) => _sounds = new(new GreenSounds(_set!, sounds.Bank), sounds.StopScreenMusic, () => sounds.ScreenMusicPlaying);
 
     public override IGameArt Art(SdlApplication application, string fontPath, string dataRoot) => new GreenArt(application, fontPath, dataRoot);
 

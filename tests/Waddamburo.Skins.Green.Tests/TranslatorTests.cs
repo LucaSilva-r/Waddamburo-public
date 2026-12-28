@@ -30,7 +30,11 @@ public sealed class TranslatorTests
             "SetRyoNoteNumber", "SetWinNumber", "SetWinTotalFlag", "SetNextWinPointNumber", "SetExitSignal", "Start",
             "SetScene", "SetVisibieMsg", "SetVisibleCoinType", "SetVisibleSplitPanel", "SetCoinType", "SetCoinNum", "SetMsgNum",
             "SetDuetPercent", "SetRevive", "SetMsgDisp", "SetPlayerEntry", "SetMedleyCourse", "SetLevelUp", "SetDaniPlate", "SetHandsColor",
-            "SetBonusNumberFlag", "SetKaNoteNumber", "SetFukaNoteNumber", "SetRendaNoteNumber"];
+            "SetBonusNumberFlag", "SetKaNoteNumber", "SetFukaNoteNumber", "SetRendaNoteNumber",
+            "SetPlayer", "SetKinotake", "SetTitleName", "SetTitlePanelID", "SetDani", "SetCover", "SetNameSize", "Apply", "SetVisible",
+            "Fadein", "Fadeout", "SetMusicNum", "SetTime", "SetShadow", "SetFinalStage", "Tween_FadeIn", "Stop", "Pause", "Resume", "SetType",
+            "TweenVisible", "Settings", "Telop", "PushGoods", "SetAcquiredGoods", "SetGenreGoods", "SetStarGoods", "SetPlayerEnter", "SetPlayerBonus",
+            "SetPlayerMedal", "PushReward", "UpdateMedal", "ResponseServer", "FinishCostumeLoad"];
         for (var i = 0; i < names.length; i++) export(names[i]);
         flash.external.ExternalInterface.addCallback("Told", this, function() { return _root.told; });
         flash.external.ExternalInterface.addCallback("AskMotion", this, function(p, a, b) { flash.external.ExternalInterface.call("DonMot", p, a, b); });
@@ -40,7 +44,7 @@ public sealed class TranslatorTests
         flash.external.ExternalInterface.addCallback("AskVoice", this, function(g, c) { LumenMethod.VOICE_REQUEST(g, c); });
         flash.external.ExternalInterface.addCallback("AskClose", this, function() { LumenMethod.NotifyCloseNormalResult(); });
         flash.external.ExternalInterface.addCallback("AskCamera", this, function() { flash.external.ExternalInterface.call("SetDonCameraSuccess"); });
-        flash.external.ExternalInterface.addCallback("AskLumen", this, function(name, a, b) { _root.answer = Lumen[name](a, b); return _root.answer; });
+        flash.external.ExternalInterface.addCallback("AskLumen", this, function(name, a, b, c) { _root.answer = Lumen[name](a, b, c); return _root.answer; });
         """;
 
     private static readonly TaikoPlayResult Clear = new(TaikoCourse.Oni, 500_000, 90, 7, 3, 80, 12, 45, true)
@@ -60,7 +64,7 @@ public sealed class TranslatorTests
         foreach (var name in new[] { "sound.play", "screen.music" })
             app.Handle(name, arguments =>
             {
-                _asked.Add(name + " " + arguments[0].AsString());
+                _asked.Add(name + " " + (arguments[0].Kind == LumenHostValueKind.Text ? arguments[0].AsString() : "-"));
                 return null;
             });
     }
@@ -437,6 +441,174 @@ public sealed class TranslatorTests
         Assert.False(over(title));
         command("End");
         Assert.True(over(title));
+    }
+
+    [Fact]
+    public void ANameBoardTakesItsPlayerThenShowsAsTold()
+    {
+        var board = show("player_name", static _ => { });
+        GuestNameBoard.Show(board, 1, "Don", visible: false, cover: true, profile: new(1, "Don") { Title = "Master", TitlePlate = 7 });
+        GuestNameBoard.Tell(board, "fadeIn");
+        Assert.Equal("SetPlayer(1,undefined,undefined,undefined) SetKinotake(-1,undefined,undefined,undefined) SetTitleName(Master,undefined,undefined,undefined) "
+            + "SetTitlePanelID(0,undefined,undefined,undefined) SetDani(0,false,undefined,undefined) SetCover(true,undefined,undefined,undefined) "
+            + "SetNameSize(0,undefined,undefined,undefined) Apply(undefined,undefined,undefined,undefined) Fadein(undefined,undefined,undefined,undefined) ", told(board));
+
+        board = show("player_name", static _ => { });
+        GuestNameBoard.Show(board, 0, "", profile: new(1, "Don"));
+        GuestNameBoard.Tell(board, "fadeOut");
+        GuestNameBoard.Tell(board, "hide");
+        Assert.EndsWith("SetVisible(true,undefined,undefined,undefined) Fadeout(undefined,undefined,undefined,undefined) SetVisible(false,undefined,undefined,undefined) ",
+            told(board), StringComparison.Ordinal);
+        Assert.Contains("SetTitleName(,", told(board), StringComparison.Ordinal);
+        Assert.Contains("SetCover(false,", told(board), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("entry", false, true, "SetMusicNum(0 SetTime(50 SetShadow(true Start(50,true Pause( Resume( Stop(")]
+    [InlineData("entry", true, true, "SetMusicNum(0 SetTime(50 SetShadow(true SetTime(50 Stop( Pause( Resume( Stop(")] // the cabinet's clocks stand
+    [InlineData("entry", false, false, "SetMusicNum(0 SetTime(50 SetShadow(true SetVisible(false Start(50,true SetVisible(false Pause( Resume( Stop(")]
+    [InlineData("select", false, true, "SetMusicNum(0 SetTime(100 SetFinalStage(true SetMusicNum(3 SetVisible(true Start(50,true Pause( Resume( Stop(")]
+    [InlineData("result", false, true, "SetMusicNum(0 SetTime(100 SetVisible(false Tween_FadeIn( Start(50,true Pause( Resume( Stop(")] // the reward shop
+    [InlineData(null, false, true, "SetMusicNum(0 SetShadow(true SetVisible(true Start(50,true Pause( Resume( Stop(")] // over a paused song
+    public void TheTimerCountsAsItsScreenHasIt(string? screen, bool frozen, bool shown, string calls)
+    {
+        var counter = show("time_counter", player =>
+        {
+            if (screen is not null)
+                player.Publish("screen.name", LumenHostValue.FromString(screen));
+            player.Publish("timer.frozen", LumenHostValue.FromBoolean(frozen));
+            player.Publish("timer.shown", LumenHostValue.FromBoolean(shown));
+            player.Publish("song.stage", LumenHostValue.FromNumber(3));
+            player.Publish("song.finalStage", LumenHostValue.FromBoolean(true));
+        });
+        counter.Emit("timer.start", LumenHostValue.FromNumber(50));
+        counter.Emit("timer.pause", LumenHostValue.FromBoolean(true));
+        counter.Emit("timer.pause", LumenHostValue.FromBoolean(false));
+        counter.Emit("timer.stop");
+        Assert.Equal(calls, string.Join(' ', told(counter).Split(") ", StringSplitOptions.RemoveEmptyEntries)
+            .Select(static call => call.Replace(",undefined", "", StringComparison.Ordinal).Replace("undefined", "", StringComparison.Ordinal))));
+    }
+
+    [Fact]
+    public void TheLegendAndTheMessageBandFollowTheirStates()
+    {
+        static string calls(LumenPlayer player) => told(player).Replace(",undefined", "", StringComparison.Ordinal);
+
+        var legend = show("indicator", static player => player.Publish("screen.name", LumenHostValue.FromString("select")));
+        legend.Publish("player.legend", LumenHostValue.FromNumber(4), 2);
+        legend.Publish("player.legend", LumenHostValue.FromNumber(0), 1);
+        Assert.Equal("SetScene(2) SetType(0,0) SetType(1,0) SetType(0,2) SetType(1,4) SetType(0,0) ", calls(legend));
+
+        var band = show("over_msg", static _ => { });
+        foreach (var (name, step) in new[] { ("card.step", "reading"), ("card.step", "read"), ("card.step", null), ("card.step", "failed"), ("card.step", null),
+            ("card.step", "playing"), ("card.step", null), ("shop.server", "connecting"), ("shop.server", "bought"), ("shop.server", null) })
+            band.Publish(name, step is null ? LumenHostValue.Undefined : LumenHostValue.FromString(step));
+        Assert.Equal("TweenVisible(false,0,0) SetType(0) TweenVisible(true,15,0) SetType(2) TweenVisible(false,15,0) SetType(7) TweenVisible(true,15,0) "
+            + "TweenVisible(false,15,0) SetType(11) TweenVisible(true,15,0) TweenVisible(false,15,0) SetType(0) TweenVisible(true,15,0) SetType(27) "
+            + "TweenVisible(true,15,0) TweenVisible(false,15,0) ", calls(band));
+    }
+
+    [Fact]
+    public void TheShopSellsAndShowsACreditsMedals()
+    {
+        static LumenHostValue number(double value) => LumenHostValue.FromNumber(value);
+        static LumenHostValue yes(bool value) => LumenHostValue.FromBoolean(value);
+        static string calls(LumenPlayer player) => told(player).Replace(",undefined", "", StringComparison.Ordinal);
+        hearTheApp();
+        var visit = show("reward_shop", player =>
+        {
+            player.Publish("shop.open", yes(true));
+            player.Publish("shop.season", number(4));
+            player.Publish("shop.telop", LumenHostValue.FromString("Winter"));
+            player.Publish("shop.medalCap", number(7600));
+            player.Publish("player.joined", yes(true), 1);
+            player.Publish("shop.medals", number(4950), 1);
+            foreach (var (at, no, type, id, price) in new[] { (0, 1, 5, 117, 500), (1, 5, 1, 865, 1300) })
+            {
+                player.PublishItem("shop.goodNo", at, number(no));
+                player.PublishItem("shop.goodType", at, number(type));
+                player.PublishItem("shop.goodId", at, number(id));
+                player.PublishItem("shop.goodPrice", at, number(price));
+                player.PublishItem("shop.goodOwned", at * 2, yes(at == 1));
+                player.PublishItem("shop.goodOwned", at * 2 + 1, yes(false));
+            }
+            player.PublishItem("shop.goodGenre", 1, number(8));
+            for (var course = 0; course < 4; course++)
+                player.PublishItem("shop.goodStars", 4 + course, number(3 + course));
+        });
+        Assert.Equal("Settings(1,4) Telop(Winter) PushGoods(1,5,117,500) SetAcquiredGoods(1,false,false) PushGoods(5,1,865,1300) SetAcquiredGoods(5,true,false) "
+            + "SetGenreGoods(8) SetStarGoods(3,4,5,6) SetPlayerEnter(1,false,false) SetPlayerEnter(0,true,true) SetPlayerMedal(4950,7600,0,0) ", calls(visit));
+        Assert.Equal(["screen.music JINGLE_GOHOBI"], _asked);
+        _asked.Clear();
+
+        LumenHostValue lumen(LumenPlayer player, string name, params double[] arguments)
+        {
+            Assert.True(player.TryInvokeCallback("AskLumen", [LumenHostValue.FromString(name), .. arguments.Select(LumenHostValue.FromNumber)], out var answer));
+            return answer;
+        }
+        // A costume is put on, a song silences the music and gives him his own looks back.
+        Assert.True(lumen(visit, "UpdatePreview", 0, 5, 117).AsBoolean());
+        Assert.True(lumen(visit, "UpdatePreview", 0, 1, 865).AsBoolean());
+        Assert.False(lumen(visit, "UpdatePreview", 0, 1, 865).AsBoolean());
+        lumen(visit, "UpdateFillrect", 8, 5, 117);
+        lumen(visit, "RequestSE", 0, 12);
+        lumen(visit, "RequestVO", 0, 3);
+        lumen(visit, "SetMotion", 0, 48, 61);
+        lumen(visit, "SendShopServer", 0, 1);
+        Assert.Equal(["shop.preview 1,5,117", "screen.music -", "shop.preview 1,1,865", "shop.preview 1,1,865", "shop.picture detail_icon_1p,icon,5,117",
+            "sound.play SE_GOHOBI#9", "sound.play VO_GOHOBI#4", "don.motion don_entry1P_cosch_out,don_general_loop,1", "shop.buy 1,1"], _asked);
+        _asked.Clear();
+        visit.Emit("shop.answer", number(4450));
+        Assert.EndsWith("UpdateMedal(4950,0) UpdateMedal(4950,500) ", calls(visit), StringComparison.Ordinal);
+        for (var tick = 0; tick < 230; tick++)
+            visit.Advance();
+        Assert.EndsWith("ResponseServer(0) ", calls(visit), StringComparison.Ordinal);
+        Assert.Contains("shop.answered ", _asked);
+        visit.Emit("shop.answer"); // refused
+        visit.Advance();
+        visit.Advance();
+        Assert.EndsWith("UpdateMedal(4950,500) ResponseServer(1) ", calls(visit), StringComparison.Ordinal);
+
+        // Its 100 seconds, which stand while it asks for that.
+        _asked.Clear();
+        lumen(visit, "StartTimer");
+        for (var tick = 0; tick < 3000; tick++) visit.Advance();
+        lumen(visit, "PauseTimer");
+        for (var tick = 0; tick < 3000; tick++) visit.Advance();
+        Assert.Equal(50, lumen(visit, "GetSecTimer").AsNumber());
+        lumen(visit, "ResumeTimer");
+        for (var tick = 0; tick < 2999; tick++) visit.Advance();
+        Assert.False(lumen(visit, "IsTimeup").AsBoolean());
+        visit.Advance();
+        Assert.True(lumen(visit, "IsTimeup").AsBoolean());
+        Assert.Equal(["timer.run -", "timer.run -", "timer.run -"], _asked);
+        lumen(visit, "NotifyEndSequence");
+        visit.Advance();
+        Assert.True(over(visit));
+
+        _asked.Clear();
+        var medals = show("reward_shop", player =>
+        {
+            player.Publish("shop.season", number(4));
+            player.Publish("shop.telop", LumenHostValue.FromString("Winter"));
+            player.Publish("shop.medalCap", number(7600));
+            player.Publish("player.joined", yes(true), 2);
+            player.Publish("shop.medals", number(1450), 2);
+            player.Publish("shop.medalsPaid", number(550));
+            player.Publish("shop.bonusDay", yes(true));
+            player.Publish("shop.bonusWeek", yes(false));
+            player.Publish("shop.bonusMonth", yes(true));
+            player.PublishItem("shop.rewardType", 0, number(3));
+            player.PublishItem("shop.rewardId", 0, number(43));
+        });
+        Assert.Equal("Settings(0,4) Telop(Winter) SetPlayerEnter(0,false,false) SetPlayerEnter(1,true,true) SetPlayerBonus(true,false,true) "
+            + "SetPlayerMedal(1450,7600,0,550) PushReward(3,43) ", calls(medals));
+        Assert.Equal(["screen.music JINGLE_SOGO2"], _asked);
+        lumen(medals, "NotifyEndSequence");
+        for (var tick = 0; tick < 120; tick++) medals.Advance();
+        Assert.False(over(medals)); // its last frame stays up
+        medals.Advance();
+        Assert.True(over(medals));
     }
 
     [Fact]

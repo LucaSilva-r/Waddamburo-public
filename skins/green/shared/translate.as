@@ -8,8 +8,10 @@ _global.Green = {
         m35: "don_result_failure", m36: "don_result_failure_loop", m37: "don_result_failure_koshibai",
         m38: "don_result_full", m39: "don_result_full_loop", m40: "don_result_full_koshibai",
         m41: "don_result_percious", m42: "don_result_percious_loop", m43: "don_result_percious_koshibai",
+        m48: "don_entry1P_cosch_out", m53: "don_entry2P_cosch_out",
         m56: "don_fukkatu_face01", m57: "don_fukkatu_face02", m58: "don_fukkatu_face03",
         m59: "don_fukkatu1P_success", m60: "don_fukkatu2P_success",
+        m61: "don_general_loop",
         m78: "don_result2P_failure", m79: "don_result2P_failure_loop"
     },
 

@@ -253,7 +253,7 @@ internal sealed partial class GameShell
         for (var index = 0; index < layers.Length; index++)
         {
             var movie = Active.Player.Layers[index].Player;
-            if (!movie.UsesProvider)
+            if (!movie.UsesProvider || movie.Translated) // (the game's own are told by their host)
                 continue;
             var definition = layers[index].Definition;
             var name = Path.GetFileNameWithoutExtension(definition.MovieId.AsSpan());

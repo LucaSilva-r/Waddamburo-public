@@ -613,7 +613,7 @@
       "name": "don.motion",
       "kind": "request",
       "type": "motion: text, loop: text, drum: number (1 or 2)",
-      "scope": "select entry online result retry tutorial",
+      "scope": "select entry online result retry tutorial shop",
       "description": "A drum's Don-chan plays a motion, then loops the second (either may be undefined). Frontends whose Don-chan the script drives.",
       "sample": "\"full_combo\", \"result_clear_loop\", 1"
     },
@@ -2253,7 +2253,7 @@
       "name": "timer.frozen",
       "kind": "state",
       "type": "bool",
-      "scope": "entry",
+      "scope": "app",
       "description": "The cabinet's clocks stand still (a service setting).",
       "sample": "false"
     },
@@ -4373,7 +4373,7 @@
       "name": "ai.toRank",
       "kind": "state",
       "type": "number",
-      "scope": "result",
+      "scope": "select result",
       "description": "AI battle: the points still missing for the next rank, 0 at the top.",
       "sample": "15"
     },
@@ -4522,6 +4522,246 @@
       "sample": ""
     },
     {
+      "name": "timer.start",
+      "kind": "event",
+      "type": "seconds: number",
+      "scope": "app",
+      "description": "The screen's countdown starts (again): a game's own counter counts by itself from here.",
+      "sample": "50"
+    },
+    {
+      "name": "timer.stop",
+      "kind": "event",
+      "type": "",
+      "scope": "app",
+      "description": "The screen's countdown is over: its counter stands.",
+      "sample": ""
+    },
+    {
+      "name": "timer.pause",
+      "kind": "event",
+      "type": "on: bool",
+      "scope": "app",
+      "description": "The screen's countdown stands (true) or runs on (false).",
+      "sample": "true"
+    },
+    {
+      "name": "name.board",
+      "kind": "event",
+      "type": "how: text",
+      "scope": "session",
+      "description": "A game's own name board: show and hide at once, fadeIn, fadeOut, wait (hidden, greyed: its drum has not joined yet) or set (hidden or shown as before). show, wait and set take the player's name, title and dan anew.",
+      "sample": "show"
+    },
+    {
+      "name": "player.legend",
+      "kind": "state",
+      "type": "number",
+      "scope": "session",
+      "description": "What the legend under a drum says, by Green's numbers: 0 nothing, 1 to 4 what to hit or to wait.",
+      "sample": "2"
+    },
+    {
+      "name": "shop.server",
+      "kind": "state",
+      "type": "text",
+      "scope": "shop",
+      "description": "A purchase in the reward shop: connecting, then bought; no value while none is under way.",
+      "sample": "connecting"
+    },
+    {
+      "name": "shop.open",
+      "kind": "state",
+      "type": "bool",
+      "scope": "shop",
+      "description": "The reward shop sells the season's goods (true), or shows a credit's Don Medals and rewards (false).",
+      "sample": "true"
+    },
+    {
+      "name": "shop.season",
+      "kind": "state",
+      "type": "number",
+      "scope": "shop",
+      "description": "The season, by the number of its art.",
+      "sample": "4"
+    },
+    {
+      "name": "shop.telop",
+      "kind": "state",
+      "type": "text",
+      "scope": "shop",
+      "description": "The season's line at the top.",
+      "sample": "Winter reward shop"
+    },
+    {
+      "name": "shop.medals",
+      "kind": "state",
+      "type": "number",
+      "scope": "shop",
+      "description": "Per drum: its player's Don Medals as the screen opens, a credit's own included; no value for a guest, who only looks.",
+      "sample": "4950"
+    },
+    {
+      "name": "shop.medalCap",
+      "kind": "state",
+      "type": "number",
+      "scope": "shop",
+      "description": "The most Don Medals a player can have.",
+      "sample": "7600"
+    },
+    {
+      "name": "shop.medalsPaid",
+      "kind": "state",
+      "type": "number",
+      "scope": "shop",
+      "description": "The Don Medals the credit paid, bonuses included.",
+      "sample": "550"
+    },
+    {
+      "name": "shop.bonusDay",
+      "kind": "state",
+      "type": "bool",
+      "scope": "shop",
+      "description": "The credit had the day's first play bonus.",
+      "sample": "true"
+    },
+    {
+      "name": "shop.bonusWeek",
+      "kind": "state",
+      "type": "bool",
+      "scope": "shop",
+      "description": "The credit had the week's first play bonus.",
+      "sample": "false"
+    },
+    {
+      "name": "shop.bonusMonth",
+      "kind": "state",
+      "type": "bool",
+      "scope": "shop",
+      "description": "The credit had the month's first play bonus.",
+      "sample": "false"
+    },
+    {
+      "name": "shop.rewardType",
+      "kind": "list",
+      "type": "number",
+      "scope": "shop",
+      "description": "The rewards the player got, by Green's kinds: 1 a song, 2 a drum sound, 3 a whole costume, 4 a body, 5 a head.",
+      "sample": "3"
+    },
+    {
+      "name": "shop.rewardId",
+      "kind": "list",
+      "type": "number",
+      "scope": "shop",
+      "description": "Their numbers (shop.rewardType).",
+      "sample": "43"
+    },
+    {
+      "name": "shop.goodNo",
+      "kind": "list",
+      "type": "number",
+      "scope": "shop",
+      "description": "A good's number, for shop.buy.",
+      "sample": "1"
+    },
+    {
+      "name": "shop.goodType",
+      "kind": "list",
+      "type": "number",
+      "scope": "shop",
+      "description": "A good's kind, as shop.rewardType has them.",
+      "sample": "5"
+    },
+    {
+      "name": "shop.goodId",
+      "kind": "list",
+      "type": "number",
+      "scope": "shop",
+      "description": "A good's own number among its kind.",
+      "sample": "117"
+    },
+    {
+      "name": "shop.goodPrice",
+      "kind": "list",
+      "type": "number",
+      "scope": "shop",
+      "description": "A good's price in Don Medals.",
+      "sample": "500"
+    },
+    {
+      "name": "shop.goodOwned",
+      "kind": "list",
+      "type": "bool",
+      "scope": "shop",
+      "description": "Two places a good, the left drum's player and the right one's: they have it.",
+      "sample": "false"
+    },
+    {
+      "name": "shop.goodGenre",
+      "kind": "list",
+      "type": "number",
+      "scope": "shop",
+      "description": "A song's genre, 1 (J-POP) to 8 (Namco Original); no value for another kind.",
+      "sample": "8"
+    },
+    {
+      "name": "shop.goodStars",
+      "kind": "list",
+      "type": "number",
+      "scope": "shop",
+      "description": "Four places a good: a song's stars from Easy to Oni.",
+      "sample": "7"
+    },
+    {
+      "name": "shop.picture",
+      "kind": "request",
+      "type": "clip: text, picture: text, type: number, id: number",
+      "scope": "shop",
+      "description": "Draws a good on a clip: its name, icon or (a song's, upright) title.",
+      "sample": "\"detail_icon_1p\", \"icon\", 5, 117"
+    },
+    {
+      "name": "shop.preview",
+      "kind": "request",
+      "type": "drum: number, type: number, id: number",
+      "scope": "shop",
+      "description": "The drum's cursor is on this good: its Don-chan puts the costume on (for any other good, his own looks again), a song plays.",
+      "sample": "1, 5, 117"
+    },
+    {
+      "name": "shop.buy",
+      "kind": "request",
+      "type": "drum: number, no: number",
+      "scope": "shop",
+      "description": "The drum's player buys the good of that number: shop.answer follows.",
+      "sample": "1, 3"
+    },
+    {
+      "name": "shop.answer",
+      "kind": "event",
+      "type": "medals: number",
+      "scope": "shop",
+      "description": "The server's answer to shop.buy: the medals left, or none when it was refused.",
+      "sample": "4450"
+    },
+    {
+      "name": "shop.answered",
+      "kind": "request",
+      "type": "",
+      "scope": "shop",
+      "description": "The screen has shown the answer: the message over it goes.",
+      "sample": ""
+    },
+    {
+      "name": "timer.run",
+      "kind": "request",
+      "type": "on: bool",
+      "scope": "shop",
+      "description": "The screen's countdown runs (it starts with the first), or stands.",
+      "sample": "true"
+    },
+    {
       "name": "boot.credits",
       "kind": "state",
       "type": "number",
@@ -4550,7 +4790,7 @@
       "kind": "request",
       "type": "name: text, once: bool (optional)",
       "scope": "app",
-      "description": "The screen's music, one track at a time: the skin's track of that name, looped unless once; it replaces the one playing.",
+      "description": "The screen's music, one track at a time: the skin's track of that name, looped unless once; it replaces the one playing. No name: it stops.",
       "sample": "\"music.result\""
     },
     {
@@ -4685,7 +4925,7 @@
       "name": "player.title",
       "kind": "state",
       "type": "text",
-      "scope": "result",
+      "scope": "session",
       "description": "The player's title (the name board's upper line); no value for none.",
       "sample": "Drum master"
     },
@@ -4693,7 +4933,7 @@
       "name": "player.titlePlate",
       "kind": "state",
       "type": "number",
-      "scope": "result",
+      "scope": "session",
       "description": "The plate that title is on, as the score server numbers them (0 the plain one).",
       "sample": "1"
     },
@@ -4701,7 +4941,7 @@
       "name": "player.dan",
       "kind": "state",
       "type": "number",
-      "scope": "result",
+      "scope": "session",
       "description": "The player's dan nameplate, 1 (Beginner) to 25 (Tatsujin); no value for none.",
       "sample": "16"
     },
@@ -4709,7 +4949,7 @@
       "name": "player.danGold",
       "kind": "state",
       "type": "bool",
-      "scope": "result",
+      "scope": "session",
       "description": "That dan was passed with gold.",
       "sample": "false"
     },

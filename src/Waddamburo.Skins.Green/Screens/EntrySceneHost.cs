@@ -88,7 +88,7 @@ public sealed class EntrySceneHost : IEntryScreen
             _rejectOnLoad = true;
             return;
         }
-        Parts.ShowCardBand(IndicatorParts.CardBand.ReadNg);
+        Parts.ShowCard("failed");
         PlayCue?.Invoke("SE_COM", 12);
         _rejectUntil = _ticks + 120;
     }
@@ -111,7 +111,7 @@ public sealed class EntrySceneHost : IEntryScreen
         if (Card is not null || _refuseAt >= 0 || _entry is null)
             return false;
         _refuseAt = _ticks;
-        Parts.ShowCardBand(IndicatorParts.CardBand.AlreadyRead);
+        Parts.ShowCard("playing");
         PlayCue?.Invoke("SE_COM", 12);
         return true;
     }
@@ -226,7 +226,7 @@ public sealed class EntrySceneHost : IEntryScreen
         {
             if (!playing[side])
             {
-                Parts.SetEntryBoardVisible(side, false);
+                Parts.HideEntryBoard(side);
                 Parts.SetIndicator(side, 0);
                 continue;
             }
@@ -265,7 +265,7 @@ public sealed class EntrySceneHost : IEntryScreen
         }
         if (_ticks == _rejectUntil)
         {
-            Parts.HideCardBand();
+            Parts.ShowCard(null);
             if (Session.JoinedCount == 0 && Card is null && !canPay())
                 ReturnToAttract?.Invoke();
         }
@@ -278,7 +278,7 @@ public sealed class EntrySceneHost : IEntryScreen
         if (_refuseAt >= 0 && _ticks - _refuseAt == RefuseReplyTicks)
         {
             _refuseAt = -1;
-            Parts.HideCardBand();
+            Parts.ShowCard(null);
         }
         if (_cardReadAt >= 0)
         {
@@ -287,13 +287,13 @@ public sealed class EntrySceneHost : IEntryScreen
                 Don?.SetDialogDon(true);
             else if (since == BandOkTicks)
             {
-                Parts.ShowCardBand(IndicatorParts.CardBand.ReadOk);
+                Parts.ShowCard("read");
                 PlayCue?.Invoke("SE_COM", 16); // traced with the green band
             }
             else if (since == ServerReplyTicks)
             {
                 _cardReadAt = -1;
-                Parts.HideCardBand();
+                Parts.ShowCard(null);
                 if (Card is not null)
                     openCardDialog();
             }
@@ -494,7 +494,7 @@ public sealed class EntrySceneHost : IEntryScreen
     {
         if (Card is { } card && _entry is not null)
         {
-            Parts.ShowCardBand(IndicatorParts.CardBand.Reading);
+            Parts.ShowCard("reading");
             Parts.ShowCardName(TaikoPlayerName(card), card);
             Don?.SetLook(2, card.Look); // the dialog's Don, before its costume "loads"
             _cardReadAt = _ticks; // Advance: dialog Don, green band, ReplyServer

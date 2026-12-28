@@ -147,8 +147,13 @@ internal sealed partial class GameShell
             return null;
         }).Handle("screen.music", arguments =>
         {
+            if (arguments is [] or [{ Kind: LumenHostValueKind.Undefined }, ..])
+            {
+                sounds.StopScreenMusic();
+                return null;
+            }
             if (arguments is not [{ Kind: LumenHostValueKind.Text } track, ..])
-                return "screen.music takes a track's name";
+                return "screen.music takes a track's name, or none";
             sounds.StartScreenMusic(track.AsString(), loop: arguments is not [_, { Kind: LumenHostValueKind.Boolean } once, ..] || !once.AsBoolean());
             return null;
         }).Handle("sound.stop", _ =>

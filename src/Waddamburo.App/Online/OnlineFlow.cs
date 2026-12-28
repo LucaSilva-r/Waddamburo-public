@@ -103,12 +103,8 @@ internal class OnlineFlow(GameShell shell) : FlowScene(shell)
     // A drum's name board: a player's, or none.
     private void showBoard(int side, Waddamburo.Game.Scores.ScoreProfile? profile)
     {
-        if (Shell.Active.Movie($"online-board-{side}") is not { } board)
-            return;
-        if (profile is not null)
-            Shell.Hosts.ShowNameBoard(board, side, profile, profile.DisplayName);
-        else
-            board.TryInvokeCallback("SetVisible", [LumenHostValue.FromBoolean(false)]);
+        if (Shell.Active.Movie($"online-board-{side}") is { } board)
+            Shell.Hosts.ShowNameBoard(board, side, profile, profile?.DisplayName);
     }
 
     private void updateEntryIndicators(LumenPlayer[] movies)
@@ -130,15 +126,9 @@ internal class OnlineFlow(GameShell shell) : FlowScene(shell)
             if (role == "online-guide")
             {
                 if (_guideSide == -2)
-                {
-                    player.TryInvokeCallback("SetScene", [LumenHostValue.FromNumber(1)]);
-                    for (var drum = 0; drum < 2; drum++)
-                        player.TryInvokeCallback("SetType", [LumenHostValue.FromNumber(drum), LumenHostValue.FromNumber(0)]);
-                }
-                else if (_guideSide >= 0)
-                    player.TryInvokeCallback("SetType", [LumenHostValue.FromNumber(_guideSide), LumenHostValue.FromNumber(0)]);
-                if (active >= 0)
-                    player.TryInvokeCallback("SetType", [LumenHostValue.FromNumber(active), LumenHostValue.FromNumber(2)]);
+                    player.Emit("screen.ready");
+                for (var drum = 0; drum < 2; drum++)
+                    player.Publish("player.legend", LumenHostValue.FromNumber(drum == active ? 2 : 0), drum + 1);
             }
         }
         // This player's board on their side; in a room the partner's on the other.

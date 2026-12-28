@@ -62,11 +62,9 @@ public sealed class GreenScreenHosts(
         // The title waits for the end of its jingle (traced).
         if (screen == FlowScenes.Title && sounds?.MusicPlaying == true)
             return false;
-        // reward_shop's NotifyEndSequence (exit, or the 100 s are up).
-        if (screen == FlowScenes.RewardShop)
-            return RewardShop?.Ended == true;
         // The revival and the credit's last screens. Where the game's movie calls its host instead, its translator sets the flag.
-        return movies.Any(static movie => movie.Translated && LumenPlayerCalls.IsEnd(movie));
+        // (The medal screen's end only lets the game over under it go on.)
+        return movies.Any(movie => movie.Translated && LumenPlayerCalls.IsEnd(movie) && (movie != _shopMovie || screen != FlowScenes.GameOver));
     }
 
     public void Poll(SceneId screen)
@@ -82,14 +80,14 @@ public sealed class GreenScreenHosts(
             _entry?.Advance();
         else if (screen == FlowScenes.GameOver)
         {
-            RewardShop?.Tick(); // the medal screen over it
+            pollShop(); // the medal screen over it
             tellGameOverWaits();
         }
         else if (screen == FlowScenes.RewardShop)
         {
-            RewardShop?.Tick();
+            pollShop();
             // Home's reward animation: its medal music fades out with the picture (the fade takes half a second).
-            if (RewardShop?.Ended == true && medals.Showing is not null && !_medalMusicFading)
+            if (shopOver && medals.Showing is not null && !_medalMusicFading)
             {
                 _medalMusicFading = true;
                 sounds?.StopMusic(TimeSpan.FromSeconds(0.5));
@@ -140,14 +138,12 @@ public sealed class GreenScreenHosts(
         else if (screen == FlowScenes.GameOver)
         {
             sounds?.StopMusic();
-            RewardShop = null;
+            _shopMovie = null;
         }
         else if (screen == FlowScenes.RewardShop)
         {
-            sounds?.RewardShop.StopMusic();
-            if (medals.Showing is not null)
-                sounds?.StopMusic();
-            RewardShop = null;
+            sounds?.StopMusic();
+            _shopMovie = null;
             _medalMusicFading = false;
         }
     }
@@ -180,8 +176,13 @@ public sealed class GreenScreenHosts(
     /// <summary>The lobby's scenery from the installed entry.</summary>
     public LobbyArtwork? LobbyArt { get; init; }
 
-    public void ShowNameBoard(LumenPlayer board, int side, ScoreProfile profile, string? name = null) =>
-        GuestNameBoard.Show(board, side, name, profile: profile);
+    public void ShowNameBoard(LumenPlayer board, int side, ScoreProfile? profile, string? name = null)
+    {
+        if (profile is null)
+            GuestNameBoard.Tell(board, "hide");
+        else
+            GuestNameBoard.Show(board, side, name, profile: profile);
+    }
 
     public void LobbyShown(LumenPlayer movie) => LobbyArt?.InstallMotion(movie);
 
@@ -305,9 +306,6 @@ public sealed class GreenScreenHosts(
 
     /// <summary>Whether Green's AI battle movies are installed (the entry's mode select offers it only then).</summary>
 
-
-    /// <summary>The reward shop on stage (the medal screen or a shopping visit).</summary>
-    public RewardShopHostBinding? RewardShop { get; set; }
 
     /// <summary>Called when a player joins at entry (coin mode updates the indicator panel).</summary>
     public Action<int>? EntryJoined { get; init; }
@@ -676,16 +674,16 @@ public sealed class GreenScreenHosts(
 
     private LumenLayerHost modeTutorialHost() => translated("tutorial", null, more: (requests, _) => requests.Handle("timer.resume", _ =>
     {
-        _tutorialCounter?.TryInvokeCallback("Resume", []);
+        _tutorialCounter?.Emit("timer.pause", LumenHostValue.FromBoolean(false));
         return null;
     }));
 
     private void setUpTutorialCounter(LumenPlayer counter)
     {
         _tutorialCounter = counter;
-        counter.TryInvokeCallback("SetMusicNum", [LumenHostValue.FromNumber(0)]);
-        counter.TryInvokeCallback("Start", [LumenHostValue.FromNumber(120), LumenHostValue.FromBoolean(true)]);
-        counter.TryInvokeCallback("Pause", []);
+        counter.Emit("screen.ready");
+        counter.Emit("timer.start", LumenHostValue.FromNumber(120));
+        counter.Emit("timer.pause", LumenHostValue.FromBoolean(true));
     }
 
     private LumenLayerHost tutorialHost() => translated("tutorial", DonPresentationLayout.Gameplay, more: (requests, player) =>
@@ -745,46 +743,48 @@ public sealed class GreenScreenHosts(
 
     // The medal screen, when there is one, goes first.
     private void tellGameOverWaits() =>
-        _gameOver?.Publish("gameover.waiting", LumenHostValue.FromBoolean(medals.Showing is not null && RewardShop?.Ended != true));
+        _gameOver?.Publish("gameover.waiting", LumenHostValue.FromBoolean(medals.Showing is not null && !shopOver));
 
-    private LumenLayerHost rewardShopHost()
+    // --- The reward shop: a credit's medals and rewards (over the game over, or home's "New rewards"), or a visit to buy ---
+
+    private LumenPlayer? _shopMovie;
+    private IReadOnlyList<int> _shopPlayers = [];
+    private bool _shopNamed, _shopTimed, _shopTimerRuns;
+    private int _shopBuyer;
+    private Task<ShopPurchase?>? _purchase;
+
+    private bool shopOver => _shopMovie is { } movie && LumenPlayerCalls.IsEnd(movie);
+
+    private void pollShop()
     {
-        var player = medals.Showing ?? throw new InvalidOperationException("reward_shop without a carded player.");
-        var (season, telop) = Waddamburo.Game.Scores.DonMedals.Season(DateOnly.FromDateTime(DateTime.Now));
-        var binding = RewardShop = new RewardShopHostBinding(season, telop, player, sounds?.RewardShop, parts: _parts);
-        var layer = rewardShopLayer(binding, season);
-        if (player.Rewards is not { Count: > 0 })
-            return layer;
-        // The reward sliders' fills (rewardicon_/rewardname_<n>p_<index>, in PushReward order): a costume's icon and name
-        // plate, a song's title.
-        var songs = new SongSelectCatalogView(catalog).Categories.SelectMany(category => category.Songs.Select(song => (Song: song, Category: category)))
-            .Where(static entry => entry.Song.Descriptor.Key.Source == SongSourceKind.Stock)
-            .GroupBy(static entry => entry.Song.Descriptor.Key.StableId).ToDictionary(static group => group.Key, static group => group.First());
-        var rewards = player.Rewards.Where(reward => installed(reward.Type, reward.Id, reward.MusicId, songs.ContainsKey)).ToList();
-        binding = RewardShop = new RewardShopHostBinding(season, telop, player with { Rewards = rewards }, sounds?.RewardShop, parts: _parts);
-        layer = rewardShopLayer(binding, season);
-        return new LumenLayerHost(binding, movie =>
+        // The parts are set up as their movies are; the names come first (traced).
+        if (_shopMovie is { } movie && _parts is { } parts && parts.PollReady())
         {
-            layer.Initialize?.Invoke(movie);
-            var side = $"{player.Side + 1}p";
-            for (var index = 0; index < rewards.Count; index++)
+            if (!_shopNamed)
+                parts.ShowShopNames(_shopPlayers);
+            _shopNamed = true;
+            if (_shopTimed && !_shopTimerRuns)
             {
-                var reward = rewards[index];
-                if (reward.Type is 3 or 4 or 5)
-                {
-                    var set = reward.Type switch { 3 => 0, 5 => 1, _ => 2 };
-                    movie.SetNativeFill($"rewardicon_{side}_{index}", CostumeIconTextures.Key(set, reward.Id));
-                    movie.SetNativeFill($"rewardname_{side}_{index}", CostumeIconTextures.NameKey(set, reward.Id));
-                }
-                else if (reward.MusicId is { } musicId && songs.TryGetValue(musicId, out var entry))
-                    movie.SetNativeFill($"rewardname_{side}_{index}", textures.GetTransitionTitle(entry.Song));
+                _shopTimerRuns = true;
+                parts.StartCountdown(100);
             }
-        });
+        }
+        if (_purchase is not { IsCompleted: true } purchase)
+            return;
+        _purchase = null;
+        var answer = purchase.IsCompletedSuccessfully && purchase.Result is { Result: "ok" } bought ? bought : null;
+        if (answer is not null && !arcade.Home)
+            _parts?.ShowPurchase("bought");
+        _shopMovie?.Emit("shop.answer", answer is null ? LumenHostValue.Undefined : LumenHostValue.FromNumber(answer.Medals));
     }
 
-    // The season's art in reward_shop's fills and the players' Don-chan in their costumes (don1pM / don2pM), as at the entry.
-    private LumenLayerHost rewardShopLayer(RewardShopHostBinding binding, int season) => new(binding, movie =>
+    // What both screens show: the season's art and the players' Don-chan in their costumes (don1pM / don2pM), as at the entry.
+    private LumenLayerHost shopScreen(int season, string telop, IReadOnlyList<int> players, bool open, Action<LumenPlayer> tell,
+        Action<WdRequests, LumenPlayer>? more = null) => translated("shop", DonPresentationLayout.Standard, movie =>
     {
+        _shopMovie = movie;
+        _shopPlayers = players;
+        _shopNamed = _shopTimed = _shopTimerRuns = false;
         // ponytail: slot names guessed from the movie's strings; checked on screen.
         movie.SetNativeFill("season_BG", SeasonArt.Key("BG", season));
         movie.SetNativeFill("season_thema", SeasonArt.Key("thema", season));
@@ -792,11 +792,55 @@ public sealed class GreenScreenHosts(
         {
             movie.SetNativeFill($"season_fan_{side + 1}p", SeasonArt.Key("daishi_1p2p", season, side));
             movie.SetNativeFill($"medalbase{side + 1}p", SeasonArt.Key("medal_1p2p", season, side));
+            movie.Publish("player.joined", LumenHostValue.FromBoolean(players.Contains(side)), side + 1);
         }
-        if (don is not null)
-            DonLumenBinding.Attach(movie, don);
-        binding.Attach(movie);
-    });
+        movie.Publish("shop.open", LumenHostValue.FromBoolean(open));
+        movie.Publish("shop.season", LumenHostValue.FromNumber(season));
+        movie.Publish("shop.telop", LumenHostValue.FromString(telop));
+        movie.Publish("shop.medalCap", LumenHostValue.FromNumber(DonMedals.Cap));
+        movie.Publish("timer.frozen", LumenHostValue.FromBoolean(!countdown));
+        tell(movie);
+    }, more);
+
+    private Dictionary<string, (SongSelectSong Song, SongSelectCategory Category)> stockSongs() =>
+        new SongSelectCatalogView(catalog).Categories.SelectMany(category => category.Songs.Select(song => (Song: song, Category: category)))
+            .Where(static entry => entry.Song.Descriptor.Key.Source == SongSourceKind.Stock)
+            .GroupBy(static entry => entry.Song.Descriptor.Key.StableId).ToDictionary(static group => group.Key, static group => group.First());
+
+    // A costume's icon set, by the shop's kinds: a whole one (3), a body (4), a head (5).
+    private static int iconSet(int type) => type switch { 3 => 0, 5 => 1, _ => 2 };
+
+    private LumenLayerHost rewardShopHost()
+    {
+        var player = medals.Showing ?? throw new InvalidOperationException("reward_shop without a carded player.");
+        var (season, telop) = DonMedals.Season(DateOnly.FromDateTime(DateTime.Now));
+        var songs = player.Rewards is { Count: > 0 } ? stockSongs() : [];
+        var rewards = (player.Rewards ?? []).Where(reward => installed(reward.Type, reward.Id, reward.MusicId, songs.ContainsKey)).ToList();
+        return shopScreen(season, telop, [player.Side], open: false, movie =>
+        {
+            // Waddamburo's wallet is already earned minus spent.
+            movie.Publish("shop.medals", LumenHostValue.FromNumber(player.MedalsBefore + player.Credit.Medals), player.Side + 1);
+            movie.Publish("shop.medalsPaid", LumenHostValue.FromNumber(player.Credit.Medals));
+            movie.Publish("shop.bonusDay", LumenHostValue.FromBoolean(player.Credit.Daily));
+            movie.Publish("shop.bonusWeek", LumenHostValue.FromBoolean(player.Credit.Weekly));
+            movie.Publish("shop.bonusMonth", LumenHostValue.FromBoolean(player.Credit.Monthly));
+            // The reward sliders' fills (rewardicon_/rewardname_<n>p_<index>): a costume's icon and name plate, a song's title.
+            for (var index = 0; index < rewards.Count; index++)
+            {
+                var reward = rewards[index];
+                movie.PublishItem("shop.rewardType", index, LumenHostValue.FromNumber(reward.Type));
+                movie.PublishItem("shop.rewardId", index, LumenHostValue.FromNumber(reward.Id));
+                var slot = $"{player.Side + 1}p_{index}";
+                if (reward.Type is 3 or 4 or 5)
+                {
+                    movie.SetNativeFill($"rewardicon_{slot}", CostumeIconTextures.Key(iconSet(reward.Type), reward.Id));
+                    movie.SetNativeFill($"rewardname_{slot}", CostumeIconTextures.NameKey(iconSet(reward.Type), reward.Id));
+                }
+                else if (reward.MusicId is { } musicId && songs.TryGetValue(musicId, out var entry))
+                    movie.SetNativeFill($"rewardname_{slot}", textures.GetTransitionTitle(entry.Song));
+            }
+        });
+    }
 
     // Whether this install can show a good TaikOnline serves (the latest Green revision's): a stock song in the library, a
     // costume or puchi with its model. Tones always pass.
@@ -811,8 +855,8 @@ public sealed class GreenScreenHosts(
     private static readonly string[] ShopGenres = ["J-POP", "アニメ", "ボーカロイド", "童謡", "バラエティ", "クラシック", "ゲームミュージック", "ナムコオリジナル"];
 
     /// <summary>
-    /// The reward shop after a card entry (shopping mode): the season's goods TaikOnline serves, songs found in the stock
-    /// library by musicid (their genre, stars, title and preview), costumes previewed on the player's Don.
+    /// The reward shop after a card entry: the season's goods TaikOnline serves, songs found in the stock library by musicid
+    /// (their genre, stars, title and preview), costumes previewed on the player's Don.
     /// </summary>
     private LumenLayerHost rewardShopVisitHost()
     {
@@ -820,56 +864,99 @@ public sealed class GreenScreenHosts(
         // Each joined drum: a card whose shop came in buys with its medals; anyone else (a guest, a card the server missed)
         // only looks.
         int[] joined = Credit.TwoPlayers ? [0, 1] : [Credit.PlayerSide];
-        var view = new SongSelectCatalogView(catalog);
-        var songs = view.Categories.SelectMany(category => category.Songs.Select(song => (Song: song, Category: category)))
-            .Where(static entry => entry.Song.Descriptor.Key.Source == SongSourceKind.Stock)
-            .GroupBy(static entry => entry.Song.Descriptor.Key.StableId).ToDictionary(static group => group.Key, static group => group.First());
+        var songs = stockSongs();
         (SongSelectSong Song, SongSelectCategory Category)? song(int id) =>
             state.Goods.FirstOrDefault(goods => goods.Type == 1 && goods.Id == id)?.MusicId is { } musicId
             && songs.TryGetValue(musicId, out var entry) ? entry : null;
-        bool[] owned(ShopGoods item) => [shop.Owns(0, item.No), shop.Owns(1, item.No)];
-        var goods = state.Goods.Where(item => installed(item.Type, item.Id, item.MusicId, songs.ContainsKey)).Select(item => song(item.Id) is { } entry && item.Type == 1
-            ? new RewardShopGoods(item, owned(item), Array.IndexOf(ShopGenres, entry.Category.AuthoredLabel) + 1,
-                [.. new[] { TaikoCourse.Easy, TaikoCourse.Normal, TaikoCourse.Hard, TaikoCourse.Oni }.Select(course => entry.Song.Level(course) ?? 0)])
-            : new RewardShopGoods(item, owned(item))).ToList();
-        var dressed = new[] { true, true }; // each Don wears its player's own look
-        var visit = new RewardShopVisit(goods, joined, [shop.Medals(0), shop.Medals(1)], shop.Purchase,
-            (side, type, id) =>
+        var goods = state.Goods.Where(item => installed(item.Type, item.Id, item.MusicId, songs.ContainsKey)).ToList();
+        return shopScreen(state.SeasonId, state.Telop, joined, open: true, movie =>
+        {
+            foreach (var side in joined)
+                if (shop.Medals(side) is { } wallet)
+                    movie.Publish("shop.medals", LumenHostValue.FromNumber(wallet), side + 1);
+            // The goods boxes' icons (CostumeIconFillrect clips attached as goods_icon_<box>): box 0 is the exit, costumes from
+            // box 1, songs and tones from box 12 (the movie's UpdateLineup). The game draws them without being asked.
+            var (costumeBox, songBox) = (1, 12);
+            for (var index = 0; index < goods.Count; index++)
             {
-                // A song plays its preview; a costume (kigurumi 3, head 5, body 4) is worn alone; -2 (the exit) and songs bring back the
-                // player's own look. True: the Don changes (the movie waits for FinishCostumeLoad).
+                var good = goods[index];
+                foreach (var (name, value) in new[] { ("shop.goodNo", good.No), ("shop.goodType", good.Type), ("shop.goodId", good.Id), ("shop.goodPrice", good.Price) })
+                    movie.PublishItem(name, index, LumenHostValue.FromNumber(value));
+                for (var side = 0; side < 2; side++)
+                    movie.PublishItem("shop.goodOwned", index * 2 + side, LumenHostValue.FromBoolean(shop.Owns(side, good.No)));
+                if (good.Type == 1 && song(good.Id) is var (entry, category))
+                {
+                    movie.PublishItem("shop.goodGenre", index, LumenHostValue.FromNumber(Array.IndexOf(ShopGenres, category.AuthoredLabel) + 1));
+                    for (var course = 0; course < 4; course++)
+                        movie.PublishItem("shop.goodStars", index * 4 + course, LumenHostValue.FromNumber(entry.Level(TaikoCourse.Easy + course) ?? 0));
+                }
+                var box = good.Type is 1 or 2 ? songBox++ : costumeBox++;
+                if (good.Type is 3 or 4 or 5)
+                    movie.SetNativeFill($"goods_icon_{box}", CostumeIconTextures.Key(iconSet(good.Type), good.Id));
+            }
+        }, (requests, movie) =>
+        {
+            static int? whole(LumenHostValue value) => value.Kind == LumenHostValueKind.Number ? (int)value.AsNumber() : null;
+            requests.Handle("shop.picture", arguments =>
+            {
+                if (arguments is not [{ Kind: LumenHostValueKind.Text } clip, { Kind: LumenHostValueKind.Text } picture, var kind, var number]
+                    || whole(kind) is not { } type || whole(number) is not { } id)
+                    return "shop.picture takes a clip, a picture (name, icon or title), a kind and a number";
+                LumenNativeSurfaceKey? surface = (picture.AsString(), type) switch
+                {
+                    // The detail's song name is vertical, like Song Select's boards.
+                    ("title", 1) when song(id) is var (entry, category) => textures.GetSongTitle(entry, category.BoardStyle, SongBoardTextureKind.Expanded),
+                    ("name", 3 or 4 or 5) => CostumeIconTextures.NameKey(iconSet(type), id),
+                    ("icon", 3 or 4 or 5) => CostumeIconTextures.Key(iconSet(type), id),
+                    _ => null,
+                };
+                if (surface is { } drawn)
+                    movie.SetNativeFill(clip.AsString(), drawn);
+                return null;
+            }).Handle("shop.preview", arguments =>
+            {
+                if (arguments is not [var drum, var kind, var number] || whole(drum) is not (1 or 2) || whole(kind) is not { } type || whole(number) is not { } id)
+                    return "shop.preview takes a drum (1 or 2), a kind and a number";
                 // ponytail: one preview player; the last cursor to move picks the song.
                 if (type == 1 && song(id) is { Song.Descriptor: { AudioAsset: { } audio } descriptor })
                     previews.SetPreview(new SongPreviewRequest(descriptor.Key, audio, descriptor.PreviewStart ?? TimeSpan.Zero));
                 else
                     previews.Silence();
-                if (don is null || side is not (0 or 1))
-                    return false;
+                var side = whole(drum)!.Value - 1;
                 if (type is 3 or 4 or 5)
-                {
-                    don.SetCostume(side, new DonCostume(type == 3 ? id : null, type == 5 ? id : 0, type == 4 ? id : 0, 0));
-                    dressed[side] = false;
-                    return true;
-                }
-                if (dressed[side])
-                    return false;
-                don.SetLook(side, TaikoGuest.Profiles[side]?.Look);
-                dressed[side] = true;
-                return true;
-            },
-            (slot, type, id) => type switch
+                    don?.SetCostume(side, new DonCostume(type == 3 ? id : null, type == 5 ? id : 0, type == 4 ? id : 0, 0));
+                else
+                    don?.SetLook(side, TaikoGuest.Profiles[side]?.Look);
+                return null;
+            }).Handle("shop.buy", arguments =>
             {
-                // The detail's song name is vertical, like Song Select's boards.
-                1 when slot is 10 or 11 && song(id) is var (entry, category) =>
-                    textures.GetSongTitle(entry, category.BoardStyle, SongBoardTextureKind.Expanded),
-                3 or 4 or 5 => slot is 6 or 7 ? CostumeIconTextures.NameKey(iconSet(type), id) : CostumeIconTextures.Key(iconSet(type), id),
-                _ => null,
-            },
-            static (type, id) => type is 3 or 4 or 5 ? CostumeIconTextures.Key(iconSet(type), id) : null) { ServerMessages = !arcade.Home };
-        // Shop TYPE_SUIT 3 / TYPE_HEAD 5 / TYPE_BODY 4 → the icon sets kigurumi 0, head 1, body 2.
-        static int iconSet(int type) => type switch { 3 => 0, 5 => 1, _ => 2 };
-        var binding = RewardShop = new RewardShopHostBinding(state.SeasonId, state.Telop, null, sounds?.RewardShop, visit, don, _parts);
-        return rewardShopLayer(binding, state.SeasonId);
+                if (arguments is not [var drum, var number] || whole(drum) is not (1 or 2) || whole(number) is not { } no)
+                    return "shop.buy takes a drum (1 or 2) and a good's number";
+                if (_purchase is not null)
+                    return "a purchase is under way";
+                _shopBuyer = whole(drum)!.Value - 1;
+                _purchase = shop.Purchase(_shopBuyer, no);
+                // "Connecting", for authenticity; home skips the wait it suggests.
+                if (!arcade.Home)
+                    _parts?.ShowPurchase("connecting");
+                return null;
+            }).Handle("shop.answered", _ =>
+            {
+                _parts?.ShowPurchase(null);
+                return null;
+            }).Handle("timer.run", arguments =>
+            {
+                if (arguments is not [{ Kind: LumenHostValueKind.Boolean } on])
+                    return "timer.run takes true or false";
+                if (!_shopTimerRuns)
+                    _shopTimed |= on.AsBoolean(); // its counter may come after it
+                else if (on.AsBoolean())
+                    _parts?.ResumeCountdown();
+                else
+                    _parts?.PauseCountdown();
+                return null;
+            });
+        });
     }
 
     private bool _attractMuted;

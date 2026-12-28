@@ -71,7 +71,7 @@ internal sealed partial class SongSelectFlow(GameShell shell, GameplayFlow gamep
     {
         if (Shell.Active.Id == FlowScenes.DaniSelect)
         {
-            if (Shell.Active.Player.Layers.Select(static layer => layer.Player).FirstOrDefault(static movie => movie.UsesProvider) is { } ours)
+            if (Shell.Active.Player.Layers.Select(static layer => layer.Player).FirstOrDefault(static movie => movie.UsesProvider && !movie.Translated) is { } ours)
                 tellDanSelect(ours);
         }
         else if (Shell.Active.Id == FlowScenes.SongSelect && Shell.Hosts.SongSelect is { } host

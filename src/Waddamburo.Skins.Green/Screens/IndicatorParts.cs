@@ -24,6 +24,7 @@ public sealed class IndicatorParts(IndicatorPartsScene scene, bool countdown)
     private readonly List<(LumenPlayer Player, Action Setup)> _pending = [];
     private LumenPlayer? _counter;
     private LumenPlayer? _indicator;
+    private LumenPlayer? _message;
     private readonly List<LumenPlayer> _nameBoards = [];
 
     /// <summary>The cabinet's countdown option: when off, timers show but never run out.</summary>
@@ -49,108 +50,99 @@ public sealed class IndicatorParts(IndicatorPartsScene scene, bool countdown)
     {
         _pending.RemoveAll(part =>
         {
-            // A stand-in (no such movie) never registers any and takes every call.
-            // One of ours reads the provider: nothing to set up.
-            if (!part.Player.HasCallbacks && !part.Player.StandIn && !part.Player.UsesProvider) return false;
+            // A stand-in (no such movie) never registers any. One of ours reads the provider: nothing to wait for.
+            if (!part.Player.HasCallbacks && !part.Player.StandIn && !(part.Player.UsesProvider && !part.Player.Translated)) return false;
             part.Setup();
             return true;
         });
         return _pending.Count == 0;
     }
 
-    /// <summary>Host StartTimer: the counter counts itself (countdown on) or just shows the time.</summary>
-    public void StartCountdown(double seconds)
+    private void setup(string movie, LumenPlayer player)
     {
-        if (_counter is not { } counter) return;
-        if (scene == IndicatorPartsScene.RewardShop)
-            call(counter, "Tween_FadeIn"); // the shop's counter fades in as it starts (traced)
-        if (Countdown)
-            call(counter, "Start", number(seconds), LumenHostValue.FromBoolean(true));
-        else
+        switch (movie)
         {
-            call(counter, "SetTime", number(seconds));
-            call(counter, "Stop");
+            case "indicator":
+                _indicator = player;
+                break;
+            case "player_name":
+                _nameBoards.Add(player);
+                GuestNameBoard.Tell(player, "hide"); // until its player is known
+                break;
+            case "time_counter":
+                _counter = player;
+                player.Publish("timer.shown", LumenHostValue.FromBoolean(ShowCounter));
+                player.Publish("timer.frozen", LumenHostValue.FromBoolean(!Countdown));
+                if (scene == IndicatorPartsScene.SongSelect)
+                {
+                    player.Publish("song.stage", LumenHostValue.FromNumber(MusicNumber));
+                    player.Publish("song.finalStage", LumenHostValue.FromBoolean(FinalStage));
+                }
+                break;
+            case "over_msg":
+                _message = player;
+                break;
+            case "ai_rank_panel" or "ai_rankup_todo" or "tension":
+                foreach (var (name, value) in new[] { ("ai.rank", AiPanels.Rank), ("ai.toRank", AiPanels.PointsToNextRank), ("ai.wins", AiPanels.Wins),
+                    ("ai.toReward", AiPanels.WinsToNextReward), ("ai.mood", AiPanels.Tension + 1) })
+                    player.Publish(name, LumenHostValue.FromNumber(value));
+                break;
         }
-        if (!ShowCounter)
-            call(counter, "SetVisible", LumenHostValue.FromBoolean(false));
+        player.Emit("screen.ready");
     }
 
-    public void StopCountdown() => callCounter("Stop");
+    // --- The countdown ---
 
-    /// <summary>Lumen.SetIndicator(player, bits): the header's per-player legend (0 = not joined).</summary>
-    public void SetIndicator(int player, int bits)
-    {
-        if (_indicator is { } indicator)
-            call(indicator, "SetType", number(player), number(bits));
-    }
+    public void StartCountdown(double seconds) => _counter?.Emit("timer.start", LumenHostValue.FromNumber(seconds));
 
-    /// <summary>
-    /// The game re-hides the name boards whenever the entry reports its data select state; a board a
-    /// card was given to stays (traced session13-card).
-    /// </summary>
-    /// <summary>Shows or hides a drum's entry name board (the home setup's "not playing" side).</summary>
-    public void SetEntryBoardVisible(int side, bool visible)
+    public void StopCountdown() => _counter?.Emit("timer.stop");
+
+    public void PauseCountdown() => _counter?.Emit("timer.pause", LumenHostValue.FromBoolean(true));
+
+    public void ResumeCountdown() => _counter?.Emit("timer.pause", LumenHostValue.FromBoolean(false));
+
+    // --- The legend and the message band ---
+
+    /// <summary>The header's per-player legend (0 = not joined).</summary>
+    public void SetIndicator(int player, int bits) => _indicator?.Publish("player.legend", LumenHostValue.FromNumber(bits), player + 1);
+
+    /// <summary>The card band (card.step): reading, read, failed, playing (its player is in already) or none.</summary>
+    public void ShowCard(string? step) => message("card.step", step);
+
+    /// <summary>A purchase's band (shop.server): connecting, bought or none.</summary>
+    public void ShowPurchase(string? step) => message("shop.server", step);
+
+    private void message(string name, string? step) =>
+        _message?.Publish(name, step is null ? LumenHostValue.Undefined : LumenHostValue.FromString(step));
+
+    // --- The name boards. The entry's (FlowScenes): 0 the card's centre board, 1 the left drum's, 2 the right drum's. ---
+
+    // A board a card was given to stays when the game hides the others (traced session13-card).
+    private readonly HashSet<int> _claimedBoards = [];
+
+    /// <summary>Hides a drum's entry name board (the home setup's "not playing" side).</summary>
+    public void HideEntryBoard(int side)
     {
         if (_nameBoards.Count >= 3)
-            call(_nameBoards[1 + side], "SetVisible", LumenHostValue.FromBoolean(visible));
+            GuestNameBoard.Tell(_nameBoards[1 + side], "hide");
     }
 
+    /// <summary>The game re-hides the name boards whenever the entry reports its data select state.</summary>
     public void HideNameBoards()
     {
         for (var index = 0; index < _nameBoards.Count; index++)
             if (!_claimedBoards.Contains(index))
-                call(_nameBoards[index], "SetVisible", LumenHostValue.FromBoolean(false));
+                GuestNameBoard.Tell(_nameBoards[index], "hide");
     }
 
-    private LumenPlayer? _overMessage;
-
-    /// <summary>over_msg messages (its LABEL table): the card band while reading, then its result.</summary>
-    // AlreadyRead: このデータはすでに読みこんでいます, a card already playing (traced session-samecard2).
-    public enum CardBand { Reading = 0, ReadOk = 2, ReadNg = 7, AlreadyRead = 11 }
-
-    /// <summary>
-    /// The card band (traced session15-card-band): over_msg SetType(clear_reading) and TweenVisible(true,
-    /// 15, 0) when the card is read, SetType(clear_reading_ok) green 0.7 s later (error_reading_ng red on
-    /// a failure), faded out at ReplyServer.
-    /// </summary>
-    public void ShowCardBand(CardBand band)
-    {
-        if (_overMessage is not { } overMessage)
-            return;
-        call(overMessage, "SetType", number((int)band));
-        if (band != CardBand.ReadOk) // green replaces the reading band in place; the others appear
-            call(overMessage, "TweenVisible", LumenHostValue.FromBoolean(true), number(15), number(0));
-    }
-
-    /// <summary>
-    /// over_msg showing message <paramref name="type"/> (its LABEL table): the shop's purchase shows 0 (connecting) then 27
-    /// (traced session-rewards-1), hidden by <see cref="HideCardBand"/>.
-    /// </summary>
-    public void ShowMessage(int type)
-    {
-        if (_overMessage is not { } overMessage)
-            return;
-        call(overMessage, "TweenVisible", LumenHostValue.FromBoolean(true), number(15), number(0));
-        call(overMessage, "SetType", number(type));
-    }
-
-    public void HideCardBand()
-    {
-        if (_overMessage is { } overMessage)
-            call(overMessage, "TweenVisible", LumenHostValue.FromBoolean(false), number(15), number(0));
-    }
-
-    // Entry boards (FlowScenes): 0 the card's centre board, 1 the left drum's, 2 the right drum's.
-    private readonly HashSet<int> _claimedBoards = [];
-
-    /// <summary>The drum holding a card joined: its board comes out of grey (traced SetCover(false), no Fadein).</summary>
+    /// <summary>The drum holding a card joined: its board comes out of grey (traced, no fade).</summary>
     public void UncoverEntryName(int side, string name)
     {
         if (_nameBoards.Count >= 3)
             GuestNameBoard.Show(_nameBoards[1 + side], side, name, visible: false);
     }
 
-    /// <summary>A card was read: its name goes on the centre board (SetPlayer 2), shown by <see cref="FadeInCardName"/>.</summary>
+    /// <summary>A card was read: its name goes on the centre board, shown by <see cref="FadeInCardName"/>.</summary>
     public void ShowCardName(string name, ScoreProfile? card = null)
     {
         if (_nameBoards.Count > 0)
@@ -164,16 +156,15 @@ public sealed class IndicatorParts(IndicatorPartsScene scene, bool countdown)
             GuestNameBoard.Show(_nameBoards[1 + side], side, "", profile: profile);
     }
 
-    /// <summary>NotifyDataSelect(1): the card waits for a drum; its board fades in.</summary>
+    /// <summary>The card waits for a drum; its board fades in.</summary>
     public void FadeInCardName()
     {
         if (_nameBoards.Count > 0)
-            call(_nameBoards[0], "Fadein");
+            GuestNameBoard.Tell(_nameBoards[0], "fadeIn");
     }
 
     /// <summary>
-    /// EntryData(side): the card's name moves to that drum's board, greyed until that player joins
-    /// (<see cref="UncoverEntryName"/>).
+    /// The card's name moves to that drum's board, greyed until that player joins (<see cref="UncoverEntryName"/>).
     /// </summary>
     public void ShowEntryName(int side, string name, bool joined, ScoreProfile? profile = null)
     {
@@ -181,9 +172,9 @@ public sealed class IndicatorParts(IndicatorPartsScene scene, bool countdown)
             return;
         var board = _nameBoards[1 + side];
         GuestNameBoard.Show(board, side, name, visible: false, cover: !joined, profile: profile);
-        call(board, "Fadein");
+        GuestNameBoard.Tell(board, "fadeIn");
         _claimedBoards.Add(1 + side);
-        call(_nameBoards[0], "SetVisible", LumenHostValue.FromBoolean(false));
+        GuestNameBoard.Tell(_nameBoards[0], "hide");
     }
 
     /// <summary>
@@ -195,104 +186,28 @@ public sealed class IndicatorParts(IndicatorPartsScene scene, bool countdown)
         if (scene != IndicatorPartsScene.SongSelect)
             return;
         for (var index = 0; index < _nameBoards.Count; index++)
-        {
-            var board = _nameBoards[index];
-            if (index >= sides.Count)
-            {
-                call(board, "SetVisible", LumenHostValue.FromBoolean(false));
-                continue;
-            }
-            GuestNameBoard.Show(board, sides[index]);
-        }
+            if (index < sides.Count)
+                GuestNameBoard.Show(_nameBoards[index], sides[index]);
+            else
+                GuestNameBoard.Tell(_nameBoards[index], "hide");
     }
 
-    /// <summary>The reward shop: board n is drum n's (left, right); a joined player's fades in (traced Fadein), the others stay hidden.</summary>
+    /// <summary>The reward shop: board n is drum n's (left, right); a joined player's fades in (traced), the others stay hidden.</summary>
     public void ShowShopNames(IReadOnlyList<int> sides)
     {
         for (var side = 0; side < Math.Min(2, _nameBoards.Count); side++)
             if (sides.Contains(side))
             {
                 GuestNameBoard.Show(_nameBoards[side], side, visible: false);
-                call(_nameBoards[side], "Fadein");
+                GuestNameBoard.Tell(_nameBoards[side], "fadeIn");
             }
     }
 
-    /// <summary>Song Select: a name board fades out under its player's option board, and back (traced Fadeout / Fadein).</summary>
+    /// <summary>Song Select: a name board fades out under its player's option board, and back (traced).</summary>
     public void FadeSongSelectName(int board, bool visible)
     {
         if (scene == IndicatorPartsScene.SongSelect && board < _nameBoards.Count)
-            call(_nameBoards[board], visible ? "Fadein" : "Fadeout");
-    }
-
-    public void PauseCountdown() => callCounter("Pause");
-
-    public void ResumeCountdown() => callCounter("Resume");
-
-    private void setup(string movie, LumenPlayer player)
-    {
-        var entry = scene == IndicatorPartsScene.Entry;
-        switch (movie)
-        {
-            case "indicator":
-                _indicator = player;
-                call(player, "SetScene", number(entry ? 1 : 2));
-                call(player, "SetType", number(0), number(0));
-                call(player, "SetType", number(1), number(0));
-                // Song select: the joined player's legend comes on right away (traced; P1 only for now).
-                if (!entry)
-                    call(player, "SetType", number(0), number(2));
-                break;
-            case "player_name":
-                // The Song Select guest board is populated after all parts have registered callbacks.
-                _nameBoards.Add(player);
-                call(player, "SetVisible", LumenHostValue.FromBoolean(false));
-                break;
-            case "time_counter":
-                _counter = player;
-                call(player, "SetMusicNum", number(0));
-                call(player, "SetTime", number(entry ? 50 : 100));
-                if (scene == IndicatorPartsScene.RewardShop)
-                    call(player, "SetVisible", LumenHostValue.FromBoolean(false));
-                else if (entry)
-                    call(player, "SetShadow", LumenHostValue.FromBoolean(true));
-                else
-                {
-                    call(player, "SetFinalStage", LumenHostValue.FromBoolean(FinalStage));
-                    call(player, "SetMusicNum", number(MusicNumber));
-                    call(player, "SetVisible", LumenHostValue.FromBoolean(true));
-                }
-                if (!ShowCounter)
-                    call(player, "SetVisible", LumenHostValue.FromBoolean(false));
-                break;
-            case "ai_rank_panel":
-                call(player, "AIRankPanelInitialize", number(AiPanels.Rank), number(AiPanels.PointsToNextRank),
-                    number(AiPanels.Wins), number(AiPanels.WinsToNextReward));
-                break;
-            case "ai_rankup_todo":
-                call(player, "AIRankupTodoInitialize", number(AiPanels.Rank));
-                break;
-            case "tension":
-                call(player, "AITensionInitialize", number(AiPanels.Tension));
-                break;
-            case "over_msg":
-                _overMessage = player;
-                call(player, "TweenVisible", LumenHostValue.FromBoolean(false), number(0), number(0));
-                break;
-        }
-    }
-
-    private void callCounter(string name)
-    {
-        if (_counter is { } counter) call(counter, name);
-    }
-
-    private static LumenHostValue number(double value) => LumenHostValue.FromNumber(value);
-
-    private static void call(LumenPlayer player, string name, params LumenHostValue[] arguments)
-    {
-        if (player.UsesProvider) return; // ours reads the provider
-        if (!player.TryInvokeCallback(name, arguments))
-            throw new InvalidDataException($"Indicator movie is missing callback '{name}'.");
+            GuestNameBoard.Tell(_nameBoards[board], visible ? "fadeIn" : "fadeOut");
     }
 }
 

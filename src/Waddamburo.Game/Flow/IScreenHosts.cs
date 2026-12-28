@@ -63,8 +63,8 @@ public interface IScreenHosts : ILumenLayerHostFactory, IScreenEnds
 
     // What only a game's own movies and sounds need; ours read the provider and play sounds by name.
 
-    /// <summary>Shows a player on one of the game's name boards (<paramref name="name"/>: in place of the profile's).</summary>
-    void ShowNameBoard(LumenPlayer board, int side, ScoreProfile profile, string? name = null)
+    /// <summary>Shows a player on one of the game's name boards (<paramref name="name"/>: in place of the profile's), or hides it (no profile).</summary>
+    void ShowNameBoard(LumenPlayer board, int side, ScoreProfile? profile, string? name = null)
     {
     }
 

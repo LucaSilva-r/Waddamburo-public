@@ -7,8 +7,8 @@ namespace Waddamburo.App.Home;
 
 /// <summary>
 /// Home, both frontends: Resume in the pause menu counts down on the timer movie (time_counter, as the entry shows
-/// it) before the song goes on, so the player is ready (as osu! does). Green's timer is driven by its callbacks, ours
-/// reads timer.left, a frontend's own (<see cref="ResumeTimer"/>) is shown each second; the caller gets each whole second
+/// it) before the song goes on, so the player is ready (as osu! does). Green's counts by itself from timer.start,
+/// ours reads timer.left, a frontend's own (<see cref="ResumeTimer"/>) is shown each second; the caller gets each whole second
 /// to sound it as its frontend does.
 /// </summary>
 internal sealed class ResumeCountdown
@@ -21,12 +21,9 @@ internal sealed class ResumeCountdown
     {
         Scene = scene;
         _own = own;
-        // Its callbacks register on its first frame. A timer of ours reads timer.left instead.
-        counter.Advance();
-        if (_own is not null || counter.UsesProvider)
-            return;
-        counter.TryInvokeCallback("SetMusicNum", [LumenHostValue.FromNumber(0)]);
-        counter.TryInvokeCallback("SetShadow", [LumenHostValue.FromBoolean(true)]);
+        counter.Advance(); // its callbacks register on its first frame
+        if (_own is null)
+            counter.Emit("screen.ready");
     }
 
     public static SceneDefinition Definition(SceneId id, ResumeTimer? own = null) => new(SceneDefinition.CurrentVersion, id, [
@@ -48,13 +45,8 @@ internal sealed class ResumeCountdown
             _own.Show(counter, Seconds);
             return;
         }
-        if (counter.UsesProvider)
-        {
-            counter.Publish("timer.left", LumenHostValue.FromNumber(Seconds));
-            return;
-        }
-        counter.TryInvokeCallback("SetVisible", [LumenHostValue.FromBoolean(true)]);
-        counter.TryInvokeCallback("Start", [LumenHostValue.FromNumber(Seconds), LumenHostValue.FromBoolean(true)]);
+        counter.Publish("timer.left", LumenHostValue.FromNumber(Seconds));
+        counter.Emit("timer.start", LumenHostValue.FromNumber(Seconds));
     }
 
     public void Cancel() => _ticksLeft = 0;
@@ -70,7 +62,7 @@ internal sealed class ResumeCountdown
             if (_ticksLeft % 60 == 0 && _ticksLeft > 0)
                 _own.Show(counter, _ticksLeft / 60);
         }
-        else if (counter.UsesProvider)
+        else
             counter.Publish("timer.left", _ticksLeft == 0 ? LumenHostValue.Undefined : LumenHostValue.FromNumber((_ticksLeft + 59) / 60));
         secondsLeft((_ticksLeft + 59) / 60);
         return _ticksLeft == 0;
