@@ -14,6 +14,9 @@ public interface IGameplaySkin
     /// <summary>The scale the skin's lane movies are drawn at on the 1280x720 stage (their notes travel its distances all the same).</summary>
     float LaneArtScale => 1;
 
+    /// <summary>The hit target's ring in the lane's lane_hit movie: the clip's path.</summary>
+    string TargetClip(LumenPlayer lane, LumenMovieContent content) => "target";
+
     /// <summary>A Kadon (a big note of both colours) made of the big ka's note or flight movie; null: none.</summary>
     LumenSceneLayer? KadonCopy(LumenSceneLayer layer, LumenMovieContent content);
 

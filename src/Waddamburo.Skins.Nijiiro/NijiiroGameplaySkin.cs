@@ -127,34 +127,27 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
     internal static bool Calls(TaikoCourse course, int combo) => combo == 50 || combo > 0 && combo % 100 == 0
         || combo is 10 or 30 && course is TaikoCourse.Easy or TaikoCourse.Normal or TaikoCourse.Hard;
 
-    /// <summary>
-    /// A Nijiiro movie decoded: lane_hit's judge ring gets the name the lane finds the target by ("target", as Green's
-    /// lane_hit has it). It is the unnamed clip between "gogo" and "hit_effect".
-    /// </summary>
+    /// <summary>A Nijiiro movie decoded: the roll pictures get their copies.</summary>
     public static void Decoded(string archive, LumenMovieContent content)
     {
         if (archive.Contains("/renda_effect/", StringComparison.OrdinalIgnoreCase))
             NijiiroRollEffect.Decoded(content);
-        if (!archive.EndsWith("/lane_hit.nulm", StringComparison.OrdinalIgnoreCase))
-            return;
-        var definition = content.Definition;
-        string name(uint index) => index < definition.Strings.Length ? definition.Strings[(int)index].Value : "";
-        var strings = definition.Strings.ToList();
-        var target = (uint)strings.Count;
-        var sprites = definition.Sprites.Select(sprite =>
+    }
+
+    /// <summary>The ring has no name in Nijiiro's lane_hit: it is the clip right over "gogo", found by its character.</summary>
+    public string TargetClip(LumenPlayer lane, LumenMovieContent content)
+    {
+        var strings = content.Definition.Strings;
+        string name(LmbTimelineCommand place) => place.NameStringIndex < strings.Length ? strings[(int)place.NameStringIndex].Value : "";
+        foreach (var sprite in content.Definition.Sprites)
         {
             var places = sprite.Timeline.OfKind(LmbCommandKind.PlaceObject).ToArray();
-            if (!places.Any(place => name(place.NameStringIndex) == "gogo") || !places.Any(place => name(place.NameStringIndex) == "hit_effect"))
-                return sprite;
-            var gogo = places.First(place => name(place.NameStringIndex) == "gogo").Depth;
-            return sprite with
-            {
-                Timeline = [.. sprite.Timeline.Select(command => command.Kind == LmbCommandKind.PlaceObject && command.Depth == gogo + 1
-                    && name(command.NameStringIndex) == "" && command.CharacterId != 0 ? command with { NameStringIndex = target } : command)],
-            };
-        }).ToArray();
-        strings.Add(new LmbString(strings.Count, "target", -1));
-        content.Replace(definition with { Strings = [.. strings], Sprites = [.. sprites] }, content.Textures);
+            foreach (var gogo in places.Where(place => name(place) == "gogo").Take(1))
+                foreach (var ring in places.Where(place => place.Depth == gogo.Depth + 1 && name(place) == "" && place.CharacterId != 0).Take(1))
+                    if (lane.FindBelow("", "gogo") is { } path)
+                        return $"{path[..^"gogo".Length]}#{ring.CharacterId}";
+        }
+        return "target";
     }
 
     /// <summary>

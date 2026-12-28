@@ -1306,7 +1306,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                 layers.Layer("fukidashi_level_1p")?.Player,
                 // Each scene movie's role, the modcharts' universal markers (dancers, gauge, …).
                 roles: layers.GroupBy(static pair => pair.Value.Player).ToDictionary(static group => group.Key, static group => group.First().Key),
-                flies: _flights.Owns, artScale: gameplaySkin.LaneArtScale,
+                flies: _flights.Owns, artScale: gameplaySkin.LaneArtScale, targetClip: gameplaySkin.TargetClip(layers["lane_hit"].Player, content("lane_hit")),
                 shortNotes: !layers.TryGetValue("onp_do", out var shortDo) ? null : new Dictionary<string, LumenSceneLayer>
                 {
                     ["do"] = shortDo,

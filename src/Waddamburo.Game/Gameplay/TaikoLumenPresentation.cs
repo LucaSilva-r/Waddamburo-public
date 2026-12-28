@@ -65,8 +65,10 @@ public sealed class TaikoLumenPresentation
         LumenPlayer? branchBubble = null,
         IReadOnlyDictionary<LumenPlayer, string>? roles = null,
         Func<LumenPlayer, bool>? flies = null, float artScale = 1,
-        IReadOnlyDictionary<string, LumenSceneLayer>? shortNotes = null)
+        IReadOnlyDictionary<string, LumenSceneLayer>? shortNotes = null,
+        string targetClip = "target")
     {
+        _targetClips = [targetClip, "hit_effect", "gogo/#37"];
         _flies = flies ?? (static _ => false);
         _branchBar = branchBar;
         _ = branchBubble; // the game's bubble is jumped by its adapter (BranchChanged)
@@ -98,9 +100,9 @@ public sealed class TaikoLumenPresentation
             GoGoChanged?.Invoke(active);
         });
         // Lanes built again on the same movie (practice retries, replay jumps): the target back in its place first.
-        foreach (var clip in TargetClips)
+        foreach (var clip in _targetClips)
             target.Player.SetInstanceOffset(clip, 0, 0);
-        if (!target.Player.TryGetInstanceBounds("target", out var bounds))
+        if (!target.Player.TryGetInstanceBounds(targetClip, out var bounds))
             throw new InvalidDataException("Gameplay lane is missing rendered target geometry.");
         (_hitX, _hitY) = target.Transform.Transform(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2);
         _hitRadius = _hitY - target.Transform.Transform(bounds.X + bounds.Width / 2, bounds.Y).Y;
@@ -184,13 +186,13 @@ public sealed class TaikoLumenPresentation
     {
         // ponytail: stage pixels to the movie's by the layer's scale alone; the clips' own parents assumed unscaled.
         var (sx, sy) = (x / _target.Transform.M11, y / _target.Transform.M22);
-        foreach (var clip in TargetClips)
+        foreach (var clip in _targetClips)
             _target.Player.SetInstanceOffset(clip, sx, sy);
     }
 
     // lane_hit's children at the target: its ring, the hit ring and the Go-Go fire, which shares the gogo clip with
     // the lane's Go-Go glow (a shape, character 19) and stays with the lane, as do the branch colour and flash.
-    private static readonly string[] TargetClips = ["target", "hit_effect", "gogo/#37"];
+    private readonly string[] _targetClips;
 
     /// <summary>Half the hit target's height on the stage.</summary>
     public float HitRadius => _hitRadius;
