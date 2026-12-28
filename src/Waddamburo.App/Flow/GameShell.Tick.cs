@@ -511,8 +511,8 @@ internal sealed partial class GameShell
             // The new screen's own flow: a switch made inside another flow's tick (the entry's dan dojo) is not its.
             _indicators.SetScene(_scenes.GetValueOrDefault(Active.Id, scene).ScreenFor(Active.Id));
         }
+        publishIndicators(_indicators.Scene, scene);
         _indicators.Advance();
-
     }
 
     // Everything the game is doing stops and its state goes: sounds, fades, menus, the song (dropped unsaved), a

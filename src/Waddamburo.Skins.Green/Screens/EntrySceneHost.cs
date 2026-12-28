@@ -111,7 +111,6 @@ public sealed class EntrySceneHost : IEntryScreen
         if (Card is not null || _refuseAt >= 0 || _entry is null)
             return false;
         _refuseAt = _ticks;
-        if (Arcade) CardDialog?.Invoke(true);
         Parts.ShowCardBand(IndicatorParts.CardBand.AlreadyRead);
         PlayCue?.Invoke("SE_COM", 12);
         return true;
@@ -137,9 +136,6 @@ public sealed class EntrySceneHost : IEntryScreen
         Card = card;
         return true;
     }
-
-    /// <summary>A card is being read (true) until a drum takes it or the dialog closes (false).</summary>
-    public Action<bool>? CardDialog { get; init; }
 
     /// <summary>The name of an account chosen for a drum before the entry (home setup); null: a guest or a card.</summary>
     public Func<int, string?>? PlayerName { get; init; }
@@ -283,7 +279,6 @@ public sealed class EntrySceneHost : IEntryScreen
         {
             _refuseAt = -1;
             Parts.HideCardBand();
-            CardDialog?.Invoke(false);
         }
         if (_cardReadAt >= 0)
         {
@@ -497,12 +492,8 @@ public sealed class EntrySceneHost : IEntryScreen
 
     private void beginRead()
     {
-        // A refused card: the coin message goes while the band is up (traced SetVisibieMsg(false)).
-        if (_refuseAt >= 0)
-            CardDialog?.Invoke(true);
         if (Card is { } card && _entry is not null)
         {
-            CardDialog?.Invoke(true);
             Parts.ShowCardBand(IndicatorParts.CardBand.Reading);
             Parts.ShowCardName(TaikoPlayerName(card), card);
             Don?.SetLook(2, card.Look); // the dialog's Don, before its costume "loads"
@@ -523,7 +514,6 @@ public sealed class EntrySceneHost : IEntryScreen
         if (Arcade && _entry is { } movie)
             movie.Publish("card.dialog", LumenHostValue.Undefined);
         Don?.SetDialogDon(false);
-        CardDialog?.Invoke(false);
     }
 
     private readonly Dictionary<int, string> _cardNames = []; // drums holding a card, until they join

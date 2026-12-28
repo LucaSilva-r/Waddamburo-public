@@ -120,7 +120,7 @@ this way; none reads keys any more.
 indicators, the intermission) `screen.name`, `credits.freePlay` / `count` / `service` / `toJoin` / `shown`,
 `network.state`, and per drum `player.joined` and `player.name` (`GameShell.publishAppState`; a movie hears only
 changes). Our `indicator/msg_coins` (the credit line, each drum's name or join prompt) and `indicator/network_icon`
-read them; the game's indicator code (`SystemIndicators`, `IndicatorParts`) leaves a movie of ours alone and counts
+read them; the game's indicator code (`IndicatorParts`) leaves a movie of ours alone and counts
 it as ready, and the home setup's name tags are not drawn over our entry.
 
 Then: `timer.left` / `timer.shown` (the entry's and song select's countdown as their hosts run it; the pause menu's

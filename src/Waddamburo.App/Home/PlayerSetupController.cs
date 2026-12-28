@@ -253,8 +253,6 @@ internal sealed class PlayerSetupController : IDisposable
             }
             entry.SetSetupSide(side, _shownChoice[side]!.HasDon, board: true);
         }
-        // Both drums show their choice: no "hit the drum to start" bubble during the setup.
-        shell.Indicators?.SetupPanels(false, false);
     }
 
     // The costume smoke covers the stand from ~6 ticks and bursts at ~54: the Don swaps under it, and text

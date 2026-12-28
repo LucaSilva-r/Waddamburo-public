@@ -2218,6 +2218,14 @@
       "sample": "2"
     },
     {
+      "name": "credits.joinable",
+      "kind": "state",
+      "type": "bool",
+      "scope": "app",
+      "description": "Another player can join this session: false with both drums taken, an online partner on the other one or the AI (AI battle).",
+      "sample": "true"
+    },
+    {
       "name": "credits.shown",
       "kind": "state",
       "type": "bool",
@@ -2256,6 +2264,14 @@
       "scope": "app",
       "description": "The countdown is shown: false at home without the arcade overlay (Settings).",
       "sample": "true"
+    },
+    {
+      "name": "card.busy",
+      "kind": "state",
+      "type": "bool",
+      "scope": "app",
+      "description": "The entry reads a card, refuses one, or waits for a drum to take it.",
+      "sample": "false"
     },
     {
       "name": "card.accepting",
@@ -4487,6 +4503,14 @@
       "type": "",
       "scope": "app",
       "description": "The screen has waited long enough for the player: it ends now.",
+      "sample": ""
+    },
+    {
+      "name": "screen.told",
+      "kind": "event",
+      "type": "",
+      "scope": "app",
+      "description": "The indicators' movies, each tick: the app's state is told and the movie draws next.",
       "sample": ""
     },
     {

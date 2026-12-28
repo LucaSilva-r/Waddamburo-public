@@ -61,6 +61,9 @@ public sealed class GreenSkin : ISkin
     // The game's movies told and answered by a translator of ours, their own code whole: movie -> its folder.
     private static readonly Dictionary<string, string> Translated = new(StringComparer.Ordinal)
     {
+        ["network_icon/network_icon.lm"] = "network_icon",
+        ["msg_banapass/msg_banapass.lm"] = "msg_banapass",
+        ["msg_coins/msg_coins.lm"] = "msg_coins",
         ["result/result.lm"] = "result",
         ["result_normal/result_normal.lm"] = "result",
         ["result_section/result_section.lm"] = "result_section",
@@ -125,6 +128,8 @@ public sealed class GreenSkin : ISkin
 
     public bool IsPixelArt(string archive) => PixelArt.IsArchive(archive);
 
+    private static readonly string[] Indicators = ["network_icon", "msg_banapass", "msg_coins"];
+
     public IEnumerable<SceneDefinition> OwnScenes =>
     [
         .. GreenScenes.Initial([GreenScenes.Results, GreenScenes.WaiwaiResults]),
@@ -132,7 +137,8 @@ public sealed class GreenSkin : ISkin
         GreenScenes.SongSelectScene([0, 1], waiwai: true),
         GreenScenes.SongSelectScene([0], aiBattle: true),
         GreenScenes.Rainbow, GreenScenes.Shutter, GreenScenes.Fade,
-        SystemIndicators.Definition(new SceneId("system-indicators")),
+        new SceneDefinition(SceneDefinition.CurrentVersion, new SceneId("system-indicators"), Indicators
+            .Select(static name => new SceneLayerDefinition("indicator/packeddata.ddp", $"{name}/{name}.lm", LumenMatrix.Identity, LayerRoles.SystemIndicators))),
     ];
 
     public Func<LumenTextureContent, LumenTextureContent>? Upscaled { set => NutData.Cached = value; }

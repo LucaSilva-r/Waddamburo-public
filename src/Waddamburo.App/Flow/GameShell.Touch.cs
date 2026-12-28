@@ -146,7 +146,7 @@ internal sealed partial class GameShell
                     preview == "linking" ? "わだ どん" : null);
         }
         // A card prompt of ours shows the code and the paired player itself.
-        else if (_indicators?.Scene.Player.Layers[1].Player.UsesProvider != true)
+        else if (!ownCardPrompt)
             pairing.UpdatePill(_pill);
     }
 }

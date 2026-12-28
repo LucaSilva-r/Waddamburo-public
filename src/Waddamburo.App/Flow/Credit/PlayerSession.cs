@@ -166,8 +166,6 @@ internal sealed class PlayerSession(GameShell shell)
         // Two players start in Waiwai's song select (traced), unless the setting says the normal one; one player only has
         // the normal one. Waddamburo's frontend has no Waiwai: two players play side by side.
         shell.Credit.Waiwai = two && !shell.Credit.AiBattle && shell.Frontend.Waiwai && shell.Arcade.WaiwaiFirst;
-        // Green's indicators are told who plays; ours read player.joined from the provider.
-        shell.Indicators?.SetPlayers(first, two, JoinedSides.Count > 0, shell.Credit.AiBattle);
         if (shell.Don is not null) shell.Don.GameplaySide = first;
         shell.Catalog.Replace(shell.Screens.SongSelect(SongSelectSides, shell.Credit.Waiwai, shell.Credit.AiBattle));
     }

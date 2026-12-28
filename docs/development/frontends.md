@@ -80,7 +80,7 @@ Nijiiro's are modules; Waddamburo's is the engine's own.
   starts Waddamburo's.
 - `skins/green` ships with either module: Nijiiro's frontend shows the same overlays.
 - What a flow needs of a frontend is asked through the shared interfaces (`IScreenCompositions.AiResults`,
-  `IScreenHosts.ShowNameBoard`, `ISystemIndicators.SetPlayers`, `IGameArt`...) or a flag of `Frontend`, never by its type.
+  `IScreenHosts.ShowNameBoard`, `IGameArt`...) or a flag of `Frontend`, never by its type.
   CI builds without both modules, so a new reference from the engine fails there.
 - Don-chan is shared: `Game/Don` (the lane character, what he wears, the movie binding) and the app's
   `DonPresentationController`; a module says where his models are.
@@ -92,11 +92,13 @@ Nijiiro's are modules; Waddamburo's is the engine's own.
 A game's movie calls functions its game gave it and waits to be told things. A **translator** is a script of ours that does
 that in ActionScript instead of a C# host: `skins/green/<screen>/translate.as`, run in front of the movie's own code, all of
 which stays and runs (`MovieRescript.Translate`, in memory). `GreenSkin.Translated` lists the movies that have one (since
-2026-12-28: the results, AI battle's results and standing screens, the dan and Waiwai results, the revival and the game overs); each
+2026-12-28: the results, AI battle's results and standing screens, the dan and Waiwai results, the revival, the game overs and the system indicators); each
 replaced its C# binding and sound table with the same calls, sounds and pictures.
 
 - `skins/green/shared/translate.as` runs before each: the game's one numbering of Don-chan's motions, the name board.
-- `GreenScreenHosts.translated` is the C# side of all of them: Don-chan on stage, what the screen knows as `Wd` names, the
+- The system indicators (network, card prompt, credit line) have no C# of their own: `WaddamburoIndicators` draws them as ours,
+  the scripts read the app's state at `screen.told`, each tick before they move.
+- `GreenScreenHosts.translated` is the C# side of the screens': Don-chan on stage, what the screen knows as `Wd` names, the
   requests it takes, then the event `screen.ready`, at which the translator calls the movie. A screen is over when
   `_global.isAllEnd` is set: a movie that calls its host instead has its translator set it.
 

@@ -6,7 +6,7 @@ using Waddamburo.Lumen.Runtime;
 namespace Waddamburo.App.Frontends;
 
 /// <summary>
-/// Waddamburo's system indicators: our network icon, card prompt and credit line, which read the provider (app scope:
+/// The system indicators: our network icon, card prompt and credit line, or Green's with their translators, which read the provider (app scope:
 /// credits, network, screen) and decide themselves what shows. They are only advanced and drawn.
 /// </summary>
 internal sealed class WaddamburoIndicators(LumenGameSceneInstance scene) : ISystemIndicators
@@ -21,8 +21,6 @@ internal sealed class WaddamburoIndicators(LumenGameSceneInstance scene) : ISyst
     public LumenGameSceneInstance Scene => scene;
 
     public Func<int>? NetworkIcon { set { } }
-
-    public bool Rejoin { get => false; set { } }
 
     public void SetScene(ScreenKind screen)
     {
@@ -49,20 +47,4 @@ internal sealed class WaddamburoIndicators(LumenGameSceneInstance scene) : ISyst
 
     public LumenRenderSnapshot CreateNetworkSnapshot(float interpolation) =>
         (_network ??= new(1280, 720, [scene.Player.Layers[0]])).CreateRenderSnapshot(interpolation, buffer: _networkQuads);
-
-    public void SetupPanels(bool left, bool right)
-    {
-    }
-
-    public void EntryJoined()
-    {
-    }
-
-    public void CardDialog(bool open)
-    {
-    }
-
-    public void CoinsChanged()
-    {
-    }
 }

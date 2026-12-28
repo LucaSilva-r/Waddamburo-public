@@ -65,8 +65,6 @@ internal sealed class NijiiroIndicators(LumenGameSceneInstance scene, Func<int?>
 
     public Func<int>? NetworkIcon { set => _network = value; }
 
-    public bool Rejoin { get => false; set { } }
-
     // ponytail: no credit line in gameplay (the game's own placement there is not traced), nor over the online lobby's own bottom line.
     public void SetScene(ScreenKind screen)
     {
@@ -194,20 +192,4 @@ internal sealed class NijiiroIndicators(LumenGameSceneInstance scene, Func<int?>
 
     public LumenRenderSnapshot CreateNetworkSnapshot(float interpolation) =>
         new LumenScenePlayer(1280, 720, _shownNetwork >= 0 ? [scene.Player.Layers[0]] : []).CreateRenderSnapshot(interpolation, buffer: _networkQuads);
-
-    public void SetupPanels(bool left, bool right)
-    {
-    }
-
-    public void EntryJoined()
-    {
-    }
-
-    public void CardDialog(bool open)
-    {
-    }
-
-    public void CoinsChanged()
-    {
-    }
 }

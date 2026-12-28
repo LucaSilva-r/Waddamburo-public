@@ -32,18 +32,41 @@ internal sealed partial class GameShell
         foreach (var layer in Active.Player.Layers)
             if (layer.Player.UsesProvider)
                 _providerMovies.Add(layer.Player);
-        if (_indicators is { } indicators)
-            foreach (var layer in indicators.Scene.Player.Layers)
-                if (layer.Player.UsesProvider)
-                    _providerMovies.Add(layer.Player);
         if (Overlay.Player is { UsesProvider: true } shown)
             _providerMovies.Add(shown);
-        if (_providerMovies.Count == 0)
+        publishAppState(scene, _providerMovies);
+    }
+
+    // The indicators are told last, right before they advance: a screen or a player that came this tick shows at once.
+    private void publishIndicators(LumenGameSceneInstance indicators, FlowScene scene)
+    {
+        _providerMovies.Clear();
+        foreach (var layer in indicators.Player.Layers)
+            if (layer.Player.UsesProvider)
+                _providerMovies.Add(layer.Player);
+        // The new screen's own flow: a switch made inside another flow's tick (the entry's dan dojo) is not its.
+        publishAppState(_scenes.GetValueOrDefault(Active.Id, scene), _providerMovies);
+        foreach (var movie in _providerMovies)
+            movie.Emit("screen.told");
+    }
+
+    private void publishAppState(FlowScene scene, List<LumenPlayer> movies)
+    {
+        if (movies.Count == 0)
             return;
         var screenName = screenNameOf(scene, Active.Id);
         if (screenName != _screenName)
             (_screenFrom, _screenName) = (_screenName, screenName);
-        publishAppState(_providerMovies, Active.Id, screenName, _screenFrom, boards: true);
+        publishAppState(movies, Active.Id, screenName, _screenFrom, boards: true);
+    }
+
+    private bool isIndicator(LumenPlayer movie)
+    {
+        if (_indicators is { } indicators)
+            foreach (var layer in indicators.Scene.Player.Layers)
+                if (layer.Player == movie)
+                    return true;
+        return false;
     }
 
     private static string screenNameOf(FlowScene flow, SceneId scene) => flow.ScreenFor(scene) switch
@@ -163,7 +186,7 @@ internal sealed partial class GameShell
             movie.Publish("app.language", text(Arcade.Language));
             movie.Publish("allow.scores", LumenHostValue.FromBoolean(ScoresAllowed));
             movie.Publish("screen.from", text(screenFrom));
-            movie.Publish("seat.open", LumenHostValue.FromBoolean(Setup?.IsOpen == true || _playerSetup?.IsOpen == true && movie == Hosts.Entry?.Movie));
+            movie.Publish("seat.open", LumenHostValue.FromBoolean(Setup?.IsOpen == true || _playerSetup?.IsOpen == true && (movie == Hosts.Entry?.Movie || isIndicator(movie))));
             if (movie == Hosts.Entry?.Movie && providerEntry())
                 publishEntryTools(movie);
             movie.Publish("stage.width", LumenHostValue.FromNumber(Waddamburo.Lumen.Rendering.LumenStage.Width));
@@ -202,10 +225,12 @@ internal sealed partial class GameShell
             movie.Publish("credits.service", Coins is { } bank ? LumenHostValue.FromBoolean(bank.Service) : LumenHostValue.Undefined);
             movie.Publish("credits.toJoin", number(Coins?.Missing(joined.Count)));
             movie.Publish("credits.toPair", number(Coins?.MissingForPair(joined.Count)));
+            movie.Publish("credits.joinable", LumenHostValue.FromBoolean(joined.Count < 2 && !Credit.AiBattle && Credit.PartnerSide is null));
             movie.Publish("credits.shown", LumenHostValue.FromBoolean(!HideArcadeHud));
             movie.Publish("network.state", network);
             movie.Publish("timer.left", timer);
             movie.Publish("timer.shown", LumenHostValue.FromBoolean(!HideArcadeHud));
+            movie.Publish("card.busy", LumenHostValue.FromBoolean(shown == FlowScenes.Entry && Hosts.EntryCardPending));
             movie.Publish("card.accepting", card is { } pairing ? LumenHostValue.FromBoolean(pairing.Accepting) : LumenHostValue.Undefined);
             movie.Publish("card.code", text(card?.Code));
             movie.Publish("card.codeSeconds", card?.Code is null ? LumenHostValue.Undefined : number(card.Value.Seconds));

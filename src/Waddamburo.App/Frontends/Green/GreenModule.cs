@@ -9,7 +9,6 @@ using Waddamburo.Game.Sound;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.Platform.Sdl;
 using Waddamburo.Skins.Green;
-using Waddamburo.Skins.Green.Screens;
 using Waddamburo.Skins.Green.Sound;
 
 namespace Waddamburo.App.Frontends;
@@ -77,14 +76,6 @@ internal sealed class GreenModule : FrontendModule
         skin.Translator = static screen => GameShell.SkinScript(InstalledSkins.GreenOverlays, screen, "translate.as");
         GreenSongSelectRewrite.Script = GameShell.SkinScript(InstalledSkins.GreenOverlays, "song_select");
     }
-
-    public override FrontendIndicators Indicators(GameShell shell) => new(SystemIndicators.Definition, scene => new SystemIndicators(scene)
-    {
-        Coins = shell.Coins,
-        HideCoinType = () => shell.HideArcadeHud,
-        HideCard = () => shell.Arcade.Home,
-        AiBattle = shell.Credit.AiBattle,
-    });
 
     public override IReadOnlyList<SceneTransitionRoute> Routes =>
     [
@@ -155,16 +146,9 @@ internal sealed class GreenModule : FrontendModule
                 else if (host is "player-entry" or "song-select" or "gameover" or "tutorial" or "dani-select")
                     don.MapPlayerZero = false;
             },
-            CardDialog = open => shell.Indicators?.CardDialog(open),
             ReturnToAttract = shell.ReturnToAttract,
             PaidDrums = shell.Players.JoinedSides,
-            EntryJoined = side =>
-            {
-                shell.Players.Join(side);
-                // Home: the player setup drives the panels itself (SetupPanels).
-                if (shell.Coins is not null || shell.Indicators?.Rejoin == true || !shell.Arcade.Home)
-                    shell.Indicators?.EntryJoined();
-            },
+            EntryJoined = shell.Players.Join,
         };
 
     // The game's own attract loop and end of a credit around the engine's entry, Song Select and gameplay.

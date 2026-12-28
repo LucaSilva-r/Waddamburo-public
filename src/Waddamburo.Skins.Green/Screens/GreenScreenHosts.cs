@@ -271,9 +271,6 @@ public sealed class GreenScreenHosts(
     /// <summary>The look of the player about to join a drum (see EntrySceneHost.PlayerLook).</summary>
     public Func<int, DonLook?>? PlayerLook { get; init; }
 
-    /// <summary>A card is being read at entry (the coin message hides meanwhile).</summary>
-    public Action<bool>? CardDialog { get; init; }
-
     /// <summary>The entry gave the card to a drum (EntryData).</summary>
     public Action<int, ScoreProfile>? CardClaimed { get; init; }
     private IndicatorParts? _parts;
@@ -377,7 +374,6 @@ public sealed class GreenScreenHosts(
                 PlayerLook = side => PlayerLook?.Invoke(side),
                 OwnedCostumes = (side, set) => OwnedCostumes?.Invoke(side, set),
                 PlayerName = side => PlayerName?.Invoke(side),
-                CardDialog = open => CardDialog?.Invoke(open),
                 Arcade = !arcade.Home,
                 PreJoined = Credit.EntryRejoined,
                 Starter = Credit.EntryTrigger,

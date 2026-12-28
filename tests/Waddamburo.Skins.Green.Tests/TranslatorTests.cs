@@ -27,7 +27,8 @@ public sealed class TranslatorTests
             "SetBeats", "SetDaniLevel", "SetAchieveType", "SetAchieveSuccess", "SetAchieve", "SetAchieveCount", "SetGaugeType",
             "SetMsgType", "SetRareOnpNum", "SetHitRareOnp", "SetNorma", "SetPlayerBasicData",
             "SetPlayerJoin", "SetWinOrLoseSection", "SetWinTokenNumber", "SetRankNumber", "SetNextRankNumber", "SetNextRewardNumber",
-            "SetRyoNoteNumber", "SetWinNumber", "SetWinTotalFlag", "SetNextWinPointNumber", "SetExitSignal", "Start"];
+            "SetRyoNoteNumber", "SetWinNumber", "SetWinTotalFlag", "SetNextWinPointNumber", "SetExitSignal", "Start",
+            "SetScene", "SetVisibieMsg", "SetVisibleCoinType", "SetVisibleSplitPanel", "SetCoinType", "SetCoinNum", "SetMsgNum"];
         for (var i = 0; i < names.length; i++) export(names[i]);
         flash.external.ExternalInterface.addCallback("Told", this, function() { return _root.told; });
         flash.external.ExternalInterface.addCallback("AskMotion", this, function(p, a, b) { flash.external.ExternalInterface.call("DonMot", p, a, b); });
@@ -265,6 +266,67 @@ public sealed class TranslatorTests
         Assert.DoesNotContain("SetExitSignal", told(player), StringComparison.Ordinal);
         player.Emit("screen.timeUp");
         Assert.Equal(screen == "remind", told(player).Contains("SetExitSignal", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheCreditLineAsksTheDrumThatIsFree()
+    {
+        var player = show("msg_coins", static _ => { });
+        var length = 0;
+        // What the app tells before a tick, then the calls it brought.
+        string tick(string screen, int joined, bool busy = false, bool joinable = true, bool seats = false, int? credits = null)
+        {
+            player.Publish("screen.name", LumenHostValue.FromString(screen));
+            for (var drum = 1; drum <= 2; drum++)
+                player.Publish("player.joined", LumenHostValue.FromBoolean((joined & drum) != 0), drum);
+            player.Publish("app.arcade", LumenHostValue.FromBoolean(!seats));
+            player.Publish("card.busy", LumenHostValue.FromBoolean(busy));
+            player.Publish("credits.joinable", LumenHostValue.FromBoolean(joinable));
+            player.Publish("seat.open", LumenHostValue.FromBoolean(seats));
+            player.Publish("credits.shown", LumenHostValue.FromBoolean(true));
+            player.Publish("credits.freePlay", LumenHostValue.FromBoolean(credits is null));
+            player.Publish("credits.service", credits is null ? LumenHostValue.Undefined : LumenHostValue.FromBoolean(false));
+            foreach (var (name, value) in new[] { ("credits.count", credits), ("credits.toJoin", credits is { } has ? Math.Max(0, 1 - has) : null), ("credits.toPair", credits is { } two ? Math.Max(0, 2 - two) : null) })
+                player.Publish(name, value is { } number ? LumenHostValue.FromNumber(number) : LumenHostValue.Undefined);
+            player.Emit("screen.told");
+            var all = told(player);
+            var added = all[length..];
+            length = all.Length;
+            return added;
+        }
+
+        // Free play, one player on the left: the message is the other drum's; a partner online takes it, and leaves.
+        var calls = tick("select", 1);
+        Assert.Contains("SetVisibieMsg(true,", calls, StringComparison.Ordinal);
+        Assert.Contains("SetMsgNum(0,-1,", calls, StringComparison.Ordinal);
+        Assert.Contains("SetMsgNum(1,0,", calls, StringComparison.Ordinal);
+        Assert.Empty(tick("select", 1)); // nothing changed: nothing said, or its fade starts over
+        Assert.Contains("SetVisibieMsg(false,", tick("select", 1, joinable: false), StringComparison.Ordinal);
+        Assert.Contains("SetVisibieMsg(true,", tick("select", 1), StringComparison.Ordinal);
+        Assert.Contains("SetMsgNum(0,0,", tick("result", 1) + tick("select", 2), StringComparison.Ordinal); // the right drum plays
+
+        // Both drums choose who plays: no message.
+        calls = tick("entry", 1, seats: true);
+        Assert.True(calls.LastIndexOf("SetVisibieMsg(false,", StringComparison.Ordinal) > calls.LastIndexOf("SetVisibieMsg(true,", StringComparison.Ordinal));
+
+        // Coins, a card read at the entry: no message over its dialog, not even by a coin.
+        tick("title", 0, credits: 0);
+        tick("entry", 0, credits: 0);
+        Assert.Contains("SetVisibieMsg(false,", tick("entry", 0, busy: true, credits: 0), StringComparison.Ordinal);
+        calls = tick("entry", 0, busy: true, credits: 1);
+        Assert.Contains("SetCoinNum(1,", calls, StringComparison.Ordinal);
+        Assert.DoesNotContain("SetMsgNum", calls, StringComparison.Ordinal);
+        calls = tick("entry", 0, credits: 1);
+        Assert.Contains("SetVisibieMsg(true,", calls, StringComparison.Ordinal);
+        Assert.Contains("SetMsgNum(1,1,", calls, StringComparison.Ordinal);
+
+        // The left drum joins: the panel opens on the right one, its message 0.85 s later (traced). Then that one joins.
+        Assert.Contains("SetVisibleSplitPanel(false,true,", tick("entry", 1, credits: 0), StringComparison.Ordinal);
+        calls = "";
+        for (var wait = 0; wait < 51; wait++)
+            calls += tick("entry", 1, credits: 0);
+        Assert.Contains("SetVisibieMsg(true,", calls, StringComparison.Ordinal);
+        Assert.Contains("SetVisibleSplitPanel(false,false,", tick("entry", 3, credits: 0), StringComparison.Ordinal);
     }
 
     [Fact]

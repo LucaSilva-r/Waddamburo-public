@@ -605,9 +605,11 @@ internal sealed partial class GameShell
         return new RenderFrame(RenderColor.Black, network, 1280d / 720d);
     }
 
+    private bool ownCardPrompt => _indicators?.Scene.Player.Layers[1].Player is { UsesProvider: true, Translated: false };
+
     // A card prompt of ours (the indicators' provider movie) shows the code and the paired player itself.
     private IEnumerable<RenderQuad> pillQuads() =>
-        Sync.Pairing is not null && _indicators?.Scene.Player.Layers[1].Player.UsesProvider == true ? [] : _pill.Quads();
+        Sync.Pairing is not null && ownCardPrompt ? [] : _pill.Quads();
 
     // Frames built and the time spent building them (scene snapshots, quads; not the GPU): one line at exit, the
     // number to compare when optimizing.

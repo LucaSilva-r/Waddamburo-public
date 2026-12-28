@@ -146,8 +146,6 @@ internal sealed partial class SongSelectFlow(GameShell shell, GameplayFlow gamep
                     return;
                 Shell.Credit.EntryTrigger = joining; // SCENE_TRIGGER_DON_1P / _2P
                 Shell.Credit.EntryRejoined = first;
-                if (Shell.Indicators is { } indicators)
-                    indicators.Rejoin = true;
             }, FlowScenes.Entry);
             return;
         }
