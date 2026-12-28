@@ -41,23 +41,23 @@ internal sealed class NijiiroModule : FrontendModule
 
     public override string? Problem(ArcadeSettings arcade, bool full)
     {
-        if (NijiiroSceneFlow.DataFolder(arcade) is not { } data || !File.Exists(Path.Combine(data, "script", "attract", "title.tlb")))
+        if (NijiiroInstallation.DataFolder(arcade) is not { } data || !File.Exists(Path.Combine(data, "script", "attract", "title.tlb")))
             return Strings.T("service.nijiiro_setup");
         return full ? HomeMenu.NijiiroProblemText(new NijiiroCatalogProvider(data,
             keys: NijiiroKeys.Parse(arcade.NijiiroDatatableKey, arcade.NijiiroFumenKey))) : null;
     }
 
     public override string? MovieRoot(ArcadeSettings arcade) =>
-        NijiiroSceneFlow.DataFolder(arcade) is { } data ? Path.Combine(data, "lumen") : null;
+        NijiiroInstallation.DataFolder(arcade) is { } data ? Path.Combine(data, "lumen") : null;
 
     // Its own Don-chan: Data/x64's model and animation folders.
-    public override string? DonRoot(ArcadeSettings arcade, string? installed) => NijiiroSceneFlow.DataFolder(arcade);
+    public override string? DonRoot(ArcadeSettings arcade, string? installed) => NijiiroInstallation.DataFolder(arcade);
 
     // Its own banks, the skin's for the names it has no sound for.
     public override ISoundSet Sounds(ArcadeSettings arcade, ISoundSet skin) =>
-        NijiiroSceneFlow.DataFolder(arcade) is { } data ? new NijiiroSoundSet(Path.Combine(data, "sound"), skin) : skin;
+        NijiiroInstallation.DataFolder(arcade) is { } data ? new NijiiroSoundSet(Path.Combine(data, "sound"), skin) : skin;
 
-    public override string? SelectMusic(ArcadeSettings arcade, bool aiBattle) => NijiiroSceneFlow.DataFolder(arcade) is { } data
+    public override string? SelectMusic(ArcadeSettings arcade, bool aiBattle) => NijiiroInstallation.DataFolder(arcade) is { } data
         && Path.Combine(data, "sound", (aiBattle ? "bgm_aisenkyoku_v12g" : "bgm_senkyoku_v12a") + ".nus3bank") is var path
         && File.Exists(path) ? path : null;
 
@@ -105,7 +105,7 @@ internal sealed class NijiiroModule : FrontendModule
         NijiiroEntryRewrite.Script = GameShell.SkinScript(Scripts, "entry");
         movies.Compose = static (archive, content, load) =>
             translated(archive, NijiiroEntryRewrite.Compose(archive, NijiiroSongSelectRewrite.Compose(archive, content, load), load));
-        NijiiroSceneFlow.UseEnsoMovies(movies, shell.Arcade);
+        NijiiroInstallation.UseEnsoMovies(movies, shell.Arcade);
         // Our own screens' packages wear Nijiiro's art (read again for each load, then let go).
         if (movies.NulmRoot is { } lumen)
             movies.FrontendTextures = (_, archive, _) => archive.StartsWith("online/", StringComparison.Ordinal)

@@ -25,7 +25,11 @@ internal sealed partial class NijiiroSceneFlow
     private (object?, object?, string?, string?) _ownTold;
 
     /// <summary>The installation's folders for the engine's Song Select (SongSelectSetup.Folders).</summary>
-    public IReadOnlyList<SongSelectFolder> SongFolders() => (_installation ??= open())?.Catalog is { } catalog ? songFolders(catalog) : [];
+    public IReadOnlyList<SongSelectFolder> SongFolders()
+    {
+        openInstallation();
+        return _installation is { } files ? songFolders(files.Catalog) : [];
+    }
 
     // A credit draws one song at random: the song drawn was played (the script reports it).
     private bool _randomUsed;
@@ -47,20 +51,20 @@ internal sealed partial class NijiiroSceneFlow
         if (Shell.Active.Player.Layers.Select(static layer => layer.Player).FirstOrDefault(static movie => movie.UsesProvider) is not { } movie)
             return;
         movie.Publish("song.uraGlitch", LumenHostValue.FromBoolean(Shell.Arcade.GlitchUra || cursorUid() == GlitchSong));
-        var now = (TaikoGuest.Profiles[0], TaikoGuest.Profiles[1], Name(0), Name(1));
+        var now = (TaikoGuest.Profiles[0], TaikoGuest.Profiles[1], _players.Name(0), _players.Name(1));
         if (movie == _own && now == _ownTold)
             return;
         (_own, _ownTold) = (movie, now);
         NijiiroLuaScreen.BindDon(movie);
-        movie.Publish("song.stage", LumenHostValue.FromNumber(Stage));
-        movie.Publish("song.stages", Shell.Arcade.Home ? LumenHostValue.Undefined : LumenHostValue.FromNumber(Stages));
+        movie.Publish("song.stage", LumenHostValue.FromNumber(_players.Stage));
+        movie.Publish("song.stages", Shell.Arcade.Home ? LumenHostValue.Undefined : LumenHostValue.FromNumber(_players.Stages));
         movie.Publish("song.randomUsed", LumenHostValue.FromBoolean(_randomUsed && !Shell.Arcade.Home));
         if (Shell.Credit.AiBattle)
         {
             var (wins, toNext) = aiBattleWins;
             movie.Publish("ai.mood", LumenHostValue.FromNumber(Shell.Credit.AiMood));
             movie.Publish("ai.wins", LumenHostValue.FromNumber(wins));
-            movie.Publish("ai.toReward", HasAccount(0) ? LumenHostValue.FromNumber(toNext) : LumenHostValue.Undefined);
+            movie.Publish("ai.toReward", _players.HasAccount(0) ? LumenHostValue.FromNumber(toNext) : LumenHostValue.Undefined);
         }
         for (var side = 0; side < 2; side++)
         {
@@ -69,8 +73,8 @@ internal sealed partial class NijiiroSceneFlow
                 Shell.Don?.SetLook(side, NijiiroLuaScreen.AiDonLook);
                 continue; // the script names him
             }
-            Shell.Don?.SetLook(side, Look(side));
-            NijiiroGameplaySkin.SetNamePlate(movie, side, Name(side) ?? "", Title(side) ?? "", TitlePlate(side), $"main/plate_{side + 1}p_instance/main");
+            Shell.Don?.SetLook(side, _players.Look(side));
+            NijiiroGameplaySkin.SetNamePlate(movie, side, _players.Name(side) ?? "", _players.Title(side) ?? "", _players.TitlePlate(side), $"main/plate_{side + 1}p_instance/main");
             tellRecord(movie, side);
         }
     }
@@ -83,11 +87,11 @@ internal sealed partial class NijiiroSceneFlow
     // The songs with each result, for the player's board.
     private void tellRecord(LumenPlayer movie, int side)
     {
-        var course = Math.Clamp(crownCourse(side), 0, 3);
+        var course = Math.Clamp(_players.CrownCourse(side), 0, 3);
         movie.Publish("player.recordCourse", LumenHostValue.FromNumber(course), side + 1);
         var record = new int[10];
-        if (HasAccount(side))
-            foreach (var (score, crown) in bests(side, course))
+        if (_players.HasAccount(side))
+            foreach (var (score, crown) in _players.Bests(side, course))
             {
                 if (crown is >= 1 and <= 3)
                     record[crown - 1]++;
@@ -95,7 +99,7 @@ internal sealed partial class NijiiroSceneFlow
                     record[2 + rank]++;
             }
         for (var index = 0; index < record.Length; index++)
-            movie.PublishItem("player.record", index, HasAccount(side) ? LumenHostValue.FromNumber(record[index]) : LumenHostValue.Undefined, side + 1);
+            movie.PublishItem("player.record", index, _players.HasAccount(side) ? LumenHostValue.FromNumber(record[index]) : LumenHostValue.Undefined, side + 1);
     }
 
     // AI battle: the player's best crowns on a chart's sections, none yet as 0.
@@ -103,7 +107,7 @@ internal sealed partial class NijiiroSceneFlow
     {
         if (!Shell.Credit.AiBattle || Shell.AiBattle.Player(Shell.Credit.PlayerSide) is not { } player)
             return null;
-        if (sectionCrowns(player.Baid, chart) is { Count: > 0 } best)
+        if (_players.SectionCrowns(player.Baid, chart) is { Count: > 0 } best)
             return string.Join(",", best);
         var planned = song.Key.Source == SongSourceKind.Nijiiro && chart.Course is { } course
             ? _installation?.Catalog.Songs.FirstOrDefault(known => known.Id == song.Key.StableId)?.AiSections.ElementAtOrDefault((int)course) : null;
@@ -160,18 +164,8 @@ internal sealed partial class NijiiroSceneFlow
     // What the results and the song's own parts need of a pick.
     private void prepareResults(PlayRequest request)
     {
-        _lastSong = request.Song.StableId;
-        _lastTitle = request.Song.Source != SongSourceKind.Nijiiro && Shell.FindSong(request.Song) is { } song
-            ? Shell.TitleOf(song.Descriptor.Title) : null;
+        _results.Prepare(request);
         _randomUsed |= Shell.Hosts.SongSelect?.Session.Report("randomUsed") is true;
-        for (var lane = 0; lane < request.Players.Length; lane++)
-        {
-            var side = (int)request.Players[lane].Player;
-            // Score saving runs before Results. Keep each lane's previous score for its own chart.
-            _previousBest[lane] = Shell.Arcade.ArcadeScore ? 0 : Shell.Best(side, request.Players[lane].Chart.ToString())?.Score ?? 0;
-            TaikoGuest.LastCourse[side] = Math.Min((int)request.Players[lane].Course, (int)TaikoCourse.Oni);
-        }
-        _lastStage = !Shell.Arcade.Home && Stage >= Stages;
         NijiiroScreens.Instance.Song = request.Song.Source == SongSourceKind.Nijiiro ? request.Song.StableId : null;
     }
 }

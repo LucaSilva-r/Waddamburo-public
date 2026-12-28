@@ -90,12 +90,12 @@ internal sealed partial class NijiiroSceneFlow
         {
             if (Shell.Arcade.Home)
                 return "there is no card reader at home";
-            _card.Start();
+            _players.Reader.Start();
             return null;
         })
         .Handle("card.close", arguments =>
         {
-            _card.Finish();
+            _players.Reader.Finish();
             var unpaid = arguments is [{ Kind: LumenHostValueKind.Boolean } drop] && drop.AsBoolean();
             for (var side = 0; side < 2 && unpaid && !Shell.Arcade.Home; side++)
                 if (!Shell.Players.JoinedSides.Contains(side))
@@ -121,12 +121,12 @@ internal sealed partial class NijiiroSceneFlow
         {
             if (arguments is not [{ Kind: LumenHostValueKind.Number } drum] || drum.AsNumber() is not (1 or 2))
                 return "card.seat takes a drum (1 or 2)";
-            if (_card.Card is null || Shell.Hosts.Entry?.Session is not { } session)
+            if (_players.Reader.Card is null || Shell.Hosts.Entry?.Session is not { } session)
                 return "no card was read";
             var side = (int)drum.AsNumber() - 1;
-            var before = seatedLook(side);
-            claimCard(side);
-            _cardChanges[side] = !sameLook(before, seatedLook(side));
+            var before = _players.LookOf(side, TaikoGuest.Profiles[side]);
+            _players.ClaimCard(side);
+            _cardChanges[side] = !sameLook(before, _players.LookOf(side, TaikoGuest.Profiles[side]));
             // Without the credits it holds the drum until somebody pays for it.
             if (session.CanPay)
                 session.TryJoin(side);
@@ -138,13 +138,10 @@ internal sealed partial class NijiiroSceneFlow
                 || preset.AsNumber() is not (0 or 1 or 2 or 3 or 4) || drum.AsNumber() is not (1 or 2))
                 return "costume.preset takes an outfit (0 to 4) and a drum (1 or 2)";
             var side = (int)drum.AsNumber() - 1;
-            _costumes[side] = (int)preset.AsNumber();
+            _players.Costumes[side] = (int)preset.AsNumber();
             _dressAt[side] = Shell.Tick + SmokeTicks;
             return null;
         });
-
-    private DonLook? seatedLook(int side) => NijiiroLuaScreen.Preset(TaikoGuest.Profiles[side] is { } profile
-        ? _rewards.Apply(profile).Look : guestLook(side, side), _costumes[side]);
 
     private static bool sameLook(DonLook? one, DonLook? other) => one is null || other is null ? one == other
         : one.Costume.AsSpan().SequenceEqual(other.Costume) && one.Colors == other.Colors;
@@ -152,16 +149,16 @@ internal sealed partial class NijiiroSceneFlow
     // The cabinet's card reader and what its card brought.
     private void tellCards(LumenPlayer movie)
     {
-        movie.Publish("timer.frozen", LumenHostValue.FromBoolean(TimerFrozen));
-        movie.Publish("card.step", _card.Status switch
+        movie.Publish("timer.frozen", LumenHostValue.FromBoolean(_players.TimerFrozen));
+        movie.Publish("card.step", _players.Reader.Status switch
         {
             NijiiroConnectStatus.Doing => LumenHostValue.FromString("reading"),
-            NijiiroConnectStatus.Success => LumenHostValue.FromString(cardPlaying ? "playing" : "read"),
+            NijiiroConnectStatus.Success => LumenHostValue.FromString(_players.CardPlaying ? "playing" : "read"),
             NijiiroConnectStatus.Error => LumenHostValue.FromString("failed"),
             _ => LumenHostValue.Undefined,
         });
         // (Its clip is a new one whenever the dialog opens.)
-        if (_cardOn >= 0 && _card.Card is { } card)
+        if (_cardOn >= 0 && _players.Reader.Card is { } card)
             NijiiroGameplaySkin.SetNamePlate(movie, _cardOn, card.DisplayName, TaikoGuest.Title(card), card.TitlePlate,
                 "taiko_select_instance/main_instance/info_instance/nameplate_instance/main", seated: false);
         for (var side = 0; side < 2; side++)
@@ -238,8 +235,8 @@ internal sealed partial class NijiiroSceneFlow
             if (_dressAt[side] >= 0 && Shell.Tick >= _dressAt[side])
             {
                 _dressAt[side] = -1;
-                Shell.Don?.SetLook(side, side == _cardOn && _card.Card is { } read ? _rewards.Apply(read).Look
-                    : NijiiroLuaScreen.Preset(profile is null ? guestLook(side, side) : _rewards.Apply(profile).Look, _costumes[side]));
+                Shell.Don?.SetLook(side, side == _cardOn && _players.Reader.Card is { } read ? _players.Dressed(read).Look
+                    : _players.LookOf(side, profile));
             }
         }
     }
@@ -268,8 +265,7 @@ internal sealed partial class NijiiroSceneFlow
         }
         if (_soloSide < 0 || Shell.Players.JoinedSides is not { Count: 1 } joined || joined.Min == _soloSide)
             return;
-        (_costumes[0], _costumes[1]) = (_costumes[1], _costumes[0]);
-        (_guestOutfits[0], _guestOutfits[1]) = (_guestOutfits[1], _guestOutfits[0]);
-        Shell.Don?.SetLook(joined.Min, Look(joined.Min));
+        _players.SwapOutfits();
+        Shell.Don?.SetLook(joined.Min, _players.Look(joined.Min));
     }
 }

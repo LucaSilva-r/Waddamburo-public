@@ -100,10 +100,10 @@ internal sealed partial class NijiiroSceneFlow
     {
         if (Shell.Scenes.Continuing)
             return;
-        _installation ??= open();
+        openInstallation();
         _entryMovie = null;
         _cardOn = -1;
-        Array.Clear(_costumes);
+        Array.Clear(_players.Costumes);
         NijiiroLuaScreen.Don?.Reset();
     }
 

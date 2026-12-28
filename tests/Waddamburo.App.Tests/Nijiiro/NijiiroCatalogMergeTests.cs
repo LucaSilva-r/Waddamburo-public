@@ -39,7 +39,7 @@ public sealed class NijiiroCatalogMergeTests
             var data = Path.Combine(root, "new", "Data", "x64");
             Directory.CreateDirectory(Path.Combine(data, "script", "attract"));
             File.WriteAllBytes(Path.Combine(data, "script", "attract", "title.tlb"), []);
-            Assert.Equal(data, NijiiroSceneFlow.DataFolder(ArcadeSettings.Parse("") with
+            Assert.Equal(data, NijiiroInstallation.DataFolder(ArcadeSettings.Parse("") with
             {
                 NijiiroFolder = Path.Combine(root, "old") + "|" + Path.Combine(root, "new"),
             }));
