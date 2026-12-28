@@ -202,8 +202,9 @@ public sealed class GreenScreenHosts(
             sounds?.Green.Play(bank, cue, trace: false);
     }
 
-    public Dictionary<int, string>? LibraryArt(LumenPlayer movie, SongSelectSession session) =>
-        GreenLibraryArt.Bind(movie, session, Credit.AiBattle);
+    public IReadOnlyDictionary<int, FolderLook>? FolderLooks(SongSelectSession session) => GreenLibraryArt.Looks(session);
+
+    public string SourceStyle(Waddamburo.Catalog.SongSourceKind source) => FolderLook.StyleOf(GreenLibraryArt.LibraryRgb(source));
 
     public LumenNativeSurfaceKey? DanPlate(string series, int challenge, string kind) =>
         Art.DanChallengeArt.Key(series, challenge, kind);

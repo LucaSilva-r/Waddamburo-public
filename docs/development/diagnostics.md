@@ -286,7 +286,6 @@ that uses it). A switch is on with `1` unless its line says otherwise.
 | `WADDAMBURO_NAME` | Player 1's name board shows this name. | App |
 | `WADDAMBURO_SIGNED_IN` | `1`: `--start-scene` runs begin with the default account as player 1 (TaikOnline's screen needs one). | App |
 | `WADDAMBURO_NO_ATLAS` | 1: every texture on its own, no atlas pages (comparisons; a GPU that misdraws the atlas). | Platform.Sdl |
-| `WADDAMBURO_NO_GENRE_PATCH` | 1: Song Select's movie runs without the genre patch. | Game |
 | `WADDAMBURO_NO_TRIM` | 1: every quad and Don-chan's targets drawn whole, invisible pixels too (comparisons). | Platform.Sdl |
 | `WADDAMBURO_ONLINE_ECHO` | Online play alone: your own hits come back as the partner's lane, this many ms later. | App |
 | `WADDAMBURO_ONLINE_LAN` | 1: LAN addresses offered to strangers too. | App |

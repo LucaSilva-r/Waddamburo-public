@@ -998,7 +998,8 @@ internal sealed partial class GameShell : IDisposable
             Waddamburo.Game.Scenes.SkinText.Current = Waddamburo.Game.Scenes.SkinText.Find([TranslationProject, MovieContent.PackageRoot, MovieContent.OwnRoot, MovieContent.BundledRoot,
                     Frontend.GreenOverlays ? Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays : null],
                 static problem => Console.Error.WriteLine($"Skin text styles ignored: {problem}"));
-            Application.SetSkinShaderRoots([MovieContent.PackageRoot ?? "", MovieContent.BundledRoot]);
+            Application.SetSkinShaderRoots([MovieContent.PackageRoot ?? "", MovieContent.BundledRoot,
+                Frontend.GreenOverlays ? Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays : ""]);
             MovieContent.PreferBundled = () => Arcade.FreeMovies || !Frontend.GameMovies;
             // Waddamburo's frontend never shows a movie of the game's: a slot without one of ours shows a placeholder.
             MovieContent.PackagesOnly = () => !Frontend.GameMovies;

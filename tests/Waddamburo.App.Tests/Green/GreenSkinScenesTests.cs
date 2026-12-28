@@ -194,7 +194,7 @@ public sealed partial class SkinScenesShippedTests
             list.mDepth = [0, 0];
             list.mReplace = [false, false];
             list.mCount = [2, 5];
-            list.mStyle = ["wd:07", "J-POP"];
+            list.mStyle = ["#ffc828", "J-POP"];
             list.scanned();
             _root.stateAfterOpenTrigger = list.ls;
             _root.savedPos = list.lastPos[list.posKey(0)];
@@ -206,7 +206,7 @@ public sealed partial class SkinScenesShippedTests
             list.mDepth = [0, 1, 1, 0];
             list.mReplace = [false, false, false, false];
             list.mCount = [2, 0, 0, 5];
-            list.mStyle = ["wd:07", "J-POP", "バラエティ", "J-POP"];
+            list.mStyle = ["#ffc828", "J-POP", "バラエティ", "J-POP"];
             list.scanThen = "open";
             list.t = true;
             list.scanned();
@@ -224,7 +224,7 @@ public sealed partial class SkinScenesShippedTests
             list.mOpen = [false, false];
             list.mDepth = [0, 0];
             list.mCount = [0, 5];
-            list.mStyle = ["wd:07", "J-POP"];
+            list.mStyle = ["#ffc828", "J-POP"];
             list.scanned();
             _root.emptyState = list.ls;
             """, movie =>
@@ -246,8 +246,8 @@ public sealed partial class SkinScenesShippedTests
         Assert.Equal(1d, player.ReadScriptValue("openedRow"));
         Assert.Equal([0, 1], selected); // the folder being opened, then its first song
         Assert.Equal("J-POP", player.ReadScriptValue("songStyle"));
-        Assert.Equal("wd:07", player.ReadScriptValue("folderStyle"));
-        Assert.Equal("wd:07", player.ReadScriptValue("frameCenter"));
+        Assert.Equal("#ffc828", player.ReadScriptValue("folderStyle"));
+        Assert.Equal("J-POP", player.ReadScriptValue("frameCenter")); // its art, in the folder's colour
         Assert.Equal("idle", player.ReadScriptValue("emptyState"));
     }
 
@@ -255,60 +255,44 @@ public sealed partial class SkinScenesShippedTests
     public void GreenBoardKeepsFolderBackingStyleOnMixedSourceSongsWhenScrolledOutside()
     {
         var player = RunGreenList("""
+            var colour = function(slot, r, g, b) { this.colour = Math.round(r * 255) + "," + Math.round(g * 255) + "," + Math.round(b * 255) + " "; };
             var board = new GreenBoard();
             board.fill = { _alpha: 0 };
             board.gotoAndStop = function(s) { _root.boardState = s; };
             board.base_ = {
                 gotoAndStop: function(s) { _root.baseStyle = s; },
-                expand_: { _alpha: 100, _visible: true, gotoAndStop: function(s) {} },
+                expand_: { _shader: "", setShaderParam: colour, _alpha: 100, _visible: true, gotoAndStop: function(s) {} },
                 backboard_: { _alpha: 0 },
                 folder_: {
+                    _shader: "", setShaderParam: colour,
                     _alpha: 0,
                     left_: { _alpha: 100, _x: 0 },
                     right_: { _alpha: 100, _x: 0 },
                     center_: { _xscale: 100, _x: 0 }
                 }
             };
-            board.spine_ = {
-                _visible: false,
-                gotoAndStop: function(s) { _root.spineStyle = s; },
-                expand_: { _visible: true, gotoAndStop: function(s) {} },
-                folder_: { _visible: true },
-                backboard_: { _visible: true }
-            };
             board.accessory_ = { _visible: false, _alpha: 100, gotoAndStop: function(s) {}, icon_: { _visible: false }, crown_: {} };
             board.folderaccessory_ = { icon_: { _visible: false, gotoAndStop: function(s) {} } };
             board.backword_ = { _alpha: 0 };
 
-            // Song inside Search (folder wd:07) with source colour J-POP, viewed while cursor is outside Search.
-            board.dress({ kind: "song", row: 1, folder: 0, pos: 1, size: 3 }, 2, "J-POP", "wd:07", false);
-            _root.splitBase = _root.baseStyle;
-            _root.splitSpine = _root.spineStyle;
-            _root.splitBaseExpandAlpha = board.base_.expand_._alpha;
-            _root.splitSpineVisible = board.spine_._visible;
-            _root.splitSpineFolderVisible = board.spine_.folder_._visible;
-            _root.splitBaseFolderAlpha = board.base_.folder_._alpha;
+            // A song inside Search (yellow) from the original library (blue), with the cursor outside Search.
+            board.dress({ kind: "song", row: 1, folder: 0, pos: 1, size: 3 }, 2, "#37b9ef", "#ffc828", false);
+            _root.mixedBase = _root.baseStyle;
+            _root.mixedFolder = board.base_.folder_.colour + board.base_.folder_._shader;
+            _root.mixedSpine = board.base_.expand_.colour + board.base_.expand_._shader;
+            _root.mixedFolderAlpha = board.base_.folder_._alpha;
 
-            // Widening hides both base_.expand_ and spine_.expand_.
-            board.expand(true);
-            _root.expandedSpineVisible = board.spine_.expand_._visible;
-
-            // Ordinary same-style song disables split and restores base_.expand_.
-            board.dress({ kind: "song", row: 4, folder: 3, pos: 1, size: 3 }, 2, "J-POP", "J-POP", false);
-            _root.normalBase = _root.baseStyle;
-            _root.normalBaseExpandAlpha = board.base_.expand_._alpha;
-            _root.normalSpineVisible = board.spine_._visible;
+            // The board shows a genre of the game's next: its own art, no shader.
+            board.dress({ kind: "song", row: 4, folder: 3, pos: 1, size: 3 }, 2, "アニメ", "アニメ", false);
+            _root.stockBase = _root.baseStyle;
+            _root.stockShaders = board.base_.folder_._shader + board.base_.expand_._shader;
             """);
-        Assert.Equal("wd:07", player.ReadScriptValue("splitBase"));
-        Assert.Equal("J-POP", player.ReadScriptValue("splitSpine"));
-        Assert.Equal(0d, player.ReadScriptValue("splitBaseExpandAlpha"));
-        Assert.Equal(true, player.ReadScriptValue("splitSpineVisible"));
-        Assert.Equal(false, player.ReadScriptValue("splitSpineFolderVisible"));
-        Assert.Equal(100d, player.ReadScriptValue("splitBaseFolderAlpha"));
-        Assert.Equal(false, player.ReadScriptValue("expandedSpineVisible"));
-        Assert.Equal("J-POP", player.ReadScriptValue("normalBase"));
-        Assert.Equal(100d, player.ReadScriptValue("normalBaseExpandAlpha"));
-        Assert.Equal(false, player.ReadScriptValue("normalSpineVisible"));
+        Assert.Equal("J-POP", player.ReadScriptValue("mixedBase"));
+        Assert.Equal("255,200,40 recolour", player.ReadScriptValue("mixedFolder"));
+        Assert.Equal("55,185,239 recolour", player.ReadScriptValue("mixedSpine"));
+        Assert.Equal(100d, player.ReadScriptValue("mixedFolderAlpha"));
+        Assert.Equal("アニメ", player.ReadScriptValue("stockBase"));
+        Assert.Equal("", player.ReadScriptValue("stockShaders"));
     }
 
     [Fact]

@@ -283,7 +283,7 @@ layers. SPIR-V and DXIL mask shaders are built from project-authored source.
 
 This supports timeline masks with textured quad artwork, including animated mask
 sprites. A mask whose artwork itself contains clipped content is diagnosed and
-hides its range. Soft alpha masks, script-driven setMask, and arbitrary non-quad
-geometry remain outside this slice. Synthetic GPU pixel checks cover transparent
+hides its range. A script's `clip.setMask(mask)` takes a sibling placed under the clip.
+Soft alpha masks and arbitrary non-quad geometry remain outside this slice. Synthetic GPU pixel checks cover transparent
 mask texels, overlapping mask pieces, nested intersection, and restoration after
 pop; local captures remain private.

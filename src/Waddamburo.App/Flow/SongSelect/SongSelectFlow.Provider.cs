@@ -108,8 +108,6 @@ internal sealed partial class SongSelectFlow
             if (!ReferenceEquals(_songScene, Shell.Active))
                 (_songRows, _rebuilding) = (null, null);
             (_songMovie, _songScene) = (movie, Shell.Active);
-            if (_songRows is not null)
-                Shell.Hosts.LibraryArt(movie, host.Session);
             if (!Shell.Frontend.TakesPointer && Shell.Arcade.Home)
                 foreach (var action in new[] { "scores.show", "search.open", "favourite.toggle", "notices.open", "app.back" })
                 {

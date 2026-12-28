@@ -177,12 +177,22 @@ so these folders stand apart from regular genre categories. `illustration.png` o
 title and tab title separately. Relaunch with `--skin-dev=skins/green` to preview edits. For the
 osu! marks see [third-party notices](../../THIRD_PARTY_NOTICES.md).
 
-`GreenLibraryArt` assigns stable genre slots and tints for the library links, `Search`, `Group`,
-and `Sort`, and binds remaining custom non-stock categories (TJA `box.def` folders, osu! grouped
-folders, Wii per-game folders) to dynamic patched genre slots without patterns. Missing assets or
-an unsupported movie layout leave the existing named folder in place. The title cache loads 8-bit
-PNGs directly and rasterizes SVGs at the current display scale. The standard genre timelines still
-drive movement.
+These folders, and the player's own (TJA `box.def` folders, osu! groups, Wii discs), are the movie's J-POP frames in
+another colour: that art is flat, one blue mixed with black and white. `row.style` is `#rrggbb` for them. The script
+(`paintArt`, `tint`) puts `skins/green/shaders/recolour.slang` on the clips that hold nothing but folder art, hides the
+baked names and pictures (`ownPicture`, by timeline depth) and shows the ones `row.art` draws. `GreenLibraryArt` says
+each folder's colour and pictures (`FolderLook`). There is no limit to how many folders have a colour. Search results
+use both colours on one board: the strip of the folder behind it (`base_.folder_`) is Search's, the spine
+(`base_.expand_`) its library's.
+
+The pattern lies over the front at half strength, under a `setMask` rectangle that follows the front's halves
+(`revealPattern`), so opening the folder reveals it, never stretches it.
+
+A custom TJA folder's `box.def` (TJAPlayer3/OpenTaiko) sets its folder: `#TITLE`, `#GENRE` (a known
+genre uses the game's own art), `#BACKCOLOR`/`#BOXCOLOR`, `#FORECOLOR` (name outline),
+`#BOXEXPLANATION1-3`, and event-folder style pictures in place of the drawn names, relative to the
+folder: `#SPINEIMAGE` (56x400), `#HEADERIMAGE` (256x56), `#BOXIMAGE` (192x360, open folder). Pictures
+are 8-bit RGB/RGBA PNG.
 
 ## Decisions
 

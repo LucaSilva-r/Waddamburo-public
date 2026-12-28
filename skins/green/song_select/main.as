@@ -192,9 +192,43 @@ _global.sideEdge = function(d) {
 
 _global.wrap = function(i, n) { return ((i % n) + n) % n; };
 _global.hasGenreArt = function(style) {
-    if (style.substr(0, 3) == "wd:") return true;
     for (var i = 0; i < STOCK_STYLES.length; i++) if (STOCK_STYLES[i] == style) return true;
     return false;
+};
+
+// ---- Folders in a colour of their own (row.style "#rrggbb"): J-POP's flat art turned to that colour (shaders/recolour),
+// its baked names and pictures hidden under the folder's. ----
+_global.BAKED = -16384; // timeline depths count from here (Flash)
+_global.PATTERN_ALPHA = 50;
+_global.ownColour = function(style) { return style.charAt(0) == "#"; };
+_global.artOf = function(style) { return ownColour(style) ? "J-POP" : style; };
+
+_global.tint = function(clip, style) {
+    if (!ownColour(style)) {
+        if (clip._shader != "") clip._shader = "";
+        return;
+    }
+    var rgb = parseInt(style.substr(1), 16);
+    clip.setShaderParam(0, (rgb >> 16 & 255) / 255, (rgb >> 8 & 255) / 255, (rgb & 255) / 255, 1);
+    clip._shader = "recolour";
+};
+
+// A clip of nothing but folder art at a style's frame.
+_global.paintArt = function(clip, style) {
+    clip.gotoAndStop(artOf(style));
+    tint(clip, style);
+};
+
+// The picture baked at a depth of a clip's frame, or in its place the fill of that name.
+_global.ownPicture = function(clip, depth, own, fill) {
+    var baked = clip.getInstanceAtDepth(BAKED + depth);
+    baked._visible = !own;
+    var mine = clip[fill];
+    if (own && mine == undefined) mine = clip.createEmptyMovieClip(fill, clip.getNextHighestDepth());
+    mine._visible = own;
+    if (!own) return;
+    mine._x = baked._x;
+    mine._y = baked._y;
 };
 
 // ponytail: our runtime has no Array.slice.
@@ -2241,7 +2275,7 @@ class GreenListLogic {
         }
         var style = this.folderStyleOf(c);
         f._visible = true;
-        f.center_.gotoAndStop(style);
+        paintArt(f.center_, style);
         f.left_.rest(Math.min(c.pos, 5), style);
         f.right_.rest(Math.min(c.size - 1 - c.pos, 5), style);
     }
@@ -2254,10 +2288,14 @@ class GreenListLogic {
         var inFolder = c.folder >= 0;
         g.genreName_._visible = !inFolder;
         g.tab_._visible = !inFolder;
-        g.genreName_.gotoAndStop(style);
-        g.tab_.gotoAndStop(style);
+        var own = ownColour(style);
+        g.genreName_.gotoAndStop(artOf(style));
+        ownPicture(g.genreName_, 0, own, "folder_name");
+        paintArt(g.tab_, style);
         g.genreDetail_._visible = !inFolder && c.kind == "genre";
-        g.genreDetail_.type_.gotoAndStop(style);
+        g.genreDetail_.type_.gotoAndStop(artOf(style));
+        ownPicture(g.genreDetail_.type_, 0, own, "folder_image");
+        ownPicture(g.genreDetail_.type_, 1, own, "folder_text");
         // The by-difficulty folder holds its last pick only, so it shows no count.
         if (c.kind == "genre") this.songCount(g.genreDetail_.musicNumber_, this.isStars(c) ? undefined : this.mCount[c.row]);
         g.genreDetail_.jukuLevel_._alpha = 0;
@@ -2265,13 +2303,19 @@ class GreenListLogic {
         tab._visible = inFolder;
         tab.tab._visible = false;
         tab.name._visible = inFolder && !this.mRolls[c.folder];
-        tab.name.gotoAndStop(style);
+        tab.name.gotoAndStop(artOf(style));
+        ownPicture(tab.name, 0, own, "folder_name");
         if (inFolder && style == STAR_STYLE) {
             tab.name.gotoAndStop("難易度★");
             tab.name.sub.gotoAndStop(this.root.stars.label());
         }
+        var folder = inFolder ? c.folder : c.row;
+        if (own) {
+            Wd.request("row.art", folder, "folder_name", "banner");
+            Wd.request("row.art", folder, "folder_image", "image");
+            Wd.request("row.art", folder, "folder_text", "description");
+        }
         if (style == EVENT_STYLE && !this.mRolls[c.row]) {
-            var folder = inFolder ? c.folder : c.row;
             Wd.request("row.art", folder, "feature_board_yoko_00", "banner");
             Wd.request("row.art", folder, "feature_board_image_00", "image");
         }
@@ -2295,11 +2339,11 @@ class GreenListLogic {
         var top = this.root.backGround_;
         var behind = this.root.backGround_behind_;
         if (this.bgLabel == undefined) {
-            top.genre_.gotoAndStop(style);
+            paintArt(top.genre_, style);
             this.bgLabel = style;
             return;
         }
-        behind.genre_.gotoAndStop(style);
+        paintArt(behind.genre_, style);
         behind._visible = true;
         this.bgLabel = style;
         this.bgFade = BG_FADE;
@@ -2311,7 +2355,7 @@ class GreenListLogic {
         var top = this.root.backGround_;
         top._alpha = this.bgFade / BG_FADE * 100;
         if (this.bgFade > 0) return;
-        top.genre_.gotoAndStop(this.bgLabel);
+        paintArt(top.genre_, this.bgLabel);
         top._alpha = 100;
         this.root.backGround_behind_._visible = false;
     }
@@ -2892,7 +2936,6 @@ class GreenListLogic {
             return;
         }
         b.base_.expand_._visible = false;
-        if (b.spine_ != undefined) b.spine_.expand_._visible = false;
         b.backword_._alpha = 0;
         b.base_.backboard_._alpha = 0;
         g.expand_._alpha = 100;
@@ -2949,7 +2992,7 @@ class GreenListLogic {
             var tab = this.clip().genreFolderTab;
             tab._visible = true;
             tab.tab._visible = true;
-            tab.tab.gotoAndStop(this.folderStyleOf(this.entry(this.dir)));
+            paintArt(tab.tab, this.folderStyleOf(this.entry(this.dir)));
             if (x.tabY == undefined) {
                 x.tabY = tab.tab._y;
                 x.tabScale = tab.tab._yscale;
@@ -3172,7 +3215,7 @@ class GreenListLogic {
         var f = this.clip().genreFolder_;
         var style = this.folderStyleOf(c);
         this.slot(CENTER)._visible = false;
-        f.center_.gotoAndStop(style);
+        paintArt(f.center_, style);
         f.left_.rest(0, style);
         f.right_.rest(0, style);
         f._visible = true;
@@ -3186,7 +3229,7 @@ class GreenListLogic {
         this.slot(CENTER)._visible = false;
         this.hideCentre();
         f._visible = true;
-        f.center_.gotoAndStop(style);
+        paintArt(f.center_, style);
         this.ls = "open";
         this.sideDone = 0;
         this.side0 = [f.left_.edge(), f.right_.edge()];
@@ -3455,7 +3498,7 @@ class GreenList extends MovieClip {
 class GreenBoard extends MovieClip {
     function FeatureNameTateSet() { featureSlot(this.accessory_, "tate"); }
     function FeatureIconSet() { featureSlot(this.folderaccessory_.icon_, "icon"); }
-    var entry; var fill; var state; var style; var split;
+    var entry; var fill; var state; var style;
 
     function dress(e, slot, style, folderStyle, inCentreFolder) {
         if (folderStyle == undefined) folderStyle = style;
@@ -3470,29 +3513,24 @@ class GreenBoard extends MovieClip {
         var back = e.kind == "back" || e.kind == "top";
         this.state = genre ? "genre" : "music";
         this.gotoAndStop(this.state);
-        // Keep the folder backing strip (base_.folder_) in the parent folder's style while drawing
-        // a mixed-source song's own spine colour on the patched spine_ layer above it.
-        this.split = !genre && !back && style != folderStyle && this.spine_ != undefined;
-        this.base_.gotoAndStop(this.split ? folderStyle : style);
-        this.base_.expand_._alpha = this.split ? 0 : 100;
-        if (this.spine_ != undefined) {
-            this.spine_._visible = this.split;
-            if (this.split) {
-                this.spine_.gotoAndStop(style);
-                this.spine_.folder_._visible = false;
-                this.spine_.backboard_._visible = false;
-            }
-        }
+        this.base_.gotoAndStop(artOf(style));
+        // A search result's spine has its library's colour, the strip of the folder behind it the folder's.
+        tint(this.base_.folder_, back ? style : folderStyle);
+        tint(this.base_.expand_, style);
         this.fill._alpha = 0;
         if (genre) {
-            this.accessory_.gotoAndStop(style);
+            var own = ownColour(style);
+            this.accessory_.gotoAndStop(artOf(style));
+            ownPicture(this.accessory_, 0, own, "folder_spine" + slot);
+            tint(this.accessory_.getInstanceAtDepth(BAKED + 1), style);
+            if (own) Wd.request("row.art", e.row, "folder_spine" + slot, "spine");
             // Scope the shared feature fills to the board so adjacent event
             // and library folders can use different artwork at the same time.
-            this.accessory_._visible = hasGenreArt(style) || style == EVENT_STYLE;
+            this.accessory_._visible = own || hasGenreArt(style) || style == EVENT_STYLE;
             if (style == EVENT_STYLE) {
                 Wd.request("row.art", e.row, SLOTS[slot] + "/feature_board_tate_00", "spine");
                 Wd.request("row.art", e.row, SLOTS[slot] + "/feature_board_icon_00", "icon");
-            } else if (!hasGenreArt(style)) {
+            } else if (!own && !hasGenreArt(style)) {
                 Wd.request("row.art", e.row, "song_name" + slot, "spine");
                 this.fill._alpha = 100;
             }
@@ -3513,8 +3551,42 @@ class GreenBoard extends MovieClip {
         this.backword_._alpha = back ? 100 : 0;
         this.base_.backboard_._alpha = back ? 100 : 0;
         if (back) this.accessory_._visible = false;
+        this.dressPattern(genre && Wd.get("row.pattern", e.row) == true, e.row, slot);
         this.pieces(e, inCentreFolder);
         this.expand(false);
+    }
+
+    // A folder's pattern over its front, under a mask that follows the front's halves inside their outline: opening
+    // reveals it, never stretches it.
+    var pattern; var patternMask;
+    function dressPattern(on, row, slot) {
+        this.pattern._visible = on;
+        this.onEnterFrame = on ? this.revealPattern : undefined;
+        if (!on) return;
+        var base = this.base_;
+        this.pattern = base["folder_pattern" + slot];
+        if (this.pattern == undefined) {
+            this.patternMask = base.attachMovie("BoardFillRect", "patternMask", base.getNextHighestDepth());
+            this.pattern = base.createEmptyMovieClip("folder_pattern" + slot, base.getNextHighestDepth());
+            this.pattern.setMask(this.patternMask);
+            this.pattern._alpha = PATTERN_ALPHA;
+            this.pattern._visible = true;
+        }
+        Wd.request("row.art", row, "folder_pattern" + slot, "pattern");
+        this.revealPattern();
+    }
+
+    function revealPattern() {
+        var front = this.base_.expand_;
+        this.pattern._visible = front._visible;
+        this.pattern._x = front._x + 4;
+        this.pattern._y = front._y + 245;
+        // The halves stand at -26 and 35 up to frame 5, and move 150 apart each by frame 19.
+        var open = 150 * Math.max(0, Math.min(14, front._currentframe - 5)) / 14;
+        this.patternMask._x = front._x + 4;
+        this.patternMask._y = front._y + 244.5;
+        this.patternMask._xscale = 100 * (68 + 2 * open) / 56; // the mask's shape is 56 x 400
+        this.patternMask._yscale = 100 * 451 / 400;
     }
 
     // The open-folder pieces under a board of an open folder (left end, middle, right end); none when the centre is
@@ -3558,7 +3630,6 @@ class GreenBoard extends MovieClip {
             if (this.state == "music") {
                 this.fill._alpha = 0;
                 this.base_.expand_._visible = false;
-                if (this.split) this.spine_.expand_._visible = false;
             } else {
                 this.base_.expand_._visible = true;
                 this.base_.expand_.gotoAndStop("end");
@@ -3573,12 +3644,8 @@ class GreenBoard extends MovieClip {
         this.accessory_._alpha = 100;
         this.base_.expand_._visible = true;
         this.base_.expand_.gotoAndStop("wait");
-        if (this.split) {
-            this.spine_.expand_._visible = true;
-            this.spine_.expand_.gotoAndStop("wait");
-        }
         if (this.state == "music" && !back) this.fill._alpha = 100;
-        if (this.state == "genre" && this.style != EVENT_STYLE && !hasGenreArt(this.style)) this.fill._alpha = 100;
+        if (this.state == "genre" && this.style != EVENT_STYLE && !ownColour(this.style) && !hasGenreArt(this.style)) this.fill._alpha = 100;
         if (back) {
             this.backword_._alpha = 100;
             this.base_.backboard_._alpha = 100;
@@ -3608,8 +3675,8 @@ class GreenSide extends MovieClip {
     }
 
     function paint(style) {
-        this.folder_.edge_.gotoAndStop(style);
-        this.folder_.body_.gotoAndStop(style);
+        paintArt(this.folder_.edge_, style);
+        paintArt(this.folder_.body_, style);
     }
 
     // How far its edge is from the centre (the left side clip is itself mirrored).

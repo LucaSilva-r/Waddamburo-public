@@ -79,8 +79,11 @@ public interface IScreenHosts : ILumenLayerHostFactory, IScreenEnds
     {
     }
 
-    /// <summary>Puts the libraries' art on the game's Song Select; the style of each folder shown in one, by category (null: not the game's movie).</summary>
-    Dictionary<int, string>? LibraryArt(LumenPlayer movie, SongSelectSession session) => null;
+    /// <summary>The folders Song Select shows in a colour of their own, by category (null: none).</summary>
+    IReadOnlyDictionary<int, FolderLook>? FolderLooks(SongSelectSession session) => null;
+
+    /// <summary>row.style of a search result from <paramref name="source"/>'s library.</summary>
+    string SourceStyle(Waddamburo.Catalog.SongSourceKind source) => SongSelectCatalogView.SourceLabel(source);
 
     /// <summary>A dan challenge's plate for the lane, or its title card (null: none drawn).</summary>
     LumenNativeSurfaceKey? DanPlate(string series, int challenge, string kind) => null;

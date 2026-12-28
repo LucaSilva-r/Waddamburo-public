@@ -12,6 +12,7 @@ namespace Waddamburo.Platform.Sdl.Rendering;
 internal sealed class SkinShaderCache : IDisposable
 {
     private readonly Dictionary<string, bgfx.ProgramHandle?> _programs = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, bool> _plain = new(StringComparer.Ordinal);
     private string[] _searchRoots = [];
     private bool _disposed;
 
@@ -30,6 +31,27 @@ internal sealed class SkinShaderCache : IDisposable
             if (program is { Valid: true } handle)
                 bgfx.destroy_program(handle);
         _programs.Clear();
+        _plain.Clear();
+    }
+
+    /// <summary>
+    /// Whether a shader's source has a <c>// plain</c> line: it only turns the texture's colours into others (no use of uv
+    /// but sampleTex, no time, no audio), so its quads batch over an atlas page as ordinary ones do and need no spectrum.
+    /// </summary>
+    public bool IsPlain(string name)
+    {
+        if (_plain.TryGetValue(name, out var plain))
+            return plain;
+        if (isSafeShaderName(name))
+            foreach (var root in _searchRoots)
+            {
+                var source = Path.Combine(root, "shaders", name + ".slang");
+                if (!File.Exists(source))
+                    continue;
+                plain = File.ReadLines(source).Any(static line => line.Trim() == "// plain");
+                break;
+            }
+        return _plain[name] = plain;
     }
 
     public bool TryGet(string name, out bgfx.ProgramHandle program)

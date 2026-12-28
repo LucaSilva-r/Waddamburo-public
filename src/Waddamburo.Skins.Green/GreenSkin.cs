@@ -160,8 +160,7 @@ public sealed class GreenSkin : ISkin
                 made(pixels);
             return;
         }
-        // None of the movie's code at all: our script on its timelines (the genre art patch below still applies; the
-        // patches that hook the movie's own code don't).
+        // None of the movie's code at all: our script on its timelines.
         GreenSongSelectRewrite.Apply(content);
         // AI battle's how-to-play has the normal one's name.
         var screen = archive == "ghost/tutorial/packeddata.ddp" ? "ai_tutorial"
@@ -176,19 +175,8 @@ public sealed class GreenSkin : ISkin
             EntryOnlinePatch.Apply(content);
             content.Replace(MovieRescript.Apply(content.Definition, File.ReadAllText(path), Path.GetFileName(path)), content.Textures);
         }
-        // The layout check comes first: upscales change the texture sizes it matches by.
-        var patching = SongSelectGenrePatch.AppliesTo(content);
         PixelArt.EnlargeSingle(content, made); // before the upscales, which then leave them be
         applyUpscales();
-        if (!patching)
-            return;
-        // The genre patch decodes only the textures it recolours (song_select decoded whole was 343 MiB, 337 ms).
-        var own = content.Textures.Length;
-        SongSelectGenrePatch.Apply(content);
-        Patching.SongSelectSpinePatch.Apply(content);
-        for (var index = own; index < content.Textures.Length; index++)
-            if (System.Runtime.InteropServices.ImmutableCollectionsMarshal.AsArray(content.Textures[index].Rgba8) is { } pixels)
-                made(pixels);
     }
 
     public bool IsPixelArt(string archive) => PixelArt.IsArchive(archive);

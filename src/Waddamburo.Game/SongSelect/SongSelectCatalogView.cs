@@ -1,3 +1,4 @@
+using Waddamburo.Lumen.Rendering;
 using System.Collections.Immutable;
 using Waddamburo.Catalog;
 
@@ -64,7 +65,7 @@ public sealed record SongSelectCategory(
     SongBrowseControl? Control = null)
 {
     /// <summary>
-    /// A named folder's colour (custom genre art, see Patching.SongSelectGenrePatch); null keeps the
+    /// A named folder's colour (see <see cref="FolderLook"/>); null keeps the
     /// white art.
     /// </summary>
     public (byte R, byte G, byte B)? Tint { get; init; }
@@ -112,6 +113,20 @@ public enum FolderArtPart { Box, Pattern }
 /// <paramref name="Lines"/> (one column per '\n').
 /// </summary>
 public sealed record FolderArt(FolderArtStyle Style, string Name, string Lines);
+
+/// <summary>
+/// A folder drawn in a colour of its own (row.style says it) and the pictures row.art gives for it: its name down the
+/// spine and along the header (<paramref name="BannerShift"/>: how far left of its place), its picture, its text and
+/// its front's pattern.
+/// </summary>
+public sealed record FolderLook(uint Rgb, LumenNativeSurfaceKey Spine, LumenNativeSurfaceKey Banner, float BannerShift = 0,
+    LumenNativeSurfaceKey? Image = null, LumenNativeSurfaceKey? Description = null, LumenNativeSurfaceKey? Pattern = null)
+{
+    public string Style => StyleOf(Rgb);
+
+    /// <summary>row.style of colour <paramref name="rgb"/>.</summary>
+    public static string StyleOf(uint rgb) => $"#{rgb:x6}";
+}
 
 /// <summary>A spine that cycles the library's folder grouping or song order (decides at once).</summary>
 public enum SongBrowseControl { Group, Sort }

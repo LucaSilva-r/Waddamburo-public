@@ -886,8 +886,16 @@
       "kind": "list",
       "type": "text",
       "scope": "select",
-      "description": "A row's art style: Green's genre art label of the folder it is (or is in), such as アニメ or おすすめ; no value for a row without one (a library).",
+      "description": "A row's art style: Green's genre art label of the folder it is (or is in), such as アニメ or おすすめ, or #rrggbb for a folder of a colour of its own (a library's, a custom one); no value for a row without one.",
       "sample": "アニメ"
+    },
+    {
+      "name": "row.pattern",
+      "kind": "list",
+      "type": "bool",
+      "scope": "select",
+      "description": "The folder has a pattern for its front (row.art's pattern).",
+      "sample": "true"
     },
     {
       "name": "row.genre",
@@ -908,9 +916,9 @@
     {
       "name": "row.art",
       "kind": "request",
-      "type": "row: number, fill: text, form: text (spine, banner, icon, image, rollingSpine or rollingBanner)",
+      "type": "row: number, fill: text, form: text (spine, banner, icon, image, description, pattern, rollingSpine or rollingBanner)",
       "scope": "select",
-      "description": "Draws a row's vertical spine or banner into a named fill. Event folders also provide an icon and image. Missing pictures clear the fill. The rolling forms draw another random song's title on every call.",
+      "description": "Draws a row's vertical spine or banner into a named fill. Event folders also provide an icon and image; a folder of a colour of its own an image, a description and a pattern, each centred on the fill's clip. Missing pictures clear the fill. The rolling forms draw another random song's title on every call.",
       "sample": "12, \"song_name3\", \"spine\""
     },
     {

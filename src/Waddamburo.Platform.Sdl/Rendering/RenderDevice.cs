@@ -911,8 +911,8 @@ internal sealed unsafe partial class RenderDevice : IDisposable
         {
             ref readonly var quad = ref quads[index];
             var (topLeft, topRight, bottomRight, bottomLeft) = (quad.TopLeft, quad.TopRight, quad.BottomRight, quad.BottomLeft);
-            // A skin shader gets its texture's own 0..1 UVs; u_skin_uv_rect places them in the atlas page.
-            if (quad.Shader is null && atlasRect(quad.Texture.Value) is { } rect)
+            // A skin shader gets its texture's own 0..1 UVs; u_skin_uv_rect places them in the atlas page (a plain one the page's).
+            if ((quad.Shader is null || _skinShaders.IsPlain(quad.Shader.Name)) && atlasRect(quad.Texture.Value) is { } rect)
                 (topLeft, topRight, bottomRight, bottomLeft) =
                     (inAtlas(topLeft, rect), inAtlas(topRight, rect), inAtlas(bottomRight, rect), inAtlas(bottomLeft, rect));
             var multiply = quad.MultiplyColor;
@@ -960,11 +960,12 @@ internal sealed unsafe partial class RenderDevice : IDisposable
             else if (first.Shader is { } skinShader && _skinShaders.TryGet(skinShader.Name, out var customProgram))
             {
                 program = customProgram;
-                SkinShadersDrawn = true;
+                var plain = _skinShaders.IsPlain(skinShader.Name);
+                SkinShadersDrawn |= !plain;
                 var time = _skinTime;
                 var p0 = skinShader.Param0;
                 var p1 = skinShader.Param1;
-                var uvRect = atlasRect(first.Texture.Value) is { } placed
+                var uvRect = !plain && atlasRect(first.Texture.Value) is { } placed
                     ? new System.Numerics.Vector4(placed.U, placed.V, placed.Width, placed.Height)
                     : new System.Numerics.Vector4(0, 0, 1, 1);
                 var audio = _skinAudio;
@@ -1031,11 +1032,12 @@ internal sealed unsafe partial class RenderDevice : IDisposable
     // which Lumen movies interleave, share draws.
     private static RenderBlend blendState(RenderBlend blend) => blend == RenderBlend.Add ? RenderBlend.Normal : blend;
 
-    private static bool sameShader(in RenderQuad a, in RenderQuad b) =>
-        // Shaded quads batch only on one texture: u_skin_uv_rect is per draw, not per atlas page.
-        Equals(a.Shader, b.Shader) && (a.Shader is null || (a.Blend == b.Blend && a.Texture == b.Texture));
+    private bool sameShader(in RenderQuad a, in RenderQuad b) =>
+        // Shaded quads batch only on one texture, u_skin_uv_rect being per draw, not per atlas page; plain ones don't use it.
+        Equals(a.Shader, b.Shader) && (a.Shader is null
+            || (a.Blend == b.Blend && (a.Texture == b.Texture || _skinShaders.IsPlain(a.Shader.Name))));
 
-    private static bool sameBatch(in RenderQuad a, in RenderQuad b) =>
+    private bool sameBatch(in RenderQuad a, in RenderQuad b) =>
         blendState(a.Blend) == blendState(b.Blend) && a.MaskOperation == b.MaskOperation && a.LumaKey == b.LumaKey
         && a.MaskDepth == b.MaskDepth && a.Sampling == b.Sampling && tiles(a) == tiles(b) && sameShader(a, b);
 

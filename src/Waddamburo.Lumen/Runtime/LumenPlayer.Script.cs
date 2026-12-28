@@ -397,6 +397,17 @@ public sealed partial class LumenPlayer
                 swapDepth(swapInstance, destination);
             return new Avm1Lookup(true, Avm1Value.Undefined);
         }
+        // ponytail: a clip and its mask are siblings, the mask just under it: a timeline mask set by the script. Clips between
+        // the two are clipped as well; a mask elsewhere on the stage needs its own transform when a movie asks for one.
+        if (target.Object is DisplayInstance maskedInstance && name == "setMask" && arguments.Count > 0)
+        {
+            if (arguments[0].Object is DisplayInstance mask && mask.Parent == maskedInstance.Parent && mask.Depth < maskedInstance.Depth)
+                mask.ClipDepth = maskedInstance.Depth;
+            else
+                reportOnce("LUM_AVM_MASK_UNSUPPORTED", instance.CharacterId, instance.Frame,
+                    "MovieClip.setMask takes a sibling below the clip.");
+            return new Avm1Lookup(true, Avm1Value.Undefined);
+        }
         if (target.Object is DisplayInstance removeInstance && name == "removeMovieClip")
         {
             scheduleRemoval(context, removeInstance);

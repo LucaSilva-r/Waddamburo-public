@@ -545,6 +545,9 @@ public sealed partial class LumenPlayer
                 masks.Entries.Add((end, start, masks.Quads.Count - start));
                 continue;
             }
+            // Nothing of it to draw: its masks stay out of the stencil too.
+            if (child.Removed || !child.Visible || child.HiddenByHost)
+                continue;
             var active = masks.Entries.Count - firstMask;
             if (!samePushed(masks, firstMask, firstPushed))
             {

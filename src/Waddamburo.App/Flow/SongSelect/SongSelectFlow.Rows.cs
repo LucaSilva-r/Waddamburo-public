@@ -1,3 +1,4 @@
+using Waddamburo.Lumen.Rendering;
 using Waddamburo.Catalog;
 using Waddamburo.Game.Library;
 using Waddamburo.Game.Scores;
@@ -62,7 +63,9 @@ internal sealed partial class SongSelectFlow
             ? node => node.Tag is SongTag tag && catalog.TryGetSong(tag.Folder, tag.Song, out var song)
                 ? string.Join(",", supportCountsFor(song.Descriptor).Take(4)) : null
             : null;
-        var libraryStyles = _songMovie is { } movie ? Shell.Hosts.LibraryArt(movie, session) : null;
+        var looks = Shell.Hosts.FolderLooks(session);
+        loaded.Look = node => node.Tag is FolderTag folder ? looks?.GetValueOrDefault(folder.Folder) : null;
+        string? folderStyle(int folder) => looks?.GetValueOrDefault(folder)?.Style ?? catalog.Categories.ElementAtOrDefault(folder)?.AuthoredLabel;
         loaded.Genre = node => node.Tag is SongTag tag && catalog.TryGetSong(tag.Folder, tag.Song, out var song) ? catalog.HomeLabel(song.Descriptor.Key) : null;
         loaded.Source = node => (node.Tag switch
         {
@@ -73,22 +76,16 @@ internal sealed partial class SongSelectFlow
         }) is { } source ? sourceName(source) : null;
         loaded.Style = node => node.Tag switch
         {
-            FolderTag folder => libraryStyles?.GetValueOrDefault(folder.Folder) ?? catalog.Categories.ElementAtOrDefault(folder.Folder)?.AuthoredLabel,
-            SongTag song => songStyle(catalog, libraryStyles, song),
+            FolderTag folder => folderStyle(folder.Folder),
+            SongTag song when catalog.Categories.ElementAtOrDefault(song.Folder)?.Key == SongSelectCatalogView.SearchKey
+                && catalog.TryGetSong(song.Folder, song.Song, out var found) => Shell.Hosts.SourceStyle(found.Descriptor.Key.Source),
+            SongTag song => folderStyle(song.Folder),
             _ => null,
         };
         return loaded;
     }
 
     private static string sourceName(SongSourceKind source) => char.ToLowerInvariant(source.ToString()[0]) + source.ToString()[1..];
-
-    private static string? songStyle(SongSelectCatalogView catalog, Dictionary<int, string>? customStyles, SongTag song)
-    {
-        var category = catalog.Categories.ElementAtOrDefault(song.Folder);
-        if (category?.Key == SongSelectCatalogView.SearchKey && catalog.TryGetSong(song.Folder, song.Song, out var entry))
-            return SongSelectCatalogView.SourceLabel(entry.Descriptor.Key.Source);
-        return customStyles?.GetValueOrDefault(song.Folder) ?? category?.AuthoredLabel;
-    }
 
     // row.art: a row's title drawn as Green's boards draw it (spine: vertical, banner: the detail's) into a fill slot.
     private static string? drawRowArt(LibraryRows rows, SongSelectSession session, LumenPlayer movie, int row, string fill, string form)
@@ -107,9 +104,28 @@ internal sealed partial class SongSelectFlow
                 form == "rollingSpine" ? SongBoardTextureKind.Compact : SongBoardTextureKind.Expanded));
             return null;
         }
+        if (rows.Look?.Invoke(node) is { } look)
+        {
+            (LumenNativeSurfaceKey? Key, float Width, float Height)? picture = form switch
+            {
+                "spine" => (look.Spine, 56, 400),
+                "banner" => (look.Banner, 256, 56),
+                "image" => (look.Image, 192, 360),
+                "description" => (look.Description, 160, 400),
+                "pattern" => (look.Pattern, 460, 448),
+                _ => null,
+            };
+            if (picture is not var (key, width, height))
+                return $"a folder of a colour of its own has no {form}";
+            if (key is { } surface)
+                movie.SetNativeFill(fill, surface, new(-width / 2 - (form == "banner" ? look.BannerShift : 0), -height / 2, width, height));
+            else
+                movie.RemoveNativeFill(fill);
+            return null;
+        }
         var part = form switch { "spine" => "v", "banner" => "h", "icon" or "image" => form, _ => null };
         if (part is null)
-            return "row.art draws a spine, banner, icon, image, rollingSpine or rollingBanner";
+            return "row.art draws a spine, banner, icon, image, description, pattern, rollingSpine or rollingBanner";
         if (category?.FeatureArt is { } art)
             movie.SetNativeFill(fill, SongSelectEvent.FeatureBoard(part, art));
         else if (form == "image" && category is { Songs.Length: > 0 })
