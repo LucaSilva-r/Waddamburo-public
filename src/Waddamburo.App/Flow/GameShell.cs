@@ -474,7 +474,8 @@ internal sealed partial class GameShell : IDisposable
     // centre (player 1's, or player 2's when they play alone; the revival is always driven as player 1's).
     private void menuDrumHits(SdlKeyboardSnapshot keys)
     {
-        var ours = Active.Player.Layers.Select(static layer => layer.Player).Where(static player => player.UsesProvider).ToArray();
+        var ours = Active.Player.Layers.Select(static layer => layer.Player)
+            .Where(static player => player.UsesProvider && !player.Translated).ToArray();
         if (ours.Length == 0)
             return;
         for (var pad = 0; pad < SdlInputBindings.Pads.Length; pad++)
@@ -1102,8 +1103,8 @@ internal sealed partial class GameShell : IDisposable
     }
 
     /// <summary>A frontend's own script for a scene: the --skin-dev folder's first, so edits need no build.</summary>
-    internal static string? SkinScript(string scripts, string scene) => new[] { SkinDevReload.Folder, scripts }.OfType<string>()
-        .Select(folder => Path.Combine(folder, scene, "main.as")).FirstOrDefault(File.Exists);
+    internal static string? SkinScript(string scripts, string scene, string file = "main.as") => new[] { SkinDevReload.Folder, scripts }.OfType<string>()
+        .Select(folder => Path.Combine(folder, scene, file)).FirstOrDefault(File.Exists);
 
     public string? FindJingle(string fileName)
     {

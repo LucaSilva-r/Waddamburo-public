@@ -613,7 +613,7 @@
       "name": "don.motion",
       "kind": "request",
       "type": "motion: text, loop: text, drum: number (1 or 2)",
-      "scope": "select entry online",
+      "scope": "select entry online result retry",
       "description": "A drum's Don-chan plays a motion, then loops the second (either may be undefined). Frontends whose Don-chan the script drives.",
       "sample": "\"full_combo\", \"result_clear_loop\", 1"
     },
@@ -4344,6 +4344,190 @@
       "scope": "result",
       "description": "Seconds until the results go on by themselves (online, so neither player waits on the other); none when they wait for the player.",
       "sample": "12"
+    },
+    {
+      "name": "screen.ready",
+      "kind": "event",
+      "type": "",
+      "scope": "app",
+      "description": "A game's own movie with a translator is loaded and everything its screen knows is told: the translator calls the movie's callbacks now.",
+      "sample": ""
+    },
+    {
+      "name": "screen.music",
+      "kind": "request",
+      "type": "name: text, once: bool (optional)",
+      "scope": "app",
+      "description": "The screen's music, one track at a time: the skin's track of that name, looped unless once; it replaces the one playing.",
+      "sample": "\"music.result\""
+    },
+    {
+      "name": "sound.stop",
+      "kind": "request",
+      "type": "",
+      "scope": "app",
+      "description": "Every sound and music playing stops.",
+      "sample": ""
+    },
+    {
+      "name": "result.comment",
+      "kind": "request",
+      "type": "sentence: number (0 to 69)",
+      "scope": "result",
+      "description": "Waiwai's results on the game's own movie: the comment's sentence, drawn from the game's art.",
+      "sample": "58"
+    },
+    {
+      "name": "revival.won",
+      "kind": "request",
+      "type": "",
+      "scope": "retry",
+      "description": "The game's own revival movie counts the hits itself: they were reached.",
+      "sample": ""
+    },
+    {
+      "name": "gameover.waiting",
+      "kind": "state",
+      "type": "bool",
+      "scope": "gameover",
+      "description": "The credit's rewards are still shown over the end-of-credit screen, which waits for them.",
+      "sample": "false"
+    },
+    {
+      "name": "dan.level",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "The dan course's number in its series.",
+      "sample": "7"
+    },
+    {
+      "name": "dan.songGenre",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "A course song's genre, by its place in song.genre's list from 0.",
+      "sample": "2"
+    },
+    {
+      "name": "dan.songCourse",
+      "kind": "list",
+      "type": "text",
+      "scope": "result",
+      "description": "The course a song of the dan course is played on: easy, normal, hard, oni or ura.",
+      "sample": "oni"
+    },
+    {
+      "name": "dan.songStars",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "A course song's level in stars.",
+      "sample": "7"
+    },
+    {
+      "name": "dan.songRolls",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "A course song's drumroll, balloon and kusudama hits.",
+      "sample": "40"
+    },
+    {
+      "name": "dan.exam.sum",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "What the requirement asks for over the whole course: its songs' own targets together.",
+      "sample": "94"
+    },
+    {
+      "name": "dan.exam.order",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "The requirements worth showing, as places in the dan.exam lists: the missed ones first.",
+      "sample": "2"
+    },
+    {
+      "name": "result.mode",
+      "kind": "state",
+      "type": "text",
+      "scope": "result",
+      "description": "What was played: normal, ai (an AI battle) or waiwai.",
+      "sample": "normal"
+    },
+    {
+      "name": "result.next",
+      "kind": "state",
+      "type": "text",
+      "scope": "result",
+      "description": "What follows: song (another song), revival (the drum roll to earn one) or end (of the credit).",
+      "sample": "song"
+    },
+    {
+      "name": "result.rankName",
+      "kind": "list",
+      "type": "text",
+      "scope": "result",
+      "description": "The chart's online top three with this drum's play counted, best first: the player's name; no value for a free place, or without an account.",
+      "sample": "Don"
+    },
+    {
+      "name": "result.rankScore",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "Their scores (result.rankName).",
+      "sample": "1002340"
+    },
+    {
+      "name": "result.rankIn",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "This drum's place in result.rankName, from 0; -1 not among them; no value when the ranking is not known.",
+      "sample": "1"
+    },
+    {
+      "name": "player.title",
+      "kind": "state",
+      "type": "text",
+      "scope": "result",
+      "description": "The player's title (the name board's upper line); no value for none.",
+      "sample": "Drum master"
+    },
+    {
+      "name": "player.titlePlate",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "The plate that title is on, as the score server numbers them (0 the plain one).",
+      "sample": "1"
+    },
+    {
+      "name": "player.dan",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "The player's dan nameplate, 1 (Beginner) to 25 (Tatsujin); no value for none.",
+      "sample": "16"
+    },
+    {
+      "name": "player.danGold",
+      "kind": "state",
+      "type": "bool",
+      "scope": "result",
+      "description": "That dan was passed with gold.",
+      "sample": "false"
+    },
+    {
+      "name": "name.show",
+      "kind": "request",
+      "type": "clip: text, drum: number (1 or 2)",
+      "scope": "result",
+      "description": "Writes a drum's player's name on one of a game movie's name boards, whose own letters are kana only.",
+      "sample": "\"board1p/name_board\", 1"
     },
     {
       "name": "lobby.connection",

@@ -4,6 +4,9 @@ namespace Waddamburo.Skins.Green;
 
 internal static class LumenPlayerCalls
 {
+    /// <summary>The movie's ending is over: it sets a flag among its globals.</summary>
+    public static bool IsEnd(LumenPlayer player) => player.ReadScriptValue("_global.isAllEnd") is true;
+
     public static void Call(LumenPlayer player, string name, params LumenHostValue[] arguments)
     {
         if (player.UsesProvider)

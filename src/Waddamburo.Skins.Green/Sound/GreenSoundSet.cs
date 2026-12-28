@@ -1,3 +1,4 @@
+using System.Globalization;
 using Waddamburo.Formats.Audio;
 using Waddamburo.Game.Sound;
 
@@ -144,6 +145,12 @@ public sealed class GreenSoundSet : ISoundSet
             // The audio calibration's clicks: a drum tone's cues (BIP bap bap bap).
             "click.accent" => [new(Cue("SE_GAME_NEIRO_018_C", 0), SoundBus.Drum)],
             "click.beat" => [new(Cue("SE_GAME_NEIRO_018_C", 1), SoundBus.Drum)],
+            // A translator's own (translate.as): a bank's cue as SE_RESULT#3.
+            var name when name.Split('#') is [var bank, var number] && bank.All(static c => char.IsAsciiLetterOrDigit(c) || c == '_')
+                && int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var index) => [cue(bank, index)],
+            // Or a bgm/nub track's name.
+            var name when name.StartsWith("JINGLE_", StringComparison.Ordinal) && name.All(static c => char.IsAsciiLetterOrDigit(c) || c == '_') =>
+                [new(Music(name), SoundBus.Music)],
             _ => [],
         };
     }

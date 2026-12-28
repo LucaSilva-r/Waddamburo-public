@@ -1,0 +1,259 @@
+using Waddamburo.Formats.Package;
+using Waddamburo.Game.Dan;
+using Waddamburo.Game.Flow;
+using Waddamburo.Catalog;
+using Waddamburo.Game.Gameplay;
+using Waddamburo.Game.Tests;
+using Waddamburo.Lumen.Runtime;
+
+namespace Waddamburo.Skins.Green.Tests;
+
+/// <summary>Our translators in front of a game's movie (a stand-in with the original's callbacks): what they tell and ask.</summary>
+public sealed class TranslatorTests
+{
+    // Its root loops, as the original's does. Writes down every callback it is told; "Ask" makes it ask for what the original asks.
+    private const string Movie = """
+        if (this.told == undefined) this.told = "";
+        function export(name) {
+            flash.external.ExternalInterface.addCallback(name, this, function(a, b, c, d) {
+                _root.told += name + "(" + a + "," + b + "," + c + "," + d + ") ";
+            });
+        }
+        var names = ["SetRunMode", "SetSongPlayCount", "SetPlayerStatus", "SetEndMessage", "SetCourse", "SetScore", "SetBestScore",
+            "SetRyo", "SetKa", "SetFuka", "SetCombo", "SetRenda", "SetGauge", "SetResultLevel", "SetFullCombo", "SetOptionSpeed",
+            "SetOptionDoron", "SetOptionAbekobe", "SetOptionRandomLevel", "SetOptionShinuchi", "SetRanking", "SetRankIn",
+            "SetPlayerForPlayerName", "SetTitleForPlayerName", "SetTitlePanelForPlayerName", "SetDaniForPlayerName",
+            "SetNameSizeForPlayerName", "ApplyForPlayerName", "SetFullComboType", "SetSupportFlag", "SetDaniCurrent", "SetGenre", "SetStar",
+            "SetBeats", "SetDaniLevel", "SetAchieveType", "SetAchieveSuccess", "SetAchieve", "SetAchieveCount", "SetGaugeType",
+            "SetMsgType", "SetRareOnpNum", "SetHitRareOnp", "SetNorma", "SetPlayerBasicData"];
+        for (var i = 0; i < names.length; i++) export(names[i]);
+        flash.external.ExternalInterface.addCallback("Told", this, function() { return _root.told; });
+        flash.external.ExternalInterface.addCallback("AskMotion", this, function(p, a, b) { flash.external.ExternalInterface.call("DonMot", p, a, b); });
+        flash.external.ExternalInterface.addCallback("AskEffect", this, function(g, c) { LumenMethod.SE_REQUEST(g, c); });
+        flash.external.ExternalInterface.addCallback("AskVoice", this, function(g, c) { LumenMethod.VOICE_REQUEST(g, c); });
+        flash.external.ExternalInterface.addCallback("AskClose", this, function() { LumenMethod.NotifyCloseNormalResult(); });
+        flash.external.ExternalInterface.addCallback("AskCamera", this, function() { flash.external.ExternalInterface.call("SetDonCameraSuccess"); });
+        flash.external.ExternalInterface.addCallback("AskLumen", this, function(name, a, b) { _root.answer = Lumen[name](a, b); return _root.answer; });
+        """;
+
+    private static readonly TaikoPlayResult Clear = new(TaikoCourse.Oni, 500_000, 90, 7, 3, 80, 12, 45, true)
+    {
+        BalloonHits = 5,
+        Options = new TaikoPlayOptions { Doron = true },
+    };
+    private static readonly TaikoPlayResult Almost = new(TaikoCourse.Normal, 250_000, 60, 20, 40, 30, 0, 20, false);
+
+    private readonly List<string> _asked = [];
+
+    private LumenPlayer show(IReadOnlyList<TaikoPlayResult> plays, CreditState credit, TaikoCreditNext next = TaikoCreditNext.NextSong) =>
+        show("result", player =>
+        {
+            player.Publish("app.arcade", LumenHostValue.FromBoolean(true));
+            ResultNames.Publish(player, plays, credit, next);
+        });
+
+    // As GreenSkin puts the translators in front, and GreenScreenHosts starts them.
+    private LumenPlayer show(string screen, Action<LumenPlayer> tell)
+    {
+        var movie = MovieRescript.Apply(TestMovies.ResultDonMotionMovie(0, 0, 0), Movie, "movie");
+        foreach (var part in new[] { screen, "shared" })
+            movie = MovieRescript.Translate(movie, File.ReadAllText(Path.Combine(root(), "skins", "green", part, "translate.as")), part);
+        var player = new LumenPlayer(movie, 1280, 720)
+        {
+            RequestHandler = (name, arguments) =>
+            {
+                _asked.Add(name + " " + string.Join(",", arguments.Select(static each => each.Kind switch
+                {
+                    LumenHostValueKind.Text => each.AsString(),
+                    LumenHostValueKind.Number => each.AsNumber().ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    _ => "-",
+                })));
+                return null;
+            },
+        };
+        tell(player);
+        player.Emit("screen.ready");
+        for (var tick = 0; tick < 5; tick++)
+            player.Advance();
+        return player;
+    }
+
+    private static string root()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!Directory.Exists(Path.Combine(folder!.FullName, "skins", "green")))
+            folder = folder.Parent;
+        return folder.FullName;
+    }
+
+    private static string told(LumenPlayer player)
+    {
+        Assert.True(player.TryInvokeCallback("Told", [], out var told));
+        return told.AsString();
+    }
+
+    private static void ask(LumenPlayer player, string what, params double[] arguments) =>
+        Assert.True(player.TryInvokeCallback(what, [.. arguments.Select(LumenHostValue.FromNumber)]));
+
+    [Fact]
+    public void OnePlayersNumbersReachTheMoviesCallbacks()
+    {
+        var credit = new CreditState { SongInfo = new(0, 2) };
+        credit.Bests[0] = 123_456;
+        credit.Placements[0] = new([new(1, "A", 990_000), new(2, "B", 500_000)], 1);
+        var player = show([Clear], credit);
+
+        Assert.True(player.Translated);
+        var calls = told(player);
+        foreach (var call in new[] { "SetSongPlayCount(2,", "SetPlayerStatus(true,false,", "SetEndMessage(0,", "SetCourse(0,3,", "SetScore(0,500000,",
+            "SetBestScore(0,123456,", "SetRenda(0,17,", "SetGauge(0,45,", "SetResultLevel(0,2,", "SetOptionSpeed(0,1,", "SetOptionDoron(0,true,",
+            "SetRanking(0,0,990000,A)", "SetRanking(0,2,0,)", "SetRankIn(0,1," })
+            Assert.Contains(call, calls, StringComparison.Ordinal);
+        Assert.Contains("name.show board1p/name_board,1", _asked);
+    }
+
+    [Fact]
+    public void TwoPlayersEachGetTheirsAndASecondChance()
+    {
+        var player = show([Clear, Almost], new CreditState { SongInfo = new(0, 1) });
+
+        var calls = told(player);
+        foreach (var call in new[] { "SetPlayerStatus(true,true,", "SetEndMessage(1,", "SetCourse(1,1,", "SetResultLevel(1,1,", "SetBestScore(1,-10," })
+            Assert.Contains(call, calls, StringComparison.Ordinal);
+        Assert.DoesNotContain("SetRankIn", calls, StringComparison.Ordinal);
+        Assert.Contains("name.show board2p/name_board,2", _asked);
+    }
+
+    [Fact]
+    public void ARevivalIsAnnounced() =>
+        Assert.Contains("SetEndMessage(2,", told(show([Almost], new CreditState { SongInfo = new(0, 1) }, TaikoCreditNext.Revival)), StringComparison.Ordinal);
+
+    private static bool over(LumenPlayer player) => player.ReadScriptValue("_global.isAllEnd") is true;
+
+    [Fact]
+    public void ACoursesResultsShowMissedRequirementsFirst()
+    {
+        var course = new DanCourse(7, "六段", "", [new("soul_gauge", [94], [100]), new("bads", [20], [10]), new("hits", [500], [600])],
+            [new DanCourseSong("a", 3, null, 400, []), new DanCourseSong("b", 4, null, 500, [])]);
+        var result = new DanCourseResult(course, [new(2, 3, 7, new(300, 60, 8, 40)), new(0, 4, 9, default)], 1, new(51, 300, 60, 8, 200, 40, 646_920), 0);
+
+        var calls = told(show("dani_result", player =>
+        {
+            ResultNames.PublishDan(player, result, 1, []);
+            player.Publish("player.title", LumenHostValue.FromString("T"), 1);
+            player.Publish("player.titlePlate", LumenHostValue.FromNumber(2), 1);
+            player.Publish("player.dan", LumenHostValue.FromNumber(16), 1);
+            player.Publish("player.danGold", LumenHostValue.FromBoolean(true), 1);
+        }));
+        foreach (var call in new[] { "SetDaniCurrent(7,", "SetSongPlayCount(1,", "SetGenre(0,2,", "SetCourse(1,4,", "SetStar(1,9,", "SetRenda(0,40,", "SetRyo(1,0,",
+            "SetScore(646920,", "SetBeats(400,", "SetGauge(25,", "SetAchieveType(0,0,", "SetAchieve(0,51,", "SetAchieveSuccess(0,94,", "SetAchieveCount(3,", "SetResultLevel(0,",
+            "SetTitleForPlayerName(T,0,", "SetTitlePanelForPlayerName(2,0,", "SetDaniForPlayerName(16,true,0," })
+            Assert.Contains(call, calls, StringComparison.Ordinal);
+        Assert.Contains("name.show main/name_board,1", _asked);
+    }
+
+    [Theory]
+    [InlineData(50, 3, 40, 30)]
+    [InlineData(36, 2, 25, 15)]
+    [InlineData(19, 0, 0, 10)]
+    public void WaiwaisCommentFollowsTheGauge(int gauge, int rating, int first, int count)
+    {
+        var player = show("waiwai_result", player =>
+        {
+            player.Publish("result.waiwaiGauge", LumenHostValue.FromNumber(gauge));
+            player.Publish("result.duet", LumenHostValue.FromNumber(90));
+            player.PublishItem("result.rareHit", 0, LumenHostValue.FromBoolean(true));
+            player.PublishItem("result.rareHit", 1, LumenHostValue.FromBoolean(false));
+        });
+
+        var calls = told(player);
+        var sentence = int.Parse(_asked.Single(static each => each.StartsWith("result.comment", StringComparison.Ordinal))[15..], System.Globalization.CultureInfo.InvariantCulture);
+        Assert.InRange(sentence, first, first + count - 1);
+        Assert.Contains($"SetMsgType({rating},{sentence - first},", calls, StringComparison.Ordinal);
+        Assert.Contains("SetRareOnpNum(2,", calls, StringComparison.Ordinal);
+        Assert.Contains("SetHitRareOnp(1,false,", calls, StringComparison.Ordinal);
+        Assert.False(over(player));
+        Assert.True(player.TryInvokeCallback("AskLumen", [LumenHostValue.FromString("AllFinish")], out _));
+        Assert.True(over(player));
+    }
+
+    [Fact]
+    public void TheRevivalAsksForDonsPosesAndTellsItsSuccess()
+    {
+        var player = show("retry_game", static _ => { });
+
+        Assert.Contains("SetNorma(40,", told(player), StringComparison.Ordinal);
+        Assert.Equal(["don.motion don_fukkatu_face01,don_fukkatu_face01,1", "don.motion don_fukkatu_face01,don_fukkatu_face01,2"], _asked.Take(2)); // the stand-in itself asks for more
+        ask(player, "AskMotion", 0, 5, 56);
+        Assert.Equal("don.motion don_swing01,don_fukkatu_face01,1", _asked[^1]);
+        ask(player, "AskCamera");
+        Assert.Equal("revival.won ", _asked[^1]);
+    }
+
+    [Fact]
+    public void TheGameOverWaitsForTheRewardsOverIt()
+    {
+        var player = show("gameover", static player =>
+        {
+            player.Publish("gameover.waiting", LumenHostValue.FromBoolean(true));
+            player.Publish("player.joined", LumenHostValue.FromBoolean(false), 1);
+            player.Publish("player.joined", LumenHostValue.FromBoolean(true), 2);
+            player.Publish("player.guest", LumenHostValue.FromBoolean(true), 1);
+            player.Publish("player.guest", LumenHostValue.FromBoolean(false), 2);
+        });
+
+        double ready()
+        {
+            Assert.True(player.TryInvokeCallback("AskLumen", [LumenHostValue.FromString("IsReady_Gameover")], out var answer));
+            return answer.AsNumber();
+        }
+        Assert.DoesNotContain("SetPlayerBasicData", told(player), StringComparison.Ordinal); // only once asked
+        Assert.True(player.TryInvokeCallback("AskLumen", [LumenHostValue.FromString("GetPlayerInfo_Gameover")], out _));
+        Assert.Contains("SetPlayerBasicData(0,false,false,", told(player), StringComparison.Ordinal);
+        Assert.Contains("SetPlayerBasicData(1,true,true,", told(player), StringComparison.Ordinal);
+        Assert.Equal(0, ready());
+        player.Publish("gameover.waiting", LumenHostValue.FromBoolean(false));
+        Assert.Equal(1, ready());
+        Assert.True(player.TryInvokeCallback("AskLumen", [LumenHostValue.FromString("LumenTerminate_Gameover")], out _));
+        Assert.True(over(player));
+    }
+
+    [Fact]
+    public void TheMoviesMotionsAndSoundsBecomeRequests()
+    {
+        // sound.play goes to the app's requests, one for the whole process: only this test reads them.
+        var sounds = new List<string>();
+        Lumen.Provider.WdRequests.App = new Lumen.Provider.WdRequests("app").Handle("sound.play", arguments =>
+        {
+            sounds.Add(arguments[0].AsString());
+            return null;
+        });
+
+        var one = show([Clear], new CreditState { SongInfo = new(0, 1) });
+        ask(one, "AskMotion", 1, 40, -1);
+        Assert.Equal("don.motion don_result_full_koshibai,-,2", _asked[^1]);
+        ask(one, "AskEffect", 1, 1);
+        ask(one, "AskEffect", 1, 3);
+        ask(one, "AskEffect", 0, 6);
+        ask(one, "AskVoice", 1, 5);
+        ask(one, "AskVoice", 0, 9);
+        Assert.Equal(["SE_RESULT#3", "SE_RESULT#18", "VO_RESULT#9", "VO_RESULT#17"], sounds);
+
+        sounds.Clear();
+        var two = show([Clear, Almost], new CreditState { SongInfo = new(0, 1) });
+        ask(two, "AskEffect", 2, 1);
+        ask(two, "AskEffect", 0, 6);
+        ask(two, "AskVoice", 2, 6);
+        Assert.Equal(["SE_RESULT#5", "SE_RESULT#22", "VO_RESULT#12"], sounds);
+
+        sounds.Clear();
+        var ai = show([Almost], new CreditState { SongInfo = new(0, 1), AiBattle = true });
+        ask(ai, "AskEffect", 1, 1);
+        ask(ai, "AskEffect", 0, 6);
+        ask(ai, "AskClose");
+        Assert.Equal(["SE_AIBTL_RSLT#8", "SE_RESULT#20"], sounds);
+        Assert.Equal("result.continue ", _asked[^1]);
+        Assert.DoesNotContain("SetEndMessage", told(ai), StringComparison.Ordinal);
+        Assert.Contains("SetSupportFlag(false,", told(ai), StringComparison.Ordinal);
+    }
+}

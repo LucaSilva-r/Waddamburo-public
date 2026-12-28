@@ -59,7 +59,7 @@ internal sealed class GreenModule : FrontendModule
     // Without sound data the bank still stands (its cues find nothing).
     public override ISoundSet GameSounds(string? soundRoot) => _set = new GreenSoundSet(soundRoot ?? Path.Combine(AppContext.BaseDirectory, "sounds"));
 
-    public override void SetUpSounds(GameSounds sounds) => _sounds = new(new GreenSounds(_set!, sounds.Bank), sounds.StopAll);
+    public override void SetUpSounds(GameSounds sounds) => _sounds = new(new GreenSounds(_set!, sounds.Bank), sounds.StartScreenMusic, sounds.StopScreenMusic);
 
     public override IGameArt Art(SdlApplication application, string fontPath, string dataRoot) => new GreenArt(application, fontPath, dataRoot);
 
@@ -74,6 +74,7 @@ internal sealed class GreenModule : FrontendModule
             return;
         skin.EntryBackup = Path.Combine(shell.MovieContent.AssetRoot, "entry", "packeddata.orig.ddp");
         skin.EntryScript = GameShell.SkinScript(InstalledSkins.GreenOverlays, "entry");
+        skin.Translator = static screen => GameShell.SkinScript(InstalledSkins.GreenOverlays, screen, "translate.as");
         GreenSongSelectRewrite.Script = GameShell.SkinScript(InstalledSkins.GreenOverlays, "song_select");
     }
 

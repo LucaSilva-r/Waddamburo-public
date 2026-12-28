@@ -55,6 +55,21 @@ public sealed class GreenSkin : ISkin
     /// <summary>Our entry script for the installed timelines (Green only; null on other frontends).</summary>
     public string? EntryScript { get; set; }
 
+    /// <summary>Our translator for a screen of the game's (skins/green/&lt;screen&gt;/translate.as): null when there is none.</summary>
+    public Func<string, string?>? Translator { get; set; }
+
+    // The game's movies told and answered by a translator of ours, their own code whole: movie -> its folder.
+    private static readonly Dictionary<string, string> Translated = new(StringComparer.Ordinal)
+    {
+        ["result/result.lm"] = "result",
+        ["result_normal/result_normal.lm"] = "result",
+        ["dani_result/dani_result.lm"] = "dani_result",
+        ["waiwai_result/waiwai_result.lm"] = "waiwai_result",
+        ["retry_game/retry_game.lm"] = "retry_game",
+        ["shop_gameover/shop_gameover.lm"] = "gameover",
+        ["dani_gameover/dani_gameover.lm"] = "gameover",
+    };
+
     public void Decoded(string archive, LumenMovieContent content, Action applyUpscales, Action<byte[]> made)
     {
         if (archive == "entry/packeddata.ddp" && EntryBackup is { } backup)
@@ -78,6 +93,10 @@ public sealed class GreenSkin : ISkin
         // None of the movie's code at all: our script on its timelines (the genre art patch below still applies; the
         // patches that hook the movie's own code don't).
         GreenSongSelectRewrite.Apply(content);
+        if (Translated.GetValueOrDefault(content.Name) is { } screen)
+            foreach (var part in new[] { screen, "shared" }) // the last put in front runs first
+                if (Translator?.Invoke(part) is { } translator)
+                    content.Replace(MovieRescript.Translate(content.Definition, File.ReadAllText(translator), $"{part}/translate.as"), content.Textures);
         // The mode select's Online board.
         if (EntryScript is { } path && content.Name == "entry/entry.lm")
         {

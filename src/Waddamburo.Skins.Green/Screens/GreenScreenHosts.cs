@@ -13,6 +13,7 @@ using Waddamburo.Skins.Green.Sound;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Game.Scores;
 using Waddamburo.Game.SongSelect;
+using Waddamburo.Lumen.Provider;
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
 
@@ -45,21 +46,19 @@ public sealed class GreenScreenHosts(
     /// <summary>The credit's state the flow sets before a screen loads.</summary>
     public CreditState Credit { get; } = credit;
 
-    // The game's movies end a screen with _global.isAllEnd (RetryGameHostBinding.IsEnd) or a call their host keeps.
+    // The game's movies end a screen with _global.isAllEnd (LumenPlayerCalls.IsEnd) or a call their host keeps.
     public bool Ended(SceneId screen, IReadOnlyList<LumenPlayer> movies)
     {
         if (screen == FlowScenes.Result)
             // AI battle's end with its section results (their movie calls Start); result_normal, the second layer,
-            // sets _global.isAllEnd once its 面でおわり exit runs. Waiwai's reports AllFinish.
+            // sets _global.isAllEnd once its 面でおわり exit runs.
             return ai.Outcome is not null
-                ? AiSectionResult is { } sections && (sections.Ended || sections.Played && RetryGameHostBinding.IsEnd(movies[1]))
-                : WaiwaiResult is { } waiwai ? waiwai.Ended : RetryGameHostBinding.IsEnd(movies[0]);
+                ? AiSectionResult is { } sections && (sections.Ended || sections.Played && LumenPlayerCalls.IsEnd(movies[1]))
+                : LumenPlayerCalls.IsEnd(movies[0]);
         if (screen == FlowScenes.AiRemind || screen == FlowScenes.AiRankUp || screen == FlowScenes.AiReward)
-            return RetryGameHostBinding.IsEnd(movies[1]); // remind, rankup or reward, over their backdrop
-        if (screen == FlowScenes.Retry)
-            return RetryGameHostBinding.IsEnd(movies.Single());
+            return LumenPlayerCalls.IsEnd(movies[1]); // remind, rankup or reward, over their backdrop
         if (screen == FlowScenes.Tutorial)
-            return RetryGameHostBinding.IsEnd(movies[0]);
+            return LumenPlayerCalls.IsEnd(movies[0]);
         if (screen == FlowScenes.WaiwaiTutorial || screen == FlowScenes.AiTutorial || screen == FlowScenes.AiStory)
             return ModeTutorial?.Finished == true;
         if (screen == FlowScenes.Boot)
@@ -69,7 +68,8 @@ public sealed class GreenScreenHosts(
         // reward_shop's NotifyEndSequence (exit, or the 100 s are up).
         if (screen == FlowScenes.RewardShop)
             return RewardShop?.Ended == true;
-        return GameOver?.Ended == true; // the credit's last screens
+        // The revival and the credit's last screens. Where the game's movie calls its host instead, its translator sets the flag.
+        return movies.Any(static movie => movie.Translated && LumenPlayerCalls.IsEnd(movie));
     }
 
     public void Poll(SceneId screen)
@@ -78,14 +78,15 @@ public sealed class GreenScreenHosts(
             _entry?.Advance();
         else if (screen == FlowScenes.Result)
         {
-            if (dan.Result is not null)
-                DaniResult?.Poll();
             AiSectionResult?.Poll();
         }
         else if (screen == FlowScenes.AiRemind || screen == FlowScenes.AiRankUp || screen == FlowScenes.AiReward)
             AiStanding?.Poll();
         else if (screen == FlowScenes.GameOver)
+        {
             RewardShop?.Tick(); // the medal screen over it
+            tellGameOverWaits();
+        }
         else if (screen == FlowScenes.RewardShop)
         {
             RewardShop?.Tick();
@@ -93,7 +94,7 @@ public sealed class GreenScreenHosts(
             if (RewardShop?.Ended == true && medals.Showing is not null && !_medalMusicFading)
             {
                 _medalMusicFading = true;
-                sounds?.GameOver.StopGameOverMusic(TimeSpan.FromSeconds(0.5));
+                sounds?.StopMusic(TimeSpan.FromSeconds(0.5));
             }
         }
         else
@@ -141,14 +142,14 @@ public sealed class GreenScreenHosts(
             sounds?.Attract.StopAttractStream();
         else if (screen == FlowScenes.GameOver)
         {
-            sounds?.GameOver.StopGameOverMusic();
+            sounds?.StopMusic();
             RewardShop = null;
         }
         else if (screen == FlowScenes.RewardShop)
         {
             sounds?.RewardShop.StopMusic();
             if (medals.Showing is not null)
-                sounds?.GameOver.StopGameOverMusic();
+                sounds?.StopMusic();
             RewardShop = null;
             _medalMusicFading = false;
         }
@@ -176,7 +177,7 @@ public sealed class GreenScreenHosts(
 
     public DanSelectChoice? DanSelectChoice => DaniSelect is { Terminated: true } list ? new(list.Back, list.Selected) : null;
 
-    public bool RevivalSucceeded => Retry?.Succeeded == true;
+    public bool RevivalSucceeded => _revivalWon;
 
     /// <summary>The lobby's scenery from the installed entry.</summary>
     public LobbyArtwork? LobbyArt { get; init; }
@@ -337,24 +338,12 @@ public sealed class GreenScreenHosts(
     private readonly CountdownCues _selectCues = new();
     private int? _lastSelectSecond;
 
-    /// <summary>The loaded Waiwai results' host (null for normal results).</summary>
-    public WaiwaiResultHostBinding? WaiwaiResult { get; private set; }
-
-    /// <summary>The loaded revival scene's host (its outcome).</summary>
-    public RetryGameHostBinding? Retry { get; private set; }
-
-    /// <summary>The loaded game-over scene's host.</summary>
-    public GameOverHostBinding? GameOver { get; private set; }
-
     /// <summary>The loaded attract movie's host.</summary>
     public AttractHostBinding? Attract { get; private set; }
 
     /// <summary>What follows the results (see <see cref="TaikoCredit"/>).</summary>
     // Home: an endless credit, song after song, no revival and no end message.
     public TaikoCreditNext CreditNext => arcade.Home ? TaikoCreditNext.NextSong : TaikoCredit.Next(Credit.SongInfo.Stage,
-        [.. playResults().Select(play => play.Cleared)], arcade.SongsPerSession);
-
-    private int endMessage => arcade.Home ? 0 : TaikoCredit.EndMessage(Credit.SongInfo.Stage,
         [.. playResults().Select(play => play.Cleared)], arcade.SongsPerSession);
 
     // --- Host construction ---
@@ -427,8 +416,8 @@ public sealed class GreenScreenHosts(
                 new LumenLayerHost(new TaikoGameplayHostBinding(() => Credit.SongInfo, sounds is null ? null : sounds.Frontend.PlayCue)),
             RainbowTransitionComposition.StaticHostId => new LumenLayerHost(null),
             LayerRoles.SystemIndicators => new LumenLayerHost(null),
-            "result" => resultHost(),
-            "ai-result" => aiResultHost(),
+            "result" => resultHost(aiBattle: false),
+            "ai-result" => resultHost(aiBattle: true),
             "ai-result-section" => aiSectionResultHost(),
             "ai-remind" => standingHost(AiStandingBinding.Remind(aiPanels(), playCue)),
             "ai-rankup" => standingHost(AiStandingBinding.RankUp(ai.Numbers ?? AiResultNumbers.NewPlayer, playCue)),
@@ -537,24 +526,62 @@ public sealed class GreenScreenHosts(
     /// <summary>AI battle's section results, while they are on stage.</summary>
     public AiSectionResultBinding? AiSectionResult { get; private set; }
 
-    // AI battle's normal results: the player's play only (AI-don's lane is not shown); closing them starts the sections'.
-    private LumenLayerHost aiResultHost()
+    // The game's results movies, told by our translator (skins/green/result/translate.as). AI battle's show the player's play
+    // only (AI-don's lane is not shown); closing them starts the sections'.
+    private LumenLayerHost resultHost(bool aiBattle)
     {
-        WaiwaiResult = null;
         var plays = playResults();
         if (plays.Count == 0)
             throw new InvalidOperationException("Results loaded without a finished play.");
-        IReadOnlyList<TaikoPlayResult> own = [plays[0]];
-        var binding = new ResultHostBinding(() => own, Credit.SongInfo.Stage, endMessage, don, sounds?.Results, 0)
-        {
-            Best = Credit.Best,
-            Placement = Credit.Placement, // the ranking, as on a song's results
-            AiBattle = true,
-            PlayCue = sounds is null ? null : sounds.Frontend.PlayCue,
-            NormalResultClosed = () => AiSectionResult?.Start(),
-        };
-        return new LumenLayerHost(binding, binding.Attach);
+        if (aiBattle)
+            plays = [plays[0]];
+        // Both players stand left of their panel, facing it: the second's Don-chan takes the unmirrored camera too.
+        return translated("result", DonPresentationLayout.OpposedPlayers, player => ResultNames.Publish(player, plays, Credit, CreditNext),
+            (requests, _) => requests.Handle("result.continue", _ =>
+            {
+                if (!aiBattle)
+                    return "the results end by themselves";
+                AiSectionResult?.Start();
+                return null;
+            }));
     }
+
+    /// <summary>
+    /// A movie of the game's with a translator of ours in front of its code (skins/green/&lt;screen&gt;/translate.as): Don-chan
+    /// on its stage, the requests every translator may make and the screen's own, what the screen knows, and the word to
+    /// start. It is over when _global.isAllEnd is set.
+    /// </summary>
+    private LumenLayerHost translated(string scope, DonPresentationLayout? stage, Action<LumenPlayer>? tell = null,
+        Action<WdRequests, LumenPlayer>? more = null) => new(null, player =>
+    {
+        var requests = new WdRequests(scope);
+        if (stage is { } layout)
+        {
+            if (don is not null)
+                DonLumenBinding.Attach(player, don, layout);
+            requests.Handle("don.motion", arguments =>
+            {
+                if (arguments is not [var once, var loop, { Kind: LumenHostValueKind.Number } drum] || drum.AsNumber() is not (1 or 2))
+                    return "don.motion takes a motion, the loop after it (either may be undefined) and a drum (1 or 2)";
+                don?.SetMotion(new DonMotionRequest((int)drum.AsNumber() - 1, text(once), text(loop)));
+                return null;
+                static string? text(LumenHostValue value) => value.Kind == LumenHostValueKind.Text ? value.AsString() : null;
+            });
+        }
+        if (scope == "result")
+            requests.Handle("name.show", arguments =>
+            {
+                if (arguments is not [{ Kind: LumenHostValueKind.Text } clip, { Kind: LumenHostValueKind.Number } drum] || drum.AsNumber() is not (1 or 2))
+                    return "name.show takes a name board's clip and a drum (1 or 2)";
+                var side = (int)drum.AsNumber() - 1;
+                NameText.ShowBoard(player, clip.AsString(), TaikoGuest.Name(side), ranked: TaikoGuest.DanRank(side) > 0);
+                return null;
+            });
+        more?.Invoke(requests, player);
+        player.RequestHandler = requests.Take;
+        tell?.Invoke(player);
+        player.Emit("screen.ready");
+    });
 
     private Action<string, int>? playCue => sounds is null ? null : sounds.Frontend.PlayCue;
 
@@ -597,61 +624,46 @@ public sealed class GreenScreenHosts(
         });
     }
 
-    private LumenLayerHost resultHost()
-    {
-        WaiwaiResult = null;
-        var plays = playResults();
-        if (plays.Count == 0)
-            throw new InvalidOperationException("Results loaded without a finished play.");
-        var binding = new ResultHostBinding(() => plays, Credit.SongInfo.Stage, endMessage,
-            don, sounds?.Results, Credit.PlayerSide)
-        {
-            Best = Credit.Best,
-            Placement = Credit.Placement,
-        };
-        return new LumenLayerHost(binding, player =>
-        {
-            publishResults(player, plays);
-            binding.Attach(player);
-        });
-    }
-
-    // The provider's result.* for a results movie of ours (free_movies on Green's frontend).
-    private void publishResults(LumenPlayer player, IReadOnlyList<TaikoPlayResult> plays) => ResultNames.Publish(player, plays, Credit);
-
-    /// <summary>The dan results on stage, while they are.</summary>
-    public DaniResultHostBinding? DaniResult { get; private set; }
-
+    // The songs' titles are filled in as the screen is entered (CreditEndFlow).
     private LumenLayerHost daniResultHost()
     {
-        var binding = DaniResult = new DaniResultHostBinding(dan.Result ?? throw new InvalidOperationException("Dan results loaded without a course play."),
-            don, sounds is null ? null : sounds.Frontend.PlayCue);
-        return new LumenLayerHost(binding, binding.Attach);
+        var result = dan.Result ?? throw new InvalidOperationException("Dan results loaded without a course play.");
+        return translated("result", DonPresentationLayout.Standard, player => ResultNames.PublishDan(player, result, Credit.PlayerSide + 1, []));
     }
 
     private LumenLayerHost waiwaiResultHost()
     {
         var outcome = Credit.WaiwaiOutcome?.Invoke() ?? throw new InvalidOperationException("Waiwai results without a Waiwai song.");
-        var binding = WaiwaiResult = new WaiwaiResultHostBinding(outcome.GaugeSegments, outcome.DuetPercent,
-            outcome.RareNotesHit, don, sounds?.WaiwaiResults);
-        return new LumenLayerHost(binding, player =>
+        return translated("result", DonPresentationLayout.Standard, player =>
         {
-            binding.Attach(player);
-            WaiwaiResultHostBinding.ShowArt(player, WaiwaiResultTextures.Background, WaiwaiResultTextures.Sentence(binding.Sentence), WaiwaiResultTextures.RareNote);
-            // Ours reads Waiwai's results from the provider.
-            if (!player.UsesProvider)
-                return;
+            player.SetNativeFill("dummy_bg", WaiwaiResultTextures.Background);
+            // ponytail: 00_taiko has one rare note kind; every slot shows it.
+            for (var slot = 1; slot <= 5; slot++)
+                player.SetNativeFill($"dummy_rare_onp_0{slot}", WaiwaiResultTextures.RareNote);
             player.Publish("result.waiwaiGauge", LumenHostValue.FromNumber(outcome.GaugeSegments));
             player.Publish("result.duet", LumenHostValue.FromNumber(outcome.DuetPercent));
             for (var note = 0; note < outcome.RareNotesHit.Count; note++)
                 player.PublishItem("result.rareHit", note, LumenHostValue.FromBoolean(outcome.RareNotesHit[note]));
-        });
+        }, static (requests, player) => requests.Handle("result.comment", arguments =>
+        {
+            if (arguments is not [{ Kind: LumenHostValueKind.Number } sentence] || sentence.AsNumber() is not (>= 0 and < 70))
+                return "result.comment takes a sentence, 0 to 69";
+            player.SetNativeFill("dummy_sentence", WaiwaiResultTextures.Sentence((int)sentence.AsNumber()));
+            return null;
+        }));
     }
+
+    private bool _revivalWon;
 
     private LumenLayerHost retryHost()
     {
-        var binding = Retry = new RetryGameHostBinding(don, sounds?.Retry);
-        return new LumenLayerHost(binding, binding.Attach);
+        _revivalWon = false;
+        return translated("retry", DonPresentationLayout.Retry, more: (requests, _) => requests.Handle("revival.won", _ =>
+        {
+            _revivalWon = true;
+            don?.SetCameraLayout(DonPresentationLayout.RetrySuccess);
+            return null;
+        }));
     }
 
     private LumenLayerHost modeTutorialHost(bool aiBattle)
@@ -686,13 +698,19 @@ public sealed class GreenScreenHosts(
         return new LumenLayerHost(binding, binding.Attach);
     }
 
-    private LumenLayerHost gameOverHost()
+    private LumenPlayer? _gameOver;
+
+    private LumenLayerHost gameOverHost() => translated("gameover", null, player =>
     {
-        var binding = GameOver = new GameOverHostBinding(sounds?.GameOver, Credit.PlayerSide, Credit.TwoPlayers,
-            medals.Showing is null ? null : () => RewardShop?.Ended ?? false,
-            static side => TaikoGuest.Profiles[side] is { Baid: > 0 });
-        return new LumenLayerHost(binding, binding.Attach);
-    }
+        _gameOver = player;
+        tellGameOverWaits();
+        for (var side = 0; side < 2; side++)
+            player.Publish("player.joined", LumenHostValue.FromBoolean(Credit.TwoPlayers || Credit.PlayerSide == side), side + 1);
+    });
+
+    // The medal screen, when there is one, goes first.
+    private void tellGameOverWaits() =>
+        _gameOver?.Publish("gameover.waiting", LumenHostValue.FromBoolean(medals.Showing is not null && RewardShop?.Ended != true));
 
     private LumenLayerHost rewardShopHost()
     {

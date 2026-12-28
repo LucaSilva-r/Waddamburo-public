@@ -472,6 +472,8 @@ The default selection still checks the existing `USRDIR/waddamburo/movies/` over
   the attract and Don-chan voice volumes stay in Sound, shown when the frontend has an attract loop or a mascot.
 - `Wd.word("key")` reads a text of the player's own game installation (Nijiiro's word list), in the game's language;
   undefined without one. Only scripts for a game's own movies (`skins/nijiiro`) use it: a skin brings its own texts.
+- `Wd.call(name, ...)` calls one of the movie's own callbacks (`ExternalInterface.addCallback`) and gives its answer. For
+  translators in front of a game's movie (frontends.md, Translators); a skin's movie calls its functions directly.
 - `scenes.json` (`Game/Scenes/SkinScenes.cs`): Waddamburo's frontend's screens as data, which movies make each screen
   and where. `{"format": 1, "scenes": {"<screen>": {"layers": [{"movie": "entry/entry", "role": "player-entry",
   "x": 0, "y": 0, "side": 0}]}}}`. `movie` is the package folder under the skin; `role` is the host that drives it

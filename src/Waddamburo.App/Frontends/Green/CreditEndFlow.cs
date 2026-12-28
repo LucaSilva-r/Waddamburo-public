@@ -68,13 +68,13 @@ internal sealed class CreditEndFlow(GameShell shell, GameplayFlow gameplay) : Fl
             var titles = gameplay.CourseSongs.Select(Shell.Titles.GetGameplayTitle).ToArray();
             foreach (var title in titles)
                 _ = Shell.Titles.Resolve(title);
-            DaniResultHostBinding.FillBoards(Shell.Active.Player.Layers[0].Player, titles, Shell.Dan.Challenge > 0
+            ResultScreen.FillBoards(Shell.Active.Player.Layers[0].Player, titles, Shell.Dan.Challenge > 0
                 ? DanChallengeArt.Key(Shell.Dan.Series, Shell.Dan.Challenge, "short") : null);
         }
         if (gameplay.Song is { } song)
-            ResultHostBinding.FillTitle(Shell.Active, Shell.Titles.GetGameplayTitle(song));
-        if (Shell.Dan.Result is { } dan && ours() is { } movies)
-            publishDanResult(dan, movies);
+            ResultScreen.FillTitle(Shell.Active, Shell.Titles.GetGameplayTitle(song));
+        if (Shell.Dan.Result is { } dan)
+            publishDanResult(dan);
     }
 
     private RevivalChallenge? _revival;
@@ -87,7 +87,7 @@ internal sealed class CreditEndFlow(GameShell shell, GameplayFlow gameplay) : Fl
     private LumenPlayer[]? ours()
     {
         var movies = Shell.Active.Player.Layers.Select(static layer => layer.Player).ToArray();
-        return movies.Any(static movie => movie.UsesProvider) ? movies : null;
+        return movies.Any(static movie => movie.UsesProvider && !movie.Translated) ? movies : null;
     }
 
     private string? end()
@@ -97,12 +97,12 @@ internal sealed class CreditEndFlow(GameShell shell, GameplayFlow gameplay) : Fl
         return null;
     }
 
-    // A course's results for a results movie of ours.
-    private void publishDanResult(Waddamburo.Game.Dan.DanCourseResult dan, IEnumerable<LumenPlayer> movies)
+    // A course's results for a results movie that reads the provider (PublishDan passes the others by).
+    private void publishDanResult(Waddamburo.Game.Dan.DanCourseResult dan)
     {
         string?[] titles = [.. gameplay.CourseSongs.Select(song => Shell.TitleOf(song.Descriptor.Title))];
-        foreach (var movie in movies)
-            ResultNames.PublishDan(movie, dan, Shell.Credit.PlayerSide + 1, titles);
+        foreach (var layer in Shell.Active.Player.Layers)
+            ResultNames.PublishDan(layer.Player, dan, Shell.Credit.PlayerSide + 1, titles);
     }
 
     // Don-chan's 成績発表 (VO_RESULT 0, played as the song ends) is heard in silence; the music follows.
@@ -153,7 +153,7 @@ internal sealed class CreditEndFlow(GameShell shell, GameplayFlow gameplay) : Fl
         return FlowScenes.GameOver;
     }
 
-    // The revival keeps the left player's movie setup (see RetryGameHostBinding), so a right-drum
+    // The revival keeps the left player's movie setup (skins/green/retry_game), so a right-drum
     // player's Z/X/C/V drive it as D/F/J/K; the left drum is not theirs.
     public override SdlKeyboardSnapshot MapKeys(SdlKeyboardSnapshot keys)
     {
@@ -184,7 +184,8 @@ internal sealed class CreditEndFlow(GameShell shell, GameplayFlow gameplay) : Fl
         var scene = Shell.Active.Id;
         if (scene == FlowScenes.Result)
         {
-            var movies = Shell.Active.Player.Layers.Select(static layer => layer.Player).ToArray();
+            // A translated one has its host's requests (GreenScreenHosts).
+            var movies = Shell.Active.Player.Layers.Select(static layer => layer.Player).Where(static movie => !movie.Translated).ToArray();
             if (!movies.SequenceEqual(_asking))
             {
                 new WdRequests("result").Handle("result.continue", _ =>

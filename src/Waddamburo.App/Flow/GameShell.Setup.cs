@@ -108,6 +108,7 @@ internal sealed partial class GameShell
     // ponytail: free_movies is read once, at start.
     // sound.play requests so far: a drum press a movie answers with its own sound plays no ui.don / ui.ka.
     private int _skinSounds;
+    private string? _lastSkinSound;
 
     private GameSounds createSounds(AudioEngine audio, string? soundRoot, string? arcadePath)
     {
@@ -140,8 +141,19 @@ internal sealed partial class GameShell
             int? drum = arguments.Length > 1 && arguments[1].Kind == LumenHostValueKind.Number && arguments[1].AsNumber() is 1 or 2
                 ? (int)arguments[1].AsNumber() - 1 : null;
             sounds.Play(new SoundRequest(name.AsString(), drum, drum is { } side ? TaikoGuest.Tones[side] : 0,
-                Mode: Credit.AiBattle ? "ai" : Credit.Waiwai ? "waiwai" : null));
+                Mode: Credit.AiBattle ? "ai" : Credit.Waiwai ? "waiwai" : null), trace: name.AsString() != _lastSkinSound); // a count's ticks: said once
+            _lastSkinSound = name.AsString();
             _skinSounds++;
+            return null;
+        }).Handle("screen.music", arguments =>
+        {
+            if (arguments is not [{ Kind: LumenHostValueKind.Text } track, ..])
+                return "screen.music takes a track's name";
+            sounds.StartScreenMusic(track.AsString(), loop: arguments is not [_, { Kind: LumenHostValueKind.Boolean } once, ..] || !once.AsBoolean());
+            return null;
+        }).Handle("sound.stop", _ =>
+        {
+            sounds.StopAll();
             return null;
         }).Handle("notices.open", _ =>
         {

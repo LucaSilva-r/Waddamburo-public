@@ -46,18 +46,18 @@ internal sealed class GameSounds
     private SoundHandle? _screenMusic;
     private string? _screenMusicName;
 
-    /// <summary>The screen's music, one at a time, looped: the skin's track for a name, unless it already plays.</summary>
-    public void StartScreenMusic(string name)
+    /// <summary>The screen's music, one at a time: the skin's track for a name, unless it already plays.</summary>
+    public void StartScreenMusic(string name, bool loop = true)
     {
         if (_screenMusicName == name && Bank.IsPlaying(_screenMusic))
             return;
         StopScreenMusic();
-        (_screenMusic, _screenMusicName) = (PlayMusic(name, loop: true), name);
+        (_screenMusic, _screenMusicName) = (PlayMusic(name, loop), name);
     }
 
-    public void StopScreenMusic()
+    public void StopScreenMusic(TimeSpan? fade = null)
     {
-        Bank.Stop(_screenMusic);
+        Bank.Stop(_screenMusic, fade);
         (_screenMusic, _screenMusicName) = (null, null);
     }
 

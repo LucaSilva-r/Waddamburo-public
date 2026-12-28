@@ -87,7 +87,7 @@ public sealed class ModeTutorialHostBinding(bool aiBattle, int side, bool twoPla
             movie.TryInvokeCallback("Start", []);
         }
         else if (aiBattle) movie.TryInvokeCallback("Start", []);
-        Finished |= RetryGameHostBinding.IsEnd(movie);
+        Finished |= LumenPlayerCalls.IsEnd(movie);
         // The AI tutorial's CppConnect.AllFinish only sets _global.isAllTutorialEnd for the game to read (Waiwai's calls
         // the host), and it never asks IsTimeup: the game closes it when the time runs out.
         if (aiBattle)

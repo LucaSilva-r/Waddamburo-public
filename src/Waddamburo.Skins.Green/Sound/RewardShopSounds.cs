@@ -4,11 +4,12 @@ using Waddamburo.Game.Sound;
 namespace Waddamburo.Skins.Green.Sound;
 
 /// <summary>reward_shop's cues (traced research/traces/session-rewards-1.md: medal mode and shopping).</summary>
-public sealed class RewardShopSounds(GreenSounds bank, GameOverSounds gameOver) : IRewardShopSoundController
+public sealed class RewardShopSounds(GreenSounds bank, Action<string, bool> startMusic) : IRewardShopSoundController
 {
     private SoundHandle? _music;
 
-    public void StartMedalMusic() => gameOver.StartMedalMusic();
+    // The screen's music: the game over under it takes over with its own.
+    public void StartMedalMusic() => startMusic("JINGLE_SOGO2", true);
 
     public void StartShopMusic() => _music ??= bank.PlayMusic("JINGLE_GOHOBI", loop: true);
 

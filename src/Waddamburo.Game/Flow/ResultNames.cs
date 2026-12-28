@@ -1,3 +1,4 @@
+using Waddamburo.Catalog;
 using Waddamburo.Game.Dan;
 using Waddamburo.Game.Gameplay;
 using Waddamburo.Lumen.Runtime;
@@ -12,14 +13,25 @@ public static class ResultNames
 {
     private static LumenHostValue n(double value) => LumenHostValue.FromNumber(value);
 
-    /// <summary>A song's results: each play (one, or both drums') under its drum, with the bests before it.</summary>
-    public static void Publish(LumenPlayer movie, IReadOnlyList<TaikoPlayResult> plays, CreditState credit)
+    /// <summary>
+    /// A song's results: each play (one, or both drums') under its drum, with the bests before it, its place on the
+    /// chart's ranking, the options it was played with and the player's name board.
+    /// </summary>
+    public static void Publish(LumenPlayer movie, IReadOnlyList<TaikoPlayResult> plays, CreditState credit, TaikoCreditNext next)
     {
         ArgumentNullException.ThrowIfNull(movie);
         ArgumentNullException.ThrowIfNull(plays);
         ArgumentNullException.ThrowIfNull(credit);
         if (!movie.UsesProvider)
             return;
+        movie.Publish("result.mode", LumenHostValue.FromString(credit.AiBattle ? "ai" : credit.Waiwai ? "waiwai" : "normal"));
+        movie.Publish("result.next", LumenHostValue.FromString(next switch
+        {
+            TaikoCreditNext.Revival => "revival",
+            TaikoCreditNext.End => "end",
+            _ => "song",
+        }));
+        movie.Publish("song.stage", n(credit.SongInfo.Stage));
         for (var index = 0; index < plays.Count; index++)
         {
             var play = plays[index];
@@ -37,7 +49,32 @@ public static class ResultNames
             tell("result.gaugeClearLine", n((double)TaikoSoulGauge.ClearFor(play.Course) / TaikoSoulGauge.Max));
             tell("result.cleared", LumenHostValue.FromBoolean(play.Cleared));
             tell("result.fullCombo", LumenHostValue.FromBoolean(play.FullCombo));
+            var options = play.Options;
+            tell("player.speed", n(options.ScrollSpeed));
+            tell("player.doron", LumenHostValue.FromBoolean(options.Doron));
+            tell("player.abekobe", LumenHostValue.FromBoolean(options.Abekobe));
+            tell("player.random", n((int)options.Random));
+            tell("player.shinuchi", LumenHostValue.FromBoolean(options.Shinuchi));
+            publishBoard(movie, drum);
+            var ranking = credit.Placement(index);
+            tell("result.rankIn", ranking is null ? LumenHostValue.Undefined : n(ranking.RankIn));
+            for (var rank = 0; rank < ranking?.Top.Count; rank++)
+            {
+                movie.PublishItem("result.rankName", rank, LumenHostValue.FromString(ranking.Top[rank].Name), drum);
+                movie.PublishItem("result.rankScore", rank, n(ranking.Top[rank].Score), drum);
+            }
         }
+    }
+
+    // What a name board shows beside the name.
+    private static void publishBoard(LumenPlayer movie, int drum)
+    {
+        var title = TaikoGuest.Title(drum - 1);
+        movie.Publish("player.title", title.Length > 0 ? LumenHostValue.FromString(title) : LumenHostValue.Undefined, drum);
+        movie.Publish("player.titlePlate", n(TaikoGuest.TitlePlate(drum - 1)), drum);
+        var dan = TaikoGuest.DanRank(drum - 1);
+        movie.Publish("player.dan", dan > 0 ? n(dan) : LumenHostValue.Undefined, drum);
+        movie.Publish("player.danGold", LumenHostValue.FromBoolean(TaikoGuest.DanGold(drum - 1)), drum);
     }
 
     /// <summary>
@@ -52,6 +89,8 @@ public static class ResultNames
         if (!movie.UsesProvider)
             return;
         var total = dan.Total;
+        publishBoard(movie, drum);
+        movie.Publish("dan.level", n(dan.Course.Level));
         movie.Publish("dan.name", LumenHostValue.FromString(dan.Course.Name));
         movie.Publish("dan.passed", LumenHostValue.FromString(dan.Level switch { 2 => "gold", 1 => "red", _ => "failed" }));
         movie.Publish("dan.songsPlayed", n(dan.SongsPlayed));
@@ -76,15 +115,24 @@ public static class ResultNames
             movie.PublishItem("dan.exam.target", index, requirement.Red is [var red, ..] ? n(red) : LumenHostValue.Undefined);
             movie.PublishItem("dan.exam.gold", index, n(requirement.Gold is [var gold, ..] ? gold : 0));
             movie.PublishItem("dan.exam.value", index, n(DanExams.ValueOf(requirement.Type, total)));
+            movie.PublishItem("dan.exam.sum", index, n(requirement.Red.Sum()));
         }
+        var shown = new DanExams(dan.Course).OnResults(total, dan.SongEnds);
+        for (var place = 0; place < shown.Count; place++)
+            movie.PublishItem("dan.exam.order", place, n(requirements.IndexOf(shown[place])));
         for (var index = 0; index < dan.Songs.Count; index++)
         {
-            var counts = dan.Songs[index].Counts;
+            var song = dan.Songs[index];
+            var counts = song.Counts;
+            movie.PublishItem("dan.songGenre", index, n(song.Genre));
+            movie.PublishItem("dan.songCourse", index, LumenHostValue.FromString(((TaikoCourse)song.Course).ToString().ToLowerInvariant()));
+            movie.PublishItem("dan.songStars", index, n(song.Level));
             var title = index < titles.Count ? titles[index] : null;
             movie.PublishItem("dan.songTitle", index, title is null ? LumenHostValue.Undefined : LumenHostValue.FromString(title));
             movie.PublishItem("dan.songGood", index, index < dan.SongsPlayed ? n(counts.Goods) : LumenHostValue.Undefined);
             movie.PublishItem("dan.songOk", index, index < dan.SongsPlayed ? n(counts.Oks) : LumenHostValue.Undefined);
             movie.PublishItem("dan.songBad", index, index < dan.SongsPlayed ? n(counts.Bads) : LumenHostValue.Undefined);
+            movie.PublishItem("dan.songRolls", index, index < dan.SongsPlayed ? n(counts.Rolls) : LumenHostValue.Undefined);
         }
     }
 }

@@ -87,6 +87,30 @@ Nijiiro's are modules; Waddamburo's is the engine's own.
 - Not part of a module: the **songs** (the stock and Nijiiro providers, their settings, the Green import and the song sync),
   which every frontend plays.
 
+## Translators
+
+A game's movie calls functions its game gave it and waits to be told things. A **translator** is a script of ours that does
+that in ActionScript instead of a C# host: `skins/green/<screen>/translate.as`, run in front of the movie's own code, all of
+which stays and runs (`MovieRescript.Translate`, in memory). `GreenSkin.Translated` lists the movies that have one (since
+2026-12-28: the results, AI battle's normal results, the dan and Waiwai results, the revival and the game overs); each
+replaced its C# binding and sound table with the same calls, sounds and pictures.
+
+- `skins/green/shared/translate.as` runs before each: the game's one numbering of Don-chan's motions, the name board.
+- `GreenScreenHosts.translated` is the C# side of all of them: Don-chan on stage, what the screen knows as `Wd` names, the
+  requests it takes, then the event `screen.ready`, at which the translator calls the movie. A screen is over when
+  `_global.isAllEnd` is set: a movie that calls its host instead has its translator set it.
+
+- It defines what the movie calls (`_global.LumenMethod`, `flash.external.ExternalInterface.call`) in terms of `Wd.request`,
+  and tells the movie with `Wd.call(name, ...)`, one of its own callbacks. A callback this version of the movie lacks is
+  said once and skipped, so one translator can serve several releases.
+- The engine side publishes `Wd` names and takes requests; it knows none of the movie's functions. What it lacks is a new
+  name in `WdNames`, useful to any skin, not one for the movie.
+- A bank's cue plays as `Wd.request("sound.play", "SE_RESULT#3")` (Green's sound set), a music track
+  as `Wd.request("screen.music", "JINGLE_RENDA")`.
+- Keep its variables inside a function: it shares the root timeline with the movie. It runs once, also when the root loops.
+- `LumenPlayer.Translated` tells such a movie from one of ours where the engine must (drum presses tick on our screens).
+- To check one: `WADDAMBURO_EDGE_LOG=file` before and after, comparing the movie's `in` lines, `don` and the sounds.
+
 ## How it stands
 
 - Flows: each frontend has its own flow table. Waddamburo's has its own boot (`WaddamburoBootFlow`: to who's playing
