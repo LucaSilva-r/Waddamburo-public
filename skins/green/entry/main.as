@@ -349,8 +349,24 @@ function availableModes() {
     var shop = Wd.get("entry.shop");
     if (shop == "open" || shop == "locked")
         list.push({id:"shop", art:"ごほうびショップ", voice:54, locked:shop == "locked"});
-    if (Wd.get("lobby.available")) list.push({id:"online", art:"online"});
+    if (Wd.get("lobby.available")) list.push({id:"online", art:ONLINE_ART});
     return list;
+}
+
+// The Online board is the training board, which the game has art for and never lists, with our lettering over its own.
+var ONLINE_ART = "特訓";
+function letter(clip, online, fill, english, japanese, style, width) {
+    for (var d = 0; d < 5; d++) {
+        var part = clip.getInstanceAtDepth(d - 16384); // timeline depths count from there (Flash)
+        if (part == undefined || online == (part.covered == true)) continue;
+        part.covered = online;
+        part._visible = !online;
+    }
+    var mine = clip[fill];
+    if (mine != undefined) mine._visible = online;
+    if (!online || mine != undefined) return;
+    clip.createEmptyMovieClip(fill, clip.getNextHighestDepth());
+    Wd.request("text.draw", fill, Wd.get("app.language") == "ja" ? japanese : english, style, width, 420);
 }
 
 function focus() {
@@ -363,12 +379,17 @@ function focus() {
         var art = modes[i].art;
         b.name.gotoAndStop(art);
         b.nameon.gotoAndStop(art);
+        var online = modes[i].id == "online";
+        letter(b.name, online, "online_name", "ONLINE", "オンライン", "mode-name", 70);
+        letter(b.nameon, online, "online_nameon", "ONLINE", "オンライン", "mode-name-on", 70);
         if (b.namegray != undefined) {
-            b.namegray._visible = i != selected; // An open board has its own title.
+            b.namegray._visible = i != selected && !online; // An open board has its own title.
             b.namegray.gotoAndStop(art);
             b.namegray.balloon.gotoAndStop("banapass");
         }
         b.explain.gotoAndStop(modes[i].id == "ai" ? "演奏バトル" : art);
+        letter(b.explain, online, "online_explain", "Play together\nwith others\nonline!",
+            "ほかのプレイヤーと\nオンラインで\nいっしょにあそぼう!", "mode-explain", 120);
         if (art == "演奏ゲーム") b.explain.msg2player._visible = true;
     }
 }
@@ -385,6 +406,7 @@ function showModes() {
     var row = this.modeSelect;
     row.gotoAndStop("演奏ゲーム");
     row._visible = true;
+    if (row.board4 == undefined) row.board3.duplicateMovieClip("board4", 4);
     reveal = 15;
     row.msgpanel._visible = false;
     for (var i = 0; i < 5; i++) row["board" + i]._visible = i < modes.length;

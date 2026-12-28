@@ -14,7 +14,7 @@ public interface IGameplaySkin
     /// <summary>The scale the skin's lane movies are drawn at on the 1280x720 stage (their notes travel its distances all the same).</summary>
     float LaneArtScale => 1;
 
-    /// <summary>The purple copy (a Kadon) of a note or flight movie whose textures the skin doubled at load; null: none.</summary>
+    /// <summary>A Kadon (a big note of both colours) made of the big ka's note or flight movie; null: none.</summary>
     LumenSceneLayer? KadonCopy(LumenSceneLayer layer, LumenMovieContent content);
 
     /// <summary>The note flights to the gauge, on copies of the flight movie (and its Kadon copies).</summary>

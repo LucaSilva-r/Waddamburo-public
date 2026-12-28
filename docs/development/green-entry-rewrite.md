@@ -4,7 +4,7 @@ Green's player entry, in home and arcade mode. The only entry since 2026-12-20 (
 
 ## How it runs
 
-GreenSkin uses MovieRescript to replace the first-frame program of the player's installed entry movie in memory. The timelines and their callbacks stay: labels lay out the card countdown, and the costume panel reports each step of its opening. The script places only what the original script placed (the board row, which parts show). Green reuses the Online text artwork from EntryOnlinePatch, skipping its extra board and script hooks. A copied placement gives the row its fifth board.
+GreenSkin uses MovieRescript to replace the first-frame program of the player's installed entry movie in memory. The timelines and their callbacks stay: labels lay out the card countdown, and the costume panel reports each step of its opening. The script places only what the original script placed (the board row, which parts show). The Online board is the training board (label 特訓, which the game never lists) with its baked lettering hidden and ours drawn by `text.draw`, in the styles `mode-name`, `mode-name-on` and `mode-explain` of `skins/green/text.json`. A copy of `board3` gives the row its fifth board.
 
 PlayerSetupFlow owns profile choices, readiness and pairing. Both home frontends publish the same per-drum `seat.*` values and accept `seat.press`. Green keeps its name boards, animated arrows and native overlay for arbitrary account names, codes and status text. The script runs the stands and costume smoke. The host publishes `seat.model` at the look swap and emits `seat.change` when the smoke starts. Previewing a profile never joins a player.
 

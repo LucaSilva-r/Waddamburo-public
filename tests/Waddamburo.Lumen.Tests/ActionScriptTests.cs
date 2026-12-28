@@ -1,5 +1,6 @@
 using Waddamburo.Formats.Lmb;
 using Waddamburo.Formats.Package;
+using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
 
 namespace Waddamburo.Lumen.Tests;
@@ -166,6 +167,26 @@ public sealed class ActionScriptTests
         // run fails on any diagnostic, with its code.
         var failure = Assert.ThrowsAny<Exception>(() => run("this.attachMovie('No such clip', 'x', 5); stop();"));
         Assert.Contains("LUM_AVM_ATTACH_EXPORT_NOT_FOUND", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AScriptDrawsTextOnItsClipAndMasksItWithTheOneBelow()
+    {
+        var (player, _) = run("""
+            this.createEmptyMovieClip("window", 100);
+            var line = this.createEmptyMovieClip("line", 101);
+            report(Wd.request("text.draw", "window", "W", "plain", 20, 10));
+            report(Wd.request("text.draw", "line", "Hello", "plain", 40, 30));
+            line.setMask(window);
+            stop();
+            """);
+        player.Advance();
+        var quads = player.CreateRenderSnapshot().Quads;
+        Assert.Equal([LumenRenderMaskOperation.Push, LumenRenderMaskOperation.Draw, LumenRenderMaskOperation.Pop], quads.Select(static quad => quad.MaskOperation));
+        // The box is centred on the clip.
+        Assert.Equal((-20f, -15f, 20f, 15f), (quads[1].TopLeft.X, quads[1].TopLeft.Y, quads[1].BottomRight.X, quads[1].BottomRight.Y));
+        Assert.True(LumenTextSurface.TryParse(quads[1].NativeSurface!.Value, out var text, out _, out _, out _, out _, out _));
+        Assert.Equal("Hello", text);
     }
 
     // The walk collects only clips that may have a handler (children first, the highest depth first): one given its first

@@ -159,8 +159,7 @@ public sealed partial class LumenPlayer
         if (placement.ColorMultiplyIndex < _movie.ColorTransforms.Length)
             color = color with
             {
-                Multiply = _colorOverrides.TryGetValue(placement.ColorMultiplyIndex, out var multiply) ? multiply
-                    : convertColor(_movie.ColorTransforms[checked((int)placement.ColorMultiplyIndex)]),
+                Multiply = convertColor(_movie.ColorTransforms[checked((int)placement.ColorMultiplyIndex)]),
             };
         else if (placement.ColorMultiplyIndex != uint.MaxValue)
             reportOnce("LUM_COLOR_NOT_FOUND", instance.CharacterId, 0, $"Multiply color {placement.ColorMultiplyIndex} was left unchanged.");
@@ -169,8 +168,7 @@ public sealed partial class LumenPlayer
         if (placement.ColorAddIndex < _movie.ColorTransforms.Length)
             color = color with
             {
-                Add = _colorOverrides.TryGetValue(placement.ColorAddIndex, out var add) ? add
-                    : convertColor(_movie.ColorTransforms[checked((int)placement.ColorAddIndex)]),
+                Add = convertColor(_movie.ColorTransforms[checked((int)placement.ColorAddIndex)]),
             };
         else if (placement.ColorAddIndex != uint.MaxValue)
             reportOnce("LUM_COLOR_NOT_FOUND", instance.CharacterId, 0, $"Add color {placement.ColorAddIndex} was left unchanged.");

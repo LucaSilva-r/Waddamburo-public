@@ -708,7 +708,7 @@ are not frame-exact: there, check by reading the adapter, or by hand.
 5. **The skin interface.** `ISkin` in `Game`: the scenes (screen → layers: archive, movie, position, role), a layer
    host per movie (`LayerHostFactory`'s switch moves into Green), the sound set and the screens' sound controllers,
    the per-screen adapters (gameplay, Waiwai, AI battle, dan card, intermissions, indicators), art surfaces it draws
-   (the `nutdata` users), load-time patches (`SongSelectGenrePatch`, `KadonNotePatch`). `Skins.Green` implements it
+   (the `nutdata` users), load-time patches (none left since 2026-12-28). `Skins.Green` implements it
    (`GreenSkin`), moving `FlowScenes`, `GameplaySceneComposition`, `RainbowTransitionComposition`, `NutData` and its
    users, the overlays drawn over the game's movies (`EntrySetupOverlay`'s name tags, `NameTextTextures`), there.
    Our skin (`FreeSkin`, in the App or its own project) implements it from the packages and `sounds.json`, with

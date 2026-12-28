@@ -831,7 +831,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             var flightKey = layers.ContainsKey("onp_kiseki_don_1p") ? "onp_kiseki_don_1p" : "onp_kiseki_w_00_1p";
             var flightTemplate = layers[flightKey];
             var flightContent = content(flightKey);
-            // Kadon flights: the flight movie on its purple copies, when the chart has Kadons and the skin has them.
+            // Kadon flights: the flight movie in purple, when the chart has Kadons and the skin has them.
             var kadonFlights = chart.HitObjects.Any(static note => note.IsKadon)
                 && gameplaySkin.KadonCopy(flightTemplate, flightContent) is { } firstKadon
                 ? [firstKadon, .. Enumerable.Range(1, 3).Select(_ => gameplaySkin.KadonCopy(flightTemplate, flightContent)!.Value)]

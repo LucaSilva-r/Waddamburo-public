@@ -6,7 +6,6 @@ using Waddamburo.Game.Scenes;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.Skins.Green.Art;
 using Waddamburo.Skins.Green.Gameplay;
-using Waddamburo.Skins.Green.Patching;
 
 namespace Waddamburo.Skins.Green;
 
@@ -45,9 +44,6 @@ public sealed class GreenSkin : ISkin
                 : texture => Directory.Exists(value.DirectoryPath) ? value.Resolve(texture) : texture;
         }
     }
-
-    /// <summary>Optional original archive beside an entry movie modified by an older menu patch.</summary>
-    public string? EntryBackup { get; set; }
 
     /// <summary>Our entry script for the installed timelines (Green only; null on other frontends).</summary>
     public string? EntryScript { get; set; }
@@ -142,22 +138,12 @@ public sealed class GreenSkin : ISkin
 
     public void Decoded(string archive, LumenMovieContent content, Action applyUpscales, Action<byte[]> made)
     {
-        if (archive == "entry/packeddata.ddp" && EntryBackup is { } backup)
-            EntryOnlinePatch.RestoreOriginal(content, backup);
         if (TextureOverrides is { } overrides && Directory.Exists(overrides.DirectoryPath))
             content.ReplaceTextures((texture, _) => overrides.Resolve(texture));
         // Pixel art: whole pixels, never the upscaler's guesses (cached ones included).
         if (PixelArt.IsArchive(archive))
         {
             PixelArt.Enlarge(content, made);
-            return;
-        }
-        if (KadonNotePatch.AppliesTo(content))
-        {
-            // After the upscales: the purple copies are made from what the GPU would show (upscaled when on).
-            applyUpscales();
-            foreach (var pixels in KadonNotePatch.Apply(content))
-                made(pixels);
             return;
         }
         // None of the movie's code at all: our script on its timelines.
@@ -169,10 +155,8 @@ public sealed class GreenSkin : ISkin
             foreach (var part in new[] { screen, "shared" }) // the last put in front runs first
                 if (Translator?.Invoke(part) is { } translator)
                     content.Replace(MovieRescript.Translate(content.Definition, File.ReadAllText(translator), $"{part}/translate.as"), content.Textures);
-        // The mode select's Online board.
         if (EntryScript is { } path && content.Name == "entry/entry.lm")
         {
-            EntryOnlinePatch.Apply(content);
             content.Replace(MovieRescript.Apply(content.Definition, File.ReadAllText(path), Path.GetFileName(path)), content.Textures);
         }
         PixelArt.EnlargeSingle(content, made); // before the upscales, which then leave them be

@@ -71,7 +71,6 @@ internal sealed class GreenModule : FrontendModule
     {
         if (shell.Skin is not GreenSkin skin)
             return;
-        skin.EntryBackup = Path.Combine(shell.MovieContent.AssetRoot, "entry", "packeddata.orig.ddp");
         skin.EntryScript = GameShell.SkinScript(InstalledSkins.GreenOverlays, "entry");
         skin.Translator = static screen => GameShell.SkinScript(InstalledSkins.GreenOverlays, screen, "translate.as");
         GreenSongSelectRewrite.Script = GameShell.SkinScript(InstalledSkins.GreenOverlays, "song_select");

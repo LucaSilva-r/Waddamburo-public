@@ -16,7 +16,7 @@ public sealed class TaikoHitFlights : INoteFlights
 
     /// <param name="layers">The hit flight movies, taken in turn.</param>
     /// <param name="sceneOwn">Optional scene movie that animates flights from provider data.</param>
-    /// <param name="kadonLayers">Flights for OpenTaiko's Kadon (the flight movie on its purple texture copies).</param>
+    /// <param name="kadonLayers">Flights for OpenTaiko's Kadon (the flight movie, purple).</param>
     public TaikoHitFlights(IEnumerable<LumenSceneLayer> layers, IEnumerable<LumenSceneLayer>? kadonLayers = null, LumenSceneLayer? sceneOwn = null)
     {
         _own = sceneOwn;

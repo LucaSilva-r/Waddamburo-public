@@ -1602,6 +1602,14 @@
       "sample": ""
     },
     {
+      "name": "text.draw",
+      "kind": "request",
+      "type": "clip: text, text: text, style: text, width: number, height: number",
+      "scope": "app",
+      "description": "Draws text in a style of the skin's text.json on a script's clip of that name (createEmptyMovieClip), in a box of that size around the clip's origin.",
+      "sample": "\"online_name\", \"ONLINE\", \"mode-name\", 70, 420"
+    },
+    {
       "name": "sound.play",
       "kind": "request",
       "type": "name: text, drum: number (optional: 1 left, 2 right)",
