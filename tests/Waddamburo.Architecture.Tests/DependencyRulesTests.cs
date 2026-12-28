@@ -5,6 +5,7 @@ namespace Waddamburo.Architecture.Tests;
 public sealed class DependencyRulesTests
 {
     private static readonly string Root = FindRoot();
+    private static readonly string[] sourceFolders = ["src", "games"];
 
     [Fact]
     public void ProjectReferencesFollowTheAllowedGraph()
@@ -34,7 +35,9 @@ public sealed class DependencyRulesTests
 
         foreach (var (project, allowed) in expected)
         {
-            var path = Path.Combine(Root, "src", project, $"{project}.csproj");
+            var game = project.StartsWith("Waddamburo.Skins.", StringComparison.Ordinal) ? project["Waddamburo.Skins.".Length..].ToLowerInvariant() : null;
+            var path = Path.Combine(Root, game is null ? "src" : Path.Combine("games", game), project, $"{project}.csproj");
+            if (game is not null && !File.Exists(path)) continue; // a checkout without that game
             var actual = XDocument.Load(path)
                 .Descendants("ProjectReference")
                 .Select(reference => Path.GetFileNameWithoutExtension(reference.Attribute("Include")!.Value))
@@ -47,7 +50,8 @@ public sealed class DependencyRulesTests
     [Fact]
     public void NativeImportsAreConfinedToPlatformAdapters()
     {
-        var offenders = Directory.EnumerateFiles(Path.Combine(Root, "src"), "*.cs", SearchOption.AllDirectories)
+        var offenders = sourceFolders.Select(folder => Path.Combine(Root, folder)).Where(Directory.Exists)
+            .SelectMany(folder => Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories))
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}Waddamburo.Platform.Sdl{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Where(path => File.ReadAllText(path).Contains("DllImport", StringComparison.Ordinal)
                         || File.ReadAllText(path).Contains("LibraryImport", StringComparison.Ordinal))

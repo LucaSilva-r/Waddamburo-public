@@ -223,7 +223,7 @@ carousel and an osu!-style list are two skins over the same data (user, 2026-11-
 
 ## The game's movies: the adapter (`Waddamburo.Skins.Green`)
 
-Everything that drives the game's movies lives in `src/Waddamburo.Skins.Green` (`Screens/`, `Patching/`,
+Everything that drives the game's movies lives in `games/green/Waddamburo.Skins.Green` (`Screens/`, `Patching/`,
 `Gameplay/`, `TaikoNoteFaces`, `TaikoDonPresentation`, the
 flight pool), as stock songs live in `Providers.Stock`. Only the App references it (`DependencyRulesTests`). The
 engine never names a game movie, callback or label; it publishes names, and the adapter subscribes like any movie
@@ -472,7 +472,7 @@ The default selection still checks the existing `USRDIR/waddamburo/movies/` over
   fast song scroll, song skins, tutorials, timer freeze) are its frontend's page the same way (`HomeMenu.GreenSection`);
   the attract and Don-chan voice volumes stay in Sound, shown when the frontend has an attract loop or a mascot.
 - `Wd.word("key")` reads a text of the player's own game installation (Nijiiro's word list), in the game's language;
-  undefined without one. Only scripts for a game's own movies (`skins/nijiiro`) use it: a skin brings its own texts.
+  undefined without one. Only scripts for a game's own movies (`games/nijiiro/skin`) use it: a skin brings its own texts.
 - `Wd.call(name, ...)` calls one of the movie's own callbacks (`ExternalInterface.addCallback`) and gives its answer. For
   translators in front of a game's movie (frontends.md, Translators); a skin's movie calls its functions directly.
 - `scenes.json` (`Game/Scenes/SkinScenes.cs`): Waddamburo's frontend's screens as data, which movies make each screen
@@ -523,7 +523,7 @@ The default selection still checks the existing `USRDIR/waddamburo/movies/` over
   names (after the movie's own characters), so the player and scripts see one ordinary movie. Only what a movie places
   is copied. Inside `parts/` the names are plain (`pillShape`); its root sprite (`gallery`) only shows them all in the
   editor. A movie's own names never start with `parts:`. Additive: no contract change. Green overlays use it
-  (skins/green/parts: the panels' px, glow, pill, close button, tabs, rows). Widgets: a part sprite with an
+  (games/green/skin/parts: the panels' px, glow, pill, close button, tabs, rows). Widgets: a part sprite with an
   `export` (written `"parts:button"` in parts/movie.json) whose class the parts' `classes` register; a movie that
   copies one gets those classes too. A part only a script attaches is listed in the movie's `"uses": ["parts:button"]`.
   Green's (`parts/scripts/widgets.as`: button, itemCard, currency, progress, hints, dialog) are methods only (setSize,

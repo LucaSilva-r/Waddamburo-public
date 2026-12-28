@@ -1,7 +1,7 @@
 # Green's song select, rewritten
 
 Green's song select is the installed `song_select/song_select.lm` with the movie's own code switched off and our
-script (`skins/green/song_select/main.as`) driving its timelines on the engine's song-select providers, the same
+script (`games/green/skin/song_select/main.as`) driving its timelines on the engine's song-select providers, the same
 ones Waddamburo's skins use. Decided 2026-12-16: Bandai's compiled code imposed the list's limits (songs per
 folder, four courses per song, awkward osu! sets) and blocked seamless online two-player, real touch/mouse and
 controller back.
@@ -168,18 +168,18 @@ timelines and labels are read from the player's install at runtime.
 
 Each library destination (`Stock`, `Nijiiro`, `Tja`, `OsuLazer`, `OsuStable`, `Wii`, `WiiU`) and
 built-in utility folder (`Search`, `Group`, `Sort`) has a directory under
-`skins/green/song_select/libraries/`. The return link to Original uses `Stock` and loads
+`games/green/skin/song_select/libraries/`. The return link to Original uses `Stock` and loads
 its illustration from the player's installed Normal-mode artwork. No Stock illustration ships
 in the skin. `pattern.svg`
 (or `.png`, 460 × 448 aspect) overlays a subtle gradient and motif across the opening folder front
 so these folders stand apart from regular genre categories. `illustration.png` or `illustration.svg`
 (192 × 360 aspect) occupies the left panel. The catalog supplies the localized description, spine
-title and tab title separately. Relaunch with `--skin-dev=skins/green` to preview edits. For the
+title and tab title separately. Relaunch with `--skin-dev=games/green/skin` to preview edits. For the
 osu! marks see [third-party notices](../../THIRD_PARTY_NOTICES.md).
 
 These folders, and the player's own (TJA `box.def` folders, osu! groups, Wii discs), are the movie's J-POP frames in
 another colour: that art is flat, one blue mixed with black and white. `row.style` is `#rrggbb` for them. The script
-(`paintArt`, `tint`) puts `skins/green/shaders/recolour.slang` on the clips that hold nothing but folder art, hides the
+(`paintArt`, `tint`) puts `games/green/skin/shaders/recolour.slang` on the clips that hold nothing but folder art, hides the
 baked names and pictures (`ownPicture`, by timeline depth) and shows the ones `row.art` draws. `GreenLibraryArt` says
 each folder's colour and pictures (`FolderLook`). There is no limit to how many folders have a colour. Search results
 use both colours on one board: the strip of the folder behind it (`base_.folder_`) is Search's, the spine

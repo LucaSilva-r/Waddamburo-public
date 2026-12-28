@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../src/Waddamburo.Game/Waddamburo.Game.csproj" />
+    <ProjectReference Include="../../../src/Waddamburo.Platform.Sdl/Waddamburo.Platform.Sdl.csproj" />
+    <InternalsVisibleTo Include="Waddamburo.App.Tests" />
+  </ItemGroup>
+</Project>

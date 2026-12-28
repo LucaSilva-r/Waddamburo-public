@@ -27,6 +27,7 @@ crashdumps/
 *.ttf
 # A skin's own fonts ship with it (OFL, licence beside them).
 !skins/*/fonts/*.ttf
+!games/*/skin/fonts/*.ttf
 *.otf
 *.bmp
 *.wav

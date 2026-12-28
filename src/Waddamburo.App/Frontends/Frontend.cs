@@ -42,7 +42,7 @@ internal sealed record Frontend(string Name, bool GameMovies, bool GameSounds, b
     /// <summary>The stage stays 16:9 whatever the window's shape (the game's art is made for it): Green's, Nijiiro's.</summary>
     public bool FixedStage => GameMovies || ScriptedScreens;
 
-    /// <summary>Settings, scores, search and notices in the Green-styled overlay package (skins/green): Green's, Nijiiro's.</summary>
+    /// <summary>Settings, scores, search and notices in the Green-styled overlay package (games/green/skin): Green's, Nijiiro's.</summary>
     public bool GreenOverlays => GameMovies || ScriptedScreens;
 
     /// <summary>Song Select lists every library in one tree; else (the games' own) one at a time, with folders to the others.</summary>

@@ -35,7 +35,7 @@ especially when its animation, player data or input feedback matters.
 
 ## Shared menu parts
 
-The TaikOnline screen's look lives in [skins/green/parts](../../skins/green/parts/movie.json). Build new menus from
+The TaikOnline screen's look lives in [games/green/skin/parts](../../games/green/skin/parts/movie.json). Build new menus from
 these instead of copying art into a movie. `LobbyArtwork` swaps in the installed game's textures by file name for
 every `online/` and `indicator/` package, the shared parts' files included.
 
@@ -55,12 +55,12 @@ every `online/` and `indicator/` package, the shared parts' files included.
 `HomeControls.SkinnedMenu` or `GameShell.PromptMenu`.
 
 The Nijiiro frontend plays these same packages with its own parts and art: see [Frontends](frontends.md). A part added or
-renamed here needs its twin in `skins/nijiiro/parts`.
+renamed here needs its twin in `games/nijiiro/skin/parts`.
 
 ## Home reference implementation
 
-The package is [online/lobby](../../skins/green/online/lobby/movie.json). Its
-[script](../../skins/green/online/lobby/scripts/main.as) builds several pages. Only
+The package is [online/lobby](../../games/green/skin/online/lobby/movie.json). Its
+[script](../../games/green/skin/online/lobby/scripts/main.as) builds several pages. Only
 `showHome` implements the festival layout. A prompt also uses it underneath the modal.
 Home has no Connection or Back controls of its own. The first-visit disclosure asks for the
 connection and Settings › Network changes it (Online: Relay Only). The engine's round back and
@@ -90,8 +90,8 @@ This is a visual boundary for the card row. Drum input wraps from the last card 
 
 ### Motion and sound
 
-[EntrySelection](../../src/Waddamburo.Skins.Green/EntrySelection.cs) reads display-list
-tracks from the player's installed archive. [LobbyArtwork](../../src/Waddamburo.Skins.Green/LobbyArtwork.cs)
+[EntrySelection](../../games/green/Waddamburo.Skins.Green/EntrySelection.cs) reads display-list
+tracks from the player's installed archive. [LobbyArtwork](../../games/green/Waddamburo.Skins.Green/LobbyArtwork.cs)
 resolves local textures and installs the samples into the lobby script. The script adapts
 the width progression to the lobby geometry. Interrupted transitions start from the current
 widths so the row stays centered even during rapid reversals.
@@ -114,7 +114,7 @@ movie player froze Don-chan. Reinstall native fills and motion samples after a l
 
 ### Ownership and reuse
 
-- [GreenScenes](../../src/Waddamburo.Skins.Green/GreenScenes.cs) stacks the lobby package,
+- [GreenScenes](../../games/green/Waddamburo.Skins.Green/GreenScenes.cs) stacks the lobby package,
   the original indicator and two name boards. [OnlineFlow](../../src/Waddamburo.App/Online/OnlineFlow.cs)
   calls `SetScene` and `SetType` for the drum guide and `GuestNameBoard.Show` with the lobby
   profile. These layers are active on Home. Other pages currently have their own hints.
@@ -122,14 +122,14 @@ movie player froze Don-chan. Reinstall native fills and motion samples after a l
   `lobby.*`, `room.*`, `rooms.*`, `partner.*`, `match.*` and `pick.*`. It validates requests,
   owns text entry and handles navigation out of the scene. Check `build`, `hit`, `pick` and
   `pressable` together before changing the order or number of choices.
-- The [Don room](../../skins/green/online/don/scripts/main.as) uses a different contract.
+- The [Don room](../../games/green/skin/online/don/scripts/main.as) uses a different contract.
   `DonRoomFlow` owns the cursor. The movie reads `don.revision`, acknowledges with
   `don.drawn`, sends pointer actions through `don.press` and reports visible art slots with
   `don.window`. Keep the three-by-five grid and native preview bindings functional when
   changing layout. Check the signed-in player, renderer and server prerequisites in
   `DonRoomFlow.Available`.
-- Check [shared parts](../../skins/green/parts/movie.json) and their
-  [widget methods](../../skins/green/parts/scripts/widgets.as) before adding shapes.
+- Check [shared parts](../../games/green/skin/parts/movie.json) and their
+  [widget methods](../../games/green/skin/parts/scripts/widgets.as) before adding shapes.
   Declare script-attached parts in `uses`. Keep fixed colors in the movie and leave
   script-tinted layers untinted. Use nine-slicing for stretchable borders and unsliced
   shapes for circles. Check all consumers before changing a shared widget.
@@ -171,7 +171,7 @@ Online with the source skin watched. Set `GREEN_USRDIR` to the local game-data d
 ```sh
 dotnet build src/Waddamburo.App
 dotnet run --no-build --project src/Waddamburo.App -- \
-  --game-data="$GREEN_USRDIR" --start-scene=online --skin-dev="$PWD/skins/green"
+  --game-data="$GREEN_USRDIR" --start-scene=online --skin-dev="$PWD/games/green/skin"
 ```
 
 Use sound for interactive play. For an automated Linux capture, use an isolated test
@@ -179,7 +179,7 @@ installation and mute only the launched process. Keep captures outside the publi
 
 ```sh
 SDL_AUDIO_DRIVER=dummy dotnet run --no-build --project src/Waddamburo.App -- \
-  --game-data="$GREEN_USRDIR" --start-scene=online --skin-dev="$PWD/skins/green" \
+  --game-data="$GREEN_USRDIR" --start-scene=online --skin-dev="$PWD/games/green/skin" \
   --window-size=1280x720 --ticks=149 --screenshot=/tmp/green-lobby.png
 ```
 
@@ -191,7 +191,7 @@ an unfamiliar flow. Use the running game for font, motion, layering and input de
 ```sh
 dotnet test tests/Waddamburo.App.Tests --filter "FullyQualifiedName~SkinScenesShippedTests|FullyQualifiedName~ShopBrowserTests"
 dotnet test tests/Waddamburo.Architecture.Tests
-dotnet run --no-build --project src/Waddamburo.App -- --lint-skin=skins/green
+dotnet run --no-build --project src/Waddamburo.App -- --lint-skin=games/green/skin
 ```
 
 - Exercise both drum sides, first and last choices, fast reversals, pointer release after a

@@ -69,7 +69,7 @@ internal abstract class FrontendModule
     /// <summary>The game's art outside its movies, from the player's data; null: none.</summary>
     public virtual IGameArt? Art(SdlApplication application, string fontPath, string dataRoot) => null;
 
-    /// <summary>The game's art the shared overlays (skins/green) wear: a package's textures by (assets, archive, movie); null: their own.</summary>
+    /// <summary>The game's art the shared overlays (games/green/skin) wear: a package's textures by (assets, archive, movie); null: their own.</summary>
     public virtual Func<string, string, string, Func<string, int, LumenTextureContent?>?>? OverlayArt => null;
 
     /// <summary>What a game's movie calls, for the movie viewer (traced, not run); null: nothing.</summary>

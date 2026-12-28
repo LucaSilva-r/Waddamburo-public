@@ -348,7 +348,7 @@ internal sealed partial class GameShell : IDisposable
     private readonly LumenGameSceneLoader _loader;
 
     // Where the overlays' movies (leaderboard, notices…) load from: the skin's, or on Green's frontend the Green look's
-    // own (skins/green), since Green's data has none.
+    // own (games/green/skin), since Green's data has none.
     private readonly LumenGameSceneLoader _overlayLoader;
     private readonly DirectoryLumenMovieContentSource _overlayContent;
 
@@ -993,7 +993,7 @@ internal sealed partial class GameShell : IDisposable
                 System.Text.Json.Nodes.JsonValue value when value.TryGetValue<string>(out var text) => LumenHostValue.FromString(text),
                 _ => LumenHostValue.Undefined,
             };
-            // Green's frontend: its overlays' fonts too (skins/green/text.json, names of their own).
+            // Green's frontend: its overlays' fonts too (games/green/skin/text.json, names of their own).
             Waddamburo.Game.Scenes.SkinText.Current = Waddamburo.Game.Scenes.SkinText.Find([TranslationProject, MovieContent.PackageRoot, MovieContent.OwnRoot, MovieContent.BundledRoot,
                     Frontend.GreenOverlays ? Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays : null],
                 static problem => Console.Error.WriteLine($"Skin text styles ignored: {problem}"));

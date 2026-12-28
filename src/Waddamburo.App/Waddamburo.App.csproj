@@ -36,9 +36,9 @@
     <Content Include="../../skins/starter/**/*" Exclude="../../skins/starter/.*;../../skins/starter/.*/**" LinkBase="skins/starter" CopyToOutputDirectory="PreserveNewest" />
     <!-- The games' frontends' overlays (leaderboard, notices…) in Green's look: not a skin to choose. Not its waddamburo/
          (a run with the skin folder as the game root leaves its downloaded fonts and logs there: 17 MB). -->
-    <Content Include="../../skins/green/**/*" Exclude="../../skins/green/.*;../../skins/green/.*/**;../../skins/green/waddamburo/**" LinkBase="skins/green" CopyToOutputDirectory="PreserveNewest"
+    <Content Include="../../games/green/skin/**/*" Exclude="../../games/green/skin/.*;../../games/green/skin/.*/**;../../games/green/skin/waddamburo/**" LinkBase="skins/green" CopyToOutputDirectory="PreserveNewest"
              Condition="'$(WaddamburoGreen)' == 'true' Or '$(WaddamburoNijiiro)' == 'true'" />
-    <Content Include="../../skins/nijiiro/**/*" Exclude="../../skins/nijiiro/.*;../../skins/nijiiro/.*/**" LinkBase="skins/nijiiro" CopyToOutputDirectory="PreserveNewest"
+    <Content Include="../../games/nijiiro/skin/**/*" Exclude="../../games/nijiiro/skin/.*;../../games/nijiiro/skin/.*/**" LinkBase="skins/nijiiro" CopyToOutputDirectory="PreserveNewest"
              Condition="'$(WaddamburoNijiiro)' == 'true'" />
   </ItemGroup>
 
@@ -71,8 +71,8 @@
     <ProjectReference Include="../Waddamburo.Providers.OsuLazer/Waddamburo.Providers.OsuLazer.csproj" />
     <ProjectReference Include="../Waddamburo.Providers.Stock/Waddamburo.Providers.Stock.csproj" />
     <ProjectReference Include="../Waddamburo.Providers.Tja/Waddamburo.Providers.Tja.csproj" />
-    <ProjectReference Include="../Waddamburo.Skins.Green/Waddamburo.Skins.Green.csproj" Condition="'$(WaddamburoGreen)' == 'true'" />
-    <ProjectReference Include="../Waddamburo.Skins.Nijiiro/Waddamburo.Skins.Nijiiro.csproj" Condition="'$(WaddamburoNijiiro)' == 'true'" />
+    <ProjectReference Include="../../games/green/Waddamburo.Skins.Green/Waddamburo.Skins.Green.csproj" Condition="'$(WaddamburoGreen)' == 'true'" />
+    <ProjectReference Include="../../games/nijiiro/Waddamburo.Skins.Nijiiro/Waddamburo.Skins.Nijiiro.csproj" Condition="'$(WaddamburoNijiiro)' == 'true'" />
     <ProjectReference Include="../Waddamburo.Services/Waddamburo.Services.csproj" />
     <ProjectReference Include="../Waddamburo.Upscale/Waddamburo.Upscale.csproj" />
   </ItemGroup>
@@ -90,12 +90,10 @@
     <PackageReference Include="Tmds.DBus.Protocol" />
   </ItemGroup>
 
-  <!-- Built without a game's frontend (Directory.Build.props): its module's folder stays out. -->
-  <ItemGroup Condition="'$(WaddamburoGreen)' != 'true'">
-    <Compile Remove="Frontends/Green/**" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(WaddamburoNijiiro)' != 'true'">
-    <Compile Remove="Frontends/Nijiiro/**" />
+  <!-- The games' frontends (games/*: docs/development/frontends.md): their app side is compiled in here. -->
+  <ItemGroup>
+    <Compile Include="../../games/green/app/**/*.cs" LinkBase="Frontends/Green" Condition="'$(WaddamburoGreen)' == 'true'" />
+    <Compile Include="../../games/nijiiro/app/**/*.cs" LinkBase="Frontends/Nijiiro" Condition="'$(WaddamburoNijiiro)' == 'true'" />
   </ItemGroup>
 
   <!-- NuGet runtime assets must enter the single-file bundle (not a loose cimgui.dll). -->

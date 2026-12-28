@@ -58,13 +58,13 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
     public string? BundledRoot { get; set; }
 
     /// <summary>
-    /// The frontend's own packages (Green's look, skins/green): a movie the game data lacks plays from here before the
+    /// The frontend's own packages (Green's look, games/green/skin): a movie the game data lacks plays from here before the
     /// bundled skin's (Green's online lobby rather than Drumhead's).
     /// </summary>
     public string? FrontendRoot { get; set; }
 
     /// <summary>
-    /// A packages-only frontend's own packages (Nijiiro's, skins/nijiiro): before <see cref="FrontendRoot"/>'s, which play
+    /// A packages-only frontend's own packages (Nijiiro's, games/nijiiro/skin): before <see cref="FrontendRoot"/>'s, which play
     /// with this one's shared parts, and before the bundled skin's.
     /// </summary>
     public string? OwnRoot { get; set; }

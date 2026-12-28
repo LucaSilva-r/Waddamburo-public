@@ -6,7 +6,7 @@ Choose a frontend under **System → Frontend**. The game restarts after confirm
   over, AI battle, Waiwai, the reward shop). Its movies are the game's (`Waddamburo.Skins.Green` drives them), or
   ours in their slots with `free_movies = true`.
 - **Taiko Nijiiro** (`frontend = nijiiro`) uses the first configured Nijiiro installation for its movies and
-  sound banks. The entry and Song Select run our own scripts on them (`skins/nijiiro`), at home and on a cabinet; the
+  sound banks. The entry and Song Select run our own scripts on them (`games/nijiiro/skin`), at home and on a cabinet; the
   attract, the dan select, AI battle's story and all results still run the installation's Lua screens
   (`NijiiroLuaScreen`). At home the entry also has
   Online, which opens Waddamburo's lobby (online-mode-plan.md). Configure the installation and keys before switching. Both Home and Arcade modes
@@ -19,12 +19,12 @@ Choose a frontend under **System → Frontend**. The game restarts after confirm
   With Skip Song enabled in solo play, alternate the unused drum's left and right rims ten times,
   starting on the left. A skip consumes the stage and saves no score.
   Its TaikOnline pages are Green's `online/don` package and its overlays Green's `indicator/` ones, both with Nijiiro's
-  shared parts (`skins/nijiiro/parts`: the same names and widget methods as `skins/green/parts`; keep both in step). The
-  lobby's choices and public rooms are boards of the entry's own list (`skins/nijiiro/entry/main.as`); its rooms,
-  questions and prompts are a package over that screen (`skins/nijiiro/online/lobby`). Entry and lobby are the same
+  shared parts (`games/nijiiro/skin/parts`: the same names and widget methods as `games/green/skin/parts`; keep both in step). The
+  lobby's choices and public rooms are boards of the entry's own list (`games/nijiiro/skin/entry/main.as`); its rooms,
+  questions and prompts are a package over that screen (`games/nijiiro/skin/online/lobby`). Entry and lobby are the same
   movies, so the entry goes on as the lobby and back without loading (`IScreenCompositions.Continues`,
   `SceneSwitcher.Continue`).
-  `skins/nijiiro/art.json` names the installed shape each texture of these packages stands for (`NijiiroArtwork`); the
+  `games/nijiiro/skin/art.json` names the installed shape each texture of these packages stands for (`NijiiroArtwork`); the
   package's SVG shows where the installation lacks it. A small picture marked `sharp` is enlarged once by the upscaler's model,
   whatever the upscaling setting, and kept in its cache. Their texts use the installation's letters (`GameGlyphs`) when the
   style is flat: coloured layers with `grow` only. An offset, blur, gradient, slant or spacing keeps our own font.
@@ -71,14 +71,14 @@ Nijiiro's are modules; Waddamburo's is the engine's own.
 - `FrontendModule` (`App/Frontends`) is everything the shell asks of a frontend: its screens, hosts, skin, sounds, art,
   Don-chan, indicators, scene routes, flows and why it cannot start. `GameShell.Module` is the running one (null:
   Waddamburo's).
-- A module's app-side code is one folder, `App/Frontends/Green` or `App/Frontends/Nijiiro`, beside its skin project
-  (`Waddamburo.Skins.*`), its packages (`skins/*`) and its tests (`App.Tests/Green`, `App.Tests/Nijiiro`). The folder
-  registers itself through a partial method of `FrontendModules`: without the folder the call compiles to nothing, so there
-  is no reflection and no `#if`.
-- `-p:WaddamburoGreen=false` and `-p:WaddamburoNijiiro=false` (or the environment variables) build without them, on every
-  platform; their folders may then be missing. The settings menu does not offer a missing frontend, and a config set to it
-  starts Waddamburo's.
-- `skins/green` ships with either module: Nijiiro's frontend shows the same overlays.
+- A module is one folder: `games/green`, `games/nijiiro`. In it `app` is its app-side code and `tests/app` that code's
+  tests (compiled into `Waddamburo.App` and its tests), `Waddamburo.Skins.*` its skin project, `skin` its packages (they
+  ship as `skins/green` and `skins/nijiiro` beside the program). The app side registers itself through a partial method of
+  `FrontendModules`: without the folder the call compiles to nothing, so there is no reflection and no `#if`.
+- A build has a module when its folder is there, on every platform; `-p:WaddamburoGreen=false` and
+  `-p:WaddamburoNijiiro=false` (or the environment variables) leave one out anyway. The settings menu does not offer a
+  missing frontend, and a config set to it starts Waddamburo's.
+- Nijiiro's needs `games/green/skin` as well: it shows the same overlays.
 - What a flow needs of a frontend is asked through the shared interfaces (`IScreenCompositions.AiResults`,
   `IScreenHosts.ShowNameBoard`, `IGameArt`...) or a flag of `Frontend`, never by its type.
   CI builds without both modules, so a new reference from the engine fails there.
@@ -90,16 +90,16 @@ Nijiiro's are modules; Waddamburo's is the engine's own.
 ## Translators
 
 A game's movie calls functions its game gave it and waits to be told things. A **translator** is a script of ours that does
-that in ActionScript instead of a C# host: `skins/green/<screen>/translate.as`, run in front of the movie's own code, all of
+that in ActionScript instead of a C# host: `games/green/skin/<screen>/translate.as`, run in front of the movie's own code, all of
 which stays and runs (`MovieRescript.Translate`, in memory). `GreenSkin.Translated` lists the movies that have one (since
 2026-12-28: the results, AI battle's results and standing screens, the dan and Waiwai results, the revival, the game overs, the system indicators, the boot, the attract loop, the tutorials, the name boards, the timer, the drums' legend, the message band, AI battle's panels, the reward shop, the dan course list and the gameplay lanes); each
 replaced its C# binding and sound table with the same calls, sounds and pictures.
 
 No Green screen is answered by C# functions of the game's any more. The entry and Song Select are not translated: their
-whole code is ours (`skins/green/entry`, `skins/green/song_select`), on the installed movies' timelines, and asks through
+whole code is ours (`games/green/skin/entry`, `games/green/skin/song_select`), on the installed movies' timelines, and asks through
 `Wd` too. Only the movie viewer still gives a game's movie a `Lumen` object, one that writes its calls to the console.
 
-- `skins/green/shared/translate.as` runs before each: the game's one numbering of Don-chan's motions, the name board.
+- `games/green/skin/shared/translate.as` runs before each: the game's one numbering of Don-chan's motions, the name board.
 - The system indicators (network, card prompt, credit line) have no C# of their own: `SystemIndicators` only advances and draws
   the movies a frontend lists (`FrontendIndicators`); the scripts read the app's state at `screen.told`, each tick before they move.
 - `GreenScreenHosts.translated` is the C# side of the screens': Don-chan on stage, what the screen knows as `Wd` names, the
@@ -114,7 +114,7 @@ whole code is ours (`skins/green/entry`, `skins/green/song_select`), on the inst
   name in `WdNames`, useful to any skin, not one for the movie.
 - A bank's cue plays as `Wd.request("sound.play", "SE_RESULT#3")` (Green's sound set), a music track
   as `Wd.request("screen.music", "JINGLE_RENDA")`.
-- The gameplay lanes' translators are in `skins/green/enso`, listed by role (`GreenSkin.TranslatedLane`: every side's,
+- The gameplay lanes' translators are in `games/green/skin/enso`, listed by role (`GreenSkin.TranslatedLane`: every side's,
   character's and mode's variant of a movie is told alike). They hear what the lane publishes for any skin (`play.*`,
   `note.shown`, `kusudama.*`); `screen.ready` comes once a lane is built, and again when it is built again on the same movies
   (a seek back): set the movie up again, but listen once. The notes, their flights and the hidden visuals stay in C#: the
@@ -123,13 +123,13 @@ whole code is ours (`skins/green/entry`, `skins/green/song_select`), on the inst
   listener (`enso/score_add`).
 - An `onEnterFrame` of ours runs after the frame's clips have moved: a call there shows its first step a frame later.
 - Keep its variables inside a function: it shares the root timeline with the movie. It runs once, also when the root loops.
-- One translator, `skins/green/intermission`, covers the screen with the rainbow, the fade, the dan covers and the shutters
+- One translator, `games/green/skin/intermission`, covers the screen with the rainbow, the fade, the dan covers and the shutters
   (`transition.*`). `IntermissionOverlay` plays a movie's first frame as it loads it, so its listeners (and the shutters'
   `Close`) are there before it is told to cover.
-- Nijiiro's gameplay movies have theirs in `skins/nijiiro/enso`, its indicators in `common` and all its loading screens one in
+- Nijiiro's gameplay movies have theirs in `games/nijiiro/skin/enso`, its indicators in `common` and all its loading screens one in
   `loading`, in a folder named after the movie
   (`NijiiroGameplaySkin.TranslatorOf`; the backdrops, dancers and crowds, whose movies are many, share one each and tell which
-  they are by `_root._url`), with `skins/nijiiro/shared` before each. Its movies have neither code nor callbacks (the game drove
+  they are by `_root._url`), with `games/nijiiro/skin/shared` before each. Its movies have neither code nor callbacks (the game drove
   them from its program), so these scripts play the movies' own labels. The notes, their flights and the roll pictures stay in
   C#, as Green's do, and so does the name plate, which its menus share.
 - `LumenPlayer.Translated` tells such a movie from one of ours where the engine must (drum presses tick on our screens).
