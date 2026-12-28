@@ -27,15 +27,31 @@ public sealed partial class EntryRequestTests : IDisposable
     {
         // The engine's own (EntryFlow, the app).
         string[] engine = ["player.join", "session.start", "entry.consumeBack", "drum.sounds", "seat.press", "sound.play"];
-        var directory = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(directory, "skins", "green", "entry", "main.as")))
-            directory = Path.GetDirectoryName(directory)!;
-        var script = File.ReadAllText(Path.Combine(directory, "skins", "green", "entry", "main.as"));
+        var script = File.ReadAllText(Path.Combine(scripts(), "entry", "main.as"));
         Assert.DoesNotContain("Lumen.", script, StringComparison.Ordinal);
         var asked = Request().Matches(script).Select(static match => match.Groups[1].Value).Distinct().Except(engine).ToArray();
         Assert.Contains("costume.wear", asked);
         foreach (var name in asked)
             Assert.DoesNotContain("does not take", _requests.Take(name, []) ?? "", StringComparison.Ordinal);
+    }
+
+    // An unknown name reads as undefined: the script runs on, its feature silently off.
+    [Fact]
+    public void EveryNameGreensScriptsUseIsTheEngines()
+    {
+        var files = Directory.GetFiles(scripts(), "*.as", SearchOption.AllDirectories);
+        Assert.NotEmpty(files);
+        Assert.Empty(files.SelectMany(static file => Name().Matches(File.ReadAllText(file))
+            .Select(static match => match.Groups[1].Value).Where(static name => WdNames.Find(name) is null)
+            .Select(name => $"{Path.GetFileName(Path.GetDirectoryName(file))}: {name}")).Distinct());
+    }
+
+    private static string scripts()
+    {
+        var directory = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(directory, "skins", "green", "entry", "main.as")))
+            directory = Path.GetDirectoryName(directory)!;
+        return Path.Combine(directory, "skins", "green");
     }
 
     [Fact]
@@ -97,4 +113,8 @@ public sealed partial class EntryRequestTests : IDisposable
 
     [GeneratedRegex("Wd\\.request\\(\"([^\"]+)\"")]
     private static partial Regex Request();
+
+    // Whole names only: "costume." + part is put together as it runs.
+    [GeneratedRegex("Wd\\.(?:get|has|on|request|count|item)\\(\"([^\"]+)\"\\s*[,)]")]
+    private static partial Regex Name();
 }

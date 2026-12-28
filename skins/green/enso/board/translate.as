@@ -30,7 +30,7 @@
             comboTold = false;
         });
         Wd.on("drum.hit", function(side, part) {
-            if (Wd.get("play.drumLightsOff") != true) Wd.call("SetTaikoHit", side + (part == "don" ? "_don" : "_katsu"));
+            Wd.call("SetTaikoHit", side + (part == "don" ? "_don" : "_katsu"));
         });
         _root.createEmptyMovieClip("translatorTimer", 99999).onEnterFrame = function() {
             tick++;
