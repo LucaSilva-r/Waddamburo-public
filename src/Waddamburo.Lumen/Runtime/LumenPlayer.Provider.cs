@@ -57,6 +57,9 @@ public sealed partial class LumenPlayer
     /// <summary>The game's own movie, told and answered by a translator of ours: its screen is still the game's.</summary>
     public bool Translated => _movie.Translated;
 
+    /// <summary>For the app: which version of the state it tells every movie this one has heard (0: none yet).</summary>
+    public long AppStateTold { get; set; }
+
     /// <summary>The provider's names this movie has read or listens to, so far.</summary>
     public IReadOnlyCollection<string> ProviderNames => _providerAsked;
 
