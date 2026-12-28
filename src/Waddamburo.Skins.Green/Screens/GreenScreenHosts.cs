@@ -125,7 +125,7 @@ public sealed class GreenScreenHosts(
                 }
             }
             if (screen == FlowScenes.DaniSelect)
-                DaniSelect?.Poll();
+                _danCourses?.Invoke();
         }
     }
 
@@ -169,7 +169,7 @@ public sealed class GreenScreenHosts(
             _aiStanding?.Emit("screen.timeUp");
     }
 
-    public DanSelectChoice? DanSelectChoice => DaniSelect is { Terminated: true } list ? new(list.Back, list.Selected) : null;
+    public DanSelectChoice? DanSelectChoice => _danPick;
 
     public bool RevivalSucceeded => _revivalWon;
 
@@ -274,12 +274,6 @@ public sealed class GreenScreenHosts(
     private IndicatorParts? _parts;
 
     // --- The credit's state, set by the flow ---
-
-    /// <summary>The course list on screen.</summary>
-    public DaniSelectHostBinding? DaniSelect { get; private set; }
-
-    /// <summary>The course behind each of its boards (null: the back board).</summary>
-    public IReadOnlyList<DanCourseStatus?> DanBoards { get; private set; } = [];
 
     /// <summary>The live show_oni setting (the Settings menu changes it while the game runs).</summary>
     public Func<bool>? ShowOni { get; init; }
@@ -717,19 +711,39 @@ public sealed class GreenScreenHosts(
 
     private LumenLayerHost daniSelectHost()
     {
-        var uids = new List<SongDescriptor?>();
-        var binding = DaniSelect = new DaniSelectHostBinding(() =>
+        _danPick = null;
+        var songs = new List<SongDescriptor?>();
+        IReadOnlyList<DanCourseStatus> courses = [];
+        return translated("dojo", DonPresentationLayout.Standard, movie =>
         {
-            if (!dan.Ready)
-                return null;
-            var courses = dan.Courses(dan.Series);
-            DanBoards = [null, .. courses];
-            return DaniSelectBoards.Build(dan.Series, courses, dan.Bests(), dan.SongOf, dan.Genre, uids);
-        }, Credit.PlayerSide, uid => DaniSelectBoards.Title(uids, uid, textures),
-            (challenge, kind) => DanChallengeArt.Key(dan.Series, challenge, kind),
-            songSelectSounds, don, sounds is null ? null : sounds.Frontend.PlayCue);
-        return new LumenLayerHost(binding, binding.Attach);
+            for (var side = 0; side < 2; side++)
+                movie.Publish("player.joined", LumenHostValue.FromBoolean(Credit.PlayerSide == side), side + 1);
+            _danCourses = () =>
+            {
+                if (!dan.Ready)
+                    return;
+                _danCourses = null;
+                courses = dan.Courses(dan.Series);
+                DaniSelectBoards.Tell(movie, dan.Series, courses, dan.Bests(), dan.SongOf, dan.Genre, songs);
+            };
+            _danCourses();
+        }, (requests, movie) => requests.Handle("dojo.title", arguments =>
+        {
+            if (arguments is not [{ Kind: LumenHostValueKind.Text } clip, { Kind: LumenHostValueKind.Number } song])
+                return "dojo.title takes a clip and a song";
+            if (DaniSelectBoards.Title(songs, (int)song.AsNumber(), textures) is { } title)
+                movie.SetNativeFill(clip.AsString(), title);
+            return null;
+        }).Handle("dojo.pick", arguments =>
+        {
+            _danPick = new(arguments is [{ Kind: LumenHostValueKind.Number } course] ? courses.ElementAtOrDefault((int)course.AsNumber()) : null);
+            return null;
+        }));
     }
+
+    // The course list's: its courses still to tell (they load in the background), and what it ended with.
+    private Action? _danCourses;
+    private DanSelectChoice? _danPick;
 
     private LumenPlayer? _gameOver;
 

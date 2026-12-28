@@ -28,8 +28,6 @@ internal sealed class WaddamburoScreenHosts(CreditState credit, Func<bool, SongS
     // Our dan select asks for its course itself (select requests); nothing chosen through the hosts.
     public DanSelectChoice? DanSelectChoice => null;
 
-    public IReadOnlyList<Game.Dan.DanCourseStatus?> DanBoards => [];
-
     public bool RevivalSucceeded => false;
 
     public CoinBank? Coins { get; set; }

@@ -19,11 +19,8 @@ public interface IScreenHosts : ILumenLayerHostFactory, IScreenEnds
     /// <summary>The loaded Song Select (null before the first).</summary>
     ISongSelectScreen? SongSelect { get; }
 
-    /// <summary>The course list's pick: back, or the board picked (null while it runs).</summary>
+    /// <summary>What the course list ended with (null while it runs).</summary>
     DanSelectChoice? DanSelectChoice { get; }
-
-    /// <summary>The course behind each of the course list's boards (null: the back board).</summary>
-    IReadOnlyList<DanCourseStatus?> DanBoards { get; }
 
     /// <summary>The revival the game movie ran was won.</summary>
     bool RevivalSucceeded { get; }
@@ -89,7 +86,7 @@ public interface IScreenHosts : ILumenLayerHostFactory, IScreenEnds
 }
 
 /// <summary>The course list's end: back to Song Select, or a board picked.</summary>
-public readonly record struct DanSelectChoice(bool Back, int? Board);
+public readonly record struct DanSelectChoice(DanCourseStatus? Course);
 
 /// <summary>The entry on stage.</summary>
 public interface IEntryScreen

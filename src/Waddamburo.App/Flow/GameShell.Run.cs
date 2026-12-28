@@ -110,6 +110,8 @@ internal sealed partial class GameShell
             StartScene.Online => FlowScenes.Online,
             _ => throw new ArgumentOutOfRangeException(nameof(Options.StartScene)),
         };
+        if (Options.StartScene == StartScene.DaniSelect)
+            Dan.Series = Frontend.ScriptedScreens ? Dan.NijiiroSeries() : Arcade.DanSeries;
         if (Options.StartScene == StartScene.DaniGameOver)
             Catalog.Replace(Screens.DaniGameOver!);
         if (Options.StartScene == StartScene.RewardGameOver)

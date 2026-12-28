@@ -12,6 +12,7 @@ _global.Green = {
         m56: "don_fukkatu_face01", m57: "don_fukkatu_face02", m58: "don_fukkatu_face03",
         m59: "don_fukkatu1P_success", m60: "don_fukkatu2P_success",
         m61: "don_general_loop",
+        m74: "don_select1P_out", m76: "don_select2P_out",
         m78: "don_result2P_failure", m79: "don_result2P_failure_loop"
     },
 

@@ -54,12 +54,6 @@ public sealed class TraceSoundController : ISongSelectSoundController
 {
     public static TraceSoundController Instance { get; } = new();
 
-    public void RequestSound(SongSelectSoundRequest request)
-    {
-        Console.WriteLine(
-            $"Lumen.{request.Kind}({string.Join(", ", request.Arguments.Select(HostValueText.Format))})");
-    }
-
     public void SelectCategoryVoice(string category, string? featureArt = null) =>
         Console.WriteLine($"Category voice requested for \"{category}\".");
 

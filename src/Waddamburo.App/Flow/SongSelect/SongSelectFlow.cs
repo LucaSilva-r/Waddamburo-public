@@ -104,13 +104,13 @@ internal sealed partial class SongSelectFlow(GameShell shell, GameplayFlow gamep
         }
         if (Shell.Active.Id == FlowScenes.DaniSelect)
         {
-            if (input.Escape || Shell.Hosts.DanSelectChoice is { Back: true })
+            if (input.Escape || Shell.Hosts.DanSelectChoice is { Course: null })
             {
                 Shell.Reload.Start(static () => { }, FlowScenes.SongSelect, Shell.Screens.DanExitCover); // traced session31
                 return;
             }
-            if (Shell.Hosts.DanSelectChoice is { Board: { } board } && Shell.PlayRequests.Pending is null)
-                PlayCourse(Shell.Hosts.DanBoards[board]!);
+            if (Shell.Hosts.DanSelectChoice is { Course: { } chosen } && Shell.PlayRequests.Pending is null)
+                PlayCourse(chosen);
             if (Shell.PlayRequests.Pending is { } course)
                 coverForGameplay(course);
             return;

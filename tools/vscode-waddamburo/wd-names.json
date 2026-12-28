@@ -613,7 +613,7 @@
       "name": "don.motion",
       "kind": "request",
       "type": "motion: text, loop: text, drum: number (1 or 2)",
-      "scope": "select entry online result retry tutorial shop",
+      "scope": "select entry online result retry tutorial shop dojo",
       "description": "A drum's Don-chan plays a motion, then loops the second (either may be undefined). Frontends whose Don-chan the script drives.",
       "sample": "\"full_combo\", \"result_clear_loop\", 1"
     },
@@ -4560,6 +4560,126 @@
       "scope": "session",
       "description": "What the legend under a drum says, by Green's numbers: 0 nothing, 1 to 4 what to hit or to wait.",
       "sample": "2"
+    },
+    {
+      "name": "dojo.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "dojo",
+      "description": "How many dan courses the series has: the length of the dojo.* lists by course. No value until they are loaded.",
+      "sample": "14"
+    },
+    {
+      "name": "dojo.rank",
+      "kind": "list",
+      "type": "number",
+      "scope": "dojo",
+      "description": "A course's rank, as dan.rank has them (29 a challenge course).",
+      "sample": "15"
+    },
+    {
+      "name": "dojo.challenge",
+      "kind": "list",
+      "type": "number",
+      "scope": "dojo",
+      "description": "A challenge course's number in its series, from 1: its name's art fills challenge_<number>_long and _short. No value for a rank.",
+      "sample": "1"
+    },
+    {
+      "name": "dojo.open",
+      "kind": "list",
+      "type": "bool",
+      "scope": "dojo",
+      "description": "The course can be played: the library has its songs.",
+      "sample": "true"
+    },
+    {
+      "name": "dojo.notes",
+      "kind": "list",
+      "type": "number",
+      "scope": "dojo",
+      "description": "The course's notes, its songs together.",
+      "sample": "1840"
+    },
+    {
+      "name": "dojo.medal",
+      "kind": "list",
+      "type": "text",
+      "scope": "dojo",
+      "description": "The player's best on the course, as dan.passed has them; no value when it was never played.",
+      "sample": "red"
+    },
+    {
+      "name": "dojo.songOf",
+      "kind": "list",
+      "type": "number",
+      "scope": "dojo",
+      "description": "The songs of all the courses, one course after another: the course each is of, by its place in the dojo.* lists.",
+      "sample": "0"
+    },
+    {
+      "name": "dojo.songGenre",
+      "kind": "list",
+      "type": "number",
+      "scope": "dojo",
+      "description": "A song's genre, as dan.songGenre has them.",
+      "sample": "2"
+    },
+    {
+      "name": "dojo.songCourse",
+      "kind": "list",
+      "type": "text",
+      "scope": "dojo",
+      "description": "The course the song is played on: easy, normal, hard, oni or ura.",
+      "sample": "oni"
+    },
+    {
+      "name": "dojo.songStars",
+      "kind": "list",
+      "type": "number",
+      "scope": "dojo",
+      "description": "The song's level in stars; 0 when the library lacks it.",
+      "sample": "7"
+    },
+    {
+      "name": "dojo.examOf",
+      "kind": "list",
+      "type": "number",
+      "scope": "dojo",
+      "description": "The requirements of all the courses that are one for the whole course: the course each is of.",
+      "sample": "0"
+    },
+    {
+      "name": "dojo.examType",
+      "kind": "list",
+      "type": "text",
+      "scope": "dojo",
+      "description": "A requirement's kind, as dan.exam.type has them.",
+      "sample": "goods"
+    },
+    {
+      "name": "dojo.examTarget",
+      "kind": "list",
+      "type": "number",
+      "scope": "dojo",
+      "description": "What the requirement asks for to pass.",
+      "sample": "98"
+    },
+    {
+      "name": "dojo.title",
+      "kind": "request",
+      "type": "clip: text, song: number",
+      "scope": "dojo",
+      "description": "Draws a song's title (its place in dojo.songOf), upright, on a clip.",
+      "sample": "\"fillrect_9\", 0"
+    },
+    {
+      "name": "dojo.pick",
+      "kind": "request",
+      "type": "course: number (optional)",
+      "scope": "dojo",
+      "description": "Plays the course (its place in the dojo.* lists); without one, back to Song Select.",
+      "sample": "0"
     },
     {
       "name": "shop.server",

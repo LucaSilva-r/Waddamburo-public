@@ -87,6 +87,7 @@ public sealed class GreenSkin : ISkin
         ["dani_result/dani_result.lm"] = "dani_result",
         ["waiwai_result/waiwai_result.lm"] = "waiwai_result",
         ["retry_game/retry_game.lm"] = "retry_game",
+        ["dani_select/dani_select.lm"] = "dani_select",
         ["reward_shop/reward_shop.lm"] = "reward_shop",
         ["shop_gameover/shop_gameover.lm"] = "gameover",
         ["dani_gameover/dani_gameover.lm"] = "gameover",

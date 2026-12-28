@@ -34,7 +34,15 @@ public sealed class TranslatorTests
             "SetPlayer", "SetKinotake", "SetTitleName", "SetTitlePanelID", "SetDani", "SetCover", "SetNameSize", "Apply", "SetVisible",
             "Fadein", "Fadeout", "SetMusicNum", "SetTime", "SetShadow", "SetFinalStage", "Tween_FadeIn", "Stop", "Pause", "Resume", "SetType",
             "TweenVisible", "Settings", "Telop", "PushGoods", "SetAcquiredGoods", "SetGenreGoods", "SetStarGoods", "SetPlayerEnter", "SetPlayerBonus",
-            "SetPlayerMedal", "PushReward", "UpdateMedal", "ResponseServer", "FinishCostumeLoad"];
+            "SetPlayerMedal", "PushReward", "UpdateMedal", "ResponseServer", "FinishCostumeLoad",
+            "AssignDani", "SetDaniStatus", "SetChallengeID", "AssignMusic", "AssignCondition"];
+        _global.BoardContainer = function() {};
+        _global.BoardContainer.prototype.ResetBoards = function() { _root.told += "ResetBoards" + this.name + " "; };
+        _global.CppConnection = {};
+        flash.external.ExternalInterface.addCallback("AskKeys", this, function() {
+            _global.CppConnection.key = { AssignPlayer: function(p) { _root.told += "keys+" + p + " "; }, ReleasePlayer: function(p) { _root.told += "keys-" + p + " "; } };
+        });
+        flash.external.ExternalInterface.addCallback("AskBoards", this, function() { var b = new BoardContainer(); b.name = 7; b.ResetBoards(); });
         for (var i = 0; i < names.length; i++) export(names[i]);
         flash.external.ExternalInterface.addCallback("Told", this, function() { return _root.told; });
         flash.external.ExternalInterface.addCallback("AskMotion", this, function(p, a, b) { flash.external.ExternalInterface.call("DonMot", p, a, b); });
@@ -609,6 +617,64 @@ public sealed class TranslatorTests
         Assert.False(over(medals)); // its last frame stays up
         medals.Advance();
         Assert.True(over(medals));
+    }
+
+    [Fact]
+    public void TheCourseListGetsItsCoursesOnceTheyAreLoaded()
+    {
+        static string calls(LumenPlayer player) => told(player).Replace(",undefined", "", StringComparison.Ordinal);
+        hearTheApp();
+        var player = show("dani_select", static player =>
+        {
+            player.Publish("player.joined", LumenHostValue.FromBoolean(false), 1);
+            player.Publish("player.joined", LumenHostValue.FromBoolean(true), 2);
+        });
+        LumenHostValue lumen(string name, params double[] arguments)
+        {
+            Assert.True(player.TryInvokeCallback("AskLumen", [LumenHostValue.FromString(name), .. arguments.Select(LumenHostValue.FromNumber)], out var answer));
+            return answer;
+        }
+        Assert.False(lumen("IsInitWait").AsBoolean()); // still loading
+        Assert.Equal("", calls(player));
+
+        // Two courses: a rank whose songs the library lacks, then a challenge the player has passed.
+        DanCourseSong song(string title, int course) => new("key-" + title, course, title, 100, ["chart-" + title]);
+        List<DanCourse> courses =
+        [
+            new(1, "四級", "lacking", [new("goods", [90], [95])], [song("Missing", 2)]),
+            new(2, "Trial", "passed", [new("soul_gauge", [98], [100]), new("bads", [10, 9], [5, 4]), new("rolls", [30], [40])], [song("One", 3), song("Two", 4)]),
+        ];
+        var songs = new List<SongDescriptor?>();
+        DaniSelectBoards.Tell(player, "test", [.. courses.Select(static course => DanCourseStatus.Of(course, []))], new Dictionary<string, int> { ["passed"] = 1 },
+            static _ => null, static _ => 6, songs);
+        Assert.Equal(["Missing", "One", "Two"], songs.Select(static each => each!.Title.Primary));
+        Assert.True(lumen("IsInitWait").AsBoolean());
+        Assert.True(lumen("IsInitWait").AsBoolean()); // told once
+        // None can be played here, so the cursor starts on the first. A requirement of each song's own has no place on the board.
+        Assert.Equal($"SetPlayer(1,1,25) AssignDani(30) SetDaniStatus(true,0,0) AssignDani({DanRanks.Of("四級")}) SetDaniStatus(false,100,0) AssignMusic(0,6,2,0) AssignCondition(1,90) "
+            + "AssignDani(29) SetDaniStatus(false,200,2) SetChallengeID(1) AssignMusic(1,6,3,0) AssignMusic(2,6,4,0) AssignCondition(0,98) AssignCondition(7,30) ", calls(player));
+
+        // The movie's keys come later: they are the right drum's.
+        player.Advance();
+        Assert.DoesNotContain("keys", calls(player), StringComparison.Ordinal);
+        Assert.True(player.TryInvokeCallback("AskKeys", []));
+        player.Advance();
+        player.Advance();
+        Assert.EndsWith("AssignCondition(7,30) keys+1 keys-0 ", calls(player), StringComparison.Ordinal);
+        Assert.True(player.TryInvokeCallback("AskBoards", []));
+        Assert.EndsWith("keys-0 ResetBoards7 ", calls(player), StringComparison.Ordinal); // the movie's own still runs
+
+        lumen("RequestFillrect", 9, 2);
+        lumen("RequestSE", 5, 57);
+        lumen("RequestTaikoSE", 1, 1);
+        lumen("SetMotion", 1, 76, 76);
+        lumen("LumenTerminate");
+        lumen("SetSelectedInfo", 0);
+        lumen("LumenTerminate");
+        lumen("SetSelectedInfo", 2);
+        lumen("LumenTerminate");
+        Assert.Equal(["dojo.title fillrect_9,2", "sound.play VO_SELECT#57", "sound.play SE_COM#3", "don.motion don_select2P_out,don_select2P_out,2",
+            "dojo.pick ", "dojo.pick ", "dojo.pick 1"], _asked);
     }
 
     [Fact]
