@@ -106,12 +106,11 @@ internal sealed partial class GameplayFlow
         public override bool Finished(TimeSpan elapsed, TimeSpan? bannerAt) =>
             Play.Lanes.Battle?.ResultShownAt is { } shown && elapsed - Play.InputOffset >= shown + AiBattleProgress.ResultsDelay;
 
-        // Traced on Green (every AI battle): no shutter; the results cut in. Nijiiro fades as after any song.
-        public override SceneDefinition? Shutter => Shell.Frontend.ScriptedScreens ? Shell.Screens.Shutter : null;
+        public override SceneDefinition? Shutter => ResultsCutIn ? null : Shell.Screens.Shutter;
 
-        public override bool ResultsCutIn => !Shell.Frontend.ScriptedScreens;
+        public override bool ResultsCutIn => Shell.Screens.AiResultsCutIn;
 
-        public override SceneDefinition? Results => Shell.AiBattle.Outcome is not null && !Shell.Frontend.ScriptedScreens ? Waddamburo.Skins.Green.GreenScenes.AiResults : null;
+        public override SceneDefinition? Results => Shell.AiBattle.Outcome is not null ? Shell.Screens.AiResults : null;
 
         // The player's lane: its battle, and the rank points it earned on the standing before it.
         public override Waddamburo.Services.Scores.AiBattlePlay? Battle(int lane, ScoreProfile profile, ScoreStore scores, string sha,

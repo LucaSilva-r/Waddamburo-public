@@ -2,7 +2,7 @@ using Waddamburo.Game.Flow;
 using Waddamburo.Skins.Green;
 using Waddamburo.Lumen.Runtime;
 
-namespace Waddamburo.App.Tools;
+namespace Waddamburo.App.Frontends;
 
 /// <summary>
 /// Selects movies' native-host path while keeping unimplemented game services

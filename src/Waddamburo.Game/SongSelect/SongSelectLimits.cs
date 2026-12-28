@@ -1,7 +1,6 @@
+namespace Waddamburo.Game.SongSelect;
 
-namespace Waddamburo.Skins.Green.Screens;
-
-/// <summary>What Green's song select movie can list.</summary>
+/// <summary>What a song select movie can list (Green's sets it).</summary>
 public static class SongSelectLimits
 {
     /// <summary>

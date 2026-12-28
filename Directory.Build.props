@@ -22,11 +22,13 @@
     <!-- Windows releases are single-file: flag single-file hazards in every build (this also keeps
          the analyzer's ILLink package in the lock files for normal and publish restores alike). -->
     <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
-    <!-- The games' frontends are modules a build may leave out (docs/development/frontends.md): -p:WaddamburoNijiiro=false,
-         or the environment variable. Such a build has other project references, so its lock files stay out of the tree. -->
+    <!-- The games' frontends are modules a build may leave out (docs/development/frontends.md): -p:WaddamburoGreen=false,
+         -p:WaddamburoNijiiro=false, or the environment variables. Such a build has other project references, so its lock files stay out of the tree. -->
     <WaddamburoNijiiro Condition="'$(WaddamburoNijiiro)' == ''">true</WaddamburoNijiiro>
-    <NuGetLockFilePath Condition="'$(WaddamburoNijiiro)' != 'true'">obj/packages.modules.lock.json</NuGetLockFilePath>
-    <RestoreLockedMode Condition="'$(CI)' == 'true' And '$(WaddamburoNijiiro)' == 'true'">true</RestoreLockedMode>
+    <WaddamburoGreen Condition="'$(WaddamburoGreen)' == ''">true</WaddamburoGreen>
+    <WaddamburoAllModules Condition="'$(WaddamburoGreen)' == 'true' And '$(WaddamburoNijiiro)' == 'true'">true</WaddamburoAllModules>
+    <NuGetLockFilePath Condition="'$(WaddamburoAllModules)' != 'true'">obj/packages.modules.lock.json</NuGetLockFilePath>
+    <RestoreLockedMode Condition="'$(CI)' == 'true' And '$(WaddamburoAllModules)' == 'true'">true</RestoreLockedMode>
   </PropertyGroup>
   <!-- Developer builds use the self-contained native libraries of the linux-package / windows-package
        CMake preset once it has been built (BUILDING.md); eng/package.sh passes the directory explicitly. -->

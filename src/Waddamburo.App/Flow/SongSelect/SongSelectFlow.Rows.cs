@@ -1,4 +1,3 @@
-using Waddamburo.Skins.Green;
 using Waddamburo.Catalog;
 using Waddamburo.Game.Library;
 using Waddamburo.Game.Scores;
@@ -63,8 +62,7 @@ internal sealed partial class SongSelectFlow
             ? node => node.Tag is SongTag tag && catalog.TryGetSong(tag.Folder, tag.Song, out var song)
                 ? string.Join(",", supportCountsFor(song.Descriptor).Take(4)) : null
             : null;
-        var libraryStyles = Shell.Frontend.GameMovies && _songMovie is { } movie
-            ? GreenLibraryArt.Bind(movie, session, Shell.Credit.AiBattle) : null;
+        var libraryStyles = _songMovie is { } movie ? Shell.Hosts.LibraryArt(movie, session) : null;
         loaded.Genre = node => node.Tag is SongTag tag && catalog.TryGetSong(tag.Folder, tag.Song, out var song) ? catalog.HomeLabel(song.Descriptor.Key) : null;
         loaded.Source = node => (node.Tag switch
         {
@@ -259,8 +257,8 @@ internal sealed partial class SongSelectFlow
                 Levels = levels,
                 BranchCourses = branches,
                 Rolls = (category.Presentation & SongCategoryPresentation.Roll) != 0,
-                SongRank = spine ? null : GreenSongSelectRewrite.GalleryRank(position) ?? entry.SongRank,
-                SongIcons = spine ? null : GreenSongSelectRewrite.GalleryIcon(position)
+                SongRank = spine ? null : DiagnosticSwitches.GalleryRank(position) ?? entry.SongRank,
+                SongIcons = spine ? null : DiagnosticSwitches.GalleryIcon(position)
                     ?? (entry.Icons.IsDefaultOrEmpty ? null : string.Join(",", entry.Icons)),
                 Bpm = entry.Descriptor.Bpm,
                 InitialCount = chartCount,

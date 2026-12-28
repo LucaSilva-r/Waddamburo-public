@@ -4,13 +4,12 @@ using SkiaSharp;
 using Waddamburo.Game;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Platform.Sdl.Text;
-using Waddamburo.Skins.Green;
 
 namespace Waddamburo.App.Presentation;
 
-internal static class GreenOverrideRenderer
+internal static class TextureOverrideRenderer
 {
-    public static GreenTextureOverrides Open(string root, string fontPath) => new(root, (bytes, source) => Replacement(bytes, source, fontPath));
+    public static TextureOverrides Open(string root, string fontPath) => new(root, (bytes, source) => Replacement(bytes, source, fontPath));
 
     internal static LumenTextureContent Replacement(byte[] bytes, LumenTextureContent source, string fontPath)
     {

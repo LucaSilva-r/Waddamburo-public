@@ -2,7 +2,7 @@ using Waddamburo.Skins.Green.Art;
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Platform.Sdl.Rendering;
 
-namespace Waddamburo.App.Presentation;
+namespace Waddamburo.App.Frontends;
 
 /// <summary>
 /// The game's feature folder art (Song Select's server-chosen 特集 and collab folders): each release folder of Green's nutdata

@@ -65,7 +65,7 @@ internal sealed class NijiiroIndicators(LumenGameSceneInstance scene, Func<int?>
 
     public Func<int>? NetworkIcon { set => _network = value; }
 
-    public bool Rejoin => false;
+    public bool Rejoin { get => false; set { } }
 
     // ponytail: no credit line in gameplay (the game's own placement there is not traced), nor over the online lobby's own bottom line.
     public void SetScene(ScreenKind screen)

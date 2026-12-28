@@ -240,7 +240,7 @@ Still by name: whether the rainbow's title is on screen (`scene_change_song_name
 **Where the moves stand**: (1) gameplay: done, including dan panel, long notes, transitions, between card, board
 setup, note faces, song info, lane label jumps, flight pool, Don-chan (the lane still calls Don directly). (2) menus,
 one screen at a time as it gets requests: entry and results done, dan select done, song select in progress. (3) the
-end check without `Skins.Green`.
+end check without `Skins.Green`: done, see "Zero Bandai dependency".
 
 ### Proof that nothing changed
 
@@ -569,6 +569,9 @@ outside one optional project. The game's movies, sounds, textures and Don-chan b
 (a Green USRDIR, chosen in the settings); without it the engine runs on its own skin. The end check: the solution
 builds and runs with `Skins.Green` removed (the empty-directory benchmark plays through), and with it in, the game
 movies' edge logs are identical to before.
+
+**Met 2026-12-28**: `-p:WaddamburoGreen=false` builds without `Skins.Green`, and the engine names nothing of it
+(`frontends.md`, Modules). What follows is the history of getting there.
 
 ### Where things stand (inventory, 2026-11-15)
 

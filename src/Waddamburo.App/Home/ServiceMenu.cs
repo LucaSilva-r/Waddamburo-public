@@ -253,8 +253,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         () => S("service.frontend"),
         () =>
         [
-            .. Boot.HasGreenData ? new[] { frontendRow(FrontendKind.Green) } : [],
-            .. Frontends.FrontendModules.All.Select(module => frontendRow(module.Kind)),
+            .. Frontends.FrontendModules.All.Where(static module => module.Offered).Select(module => frontendRow(module.Kind)),
             frontendRow(FrontendKind.Waddamburo),
             new(S("service.exit"), Gap: true, Enter: _menu.Pop),
         ]));

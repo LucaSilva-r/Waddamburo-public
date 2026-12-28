@@ -23,6 +23,23 @@ public sealed class GreenScreens : IScreenCompositions
 
     public SceneDefinition DaniResults => GreenScenes.DaniResults;
 
+    public SceneDefinition WaiwaiResults => GreenScenes.WaiwaiResults;
+
+    public SceneDefinition AiResults => GreenScenes.AiResults;
+
+    // Traced, every AI battle.
+    public bool AiResultsCutIn => true;
+
+    public SceneDefinition? NormalGameOver => GreenScenes.NormalGameOver;
+
+    public SceneDefinition? RewardGameOver => GreenScenes.RewardGameOver;
+
+    public SceneDefinition? DaniGameOver => GreenScenes.DaniGameOver;
+
+    public SceneDefinition? RewardShopVisit => GreenScenes.RewardShopVisit;
+
+    public SceneDefinition? HomeRewards => GreenScenes.HomeRewards;
+
     public SceneDefinition Rainbow => GreenScenes.Rainbow;
 
     public SceneDefinition Shutter => GreenScenes.Shutter;

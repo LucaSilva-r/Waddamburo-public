@@ -48,7 +48,7 @@ internal sealed class CourseLabelTextures(SdlApplication application, string fon
               {"Text":{{{text}}},"RichText":true,"Id":"t1","X":0,"Y":0,"Width":{{{width}}},"Height":{{{height}}},"Padding":[0,{{{5 * Scale}}},0,{{{5 * Scale}}}],
                "Linear":[1,0,0,1],"Settings":{"align":"left","valign":"center","vertical":true,"fit":"squeeze"}}]}
             """);
-        var pixels = GreenOverrideRenderer.Render(TextureTextComposition.Read(layout, width, height), width, height, fontPath);
+        var pixels = TextureOverrideRenderer.Render(TextureTextComposition.Read(layout, width, height), width, height, fontPath);
         return _uploaded[key.Value] = application.UploadRgba8((uint)width, (uint)height, pixels);
     }
 

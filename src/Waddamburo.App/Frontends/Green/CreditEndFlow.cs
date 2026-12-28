@@ -7,7 +7,7 @@ using Waddamburo.Skins.Green;
 using Waddamburo.Game.Gameplay;
 using Waddamburo.Platform.Sdl;
 
-namespace Waddamburo.App.Flow;
+namespace Waddamburo.App.Frontends;
 
 /// <summary>
 /// After a song: the results (normal or Waiwai), then per the credit's rules the next song, the
@@ -127,7 +127,7 @@ internal sealed class CreditEndFlow(GameShell shell, GameplayFlow gameplay) : Fl
             if (Shell.Rewards.Showing is not null)
             {
                 Shell.Rewards.Shown();
-                Shell.Catalog.Replace(Waddamburo.Skins.Green.GreenScenes.RewardShopVisit);
+                Shell.Catalog.Replace(GreenScenes.RewardShopVisit);
             }
             else
                 Shell.Shop.Close(); // one visit a credit (home: one each time at the entry)
@@ -135,7 +135,7 @@ internal sealed class CreditEndFlow(GameShell shell, GameplayFlow gameplay) : Fl
         else if (scene == FlowScenes.GameOver)
         {
             Shell.Rewards.Shown();
-            Shell.Catalog.Replace(Waddamburo.Skins.Green.GreenScenes.NormalGameOver);
+            Shell.Catalog.Replace(GreenScenes.NormalGameOver);
         }
     }
 
@@ -149,7 +149,7 @@ internal sealed class CreditEndFlow(GameShell shell, GameplayFlow gameplay) : Fl
         if (Shell.Arcade.Home)
             return FlowScenes.GameOver;
         if (Shell.Rewards.PayCreditEnd(Shell.Players.JoinedSides))
-            Shell.Catalog.Replace(Waddamburo.Skins.Green.GreenScenes.RewardGameOver);
+            Shell.Catalog.Replace(GreenScenes.RewardGameOver);
         return FlowScenes.GameOver;
     }
 
@@ -211,7 +211,7 @@ internal sealed class CreditEndFlow(GameShell shell, GameplayFlow gameplay) : Fl
                 if (Shell.Dan.Result is not null)
                 {
                     if (!Shell.Arcade.Home)
-                        Shell.Catalog.Replace(Waddamburo.Skins.Green.GreenScenes.DaniGameOver);
+                        Shell.Catalog.Replace(GreenScenes.DaniGameOver);
                     Shell.Scenes.FadeTo(Shell.Arcade.Home ? FlowScenes.DaniSelect : FlowScenes.GameOver);
                 }
                 else

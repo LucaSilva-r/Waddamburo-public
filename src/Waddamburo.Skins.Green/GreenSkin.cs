@@ -38,7 +38,7 @@ public sealed class GreenSkin : ISkin
     }
 
     /// <summary>A translation's replacements: the movies' textures and the nutdata ones the host draws (<see cref="NutData"/>).</summary>
-    public GreenTextureOverrides? TextureOverrides
+    public TextureOverrides? TextureOverrides
     {
         get;
         set
@@ -103,6 +103,11 @@ public sealed class GreenSkin : ISkin
 
     public IEnumerable<SceneDefinition> OwnScenes =>
     [
+        .. GreenScenes.Initial([GreenScenes.Results, GreenScenes.WaiwaiResults]),
+        GreenScenes.SongSelectScene([0]),
+        GreenScenes.SongSelectScene([0, 1], waiwai: true),
+        GreenScenes.SongSelectScene([0], aiBattle: true),
+        GreenScenes.Rainbow, GreenScenes.Shutter, GreenScenes.Fade,
         SystemIndicators.Definition(new SceneId("system-indicators")),
     ];
 

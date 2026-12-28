@@ -133,7 +133,7 @@ internal sealed partial class GameShell
         surface == Presentation.BackgroundVideo.Surface ? _gameplay.ResolveVideo(surface)
         // A text not drawn yet (or that can't be) is nobody else's to look for.
         : surface.Value.StartsWith(LumenTextSurface.Prefix, StringComparison.Ordinal) ? _art.ResolveText(surface)
-        : _attract.Movie?.Resolve(surface) ?? Don?.Resolve(surface)
+        : flowOf(Active.Id).ResolveOwn(surface) ?? Don?.Resolve(surface)
         ?? _art.Resolve(surface)
         ?? DonRoom.Resolve(surface)
         ?? _songBackgrounds.Resolve(surface)
@@ -210,7 +210,7 @@ internal sealed partial class GameShell
         _songBackgrounds.UploadCompleted();
         var still = _gameplay.Rainbow.State == RainbowTransitionState.Covered;
         // The screens ahead load where it cannot be seen or heard: not during a song, not while a transition moves.
-        _presenter.UploadAhead(still, warm: !Scenes.OnLane && !Scenes.FadePending && (still || !Overlay.IsShown) && !_attract.PreparingMovie);
+        _presenter.UploadAhead(still, warm: !Scenes.OnLane && !Scenes.FadePending && (still || !Overlay.IsShown) && !flowOf(Active.Id).Preparing);
         SceneTextures.Upscaler?.Apply(Application);
         if (DonRenderer is not null)
             DonRenderer.Interpolation = interpolation;

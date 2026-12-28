@@ -191,7 +191,7 @@ internal static class MovieViewer
         var player = content.CreatePlayer(
             stageWidth: content.Definition.Properties?.StageWidth ?? 1280,
             stageHeight: content.Definition.Properties?.StageHeight ?? 720,
-            hostBinding: ViewerHostBinding.Instance);
+            hostBinding: Frontends.FrontendModules.ViewerHost);
         // The provider's names hold their samples (a list: its sample in every place), so a skin's movie shows something.
         // ponytail: lists get 64 places, whatever their length name says.
         foreach (var name in Waddamburo.Lumen.Provider.WdNames.All.Where(static name => name.Sample.Length > 0 && name.Kind is Waddamburo.Lumen.Provider.WdKind.State or Waddamburo.Lumen.Provider.WdKind.List))
@@ -247,7 +247,7 @@ internal static class MovieViewer
         var textRoot = skin ?? (package is null ? null : findSkinUp(package)) ?? Path.Combine(appHome, "movies");
         var translationRoot = translationProject ?? savedTranslationRoot ?? textRoot;
         if (translationProject is not null) Directory.CreateDirectory(translationRoot);
-        var overrides = Presentation.GreenOverrideRenderer.Open(translationRoot, viewerFont);
+        var overrides = Presentation.TextureOverrideRenderer.Open(translationRoot, viewerFont);
         // The Studio's language (kept between runs); a project from before languages gets its text moved to strings/.
         var languagePrefPath = Path.Combine(appHome, "translation-language.txt");
         void openStrings()
@@ -310,7 +310,7 @@ internal static class MovieViewer
             var stageW = movie.Definition.Properties?.StageWidth ?? 1280;
             var stageH = movie.Definition.Properties?.StageHeight ?? 720;
             var preview = new LumenPlayer(movie.Definition, stageW, stageH, rootCharacterId: id,
-                hostBinding: ViewerHostBinding.Instance, scriptsEnabled: scriptsEnabled) { Name = movie.Name };
+                hostBinding: Frontends.FrontendModules.ViewerHost, scriptsEnabled: scriptsEnabled) { Name = movie.Name };
             if (id is not null)
                 preview.SetInstanceOffset("", stageW / 2, stageH / 2);
             // In a skin: the data the package's part gets in the game's screens (Song Select's list...), as the previews do.
@@ -391,7 +391,7 @@ internal static class MovieViewer
         }
         if (skin is not null && inspector is not null)
         {
-            skinStage = new Waddamburo.Editor.SkinStage(application, skin, Presentation.GameMovieContent.DecodeImage, ViewerHostBinding.Instance, textFields.Resolve);
+            skinStage = new Waddamburo.Editor.SkinStage(application, skin, Presentation.GameMovieContent.DecodeImage, Frontends.FrontendModules.ViewerHost, textFields.Resolve);
             // Gameplay: the layout's layers (lane, gauge, notes...) under the skin's, as the game composes them, where the
             // skin's places put them (made again when they change).
             var scenes = skinScenes = new Waddamburo.Editor.SceneDocument(skin);
@@ -590,7 +590,7 @@ internal static class MovieViewer
                 var (resolved, _) = Waddamburo.Editor.TranslationProject.ResolveDirectories(folder);
                 Directory.CreateDirectory(resolved);
                 translationRoot = resolved;
-                overrides = Presentation.GreenOverrideRenderer.Open(translationRoot, viewerFont);
+                overrides = Presentation.TextureOverrideRenderer.Open(translationRoot, viewerFont);
                 openStrings();
                 inspector.TranslationStrings = overrides.Strings;
                 try
@@ -641,7 +641,7 @@ internal static class MovieViewer
                         static problem => Console.Error.WriteLine($"Merged text styles ignored: {problem}")).WithFallback(current);
                 try
                 {
-                    var image = Presentation.GreenOverrideRenderer.Replacement(bytes,
+                    var image = Presentation.TextureOverrideRenderer.Replacement(bytes,
                         new LumenTextureContent(0, original.Width, original.Height, ImmutableArray.Create(original.Rgba)), viewerFont);
                     return new(image.Width, image.Height, image.Pixels());
                 }
@@ -705,7 +705,7 @@ internal static class MovieViewer
             RenderTextureId? compositionPreview = null;
             inspector.DrawComposition = (name, layout, width, height) =>
             {
-                var pixels = Presentation.GreenOverrideRenderer.Render(layout, width, height, viewerFont, layout.KeepOriginal ? original(name).Pixels() : null);
+                var pixels = Presentation.TextureOverrideRenderer.Render(layout, width, height, viewerFont, layout.KeepOriginal ? original(name).Pixels() : null);
                 if (compositionPreview is { } previous) application.ReleaseTexture(previous);
                 compositionPreview = application.UploadRgba8((uint)width, (uint)height, pixels);
                 return (nint)compositionPreview.Value.Value;

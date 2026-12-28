@@ -203,7 +203,7 @@ public static class Boot
             arcade = arcade with { WaddamburoFrontend = true };
         }
         // A game's frontend this app was built without, or whose data is not there.
-        if (arcade.Frontend is not (Waddamburo.Game.Flow.FrontendKind.Green or Waddamburo.Game.Flow.FrontendKind.Waddamburo)
+        if (arcade.Frontend is not Waddamburo.Game.Flow.FrontendKind.Waddamburo
             && (Frontends.FrontendModules.For(arcade.Frontend) is not { } module || module.Problem(arcade, full: false) is not null))
         {
             Console.Error.WriteLine($"{arcade.Frontend} frontend unavailable. Using Waddamburo for this launch.");

@@ -20,7 +20,6 @@ using Waddamburo.Platform.Sdl;
 using Waddamburo.Platform.Sdl.Media;
 using Waddamburo.Platform.Sdl.Rendering;
 using Waddamburo.App.Home;
-using Waddamburo.Skins.Green.Sound;
 
 namespace Waddamburo.App.Flow;
 
@@ -128,23 +127,19 @@ internal sealed partial class GameShell : IDisposable
     public AudioEngine? Audio { get; }
     public GameSounds? Sounds { get; }
 
-    /// <summary>The skin the game shows (Green's, from the user's install).</summary>
     /// <summary>The frontend running (config.cfg's frontend, read at start): what it shows and offers.</summary>
     public Frontends.Frontend Frontend => Frontends.Frontend.For(Arcade);
 
-    /// <summary>The running frontend's module (null: Green's or Waddamburo's, which the engine still holds itself).</summary>
+    /// <summary>The running frontend's module (null: Waddamburo's, the engine's own).</summary>
     internal Frontends.FrontendModule? Module => Frontends.FrontendModules.For(Arcade.Frontend);
 
-    /// <summary>Green's skin: the game's movies' adapters, its Don-chan.</summary>
-    public Waddamburo.Skins.Green.GreenSkin GreenSkin { get; } = new();
+    /// <summary>The frontend's skin: its module's, or Waddamburo's (its movies read the provider; nothing to drive).</summary>
+    public Waddamburo.Game.ISkin Skin => _skin ??= Module?.CreateSkin() ?? new Frontends.WaddamburoSkin();
+    private Waddamburo.Game.ISkin? _skin;
 
-    /// <summary>The frontend's skin: Green's, or Waddamburo's (its movies read the provider; nothing to drive).</summary>
-    public Waddamburo.Game.ISkin Skin => Frontend.GameMovies ? GreenSkin
-        : _ownSkin ??= Module?.CreateSkin() ?? new Frontends.WaddamburoSkin();
-    private Waddamburo.Game.ISkin? _ownSkin;
+    /// <summary>The replaced textures of the skin folder or of the translation in work (null: none).</summary>
+    public TextureOverrides? TextureOverrides { get; private set; }
 
-    /// <summary>The game's screens' sound controllers (its movies ask for bank cues); null without audio.</summary>
-    public GreenScreenSounds? GreenSounds { get; private set; }
     public SongPreviewController? Previews { get; }
 
     /// <summary>The main menu's music player (our entry movie only); null without audio.</summary>
@@ -261,8 +256,6 @@ internal sealed partial class GameShell : IDisposable
     public SongSelectCatalogView SongCatalog { get; }
     public TaikoGameplayPresentation Gameplay { get; }
     public GameplaySkinResolver Skins { get; }
-
-    public Waddamburo.Skins.Green.LobbyArtwork LobbyArt { get; } = new();
     public DirectoryLumenMovieContentSource MovieContent { get; }
 
     /// <summary>The active scene's textures and the frame held across a scene switch.</summary>
@@ -285,9 +278,8 @@ internal sealed partial class GameShell : IDisposable
     public PlayRequestState PlayRequests { get; } = new();
     public SceneCatalog Catalog { get; }
 
-    /// <summary>The frontend's screens: Green's traced compositions, or Waddamburo's own movies only.</summary>
-    public IScreenCompositions Screens => Frontend.GameMovies ? Waddamburo.Skins.Green.GreenScreens.Instance
-        : Module?.Screens ?? Frontends.WaddamburoScreens.Instance;
+    /// <summary>The frontend's screens: its module's, or Waddamburo's own movies only.</summary>
+    public IScreenCompositions Screens => Module?.Screens ?? Frontends.WaddamburoScreens.Instance;
     public IScreenHosts Hosts { get; }
 
     /// <summary>Song Select's score windows from the server (null offline).</summary>
@@ -362,7 +354,6 @@ internal sealed partial class GameShell : IDisposable
 
     /// <summary>The game's own art for movies' fill slots (costume icons...).</summary>
     internal NativeArt Art => _art;
-    private readonly AttractFlow _attract;
     private readonly GameplayFlow _gameplay;
 
     public GameplayFlow GameplayFlow => _gameplay;
@@ -801,12 +792,11 @@ internal sealed partial class GameShell : IDisposable
             // Don-chan is Green's and Nijiiro's: Waddamburo's frontend has no mascot (no renderer, no model data read, no boot line).
             if (Frontend.Mascot)
                 _boot.Begin("DON-CHAN");
-            var donRoot = Module is { } donModule ? donModule.DonRoot(Arcade) : options.DonRoot;
+            var donRoot = Module?.DonRoot(Arcade, options.DonRoot);
             DonRenderer = donRoot is null || !Frontend.Mascot ? null : Application.CreateDonRenderer(donRoot);
             if (DonRenderer is not null && cacheRoot is { } pictures)
                 DonRenderer.PortraitCache = Path.Combine(pictures, "costume-pictures");
             Don = DonRenderer is null ? null : new DonPresentationController(DonRenderer);
-            GreenSkin.Don = Don;
             if (Don is not null)
                 Module?.SetUpDon(this);
             // Diagnostic: WADDAMBURO_DON_COSTUME=head,body,paint (or a single whole-costume id) dresses P1 at start.
@@ -853,9 +843,10 @@ internal sealed partial class GameShell : IDisposable
                 squash: () => Arcade.SquashTitles, assetRoot: assetRoot);
             _songBackgrounds = new SongBackgroundService(Application, Assets);
             _pill = new PairingPill(Application, options.FontPath);
-            _art = new NativeArt(Application, options.FontPath, dataRoot, asynchronous: !Headless);
-            // Costume icons are pixel art: bilinear drawing rounded their corners (reported by the user).
-            Waddamburo.Platform.Sdl.Rendering.LumenRenderFrameAdapter.NearestSurfaces = Waddamburo.Skins.Green.Art.CostumeIconTextures.IsIcon;
+            _art = new NativeArt(Application, options.FontPath, Frontends.FrontendModules.All
+                .Select(module => module.Art(Application, options.FontPath, dataRoot)).FirstOrDefault(static art => art is not null), asynchronous: !Headless);
+            if (_art.Game is { } gameArt)
+                Waddamburo.Platform.Sdl.Rendering.LumenRenderFrameAdapter.NearestSurfaces = gameArt.IsPixelArt;
             AiBattle.Levels = Waddamburo.Game.Gameplay.GhostTuning.Load(dataRoot);
             AiBattle.Ranks = Waddamburo.Game.Gameplay.AiBattleRanks.Load(dataRoot);
             var support = Waddamburo.Game.Gameplay.SupportInfo.Load(dataRoot);
@@ -959,7 +950,7 @@ internal sealed partial class GameShell : IDisposable
             // Texture translation: the skin folder's, or a project the Translation Studio launched the game on.
             if ((TranslationProject ?? chosen.Root) is { } overrideRoot)
             {
-                var overrides = GreenSkin.TextureOverrides = GreenOverrideRenderer.Open(overrideRoot, options.FontPath);
+                var overrides = Skin.TextureOverrides = TextureOverrides = TextureOverrideRenderer.Open(overrideRoot, options.FontPath);
                 SettingsCatalog.TextureLanguages = overrides.Strings.Languages;
                 // ponytail: the language at load; changing it in settings shows after a restart.
                 overrides.Strings.Language = CommandLine("--translation-language=") is { Length: > 0 } language ? language
@@ -979,12 +970,9 @@ internal sealed partial class GameShell : IDisposable
             MovieContent.BundledRoot = Waddamburo.Game.Scenes.InstalledSkins.Bundled;
             // Nijiiro's frontend shows Green's overlays too: their art comes from the Green install, when there is one.
             if (Frontend.GreenOverlays && Boot.HasGreenData)
-                MovieContent.FrontendTextures = LobbyArt.ForPackage;
+                MovieContent.FrontendTextures = Frontends.FrontendModules.All.Select(static module => module.OverlayArt).FirstOrDefault(static art => art is not null);
             MovieContent.FrontendRoot = Frontend.GreenOverlays ? Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays : null;
             MovieContent.OwnRoot = Module?.PackageRoot;
-            // Green's player entry and song select run our scripts (the --skin-dev folder's first, so edits need no build).
-            GreenSkin.EntryScript = Frontend.GameMovies ? SkinScript(InstalledSkins.GreenOverlays, "entry") : null;
-            Waddamburo.Skins.Green.GreenSongSelectRewrite.Script = Frontend.GameMovies ? SkinScript(InstalledSkins.GreenOverlays, "song_select") : null;
             // Waddamburo's screens: the skin's scenes.json (the user's movies folder before the bundled one) over the built-in ones.
             Frontends.WaddamburoScreens.Instance.Skin = Waddamburo.Game.Scenes.SkinScenes.Find([MovieContent.PackageRoot, MovieContent.BundledRoot],
                 static problem => Console.Error.WriteLine($"Skin scenes ignored: {problem}"));
@@ -1046,8 +1034,6 @@ internal sealed partial class GameShell : IDisposable
             _gameplay = new GameplayFlow(this);
             _rumble = new Rumble(this, _gameplay);
             _presence = new PresenceReporter(this, _gameplay);
-            _attract = new AttractFlow(this, _gameplay, AttractMovie.Discover(Path.Combine(dataRoot, "movie")),
-                AttractMovie.Opening(Path.Combine(dataRoot, "movie"), Path.Combine(assetRoot, "attract", "title", "packeddata.ddp")));
             var calibration = new CalibrationFlow(this);
             var benchmarkSong = new BenchmarkFlow(this);
             if (options.Benchmark != BenchmarkMode.Off || options.Play is not null)
@@ -1062,7 +1048,7 @@ internal sealed partial class GameShell : IDisposable
             _search = new SongSearch(this, _libraries.Snapshot);
             DonRoom = new DonRoomFlow(this);
             Modal = new ModalDialog(Application, options.ServiceFontPath ?? options.FontPath, don => Sounds?.Menu(don));
-            _scores = new ScoreListOverlay(this, Painter, new OptionIcons(Application, options.AssetRoot, () => Frontend.GameMovies));
+            _scores = new ScoreListOverlay(this, Painter, new OptionIcons(Application, options.AssetRoot, () => Frontend.GameMovies, () => TextureOverrides));
             Lobby = new OnlineLobby(this);
             Room = new RoomOverlay(this, Painter);
             OnlineMode = Frontend.GameMovies || Frontend.ScriptedScreens ? new SongSelectOnlineFrontend(this) : new OnlineFrontend(this);
@@ -1100,12 +1086,9 @@ internal sealed partial class GameShell : IDisposable
                     catch (IOException) { }
                 }) { IsBackground = true, Name = "Translation Studio commands" }.Start();
             var entry = new EntryFlow(this);
-            var ending = new CreditEndFlow(this, _gameplay);
             var songSelect = SongSelectFlow = new SongSelectFlow(this, _gameplay, calibration);
             _scenes = Module is { } module ? module.Flows(this, entry, songSelect, _gameplay, calibration, benchmarkSong)
-                : !Frontend.Attract
-                ? waddamburoFlows(entry, songSelect, _gameplay, calibration, benchmarkSong)
-                : flowTable(_attract, entry, songSelect, _gameplay, calibration, benchmarkSong, ending, new OnlineFlow(this), DonRoom);
+                : waddamburoFlows(entry, songSelect, _gameplay, calibration, benchmarkSong);
             if (options.FlowSmoke != FlowSmokeMode.Off)
             {
                 Random = new Random(20261118); // the same demo songs and scene parts every run
@@ -1180,7 +1163,9 @@ internal sealed partial class GameShell : IDisposable
         if (!Rewards.ShowPending(Players.JoinedSides))
             return;
         SongSelectFlow.AbandonCover(); // asked for just after a pick
-        Catalog.Replace(Waddamburo.Skins.Green.GreenScenes.HomeRewards);
+        if (Screens.HomeRewards is not { } screen)
+            return;
+        Catalog.Replace(screen);
         Scenes.FadeTo(FlowScenes.RewardShop);
     }
 

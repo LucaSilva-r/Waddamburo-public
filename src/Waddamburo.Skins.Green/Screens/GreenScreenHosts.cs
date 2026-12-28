@@ -13,6 +13,7 @@ using Waddamburo.Skins.Green.Sound;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Game.Scores;
 using Waddamburo.Game.SongSelect;
+using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
 
 namespace Waddamburo.Skins.Green;
@@ -176,6 +177,39 @@ public sealed class GreenScreenHosts(
     public DanSelectChoice? DanSelectChoice => DaniSelect is { Terminated: true } list ? new(list.Back, list.Selected) : null;
 
     public bool RevivalSucceeded => Retry?.Succeeded == true;
+
+    /// <summary>The lobby's scenery from the installed entry.</summary>
+    public LobbyArtwork? LobbyArt { get; init; }
+
+    public void ShowNameBoard(LumenPlayer board, int side, ScoreProfile profile, string? name = null) =>
+        GuestNameBoard.Show(board, side, name, profile: profile);
+
+    public void LobbyShown(LumenPlayer movie) => LobbyArt?.InstallMotion(movie);
+
+    public bool PreviewTone(int tone, int? side)
+    {
+        sounds?.Frontend.PreviewTone(tone, side);
+        return sounds is not null;
+    }
+
+    private readonly CountdownCues _resumeCues = new();
+
+    public void ResumeCountdown(int? seconds)
+    {
+        if (seconds is not { } left)
+        {
+            _resumeCues.Reset();
+            return;
+        }
+        foreach (var (bank, cue) in _resumeCues.Advance(left))
+            sounds?.Green.Play(bank, cue, trace: false);
+    }
+
+    public Dictionary<int, string>? LibraryArt(LumenPlayer movie, SongSelectSession session) =>
+        GreenLibraryArt.Bind(movie, session, Credit.AiBattle);
+
+    public LumenNativeSurfaceKey? DanPlate(string series, int challenge, string kind) =>
+        Art.DanChallengeArt.Key(series, challenge, kind);
 
     // Without audio: the game's sound requests are traced.
     private readonly ISongSelectSoundController songSelectSounds = sounds is null ? TraceSoundController.Instance : sounds.Frontend;

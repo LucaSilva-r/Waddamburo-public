@@ -12,7 +12,6 @@ using Waddamburo.Lumen.Runtime;
 using Waddamburo.Platform.Sdl;
 using Waddamburo.Platform.Sdl.Media;
 using Waddamburo.Platform.Sdl.Rendering;
-using Waddamburo.Skins.Green.Art;
 using static Waddamburo.App.Strings;
 
 namespace Waddamburo.App.Flow;
@@ -146,8 +145,8 @@ internal partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
     }
 
     /// <summary>A costume part's picture (an index into <see cref="CostumeEditor.Parts"/>; id 0 the plain Don-chan).</summary>
-    protected virtual LumenNativeSurfaceKey? partPicture(int part, int id) => id == 0 ? CostumeIconTextures.Centred(1, 0)
-        : part <= 2 ? id < Shell.Art.CostumeCount(part) ? CostumeIconTextures.Centred(part, id) : null
+    protected virtual LumenNativeSurfaceKey? partPicture(int part, int id) => id == 0 ? Shell.Art.Game?.CostumePicture(1, 0)
+        : part <= 2 ? Shell.Art.Game is { } art && id < art.CostumeCount(part) ? art.CostumePicture(part, id) : null
         : DonPartIcons.Key(CostumeEditor.Parts[part], id);
 
     /// <summary>The player's name board, with the title being tried (false: not on stage yet).</summary>
@@ -155,7 +154,7 @@ internal partial class DonRoomFlow(GameShell shell) : FlowScene(shell)
     {
         if (movies.FirstOrDefault(static movie => movie.Name == "player_name/player_name.lm") is not { } board)
             return false;
-        Waddamburo.Skins.Green.GuestNameBoard.Show(board, Shell.Credit.PlayerSide, profile: profile);
+        Shell.Hosts.ShowNameBoard(board, Shell.Credit.PlayerSide, profile);
         return true;
     }
 

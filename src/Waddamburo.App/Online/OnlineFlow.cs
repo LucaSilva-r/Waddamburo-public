@@ -68,7 +68,7 @@ internal class OnlineFlow(GameShell shell) : FlowScene(shell)
             if (OwnMascots)
             {
                 _guideSide = -2;
-                Shell.LobbyArt.InstallMotion(movies[0]);
+                Shell.Hosts.LobbyShown(movies[0]);
                 if (Shell.Don is { } don)
                 {
                     movies[0].SetNativeFill("mascot", don.GetSurface(side()));
@@ -106,7 +106,7 @@ internal class OnlineFlow(GameShell shell) : FlowScene(shell)
         if (Shell.Active.Movie($"online-board-{side}") is not { } board)
             return;
         if (profile is not null)
-            Waddamburo.Skins.Green.GuestNameBoard.Show(board, side, profile.DisplayName, profile: profile);
+            Shell.Hosts.ShowNameBoard(board, side, profile, profile.DisplayName);
         else
             board.TryInvokeCallback("SetVisible", [LumenHostValue.FromBoolean(false)]);
     }

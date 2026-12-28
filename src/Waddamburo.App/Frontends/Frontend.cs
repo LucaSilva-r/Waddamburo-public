@@ -30,16 +30,9 @@ internal sealed record Frontend(string Name, bool GameMovies, bool GameSounds, b
     /// <summary>"Waddamburo vX.Y.Z" stays in a corner: on any game's screens, so nobody takes them for the original game.</summary>
     public bool VersionMark => Name != "waddamburo";
 
-    public static Frontend Green { get; } = new("green", GameMovies: true, GameSounds: true, Mascot: true, Attract: true, Waiwai: true,
-        AiBattle: true, Rewards: true);
-
     public static Frontend Waddamburo { get; } = new("waddamburo", GameMovies: false, GameSounds: false, Mascot: false, Attract: false,
         Waiwai: false, AiBattle: false, Rewards: false);
 
-    public static Frontend For(ArcadeSettings settings) => settings.Frontend switch
-    {
-        FrontendKind.Green => Green,
-        // A module's; one this app was built without leaves Waddamburo's.
-        var kind => FrontendModules.For(kind)?.Frontend ?? Waddamburo,
-    };
+    /// <summary>The game's module's; a game this app was built without leaves Waddamburo's.</summary>
+    public static Frontend For(ArcadeSettings settings) => FrontendModules.For(settings.Frontend)?.Frontend ?? Waddamburo;
 }

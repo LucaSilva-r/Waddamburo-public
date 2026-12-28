@@ -134,7 +134,7 @@ internal sealed partial class GameShell
             Reload.Start(static () => { }, scene, Screens.Fade);
     }
 
-    private static bool refusedOnline(string why)
+    internal static bool RefusedOnline(string why)
     {
         Console.WriteLine($"Online: {why}.");
         return false;

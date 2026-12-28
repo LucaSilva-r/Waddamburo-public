@@ -30,6 +30,9 @@ public interface ISkin
     /// <summary>Scenes of the skin's own beyond the engine's lists (the texture bake goes through them).</summary>
     IEnumerable<SceneDefinition> OwnScenes { get; }
 
+    /// <summary>A translation's replacements for the game's textures (null: none).</summary>
+    TextureOverrides? TextureOverrides { set { } }
+
     /// <summary>The upscaled version of a texture the skin draws itself, when upscales are on (null: off).</summary>
     Func<LumenTextureContent, LumenTextureContent>? Upscaled { set; }
 }

@@ -59,6 +59,9 @@ public sealed class SystemIndicators : ISystemIndicators
     /// <summary>A drum has a player (a drum start joins before the entry shows; a card start nobody yet).</summary>
     public bool AnyJoined { get; set; }
 
+    public void SetPlayers(int side, bool two, bool any, bool aiBattle) =>
+        (Side, TwoPlayers, AnyJoined, AiBattle) = (side, two, any, aiBattle);
+
     /// <summary>AI battle: the other drum is AI-don's, nobody is asked to join it (traced SetMsgNum(n, -1) both sides).</summary>
     public bool AiBattle { get; set; }
 

@@ -16,7 +16,18 @@ public interface ISystemIndicators
     Func<int>? NetworkIcon { set; }
 
     /// <summary>A second player joins from Song Select (the entry keeps the join messages off).</summary>
-    bool Rejoin { get; }
+    bool Rejoin { get; set; }
+
+    /// <summary>Who plays: the first player's drum, both, anybody, AI battle (its other drum is nobody's to join).</summary>
+    void SetPlayers(int side, bool two, bool any, bool aiBattle)
+    {
+    }
+
+    /// <summary>An online partner holds the other drum's side in Song Select.</summary>
+    bool Partner { set { } }
+
+    /// <summary>The cabinet's credits (null in free play), replaced when the service menu changes them.</summary>
+    CoinBank? Coins { set { } }
 
     void SetScene(ScreenKind scene);
 

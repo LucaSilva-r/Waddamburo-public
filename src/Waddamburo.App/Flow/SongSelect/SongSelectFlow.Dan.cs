@@ -1,4 +1,3 @@
-using Waddamburo.Skins.Green.Art;
 using Waddamburo.Catalog;
 using Waddamburo.Game.Dan;
 using Waddamburo.Game.Gameplay;
@@ -112,7 +111,7 @@ internal sealed partial class SongSelectFlow
         Shell.Gameplay.Dan = course.Course;
         var challenge = Shell.Dan.Challenge = Shell.Dan.ChallengeNumber(Shell.Dan.Series, course.Course);
         // The game's challenge plate on Green's lane; ours read dan.* from the provider.
-        Shell.Gameplay.DanChallengeArt = challenge == 0 || !Shell.Frontend.GameMovies ? null : DanChallengeArt.Key(Shell.Dan.Series, challenge, "mini");
+        Shell.Gameplay.DanChallengeArt = challenge == 0 ? null : Shell.Hosts.DanPlate(Shell.Dan.Series, challenge, "mini");
         var side = Shell.Credit.PlayerSide == 1 ? LocalPlayerSlot.PlayerTwo : LocalPlayerSlot.PlayerOne;
         Shell.PlayRequests.TryRequestPlay(new PlayRequest(Shell.SongCatalog.Revision, song.Key, song.AudioAsset,
             [new PlayerChartRequest(side, key, chart.ChartAsset, (TaikoCourse)first.Song.Course)]));

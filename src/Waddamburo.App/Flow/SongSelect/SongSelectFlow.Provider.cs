@@ -1,4 +1,3 @@
-using Waddamburo.Skins.Green;
 using Waddamburo.Catalog;
 using Waddamburo.Game.Flow;
 using Waddamburo.Game.Gameplay;
@@ -57,9 +56,7 @@ internal sealed partial class SongSelectFlow
             TaikoGuest.Tones[side] = tone;
             _songMovie?.Publish("player.tone", LumenHostValue.FromNumber(tone), side + 1);
         }
-        if (preview && Shell.GreenSounds is { } green)
-            green.Frontend.PreviewTone(tone, Shell.Credit.TwoPlayers ? side : null);
-        else if (play)
+        if (!(preview && Shell.Hosts.PreviewTone(tone, Shell.Credit.TwoPlayers ? side : null)) && play)
             Shell.Sounds?.Play(new SoundRequest("drum.don", side, tone));
         return null;
     }
@@ -111,8 +108,8 @@ internal sealed partial class SongSelectFlow
             if (!ReferenceEquals(_songScene, Shell.Active))
                 (_songRows, _rebuilding) = (null, null);
             (_songMovie, _songScene) = (movie, Shell.Active);
-            if (_songRows is not null && Shell.Frontend.GameMovies)
-                GreenLibraryArt.Bind(movie, host.Session, Shell.Credit.AiBattle);
+            if (_songRows is not null)
+                Shell.Hosts.LibraryArt(movie, host.Session);
             if (Shell.Frontend.GameMovies && Shell.Arcade.Home)
                 foreach (var action in new[] { "scores.show", "search.open", "favourite.toggle", "notices.open", "app.back" })
                 {

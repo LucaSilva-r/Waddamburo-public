@@ -1,4 +1,5 @@
 using Waddamburo.Game;
+using Waddamburo.Game.Scenes;
 
 namespace Waddamburo.Skins.Green.Tests;
 
@@ -10,7 +11,7 @@ public sealed class GreenTextureOverridesTests
         var root = Directory.CreateTempSubdirectory();
         try
         {
-            var overrides = new GreenTextureOverrides(root.FullName, (data, source) => source with { Width = data[0] });
+            var overrides = new TextureOverrides(root.FullName, (data, source) => source with { Width = data[0] });
             var compressed = new LumenTextureContent(1, 4, 4, []) { Blocks = new byte[8], BlockFormat = LumenBlockFormat.Bc1 };
             var editor = new LumenTextureContent(0, 4, 4, [.. compressed.Pixels()]);
             overrides.Save(editor, [8]);

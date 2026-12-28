@@ -22,7 +22,7 @@ internal sealed class WaddamburoIndicators(LumenGameSceneInstance scene) : ISyst
 
     public Func<int>? NetworkIcon { set { } }
 
-    public bool Rejoin => false;
+    public bool Rejoin { get => false; set { } }
 
     public void SetScene(ScreenKind screen)
     {

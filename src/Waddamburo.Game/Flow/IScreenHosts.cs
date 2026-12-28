@@ -60,6 +60,32 @@ public interface IScreenHosts : ILumenLayerHostFactory, IScreenEnds
 
     /// <summary>What follows the results.</summary>
     TaikoCreditNext CreditNext { get; }
+
+    // What only a game's own movies and sounds need; ours read the provider and play sounds by name.
+
+    /// <summary>Shows a player on one of the game's name boards (<paramref name="name"/>: in place of the profile's).</summary>
+    void ShowNameBoard(LumenPlayer board, int side, ScoreProfile profile, string? name = null)
+    {
+    }
+
+    /// <summary>The online lobby's movie is on stage.</summary>
+    void LobbyShown(LumenPlayer movie)
+    {
+    }
+
+    /// <summary>Plays a drum sound as the game's option board does; false: the frontend has no sound of its own for it.</summary>
+    bool PreviewTone(int tone, int? side) => false;
+
+    /// <summary>The countdown out of a paused song is at <paramref name="seconds"/> (null: a new one starts).</summary>
+    void ResumeCountdown(int? seconds)
+    {
+    }
+
+    /// <summary>Puts the libraries' art on the game's Song Select; the style of each folder shown in one, by category (null: not the game's movie).</summary>
+    Dictionary<int, string>? LibraryArt(LumenPlayer movie, SongSelectSession session) => null;
+
+    /// <summary>A dan challenge's plate for the lane, or its title card (null: none drawn).</summary>
+    LumenNativeSurfaceKey? DanPlate(string series, int challenge, string kind) => null;
 }
 
 /// <summary>The course list's end: back to Song Select, or a board picked.</summary>

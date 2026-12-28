@@ -38,7 +38,7 @@ Choose a frontend under **System → Frontend**. The game restarts after confirm
   (`WaddamburoScreens`: only the layers its screens show), movies from packages only (a slot without a package of
   ours is a yellow `missing: <slot>` placeholder, `LumenMovieContent.Placeholder`), and sounds from our pack only (a
   name it lacks is silent; no game jingles, no Green screen sounds). No mascot: Don-chan is Green's
-  (`Skins.Green/Don`: his presentation, costumes and motions; the player's look stays account data, `Game.Scores.DonLook`).
+  (`Game/Don`: his presentation, costumes and motions; the player's look stays account data, `Game.Scores.DonLook`).
   Gameplay skins give a lane character or none (`IGameplaySkin.Character`). The GPU model renderer stays in
   `Platform.Sdl` (`SdlDonRenderer`) as a drawing capability.
 
@@ -65,22 +65,27 @@ catalogue, saved beside the scores) and `TjaDanCourses` (the player's own `Dani`
 
 ## Modules
 
-A game's frontend is a **module**: code the build may leave out, with nothing of it named by the engine. Nijiiro's is one;
-Green's is still held by the engine itself and becomes one next.
+A game's frontend is a **module**: code the build may leave out, with nothing of it named by the engine. Green's and
+Nijiiro's are modules; Waddamburo's is the engine's own.
 
-- `FrontendModule` (`App/Frontends`) is everything the shell asks of a frontend: its screens, skin, sounds, Don-chan,
-  indicators, flows and why it cannot start. `GameShell.Module` is the running one (null: Green's or Waddamburo's).
-- A module's app-side code is one folder, `App/Frontends/Nijiiro`, beside its skin project (`Waddamburo.Skins.Nijiiro`), its
-  packages (`skins/nijiiro`) and its tests (`App.Tests/Nijiiro`). The folder registers itself through a partial method of
-  `FrontendModules`: without the folder the call compiles to nothing, so there is no reflection and no `#if`.
-- `-p:WaddamburoNijiiro=false` (or the environment variable) builds without it, on every platform; the four folders may
-  then be missing. The settings menu does not offer the frontend and `frontend = nijiiro` starts Waddamburo's.
-- What a flow needs of a frontend is asked through the shared interfaces (`IScreenCompositions.SongCover`,
-  `IGameplaySkin.StartAiBattle`…) or a flag of `Frontend`, never by its type. CI builds without the module, so a new
-  reference from the engine fails there.
-- Not part of the module: Nijiiro's **songs** (`NijiiroCatalogProvider`, their settings and the song sync), which every
-  frontend plays. The module still uses Green's `TaikoDonPresentation` and `DonPresentationController` (Don-chan on a lane),
-  which must move out of `Skins.Green` before Green can be left out.
+- `FrontendModule` (`App/Frontends`) is everything the shell asks of a frontend: its screens, hosts, skin, sounds, art,
+  Don-chan, indicators, scene routes, flows and why it cannot start. `GameShell.Module` is the running one (null:
+  Waddamburo's).
+- A module's app-side code is one folder, `App/Frontends/Green` or `App/Frontends/Nijiiro`, beside its skin project
+  (`Waddamburo.Skins.*`), its packages (`skins/*`) and its tests (`App.Tests/Green`, `App.Tests/Nijiiro`). The folder
+  registers itself through a partial method of `FrontendModules`: without the folder the call compiles to nothing, so there
+  is no reflection and no `#if`.
+- `-p:WaddamburoGreen=false` and `-p:WaddamburoNijiiro=false` (or the environment variables) build without them, on every
+  platform; their folders may then be missing. The settings menu does not offer a missing frontend, and a config set to it
+  starts Waddamburo's.
+- `skins/green` ships with either module: Nijiiro's frontend shows the same overlays.
+- What a flow needs of a frontend is asked through the shared interfaces (`IScreenCompositions.AiResults`,
+  `IScreenHosts.ShowNameBoard`, `ISystemIndicators.SetPlayers`, `IGameArt`...) or a flag of `Frontend`, never by its type.
+  CI builds without both modules, so a new reference from the engine fails there.
+- Don-chan is shared: `Game/Don` (the lane character, what he wears, the movie binding) and the app's
+  `DonPresentationController`; a module says where his models are.
+- Not part of a module: the **songs** (the stock and Nijiiro providers, their settings, the Green import and the song sync),
+  which every frontend plays.
 
 ## How it stands
 

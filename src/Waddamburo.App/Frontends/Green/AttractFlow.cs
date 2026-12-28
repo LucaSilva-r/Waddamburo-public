@@ -6,7 +6,7 @@ using Waddamburo.Game.Flow;
 using Waddamburo.Skins.Green;
 using Waddamburo.Platform.Sdl;
 
-namespace Waddamburo.App.Flow;
+namespace Waddamburo.App.Frontends;
 
 /// <summary>
 /// The boot screens and the attract loop (traced): kidou once, then logo_namco -> title -> keikoku ->
@@ -25,6 +25,8 @@ internal sealed class AttractFlow(GameShell shell, GameplayFlow gameplay, string
 
     /// <summary>The attract CM playing in movie.lm, if any.</summary>
     public AttractMovie? Movie { get; private set; }
+
+    public override Platform.Sdl.Rendering.RenderTextureId? ResolveOwn(Lumen.Rendering.LumenNativeSurfaceKey surface) => Movie?.Resolve(surface);
 
     public override ScreenKind ScreenFor(SceneId scene) =>
         scene == FlowScenes.Boot ? ScreenKind.Boot
@@ -231,7 +233,7 @@ internal sealed class AttractFlow(GameShell shell, GameplayFlow gameplay, string
     private (string Path, Task<AttractMovie.Prepared> Movie)? _preparedMovie;
 
     /// <summary>A CM is being opened ahead: it reads its whole file for the audio (the screens ahead wait, a Switch's SD card is slow).</summary>
-    public bool PreparingMovie => _preparedMovie is { Movie.IsCompleted: false };
+    public override bool Preparing => _preparedMovie is { Movie.IsCompleted: false };
 
     // The next CM in the shuffled queue (refilled, never the same twice in a row across refills).
     private string nextMoviePath()

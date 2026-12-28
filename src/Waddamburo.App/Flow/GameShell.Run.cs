@@ -7,7 +7,6 @@ using Waddamburo.Game.Scenes;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.Platform.Sdl;
 using Waddamburo.App.Home;
-using Waddamburo.Skins.Green.Screens;
 
 namespace Waddamburo.App.Flow;
 
@@ -111,14 +110,14 @@ internal sealed partial class GameShell
             _ => throw new ArgumentOutOfRangeException(nameof(Options.StartScene)),
         };
         if (Options.StartScene == StartScene.DaniGameOver)
-            Catalog.Replace(Waddamburo.Skins.Green.GreenScenes.DaniGameOver);
+            Catalog.Replace(Screens.DaniGameOver!);
         if (Options.StartScene == StartScene.RewardGameOver)
         {
             // A first credit ever: 900 medals before it, every bonus.
             // Traced session-rewards-6's two kigurumi (43, 44), plus a head and a song.
             Rewards.Show(new(0, 900, Waddamburo.Game.Scores.DonMedals.ForCredit(null, DateOnly.FromDateTime(DateTime.Now)),
                 [new(3, 43, null), new(3, 44, null), new(5, 119, null), new(1, 819, "csmclr")]));
-            Catalog.Replace(Waddamburo.Skins.Green.GreenScenes.RewardGameOver);
+            Catalog.Replace(Screens.RewardGameOver!);
         }
         if (Options.StartScene is StartScene.RewardShop or StartScene.RewardShop2P)
         {
@@ -175,11 +174,8 @@ internal sealed partial class GameShell
             Console.WriteLine($"Showing {Active.Id} at launch.");
             var indicatorScene = new SceneId("system-indicators");
             var ownIndicators = Module?.Indicators(this);
-            var indicators = (LumenGameSceneInstance)_loader.LoadAsync(Frontend.GameMovies ? SystemIndicators.Definition(indicatorScene)
-                : ownIndicators?.Definition(indicatorScene) ?? Frontends.WaddamburoIndicators.Definition(indicatorScene), CancellationToken.None).AsTask().GetAwaiter().GetResult();
-            _indicators = Frontend.GameMovies
-                    ? new SystemIndicators(indicators) { Coins = Coins, HideCoinType = () => HideArcadeHud, HideCard = () => Arcade.Home, AiBattle = Credit.AiBattle }
-                : ownIndicators?.Create(indicators) ?? new Frontends.WaddamburoIndicators(indicators);
+            var indicators = (LumenGameSceneInstance)_loader.LoadAsync(ownIndicators?.Definition(indicatorScene) ?? Frontends.WaddamburoIndicators.Definition(indicatorScene), CancellationToken.None).AsTask().GetAwaiter().GetResult();
+            _indicators = ownIndicators?.Create(indicators) ?? new Frontends.WaddamburoIndicators(indicators);
             _home.LoadResume(_loader, ownIndicators?.ResumeTimer);
             loadNoticeMovie();
             loadCardMovie();
@@ -276,7 +272,8 @@ internal sealed partial class GameShell
         {
             Application.Recorder?.Dispose();
             Application.Recorder = null;
-            _attract.Dispose();
+            foreach (var flow in _scenes.Values.Distinct().OfType<IDisposable>())
+                flow.Dispose();
             Overlay.Dispose();
             _presenter.Dispose();
             SceneTextures.Release(Application, _indicatorTextures);

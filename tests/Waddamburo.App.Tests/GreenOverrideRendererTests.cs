@@ -18,10 +18,10 @@ public sealed class GreenOverrideRendererTests
             Text = $"{verb}  {noun} now", Width = 180, Height = 60
         };
         draft.Boxes.Add(box);
-        var plain = GreenOverrideRenderer.Render(draft, 180, 60, font);
+        var plain = TextureOverrideRenderer.Render(draft, 180, 60, font);
         box.RichText = true;
         box.Text = $"{verb}  [color=#ffcc00]{noun}[/color] now";
-        var rich = GreenOverrideRenderer.Render(draft, 180, 60, font);
+        var rich = TextureOverrideRenderer.Render(draft, 180, 60, font);
         Assert.Equal(plain.Where((_, i) => i % 4 == 3), rich.Where((_, i) => i % 4 == 3));
         Assert.Contains(Enumerable.Range(0, 180 * 60), i => rich[4*i] > 200 && rich[4*i+2] < 10);
     }
@@ -39,10 +39,10 @@ public sealed class GreenOverrideRendererTests
                 """)!.AsObject()
         };
         draft.Boxes.Add(box);
-        var plain = GreenOverrideRenderer.Render(draft, box.Width, box.Height, font);
+        var plain = TextureOverrideRenderer.Render(draft, box.Width, box.Height, font);
         box.RichText = true;
         box.Text = "Te[color=#ffff00]x[/color]t";
-        var rich = GreenOverrideRenderer.Render(draft, box.Width, box.Height, font);
+        var rich = TextureOverrideRenderer.Render(draft, box.Width, box.Height, font);
         Assert.Contains(Enumerable.Range(0, box.Width * box.Height), i => plain[4*i+2] == 255 && rich[4*i+2] == 0);
         // Both faces have full green. An outline painted over either face would reduce it.
         for (int i = 0; i < plain.Length; i += 4)
@@ -64,10 +64,10 @@ public sealed class GreenOverrideRendererTests
         draft.Boxes.Add(box);
         var saved = Waddamburo.Game.Scenes.TextureTextComposition.Read(System.Text.Json.Nodes.JsonNode.Parse(draft.Encode()), 180, 70);
         Assert.Equal((22, 4, 150, 54), Assert.Single(saved.Boxes).ContentArea);
-        var padded = GreenOverrideRenderer.Render(saved, 180, 70, font);
+        var padded = TextureOverrideRenderer.Render(saved, 180, 70, font);
         (box.X, box.Y, box.Width, box.Height) = box.ContentArea;
         box.Left = box.Top = box.Right = box.Bottom = 0;
-        Assert.Equal(GreenOverrideRenderer.Render(draft, 180, 70, font), padded);
+        Assert.Equal(TextureOverrideRenderer.Render(draft, 180, 70, font), padded);
     }
 
     [NativeTextFact]
@@ -77,7 +77,7 @@ public sealed class GreenOverrideRendererTests
         try
         {
             var font = BundledFonts.Extract(root.FullName).Title;
-            var overrides = GreenOverrideRenderer.Open(root.FullName, font);
+            var overrides = TextureOverrideRenderer.Open(root.FullName, font);
             var original = new LumenTextureContent(7, 128, 40, [.. new byte[128 * 40 * 4]]);
             overrides.Save(original, """<svg xmlns="http://www.w3.org/2000/svg" width="4" height="8"><rect width="4" height="8" fill="red"/></svg>"""u8.ToArray());
             var art = overrides.Resolve(original);
@@ -105,9 +105,9 @@ public sealed class GreenOverrideRendererTests
             var front = layout.Boxes[1];
             front.X = 0;
             front.Text = legacy.Text;
-            var greenOverRed = GreenOverrideRenderer.Render(layout, 128, 40, font);
+            var greenOverRed = TextureOverrideRenderer.Render(layout, 128, 40, font);
             layout.Boxes.Reverse();
-            var redOverGreen = GreenOverrideRenderer.Render(layout, 128, 40, font);
+            var redOverGreen = TextureOverrideRenderer.Render(layout, 128, 40, font);
             Assert.Contains(Enumerable.Range(0, 128 * 40), i =>
                 greenOverRed[i * 4 + 1] > greenOverRed[i * 4] && redOverGreen[i * 4] > redOverGreen[i * 4 + 1]);
             layout.Boxes.Remove(front);
@@ -136,7 +136,7 @@ public sealed class GreenOverrideRendererTests
         try
         {
             var font = BundledFonts.Extract(root.FullName).Title;
-            var overrides = GreenOverrideRenderer.Open(root.FullName, font);
+            var overrides = TextureOverrideRenderer.Open(root.FullName, font);
             // Solid blue original texture (64x64)
             var originalBytes = new byte[64 * 64 * 4];
             for (int i = 0; i < originalBytes.Length; i += 4)
@@ -248,7 +248,7 @@ public sealed class GreenOverrideRendererTests
         Assert.Equal(4f, saved.Boxes[0].CornerRadius);
         Assert.Equal(Waddamburo.Game.Scenes.TextureTextComposition.ShapeFillType.Radial, saved.Boxes[1].Fill.Type);
 
-        var pixels = GreenOverrideRenderer.Render(saved, 64, 64, font);
+        var pixels = TextureOverrideRenderer.Render(saved, 64, 64, font);
         static (byte R, byte G, byte B, byte A) at(byte[] px, int x, int y)
         {
             int o = (y * 64 + x) * 4;
@@ -277,7 +277,7 @@ public sealed class GreenOverrideRendererTests
         try
         {
             var font = BundledFonts.Extract(root.FullName).Title;
-            var overrides = GreenOverrideRenderer.Open(root.FullName, font);
+            var overrides = TextureOverrideRenderer.Open(root.FullName, font);
             var originalBytes = new byte[64 * 64 * 4];
             for (int i = 0; i < originalBytes.Length; i += 4)
             {
@@ -345,7 +345,7 @@ public sealed class GreenOverrideRendererTests
         try
         {
             var font = BundledFonts.Extract(root.FullName).Title;
-            var overrides = GreenOverrideRenderer.Open(root.FullName, font);
+            var overrides = TextureOverrideRenderer.Open(root.FullName, font);
             var originalBytes = new byte[64 * 64 * 4];
             var bgPixels = new byte[64 * 64 * 4];
             for (int y = 0; y < 64; y++)

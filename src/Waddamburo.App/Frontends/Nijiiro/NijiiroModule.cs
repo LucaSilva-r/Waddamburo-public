@@ -49,7 +49,7 @@ internal sealed class NijiiroModule : FrontendModule
         NijiiroSceneFlow.DataFolder(arcade) is { } data ? Path.Combine(data, "lumen") : null;
 
     // Its own Don-chan: Data/x64's model and animation folders.
-    public override string? DonRoot(ArcadeSettings arcade) => NijiiroSceneFlow.DataFolder(arcade);
+    public override string? DonRoot(ArcadeSettings arcade, string? installed) => NijiiroSceneFlow.DataFolder(arcade);
 
     // Its own banks, the skin's for the names it has no sound for.
     public override ISoundSet Sounds(ArcadeSettings arcade, ISoundSet skin) =>
@@ -118,6 +118,10 @@ internal sealed class NijiiroModule : FrontendModule
         : new(NijiiroIndicators.Definition, scene => new NijiiroIndicators(scene, () => shell.Coins?.Credits,
             () => shell.Arcade.Home ? null : shell.Sync.CardsTaken, () => shell.Sync.Notices.Banner ?? shell.Arcade.AttractMessage,
             () => shell.Arcade.SongsPerSession), NijiiroIndicators.ResumeTimer);
+
+    public override IReadOnlyList<SceneTransitionRoute> Routes => [.. EntryRoute,
+        // The AI battle board.
+        new(FlowScenes.Entry, new LumenSceneRequest(10, 0, 0), FlowScenes.SongSelect)];
 
     // Its Lua scenes around the engine's gameplay (Song Select's flow starts the songs it picks).
     public override Dictionary<SceneId, FlowScene> Flows(GameShell shell, EntryFlow entry, SongSelectFlow songSelect, GameplayFlow gameplay,

@@ -14,6 +14,9 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Waddamburo.App/Waddamburo.App.csproj" />
   </ItemGroup>
+  <ItemGroup Condition="'$(WaddamburoGreen)' != 'true'">
+    <Compile Remove="Green/**" />
+  </ItemGroup>
   <ItemGroup Condition="'$(WaddamburoNijiiro)' != 'true'">
     <Compile Remove="Nijiiro/**" />
   </ItemGroup>
