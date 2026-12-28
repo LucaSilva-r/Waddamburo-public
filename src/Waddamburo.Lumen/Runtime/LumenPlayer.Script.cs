@@ -535,6 +535,15 @@ public sealed partial class LumenPlayer
             targetInstance.Playing = name == "play";
             return new Avm1Lookup(true, Avm1Value.Undefined);
         }
+        // One frame on or back, and stop there; at either end it only stops (Flash).
+        if (target.Object is DisplayInstance steppedClip && name is "nextFrame" or "prevFrame")
+        {
+            if (ReferenceEquals(steppedClip, instance))
+                context.PendingPlayback = false;
+            if (_sprites.TryGetValue(steppedClip.CharacterId, out var steps))
+                jumpInstance(steppedClip, Math.Clamp(steppedClip.Frame + (name == "nextFrame" ? 1 : -1), 0, steps.Frames.Length - 1), play: false);
+            return new Avm1Lookup(true, Avm1Value.Undefined);
+        }
         if (target.Object is DisplayInstance jumpTarget
             && name is "gotoAndPlay" or "gotoAndStop"
             && arguments.Count > 0)

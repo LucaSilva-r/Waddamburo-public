@@ -114,7 +114,7 @@ The candidate DefineSprite header-word-2 linkage index connects exported sprites
 and subsequently placed instances, installs the class prototype, and invokes the
 constructor with preloaded `this`. `MovieClip.play` and `stop` bridge to timeline
 state. `MovieClip.gotoAndPlay` and `gotoAndStop` resolve one-based frame numbers or
-authored labels on the target clip. Forward jumps preserve existing children while
+authored labels on the target clip; `nextFrame` and `prevFrame` step one frame and stop. Forward jumps preserve existing children while
 applying intervening display-list frames without their scripts, then run only the
 destination frame's actions and newly placed children's initialization actions; backward jumps use
 the current cut reconstruction. Both reset interpolation, and invalid targets emit

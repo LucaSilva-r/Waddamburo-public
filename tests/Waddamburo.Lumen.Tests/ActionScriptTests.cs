@@ -170,6 +170,27 @@ public sealed class ActionScriptTests
     }
 
     [Fact]
+    public void NextFrameAndPrevFrameStepOneFrameAndStopThere()
+    {
+        var (player, reports) = run("""
+            clip.gotoAndStop(1);
+            clip.prevFrame();
+            report(clip._currentframe);
+            clip.nextFrame();
+            report(clip._currentframe);
+            clip.nextFrame();
+            clip.nextFrame();
+            report(clip._currentframe);
+            clip.prevFrame();
+            this.onEnterFrame = function() { report(clip._currentframe); };
+            stop();
+            """);
+        player.Advance();
+        player.Advance();
+        Assert.Equal(["1", "2", "3", "2", "2"], reports);
+    }
+
+    [Fact]
     public void AScriptDrawsTextOnItsClipAndMasksItWithTheOneBelow()
     {
         var (player, _) = run("""
