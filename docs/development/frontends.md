@@ -92,7 +92,7 @@ Nijiiro's are modules; Waddamburo's is the engine's own.
 A game's movie calls functions its game gave it and waits to be told things. A **translator** is a script of ours that does
 that in ActionScript instead of a C# host: `skins/green/<screen>/translate.as`, run in front of the movie's own code, all of
 which stays and runs (`MovieRescript.Translate`, in memory). `GreenSkin.Translated` lists the movies that have one (since
-2026-12-28: the results, AI battle's normal results, the dan and Waiwai results, the revival and the game overs); each
+2026-12-28: the results, AI battle's results and standing screens, the dan and Waiwai results, the revival and the game overs); each
 replaced its C# binding and sound table with the same calls, sounds and pictures.
 
 - `skins/green/shared/translate.as` runs before each: the game's one numbering of Don-chan's motions, the name board.

@@ -290,9 +290,9 @@ internal sealed class CreditEndFlow(GameShell shell, GameplayFlow gameplay) : Fl
     {
         if (Shell.AiBattle is not { Numbers: { } numbers, Outcome: { } outcome })
             return null;
-        if (from == FlowScenes.Result && AiStandingBinding.RanksUp(numbers) && Shell.Catalog.Contains(FlowScenes.AiRankUp))
+        if (from == FlowScenes.Result && AiStanding.RanksUp(numbers) && Shell.Catalog.Contains(FlowScenes.AiRankUp))
             return FlowScenes.AiRankUp;
-        if (from != FlowScenes.AiReward && AiStandingBinding.Rewards(numbers, outcome.Won) && Shell.Catalog.Contains(FlowScenes.AiReward))
+        if (from != FlowScenes.AiReward && AiStanding.Rewards(numbers, outcome.Won) && Shell.Catalog.Contains(FlowScenes.AiReward))
             return FlowScenes.AiReward;
         return null;
     }

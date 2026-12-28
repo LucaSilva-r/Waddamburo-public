@@ -63,6 +63,11 @@ public sealed class GreenSkin : ISkin
     {
         ["result/result.lm"] = "result",
         ["result_normal/result_normal.lm"] = "result",
+        ["result_section/result_section.lm"] = "result_section",
+        ["result_bg/result_bg.lm"] = "result_bg",
+        ["remind/remind.lm"] = "remind",
+        ["rankup/rankup.lm"] = "rankup",
+        ["reward/reward.lm"] = "reward",
         ["dani_result/dani_result.lm"] = "dani_result",
         ["waiwai_result/waiwai_result.lm"] = "waiwai_result",
         ["retry_game/retry_game.lm"] = "retry_game",

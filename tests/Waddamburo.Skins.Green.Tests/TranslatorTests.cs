@@ -25,7 +25,9 @@ public sealed class TranslatorTests
             "SetPlayerForPlayerName", "SetTitleForPlayerName", "SetTitlePanelForPlayerName", "SetDaniForPlayerName",
             "SetNameSizeForPlayerName", "ApplyForPlayerName", "SetFullComboType", "SetSupportFlag", "SetDaniCurrent", "SetGenre", "SetStar",
             "SetBeats", "SetDaniLevel", "SetAchieveType", "SetAchieveSuccess", "SetAchieve", "SetAchieveCount", "SetGaugeType",
-            "SetMsgType", "SetRareOnpNum", "SetHitRareOnp", "SetNorma", "SetPlayerBasicData"];
+            "SetMsgType", "SetRareOnpNum", "SetHitRareOnp", "SetNorma", "SetPlayerBasicData",
+            "SetPlayerJoin", "SetWinOrLoseSection", "SetWinTokenNumber", "SetRankNumber", "SetNextRankNumber", "SetNextRewardNumber",
+            "SetRyoNoteNumber", "SetWinNumber", "SetWinTotalFlag", "SetNextWinPointNumber", "SetExitSignal", "Start"];
         for (var i = 0; i < names.length; i++) export(names[i]);
         flash.external.ExternalInterface.addCallback("Told", this, function() { return _root.told; });
         flash.external.ExternalInterface.addCallback("AskMotion", this, function(p, a, b) { flash.external.ExternalInterface.call("DonMot", p, a, b); });
@@ -218,6 +220,53 @@ public sealed class TranslatorTests
         Assert.True(over(player));
     }
 
+    private static readonly AiBattleOutcome Battle = new([new(true, new(20, 3, 1, 5), default), new(false, new(18, 4, 2, 5), default), new(true, default, default)]);
+
+    [Fact]
+    public void AiBattlesSectionsWaitForTheNormalResultsAndEnd()
+    {
+        // Traced: a 3-point win at 6 points into rank 2; the first section's best before.
+        var player = show("result_section", static player =>
+        {
+            // The normal results can close before the movie is ready.
+            player.Emit("result.closed");
+            ResultNames.PublishAi(player, Battle, new(2, 3, 6, 3, true, false, 15, 13, 20), [new(19, 0, 0, 0)]);
+        });
+
+        var calls = told(player);
+        foreach (var call in new[] { "SetWinOrLoseSection(1,true,", "SetWinOrLoseSection(2,false,", "SetWinTokenNumber(6,3,true,", "SetRankNumber(2,3,false,",
+            "SetNextRankNumber(15,", "SetNextRewardNumber(20,false,", "SetRyoNoteNumber(1,19,20,", "SetRyoNoteNumber(2,0,18,", "SetWinNumber(13,1," })
+            Assert.Contains(call, calls, StringComparison.Ordinal);
+        Assert.Single(calls.Split("Start(")[1..]);
+        for (var tick = 0; tick < 700; tick++)
+            player.Advance();
+        Assert.False(over(player)); // 13 s
+        for (var tick = 0; tick < 100; tick++)
+            player.Advance();
+        Assert.True(over(player));
+        Assert.Contains("SetWinTotalFlag(true,", told(show("result_bg", static player => ResultNames.PublishAi(player, Battle, AiResultNumbers.NewPlayer, null))), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("remind", 2, 7, 4, 6, "SetRankNumber(2,false,", "SetNextWinPointNumber(7,", "SetNextRewardNumber(6,false,")]
+    [InlineData("remind", 10, 0, 100, 0, "SetRankNumber(10,true,", "SetNextWinPointNumber(0,", "SetNextRewardNumber(0,true,")]
+    [InlineData("rankup", 2, 15, 2, 1, "SetRankNumber(1,2,false,", "SetNextRankNumber(15,")] // session-ai-battle-10
+    [InlineData("reward", 1, 1, 1, 2, "SetWinNumber(1,false,", "SetNextRewardNumber(2,")] // -9
+    [InlineData("reward", 1, 1, 10, 10, "SetWinNumber(10,false,", "SetNextRewardNumber(10,")] // -4
+    public void AiBattlesStandingScreensGetTheirNumbers(string screen, int rank, int toRank, int wins, int toReward, params string[] expected)
+    {
+        var player = show(screen, player =>
+        {
+            foreach (var (name, value) in new[] { ("ai.rank", rank), ("ai.toRank", toRank), ("ai.wins", wins), ("ai.toReward", toReward), ("result.aiRank", rank - 1), ("result.aiRankAfter", rank) })
+                player.Publish(name, LumenHostValue.FromNumber(value));
+        });
+
+        Assert.All(expected, call => Assert.Contains(call, told(player), StringComparison.Ordinal));
+        Assert.DoesNotContain("SetExitSignal", told(player), StringComparison.Ordinal);
+        player.Emit("screen.timeUp");
+        Assert.Equal(screen == "remind", told(player).Contains("SetExitSignal", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void TheMoviesMotionsAndSoundsBecomeRequests()
     {
@@ -245,6 +294,12 @@ public sealed class TranslatorTests
         ask(two, "AskEffect", 0, 6);
         ask(two, "AskVoice", 2, 6);
         Assert.Equal(["SE_RESULT#5", "SE_RESULT#22", "VO_RESULT#12"], sounds);
+
+        sounds.Clear();
+        var standing = show("remind", static _ => { });
+        foreach (var type in new double[] { 0, 1, 420, 421, 7 })
+            Assert.True(standing.TryInvokeCallback("AskLumen", [LumenHostValue.FromString("PlaySound"), LumenHostValue.FromNumber(type), LumenHostValue.FromNumber(4)], out _));
+        Assert.Equal(["VO_COM#4", "SE_COM#4", "VO_AIBTL_RSLT#4", "SE_AIBTL_RSLT#4"], sounds); // traced (421, 0/1/4)
 
         sounds.Clear();
         var ai = show([Almost], new CreditState { SongInfo = new(0, 1), AiBattle = true });

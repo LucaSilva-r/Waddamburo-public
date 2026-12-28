@@ -28,7 +28,7 @@ public sealed class ModeTutorialHostBinding(bool aiBattle, int side, bool twoPla
                 methods.RegisterMethod("PlaySE", call => { var id = number(call, 0); var cue = WaiwaiEffectCue(id); if (cue is { } value) playCue?.Invoke("SE_WAITUTOR", value); return LumenHostValue.Undefined; });
                 methods.RegisterMethod("PlaySound", call =>
                 {
-                    var bank = number(call, 0) switch { 415 => "VO_AIBTL_INFO", 416 => "SE_AIBTL_INFO", var id => AiSectionResultBinding.Bank(id) };
+                    var bank = number(call, 0) switch { 0 => "VO_COM", 1 => "SE_COM", 415 => "VO_AIBTL_INFO", 416 => "SE_AIBTL_INFO", 420 => "VO_AIBTL_RSLT", 421 => "SE_AIBTL_RSLT", _ => null };
                     if (bank is not null) playCue?.Invoke(bank, number(call, 1));
                     return LumenHostValue.Undefined;
                 });

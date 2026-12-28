@@ -24,6 +24,13 @@ _global.Green = {
         if (name == "DonMot") Green.motion(player, once, loop);
     },
 
+    // AI battle's results and standing movies: PlaySound(type, cue), by their own SoundConstants.
+    AI_BANKS: { b0: "VO_COM", b1: "SE_COM", b420: "VO_AIBTL_RSLT", b421: "SE_AIBTL_RSLT" },
+    aiSound: function(type, cue) {
+        var bank = Green.AI_BANKS["b" + type];
+        if (bank != undefined) Wd.request("sound.play", bank + "#" + cue);
+    },
+
     // A results movie's name board. These calls end with the board (the first for a lone player), not the player.
     nameBoard: function(d, board, clip) {
         var plate = Wd.get("player.titlePlate", d);

@@ -66,6 +66,43 @@ public static class ResultNames
         }
     }
 
+    /// <summary>
+    /// An AI battle's results: who won each section with the player's counts there (and those of their best play before,
+    /// <paramref name="best"/>), then what it brought.
+    /// </summary>
+    public static void PublishAi(LumenPlayer movie, AiBattleOutcome outcome, AiResultNumbers numbers, IReadOnlyList<AiSectionCounts>? best)
+    {
+        ArgumentNullException.ThrowIfNull(movie);
+        ArgumentNullException.ThrowIfNull(outcome);
+        ArgumentNullException.ThrowIfNull(numbers);
+        if (!movie.UsesProvider)
+            return;
+        movie.Publish("result.aiWon", LumenHostValue.FromBoolean(outcome.Won));
+        for (var section = 0; section < outcome.Sections.Count; section++)
+        {
+            movie.PublishItem("result.aiSectionWon", section, LumenHostValue.FromBoolean(outcome.Sections[section].Won));
+            counts("", outcome.Sections[section].Player);
+            if (section < best?.Count)
+                counts("Best", best[section]);
+            void counts(string play, AiSectionCounts of)
+            {
+                movie.PublishItem("result.aiGood" + play, section, n(of.Great));
+                movie.PublishItem("result.aiOk" + play, section, n(of.Good));
+                movie.PublishItem("result.aiBad" + play, section, n(of.Miss));
+                movie.PublishItem("result.aiRolls" + play, section, n(of.Rolls));
+            }
+        }
+        movie.Publish("result.aiRank", n(numbers.RankBefore));
+        movie.Publish("result.aiRankAfter", n(numbers.RankAfter));
+        movie.Publish("result.aiRankStep", n(numbers.RankStep));
+        movie.Publish("result.aiPoints", n(numbers.PointsIntoRank));
+        movie.Publish("result.aiPointsGained", n(numbers.Gained));
+        movie.Publish("result.aiFirstWinBonus", LumenHostValue.FromBoolean(numbers.FirstWinBonus));
+        movie.Publish("result.aiHighLevelBonus", LumenHostValue.FromBoolean(numbers.HighLevelBonus));
+        movie.Publish("result.aiWins", n(numbers.WinsBefore));
+        movie.Publish("result.aiRewardAt", n(numbers.NextRewardWins));
+    }
+
     // What a name board shows beside the name.
     private static void publishBoard(LumenPlayer movie, int drum)
     {

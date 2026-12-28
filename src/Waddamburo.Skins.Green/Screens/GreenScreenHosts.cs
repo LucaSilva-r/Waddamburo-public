@@ -50,10 +50,9 @@ public sealed class GreenScreenHosts(
     public bool Ended(SceneId screen, IReadOnlyList<LumenPlayer> movies)
     {
         if (screen == FlowScenes.Result)
-            // AI battle's end with its section results (their movie calls Start); result_normal, the second layer,
-            // sets _global.isAllEnd once its 面でおわり exit runs.
+            // AI battle's end with its section results, not with the normal ones before them.
             return ai.Outcome is not null
-                ? AiSectionResult is { } sections && (sections.Ended || sections.Played && LumenPlayerCalls.IsEnd(movies[1]))
+                ? _aiSections is { } sections && LumenPlayerCalls.IsEnd(sections)
                 : LumenPlayerCalls.IsEnd(movies[0]);
         if (screen == FlowScenes.AiRemind || screen == FlowScenes.AiRankUp || screen == FlowScenes.AiReward)
             return LumenPlayerCalls.IsEnd(movies[1]); // remind, rankup or reward, over their backdrop
@@ -74,14 +73,15 @@ public sealed class GreenScreenHosts(
 
     public void Poll(SceneId screen)
     {
+        // Most movies have their callbacks once their first frame ran; some later.
+        for (var index = _unready.Count - 1; index >= 0; index--)
+            if (_unready[index] is { HasCallbacks: true } ready)
+            {
+                _unready.RemoveAt(index);
+                ready.Emit("screen.ready");
+            }
         if (screen == FlowScenes.Entry)
             _entry?.Advance();
-        else if (screen == FlowScenes.Result)
-        {
-            AiSectionResult?.Poll();
-        }
-        else if (screen == FlowScenes.AiRemind || screen == FlowScenes.AiRankUp || screen == FlowScenes.AiReward)
-            AiStanding?.Poll();
         else if (screen == FlowScenes.GameOver)
         {
             RewardShop?.Tick(); // the medal screen over it
@@ -138,6 +138,7 @@ public sealed class GreenScreenHosts(
     // The attract stream (the title's) and game over's music, which the game's movies start.
     public void Left(SceneId screen)
     {
+        _unready.Clear();
         if (screen == FlowScenes.Title)
             sounds?.Attract.StopAttractStream();
         else if (screen == FlowScenes.GameOver)
@@ -172,7 +173,7 @@ public sealed class GreenScreenHosts(
     public void TimeOut(SceneId screen)
     {
         if (screen == FlowScenes.AiRemind)
-            AiStanding?.Exit();
+            _aiStanding?.Emit("screen.timeUp");
     }
 
     public DanSelectChoice? DanSelectChoice => DaniSelect is { Terminated: true } list ? new(list.Back, list.Selected) : null;
@@ -418,13 +419,12 @@ public sealed class GreenScreenHosts(
             LayerRoles.SystemIndicators => new LumenLayerHost(null),
             "result" => resultHost(aiBattle: false),
             "ai-result" => resultHost(aiBattle: true),
-            "ai-result-section" => aiSectionResultHost(),
-            "ai-remind" => standingHost(AiStandingBinding.Remind(aiPanels(), playCue)),
-            "ai-rankup" => standingHost(AiStandingBinding.RankUp(ai.Numbers ?? AiResultNumbers.NewPlayer, playCue)),
-            "ai-reward" => standingHost(AiStandingBinding.Reward((ai.Numbers?.WinsBefore ?? 0) + 1, playCue)),
+            "ai-result-section" => aiSectionResultHost(backdrop: false),
+            "ai-remind" => aiRemindHost(),
+            "ai-rankup" => aiProgressHost(reward: false),
+            "ai-reward" => aiProgressHost(reward: true),
             "ai-remind-bg" => new LumenLayerHost(null),
-            // Traced SetWinTotalFlag(false) after a lost battle.
-            "ai-result-bg" => aiResultBackgroundHost(),
+            "ai-result-bg" => aiSectionResultHost(backdrop: true),
             "waiwai-result" => waiwaiResultHost(),
             "dani-result" => daniResultHost(),
             "waiwai-result-board-0" => new LumenLayerHost(null, static board => GuestNameBoard.Show(board, 0)),
@@ -523,9 +523,6 @@ public sealed class GreenScreenHosts(
     /// <summary>AI battle's intermediate levels per song (below かんたん, ふつう, むずかしい, おに).</summary>
     public Func<SongDescriptor, int[]>? SupportCounts { get; init; }
 
-    /// <summary>AI battle's section results, while they are on stage.</summary>
-    public AiSectionResultBinding? AiSectionResult { get; private set; }
-
     // The game's results movies, told by our translator (skins/green/result/translate.as). AI battle's show the player's play
     // only (AI-don's lane is not shown); closing them starts the sections'.
     private LumenLayerHost resultHost(bool aiBattle)
@@ -541,7 +538,7 @@ public sealed class GreenScreenHosts(
             {
                 if (!aiBattle)
                     return "the results end by themselves";
-                AiSectionResult?.Start();
+                _aiSections?.Emit("result.closed");
                 return null;
             }));
     }
@@ -580,47 +577,65 @@ public sealed class GreenScreenHosts(
         more?.Invoke(requests, player);
         player.RequestHandler = requests.Take;
         tell?.Invoke(player);
-        player.Emit("screen.ready");
+        if (player.HasCallbacks)
+            player.Emit("screen.ready");
+        else
+            _unready.Add(player);
     });
+
+    // Those without callbacks yet: told as they get them (Poll).
+    private readonly List<LumenPlayer> _unready = [];
 
     private Action<string, int>? playCue => sounds is null ? null : sounds.Frontend.PlayCue;
 
-    private LumenLayerHost standingHost(AiStandingBinding binding)
+    // AI battle's standing screens, each one movie over ghost/common_bg. Farewell: a credit's end; rank-up and reward:
+    // after the results of a battle that brought them.
+    private LumenPlayer? _aiStanding;
+
+    private LumenLayerHost standingHost(AiBattlePanels standing, AiResultNumbers? numbers, params (string Slot, LumenNativeSurfaceKey Art)[] fills) =>
+        translated("result", null, player =>
+        {
+            _aiStanding = player;
+            foreach (var (slot, art) in fills)
+                player.SetNativeFill(slot, art);
+            static LumenHostValue number(int value) => LumenHostValue.FromNumber(value);
+            player.Publish("ai.rank", number(standing.Rank));
+            player.Publish("ai.toRank", number(standing.PointsToNextRank));
+            player.Publish("ai.wins", number(standing.Wins));
+            player.Publish("ai.toReward", number(standing.WinsToNextReward));
+            player.Publish("result.aiRank", number(numbers?.RankBefore ?? standing.Rank));
+            player.Publish("result.aiRankAfter", number(standing.Rank));
+        });
+
+    private LumenLayerHost aiRemindHost()
     {
-        AiStanding = binding;
-        return new LumenLayerHost(binding, binding.Attach);
+        var standing = aiPanels();
+        return standingHost(standing, null, ("dummy_reward_name", AiRewardTextures.Next(AiStanding.RewardNumber(AiBattleRanks.NextRewardWins(standing.Wins)))));
     }
 
-    /// <summary>AI battle's farewell, rank-up or reward, while one is on stage.</summary>
-    public AiStandingBinding? AiStanding { get; private set; }
+    // The battle's own numbers: the account's standing may not have them yet.
+    private LumenLayerHost aiProgressHost(bool reward)
+    {
+        var numbers = ai.Numbers ?? AiResultNumbers.NewPlayer;
+        var wins = numbers.WinsBefore + 1;
+        var standing = new AiBattlePanels(numbers.RankAfter, numbers.PointsToNextRankAfter, wins, AiBattleRanks.WinsToNextReward(wins), AiBattlePanels.NewPlayer.Tension);
+        return reward
+            ? standingHost(standing, numbers, ("dummy_get_reward_name", AiRewardTextures.Got(AiStanding.RewardNumber(wins))),
+                ("dummy_next_reward_name", AiRewardTextures.Next(AiStanding.RewardNumber(AiBattleRanks.NextRewardWins(wins)))))
+            : standingHost(standing, numbers);
+    }
 
-    // Traced SetWinTotalFlag(false) after a lost battle; sent with the section results' setup (once callbacks exist).
-    private LumenLayerHost aiResultBackgroundHost() => new(null, player => AiResultBackground = player);
+    // The sections' results, and the backdrop behind them. They start once the normal results close (resultHost).
+    private LumenPlayer? _aiSections;
 
-    /// <summary>AI battle's results backdrop (result_bg), while it is on stage.</summary>
-    public LumenPlayer? AiResultBackground { get; private set; }
-
-    private LumenLayerHost aiSectionResultHost()
+    private LumenLayerHost aiSectionResultHost(bool backdrop)
     {
         var outcome = ai.Outcome ?? throw new InvalidOperationException("AI battle results without a battle.");
-        var binding = AiSectionResult = new AiSectionResultBinding(outcome, ai.Numbers ?? AiResultNumbers.NewPlayer,
-            sounds is null ? null : sounds.Frontend.PlayCue, ai.SectionBest?.Select(static best => best.Counts).ToArray())
+        return translated("result", null, player =>
         {
-            Backdrop = () => AiResultBackground,
-        };
-        return new LumenLayerHost(binding, player =>
-        {
-            binding.Attach(player);
-            // Ours reads the battle's results from the provider.
-            if (!player.UsesProvider)
-                return;
-            var numbers = ai.Numbers ?? AiResultNumbers.NewPlayer;
-            player.Publish("result.aiWon", LumenHostValue.FromBoolean(outcome.Won));
-            for (var section = 0; section < outcome.Sections.Count; section++)
-                player.PublishItem("result.aiSectionWon", section, LumenHostValue.FromBoolean(outcome.Sections[section].Won));
-            player.Publish("result.aiRank", LumenHostValue.FromNumber(numbers.RankBefore));
-            player.Publish("result.aiRankAfter", LumenHostValue.FromNumber(numbers.RankAfter));
-            player.Publish("result.aiWins", LumenHostValue.FromNumber(numbers.WinsBefore));
+            if (!backdrop)
+                _aiSections = player;
+            ResultNames.PublishAi(player, outcome, ai.Numbers ?? AiResultNumbers.NewPlayer, ai.SectionBest?.Select(static best => best.Counts).ToArray());
         });
     }
 

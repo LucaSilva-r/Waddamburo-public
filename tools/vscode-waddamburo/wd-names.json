@@ -2501,7 +2501,7 @@
       "name": "ai.wins",
       "kind": "state",
       "type": "number",
-      "scope": "select",
+      "scope": "select result",
       "description": "AI battle: the player's wins so far.",
       "sample": "12"
     },
@@ -2509,7 +2509,7 @@
       "name": "ai.toReward",
       "kind": "state",
       "type": "number",
-      "scope": "select",
+      "scope": "select result",
       "description": "AI battle: the wins still missing for the next reward, 0 when there is none left; no value without an account.",
       "sample": "3"
     },
@@ -4344,6 +4344,150 @@
       "scope": "result",
       "description": "Seconds until the results go on by themselves (online, so neither player waits on the other); none when they wait for the player.",
       "sample": "12"
+    },
+    {
+      "name": "ai.rank",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle: the player's rank now.",
+      "sample": "2"
+    },
+    {
+      "name": "ai.toRank",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle: the points still missing for the next rank, 0 at the top.",
+      "sample": "15"
+    },
+    {
+      "name": "result.aiPoints",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: the points into the rank before the battle.",
+      "sample": "6"
+    },
+    {
+      "name": "result.aiPointsGained",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: the points the battle brought.",
+      "sample": "3"
+    },
+    {
+      "name": "result.aiFirstWinBonus",
+      "kind": "state",
+      "type": "bool",
+      "scope": "result",
+      "description": "AI battle's results: the points have the first win's bonus.",
+      "sample": "true"
+    },
+    {
+      "name": "result.aiHighLevelBonus",
+      "kind": "state",
+      "type": "bool",
+      "scope": "result",
+      "description": "AI battle's results: the points have the high level bonus.",
+      "sample": "false"
+    },
+    {
+      "name": "result.aiRankStep",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: the points the rank before the battle takes to the next one.",
+      "sample": "15"
+    },
+    {
+      "name": "result.aiRewardAt",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: the wins the next reward comes at, 0 when there is none left.",
+      "sample": "10"
+    },
+    {
+      "name": "result.aiGood",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: the player's GOODs in each section.",
+      "sample": "20"
+    },
+    {
+      "name": "result.aiOk",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: their OKs in each section.",
+      "sample": "3"
+    },
+    {
+      "name": "result.aiBad",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: their BADs in each section.",
+      "sample": "1"
+    },
+    {
+      "name": "result.aiRolls",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: their drumroll hits in each section.",
+      "sample": "5"
+    },
+    {
+      "name": "result.aiGoodBest",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: the GOODs of the player's best play of each section before this one; no value without one.",
+      "sample": "18"
+    },
+    {
+      "name": "result.aiOkBest",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: that best play's OKs.",
+      "sample": "4"
+    },
+    {
+      "name": "result.aiBadBest",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: that best play's BADs.",
+      "sample": "2"
+    },
+    {
+      "name": "result.aiRollsBest",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: that best play's drumroll hits.",
+      "sample": "5"
+    },
+    {
+      "name": "result.closed",
+      "kind": "event",
+      "type": "",
+      "scope": "result",
+      "description": "AI battle's results: the normal results closed, the sections' start.",
+      "sample": ""
+    },
+    {
+      "name": "screen.timeUp",
+      "kind": "event",
+      "type": "",
+      "scope": "app",
+      "description": "The screen has waited long enough for the player: it ends now.",
+      "sample": ""
     },
     {
       "name": "screen.ready",
