@@ -119,6 +119,9 @@ replaced its C# binding and sound table with the same calls, sounds and pictures
   listener (`enso/score_add`).
 - An `onEnterFrame` of ours runs after the frame's clips have moved: a call there shows its first step a frame later.
 - Keep its variables inside a function: it shares the root timeline with the movie. It runs once, also when the root loops.
+- One translator, `skins/green/intermission`, covers the screen with the rainbow, the fade, the dan covers and the shutters
+  (`transition.*`). `IntermissionOverlay` plays a movie's first frame as it loads it, so its listeners (and the shutters'
+  `Close`) are there before it is told to cover.
 - `LumenPlayer.Translated` tells such a movie from one of ours where the engine must (drum presses tick on our screens).
 - To check one: `WADDAMBURO_EDGE_LOG=file` before and after, comparing the movie's `in` lines, `don` and the sounds.
 

@@ -23,8 +23,17 @@ internal sealed class IntermissionOverlay(SdlApplication application, LumenGameS
     /// <summary>Loads an intermission once and keeps it (the rainbow must never stall a song's start).</summary>
     public void Preload(SceneDefinition definition)
     {
-        var scene = (LumenGameSceneInstance)loader.LoadAsync(definition, CancellationToken.None).AsTask().GetAwaiter().GetResult();
+        var scene = load(definition);
         _kept[definition] = (scene, SceneTextures.Upload(application, scene));
+    }
+
+    // Its first frame plays at once: a movie adds its listeners there (and the game's shutters their Close), so covering is
+    // always heard.
+    private LumenGameSceneInstance load(SceneDefinition definition)
+    {
+        var scene = (LumenGameSceneInstance)loader.LoadAsync(definition, CancellationToken.None).AsTask().GetAwaiter().GetResult();
+        scene.Player.Advance();
+        return scene;
     }
 
     public bool IsShown => _scene is not null;
@@ -39,7 +48,7 @@ internal sealed class IntermissionOverlay(SdlApplication application, LumenGameS
             (_scene, _textures) = kept;
         else
         {
-            _scene = (LumenGameSceneInstance)loader.LoadAsync(definition, CancellationToken.None).AsTask().GetAwaiter().GetResult();
+            _scene = load(definition);
             _textures = SceneTextures.Upload(application, _scene);
         }
         Speed = skin.Transitions.Speed(definition);
@@ -49,19 +58,18 @@ internal sealed class IntermissionOverlay(SdlApplication application, LumenGameS
     }
 
     /// <summary>
-    /// The shown movie covers the screen (transition.title, transition.side, then transition.phase "cover"); the
-    /// game's by their labels or Close. False while it cannot take it yet (the game's shutter, before its first frame).
+    /// The shown movie covers the screen: transition.title, transition.side, then transition.phase "cover".
     /// </summary>
     /// <param name="title">The song's title shows on it (the rainbow before a song).</param>
     /// <param name="side">Whose colour: 0 the left drum, 1 the right, 2 both.</param>
-    public bool Cover(bool title = false, int side = 0)
+    public void Cover(bool title = false, int side = 0)
     {
         if (Player is not { } movie)
-            return false;
+            return;
         movie.Publish("transition.title", LumenHostValue.FromBoolean(title));
         movie.Publish("transition.side", LumenHostValue.FromNumber(side));
         movie.Publish("transition.phase", LumenHostValue.FromString("cover"));
-        return skin.Transitions.Cover(movie, title, side);
+        skin.Transitions.Cover(movie, title, side);
     }
 
     /// <summary>The shown movie uncovers what is under it (transition.phase "reveal").</summary>

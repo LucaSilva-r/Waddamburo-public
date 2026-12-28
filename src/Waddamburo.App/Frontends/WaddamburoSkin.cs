@@ -147,22 +147,6 @@ internal sealed class WaddamburoSkin : ISkin
         public bool Breaking(LumenPlayer overlay) => false;
     }
 
-    // Our intermissions read transition.phase: covering is at once, revealing is theirs.
-    private sealed class TransitionSkin : ITransitionSkin
-    {
-        public bool Cover(LumenPlayer movie, bool title, int side) => true;
-
-        public void Reveal(LumenPlayer movie, bool title)
-        {
-        }
-
-        public void ShowTitle(LumenPlayer movie, LumenNativeSurfaceKey title)
-        {
-        }
-
-        // Our rainbow keeps the title in a clip of this name (its own layout, read from song.title).
-        public bool TitleShown(LumenPlayer movie) =>
-            movie.TryGetInstanceBounds("scene_change_song_name", out var bounds)
-            && bounds is { Width: > 0, Height: > 0 } && bounds.X + bounds.Width > 0 && bounds.X < 1280;
-    }
+    // Our intermissions read transition.* themselves.
+    private sealed class TransitionSkin : ITransitionSkin;
 }

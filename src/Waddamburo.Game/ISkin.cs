@@ -37,25 +37,29 @@ public interface ISkin
     Func<LumenTextureContent, LumenTextureContent>? Upscaled { set; }
 }
 
-/// <summary>What the skin does to an intermission movie as it covers and reveals (ours read transition.* themselves).</summary>
+/// <summary>What the skin does to an intermission movie as it covers and reveals, beyond the transition.* the movie reads itself.</summary>
 public interface ITransitionSkin
 {
-    /// <summary>The movie covers the screen; false while it cannot take it yet.</summary>
+    /// <summary>The movie covers the screen (it was told transition.phase).</summary>
     /// <param name="movie">The intermission movie covering the screen.</param>
     /// <param name="title">Whether to use the song-title transition.</param>
     /// <param name="side">Whose colour: 0 the left drum, 1 the right, 2 both.</param>
-    bool Cover(LumenPlayer movie, bool title, int side);
+    void Cover(LumenPlayer movie, bool title, int side) { }
 
-    void Reveal(LumenPlayer movie, bool title);
+    void Reveal(LumenPlayer movie, bool title) { }
 
     /// <summary>Ticks this intermission advances per game tick.</summary>
     int Speed(Scenes.SceneDefinition intermission) => 1;
 
     /// <summary>The song's title art on the rainbow.</summary>
-    void ShowTitle(LumenPlayer movie, LumenNativeSurfaceKey title);
+    void ShowTitle(LumenPlayer movie, LumenNativeSurfaceKey title) { }
 
     /// <summary>The rainbow's title is on screen (the song's preview stops then).</summary>
-    bool TitleShown(LumenPlayer movie);
+    bool TitleShown(LumenPlayer movie) => movie.TryGetInstanceBounds(TitleClip, out var title)
+        && title is { Width: > 0, Height: > 0 } && title.X + title.Width > 0 && title.X < 1280;
+
+    /// <summary>The rainbow's clip with the song's title: placed and drawn on the stage partway through the cover.</summary>
+    const string TitleClip = "scene_change_song_name";
 
     /// <summary>The movie stands closed over the screen: what loads next loads unseen (the shutter before the results).</summary>
     bool Covered(LumenPlayer movie) => true;

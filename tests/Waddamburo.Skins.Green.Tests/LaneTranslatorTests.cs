@@ -295,4 +295,28 @@ public sealed partial class TranslatorTests
             Assert.True(show("enso/" + part, static _ => { }).TryInvokeCallback("AskCall", [t("CallSE"), t("x"), t(moment)], out _));
         Assert.Equal(["sound.play SE_GAME#17", "sound.play SE_GAME#19", "sound.play SE_GAME#20", "sound.play SE_GAME#16"], _asked);
     }
+
+    [Fact]
+    public void AnIntermissionCoversAndRevealsEachTimeItIsShown()
+    {
+        var rainbow = show("intermission", static _ => { }, "in", "in_extra", "out", "out_extra");
+        foreach (var title in new[] { true, false, false })
+        {
+            rainbow.Publish("transition.phase", LumenHostValue.Undefined); // a kept movie is shown again
+            rainbow.Publish("transition.title", b(title));
+            foreach (var (phase, label) in new[] { ("cover", "in"), ("reveal", "out") })
+            {
+                rainbow.Publish("transition.phase", t(phase));
+                Assert.Equal(rainbow.Labels[label + (title ? "_extra" : "")], rainbow.CurrentFrame);
+                Assert.True(rainbow.IsPlaying);
+            }
+        }
+
+        var shutter = show("intermission", static _ => { });
+        Assert.True(shutter.TryInvokeCallback("Export", [t("Close")]));
+        shutter.Publish("transition.side", n(2));
+        shutter.Publish("transition.phase", t("cover"));
+        shutter.Publish("transition.phase", t("reveal"));
+        Assert.Equal("Close(2)", lane(shutter).Replace("(undefined)", "", StringComparison.Ordinal)); // the next screen opens it
+    }
 }

@@ -223,7 +223,7 @@ carousel and an osu!-style list are two skins over the same data (user, 2026-11-
 ## The game's movies: the adapter (`Waddamburo.Skins.Green`)
 
 Everything that drives the game's movies lives in `src/Waddamburo.Skins.Green` (`Screens/`, `Patching/`,
-`Gameplay/`, `GameIntermissions`, `TaikoNoteFaces`, `TaikoDonPresentation`, the
+`Gameplay/`, `TaikoNoteFaces`, `TaikoDonPresentation`, the
 flight pool), as stock songs live in `Providers.Stock`. Only the App references it (`DependencyRulesTests`). The
 engine never names a game movie, callback or label; it publishes names, and the adapter subscribes like any movie
 and translates, more and more of it in ActionScript in front of the movie (frontends.md, Translators): (`play.score` → `SetScore`, `drum.hit` → `SetTaikoHit`, `play.branch` → `SetBranch` / route bubble,
@@ -589,7 +589,7 @@ well as the wiring, and that logic still talks to the game's bindings:
 | `Flow/GameplayFlow` | `TaikoSongInfoPresentation`, `GameAiBattleMovies`, `IndicatorScene` | creates the game's adapters |
 | `Gameplay/TaikoGameplayPresentation` | `GameplayGameMovies`, `KadonNotePatch`, `TaikoHitFlights`, `TaikoDonPresentation`, `NameText`, `GuestNameBoard` | creates and feeds the gameplay adapters |
 | `Audio/GameSounds` | `GreenSounds`, `GreenSoundSet`, the six screen sound controllers | the sound wiring |
-| `Flow/SongSelectFlow`, `EntryFlow`, `AttractFlow` | `SongSelectHostBinding` (its `Own…` calls), `EntrySceneHost`, `AttractHostBinding`, `GameIntermissions`, `IndicatorScene` | **engine state kept in the game's hosts** (below) |
+| `Flow/SongSelectFlow`, `EntryFlow`, `AttractFlow` | `SongSelectHostBinding` (its `Own…` calls), `EntrySceneHost`, `AttractHostBinding`, `IndicatorScene` | **engine state kept in the game's hosts** (below) |
 | `Flow/FlowScene`, `BenchmarkFlow`, `CalibrationFlow`, `Scenes/FlowScenes` | `IndicatorScene`, `IndicatorParts` | the screen kind enum is Green's; scene layouts use the parts' host id |
 | `Presentation/*` (`EntrySetupOverlay`, `NameTextTextures`, `GameMovieContent`, `IntermissionOverlay`, `TextureBake`, `ToneArt`), `Home/*` (`PlayerSetupController`, `HomeControls`), `Online/DanCourses`, `Hosting/ConsoleServices`, `Tools/ViewerHostBinding` | `NameText`, `SpeedText`, `SongSelectGenrePatch`, `KadonNotePatch`, `GameIntermissions`, `ResumeCountdown`, `ToneSurfaces`, `DaniSelect*` records, the frontend sound types | drawing over the game's movies, patches at load, the dan select's board records |
 

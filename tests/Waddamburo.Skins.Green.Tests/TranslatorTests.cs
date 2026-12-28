@@ -1,3 +1,4 @@
+using Waddamburo.Formats.Lmb;
 using Waddamburo.Formats.Package;
 using Waddamburo.Game.Dan;
 using Waddamburo.Game.Flow;
@@ -60,6 +61,7 @@ public sealed partial class TranslatorTests
         flash.external.ExternalInterface.addCallback("AskVoice", this, function(g, c) { LumenMethod.VOICE_REQUEST(g, c); });
         flash.external.ExternalInterface.addCallback("AskSongInfo", this, function(name) { return LumenSongInfo[name](); });
         flash.external.ExternalInterface.addCallback("AskCall", this, function(name, a, b) { flash.external.ExternalInterface.call(name, a, b); });
+        flash.external.ExternalInterface.addCallback("Export", this, function(name) { export(name); });
         flash.external.ExternalInterface.addCallback("AskClose", this, function() { LumenMethod.NotifyCloseNormalResult(); });
         flash.external.ExternalInterface.addCallback("AskCamera", this, function() { flash.external.ExternalInterface.call("SetDonCameraSuccess"); });
         flash.external.ExternalInterface.addCallback("AskLumen", this, function(name, a, b, c) { _root.answer = Lumen[name](a, b, c); return _root.answer; });
@@ -95,9 +97,21 @@ public sealed partial class TranslatorTests
         });
 
     // As GreenSkin puts the translators in front, and GreenScreenHosts starts them.
-    private LumenPlayer show(string screen, Action<LumenPlayer> tell)
+    // labels: a frame of its own for each, after the movie's.
+    private LumenPlayer show(string screen, Action<LumenPlayer> tell, params string[] labels)
     {
         var movie = MovieRescript.Apply(TestMovies.ResultDonMotionMovie(0, 0, 0), Movie, "movie");
+        foreach (var label in labels)
+        {
+            var (text, sprite) = (movie.Strings.Length, movie.Sprites[0]);
+            var frame = (uint)sprite.Timeline.Count(static each => each.Kind == LmbCommandKind.ShowFrame);
+            movie = movie with
+            {
+                Strings = movie.Strings.Add(new LmbString(text, label, -1)),
+                Sprites = [sprite with { DeclaredFrameCount = frame + 1, Timeline = [LmbTimelineCommand.FrameLabel((uint)text, frame, 0, default),
+                    .. sprite.Timeline, LmbTimelineCommand.ShowFrame(frame, 0, default)] }],
+            };
+        }
         foreach (var part in new[] { screen, "shared" })
             movie = MovieRescript.Translate(movie, File.ReadAllText(Path.Combine(root(), "skins", "green", part, "translate.as")), part);
         var player = new LumenPlayer(movie, 1280, 720)

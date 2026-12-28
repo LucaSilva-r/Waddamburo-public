@@ -36,7 +36,6 @@ internal sealed partial class GameplayFlow
         public readonly Stopwatch Clock = new();
         public int StartTick;
         public int ShutterStartTick = -1;
-        public bool ShutterClosing;
         public bool Paused;
         public PlayRequest? LastRequest;
         public HashSet<ChartKey> UploadProtectedCharts = [];

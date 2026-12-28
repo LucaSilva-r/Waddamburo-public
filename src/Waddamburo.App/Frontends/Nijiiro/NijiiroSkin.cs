@@ -24,7 +24,7 @@ internal sealed class NijiiroSkin : ISkin
         private static readonly int TipStyle = LumenTextSurface.SettingsId(
             """{"fit":"squeeze","layers":[{"grow":4,"color":"#000000"},{"color":"#ffffff"}]}""");
 
-        public bool Cover(LumenPlayer movie, bool title, int side)
+        public void Cover(LumenPlayer movie, bool title, int side)
         {
             movie.GotoLabel("in", play: true);
             if (movie.Provided("dan.rank") is { Kind: LumenHostValueKind.Number } rank)
@@ -37,7 +37,7 @@ internal sealed class NijiiroSkin : ISkin
                     _ => "gaiden",
                 }, play: false);
                 movie.SetInstanceHidden("save_caution", true);
-                return true;
+                return;
             }
             string text(string name) => movie.Provided(name) is { Kind: LumenHostValueKind.Text } value ? value.AsString() : "";
             movie.SetInstanceText("song_title_text", title ? text("song.title") : "");
@@ -55,17 +55,11 @@ internal sealed class NijiiroSkin : ISkin
                 movie.SetClipLabel("tips_mc", "tips_text", tip, TipStyle);
             }
             movie.SetInstanceHidden("enso_skip_on", true);
-            return true;
         }
 
         // Played on to "out", not a seek of the whole movie: that builds its clips anew, and what Cover set on them is gone
         // (another dan's crest, the notices it hid).
         public void Reveal(LumenPlayer movie, bool title) => movie.TryGotoLabel("", "out", play: true);
-
-        // The title is drawn in the movie's own text field (Cover), not as host art.
-        public void ShowTitle(LumenPlayer movie, LumenNativeSurfaceKey title)
-        {
-        }
 
         public bool TitleShown(LumenPlayer movie) => movie.CurrentFrame >= movie.Labels.GetValueOrDefault("stop");
 

@@ -4,7 +4,6 @@ using Waddamburo.Game.Gameplay;
 using Waddamburo.Game.Flow;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Lumen.Runtime;
-using Waddamburo.Skins.Green.Screens;
 using Waddamburo.Skins.Green.Art;
 using Waddamburo.Skins.Green.Gameplay;
 using Waddamburo.Skins.Green.Patching;
@@ -25,16 +24,14 @@ public sealed class GreenSkin : ISkin
 
     private sealed class GreenTransitions : ITransitionSkin
     {
-        public bool Cover(LumenPlayer movie, bool title, int side) => GameIntermissions.Cover(movie, title, side);
-
-        public void Reveal(LumenPlayer movie, bool title) => GameIntermissions.Reveal(movie, title);
-
         // The game's fade takes 1 s (traced): twice as fast here, on purpose (the user's choice, not the original's).
         public int Speed(SceneDefinition intermission) => ReferenceEquals(intermission, GreenScenes.Fade) ? 2 : 1;
 
-        public void ShowTitle(LumenPlayer movie, Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey title) => GameIntermissions.ShowTitle(movie, title);
-
-        public bool TitleShown(LumenPlayer movie) => GameIntermissions.TitleShown(movie);
+        // Drawn by the engine; ours read song.title.
+        public void ShowTitle(LumenPlayer movie, Waddamburo.Lumen.Rendering.LumenNativeSurfaceKey title)
+        {
+            if (!movie.UsesProvider || movie.Translated) movie.SetNativeFill(ITransitionSkin.TitleClip, title);
+        }
     }
 
     /// <summary>A translation's replacements: the movies' textures and the nutdata ones the host draws (<see cref="NutData"/>).</summary>
@@ -91,6 +88,12 @@ public sealed class GreenSkin : ISkin
         ["reward_shop/reward_shop.lm"] = "reward_shop",
         ["shop_gameover/shop_gameover.lm"] = "gameover",
         ["dani_gameover/dani_gameover.lm"] = "gameover",
+        ["scene_change_rainbow/scene_change_rainbow.lm"] = "intermission",
+        ["scene_change_fade/scene_change_fade.lm"] = "intermission",
+        ["scene_change_dani1/scene_change_dani1.lm"] = "intermission",
+        ["scene_change_dani2/scene_change_dani2.lm"] = "intermission",
+        ["shutter/shutter.lm"] = "intermission",
+        ["dani_shutter/dani_shutter.lm"] = "intermission",
     };
 
     // The gameplay lanes' the same way, by role: every character's, side's and mode's variant of a movie is told alike.
