@@ -18,6 +18,7 @@ namespace Waddamburo.Lumen.Runtime;
 //                          when the skin declares no such setting
 //   Wd.call(name, ...)     calls one of the movie's own callbacks (ExternalInterface.addCallback) and gives what it
 //                          returned: a translator in front of a game's movie tells it things so (MovieRescript.Translate)
+//   Wd.callable(name)      whether the movie has that callback (the game's skins leave some out)
 //   Wd.word(key)           a text of the game's own word list, in the player's language; undefined without one
 // Without a player a movie gets its own drum's: a part made once serves either drum and never learns its number. A
 // movie that belongs to no drum (one both share, like the song's title) gets player 1's.
@@ -279,6 +280,8 @@ public sealed partial class LumenPlayer
                 Console.Error.WriteLine($"{Name ?? "A movie"}: Wd.call(\"{name}\"): the movie has no such callback.");
             return new Avm1Lookup(true, Avm1Value.Undefined);
         });
+        wd.Properties["callable"] = new Avm1MethodWrapper((_, arguments) => new Avm1Lookup(true,
+            arguments.Count > 0 && HasCallback(toAvmString(arguments[0]))));
         // Wd.format(value, "+{,}"): the value as a bound field's "format" shows it (LumenFormat).
         wd.Properties["format"] = new Avm1MethodWrapper((_, arguments) => new Avm1Lookup(true, arguments.Count < 1 ? ""
             : LumenFormat.Apply(arguments.Count > 1 ? arguments[1].String : null, toHostValue(arguments[0]), toAvmString(arguments[0]))));

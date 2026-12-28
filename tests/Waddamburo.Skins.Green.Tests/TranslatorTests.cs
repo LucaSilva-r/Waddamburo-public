@@ -39,7 +39,9 @@ public sealed partial class TranslatorTests
             "SetEntryType", "SetWaiwai", "SetPlaySide", "SetSpeed", "SetDoron", "SetAbekobe", "SetRandomLevel", "SetSeriousMode", "SetComboCount",
             "SetTaikoHit", "SetCurrentGauge", "SetRendaCount", "RendaEnd", "Reset", "SetGekiRendaCount", "GekiRendaEnd", "SetPlayerNum", "SetWaiWai",
             "AddNorma", "SetGogoTime", "SetCount", "EndResult", "SetBranchAvailable", "SetBranch", "SetGogo", "Create", "SetComboBonus",
-            "SetChallengeLevel", "SetConditionNum", "SetConditionType", "SetLeftNotes", "SetConditionValue", "SetConditionValid"];
+            "SetChallengeLevel", "SetConditionNum", "SetConditionType", "SetLeftNotes", "SetConditionValue", "SetConditionValid",
+            "CreateTamashii", "SetHit", "SetFever", "SetDancerNum", "SetWaiwaiVoltage", "SetWaiwaiVoltageLevelupNorma", "SetCutinSolo", "SetCutinSynchro",
+            "SetLight", "SetDefaultPlay", "Voltage_ReachNorm"];
         _global.BoardContainer = function() {};
         _global.BoardContainer.prototype.ResetBoards = function() { _root.told += "ResetBoards" + this.name + " "; };
         _global.CppConnection = {};

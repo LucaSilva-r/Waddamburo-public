@@ -6,23 +6,18 @@ using Waddamburo.Lumen.Runtime;
 namespace Waddamburo.Skins.Green.Gameplay;
 
 /// <summary>
-/// A lane's game movies: their translators (skins/green/enso) hear the lane themselves; the notes and hidden effects are
-/// here (GameplayGameMovies), and the backdrop (TaikoSkinPresentation).
+/// A lane's game movies: their translators (skins/green/enso) hear the lane themselves; only the notes and the
+/// hidden effects are here (GameplayGameMovies).
 /// </summary>
 public sealed class GreenLaneMovies : ILaneMovies
 {
     private readonly IReadOnlyDictionary<string, LumenSceneLayer> _layers;
     private readonly GameplayGameMovies _movies;
-    private readonly TaikoSkinPresentation _backdrop;
 
     public GreenLaneMovies(IReadOnlyDictionary<string, LumenSceneLayer> layers)
     {
         _layers = layers;
-        LumenPlayer? skin(string role) => layers.TryGetValue(role, out var layer) ? layer.Player : null;
         _movies = new GameplayGameMovies(layers["lane_obi"].Player, layers["lane_hit"].Player, layers["lane_hit_effect"].Player);
-        // Waiwai has its own roll art and backdrop in place of the normal ones.
-        _backdrop = new TaikoSkinPresentation(new(skin("chibi"), skin("donbg") ?? skin("donbg_w_00"),
-            skin("dance"), skin("bg_fever"), skin("fever"), skin("renda") ?? skin("renda_w_00")));
     }
 
     public void SetHiddenVisuals(Game.Flow.GreenVisual hidden) => _movies.SetHiddenVisuals(hidden);
@@ -52,9 +47,9 @@ public sealed class GreenLaneMovies : ILaneMovies
 
     public int LongNoteSteps(LumenPlayer note, double beat) => _movies.LongNoteSteps(note, beat);
 
-    public void Counted(TaikoNoteJudgement judgement, TaikoSoulGauge gauge) => _backdrop.OnJudged(judgement, gauge);
+    public void Counted(TaikoNoteJudgement judgement, TaikoSoulGauge gauge) { }
 
-    public void RollHit() => _backdrop.OnRollHit();
+    public void RollHit() { }
 
     public void Tick() { }
 

@@ -105,6 +105,7 @@ replaced its C# binding and sound table with the same calls, sounds and pictures
 - It defines what the movie calls (`_global.LumenMethod`, `flash.external.ExternalInterface.call`) in terms of `Wd.request`,
   and tells the movie with `Wd.call(name, ...)`, one of its own callbacks. A callback the movie lacks
   (a typo, a damaged install) is said once and skipped in the game; the tests and `eng/flow-smoke.sh` fail on it.
+  One that only some of the game's skins have is asked for first: `Wd.callable(name)`.
 - The engine side publishes `Wd` names and takes requests; it knows none of the movie's functions. What it lacks is a new
   name in `WdNames`, useful to any skin, not one for the movie.
 - A bank's cue plays as `Wd.request("sound.play", "SE_RESULT#3")` (Green's sound set), a music track

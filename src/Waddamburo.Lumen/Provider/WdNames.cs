@@ -346,6 +346,7 @@ public static class WdNames
         new("play.voltageNorma", WdKind.State, "number", "play", "Waiwai: the voltage that clears the song.", "7000"),
         new("waiwai.section", WdKind.State, "text", "play", "Waiwai: the section being played, together or solo; no value between sections.", "solo"),
         new("waiwai.soloist", WdKind.State, "number", "play", "Waiwai: the drum playing the solo (1 left, 2 right); no value outside a solo.", "2"),
+        new("waiwai.sectionChanged", WdKind.Event, "soloist: number (0 together, 1 or 2 that drum's solo, no value: no section)", "play", "Waiwai: a section starts, or the last one ended. Two alike may follow each other, which waiwai.section does not tell.", "2"),
         new("waiwai.normaReached", WdKind.Event, "", "play", "Waiwai: the voltage reached the norm (once a song).", ""),
         new("ai.wins", WdKind.State, "number", "select result", "AI battle: the player's wins so far.", "12"),
         new("ai.toReward", WdKind.State, "number", "select result", "AI battle: the wins still missing for the next reward, 0 when there is none left; no value without an account.", "3"),

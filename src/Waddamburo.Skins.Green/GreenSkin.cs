@@ -114,6 +114,19 @@ public sealed class GreenSkin : ISkin
         ["action_fusen_1p"] = "enso/balloon",
         ["action_kusudama"] = "enso/kusudama",
         ["dani_enso"] = "enso/dan_panel",
+        ["chibi"] = "enso/runners",
+        ["donbg"] = "enso/don_backdrop",
+        ["dance"] = "enso/dancers",
+        ["bg_fever"] = "enso/fever_backdrop",
+        ["fever"] = "enso/fever",
+        ["renda"] = "enso/roll_dancers",
+        ["renda_w_00"] = "enso/roll_dancers",
+        ["gage_w_normal"] = "enso/waiwai_gauge",
+        ["donbg_w_00"] = "enso/waiwai_backdrop",
+        ["cut_in"] = "enso/waiwai_cut_in",
+        ["action_solo_above_lane"] = "enso/waiwai_solo",
+        ["action_solo_under_don"] = "enso/waiwai_solo",
+        ["clear_effects"] = "enso/waiwai_clear",
     };
 
     public void Decoded(string archive, LumenMovieContent content, Action applyUpscales, Action<byte[]> made)

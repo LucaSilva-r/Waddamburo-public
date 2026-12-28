@@ -8,12 +8,11 @@ public sealed record WaiwaiOutcome(int GaugeSegments, int DuetPercent, IReadOnly
 /// <summary>
 /// What both Waiwai players share (traced session11-waiwai): the voltage (0-10000) and the one gauge (voltage / 200
 /// segments), the norm (7000) that clears it, and which section is being played (together, or one player's solo).
-/// The engine's rules only: the game's movies are told by the skin's adapter, from the events.
+/// The engine's rules only: the movies are told what comes of them (play.voltage, waiwai.*).
 /// </summary>
 public sealed class WaiwaiVoltage(ImmutableArray<WaiwaiSectionTime> sections)
 {
     public const int MaxVoltage = 10000;
-    public const int LevelUpNorma = 3000;
     public const int ClearNorma = 7000;
     // ponytail: measured on linda hard (hits 36/37 alternating, a miss -64); the real rates come
     // from waiwaiconfig.xml's voltage/support settings and the note count, not yet known.

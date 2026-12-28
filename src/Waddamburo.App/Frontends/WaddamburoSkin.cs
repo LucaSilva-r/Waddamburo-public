@@ -38,10 +38,6 @@ internal sealed class WaddamburoSkin : ISkin
 
         public ILaneCharacter? Character(LumenSceneLayer layer, int lane, bool stage, (LumenPlayer Balloon, LumenPlayer? Kusudama) overlays) => null;
 
-        public void Waiwai(WaiwaiVoltage voltage, IReadOnlyDictionary<string, LumenPlayer> movies)
-        {
-        }
-
         public ILumenHostBinding? LongNoteHost() => null;
     }
 

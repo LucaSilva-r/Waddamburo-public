@@ -207,10 +207,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         var stage = waiwai is null ? null : new WaiwaiVoltage(waiwai.Timeline(charts[0]));
         if (stage is not null)
         {
-            gameplaySkin.Waiwai(stage, layers.Where(entry => entry.Definition.HostId == GameplaySceneComposition.StaticHostId)
-                .ToDictionary(entry => role(entry.Definition), entry => entry.Layer.Player));
             playEventSound?.Invoke(null, GameplaySoundEvent.WaiwaiStart, 0);
-            // After the game's cut-in calls (the adapter hears the section first), as traced.
             stage.SectionChanged += (_, section) =>
             {
                 if (section >= 0)
@@ -243,7 +240,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             handNotes.Add(_lanes[lane].Session, charts[lane].HitObjects);
     }
 
-    // Waiwai's shared state for every movie of both lanes (the game's movies are told by GameWaiwaiMovies).
+    // Waiwai's shared state for every movie of both lanes.
     private void publishWaiwai(WaiwaiVoltage stage)
     {
         Publish("play.voltage", LumenHostValue.FromNumber(0));
@@ -255,6 +252,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             int? soloist = section >= 0 ? stage.Sections[section].Soloist : null;
             Publish("waiwai.section", section < 0 ? LumenHostValue.Undefined : LumenHostValue.FromString(soloist is null ? "together" : "solo"));
             Publish("waiwai.soloist", soloist is { } drum ? LumenHostValue.FromNumber(drum + 1) : LumenHostValue.Undefined);
+            Emit("waiwai.sectionChanged", section < 0 ? LumenHostValue.Undefined : LumenHostValue.FromNumber(soloist + 1 ?? 0));
         };
     }
 

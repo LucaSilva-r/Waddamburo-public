@@ -35,9 +35,6 @@ public interface IGameplaySkin
     ILaneCharacter? Character(LumenSceneLayer layer, int lane, bool stage,
         (LumenPlayer Balloon, LumenPlayer? Kusudama) overlays);
 
-    /// <summary>Waiwai's shared voltage starts: the skin's stage movies (the first lane's, by role) follow it.</summary>
-    void Waiwai(WaiwaiVoltage voltage, IReadOnlyDictionary<string, LumenPlayer> movies);
-
     /// <summary>
     /// AI battle starts on <paramref name="scene"/>: the skin's battle movies follow it, with their sounds by name
     /// (<paramref name="play"/>). False: the skin has none of its own (the screen's host drives them).

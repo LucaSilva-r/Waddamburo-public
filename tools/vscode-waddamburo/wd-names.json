@@ -2522,6 +2522,14 @@
       "sample": "2"
     },
     {
+      "name": "waiwai.sectionChanged",
+      "kind": "event",
+      "type": "soloist: number (0 together, 1 or 2 that drum's solo, no value: no section)",
+      "scope": "play",
+      "description": "Waiwai: a section starts, or the last one ended. Two alike may follow each other, which waiwai.section does not tell.",
+      "sample": "2"
+    },
+    {
       "name": "waiwai.normaReached",
       "kind": "event",
       "type": "",

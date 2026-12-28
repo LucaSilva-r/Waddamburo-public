@@ -33,7 +33,5 @@ public sealed class GreenGameplaySkin : IGameplaySkin
     public ILaneCharacter? Character(LumenSceneLayer layer, int lane, bool stage,
         (LumenPlayer Balloon, LumenPlayer? Kusudama) overlays) => Don is { } don ? new TaikoDonPresentation(don, layer, lane, stage, overlays) : null;
 
-    public void Waiwai(WaiwaiVoltage voltage, IReadOnlyDictionary<string, LumenPlayer> movies) => _ = new GameWaiwaiMovies(voltage, movies);
-
     public ILumenHostBinding? LongNoteHost() => new TaikoGameplayHostBinding();
 }

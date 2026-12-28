@@ -170,4 +170,63 @@ public sealed partial class TranslatorTests
         player.Advance();
         Assert.Equal("SetLeftNotes(99) SetConditionValue(0,0) SetConditionValid(0,1) SetConditionValue(1,1) SetConditionValid(1,0)", lane(player)[before..].Trim());
     }
+
+    [Fact]
+    public void TheBackdropFollowsEveryNoteAndTheGauge()
+    {
+        static LumenPlayer note(LumenPlayer player, string result, double gauge)
+        {
+            // Hard: the clear line at 0.7, so a dancer more every 0.175 (trace-confirmed).
+            player.Publish("play.gaugeClearLine", n(.7));
+            player.Publish("play.gauge", n(gauge));
+            player.Publish("play.gaugeCleared", b(gauge >= .7));
+            player.Publish("play.gaugeFull", b(gauge >= 1));
+            player.Emit("note.judged", t(result), b(false), t("don"), b(true));
+            return player;
+        }
+        string told(string part)
+        {
+            var player = show("enso/" + part, static _ => { });
+            foreach (var (result, gauge) in new[] { ("good", .1749), ("good", .175), ("bad", .35), ("ok", .7), ("good", 1), ("bad", .69) })
+                note(player, result, gauge);
+            return lane(player).Replace("(undefined)", "", StringComparison.Ordinal);
+        }
+        Assert.Equal("Create Create CreateTamashii Create Create CreateTamashii", told("runners"));
+        Assert.Equal("SetHit(true) SetFever(false) SetHit(true) SetHit(false) SetHit(true) SetFever(true) SetHit(true) SetHit(false) SetFever(false)",
+            told("don_backdrop"));
+        Assert.Equal("SetDancerNum(1) SetDancerNum(2) SetDancerNum(3) SetDancerNum(5) SetDancerNum(6) SetDancerNum(4)", told("dancers"));
+        Assert.Equal("SetFever(false) SetFever(true) SetFever(false)", told("fever_backdrop"));
+        Assert.Equal("SetFever(false) SetFever(true) SetFever(false)", told("fever"));
+
+        var roll = show("enso/roll_dancers", static _ => { });
+        roll.Emit("roll.hit", t("don"), b(false));
+        Assert.Equal("SetPlayerNum(1) Create(undefined)", lane(roll));
+    }
+
+    [Fact]
+    public void WaiwaisMoviesFollowTheVoltageAndItsSections()
+    {
+        string told(string part, Action<LumenPlayer> play)
+        {
+            var player = show("enso/" + part, static player => player.Publish("play.voltageNorma", n(7000)));
+            play(player);
+            return lane(player).Replace("(undefined)", "", StringComparison.Ordinal);
+        }
+        static void rise(LumenPlayer player)
+        {
+            foreach (var voltage in new[] { 0, 199, 200, 10000 }) player.Publish("play.voltage", n(voltage));
+            player.Emit("waiwai.normaReached");
+        }
+        static void sections(LumenPlayer player)
+        {
+            foreach (var soloist in new[] { n(0), n(0), n(1), n(2), LumenHostValue.Undefined, n(1), n(0) }) player.Emit("waiwai.sectionChanged", soloist);
+        }
+        Assert.Equal("SetCurrentGauge(0) SetCurrentGauge(0) SetCurrentGauge(1) SetCurrentGauge(50)", told("waiwai_gauge", rise));
+        Assert.Equal("SetWaiwaiVoltageLevelupNorma(3000,7000) SetWaiwaiVoltage(0) SetWaiwaiVoltage(199) SetWaiwaiVoltage(200) SetWaiwaiVoltage(10000)",
+            told("waiwai_backdrop", rise));
+        Assert.Equal("Voltage_ReachNorm", told("waiwai_clear", rise));
+        Assert.Equal("SetCutinSynchro(true) SetCutinSynchro(false) SetCutinSynchro(true) SetCutinSynchro(false) SetCutinSolo(0,true) SetCutinSolo(0,false) "
+            + "SetCutinSolo(1,true) SetCutinSolo(1,false) SetCutinSolo(0,true) SetCutinSolo(0,false) SetCutinSynchro(true)", told("waiwai_cut_in", sections));
+        Assert.Equal("SetDefaultPlay(true) SetLight(0,true) SetLight(1,true) SetLight(1,false) SetLight(0,true) SetLight(0,false)", told("waiwai_solo", sections));
+    }
 }

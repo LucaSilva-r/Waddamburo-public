@@ -111,10 +111,6 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
     // don_enso's glow shows at full gauge only (user-confirmed look).
     private static readonly string[] Glow = ["light", "kirakira"];
 
-    public void Waiwai(WaiwaiVoltage voltage, IReadOnlyDictionary<string, LumenPlayer> movies)
-    {
-    }
-
     public ILumenHostBinding? LongNoteHost() => null;
 
     /// <summary>
