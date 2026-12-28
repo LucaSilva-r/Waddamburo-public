@@ -132,12 +132,15 @@ internal sealed partial class GameShell : IDisposable
     /// <summary>The frontend running (config.cfg's frontend, read at start): what it shows and offers.</summary>
     public Frontends.Frontend Frontend => Frontends.Frontend.For(Arcade);
 
+    /// <summary>The running frontend's module (null: Green's or Waddamburo's, which the engine still holds itself).</summary>
+    internal Frontends.FrontendModule? Module => Frontends.FrontendModules.For(Arcade.Frontend);
+
     /// <summary>Green's skin: the game's movies' adapters, its Don-chan.</summary>
     public Waddamburo.Skins.Green.GreenSkin GreenSkin { get; } = new();
 
     /// <summary>The frontend's skin: Green's, or Waddamburo's (its movies read the provider; nothing to drive).</summary>
     public Waddamburo.Game.ISkin Skin => Frontend.GameMovies ? GreenSkin
-        : _ownSkin ??= Frontend.ScriptedScreens ? new Frontends.NijiiroSkin() : new Frontends.WaddamburoSkin();
+        : _ownSkin ??= Module?.CreateSkin() ?? new Frontends.WaddamburoSkin();
     private Waddamburo.Game.ISkin? _ownSkin;
 
     /// <summary>The game's screens' sound controllers (its movies ask for bank cues); null without audio.</summary>
@@ -284,7 +287,7 @@ internal sealed partial class GameShell : IDisposable
 
     /// <summary>The frontend's screens: Green's traced compositions, or Waddamburo's own movies only.</summary>
     public IScreenCompositions Screens => Frontend.GameMovies ? Waddamburo.Skins.Green.GreenScreens.Instance
-        : Frontend.ScriptedScreens ? Frontends.NijiiroScreens.Instance : Frontends.WaddamburoScreens.Instance;
+        : Module?.Screens ?? Frontends.WaddamburoScreens.Instance;
     public IScreenHosts Hosts { get; }
 
     /// <summary>Song Select's score windows from the server (null offline).</summary>
@@ -644,7 +647,7 @@ internal sealed partial class GameShell : IDisposable
         ? ArcadeSettings.CacheRoot(Path.GetDirectoryName(Path.GetFullPath(settings))!, Arcade.CacheFolder) : null;
 
     // Don-chan's face, body and limbs.
-    private static readonly (uint, uint, uint) DonColors = (0xF94C2Cu, 0x6CC3C6u, 0xF8F0DCu);
+    internal static readonly (uint, uint, uint) DonColors = (0xF94C2Cu, 0x6CC3C6u, 0xF8F0DCu);
 
     public void ApplyDisplay(ArcadeSettings? preview = null)
     {
@@ -798,45 +801,14 @@ internal sealed partial class GameShell : IDisposable
             // Don-chan is Green's and Nijiiro's: Waddamburo's frontend has no mascot (no renderer, no model data read, no boot line).
             if (Frontend.Mascot)
                 _boot.Begin("DON-CHAN");
-            // Nijiiro's frontend: its own Don-chan (Data/x64's model and animation folders).
-            var donRoot = Frontend.ScriptedScreens ? Frontends.NijiiroSceneFlow.DataFolder(Arcade) : options.DonRoot;
+            var donRoot = Module is { } donModule ? donModule.DonRoot(Arcade) : options.DonRoot;
             DonRenderer = donRoot is null || !Frontend.Mascot ? null : Application.CreateDonRenderer(donRoot);
             if (DonRenderer is not null && cacheRoot is { } pictures)
                 DonRenderer.PortraitCache = Path.Combine(pictures, "costume-pictures");
             Don = DonRenderer is null ? null : new DonPresentationController(DonRenderer);
             GreenSkin.Don = Don;
-            if (Skin.Gameplay is Waddamburo.Skins.Nijiiro.NijiiroGameplaySkin nijiiro && Don is { } nijiiroDon)
-                nijiiro.Don = (layer, lane, overlays, movie) =>
-                {
-                    // Both lanes face the notes (menu scripts can leave the second character mirrored); on AI battle's
-                    // panel AI-Don faces Don-chan. Under a kusudama Katsu-chan turns to the centre (a balloon turns nobody).
-                    var mirrored = movie.Label is null && lane == 1;
-                    DonRenderer!.SetReversed(lane, mirrored);
-                    // A lone right-drum player is 1P here, drawn with the second model: Don-chan's colours unless they chose some.
-                    if (Credit.PlayerSide == 1 && !Credit.TwoPlayers && lane == 0 && TaikoGuest.Profiles[1]?.Look?.Colors is null)
-                        DonRenderer.SetColors(1, DonColors);
-                    return new Waddamburo.Skins.Green.Gameplay.TaikoDonPresentation(nijiiroDon, layer, lane, stage: movie.Label is null, overlays, movie)
-                    {
-                        InOverlay = lane == 1 ? inside => DonRenderer.SetReversed(lane, inside != mirrored) : null,
-                    };
-                };
-            if (Frontend.ScriptedScreens && Don is { } luaDon)
-                Waddamburo.Skins.Nijiiro.Lua.NijiiroLuaScreen.Don = new(luaDon.GetSurface, () =>
-                {
-                    luaDon.Reset(DonPresentationLayout.Standard);
-                    DonRenderer!.SetCameraLayout(Waddamburo.Platform.Sdl.Rendering.DonCameraLayout.Frame);
-                    for (var side = 0; side < 2; side++)
-                    {
-                        DonRenderer.SetPaused(side, false);
-                        DonRenderer.SetReversed(side, side == 1);
-                    }
-                },
-                    (player, oneShot, loop) => luaDon.SetMotion(new(player, oneShot, loop)),
-                    (player, reversed) => DonRenderer!.SetReversed(player, reversed),
-                    (player, paused) => DonRenderer!.SetPaused(player, paused),
-                    // Don-chan's colours (face red, body teal) and Katsu-chan's (swapped).
-                    (player, kind) => DonRenderer!.SetColors(player, kind == 0 ? DonColors : (0x6CC3C6u, 0xF94C2Cu, 0xF8F0DCu)),
-                    luaDon.SetLook);
+            if (Don is not null)
+                Module?.SetUpDon(this);
             // Diagnostic: WADDAMBURO_DON_COSTUME=head,body,paint (or a single whole-costume id) dresses P1 at start.
             if (Don is not null && DiagnosticSwitches.DonCostume is { } costumeSetting)
             {
@@ -865,8 +837,8 @@ internal sealed partial class GameShell : IDisposable
             _spectrum = Audio is null ? null : new AudioSpectrum(Audio.Mixer.Format.SampleRate);
             Previews = Audio is null
                 ? null
-                : new SongPreviewController(Audio, Assets, FindJingle("JINGLE_GENRE.nub") ?? nijiiroTune("bgm_senkyoku_v12a"),
-                    FindJingle("JINGLE_WAIGENRE.nub"), FindJingle("JINGLE_AIBTL_GENRE.nub") ?? nijiiroTune("bgm_aisenkyoku_v12g"))
+                : new SongPreviewController(Audio, Assets, FindJingle("JINGLE_GENRE.nub") ?? Module?.SelectMusic(Arcade, aiBattle: false),
+                    FindJingle("JINGLE_WAIGENRE.nub"), FindJingle("JINGLE_AIBTL_GENRE.nub") ?? Module?.SelectMusic(Arcade, aiBattle: true))
                 {
                     // A song's beat comes from its first chart (they share their audio and its tempo).
                     Beats = new MusicBeats(song => FindSong(song)?.Descriptor.Charts.FirstOrDefault() is { } chart
@@ -1009,12 +981,10 @@ internal sealed partial class GameShell : IDisposable
             if (Frontend.GreenOverlays && Boot.HasGreenData)
                 MovieContent.FrontendTextures = LobbyArt.ForPackage;
             MovieContent.FrontendRoot = Frontend.GreenOverlays ? Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays : null;
-            MovieContent.OwnRoot = Frontend.ScriptedScreens ? InstalledSkins.NijiiroScripts : null;
-            static string? script(string scripts, string scene) => new[] { SkinDevReload.Folder, scripts }.OfType<string>()
-                .Select(folder => Path.Combine(folder, scene, "main.as")).FirstOrDefault(File.Exists);
+            MovieContent.OwnRoot = Module?.PackageRoot;
             // Green's player entry and song select run our scripts (the --skin-dev folder's first, so edits need no build).
-            GreenSkin.EntryScript = Frontend.GameMovies ? script(InstalledSkins.GreenOverlays, "entry") : null;
-            Waddamburo.Skins.Green.GreenSongSelectRewrite.Script = Frontend.GameMovies ? script(InstalledSkins.GreenOverlays, "song_select") : null;
+            GreenSkin.EntryScript = Frontend.GameMovies ? SkinScript(InstalledSkins.GreenOverlays, "entry") : null;
+            Waddamburo.Skins.Green.GreenSongSelectRewrite.Script = Frontend.GameMovies ? SkinScript(InstalledSkins.GreenOverlays, "song_select") : null;
             // Waddamburo's screens: the skin's scenes.json (the user's movies folder before the bundled one) over the built-in ones.
             Frontends.WaddamburoScreens.Instance.Skin = Waddamburo.Game.Scenes.SkinScenes.Find([MovieContent.PackageRoot, MovieContent.BundledRoot],
                 static problem => Console.Error.WriteLine($"Skin scenes ignored: {problem}"));
@@ -1040,21 +1010,7 @@ internal sealed partial class GameShell : IDisposable
             MovieContent.PreferBundled = () => Arcade.FreeMovies || !Frontend.GameMovies;
             // Waddamburo's frontend never shows a movie of the game's: a slot without one of ours shows a placeholder.
             MovieContent.PackagesOnly = () => !Frontend.GameMovies;
-            if (Frontend.ScriptedScreens)
-            {
-                Waddamburo.Skins.Nijiiro.NijiiroSongSelectRewrite.Script = script(InstalledSkins.NijiiroScripts, "song_select");
-                Waddamburo.Skins.Nijiiro.NijiiroEntryRewrite.Script = script(InstalledSkins.NijiiroScripts, "entry");
-                MovieContent.Compose = static (archive, content, load) => Waddamburo.Skins.Nijiiro.NijiiroEntryRewrite.Compose(archive,
-                    Waddamburo.Skins.Nijiiro.NijiiroSongSelectRewrite.Compose(archive, content, load), load);
-                Frontends.NijiiroSceneFlow.UseEnsoMovies(MovieContent, Arcade);
-                // Our own screens' packages wear Nijiiro's art (read again for each load, then let go).
-                if (MovieContent.NulmRoot is { } lumen)
-                    MovieContent.FrontendTextures = (_, archive, _) => archive.StartsWith("online/", StringComparison.Ordinal)
-                        || archive.StartsWith("indicator/", StringComparison.Ordinal) ? new Waddamburo.Skins.Nijiiro.NijiiroArtwork(InstalledSkins.NijiiroScripts, lumen)
-                        {
-                            Sharpen = Upscale is { } tool ? texture => tool.Enlarged(texture, Application.SupportsBc7) : null,
-                        }.Texture : null;
-            }
+            Module?.SetUpMovies(this);
             _presenter = new ScenePresenter(Application, MovieContent, () => Arcade.UpscaleTextures && Application.ShowUpscaled ? Upscale?.Scale ?? 0 : 0);
             Scenes = new SceneSwitcher(this, _presenter, flowOf, blackLoadingFrame);
             MovieContent.Reuse = _presenter.Reuse;
@@ -1082,11 +1038,8 @@ internal sealed partial class GameShell : IDisposable
             // The intermissions are loaded once, up front: the rainbow must never stall a song's start.
             foreach (var intermission in new[] { Screens.Rainbow, Screens.Shutter, Screens.Fade, Screens.DanCover, Screens.DanExitCover, Screens.DanShutter })
                 Overlay.Preload(intermission);
-            if (Screens is Frontends.NijiiroScreens nijiiroScreens)
-            {
-                Overlay.Preload(nijiiroScreens.DanSong);
-                Overlay.Preload(nijiiroScreens.AiSong);
-            }
+            foreach (var intermission in Screens.OwnIntermissions)
+                Overlay.Preload(intermission);
             _loader.Prepare = prepareMovie; // after the intermissions: they load before the shell's state exists
             Sounds?.PreloadMusic();
 
@@ -1149,7 +1102,7 @@ internal sealed partial class GameShell : IDisposable
             var entry = new EntryFlow(this);
             var ending = new CreditEndFlow(this, _gameplay);
             var songSelect = SongSelectFlow = new SongSelectFlow(this, _gameplay, calibration);
-            _scenes = Frontend.ScriptedScreens ? nijiiroFlows(entry, songSelect, _gameplay, calibration, benchmarkSong)
+            _scenes = Module is { } module ? module.Flows(this, entry, songSelect, _gameplay, calibration, benchmarkSong)
                 : !Frontend.Attract
                 ? waddamburoFlows(entry, songSelect, _gameplay, calibration, benchmarkSong)
                 : flowTable(_attract, entry, songSelect, _gameplay, calibration, benchmarkSong, ending, new OnlineFlow(this), DonRoom);
@@ -1165,8 +1118,9 @@ internal sealed partial class GameShell : IDisposable
         }
     }
 
-    private string? nijiiroTune(string bank) => Frontend.ScriptedScreens && Frontends.NijiiroSceneFlow.DataFolder(Arcade) is { } data
-        && Path.Combine(data, "sound", bank + ".nus3bank") is var path && File.Exists(path) ? path : null;
+    /// <summary>A frontend's own script for a scene: the --skin-dev folder's first, so edits need no build.</summary>
+    internal static string? SkinScript(string scripts, string scene) => new[] { SkinDevReload.Folder, scripts }.OfType<string>()
+        .Select(folder => Path.Combine(folder, scene, "main.as")).FirstOrDefault(File.Exists);
 
     public string? FindJingle(string fileName)
     {

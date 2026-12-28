@@ -119,6 +119,12 @@ internal sealed class NijiiroScreens : IScreenCompositions
         && File.Exists(Path.Combine(Path.GetDirectoryName(MovieFolder)!, "lumen/000_default/enso_dani/loading_dani/loading_dani_song.nulm"))
         ? loading("dan-song", "loading_dani_song", ours.Rainbow, "enso_dani/loading_dani") : Fade;
 
+    public IEnumerable<SceneDefinition> OwnIntermissions => [DanSong, AiSong];
+
+    public SceneDefinition SongCover(bool dan, bool aiBattle) => dan ? DanSong : aiBattle ? AiSong : Rainbow;
+
+    public bool CoverShowsDanRank => true;
+
     /// <summary>An AI battle song's loading screen.</summary>
     public SceneDefinition AiSong => field ??= MovieFolder is not null
         && File.Exists(Path.Combine(Path.GetDirectoryName(MovieFolder)!, "lumen/000_default/enso_ai/loading/loading_ai.nulm"))

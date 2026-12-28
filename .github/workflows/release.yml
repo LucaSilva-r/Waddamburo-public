@@ -64,6 +64,8 @@ jobs:
       - run: dotnet test Waddamburo.slnx -c Release
         env:
           SDL_AUDIO_DRIVER: dummy
+      # The engine must not depend on a game's frontend (docs/development/frontends.md, Modules).
+      - run: dotnet build src/Waddamburo.App -c Release -p:WaddamburoNijiiro=false
 
   build:
     needs: version

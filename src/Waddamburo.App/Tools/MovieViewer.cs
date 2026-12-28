@@ -23,7 +23,7 @@ internal static class MovieViewer
     private static LumenMovieContent loadNulm(string path)
     {
         var content = LumenMovieContent.LoadNulm(path);
-        Waddamburo.Skins.Nijiiro.NijiiroPixelArt.Mark(path, content); // as the game does
+        Frontends.FrontendModules.MovieRead(path, content); // as the game does
         return content;
     }
 

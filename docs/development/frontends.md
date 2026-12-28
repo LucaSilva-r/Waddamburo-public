@@ -63,6 +63,25 @@ Dan courses come from providers like songs do from catalog providers: `OnlineDan
 catalogue, saved beside the scores) and `TjaDanCourses` (the player's own `Dani` folder in the TJA library,
 [custom-tja.md](custom-tja.md)).
 
+## Modules
+
+A game's frontend is a **module**: code the build may leave out, with nothing of it named by the engine. Nijiiro's is one;
+Green's is still held by the engine itself and becomes one next.
+
+- `FrontendModule` (`App/Frontends`) is everything the shell asks of a frontend: its screens, skin, sounds, Don-chan,
+  indicators, flows and why it cannot start. `GameShell.Module` is the running one (null: Green's or Waddamburo's).
+- A module's app-side code is one folder, `App/Frontends/Nijiiro`, beside its skin project (`Waddamburo.Skins.Nijiiro`), its
+  packages (`skins/nijiiro`) and its tests (`App.Tests/Nijiiro`). The folder registers itself through a partial method of
+  `FrontendModules`: without the folder the call compiles to nothing, so there is no reflection and no `#if`.
+- `-p:WaddamburoNijiiro=false` (or the environment variable) builds without it, on every platform; the four folders may
+  then be missing. The settings menu does not offer the frontend and `frontend = nijiiro` starts Waddamburo's.
+- What a flow needs of a frontend is asked through the shared interfaces (`IScreenCompositions.SongCover`,
+  `IGameplaySkin.StartAiBattle`…) or a flag of `Frontend`, never by its type. CI builds without the module, so a new
+  reference from the engine fails there.
+- Not part of the module: Nijiiro's **songs** (`NijiiroCatalogProvider`, their settings and the song sync), which every
+  frontend plays. The module still uses Green's `TaikoDonPresentation` and `DonPresentationController` (Don-chan on a lane),
+  which must move out of `Skins.Green` before Green can be left out.
+
 ## How it stands
 
 - Flows: each frontend has its own flow table. Waddamburo's has its own boot (`WaddamburoBootFlow`: to who's playing

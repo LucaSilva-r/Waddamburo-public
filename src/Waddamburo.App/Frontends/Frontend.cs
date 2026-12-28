@@ -14,7 +14,7 @@ namespace Waddamburo.App.Frontends;
 /// <param name="Waiwai">Two players play Waiwai (else side by side).</param>
 /// <param name="AiBattle">AI battle is offered.</param>
 /// <param name="Rewards">Don Medals, the reward shop and "New rewards".</param>
-/// <param name="ScriptedScreens">Boot, entry, Song Select and results are Nijiiro's Lua scenes (NijiiroSceneFlow).</param>
+/// <param name="ScriptedScreens">Boot, entry, Song Select and results are the game's own scripted scenes, run by its module's flows.</param>
 internal sealed record Frontend(string Name, bool GameMovies, bool GameSounds, bool Mascot, bool Attract, bool Waiwai, bool AiBattle,
     bool Rewards, bool ScriptedScreens = false)
 {
@@ -36,13 +36,10 @@ internal sealed record Frontend(string Name, bool GameMovies, bool GameSounds, b
     public static Frontend Waddamburo { get; } = new("waddamburo", GameMovies: false, GameSounds: false, Mascot: false, Attract: false,
         Waiwai: false, AiBattle: false, Rewards: false);
 
-    public static Frontend Nijiiro { get; } = new("nijiiro", GameMovies: false, GameSounds: false, Mascot: true, Attract: false,
-        Waiwai: false, AiBattle: false, Rewards: false, ScriptedScreens: true);
-
     public static Frontend For(ArcadeSettings settings) => settings.Frontend switch
     {
-        FrontendKind.Waddamburo => Waddamburo,
-        FrontendKind.Nijiiro => Nijiiro,
-        _ => Green,
+        FrontendKind.Green => Green,
+        // A module's; one this app was built without leaves Waddamburo's.
+        var kind => FrontendModules.For(kind)?.Frontend ?? Waddamburo,
     };
 }

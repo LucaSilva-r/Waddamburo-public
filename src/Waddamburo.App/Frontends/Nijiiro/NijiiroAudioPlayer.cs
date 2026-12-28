@@ -83,7 +83,7 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
                     else if (!_disposed && !tone.Loop && tone.TotalSamples < 6L * tone.SampleRate)
                         try
                         {
-                            _warmed.Enqueue(((path, tone.StreamIndex), DecodeClip(path, tone, format)));
+                            _warmed.Enqueue(((path, tone.StreamIndex), BankTones.Decode(path, tone, format)));
                         }
                         catch (Exception exception) when (exception is IOException or InvalidDataException or InvalidOperationException)
                         {
@@ -400,7 +400,7 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
         if (!_decoding.ContainsKey(key))
         {
             var format = _audio!.Mixer.Format;
-            _decoding[key] = Task.Run(() => DecodeClip(path, tone, format));
+            _decoding[key] = Task.Run(() => BankTones.Decode(path, tone, format));
         }
 
         if (isBgm)
@@ -408,27 +408,6 @@ internal sealed class NijiiroAudioPlayer : INijiiroSoundSink, IDisposable
         else if (slot >= 0)
             _deferred.RemoveAll(p => p.Slot == slot);
         _deferred.Add(pending);
-    }
-
-    internal static AudioClip DecodeClip(string path, Nus3BankTone tone, SdlAudioFormat format)
-    {
-        var clip = AudioClip.Load(path, format, TimeSpan.FromMinutes(2), sourceStreamIndex: tone.Subsong);
-        if (tone.Loop && clip.LoopRegion is null && tone.LoopEndSample > tone.LoopStartSample && tone.SampleRate > 0)
-        {
-            var scale = (double)format.SampleRate / tone.SampleRate;
-            var start = (int)Math.Round(tone.LoopStartSample * scale);
-            var end = Math.Min(clip.FrameCount, (int)Math.Round(tone.LoopEndSample * scale));
-            if (start >= 0 && end > start)
-                clip = clip.WithLoopRegion(new AudioLoopRegion(start, end));
-        }
-        // A loop starts late once: only the sound itself comes round again, not the silence before it.
-        if (tone.Loop && tone.Delay > TimeSpan.Zero && clip.LoopRegion is null)
-            clip = clip.WithLoopRegion(new AudioLoopRegion(0, clip.FrameCount));
-        return clip
-            .WithPitch((int)MathF.Round(tone.PitchCents))
-            .WithPan(tone.PanDegrees)
-            .WithLeadingSilence(tone.Delay)
-            .WithGain(tone.Gain);
     }
 
     private void startClip(AudioClip clip, PendingPlay pending)

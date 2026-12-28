@@ -174,17 +174,13 @@ internal sealed partial class GameShell
             Scenes.Activate();
             Console.WriteLine($"Showing {Active.Id} at launch.");
             var indicatorScene = new SceneId("system-indicators");
-            // Nijiiro's frontend: the game's own indicator movies, when its data is there (else ours).
-            var nijiiroIndicators = Frontend.ScriptedScreens && MovieContent.NulmRoot is not null;
+            var ownIndicators = Module?.Indicators(this);
             var indicators = (LumenGameSceneInstance)_loader.LoadAsync(Frontend.GameMovies ? SystemIndicators.Definition(indicatorScene)
-                : nijiiroIndicators ? Frontends.NijiiroIndicators.Definition(indicatorScene)
-                : Frontends.WaddamburoIndicators.Definition(indicatorScene), CancellationToken.None).AsTask().GetAwaiter().GetResult();
+                : ownIndicators?.Definition(indicatorScene) ?? Frontends.WaddamburoIndicators.Definition(indicatorScene), CancellationToken.None).AsTask().GetAwaiter().GetResult();
             _indicators = Frontend.GameMovies
                     ? new SystemIndicators(indicators) { Coins = Coins, HideCoinType = () => HideArcadeHud, HideCard = () => Arcade.Home, AiBattle = Credit.AiBattle }
-                : nijiiroIndicators ? new Frontends.NijiiroIndicators(indicators, () => Coins?.Credits,
-                    () => Arcade.Home ? null : Sync.CardsTaken, () => Sync.Notices.Banner ?? Arcade.AttractMessage, () => Arcade.SongsPerSession)
-                : new Frontends.WaddamburoIndicators(indicators);
-            _home.LoadResume(_loader, nijiiroIndicators ? Frontends.NijiiroIndicators.ResumeTimer : null);
+                : ownIndicators?.Create(indicators) ?? new Frontends.WaddamburoIndicators(indicators);
+            _home.LoadResume(_loader, ownIndicators?.ResumeTimer);
             loadNoticeMovie();
             loadCardMovie();
             loadSettingsMovie();

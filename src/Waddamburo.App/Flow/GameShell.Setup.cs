@@ -206,9 +206,7 @@ internal sealed partial class GameShell
                 if (pack is not null && SoundPack.Load(pack, set) is { } loaded)
                     set = loaded;
         }
-        // Nijiiro's frontend: its own banks, the skin's for the names it has no sound for.
-        if (Frontend == Frontends.Frontend.Nijiiro && Frontends.NijiiroSceneFlow.DataFolder(Arcade) is { } nijiiro)
-            set = new Waddamburo.Skins.Nijiiro.NijiiroSoundSet(Path.Combine(nijiiro, "sound"), set);
+        set = Module?.Sounds(Arcade, set) ?? set;
         if (arcadePath is not null && SoundPack.Load(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(arcadePath))!, "sounds"), set) is { } own)
             set = own;
         var sounds = new GameSounds(audio, set);
@@ -256,29 +254,6 @@ internal sealed partial class GameShell
         [FlowScenes.Result] = new Frontends.WaddamburoResultFlow(this, gameplay),
         [FlowScenes.Online] = new OnlineFlow(this),
     };
-
-    // Nijiiro's frontend: its Lua scenes around the engine's gameplay (Song Select's flow starts the songs it picks).
-    private Dictionary<SceneId, FlowScene> nijiiroFlows(EntryFlow entry, SongSelectFlow songSelect, GameplayFlow gameplay, CalibrationFlow calibration,
-        BenchmarkFlow benchmark)
-    {
-        var scenes = new Frontends.NijiiroSceneFlow(this, entry, songSelect);
-        Select.Folders = scenes.SongFolders;
-        return new()
-        {
-            [FlowScenes.Boot] = scenes,
-            [FlowScenes.Entry] = scenes,
-            [FlowScenes.SongSelect] = scenes,
-            [FlowScenes.Result] = scenes,
-            [FlowScenes.DaniSelect] = scenes,
-            [FlowScenes.AiStory] = scenes,
-            [FlowScenes.AiTutorial] = scenes,
-            [FlowScenes.Gameplay] = gameplay,
-            [FlowScenes.Calibration] = calibration,
-            [FlowScenes.Benchmark] = benchmark,
-            [FlowScenes.Online] = new Frontends.NijiiroSceneFlow.OnlineLobbyFlow(this, scenes),
-            [FlowScenes.DonRoom] = DonRoom = new Frontends.NijiiroSceneFlow.TaikOnlineFlow(this, scenes),
-        };
-    }
 
     // Which flow runs each scene.
     private static Dictionary<SceneId, FlowScene> flowTable(AttractFlow attract, EntryFlow entry, SongSelectFlow songSelect,

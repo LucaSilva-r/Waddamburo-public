@@ -46,4 +46,13 @@ public interface IScreenCompositions
     SceneDefinition DanExitCover { get; }
 
     SceneDefinition DanShutter { get; }
+
+    /// <summary>The intermission a song starts under: a dan course's, an AI battle's, or the rainbow.</summary>
+    SceneDefinition SongCover(bool dan, bool aiBattle) => Rainbow;
+
+    /// <summary>The song cover shows a dan course's rank (told as dan.rank).</summary>
+    bool CoverShowsDanRank => false;
+
+    /// <summary>Intermissions beyond the ones above, loaded up front with them.</summary>
+    IEnumerable<SceneDefinition> OwnIntermissions => [];
 }

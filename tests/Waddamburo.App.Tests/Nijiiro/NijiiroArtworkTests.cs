@@ -1,3 +1,4 @@
+using Waddamburo.App.Frontends;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Waddamburo.Game.Scenes;
@@ -21,7 +22,7 @@ public sealed class NijiiroArtworkTests
     [Fact]
     public void ShippedTableNamesRealShapesAndSurvivesAMissingInstallation()
     {
-        var folder = InstalledSkins.NijiiroScripts;
+        var folder = NijiiroModule.Scripts;
         var table = NijiiroArtwork.Read(File.ReadAllText(Path.Combine(folder, "art.json")));
         Assert.NotEmpty(table);
         Assert.All(table, static entry => Assert.NotNull(NijiiroArtwork.Parse(entry.Value.Shape)));
@@ -48,6 +49,6 @@ public sealed class NijiiroArtworkTests
                 new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true })!;
             return [.. PartKinds.SelectMany(kind => json[kind]!.AsObject().Select(part => $"{kind}/{part.Key}"))];
         }
-        Assert.Empty(parts(InstalledSkins.GreenOverlays).Except(parts(InstalledSkins.NijiiroScripts)));
+        Assert.Empty(parts(InstalledSkins.GreenOverlays).Except(parts(NijiiroModule.Scripts)));
     }
 }

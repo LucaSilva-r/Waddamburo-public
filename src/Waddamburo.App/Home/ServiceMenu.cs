@@ -254,7 +254,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         () =>
         [
             .. Boot.HasGreenData ? new[] { frontendRow(FrontendKind.Green) } : [],
-            frontendRow(FrontendKind.Nijiiro),
+            .. Frontends.FrontendModules.All.Select(module => frontendRow(module.Kind)),
             frontendRow(FrontendKind.Waddamburo),
             new(S("service.exit"), Gap: true, Enter: _menu.Pop),
         ]));
@@ -265,19 +265,11 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
 
     private void confirmFrontend(FrontendKind kind)
     {
-        if (kind == FrontendKind.Nijiiro)
+        if (Frontends.FrontendModules.For(kind)?.Problem(_settings, full: true) is { } problem)
         {
-            var data = Frontends.NijiiroSceneFlow.DataFolder(_settings);
-            var problem = data is null || !File.Exists(Path.Combine(data, "script", "attract", "title.tlb"))
-                ? S("service.nijiiro_setup")
-                : HomeMenu.NijiiroProblemText(new Providers.Stock.NijiiroCatalogProvider(data,
-                    keys: Providers.Stock.NijiiroKeys.Parse(_settings.NijiiroDatatableKey, _settings.NijiiroFumenKey)));
-            if (problem is not null)
-            {
-                _menu.Push(new OverlayPage(() => frontendName(kind), () => [new(S("service.exit"), Enter: _menu.Pop)],
-                    Centred: true, Body: () => [(problem, OverlayMenu.White)]));
-                return;
-            }
+            _menu.Push(new OverlayPage(() => frontendName(kind), () => [new(S("service.exit"), Enter: _menu.Pop)],
+                Centred: true, Body: () => [(problem, OverlayMenu.White)]));
+            return;
         }
         _menu.Push(new OverlayPage(
             () => S(kind switch

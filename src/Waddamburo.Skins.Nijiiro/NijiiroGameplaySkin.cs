@@ -102,8 +102,11 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
         Don?.Invoke(layer, lane, overlays, (lane == 1 ? "don2p" : "don1p", stage ? null : lane == 1 ? "player2" : "player1", stage ? PanelDonPlacement : DonPlacement, stage ? [] : Glow));
 
     /// <summary>AI battle's own movies follow its progress.</summary>
-    public void StartAiBattle(AiBattleProgress battle, Waddamburo.Game.Scenes.LumenGameSceneInstance scene, Action<string> play) =>
+    public bool StartAiBattle(AiBattleProgress battle, Waddamburo.Game.Scenes.LumenGameSceneInstance scene, Action<string> play)
+    {
         _ = new NijiiroAiBattleMovies(battle, scene, Wordlist, English, play);
+        return true;
+    }
 
     // don_enso's glow shows at full gauge only (user-confirmed look).
     private static readonly string[] Glow = ["light", "kirakira"];

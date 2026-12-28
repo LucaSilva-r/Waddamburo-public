@@ -53,9 +53,7 @@ internal sealed partial class GameplayFlow
         public override void LanesStarted(LumenGameSceneInstance active, PlayerChartRequest[] players)
         {
             var battle = Play.Lanes.Battle = new AiBattleProgress(Play.Charts[0], players[0].Course);
-            if (Shell.Skin.Gameplay is Waddamburo.Skins.Nijiiro.NijiiroGameplaySkin nijiiro)
-                nijiiro.StartAiBattle(battle, active, name => Shell.Sounds?.Play(name));
-            else
+            if (!Shell.Skin.Gameplay.StartAiBattle(battle, active, name => Shell.Sounds?.Play(name)))
                 Shell.Hosts.Gameplay(active).StartAiBattle(battle);
             publishBattle(battle);
             if (Play.Review is not null)

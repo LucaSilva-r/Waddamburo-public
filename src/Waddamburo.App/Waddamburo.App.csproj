@@ -37,7 +37,8 @@
     <!-- The Green frontend's own overlays (leaderboard, notices…) in Green's look: not a skin to choose. Not its waddamburo/
          (a run with the skin folder as the game root leaves its downloaded fonts and logs there: 17 MB). -->
     <Content Include="../../skins/green/**/*" Exclude="../../skins/green/.*;../../skins/green/.*/**;../../skins/green/waddamburo/**" LinkBase="skins/green" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="../../skins/nijiiro/**/*" Exclude="../../skins/nijiiro/.*;../../skins/nijiiro/.*/**" LinkBase="skins/nijiiro" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../skins/nijiiro/**/*" Exclude="../../skins/nijiiro/.*;../../skins/nijiiro/.*/**" LinkBase="skins/nijiiro" CopyToOutputDirectory="PreserveNewest"
+             Condition="'$(WaddamburoNijiiro)' == 'true'" />
   </ItemGroup>
 
   <!-- Bundled fonts (SIL OFL 1.1; BundledFonts.cs, THIRD_PARTY_NOTICES.md), gzipped. -->
@@ -70,7 +71,7 @@
     <ProjectReference Include="../Waddamburo.Providers.Stock/Waddamburo.Providers.Stock.csproj" />
     <ProjectReference Include="../Waddamburo.Providers.Tja/Waddamburo.Providers.Tja.csproj" />
     <ProjectReference Include="../Waddamburo.Skins.Green/Waddamburo.Skins.Green.csproj" />
-    <ProjectReference Include="../Waddamburo.Skins.Nijiiro/Waddamburo.Skins.Nijiiro.csproj" />
+    <ProjectReference Include="../Waddamburo.Skins.Nijiiro/Waddamburo.Skins.Nijiiro.csproj" Condition="'$(WaddamburoNijiiro)' == 'true'" />
     <ProjectReference Include="../Waddamburo.Services/Waddamburo.Services.csproj" />
     <ProjectReference Include="../Waddamburo.Upscale/Waddamburo.Upscale.csproj" />
   </ItemGroup>
@@ -86,6 +87,11 @@
     <PackageReference Include="System.IO.Ports" />
     <!-- The menu music player as a desktop media player on Linux (MPRIS over D-Bus), for the media keys (MIT). -->
     <PackageReference Include="Tmds.DBus.Protocol" />
+  </ItemGroup>
+
+  <!-- Built without Nijiiro's frontend (Directory.Build.props): its module's folder stays out. -->
+  <ItemGroup Condition="'$(WaddamburoNijiiro)' != 'true'">
+    <Compile Remove="Frontends/Nijiiro/**" />
   </ItemGroup>
 
   <!-- NuGet runtime assets must enter the single-file bundle (not a loose cimgui.dll). -->

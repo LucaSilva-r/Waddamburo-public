@@ -172,7 +172,7 @@ internal sealed class TextureBake
         if (isNulm(archive.Key))
         {
             var nulm = LumenMovieContent.LoadNulm(archive.Key);
-            Waddamburo.Skins.Nijiiro.NijiiroPixelArt.Mark(archive.Key, nulm);
+            Frontends.FrontendModules.MovieRead(archive.Key, nulm);
             foreach (var texture in nulm.Textures)
                 if (texture.Upscalable && tool.Enlarges(texture.UpscaleFactor) && texture.Width * texture.Height >= 256)
                     yield return new UpscaleSource(texture);
