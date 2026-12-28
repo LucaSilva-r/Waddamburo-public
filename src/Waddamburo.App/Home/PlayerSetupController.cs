@@ -223,7 +223,6 @@ internal sealed class PlayerSetupController : IDisposable
         Array.Fill(_revealAt, -1);
         shell.Credit.EntrySetup = true;
         shell.Credit.EntryTrigger = side;
-        shell.ResetIndicatorScene();
     }
 
     // Each side's choice on its stand: its Don in the chosen look (options show as text instead) and
@@ -373,7 +372,6 @@ internal sealed class PlayerSetupController : IDisposable
     {
         shell.Sounds?.Play("attract.exit");
         shell.Credit.EntrySetup = false;
-        shell.ResetIndicatorScene(); // the entry reloads under the same id: its indicators start over
         shell.Players.Reset();
         shell.Credit.SongsPlayed = 0;
         for (var side = 0; side < 2; side++)

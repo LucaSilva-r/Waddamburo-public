@@ -177,11 +177,10 @@ internal sealed partial class GameShell
         {
             Scenes.Activate();
             Console.WriteLine($"Showing {Active.Id} at launch.");
-            var indicatorScene = new SceneId("system-indicators");
-            var ownIndicators = Module?.Indicators(this);
-            var indicators = (LumenGameSceneInstance)_loader.LoadAsync(ownIndicators?.Definition(indicatorScene) ?? Frontends.WaddamburoIndicators.Definition(indicatorScene), CancellationToken.None).AsTask().GetAwaiter().GetResult();
-            _indicators = ownIndicators?.Create(indicators) ?? new Frontends.WaddamburoIndicators(indicators);
-            _home.LoadResume(_loader, ownIndicators?.ResumeTimer);
+            var which = Module?.Indicators(this) ?? Frontends.FrontendIndicators.Waddamburo;
+            _indicators = new((LumenGameSceneInstance)_loader.LoadAsync(new SceneDefinition(SceneDefinition.CurrentVersion,
+                new SceneId("system-indicators"), which.Movies), CancellationToken.None).AsTask().GetAwaiter().GetResult(), which);
+            _home.LoadResume(_loader, which.ResumeTimer);
             loadNoticeMovie();
             loadCardMovie();
             loadSettingsMovie();
@@ -197,7 +196,6 @@ internal sealed partial class GameShell
                 Sync.Notices.AddLocal(text, (NoticeSeverity)(index % 3));
             if (DiagnosticSwitches.NoticeOpen)
                 _notices?.Toggle();
-            _indicators.NetworkIcon = Sync.Health is { } health ? () => health.IconType : null;
             _indicatorTextures = SceneTextures.Upload(Application, _indicators.Scene);
             // Everything is up: the check screen goes, the first scene takes the window.
             _boot?.Done();

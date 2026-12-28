@@ -100,8 +100,8 @@ whole code is ours (`skins/green/entry`, `skins/green/song_select`), on the inst
 `Wd` too. Only the movie viewer still gives a game's movie a `Lumen` object, one that writes its calls to the console.
 
 - `skins/green/shared/translate.as` runs before each: the game's one numbering of Don-chan's motions, the name board.
-- The system indicators (network, card prompt, credit line) have no C# of their own: `WaddamburoIndicators` draws them as ours,
-  the scripts read the app's state at `screen.told`, each tick before they move.
+- The system indicators (network, card prompt, credit line) have no C# of their own: `SystemIndicators` only advances and draws
+  the movies a frontend lists (`FrontendIndicators`); the scripts read the app's state at `screen.told`, each tick before they move.
 - `GreenScreenHosts.translated` is the C# side of the screens': Don-chan on stage, what the screen knows as `Wd` names, the
   requests it takes, then the event `screen.ready`, at which the translator calls the movie. A screen is over when
   `_global.isAllEnd` is set: a movie that calls its host instead has its translator set it.
@@ -126,7 +126,8 @@ whole code is ours (`skins/green/entry`, `skins/green/song_select`), on the inst
 - One translator, `skins/green/intermission`, covers the screen with the rainbow, the fade, the dan covers and the shutters
   (`transition.*`). `IntermissionOverlay` plays a movie's first frame as it loads it, so its listeners (and the shutters'
   `Close`) are there before it is told to cover.
-- Nijiiro's gameplay movies have theirs in `skins/nijiiro/enso`, in a folder named after the movie
+- Nijiiro's gameplay movies have theirs in `skins/nijiiro/enso`, its indicators in `common` and all its loading screens one in
+  `loading`, in a folder named after the movie
   (`NijiiroGameplaySkin.TranslatorOf`; the backdrops, dancers and crowds, whose movies are many, share one each and tell which
   they are by `_root._url`), with `skins/nijiiro/shared` before each. Its movies have neither code nor callbacks (the game drove
   them from its program), so these scripts play the movies' own labels. The notes, their flights and the roll pictures stay in

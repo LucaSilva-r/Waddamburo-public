@@ -87,7 +87,8 @@ skins fade things out rather than remove them. `Mouse.addListener` objects hear 
 `_xmouse`/`_ymouse` in their own coordinates, and `hitTest(x, y[, shapeFlag])` / `hitTest(clip)` work
 as in Flash (bounding boxes unless `shapeFlag`). A button's `hitArea` clip replaces its own quads for picking and counts even
 hidden or transparent (a row's whole box, not only its words). Text fields read `textWidth`/`textHeight`, the
-laid-out text's size in the field's units (to place something next to right-aligned text).
+laid-out text's size in the field's units (to place something next to right-aligned text), and take `_textStyle`, the name
+of a style in the skin's `text.json`, in place of their authored one.
 
 `LumenRuntimeLimits` supplies positive per-player ceilings for instructions per
 action, operand-stack values, queued frame actions, registers, and call depth.

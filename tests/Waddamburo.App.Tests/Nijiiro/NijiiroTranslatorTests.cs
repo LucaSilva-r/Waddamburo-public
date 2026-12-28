@@ -6,7 +6,7 @@ using Waddamburo.Lumen.Runtime;
 
 namespace Waddamburo.App.Tests;
 
-/// <summary>Our translators in front of Nijiiro's gameplay movies (skins/nijiiro/enso), on stand-ins with the originals' clips and labels.</summary>
+/// <summary>Our translators in front of Nijiiro's movies (skins/nijiiro: enso, common, loading), on stand-ins with the originals' clips and labels.</summary>
 public sealed class NijiiroTranslatorTests
 {
     /// <summary>A stand-in's clip: its labels, ten frames each, and the clips on it all along.</summary>
@@ -45,7 +45,7 @@ public sealed class NijiiroTranslatorTests
     // As NijiiroSkin puts them in front.
     private static LmbMovieDefinition translated(LmbMovieDefinition movie, string part)
     {
-        foreach (var script in new[] { folder("enso", part, "translate.as"), folder("shared", "translate.as") })
+        foreach (var script in new[] { Directory.Exists(folder("enso", part)) ? folder("enso", part, "translate.as") : folder(part, "translate.as"), folder("shared", "translate.as") })
             movie = MovieRescript.Translate(movie, File.ReadAllText(script), script);
         return movie;
     }
@@ -79,7 +79,8 @@ public sealed class NijiiroTranslatorTests
 
     private static string? label(LumenPlayer player, string path) => find(player, path)?.Label;
 
-    public static TheoryData<string> Parts() => [.. Directory.GetDirectories(folder("enso")).Select(static path => Path.GetFileName(path)!)];
+    public static TheoryData<string> Parts() => [.. Directory.GetFiles(folder(), "translate.as", SearchOption.AllDirectories)
+        .Select(static file => Path.GetRelativePath(folder(), Path.GetDirectoryName(file)!)).Where(static part => part != "shared")];
 
     [Theory]
     [MemberData(nameof(Parts))]
@@ -92,7 +93,7 @@ public sealed class NijiiroTranslatorTests
     public void TheOptionIconsFillTheirPlacesFromTheFirst(double speed, bool doron, bool abekobe, int random, int position, string expected)
     {
         var icon = clip("none speedx1.3 speedx4 doron abekobe kimagure detarame note_pos");
-        var player = show("option", clip("enso_game menu", ("option", clip("", ("option0", icon), ("option1", icon), ("option2", icon),
+        var player = show("common/option", clip("enso_game menu", ("option", clip("", ("option0", icon), ("option1", icon), ("option2", icon),
             ("option3", icon), ("option4", icon)))), player =>
         {
             player.Publish("player.speed", n(speed));
@@ -116,6 +117,83 @@ public sealed class NijiiroTranslatorTests
         player.Publish("play.gauge", n(gauge));
         player.Advance(LumenInputSnapshot.Empty);
         Assert.Equal(dancers, Enumerable.Range(0, 5).Count(place => find(player, $"pos{place}")!.Visible));
+    }
+
+    private static LumenPlayer told(string part, Clip root, Action<LumenPlayer> tell)
+    {
+        var player = new LumenPlayer(translated(movieOf(root), part), 1920, 1080);
+        player.Advance(LumenInputSnapshot.Empty);
+        tell(player);
+        player.Emit("screen.told");
+        player.Advance(LumenInputSnapshot.Empty);
+        return player;
+    }
+
+    private static bool shown(LumenPlayer player) => player.InspectDisplayList()[0].Visible;
+
+    [Theory] // every screen (null: at home); the reader's icon, the QR camera's, the songs of a play, the message bar
+    [InlineData("title", true, true, true, true, true)]
+    [InlineData("entry", true, true, true, true, false)]
+    [InlineData("select", true, false, true, false, false)]
+    [InlineData("play", true, false, false, false, false)]
+    [InlineData("title", null, false, false, false, true)]
+    [InlineData("entry", null, false, false, false, false)]
+    public void TheCabinetsIndicatorsStandOnTheirScreens(string screen, bool? reader, bool card, bool qr, bool songs, bool bar)
+    {
+        void tell(LumenPlayer player)
+        {
+            player.Publish("screen.name", t(screen));
+            player.Publish("network.state", t("online"));
+            if (reader is { } ready)
+            {
+                player.Publish("card.ready", b(ready));
+                player.Publish("song.stages", n(3));
+            }
+            player.Publish("app.message", t("Hello"));
+        }
+        var states = clip("ok ng main out");
+        Assert.Equal((card, qr, songs, bar), (shown(told("common/banapass__check", states, tell)), shown(told("common/qr__check", states, tell)),
+            shown(told("common/numberofstage", states, tell)), shown(told("common/news_telop", clip("", ("news_instance", states)), tell))));
+    }
+
+    [Theory]
+    [InlineData("none", false, null), InlineData("online", true, "ok"), InlineData("checking", true, "warning"), InlineData("timeout", true, "ng")]
+    public void TheNetworkIconSaysTheLinksState(string state, bool visible, string? expected)
+    {
+        var player = told("common/neticon", clip("", ("allnet_icon_instance", clip("idle ok warning ng"))), player => player.Publish("network.state", t(state)));
+        Assert.Equal(visible, shown(player));
+        if (expected is not null) Assert.Equal(expected, label(player, "allnet_icon_instance"));
+    }
+
+    [Theory]
+    [InlineData("Hello", 1921)] // the other copy follows once the first is at the left edge
+    [InlineData("a message as wide as the screen: 128 letters of fifteen units each, so it only makes room for its second copy once its own end is in the middle", 2881)]
+    public void TheMessagesCopiesTakeTurns(string message, int follows)
+    {
+        var copies = clip("", ("news_text_mc_instance_0", clip("")), ("news_text_mc_instance_1", clip("")));
+        var player = new LumenPlayer(translated(movieOf(clip("", ("news_instance", clip("main", ("news_text_move_mc_instance", copies))))), "common/news_telop"), 1920, 1080);
+        player.Advance(LumenInputSnapshot.Empty);
+        player.Publish("screen.name", t("title"));
+        player.Publish("app.message", t(message));
+        float at(int copy) => find(player, $"news_instance/news_text_move_mc_instance/news_text_mc_instance_{copy}")!.Transform.X;
+        for (var tick = 1; tick < follows; tick++)
+            player.Emit("screen.told");
+        Assert.Equal((1 - follows, 0), (at(0), at(1)));
+        player.Emit("screen.told");
+        Assert.Equal(-1, at(1));
+    }
+
+    [Theory]
+    [InlineData(8, "3kyuu"), InlineData(11, "1dan"), InlineData(24, "14dan"), InlineData(29, "gaiden")]
+    public void ALoadingScreenShowsTheCoursesCrestAndPlaysOut(int rank, string crest)
+    {
+        var player = new LumenPlayer(translated(movieOf(clip("start in stop out end", ("dani_rank", clip("none 3kyuu 1dan 14dan gaiden")), ("save_caution", clip("")))), "loading"), 1920, 1080);
+        player.Advance(LumenInputSnapshot.Empty);
+        player.Publish("dan.rank", n(rank));
+        player.Publish("transition.phase", t("cover"));
+        Assert.Equal((10, crest, false), (player.CurrentFrame, label(player, "dani_rank"), find(player, "save_caution")!.Visible));
+        player.Publish("transition.phase", t("reveal"));
+        Assert.Equal((30, crest), (player.CurrentFrame, label(player, "dani_rank")));
     }
 
     private static readonly Clip Digit = clip("none num0 num1 num3 num5");

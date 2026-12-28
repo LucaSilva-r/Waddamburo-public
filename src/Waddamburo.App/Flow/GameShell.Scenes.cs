@@ -36,10 +36,7 @@ internal sealed partial class GameShell
 
 
     /// <summary>The system indicators (panels, coins, network), once loaded.</summary>
-    public ISystemIndicators? Indicators => _indicators;
-
-    /// <summary>The indicators restart with the next scene (it reloads under the same id).</summary>
-    public void ResetIndicatorScene() => _indicatorScene = null;
+    public Frontends.SystemIndicators? Indicators => _indicators;
 
     /// <summary>The active scene's uploaded textures, by the scene's texture index.</summary>
     public RenderTextureId[] SceneTextureIds => _presenter.Textures;

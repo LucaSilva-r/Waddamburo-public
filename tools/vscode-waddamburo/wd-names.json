@@ -2218,6 +2218,14 @@
       "sample": "true"
     },
     {
+      "name": "app.message",
+      "kind": "state",
+      "type": "text",
+      "scope": "app",
+      "description": "The message for the attract's players: the score server's banner, else the cabinet's own; no value without one.",
+      "sample": "Tournament on Sunday!"
+    },
+    {
       "name": "app.platform",
       "kind": "state",
       "type": "text",
@@ -2336,6 +2344,14 @@
       "scope": "app",
       "description": "The entry reads a card, refuses one, or waits for a drum to take it.",
       "sample": "false"
+    },
+    {
+      "name": "card.ready",
+      "kind": "state",
+      "type": "bool",
+      "scope": "app",
+      "description": "A cabinet can take players' cards: linked and online, its reader there (card.accepting: it does so now). No value at home.",
+      "sample": "true"
     },
     {
       "name": "card.accepting",

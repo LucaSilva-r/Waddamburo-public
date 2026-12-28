@@ -505,12 +505,6 @@ internal sealed partial class GameShell
             }
         if (_indicators is null)
             return;
-        if (_indicatorScene != Active.Id)
-        {
-            _indicatorScene = Active.Id;
-            // The new screen's own flow: a switch made inside another flow's tick (the entry's dan dojo) is not its.
-            _indicators.SetScene(_scenes.GetValueOrDefault(Active.Id, scene).ScreenFor(Active.Id));
-        }
         publishIndicators(_indicators.Scene, scene);
         _indicators.Advance();
     }

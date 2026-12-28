@@ -1,4 +1,5 @@
 using Waddamburo.App.Home;
+using Waddamburo.Formats.Package;
 using Waddamburo.Game;
 using Waddamburo.Game.Flow;
 using Waddamburo.Game.Gameplay;
@@ -9,6 +10,7 @@ using Waddamburo.Providers.Stock;
 using Waddamburo.Game.Don;
 using Waddamburo.Skins.Nijiiro;
 using Waddamburo.Skins.Nijiiro.Lua;
+using Waddamburo.Lumen.Runtime;
 
 namespace Waddamburo.App.Frontends;
 
@@ -33,10 +35,7 @@ internal sealed class NijiiroModule : FrontendModule
 
     public override IScreenCompositions Screens => NijiiroScreens.Instance;
 
-    public override ISkin CreateSkin() => new NijiiroSkin
-    {
-        Translator = static movie => GameShell.SkinScript(Scripts, movie, "translate.as"),
-    };
+    public override ISkin CreateSkin() => new NijiiroSkin();
 
     public override string? PackageRoot => Scripts;
 
@@ -105,7 +104,7 @@ internal sealed class NijiiroModule : FrontendModule
         NijiiroSongSelectRewrite.Script = GameShell.SkinScript(Scripts, "song_select");
         NijiiroEntryRewrite.Script = GameShell.SkinScript(Scripts, "entry");
         movies.Compose = static (archive, content, load) =>
-            NijiiroEntryRewrite.Compose(archive, NijiiroSongSelectRewrite.Compose(archive, content, load), load);
+            translated(archive, NijiiroEntryRewrite.Compose(archive, NijiiroSongSelectRewrite.Compose(archive, content, load), load));
         NijiiroSceneFlow.UseEnsoMovies(movies, shell.Arcade);
         // Our own screens' packages wear Nijiiro's art (read again for each load, then let go).
         if (movies.NulmRoot is { } lumen)
@@ -116,11 +115,30 @@ internal sealed class NijiiroModule : FrontendModule
                 }.Texture : null;
     }
 
-    // The game's own indicator movies, when its data is there.
+    // A movie of the game's with our script in front of it, where it has one (skins/nijiiro/<movie>/translate.as). As it is
+    // played: one that is a part of a screen of ours is that screen's to drive.
+    private static LumenMovieContent translated(string archive, LumenMovieContent content)
+    {
+        if (NijiiroGameplaySkin.TranslatorOf(archive) is { } movie && GameShell.SkinScript(Scripts, movie, "translate.as") is { } script)
+            foreach (var (part, file) in new[] { (movie, script), ("shared", GameShell.SkinScript(Scripts, "shared", "translate.as")!) }) // the last put in front runs first
+                content.Replace(MovieRescript.Translate(content.Definition, File.ReadAllText(file), $"{part}/translate.as"), content.Textures);
+        return content;
+    }
+
+    // The game's own indicator movies (skins/nijiiro/common), when its data is there: the network icon, the credit line, the
+    // card reader's and the QR camera's icons, the message bar over the credits and the songs one play gives. The players' join
+    // messages are the screens' own (CreditSide.tlb).
     public override FrontendIndicators? Indicators(GameShell shell) => shell.MovieContent.NulmRoot is null ? null
-        : new(NijiiroIndicators.Definition, scene => new NijiiroIndicators(scene, () => shell.Coins?.Credits,
-            () => shell.Arcade.Home ? null : shell.Sync.CardsTaken, () => shell.Sync.Notices.Banner ?? shell.Arcade.AttractMessage,
-            () => shell.Arcade.SongsPerSession), NijiiroIndicators.ResumeTimer);
+        : new([common("neticon"), common("credit"), common("banapass__check"), common("qr__check"), common("news_telop"), common("numberofstage")],
+            Over: [0], Under: [1, 2, 5, 3, 4],
+            // Its clock, where its song select has it.
+            (common("timer", 1789, 132), "se_common_v12a/timer_count"));
+
+    private static SceneLayerDefinition common(string name, float x = 0, float y = 0)
+    {
+        const float Scale = 1280f / 1920;
+        return new($"000_default/common/{name}.nulm", name, new LumenMatrix(Scale, 0, 0, Scale, x * Scale, y * Scale), LayerRoles.SystemIndicators);
+    }
 
     public override IReadOnlyList<SceneTransitionRoute> Routes => [.. EntryRoute,
         // The AI battle board.

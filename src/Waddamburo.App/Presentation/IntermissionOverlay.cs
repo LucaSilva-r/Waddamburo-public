@@ -69,7 +69,6 @@ internal sealed class IntermissionOverlay(SdlApplication application, LumenGameS
         movie.Publish("transition.title", LumenHostValue.FromBoolean(title));
         movie.Publish("transition.side", LumenHostValue.FromNumber(side));
         movie.Publish("transition.phase", LumenHostValue.FromString("cover"));
-        skin.Transitions.Cover(movie, title, side);
     }
 
     /// <summary>The shown movie uncovers what is under it (transition.phase "reveal").</summary>
@@ -79,7 +78,6 @@ internal sealed class IntermissionOverlay(SdlApplication application, LumenGameS
             return;
         movie.Publish("transition.title", LumenHostValue.FromBoolean(title));
         movie.Publish("transition.phase", LumenHostValue.FromString("reveal"));
-        skin.Transitions.Reveal(movie, title);
     }
 
     public void Clear()

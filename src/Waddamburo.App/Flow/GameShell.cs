@@ -410,9 +410,8 @@ internal sealed partial class GameShell : IDisposable
 
     private readonly Dictionary<SceneId, FlowScene> _scenes;
     private readonly WaiwaiOutcome? _diagnosticWaiwai;
-    private ISystemIndicators? _indicators;
+    private Frontends.SystemIndicators? _indicators;
     private RenderTextureId[] _indicatorTextures = [];
-    private SceneId? _indicatorScene;
     private readonly InputLatches _input = new();
     private bool _returnToAttract; // the entry gave up (applied on the next tick, outside its callbacks)
     // Arcade: the service menu (Escape, the test switch), the coin switches and the cabinet's running totals.

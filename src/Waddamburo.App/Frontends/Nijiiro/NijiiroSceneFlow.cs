@@ -414,7 +414,6 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
         if (_attract >= AttractTitle)
             _installation!.Audio.StopAll();
         _attract = NextAttract(_attract);
-        Shell.ResetIndicatorScene(); // the icons and the message bar come with the logo
         return open(NijiiroScreenId.Title, AttractScreens[_attract]);
     });
 
@@ -909,7 +908,6 @@ internal sealed partial class NijiiroSceneFlow(GameShell shell, EntryFlow entry,
                 Console.Error.WriteLine($"Nijiiro: the songs of {other.Root} are left out ({exception.Message}).");
             }
         }
-        NijiiroIndicators.Words = catalog.Wordlist;
         LumenPlayer.GameWord = catalog.Wordlist.GetValueOrDefault;
         if (Shell.Skin.Gameplay is Waddamburo.Skins.Nijiiro.NijiiroGameplaySkin skin)
             (skin.Wordlist, skin.English) = (catalog.Wordlist, English);

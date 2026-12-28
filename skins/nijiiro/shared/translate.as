@@ -8,6 +8,15 @@ _global.Nijiiro = {
         return number == undefined ? text : text.split("%s").join(String(number));
     },
 
+    // A field's text: there once its clip has played to it, its word once the game's list is read.
+    write: function(field, text) { if (field != undefined && field.text != text) field.text = text; },
+
+    // No link to the server (the network icon's cross).
+    offline: function() {
+        var state = Wd.get("network.state");
+        return state != "none" && state != "online" && state != "checking" && state != "noToken" && state != "unauthorized";
+    },
+
     // A dan requirement as the game words it: "34 or more", "Less than 8", "100% or higher".
     requirement: function(type, target) {
         var key = type == "soul_gauge" ? "requirement_soul_gauge_pre" : type == "bads" || type == "oks" ? "requirement_less_than_pre"

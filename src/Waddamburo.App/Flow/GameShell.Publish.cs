@@ -228,9 +228,12 @@ internal sealed partial class GameShell
             movie.Publish("credits.joinable", LumenHostValue.FromBoolean(joined.Count < 2 && !Credit.AiBattle && Credit.PartnerSide is null));
             movie.Publish("credits.shown", LumenHostValue.FromBoolean(!HideArcadeHud));
             movie.Publish("network.state", network);
+            movie.Publish("song.stages", Arcade.Home ? LumenHostValue.Undefined : LumenHostValue.FromNumber(Arcade.SongsPerSession));
+            movie.Publish("app.message", text((Sync.Notices.Banner ?? Arcade.AttractMessage)?.ReplaceLineEndings(" ")));
             movie.Publish("timer.left", timer);
             movie.Publish("timer.shown", LumenHostValue.FromBoolean(!HideArcadeHud));
             movie.Publish("card.busy", LumenHostValue.FromBoolean(shown == FlowScenes.Entry && Hosts.EntryCardPending));
+            movie.Publish("card.ready", Arcade.Home ? LumenHostValue.Undefined : LumenHostValue.FromBoolean(Sync.CardsTaken));
             movie.Publish("card.accepting", card is { } pairing ? LumenHostValue.FromBoolean(pairing.Accepting) : LumenHostValue.Undefined);
             movie.Publish("card.code", text(card?.Code));
             movie.Publish("card.codeSeconds", card?.Code is null ? LumenHostValue.Undefined : number(card.Value.Seconds));

@@ -241,13 +241,13 @@ internal sealed class HomeControls : IDisposable
     /// <summary>Home: loads the resume countdown drawn over a song coming out of pause.</summary>
     /// <param name="loader">Reads the movie.</param>
     /// <param name="own">The frontend's own timer; null: the indicators' time_counter.</param>
-    public void LoadResume(LumenGameSceneLoader loader, ResumeTimer? own = null)
+    public void LoadResume(LumenGameSceneLoader loader, (SceneLayerDefinition Movie, string Tick)? own = null)
     {
         if (!home)
             return;
         _resume = new ResumeCountdown((LumenGameSceneInstance)loader
-            .LoadAsync(ResumeCountdown.Definition(new SceneId("resume-countdown"), own), CancellationToken.None)
-            .AsTask().GetAwaiter().GetResult(), own);
+            .LoadAsync(ResumeCountdown.Definition(new SceneId("resume-countdown"), own?.Movie), CancellationToken.None)
+            .AsTask().GetAwaiter().GetResult());
         _resumeTick = own?.Tick;
         _resumeTextures = SceneTextures.Upload(_shell.Application, _resume.Scene);
     }

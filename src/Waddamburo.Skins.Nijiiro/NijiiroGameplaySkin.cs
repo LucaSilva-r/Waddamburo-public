@@ -96,12 +96,16 @@ public sealed class NijiiroGameplaySkin : IGameplaySkin
         || combo is 10 or 30 && course is TaikoCourse.Easy or TaikoCourse.Normal or TaikoCourse.Hard;
 
     /// <summary>
-    /// The folder of our translator for one of a play's movies, by the movie's own name; one for all the themed ones, which
-    /// go by their folder. Whether there is one is the caller's to find.
+    /// The folder of our translator for one of a play's movies, the loading screens or the ones every screen shares (common), by the movie's own
+    /// name; one for all a play's themed ones, which go by their folder. Whether there is one is the caller's to find.
     /// </summary>
     public static string? TranslatorOf(string archive)
     {
         var parts = archive.Split('/', '\\');
+        if (parts is [_, "common", var common])
+            return "common/" + Path.GetFileNameWithoutExtension(common);
+        if (parts.Length > 2 && parts[^2].StartsWith("loading", StringComparison.Ordinal))
+            return "loading";
         if (parts.Length < 3 || !archive.Contains("enso/", StringComparison.OrdinalIgnoreCase) && !archive.Contains("/enso_enshutsu/", StringComparison.OrdinalIgnoreCase))
             return null;
         var name = Path.GetFileNameWithoutExtension(parts[^1]);

@@ -29,6 +29,19 @@
      "color": "#ffffff"
     }
    ]
+  },
+  "loading-tip": {
+   "fit": "squeeze",
+   "layers": [
+    {
+     "grow": 4,
+     "color": "#000000"
+    },
+    {
+     "grow": 0,
+     "color": "#ffffff"
+    }
+   ]
   }
  }
 }

@@ -825,14 +825,6 @@ public sealed partial class LumenPlayer
         return true;
     }
 
-    // A timeline may replace a labelled clip after the host has populated it. Match its direct child
-    // by both names so sibling clips sharing the same text symbol can carry different labels.
-    private Dictionary<(string Clip, string Field), (string Text, int? Settings)>? _clipLabels;
-
-    /// <summary>Supplies text for all current and future instances of a field in a named clip.</summary>
-    public void SetClipLabel(string clip, string field, string text, int? settings = null) =>
-        (_clipLabels ??= [])[(clip, field)] = (text, settings);
-
     /// <summary>Sets the <c>text</c> variable on a named dynamic text field instance (or its first descendant text field).</summary>
     public bool SetInstanceText(string instancePath, string text)
     {

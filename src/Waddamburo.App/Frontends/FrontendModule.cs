@@ -1,4 +1,3 @@
-using Waddamburo.App.Home;
 using Waddamburo.Catalog;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.Platform.Sdl;
@@ -98,13 +97,6 @@ internal abstract class FrontendModule
     {
     }
 }
-
-/// <summary>A frontend's own system indicators.</summary>
-/// <param name="Definition">Their movies.</param>
-/// <param name="Create">Drives the loaded movies.</param>
-/// <param name="ResumeTimer">The countdown out of a paused song; null: Waddamburo's.</param>
-internal sealed record FrontendIndicators(Func<SceneId, SceneDefinition> Definition, Func<LumenGameSceneInstance, ISystemIndicators> Create,
-    ResumeTimer? ResumeTimer = null);
 
 /// <summary>
 /// The frontends built into this app. Each module's folder implements its partial method; without the folder the call

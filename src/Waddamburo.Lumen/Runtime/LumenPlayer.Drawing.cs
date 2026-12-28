@@ -911,15 +911,7 @@ public sealed partial class LumenPlayer
             return;
         var html = field.HtmlStringIndex < _movie.Strings.Length ? _movie.Strings[(int)field.HtmlStringIndex].Value : "";
         var own = fieldText(field, html);
-        string? text;
-        if (_clipLabels is not null && instance.Parent is { } parent && _clipLabels.TryGetValue((parent.Name, instance.Name), out var label))
-        {
-            text = label.Text;
-            if (label.Settings is { } settings)
-                own = own with { Settings = settings };
-        }
-        else
-            text = shownText(instance, own);
+        var text = shownText(instance, own);
         if (text is not { Length: > 0 })
             return;
         var bounds = _movie.Bounds[(int)field.BoundsIndex];

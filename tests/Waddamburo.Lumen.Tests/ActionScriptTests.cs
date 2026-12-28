@@ -366,39 +366,32 @@ public sealed class ActionScriptTests
     }
 
     [Fact]
-    public void ClipLabelsFollowTheirParentAndRefreshWhenOnlyTheStyleChanges()
+    public void AScriptGivesATextFieldAStyleOfTheSkins()
     {
         const string movie = """
             {
               "format": 1, "root": "main",
               "texts": { "label": { "rect": [0, 0, 200, 40], "size": 32 } },
-              "sprites": {
-                "panel": { "frames": 1, "layers": [
-                  { "character": "label", "name": "caption", "keys": [ { "frame": 0 } ] } ] },
-                "main": { "frames": 2, "layers": [
-                  { "character": "panel", "name": "first", "keys": [ { "frame": 0 } ] },
-                  { "character": "panel", "name": "second", "keys": [ { "frame": 1 } ] } ] }
-              }
+              "sprites": { "main": { "frames": 1, "layers": [
+                { "character": "label", "name": "caption", "keys": [ { "frame": 0 } ] } ] } }
             }
             """;
         var read = LmbSemanticReader.Read(LmbFile.Parse(MoviePackage.Assemble(movie, _ => "").Lmb),
             validationContext: new LmbSemanticValidationContext(0));
-        var player = new LumenPlayer(read.Value, 1280, 720);
-        player.SetClipLabel("first", "caption", "A");
-        player.SetClipLabel("second", "caption", "B");
-        var initial = Assert.Single(player.CreateRenderSnapshot().Quads);
-        Assert.True(Rendering.LumenTextSurface.TryParse(initial.NativeSurface!.Value, out _, out _, out _, out _, out _, out _, out var original));
-        var style = Rendering.LumenTextSurface.SettingsId("""{"fit":"squeeze"}""");
-        player.SetClipLabel("first", "caption", "A", style);
-        player.Advance(LumenInputSnapshot.Empty);
-        var labels = player.CreateRenderSnapshot().Quads.Select(quad =>
+        var player = new LumenPlayer(MovieRescript.Translate(read.Value,
+            "caption.text = 'A'; Wd.on('screen.told', function() { caption._textStyle = 'tip'; });", "test.as"), 1280, 720);
+        int? shown()
         {
+            var quad = Assert.Single(player.CreateRenderSnapshot().Quads);
             Assert.True(Rendering.LumenTextSurface.TryParse(quad.NativeSurface!.Value, out var text, out _, out _, out _, out _, out _, out var settings));
-            return (text, settings);
-        }).ToArray();
-        Assert.Contains(("A", style), labels);
-        Assert.NotEqual(original, style);
-        Assert.Contains(("B", original), labels);
+            Assert.Equal("A", text);
+            return settings;
+        }
+        player.Advance();
+        var own = shown();
+        player.Emit("screen.told");
+        Assert.NotEqual(own, shown());
+        Assert.Equal(Rendering.LumenTextSurface.SettingsId("""{"style":"tip"}"""), shown());
     }
 
     [Fact]

@@ -37,17 +37,9 @@ public interface ISkin
     Func<LumenTextureContent, LumenTextureContent>? Upscaled { set; }
 }
 
-/// <summary>What the skin does to an intermission movie as it covers and reveals, beyond the transition.* the movie reads itself.</summary>
+/// <summary>What the engine asks of a skin's intermission movies, beyond the transition.* they are told.</summary>
 public interface ITransitionSkin
 {
-    /// <summary>The movie covers the screen (it was told transition.phase).</summary>
-    /// <param name="movie">The intermission movie covering the screen.</param>
-    /// <param name="title">Whether to use the song-title transition.</param>
-    /// <param name="side">Whose colour: 0 the left drum, 1 the right, 2 both.</param>
-    void Cover(LumenPlayer movie, bool title, int side) { }
-
-    void Reveal(LumenPlayer movie, bool title) { }
-
     /// <summary>Ticks this intermission advances per game tick.</summary>
     int Speed(Scenes.SceneDefinition intermission) => 1;
 
