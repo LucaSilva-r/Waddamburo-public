@@ -106,12 +106,13 @@ public sealed partial class VgmstreamModule
     /// <summary>
     /// Decodes one sound of a file (<paramref name="subsong"/> from one; zero: its first) to a WAV with its loop points.
     /// Null when done, else what vgmstream said. Runs on any thread, several at once.
+    /// <paramref name="progress"/> is told how far into the file it is (0 to 1).
     /// </summary>
-    public string? Decode(string source, uint subsong, string wav)
+    public string? Decode(string source, uint subsong, string wav, Action<double>? progress = null)
     {
         using var input = File.OpenRead(source);
         using var output = new FileStream(wav, FileMode.Create, FileAccess.ReadWrite);
-        var files = new VgmstreamFiles("/in" + Path.GetExtension(source), input, "/out.wav", output);
+        var files = new VgmstreamFiles("/in" + Path.GetExtension(source), input, "/out.wav", output) { Progress = progress };
         List<string> arguments = ["vgmstream-cli", "-i", "-L", "-o", "/out.wav"];
         if (subsong != 0)
             arguments.AddRange(["-s", subsong.ToString(System.Globalization.CultureInfo.InvariantCulture)]);

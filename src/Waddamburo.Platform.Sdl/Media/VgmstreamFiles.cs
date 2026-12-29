@@ -17,6 +17,9 @@ internal sealed class VgmstreamFiles(string inputName, Stream input, string outp
     /// <summary>Makes the memory at least this many bytes.</summary>
     public Func<long, bool> Grow { get; set; } = static _ => false;
 
+    /// <summary>Told how far into the input it has read (0 to 1).</summary>
+    public Action<double>? Progress { get; init; }
+
     /// <summary>What it printed.</summary>
     public string Said => _said.ToString();
 
@@ -104,6 +107,8 @@ internal sealed class VgmstreamFiles(string inputName, Stream input, string outp
             if (got < target.Length)
                 break;
         }
+        if (opened.Stream == input && input.Length > 0)
+            Progress?.Invoke((double)opened.Position / input.Length);
         put(done, total);
         return 0;
     }

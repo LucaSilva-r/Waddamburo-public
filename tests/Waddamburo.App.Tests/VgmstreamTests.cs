@@ -71,6 +71,15 @@ public sealed class VgmstreamTests
             foreach (var wav in wavs)
                 Assert.True(expected.AsSpan().SequenceEqual(File.ReadAllBytes(wav)));
             Assert.NotNull(module.Decode(zip, 0, wavs[0])); // not a sound
+            var last = 0d;
+            Assert.Null(module.Decode(sound, 0, wavs[0], share => last = share));
+            Assert.InRange(last, .5, 1);
+            // How an import stops midway: what its progress throws comes out.
+            Assert.Throws<OperationCanceledException>(() => module.Decode(sound, 0, wavs[0], static share =>
+            {
+                if (share > .3)
+                    throw new OperationCanceledException();
+            }));
         }
         finally
         {

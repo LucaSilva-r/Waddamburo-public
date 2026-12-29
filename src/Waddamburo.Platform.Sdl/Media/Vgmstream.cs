@@ -58,7 +58,8 @@ public static class Vgmstream
     public static string? TryDecode(string path, uint sourceStreamIndex) => decode(path, sourceStreamIndex, requireOpus: false);
 
     /// <summary>Returns a persistent, cached Opus file suitable for transfer, or null on conversion failure.</summary>
-    public static string? TryPrepareOpus(string path, uint sourceStreamIndex = 0) => decode(path, sourceStreamIndex, requireOpus: true);
+    public static string? TryPrepareOpus(string path, uint sourceStreamIndex = 0, Action<double>? progress = null) =>
+        decode(path, sourceStreamIndex, requireOpus: true, progress);
 
     /// <summary>
     /// The Opus file beside a bank whose sounds an import converted for good (<see cref="ConvertInPlace"/>); null: not such a
@@ -73,14 +74,14 @@ public static class Vgmstream
     /// <summary>
     /// Turns a bank's <paramref name="streams"/> sounds into Opus files beside it and cuts it down to its header (names, loop
     /// points, volumes): a phone's copy, which then plays without vgmstream. False when one can't be decoded: the bank is
-    /// still whole then.
+    /// still whole then. <paramref name="progress"/> is told how far into the bank the decoding is (0 to 1).
     /// </summary>
-    public static bool ConvertInPlace(string bank, int streams)
+    public static bool ConvertInPlace(string bank, int streams, Action<double>? progress = null)
     {
         for (var stream = 1u; stream <= streams; stream++)
             if (Converted(bank, stream) is null)
             {
-                if (TryPrepareOpus(bank, stream) is not { } opus)
+                if (TryPrepareOpus(bank, stream, progress) is not { } opus)
                     return false;
                 File.Move(opus, besideName(bank, stream), overwrite: true);
             }
@@ -90,7 +91,7 @@ public static class Vgmstream
         return true;
     }
 
-    private static string? decode(string path, uint sourceStreamIndex, bool requireOpus)
+    private static string? decode(string path, uint sourceStreamIndex, bool requireOpus, Action<double>? progress = null)
     {
         if (Converted(path, sourceStreamIndex) is { } converted)
             return converted;
@@ -124,7 +125,7 @@ public static class Vgmstream
             return null;
         try
         {
-            if (vgmstream.Decode(source.FullName, sourceStreamIndex, partial) is { } problem)
+            if (vgmstream.Decode(source.FullName, sourceStreamIndex, partial, progress) is { } problem)
             {
                 Console.Error.WriteLine($"vgmstream could not decode {path}: {problem}");
                 File.Delete(partial);
@@ -145,6 +146,11 @@ public static class Vgmstream
             Console.Error.WriteLine($"vgmstream could not decode {path}: {exception.Message}");
             tryDelete(partial);
             return null;
+        }
+        catch (OperationCanceledException) // thrown by the caller's progress: how it stops a decode
+        {
+            tryDelete(partial);
+            throw;
         }
     }
 

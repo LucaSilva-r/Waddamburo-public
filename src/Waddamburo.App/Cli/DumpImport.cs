@@ -45,8 +45,8 @@ public sealed class DumpImport(string root, Func<string, string?> match)
     /// <summary>How far through the source being read (0 to 1).</summary>
     public double Progress => _source is { CanSeek: true, Length: > 0 } source ? (double)source.Position / source.Length : 0;
 
-    /// <summary>The names an archive lists, read from its directory alone (nothing is unpacked); none for an update package.</summary>
-    public static List<string> Names(Stream source)
+    /// <summary>The files an archive lists and their sizes, read from its directory alone (nothing is unpacked); none for an update package.</summary>
+    public static List<(string Name, long Size)> List(Stream source)
     {
         Span<byte> head = stackalloc byte[4];
         var read = source.ReadAtLeast(head, 4, throwOnEndOfStream: false);
@@ -56,10 +56,10 @@ public sealed class DumpImport(string root, Func<string, string?> match)
         if (head[..read] is [(byte)'P', (byte)'K', ..])
         {
             using var zip = new System.IO.Compression.ZipArchive(source, System.IO.Compression.ZipArchiveMode.Read, leaveOpen: true);
-            return [.. zip.Entries.Select(static entry => entry.FullName)];
+            return [.. zip.Entries.Select(static entry => (entry.FullName, entry.Length))];
         }
         using var archive = ArchiveFactory.OpenArchive(source);
-        return [.. archive.Entries.Select(static entry => entry.Key).OfType<string>()];
+        return [.. archive.Entries.Where(static entry => entry.Key is not null).Select(static entry => (entry.Key!, entry.Size))];
     }
 
     /// <summary>Imports one source (seekable: a file).</summary>
