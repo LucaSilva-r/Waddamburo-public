@@ -223,7 +223,6 @@ internal sealed class PlayerSetupController : IDisposable
         Array.Fill(_revealAt, -1);
         shell.Credit.EntrySetup = true;
         shell.Credit.EntryTrigger = side;
-        shell.ResetIndicatorScene();
     }
 
     // Each side's choice on its stand: its Don in the chosen look (options show as text instead) and
@@ -253,8 +252,6 @@ internal sealed class PlayerSetupController : IDisposable
             }
             entry.SetSetupSide(side, _shownChoice[side]!.HasDon, board: true);
         }
-        // Both drums show their choice: no "hit the drum to start" bubble during the setup.
-        shell.Indicators?.SetupPanels(false, false);
     }
 
     // The costume smoke covers the stand from ~6 ticks and bursts at ~54: the Don swaps under it, and text
@@ -332,7 +329,7 @@ internal sealed class PlayerSetupController : IDisposable
         // text only once the smoke has burst.
         var live = _flow is { IsOpen: true } setup && shell.Hosts.Entry is { SetupMode: true } ? setup.Columns() : null;
         // Our entry shows the names itself (player.name); the tags over the boards are for the game's.
-        if (live is null && shell.Hosts.Entry?.Movie?.UsesProvider != true && shell.Active.Player.Layers.Any(static layer => layer.Player.UsesProvider))
+        if (live is null && shell.Hosts.Entry?.Movie?.UsesProvider != true && shell.Active.Player.Layers.Any(static layer => layer.Player.UsesProvider && !layer.Player.Translated))
             return [];
         var columns = live?.Select((column, side) => column with { Choice = _shownChoice[side] ?? column.Choice }).ToArray();
         bool[] standVisible = [shell.Tick >= _revealAt[0], shell.Tick >= _revealAt[1]];
@@ -375,7 +372,6 @@ internal sealed class PlayerSetupController : IDisposable
     {
         shell.Sounds?.Play("attract.exit");
         shell.Credit.EntrySetup = false;
-        shell.ResetIndicatorScene(); // the entry reloads under the same id: its indicators start over
         shell.Players.Reset();
         shell.Credit.SongsPlayed = 0;
         for (var side = 0; side < 2; side++)

@@ -56,7 +56,7 @@ internal sealed class WaddamburoResultFlow(GameShell shell, GameplayFlow gamepla
             return;
         }
         var plays = Shell.PlayResults();
-        ResultNames.Publish(movie, plays, Shell.Credit);
+        ResultNames.Publish(movie, plays, Shell.Credit, Shell.Hosts.CreditNext);
         foreach (var name in (string[])["song.title", "song.subtitle", "song.artist", "song.genre", "song.source"])
             movie.Publish(name, Shell.Gameplay.Provided(name));
         for (var lane = 0; lane < plays.Count; lane++)

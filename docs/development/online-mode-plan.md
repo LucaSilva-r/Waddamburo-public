@@ -14,7 +14,7 @@ frontend runs. Green lobby movies later read the same names and drop the adapter
 
 Nijiiro (2026-12-26) uses the same adapter: its entry has an Online board (home, one player who may play online), the
 lobby is Waddamburo's own movie with the entry's music, and its Song Select shows the other player as the second side.
-Cursor boards travel in Green's numbering (0 back, 1 options, 2 drum sound, then the courses); `skins/nijiiro` has no
+Cursor boards travel in Green's numbering (0 back, 1 options, 2 drum sound, then the courses); `games/nijiiro/skin` has no
 drum sound board and converts both ways. Its results return to the room by themselves after 20 seconds.
 
 ## Decisions (user, 2026-12-06)

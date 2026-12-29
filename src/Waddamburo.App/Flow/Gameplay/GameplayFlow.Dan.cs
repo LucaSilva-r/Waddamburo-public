@@ -153,7 +153,7 @@ internal sealed partial class GameplayFlow
 
         public override void SongStarts() => ShowSong();
 
-        // At each song's start: the between-songs card (GameDanCard), and song_info's title, genre and number.
+        // At each song's start: the between-songs card, and song_info's title, genre and number.
         private void ShowSong()
         {
             var song = songs[_song];
@@ -167,7 +167,6 @@ internal sealed partial class GameplayFlow
                 Genre = Shell.Dan.Genre(song.Descriptor),
                 Stage = _song + 1,
             };
-            Flow.screen.ShowNextSong(Flow.genreLabel(), Shell.Credit.SongInfo);
             Flow.showSongTitle(song);
             Shell.Gameplay.Emit("dan.songStart", LumenHostValue.FromNumber(_song + 1));
             Shell.Sounds?.Play("dan.songDoors"); // Nijiiro's; Green's card movie asks for its own

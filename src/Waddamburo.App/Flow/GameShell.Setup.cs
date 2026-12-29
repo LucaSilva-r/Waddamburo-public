@@ -12,7 +12,6 @@ using Waddamburo.Lumen.Provider;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.Platform.Sdl;
 using Waddamburo.Platform.Sdl.Media;
-using Waddamburo.Skins.Green.Sound;
 
 namespace Waddamburo.App.Flow;
 
@@ -48,22 +47,9 @@ internal sealed partial class GameShell
                 // Placeholder too: the benchmark puts its lane here.
                 Screens.Gameplay(FlowScenes.Benchmark, Random.Shared, EnsoLayout),
                 start is StartScene.DaniResultFail or StartScene.DaniResultClear ? Screens.DaniResults
-                    : _diagnosticWaiwai is null ? Screens.Results : Waddamburo.Skins.Green.GreenScenes.WaiwaiResults,
+                    : _diagnosticWaiwai is null ? Screens.Results : Screens.WaiwaiResults,
             ]),
-            // The entry's start (ours asks the same): Song Select. Waddamburo's frontend has no other way out of it.
-            !Frontend.GameMovies ? [new SceneTransitionRoute(FlowScenes.Entry, new LumenSceneRequest(1, 0, 0), FlowScenes.SongSelect),
-                // Nijiiro's AI battle board.
-                .. Frontend.ScriptedScreens ? [new SceneTransitionRoute(FlowScenes.Entry, new LumenSceneRequest(10, 0, 0), FlowScenes.SongSelect)]
-                    : Array.Empty<SceneTransitionRoute>()] : [
-                new SceneTransitionRoute(FlowScenes.Entry, new LumenSceneRequest(1, 0, 0), FlowScenes.SongSelect),
-                // Mode select's AI battle (traced SetNextScene(10, 0, 0)): its own song select (Players.ChooseMode).
-                new SceneTransitionRoute(FlowScenes.Entry, new LumenSceneRequest(10, 0, 0), FlowScenes.SongSelect),
-                // Mode select's ごほうびショップ (traced SetNextScene(3, 0, 0)): the reward shop, then Song Select.
-                new SceneTransitionRoute(FlowScenes.Entry, new LumenSceneRequest(3, 0, 0), FlowScenes.RewardShop),
-                // The entry gives up (a card declined, or its dialog timed out, with nobody joined and no
-                // credits: TerminateEntry -> SetNextScene(0)): back to the attract loop.
-                new SceneTransitionRoute(FlowScenes.Entry, new LumenSceneRequest(0, 0, 0), FlowScenes.Logo),
-            ]);
+            Module?.Routes ?? Frontends.FrontendModule.EntryRoute);
 
     private string? besideSettings(string file) =>
         Options.ArcadePath is { } arcade ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(arcade))!, file) : null;
@@ -80,9 +66,9 @@ internal sealed partial class GameShell
                 : Arcade.Home ? scores.RecentCharts(ScoreProfile.LocalGuestBaid) : null,
             Dan = Dan,
             // Art this Green lacks: the folder's name is drawn instead (a missing art's fill would be unresolvable).
-            HasAiChallengeArt = () => _art.HasFeatureBoard(SongSelectCatalogView.AiChallengeArt),
+            HasAiChallengeArt = () => _art.Game?.HasFeatureBoard(SongSelectCatalogView.AiChallengeArt) == true,
             AiChallenge = () => AiBattle.Ranks.RankOf(AiBattle.Standing().Points) == 10 ? Events.AiChallenge : null,
-            Event = () => Events.Current is { Art: { } art } running && !_art.HasFeatureBoard(art) ? running with { Art = null } : Events.Current,
+            Event = () => Events.Current is { Art: { } art } running && _art.Game?.HasFeatureBoard(art) != true ? running with { Art = null } : Events.Current,
             InOnlineRoom = () => Room.Session is not null,
             Received = ReceivedSongs.Find,
             RandomSongFolder = () => Arcade.RandomSongFolder,
@@ -106,79 +92,14 @@ internal sealed partial class GameShell
             ? DiagnosticSwitches.ResultPlayers == "2" ? [diagnostic, diagnostic] : [diagnostic]
             : [];
 
-    // The frontend's screen hosts: Green's (the game's movies, traced) or Waddamburo's (ours, on the provider).
+    // The frontend's screen hosts: a game's (its movies) or Waddamburo's (ours, on the provider).
     private IScreenHosts createHosts(GameFlowSession flow, SongCatalogSnapshot snapshot, TaikoPlayResult? diagnosticResult,
         Func<SongDescriptor, int[]> supportCounts)
     {
         var select = Select = createSelect(snapshot);
-        var rankings = Rankings = Sync.Online ? new Waddamburo.Features.Rankings.RankingsModule(Sync.RankingClient, ChartHashes) : null;
-        if (!Frontend.GameMovies)
-            return new Frontends.WaddamburoScreenHosts(Credit, select.CreateSession, Players.Join, () => Options.Countdown && !Arcade.TimerFreeze) { Coins = Coins };
-        return new Waddamburo.Skins.Green.GreenScreenHosts(
-            Credit,
-            Shop,
-            Rewards,
-            AiBattle,
-            Dan,
-            select.CreateSession,
-            flow,
-            snapshot,
-            Titles,
-            GreenSounds,
-            Don,
-            Previews is null ? TracePreviewController.Instance : Previews,
-            Options.Countdown,
-            PlayResults,
-            () => Arcade,
-            Coins)
-        {
-            Favourites = select.Favourites,
-            RankingWanted = rankings is null ? null : rankings.Want,
-            Rankings = rankings is null ? null : rankings.For,
-            SupportCounts = supportCounts,
-            ShowOni = () => Arcade.ShowOni,
-            HideArcadeHud = () => HideArcadeHud,
-            TimerFreeze = () => Arcade.TimerFreeze,
-            CopyrightPages = _art.CopyrightPages,
-            Crowns = Crowns,
-            CardClaimed = CardClaimed,
-            // A card given to the drum, or the account chosen for it in the home player setup.
-            PlayerLook = side => TaikoGuest.Profiles[side]?.Look,
-            // An account owns every costume but what "Only what I earned" still locks.
-            OwnedCostumes = (side, set) => TaikoGuest.Profiles[side] is not { } profile ? null
-                : Enumerable.Range(0, _art.CostumeCount(set)).Except(set switch
-                {
-                    0 => profile.Locked?.Kigurumi ?? [],
-                    1 => profile.Locked?.Head ?? [],
-                    _ => profile.Locked?.Body ?? [],
-                }).ToArray(),
-            ServerOnline = () => Sync.Health?.State == Waddamburo.App.Online.LinkState.Online,
-            OnlineAvailable = () => Lobby.Available,
-            StartOnline = () => StartOnline() is not { } refused || refusedOnline(refused),
-            // Home boards show the account's public name (or Guest), drawn by the entry overlay.
-            PlayerName = side => Arcade.Home ? TaikoGuest.Profiles[side]?.DisplayName ?? Strings.T("setup.guest") : TaikoGuest.Profiles[side]?.DisplayName,
-            LayerLoading = host =>
-            {
-                // Online songs and ghost battles return to the original solo drum.
-                if (host is "song-select" && Players.OnlineTwoPlayers)
-                    Players.PlayOnlineAsTwoPlayers(false);
-                if (Don is null) return;
-                if (host is "result" or "retry" or GameplaySceneComposition.StaticHostId)
-                    Don.MapPlayerZero = Credit.PlayerSide == 1 && !Credit.TwoPlayers;
-                else if (host is "player-entry" or "song-select" or "gameover" or "tutorial" or "dani-select")
-                    Don.MapPlayerZero = false;
-            },
-            CardDialog = open => _indicators?.CardDialog(open),
-            ReturnToAttract = () => _returnToAttract = true,
-            PaidDrums = Players.JoinedSides,
-            EntryJoined = side =>
-            {
-                Players.Join(side);
-                // Home: the player setup drives the panels itself (SetupPanels).
-                if (Coins is not null || _indicators?.Rejoin == true || !Arcade.Home)
-                    _indicators?.EntryJoined();
-            },
-        };
+        Rankings = Sync.Online ? new Waddamburo.Features.Rankings.RankingsModule(Sync.RankingClient, ChartHashes) : null;
+        return Module?.Hosts(this, flow, snapshot, supportCounts)
+            ?? new Frontends.WaddamburoScreenHosts(Credit, select.CreateSession, Players.Join, () => Options.Countdown && !Arcade.TimerFreeze) { Coins = Coins };
     }
 
     // The sounds the engine's names play, the first that has one: the user's pack (USRDIR/waddamburo/sounds), the skin's
@@ -187,12 +108,13 @@ internal sealed partial class GameShell
     // ponytail: free_movies is read once, at start.
     // sound.play requests so far: a drum press a movie answers with its own sound plays no ui.don / ui.ka.
     private int _skinSounds;
+    private string? _lastSkinSound;
 
     private GameSounds createSounds(AudioEngine audio, string? soundRoot, string? arcadePath)
     {
-        var green = new GreenSoundSet(soundRoot ?? Path.Combine(AppContext.BaseDirectory, "sounds"));
-        // Waddamburo's frontend never plays the game's sounds: a name no pack has is silent.
-        ISoundSet set = soundRoot is null || !Frontend.GameSounds ? new SilentSoundSet() : green;
+        // A frontend that plays none of a game's sounds: a name no pack has is silent.
+        var game = Module?.GameSounds(soundRoot);
+        ISoundSet set = soundRoot is null || game is null ? new SilentSoundSet() : game;
         if (soundRoot is null || Arcade.FreeMovies || !Frontend.GameSounds)
         {
             // The skin's sounds (drums, coins, its menus' cues; an empty list silences a name): the bundled skin, then the
@@ -206,14 +128,11 @@ internal sealed partial class GameShell
                 if (pack is not null && SoundPack.Load(pack, set) is { } loaded)
                     set = loaded;
         }
-        // Nijiiro's frontend: its own banks, the skin's for the names it has no sound for.
-        if (Frontend == Frontends.Frontend.Nijiiro && Frontends.NijiiroSceneFlow.DataFolder(Arcade) is { } nijiiro)
-            set = new Waddamburo.Skins.Nijiiro.NijiiroSoundSet(Path.Combine(nijiiro, "sound"), set);
+        set = Module?.Sounds(Arcade, set) ?? set;
         if (arcadePath is not null && SoundPack.Load(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(arcadePath))!, "sounds"), set) is { } own)
             set = own;
         var sounds = new GameSounds(audio, set);
-        GreenSounds = !Frontend.GameSounds ? null
-            : new GreenScreenSounds(new Waddamburo.Skins.Green.Sound.GreenSounds(green, sounds.Bank), sounds.StopAll);
+        Module?.SetUpSounds(sounds);
         // Any movie of ours may ask for a sound by name, for a drum's side and tone or centred.
         WdRequests.App = new WdRequests("app").Handle("sound.play", arguments =>
         {
@@ -222,8 +141,24 @@ internal sealed partial class GameShell
             int? drum = arguments.Length > 1 && arguments[1].Kind == LumenHostValueKind.Number && arguments[1].AsNumber() is 1 or 2
                 ? (int)arguments[1].AsNumber() - 1 : null;
             sounds.Play(new SoundRequest(name.AsString(), drum, drum is { } side ? TaikoGuest.Tones[side] : 0,
-                Mode: Credit.AiBattle ? "ai" : Credit.Waiwai ? "waiwai" : null));
+                Mode: Credit.AiBattle ? "ai" : Credit.Waiwai ? "waiwai" : null), trace: name.AsString() != _lastSkinSound); // a count's ticks: said once
+            _lastSkinSound = name.AsString();
             _skinSounds++;
+            return null;
+        }).Handle("screen.music", arguments =>
+        {
+            if (arguments is [] or [{ Kind: LumenHostValueKind.Undefined }, ..])
+            {
+                sounds.StopScreenMusic();
+                return null;
+            }
+            if (arguments is not [{ Kind: LumenHostValueKind.Text } track, ..])
+                return "screen.music takes a track's name, or none";
+            sounds.StartScreenMusic(track.AsString(), loop: arguments is not [_, { Kind: LumenHostValueKind.Boolean } once, ..] || !once.AsBoolean());
+            return null;
+        }).Handle("sound.stop", _ =>
+        {
+            sounds.StopAll();
             return null;
         }).Handle("notices.open", _ =>
         {
@@ -255,58 +190,5 @@ internal sealed partial class GameShell
         [FlowScenes.Benchmark] = benchmark,
         [FlowScenes.Result] = new Frontends.WaddamburoResultFlow(this, gameplay),
         [FlowScenes.Online] = new OnlineFlow(this),
-    };
-
-    // Nijiiro's frontend: its Lua scenes around the engine's gameplay (Song Select's flow starts the songs it picks).
-    private Dictionary<SceneId, FlowScene> nijiiroFlows(EntryFlow entry, SongSelectFlow songSelect, GameplayFlow gameplay, CalibrationFlow calibration,
-        BenchmarkFlow benchmark)
-    {
-        var scenes = new Frontends.NijiiroSceneFlow(this, entry, songSelect);
-        Select.Folders = scenes.SongFolders;
-        return new()
-        {
-            [FlowScenes.Boot] = scenes,
-            [FlowScenes.Entry] = scenes,
-            [FlowScenes.SongSelect] = scenes,
-            [FlowScenes.Result] = scenes,
-            [FlowScenes.DaniSelect] = scenes,
-            [FlowScenes.AiStory] = scenes,
-            [FlowScenes.AiTutorial] = scenes,
-            [FlowScenes.Gameplay] = gameplay,
-            [FlowScenes.Calibration] = calibration,
-            [FlowScenes.Benchmark] = benchmark,
-            [FlowScenes.Online] = new Frontends.NijiiroSceneFlow.OnlineLobbyFlow(this, scenes),
-            [FlowScenes.DonRoom] = DonRoom = new Frontends.NijiiroSceneFlow.TaikOnlineFlow(this, scenes),
-        };
-    }
-
-    // Which flow runs each scene.
-    private static Dictionary<SceneId, FlowScene> flowTable(AttractFlow attract, EntryFlow entry, SongSelectFlow songSelect,
-        GameplayFlow gameplay, CalibrationFlow calibration, BenchmarkFlow benchmark, CreditEndFlow ending, OnlineFlow online, DonRoomFlow donRoom) => new()
-    {
-        [FlowScenes.Boot] = attract,
-        [FlowScenes.Logo] = attract,
-        [FlowScenes.Title] = attract,
-        [FlowScenes.Caution] = attract,
-        [FlowScenes.Movie] = attract,
-        [FlowScenes.Entry] = entry,
-        [FlowScenes.SongSelect] = songSelect,
-        [FlowScenes.Tutorial] = songSelect,
-        [FlowScenes.WaiwaiTutorial] = songSelect,
-        [FlowScenes.AiTutorial] = songSelect,
-        [FlowScenes.AiStory] = songSelect,
-        [FlowScenes.DaniSelect] = songSelect,
-        [FlowScenes.Gameplay] = gameplay,
-        [FlowScenes.Calibration] = calibration,
-        [FlowScenes.Benchmark] = benchmark,
-        [FlowScenes.Result] = ending,
-        [FlowScenes.Retry] = ending,
-        [FlowScenes.GameOver] = ending,
-        [FlowScenes.AiRemind] = ending,
-        [FlowScenes.AiRankUp] = ending,
-        [FlowScenes.AiReward] = ending,
-        [FlowScenes.RewardShop] = ending,
-        [FlowScenes.Online] = online,
-        [FlowScenes.DonRoom] = donRoom,
     };
 }

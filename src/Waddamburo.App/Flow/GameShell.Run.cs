@@ -7,7 +7,6 @@ using Waddamburo.Game.Scenes;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.Platform.Sdl;
 using Waddamburo.App.Home;
-using Waddamburo.Skins.Green.Screens;
 
 namespace Waddamburo.App.Flow;
 
@@ -104,21 +103,24 @@ internal sealed partial class GameShell
             StartScene.AiRankUp => FlowScenes.AiRankUp,
             StartScene.AiReward => FlowScenes.AiReward,
             StartScene.RewardShop or StartScene.RewardShop2P => FlowScenes.RewardShop,
+            StartScene.Tutorial => FlowScenes.Tutorial,
             StartScene.WaiwaiTutorial => FlowScenes.WaiwaiTutorial,
             StartScene.AiTutorial => FlowScenes.AiTutorial,
             StartScene.AiStory => FlowScenes.AiStory,
             StartScene.Online => FlowScenes.Online,
             _ => throw new ArgumentOutOfRangeException(nameof(Options.StartScene)),
         };
+        if (Options.StartScene == StartScene.DaniSelect)
+            Dan.Series = Frontend.ScriptedScreens ? Dan.NijiiroSeries() : Arcade.DanSeries;
         if (Options.StartScene == StartScene.DaniGameOver)
-            Catalog.Replace(Waddamburo.Skins.Green.GreenScenes.DaniGameOver);
+            Catalog.Replace(Screens.DaniGameOver!);
         if (Options.StartScene == StartScene.RewardGameOver)
         {
             // A first credit ever: 900 medals before it, every bonus.
             // Traced session-rewards-6's two kigurumi (43, 44), plus a head and a song.
             Rewards.Show(new(0, 900, Waddamburo.Game.Scores.DonMedals.ForCredit(null, DateOnly.FromDateTime(DateTime.Now)),
                 [new(3, 43, null), new(3, 44, null), new(5, 119, null), new(1, 819, "csmclr")]));
-            Catalog.Replace(Waddamburo.Skins.Green.GreenScenes.RewardGameOver);
+            Catalog.Replace(Screens.RewardGameOver!);
         }
         if (Options.StartScene is StartScene.RewardShop or StartScene.RewardShop2P)
         {
@@ -143,6 +145,8 @@ internal sealed partial class GameShell
                 Credit.TwoPlayers = true;
             }
         }
+        if (Options.StartScene is StartScene.Tutorial or StartScene.WaiwaiTutorial or StartScene.AiTutorial or StartScene.AiStory)
+            Players.Join(0);
         if (Options.StartScene == StartScene.WaiwaiTutorial) Credit.Waiwai = true;
         // Direct song select skips entry, so join the requested drums here.
         if (Options.StartScene == StartScene.SongSelect2P)
@@ -173,18 +177,10 @@ internal sealed partial class GameShell
         {
             Scenes.Activate();
             Console.WriteLine($"Showing {Active.Id} at launch.");
-            var indicatorScene = new SceneId("system-indicators");
-            // Nijiiro's frontend: the game's own indicator movies, when its data is there (else ours).
-            var nijiiroIndicators = Frontend.ScriptedScreens && MovieContent.NulmRoot is not null;
-            var indicators = (LumenGameSceneInstance)_loader.LoadAsync(Frontend.GameMovies ? SystemIndicators.Definition(indicatorScene)
-                : nijiiroIndicators ? Frontends.NijiiroIndicators.Definition(indicatorScene)
-                : Frontends.WaddamburoIndicators.Definition(indicatorScene), CancellationToken.None).AsTask().GetAwaiter().GetResult();
-            _indicators = Frontend.GameMovies
-                    ? new SystemIndicators(indicators) { Coins = Coins, HideCoinType = () => HideArcadeHud, HideCard = () => Arcade.Home, AiBattle = Credit.AiBattle }
-                : nijiiroIndicators ? new Frontends.NijiiroIndicators(indicators, () => Coins?.Credits,
-                    () => Arcade.Home ? null : Sync.CardsTaken, () => Sync.Notices.Banner ?? Arcade.AttractMessage, () => Arcade.SongsPerSession)
-                : new Frontends.WaddamburoIndicators(indicators);
-            _home.LoadResume(_loader, nijiiroIndicators ? Frontends.NijiiroIndicators.ResumeTimer : null);
+            var which = Module?.Indicators(this) ?? Frontends.FrontendIndicators.Waddamburo;
+            _indicators = new((LumenGameSceneInstance)_loader.LoadAsync(new SceneDefinition(SceneDefinition.CurrentVersion,
+                new SceneId("system-indicators"), which.Movies), CancellationToken.None).AsTask().GetAwaiter().GetResult(), which);
+            _home.LoadResume(_loader, which.ResumeTimer);
             loadNoticeMovie();
             loadCardMovie();
             loadSettingsMovie();
@@ -200,7 +196,6 @@ internal sealed partial class GameShell
                 Sync.Notices.AddLocal(text, (NoticeSeverity)(index % 3));
             if (DiagnosticSwitches.NoticeOpen)
                 _notices?.Toggle();
-            _indicators.NetworkIcon = Sync.Health is { } health ? () => health.IconType : null;
             _indicatorTextures = SceneTextures.Upload(Application, _indicators.Scene);
             // Everything is up: the check screen goes, the first scene takes the window.
             _boot?.Done();
@@ -226,10 +221,9 @@ internal sealed partial class GameShell
                     _input.Frame(keyboard);
                     // ponytail: WADDAMBURO_SHOTS=first:every:last:folder saves a screenshot every few ticks (frame
                     // sequences to compare two movies' animations headless).
-                    if (s_shots is { } shots && Tick >= Math.Max(shots.First, _nextShot) && Tick <= shots.Last)
+                    if (s_shots is { } shots && Tick - ShotsFrom is { } at && at >= Math.Max(shots.First, _nextShot) && at <= shots.Last)
                     {
-                        var at = Tick;
-                        _nextShot = Tick + shots.Every;
+                        _nextShot = at + shots.Every;
                         Application.CaptureNextFrame = capture => ScreenshotWriter.Write(Path.Combine(shots.Folder, $"t{at:00000}.png"), capture);
                     }
                     if (_gameplay.Reviewing && !keyboard.Presses.IsEmpty && !GameActions.Pressed(keyboard, GameAction.Screenshot))
@@ -280,7 +274,8 @@ internal sealed partial class GameShell
         {
             Application.Recorder?.Dispose();
             Application.Recorder = null;
-            _attract.Dispose();
+            foreach (var flow in _scenes.Values.Distinct().OfType<IDisposable>())
+                flow.Dispose();
             Overlay.Dispose();
             _presenter.Dispose();
             SceneTextures.Release(Application, _indicatorTextures);

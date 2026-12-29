@@ -27,7 +27,8 @@ run() { # name ticks args...
 }
 # Every run gets its own scratch game folder (the game's data and custom songs linked in), so none touches
 # the real settings or scores, parallel runs don't share a score database, and a song never pauses when
-# the window loses focus.
+# the window loses focus. No server, which refuses twenty runs at once; only dan
+# needs it, for its courses.
 home() { # name -> the folder
     local home="$out/home/$1"
     mkdir -p "$home/waddamburo"
@@ -35,6 +36,7 @@ home() { # name -> the folder
         [ -e "$root/$linked" ] && ln -sfn "$root/$linked" "$home/$linked"
     done
     printf 'mode = home\ndev_no_focus_pause = true\nmaster_volume = 0\n' > "$home/waddamburo/config.cfg"
+    [ "$1" = mode-dan ] || echo 'server =' >> "$home/waddamburo/config.cfg"
     echo "$home"
 }
 game() { local name=$1 ticks=$2; shift 2; run "$name" "$ticks" "$(home "$name")" "$@"; }
@@ -86,5 +88,5 @@ for log in "$out"/*.log; do
         *) echo "$lines" ;;
     esac
 done > "$out/transitions.txt"
-grep -l "Smoke failed\|Unhandled exception" "$out"/*.log 2>/dev/null | sed 's/^/FAILED: /'
+grep -l "Smoke failed\|Unhandled exception\|no such callback" "$out"/*.log 2>/dev/null | sed 's/^/FAILED: /'
 echo "transitions: $out/transitions.txt"

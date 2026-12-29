@@ -82,9 +82,6 @@ public interface ISoundPlayer
     /// <summary>Streams a track on the music bus; null when it is unavailable.</summary>
     SoundHandle? PlayMusic(SoundSource music, bool loop);
 
-    /// <summary>Decodes a track now and returns what starts it (replacing the last one started so); null when unavailable.</summary>
-    Action? PrepareMusic(SoundSource music, bool loop);
-
     bool IsPlaying(SoundHandle? handle);
 
     /// <summary>Fades a sound or track out.</summary>
@@ -97,12 +94,6 @@ public interface ISoundPlayer
     bool IsVoicePlaying { get; }
 
     void StopVoice();
-
-    /// <summary>Stops the voices when the latest one is the sound <paramref name="latest"/> picks.</summary>
-    void StopVoiceIf(Func<SoundSource, bool> latest);
-
-    /// <summary>The latest voice once more, unless a voice is sounding.</summary>
-    void ReplayLatestVoice();
 
     /// <summary>Everything but the coin channel stops.</summary>
     void StopAll();

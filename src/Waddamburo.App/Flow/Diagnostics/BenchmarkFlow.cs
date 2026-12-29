@@ -75,8 +75,8 @@ internal sealed class BenchmarkFlow(GameShell shell) : FlowScene(shell)
         var authored = _chart;
         if (Play?.Layout is { } path)
         {
-            if (!Shell.Frontend.GameMovies)
-                throw new ArgumentException("--play-layout requires the Green frontend.");
+            if (!Shell.Frontend.Layouts)
+                throw new ArgumentException("--play-layout needs a frontend with layouts (Green's).");
             var tracks = ChartModFile.ReadTracks(File.ReadAllBytes(path), null);
             _chart = ChartModFile.ApplyLayout(_chart, tracks);
             Shell.Application.Squeeze43 = tracks.TryGetValue("camera.aspect", out var aspect) && aspect.Any(key => key.Value < 1);
@@ -92,6 +92,7 @@ internal sealed class BenchmarkFlow(GameShell shell) : FlowScene(shell)
         var course = Play?.Course ?? TaikoCourse.Oni;
         Shell.Gameplay.Start(charts, Shell.Active, [.. charts.Select(_ => course)]);
         _startTick = Shell.Tick;
+        Shell.ShotsFrom = Shell.Tick;
         // Only the song runs flat out: boot and loading wait on real time, and ticks raced through them would differ.
         Shell.Application.OneTickPerFrame = Play is not null && Shell.Headless;
         _bot = new GameplayAutoplay(charts, 0);

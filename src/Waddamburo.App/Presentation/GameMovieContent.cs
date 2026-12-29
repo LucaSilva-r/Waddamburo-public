@@ -34,8 +34,6 @@ internal static class GameMovieContent
         // Cached upscales replace textures as movies decode (opt-in): the GPU only ever gets those.
         source.Decoded = (archive, content) => patch(skin, archive, content, source.NulmRoot,
             upscale is not null && settings().UpscaleTextures && application.ShowUpscaled ? (upscale, application.SupportsBc7) : null);
-        if (skin is Waddamburo.Skins.Green.GreenSkin green)
-            green.EntryBackup = Path.Combine(lumenRoot, "entry", "packeddata.orig.ddp");
         if (upscale is not null)
         {
             upscale.LumenRoot = lumenRoot;

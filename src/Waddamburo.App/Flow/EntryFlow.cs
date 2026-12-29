@@ -155,6 +155,7 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
         {
             var requests = new WdRequests("entry");
             Requests?.Invoke(requests);
+            Shell.Hosts.Entry?.Take(requests);
             requests.Handle("session.start", startMode).Handle("player.join", join)
                 .Handle("entry.consumeBack", _ => { _backHandled = true; return null; })
                 .Handle("drum.sounds", arguments =>
@@ -190,8 +191,8 @@ internal sealed class EntryFlow(GameShell shell) : FlowScene(shell)
         {
             _ready = true;
             host.InitInfo();
-            // Our menu plays the libraries' songs (the music player) instead of the entry's jingle; Green keeps its jingle.
-            if (Requests is null && !Shell.Frontend.GameMovies && Shell.Jukebox is { Active: false } jukebox && Shell.Options.JinglePath is null)
+            // Our menu plays the libraries' songs (the music player) instead of the entry's jingle; a game keeps its jingle.
+            if (Requests is null && !Shell.Frontend.GameSounds && Shell.Jukebox is { Active: false } jukebox && Shell.Options.JinglePath is null)
             {
                 if (_bgm is { } bgm)
                     Shell.Audio?.Mixer.Stop(bgm, TimeSpan.FromMilliseconds(20));

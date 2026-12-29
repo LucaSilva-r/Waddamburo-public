@@ -1,0 +1,80 @@
+using Waddamburo.Game.Sound;
+
+namespace Waddamburo.Skins.Green.Sound;
+
+/// <summary>
+/// Entry and Song Select: the movies name bank cues by id (RequestSE(bank, cue)); drum feedback,
+/// genre voices and the voice replay are the game's.
+/// </summary>
+public sealed class FrontendSounds(GreenSounds bank) : ISongSelectSoundController
+{
+    // Some installs have a single cue for each of the first six tones. The five-tone banks
+    // pair a don with a delayed ka. Interrupt only this drum's previous preview.
+    public void PreviewTone(int tone, int? side)
+    {
+        var suffix = side switch { 0 => "_L", 1 => "_R", _ => "_C" };
+        foreach (var range in new[] { "000_005", "000_004", "005_009", "010_014", "015_019" })
+            bank.StopBank($"SE_SELECT_NEIRO_{range}{suffix}");
+        var first = "SE_SELECT_NEIRO_000_005" + suffix;
+        if (tone <= 5 && File.Exists(bank.Set.Cue(first, tone).Path))
+        {
+            bank.Play(first, tone, SoundBus.Drum);
+            return;
+        }
+        var start = tone / 5 * 5;
+        var name = $"SE_SELECT_NEIRO_{start:000}_{start + 4:000}{suffix}";
+        bank.Play(name, tone % 5 * 2, SoundBus.Drum);
+        bank.Play(name, tone % 5 * 2 + 1, SoundBus.Drum);
+    }
+
+    public void PlayEntryVoice(int cue) => bank.Play("VO_ENTRY", cue);
+
+    /// <summary>A cue the game plays itself (countdowns, the card band).</summary>
+    public void PlayCue(string bankName, int cue) => bank.Play(bankName, cue);
+
+    public void SelectCategoryVoice(string category, string? featureArt = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(category);
+        var cue = FeatureVoice(featureArt) ?? category switch
+        {
+            "Namco Original" => 0,
+            "Pop" or "J-POP" => 1,
+            "Game Music" => 2,
+            "Classical" => 3,
+            "Variety" => 4,
+            "Anime" => 5,
+            "Children and Folk" or "Kids" => 6,
+            "Vocaloid" => 7,
+            "How to Play" or "Waiwai Tutorial" => 12, // the tutorial folder (traced session22)
+            "Dan Dojo" => 11, // traced session30
+            "Difficulty" => 59, // the by-difficulty folder (traced session36)
+            "Favourites" => 9, // traced session38
+            "Recently Played" => 10, // traced session38
+            // Not in Green: the gap in the cue order (genres 0-7, then favourites 9, history 10) sits where
+            // GenreResource.RECOMMEND does, just before FAVORITE; user-confirmed by ear.
+            "Recommended" => 8,
+            // The mode-switch folder (traced 65 in normal Song Select, 66 in Waiwai's).
+            "To Waiwai" => 65,
+            "To Normal" => 66,
+            _ => -1,
+        };
+        if (cue < 0)
+        {
+            Console.WriteLine($"Category voice for \"{category}\" is unmapped.");
+            StopVoice();
+            return;
+        }
+        bank.Play("VO_SELECT", cue, SoundBus.Voice);
+    }
+
+    public void StopVoice() => bank.StopVoice();
+
+    /// <summary>
+    /// A Green feature folder's voice: VO_SELECT 13 + its featureboard index (listened to in the bank: アイドルマスター,
+    /// art 5, is cue 18; 東方Project, 6, is 19). Other releases' art has no voice of Green's.
+    /// ponytail: indices other than 5-6 follow the pattern unheard.
+    /// </summary>
+    public static int? FeatureVoice(string? featureArt) =>
+        featureArt is { } art && art.StartsWith("S11100-1:", StringComparison.Ordinal)
+            && int.TryParse(art.AsSpan("S11100-1:".Length), out var index) && index >= 0 ? 13 + index : null;
+}

@@ -2,6 +2,7 @@ using Waddamburo.Game.Dan;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Game.Scores;
 using Waddamburo.Game.SongSelect;
+using Waddamburo.Lumen.Provider;
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
 
@@ -19,11 +20,8 @@ public interface IScreenHosts : ILumenLayerHostFactory, IScreenEnds
     /// <summary>The loaded Song Select (null before the first).</summary>
     ISongSelectScreen? SongSelect { get; }
 
-    /// <summary>The course list's pick: back, or the board picked (null while it runs).</summary>
+    /// <summary>What the course list ended with (null while it runs).</summary>
     DanSelectChoice? DanSelectChoice { get; }
-
-    /// <summary>The course behind each of the course list's boards (null: the back board).</summary>
-    IReadOnlyList<DanCourseStatus?> DanBoards { get; }
 
     /// <summary>The revival the game movie ran was won.</summary>
     bool RevivalSucceeded { get; }
@@ -60,10 +58,39 @@ public interface IScreenHosts : ILumenLayerHostFactory, IScreenEnds
 
     /// <summary>What follows the results.</summary>
     TaikoCreditNext CreditNext { get; }
+
+    // What only a game's own movies and sounds need; ours read the provider and play sounds by name.
+
+    /// <summary>Shows a player on one of the game's name boards (<paramref name="name"/>: in place of the profile's), or hides it (no profile).</summary>
+    void ShowNameBoard(LumenPlayer board, int side, ScoreProfile? profile, string? name = null)
+    {
+    }
+
+    /// <summary>The online lobby's movie is on stage.</summary>
+    void LobbyShown(LumenPlayer movie)
+    {
+    }
+
+    /// <summary>Plays a drum sound as the game's option board does; false: the frontend has no sound of its own for it.</summary>
+    bool PreviewTone(int tone, int? side) => false;
+
+    /// <summary>The countdown out of a paused song is at <paramref name="seconds"/> (null: a new one starts).</summary>
+    void ResumeCountdown(int? seconds)
+    {
+    }
+
+    /// <summary>The folders Song Select shows in a colour of their own, by category (null: none).</summary>
+    IReadOnlyDictionary<int, FolderLook>? FolderLooks(SongSelectSession session) => null;
+
+    /// <summary>row.style of a search result from <paramref name="source"/>'s library.</summary>
+    string SourceStyle(Waddamburo.Catalog.SongSourceKind source) => SongSelectCatalogView.SourceLabel(source);
+
+    /// <summary>A dan challenge's plate for the lane, or its title card (null: none drawn).</summary>
+    LumenNativeSurfaceKey? DanPlate(string series, int challenge, string kind) => null;
 }
 
 /// <summary>The course list's end: back to Song Select, or a board picked.</summary>
-public readonly record struct DanSelectChoice(bool Back, int? Board);
+public readonly record struct DanSelectChoice(DanCourseStatus? Course);
 
 /// <summary>The entry on stage.</summary>
 public interface IEntryScreen
@@ -84,6 +111,9 @@ public interface IEntryScreen
 
     /// <summary>The players' panels and the coin state are reset (as the entry starts).</summary>
     void InitInfo();
+
+    /// <summary>The requests this entry's movie makes of its host, beyond the engine's own.</summary>
+    void Take(WdRequests requests) { }
 
     /// <summary>The setup's choice for a side: its stand shows the profile's name board.</summary>
     void SetSetupProfile(int side, ScoreProfile? profile);
@@ -141,9 +171,6 @@ public interface IGameplayScreen
 
     /// <summary>The song's title art on the panel (drawn only when the skin has a panel for it).</summary>
     void ShowTitle(Func<LumenNativeSurfaceKey> title);
-
-    /// <summary>A course's next song begins: its genre (song_info's genre labels) and number.</summary>
-    void ShowNextSong(string genre, Gameplay.TaikoSongInfo info);
 
     /// <summary>The card between a course's songs, with the next song's title.</summary>
     void ShowCourseCard(LumenNativeSurfaceKey title);

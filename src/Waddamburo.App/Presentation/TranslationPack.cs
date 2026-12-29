@@ -188,7 +188,7 @@ internal static class TranslationPack
             {
                 var bytes = strings.Localize(key, File.ReadAllBytes(file));
                 if (bytes is null) return (new(original.Width, original.Height, original.Pixels()), null);
-                var image = GreenOverrideRenderer.Replacement(bytes, original, font);
+                var image = TextureOverrideRenderer.Replacement(bytes, original, font);
                 replaced = new(image.Width, image.Height, image.Pixels());
             }
             catch (Exception error) when (error is InvalidDataException or System.Text.Json.JsonException or InvalidOperationException or IOException)
@@ -314,7 +314,7 @@ internal static class TranslationPack
                                     var encoding = (key, texture.Format, (int)texture.MipCount);
                                     if (!encoded.TryGetValue(encoding, out var blob))
                                     {
-                                        var image = GreenOverrideRenderer.Replacement(replacement, source, font);
+                                        var image = TextureOverrideRenderer.Replacement(replacement, source, font);
                                         blob = storePayload(texture, image);
                                         encoded.Add(encoding, blob);
                                     }
@@ -353,7 +353,7 @@ internal static class TranslationPack
                                     var encoding = (key, texture.Format, (int)texture.MipCount);
                                     if (!encoded.TryGetValue(encoding, out var blob))
                                     {
-                                        var image = GreenOverrideRenderer.Replacement(replacement, source, font);
+                                        var image = TextureOverrideRenderer.Replacement(replacement, source, font);
                                         blob = storePayload(texture, image);
                                         encoded.Add(encoding, blob);
                                     }

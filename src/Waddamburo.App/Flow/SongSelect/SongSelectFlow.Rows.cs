@@ -1,4 +1,4 @@
-using Waddamburo.Skins.Green;
+using Waddamburo.Lumen.Rendering;
 using Waddamburo.Catalog;
 using Waddamburo.Game.Library;
 using Waddamburo.Game.Scores;
@@ -13,7 +13,7 @@ internal sealed partial class SongSelectFlow
     // The list of what the session's catalog holds, rows built and crowns hooked up.
     private LibraryRows songRows(SongSelectSession session, List<LibraryNode>? tree = null)
     {
-        var loaded = _songRows = new LibraryRows(tree ?? songTree(session.Catalog, Shell.Frontend.GameMovies, !Shell.Frontend.LibraryTree), oneOpen: true);
+        var loaded = _songRows = new LibraryRows(tree ?? songTree(session.Catalog), oneOpen: true);
         Array.Fill(_bestChartKey, null); // read the bests again: a song may have been played since
         Array.Fill(_bestPlayer, long.MinValue);
         _crowns.Clear();
@@ -63,8 +63,9 @@ internal sealed partial class SongSelectFlow
             ? node => node.Tag is SongTag tag && catalog.TryGetSong(tag.Folder, tag.Song, out var song)
                 ? string.Join(",", supportCountsFor(song.Descriptor).Take(4)) : null
             : null;
-        var libraryStyles = Shell.Frontend.GameMovies && _songMovie is { } movie
-            ? GreenLibraryArt.Bind(movie, session, Shell.Credit.AiBattle) : null;
+        var looks = Shell.Hosts.FolderLooks(session);
+        loaded.Look = node => node.Tag is FolderTag folder ? looks?.GetValueOrDefault(folder.Folder) : null;
+        string? folderStyle(int folder) => looks?.GetValueOrDefault(folder)?.Style ?? catalog.Categories.ElementAtOrDefault(folder)?.AuthoredLabel;
         loaded.Genre = node => node.Tag is SongTag tag && catalog.TryGetSong(tag.Folder, tag.Song, out var song) ? catalog.HomeLabel(song.Descriptor.Key) : null;
         loaded.Source = node => (node.Tag switch
         {
@@ -75,22 +76,16 @@ internal sealed partial class SongSelectFlow
         }) is { } source ? sourceName(source) : null;
         loaded.Style = node => node.Tag switch
         {
-            FolderTag folder => libraryStyles?.GetValueOrDefault(folder.Folder) ?? catalog.Categories.ElementAtOrDefault(folder.Folder)?.AuthoredLabel,
-            SongTag song => songStyle(catalog, libraryStyles, song),
+            FolderTag folder => folderStyle(folder.Folder),
+            SongTag song when catalog.Categories.ElementAtOrDefault(song.Folder)?.Key == SongSelectCatalogView.SearchKey
+                && catalog.TryGetSong(song.Folder, song.Song, out var found) => Shell.Hosts.SourceStyle(found.Descriptor.Key.Source),
+            SongTag song => folderStyle(song.Folder),
             _ => null,
         };
         return loaded;
     }
 
     private static string sourceName(SongSourceKind source) => char.ToLowerInvariant(source.ToString()[0]) + source.ToString()[1..];
-
-    private static string? songStyle(SongSelectCatalogView catalog, Dictionary<int, string>? customStyles, SongTag song)
-    {
-        var category = catalog.Categories.ElementAtOrDefault(song.Folder);
-        if (category?.Key == SongSelectCatalogView.SearchKey && catalog.TryGetSong(song.Folder, song.Song, out var entry))
-            return SongSelectCatalogView.SourceLabel(entry.Descriptor.Key.Source);
-        return customStyles?.GetValueOrDefault(song.Folder) ?? category?.AuthoredLabel;
-    }
 
     // row.art: a row's title drawn as Green's boards draw it (spine: vertical, banner: the detail's) into a fill slot.
     private static string? drawRowArt(LibraryRows rows, SongSelectSession session, LumenPlayer movie, int row, string fill, string form)
@@ -109,9 +104,28 @@ internal sealed partial class SongSelectFlow
                 form == "rollingSpine" ? SongBoardTextureKind.Compact : SongBoardTextureKind.Expanded));
             return null;
         }
+        if (rows.Look?.Invoke(node) is { } look)
+        {
+            (LumenNativeSurfaceKey? Key, float Width, float Height)? picture = form switch
+            {
+                "spine" => (look.Spine, 56, 400),
+                "banner" => (look.Banner, 256, 56),
+                "image" => (look.Image, 192, 360),
+                "description" => (look.Description, 160, 400),
+                "pattern" => (look.Pattern, 460, 448),
+                _ => null,
+            };
+            if (picture is not var (key, width, height))
+                return $"a folder of a colour of its own has no {form}";
+            if (key is { } surface)
+                movie.SetNativeFill(fill, surface, new(-width / 2 - (form == "banner" ? look.BannerShift : 0), -height / 2, width, height));
+            else
+                movie.RemoveNativeFill(fill);
+            return null;
+        }
         var part = form switch { "spine" => "v", "banner" => "h", "icon" or "image" => form, _ => null };
         if (part is null)
-            return "row.art draws a spine, banner, icon, image, rollingSpine or rollingBanner";
+            return "row.art draws a spine, banner, icon, image, description, pattern, rollingSpine or rollingBanner";
         if (category?.FeatureArt is { } art)
             movie.SetNativeFill(fill, SongSelectEvent.FeatureBoard(part, art));
         else if (form == "image" && category is { Songs.Length: > 0 })
@@ -166,15 +180,15 @@ internal sealed partial class SongSelectFlow
     // (drums close the folder without the trill), never first or last: opening another folder closes this one
     // (LibraryRows.OneOpen), and the back key closes it.
     // rollBoard: the random folder is one rolling song board at the top, as Green's movie has it, not a folder.
-    private List<LibraryNode> songTree(SongSelectCatalogView catalog, bool rollBoard, bool descriptions)
+    private List<LibraryNode> songTree(SongSelectCatalogView catalog)
     {
         var top = new List<LibraryNode>();
         var libraries = new Dictionary<SongSourceKind, LibraryNode>();
         var grouped = catalog.Categories.Select(static category => category.Library).OfType<SongSourceKind>().Distinct().Skip(1).Any();
-        foreach (var folder in songFolders(catalog, descriptions))
+        foreach (var folder in songFolders(catalog, descriptions: !Shell.Frontend.LibraryTree))
         {
             var category = catalog.Categories[((FolderTag)folder.Tag!).Folder];
-            if (rollBoard && (category.Presentation & SongCategoryPresentation.Roll) != 0)
+            if (Shell.Frontend.RollBoard && (category.Presentation & SongCategoryPresentation.Roll) != 0)
             {
                 top.AddRange(folder.Children);
                 continue;
@@ -259,8 +273,8 @@ internal sealed partial class SongSelectFlow
                 Levels = levels,
                 BranchCourses = branches,
                 Rolls = (category.Presentation & SongCategoryPresentation.Roll) != 0,
-                SongRank = spine ? null : GreenSongSelectRewrite.GalleryRank(position) ?? entry.SongRank,
-                SongIcons = spine ? null : GreenSongSelectRewrite.GalleryIcon(position)
+                SongRank = spine ? null : DiagnosticSwitches.GalleryRank(position) ?? entry.SongRank,
+                SongIcons = spine ? null : DiagnosticSwitches.GalleryIcon(position)
                     ?? (entry.Icons.IsDefaultOrEmpty ? null : string.Join(",", entry.Icons)),
                 Bpm = entry.Descriptor.Bpm,
                 InitialCount = chartCount,
@@ -401,7 +415,7 @@ internal sealed partial class SongSelectFlow
         _rebuilding = Task.Run(() =>
         {
             var view = Shell.Select.CreateView();
-            return (view, songTree(view, Shell.Frontend.GameMovies, !Shell.Frontend.LibraryTree));
+            return (view, songTree(view));
         });
     }
 

@@ -1,5 +1,6 @@
 using Waddamburo.Formats.Lmb;
 using Waddamburo.Formats.Package;
+using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
 
 namespace Waddamburo.Lumen.Tests;
@@ -168,6 +169,47 @@ public sealed class ActionScriptTests
         Assert.Contains("LUM_AVM_ATTACH_EXPORT_NOT_FOUND", failure.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void NextFrameAndPrevFrameStepOneFrameAndStopThere()
+    {
+        var (player, reports) = run("""
+            clip.gotoAndStop(1);
+            clip.prevFrame();
+            report(clip._currentframe);
+            clip.nextFrame();
+            report(clip._currentframe);
+            clip.nextFrame();
+            clip.nextFrame();
+            report(clip._currentframe);
+            clip.prevFrame();
+            this.onEnterFrame = function() { report(clip._currentframe); };
+            stop();
+            """);
+        player.Advance();
+        player.Advance();
+        Assert.Equal(["1", "2", "3", "2", "2"], reports);
+    }
+
+    [Fact]
+    public void AScriptDrawsTextOnItsClipAndMasksItWithTheOneBelow()
+    {
+        var (player, _) = run("""
+            this.createEmptyMovieClip("window", 100);
+            var line = this.createEmptyMovieClip("line", 101);
+            report(Wd.request("text.draw", "window", "W", "plain", 20, 10));
+            report(Wd.request("text.draw", "line", "Hello", "plain", 40, 30));
+            line.setMask(window);
+            stop();
+            """);
+        player.Advance();
+        var quads = player.CreateRenderSnapshot().Quads;
+        Assert.Equal([LumenRenderMaskOperation.Push, LumenRenderMaskOperation.Draw, LumenRenderMaskOperation.Pop], quads.Select(static quad => quad.MaskOperation));
+        // The box is centred on the clip.
+        Assert.Equal((-20f, -15f, 20f, 15f), (quads[1].TopLeft.X, quads[1].TopLeft.Y, quads[1].BottomRight.X, quads[1].BottomRight.Y));
+        Assert.True(LumenTextSurface.TryParse(quads[1].NativeSurface!.Value, out var text, out _, out _, out _, out _, out _));
+        Assert.Equal("Hello", text);
+    }
+
     // The walk collects only clips that may have a handler (children first, the highest depth first): one given its first
     // handler while the walk runs still gets its turn if that is yet to come; a clip made meanwhile waits for the next tick.
     [Fact]
@@ -324,39 +366,32 @@ public sealed class ActionScriptTests
     }
 
     [Fact]
-    public void ClipLabelsFollowTheirParentAndRefreshWhenOnlyTheStyleChanges()
+    public void AScriptGivesATextFieldAStyleOfTheSkins()
     {
         const string movie = """
             {
               "format": 1, "root": "main",
               "texts": { "label": { "rect": [0, 0, 200, 40], "size": 32 } },
-              "sprites": {
-                "panel": { "frames": 1, "layers": [
-                  { "character": "label", "name": "caption", "keys": [ { "frame": 0 } ] } ] },
-                "main": { "frames": 2, "layers": [
-                  { "character": "panel", "name": "first", "keys": [ { "frame": 0 } ] },
-                  { "character": "panel", "name": "second", "keys": [ { "frame": 1 } ] } ] }
-              }
+              "sprites": { "main": { "frames": 1, "layers": [
+                { "character": "label", "name": "caption", "keys": [ { "frame": 0 } ] } ] } }
             }
             """;
         var read = LmbSemanticReader.Read(LmbFile.Parse(MoviePackage.Assemble(movie, _ => "").Lmb),
             validationContext: new LmbSemanticValidationContext(0));
-        var player = new LumenPlayer(read.Value, 1280, 720);
-        player.SetClipLabel("first", "caption", "A");
-        player.SetClipLabel("second", "caption", "B");
-        var initial = Assert.Single(player.CreateRenderSnapshot().Quads);
-        Assert.True(Rendering.LumenTextSurface.TryParse(initial.NativeSurface!.Value, out _, out _, out _, out _, out _, out _, out var original));
-        var style = Rendering.LumenTextSurface.SettingsId("""{"fit":"squeeze"}""");
-        player.SetClipLabel("first", "caption", "A", style);
-        player.Advance(LumenInputSnapshot.Empty);
-        var labels = player.CreateRenderSnapshot().Quads.Select(quad =>
+        var player = new LumenPlayer(MovieRescript.Translate(read.Value,
+            "caption.text = 'A'; Wd.on('screen.told', function() { caption._textStyle = 'tip'; });", "test.as"), 1280, 720);
+        int? shown()
         {
+            var quad = Assert.Single(player.CreateRenderSnapshot().Quads);
             Assert.True(Rendering.LumenTextSurface.TryParse(quad.NativeSurface!.Value, out var text, out _, out _, out _, out _, out _, out var settings));
-            return (text, settings);
-        }).ToArray();
-        Assert.Contains(("A", style), labels);
-        Assert.NotEqual(original, style);
-        Assert.Contains(("B", original), labels);
+            Assert.Equal("A", text);
+            return settings;
+        }
+        player.Advance();
+        var own = shown();
+        player.Emit("screen.told");
+        Assert.NotEqual(own, shown());
+        Assert.Equal(Rendering.LumenTextSurface.SettingsId("""{"style":"tip"}"""), shown());
     }
 
     [Fact]

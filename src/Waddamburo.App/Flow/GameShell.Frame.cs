@@ -133,7 +133,7 @@ internal sealed partial class GameShell
         surface == Presentation.BackgroundVideo.Surface ? _gameplay.ResolveVideo(surface)
         // A text not drawn yet (or that can't be) is nobody else's to look for.
         : surface.Value.StartsWith(LumenTextSurface.Prefix, StringComparison.Ordinal) ? _art.ResolveText(surface)
-        : _attract.Movie?.Resolve(surface) ?? Don?.Resolve(surface)
+        : flowOf(Active.Id).ResolveOwn(surface) ?? Don?.Resolve(surface)
         ?? _art.Resolve(surface)
         ?? DonRoom.Resolve(surface)
         ?? _songBackgrounds.Resolve(surface)
@@ -147,11 +147,11 @@ internal sealed partial class GameShell
         var now = SdlApplication.TicksNs;
         return surface.Value switch
         {
-            "songTool_scores.show" => TouchDrumOverlay.ScoresQuad(Painter, SongSelectFlow.GreenSongFocused && ScoresAllowed).Texture,
+            "songTool_scores.show" => TouchDrumOverlay.ScoresQuad(Painter, SongSelectFlow.SongFocused && ScoresAllowed).Texture,
             "songTool_search.open" => TouchDrumOverlay.SearchQuad(Painter, hits, now).Texture,
             "songTool_favourite.toggle" => TouchDrumOverlay.FavouriteQuad(Painter, hits, now,
                 marked: SongSelectFlow.Cursor() is { } cursor && Select.Favourites?.Contains(cursor.Song.Descriptor.Key) == true,
-                enabled: SongSelectFlow.GreenSongFocused, movie: true).Texture,
+                enabled: SongSelectFlow.SongFocused, movie: true).Texture,
             "songTool_notices.open" => TouchDrumOverlay.NoticesQuad(Painter, hits, now).Texture,
             "songTool_app.back" => TouchDrumOverlay.BackQuad(Painter, hits, now).Texture,
             _ => null
@@ -210,7 +210,7 @@ internal sealed partial class GameShell
         _songBackgrounds.UploadCompleted();
         var still = _gameplay.Rainbow.State == RainbowTransitionState.Covered;
         // The screens ahead load where it cannot be seen or heard: not during a song, not while a transition moves.
-        _presenter.UploadAhead(still, warm: !Scenes.OnLane && !Scenes.FadePending && (still || !Overlay.IsShown) && !_attract.PreparingMovie);
+        _presenter.UploadAhead(still, warm: !Scenes.OnLane && !Scenes.FadePending && (still || !Overlay.IsShown) && !flowOf(Active.Id).Preparing);
         SceneTextures.Upscaler?.Apply(Application);
         if (DonRenderer is not null)
             DonRenderer.Interpolation = interpolation;
@@ -548,7 +548,7 @@ internal sealed partial class GameShell
         static TouchKey[] row(params (SdlKeyboardKey Key, string Label)[] keys) =>
             [.. keys.Select((entry, index) => key(entry.Key, entry.Label, 100 + index * 150, 8, 140, 63))];
         if (Active.Id == FlowScenes.SongSelect && !_search.IsOpen)
-            return [key(GameActions.Key(GameAction.Scores), Strings.T("touch.scores"), Frontend.GameMovies ? 1122 : 1052, 8, 150, 63)];
+            return [key(GameActions.Key(GameAction.Scores), Strings.T("touch.scores"), Frontend.TakesPointer ? 1052 : 1122, 8, 150, 63)];
         if (_gameplay.Reviewing && _gameplay.Training is not null)
             return row((SdlKeyboardKey.Space, Strings.T("touch.pause")),
                 (SdlKeyboardKey.Down, Strings.T("touch.slower")), (SdlKeyboardKey.Up, Strings.T("touch.faster")),
@@ -605,9 +605,11 @@ internal sealed partial class GameShell
         return new RenderFrame(RenderColor.Black, network, 1280d / 720d);
     }
 
+    private bool ownCardPrompt => _indicators?.Scene.Player.Layers[1].Player is { UsesProvider: true, Translated: false };
+
     // A card prompt of ours (the indicators' provider movie) shows the code and the paired player itself.
     private IEnumerable<RenderQuad> pillQuads() =>
-        Sync.Pairing is not null && _indicators?.Scene.Player.Layers[1].Player.UsesProvider == true ? [] : _pill.Quads();
+        Sync.Pairing is not null && ownCardPrompt ? [] : _pill.Quads();
 
     // Frames built and the time spent building them (scene snapshots, quads; not the GPU): one line at exit, the
     // number to compare when optimizing.

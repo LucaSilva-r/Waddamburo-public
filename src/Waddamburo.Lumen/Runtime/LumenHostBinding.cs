@@ -92,17 +92,14 @@ public sealed class LumenHostContext
 {
     private readonly Dictionary<string, Avm1Value> _globals;
     private readonly Avm1Object _externalInterface;
-    private readonly Func<string, double, string?>? _numericVariableResolver;
     private bool _externalInterfaceCallRegistered;
 
     internal LumenHostContext(
         Dictionary<string, Avm1Value> globals,
-        Avm1Object externalInterface,
-        Func<string, double, string?>? numericVariableResolver = null)
+        Avm1Object externalInterface)
     {
         _globals = globals;
         _externalInterface = externalInterface;
-        _numericVariableResolver = numericVariableResolver;
     }
 
     public void RegisterFunction(string name, LumenHostCallback callback)
@@ -124,25 +121,6 @@ public sealed class LumenHostContext
         foreach (var (methodName, callback) in builder.Methods)
             value.Properties.Add(methodName, new Avm1NativeFunction($"{name}.{methodName}", callback, host: true));
         addGlobal(name, value);
-    }
-
-    /// <summary>
-    /// Resolves a host-visible authored numeric constant without exposing mutable AVM state.
-    /// The lookup is evaluated inside the calling action so pending local definitions are visible.
-    /// </summary>
-    public string? FindNumericVariableName(string prefix, double value)
-    {
-        ArgumentNullException.ThrowIfNull(prefix);
-        if (!double.IsFinite(value))
-            return null;
-        return _globals
-            .Where(pair => pair.Key.StartsWith(prefix, StringComparison.Ordinal)
-                && pair.Value.TryGetNumber(out var number)
-                && number == value)
-            .Select(static pair => pair.Key)
-            .Order(StringComparer.Ordinal)
-            .FirstOrDefault()
-            ?? _numericVariableResolver?.Invoke(prefix, value);
     }
 
     /// <summary>Registers the movie-to-host endpoint used by flash.external.ExternalInterface.call.</summary>

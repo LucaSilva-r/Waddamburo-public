@@ -1,4 +1,3 @@
-using Waddamburo.Skins.Green;
 using Waddamburo.Catalog;
 using Waddamburo.Game.Flow;
 using Waddamburo.Game.Gameplay;
@@ -30,7 +29,7 @@ internal sealed partial class SongSelectFlow
 
     internal bool BrowsingSongList => _songMovie is not null && Shell.Hosts.SongSelect?.Session.Report("mode") is "list";
 
-    internal bool GreenSongFocused => _songMovie is not null && Shell.Hosts.SongSelect?.Session.Report("songFocused") is true;
+    internal bool SongFocused => _songMovie is not null && Shell.Hosts.SongSelect?.Session.Report("songFocused") is true;
 
     internal void PublishNavigation(int direction, bool enabled, int toolbarRight)
     {
@@ -57,9 +56,7 @@ internal sealed partial class SongSelectFlow
             TaikoGuest.Tones[side] = tone;
             _songMovie?.Publish("player.tone", LumenHostValue.FromNumber(tone), side + 1);
         }
-        if (preview && Shell.GreenSounds is { } green)
-            green.Frontend.PreviewTone(tone, Shell.Credit.TwoPlayers ? side : null);
-        else if (play)
+        if (!(preview && Shell.Hosts.PreviewTone(tone, Shell.Credit.TwoPlayers ? side : null)) && play)
             Shell.Sounds?.Play(new SoundRequest("drum.don", side, tone));
         return null;
     }
@@ -111,9 +108,7 @@ internal sealed partial class SongSelectFlow
             if (!ReferenceEquals(_songScene, Shell.Active))
                 (_songRows, _rebuilding) = (null, null);
             (_songMovie, _songScene) = (movie, Shell.Active);
-            if (_songRows is not null && Shell.Frontend.GameMovies)
-                GreenLibraryArt.Bind(movie, host.Session, Shell.Credit.AiBattle);
-            if (Shell.Frontend.GameMovies && Shell.Arcade.Home)
+            if (!Shell.Frontend.TakesPointer && Shell.Arcade.Home)
                 foreach (var action in new[] { "scores.show", "search.open", "favourite.toggle", "notices.open", "app.back" })
                 {
                     var name = "songTool_" + action;
@@ -264,9 +259,9 @@ internal sealed partial class SongSelectFlow
             var startKey = host.Catalog.Categories.ElementAtOrDefault(host.Session.StartCategory)?.Key;
             var start = host.Session.StartSong >= 0 || _openLibrary is null || startKey == SongSelectCatalogView.SearchKey
                 ? (host.Session.StartCategory, host.Session.StartSong) : (-1, -1);
-            var greenFolderReturn = Shell.Frontend.GameMovies && start.Item1 >= 0 && start.Item2 >= 0
+            var folderReturn = Shell.Frontend.FolderFirst && start.Item1 >= 0 && start.Item2 >= 0
                 && Shell.SelectMemory.OnlineSong is null;
-            if (greenFolderReturn && placeCursor(loaded, host.Session, start.Item1, -1))
+            if (folderReturn && placeCursor(loaded, host.Session, start.Item1, -1))
             {
                 movie.Publish("select.startFolder", LumenHostValue.FromNumber(loaded.Cursor));
                 movie.Publish("select.startSong", LumenHostValue.FromNumber(start.Item2));
@@ -350,7 +345,7 @@ internal sealed partial class SongSelectFlow
     {
         if (Shell.Select.Favourites is not { } favourites)
             return "no favourites here (a cabinet)";
-        if ((Shell.Frontend.GameMovies && !GreenSongFocused) || Cursor() is not { } cursor)
+        if ((Shell.Frontend.FolderFirst && !SongFocused) || Cursor() is not { } cursor)
             return "the cursor is on no song";
         favourites.Toggle(cursor.Song.Descriptor.Key);
         return null;

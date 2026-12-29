@@ -18,11 +18,9 @@ public static class InstalledSkins
     public static string Bundled => Path.Combine(ContentDirectory, "movies");
     public static string Starter => Path.Combine(ContentDirectory, "skins", "starter");
 
-    /// <summary>The Green frontend's own overlay movies (indicator/scores, notices…), drawn over Green's movies.</summary>
-    public static string GreenOverlays => Path.Combine(ContentDirectory, "skins", "green");
-
-    /// <summary>The Nijiiro frontend's scripts, run on its installed movies.</summary>
-    public static string NijiiroScripts => Path.Combine(ContentDirectory, "skins", "nijiiro");
+    /// <summary>The games' frontends' menus the games never had (games/shared/skin: settings, leaderboard, search, notices, the
+    /// TaikOnline page, the lobby), with the parts and fonts they are made of. Ours, not a skin to choose.</summary>
+    public static string SharedMenus => Path.Combine(ContentDirectory, "skins", "shared");
 
     public static InstalledSkin[] List(string home)
     {

@@ -125,14 +125,13 @@ internal sealed partial class GameShell
         var held = keys;
         var pulses = _input.Pulses(keys);
         keys = scene.MapKeys(pulses);
-        var freeMovies = !Frontend.GameMovies || Arcade.FreeMovies;
         var overlayOpen = _home.MenuOpen || _inputOverlays.Any(static overlay => overlay.IsOpen);
         var typingOrCapturing = _search.IsOpen || Room.Typing || DeviceTransfer.Typing || _home.CapturingBinding;
         // Home: on legacy Green screens, Backspace is Escape too, except while editing text or capturing a
         // binding. On provider song select and the free movie skins it is Back only (closes an overlay, or steps back on the screen) and never
         // opens the pause menu — Escape / Start does.
         var greenList = greenListActive();
-        var movieBack = freeMovies || greenList || providerEntry() || scene is DonRoomFlow;
+        var movieBack = backInMenus || greenList || providerEntry() || scene is DonRoomFlow;
         var backAsEscape = Arcade.Home && !typingOrCapturing && (!movieBack || overlayOpen);
         var escape = _input.EscapePressed(keys, menuKey: backAsEscape ? GameActions.Key(GameAction.Menu) : null);
         // The drum's back button: a quick rim trill (left-right-left-right-left, either side first), off the lane or over a menu.
@@ -213,7 +212,7 @@ internal sealed partial class GameShell
             return;
         // Waddamburo's "who's playing?" takes the drums while it is up (each drum its own choice).
         // Over a lane the only pointer events are touches on the skin's own buttons (SdlApplication.TouchButtonAt).
-        var pointerFree = (Application.PointerInput || Scenes.OnLane && !Frontend.GameMovies) && !Application.OverlayOpen;
+        var pointerFree = (Application.PointerInput || Scenes.OnLane && Frontend.TakesPointer) && !Application.OverlayOpen;
         if (Setup?.Tick(keys) == true)
             keys = SdlKeyboardSnapshot.Empty; // the pointer still reaches the entry: its seats ask for seat.press
         if (_home.QuickRestart(held))
@@ -400,16 +399,19 @@ internal sealed partial class GameShell
         Application.SetCursor(Arcade.Home, overButton);
     }
 
+    // Backspace steps back on the screens (free_movies: ours stand in for the game's).
+    private bool backInMenus => Frontend.TakesPointer || Arcade.FreeMovies;
+
     private bool providerEntry() => Active.Id == FlowScenes.Entry && _playerSetup is not null && Hosts.Entry?.Movie?.UsesProvider == true;
 
     // A game's song list on our own script, at home: it scrolls under a held key, a mouse or a finger.
-    private bool scrollListActive() => Arcade.Home && Frontend.GreenOverlays && Active.Id == FlowScenes.SongSelect
+    private bool scrollListActive() => Arcade.Home && Frontend.SharedMenus && Active.Id == FlowScenes.SongSelect
         && SongSelectFlow.HasSongProvider;
 
     // The online lobby and TaikOnline's screen of the games' frontends: the engine draws their back and notices buttons.
-    private bool taikOnlinePage() => Frontend.GreenOverlays && (Active.Id == FlowScenes.Online || Active.Id == FlowScenes.DonRoom);
+    private bool taikOnlinePage() => Frontend.SharedMenus && (Active.Id == FlowScenes.Online || Active.Id == FlowScenes.DonRoom);
 
-    private bool greenListActive() => Frontend.GameMovies && scrollListActive();
+    private bool greenListActive() => !Frontend.TakesPointer && scrollListActive();
 
     // Who takes the pointer now (PointerInput: the screen; OverlayPointer: the open overlay), and whether the skin's
     // leaderboard or notices panel is that overlay. Again when a frame is drawn: a menu opened since the tick shows no
@@ -426,12 +428,12 @@ internal sealed partial class GameShell
         // Green's own movies (the online lobby) have buttons: clicks go to them, not to the old mouse's don.
         var greenList = greenListActive();
         var pointer = greenList || providerEntry();
-        Application.BackInMenus = !Frontend.GameMovies || Arcade.FreeMovies || pointer;
+        Application.BackInMenus = backInMenus || pointer;
         Application.RightClickBack = pointer && !builtIn;
         // A held direction already plays one Ka per passing board. SDL repeats would add unrelated hits.
         Application.ContinuousNavigation = scrollListActive() && !builtIn && SongSelectFlow.BrowsingSongList;
         Application.PointerInput = builtIn || pointer || taikOnlinePage()
-            || !Frontend.GameMovies && !Scenes.OnLane && Active.Id != FlowScenes.Boot
+            || Frontend.TakesPointer && !Scenes.OnLane && Active.Id != FlowScenes.Boot
             && Active.Id != FlowScenes.Logo && Active.Id != FlowScenes.Title && Active.Id != FlowScenes.Caution && Active.Id != FlowScenes.Movie;
         // A skinned overlay up takes it: the menus' movie, or the leaderboard's.
         var scores = !menu && _scores.Skinned;
@@ -503,14 +505,8 @@ internal sealed partial class GameShell
             }
         if (_indicators is null)
             return;
-        if (_indicatorScene != Active.Id)
-        {
-            _indicatorScene = Active.Id;
-            // The new screen's own flow: a switch made inside another flow's tick (the entry's dan dojo) is not its.
-            _indicators.SetScene(_scenes.GetValueOrDefault(Active.Id, scene).ScreenFor(Active.Id));
-        }
+        publishIndicators(_indicators.Scene, scene);
         _indicators.Advance();
-
     }
 
     // Everything the game is doing stops and its state goes: sounds, fades, menus, the song (dropped unsaved), a

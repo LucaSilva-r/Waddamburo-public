@@ -397,6 +397,17 @@ public sealed partial class LumenPlayer
                 swapDepth(swapInstance, destination);
             return new Avm1Lookup(true, Avm1Value.Undefined);
         }
+        // ponytail: a clip and its mask are siblings, the mask just under it: a timeline mask set by the script. Clips between
+        // the two are clipped as well; a mask elsewhere on the stage needs its own transform when a movie asks for one.
+        if (target.Object is DisplayInstance maskedInstance && name == "setMask" && arguments.Count > 0)
+        {
+            if (arguments[0].Object is DisplayInstance mask && mask.Parent == maskedInstance.Parent && mask.Depth < maskedInstance.Depth)
+                mask.ClipDepth = maskedInstance.Depth;
+            else
+                reportOnce("LUM_AVM_MASK_UNSUPPORTED", instance.CharacterId, instance.Frame,
+                    "MovieClip.setMask takes a sibling below the clip.");
+            return new Avm1Lookup(true, Avm1Value.Undefined);
+        }
         if (target.Object is DisplayInstance removeInstance && name == "removeMovieClip")
         {
             scheduleRemoval(context, removeInstance);
@@ -522,6 +533,15 @@ public sealed partial class LumenPlayer
             if (ReferenceEquals(targetInstance, instance))
                 context.PendingPlayback = name == "play";
             targetInstance.Playing = name == "play";
+            return new Avm1Lookup(true, Avm1Value.Undefined);
+        }
+        // One frame on or back, and stop there; at either end it only stops (Flash).
+        if (target.Object is DisplayInstance steppedClip && name is "nextFrame" or "prevFrame")
+        {
+            if (ReferenceEquals(steppedClip, instance))
+                context.PendingPlayback = false;
+            if (_sprites.TryGetValue(steppedClip.CharacterId, out var steps))
+                jumpInstance(steppedClip, Math.Clamp(steppedClip.Frame + (name == "nextFrame" ? 1 : -1), 0, steps.Frames.Length - 1), play: false);
             return new Avm1Lookup(true, Avm1Value.Undefined);
         }
         if (target.Object is DisplayInstance jumpTarget

@@ -147,9 +147,8 @@ internal sealed partial class SongSelectFlow
         if (rainbow.ShouldStartCover(Shell.Tick))
         {
             var course = Shell.Gameplay.Dan;
-            var player = Shell.Overlay.Show(Shell.Screens is not Frontends.NijiiroScreens nijiiro ? Shell.Screens.Rainbow
-                : course is not null ? nijiiro.DanSong : Shell.Credit.AiBattle ? nijiiro.AiSong : nijiiro.Rainbow);
-            if (course is not null && Shell.Screens is Frontends.NijiiroScreens)
+            var player = Shell.Overlay.Show(Shell.Screens.SongCover(dan: course is not null, Shell.Credit.AiBattle));
+            if (course is not null && Shell.Screens.CoverShowsDanRank)
                 player.Publish("dan.rank", LumenHostValue.FromNumber(course.Rank));
             var song = find(request.Song).Song.Descriptor;
             player.Publish("song.title", LumenHostValue.FromString(Shell.TitleOf(song.Title)));

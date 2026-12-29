@@ -22,7 +22,14 @@
     <!-- Windows releases are single-file: flag single-file hazards in every build (this also keeps
          the analyzer's ILLink package in the lock files for normal and publish restores alike). -->
     <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
-    <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
+    <!-- The games' frontends are modules a build may leave out (docs/development/frontends.md): -p:WaddamburoGreen=false,
+         -p:WaddamburoNijiiro=false, or the environment variables. Such a build has other project references, so its lock files stay out of the tree. -->
+    <!-- In whenever its folder is there. -->
+    <WaddamburoNijiiro Condition="'$(WaddamburoNijiiro)' == '' And Exists('$(MSBuildThisFileDirectory)games/nijiiro/app')">true</WaddamburoNijiiro>
+    <WaddamburoGreen Condition="'$(WaddamburoGreen)' == '' And Exists('$(MSBuildThisFileDirectory)games/green/app')">true</WaddamburoGreen>
+    <WaddamburoAllModules Condition="'$(WaddamburoGreen)' == 'true' And '$(WaddamburoNijiiro)' == 'true'">true</WaddamburoAllModules>
+    <NuGetLockFilePath Condition="'$(WaddamburoAllModules)' != 'true'">obj/packages.modules.lock.json</NuGetLockFilePath>
+    <RestoreLockedMode Condition="'$(CI)' == 'true' And '$(WaddamburoAllModules)' == 'true'">true</RestoreLockedMode>
   </PropertyGroup>
   <!-- Developer builds use the self-contained native libraries of the linux-package / windows-package
        CMake preset once it has been built (BUILDING.md); eng/package.sh passes the directory explicitly. -->
@@ -36,7 +43,7 @@
   </PropertyGroup>
   <!-- Releases use the JIT, but the game must stay NativeAOT-compatible (consoles and other targets
        without a JIT): trim/AOT analyzers run on every product project. -->
-  <PropertyGroup Condition="$([MSBuild]::MakeRelative($(MSBuildThisFileDirectory), $(MSBuildProjectDirectory)).StartsWith('src'))">
+  <PropertyGroup Condition="$([MSBuild]::MakeRelative($(MSBuildThisFileDirectory), $(MSBuildProjectDirectory)).StartsWith('src')) Or '$(MSBuildProjectName)' == 'Waddamburo.Skins.Green' Or '$(MSBuildProjectName)' == 'Waddamburo.Skins.Nijiiro'">
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 </Project>

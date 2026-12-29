@@ -65,8 +65,10 @@ public sealed class TaikoLumenPresentation
         LumenPlayer? branchBubble = null,
         IReadOnlyDictionary<LumenPlayer, string>? roles = null,
         Func<LumenPlayer, bool>? flies = null, float artScale = 1,
-        IReadOnlyDictionary<string, LumenSceneLayer>? shortNotes = null)
+        IReadOnlyDictionary<string, LumenSceneLayer>? shortNotes = null,
+        string targetClip = "target")
     {
+        _targetClips = [targetClip, "hit_effect", "gogo/#37"];
         _flies = flies ?? (static _ => false);
         _branchBar = branchBar;
         _ = branchBubble; // the game's bubble is jumped by its adapter (BranchChanged)
@@ -98,9 +100,9 @@ public sealed class TaikoLumenPresentation
             GoGoChanged?.Invoke(active);
         });
         // Lanes built again on the same movie (practice retries, replay jumps): the target back in its place first.
-        foreach (var clip in TargetClips)
+        foreach (var clip in _targetClips)
             target.Player.SetInstanceOffset(clip, 0, 0);
-        if (!target.Player.TryGetInstanceBounds("target", out var bounds))
+        if (!target.Player.TryGetInstanceBounds(targetClip, out var bounds))
             throw new InvalidDataException("Gameplay lane is missing rendered target geometry.");
         (_hitX, _hitY) = target.Transform.Transform(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2);
         _hitRadius = _hitY - target.Transform.Transform(bounds.X + bounds.Width / 2, bounds.Y).Y;
@@ -184,13 +186,13 @@ public sealed class TaikoLumenPresentation
     {
         // ponytail: stage pixels to the movie's by the layer's scale alone; the clips' own parents assumed unscaled.
         var (sx, sy) = (x / _target.Transform.M11, y / _target.Transform.M22);
-        foreach (var clip in TargetClips)
+        foreach (var clip in _targetClips)
             _target.Player.SetInstanceOffset(clip, sx, sy);
     }
 
     // lane_hit's children at the target: its ring, the hit ring and the Go-Go fire, which shares the gogo clip with
     // the lane's Go-Go glow (a shape, character 19) and stays with the lane, as do the branch colour and flash.
-    private static readonly string[] TargetClips = ["target", "hit_effect", "gogo/#37"];
+    private readonly string[] _targetClips;
 
     /// <summary>Half the hit target's height on the stage.</summary>
     public float HitRadius => _hitRadius;
@@ -248,7 +250,7 @@ public sealed class TaikoLumenPresentation
             elements.Add(element);
         }
         // Board children move in their parent's coordinates. Measure the live artwork after its timeline and offsets.
-        if (!_board.UsesProvider && layers.Find(l => l.Player == _board) is { } board)
+        if (!ours(_board) && layers.Find(l => l.Player == _board) is { } board)
         {
             var parent = place(board, character, time).Transform;
             foreach (var (target, path) in new[] { ("score", "score_plate/score"), ("course", "icon_course") })
@@ -495,9 +497,12 @@ public sealed class TaikoLumenPresentation
         if (_compactScore) positionBoardClips();
     }
 
+    // A skin's own movie places its parts itself; the game's (told by a translator) are arranged from here.
+    private static bool ours(LumenPlayer movie) => movie is { UsesProvider: true, Translated: false };
+
     private void positionBoardClips()
     {
-        if (_roles?.GetValueOrDefault(_board) != "lane_obi" || _board.UsesProvider) return;
+        if (_roles?.GetValueOrDefault(_board) != "lane_obi" || ours(_board)) return;
         var framing = _layout.IsEmpty ? _mods : _layout;
         var crop = -(float)framing.Value("board", "x", TimeSpan.Zero);
         _compactScore = _geometry.LaneExtension > 0 && crop >= 176;
@@ -506,7 +511,7 @@ public sealed class TaikoLumenPresentation
             var role = _roles.GetValueOrDefault(layer.Player);
             if (role == "score_add_don_1p")
                 layer.Player.AdjustClipPlacement = _compactScore ? alignGain : null;
-            else if (StageEffects.TargetOf(role) == "combo" && !layer.Player.UsesProvider)
+            else if (StageEffects.TargetOf(role) == "combo" && !ours(layer.Player))
                 layer.Player.AdjustClipPlacement = _compactScore ? bonusPlacement(layer) : null;
         }
         // The seven digits are centred at x=88 on the board. The pocket is centred

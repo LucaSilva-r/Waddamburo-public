@@ -97,7 +97,7 @@ internal sealed class SongPreviewController : ISongPreviewController, IDisposabl
     private static AudioClip? loadBackground(string? path, SdlAudioFormat format) =>
         path is null ? null
         : path.EndsWith(".nus3bank", StringComparison.OrdinalIgnoreCase) && Nus3BankIndex.Load(path).PlayableTones is [var tone, ..]
-            ? Tools.NijiiroAudioPlayer.DecodeClip(path, tone, format)
+            ? BankTones.Decode(path, tone, format)
             : AudioClip.Load(path, format);
 
     /// <summary>Song Select's music: JINGLE_GENRE, JINGLE_WAIGENRE in Waiwai's, JINGLE_AIBTL_GENRE in AI battle's (traced).</summary>

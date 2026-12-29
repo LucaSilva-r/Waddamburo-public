@@ -16,7 +16,9 @@ public sealed partial class LanguageFileTests
         // SettingsCatalog.visualRows builds labels from the keys in ArcadeSettings.GreenVisualOptions.
         var visuals = File.ReadAllText(Path.Combine(FindRoot(), "src", "Waddamburo.Game", "Flow", "GreenVisual.cs"));
         return [.. VisualKey().Matches(visuals).Select(static match => "settings." + match.Groups[1].Value),
-            .. Directory.EnumerateFiles(Path.Combine(FindRoot(), "src", "Waddamburo.App"), "*.cs", SearchOption.AllDirectories)
+            .. new[] { Path.Combine("src", "Waddamburo.App"), Path.Combine("games", "green", "app"), Path.Combine("games", "nijiiro", "app") }
+            .Select(folder => Path.Combine(FindRoot(), folder)).Where(Directory.Exists)
+            .SelectMany(static folder => Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories))
             .Where(static path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
             .SelectMany(static path => KeyLiteral().Matches(File.ReadAllText(path)).Select(static match => match.Groups[1].Value))
             // ponytail: file names share the shape ("favourites.txt"); add extensions here as they turn up.

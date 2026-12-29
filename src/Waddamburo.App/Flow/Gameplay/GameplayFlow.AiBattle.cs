@@ -53,10 +53,7 @@ internal sealed partial class GameplayFlow
         public override void LanesStarted(LumenGameSceneInstance active, PlayerChartRequest[] players)
         {
             var battle = Play.Lanes.Battle = new AiBattleProgress(Play.Charts[0], players[0].Course);
-            if (Shell.Skin.Gameplay is Waddamburo.Skins.Nijiiro.NijiiroGameplaySkin nijiiro)
-                nijiiro.StartAiBattle(battle, active, name => Shell.Sounds?.Play(name));
-            else
-                Shell.Hosts.Gameplay(active).StartAiBattle(battle);
+            Shell.Hosts.Gameplay(active).StartAiBattle(battle);
             publishBattle(battle);
             if (Play.Review is not null)
                 return;
@@ -72,7 +69,7 @@ internal sealed partial class GameplayFlow
             Shell.Gameplay.FollowBranch(1, 0);
         }
 
-        // AI battle's state for every movie of ours on the lanes (the game's movies are told by GameAiBattleMovies).
+        // AI battle's state for every movie of ours on the lanes.
         private void publishBattle(AiBattleProgress battle)
         {
             static LumenHostValue n(double value) => LumenHostValue.FromNumber(value);
@@ -81,6 +78,7 @@ internal sealed partial class GameplayFlow
             gameplay.Publish("ai.section", n(1));
             gameplay.Publish("ai.needle", n(0));
             gameplay.Publish("ai.emotion", n(battle.Emotion));
+            battle.Started += () => gameplay.Emit("ai.started");
             battle.ProgressChanged += percent => gameplay.Publish("ai.progress", n(percent));
             battle.SectionCue += middle => gameplay.Emit("ai.sectionCue", LumenHostValue.FromBoolean(middle));
             battle.CountsChanged += (side, counts) =>
@@ -90,6 +88,7 @@ internal sealed partial class GameplayFlow
                 gameplay.Publish("ai.bad", n(counts.Miss), side);
                 gameplay.Publish("ai.rolls", n(counts.Rolls), side);
                 gameplay.Publish("ai.needle", n(battle.Needle));
+                gameplay.Emit("ai.counted", n(side + 1));
             };
             battle.SectionEnded += (won, last) =>
             {
@@ -108,12 +107,11 @@ internal sealed partial class GameplayFlow
         public override bool Finished(TimeSpan elapsed, TimeSpan? bannerAt) =>
             Play.Lanes.Battle?.ResultShownAt is { } shown && elapsed - Play.InputOffset >= shown + AiBattleProgress.ResultsDelay;
 
-        // Traced on Green (every AI battle): no shutter; the results cut in. Nijiiro fades as after any song.
-        public override SceneDefinition? Shutter => Shell.Frontend.ScriptedScreens ? Shell.Screens.Shutter : null;
+        public override SceneDefinition? Shutter => ResultsCutIn ? null : Shell.Screens.Shutter;
 
-        public override bool ResultsCutIn => !Shell.Frontend.ScriptedScreens;
+        public override bool ResultsCutIn => Shell.Screens.AiResultsCutIn;
 
-        public override SceneDefinition? Results => Shell.AiBattle.Outcome is not null && !Shell.Frontend.ScriptedScreens ? Waddamburo.Skins.Green.GreenScenes.AiResults : null;
+        public override SceneDefinition? Results => Shell.AiBattle.Outcome is not null ? Shell.Screens.AiResults : null;
 
         // The player's lane: its battle, and the rank points it earned on the standing before it.
         public override Waddamburo.Services.Scores.AiBattlePlay? Battle(int lane, ScoreProfile profile, ScoreStore scores, string sha,

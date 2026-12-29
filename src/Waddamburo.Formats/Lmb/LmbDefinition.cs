@@ -241,6 +241,9 @@ public sealed record LmbMovieDefinition(
 {
     /// <summary>Dynamic text fields (tag 0x0025), which scripts fill through <c>text</c>.</summary>
     public ImmutableArray<LmbTextDefinition> Texts { get; init; } = [];
+
+    /// <summary>The game's own movie with a translator of ours in front of its code (<see cref="Package.MovieRescript.Translate"/>).</summary>
+    public bool Translated { get; init; }
 }
 
 /// <summary>

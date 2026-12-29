@@ -10,6 +10,22 @@
       "sample": "123450"
     },
     {
+      "name": "play.best",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "This player's best score on this chart before this play; no value without one (a guest, a first play, a dan course).",
+      "sample": "987650"
+    },
+    {
+      "name": "play.skipHits",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "The song skip's rim hits so far (player.songSkip), 0 when the count was given up; no value before the first.",
+      "sample": "4"
+    },
+    {
       "name": "play.combo",
       "kind": "state",
       "type": "number",
@@ -280,6 +296,22 @@
       "scope": "play",
       "description": "How many lanes the screen has: 1, or 2 for two players (a lane's movies arrange themselves by it).",
       "sample": "2"
+    },
+    {
+      "name": "play.gaugeShared",
+      "kind": "state",
+      "type": "bool",
+      "scope": "play",
+      "description": "This lane has no soul gauge of its own: Waiwai's lanes (play.voltage is both players') and AI-don's in AI battle.",
+      "sample": "false"
+    },
+    {
+      "name": "play.kusudamaPlayers",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "How many drums hit each kusudama: 2 when two players share the one ball, else 1.",
+      "sample": "1"
     },
     {
       "name": "play.laneBottom",
@@ -613,7 +645,7 @@
       "name": "don.motion",
       "kind": "request",
       "type": "motion: text, loop: text, drum: number (1 or 2)",
-      "scope": "select entry online",
+      "scope": "select entry online result retry tutorial shop dojo",
       "description": "A drum's Don-chan plays a motion, then loops the second (either may be undefined). Frontends whose Don-chan the script drives.",
       "sample": "\"full_combo\", \"result_clear_loop\", 1"
     },
@@ -870,8 +902,16 @@
       "kind": "list",
       "type": "text",
       "scope": "select",
-      "description": "A row's art style: Green's genre art label of the folder it is (or is in), such as アニメ or おすすめ; no value for a row without one (a library).",
+      "description": "A row's art style: Green's genre art label of the folder it is (or is in), such as アニメ or おすすめ, or #rrggbb for a folder of a colour of its own (a library's, a custom one); no value for a row without one.",
       "sample": "アニメ"
+    },
+    {
+      "name": "row.pattern",
+      "kind": "list",
+      "type": "bool",
+      "scope": "select",
+      "description": "The folder has a pattern for its front (row.art's pattern).",
+      "sample": "true"
     },
     {
       "name": "row.genre",
@@ -892,9 +932,9 @@
     {
       "name": "row.art",
       "kind": "request",
-      "type": "row: number, fill: text, form: text (spine, banner, icon, image, rollingSpine or rollingBanner)",
+      "type": "row: number, fill: text, form: text (spine, banner, icon, image, description, pattern, rollingSpine or rollingBanner)",
       "scope": "select",
-      "description": "Draws a row's vertical spine or banner into a named fill. Event folders also provide an icon and image. Missing pictures clear the fill. The rolling forms draw another random song's title on every call.",
+      "description": "Draws a row's vertical spine or banner into a named fill. Event folders also provide an icon and image; a folder of a colour of its own an image, a description and a pattern, each centred on the fill's clip. Missing pictures clear the fill. The rolling forms draw another random song's title on every call.",
       "sample": "12, \"song_name3\", \"spine\""
     },
     {
@@ -1578,6 +1618,14 @@
       "sample": ""
     },
     {
+      "name": "text.draw",
+      "kind": "request",
+      "type": "clip: text, text: text, style: text, width: number, height: number",
+      "scope": "app",
+      "description": "Draws text in a style of the skin's text.json on a script's clip of that name (createEmptyMovieClip), in a box of that size around the clip's origin.",
+      "sample": "\"online_name\", \"ONLINE\", \"mode-name\", 70, 420"
+    },
+    {
       "name": "sound.play",
       "kind": "request",
       "type": "name: text, drum: number (optional: 1 left, 2 right)",
@@ -1744,6 +1792,22 @@
       "scope": "entry",
       "description": "This drum's guest puts on one of the outfits offered (Nijiiro).",
       "sample": "2, 1"
+    },
+    {
+      "name": "costume.wear",
+      "kind": "request",
+      "type": "drum: number (1 or 2), whole: number (0: the parts), head: number, body: number, paint: number, accessory: number",
+      "scope": "entry",
+      "description": "This drum's Don-chan puts these on (ids of costume.whole, costume.head, costume.body, costume.outfit).",
+      "sample": "1, 0, 10, 2, 0, 0"
+    },
+    {
+      "name": "costume.icon",
+      "kind": "request",
+      "type": "slot: text, part: text (whole, head or body), id: number, name: bool (optional: its name plate, not its icon)",
+      "scope": "entry",
+      "description": "A costume's icon, or its name plate, is drawn in that fill slot.",
+      "sample": "\"icon_0L\", \"head\", 10"
     },
     {
       "name": "costume.whole",
@@ -2154,6 +2218,14 @@
       "sample": "true"
     },
     {
+      "name": "app.message",
+      "kind": "state",
+      "type": "text",
+      "scope": "app",
+      "description": "The message for the attract's players: the score server's banner, else the cabinet's own; no value without one.",
+      "sample": "Tournament on Sunday!"
+    },
+    {
       "name": "app.platform",
       "kind": "state",
       "type": "text",
@@ -2218,6 +2290,14 @@
       "sample": "2"
     },
     {
+      "name": "credits.joinable",
+      "kind": "state",
+      "type": "bool",
+      "scope": "app",
+      "description": "Another player can join this session: false with both drums taken, an online partner on the other one or the AI (AI battle).",
+      "sample": "true"
+    },
+    {
       "name": "credits.shown",
       "kind": "state",
       "type": "bool",
@@ -2245,7 +2325,7 @@
       "name": "timer.frozen",
       "kind": "state",
       "type": "bool",
-      "scope": "entry",
+      "scope": "app",
       "description": "The cabinet's clocks stand still (a service setting).",
       "sample": "false"
     },
@@ -2255,6 +2335,22 @@
       "type": "bool",
       "scope": "app",
       "description": "The countdown is shown: false at home without the arcade overlay (Settings).",
+      "sample": "true"
+    },
+    {
+      "name": "card.busy",
+      "kind": "state",
+      "type": "bool",
+      "scope": "app",
+      "description": "The entry reads a card, refuses one, or waits for a drum to take it.",
+      "sample": "false"
+    },
+    {
+      "name": "card.ready",
+      "kind": "state",
+      "type": "bool",
+      "scope": "app",
+      "description": "A cabinet can take players' cards: linked and online, its reader there (card.accepting: it does so now). No value at home.",
       "sample": "true"
     },
     {
@@ -2343,6 +2439,14 @@
       "type": "drum: number (1 or 2)",
       "scope": "entry",
       "description": "The player of the card just read takes this drum, paying when the credits are there (player.joined says so).",
+      "sample": "1"
+    },
+    {
+      "name": "card.take",
+      "kind": "request",
+      "type": "drum: number (1 or 2; 0 nobody)",
+      "scope": "entry",
+      "description": "The card just read is this drum's: its Don-chan and name board show the player (player.join lets a drum in that is not yet). 0: the card is given up.",
       "sample": "1"
     },
     {
@@ -2490,6 +2594,14 @@
       "sample": "2"
     },
     {
+      "name": "waiwai.sectionChanged",
+      "kind": "event",
+      "type": "soloist: number (0 together, 1 or 2 that drum's solo, no value: no section)",
+      "scope": "play",
+      "description": "Waiwai: a section starts, or the last one ended. Two alike may follow each other, which waiwai.section does not tell.",
+      "sample": "2"
+    },
+    {
       "name": "waiwai.normaReached",
       "kind": "event",
       "type": "",
@@ -2501,7 +2613,7 @@
       "name": "ai.wins",
       "kind": "state",
       "type": "number",
-      "scope": "select",
+      "scope": "select result",
       "description": "AI battle: the player's wins so far.",
       "sample": "12"
     },
@@ -2509,7 +2621,7 @@
       "name": "ai.toReward",
       "kind": "state",
       "type": "number",
-      "scope": "select",
+      "scope": "select result",
       "description": "AI battle: the wins still missing for the next reward, 0 when there is none left; no value without an account.",
       "sample": "3"
     },
@@ -2600,6 +2712,22 @@
       "scope": "play",
       "description": "AI battle: whether the player won each ended section.",
       "sample": "true"
+    },
+    {
+      "name": "ai.started",
+      "kind": "event",
+      "type": "",
+      "scope": "play",
+      "description": "AI battle: the battle begins: ai.sections is known, and every movie of the screen has played its first frame.",
+      "sample": ""
+    },
+    {
+      "name": "ai.counted",
+      "kind": "event",
+      "type": "side: number (1 the player, 2 AI-don)",
+      "scope": "play",
+      "description": "AI battle: that side's counts this section changed (ai.good, ai.ok, ai.bad, ai.rolls, ai.needle all told before it).",
+      "sample": "1"
     },
     {
       "name": "ai.sectionCue",
@@ -2744,6 +2872,22 @@
       "scope": "play",
       "description": "A note of this drum was hit or missed; hit is false for a note that passed unhit (a bad with no stroke).",
       "sample": "good, false, don, true"
+    },
+    {
+      "name": "note.shown",
+      "kind": "event",
+      "type": "result: text (good, ok, bad), big: bool, kind: text (don, ka)",
+      "scope": "play",
+      "description": "This lane shows a note struck: note.judged without the notes that passed unhit, and on an online partner's lane their live play (note.judged follows the lane's own count there).",
+      "sample": "good, false, don"
+    },
+    {
+      "name": "note.secondHand",
+      "kind": "event",
+      "type": "",
+      "scope": "play",
+      "description": "A big note's other hand landed: no judgement of its own, the drum.hit before it belongs to the note.",
+      "sample": ""
     },
     {
       "name": "score.added",
@@ -4344,6 +4488,742 @@
       "scope": "result",
       "description": "Seconds until the results go on by themselves (online, so neither player waits on the other); none when they wait for the player.",
       "sample": "12"
+    },
+    {
+      "name": "ai.rank",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle: the player's rank now.",
+      "sample": "2"
+    },
+    {
+      "name": "ai.toRank",
+      "kind": "state",
+      "type": "number",
+      "scope": "select result",
+      "description": "AI battle: the points still missing for the next rank, 0 at the top.",
+      "sample": "15"
+    },
+    {
+      "name": "result.aiPoints",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: the points into the rank before the battle.",
+      "sample": "6"
+    },
+    {
+      "name": "result.aiPointsGained",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: the points the battle brought.",
+      "sample": "3"
+    },
+    {
+      "name": "result.aiFirstWinBonus",
+      "kind": "state",
+      "type": "bool",
+      "scope": "result",
+      "description": "AI battle's results: the points have the first win's bonus.",
+      "sample": "true"
+    },
+    {
+      "name": "result.aiHighLevelBonus",
+      "kind": "state",
+      "type": "bool",
+      "scope": "result",
+      "description": "AI battle's results: the points have the high level bonus.",
+      "sample": "false"
+    },
+    {
+      "name": "result.aiRankStep",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: the points the rank before the battle takes to the next one.",
+      "sample": "15"
+    },
+    {
+      "name": "result.aiRewardAt",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: the wins the next reward comes at, 0 when there is none left.",
+      "sample": "10"
+    },
+    {
+      "name": "result.aiGood",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: the player's GOODs in each section.",
+      "sample": "20"
+    },
+    {
+      "name": "result.aiOk",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: their OKs in each section.",
+      "sample": "3"
+    },
+    {
+      "name": "result.aiBad",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: their BADs in each section.",
+      "sample": "1"
+    },
+    {
+      "name": "result.aiRolls",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: their drumroll hits in each section.",
+      "sample": "5"
+    },
+    {
+      "name": "result.aiGoodBest",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: the GOODs of the player's best play of each section before this one; no value without one.",
+      "sample": "18"
+    },
+    {
+      "name": "result.aiOkBest",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: that best play's OKs.",
+      "sample": "4"
+    },
+    {
+      "name": "result.aiBadBest",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: that best play's BADs.",
+      "sample": "2"
+    },
+    {
+      "name": "result.aiRollsBest",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "AI battle's results: that best play's drumroll hits.",
+      "sample": "5"
+    },
+    {
+      "name": "result.closed",
+      "kind": "event",
+      "type": "",
+      "scope": "result",
+      "description": "AI battle's results: the normal results closed, the sections' start.",
+      "sample": ""
+    },
+    {
+      "name": "screen.timeUp",
+      "kind": "event",
+      "type": "",
+      "scope": "app",
+      "description": "The screen has waited long enough for the player: it ends now.",
+      "sample": ""
+    },
+    {
+      "name": "don.stand",
+      "kind": "request",
+      "type": "clip: text, view: text",
+      "scope": "tutorial",
+      "description": "The player's Don-chan stands in that clip and no other, seen as in a song: gameplay (his place by the lane), balloon or kusudama.",
+      "sample": "\"don1pM\", \"balloon\""
+    },
+    {
+      "name": "timer.resume",
+      "kind": "request",
+      "type": "",
+      "scope": "tutorial",
+      "description": "The screen's counter runs on (it stands until asked).",
+      "sample": ""
+    },
+    {
+      "name": "timer.set",
+      "kind": "request",
+      "type": "seconds: number",
+      "scope": "entry",
+      "description": "The screen's countdown stands at that many seconds until timer.run.",
+      "sample": "15"
+    },
+    {
+      "name": "timer.start",
+      "kind": "event",
+      "type": "seconds: number",
+      "scope": "app",
+      "description": "The screen's countdown starts (again): a game's own counter counts by itself from here.",
+      "sample": "50"
+    },
+    {
+      "name": "timer.stop",
+      "kind": "event",
+      "type": "",
+      "scope": "app",
+      "description": "The screen's countdown is over: its counter stands.",
+      "sample": ""
+    },
+    {
+      "name": "timer.pause",
+      "kind": "event",
+      "type": "on: bool",
+      "scope": "app",
+      "description": "The screen's countdown stands (true) or runs on (false).",
+      "sample": "true"
+    },
+    {
+      "name": "name.board",
+      "kind": "event",
+      "type": "how: text",
+      "scope": "session",
+      "description": "A game's own name board: show and hide at once, fadeIn, fadeOut, wait (hidden, greyed: its drum has not joined yet) or set (hidden or shown as before). show, wait and set take the player's name, title and dan anew.",
+      "sample": "show"
+    },
+    {
+      "name": "legend.set",
+      "kind": "request",
+      "type": "drum: number (1 or 2), legend: number",
+      "scope": "entry",
+      "description": "The legend under a drum (player.legend's numbers); none while its player is not in.",
+      "sample": "1, 2"
+    },
+    {
+      "name": "player.legend",
+      "kind": "state",
+      "type": "number",
+      "scope": "session",
+      "description": "What the legend under a drum says, by Green's numbers: 0 nothing, 1 to 4 what to hit or to wait.",
+      "sample": "2"
+    },
+    {
+      "name": "dojo.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "dojo",
+      "description": "How many dan courses the series has: the length of the dojo.* lists by course. No value until they are loaded.",
+      "sample": "14"
+    },
+    {
+      "name": "dojo.rank",
+      "kind": "list",
+      "type": "number",
+      "scope": "dojo",
+      "description": "A course's rank, as dan.rank has them (29 a challenge course).",
+      "sample": "15"
+    },
+    {
+      "name": "dojo.challenge",
+      "kind": "list",
+      "type": "number",
+      "scope": "dojo",
+      "description": "A challenge course's number in its series, from 1: its name's art fills challenge_<number>_long and _short. No value for a rank.",
+      "sample": "1"
+    },
+    {
+      "name": "dojo.open",
+      "kind": "list",
+      "type": "bool",
+      "scope": "dojo",
+      "description": "The course can be played: the library has its songs.",
+      "sample": "true"
+    },
+    {
+      "name": "dojo.notes",
+      "kind": "list",
+      "type": "number",
+      "scope": "dojo",
+      "description": "The course's notes, its songs together.",
+      "sample": "1840"
+    },
+    {
+      "name": "dojo.medal",
+      "kind": "list",
+      "type": "text",
+      "scope": "dojo",
+      "description": "The player's best on the course, as dan.passed has them; no value when it was never played.",
+      "sample": "red"
+    },
+    {
+      "name": "dojo.songOf",
+      "kind": "list",
+      "type": "number",
+      "scope": "dojo",
+      "description": "The songs of all the courses, one course after another: the course each is of, by its place in the dojo.* lists.",
+      "sample": "0"
+    },
+    {
+      "name": "dojo.songGenre",
+      "kind": "list",
+      "type": "number",
+      "scope": "dojo",
+      "description": "A song's genre, as dan.songGenre has them.",
+      "sample": "2"
+    },
+    {
+      "name": "dojo.songCourse",
+      "kind": "list",
+      "type": "text",
+      "scope": "dojo",
+      "description": "The course the song is played on: easy, normal, hard, oni or ura.",
+      "sample": "oni"
+    },
+    {
+      "name": "dojo.songStars",
+      "kind": "list",
+      "type": "number",
+      "scope": "dojo",
+      "description": "The song's level in stars; 0 when the library lacks it.",
+      "sample": "7"
+    },
+    {
+      "name": "dojo.examOf",
+      "kind": "list",
+      "type": "number",
+      "scope": "dojo",
+      "description": "The requirements of all the courses that are one for the whole course: the course each is of.",
+      "sample": "0"
+    },
+    {
+      "name": "dojo.examType",
+      "kind": "list",
+      "type": "text",
+      "scope": "dojo",
+      "description": "A requirement's kind, as dan.exam.type has them.",
+      "sample": "goods"
+    },
+    {
+      "name": "dojo.examTarget",
+      "kind": "list",
+      "type": "number",
+      "scope": "dojo",
+      "description": "What the requirement asks for to pass.",
+      "sample": "98"
+    },
+    {
+      "name": "dojo.title",
+      "kind": "request",
+      "type": "clip: text, song: number",
+      "scope": "dojo",
+      "description": "Draws a song's title (its place in dojo.songOf), upright, on a clip.",
+      "sample": "\"fillrect_9\", 0"
+    },
+    {
+      "name": "dojo.pick",
+      "kind": "request",
+      "type": "course: number (optional)",
+      "scope": "dojo",
+      "description": "Plays the course (its place in the dojo.* lists); without one, back to Song Select.",
+      "sample": "0"
+    },
+    {
+      "name": "shop.server",
+      "kind": "state",
+      "type": "text",
+      "scope": "shop",
+      "description": "A purchase in the reward shop: connecting, then bought; no value while none is under way.",
+      "sample": "connecting"
+    },
+    {
+      "name": "shop.open",
+      "kind": "state",
+      "type": "bool",
+      "scope": "shop",
+      "description": "The reward shop sells the season's goods (true), or shows a credit's Don Medals and rewards (false).",
+      "sample": "true"
+    },
+    {
+      "name": "shop.season",
+      "kind": "state",
+      "type": "number",
+      "scope": "shop",
+      "description": "The season, by the number of its art.",
+      "sample": "4"
+    },
+    {
+      "name": "shop.telop",
+      "kind": "state",
+      "type": "text",
+      "scope": "shop",
+      "description": "The season's line at the top.",
+      "sample": "Winter reward shop"
+    },
+    {
+      "name": "shop.medals",
+      "kind": "state",
+      "type": "number",
+      "scope": "shop",
+      "description": "Per drum: its player's Don Medals as the screen opens, a credit's own included; no value for a guest, who only looks.",
+      "sample": "4950"
+    },
+    {
+      "name": "shop.medalCap",
+      "kind": "state",
+      "type": "number",
+      "scope": "shop",
+      "description": "The most Don Medals a player can have.",
+      "sample": "7600"
+    },
+    {
+      "name": "shop.medalsPaid",
+      "kind": "state",
+      "type": "number",
+      "scope": "shop",
+      "description": "The Don Medals the credit paid, bonuses included.",
+      "sample": "550"
+    },
+    {
+      "name": "shop.bonusDay",
+      "kind": "state",
+      "type": "bool",
+      "scope": "shop",
+      "description": "The credit had the day's first play bonus.",
+      "sample": "true"
+    },
+    {
+      "name": "shop.bonusWeek",
+      "kind": "state",
+      "type": "bool",
+      "scope": "shop",
+      "description": "The credit had the week's first play bonus.",
+      "sample": "false"
+    },
+    {
+      "name": "shop.bonusMonth",
+      "kind": "state",
+      "type": "bool",
+      "scope": "shop",
+      "description": "The credit had the month's first play bonus.",
+      "sample": "false"
+    },
+    {
+      "name": "shop.rewardType",
+      "kind": "list",
+      "type": "number",
+      "scope": "shop",
+      "description": "The rewards the player got, by Green's kinds: 1 a song, 2 a drum sound, 3 a whole costume, 4 a body, 5 a head.",
+      "sample": "3"
+    },
+    {
+      "name": "shop.rewardId",
+      "kind": "list",
+      "type": "number",
+      "scope": "shop",
+      "description": "Their numbers (shop.rewardType).",
+      "sample": "43"
+    },
+    {
+      "name": "shop.goodNo",
+      "kind": "list",
+      "type": "number",
+      "scope": "shop",
+      "description": "A good's number, for shop.buy.",
+      "sample": "1"
+    },
+    {
+      "name": "shop.goodType",
+      "kind": "list",
+      "type": "number",
+      "scope": "shop",
+      "description": "A good's kind, as shop.rewardType has them.",
+      "sample": "5"
+    },
+    {
+      "name": "shop.goodId",
+      "kind": "list",
+      "type": "number",
+      "scope": "shop",
+      "description": "A good's own number among its kind.",
+      "sample": "117"
+    },
+    {
+      "name": "shop.goodPrice",
+      "kind": "list",
+      "type": "number",
+      "scope": "shop",
+      "description": "A good's price in Don Medals.",
+      "sample": "500"
+    },
+    {
+      "name": "shop.goodOwned",
+      "kind": "list",
+      "type": "bool",
+      "scope": "shop",
+      "description": "Two places a good, the left drum's player and the right one's: they have it.",
+      "sample": "false"
+    },
+    {
+      "name": "shop.goodGenre",
+      "kind": "list",
+      "type": "number",
+      "scope": "shop",
+      "description": "A song's genre, 1 (J-POP) to 8 (Namco Original); no value for another kind.",
+      "sample": "8"
+    },
+    {
+      "name": "shop.goodStars",
+      "kind": "list",
+      "type": "number",
+      "scope": "shop",
+      "description": "Four places a good: a song's stars from Easy to Oni.",
+      "sample": "7"
+    },
+    {
+      "name": "shop.picture",
+      "kind": "request",
+      "type": "clip: text, picture: text, type: number, id: number",
+      "scope": "shop",
+      "description": "Draws a good on a clip: its name, icon or (a song's, upright) title.",
+      "sample": "\"detail_icon_1p\", \"icon\", 5, 117"
+    },
+    {
+      "name": "shop.preview",
+      "kind": "request",
+      "type": "drum: number, type: number, id: number",
+      "scope": "shop",
+      "description": "The drum's cursor is on this good: its Don-chan puts the costume on (for any other good, his own looks again), a song plays.",
+      "sample": "1, 5, 117"
+    },
+    {
+      "name": "shop.buy",
+      "kind": "request",
+      "type": "drum: number, no: number",
+      "scope": "shop",
+      "description": "The drum's player buys the good of that number: shop.answer follows.",
+      "sample": "1, 3"
+    },
+    {
+      "name": "shop.answer",
+      "kind": "event",
+      "type": "medals: number",
+      "scope": "shop",
+      "description": "The server's answer to shop.buy: the medals left, or none when it was refused.",
+      "sample": "4450"
+    },
+    {
+      "name": "shop.answered",
+      "kind": "request",
+      "type": "",
+      "scope": "shop",
+      "description": "The screen has shown the answer: the message over it goes.",
+      "sample": ""
+    },
+    {
+      "name": "timer.run",
+      "kind": "request",
+      "type": "on: bool",
+      "scope": "shop entry",
+      "description": "The screen's countdown runs (it starts with the first), or stands.",
+      "sample": "true"
+    },
+    {
+      "name": "boot.credits",
+      "kind": "state",
+      "type": "number",
+      "scope": "boot",
+      "description": "How many pages of music credits the boot shows; the fills copyright1, copyright2... have them.",
+      "sample": "2"
+    },
+    {
+      "name": "screen.told",
+      "kind": "event",
+      "type": "",
+      "scope": "app",
+      "description": "The indicators' movies, each tick: the app's state is told and the movie draws next.",
+      "sample": ""
+    },
+    {
+      "name": "screen.ready",
+      "kind": "event",
+      "type": "",
+      "scope": "app",
+      "description": "A game's own movie with a translator is loaded and everything its screen knows is told: the translator calls the movie's callbacks now.",
+      "sample": ""
+    },
+    {
+      "name": "screen.music",
+      "kind": "request",
+      "type": "name: text, once: bool (optional)",
+      "scope": "app",
+      "description": "The screen's music, one track at a time: the skin's track of that name, looped unless once; it replaces the one playing. No name: it stops.",
+      "sample": "\"music.result\""
+    },
+    {
+      "name": "sound.stop",
+      "kind": "request",
+      "type": "",
+      "scope": "app",
+      "description": "Every sound and music playing stops.",
+      "sample": ""
+    },
+    {
+      "name": "result.comment",
+      "kind": "request",
+      "type": "sentence: number (0 to 69)",
+      "scope": "result",
+      "description": "Waiwai's results on the game's own movie: the comment's sentence, drawn from the game's art.",
+      "sample": "58"
+    },
+    {
+      "name": "revival.won",
+      "kind": "request",
+      "type": "",
+      "scope": "retry",
+      "description": "The game's own revival movie counts the hits itself: they were reached.",
+      "sample": ""
+    },
+    {
+      "name": "gameover.waiting",
+      "kind": "state",
+      "type": "bool",
+      "scope": "gameover",
+      "description": "The credit's rewards are still shown over the end-of-credit screen, which waits for them.",
+      "sample": "false"
+    },
+    {
+      "name": "dan.level",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "The dan course's number in its series.",
+      "sample": "7"
+    },
+    {
+      "name": "dan.songGenre",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "A course song's genre, by its place in song.genre's list from 0.",
+      "sample": "2"
+    },
+    {
+      "name": "dan.songCourse",
+      "kind": "list",
+      "type": "text",
+      "scope": "result",
+      "description": "The course a song of the dan course is played on: easy, normal, hard, oni or ura.",
+      "sample": "oni"
+    },
+    {
+      "name": "dan.songStars",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "A course song's level in stars.",
+      "sample": "7"
+    },
+    {
+      "name": "dan.songRolls",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "A course song's drumroll, balloon and kusudama hits.",
+      "sample": "40"
+    },
+    {
+      "name": "dan.exam.sum",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "What the requirement asks for over the whole course: its songs' own targets together.",
+      "sample": "94"
+    },
+    {
+      "name": "dan.exam.order",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "The requirements worth showing, as places in the dan.exam lists: the missed ones first.",
+      "sample": "2"
+    },
+    {
+      "name": "result.mode",
+      "kind": "state",
+      "type": "text",
+      "scope": "result",
+      "description": "What was played: normal, ai (an AI battle) or waiwai.",
+      "sample": "normal"
+    },
+    {
+      "name": "result.next",
+      "kind": "state",
+      "type": "text",
+      "scope": "result",
+      "description": "What follows: song (another song), revival (the drum roll to earn one) or end (of the credit).",
+      "sample": "song"
+    },
+    {
+      "name": "result.rankName",
+      "kind": "list",
+      "type": "text",
+      "scope": "result",
+      "description": "The chart's online top three with this drum's play counted, best first: the player's name; no value for a free place, or without an account.",
+      "sample": "Don"
+    },
+    {
+      "name": "result.rankScore",
+      "kind": "list",
+      "type": "number",
+      "scope": "result",
+      "description": "Their scores (result.rankName).",
+      "sample": "1002340"
+    },
+    {
+      "name": "result.rankIn",
+      "kind": "state",
+      "type": "number",
+      "scope": "result",
+      "description": "This drum's place in result.rankName, from 0; -1 not among them; no value when the ranking is not known.",
+      "sample": "1"
+    },
+    {
+      "name": "player.title",
+      "kind": "state",
+      "type": "text",
+      "scope": "session",
+      "description": "The player's title (the name board's upper line); no value for none.",
+      "sample": "Drum master"
+    },
+    {
+      "name": "player.titlePlate",
+      "kind": "state",
+      "type": "number",
+      "scope": "session",
+      "description": "The plate that title is on, as the score server numbers them (0 the plain one).",
+      "sample": "1"
+    },
+    {
+      "name": "player.dan",
+      "kind": "state",
+      "type": "number",
+      "scope": "session",
+      "description": "The player's dan nameplate, 1 (Beginner) to 25 (Tatsujin); no value for none.",
+      "sample": "16"
+    },
+    {
+      "name": "player.danGold",
+      "kind": "state",
+      "type": "bool",
+      "scope": "session",
+      "description": "That dan was passed with gold.",
+      "sample": "false"
+    },
+    {
+      "name": "name.show",
+      "kind": "request",
+      "type": "clip: text, drum: number (1 or 2)",
+      "scope": "result",
+      "description": "Writes a drum's player's name on one of a game movie's name boards, whose own letters are kana only.",
+      "sample": "\"board1p/name_board\", 1"
     },
     {
       "name": "lobby.connection",
