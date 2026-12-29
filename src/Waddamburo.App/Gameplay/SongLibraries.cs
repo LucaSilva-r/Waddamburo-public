@@ -279,7 +279,14 @@ internal sealed class SongLibraries : IDisposable
             });
         });
         var installs = (arcade.EveryLibrary ? configured.Concat(received) : configured)
-            .Where(install => usable(install.Folder, install.Installation, problems))
+            .Where(install =>
+            {
+                if (Sync.ImportMark.Finished(install.Folder, songs: true))
+                    return usable(install.Folder, install.Installation, problems);
+                Console.WriteLine($"Nijiiro songs left out: their import was not finished: {install.Folder}.");
+                problems.Add((install.Folder, Strings.T("library.import_unfinished")));
+                return false;
+            })
             .Select(static install => install.Installation)
             .OrderByDescending(static installation => installation.NewestSong)
             .ToList();
