@@ -63,8 +63,9 @@ On these screens, **"Waddamburo"** and its version always show in a corner: this
 Waddamburo can also show the screens and play the songs of **Taiko no Tatsujin Nijiiro Ver.** from your own,
 legitimately obtained copy. It is tested with version 39; other versions may miss songs or screens. Green is not needed.
 
-1. Put **vgmstream-cli** next to Waddamburo, from its
-   [official releases](https://github.com/vgmstream/vgmstream/releases). Nijiiro's music needs it.
+1. Put **vgmstream-wasm.zip** next to Waddamburo, from vgmstream's
+   [official releases](https://github.com/vgmstream/vgmstream/releases). It is the same file on every system and needs no
+   unpacking. Nijiiro's music needs it.
 2. Choose your copy in **Settings → Libraries → Add a Release or Nijiiro**. If its files are encrypted, their keys go in
    `waddamburo/config.cfg` first (`nijiiro_datatable_key` and `nijiiro_fumen_key`); Waddamburo does not include them.
 3. For its songs alone, you are done. For its screens too, pick **Taiko Nijiiro** in **Settings → General → Frontend**.
@@ -185,8 +186,8 @@ chmod +x Waddamburo-x86_64.AppImage
 正規に入手した**太鼓の達人 ニジイロVer.**をお持ちの場合も、その画面と曲をWaddamburoで使えます。バージョン39で動作を
 確認しています。他のバージョンでは、一部の曲や画面が使えないことがあります。グリーンVer.は必要ありません。
 
-1. [公式リリース](https://github.com/vgmstream/vgmstream/releases)の**vgmstream-cli**をWaddamburoと同じフォルダーに置きます。
-   ニジイロの音楽の再生に必要です。
+1. [公式リリース](https://github.com/vgmstream/vgmstream/releases)の**vgmstream-wasm.zip**をWaddamburoと同じフォルダーに置きます
+   （どのOSでも同じファイルです。解凍は不要です）。ニジイロの音楽の再生に必要です。
 2. **Settings → Libraries → Add a Release or Nijiiro**でお持ちのデータを選びます。データが暗号化されている場合は、先に
    `waddamburo/config.cfg`へキー（`nijiiro_datatable_key`と`nijiiro_fumen_key`）を設定してください。キーは同梱していません。
 3. 曲だけを使う場合はこれで完了です。画面も使う場合は、**Settings → General → Frontend**で**Taiko Nijiiro**を選びます。

@@ -44,7 +44,7 @@ public sealed unsafe class NativeAudioDecoder : IDisposable
         {
             var result = NativeMediaMethods.CreateFile(in options, utf8Path, out _handle, ref error);
             if (result is MediaResult.Unsupported or MediaResult.BackendUnavailable
-                && VgmstreamCli.TryDecode(path, sourceStreamIndex) is { } wav)
+                && Vgmstream.TryDecode(path, sourceStreamIndex) is { } wav)
             {
                 Marshal.FreeCoTaskMem(utf8Path);
                 utf8Path = Marshal.StringToCoTaskMemUTF8(wav);
@@ -139,9 +139,9 @@ public sealed unsafe class NativeAudioDecoder : IDisposable
         try
         {
             var result = NativeMediaMethods.CreateCallbacks(in options, in callbacks, out _handle, ref error);
-            // A file the bundled decoder rejects (G.719 banks): vgmstream-cli's WAV instead.
+            // A file the bundled decoder rejects (G.719 banks): the player's vgmstream's WAV instead.
             if (result is MediaResult.Unsupported or MediaResult.BackendUnavailable
-                && input is FileStream file && VgmstreamCli.TryDecode(file.Name, sourceStreamIndex) is { } wav)
+                && input is FileStream file && Vgmstream.TryDecode(file.Name, sourceStreamIndex) is { } wav)
             {
                 _inputHandle.Free();
                 if (!leaveOpen)

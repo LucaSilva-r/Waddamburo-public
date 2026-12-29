@@ -1,20 +1,17 @@
-using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 
 namespace Waddamburo.Platform.Sdl.Media;
 
 /// <summary>
-/// Decodes files the bundled decoder rejects (G.719 in Nijiiro banks, which Waddamburo
-/// cannot redistribute) with a user-supplied vgmstream-cli. The WAV plays at once and is
-/// re-encoded in the background as Opus (~1.2 MB a minute instead of ~10), which later plays use.
-/// The user drops vgmstream-cli (or its release folder, named <c>vgmstream</c>) next to
-/// the executable or in the game folder (USRDIR), or puts it on PATH.
+/// Decodes files the bundled decoder rejects (G.719 in Nijiiro banks, which Waddamburo cannot redistribute) with the
+/// player's own vgmstream: <c>vgmstream-wasm.zip</c> of an official release, the same file on every system, run inside
+/// the game (<see cref="VgmstreamModule"/>). The WAV plays at once and is re-encoded in the background as Opus
+/// (~1.2 MB a minute instead of ~10), which later plays use. The zip (or a <c>vgmstream</c> folder with its files) lies
+/// next to the executable or in the game folder (USRDIR).
 /// </summary>
-public static class VgmstreamCli
+public static class Vgmstream
 {
-    private static readonly string ExecutableName = OperatingSystem.IsWindows() ? "vgmstream-cli.exe" : "vgmstream-cli";
-
     // Before the game folder held it (USRDIR/waddamburo/cache/vgmstream): the user cache folder.
     private static readonly string UserCache = Path.Combine(OperatingSystem.IsWindows()
         ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
@@ -24,7 +21,7 @@ public static class VgmstreamCli
 
     private static string? _cacheDirectory;
 
-    /// <summary>The game folder (USRDIR), also searched for vgmstream-cli: a release sits in it, a development
+    /// <summary>The game folder (USRDIR), also searched for vgmstream: a release sits in it, a development
     /// build does not.</summary>
     public static string? GameFolder { get; set; }
 
@@ -57,7 +54,7 @@ public static class VgmstreamCli
     }
     private static bool _reportedMissing;
 
-    /// <summary>The decoded WAV for <paramref name="path"/>, or null when vgmstream-cli is missing or fails.</summary>
+    /// <summary>The decoded WAV for <paramref name="path"/>, or null when vgmstream is missing or fails.</summary>
     public static string? TryDecode(string path, uint sourceStreamIndex) => decode(path, sourceStreamIndex, requireOpus: false);
 
     /// <summary>Returns a persistent, cached Opus file suitable for transfer, or null on conversion failure.</summary>
@@ -91,34 +88,13 @@ public static class VgmstreamCli
         Directory.CreateDirectory(cache);
         // Unique per decode: the preview and the song start may decode the same bank at once.
         var partial = $"{wav}.{Guid.NewGuid():N}.part";
-        var start = new ProcessStartInfo(findExecutable())
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            // A console program: without this, Windows flashes a console window for every decode.
-            CreateNoWindow = true,
-        };
-        // -L writes the loop points as a RIFF smpl chunk, which the native decoder reads back.
-        foreach (var argument in new[] { "-L", "-o", partial })
-            start.ArgumentList.Add(argument);
-        if (sourceStreamIndex != 0)
-        {
-            // The native decoder and vgmstream-cli -s both number subsongs from one.
-            start.ArgumentList.Add("-s");
-            start.ArgumentList.Add(sourceStreamIndex.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        }
-        start.ArgumentList.Add(source.FullName);
+        if (load() is not { } vgmstream)
+            return null;
         try
         {
-            using var process = Process.Start(start);
-            if (process is null)
-                return null;
-            process.StandardOutput.ReadToEnd();
-            var errors = process.StandardError.ReadToEnd();
-            process.WaitForExit();
-            if (process.ExitCode != 0 || !File.Exists(partial))
+            if (vgmstream.Decode(source.FullName, sourceStreamIndex, partial) is { } problem)
             {
-                Console.Error.WriteLine($"vgmstream-cli could not decode {path}: {errors.Trim()}");
+                Console.Error.WriteLine($"vgmstream could not decode {path}: {problem}");
                 File.Delete(partial);
                 return null;
             }
@@ -132,15 +108,10 @@ public static class VgmstreamCli
             }
             return output(wav, opus, requireOpus);
         }
-        catch (System.ComponentModel.Win32Exception)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            if (!_reportedMissing)
-            {
-                _reportedMissing = true;
-                Console.Error.WriteLine(
-                    "Some audio needs vgmstream-cli: download it from https://github.com/vgmstream/vgmstream/releases "
-                    + "and put it (or its folder, named 'vgmstream') next to Waddamburo.");
-            }
+            Console.Error.WriteLine($"vgmstream could not decode {path}: {exception.Message}");
+            tryDelete(partial);
             return null;
         }
     }
@@ -200,28 +171,60 @@ public static class VgmstreamCli
         }
     }
 
-    /// <summary>True when vgmstream-cli is next to the executable, in the game folder or on PATH.</summary>
-    public static bool IsInstalled => _installed ??= findExecutable() != ExecutableName
-        || (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
-            .Any(static directory => directory.Length > 0 && File.Exists(Path.Combine(directory, ExecutableName)));
-    private static bool? _installed;
+    private static readonly Lock Loading = new();
+    private static (string Path, DateTime Written, VgmstreamModule? Module, string? Problem)? _loaded;
 
-    /// <summary>Looks for vgmstream-cli again at the next <see cref="IsInstalled"/>.</summary>
-    public static void Recheck() => _installed = null;
+    /// <summary>Why it cannot be used: null when it can, empty when there is none. The first look reads it (a second).</summary>
+    public static string? Problem => load() is not null ? null : _loaded?.Problem ?? "";
 
-    private static string findExecutable()
+    /// <summary>Whether a vgmstream is there (<see cref="Problem"/> tells whether it works).</summary>
+    public static bool IsInstalled => find() is not null;
+
+    // Looked for each time: the player may put it there while the game runs.
+    private static VgmstreamModule? load()
+    {
+        lock (Loading)
+        {
+            if (find() is not { } path)
+            {
+                _loaded = null;
+                if (!_reportedMissing)
+                    Console.Error.WriteLine("Some audio needs vgmstream: put vgmstream-wasm.zip from "
+                        + "https://github.com/vgmstream/vgmstream/releases next to Waddamburo.");
+                _reportedMissing = true;
+                return null;
+            }
+            var written = File.GetLastWriteTimeUtc(path);
+            if (_loaded is { } known && known.Path == path && known.Written == written)
+                return known.Module;
+            try
+            {
+                _loaded = (path, written, VgmstreamModule.Load(path), null);
+            }
+            catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or PlatformNotSupportedException)
+            {
+                Console.Error.WriteLine($"{path}: {exception.Message}");
+                _loaded = (path, written, null, exception.Message);
+            }
+            return _loaded?.Module;
+        }
+    }
+
+    private static string? find()
     {
         var executable = Environment.GetEnvironmentVariable("APPIMAGE") ?? Environment.ProcessPath;
         foreach (var directory in new[] { Path.GetDirectoryName(executable), GameFolder })
         {
-            if (directory is null)
+            if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
                 continue;
-            foreach (var candidate in new[] { Path.Combine(directory, ExecutableName), Path.Combine(directory, "vgmstream", ExecutableName) })
-            {
-                if (File.Exists(candidate))
-                    return candidate;
-            }
+            // (a browser may have named it "vgmstream-wasm (1).zip", or unpacked it)
+            if (Directory.EnumerateFiles(directory, "vgmstream-wasm*.zip").Order(StringComparer.Ordinal).FirstOrDefault() is { } zip)
+                return zip;
+            foreach (var folder in (ReadOnlySpan<string>)["", "vgmstream", "vgmstream-wasm"])
+                if (Path.Combine(directory, folder) is var unpacked && File.Exists(Path.Combine(unpacked, VgmstreamModule.ProgramName))
+                    && File.Exists(Path.Combine(unpacked, VgmstreamModule.ScriptName)))
+                    return unpacked;
         }
-        return ExecutableName;
+        return null;
     }
 }

@@ -122,9 +122,10 @@ build, and disables G.719 and G.722.1. No vgmstream source is vendored. Containe
 selection uses filename extensions and public library behavior. The public decode
 regression uses a project-authored, silent synthetic BNSF/IS22 fixture. Private game
 audio was used only for local compatibility checks; no sample, hash, path, capture,
-or content-derived fixture is stored here. `src/Waddamburo.Platform.Sdl/Media/VgmstreamCli.cs`
-runs a user-supplied vgmstream-cli as a separate program for files the bundled decoder
-rejects; licensing is recorded in `THIRD_PARTY_NOTICES.md`.
+or content-derived fixture is stored here. `src/Waddamburo.Platform.Sdl/Media/VgmstreamModule.cs`
+runs a user-supplied vgmstream WebAssembly release, sandboxed, for files the bundled decoder
+rejects; the system calls it needs (`VgmstreamFiles.cs`) are original code written against
+Emscripten's documented interface and the program's own import list; licensing is recorded in `THIRD_PARTY_NOTICES.md`.
 
 `src/Waddamburo.Providers.OsuLazer/` is original integration code written against
 the public Realm 20.1.0 API (dynamic, read-only access; no osu! model assembly). Its

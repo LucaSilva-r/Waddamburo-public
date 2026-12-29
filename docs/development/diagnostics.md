@@ -160,8 +160,8 @@ handoff using user-owned archives below one explicit asset root:
 Release builds are one file per platform, `Waddamburo.exe` (Windows x64) and
 `Waddamburo-x86_64.AppImage` (Linux x64), built by `eng/package.sh`. Drop the file
 into the game's `USRDIR` and run it; nothing else needs installing. Nijiiro audio
-(G.719) additionally needs [vgmstream-cli](https://github.com/vgmstream/vgmstream/releases)
-next to it (or in a `vgmstream` folder beside it), which Waddamburo cannot ship.
+(G.719) additionally needs `vgmstream-wasm.zip` from [vgmstream's releases](https://github.com/vgmstream/vgmstream/releases)
+next to it (or unpacked in a `vgmstream` folder beside it), which Waddamburo cannot ship.
 Releases update themselves: at start they check GitHub for a newer release and, if
 there is one, download it on an update screen and restart into it (`auto_update = false`
 in `waddamburo/config.cfg` turns this off; without a connection the game just starts). The Windows release runs without a console window;

@@ -216,8 +216,8 @@ public static class Boot
         // The cache defaults to this PC's user cache (a game on a USB stick must not decode onto it).
         layout.MoveGameCacheTo(layout.Cache(arcade.CacheFolder));
         Console.WriteLine($"Cache: {layout.Cache(arcade.CacheFolder)}");
-        Waddamburo.Platform.Sdl.Media.VgmstreamCli.CacheDirectory = layout.AudioCache(arcade.CacheFolder);
-        Waddamburo.Platform.Sdl.Media.VgmstreamCli.GameFolder = layout.Root;
+        Waddamburo.Platform.Sdl.Media.Vgmstream.CacheDirectory = layout.AudioCache(arcade.CacheFolder);
+        Waddamburo.Platform.Sdl.Media.Vgmstream.GameFolder = layout.Root;
         Waddamburo.App.Audio.SongLoudness.CacheFile = Path.Combine(layout.Cache(arcade.CacheFolder), "loudness.tsv");
         // The online test reports on the console, whatever the settings say.
         if (a.HasPrefix("--online-test"))

@@ -72,6 +72,7 @@
           "ImGui.NET": "[1.91.6.1, )",
           "Waddamburo.Formats": "[0.0.0-dev, )",
           "Waddamburo.Lumen": "[0.0.0-dev, )",
+          "WebAssembly": "[2.1.0, )",
           "ppy.SDL3-CS": "[2026.722.0, )"
         }
       },
@@ -97,6 +98,12 @@
         "requested": "[2026.722.0, )",
         "resolved": "2026.722.0",
         "contentHash": "Sof8ihhvW7z4YTVGoSjrAEeRiddIbvb9zXbEIfBoqRw38suzo6R5V+4krRVb4JwzyahS0tGFnNOxW2hHRr18Dg=="
+      },
+      "WebAssembly": {
+        "type": "CentralTransitive",
+        "requested": "[2.1.0, )",
+        "resolved": "2.1.0",
+        "contentHash": "PfY1LMx7y77AOvHW8TLc5ib+G1BhjRajwULqXTKdlvIV6q2LHUAeKtT/B5YKQVOpfbHdL2Ce0VOWodHBFI9N4A=="
       }
     },
     "net10.0/linux-arm64": {

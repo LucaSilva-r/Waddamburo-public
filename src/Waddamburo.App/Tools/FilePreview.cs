@@ -74,7 +74,7 @@ internal sealed class FilePreview : IDisposable
         var fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         if (!File.Exists(fullPath) && !Directory.Exists(fullPath))
             throw new FileNotFoundException("The preview file or directory does not exist.", fullPath);
-        VgmstreamCli.GameFolder = Directory.Exists(fullPath) ? fullPath : Path.GetDirectoryName(fullPath);
+        Vgmstream.GameFolder = Directory.Exists(fullPath) ? fullPath : Path.GetDirectoryName(fullPath);
         using var preview = new FilePreview(width, height);
         if (Directory.Exists(fullPath))
             preview.browse(fullPath);
@@ -250,7 +250,7 @@ internal sealed class FilePreview : IDisposable
     private void openFolder(string directory) => attempt(() =>
     {
         browse(directory);
-        VgmstreamCli.GameFolder = directory;
+        Vgmstream.GameFolder = directory;
     });
 
     private static void invoke(LumenPlayer movie, string line)

@@ -133,7 +133,7 @@ This is compiled in even with **both games left out**.
 | --- | --- |
 | Green, Nijiiro, Wii and Wii U song libraries and chart reader | `Waddamburo.Providers.Stock` |
 | Reading Nijiiro's encrypted files, with the player's own keys | `Providers.Stock/NijiiroCatalogProvider.cs` |
-| Playing Nijiiro's music through the player's own `vgmstream-cli` | `Platform.Sdl/Media/VgmstreamCli.cs` |
+| Playing Nijiiro's music through the player's own vgmstream (WebAssembly) | `Platform.Sdl/Media/Vgmstream.cs`, `VgmstreamModule.cs`, `VgmstreamFiles.cs` |
 | Importing Green's data, sending Nijiiro's songs to a phone | `App/Cli/GreenImport.cs`, `App/Sync/NijiiroSync.cs` |
 | Settings for both games | `Game/Flow/Arcade.cs`, `ArcadeSettings.Keys.cs` |
 

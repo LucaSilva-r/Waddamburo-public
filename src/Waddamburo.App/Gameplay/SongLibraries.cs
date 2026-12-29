@@ -144,7 +144,7 @@ internal sealed class SongLibraries : IDisposable
         {
             // The cache's inventories can be from before the songs were there (a phone's copy still running when the
             // game first started): they are walked again only after a start succeeds. Once, from scratch.
-            var cacheFolder = Path.GetDirectoryName(VgmstreamCli.CacheDirectory)!;
+            var cacheFolder = Path.GetDirectoryName(Vgmstream.CacheDirectory)!;
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             foreach (var file in Directory.EnumerateFiles(cacheFolder, "catalog-metadata-v2.db*"))
             {
@@ -162,7 +162,7 @@ internal sealed class SongLibraries : IDisposable
         Action? building)
     {
         var tja = arcade.TjaFolder ?? defaultTjaFolder;
-        var cacheFolder = Path.GetDirectoryName(VgmstreamCli.CacheDirectory)!;
+        var cacheFolder = Path.GetDirectoryName(Vgmstream.CacheDirectory)!;
         Directory.CreateDirectory(cacheFolder); // a first start's cache folder (the catalog cache opens a file in it)
         // v1's rowid tables were read with a seek per row; v2 starts clean (the cache is disposable).
         try { File.Delete(Path.Combine(cacheFolder, "catalog-metadata.db")); }
@@ -220,7 +220,7 @@ internal sealed class SongLibraries : IDisposable
         {
             libraries.Dispose();
             throw new EmptyCatalogException(snapshot.Diagnostics.FirstOrDefault(static diagnostic => diagnostic.Severity == CatalogDiagnosticSeverity.Error)?.Message
-                // Such as a Nijiiro folder left out for want of vgmstream-cli.
+                // Such as a Nijiiro folder left out for want of vgmstream.
                 ?? problems.Select(static problem => $"{problem.Item1}: {problem.Item2}").FirstOrDefault()
                 ?? "No song provider discovered any browsable categories.");
         }
@@ -304,13 +304,17 @@ internal sealed class SongLibraries : IDisposable
 
     /// <summary>
     /// Why a Nijiiro installation cannot be played, null when it can: its own <see cref="NijiiroCatalogProvider.Problem"/>,
-    /// or no vgmstream-cli for its G.719 music (a song would start without its sound).
+    /// or no vgmstream for its G.719 music (a song would start without its sound).
     /// </summary>
     public static string? NijiiroProblem(NijiiroCatalogProvider installation) => installation.Problem ?? (installation.ConvertedAudio ? null : VgmstreamProblem);
 
-    /// <summary>Null when vgmstream-cli is found, else what to do about it.</summary>
-    public static string? VgmstreamProblem => VgmstreamCli.IsInstalled ? null
-        : Strings.T("library.no_vgmstream");
+    /// <summary>Null when vgmstream works, else what to do about it.</summary>
+    public static string? VgmstreamProblem => Vgmstream.Problem switch
+    {
+        null => null,
+        "" => Strings.T("library.no_vgmstream"),
+        var why => why,
+    };
 
     private static bool usable(string folder, NijiiroCatalogProvider installation, List<(string, string)> problems)
     {

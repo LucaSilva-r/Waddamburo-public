@@ -14,7 +14,7 @@ nonfree components, and version-3-only components. The one external codec librar
 is libopus 1.5.2 (BSD-3-Clause, SHA-256
 `65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1`, matching xiph's
 SHA256SUMS), built static with PIC into the same prefix and linked into `avcodec`: it
-re-encodes vgmstream-cli's WAV output as Opus for the decoded-audio cache
+re-encodes vgmstream's WAV output as Opus for the decoded-audio cache
 (`waddamburo_media_transcode_opus`, ABI 1.4). FFmpeg's own Opus encoder is not used: its
 psychoacoustic queue overflows and drops audio on songs that start with silence.
 
@@ -160,15 +160,27 @@ ctest --preset linux-audio-complete
 
 Release packages (`eng/package.sh`, see [native-builds.md](native-builds.md)) always
 include this backend. Nijiiro BNSF/IS22 audio is G.719, so the bundled decoder rejects
-it; the managed decoder then runs a user-supplied `vgmstream-cli` (an official
-vgmstream release, placed next to the Waddamburo executable, in a `vgmstream` folder
-beside it, or on `PATH`), decodes the file once to a WAV in the user cache
+it; the managed decoder then runs the player's own `vgmstream-wasm.zip` (an official
+vgmstream release, placed next to the Waddamburo executable or in the game folder, or
+unpacked in a `vgmstream` folder there), decodes the file once to a WAV in the user cache
 (`$XDG_CACHE_HOME` or `~/.cache`, `%LOCALAPPDATA%` on Windows, under
 `Waddamburo/vgmstream`), and plays that. In the background the WAV is re-encoded as
 160 kbit/s Opus in Ogg (about a tenth of the size) and removed; later plays use the
 Opus file. Loop points are dropped with the WAV (these banks are songs, played once).
-Without `vgmstream-cli` those files report the backend error and a one-time hint, and
+Without it those files report the backend error and a one-time hint, and
 the settings' Nijiiro row says the music needs it.
+
+The WebAssembly program is compiled to .NET code once per run (about a second) by the
+`WebAssembly` package and runs inside the game (`Media/VgmstreamModule.cs`), several files at
+once. It reaches one file to read, one to write and a clock, nothing else
+(`Media/VgmstreamFiles.cs`). Its output is bit-identical to the native program's; an 89 s song
+takes about 1.5 s on a desktop PC. NativeAOT builds (iOS, Switch) cannot compile code at run
+time and do not decode these files yet: an interpreter would go behind `VgmstreamModule.run`
+(wasm3 took 5.5 s for the same song on the PC, C# interpreters 15 s).
+
+`VgmstreamTests` compares it with the native program when these are set:
+`WADDAMBURO_VGMSTREAM` (the zip), `WADDAMBURO_VGMSTREAM_SOUND` (a bank) and
+`WADDAMBURO_VGMSTREAM_WAV` (`vgmstream-cli -i -L -o` of that bank).
 
 With `linux-audio-complete`, file inputs ending in `.nub`, `.nus3bank`,
 `.nus3audio`, `.bnsf`, `.spsis14`, `.spsis22`, or `.idsp` are routed to

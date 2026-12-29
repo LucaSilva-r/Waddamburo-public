@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using Waddamburo.Game.Flow;
 using Waddamburo.Platform.Sdl;
-using Waddamburo.Platform.Sdl.Media;
 using Waddamburo.Providers.Stock;
 using static Waddamburo.App.Strings;
 
@@ -227,7 +226,6 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
         Selection = 0;
         _restartPrompt = _audioPrompt = _reportPrompt = _quitPrompt = _layoutsPage = _removePrompt = false;
         _layoutPick = null;
-        VgmstreamCli.Recheck(); // it may have been installed while the game ran
     }
 
     private bool _noResume;
