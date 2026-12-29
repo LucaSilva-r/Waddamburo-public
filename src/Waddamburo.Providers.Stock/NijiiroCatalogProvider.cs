@@ -202,7 +202,7 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
                 charts,
                 new CatalogAssetKey(Id, $"audio:{id}"),
                 ConvertedAudio ? convertedPreview(audio) : cached is null ? BankPreviewStart(audio)
-                    : cached.Read(audio, "preview", () => BankPreviewStart(audio), NijiiroCacheJsonContext.Default.NullableTimeSpan),
+                    : cached.Read(audio, "preview-cue", () => BankPreviewStart(audio), NijiiroCacheJsonContext.Default.NullableTimeSpan),
                 subtitle.Japanese)
             {
                 EnglishSubtitle = subtitle.English,
@@ -651,26 +651,44 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
         catch (IOException) { return null; }
     }
 
-    // The 39.06 single-song bank template keeps its preview cue (ms) at 0x6C4; other layouts start at 0.
+    /// <summary>Where a song's bank has its preview start; null: it says nowhere (the song's beginning), or can't be read.</summary>
     public static TimeSpan? BankPreviewStart(string bank)
     {
         try
         {
-            var header = new byte[0x750];
-            using (var stream = File.OpenRead(bank))
-                if (stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) < header.Length)
-                    return null;
-            var span = header.AsSpan();
-            if (!span.StartsWith("NUS3"u8) || !span[0x748..].StartsWith("PACK"u8) || !span[0x5EC..].StartsWith("TONE"u8)
-                || BinaryPrimitives.ReadUInt32LittleEndian(span[0x5F0..]) != 0x140)
-                return null;
-            var cue = BinaryPrimitives.ReadUInt32LittleEndian(span[0x6C4..]);
-            return cue < 3_600_000 ? TimeSpan.FromMilliseconds(cue) : null;
+            var start = new byte[0x1000]; // a song's bank has its sound from 0x6A8..0x7A8 on
+            using var stream = File.OpenRead(bank);
+            return PreviewCue(start.AsSpan(0, stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false)));
         }
         catch (IOException)
         {
             return null;
         }
+    }
+
+    /// <summary>The preview start in a bank's first bytes: in its TONE chunk, the number before the sound's own description (-1,
+    /// sample rate, channels, length), whose place differs from bank to bank.</summary>
+    internal static TimeSpan? PreviewCue(ReadOnlySpan<byte> bank)
+    {
+        if (bank.Length < 0x18 || !bank.StartsWith("NUS3"u8))
+            return null;
+        var at = 0x14L + number(bank, 0x10);
+        for (var entry = 0x18; entry + 8 <= bank.Length && entry < 0x18 + 8L * number(bank, 0x14); entry += 8)
+        {
+            var end = at + 8 + number(bank, entry + 4);
+            if (bank[entry..].StartsWith("TONE"u8))
+            {
+                for (var place = at + 12; place + 16 <= Math.Min(end, bank.Length); place += 4)
+                    if (number(bank, (int)place) == uint.MaxValue && number(bank, (int)place + 4) is >= 8_000 and <= 192_000
+                        && (number(bank, (int)place + 8) is 1 or 2) && number(bank, (int)place + 12) > 0)
+                        return number(bank, (int)place - 4) is > 0 and < 3_600_000 and var cue ? TimeSpan.FromMilliseconds(cue) : null;
+                return null;
+            }
+            at = end;
+        }
+        return null;
+
+        static uint number(ReadOnlySpan<byte> bank, int at) => BinaryPrimitives.ReadUInt32LittleEndian(bank[at..]);
     }
 
     private static string? text(JsonElement entry, string name) =>

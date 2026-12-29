@@ -187,4 +187,28 @@ public sealed class NijiiroCatalogProviderTests
         var iv = RandomNumberGenerator.GetBytes(16);
         return [.. iv, .. aes.EncryptCbc(plain, iv, PaddingMode.PKCS7)];
     }
+
+    /// <summary>A song's preview start is found wherever its bank has it; a zero, or none, is the song's beginning.</summary>
+    [Theory]
+    [InlineData(0, 50_536u, 50_536)]
+    [InlineData(60, 11_084u, 11_084)]
+    [InlineData(0, 0u, null)]
+    public void APreviewStartIsFoundByTheBanksOwnTable(int before, uint cue, int? expected)
+    {
+        var bank = new byte[0x400];
+        void write(int at, uint value) => System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(bank.AsSpan(at), value);
+        "NUS3"u8.CopyTo(bank);
+        write(0x10, 4 + 2 * 8);
+        write(0x14, 2);
+        "PROP"u8.CopyTo(bank.AsSpan(0x18));
+        write(0x1C, (uint)before);
+        "TONE"u8.CopyTo(bank.AsSpan(0x20));
+        write(0x24, 0x140);
+        var tone = 0x14 + 20 + 8 + before;
+        write(tone + 8 + 0x40, uint.MaxValue); // one that describes no sound
+        foreach (var (index, value) in new[] { cue, uint.MaxValue, 48_000u, 2u, 5_000_000u }.Index())
+            write(tone + 8 + 0xD0 + index * 4, value);
+        Assert.Equal(expected, NijiiroCatalogProvider.PreviewCue(bank)?.TotalMilliseconds);
+        Assert.Null(NijiiroCatalogProvider.PreviewCue(bank.AsSpan(0, 0x100)));
+    }
 }

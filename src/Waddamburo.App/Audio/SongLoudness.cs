@@ -9,7 +9,7 @@ namespace Waddamburo.App.Audio;
 
 /// <summary>
 /// Custom songs turned down to stock's loudness (osu! songs are mastered up to 6 dB louder): each one's integrated
-/// loudness is measured once, decoding the whole file, and kept in the cache folder. Stock songs play at their banks' authored gain.
+/// loudness is measured once, decoding the whole file, and kept in the cache folder. Stock and Nijiiro songs play at their banks' authored gain.
 /// Only ever turns down: songs peak near full scale, so turning a quiet one up would clip.
 /// </summary>
 internal static class SongLoudness
@@ -25,15 +25,19 @@ internal static class SongLoudness
     private static readonly Lazy<ConcurrentDictionary<string, double>> Measured = new(load);
     private static readonly object SaveGate = new();
 
-    // The reveal asks again, on the main thread: it must not open the bank there.
-    private static readonly ConcurrentDictionary<string, float> StockGains = new();
+    // The reveal asks again, on the main thread: it must not open the bank there. (Null: a song without one.)
+    private static readonly ConcurrentDictionary<CatalogAssetKey, float?> AuthoredGains = new();
 
     /// <summary>The volume to play <paramref name="asset"/> at; measures it first when it never was (blocking).</summary>
     public static float Volume(CatalogAssetRouter assets, CatalogAssetKey asset, SdlAudioFormat format,
         CancellationToken cancellationToken = default)
     {
         if (asset.Provider.Value == "stock")
-            return StockGains.GetOrAdd(asset.StableId, _ => stockGain(assets, asset, cancellationToken));
+            return AuthoredGains.GetOrAdd(asset, _ => stockGain(assets, asset, cancellationToken)) ?? 1f;
+        // Nijiiro's too: 58 songs of version 39 are at a median of -13.1 LUFS with it, so none has to be measured (seconds on a phone).
+        if (asset.Provider.Value == "nijiiro"
+            && AuthoredGains.GetOrAdd(asset, _ => nijiiroGain(assets, asset, cancellationToken)) is { } gain)
+            return gain;
         // ponytail: keyed by the provider's id, so a TJA whose audio file is swapped keeps its old level; clear the cache then.
         var key = $"{asset.Provider.Value}/{asset.StableId}";
         if (!Measured.Value.TryGetValue(key, out var lufs))
@@ -69,6 +73,22 @@ internal static class SongLoudness
         {
             Console.Error.WriteLine($"Stock song gain unreadable, playing as is: {exception.Message}");
             return 1f;
+        }
+    }
+
+    // Null for the Opus copies a PC sent to a phone, which have no bank.
+    private static float? nijiiroGain(CatalogAssetRouter assets, CatalogAssetKey asset, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var input = assets.OpenReadAsync(asset, cancellationToken).AsTask().GetAwaiter().GetResult();
+            return input is FileStream file && file.Name.EndsWith(".nus3bank", StringComparison.OrdinalIgnoreCase)
+                && Nus3BankIndex.Load(file.Name).PlayableTones is [var tone, ..] ? Math.Min(1f, tone.Gain) : null;
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException)
+        {
+            Console.Error.WriteLine($"Nijiiro song gain unreadable, measuring it: {exception.Message}");
+            return null;
         }
     }
 
