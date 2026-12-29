@@ -211,6 +211,16 @@ public sealed class StockCatalogProviderTests
     }
 
     [Fact]
+    public void StarsOfThe2011ReleaseComeFromItsShorterCourseEntries()
+    {
+        var stars = StockCatalogProvider.ReadStars(Tuning(0x7C,
+            [("song", [("song1p_e", 3), ("song1p_m", 8)]), ("other", [("other1p_h", 5)]), ("ex_song", [("ex_song1p_m", 10)])]));
+
+        Assert.Equal([3, 0, 0, 8, 10], stars["song"]);
+        Assert.Equal([0, 0, 5, 0, 0], stars["other"]);
+    }
+
+    [Fact]
     public async Task WarmCacheRestoresTuningAndDetectsChangedAndDeletedCharts()
     {
         using var data = new TemporaryData();
@@ -239,8 +249,11 @@ public sealed class StockCatalogProviderTests
 
     // tuning.bin: count, 0x90C-byte records (three string offsets, then 0x80-byte course
     // entries of name offset + stars), then the string pool.
-    private static byte[] Tuning(params (string Id, (string Name, int Stars)[] Courses)[] records)
+    private static byte[] Tuning(params (string Id, (string Name, int Stars)[] Courses)[] records) => Tuning(0x80, records);
+
+    private static byte[] Tuning(int courseSize, (string Id, (string Name, int Stars)[] Courses)[] records)
     {
+        var recordSize = 12 + 18 * courseSize;
         var pool = new MemoryStream();
         uint add(string text)
         {
@@ -248,22 +261,22 @@ public sealed class StockCatalogProviderTests
             pool.Write(System.Text.Encoding.UTF8.GetBytes(text + "\0"));
             return offset;
         }
-        var data = new byte[4 + records.Length * 0x90C];
+        var data = new byte[4 + records.Length * recordSize];
         BinaryPrimitives.WriteUInt32BigEndian(data, (uint)records.Length);
         for (var index = 0; index < records.Length; index++)
         {
-            var record = data.AsSpan(4 + index * 0x90C);
+            var record = data.AsSpan(4 + index * recordSize);
             BinaryPrimitives.WriteUInt32BigEndian(record, add(records[index].Id));
             for (var course = 0; course < 18; course++)
             {
-                var entry = record[(12 + course * 0x80)..];
+                var entry = record[(12 + course * courseSize)..];
                 BinaryPrimitives.WriteUInt32BigEndian(entry, uint.MaxValue);
                 BinaryPrimitives.WriteUInt32BigEndian(entry[4..], uint.MaxValue);
             }
             var courses = records[index].Courses;
             for (var course = 0; course < courses.Length; course++)
             {
-                var entry = record[(12 + course * 0x80)..];
+                var entry = record[(12 + course * courseSize)..];
                 BinaryPrimitives.WriteUInt32BigEndian(entry, add(courses[course].Name));
                 BinaryPrimitives.WriteUInt32BigEndian(entry[4..], (uint)courses[course].Stars);
             }

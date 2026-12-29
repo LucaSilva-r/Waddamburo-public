@@ -95,7 +95,7 @@ public sealed partial class StockCatalogProvider : ISongCatalogProvider, ICatalo
                 .Where(static entry => entry.DemoPlay).Select(static entry => entry.Id).ToHashSet(StringComparer.Ordinal);
 
             var tuningPath = Path.Combine(_root, "fumen", "tuning.bin");
-            var stars = cached?.Read(tuningPath, "stars", () => readStars(tuningPath, diagnostics), CacheJsonContext.Default.DictionaryStringInt32Array, diagnostics)
+            var stars = cached?.Read(tuningPath, "stars2", () => readStars(tuningPath, diagnostics), CacheJsonContext.Default.DictionaryStringInt32Array, diagnostics)
                 ?? readStars(tuningPath, diagnostics);
             _stars = stars;
             var songs = new List<SongDescriptor>();
@@ -382,21 +382,29 @@ public sealed partial class StockCatalogProvider : ISongCatalogProvider, ICatalo
 
     /// <summary>
     /// Authored star ratings from <c>fumen/tuning.bin</c> (big-endian): a record count, then
-    /// 0x90C-byte records, then a string pool addressed by offsets. A record starts with the
-    /// offsets of its music id, bank name and title, followed by course entries of 0x80 bytes
+    /// the records, then a string pool addressed by offsets. A record starts with the
+    /// offsets of its music id, bank name and title, followed by 18 course entries of 0x80 bytes (0x7C in the 2011 release)
     /// (name offset, stars) named after the record: <c>&lt;id&gt;1p_&lt;e|n|h|m|x&gt;</c>. Ura is a
     /// separate <c>ex_&lt;id&gt;</c> record whose Oni entry (<c>ex_&lt;id&gt;1p_m</c>) rates <c>&lt;id&gt;_x.bin</c>.
     /// </summary>
     internal static Dictionary<string, int[]> ReadStars(ReadOnlySpan<byte> data)
     {
-        const int RecordSize = 0x90C, CourseOffset = 12, CourseSize = 0x80, CourseEntries = 18;
+        // Read at the wrong size the names don't match their records, so no course has stars.
+        var stars = readStars(data, 0x80);
+        return stars.Values.Any(static courses => courses.Any(static level => level > 0)) ? stars : readStars(data, 0x7C);
+    }
+
+    private static Dictionary<string, int[]> readStars(ReadOnlySpan<byte> data, int courseSize)
+    {
+        const int CourseOffset = 12, CourseEntries = 18;
+        var recordSize = CourseOffset + CourseEntries * courseSize;
         var result = new Dictionary<string, int[]>(StringComparer.Ordinal);
         if (data.Length < 4)
             return result;
         var count = BinaryPrimitives.ReadUInt32BigEndian(data);
-        if (count > (uint)(data.Length - 4) / RecordSize)
+        if (count > (uint)((data.Length - 4) / recordSize))
             return result;
-        var pool = data[(4 + (int)count * RecordSize)..];
+        var pool = data[(4 + (int)count * recordSize)..];
         static string? text(ReadOnlySpan<byte> pool, uint offset)
         {
             if (offset >= (uint)pool.Length)
@@ -406,7 +414,7 @@ public sealed partial class StockCatalogProvider : ISongCatalogProvider, ICatalo
         }
         for (var index = 0; index < count; index++)
         {
-            var record = data.Slice(4 + index * RecordSize, RecordSize);
+            var record = data.Slice(4 + index * recordSize, recordSize);
             if (text(pool, BinaryPrimitives.ReadUInt32BigEndian(record)) is not { Length: > 0 } name)
                 continue;
             var ura = name.StartsWith("ex_", StringComparison.Ordinal);
@@ -418,7 +426,7 @@ public sealed partial class StockCatalogProvider : ISongCatalogProvider, ICatalo
             // Courses beyond the first nine are duet entries.
             for (var entry = 0; entry < CourseEntries / 2; entry++)
             {
-                var course = record.Slice(CourseOffset + entry * CourseSize, 8);
+                var course = record.Slice(CourseOffset + entry * courseSize, 8);
                 var stars = BinaryPrimitives.ReadUInt32BigEndian(course[4..]);
                 if (stars is 0 or > 10 || text(pool, BinaryPrimitives.ReadUInt32BigEndian(course)) is not { } courseName
                     || !courseName.StartsWith(name + "1p_", StringComparison.Ordinal) || courseName.Length != name.Length + 4)
