@@ -18,6 +18,12 @@ public sealed unsafe class NativeAudioDecoder : IDisposable
     private GCHandle _inputHandle;
     private InputState? _inputState;
 
+    /// <summary>
+    /// A game's sound the bundled library can't read, as a WAV that is decoded where it is read: by its path and its number in
+    /// the file (from one; zero: the default). Null, or null from it: the bundled library's to try. Set by the game's module.
+    /// </summary>
+    public static Func<string, uint, Stream?>? GameSounds { get; set; }
+
     public NativeAudioDecoder(
         string path,
         uint outputSampleRate = 0,
@@ -25,8 +31,11 @@ public sealed unsafe class NativeAudioDecoder : IDisposable
         uint sourceStreamIndex = 0)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        if (Vgmstream.Converted(path, sourceStreamIndex) is { } converted)
-            (path, sourceStreamIndex) = (converted, 0);
+        if (GameSounds?.Invoke(path, sourceStreamIndex) is { } sound)
+        {
+            (_channels, Info) = open(sound, outputSampleRate, outputChannels, 0, leaveOpen: false);
+            return;
+        }
         if (NativeMediaMethods.NegotiateAbi(NativeMediaMethods.AbiVersion, out var negotiated)
             != MediaResult.Ok || negotiated != NativeMediaMethods.AbiVersion)
         {
@@ -45,15 +54,6 @@ public sealed unsafe class NativeAudioDecoder : IDisposable
         try
         {
             var result = NativeMediaMethods.CreateFile(in options, utf8Path, out _handle, ref error);
-            if (result is MediaResult.Unsupported or MediaResult.BackendUnavailable
-                && Vgmstream.TryDecode(path, sourceStreamIndex) is { } wav)
-            {
-                Marshal.FreeCoTaskMem(utf8Path);
-                utf8Path = Marshal.StringToCoTaskMemUTF8(wav);
-                var wavOptions = options with { SourceStreamIndex = 0 };
-                error = new MediaError { StructSize = (uint)sizeof(MediaError) };
-                result = NativeMediaMethods.CreateFile(in wavOptions, utf8Path, out _handle, ref error);
-            }
             if (result != MediaResult.Ok)
                 throw createException(result, error);
         }
@@ -111,12 +111,17 @@ public sealed unsafe class NativeAudioDecoder : IDisposable
         ArgumentNullException.ThrowIfNull(input);
         if (!input.CanRead)
             throw new ArgumentException("The input stream must be readable.", nameof(input));
-        if (input is FileStream bank && Vgmstream.Converted(bank.Name, sourceStreamIndex) is { } converted)
+        if (input is FileStream file && GameSounds?.Invoke(file.Name, sourceStreamIndex) is { } sound)
         {
             if (!leaveOpen)
                 input.Dispose();
-            (input, sourceStreamIndex, leaveOpen) = (File.OpenRead(converted), 0, false);
+            (input, sourceStreamIndex, leaveOpen) = (sound, 0, false);
         }
+        (_channels, Info) = open(input, outputSampleRate, outputChannels, sourceStreamIndex, leaveOpen);
+    }
+
+    private (uint Channels, DecodedAudioInfo Info) open(Stream input, uint outputSampleRate, uint outputChannels, uint sourceStreamIndex, bool leaveOpen)
+    {
         if (NativeMediaMethods.NegotiateAbi(NativeMediaMethods.AbiVersion, out var negotiated)
             != MediaResult.Ok || negotiated != NativeMediaMethods.AbiVersion)
         {
@@ -147,33 +152,17 @@ public sealed unsafe class NativeAudioDecoder : IDisposable
         try
         {
             var result = NativeMediaMethods.CreateCallbacks(in options, in callbacks, out _handle, ref error);
-            // A file the bundled decoder rejects (G.719 banks): the player's vgmstream's WAV instead.
-            if (result is MediaResult.Unsupported or MediaResult.BackendUnavailable
-                && input is FileStream file && Vgmstream.TryDecode(file.Name, sourceStreamIndex) is { } wav)
-            {
-                _inputHandle.Free();
-                if (!leaveOpen)
-                    input.Dispose();
-                state = new InputState(File.OpenRead(wav), leaveOpen: false);
-                _inputState = state;
-                _inputHandle = GCHandle.Alloc(state);
-                callbacks = callbacks with { UserData = GCHandle.ToIntPtr(_inputHandle) };
-                options = options with { SourceStreamIndex = 0 };
-                error = new MediaError { StructSize = (uint)sizeof(MediaError) };
-                result = NativeMediaMethods.CreateCallbacks(in options, in callbacks, out _handle, ref error);
-            }
             if (result != MediaResult.Ok)
                 throw state.Failure ?? createException(result, error);
 
             var streamInfo = new MediaStreamInfo { StructSize = (uint)sizeof(MediaStreamInfo) };
             check(NativeMediaMethods.GetStreamInfo(_handle, ref streamInfo));
-            _channels = streamInfo.Channels;
-            Info = new DecodedAudioInfo(
+            return (streamInfo.Channels, new DecodedAudioInfo(
                 streamInfo.SampleRate,
                 streamInfo.Channels,
                 optionalFrame(streamInfo.TotalFrames),
                 optionalFrame(streamInfo.LoopStartFrame),
-                optionalFrame(streamInfo.LoopEndFrame));
+                optionalFrame(streamInfo.LoopEndFrame)));
         }
         catch
         {

@@ -63,16 +63,14 @@ On these screens, **"Waddamburo"** and its version always show in a corner: this
 Waddamburo can also show the screens and play the songs of **Taiko no Tatsujin Nijiiro Ver.** from your own,
 legitimately obtained copy. It is tested with version 39; other versions may miss songs or screens. Green is not needed.
 
-1. Get **vgmstream-wasm.zip** from vgmstream's [official releases](https://github.com/vgmstream/vgmstream/releases). It is
-   the same file on every system and needs no unpacking. Nijiiro's sounds need it.
-2. Open **Settings → General → Import Taiko Nijiiro** and choose your own dump and that zip. On a PC the dump is its unpacked
-   folder, used where it is; on Android it is one zip, 7z or rar file, which the game copies and converts for itself (about
-   2 GB). If its files are encrypted, enter their key; Waddamburo does not include it.
-3. The import checks that everything is there and starts Nijiiro's screens, or says what is missing. The game's own songs are
+1. Open **Settings → General → Import Taiko Nijiiro** and choose your own dump. On a PC it is the unpacked folder, used where
+   it is; on Android it is one zip, 7z or rar file, which the game copies for itself (about 2 GB, 6 GB with the songs). If its
+   files are encrypted, enter their key; Waddamburo does not include it.
+2. The import checks that everything is there and starts Nijiiro's screens, or says what is missing. The game's own songs are
    left out unless you ask for them (**Add the game's songs**).
 
 To play only its songs, with another frontend's screens, turn **Use its screens** off there, or on a PC choose the copy in
-**Settings → Libraries → Add a Release or Nijiiro**: the same page opens if a key or the zip is still missing. Older
+**Settings → Libraries → Add a Release or Nijiiro**: the same page opens if a key is still missing. Older
 versions (such as 0.4 and 0.8) have no screens Waddamburo can use, but their songs can be added this way, without keys.
 
 The **"Waddamburo"** mark shows on these screens as well.
@@ -191,16 +189,14 @@ chmod +x Waddamburo-x86_64.AppImage
 正規に入手した**太鼓の達人 ニジイロVer.**をお持ちの場合も、その画面と曲をWaddamburoで使えます。バージョン39で動作を
 確認しています。他のバージョンでは、一部の曲や画面が使えないことがあります。グリーンVer.は必要ありません。
 
-1. vgmstreamの[公式リリース](https://github.com/vgmstream/vgmstream/releases)から**vgmstream-wasm.zip**を入手します
-   （どのOSでも同じファイルです。解凍は不要です）。ニジイロの音の再生に必要です。
-2. **Settings → General → Import Taiko Nijiiro**を開き、ご自身のダンプとこのzipを選びます。PCでは展開済みのフォルダーを
-   その場所のまま使います。Androidでは1つのzip、7z、rarファイルを選ぶと、ゲームがコピーして変換します（約2 GB）。データが
+1. **Settings → General → Import Taiko Nijiiro**を開き、ご自身のダンプを選びます。PCでは展開済みのフォルダーをその場所の
+   まま使います。Androidでは1つのzip、7z、rarファイルを選ぶと、ゲームがコピーします（約2 GB、曲も入れると約6 GB）。データが
    暗号化されている場合はキーを入力してください。キーは同梱していません。
-3. 必要なものがそろっていればニジイロの画面が始まり、足りなければ何が足りないかを表示します。ゲームの曲は、選んだとき
+2. 必要なものがそろっていればニジイロの画面が始まり、足りなければ何が足りないかを表示します。ゲームの曲は、選んだとき
    （**Add the game's songs**）だけ取り込みます。
 
 ほかの画面で曲だけを使う場合は、同じページで**Use its screens**をオフにするか、PCでは**Settings → Libraries → Add a Release
-or Nijiiro**でデータを選びます。キーやzipが足りなければ、同じページが開きます。古いバージョン（0.4や0.8など）の画面は
+or Nijiiro**でデータを選びます。キーが足りなければ、同じページが開きます。古いバージョン（0.4や0.8など）の画面は
 使えませんが、曲はこの方法でキーなしで追加できます。
 
 これらの画面にも**「Waddamburo」**の表示が出ます。

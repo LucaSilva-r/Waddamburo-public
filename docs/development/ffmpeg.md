@@ -14,7 +14,7 @@ nonfree components, and version-3-only components. The one external codec librar
 is libopus 1.5.2 (BSD-3-Clause, SHA-256
 `65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1`, matching xiph's
 SHA256SUMS), built static with PIC into the same prefix and linked into `avcodec`: it
-re-encodes vgmstream's WAV output as Opus for the decoded-audio cache
+makes the smaller copies of Nijiiro's songs a phone is sent
 (`waddamburo_media_transcode_opus`, ABI 1.4). FFmpeg's own Opus encoder is not used: its
 psychoacoustic queue overflows and drops audio on songs that start with silence.
 
@@ -146,7 +146,7 @@ The game's nuSound2 `.nub` banks (sound effects and voices are cues inside them)
 NUS3BANK/BNSF files use a vgmstream backend. `native/vgmstream/` downloads pinned
 vgmstream source and builds it as a static library with G.719 disabled: the G.719
 reference code has no identified open-source redistribution grant, so Waddamburo never
-builds or ships it. G.722.1 Annex C (Siren 14) is also disabled pending review
+builds or ships that. G.722.1 Annex C (Siren 14) is also disabled pending review
 of the decoder's provenance. To build the Linux decoder with both backends:
 
 ```sh
@@ -159,29 +159,20 @@ ctest --preset linux-audio-complete
 ```
 
 Release packages (`eng/package.sh`, see [native-builds.md](native-builds.md)) always
-include this backend. Nijiiro BNSF/IS22 audio is G.719, so the bundled decoder rejects
-it; the managed decoder then runs the player's own `vgmstream-wasm.zip` (an official
-vgmstream release, placed next to the Waddamburo executable or in the game folder, or
-unpacked in a `vgmstream` folder there), decodes the file once to a WAV in the user cache
-(`$XDG_CACHE_HOME` or `~/.cache`, `%LOCALAPPDATA%` on Windows, under
-`Waddamburo/vgmstream`), and plays that. In the background the WAV is re-encoded as
-160 kbit/s Opus in Ogg (about a tenth of the size) and removed; later plays use the
-Opus file. Loop points are dropped with the WAV (these banks are songs, played once).
-Without it those files report the backend error and a one-time hint, and
-the settings' Nijiiro row says the music needs it. Nijiiro's import decodes everything ahead
-([android.md](android.md#nijiiro)): into this cache on a PC, beside the banks on a phone.
+include this backend.
 
-The WebAssembly program is compiled to .NET code once per run (about a second) by the
-`WebAssembly` package and runs inside the game (`Media/VgmstreamModule.cs`), several files at
-once. It reaches one file to read, one to write and a clock, nothing else
-(`Media/VgmstreamFiles.cs`). Its output is bit-identical to the native program's; an 89 s song
-takes about 1.5 s on a desktop PC. NativeAOT builds (iOS, Switch) cannot compile code at run
-time and do not decode these files yet: an interpreter would go behind `VgmstreamModule.run`
-(wasm3 took 5.5 s for the same song on the PC, C# interpreters 15 s).
+### Nijiiro's sounds
 
-`VgmstreamTests` compares it with the native program when these are set:
-`WADDAMBURO_VGMSTREAM` (the zip), `WADDAMBURO_VGMSTREAM_SOUND` (a bank) and
-`WADDAMBURO_VGMSTREAM_WAV` (`vgmstream-cli -i -L -o` of that bank).
+Nijiiro's banks hold G.719 (BNSF/IS22), which the bundled library rejects, and a few plain WAV files (the drums). The Nijiiro
+module decodes them itself: `games/nijiiro/Waddamburo.Skins.Nijiiro/Audio/G719Decoder.cs`, written from the Recommendation's
+text ([provenance](../legal/provenance.md)). `BankSoundStream` shows a sound as a WAV file that is decoded where it is read, and
+`NativeAudioDecoder.GameSounds` hands it to the media library like any other stream, so seeking, resampling and previews work
+as usual and nothing is converted or cached. A 97 s stereo song takes 0.18 s to decode on a desktop PC. A build without the
+module leaves Nijiiro libraries out.
+
+Against vgmstream the songs differ by about 29 dB (median), nearly all of it the noise that fills bands the encoder left empty,
+which is random by design. About 1 frame in 200 of a channel gets its bits shared out differently than the encoder did. `NijiiroSoundTests`
+compares the two when `WADDAMBURO_NIJIIRO_SOUND` (a bank) and `WADDAMBURO_NIJIIRO_WAV` (`vgmstream-cli -i -o` of it) are set.
 
 With `linux-audio-complete`, file inputs ending in `.nub`, `.nus3bank`,
 `.nus3audio`, `.bnsf`, `.spsis14`, `.spsis22`, or `.idsp` are routed to

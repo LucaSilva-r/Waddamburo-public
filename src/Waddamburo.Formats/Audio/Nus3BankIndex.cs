@@ -5,7 +5,8 @@ using System.Text;
 namespace Waddamburo.Formats.Audio;
 
 /// <summary>
-/// Metadata for a single playable tone inside a <c>NUS3</c> (<c>.nus3bank</c>) sound bank.
+/// Metadata for a single playable tone inside a <c>NUS3</c> (<c>.nus3bank</c>) sound bank. <c>Offset</c> and <c>Size</c>:
+/// where its data is in the PACK chunk.
 /// </summary>
 public readonly record struct Nus3BankTone(
     string Name,
@@ -20,7 +21,9 @@ public readonly record struct Nus3BankTone(
     uint LoopStartSample,
     uint LoopEndSample,
     TimeSpan? PreviewStart,
-    TimeSpan Delay = default)
+    TimeSpan Delay = default,
+    uint Offset = 0,
+    uint Size = 0)
 {
     /// <summary>One-based subsong for the audio decoder. Zero is reserved for its default stream.</summary>
     public uint Subsong => checked(StreamIndex + 1);
@@ -196,6 +199,7 @@ public sealed class Nus3BankIndex
                 continue;
 
             var packMetaSize = BinaryPrimitives.ReadUInt32LittleEndian(entry[(afterName + 4)..]);
+            var packOffset = BinaryPrimitives.ReadUInt32LittleEndian(entry[(afterName + 8)..]);
             var packSize = BinaryPrimitives.ReadUInt32LittleEndian(entry[(afterName + 12)..]);
             if (packMetaSize != 8 || packSize == 0)
                 continue;
@@ -270,7 +274,9 @@ public sealed class Nus3BankIndex
                 loopStart,
                 loopEnd,
                 previewStart,
-                delay);
+                delay,
+                packOffset,
+                packSize);
             byName[name] = tone;
             playable.Add(tone);
         }

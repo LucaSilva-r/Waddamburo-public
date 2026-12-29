@@ -748,7 +748,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
                 Colour: static () => OverlayMenu.Green, Hint: S("service.import_game.hint"));
     }
 
-    // A Nijiiro folder picked for its songs that lacks something (keys, vgmstream): its import asks for it.
+    // A Nijiiro folder picked for its songs that lacks its keys: its import asks for it.
     private Action? guide(string folder) => ImportGame is { } import && Frontends.FrontendModules.For(FrontendKind.Nijiiro) is { Import: not null } module
         ? () => confirmImport(module.ImportLabel, () => import(module.Kind, folder)) : null;
 

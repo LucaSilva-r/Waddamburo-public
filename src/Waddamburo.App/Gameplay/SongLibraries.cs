@@ -144,7 +144,7 @@ internal sealed class SongLibraries : IDisposable
         {
             // The cache's inventories can be from before the songs were there (a phone's copy still running when the
             // game first started): they are walked again only after a start succeeds. Once, from scratch.
-            var cacheFolder = Path.GetDirectoryName(Vgmstream.CacheDirectory)!;
+            var cacheFolder = Path.GetDirectoryName(OpusCache.CacheDirectory)!;
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             foreach (var file in Directory.EnumerateFiles(cacheFolder, "catalog-metadata-v2.db*"))
             {
@@ -162,7 +162,7 @@ internal sealed class SongLibraries : IDisposable
         Action? building)
     {
         var tja = arcade.TjaFolder ?? defaultTjaFolder;
-        var cacheFolder = Path.GetDirectoryName(Vgmstream.CacheDirectory)!;
+        var cacheFolder = Path.GetDirectoryName(OpusCache.CacheDirectory)!;
         Directory.CreateDirectory(cacheFolder); // a first start's cache folder (the catalog cache opens a file in it)
         // v1's rowid tables were read with a seek per row; v2 starts clean (the cache is disposable).
         try { File.Delete(Path.Combine(cacheFolder, "catalog-metadata.db")); }
@@ -309,19 +309,11 @@ internal sealed class SongLibraries : IDisposable
         return null;
     }
 
-    /// <summary>Null when vgmstream works, else what to do about it.</summary>
-    public static string? VgmstreamProblem => Vgmstream.Problem switch
-    {
-        null => null,
-        "" => Strings.T("library.no_vgmstream"),
-        var why => why,
-    };
-
     private static bool usable(string folder, NijiiroCatalogProvider installation, List<(string, string)> problems)
     {
-        // vgmstream only has to be there: trying it out takes a second of every start (the settings and the import do).
-        if ((!Directory.Exists(folder) ? "Folder not found" : installation.Problem ?? (installation.ConvertedAudio || Vgmstream.IsInstalled
-                || Directory.EnumerateFiles(Path.Combine(installation.Root, "sound"), "song_*.ogg").Any() ? null : Strings.T("library.no_vgmstream"))) is not { } problem)
+        // Its banks play with the Nijiiro module's decoder, which a build can be without.
+        if ((!Directory.Exists(folder) ? "Folder not found" : installation.Problem ?? (installation.ConvertedAudio || NativeAudioDecoder.GameSounds is not null
+                ? null : Strings.T("library.no_nijiiro_sound"))) is not { } problem)
             return true;
         Console.Error.WriteLine($"Nijiiro library left out: {problem}");
         problems.Add((folder, problem));

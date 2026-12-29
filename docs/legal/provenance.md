@@ -122,10 +122,14 @@ build, and disables G.719 and G.722.1. No vgmstream source is vendored. Containe
 selection uses filename extensions and public library behavior. The public decode
 regression uses a project-authored, silent synthetic BNSF/IS22 fixture. Private game
 audio was used only for local compatibility checks; no sample, hash, path, capture,
-or content-derived fixture is stored here. `src/Waddamburo.Platform.Sdl/Media/VgmstreamModule.cs`
-runs a user-supplied vgmstream WebAssembly release, sandboxed, for files the bundled decoder
-rejects; the system calls it needs (`VgmstreamFiles.cs`) are original code written against
-Emscripten's documented interface and the program's own import list; licensing is recorded in `THIRD_PARTY_NOTICES.md`.
+or content-derived fixture is stored here.
+
+The G.719 decoder in the Nijiiro module (`Waddamburo.Skins.Nijiiro/Audio/G719Decoder.cs`) is an original implementation. It was
+written from the text of ITU-T Recommendation G.719 (06/2008), its tables included. Where the text leaves the sharing out of bits
+open, the rule was found with the prose of 3GPP TS 26.445 (5.3.4.2.1.3), which describes the same scheme, and by trying hypotheses against the user's own files and the audio an existing decoder makes of them. No source
+code of a G.719 encoder or decoder (the ITU's or 3GPP's reference code, libg719_decode, vgmstream) was read, copied, translated or
+disassembled for it. Its noise filling is its own and simpler than the Recommendation's. `BankSoundStream.cs` reads the BNSF header from
+observed files.
 
 `src/Waddamburo.Providers.OsuLazer/` is original integration code written against
 the public Realm 20.1.0 API (dynamic, read-only access; no osu! model assembly). Its

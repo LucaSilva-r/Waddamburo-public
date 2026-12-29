@@ -198,8 +198,7 @@ public static class Boot
         // Settings › General › Import of a game with a module of its own: started again into that import, then on with what it set.
         if (s_startingUp && Frontends.FrontendModules.All.FirstOrDefault(module => a.Raw.Contains(ImportGameArgument + module.Kind)) is { Import: { } import })
         {
-            Waddamburo.Platform.Sdl.Media.Vgmstream.CacheDirectory = layout.AudioCache(arcade.CacheFolder);
-            Waddamburo.Platform.Sdl.Media.Vgmstream.GameFolder = layout.Root;
+            Waddamburo.Platform.Sdl.Media.OpusCache.CacheDirectory = layout.AudioCache(arcade.CacheFolder);
             if (import(new Frontends.ImportPlace(arcade, ImportFolder, layout.Root,
                 a.Raw.FirstOrDefault(static argument => argument.StartsWith(ImportLibraryArgument, StringComparison.Ordinal))?[ImportLibraryArgument.Length..])) is { } filled)
                 Waddamburo.Game.Flow.ArcadeSettings.SaveMenuSettings(arcadePath, arcade = filled, mode: true);
@@ -212,7 +211,6 @@ public static class Boot
             arcade = arcade with { WaddamburoFrontend = true };
         }
         // A game's frontend this app was built without, or whose data (or vgmstream) is not there.
-        Waddamburo.Platform.Sdl.Media.Vgmstream.GameFolder = layout.Root;
         FrontendProblem = null;
         var module = Frontends.FrontendModules.For(arcade.Frontend);
         if (arcade.Frontend is not Waddamburo.Game.Flow.FrontendKind.Waddamburo && (module is null || module.Problem(arcade, full: false) is not null))
@@ -229,8 +227,7 @@ public static class Boot
         // The cache defaults to this PC's user cache (a game on a USB stick must not decode onto it).
         layout.MoveGameCacheTo(layout.Cache(arcade.CacheFolder));
         Console.WriteLine($"Cache: {layout.Cache(arcade.CacheFolder)}");
-        Waddamburo.Platform.Sdl.Media.Vgmstream.CacheDirectory = layout.AudioCache(arcade.CacheFolder);
-        Waddamburo.Platform.Sdl.Media.Vgmstream.GameFolder = layout.Root;
+        Waddamburo.Platform.Sdl.Media.OpusCache.CacheDirectory = layout.AudioCache(arcade.CacheFolder);
         Waddamburo.App.Audio.SongLoudness.CacheFile = Path.Combine(layout.Cache(arcade.CacheFolder), "loudness.tsv");
         // The online test reports on the console, whatever the settings say.
         if (a.HasPrefix("--online-test"))

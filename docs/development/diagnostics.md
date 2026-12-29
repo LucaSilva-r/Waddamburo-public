@@ -159,9 +159,7 @@ handoff using user-owned archives below one explicit asset root:
 
 Release builds are one file per platform, `Waddamburo.exe` (Windows x64) and
 `Waddamburo-x86_64.AppImage` (Linux x64), built by `eng/package.sh`. Drop the file
-into the game's `USRDIR` and run it; nothing else needs installing. Nijiiro audio
-(G.719) additionally needs `vgmstream-wasm.zip` from [vgmstream's releases](https://github.com/vgmstream/vgmstream/releases)
-next to it (or unpacked in a `vgmstream` folder beside it), which Waddamburo cannot ship.
+into the game's `USRDIR` and run it; nothing else needs installing.
 Releases update themselves: at start they check GitHub for a newer release and, if
 there is one, download it on an update screen and restart into it (`auto_update = false`
 in `waddamburo/config.cfg` turns this off; without a connection the game just starts). The Windows release runs without a console window;
@@ -175,7 +173,7 @@ like the cabinet: the startup notice and logos, then the attract loop (logo, tit
 caution screen, then one of the `data/movie/attract_cm_###.pam` commercials in turn). In free play, hit a drum key (D/F/J/K) during the attract loop to reach player Entry. The drum pads can be put on other keys (several per pad), controller buttons or MIDI notes in the Settings menu (Player 1/2 Controls) or in `config.cfg`; see [input](input.md). For a drum that sends double hits, `drum_debounce_ms` (Settings: Drum Debounce, off by default) makes every pad ignore a hit that soon after its last one; the menu shows the resulting roll limit.
 Waddamburo keeps its own files together in a `waddamburo` folder in that root: `config.cfg`,
 `accounts.json`, `scores.db` and `avatars`, plus `cache/upscaled` (upscaled textures) and
-`cache/vgmstream` (decoded Nijiiro audio); files from older versions move there on first start.
+`cache/vgmstream` (Nijiiro songs as sent to a phone); files from older versions move there on first start.
 Cabinet settings live in `waddamburo/config.cfg` (written with defaults on first run):
 `free_play`, `credits_per_coin`, `credits_1p`, `credits_2p`, `songs_per_session`,
 `fullscreen`, `console`, `auto_update` and `renderer` (`auto`, or `vulkan`/`gles`/`opengl`/`d3d11`/`metal` to force a GPU backend). Scores go to `server` (default `https://taikonline.com`; `server =` left empty plays offline). The file records its `config_version`; a

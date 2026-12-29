@@ -105,7 +105,7 @@ osu! when none is set here). Completed songs from an interrupted sync become ava
    catalog (+1 song, +1 category).
 3. **Screens.** Settings › Network › Devices lists paired devices and offers Add a device and Connect to a PC. On the phone,
    select a paired PC to see its libraries and run Sync now. First-start setup pairs, then mirrors Green by itself.
-4. **Nijiiro.** The sender converts up to four song banks at a time to Ogg Opus with the existing vgmstream cache
+4. **Nijiiro.** The sender converts up to four song banks at a time to Ogg Opus (`OpusCache`)
    when the receiver starts a sync. The selection page estimates the size from the source files, and the transfer uses the converted
    sizes. Datatables and fumen are copied as-is. Existing configured keys are wrapped to the receiver's ephemeral
    public key and stored in its app-private sync config for that library. Other installations keep their own keys.

@@ -24,7 +24,7 @@ internal sealed class NijiiroSync(NijiiroKeys keys)
     public static IEnumerable<(string Path, long Size, long Time, string Full)> PrepareAudio(
         (string Path, long Size, long Time, string Full) bank)
     {
-        var opus = Vgmstream.TryPrepareOpus(bank.Full)
+        var opus = OpusCache.Prepare(bank.Full)
             ?? throw new IOException(Strings.T("sync.nijiiro.audio_failed", Path.GetFileName(bank.Path)));
         var receiverPath = ReceiverPath(bank.Path);
         yield return (receiverPath, new FileInfo(opus).Length, bank.Time, opus);
