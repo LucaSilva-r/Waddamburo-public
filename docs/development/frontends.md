@@ -65,6 +65,8 @@ catalogue, saved beside the scores) and `TjaDanCourses` (the player's own `Dani`
 
 ## Modules
 
+A picture of the split, with what each side holds: [module-map.md](module-map.md).
+
 A game's frontend is a **module**: code the build may leave out, with nothing of it named by the engine. Green's and
 Nijiiro's are modules; Waddamburo's is the engine's own.
 
