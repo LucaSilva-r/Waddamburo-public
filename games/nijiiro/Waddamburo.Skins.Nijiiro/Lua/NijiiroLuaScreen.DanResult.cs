@@ -1,5 +1,5 @@
 using Waddamburo.Game.Dan;
-using Waddamburo.Lumen.Lua;
+using Waddamburo.Skins.Nijiiro.Interpreter;
 
 namespace Waddamburo.Skins.Nijiiro.Lua;
 

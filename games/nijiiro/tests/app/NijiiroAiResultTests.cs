@@ -1,7 +1,7 @@
 using Waddamburo.App.Frontends;
 using Waddamburo.Game.Gameplay;
 using Waddamburo.Game.Scores;
-using Waddamburo.Lumen.Lua;
+using Waddamburo.Skins.Nijiiro.Interpreter;
 using Waddamburo.Skins.Nijiiro.Lua;
 
 namespace Waddamburo.App.Tests;

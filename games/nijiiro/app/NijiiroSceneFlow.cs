@@ -127,7 +127,7 @@ internal sealed partial class NijiiroSceneFlow : FlowScene
                 medals: id == NijiiroScreenId.DaniSelect ? Shell.Dan.Bests() : null, danResult: dan,
                 aiPlays: played?.Ai is not null ? _results.AiPlays : null);
         }
-        catch (Exception exception) when (exception is Lumen.Lua.LuaException or IOException or InvalidDataException)
+        catch (Exception exception) when (exception is Skins.Nijiiro.Interpreter.LuaException or IOException or InvalidDataException)
         {
             Console.Error.WriteLine($"Nijiiro: {script}: {exception.Message}");
             _screen = null;
@@ -399,7 +399,7 @@ internal sealed partial class NijiiroSceneFlow : FlowScene
         {
             return new NijiiroLuaScreen(id, script, nijiiro.Source, nijiiro.Builder, nijiiro.Audio, nijiiro.Catalog, players: _players, aiPlays: aiPlays);
         }
-        catch (Exception exception) when (exception is Lumen.Lua.LuaException or IOException or InvalidDataException)
+        catch (Exception exception) when (exception is Skins.Nijiiro.Interpreter.LuaException or IOException or InvalidDataException)
         {
             Console.Error.WriteLine($"Nijiiro: {script}: {exception.Message}");
             return null;

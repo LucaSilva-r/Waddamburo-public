@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace Waddamburo.Lumen.Lua;
+namespace Waddamburo.Skins.Nijiiro.Interpreter;
 
 // ponytail: only what the Nijiiro scripts use (plus trivial neighbours). Missing ones fail as
 // "attempt to call a nil value" with the script line, so add them when a script needs them.

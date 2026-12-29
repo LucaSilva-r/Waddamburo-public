@@ -1,6 +1,6 @@
 using System.Numerics;
 using Waddamburo.Game.Scenes;
-using Waddamburo.Lumen.Lua;
+using Waddamburo.Skins.Nijiiro.Interpreter;
 using Waddamburo.Platform.Sdl.Rendering;
 using Waddamburo.Skins.Nijiiro;
 using Waddamburo.Skins.Nijiiro.Lua;

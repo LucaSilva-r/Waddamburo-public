@@ -1,4 +1,4 @@
-namespace Waddamburo.Lumen.Lua;
+namespace Waddamburo.Skins.Nijiiro.Interpreter;
 
 /// <summary>
 /// Lua table: array part for keys 1..n, insertion-ordered hash part for the rest (so next() is

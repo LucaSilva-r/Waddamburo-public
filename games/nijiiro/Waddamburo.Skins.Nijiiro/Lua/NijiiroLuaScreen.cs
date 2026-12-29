@@ -1,5 +1,5 @@
 using Waddamburo.Game.Dan;
-using Waddamburo.Lumen.Lua;
+using Waddamburo.Skins.Nijiiro.Interpreter;
 using Waddamburo.Lumen.Rendering;
 using Waddamburo.Lumen.Runtime;
 using Waddamburo.Skins.Nijiiro.Screens;

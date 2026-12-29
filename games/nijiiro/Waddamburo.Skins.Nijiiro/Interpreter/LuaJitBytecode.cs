@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 
-namespace Waddamburo.Lumen.Lua;
+namespace Waddamburo.Skins.Nijiiro.Interpreter;
 
 /// <summary>LuaJIT 2.0 opcodes, in bytecode order (lj_bc.h).</summary>
 internal enum Op : byte

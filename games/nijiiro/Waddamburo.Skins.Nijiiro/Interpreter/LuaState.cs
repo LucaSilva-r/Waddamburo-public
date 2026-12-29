@@ -1,4 +1,4 @@
-namespace Waddamburo.Lumen.Lua;
+namespace Waddamburo.Skins.Nijiiro.Interpreter;
 
 internal sealed class LuaUpvalue(int index)
 {

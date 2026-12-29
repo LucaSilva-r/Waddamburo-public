@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
 
-namespace Waddamburo.Lumen.Lua;
+namespace Waddamburo.Skins.Nijiiro.Interpreter;
 
 #pragma warning disable CA1720 // String/Int mirror Lua's own type and argument names
 

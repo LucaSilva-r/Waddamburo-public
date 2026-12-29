@@ -26,7 +26,7 @@ A picture of where the split runs, as of 2026-12-29 (branch `frontend-modules`).
                      +------------------------+------------------------+
                      |                                                 |
 +--------------------v--------------------+   +------------------------v-----------------------+
-| games/green             ~5,300 lines    |   | games/nijiiro                    ~6,100 lines  |
+| games/green             ~5,500 lines    |   | games/nijiiro                    ~7,200 lines  |
 |  app/                   module, attract |   |  app/                   module, screen flow,   |
 |                         + credit end    |   |                         players, audio, files  |
 |  Waddamburo.Skins.Green screens, art,   |   |  Waddamburo.Skins.Nijiiro  Lua screens, lanes, |
@@ -107,8 +107,9 @@ They replaced C# classes that did the same, and the patches we used to make to G
 | Screens: data for each screen, its requests | 2,100 | | Screen flow, players, results, rewards | 2,000 |
 | Art and sounds from its files | 1,300 | | Bridge to its Lua screens | 1,700 |
 | Setup, screen lists | 750 | | Files, art and audio | 1,300 |
-| Attract, end of a credit | 600 | | Notes, lanes, effects | 800 |
-| Notes, flying notes, hit effects | 500 | | Setup | 400 |
+| Attract and its videos, end of a credit | 800 | | Lua interpreter (its scenes are LuaJIT bytecode) | 1,100 |
+| Notes, flying notes, hit effects | 500 | | Notes, lanes, effects | 800 |
+| | | | Setup | 400 |
 
 ## What remains in the regular build
 
@@ -142,8 +143,6 @@ This is compiled in even with **both games left out**.
 | Don-chan's 3D renderer (`SdlDonRenderer`) | 1,850 | both games | hard: it draws with the platform's GPU code |
 | Don-chan's model and animation readers (`Formats/Nud`, `Don`, `Ssbh`) | 1,400 | the renderer | only together with it |
 | Don-chan's motions and outfits (`Game/Don`, `DonPresentationController`) | 550 | both games | yes, but both need it, so it needs a shared place |
-| Lua interpreter (`Lumen/Lua`) | 1,100 | Nijiiro only | **yes, easily**: nothing else uses it |
-| Green's attract videos (`AttractMovie`) | 200 | Green only | **yes, easily** |
 | Green's hidden visuals (`GreenVisual`) and song themes (`GameplaySkinResolver`) | 250 | Green | partly: settings and gameplay read them |
 | Gameplay screen layout (`GameplaySceneComposition`) | 450 | everyone | no: Waddamburo's gameplay uses the same places |
 

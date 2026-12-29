@@ -1,6 +1,6 @@
-using Waddamburo.Lumen.Lua;
+using Waddamburo.Skins.Nijiiro.Interpreter;
 
-namespace Waddamburo.Lumen.Tests;
+namespace Waddamburo.App.Tests;
 
 /// <summary>
 /// The LuaJIT 2.0 interpreter against real LuaJIT 2.0.5: <see cref="Sample"/> was compiled and run by
