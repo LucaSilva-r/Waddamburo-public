@@ -71,7 +71,9 @@ legitimately obtained copy. It is tested with version 39; other versions may mis
 3. The import checks that everything is there and starts Nijiiro's screens, or says what is missing. The game's own songs are
    left out unless you ask for them (**Add the game's songs**).
 
-For its songs in another frontend, choose the copy in **Settings → Libraries → Add a Release or Nijiiro** instead (PC).
+To play only its songs, with another frontend's screens, turn **Use its screens** off there, or on a PC choose the copy in
+**Settings → Libraries → Add a Release or Nijiiro**: the same page opens if a key or the zip is still missing. Older
+versions (such as 0.4 and 0.8) have no screens Waddamburo can use, but their songs can be added this way, without keys.
 
 The **"Waddamburo"** mark shows on these screens as well.
 
@@ -197,7 +199,9 @@ chmod +x Waddamburo-x86_64.AppImage
 3. 必要なものがそろっていればニジイロの画面が始まり、足りなければ何が足りないかを表示します。ゲームの曲は、選んだとき
    （**Add the game's songs**）だけ取り込みます。
 
-ほかの画面で曲だけを使う場合は、**Settings → Libraries → Add a Release or Nijiiro**でデータを選びます（PC）。
+ほかの画面で曲だけを使う場合は、同じページで**Use its screens**をオフにするか、PCでは**Settings → Libraries → Add a Release
+or Nijiiro**でデータを選びます。キーやzipが足りなければ、同じページが開きます。古いバージョン（0.4や0.8など）の画面は
+使えませんが、曲はこの方法でキーなしで追加できます。
 
 これらの画面にも**「Waddamburo」**の表示が出ます。
 

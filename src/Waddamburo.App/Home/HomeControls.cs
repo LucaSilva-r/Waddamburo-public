@@ -669,9 +669,10 @@ internal sealed class HomeControls : IDisposable
     // said and left out.
     /// <summary>
     /// A folder added to the official songs: another release's game data, or a Nijiiro installation; anything else
-    /// (or a Nijiiro one it can't read) is told to <paramref name="warn"/> and left out.
+    /// (or a Nijiiro one it can't read) is told to <paramref name="warn"/> and left out. <paramref name="guide"/>: asks the
+    /// player for what a Nijiiro one lacks instead (its keys, vgmstream), and adds it then.
     /// </summary>
-    public static ArcadeSettings AddOfficialFolder(ArcadeSettings arcade, string folder, Action<string> warn)
+    public static ArcadeSettings AddOfficialFolder(ArcadeSettings arcade, string folder, Action<string> warn, Action? guide = null)
     {
         if (Waddamburo.Providers.Stock.StockCatalogProvider.FindDataRoot(folder) is not null
             || Waddamburo.Providers.Stock.WiiCatalogProvider.FindRoot(folder) is not null
@@ -680,6 +681,11 @@ internal sealed class HomeControls : IDisposable
         if (new Waddamburo.Providers.Stock.NijiiroCatalogProvider(folder,
             keys: Waddamburo.Providers.Stock.NijiiroKeys.Parse(arcade.NijiiroDatatableKey, arcade.NijiiroFumenKey)) is { Exists: true } installation)
         {
+            if (guide is not null && (installation.Problem is not null || !installation.OpensCharts() || !Waddamburo.Platform.Sdl.Media.Vgmstream.IsInstalled))
+            {
+                guide();
+                return arcade;
+            }
             // One it can't read (a plain dump's loader has no keys) is said, and not added.
             if (HomeMenu.NijiiroProblemText(installation) is { } problem)
             {

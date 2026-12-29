@@ -200,7 +200,8 @@ public static class Boot
         {
             Waddamburo.Platform.Sdl.Media.Vgmstream.CacheDirectory = layout.AudioCache(arcade.CacheFolder);
             Waddamburo.Platform.Sdl.Media.Vgmstream.GameFolder = layout.Root;
-            if (import(new Frontends.ImportPlace(arcade, ImportFolder, layout.Root)) is { } filled)
+            if (import(new Frontends.ImportPlace(arcade, ImportFolder, layout.Root,
+                a.Raw.FirstOrDefault(static argument => argument.StartsWith(ImportLibraryArgument, StringComparison.Ordinal))?[ImportLibraryArgument.Length..])) is { } filled)
                 Waddamburo.Game.Flow.ArcadeSettings.SaveMenuSettings(arcadePath, arcade = filled, mode: true);
         }
         // Green requires its own movies. Nijiiro loads its movies separately.
@@ -310,7 +311,8 @@ public static class Boot
         {
             // Again on the same game data (an import may have filled another folder: a phone's Green/USRDIR).
             RestartArguments = [.. a.Raw.Where(argument => !argument.StartsWith("--benchmark", StringComparison.Ordinal)
-                && argument != ImportGreenArgument && !argument.StartsWith(ImportGameArgument, StringComparison.Ordinal) && (imported is null || !argument.StartsWith("--game-data=", StringComparison.Ordinal))),
+                && argument != ImportGreenArgument && !argument.StartsWith(ImportGameArgument, StringComparison.Ordinal)
+                && !argument.StartsWith(ImportLibraryArgument, StringComparison.Ordinal) && (imported is null || !argument.StartsWith("--game-data=", StringComparison.Ordinal))),
                 .. imported is null ? (string[])[] : [$"--game-data={imported}"], .. GameShell.RestartArguments];
             return RestartExitCode;
         }
@@ -340,6 +342,9 @@ public static class Boot
 
     /// <summary>The restart argument that opens a frontend module's import before the game, followed by the module's kind.</summary>
     public const string ImportGameArgument = "--import-game=";
+
+    /// <summary>With it: the folder the player picked to add as a library of songs.</summary>
+    public const string ImportLibraryArgument = "--import-library=";
 
     /// <summary>A phone's folder for the games imported on it; null: this device uses a dump where it is (a PC).</summary>
     public static string? ImportFolder { get; set; }

@@ -114,7 +114,8 @@ internal abstract class FrontendModule
 /// <param name="Settings">The settings as they are.</param>
 /// <param name="Into">A phone's folder for the games' data, to copy (and convert) into; null: a dump is used where it is.</param>
 /// <param name="GameFolder">The game folder, where files the player supplies beside the game go.</param>
-internal sealed record ImportPlace(ArcadeSettings Settings, string? Into, string GameFolder);
+/// <param name="Library">A PC's folder to add as songs, picked in Settings › Libraries; null: the game's own screens are wanted.</param>
+internal sealed record ImportPlace(ArcadeSettings Settings, string? Into, string GameFolder, string? Library = null);
 
 /// <summary>
 /// The frontends built into this app. Each module's folder implements its partial method; without the folder the call

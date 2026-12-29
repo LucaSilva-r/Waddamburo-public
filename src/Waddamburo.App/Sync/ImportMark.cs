@@ -13,14 +13,12 @@ public static class ImportMark
 
     private static string whole(string folder) => Path.Combine(folder, "import-whole.txt");
 
-    /// <summary>The import ended with everything there. Songs an earlier one finished stay finished.</summary>
-    public static void Finish(string folder, bool songs)
-    {
-        if (songs || !Finished(folder, songs: true))
-            File.WriteAllText(whole(folder), songs ? Songs : Screens);
-    }
+    /// <summary>The import ended with these parts there; those an earlier one finished stay finished.</summary>
+    public static void Finish(string folder, bool screens, bool songs) =>
+        File.WriteAllLines(whole(folder), parts(folder).Concat([.. screens ? [Screens] : Array.Empty<string>(), .. songs ? [Songs] : Array.Empty<string>()]).Distinct().ToArray());
 
-    /// <summary>Whether a folder can be played from (its songs too, when asked). One no import filled always can.</summary>
-    public static bool Finished(string folder, bool songs) => !File.Exists(Source(folder))
-        || File.Exists(whole(folder)) && File.ReadAllText(whole(folder)) is var what && (what == Songs || !songs && what == Screens);
+    /// <summary>Whether a folder's screens, or its songs, can be used. What no import filled always can.</summary>
+    public static bool Finished(string folder, bool songs) => !File.Exists(Source(folder)) || parts(folder).Contains(songs ? Songs : Screens);
+
+    private static string[] parts(string folder) => File.Exists(whole(folder)) ? File.ReadAllLines(whole(folder)) : [];
 }

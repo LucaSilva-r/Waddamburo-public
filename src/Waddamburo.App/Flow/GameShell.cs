@@ -883,9 +883,9 @@ internal sealed partial class GameShell : IDisposable
                     RestartArguments = [Boot.ImportGreenArgument];
                     RequestRestart();
                 },
-                ImportGame = kind =>
+                ImportGame = (kind, library) =>
                 {
-                    RestartArguments = [Boot.ImportGameArgument + kind];
+                    RestartArguments = [Boot.ImportGameArgument + kind, .. library is null ? (string[])[] : [Boot.ImportLibraryArgument + library]];
                     RequestRestart();
                 },
             };
