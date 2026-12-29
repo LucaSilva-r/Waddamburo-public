@@ -87,7 +87,7 @@ The player's own files sit in the app folder's `Waddamburo/`: `config.cfg` (move
 arcade mode and the rest), `logs/` (crash files and `latest.log` from the first moment) and `screenshots/`. Accounts,
 scores and caches stay private. Since Android 11 file managers can't open `Android/data`, so `GameFilesProvider` (a
 DocumentsProvider) shows the whole app folder as a "Waddamburo" location in the system's file screen and picker, read
-and write; MIUI hides that screen, so the pause menu outside songs has **Game Files** to open it (as does a failed
+and write; MIUI hides that screen, so Settings › General has **Game Files** to open it (as does a failed
 import's page). Only listed
 files are written: the release's (`S111_00.md5`) and those its updates add (`S111_01`-`_13`, `+` lines in the list,
 optional). Each file is written as `.import` and moved in when whole; one already there at its size is skipped, so a

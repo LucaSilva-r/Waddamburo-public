@@ -744,6 +744,7 @@
   "service.nijiiro_setup": "Import it first: Settings › General.",
   "service.frontend.hint": "Choose the screens and game flow. Switching restarts the game.",
   "service.import_green": "Import Taiko Green",
+  "service.game_files.hint": "Your songs, screenshots, settings file and logs. Put TJA songs in Custom Songs.",
   "service.import_green.hint": "Play Taiko Green's own screens and songs: restarts into the import (your own dump, or sent from another device). Waddamburo runs without it.",
   "service.import_green.confirm": "The game restarts into the import.",
   "service.switch_to_green": "Switch to Taiko Green",

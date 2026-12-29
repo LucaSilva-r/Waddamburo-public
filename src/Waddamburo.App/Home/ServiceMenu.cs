@@ -518,6 +518,9 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
                 : (Row[])[],
             .. Frontends.FrontendModules.All.Where(module => PlatformInfo.IsMobile // no Libraries page there: its songs are added here too
                 || module.Problem(_settings, full: false) is not null).SelectMany(importRows),
+            // A phone's files (custom songs, screenshots, config.cfg, logs) in the system's file screen, which MIUI and others hide.
+            .. Boot.OpenGameFiles is not { } files ? (Row[])[] :
+                [new(S("menu.game_files"), 400, Enter: files, Colour: static () => OverlayMenu.Green, Hint: S("service.game_files.hint"))],
             .. SwitchMode is null ? (Row[])[] :
             [
                 new(S("service.frontend"), 400, () => $"{{{frontendName(_settings.Frontend)}}}", 560,
