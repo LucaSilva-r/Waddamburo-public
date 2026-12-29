@@ -102,7 +102,7 @@ internal sealed unsafe partial class RenderDevice
 
     private RenderTextureId? tryAtlasBlocks(TextureBlockFormat format, uint width, uint height, ReadOnlySpan<byte> blocks)
     {
-        if (format == TextureBlockFormat.Bc7 || !fitsAtlas(width, height)
+        if (format is TextureBlockFormat.Bc7 or TextureBlockFormat.Astc || !fitsAtlas(width, height)
             || allocate(format == TextureBlockFormat.Bc1 ? AtlasFormat.Bc1 : AtlasFormat.Bc3, (int)width, (int)height) is not var (page, x, y))
             return null;
         var blockBytes = format == TextureBlockFormat.Bc1 ? 8 : 16;

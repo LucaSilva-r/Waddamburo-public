@@ -1,6 +1,6 @@
 # Third-party components of the Switch build
 
-Besides Waddamburo's own notices (`THIRD_PARTY_NOTICES.md`, FFmpeg, vgmstream, bgfx, bc7enc and the NuGet inventory in
+Besides Waddamburo's own notices (`THIRD_PARTY_NOTICES.md`, FFmpeg, vgmstream, bgfx, bc7enc, astcenc and the NuGet inventory in
 this archive), `Waddamburo.nro` links these statically. Their full license texts are in the devkitPro packages (portlibs
 under `/opt/devkitpro`) and at the projects below.
 

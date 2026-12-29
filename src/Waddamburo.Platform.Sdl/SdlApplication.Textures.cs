@@ -39,6 +39,13 @@ public sealed unsafe partial class SdlApplication
         return _renderer!.UploadBlocks(format, width, height, blocks, atlas);
     }
 
+    public RenderTextureId UploadAstc(uint width, uint height, ReadOnlySpan<byte> blocks, ReadOnlySpan<byte> opacity)
+    {
+        ensureOwnerThread();
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return _renderer!.UploadAstc(width, height, blocks, opacity);
+    }
+
     public bool TryReplaceBc7(RenderTextureId texture, uint width, uint height, ReadOnlySpan<byte> blocks)
     {
         ensureOwnerThread();

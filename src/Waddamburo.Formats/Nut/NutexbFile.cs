@@ -12,6 +12,12 @@ public sealed class NutexbFile
     public const uint FormatBc3 = 0x04A0;
     public const uint FormatRgba8 = 0x0400;
 
+    /// <summary>
+    /// Ours, never in the game's files: ASTC 4x4 blocks where the BC7 ones were (the same size), as a phone's import writes
+    /// them (<see cref="WithAstc"/>). Each layer's opacity map (<see cref="NutexbLayer.Opacity"/>) follows the texture data.
+    /// </summary>
+    public const uint FormatAstc = 0x57A5;
+
     private NutexbFile(
         ushort versionMajor,
         ushort versionMinor,
@@ -99,7 +105,7 @@ public sealed class NutexbFile
                 parserLimits.MaxRecordCount,
                 metaOffset + 28);
         }
-        if (format is not (FormatBc7 or FormatBc3 or FormatRgba8))
+        if (format is not (FormatBc7 or FormatBc3 or FormatRgba8 or FormatAstc))
             throw new FormatReadException($"Unsupported NUTEXB pixel format 0x{format:X4}", metaOffset + 12, 4, 4);
 
         var payloadAvailable = data.Length - FooterLength;
@@ -127,6 +133,9 @@ public sealed class NutexbFile
 
         var layers = ImmutableArray.CreateBuilder<NutexbLayer>(checked((int)layerCount));
         var layerLength = checked((int)layerBytes);
+        var opacityLength = format == FormatAstc ? OpacityLength(layerLength) : 0;
+        if (dataSize + (long)opacityLength * layerCount > payloadAvailable)
+            throw new FormatReadException("NUTEXB opacity maps are truncated", dataSize, (long)opacityLength * layerCount, payloadAvailable - dataSize);
         for (var index = 0; index < layerCount; index++)
         {
             var offset = checked((int)(index * layerStride));
@@ -135,7 +144,10 @@ public sealed class NutexbFile
                 checked((int)width),
                 checked((int)height),
                 format,
-                data.Slice(offset, layerLength)));
+                data.Slice(offset, layerLength))
+            {
+                Opacity = data.Slice(checked((int)dataSize) + index * opacityLength, opacityLength),
+            });
         }
 
         return new NutexbFile(
@@ -148,6 +160,36 @@ public sealed class NutexbFile
             checked((int)mipCount),
             layers.MoveToImmutable());
     }
+
+    /// <summary>Two bits per block of 16 bytes.</summary>
+    public static int OpacityLength(int blockBytes) => (blockBytes / 16 + 3) / 4;
+
+    /// <summary>
+    /// The file with its BC7 pictures as ASTC, each made by <paramref name="convert"/> (BC7 blocks, width, height); null when
+    /// it has none to convert (another format, smaller copies of itself, sides no multiple of 4).
+    /// </summary>
+    public static byte[]? WithAstc(ReadOnlyMemory<byte> file, Func<ReadOnlyMemory<byte>, int, int, (byte[] Astc, byte[] Opacity)> convert)
+    {
+        var parsed = Parse(file);
+        if (parsed.Format != FormatBc7 || parsed.MipCount > 1 || parsed.Width % 4 != 0 || parsed.Height % 4 != 0)
+            return null;
+        var length = parsed.Layers[0].Data.Length;
+        var opacity = OpacityLength(length);
+        var made = new byte[(length + opacity) * parsed.Layers.Length + FooterLength];
+        foreach (var layer in parsed.Layers)
+        {
+            var (astc, map) = convert(layer.Data, layer.Width, layer.Height);
+            if (astc.Length != length || map.Length != opacity)
+                throw new InvalidDataException("The converted texture has another size.");
+            astc.CopyTo(made, layer.Index * length);
+            map.CopyTo(made, parsed.Layers.Length * length + layer.Index * opacity);
+        }
+        var footer = made.AsSpan(made.Length - FooterLength);
+        file.Span[^FooterLength..].CopyTo(footer);
+        BinaryPrimitives.WriteUInt32LittleEndian(footer[(FooterLength - 0x2C + 12)..], FormatAstc);
+        BinaryPrimitives.WriteUInt32LittleEndian(footer[(FooterLength - 0x2C + 32)..], (uint)(length * parsed.Layers.Length));
+        return made;
+    }
 }
 
 public sealed record NutexbLayer(
@@ -155,4 +197,8 @@ public sealed record NutexbLayer(
     int Width,
     int Height,
     uint Format,
-    ReadOnlyMemory<byte> Data);
+    ReadOnlyMemory<byte> Data)
+{
+    /// <summary>Of an ASTC layer, two bits per block from the lowest of each byte: 1 all transparent, 2 all opaque, else 0.</summary>
+    public ReadOnlyMemory<byte> Opacity { get; init; }
+}

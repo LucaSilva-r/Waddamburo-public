@@ -93,6 +93,7 @@ licenses() { # native-build-dir out-dir [project]: collect Waddamburo's and thir
     cp src/Waddamburo.App/Upscale/Real-ESRGAN.LICENSE.txt "$dir/"
     cp src/Waddamburo.Game/Gameplay/Data/soul-gauge-rates.LICENSE.txt "$dir/"
     cp native/texture/third_party/bc7enc/LICENSE "$dir/bc7enc.LICENSE.txt"
+    cp native/texture/third_party/astcenc/LICENSE.txt "$dir/astcenc.LICENSE.txt"
     cp -r "$1"/ffmpeg/prefix/licenses/* "$1"/vgmstream/licenses/* "$1"/freetype/prefix/licenses/* "$1"/bgfx/prefix/licenses/* \
         "$1"/bungee/licenses/* "$dir/"
     local dotnet_root
@@ -319,6 +320,7 @@ PLIST
         cp LICENSE NOTICE.md THIRD_PARTY_NOTICES.md eng/packaging/licenses/* "$notices/"
         cp platforms/switch/THIRD_PARTY_NOTICES.md "$notices/THIRD_PARTY_NOTICES-switch.md"
         cp native/texture/third_party/bc7enc/LICENSE "$notices/bc7enc.LICENSE.txt"
+        cp native/texture/third_party/astcenc/LICENSE.txt "$notices/astcenc.LICENSE.txt"
         cp "$switch/ext/ffmpeg-$FFMPEG"/COPYING.GPLv2 "$switch/ext/ffmpeg-$FFMPEG"/LICENSE.md "$notices/FFmpeg/"
         grep -o -- '--[a-z-]*\(=[^ ]*\)\?' platforms/switch/scripts/natives.sh | sort -u > "$notices/FFmpeg/configure-options-switch.txt"
         cp "$switch/ext/vgmstream-$VGMSTREAM/COPYING" "$notices/vgmstream/"

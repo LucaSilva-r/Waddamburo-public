@@ -23,6 +23,7 @@ internal static class GameMovieContent
         string lumenRoot, string? cacheRoot, Func<ArcadeSettings> settings)
     {
         LumenTextureContent.Bc7Decoder = static (blocks, width, height) => Bc7.Decode(blocks.Span, width, height);
+        LumenTextureContent.AstcDecoder = static (blocks, width, height) => Bc7.DecodeAstc(blocks.Span, width, height);
         var upscale = UpscaleTool.Find(cacheRoot is null ? null : Path.Combine(cacheRoot, "upscaled"));
         var source = new DirectoryLumenMovieContentSource(lumenRoot)
         {

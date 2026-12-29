@@ -226,6 +226,19 @@ internal sealed unsafe partial class RenderDevice : IDisposable
         return id;
     }
 
+    /// <summary>ASTC 4x4 blocks (sizes multiples of 4, 16 bytes each) with their opacity map, two bits per block.</summary>
+    public RenderTextureId UploadAstc(uint width, uint height, ReadOnlySpan<byte> blocks, ReadOnlySpan<byte> opacity)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        checkBc7(width, height, blocks); // the same layout
+        if ((ulong)opacity.Length != ((ulong)width / 4 * (height / 4) + 3) / 4)
+            throw new ArgumentException("ASTC textures need two bits of opacity per block.", nameof(opacity));
+        var id = new RenderTextureId(_nextTextureId++);
+        _textures.Add(id.Value, BgfxSupport.CreateBlocks(TextureBlockFormat.Astc, width, height, blocks));
+        setCells(id, TextureCells.FromOpacity(opacity, (int)width, (int)height));
+        return id;
+    }
+
     private static void checkBc7(uint width, uint height, ReadOnlySpan<byte> blocks)
     {
         if (width == 0 || height == 0 || width % 4 != 0 || height % 4 != 0 || (ulong)blocks.Length != (ulong)width * height)

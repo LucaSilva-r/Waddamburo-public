@@ -91,6 +91,7 @@ namespace Waddamburo.Platform.Sdl.Rendering
         {
             TextureBlockFormat.Bc1 => bgfx.TextureFormat.BC1,
             TextureBlockFormat.Bc3 => bgfx.TextureFormat.BC3,
+            TextureBlockFormat.Astc => bgfx.TextureFormat.ASTC4x4,
             _ => bgfx.TextureFormat.BC7,
         };
 

@@ -292,6 +292,9 @@ domain, copyright Richard Geldreich, Jr.), vendored unchanged in `native/texture
 at commit `b9438627eef73a1157e84201b6fa6eb2ffd6d9f0` (hashes in THIRD_PARTY_NOTICES.md). The
 `waddamburo_texture` C ABI around it and the C# bindings are original project code.
 
+Phones read no BC7: their import turns it into ASTC with Arm's astcenc (Apache-2.0), vendored
+unchanged in `native/texture/third_party/astcenc/`.
+
 The effects editor uses ImGui.NET 1.91.6.1 (upstream revision
 `8e26803be78b344fd68834817905405b3cdffb94`, MIT) and its bundled Dear ImGui 1.91.6 /
 cimgui native runtimes from NuGet. The native library includes Dear ImGui's embedded ProggyClean (MIT); the editor uses

@@ -115,6 +115,8 @@ public sealed class LumenMovieContent
                 textures.Add(new LumenTextureContent(layer.Index, layer.Width, layer.Height, [])
                 {
                     Bc7 = layer.Data,
+                    Astc = layer.Format == NutexbFile.FormatAstc,
+                    Opacity = layer.Opacity,
                     UpscaleFactor = 2,
                 });
             }
@@ -771,6 +773,12 @@ public sealed record LumenTextureContent(
     /// </summary>
     public ReadOnlyMemory<byte> Bc7 { get; init; }
 
+    /// <summary><see cref="Bc7"/> holds ASTC 4x4 blocks instead (a phone's imported art; the same size), with their <see cref="Opacity"/>.</summary>
+    public bool Astc { get; init; }
+
+    /// <summary>The ASTC blocks' opacity map (<see cref="NutexbLayer.Opacity"/>).</summary>
+    public ReadOnlyMemory<byte> Opacity { get; init; }
+
     /// <summary>False for a package's own art (drawn sharp for this engine): never queued for upscaling.</summary>
     public bool Upscalable { get; init; } = true;
 
@@ -825,6 +833,9 @@ public sealed record LumenTextureContent(
     /// <summary>Decodes BC7 blocks to RGBA (the renderer's native library; set by the game).</summary>
     public static Func<ReadOnlyMemory<byte>, int, int, byte[]>? Bc7Decoder { get; set; }
 
+    /// <summary>The same for ASTC blocks (<see cref="Astc"/>).</summary>
+    public static Func<ReadOnlyMemory<byte>, int, int, byte[]>? AstcDecoder { get; set; }
+
     /// <summary>
     /// The texture's RGBA pixels: <see cref="Rgba8"/> itself, or decoded (a new array) from <see cref="Blocks"/> or
     /// from <see cref="Bc7"/> (an upscale, at its own size).
@@ -833,7 +844,7 @@ public sealed record LumenTextureContent(
     {
         if (!Rgba8.IsDefaultOrEmpty)
             return ImmutableCollectionsMarshal.AsArray(Rgba8)!;
-        if (!Bc7.IsEmpty && Bc7Decoder is { } decode)
+        if (!Bc7.IsEmpty && (Astc ? AstcDecoder : Bc7Decoder) is { } decode)
             return decode(Bc7, Width, Height);
         if (Blocks.IsEmpty)
             throw new InvalidOperationException($"Texture {Index} has no pixels to decode.");

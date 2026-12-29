@@ -84,6 +84,16 @@ internal sealed class TextureCells
         return create(blocks, width, height);
     }
 
+    /// <summary>From the opacity map ASTC art carries: two bits per block, 1 transparent, 2 opaque.</summary>
+    public static TextureCells? FromOpacity(ReadOnlySpan<byte> opacity, int width, int height)
+    {
+        if (width < MinimumSide || height < MinimumSide) return null;
+        var blocks = new byte[width / 4 * (height / 4)];
+        for (var index = 0; index < blocks.Length; index++)
+            blocks[index] = (byte)(opacity[index / 4] >> index % 4 * 2 & 3);
+        return create(blocks, width, height);
+    }
+
     private static byte bc1(ReadOnlySpan<byte> block)
     {
         if (BitConverter.ToUInt16(block) > BitConverter.ToUInt16(block[2..]))

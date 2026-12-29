@@ -268,7 +268,9 @@ internal static class SceneTextures
         var (width, height) = (checked((uint)texture.Width), checked((uint)texture.Height));
         if (!texture.Bc7.IsEmpty)
         {
-            var bc7 = application.UploadBc7(width, height, texture.Bc7.Span);
+            var bc7 = texture.Astc ? application.UploadAstc(width, height, texture.Bc7.Span, texture.Opacity.Span)
+                : application.SupportsBc7 ? application.UploadBc7(width, height, texture.Bc7.Span)
+                : application.UploadRgba8(width, height, texture.Pixels(), atlas);
             if (texture.Upscalable)
                 application.MarkSharp(bc7, texture.Width, texture.Height);
             QueueBc7(bc7, texture);
@@ -300,7 +302,7 @@ internal static class SceneTextures
     /// <summary>Queues an uploaded BC7 original (Nijiiro's art; an upscale is not <see cref="LumenTextureContent.Upscalable"/>).</summary>
     public static void QueueBc7(RenderTextureId id, LumenTextureContent texture)
     {
-        if (texture.Upscalable)
+        if (texture.Upscalable && !texture.Astc)
             Upscaler?.Enqueue(id, (uint)texture.Width, (uint)texture.Height, texture.Pixels, texture.UpscaleKey, texture.UpscaleFactor);
     }
 

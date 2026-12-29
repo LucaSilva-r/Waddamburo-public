@@ -23,9 +23,13 @@ extern "C" {
 /* 1.1: SVG drawing (lunasvg). */
 #define WADDAMBURO_TEXTURE_ABI_VERSION_1_1 UINT32_C(0x00010001)
 
+/* 1.2: ASTC. */
+#define WADDAMBURO_TEXTURE_ABI_VERSION_1_2 UINT32_C(0x00010002)
+
 typedef int32_t waddamburo_texture_result;
 #define WADDAMBURO_TEXTURE_OK ((waddamburo_texture_result)0)
 #define WADDAMBURO_TEXTURE_ERROR_INVALID_ARGUMENT ((waddamburo_texture_result)1)
+#define WADDAMBURO_TEXTURE_ERROR_FAILED ((waddamburo_texture_result)2)
 
 WADDAMBURO_TEXTURE_API uint32_t WADDAMBURO_TEXTURE_CALL waddamburo_texture_get_abi_version(void);
 
@@ -39,6 +43,18 @@ WADDAMBURO_TEXTURE_API waddamburo_texture_result WADDAMBURO_TEXTURE_CALL waddamb
 
 /* BC7 blocks back to RGBA8, for renderers without BC7 support. Same layout rules. */
 WADDAMBURO_TEXTURE_API waddamburo_texture_result WADDAMBURO_TEXTURE_CALL waddamburo_texture_decode_bc7(
+    const uint8_t *blocks, uint32_t width, uint32_t height, uint8_t *rgba);
+
+/*
+ * BC7 blocks to ASTC 4x4 blocks (LDR; the same size), for GPUs that read only those: phones. opacity: two bits per
+ * block, from the lowest of each byte, block rows top to bottom ((width / 4 * (height / 4) + 3) / 4 bytes): 1 when the
+ * whole block is transparent, 2 when it is opaque, else 0. Thread-safe.
+ */
+WADDAMBURO_TEXTURE_API waddamburo_texture_result WADDAMBURO_TEXTURE_CALL waddamburo_texture_bc7_to_astc(
+    const uint8_t *bc7, uint32_t width, uint32_t height, uint8_t *astc, uint8_t *opacity);
+
+/* ASTC 4x4 blocks (LDR) back to RGBA8, for the art that is read rather than drawn. Same layout rules. */
+WADDAMBURO_TEXTURE_API waddamburo_texture_result WADDAMBURO_TEXTURE_CALL waddamburo_texture_decode_astc(
     const uint8_t *blocks, uint32_t width, uint32_t height, uint8_t *rgba);
 
 /*
