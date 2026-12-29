@@ -537,13 +537,21 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
                     _placedValueX = Math.Max(_placedValueX, x - shift);
                 (shift, valueX) = (_placedShift, valueX is null ? null : _placedValueX + _placedShift);
             }
+            // A phone's keyboard: the page moves up until the selected row (the field typed in) is clear of it.
+            var lifted = false;
+            if (PlatformInfo.KeyboardTop is { } keyboard && selected >= 0)
+            {
+                var place = selected + rows.Take(selected + 1).Skip(1).Count(static row => row.Gap);
+                var lift = LiftOver(keyboard * 720, FirstRow - scroll + place * spacing, FirstRow, LineHeight);
+                (scroll, lifted) = (scroll + lift, lift > 0);
+            }
             var y = FirstRow - scroll;
             for (var index = 0; index < rows.Length; index++)
             {
                 var row = rows[index];
                 if (row.Gap && index > 0)
                     y += spacing;
-                if (scrolling && (y < FirstRow - 1 || y > bottom + 1))
+                if ((scrolling || lifted) && (y < FirstRow - 1 || y > bottom + 1))
                 {
                     y += spacing;
                     continue;
@@ -596,6 +604,11 @@ internal sealed class OverlayMenu(SdlApplication application, string fontPath) :
             centred(quads, footer(page), LegendY, White); // under the hint's two lines
         return quads;
     }
+
+    /// <summary>How far up a row at <paramref name="row"/> goes to be a line clear of a keyboard from <paramref name="keyboard"/>
+    /// down; never past where the rows begin.</summary>
+    internal static float LiftOver(float keyboard, float row, float first, float line) =>
+        Math.Clamp(row + line - keyboard, 0, Math.Max(0, row - first));
 
     // The block of a page's rows: the value column three cells after the longest label of a row with a value, and the
     // shift that centres labels and values together (the rows keep their indents from one another).

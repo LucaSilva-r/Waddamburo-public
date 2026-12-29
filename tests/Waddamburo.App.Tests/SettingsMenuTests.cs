@@ -71,4 +71,13 @@ public sealed partial class SettingsMenuTests
         service.Menu.Pop();
         Assert.Same(sidebar, service.Menu.Page);
     }
+
+    /// <summary>The field typed in stays a line clear of a phone's keyboard, and never goes over the page's title.</summary>
+    [Theory]
+    [InlineData(300, 200, 0)]
+    [InlineData(300, 285, 24)]
+    [InlineData(300, 600, 339)]
+    [InlineData(100, 285, 90)]
+    public void AFieldStaysAboveTheKeyboard(float keyboard, float row, float lift) =>
+        Assert.Equal(lift, OverlayMenu.LiftOver(keyboard, row, first: 195, line: 39));
 }

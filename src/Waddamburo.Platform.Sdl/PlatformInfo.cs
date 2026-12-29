@@ -25,7 +25,7 @@ public static class PlatformInfo
     public static int AudioBurstFrames { get; set; }
 
     /// <summary>Where the screen keyboard starts, as a share of the window's height (0 top, 1 bottom); null while
-    /// none is up or the platform does not say (set by the Android app).</summary>
+    /// none is up or the platform does not say (set by the Android and iOS apps).</summary>
     /// ponytail: written on Android's UI thread, read on the game's; an 8-byte value, a stale read is one frame late.
     public static float? KeyboardTop { get; set; }
 
