@@ -8,8 +8,7 @@ namespace Waddamburo.iOS;
 /// Arcade, Wii, Wii U (one subfolder per release), Received (libraries mirrored from a PC). Until Green holds the game data
 /// the setup screen pairs with a PC and takes Green from it (<see cref="GreenSetup"/>).
 /// </summary>
-/// <remarks>ponytail: Android's GameFolder less its archive picker and media scanner; share the rest once both settle.
-/// An archive import needs UIDocumentPickerViewController.</remarks>
+/// <remarks>ponytail: Android's GameFolder less its media scanner; share the rest once both settle.</remarks>
 internal sealed class GameFolder(string root)
 {
     public const string Green = "Green", CustomSongs = "Custom Songs";
@@ -45,6 +44,11 @@ internal sealed class GameFolder(string root)
             if (!File.Exists(file))
                 File.WriteAllText(file, note + "\n");
         }
+        // The games' own data is gigabytes the player has elsewhere: not into their iCloud backup.
+        foreach (var data in Directory.EnumerateDirectories(Root).Where(static path => Path.GetFileName(path) is Green or "Received" or "Arcade" or "Wii" or "Wii U"
+                     || Path.GetFileName(path).StartsWith("Nijiiro", StringComparison.Ordinal)))
+            if (NSFileManager.SetSkipBackupAttribute(data, true) is { } error)
+                Console.Error.WriteLine($"{data} is not left out of the backup: {error.LocalizedDescription}");
         Directory.CreateDirectory(App.Boot.AppHome!);
         var green = gameRoot(Path.Combine(Root, Green));
         SyncWire.Folder = Path.Combine(App.Boot.AppHome!, "sync");
@@ -62,7 +66,7 @@ internal sealed class GameFolder(string root)
 
     /// <summary>
     /// Settings › Import Taiko Green (the game started again into it): the setup screen says how to send Green (from a
-    /// PC over Wi-Fi, or the Files app). The game data folder, or null when it was closed.
+    /// PC over Wi-Fi, a picked archive, or the Files app). The game data folder, or null when it was closed.
     /// </summary>
     public string? Import()
     {
@@ -79,7 +83,8 @@ internal sealed class GameFolder(string root)
                 catch (OperationCanceledException) { }
             }
         });
-        var started = SetupScreen.Run(setup, () => Volatile.Read(ref status), $"Files › On My iPhone › Waddamburo › {Green}");
+        var started = SetupScreen.Run(setup, () => Volatile.Read(ref status), $"Files › On My iPhone › Waddamburo › {Green}",
+            import: new DeviceImport(gameRoot(green), ArchivePicker.Pick));
         stop.Cancel();
         poll.Wait();
         if (!started)

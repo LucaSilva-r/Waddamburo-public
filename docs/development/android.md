@@ -109,7 +109,7 @@ Once everything is there, the last page offers to delete the picked archive (`Im
 once more, never on a PC, whose dump is what the game runs from).
 
 `import-source.txt` names the archive: the same one again resumes, another starts over. A PC runs the same screen on an unpacked
-folder, which stays as it is: it is only looked through. iOS and the Switch have no import yet. `NijiiroImportTests` runs it on a
+folder, which stays as it is: it is only looked through. iOS has the same import, with its own picker (`ArchivePicker`); the Switch has none yet. `NijiiroImportTests` runs it on a
 real dump when these are set: `WADDAMBURO_NIJIIRO_DUMP` (a zip or a folder) and `WADDAMBURO_NIJIIRO_KEY`.
 
 ## Syncing

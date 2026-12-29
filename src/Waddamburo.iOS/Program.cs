@@ -45,6 +45,8 @@ public static unsafe class Program
         if (folder.Resolve() is not { } game)
             return;
         App.Boot.ImportGreen = folder.Import;
+        App.Boot.ImportFolder = folder.Root;
+        App.Boot.PickArchive = ArchivePicker.Pick;
         App.Boot.TjaFolder = Path.Combine(folder.Root, GameFolder.CustomSongs);
         App.Boot.UserHome = Path.Combine(folder.Root, "Waddamburo");
         // Where the screen keyboard starts (SDL does not say): its frame with each show, move and hide, as a share of the
