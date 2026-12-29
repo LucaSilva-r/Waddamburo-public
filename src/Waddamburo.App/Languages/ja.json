@@ -1050,7 +1050,7 @@
   "import.vgmstream": "vgmstream-wasm.zip",
   "import.vgmstream.hint": "ゲームの音を読むのに使います。github.com/vgmstream/vgmstream/releases の vgmstream-wasm.zip を用意してください。展開は不要です。",
   "import.key": "データのキー",
-  "import.key.hint": "ダンプのデータテーブルを開くキー（0-9、A-F の64文字）。コピーしてからこの行を選ぶか、入力してください。WADDAMBUROには含まれず、入手のお手伝いもできません。",
+  "import.key.hint": "ダンプのデータテーブルを開くキー（0-9、A-F の64文字）。コピーしてからこの行を選ぶか、入力してください。WADDAMBUROはキーを配布していません。",
   "import.chart_key": "譜面のキー",
   "import.chart_key.hint": "ダンプの譜面を開くキー（64文字）。ゲームの曲を入れるときだけ必要です。",
   "import.songs": "ゲームの曲も入れる",
@@ -1078,5 +1078,8 @@
   "import.more": "{0} ほか{1}件",
   "import.bad_sound": "音のファイル {0} を読めません。ダンプが壊れていませんか。",
   "import.damaged": "ファイルが {0} の付近で壊れています。もう一度コピーしてください。",
-  "import.space": "空き容量が足りません：必要 {0:N0} MB、空き {1:N0} MB。"
+  "import.space": "空き容量が足りません：必要 {0:N0} MB、空き {1:N0} MB。",
+  "import.no_key": "このダンプのデータテーブルは暗号化されています。キーを入力してください。",
+  "import.no_chart_key": "このダンプの譜面は暗号化されています。譜面のキーを入力してください。",
+  "import.keep_open": "取り込みが終わるまで Waddamburo を開いたままにしてください。"
 }

@@ -12,6 +12,9 @@ internal sealed class GameSurface : SDLSurface
     public GameSurface(Context? context)
         : base(context)
     {
+        // Android frames the focused view in its accent colour once a keyboard is used: here, the whole game.
+        if (OperatingSystem.IsAndroidVersionAtLeast(26))
+            DefaultFocusHighlightEnabled = false;
     }
 
     private GameSurface(IntPtr javaReference, JniHandleOwnership transfer)

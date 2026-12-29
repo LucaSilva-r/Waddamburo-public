@@ -244,7 +244,8 @@ public static class Vgmstream
 
     private static string? find()
     {
-        var executable = Environment.GetEnvironmentVariable("APPIMAGE") ?? Environment.ProcessPath;
+        // (a phone's executable is the system's, in a folder nobody may list)
+        var executable = PlatformInfo.IsMobile ? null : Environment.GetEnvironmentVariable("APPIMAGE") ?? Environment.ProcessPath;
         foreach (var directory in new[] { Path.GetDirectoryName(executable), GameFolder })
         {
             if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))

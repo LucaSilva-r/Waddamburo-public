@@ -689,8 +689,7 @@ public sealed class LumenMovieContent
     }
 
     /// <summary>Releases decoded pixels after a renderer has uploaded every texture.</summary>
-    public void ReleaseDecodedTexturePixels() =>
-        Textures = [.. Textures.Select(static texture => texture with { Rgba8 = [], Bc7 = default, Blocks = default })];
+    public void ReleaseDecodedTexturePixels() => Textures = [.. Textures.Select(static texture => texture.WithoutPixels())];
 
     /// <summary>Every texture as RGBA pixels (a patch that edits pixels needs them all).</summary>
     public void DecodeAll() =>
@@ -778,6 +777,9 @@ public sealed record LumenTextureContent(
 
     /// <summary>The ASTC blocks' opacity map (<see cref="NutexbLayer.Opacity"/>).</summary>
     public ReadOnlyMemory<byte> Opacity { get; init; }
+
+    /// <summary>What stays once the GPU has it. Not the small opacity map either: a slice of the picture's file, it keeps the whole file.</summary>
+    public LumenTextureContent WithoutPixels() => this with { Rgba8 = [], Bc7 = default, Blocks = default, Opacity = default };
 
     /// <summary>False for a package's own art (drawn sharp for this engine): never queued for upscaling.</summary>
     public bool Upscalable { get; init; } = true;

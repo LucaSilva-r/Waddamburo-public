@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using Waddamburo.Formats.Nut;
+using Waddamburo.Game;
 using Waddamburo.Platform.Sdl.Rendering;
 
 namespace Waddamburo.App.Tests;
@@ -35,6 +36,17 @@ public sealed class AstcTests
             Assert.Equal(layer.Index + 1, layer.Opacity.Span[^1]);
         }
         Assert.Null(NutexbFile.WithAstc(made, static (_, _, _) => throw new InvalidOperationException())); // once
+    }
+
+    [Fact]
+    public void AnUploadedPictureKeepsNoneOfItsFile()
+    {
+        byte[] file = new byte[64];
+        var left = new LumenTextureContent(0, 4, 4, [.. file]) { Bc7 = file, Blocks = file, Opacity = file.AsMemory(60) }.WithoutPixels();
+        Assert.True(left.Rgba8.IsEmpty);
+        var memories = typeof(LumenTextureContent).GetProperties().Where(static one => one.PropertyType == typeof(ReadOnlyMemory<byte>)).ToArray();
+        Assert.True(memories.Length >= 3);
+        Assert.All(memories, one => Assert.Equal(default, (ReadOnlyMemory<byte>)one.GetValue(left)!));
     }
 
     [Fact]
