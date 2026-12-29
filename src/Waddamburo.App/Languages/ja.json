@@ -408,6 +408,7 @@
   "notices.empty": "新しいお知らせはありません。",
   "notices.clear_all": "すべて消す",
   "notices.skin_failed": "スキンのお知らせ表示が動かなくなりました。再起動まで標準の表示を使います。",
+  "notices.frontend_left_out": "選択中の画面を起動できませんでした。{1} それまでは Waddamburo の画面を表示します（Settings › General › {0}）。",
   "notices.skin_settings_failed": "スキンの設定画面が動かなくなりました。再起動まで標準の設定画面を使います。Shift+Escape（コントローラーはStart+B）でいつでも開けます。",
   "notices.skin_scores_failed": "スキンのランキング画面が動かなくなりました。再起動まで標準のランキング画面を使います。",
   "notices.skin_search_failed": "スキンの曲検索画面が動かなくなりました。再起動まで標準の検索画面を使います。",

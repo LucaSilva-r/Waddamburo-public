@@ -210,11 +210,15 @@ public static class Boot
             Console.WriteLine("No Taiko Green data: Waddamburo's frontend.");
             arcade = arcade with { WaddamburoFrontend = true };
         }
-        // A game's frontend this app was built without, or whose data is not there.
-        if (arcade.Frontend is not Waddamburo.Game.Flow.FrontendKind.Waddamburo
-            && (Frontends.FrontendModules.For(arcade.Frontend) is not { } module || module.Problem(arcade, full: false) is not null))
+        // A game's frontend this app was built without, or whose data (or vgmstream) is not there.
+        Waddamburo.Platform.Sdl.Media.Vgmstream.GameFolder = layout.Root;
+        FrontendProblem = null;
+        var module = Frontends.FrontendModules.For(arcade.Frontend);
+        if (arcade.Frontend is not Waddamburo.Game.Flow.FrontendKind.Waddamburo && (module is null || module.Problem(arcade, full: false) is not null))
         {
-            Console.Error.WriteLine($"{arcade.Frontend} frontend unavailable. Using Waddamburo for this launch.");
+            Strings.Use(arcade.Language); // the notice says it in the player's language
+            FrontendProblem = module is { Import: not null } && module.Problem(arcade, full: false) is { } why ? Strings.T("notices.frontend_left_out", module.ImportLabel, why) : null;
+            Console.Error.WriteLine($"{arcade.Frontend} frontend unavailable. Using Waddamburo for this launch. {FrontendProblem}");
             arcade = arcade with { WaddamburoFrontend = true };
         }
         // The game's own font is Green's frontend's; Waddamburo's draws with the bundled one.
@@ -318,6 +322,9 @@ public static class Boot
     /// <summary>Whether this start found Taiko Green's movies (without them: Waddamburo's frontend, and Settings offers
     /// the import).</summary>
     public static bool HasGreenData { get; private set; } = true;
+
+    /// <summary>Why the frontend the settings ask for did not start, for the player; null when it did.</summary>
+    public static string? FrontendProblem { get; private set; }
 
     /// <summary>Whether Green's data lacks files (<see cref="GreenData.MissingPlayed"/>, known a moment after the start):
     /// Settings offers the import again.</summary>

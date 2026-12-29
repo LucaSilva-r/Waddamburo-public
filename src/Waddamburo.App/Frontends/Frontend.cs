@@ -21,9 +21,13 @@ internal sealed record Frontend(string Name, bool GameMovies, bool GameSounds, b
 {
     // What the screens expect of the engine. A skin of ours gets the defaults.
 
-    /// <summary>Its screens take the pointer and draw their own buttons, and Backspace steps back on them. Else a click is a
-    /// don, a touch plays the touch drum, and the engine draws the corner buttons (back, search, scores, notices).</summary>
+    /// <summary>Its screens take the pointer, and Backspace steps back on them. Else a click is a don, and a touch plays the
+    /// touch drum. A flow may say otherwise for a screen of its own (<c>FlowScene.TakesPointer</c>).</summary>
     public bool TakesPointer { get; init; } = true;
+
+    /// <summary>Its screens draw their own corner buttons (back, search, scores, notices). Else the engine draws them: without
+    /// either a touch screen has no way out of a menu.</summary>
+    public bool CornerButtons { get; init; } = true;
 
     /// <summary>The player rearranges its gameplay screen: layouts and their editor, the 4:3 squeeze, hidden visuals (else its
     /// movies lay themselves out for any screen).</summary>

@@ -738,6 +738,8 @@ internal sealed partial class GameShell : IDisposable
             _libraries = _boot.Background("SONG LIBRARY", () => SongLibraries.Load(dataRoot, Arcade, options.TjaRoot, _boot.Progress,
                 () => _boot.Note(Strings.T("boot.building_cache"))));
             // Not fatal: the libraries that load are listed (the settings say what's wrong with the others).
+            if (Boot.FrontendProblem is { } frontendProblem)
+                Sync.Notices.AddLocal(frontendProblem, NoticeSeverity.Critical);
             if (_libraries.Problems is { Count: > 0 } problems)
             {
                 // A toast too: the boot's NG flashes by, and the library's other songs still list as if nothing were wrong.

@@ -433,7 +433,7 @@ internal sealed partial class GameShell
         // A held direction already plays one Ka per passing board. SDL repeats would add unrelated hits.
         Application.ContinuousNavigation = scrollListActive() && !builtIn && SongSelectFlow.BrowsingSongList;
         Application.PointerInput = builtIn || pointer || taikOnlinePage()
-            || Frontend.TakesPointer && !Scenes.OnLane && Active.Id != FlowScenes.Boot
+            || flowOf(Active.Id).TakesPointer && !Scenes.OnLane && Active.Id != FlowScenes.Boot
             && Active.Id != FlowScenes.Logo && Active.Id != FlowScenes.Title && Active.Id != FlowScenes.Caution && Active.Id != FlowScenes.Movie;
         // A skinned overlay up takes it: the menus' movie, or the leaderboard's.
         var scores = !menu && _scores.Skinned;

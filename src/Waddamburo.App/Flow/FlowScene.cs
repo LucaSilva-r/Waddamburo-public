@@ -63,6 +63,9 @@ internal abstract class FlowScene(GameShell shell)
     /// <summary>The back button: the scene's movie steps back itself (true), or has no such step.</summary>
     public virtual bool Back() => false;
 
+    /// <summary>The scene's movies read the pointer. Else a click is a don and a touch plays the touch drum.</summary>
+    public virtual bool TakesPointer => Shell.Frontend.TakesPointer;
+
     /// <summary>At home, each tick: the rim (or arrow key) held down, left -1, right 1, neither 0. For a movie whose list scrolls while it is.</summary>
     public virtual void HoldRim(int direction)
     {

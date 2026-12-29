@@ -193,6 +193,20 @@ internal static class TouchDrumOverlay
                 }
             });
 
+    /// <summary>Course select's button for the charts behind the last board (a hidden Extreme, ura): two arrows passing each other.</summary>
+    public static RenderQuad TurnQuad(OverlayPainter painter) =>
+        round(painter, "turn", 0, 0, cornerSize, Purple, 0, (canvas, at, unit) =>
+        {
+            foreach (var outline in Outlines)
+            {
+                var (width, grow, colour) = outline ? (10.5f, 3.2f, Ink) : (5, 0, White);
+                canvas.Stroke([at(9, 14.5f), at(24, 14.5f)], width * unit, colour);
+                canvas.Triangle(at(23 - grow / 2, 7 - grow), at(23 - grow / 2, 22 + grow), at(33 + grow * 1.3f, 14.5f), colour);
+                canvas.Stroke([at(31, 26.5f), at(16, 26.5f)], width * unit, colour);
+                canvas.Triangle(at(17 + grow / 2, 19 - grow), at(17 + grow / 2, 34 + grow), at(7 - grow * 1.3f, 26.5f), colour);
+            }
+        });
+
     /// <summary>The notices button (E): a blue button with a bell, beside the back button.</summary>
     public static RenderQuad NoticesQuad(OverlayPainter painter, ulong[] hits, ulong now, float? x = null) =>
         round(painter, "notices", x ?? TouchDrum.BackSize * StageHeight + 6, 6, cornerSize, Blue, flash(hits[TouchDrum.Notices], now), (canvas, at, unit) =>

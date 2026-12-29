@@ -108,8 +108,8 @@ internal sealed partial class SongSelectFlow
             if (!ReferenceEquals(_songScene, Shell.Active))
                 (_songRows, _rebuilding) = (null, null);
             (_songMovie, _songScene) = (movie, Shell.Active);
-            if (!Shell.Frontend.TakesPointer && Shell.Arcade.Home)
-                foreach (var action in new[] { "scores.show", "search.open", "favourite.toggle", "notices.open", "app.back" })
+            if (Shell.Frontend.SharedMenus && Shell.Arcade.Home)
+                foreach (var action in new[] { "scores.show", "search.open", "favourite.toggle", "notices.open", "app.back", "courses.turn" })
                 {
                     var name = "songTool_" + action;
                     movie.SetInstanceOverlay(name, new(name), new(-33, -33, 70, 70));

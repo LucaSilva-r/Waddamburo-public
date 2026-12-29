@@ -16,10 +16,10 @@ internal sealed partial class GameShell
         : CustomUploadPrompt.IsOpen ? CustomUploadPrompt.Menu
         : _playerSetup is { SignInOpen: true } setup ? setup.SignInMenu : null;
 
-    // Green's round back button on an overlay's empty clip, as its song select and entry have.
+    // The round back button on a shared menu's empty clip, as Green's song select and entry have.
     private void addBack(Game.Scenes.LumenGameSceneInstance scene, string clip)
     {
-        if (!Frontend.TakesPointer)
+        if (Frontend.SharedMenus)
             scene.Player.Layers[0].Player.SetInstanceOverlay(clip, new("songTool_app.back"), new(-33, -33, 70, 70));
     }
 
