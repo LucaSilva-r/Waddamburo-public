@@ -39,8 +39,11 @@ internal abstract class FrontendModule
     /// <param name="installed">The one found in the game folder the app runs in.</param>
     public virtual string? DonRoot(ArcadeSettings arcade, string? installed) => null;
 
-    /// <summary>This frontend's own movie packages, before the shared overlays'; null: none.</summary>
+    /// <summary>This frontend's own movie packages, before the shared menus'; null: none.</summary>
     public virtual string? PackageRoot => null;
+
+    /// <summary>The folder whose <c>shaders</c> its scripts use; null: none of its own.</summary>
+    public virtual string? ShaderRoot => null;
 
     /// <summary>The game's sounds, under every sound pack (null: none, or none in <paramref name="soundRoot"/>).</summary>
     public virtual ISoundSet? GameSounds(string? soundRoot) => null;
@@ -69,7 +72,7 @@ internal abstract class FrontendModule
     /// <summary>The game's art outside its movies, from the player's data; null: none.</summary>
     public virtual IGameArt? Art(SdlApplication application, string fontPath, string dataRoot) => null;
 
-    /// <summary>The game's art the shared overlays (games/green/skin) wear: a package's textures by (assets, archive, movie); null: their own.</summary>
+    /// <summary>The game's art the shared overlays (games/shared/skin) wear: a package's textures by (assets, archive, movie); null: their own.</summary>
     public virtual Func<string, string, string, Func<string, int, LumenTextureContent?>?>? OverlayArt => null;
 
     /// <summary>What a game's movie calls, for the movie viewer (traced, not run); null: nothing.</summary>

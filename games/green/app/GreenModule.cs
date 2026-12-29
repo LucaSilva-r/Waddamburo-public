@@ -35,6 +35,11 @@ internal sealed class GreenModule : FrontendModule
     private GreenSoundSet? _set;
     private GreenScreenSounds? _sounds;
 
+    /// <summary>Our scripts for the game's movies, and their shaders (games/green/skin).</summary>
+    public static string Scripts => Path.Combine(InstalledSkins.ContentDirectory, "skins", "green");
+
+    public override string? ShaderRoot => Scripts;
+
     public override FrontendKind Kind => FrontendKind.Green;
 
     public override Frontend Frontend => Offers;
@@ -71,9 +76,9 @@ internal sealed class GreenModule : FrontendModule
     {
         if (shell.Skin is not GreenSkin skin)
             return;
-        skin.EntryScript = GameShell.SkinScript(InstalledSkins.GreenOverlays, "entry");
-        skin.Translator = static screen => GameShell.SkinScript(InstalledSkins.GreenOverlays, screen, "translate.as");
-        GreenSongSelectRewrite.Script = GameShell.SkinScript(InstalledSkins.GreenOverlays, "song_select");
+        skin.EntryScript = GameShell.SkinScript(Scripts, "entry");
+        skin.Translator = static screen => GameShell.SkinScript(Scripts, screen, "translate.as");
+        GreenSongSelectRewrite.Script = GameShell.SkinScript(Scripts, "song_select");
     }
 
     public override IReadOnlyList<SceneTransitionRoute> Routes =>

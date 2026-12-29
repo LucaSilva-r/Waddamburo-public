@@ -31,13 +31,22 @@ A picture of where the split runs, as of 2026-12-29 (branch `frontend-modules`).
 |                         + credit end    |   |                         players, audio, files  |
 |  Waddamburo.Skins.Green screens, art,   |   |  Waddamburo.Skins.Nijiiro  Lua screens, lanes, |
 |                         sounds, notes   |   |                         art, sounds            |
-|  skin/                  our scripts     |<--|  skin/                  our scripts            |
-+-----------------------------------------+   +------------------------------------------------+
-                                          uses Green's skin folder (pause, settings, leaderboard)
+|  skin/                  our scripts     |   |  skin/     our scripts, own buttons and lobby  |
++--------------------+--------------------+   +------------------------+-----------------------+
+                     |                                                 |
+                     +------------------------+------------------------+
+                                              |  both show
+                     +------------------------v------------------------+
+                     | games/shared/skin   (ours, no C#)               |
+                     |  settings, leaderboard, search, notices,        |
+                     |  TaikOnline page, lobby, buttons, fonts         |
+                     +-------------------------------------------------+
 ```
 
 - Arrows go one way: the modules use the engine's code; the engine never names a type of a module.
-- Delete a game's folder and the build works without that game. Nijiiro needs `games/green/skin` to be there.
+- Delete a game's folder and the build works without that game. Neither game needs the other.
+- `games/shared/skin` belongs to the engine: the menus of ours that both games show (settings, leaderboard, search, notices,
+  TaikOnline page, lobby), with their buttons and fonts.
 - The games' own movies, sounds and charts are in neither: they come from the player's installation.
 
 ## What GameShell gave up

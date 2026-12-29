@@ -9,7 +9,7 @@ public sealed partial class SkinScenesShippedTests
     [InlineData(1)]
     public void GreenLobbyFollowsTheJoinedSideAndMovesThroughAllFiveChoices(int side)
     {
-        var folder = Path.Combine(Path.GetDirectoryName(Movies())!, "games", "green", "skin", "online", "lobby");
+        var folder = Path.Combine(Path.GetDirectoryName(Movies())!, "games", "shared", "skin", "online", "lobby");
         var art = new Waddamburo.Skins.Green.LobbyArtwork().ForPackage(folder, "online/packeddata.ddp", "lobby/lobby.lm");
         Assert.NotNull(art);
         // No archive in this folder. All optional textures must fall back to the authored skin.

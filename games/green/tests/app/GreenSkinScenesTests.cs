@@ -2262,7 +2262,7 @@ public sealed partial class SkinScenesShippedTests
 
     [Theory]
     [InlineData("movies")]
-    [InlineData("games/green/skin")]
+    [InlineData("games/shared/skin")]
     public void ReplayChoicesUseThePausePage(string skin)
     {
         var root = Path.Combine(Path.GetDirectoryName(Movies())!, skin, "indicator");
@@ -2301,7 +2301,7 @@ public sealed partial class SkinScenesShippedTests
     [Fact]
     public void GreenConfirmationCentresTheMessageAndPreservesLabelProportions()
     {
-        var folder = Path.Combine(Path.GetDirectoryName(Movies())!, "games", "green", "skin", "indicator", "settings");
+        var folder = Path.Combine(Path.GetDirectoryName(Movies())!, "games", "shared", "skin", "indicator", "settings");
         var movie = assemble(folder);
         var read = LmbSemanticReader.Read(LmbFile.Parse(movie.Lmb),
             validationContext: new LmbSemanticValidationContext(movie.TextureFiles.Length));
@@ -2329,7 +2329,7 @@ public sealed partial class SkinScenesShippedTests
 
     [Theory]
     [InlineData("movies", 1137, 221, 46)]
-    [InlineData("games/green/skin", 1201, 241, 60)]
+    [InlineData("games/shared/skin", 1201, 241, 60)]
     public void LeaderboardLinksTakeOnlyTheirOwnTaps(string skin, int x, int y, int step)
     {
         var folder = Path.Combine(Path.GetDirectoryName(Movies())!, skin, "indicator", "scores");

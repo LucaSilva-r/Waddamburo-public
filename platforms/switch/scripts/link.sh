@@ -81,7 +81,8 @@ nacptool --create "Waddamburo" "Waddamburo" "$VERSION" app.nacp
 # The bundled skins in the NRO's RomFS (as Waddamburo.App.csproj copies them beside the desktop exe); main.c extracts
 # them to sdmc:/switch/taiko/content when .installed (a hash of the files) differs: no internet needed.
 rm -rf romfs && mkdir -p romfs/content/skins
-cp -r "$ROOT/movies" romfs/content/movies && cp -r "$ROOT/skins/starter" romfs/content/skins/starter && cp -r "$ROOT/games/green/skin" romfs/content/skins/green
+cp -r "$ROOT/movies" romfs/content/movies && cp -r "$ROOT/skins/starter" romfs/content/skins/starter 
+for part in shared green nijiiro; do [ ! -d "$ROOT/games/$part/skin" ] || cp -r "$ROOT/games/$part/skin" "romfs/content/skins/$part"; done
 rm -rf romfs/content/movies/{.git,.github,.gitignore,.editor,README.md,LICENSE} romfs/content/skins/starter/{.git,.github,.gitignore,.editor}
 (cd romfs/content && find . -type f -print0 | sort -z | xargs -0 sha1sum | sha1sum | cut -c1-40 > .installed)
 elf2nro app.elf "$NRO" --icon="$HERE/icon.jpg" --nacp=app.nacp --romfsdir=romfs

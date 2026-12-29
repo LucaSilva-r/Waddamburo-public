@@ -34,10 +34,12 @@
   <ItemGroup>
     <Content Include="../../movies/**/*" Exclude="../../movies/.*;../../movies/.*/**;../../movies/README.md;../../movies/LICENSE" LinkBase="movies" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../skins/starter/**/*" Exclude="../../skins/starter/.*;../../skins/starter/.*/**" LinkBase="skins/starter" CopyToOutputDirectory="PreserveNewest" />
-    <!-- The games' frontends' overlays (leaderboard, notices…) in Green's look: not a skin to choose. Not its waddamburo/
-         (a run with the skin folder as the game root leaves its downloaded fonts and logs there: 17 MB). -->
-    <Content Include="../../games/green/skin/**/*" Exclude="../../games/green/skin/.*;../../games/green/skin/.*/**;../../games/green/skin/waddamburo/**" LinkBase="skins/green" CopyToOutputDirectory="PreserveNewest"
+    <!-- The games' frontends' shared menus (settings, leaderboard, lobby…): not a skin to choose. Then each game's own scripts.
+         Not a waddamburo/ in one (a run with the folder as the game root leaves its downloaded fonts and logs there). -->
+    <Content Include="../../games/shared/skin/**/*" Exclude="../../games/shared/skin/.*;../../games/shared/skin/.*/**;../../games/shared/skin/waddamburo/**" LinkBase="skins/shared" CopyToOutputDirectory="PreserveNewest"
              Condition="'$(WaddamburoGreen)' == 'true' Or '$(WaddamburoNijiiro)' == 'true'" />
+    <Content Include="../../games/green/skin/**/*" Exclude="../../games/green/skin/.*;../../games/green/skin/.*/**;../../games/green/skin/waddamburo/**" LinkBase="skins/green" CopyToOutputDirectory="PreserveNewest"
+             Condition="'$(WaddamburoGreen)' == 'true'" />
     <Content Include="../../games/nijiiro/skin/**/*" Exclude="../../games/nijiiro/skin/.*;../../games/nijiiro/skin/.*/**" LinkBase="skins/nijiiro" CopyToOutputDirectory="PreserveNewest"
              Condition="'$(WaddamburoNijiiro)' == 'true'" />
   </ItemGroup>

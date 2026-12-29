@@ -405,11 +405,11 @@ internal sealed partial class GameShell
     private bool providerEntry() => Active.Id == FlowScenes.Entry && _playerSetup is not null && Hosts.Entry?.Movie?.UsesProvider == true;
 
     // A game's song list on our own script, at home: it scrolls under a held key, a mouse or a finger.
-    private bool scrollListActive() => Arcade.Home && Frontend.GreenOverlays && Active.Id == FlowScenes.SongSelect
+    private bool scrollListActive() => Arcade.Home && Frontend.SharedMenus && Active.Id == FlowScenes.SongSelect
         && SongSelectFlow.HasSongProvider;
 
     // The online lobby and TaikOnline's screen of the games' frontends: the engine draws their back and notices buttons.
-    private bool taikOnlinePage() => Frontend.GreenOverlays && (Active.Id == FlowScenes.Online || Active.Id == FlowScenes.DonRoom);
+    private bool taikOnlinePage() => Frontend.SharedMenus && (Active.Id == FlowScenes.Online || Active.Id == FlowScenes.DonRoom);
 
     private bool greenListActive() => !Frontend.TakesPointer && scrollListActive();
 

@@ -94,7 +94,7 @@ public static class GreenScenes
             indicatorPart("over_msg"),
         ]),
         SongSelectScene([0]),
-        // The online lobby (the entry's Online board): Green's own lobby movie (games/green/skin/online/lobby).
+        // The online lobby (the entry's Online board): the shared menus' lobby movie (games/shared/skin/online/lobby).
         new SceneDefinition(SceneDefinition.CurrentVersion, Online, [
             new SceneLayerDefinition("online/packeddata.ddp", "lobby/lobby.lm", LumenMatrix.Identity, "online-lobby"),
             new SceneLayerDefinition("indicator/packeddata.ddp", "indicator/indicator.lm", LumenMatrix.Identity, "online-guide"),
@@ -103,7 +103,7 @@ public static class GreenScenes
             new SceneLayerDefinition("indicator/packeddata.ddp", "player_name/player_name.lm",
                 LumenMatrix.Identity with { X = 948, Y = 638 }, "online-board-1"),
         ]),
-        // The Don-chan room (the lobby's TaikOnline button): the costume editor (games/green/skin/online/don).
+        // The Don-chan room (the lobby's TaikOnline button): the costume editor (games/shared/skin/online/don).
         new SceneDefinition(SceneDefinition.CurrentVersion, FlowScenes.DonRoom, [
             new SceneLayerDefinition("online/packeddata.ddp", "don/don.lm", LumenMatrix.Identity, "don-room"),
             new SceneLayerDefinition("entry/packeddata.ddp", "entry/entry.lm", LumenMatrix.Identity, "don-room-effect"),

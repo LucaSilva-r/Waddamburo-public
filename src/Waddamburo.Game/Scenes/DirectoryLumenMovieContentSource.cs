@@ -58,7 +58,7 @@ public sealed class DirectoryLumenMovieContentSource : IScopedLumenMovieContentS
     public string? BundledRoot { get; set; }
 
     /// <summary>
-    /// The frontend's own packages (Green's look, games/green/skin): a movie the game data lacks plays from here before the
+    /// The games' frontends' shared packages (games/shared/skin): a movie the game data lacks plays from here before the
     /// bundled skin's (Green's online lobby rather than Drumhead's).
     /// </summary>
     public string? FrontendRoot { get; set; }

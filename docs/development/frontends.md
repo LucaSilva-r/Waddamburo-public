@@ -18,8 +18,8 @@ Choose a frontend under **System → Frontend**. The game restarts after confirm
   Note Position shifts the notes one lane pixel per step and leaves judgement timing unchanged.
   With Skip Song enabled in solo play, alternate the unused drum's left and right rims ten times,
   starting on the left. A skip consumes the stage and saves no score.
-  Its TaikOnline pages are Green's `online/don` package and its overlays Green's `indicator/` ones, both with Nijiiro's
-  shared parts (`games/nijiiro/skin/parts`: the same names and widget methods as `games/green/skin/parts`; keep both in step). The
+  Its TaikOnline pages are the shared `online/don` package and its overlays the shared `indicator/` ones (`games/shared/skin`), both with Nijiiro's
+  own parts (`games/nijiiro/skin/parts`: the same names and widget methods as `games/shared/skin/parts`; keep both in step). The
   lobby's choices and public rooms are boards of the entry's own list (`games/nijiiro/skin/entry/main.as`); its rooms,
   questions and prompts are a package over that screen (`games/nijiiro/skin/online/lobby`). Entry and lobby are the same
   movies, so the entry goes on as the lobby and back without loading (`IScreenCompositions.Continues`,
@@ -80,7 +80,10 @@ Nijiiro's are modules; Waddamburo's is the engine's own.
 - A build has a module when its folder is there, on every platform; `-p:WaddamburoGreen=false` and
   `-p:WaddamburoNijiiro=false` (or the environment variables) leave one out anyway. The settings menu does not offer a
   missing frontend, and a config set to it starts Waddamburo's.
-- Nijiiro's needs `games/green/skin` as well: it shows the same overlays.
+- `games/shared/skin` is no module: the menus both games' frontends show and the games never had (settings, leaderboard, search,
+  notices, card prompt, the TaikOnline page, the lobby), with the parts, fonts and text styles they are made of. It is ours, stays
+  with the engine and ships as `skins/shared` with either module. A module's own packages come first: Nijiiro has its own parts
+  and lobby.
 - What a flow needs of a frontend is asked through the shared interfaces (`IScreenCompositions.AiResults`,
   `IScreenHosts.ShowNameBoard`, `IGameArt`...) or a flag of `Frontend`, never by its type.
   CI builds without both modules, so a new reference from the engine fails there.

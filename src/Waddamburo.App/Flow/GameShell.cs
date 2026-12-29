@@ -348,7 +348,7 @@ internal sealed partial class GameShell : IDisposable
     private readonly LumenGameSceneLoader _loader;
 
     // Where the overlays' movies (leaderboard, notices…) load from: the skin's, or on Green's frontend the Green look's
-    // own (games/green/skin), since Green's data has none.
+    // own (games/shared/skin), since Green's data has none.
     private readonly LumenGameSceneLoader _overlayLoader;
     private readonly DirectoryLumenMovieContentSource _overlayContent;
 
@@ -972,9 +972,9 @@ internal sealed partial class GameShell : IDisposable
             GameMovieContent.PixelsPerUnit = GameMovieContent.PixelsPerUnitFor(Application.DrawnHeight);
             MovieContent.BundledRoot = Waddamburo.Game.Scenes.InstalledSkins.Bundled;
             // Nijiiro's frontend shows Green's overlays too: their art comes from the Green install, when there is one.
-            if (Frontend.GreenOverlays && Boot.HasGreenData)
+            if (Frontend.SharedMenus && Boot.HasGreenData)
                 MovieContent.FrontendTextures = Frontends.FrontendModules.All.Select(static module => module.OverlayArt).FirstOrDefault(static art => art is not null);
-            MovieContent.FrontendRoot = Frontend.GreenOverlays ? Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays : null;
+            MovieContent.FrontendRoot = Frontend.SharedMenus ? Waddamburo.Game.Scenes.InstalledSkins.SharedMenus : null;
             MovieContent.OwnRoot = Module?.PackageRoot;
             // Waddamburo's screens: the skin's scenes.json (the user's movies folder before the bundled one) over the built-in ones.
             Frontends.WaddamburoScreens.Instance.Skin = Waddamburo.Game.Scenes.SkinScenes.Find([MovieContent.PackageRoot, MovieContent.BundledRoot],
@@ -993,12 +993,12 @@ internal sealed partial class GameShell : IDisposable
                 System.Text.Json.Nodes.JsonValue value when value.TryGetValue<string>(out var text) => LumenHostValue.FromString(text),
                 _ => LumenHostValue.Undefined,
             };
-            // Green's frontend: its overlays' fonts too (games/green/skin/text.json, names of their own).
+            // The games' frontends: the shared menus' fonts too (games/shared/skin/text.json, names of their own).
             Waddamburo.Game.Scenes.SkinText.Current = Waddamburo.Game.Scenes.SkinText.Find([TranslationProject, MovieContent.PackageRoot, MovieContent.OwnRoot, MovieContent.BundledRoot,
-                    Frontend.GreenOverlays ? Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays : null],
+                    Frontend.SharedMenus ? Waddamburo.Game.Scenes.InstalledSkins.SharedMenus : null],
                 static problem => Console.Error.WriteLine($"Skin text styles ignored: {problem}"));
             Application.SetSkinShaderRoots([MovieContent.PackageRoot ?? "", MovieContent.BundledRoot,
-                Frontend.GreenOverlays ? Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays : ""]);
+                Module?.ShaderRoot ?? ""]);
             MovieContent.PreferBundled = () => Arcade.FreeMovies || !Frontend.GameMovies;
             // Waddamburo's frontend never shows a movie of the game's: a slot without one of ours shows a placeholder.
             MovieContent.PackagesOnly = () => !Frontend.GameMovies;
@@ -1008,11 +1008,11 @@ internal sealed partial class GameShell : IDisposable
             MovieContent.Reuse = _presenter.Reuse;
             ApplyDisplay();
             _loader = new LumenGameSceneLoader(MovieContent, Hosts);
-            if (Frontend.GreenOverlays)
+            if (Frontend.SharedMenus)
             {
-                _overlayContent = new DirectoryLumenMovieContentSource(Path.Combine(Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays, "none"))
+                _overlayContent = new DirectoryLumenMovieContentSource(Path.Combine(Waddamburo.Game.Scenes.InstalledSkins.SharedMenus, "none"))
                 {
-                    PackageRoot = Waddamburo.Game.Scenes.InstalledSkins.GreenOverlays,
+                    PackageRoot = Waddamburo.Game.Scenes.InstalledSkins.SharedMenus,
                     OwnRoot = MovieContent.OwnRoot,
                     DecodeImage = GameMovieContent.DecodeImage,
                     DecodeSized = GameMovieContent.DecodeSized,
@@ -1055,7 +1055,7 @@ internal sealed partial class GameShell : IDisposable
             _scores = new ScoreListOverlay(this, Painter, new OptionIcons(Application, options.AssetRoot, () => Frontend.GameMovies, () => TextureOverrides));
             Lobby = new OnlineLobby(this);
             Room = new RoomOverlay(this, Painter);
-            OnlineMode = Frontend.GreenOverlays ? new SongSelectOnlineFrontend(this) : new OnlineFrontend(this);
+            OnlineMode = Frontend.SharedMenus ? new SongSelectOnlineFrontend(this) : new OnlineFrontend(this);
             Lobby.Alone += OnlineMode.Alone;
             Match = new OnlineMatch(this);
             CustomUploadPrompt = new CustomUploadPrompt(this, options.ServiceFontPath ?? options.FontPath);

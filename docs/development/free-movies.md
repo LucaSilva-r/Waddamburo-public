@@ -523,7 +523,7 @@ The default selection still checks the existing `USRDIR/waddamburo/movies/` over
   names (after the movie's own characters), so the player and scripts see one ordinary movie. Only what a movie places
   is copied. Inside `parts/` the names are plain (`pillShape`); its root sprite (`gallery`) only shows them all in the
   editor. A movie's own names never start with `parts:`. Additive: no contract change. Green overlays use it
-  (games/green/skin/parts: the panels' px, glow, pill, close button, tabs, rows). Widgets: a part sprite with an
+  (games/shared/skin/parts: the panels' px, glow, pill, close button, tabs, rows). Widgets: a part sprite with an
   `export` (written `"parts:button"` in parts/movie.json) whose class the parts' `classes` register; a movie that
   copies one gets those classes too. A part only a script attaches is listed in the movie's `"uses": ["parts:button"]`.
   Green's (`parts/scripts/widgets.as`: button, itemCard, currency, progress, hints, dialog) are methods only (setSize,

@@ -49,6 +49,6 @@ public sealed class NijiiroArtworkTests
                 new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true })!;
             return [.. PartKinds.SelectMany(kind => json[kind]!.AsObject().Select(part => $"{kind}/{part.Key}"))];
         }
-        Assert.Empty(parts(InstalledSkins.GreenOverlays).Except(parts(NijiiroModule.Scripts)));
+        Assert.Empty(parts(InstalledSkins.SharedMenus).Except(parts(NijiiroModule.Scripts)));
     }
 }

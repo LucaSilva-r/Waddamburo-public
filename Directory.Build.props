@@ -24,8 +24,8 @@
     <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
     <!-- The games' frontends are modules a build may leave out (docs/development/frontends.md): -p:WaddamburoGreen=false,
          -p:WaddamburoNijiiro=false, or the environment variables. Such a build has other project references, so its lock files stay out of the tree. -->
-    <!-- In whenever its folder is there. Nijiiro's also needs Green's skin folder: its overlays are those. -->
-    <WaddamburoNijiiro Condition="'$(WaddamburoNijiiro)' == '' And Exists('$(MSBuildThisFileDirectory)games/nijiiro/app') And Exists('$(MSBuildThisFileDirectory)games/green/skin')">true</WaddamburoNijiiro>
+    <!-- In whenever its folder is there. -->
+    <WaddamburoNijiiro Condition="'$(WaddamburoNijiiro)' == '' And Exists('$(MSBuildThisFileDirectory)games/nijiiro/app')">true</WaddamburoNijiiro>
     <WaddamburoGreen Condition="'$(WaddamburoGreen)' == '' And Exists('$(MSBuildThisFileDirectory)games/green/app')">true</WaddamburoGreen>
     <WaddamburoAllModules Condition="'$(WaddamburoGreen)' == 'true' And '$(WaddamburoNijiiro)' == 'true'">true</WaddamburoAllModules>
     <NuGetLockFilePath Condition="'$(WaddamburoAllModules)' != 'true'">obj/packages.modules.lock.json</NuGetLockFilePath>

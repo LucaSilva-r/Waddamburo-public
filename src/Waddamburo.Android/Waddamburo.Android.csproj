@@ -54,7 +54,8 @@
                   LogicalName="content/movies/%(RecursiveDir)%(Filename)%(Extension)" />
     <AndroidAsset Include="../../skins/starter/**/*" Exclude="../../skins/starter/.git;../../skins/starter/.editor/**"
                   LogicalName="content/skins/starter/%(RecursiveDir)%(Filename)%(Extension)" />
-    <AndroidAsset Condition="'$(WaddamburoGreen)' == 'true' Or '$(WaddamburoNijiiro)' == 'true'" Include="../../games/green/skin/**/*" LogicalName="content/skins/green/%(RecursiveDir)%(Filename)%(Extension)" />
+    <AndroidAsset Condition="'$(WaddamburoGreen)' == 'true' Or '$(WaddamburoNijiiro)' == 'true'" Include="../../games/shared/skin/**/*" LogicalName="content/skins/shared/%(RecursiveDir)%(Filename)%(Extension)" />
+    <AndroidAsset Condition="'$(WaddamburoGreen)' == 'true'" Include="../../games/green/skin/**/*" LogicalName="content/skins/green/%(RecursiveDir)%(Filename)%(Extension)" />
     <AndroidAsset Condition="'$(WaddamburoNijiiro)' == 'true'" Include="../../games/nijiiro/skin/**/*" LogicalName="content/skins/nijiiro/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup Condition="'$(WaddamburoAndroidNoticesDir)' != ''">

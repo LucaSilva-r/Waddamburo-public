@@ -35,7 +35,7 @@ especially when its animation, player data or input feedback matters.
 
 ## Shared menu parts
 
-The TaikOnline screen's look lives in [games/green/skin/parts](../../games/green/skin/parts/movie.json). Build new menus from
+The TaikOnline screen's look lives in [games/shared/skin/parts](../../games/shared/skin/parts/movie.json). Build new menus from
 these instead of copying art into a movie. `LobbyArtwork` swaps in the installed game's textures by file name for
 every `online/` and `indicator/` package, the shared parts' files included.
 
@@ -59,8 +59,8 @@ renamed here needs its twin in `games/nijiiro/skin/parts`.
 
 ## Home reference implementation
 
-The package is [online/lobby](../../games/green/skin/online/lobby/movie.json). Its
-[script](../../games/green/skin/online/lobby/scripts/main.as) builds several pages. Only
+The package is [online/lobby](../../games/shared/skin/online/lobby/movie.json). Its
+[script](../../games/shared/skin/online/lobby/scripts/main.as) builds several pages. Only
 `showHome` implements the festival layout. A prompt also uses it underneath the modal.
 Home has no Connection or Back controls of its own. The first-visit disclosure asks for the
 connection and Settings › Network changes it (Online: Relay Only). The engine's round back and
@@ -122,14 +122,14 @@ movie player froze Don-chan. Reinstall native fills and motion samples after a l
   `lobby.*`, `room.*`, `rooms.*`, `partner.*`, `match.*` and `pick.*`. It validates requests,
   owns text entry and handles navigation out of the scene. Check `build`, `hit`, `pick` and
   `pressable` together before changing the order or number of choices.
-- The [Don room](../../games/green/skin/online/don/scripts/main.as) uses a different contract.
+- The [Don room](../../games/shared/skin/online/don/scripts/main.as) uses a different contract.
   `DonRoomFlow` owns the cursor. The movie reads `don.revision`, acknowledges with
   `don.drawn`, sends pointer actions through `don.press` and reports visible art slots with
   `don.window`. Keep the three-by-five grid and native preview bindings functional when
   changing layout. Check the signed-in player, renderer and server prerequisites in
   `DonRoomFlow.Available`.
-- Check [shared parts](../../games/green/skin/parts/movie.json) and their
-  [widget methods](../../games/green/skin/parts/scripts/widgets.as) before adding shapes.
+- Check [shared parts](../../games/shared/skin/parts/movie.json) and their
+  [widget methods](../../games/shared/skin/parts/scripts/widgets.as) before adding shapes.
   Declare script-attached parts in `uses`. Keep fixed colors in the movie and leave
   script-tinted layers untinted. Use nine-slicing for stretchable borders and unsliced
   shapes for circles. Check all consumers before changing a shared widget.
@@ -171,7 +171,7 @@ Online with the source skin watched. Set `GREEN_USRDIR` to the local game-data d
 ```sh
 dotnet build src/Waddamburo.App
 dotnet run --no-build --project src/Waddamburo.App -- \
-  --game-data="$GREEN_USRDIR" --start-scene=online --skin-dev="$PWD/games/green/skin"
+  --game-data="$GREEN_USRDIR" --start-scene=online --skin-dev="$PWD/games/shared/skin"
 ```
 
 Use sound for interactive play. For an automated Linux capture, use an isolated test
@@ -179,7 +179,7 @@ installation and mute only the launched process. Keep captures outside the publi
 
 ```sh
 SDL_AUDIO_DRIVER=dummy dotnet run --no-build --project src/Waddamburo.App -- \
-  --game-data="$GREEN_USRDIR" --start-scene=online --skin-dev="$PWD/games/green/skin" \
+  --game-data="$GREEN_USRDIR" --start-scene=online --skin-dev="$PWD/games/shared/skin" \
   --window-size=1280x720 --ticks=149 --screenshot=/tmp/green-lobby.png
 ```
 
@@ -191,7 +191,7 @@ an unfamiliar flow. Use the running game for font, motion, layering and input de
 ```sh
 dotnet test tests/Waddamburo.App.Tests --filter "FullyQualifiedName~SkinScenesShippedTests|FullyQualifiedName~ShopBrowserTests"
 dotnet test tests/Waddamburo.Architecture.Tests
-dotnet run --no-build --project src/Waddamburo.App -- --lint-skin=games/green/skin
+dotnet run --no-build --project src/Waddamburo.App -- --lint-skin=games/shared/skin
 ```
 
 - Exercise both drum sides, first and last choices, fast reversals, pointer release after a
