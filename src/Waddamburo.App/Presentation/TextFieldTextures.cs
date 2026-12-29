@@ -334,13 +334,21 @@ internal sealed class TextFieldTextures : IDisposable
     }
 
     // The renderers' output is premultiplied; textures are straight alpha.
+    // (optimised from the first call: a list scrolls through its titles before the runtime would get to it)
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     private static void straighten(RgbaTextSurface surface)
     {
         var pixels = surface.Pixels.AsSpan(0, checked((int)(surface.Width * surface.Height * 4)));
-        for (var i = 0; i < pixels.Length; i += 4)
-            if (pixels[i + 3] is > 0 and < 255 and var alpha)
-                for (var c = 0; c < 3; c++)
-                    pixels[i + c] = (byte)Math.Min(255, pixels[i + c] * 255 / alpha);
+        // A text's texture is mostly empty: clear runs are skipped whole (on a phone this pass took longer than the drawing).
+        var colours = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(pixels);
+        for (var at = NextInk(colours, 0); at < colours.Length; at = NextInk(colours, at + 1))
+        {
+            var i = at * 4;
+            if (pixels[i + 3] is not (> 0 and < 255 and var alpha))
+                continue;
+            for (var c = 0; c < 3; c++)
+                pixels[i + c] = (byte)Math.Min(255, pixels[i + c] * 255 / alpha);
+        }
         Spread(pixels, checked((int)surface.Width));
     }
 
@@ -375,16 +383,22 @@ internal sealed class TextFieldTextures : IDisposable
         return texture;
     }
 
+    /// <summary>The first pixel from <paramref name="from"/> on that is not all zero; the length when none is.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static int NextInk(ReadOnlySpan<uint> colours, int from) =>
+        colours[from..].IndexOfAnyExcept(0u) is >= 0 and var skip ? from + skip : colours.Length;
+
     /// <summary>
     /// Clear pixels up to <paramref name="reach"/> from a shape take its colour (and stay clear): a texture drawn between
     /// screen pixels mixes them in, and black ones drew a thin dark line around a white outline. Straight RGBA.
     /// </summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     internal static void Spread(Span<byte> pixels, int width, int reach = 1)
     {
         var colours = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(pixels);
         var height = colours.Length / width;
         List<int> edge = [], next = [];
-        for (var at = 0; at < colours.Length; at++)
+        for (var at = NextInk(colours, 0); at < colours.Length; at = NextInk(colours, at + 1))
             if (colours[at] >> 24 != 0 && besideClear(colours, at))
                 edge.Add(at);
         var taken = ArrayPool<bool>.Shared.Rent(colours.Length);
@@ -405,8 +419,16 @@ internal sealed class TextFieldTextures : IDisposable
         }
         ArrayPool<bool>.Shared.Return(taken);
 
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         bool besideClear(Span<uint> all, int at)
         {
+            if (at % width is var column && column > 0 && column < width - 1 && at >= width && at < all.Length - width)
+            {
+                Span<uint> above = all.Slice(at - width - 1, 3), here = all.Slice(at - 1, 3), below = all.Slice(at + width - 1, 3);
+                const uint Low = 0xffffff;
+                return above[0] <= Low || above[1] <= Low || above[2] <= Low || here[0] <= Low || here[2] <= Low
+                    || below[0] <= Low || below[1] <= Low || below[2] <= Low;
+            }
             for (var y = Math.Max(0, at / width - 1); y <= Math.Min(height - 1, at / width + 1); y++)
                 for (var x = Math.Max(0, at % width - 1); x <= Math.Min(width - 1, at % width + 1); x++)
                     if (all[y * width + x] >> 24 == 0)

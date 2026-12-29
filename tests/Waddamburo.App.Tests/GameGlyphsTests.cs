@@ -20,6 +20,29 @@ public sealed class GameGlyphsTests : IDisposable
         }
     }
 
+    [Fact]
+    public void EveryClearPixelBesideInkAndNoOtherTakesAColour()
+    {
+        const int Width = 23, Height = 17;
+        var random = new Random(1);
+        var pixels = new byte[Width * Height * 4];
+        for (var at = 0; at < Width * Height; at++)
+            if (random.Next(5) == 0)
+                pixels.AsSpan(at * 4, 4).Fill((byte)random.Next(1, 256));
+        var before = pixels.ToArray();
+        TextFieldTextures.Spread(pixels, Width);
+        for (var at = 0; at < Width * Height; at++)
+        {
+            var beside = Enumerable.Range(0, Width * Height).Where(other => before[other * 4 + 3] != 0
+                && Math.Abs(other % Width - at % Width) <= 1 && Math.Abs(other / Width - at / Width) <= 1).ToArray();
+            Assert.Equal(before[at * 4 + 3], pixels[at * 4 + 3]);
+            if (before[at * 4 + 3] != 0 || beside.Length == 0)
+                Assert.Equal(before[at * 4], pixels[at * 4]);
+            else
+                Assert.Contains(pixels[at * 4], beside.Select(other => before[other * 4]));
+        }
+    }
+
     private readonly string _folder = Directory.CreateTempSubdirectory("waddamburo-glyphs").FullName;
 
     public void Dispose()
