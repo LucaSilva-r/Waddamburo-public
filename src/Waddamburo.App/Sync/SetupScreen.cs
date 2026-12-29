@@ -227,7 +227,11 @@ public static class SetupScreen
 }
 
 /// <summary>A file the player picked: its name and size as the system reports them (for the report), and how to open it.</summary>
-public sealed record ImportSource(string Name, long? Size, Func<Stream> Open);
+public sealed record ImportSource(string Name, long? Size, Func<Stream> Open)
+{
+    /// <summary>Deletes the player's file for good (true: it is gone); null: this system or the file's app doesn't let us.</summary>
+    public Func<bool>? Delete { get; init; }
+}
 
 /// <summary>
 /// The setup's import of a download on the device itself (<see cref="Cli.DumpImport"/>): <c>pick</c> asks the player

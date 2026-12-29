@@ -105,6 +105,9 @@ app folder's `Nijiiro/`:
   with a map of the clear and opaque blocks). Fonts stay BC7 (read letter by letter), Don-chan's models BC3.
 - The songs, their charts and their stages only when asked (`nijiiro_songs` is off without them).
 
+Once everything is there, the last page offers to delete the picked archive (`ImportSource.Delete`: only where the file's app allows it, asked
+once more, never on a PC, whose dump is what the game runs from).
+
 `import-source.txt` names the archive: the same one again resumes, another starts over. A PC runs the same screen on an unpacked
 folder, which stays as it is: it is only looked through. iOS and the Switch have no import yet. `NijiiroImportTests` runs it on a
 real dump when these are set: `WADDAMBURO_NIJIIRO_DUMP` (a zip or a folder) and `WADDAMBURO_NIJIIRO_KEY`.

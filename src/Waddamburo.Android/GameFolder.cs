@@ -137,8 +137,39 @@ internal sealed class GameFolder(Activity activity)
                 using var descriptor = activity.ContentResolver!.OpenFileDescriptor(uri, "r")
                     ?? throw new IOException($"Cannot open {uri}");
                 return new FileStream(new Microsoft.Win32.SafeHandles.SafeFileHandle(descriptor.DetachFd(), ownsHandle: true), FileAccess.Read);
-            });
+            }) { Delete = deletes(uri) ? () => delete(uri) : null };
         })]);
+    }
+
+    // The picker's grant is for that one file; whether it covers deleting it is up to the app the file is from.
+    private bool deletes(global::Android.Net.Uri uri)
+    {
+        try
+        {
+            if (!global::Android.Provider.DocumentsContract.IsDocumentUri(activity, uri))
+                return false;
+            using var cursor = activity.ContentResolver!.Query(uri, [global::Android.Provider.DocumentsContract.Document.ColumnFlags], null, null, null);
+            return cursor?.MoveToFirst() == true
+                && ((global::Android.Provider.DocumentContractFlags)cursor.GetInt(0)).HasFlag(global::Android.Provider.DocumentContractFlags.SupportsDelete);
+        }
+        catch (Exception exception) // whatever the file's app throws: no offer then
+        {
+            Console.Error.WriteLine($"Whether the picked file can be deleted is unknown: {exception.Message}");
+            return false;
+        }
+    }
+
+    private bool delete(global::Android.Net.Uri uri)
+    {
+        try
+        {
+            return global::Android.Provider.DocumentsContract.DeleteDocument(activity.ContentResolver!, uri);
+        }
+        catch (Exception exception) // SecurityException, the file already gone, or the file's app's own
+        {
+            Console.Error.WriteLine($"The picked file was not deleted: {exception}");
+            return false;
+        }
     }
 
     /// <summary>How other devices list this one.</summary>
