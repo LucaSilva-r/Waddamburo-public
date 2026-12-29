@@ -93,7 +93,7 @@ Nijiiro's are modules; Waddamburo's is the engine's own.
 - Don-chan is shared: `Game/Don` (the lane character, what he wears, the movie binding) and the app's
   `DonPresentationController`; a module says where his models are.
 - Not part of a module: the **songs** (the stock and Nijiiro providers, their settings, the Green import and the song sync),
-  which every frontend plays.
+  which every frontend plays. A module's own import is its own (`FrontendModule.Import`: Nijiiro's).
 
 ## Translators
 

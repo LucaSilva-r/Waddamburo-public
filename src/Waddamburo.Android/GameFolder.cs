@@ -101,7 +101,7 @@ internal sealed class GameFolder(Activity activity)
     /// <summary>Android's file picker for one archive (no storage permission: the player grants the file they pick).</summary>
     // ponytail: by MIME type, so a provider that calls a .7z or .rar "application/octet-stream" greys it out; add
     // octet-stream back if players report it.
-    private void Pick(Action<IReadOnlyList<ImportSource>> picked)
+    public void Pick(Action<IReadOnlyList<ImportSource>> picked)
     {
         _picked = picked;
         var intent = new Intent(Intent.ActionOpenDocument).AddCategory(Intent.CategoryOpenable).SetType("*/*")

@@ -25,6 +25,8 @@ public sealed unsafe class NativeAudioDecoder : IDisposable
         uint sourceStreamIndex = 0)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (Vgmstream.Converted(path, sourceStreamIndex) is { } converted)
+            (path, sourceStreamIndex) = (converted, 0);
         if (NativeMediaMethods.NegotiateAbi(NativeMediaMethods.AbiVersion, out var negotiated)
             != MediaResult.Ok || negotiated != NativeMediaMethods.AbiVersion)
         {
@@ -109,6 +111,12 @@ public sealed unsafe class NativeAudioDecoder : IDisposable
         ArgumentNullException.ThrowIfNull(input);
         if (!input.CanRead)
             throw new ArgumentException("The input stream must be readable.", nameof(input));
+        if (input is FileStream bank && Vgmstream.Converted(bank.Name, sourceStreamIndex) is { } converted)
+        {
+            if (!leaveOpen)
+                input.Dispose();
+            (input, sourceStreamIndex, leaveOpen) = (File.OpenRead(converted), 0, false);
+        }
         if (NativeMediaMethods.NegotiateAbi(NativeMediaMethods.AbiVersion, out var negotiated)
             != MediaResult.Ok || negotiated != NativeMediaMethods.AbiVersion)
         {

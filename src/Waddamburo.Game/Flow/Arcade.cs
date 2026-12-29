@@ -148,6 +148,8 @@ public sealed partial record ArcadeSettings
         # custom_songs beside the game data. nijiiro_folder: a Nijiiro installation, empty = none.
         tja_folder =
         nijiiro_folder =
+        # nijiiro_songs: list the Nijiiro installation's songs; false = only its screens are used.
+        nijiiro_songs = true
         # nijiiro_datatable_key / nijiiro_fumen_key: the AES keys Nijiiro's encrypted data tables and charts open with,
         # 64 hex digits each. Waddamburo doesn't include them and can't help you get them. Empty = only unencrypted files open.
         nijiiro_datatable_key =
@@ -891,6 +893,10 @@ public sealed partial record ArcadeSettings
 
     /// <summary>Nijiiro installations, separated by | (null: none); see <see cref="Folders"/>.</summary>
     public string? NijiiroFolder { get; init; }
+
+    /// <summary>The Nijiiro installations' songs are listed; off: they are there for the screens alone (what an import without
+    /// the songs sets).</summary>
+    public bool NijiiroSongs { get; init; } = true;
 
     /// <summary>The player's keys for Nijiiro's encrypted data tables and charts (64 hex digits each; empty = none).</summary>
     public string NijiiroDatatableKey { get; init; } = "";

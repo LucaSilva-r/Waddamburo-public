@@ -26,16 +26,8 @@ public static class SetupScreen
         string? shot = null, DeviceImport? import = null, Func<bool>? preparing = null, Action? shown = null)
     {
         var frames = 0;
-        // Its pages are long text, laid out for the menus' own size (a phone's quarter larger): the interface size a game
-        // that restarted into the import left behind (~1.5 on a phone) pushes the choices off the screen.
-        Waddamburo.Lumen.Rendering.LumenStage.UiScale = Home.OverlayMenu.Scale = 1;
-        var fonts = Cli.BundledFonts.Extract(Path.Combine(Boot.AppHome ?? Path.GetTempPath(), "fonts"));
-        using var application = new SdlApplication(Hosting.SelfUpdate.WindowTitle, 1280, 720) { OverlayOpen = true, PointerInput = true, OverlayPointer = true };
-        // A controller's buttons as the game's defaults bind them (no settings yet): A, the drum's centre, confirms.
-        var defaults = new Waddamburo.Game.Flow.ArcadeSettings();
-        application.Bindings = SdlInputBindings.Parse(defaults.Controls, defaults.Buttons, null);
-        application.PadsAsGamepad = !defaults.PadMenusAsDrum; // as GameShell.ApplyControls: the D-pad moves, not drums
-        application.MenuInput = true; // all menus here
+        var (application, fonts) = OpenWindow();
+        using var window = application;
         using var menu = new OverlayMenu(application, fonts.Service);
         using var painter = new OverlayPainter(application, fonts.Service);
         var startAnyway = false;
@@ -177,6 +169,22 @@ public static class SetupScreen
         return startAnyway || status().Complete || import?.Ready == true;
     }
 
+    /// <summary>A window for menus alone, before the game's own: the setup's and the other imports'.</summary>
+    internal static (SdlApplication Application, (string Title, string Hangul, string Fallback, string Service) Fonts) OpenWindow()
+    {
+        // Its pages are long text, laid out for the menus' own size (a phone's quarter larger): the interface size a game
+        // that restarted into the import left behind (~1.5 on a phone) pushes the choices off the screen.
+        Waddamburo.Lumen.Rendering.LumenStage.UiScale = Home.OverlayMenu.Scale = 1;
+        var fonts = Cli.BundledFonts.Extract(Path.Combine(Boot.AppHome ?? Path.GetTempPath(), "fonts"));
+        var application = new SdlApplication(Hosting.SelfUpdate.WindowTitle, 1280, 720) { OverlayOpen = true, PointerInput = true, OverlayPointer = true };
+        // A controller's buttons as the game's defaults bind them (no settings yet): A, the drum's centre, confirms.
+        var defaults = new Waddamburo.Game.Flow.ArcadeSettings();
+        application.Bindings = SdlInputBindings.Parse(defaults.Controls, defaults.Buttons, null);
+        application.PadsAsGamepad = !defaults.PadMenusAsDrum; // as GameShell.ApplyControls: the D-pad moves, not drums
+        application.MenuInput = true; // all menus here
+        return (application, fonts);
+    }
+
     // The PC's wording of a phone's line (its own picker, several files, no "this phone").
     private static string desktop(string phone, string pc) => PlatformInfo.IsMobile ? phone : pc;
     private static readonly string[] Dumps = [".zip", ".7z", ".rar", ".bin", ".pkg"];
@@ -222,7 +230,7 @@ public static class SetupScreen
 public sealed record ImportSource(string Name, long? Size, Func<Stream> Open);
 
 /// <summary>
-/// The setup's import of a download on the device itself (<see cref="Cli.GreenImport"/>): <c>pick</c> asks the player
+/// The setup's import of a download on the device itself (<see cref="Cli.DumpImport"/>): <c>pick</c> asks the player
 /// for files (Android's file picker) and hands back the picked ones, or nothing when they cancel. The files are
 /// imported one after another off the screen's thread. Every import leaves a report in the logs (what was picked, how
 /// far it got, what is missing, the error in full), named to the player when something went wrong, to send for help.
@@ -232,7 +240,7 @@ public sealed class DeviceImport(string root, Action<Action<IReadOnlyList<Import
     /// <summary>How files are picked (the Switch's: the setup screen's own SD card browser).</summary>
     public Action<Action<IReadOnlyList<ImportSource>>> Picker { get; set; } = pick;
 
-    private volatile Cli.GreenImport? _current;
+    private volatile Cli.DumpImport? _current;
     private volatile string? _done;
     private volatile bool _failed, _busy;
     private int _index, _count;
@@ -272,7 +280,7 @@ public sealed class DeviceImport(string root, Action<Action<IReadOnlyList<Import
         if (sources.Count == 0 || _busy)
             return;
         (_busy, _count, _index, _done, Note, Report) = (true, sources.Count, 0, null, null, null);
-        var import = _current = new Cli.GreenImport(root);
+        var import = _current = new Cli.DumpImport(root, Cli.GreenData.Match);
         _ = Task.Run(() =>
         {
             var report = new System.Text.StringBuilder();
@@ -365,7 +373,7 @@ public sealed class DeviceImport(string root, Action<Action<IReadOnlyList<Import
             }
             finally
             {
-                var written = writeReport(report.ToString(), started);
+                var written = WriteReport(report.ToString(), started, root);
                 Report = problem ? written : null;
                 _busy = false;
             }
@@ -373,7 +381,7 @@ public sealed class DeviceImport(string root, Action<Action<IReadOnlyList<Import
     }
 
     // The report beside the crash logs (the player's folder on a phone); its path as the player finds it, or null.
-    private string? writeReport(string text, DateTimeOffset started)
+    internal static string? WriteReport(string text, DateTimeOffset started, string root)
     {
         try
         {

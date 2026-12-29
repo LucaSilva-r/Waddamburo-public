@@ -100,7 +100,7 @@ public static class Boot
             // --import-green GREEN SOURCE...: the phone setup's import, on a PC (testing, or a player's own dump there).
             if (args is ["--import-green", var green, .. var sources] && sources.Length > 0)
             {
-                var import = new GreenImport(green);
+                var import = new DumpImport(green, GreenData.Match);
                 foreach (var source in sources.Where(static source => !source.StartsWith("--", StringComparison.Ordinal)))
                 {
                     using var stream = File.OpenRead(source);
@@ -195,6 +195,14 @@ public static class Boot
         // Started by the Translation Studio: the game's own movies (Green's frontend), the ones being translated.
         else if (a.HasPrefix("--translation="))
             arcade = arcade with { WaddamburoFrontend = false, FreeMovies = false };
+        // Settings › General › Import of a game with a module of its own: started again into that import, then on with what it set.
+        if (s_startingUp && Frontends.FrontendModules.All.FirstOrDefault(module => a.Raw.Contains(ImportGameArgument + module.Kind)) is { Import: { } import })
+        {
+            Waddamburo.Platform.Sdl.Media.Vgmstream.CacheDirectory = layout.AudioCache(arcade.CacheFolder);
+            Waddamburo.Platform.Sdl.Media.Vgmstream.GameFolder = layout.Root;
+            if (import(new Frontends.ImportPlace(arcade, ImportFolder, layout.Root)) is { } filled)
+                Waddamburo.Game.Flow.ArcadeSettings.SaveMenuSettings(arcadePath, arcade = filled, mode: true);
+        }
         // Green requires its own movies. Nijiiro loads its movies separately.
         HasGreenData = Directory.Exists(layout.LumenRoot);
         if (!HasGreenData && Frontends.Frontend.For(arcade).GameMovies)
@@ -298,7 +306,7 @@ public static class Boot
         {
             // Again on the same game data (an import may have filled another folder: a phone's Green/USRDIR).
             RestartArguments = [.. a.Raw.Where(argument => !argument.StartsWith("--benchmark", StringComparison.Ordinal)
-                && argument != ImportGreenArgument && (imported is null || !argument.StartsWith("--game-data=", StringComparison.Ordinal))),
+                && argument != ImportGreenArgument && !argument.StartsWith(ImportGameArgument, StringComparison.Ordinal) && (imported is null || !argument.StartsWith("--game-data=", StringComparison.Ordinal))),
                 .. imported is null ? (string[])[] : [$"--game-data={imported}"], .. GameShell.RestartArguments];
             return RestartExitCode;
         }
@@ -322,6 +330,15 @@ public static class Boot
     /// <summary>A phone's Green import (its setup screen): the game data folder it filled, or null when closed.
     /// Null on a PC and the Switch (the file picker's import, <see cref="Sync.DesktopSetup"/>).</summary>
     public static Func<string?>? ImportGreen { get; set; }
+
+    /// <summary>The restart argument that opens a frontend module's import before the game, followed by the module's kind.</summary>
+    public const string ImportGameArgument = "--import-game=";
+
+    /// <summary>A phone's folder for the games imported on it; null: this device uses a dump where it is (a PC).</summary>
+    public static string? ImportFolder { get; set; }
+
+    /// <summary>A phone's file picker for one zip, 7z or rar; null: the system's, by <see cref="SdlApplication"/>.</summary>
+    public static Action<Action<IReadOnlyList<Sync.ImportSource>>>? PickArchive { get; set; }
 
     private static string? desktopImport(BootArguments a)
     {

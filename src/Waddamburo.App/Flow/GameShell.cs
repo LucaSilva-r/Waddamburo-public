@@ -881,6 +881,11 @@ internal sealed partial class GameShell : IDisposable
                     RestartArguments = [Boot.ImportGreenArgument];
                     RequestRestart();
                 },
+                ImportGame = kind =>
+                {
+                    RestartArguments = [Boot.ImportGameArgument + kind];
+                    RequestRestart();
+                },
             };
             _cabinet.Menu = _service;
             if (!Arcade.Home)

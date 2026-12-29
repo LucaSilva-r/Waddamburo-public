@@ -8,14 +8,14 @@ Use left and right when you aren't editing a value to jump between sections. The
 
 | Section | Settings and actions | Submenus |
 | --- | --- | --- |
-| General | Language, Song Titles, Notifications, Texture language on Green, version, available update, clock, Green import or frontend switch, Game Mode on non-mobile Green, AppImage desktop entry or Switch forwarder where supported | |
+| General | Language, Song Titles, Notifications, Texture language on Green, version, available update, clock, Green or Nijiiro import, frontend switch, Game Mode on non-mobile Green, AppImage desktop entry or Switch forwarder where supported | |
 | Gameplay | Auto Play, Audio Offset, Input Offset, Timing Indicator, Green's Timer Freeze, arcade Number of Stages, Calibrate Audio from Home song selection | Song Select on Green, Background Video and Lyrics on the stock skin |
 | Controls | Mouse Controls, Drum Debounce, Retry Hold, Green's Mouse Buttons | Controller, Drum Pad Bindings, Button Bindings, Touch Drum on mobile, I/O Test |
 | Sound | Master, music, drum, effects, voice, menu and attract volumes, stereo panning, mute in background, drum sound in songs | Advanced Audio |
 | Display | Fullscreen, Resolution, Refresh Rate, Render Resolution (not on mobile), VSync, Frame Queue, Frame Limit, Interface Size, Long Titles | Scaling & Borders, Performance |
 | Skin · Waddamburo | Skin picker and the active skin's options. The stock skin includes screen shape, note animation, flying notes, Go-Go effects, combo announcements, points, gauge, judgement counts, drum animation and hit judgement. | |
 | Gameplay visuals · Green | Arcade Timer & Song Number, Gameplay skin, Preset, Reset Visual Effects | Stage & Characters, Notes & Hit Effects, Score & HUD, Background Video, Lyrics |
-| Libraries · non-mobile | Custom TJA Songs, osu!lazer Songs, osu!stable Songs, Add a Release or Nijiiro, Cache Folder, Rehash Library | Arcade Releases, Wii / Wii U, Nijiiro; Other Libraries in Arcade |
+| Libraries · non-mobile | Custom TJA Songs, osu!lazer Songs, osu!stable Songs, Add a Release or Nijiiro, Nijiiro Songs (with a Nijiiro installation), Cache Folder, Rehash Library | Arcade Releases, Wii / Wii U, Nijiiro; Other Libraries in Arcade |
 | Network | Discord Status, Upload Custom Songs, Upload Disabled Banner | Devices in Home, Server Connection |
 | Coins & Cards · arcade | Coin Value, 1P Game Cost, 2P Game Cost, Free Play | Cards & Pairing |
 | Bookkeeping · arcade | Power and play times, play ratio, play, coin and power counts, initialization | |

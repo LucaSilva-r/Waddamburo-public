@@ -83,6 +83,21 @@ public static class GreenData
     /// without them plays without.</summary>
     public static IEnumerable<string> ImportFiles => s_lists.Value.Release.Concat(s_lists.Value.Updates);
 
+    private static readonly Lazy<Dictionary<string, string>> s_wanted = new(() =>
+        ImportFiles.ToDictionary(static path => path, StringComparer.OrdinalIgnoreCase));
+
+    /// <summary>A dump's file by its path inside Green ("data/..."), wherever the data folder sits; null when Green does not
+    /// use it (<see cref="DumpImport"/>).</summary>
+    public static string? Match(string entry)
+    {
+        var path = entry.Replace('\\', '/');
+        for (var at = 0; at >= 0 && at < path.Length; at = path.IndexOf('/', at) is var slash and >= 0 ? slash + 1 : -1)
+            if (path.AsSpan(at).StartsWith("data/", StringComparison.OrdinalIgnoreCase)
+                && s_wanted.Value.TryGetValue(path[at..], out var wanted))
+                return wanted;
+        return null;
+    }
+
     private static (string[], string[]) load()
     {
         using var stream = typeof(GreenData).Assembly.GetManifestResourceStream("Waddamburo.GreenData.txt.gz")

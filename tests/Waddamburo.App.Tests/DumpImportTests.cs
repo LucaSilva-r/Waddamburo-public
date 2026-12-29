@@ -3,15 +3,15 @@ using Waddamburo.App.Cli;
 
 namespace Waddamburo.App.Tests;
 
-public sealed class GreenImportTests
+public sealed class DumpImportTests
 {
     [Fact]
     public void MatchFindsTheDataFolderAnywhere()
     {
-        Assert.Equal("data/config/common/config.xml", GreenImport.Match(@"[ARCADE] Green\USRDIR\DATA\config\common\config.xml"));
-        Assert.Equal("data/config/common/config.xml", GreenImport.Match("USRDIR/data/config/common/config.xml"));
-        Assert.Null(GreenImport.Match("ARCDIR/data/config/common/nope.xml"));
-        Assert.Null(GreenImport.Match("PARAM.SFO"));
+        Assert.Equal("data/config/common/config.xml", GreenData.Match(@"[ARCADE] Green\USRDIR\DATA\config\common\config.xml"));
+        Assert.Equal("data/config/common/config.xml", GreenData.Match("USRDIR/data/config/common/config.xml"));
+        Assert.Null(GreenData.Match("ARCDIR/data/config/common/nope.xml"));
+        Assert.Null(GreenData.Match("PARAM.SFO"));
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public sealed class GreenImportTests
                 }
             }
             zip.Position = 0;
-            var import = new GreenImport(root);
+            var import = new DumpImport(root, GreenData.Match);
             import.Import(zip);
             Assert.Equal(1, import.Files);
             Assert.Equal("x", File.ReadAllText(Path.Combine(root, "data/config/common/config.xml")));

@@ -58,10 +58,42 @@ public static class Vgmstream
     public static string? TryDecode(string path, uint sourceStreamIndex) => decode(path, sourceStreamIndex, requireOpus: false);
 
     /// <summary>Returns a persistent, cached Opus file suitable for transfer, or null on conversion failure.</summary>
-    public static string? TryPrepareOpus(string path) => decode(path, 0, requireOpus: true);
+    public static string? TryPrepareOpus(string path, uint sourceStreamIndex = 0) => decode(path, sourceStreamIndex, requireOpus: true);
+
+    /// <summary>
+    /// The Opus file beside a bank whose sounds an import converted for good (<see cref="ConvertInPlace"/>); null: not such a
+    /// bank. Stream 0, the default one, is the first.
+    /// </summary>
+    public static string? Converted(string path, uint sourceStreamIndex) =>
+        path.EndsWith(".nus3bank", StringComparison.OrdinalIgnoreCase) && besideName(path, Math.Max(1, sourceStreamIndex)) is var opus && File.Exists(opus)
+            ? opus : null;
+
+    private static string besideName(string bank, uint stream) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{bank}.{stream}.ogg");
+
+    /// <summary>
+    /// Turns a bank's <paramref name="streams"/> sounds into Opus files beside it and cuts it down to its header (names, loop
+    /// points, volumes): a phone's copy, which then plays without vgmstream. False when one can't be decoded: the bank is
+    /// still whole then.
+    /// </summary>
+    public static bool ConvertInPlace(string bank, int streams)
+    {
+        for (var stream = 1u; stream <= streams; stream++)
+            if (Converted(bank, stream) is null)
+            {
+                if (TryPrepareOpus(bank, stream) is not { } opus)
+                    return false;
+                File.Move(opus, besideName(bank, stream), overwrite: true);
+            }
+        var header = Formats.Audio.Nus3BankIndex.ReadHeader(bank);
+        File.WriteAllBytes(bank + ".part", header);
+        File.Move(bank + ".part", bank, overwrite: true);
+        return true;
+    }
 
     private static string? decode(string path, uint sourceStreamIndex, bool requireOpus)
     {
+        if (Converted(path, sourceStreamIndex) is { } converted)
+            return converted;
         var source = new FileInfo(path);
         if (!source.Exists)
             return null;

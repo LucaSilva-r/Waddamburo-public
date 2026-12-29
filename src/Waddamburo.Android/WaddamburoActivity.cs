@@ -125,6 +125,8 @@ public sealed class WaddamburoActivity : SDLActivity
         if (_gameFolder!.Resolve() is not { } game)
             return;
         Waddamburo.App.Boot.ImportGreen = _gameFolder.Import;
+        Waddamburo.App.Boot.ImportFolder = _gameFolder.Root;
+        Waddamburo.App.Boot.PickArchive = _gameFolder.Pick;
         Waddamburo.App.Boot.TjaFolder = Path.Combine(_gameFolder.Root, GameFolder.CustomSongs);
         // config.cfg (arcade mode and the rest), crash logs and screenshots: where a file manager or a PC reaches them.
         Waddamburo.App.Boot.UserHome = Path.Combine(_gameFolder.Root, "Waddamburo");

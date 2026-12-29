@@ -264,7 +264,7 @@ internal sealed class SongLibraries : IDisposable
     // Nijiiro installations that can play, the newest (highest song number) first.
     private static ISongCatalogProvider[] nijiiro(ArcadeSettings arcade, List<(string, string)> problems, CatalogMetadataCache metadataCache)
     {
-        var configured = ArcadeSettings.Folders(arcade.NijiiroFolder).Select(folder =>
+        var configured = (arcade.NijiiroSongs ? ArcadeSettings.Folders(arcade.NijiiroFolder) : []).Select(folder =>
             (Folder: folder, Installation: new NijiiroCatalogProvider(folder,
                 keys: NijiiroKeys.Parse(arcade.NijiiroDatatableKey, arcade.NijiiroFumenKey)) { MetadataCache = metadataCache }));
         var received = Sync.ReceivedLibraries.Folders(Sync.NijiiroSync.Kind).Select(folder =>
@@ -302,12 +302,6 @@ internal sealed class SongLibraries : IDisposable
         return null;
     }
 
-    /// <summary>
-    /// Why a Nijiiro installation cannot be played, null when it can: its own <see cref="NijiiroCatalogProvider.Problem"/>,
-    /// or no vgmstream for its G.719 music (a song would start without its sound).
-    /// </summary>
-    public static string? NijiiroProblem(NijiiroCatalogProvider installation) => installation.Problem ?? (installation.ConvertedAudio ? null : VgmstreamProblem);
-
     /// <summary>Null when vgmstream works, else what to do about it.</summary>
     public static string? VgmstreamProblem => Vgmstream.Problem switch
     {
@@ -318,7 +312,9 @@ internal sealed class SongLibraries : IDisposable
 
     private static bool usable(string folder, NijiiroCatalogProvider installation, List<(string, string)> problems)
     {
-        if ((Directory.Exists(folder) ? NijiiroProblem(installation) : "Folder not found") is not { } problem)
+        // vgmstream only has to be there: trying it out takes a second of every start (the settings and the import do).
+        if ((!Directory.Exists(folder) ? "Folder not found" : installation.Problem ?? (installation.ConvertedAudio || Vgmstream.IsInstalled
+                || Directory.EnumerateFiles(Path.Combine(installation.Root, "sound"), "song_*.ogg").Any() ? null : Strings.T("library.no_vgmstream"))) is not { } problem)
             return true;
         Console.Error.WriteLine($"Nijiiro library left out: {problem}");
         problems.Add((folder, problem));

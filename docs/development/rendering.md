@@ -46,7 +46,7 @@ stack ten half-screen layers, mostly clear or covered, so before drawing `QuadTr
 walks the quads from the front and drops what changes nothing:
 
 - a big texture's fully transparent cells (`TextureCells`, 32-pixel cells found at upload
-  from the alpha, or from the blocks of BC1/BC3/BC7 without decoding them);
+  from the alpha, or from the blocks of BC1/BC3/BC7 without decoding them, or from the map ASTC art carries);
 - anything under fully opaque cells, on a grid of 128x72 tiles;
 - the clear part of Don-chan's target. His outline pass (17 samples a pixel) and his quad
   only cover the box his posed bones reach. Nijiiro's camera draws him in a whole frame.

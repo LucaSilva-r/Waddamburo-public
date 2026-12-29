@@ -70,6 +70,9 @@ public sealed unsafe partial class SdlApplication
         }
     }
 
+    /// <summary>The system clipboard's text (empty: none).</summary>
+    public static string GetClipboard() => SDL_GetClipboardText() ?? "";
+
     /// <summary>Puts text on the system clipboard (false: SDL refused).</summary>
     public static bool SetClipboard(string text) => SDL_SetClipboardText(text);
 }

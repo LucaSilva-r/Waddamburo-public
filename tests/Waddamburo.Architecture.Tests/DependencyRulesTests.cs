@@ -69,6 +69,8 @@ public sealed class DependencyRulesTests
         return directory?.FullName ?? throw new DirectoryNotFoundException("Waddamburo repository root not found.");
     }
 
+    private static readonly string[] FlowFolders = ["SongSelect", "Gameplay", "Credit", "Cabinet"];
+
     /// <summary>
     /// A frontend's differences are declared one by one (docs/development/frontends.md, "How it stands"): the flows never ask
     /// which game runs through "its movies may load".
@@ -79,7 +81,7 @@ public sealed class DependencyRulesTests
         var flow = Path.Combine(Root, "src", "Waddamburo.App", "Flow");
         string[] files =
         [
-            .. new[] { "SongSelect", "Gameplay", "Credit", "Cabinet" }.SelectMany(folder =>
+            .. FlowFolders.SelectMany(folder =>
                 Directory.EnumerateFiles(Path.Combine(flow, folder), "*.cs")),
             Path.Combine(flow, "GameShell.Touch.cs"), Path.Combine(flow, "GameShell.Tick.cs"), Path.Combine(flow, "EntryFlow.cs"),
         ];

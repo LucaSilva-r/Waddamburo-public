@@ -93,6 +93,26 @@ files are written: the release's (`S111_00.md5`) and those its updates add (`S11
 optional). Each file is written as `.import` and moved in when whole; one already there at its size is skipped, so a
 retry resumes. PC test: `Waddamburo --import-green <Green folder> <sources...>`.
 
+## Nijiiro
+
+Settings › General › **Import Taiko Nijiiro** restarts into the module's own import (`FrontendModule.Import`,
+`games/nijiiro/app/NijiiroImport*.cs`; the argument is `--import-game=Nijiiro`), whole or not at all: anything missing, damaged or
+unreadable stops it, says so and leaves the settings alone. It takes one archive (`DumpImport`, as Green's), the player's
+`vgmstream-wasm.zip` (copied to the game folder) and the keys, into the app folder's `Nijiiro/`:
+
+- Sounds become Opus beside their bank, which is cut down to its header (`Vgmstream.ConvertInPlace`): names, loop points and volumes
+  are still read there, and nothing decodes G.719 while playing.
+- The movies' BC7 pictures become ASTC 4x4 at full size when the GPU has no BC7 (`NutexbFile.WithAstc`, in the same `.nutexb`,
+  with a map of the clear and opaque blocks). Fonts stay BC7 (read letter by letter), Don-chan's models BC3.
+- The songs, their charts and their stages only when asked (`nijiiro_songs` is off without them).
+
+`import-source.txt` names the archive: the same one again resumes, another starts over. A PC runs the same screen on an unpacked
+folder, which stays as it is; its sounds are decoded into the cache. iOS and the Switch have no import yet: vgmstream's
+WebAssembly needs code generated at run time there. `NijiiroImportTests` runs it on a real dump when these are set:
+`WADDAMBURO_NIJIIRO_DUMP` (a zip or a folder), `WADDAMBURO_NIJIIRO_KEY`, `WADDAMBURO_VGMSTREAM` and an `XDG_CACHE_HOME` of its own.
+
+## Syncing
+
 Afterwards select the paired PC in Settings › Network › Devices to mirror its libraries into `Received/` (`ReceivedLibraries`): see
 [song-sync-plan.md](song-sync-plan.md). `Arcade/`, `Wii/`, `Wii U/` stay for releases copied by hand.
 The PC prepares Nijiiro music as Ogg Opus and transfers the library's configured keys to app-private storage.

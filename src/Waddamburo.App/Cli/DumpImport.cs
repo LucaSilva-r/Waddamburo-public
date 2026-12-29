@@ -4,19 +4,23 @@ using Waddamburo.Formats.Packages;
 namespace Waddamburo.App.Cli;
 
 /// <summary>
-/// Takes Green's game data out of the player's own dump, on the device itself: an archive (zip, 7z, rar, tar,
+/// Takes a game's data out of the player's own dump, on the device itself: an archive (zip, 7z, rar, tar,
 /// any folder layout inside), arcade update packages (DATA00010.BIN and on, also inside an archive), several of them in
-/// one go. Only the files Green's manifests list are written (<see cref="GreenData.ImportFiles"/>), found wherever their
-/// data folder sits, so nothing else of a 20 GB dump lands on the phone; a missing update file is no error. Later
+/// one go. Only the files <paramref name="match"/> gives a place are written (Green's: <see cref="GreenData.Match"/>), so
+/// nothing else of a 20 GB dump lands on the phone. Later
 /// sources overwrite earlier ones. Each file is written beside its place and moved in once complete, so a cancelled or
 /// broken import never leaves a cut file, and one already there at its size is not written again (a retry resumes).
 /// </summary>
-public sealed class GreenImport(string root)
+public sealed class DumpImport(string root, Func<string, string?> match)
 {
-    private static readonly Lazy<Dictionary<string, string>> s_wanted = new(() =>
-        GreenData.ImportFiles.ToDictionary(static path => path, StringComparer.OrdinalIgnoreCase));
-
     private Stream? _source;
+
+    /// <summary>Whether a file in its place (its path, the dump's size for it) is this one changed after an earlier import
+    /// (converted), and stays.</summary>
+    public Func<string, long, bool>? Kept { get; init; }
+
+    /// <summary>A file is in its place, whole (written now, or found there): its path. From the thread that imports.</summary>
+    public Action<string>? Landed { get; init; }
 
     /// <summary>Files written (or found already in place) so far.</summary>
     public int Files => Volatile.Read(ref _files);
@@ -26,7 +30,7 @@ public sealed class GreenImport(string root)
     /// <summary>What the last source turned out to be ("7Zip, solid", "zip", "arcade package"), for the import's report.</summary>
     public string? Kind { get; private set; }
 
-    /// <summary>Entries read so far (files and folders, Green's or not).</summary>
+    /// <summary>Entries read so far (files and folders, the game's or not).</summary>
     public int Entries => Volatile.Read(ref _entries);
 
     private int _entries;
@@ -40,17 +44,6 @@ public sealed class GreenImport(string root)
 
     /// <summary>How far through the source being read (0 to 1).</summary>
     public double Progress => _source is { CanSeek: true, Length: > 0 } source ? (double)source.Position / source.Length : 0;
-
-    /// <summary>The file's path inside Green ("data/..."), or null when Green does not use it.</summary>
-    public static string? Match(string entry)
-    {
-        var path = entry.Replace('\\', '/');
-        for (var at = 0; at >= 0 && at < path.Length; at = path.IndexOf('/', at) is var slash and >= 0 ? slash + 1 : -1)
-            if (path.AsSpan(at).StartsWith("data/", StringComparison.OrdinalIgnoreCase)
-                && s_wanted.Value.TryGetValue(path[at..], out var wanted))
-                return wanted;
-        return null;
-    }
 
     /// <summary>Imports one source (seekable: a file).</summary>
     public void Import(Stream source, CancellationToken token = default)
@@ -74,8 +67,8 @@ public sealed class GreenImport(string root)
             // Loose files first, then update packages by name (DATA.BIN, the base, before DATA00010.BIN and on): the
             // order a cabinet applies them in, so the newest copy of a file wins.
             using var zip = new System.IO.Compression.ZipArchive(source, System.IO.Compression.ZipArchiveMode.Read, leaveOpen: true);
-            foreach (var entry in zip.Entries.OrderBy(static entry => isPackage(entry.FullName, entry.Length))
-                         .ThenBy(static entry => isPackage(entry.FullName, entry.Length) ? entry.Name : "", StringComparer.OrdinalIgnoreCase))
+            foreach (var entry in zip.Entries.OrderBy(entry => isPackage(entry.FullName, entry.Length))
+                         .ThenBy(entry => isPackage(entry.FullName, entry.Length) ? entry.Name : "", StringComparer.OrdinalIgnoreCase))
                 take(entry.FullName, entry.FullName.EndsWith('/'), entry.Length, entry.Open, magic, token);
             return;
         }
@@ -100,8 +93,8 @@ public sealed class GreenImport(string root)
         Interlocked.Increment(ref _entries);
         if (folder || key is null)
             return;
-        _current = Tuple.Create(key, Match(key) is not null);
-        if (Match(key) is not null)
+        _current = Tuple.Create(key, match(key) is not null);
+        if (match(key) is not null)
         {
             using var target = open(key, size);
             if (target is null)
@@ -125,27 +118,33 @@ public sealed class GreenImport(string root)
         }
     }
 
-    private static bool isPackage(string? key, long size) =>
-        size > 1 << 20 && key is not null && Match(key) is null
+    private bool isPackage(string? key, long size) =>
+        size > 1 << 20 && key is not null && match(key) is null
         && (key.EndsWith(".bin", StringComparison.OrdinalIgnoreCase) || key.EndsWith(".pkg", StringComparison.OrdinalIgnoreCase));
 
-    // Where a file goes, or null when Green does not use it or it is already there whole.
+    // Where a file goes, or null when the game does not use it or it is already there whole.
     private Stream? open(string entry, long size)
     {
-        if (Match(entry) is not { } path)
+        if (match(entry) is not { } path)
             return null;
         _current = Tuple.Create(entry, true);
         var target = Path.Combine(root, path);
         // A file met again in this import (an update over the base) is always written; one only left by an earlier,
         // cut import is kept when its size matches.
         var first = _seen.Add(path);
-        if (first && new FileInfo(target) is { Exists: true } existing && existing.Length == size)
+        if (first && new FileInfo(target) is { Exists: true } existing && (existing.Length == size || Kept?.Invoke(target, size) == true))
         {
+            Landed?.Invoke(target);
             Interlocked.Increment(ref _files);
             return null;
         }
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        return new Landing(target, size, first ? () => Interlocked.Increment(ref _files) : static () => { });
+        return new Landing(target, size, () =>
+        {
+            if (first)
+                Interlocked.Increment(ref _files);
+            Landed?.Invoke(target);
+        });
     }
 
     // Writes beside the target and is moved in when closed with all of it written (a source that broke off midway

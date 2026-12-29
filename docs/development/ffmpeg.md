@@ -168,7 +168,8 @@ unpacked in a `vgmstream` folder there), decodes the file once to a WAV in the u
 160 kbit/s Opus in Ogg (about a tenth of the size) and removed; later plays use the
 Opus file. Loop points are dropped with the WAV (these banks are songs, played once).
 Without it those files report the backend error and a one-time hint, and
-the settings' Nijiiro row says the music needs it.
+the settings' Nijiiro row says the music needs it. Nijiiro's import decodes everything ahead
+([android.md](android.md#nijiiro)): into this cache on a PC, beside the banks on a phone.
 
 The WebAssembly program is compiled to .NET code once per run (about a second) by the
 `WebAssembly` package and runs inside the game (`Media/VgmstreamModule.cs`), several files at

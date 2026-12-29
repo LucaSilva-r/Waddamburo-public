@@ -24,6 +24,15 @@ internal abstract class FrontendModule
     /// <param name="full">Everything the player should set up, for the settings menu; else only what a start needs.</param>
     public abstract string? Problem(ArcadeSettings arcade, bool full);
 
+    /// <summary>
+    /// A screen of its own, before the game's window, that takes the game's data from the player's own dump: the settings
+    /// with it, or null when it was closed without. Null: no such import, or not on this device.
+    /// </summary>
+    public virtual Func<ImportPlace, ArcadeSettings?>? Import => null;
+
+    /// <summary>What Settings calls <see cref="Import"/>.</summary>
+    public virtual string ImportLabel => "";
+
     /// <summary>The settings menu lists it (with why it can't start, if it can't).</summary>
     public virtual bool Offered => true;
 
@@ -100,6 +109,12 @@ internal abstract class FrontendModule
     {
     }
 }
+
+/// <summary>Where a module's import runs.</summary>
+/// <param name="Settings">The settings as they are.</param>
+/// <param name="Into">A phone's folder for the games' data, to copy (and convert) into; null: a dump is used where it is.</param>
+/// <param name="GameFolder">The game folder, where files the player supplies beside the game go.</param>
+internal sealed record ImportPlace(ArcadeSettings Settings, string? Into, string GameFolder);
 
 /// <summary>
 /// The frontends built into this app. Each module's folder implements its partial method; without the folder the call

@@ -67,8 +67,17 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
     /// </summary>
     public bool KeysMissing { get; private set; }
 
-    /// <summary>True when the folder resolves to a Nijiiro data folder.</summary>
-    public bool Exists => Directory.Exists(Path.Combine(_root, "fumen")) && Directory.Exists(Path.Combine(_root, "sound"));
+    /// <summary>True when the folder resolves to a Nijiiro data folder (an import without the songs has no fumen).</summary>
+    public bool Exists => Directory.Exists(Path.Combine(_root, "sound"))
+        && (Directory.Exists(Path.Combine(_root, "fumen")) || Directory.Exists(Path.Combine(_root, "datatable")));
+
+    /// <summary>Whether a chart opens with the keys given (the first one there is; false: none does, or there is none).</summary>
+    public bool OpensCharts()
+    {
+        var folder = Path.Combine(_root, "fumen");
+        return Directory.Exists(folder) && Directory.EnumerateFiles(folder, "*.bin", SearchOption.AllDirectories).FirstOrDefault() is { } chart
+            && readTempo(chart, new ChartKey(new SongKey(Source, "check"), "oni")) is not null;
+    }
 
     /// <summary>
     /// Why the installation cannot be played (null: it can): no data there, or its song table does

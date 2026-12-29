@@ -87,6 +87,9 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     /// <summary>Without Taiko Green: start the game again into its import (<see cref="Boot.ImportGreenArgument"/>).</summary>
     public Action? ImportGreen { get; init; }
 
+    /// <summary>Start the game again into a frontend module's own import (<see cref="Boot.ImportGameArgument"/>).</summary>
+    public Action<FrontendKind>? ImportGame { get; init; }
+
     /// <summary>A pad or button is waiting for its input (every key is that input then, Backspace too).</summary>
     public bool Listening => IsOpen && _listening;
 
@@ -285,8 +288,10 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             ]));
     }
 
-    private void confirmImport() => _menu.Push(new OverlayPage(
-        () => S("service.import_green"),
+    private void confirmImport() => confirmImport(S("service.import_green"), () => ImportGreen?.Invoke());
+
+    private void confirmImport(string title, Action import) => _menu.Push(new OverlayPage(
+        () => title,
         () =>
         [
             new(S("service.import_green.confirm"), Cyan: true),
@@ -294,7 +299,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             new(S("service.yes"), Enter: () =>
             {
                 _menu.Close();
-                ImportGreen?.Invoke();
+                import();
             }),
         ]));
 
@@ -510,6 +515,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             .. ImportGreen is not null && (!Boot.HasGreenData || Boot.GreenIncomplete)
                 ? [new Row(S("service.import_green"), 400, Enter: confirmImport, Colour: static () => OverlayMenu.Green, Hint: S("service.import_green.hint"))]
                 : (Row[])[],
+            .. Frontends.FrontendModules.All.Where(module => module.Problem(_settings, full: false) is not null).SelectMany(importRows),
             .. SwitchMode is null ? (Row[])[] :
             [
                 new(S("service.frontend"), 400, () => $"{{{frontendName(_settings.Frontend)}}}", 560,
@@ -726,10 +732,19 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
                 Enter: () => set(s => s with { NijiiroFolder = ArcadeSettings.JoinFolders(ArcadeSettings.Folders(s.NijiiroFolder).Where(f => f != folder)) }),
                 Hint: problemOf(folder) ?? S("service.remove.hint"), Colour: folderColour(folder))),
             new(S("service.add_official"), 400, Gap: true, Enter: () => pick("official", null), Hint: S("service.add_official.hint")),
+            .. Frontends.FrontendModules.For(FrontendKind.Nijiiro) is { } nijiiro ? importRows(nijiiro) : [],
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
         ],
         _ => [],
     };
+
+    // A module's import: the game starts again into it.
+    private IEnumerable<Row> importRows(Frontends.FrontendModule module)
+    {
+        if (ImportGame is { } import && module.Import is not null)
+            yield return new Row(module.ImportLabel, 400, Enter: () => confirmImport(module.ImportLabel, () => import(module.Kind)),
+                Colour: static () => OverlayMenu.Green, Hint: S("service.import_game.hint"));
+    }
 
     // The menu's own words (Languages/*.json, service.*).
     private static string S(string key) => Strings.T(key);
