@@ -73,6 +73,12 @@ internal abstract class FlowScene(GameShell shell)
     {
     }
 
+    /// <summary>A surface only this scene draws (a video); null: not its.</summary>
+    public virtual RenderTextureId? ResolveOwn(LumenNativeSurfaceKey surface) => null;
+
+    /// <summary>Something heavy opens on a worker: the background uploads wait.</summary>
+    public virtual bool Preparing => false;
+
     /// <summary>The texture table <see cref="CreateSnapshot"/>'s quads index: the loaded scene's, unless the flow draws its own movies.</summary>
     public virtual RenderTextureId[] Textures(RenderTextureId[] scene) => scene;
 

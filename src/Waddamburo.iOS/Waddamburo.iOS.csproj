@@ -53,7 +53,8 @@
                     Link="movies/%(RecursiveDir)%(Filename)%(Extension)" />
     <BundleResource Include="../../skins/starter/**/*" Exclude="../../skins/starter/.git;../../skins/starter/.editor/**"
                     Link="skins/starter/%(RecursiveDir)%(Filename)%(Extension)" />
-    <BundleResource Include="../../skins/green/**/*" Link="skins/green/%(RecursiveDir)%(Filename)%(Extension)" />
-    <BundleResource Include="../../skins/nijiiro/**/*" Link="skins/nijiiro/%(RecursiveDir)%(Filename)%(Extension)" />
+    <BundleResource Condition="'$(WaddamburoGreen)' == 'true' Or '$(WaddamburoNijiiro)' == 'true'" Include="../../games/shared/skin/**/*" Link="skins/shared/%(RecursiveDir)%(Filename)%(Extension)" />
+    <BundleResource Condition="'$(WaddamburoGreen)' == 'true'" Include="../../games/green/skin/**/*" Link="skins/green/%(RecursiveDir)%(Filename)%(Extension)" />
+    <BundleResource Condition="'$(WaddamburoNijiiro)' == 'true'" Include="../../games/nijiiro/skin/**/*" Link="skins/nijiiro/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

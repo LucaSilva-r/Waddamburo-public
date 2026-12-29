@@ -189,7 +189,7 @@ The audit of v0.36.0..staging (`.agent/audit/merged.md`, local) found the struct
   `GameplayFlow.UpdateFrame`, before the frame; the snapshot shows the open one's picture.
 - **The engine reads no script variables of Green's song select.** The script reports its screen with
   `Wd.request("select.state", key, value, drum)` when it changes (`SongSelectSession.Reported`); `GreenSelectPanels` and
-  `BrowsingGreenList` / `GreenSongFocused` read that. Left as they are: `_global.is_end`, `isAllEnd` and
+  `BrowsingGreenList` / `SongFocused` read that. Left as they are: `_global.is_end`, `isAllEnd` and
   `isAllTutorialEnd`, the skin contract's (and Green's own movies') way of ending a screen.
 - **OnlineMatch's round.** Everything one song with the other player holds is one `Round` object, replaced on reset (a
   forgotten field was the A-list's bug family). Round messages carry `round`; a late one from a round over is dropped.

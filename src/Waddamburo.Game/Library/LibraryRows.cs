@@ -1,3 +1,4 @@
+using Waddamburo.Game.SongSelect;
 using Waddamburo.Lumen.Runtime;
 
 namespace Waddamburo.Game.Library;
@@ -268,7 +269,9 @@ public sealed class LibraryRows
         _dirty = _rowsStale = true;
     }
 
-    /// <summary>A row's art style for row.style (Green's genre art label); null for none.</summary>
+    /// <summary>The look of a folder in a colour of its own (its pictures for row.art); null for any other row.</summary>
+    public Func<LibraryNode, FolderLook?>? Look { get; set; }
+
     /// <summary>Optional AI battle support level counts ("e,n,h,m") published as row.support.</summary>
     public Func<LibraryNode, string?>? Support
     {
@@ -280,6 +283,7 @@ public sealed class LibraryRows
         }
     }
 
+    /// <summary>A row's art style for row.style (Green's genre art label, or a colour); null for none.</summary>
     public Func<LibraryNode, string?>? Style { get; set; }
 
     /// <summary>
@@ -412,6 +416,7 @@ public sealed class LibraryRows
                 ? LumenHostValue.FromNumber(course.Course.Rank) : LumenHostValue.Undefined);
             movie.PublishItem("row.medal", index, text(Medal?.Invoke(node)));
             movie.PublishItem("row.style", index, text(Style?.Invoke(node)));
+            movie.PublishItem("row.pattern", index, LumenHostValue.FromBoolean(Look?.Invoke(node)?.Pattern is not null));
             movie.PublishItem("row.genre", index, text(Genre?.Invoke(node)));
             movie.PublishItem("row.source", index, text(Source?.Invoke(node)));
             _published.Add(index);

@@ -14,7 +14,10 @@ public interface IGameplaySkin
     /// <summary>The scale the skin's lane movies are drawn at on the 1280x720 stage (their notes travel its distances all the same).</summary>
     float LaneArtScale => 1;
 
-    /// <summary>The purple copy (a Kadon) of a note or flight movie whose textures the skin doubled at load; null: none.</summary>
+    /// <summary>The hit target's ring in the lane's lane_hit movie: the clip's path.</summary>
+    string TargetClip(LumenPlayer lane, LumenMovieContent content) => "target";
+
+    /// <summary>A Kadon (a big note of both colours) made of the big ka's note or flight movie; null: none.</summary>
     LumenSceneLayer? KadonCopy(LumenSceneLayer layer, LumenMovieContent content);
 
     /// <summary>The note flights to the gauge, on copies of the flight movie (and its Kadon copies).</summary>
@@ -34,12 +37,6 @@ public interface IGameplaySkin
     /// </summary>
     ILaneCharacter? Character(LumenSceneLayer layer, int lane, bool stage,
         (LumenPlayer Balloon, LumenPlayer? Kusudama) overlays);
-
-    /// <summary>Waiwai's shared voltage starts: the skin's stage movies (the first lane's, by role) follow it.</summary>
-    void Waiwai(WaiwaiVoltage voltage, IReadOnlyDictionary<string, LumenPlayer> movies);
-
-    /// <summary>The host of a long note's movie made for a note.</summary>
-    ILumenHostBinding? LongNoteHost();
 
     /// <summary>Whether the character calls this combo (up to Green: 50, then every hundred).</summary>
     bool CallsCombo(TaikoCourse course, int combo) => combo == 50 || combo > 0 && combo % 100 == 0;
@@ -71,8 +68,6 @@ public interface ILaneMovies : ITaikoLongNoteMovies
     /// <summary>A provider state of the lane changed (or is told for the first time).</summary>
     void State(string name, LumenHostValue value);
 
-    void Item(string name, int index, LumenHostValue value);
-
 #pragma warning disable CA1716 // a VB keyword; the engine is C# only
     void Event(string name, ReadOnlySpan<LumenHostValue> arguments);
 #pragma warning restore CA1716
@@ -88,9 +83,6 @@ public interface ILaneMovies : ITaikoLongNoteMovies
 
     void ShowOptions(TaikoPlayOptions options);
 
-    /// <summary>The song skip's alternating rim hits so far changed (0: started over).</summary>
-    void SongSkip(int hits) { }
-
     /// <summary>The play starts (whether the chart has routes, the kusudama's players, Waiwai).</summary>
     void Start(bool routes, int kusudamaPlayers, bool waiwai);
 
@@ -105,18 +97,10 @@ public interface ILaneMovies : ITaikoLongNoteMovies
     /// <summary>Frames a long note's movie plays this tick.</summary>
     int LongNoteSteps(LumenPlayer note, double beat);
 
-    /// <summary>A judgement as shown on the lane.</summary>
-    void Shown(TaikoHitResult result, bool big, bool ka);
-
     /// <summary>A judgement counted, with the gauge after it (the backdrop's runners, dancers, fever).</summary>
     void Counted(TaikoNoteJudgement judgement, TaikoSoulGauge gauge);
 
     void RollHit();
-
-    /// <summary>Once a 60 Hz tick, before the movies advance; never per display frame (the dan panel, the score counter).</summary>
-    void Tick();
-
-    void KeepHitLight();
 
     void FlashTarget();
 }

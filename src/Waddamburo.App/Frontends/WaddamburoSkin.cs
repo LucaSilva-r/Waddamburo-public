@@ -37,12 +37,6 @@ internal sealed class WaddamburoSkin : ISkin
             LumenSceneLayer? kusudama) => new LaneMovies();
 
         public ILaneCharacter? Character(LumenSceneLayer layer, int lane, bool stage, (LumenPlayer Balloon, LumenPlayer? Kusudama) overlays) => null;
-
-        public void Waiwai(WaiwaiVoltage voltage, IReadOnlyDictionary<string, LumenPlayer> movies)
-        {
-        }
-
-        public ILumenHostBinding? LongNoteHost() => null;
     }
 
     // Our flight movie is a scene layer of its own: it hears note.judged and roll.hit and flies the notes itself. The
@@ -72,10 +66,6 @@ internal sealed class WaddamburoSkin : ISkin
     private sealed class LaneMovies : ILaneMovies
     {
         public void State(string name, LumenHostValue value)
-        {
-        }
-
-        public void Item(string name, int index, LumenHostValue value)
         {
         }
 
@@ -118,23 +108,11 @@ internal sealed class WaddamburoSkin : ISkin
         // Ours play one frame a tick.
         public int LongNoteSteps(LumenPlayer note, double beat) => 1;
 
-        public void Shown(TaikoHitResult result, bool big, bool ka)
-        {
-        }
-
         public void Counted(TaikoNoteJudgement judgement, TaikoSoulGauge gauge)
         {
         }
 
         public void RollHit()
-        {
-        }
-
-        public void Tick()
-        {
-        }
-
-        public void KeepHitLight()
         {
         }
 
@@ -161,22 +139,6 @@ internal sealed class WaddamburoSkin : ISkin
         public bool Breaking(LumenPlayer overlay) => false;
     }
 
-    // Our intermissions read transition.phase: covering is at once, revealing is theirs.
-    private sealed class TransitionSkin : ITransitionSkin
-    {
-        public bool Cover(LumenPlayer movie, bool title, int side) => true;
-
-        public void Reveal(LumenPlayer movie, bool title)
-        {
-        }
-
-        public void ShowTitle(LumenPlayer movie, LumenNativeSurfaceKey title)
-        {
-        }
-
-        // Our rainbow keeps the title in a clip of this name (its own layout, read from song.title).
-        public bool TitleShown(LumenPlayer movie) =>
-            movie.TryGetInstanceBounds("scene_change_song_name", out var bounds)
-            && bounds is { Width: > 0, Height: > 0 } && bounds.X + bounds.Width > 0 && bounds.X < 1280;
-    }
+    // Our intermissions read transition.* themselves.
+    private sealed class TransitionSkin : ITransitionSkin;
 }

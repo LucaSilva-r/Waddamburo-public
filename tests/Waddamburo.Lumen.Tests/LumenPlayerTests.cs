@@ -1235,11 +1235,13 @@ public sealed class LumenPlayerTests
     [Fact]
     public void PackageTimelineVariablesBecomeAuthoredGlobals()
     {
-        string? resolvedName = null;
+        var seen = 0d;
         var player = new LumenPlayer(
             createMovie(
                 actionBytecode: [
-                    0x96, 0x05, 0x00, 0x07, 0x00, 0x00, 0x00, 0x00,
+                    0x96, 0x03, 0x00, 0x09, 0x31, 0x00,
+                    0x1C,
+                    0x96, 0x05, 0x00, 0x07, 0x01, 0x00, 0x00, 0x00,
                     0x96, 0x03, 0x00, 0x09, 0x07, 0x00,
                     0x1C,
                     0x96, 0x03, 0x00, 0x09, 0x08, 0x00,
@@ -1257,15 +1259,15 @@ public sealed class LumenPlayerTests
             1280,
             720,
             hostBinding: new DelegateHostBinding(context => context.RegisterObject("resource", resource =>
-                resource.RegisterMethod("ResolveVisible", _ =>
+                resource.RegisterMethod("ResolveVisible", call =>
                 {
-                    resolvedName = context.FindNumericVariableName("DON_", 71);
+                    seen = call.Arguments[0].AsNumber();
                     return LumenHostValue.Undefined;
                 }))));
 
         player.Advance();
 
-        Assert.Equal("DON_SELECT_LOOP", resolvedName);
+        Assert.Equal(71, seen);
     }
 
     [Fact]

@@ -202,10 +202,11 @@ public static class Boot
             Console.WriteLine("No Taiko Green data: Waddamburo's frontend.");
             arcade = arcade with { WaddamburoFrontend = true };
         }
-        if (arcade.NijiiroFrontend && (Frontends.NijiiroSceneFlow.DataFolder(arcade) is not { } data
-            || !File.Exists(Path.Combine(data, "script", "attract", "title.tlb"))))
+        // A game's frontend this app was built without, or whose data is not there.
+        if (arcade.Frontend is not Waddamburo.Game.Flow.FrontendKind.Waddamburo
+            && (Frontends.FrontendModules.For(arcade.Frontend) is not { } module || module.Problem(arcade, full: false) is not null))
         {
-            Console.Error.WriteLine("Nijiiro title unavailable. Using Waddamburo for this launch.");
+            Console.Error.WriteLine($"{arcade.Frontend} frontend unavailable. Using Waddamburo for this launch.");
             arcade = arcade with { WaddamburoFrontend = true };
         }
         // The game's own font is Green's frontend's; Waddamburo's draws with the bundled one.
@@ -237,7 +238,7 @@ public static class Boot
         // Fills the texture upscale cache ahead of play, with no game window (see TextureCacheBuilder).
         if (a.Raw.FirstOrDefault(static arg => arg.StartsWith("--upscale-textures", StringComparison.Ordinal)) is { } upscale)
             return TextureCacheBuilder.Run(layout.UpscaleCache(arcade.CacheFolder), layout.LumenRoot,
-                arcade.NijiiroFrontend && Frontends.NijiiroSceneFlow.DataFolder(arcade) is { } nijiiro ? Path.Combine(nijiiro, "lumen") : null, upscale.Split('=') is [_, var count]
+                Frontends.FrontendModules.For(arcade.Frontend)?.MovieRoot(arcade), upscale.Split('=') is [_, var count]
                 ? int.Parse(count, System.Globalization.CultureInfo.InvariantCulture)
                 : Math.Max(1, Environment.ProcessorCount - 2));
         // One-off: every stock and Nijiiro chart, hashed, for the server to import as ranked (see ChartExport).

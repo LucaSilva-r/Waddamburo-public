@@ -184,15 +184,6 @@ public sealed partial class LumenPlayer
         return null;
     }
 
-    private readonly Dictionary<uint, LumenRenderColor> _colorOverrides = [];
-
-
-    /// <summary>
-    /// Sets colour-pool entry <paramref name="index"/> (as a placement's multiply or add) for placements made from
-    /// now on; a patch reserves such entries for colours the host picks (e.g. custom genre tints).
-    /// </summary>
-    public void SetColorTransform(uint index, LumenRenderColor color) => _colorOverrides[index] = color;
-
     public bool RemoveNativeFill(string instanceName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(instanceName);
@@ -356,6 +347,26 @@ public sealed partial class LumenPlayer
     private string? cutTween()
     {
         _tweenCut = true;
+        return null;
+    }
+
+    /// <summary>The skin shader the whole movie draws with (a clip's <c>_shader</c>, on the root).</summary>
+    public void SetShader(string name) => _root.Shader = new(name, default, default);
+
+    // Wd.request("text.draw"): text in one of the skin's styles, in a box centred on a script's clip of that name.
+    private string? drawText(LumenHostValue[] arguments)
+    {
+        if (arguments is not [{ Kind: LumenHostValueKind.Text } clip, { Kind: LumenHostValueKind.Text } text, { Kind: LumenHostValueKind.Text } style,
+                { Kind: LumenHostValueKind.Number } wide, { Kind: LumenHostValueKind.Number } tall]
+            || clip.AsString().Length == 0)
+            return "text.draw takes a clip, a text, a style and the box's width and height";
+        var (width, height) = ((float)wide.AsNumber(), (float)tall.AsNumber());
+        if (width is not (> 0 and < 10000) || height is not (> 0 and < 10000))
+            return $"text.draw has no box of {width} x {height}";
+        var settings = LumenTextSurface.SettingsId(new System.Text.Json.Nodes.JsonObject { ["style"] = style.AsString() }.ToJsonString());
+        var margin = LumenTextSurface.Margin?.Invoke(settings) ?? 0;
+        SetNativeFill(clip.AsString(), LumenTextSurface.Key(text.AsString(), width, height, 24, 'l', 0, settings),
+            new(-width / 2 - margin, -height / 2 - margin, width + 2 * margin, height + 2 * margin));
         return null;
     }
 
@@ -813,14 +824,6 @@ public sealed partial class LumenPlayer
         canonicalPath = string.Join('/', segments);
         return true;
     }
-
-    // A timeline may replace a labelled clip after the host has populated it. Match its direct child
-    // by both names so sibling clips sharing the same text symbol can carry different labels.
-    private Dictionary<(string Clip, string Field), (string Text, int? Settings)>? _clipLabels;
-
-    /// <summary>Supplies text for all current and future instances of a field in a named clip.</summary>
-    public void SetClipLabel(string clip, string field, string text, int? settings = null) =>
-        (_clipLabels ??= [])[(clip, field)] = (text, settings);
 
     /// <summary>Sets the <c>text</c> variable on a named dynamic text field instance (or its first descendant text field).</summary>
     public bool SetInstanceText(string instancePath, string text)

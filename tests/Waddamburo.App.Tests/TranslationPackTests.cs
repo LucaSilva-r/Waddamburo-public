@@ -132,7 +132,7 @@ public sealed class TranslationPackTests
 
             var parsed = NutFile.Parse(nutBytes);
             var source = LumenTextureContent.FromNut(0, parsed.Textures[0], false);
-            var overrides = GreenOverrideRenderer.Open(projectRoot, font);
+            var overrides = TextureOverrideRenderer.Open(projectRoot, font);
             var draft = new Waddamburo.Game.Scenes.TextureTextComposition { KeepOriginal = true };
             draft.Boxes.Add(new() { Width = 32, Height = 16, Text = "Jogar" });
             overrides.Save(source, draft.Encode());

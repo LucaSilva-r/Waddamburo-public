@@ -81,7 +81,7 @@ internal static class SceneViewer
             1280,
             720,
             loaded.Select(layer => new LumenSceneLayer(
-                layer.Content.CreatePlayer(hostBinding: ViewerHostBinding.Instance),
+                layer.Content.CreatePlayer(hostBinding: Frontends.FrontendModules.ViewerHost),
                 layer.Entry.Transform,
                 layer.TextureOffset,
                 layer.TextureCount)));

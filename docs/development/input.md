@@ -92,7 +92,7 @@ and a click as a don. On Green's screens nothing changes until they have touch l
 
 ## Song Select scrolling
 
-Green's song select script (skins/green/song_select/main.as) queues rim hits and wheel notches itself and runs the list's
+Green's song select script (games/green/skin/song_select/main.as) queues rim hits and wheel notches itself and runs the list's
 slide faster while steps are queued, so the list keeps up with quick hits. The old `fast_song_scroll` setting is gone with
 the host it drove; the key in existing configs is still read and ignored.
 

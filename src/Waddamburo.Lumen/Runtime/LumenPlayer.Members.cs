@@ -426,6 +426,7 @@ public sealed partial class LumenPlayer
                 "_parent" => new Avm1Lookup(instance.Parent is not null, instance.Parent),
                 "_root" => new Avm1Lookup(true, rootOf(instance)),
                 "_name" => new Avm1Lookup(true, instance.Name),
+                "_url" => new Avm1Lookup(true, Archive ?? Name ?? ""),
                 "_visible" => new Avm1Lookup(true, instance.Visible),
                 "_x" => new Avm1Lookup(true, (double)instance.Transform.X),
                 "_y" => new Avm1Lookup(true, (double)instance.Transform.Y),
@@ -555,6 +556,15 @@ public sealed partial class LumenPlayer
                             Multiply = instance.Color.Multiply with { Alpha = (float)(alpha / 100d) },
                         };
                     }
+                    return;
+                // On the root: SolidShapes, for a movie whose untextured shapes are meant to be seen.
+                case "_solidShapes" when instance == _root:
+                    SolidShapes = toBoolean(value);
+                    return;
+                // A text field drawn in a style of the skin's text.json (none: as authored).
+                case "_textStyle":
+                    instance.TextStyle = value.Kind is Avm1Kind.Undefined or Avm1Kind.Null ? null
+                        : Rendering.LumenTextSurface.SettingsId(new System.Text.Json.Nodes.JsonObject { ["style"] = toAvmString(value) }.ToJsonString());
                     return;
                 case "_shader":
                     var shaderName = value.Kind is Avm1Kind.Undefined or Avm1Kind.Null ? "" : toAvmString(value).Trim();

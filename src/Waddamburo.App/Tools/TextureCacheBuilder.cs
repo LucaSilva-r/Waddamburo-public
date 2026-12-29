@@ -15,7 +15,7 @@ internal static class TextureCacheBuilder
             Console.Error.WriteLine("Texture upscaling is unavailable (the waddamburo_texture library is missing).");
             return 1;
         }
-        var bake = TextureBake.Start(new Waddamburo.Skins.Green.GreenSkin(), tool, lumenRoot, nulmRoot, threads);
+        var bake = TextureBake.Start(Frontends.FrontendModules.For(Waddamburo.Game.Flow.FrontendKind.Green)?.CreateSkin() ?? new Frontends.WaddamburoSkin(), tool, lumenRoot, nulmRoot, threads);
         Console.WriteLine($"Upscaling textures into {tool.Cache} on {bake.Threads} thread(s).");
         while (bake.Running)
         {

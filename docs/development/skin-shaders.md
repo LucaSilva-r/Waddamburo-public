@@ -52,6 +52,8 @@ A shader set on a parent clip applies to its child quads unless a child sets its
 
 A shader runs for every pixel its clip covers. For a full-screen effect, put it on one overlay clip (for light, a clip with `"blend": "add"` that returns colour only) instead of on each background layer, so crossfading backgrounds still costs one pass. The audio texture and levels are only computed while some skin shader is on screen.
 
+A shader that only turns the texture's colours into others can say so with a line `// plain`: it samples through `sampleTex(uv)` and uses no other `uv` maths, time, or audio. Clips with the same plain shader and parameters then share draws over an atlas page like ordinary art, and the audio analysis stays off. Use it for anything many small clips wear. `games/green/skin/shaders/recolour.slang` is one.
+
 ## Compiling and hot-reloading
 
 - **CLI:** `Waddamburo.App --compile-shaders=<skin-folder>`

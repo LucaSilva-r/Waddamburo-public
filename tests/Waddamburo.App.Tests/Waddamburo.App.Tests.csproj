@@ -15,6 +15,10 @@
     <ProjectReference Include="../../src/Waddamburo.App/Waddamburo.App.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../../games/green/tests/app/**/*.cs" LinkBase="Green" Condition="'$(WaddamburoGreen)' == 'true'" />
+    <Compile Include="../../games/nijiiro/tests/app/**/*.cs" LinkBase="Nijiiro" Condition="'$(WaddamburoNijiiro)' == 'true'" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

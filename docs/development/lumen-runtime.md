@@ -87,7 +87,8 @@ skins fade things out rather than remove them. `Mouse.addListener` objects hear 
 `_xmouse`/`_ymouse` in their own coordinates, and `hitTest(x, y[, shapeFlag])` / `hitTest(clip)` work
 as in Flash (bounding boxes unless `shapeFlag`). A button's `hitArea` clip replaces its own quads for picking and counts even
 hidden or transparent (a row's whole box, not only its words). Text fields read `textWidth`/`textHeight`, the
-laid-out text's size in the field's units (to place something next to right-aligned text).
+laid-out text's size in the field's units (to place something next to right-aligned text), and take `_textStyle`, the name
+of a style in the skin's `text.json`, in place of their authored one.
 
 `LumenRuntimeLimits` supplies positive per-player ceilings for instructions per
 action, operand-stack values, queued frame actions, registers, and call depth.
@@ -114,7 +115,7 @@ The candidate DefineSprite header-word-2 linkage index connects exported sprites
 and subsequently placed instances, installs the class prototype, and invokes the
 constructor with preloaded `this`. `MovieClip.play` and `stop` bridge to timeline
 state. `MovieClip.gotoAndPlay` and `gotoAndStop` resolve one-based frame numbers or
-authored labels on the target clip. Forward jumps preserve existing children while
+authored labels on the target clip; `nextFrame` and `prevFrame` step one frame and stop. Forward jumps preserve existing children while
 applying intervening display-list frames without their scripts, then run only the
 destination frame's actions and newly placed children's initialization actions; backward jumps use
 the current cut reconstruction. Both reset interpolation, and invalid targets emit
@@ -152,10 +153,8 @@ unimplemented native methods remain diagnostics rather than hidden stubs. It tra
 authored `ExternalInterface.call` traffic and scene-change requests without owning
 game-flow policy.
 
-The product `Waddamburo.Game` layer now owns that policy boundary. Its reusable
-front-end binding supplies the measured `Lumen` methods and converts
-`SetNextScene` into a validated three-integer `LumenSceneRequest`; it contains no
-movie-name, frame, label, or Entry-specific branch. `GameFlowSession` then keeps
+The product `Waddamburo.Game` layer now owns that policy boundary: a screen's requests
+(`WdRequests`) become a `LumenSceneRequest`. `GameFlowSession` then keeps
 loading, active, transition-pending, failure, restart, and stop ownership explicit.
 Authored numeric requests deliberately remain unresolved until the composition
 root maps them to a stable `SceneId`, and the old scene remains current until the
@@ -285,7 +284,7 @@ layers. SPIR-V and DXIL mask shaders are built from project-authored source.
 
 This supports timeline masks with textured quad artwork, including animated mask
 sprites. A mask whose artwork itself contains clipped content is diagnosed and
-hides its range. Soft alpha masks, script-driven setMask, and arbitrary non-quad
-geometry remain outside this slice. Synthetic GPU pixel checks cover transparent
+hides its range. A script's `clip.setMask(mask)` takes a sibling placed under the clip.
+Soft alpha masks and arbitrary non-quad geometry remain outside this slice. Synthetic GPU pixel checks cover transparent
 mask texels, overlapping mask pieces, nested intersection, and restoration after
 pop; local captures remain private.

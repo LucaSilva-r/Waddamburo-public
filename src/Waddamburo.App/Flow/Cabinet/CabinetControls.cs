@@ -112,11 +112,6 @@ internal sealed class CabinetControls(GameShell shell, InputLatches input, Actio
         }
         shell.Coins = settings.FreePlay ? null : new CoinBank(settings);
         shell.Hosts.Coins = shell.Coins;
-        if (shell.Indicators is Waddamburo.Skins.Green.Screens.SystemIndicators indicators)
-        {
-            indicators.Coins = shell.Coins;
-            indicators.CoinsChanged();
-        }
         shell.Scenes.Show(shell.Home());
         Console.WriteLine("Service menu left: back to the attract.");
     }
@@ -135,7 +130,6 @@ internal sealed class CabinetControls(GameShell shell, InputLatches input, Actio
                 _queuedCoinSounds.Enqueue(true);
             }
             Console.WriteLine($"Service credit at tick {shell.Tick}: {coins.Credits} credit(s).");
-            creditsChanged();
         }
         if (coins is not null && switches.Coins > 0)
         {
@@ -145,11 +139,8 @@ internal sealed class CabinetControls(GameShell shell, InputLatches input, Actio
                 _queuedCoinSounds.Enqueue(false);
             shell.Book.CoinCount += switches.Coins;
             Console.WriteLine($"Coin credited at tick {shell.Tick}: {coins.Credits} credit(s).");
-            creditsChanged();
         }
         if (_queuedCoinSounds.Count > 0 && shell.Sounds?.IsCoinPlaying != true)
             shell.Sounds?.PlayCoin(service: _queuedCoinSounds.Dequeue());
     }
-
-    private void creditsChanged() => shell.Indicators?.CoinsChanged();
 }

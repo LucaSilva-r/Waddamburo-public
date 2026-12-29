@@ -33,5 +33,5 @@ if(BUILD_TESTING)
   waddamburo_configure_native_target(waddamburo_text_abi_test)
   target_link_libraries(waddamburo_text_abi_test PRIVATE Waddamburo::Text)
   add_test(NAME text_abi COMMAND waddamburo_text_abi_test
-    "${CMAKE_SOURCE_DIR}/../skins/green/fonts/MPLUSRounded1c-Black.ttf")
+    "${CMAKE_SOURCE_DIR}/../games/shared/skin/fonts/MPLUSRounded1c-Black.ttf")
 endif()

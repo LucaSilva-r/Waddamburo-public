@@ -16,6 +16,9 @@ namespace Waddamburo.Lumen.Runtime;
 //                          every frame): the same number twice, nothing the engine tells it changed in between
 //   Wd.setting(key)        the player's value of one of the skin's own settings (skin.json "settings"); undefined
 //                          when the skin declares no such setting
+//   Wd.call(name, ...)     calls one of the movie's own callbacks (ExternalInterface.addCallback) and gives what it
+//                          returned: a translator in front of a game's movie tells it things so (MovieRescript.Translate)
+//   Wd.callable(name)      whether the movie has that callback (the game's skins leave some out)
 //   Wd.word(key)           a text of the game's own word list, in the player's language; undefined without one
 // Without a player a movie gets its own drum's: a part made once serves either drum and never learns its number. A
 // movie that belongs to no drum (one both share, like the song's title) gets player 1's.
@@ -27,6 +30,7 @@ public sealed partial class LumenPlayer
     private readonly Dictionary<(string Name, int Index, int Drum), LumenHostValue> _provided = [];
     private readonly Dictionary<(string Name, int Drum), List<(Avm1FunctionValue Function, Avm1Value This)>> _providerListeners = [];
     private HashSet<string>? _providerWarned;
+    private readonly HashSet<string> _missingCallbacks = new(StringComparer.Ordinal);
     private readonly HashSet<string> _providerAsked = new(StringComparer.Ordinal);
     private bool _hasOwnDrum;
 
@@ -35,6 +39,9 @@ public sealed partial class LumenPlayer
     /// decides; WdRequests). None set: no screen takes requests from this movie.
     /// </summary>
     public Func<string, LumenHostValue[], string?>? RequestHandler { get; set; }
+
+    /// <summary>The callbacks <c>Wd.call</c> asked for that the movie does not have.</summary>
+    public IReadOnlyCollection<string> MissingCallbacks => _missingCallbacks;
 
     /// <summary>
     /// The skin's own settings as <c>Wd.setting(key)</c> reads them (the app sets it once; undefined: no such setting).
@@ -46,6 +53,12 @@ public sealed partial class LumenPlayer
 
     /// <summary>The movie's scripts name the provider (or it has asked it for something): it is one of ours, made for it.</summary>
     public bool UsesProvider { get; private set; }
+
+    /// <summary>The game's own movie, told and answered by a translator of ours: its screen is still the game's.</summary>
+    public bool Translated => _movie.Translated;
+
+    /// <summary>For the app: which version of the state it tells every movie this one has heard (0: none yet).</summary>
+    public long AppStateTold { get; set; }
 
     /// <summary>The provider's names this movie has read or listens to, so far.</summary>
     public IReadOnlyCollection<string> ProviderNames => _providerAsked;
@@ -261,6 +274,17 @@ public sealed partial class LumenPlayer
             arguments.Count > 0 && arguments[0].String is { } key && SkinSetting?.Invoke(key) is { } value ? fromHostValue(value) : Avm1Value.Undefined));
         wd.Properties["word"] = new Avm1MethodWrapper((_, arguments) => new Avm1Lookup(true,
             arguments.Count > 0 && arguments[0].String is { } key && GameWord?.Invoke(key) is { } word ? word : Avm1Value.Undefined));
+        wd.Properties["call"] = new Avm1MethodWrapper((_, arguments) =>
+        {
+            var name = arguments.Count > 0 ? toAvmString(arguments[0]) : "";
+            if (name.Length > 0 && TryInvokeCallback(name, [.. arguments.Skip(1).Select(toHostValue)], out var result))
+                return new Avm1Lookup(true, fromHostValue(result));
+            if (_missingCallbacks.Add(name))
+                Console.Error.WriteLine($"{Name ?? "A movie"}: Wd.call(\"{name}\"): the movie has no such callback.");
+            return new Avm1Lookup(true, Avm1Value.Undefined);
+        });
+        wd.Properties["callable"] = new Avm1MethodWrapper((_, arguments) => new Avm1Lookup(true,
+            arguments.Count > 0 && HasCallback(toAvmString(arguments[0]))));
         // Wd.format(value, "+{,}"): the value as a bound field's "format" shows it (LumenFormat).
         wd.Properties["format"] = new Avm1MethodWrapper((_, arguments) => new Avm1Lookup(true, arguments.Count < 1 ? ""
             : LumenFormat.Apply(arguments.Count > 1 ? arguments[1].String : null, toHostValue(arguments[0]), toAvmString(arguments[0]))));
@@ -287,6 +311,7 @@ public sealed partial class LumenPlayer
             var values = arguments.Skip(1).Select(toHostValue).ToArray();
             var refused = WdNames.Find(name)!.Kind != WdKind.Request ? $"{name} is not a request (Wd.get or Wd.on reads it)"
                 : name == "tween.cut" ? cutTween()
+                : name == "text.draw" ? drawText(values)
                 : WdNames.Find(name)!.Scope == "app" ? WdRequests.App is { } app ? app.Take(name, values) : "the engine takes no app requests here"
                 : RequestHandler is null ? "no screen takes requests from this movie"
                 : RequestHandler(name, values);

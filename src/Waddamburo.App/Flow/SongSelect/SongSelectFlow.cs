@@ -42,9 +42,9 @@ internal sealed partial class SongSelectFlow(GameShell shell, GameplayFlow gamep
             syncProvider();
         }
         else if (scene == FlowScenes.WaiwaiTutorial)
-            Shell.Sounds?.PrepareMusic("music.tutorial.waiwai", loop: true)?.Invoke();
+            Shell.Sounds?.StartScreenMusic("music.tutorial.waiwai");
         else if (scene == FlowScenes.AiTutorial)
-            Shell.Sounds?.PrepareMusic("music.tutorial.ai", loop: true)?.Invoke();
+            Shell.Sounds?.StartScreenMusic("music.tutorial.ai"); // the movie starts its own in its place
         else if (scene == FlowScenes.AiStory) { } // its own SetBGM (JINGLE_AIBTL_PROLOGUE)
         else // the tutorial's music (traced: bgm/nub/JINGLE_DOJO opened as it loads)
             Shell.Sounds?.PlayMusic("music.tutorial", loop: true);
@@ -71,7 +71,7 @@ internal sealed partial class SongSelectFlow(GameShell shell, GameplayFlow gamep
     {
         if (Shell.Active.Id == FlowScenes.DaniSelect)
         {
-            if (Shell.Active.Player.Layers.Select(static layer => layer.Player).FirstOrDefault(static movie => movie.UsesProvider) is { } ours)
+            if (Shell.Active.Player.Layers.Select(static layer => layer.Player).FirstOrDefault(static movie => movie.UsesProvider && !movie.Translated) is { } ours)
                 tellDanSelect(ours);
         }
         else if (Shell.Active.Id == FlowScenes.SongSelect && Shell.Hosts.SongSelect is { } host
@@ -104,13 +104,13 @@ internal sealed partial class SongSelectFlow(GameShell shell, GameplayFlow gamep
         }
         if (Shell.Active.Id == FlowScenes.DaniSelect)
         {
-            if (input.Escape || Shell.Hosts.DanSelectChoice is { Back: true })
+            if (input.Escape || Shell.Hosts.DanSelectChoice is { Course: null })
             {
                 Shell.Reload.Start(static () => { }, FlowScenes.SongSelect, Shell.Screens.DanExitCover); // traced session31
                 return;
             }
-            if (Shell.Hosts.DanSelectChoice is { Board: { } board } && Shell.PlayRequests.Pending is null)
-                PlayCourse(Shell.Hosts.DanBoards[board]!);
+            if (Shell.Hosts.DanSelectChoice is { Course: { } chosen } && Shell.PlayRequests.Pending is null)
+                PlayCourse(chosen);
             if (Shell.PlayRequests.Pending is { } course)
                 coverForGameplay(course);
             return;
@@ -122,7 +122,7 @@ internal sealed partial class SongSelectFlow(GameShell shell, GameplayFlow gamep
         // where both choose a profile; Enter is the player's own (menuKeys), and an online room stays one player's.
         // At home in Waddamburo's frontend a hit of the other drum joins its player (a guest) right here: Song Select
         // comes back for two on the same song. With "who's playing?" our movie asks (select.join) once its exit played.
-        if (Shell.Arcade.Home && !Shell.Frontend.GameMovies && Shell.Setup is null && Shell.Players.JoinedSides.Count == 1 && input.DrumSide is { } guest
+        if (Shell.Arcade.Home && !Shell.Frontend.JoinsThroughEntry && Shell.Setup is null && Shell.Players.JoinedSides.Count == 1 && input.DrumSide is { } guest
             && !Shell.Players.JoinedSides.Contains(guest) && Shell.PlayRequests.Pending is null)
         {
             Shell.Hosts.SongSelect?.RememberCurrentSong();
@@ -130,7 +130,7 @@ internal sealed partial class SongSelectFlow(GameShell shell, GameplayFlow gamep
             Shell.Reload.Start(() => Shell.Players.Join(guest), FlowScenes.SongSelect);
             return;
         }
-        if (!MovieJoins && (!Shell.Arcade.Home || Shell.Frontend.GameMovies && Shell.Room.Session is null && !input.Keys.IsDown(SdlKeyboardKey.Enter))
+        if (!MovieJoins && (!Shell.Arcade.Home || Shell.Frontend.JoinsThroughEntry && Shell.Room.Session is null && !input.Keys.IsDown(SdlKeyboardKey.Enter))
             && Shell.Players.JoinedSides.Count == 1 && input.DrumSide is { } joining
             && !Shell.Players.JoinedSides.Contains(joining) && Shell.PlayRequests.Pending is null
             && (Shell.Coins is null || Shell.Coins.Missing(1) == 0))
@@ -146,8 +146,6 @@ internal sealed partial class SongSelectFlow(GameShell shell, GameplayFlow gamep
                     return;
                 Shell.Credit.EntryTrigger = joining; // SCENE_TRIGGER_DON_1P / _2P
                 Shell.Credit.EntryRejoined = first;
-                if (Shell.Indicators is Waddamburo.Skins.Green.Screens.SystemIndicators indicators)
-                    indicators.Rejoin = true;
             }, FlowScenes.Entry);
             return;
         }

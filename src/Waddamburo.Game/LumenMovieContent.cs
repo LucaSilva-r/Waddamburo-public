@@ -676,7 +676,7 @@ public sealed class LumenMovieContent
         _tiled = null;
     }
 
-    /// <summary>A patched definition and texture set (see Patching.LumenMovieEditor), before upload.</summary>
+    /// <summary>A patched definition and texture set (a script put in, larger pixel art), before upload.</summary>
     public void Replace(LmbMovieDefinition definition, ImmutableArray<LumenTextureContent> textures)
     {
         ArgumentNullException.ThrowIfNull(definition);

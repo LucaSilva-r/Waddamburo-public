@@ -159,8 +159,7 @@ public sealed partial class LumenPlayer
         if (placement.ColorMultiplyIndex < _movie.ColorTransforms.Length)
             color = color with
             {
-                Multiply = _colorOverrides.TryGetValue(placement.ColorMultiplyIndex, out var multiply) ? multiply
-                    : convertColor(_movie.ColorTransforms[checked((int)placement.ColorMultiplyIndex)]),
+                Multiply = convertColor(_movie.ColorTransforms[checked((int)placement.ColorMultiplyIndex)]),
             };
         else if (placement.ColorMultiplyIndex != uint.MaxValue)
             reportOnce("LUM_COLOR_NOT_FOUND", instance.CharacterId, 0, $"Multiply color {placement.ColorMultiplyIndex} was left unchanged.");
@@ -169,8 +168,7 @@ public sealed partial class LumenPlayer
         if (placement.ColorAddIndex < _movie.ColorTransforms.Length)
             color = color with
             {
-                Add = _colorOverrides.TryGetValue(placement.ColorAddIndex, out var add) ? add
-                    : convertColor(_movie.ColorTransforms[checked((int)placement.ColorAddIndex)]),
+                Add = convertColor(_movie.ColorTransforms[checked((int)placement.ColorAddIndex)]),
             };
         else if (placement.ColorAddIndex != uint.MaxValue)
             reportOnce("LUM_COLOR_NOT_FOUND", instance.CharacterId, 0, $"Add color {placement.ColorAddIndex} was left unchanged.");
@@ -545,6 +543,9 @@ public sealed partial class LumenPlayer
                 masks.Entries.Add((end, start, masks.Quads.Count - start));
                 continue;
             }
+            // Nothing of it to draw: its masks stay out of the stencil too.
+            if (child.Removed || !child.Visible || child.HiddenByHost)
+                continue;
             var active = masks.Entries.Count - firstMask;
             if (!samePushed(masks, firstMask, firstPushed))
             {
@@ -910,15 +911,7 @@ public sealed partial class LumenPlayer
             return;
         var html = field.HtmlStringIndex < _movie.Strings.Length ? _movie.Strings[(int)field.HtmlStringIndex].Value : "";
         var own = fieldText(field, html);
-        string? text;
-        if (_clipLabels is not null && instance.Parent is { } parent && _clipLabels.TryGetValue((parent.Name, instance.Name), out var label))
-        {
-            text = label.Text;
-            if (label.Settings is { } settings)
-                own = own with { Settings = settings };
-        }
-        else
-            text = shownText(instance, own);
+        var text = shownText(instance, own);
         if (text is not { Length: > 0 })
             return;
         var bounds = _movie.Bounds[(int)field.BoundsIndex];

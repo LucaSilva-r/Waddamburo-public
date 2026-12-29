@@ -222,7 +222,7 @@ internal sealed class FilePreview : IDisposable
         foreach (var texture in content.Textures)
             _movieTextures.Add(_application.UploadRgba8((uint)texture.Width, (uint)texture.Height,
                 texture.Rgba8.AsSpan()));
-        _movie = content.CreatePlayer(hostBinding: _developerMode ? null : ViewerHostBinding.Instance,
+        _movie = content.CreatePlayer(hostBinding: _developerMode ? null : Frontends.FrontendModules.ViewerHost,
             movieLoader: url => loadClip(node.Path, url));
         _movieNode = node;
         Console.WriteLine($"{node.Movie} callbacks (type 'Name arg ...' here): {string.Join(", ", _movie.CallbackNames)}");

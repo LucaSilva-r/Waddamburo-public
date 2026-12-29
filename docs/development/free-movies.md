@@ -120,7 +120,7 @@ this way; none reads keys any more.
 indicators, the intermission) `screen.name`, `credits.freePlay` / `count` / `service` / `toJoin` / `shown`,
 `network.state`, and per drum `player.joined` and `player.name` (`GameShell.publishAppState`; a movie hears only
 changes). Our `indicator/msg_coins` (the credit line, each drum's name or join prompt) and `indicator/network_icon`
-read them; the game's indicator code (`SystemIndicators`, `IndicatorParts`) leaves a movie of ours alone and counts
+read them; the game's indicator code (`IndicatorParts`) leaves a movie of ours alone and counts
 it as ready, and the home setup's name tags are not drawn over our entry.
 
 Then: `timer.left` / `timer.shown` (the entry's and song select's countdown as their hosts run it; the pause menu's
@@ -134,7 +134,7 @@ account's avatar); in a song the lane does. The game's code leaves all three alo
 reads of app names never redirect to player 1.
 
 Cards on our entry (user-checked 2026-11-15): our entry has no card dialog, so the drum that joins takes the card
-waiting (`EntrySceneHost.ClaimCard`, the game's `EntryData`), and the waiting card's player shows on the centre board
+waiting (`EntrySession.ClaimCard`; Green's entry asks `card.take`), and the waiting card's player shows on the centre board
 and the card prompt. To adjust later (user): how a card's player chooses their side; a card arriving after every drum
 joined as a guest is not given to anyone.
 
@@ -195,7 +195,8 @@ sprites and movies loaded into its clips ask the same. Not built: a package decl
 (`Handle`) and installs it on the screen's movies; anything else is refused with the reason. Built:
 
 - Entry: `player.join(drum)`, `session.start(mode)` (`normal`, `dan`); states `player.joined`, `entry.timeLeft`,
-  `entry.setup`.
+  `entry.setup`. What only one frontend's entry asks is taken by its screen (`IEntryScreen.Take`): Green's `timer.set` /
+  `timer.run`, `legend.set`, `costume.wear`, `costume.icon`, `card.take`, `don.motion`.
 - Results: `result.continue`; states `result.*` per drum.
 - Select (dan select and song select): `rows.window`, `select.row`, `row.open`, `row.close`, `course.start`,
   `song.start`.
@@ -222,11 +223,11 @@ carousel and an osu!-style list are two skins over the same data (user, 2026-11-
 
 ## The game's movies: the adapter (`Waddamburo.Skins.Green`)
 
-Everything that drives the game's movies lives in `src/Waddamburo.Skins.Green` (`Screens/`, `Patching/`,
-`Gameplay/GameplayGameMovies`, `GameIntermissions`, `GameDanCard`, `TaikoNoteFaces`, `TaikoDonPresentation`, the
+Everything that drives the game's movies lives in `games/green/Waddamburo.Skins.Green` (`Screens/`, `Patching/`,
+`Gameplay/`, `TaikoNoteFaces`, `TaikoDonPresentation`, the
 flight pool), as stock songs live in `Providers.Stock`. Only the App references it (`DependencyRulesTests`). The
 engine never names a game movie, callback or label; it publishes names, and the adapter subscribes like any movie
-and translates (`play.score` → `SetScore`, `drum.hit` → `SetTaikoHit`, `play.branch` → `SetBranch` / route bubble,
+and translates, more and more of it in ActionScript in front of the movie (frontends.md, Translators): (`play.score` → `SetScore`, `drum.hit` → `SetTaikoHit`, `play.branch` → `SetBranch` / route bubble,
 long-note events → the balloon's and kusudama's calls, `transition.phase` → the rainbow's labels, ...). The reverse
 too: a game movie's `NotifyEndCourseSelect` becomes the same start one of ours requests.
 
@@ -240,7 +241,7 @@ Still by name: whether the rainbow's title is on screen (`scene_change_song_name
 **Where the moves stand**: (1) gameplay: done, including dan panel, long notes, transitions, between card, board
 setup, note faces, song info, lane label jumps, flight pool, Don-chan (the lane still calls Don directly). (2) menus,
 one screen at a time as it gets requests: entry and results done, dan select done, song select in progress. (3) the
-end check without `Skins.Green`.
+end check without `Skins.Green`: done, see "Zero Bandai dependency".
 
 ### Proof that nothing changed
 
@@ -471,7 +472,9 @@ The default selection still checks the existing `USRDIR/waddamburo/movies/` over
   fast song scroll, song skins, tutorials, timer freeze) are its frontend's page the same way (`HomeMenu.GreenSection`);
   the attract and Don-chan voice volumes stay in Sound, shown when the frontend has an attract loop or a mascot.
 - `Wd.word("key")` reads a text of the player's own game installation (Nijiiro's word list), in the game's language;
-  undefined without one. Only scripts for a game's own movies (`skins/nijiiro`) use it: a skin brings its own texts.
+  undefined without one. Only scripts for a game's own movies (`games/nijiiro/skin`) use it: a skin brings its own texts.
+- `Wd.call(name, ...)` calls one of the movie's own callbacks (`ExternalInterface.addCallback`) and gives its answer. For
+  translators in front of a game's movie (frontends.md, Translators); a skin's movie calls its functions directly.
 - `scenes.json` (`Game/Scenes/SkinScenes.cs`): Waddamburo's frontend's screens as data, which movies make each screen
   and where. `{"format": 1, "scenes": {"<screen>": {"layers": [{"movie": "entry/entry", "role": "player-entry",
   "x": 0, "y": 0, "side": 0}]}}}`. `movie` is the package folder under the skin; `role` is the host that drives it
@@ -520,7 +523,7 @@ The default selection still checks the existing `USRDIR/waddamburo/movies/` over
   names (after the movie's own characters), so the player and scripts see one ordinary movie. Only what a movie places
   is copied. Inside `parts/` the names are plain (`pillShape`); its root sprite (`gallery`) only shows them all in the
   editor. A movie's own names never start with `parts:`. Additive: no contract change. Green overlays use it
-  (skins/green/parts: the panels' px, glow, pill, close button, tabs, rows). Widgets: a part sprite with an
+  (games/shared/skin/parts: the panels' px, glow, pill, close button, tabs, rows). Widgets: a part sprite with an
   `export` (written `"parts:button"` in parts/movie.json) whose class the parts' `classes` register; a movie that
   copies one gets those classes too. A part only a script attaches is listed in the movie's `"uses": ["parts:button"]`.
   Green's (`parts/scripts/widgets.as`: button, itemCard, currency, progress, hints, dialog) are methods only (setSize,
@@ -570,6 +573,9 @@ outside one optional project. The game's movies, sounds, textures and Don-chan b
 builds and runs with `Skins.Green` removed (the empty-directory benchmark plays through), and with it in, the game
 movies' edge logs are identical to before.
 
+**Met 2026-12-28**: `-p:WaddamburoGreen=false` builds without `Skins.Green`, and the engine names nothing of it
+(`frontends.md`, Modules). What follows is the history of getting there.
+
 ### Where things stand (inventory, 2026-11-15)
 
 The engine libraries (`Game`, `Lumen`, `Formats`, `Catalog`, `Editor`, `Platform.Sdl`) reference no `Skins.Green`
@@ -581,10 +587,10 @@ well as the wiring, and that logic still talks to the game's bindings:
 | `Hosting/LayerHostFactory` | `EntrySceneHost`, `SongSelectHostBinding`, `IndicatorParts`, every screen's `*HostBinding`, `SongSelectGenrePatch`, `GuestNameBoard`, `AiBattlePanels`, `SystemIndicators` | picks the game's host per movie layer by host id; builds the game's bindings |
 | `Flow/GameShell` | `IndicatorScene` (9), `SystemIndicators`, `AiBattlePanels`, `GreenSoundSet` | the indicators overlay, screen kinds, the sound chain |
 | `Flow/CreditEndFlow` | `RetryGameHostBinding`, `ResultHostBinding`, `DaniResultHostBinding`, `IndicatorScene` | the game's end-of-movie flags (`_global.isAllEnd`), slot fills |
-| `Flow/GameplayFlow` | `TaikoSongInfoPresentation`, `GameDanCard`, `GameAiBattleMovies`, `IndicatorScene` | creates the game's adapters |
-| `Gameplay/TaikoGameplayPresentation` | `GameplayGameMovies`, `KadonNotePatch`, `TaikoHitFlights`, `TaikoGameplayHostBinding`, `GameWaiwaiMovies`, `TaikoSkinPresentation`, `TaikoDonPresentation`, `NameText`, `GuestNameBoard` | creates and feeds the gameplay adapters |
+| `Flow/GameplayFlow` | `TaikoSongInfoPresentation`, `GameAiBattleMovies`, `IndicatorScene` | creates the game's adapters |
+| `Gameplay/TaikoGameplayPresentation` | `GameplayGameMovies`, `KadonNotePatch`, `TaikoHitFlights`, `TaikoDonPresentation`, `NameText`, `GuestNameBoard` | creates and feeds the gameplay adapters |
 | `Audio/GameSounds` | `GreenSounds`, `GreenSoundSet`, the six screen sound controllers | the sound wiring |
-| `Flow/SongSelectFlow`, `EntryFlow`, `AttractFlow` | `SongSelectHostBinding` (its `Own…` calls), `EntrySceneHost`, `AttractHostBinding`, `GameIntermissions`, `IndicatorScene` | **engine state kept in the game's hosts** (below) |
+| `Flow/SongSelectFlow`, `EntryFlow`, `AttractFlow` | `SongSelectHostBinding` (its `Own…` calls), `EntrySceneHost`, `AttractHostBinding`, `IndicatorScene` | **engine state kept in the game's hosts** (below) |
 | `Flow/FlowScene`, `BenchmarkFlow`, `CalibrationFlow`, `Scenes/FlowScenes` | `IndicatorScene`, `IndicatorParts` | the screen kind enum is Green's; scene layouts use the parts' host id |
 | `Presentation/*` (`EntrySetupOverlay`, `NameTextTextures`, `GameMovieContent`, `IntermissionOverlay`, `TextureBake`, `ToneArt`), `Home/*` (`PlayerSetupController`, `HomeControls`), `Online/DanCourses`, `Hosting/ConsoleServices`, `Tools/ViewerHostBinding` | `NameText`, `SpeedText`, `SongSelectGenrePatch`, `KadonNotePatch`, `GameIntermissions`, `ResumeCountdown`, `ToneSurfaces`, `DaniSelect*` records, the frontend sound types | drawing over the game's movies, patches at load, the dan select's board records |
 
@@ -702,7 +708,7 @@ are not frame-exact: there, check by reading the adapter, or by hand.
 5. **The skin interface.** `ISkin` in `Game`: the scenes (screen → layers: archive, movie, position, role), a layer
    host per movie (`LayerHostFactory`'s switch moves into Green), the sound set and the screens' sound controllers,
    the per-screen adapters (gameplay, Waiwai, AI battle, dan card, intermissions, indicators), art surfaces it draws
-   (the `nutdata` users), load-time patches (`SongSelectGenrePatch`, `KadonNotePatch`). `Skins.Green` implements it
+   (the `nutdata` users), load-time patches (none left since 2026-12-28). `Skins.Green` implements it
    (`GreenSkin`), moving `FlowScenes`, `GameplaySceneComposition`, `RainbowTransitionComposition`, `NutData` and its
    users, the overlays drawn over the game's movies (`EntrySetupOverlay`'s name tags, `NameTextTextures`), there.
    Our skin (`FreeSkin`, in the App or its own project) implements it from the packages and `sounds.json`, with

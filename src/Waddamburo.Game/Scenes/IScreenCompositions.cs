@@ -4,7 +4,7 @@ namespace Waddamburo.Game.Scenes;
 /// <summary>
 /// A frontend's screens: which movies make each screen the flow shows (scene ids are the flow's, <see cref="FlowScenes"/>).
 /// Green's frontend composes them as the game did (traced); Waddamburo's from its own movies only. Screens only one
-/// frontend has (AI battle, Waiwai, the reward shop, game over) stay on <see cref="FlowScenes"/>.
+/// frontend has (Waiwai, the reward shop, game over) are null elsewhere.
 /// </summary>
 public interface IScreenCompositions
 {
@@ -34,6 +34,29 @@ public interface IScreenCompositions
 
     SceneDefinition DaniResults { get; }
 
+    /// <summary>Waiwai's results.</summary>
+    SceneDefinition WaiwaiResults => Results;
+
+    /// <summary>AI battle's results.</summary>
+    SceneDefinition AiResults => Results;
+
+    /// <summary>AI battle's results cut in as the battle ends: no shutter over it.</summary>
+    bool AiResultsCutIn => false;
+
+    // An arcade credit's end and the reward shop (null: the frontend has none).
+    SceneDefinition? NormalGameOver => null;
+
+    /// <summary>The game over with the credit's rewards before it.</summary>
+    SceneDefinition? RewardGameOver => null;
+
+    SceneDefinition? DaniGameOver => null;
+
+    /// <summary>The reward shop, for shopping.</summary>
+    SceneDefinition? RewardShopVisit => null;
+
+    /// <summary>The reward shop's screen handing over pending rewards alone (home).</summary>
+    SceneDefinition? HomeRewards => null;
+
     // Intermissions: over the screens, between them.
     SceneDefinition Rainbow { get; }
 
@@ -46,4 +69,13 @@ public interface IScreenCompositions
     SceneDefinition DanExitCover { get; }
 
     SceneDefinition DanShutter { get; }
+
+    /// <summary>The intermission a song starts under: a dan course's, an AI battle's, or the rainbow.</summary>
+    SceneDefinition SongCover(bool dan, bool aiBattle) => Rainbow;
+
+    /// <summary>The song cover shows a dan course's rank (told as dan.rank).</summary>
+    bool CoverShowsDanRank => false;
+
+    /// <summary>Intermissions beyond the ones above, loaded up front with them.</summary>
+    IEnumerable<SceneDefinition> OwnIntermissions => [];
 }

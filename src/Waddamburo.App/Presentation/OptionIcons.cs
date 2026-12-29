@@ -1,6 +1,7 @@
 using Waddamburo.Formats.Ddp;
 using Waddamburo.Formats.Nut;
 using Waddamburo.Game.Gameplay;
+using Waddamburo.Game.Scenes;
 using Waddamburo.Platform.Sdl;
 using Waddamburo.Platform.Sdl.Rendering;
 
@@ -19,19 +20,21 @@ internal sealed class OptionIcons : IDisposable
     private readonly SdlApplication _application;
     private readonly string _assetRoot;
     private readonly Func<bool> _gameMovies;
+    private readonly Func<TextureOverrides?> _overrides;
     // Read and decoded on a worker from the start (only the 8 icons, not the whole movie): done on the
     // main thread at the first score list, it stalled that frame about 0.7 s. Started later if the frontend
     // switches to Green's.
     private Task<(int Width, int Height, byte[] Rgba)[]?>? _decoding;
     private RenderTextureId[]? _icons;
 
-    public OptionIcons(SdlApplication application, string assetRoot, Func<bool> gameMovies)
+    public OptionIcons(SdlApplication application, string assetRoot, Func<bool> gameMovies, Func<TextureOverrides?> overrides)
     {
         _application = application;
         _assetRoot = assetRoot;
         _gameMovies = gameMovies;
+        _overrides = overrides;
         if (gameMovies())
-            _decoding = Task.Run(() => decode(assetRoot));
+            _decoding = Task.Run(() => decode(assetRoot, overrides()));
     }
 
     /// <summary>A play's icons in the lane's order: speed (its range's lion), ドロン, あべこべ, random, 真 (none until loaded).</summary>
@@ -54,23 +57,23 @@ internal sealed class OptionIcons : IDisposable
     // The decoded icons uploaded, once ready (main thread).
     private RenderTextureId[]? load()
     {
-        _decoding ??= Task.Run(() => decode(_assetRoot));
+        _decoding ??= Task.Run(() => decode(_assetRoot, _overrides()));
         if (_icons is null && _decoding is { IsCompletedSuccessfully: true, Result: { } decoded })
             _icons = [.. decoded.Select(icon => _application.UploadRgba8((uint)icon.Width, (uint)icon.Height, icon.Rgba))];
         return _icons;
     }
 
     // Read past the movie, so a translation's replacement is applied here too.
-    private static (int Width, int Height, byte[] Rgba) translated(int width, int height, byte[] rgba)
+    private static (int Width, int Height, byte[] Rgba) translated(int width, int height, byte[] rgba, TextureOverrides? overrides)
     {
-        if (Waddamburo.Skins.Green.Art.NutData.Overridden is not { } overridden)
+        if (overrides is null)
             return (width, height, rgba);
         var source = new Waddamburo.Game.LumenTextureContent(0, width, height, System.Runtime.InteropServices.ImmutableCollectionsMarshal.AsImmutableArray(rgba));
-        var shown = overridden(source);
+        var shown = overrides.Resolve(source);
         return ReferenceEquals(shown, source) ? (width, height, rgba) : (shown.Width, shown.Height, shown.Pixels());
     }
 
-    private static (int Width, int Height, byte[] Rgba)[]? decode(string assetRoot)
+    private static (int Width, int Height, byte[] Rgba)[]? decode(string assetRoot, TextureOverrides? overrides)
     {
         try
         {
@@ -78,9 +81,9 @@ internal sealed class OptionIcons : IDisposable
             var textures = archive.OpenMovie("lane_obi/lane_obi.lm").Textures;
             if (textures.Length < First + Count)
                 throw new InvalidDataException("lane_obi has fewer textures than expected.");
-            return [.. textures.Skip(First).Take(Count).Select(static view =>
+            return [.. textures.Skip(First).Take(Count).Select(view =>
                 NutFile.Parse(view.Data).Textures[0] is var texture
-                    ? translated(texture.Width, texture.Height, NutTextureDecoder.DecodeRgba8(texture)) : default)];
+                    ? translated(texture.Width, texture.Height, NutTextureDecoder.DecodeRgba8(texture), overrides) : default)];
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or KeyNotFoundException
             or ArgumentException or FormatException)

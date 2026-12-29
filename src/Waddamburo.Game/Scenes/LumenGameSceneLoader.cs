@@ -205,10 +205,12 @@ public sealed class LumenGameSceneLoader : IGameSceneLoader
                     lifetimes.Add(host.Binding);
                 hosts.Add(host);
                 var prepare = Prepare;
-                var player = content.CreatePlayer(_stageWidth, _stageHeight, new InGameBinding(host.Binding),
-                    beforeFirstFrame: prepare is null ? null : made => prepare(definition.Id, made));
-                player.Name = layer.MovieId;
-                player.Archive = layer.ArchiveId;
+                var player = content.CreatePlayer(_stageWidth, _stageHeight, new InGameBinding(host.Binding), beforeFirstFrame: made =>
+                {
+                    made.Name = layer.MovieId;
+                    made.Archive = layer.ArchiveId;
+                    prepare?.Invoke(definition.Id, made);
+                });
                 host.Initialize?.Invoke(player);
                 var textureCount = checked((uint)content.Textures.Length);
                 loaded.Add(new LoadedLumenLayer(layer, content, textureOffset, textureCount));

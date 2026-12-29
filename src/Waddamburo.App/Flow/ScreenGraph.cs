@@ -50,14 +50,14 @@ internal static class ScreenGraph
         // What a play goes through after its song: loaded before the song starts (nothing loads during one).
         IEnumerable<SceneDefinition> afterSong() =>
         [
-            credit.AiBattle && !shell.Frontend.ScriptedScreens ? Waddamburo.Skins.Green.GreenScenes.AiResults : credit.Waiwai ? Waddamburo.Skins.Green.GreenScenes.WaiwaiResults : shell.Screens.Results,
+            credit.AiBattle ? shell.Screens.AiResults : credit.Waiwai ? shell.Screens.WaiwaiResults : shell.Screens.Results,
             initial(FlowScenes.Retry),
-            shell.Arcade.Home ? Waddamburo.Skins.Green.GreenScenes.NormalGameOver : Waddamburo.Skins.Green.GreenScenes.RewardGameOver,
+            .. some(shell.Arcade.Home ? shell.Screens.NormalGameOver : shell.Screens.RewardGameOver),
             .. credit.AiBattle && !shell.Arcade.Home ? [initial(FlowScenes.AiRemind)] : Array.Empty<SceneDefinition>(),
             .. credit.AiBattle ? [initial(FlowScenes.AiRankUp), initial(FlowScenes.AiReward)] : Array.Empty<SceneDefinition>(),
         ];
         IEnumerable<SceneDefinition> afterDan() =>
-            [shell.Screens.DaniResults, shell.Arcade.Home ? shell.Screens.DaniSelect(credit.PlayerSide) : Waddamburo.Skins.Green.GreenScenes.DaniGameOver];
+            [shell.Screens.DaniResults, .. some(shell.Arcade.Home ? shell.Screens.DaniSelect(credit.PlayerSide) : shell.Screens.DaniGameOver)];
 
         if (from == FlowScenes.Boot)
             return [initial(shell.Frontend.Attract ? FlowScenes.Logo : FlowScenes.Entry)];
@@ -72,14 +72,14 @@ internal static class ScreenGraph
         // Entry's mode select picks the credit's Song Select (they share most of their textures).
         if (from == FlowScenes.Entry)
             return [shell.Screens.SongSelect([0]),
-                .. shell.Frontend.Rewards ? [Waddamburo.Skins.Green.GreenScenes.RewardShopVisit] : Array.Empty<SceneDefinition>(),
-                .. shell.Frontend.Waiwai ? [Waddamburo.Skins.Green.GreenScenes.SongSelectScene([0], waiwai: true)] : Array.Empty<SceneDefinition>(),
-                .. shell.Frontend.AiBattle ? [Waddamburo.Skins.Green.GreenScenes.SongSelectScene([0], aiBattle: true), initial(FlowScenes.AiStory)] : Array.Empty<SceneDefinition>()];
+                .. some(shell.Screens.RewardShopVisit),
+                .. shell.Frontend.Waiwai ? [shell.Screens.SongSelect([0], waiwai: true)] : Array.Empty<SceneDefinition>(),
+                .. shell.Frontend.AiBattle ? [shell.Screens.SongSelect([0], aiBattle: true), initial(FlowScenes.AiStory)] : Array.Empty<SceneDefinition>()];
         if (from == FlowScenes.SongSelect)
             return [gameplayParts(shell, dan: false), .. afterSong(),
                 initial(credit.AiBattle && !shell.Frontend.ScriptedScreens ? FlowScenes.AiTutorial : credit.Waiwai ? FlowScenes.WaiwaiTutorial : FlowScenes.Tutorial),
                 .. credit.AiBattle || credit.Waiwai ? Array.Empty<SceneDefinition>() : [shell.Screens.DaniSelect(credit.PlayerSide)],
-                .. shell.Arcade.Home && shell.Frontend.Rewards ? [Waddamburo.Skins.Green.GreenScenes.HomeRewards] : Array.Empty<SceneDefinition>()];
+                .. some(shell.Arcade.Home ? shell.Screens.HomeRewards : null)];
         if (from == FlowScenes.DaniSelect)
             return [gameplayParts(shell, dan: true), .. afterDan(), songSelect()];
         if (from == FlowScenes.Gameplay)
@@ -97,6 +97,8 @@ internal static class ScreenGraph
             return [songSelect()];
         return [];
     }
+
+    private static SceneDefinition[] some(SceneDefinition? scene) => scene is null ? [] : [scene];
 
     private static IReadOnlyList<int> sides(GameShell shell) => shell.Players.JoinedSides is { Count: > 0 } joined ? [.. joined] : [0];
 

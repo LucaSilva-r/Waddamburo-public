@@ -260,7 +260,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
             Shell.Match.PlayedAlone();
         // A 4:3 layout (camera.aspect below 1): the stage drawn squeezed into a 4:3 picture.
         Shell.Application.Squeeze43 = !Shell.Headless && !Shell.Credit.AiBattle && _play.Charts.Length > 0 && fourThree(_play.Charts[0].Effects);
-        Waddamburo.Game.Gameplay.StageEffects.Squeezes = Shell.Frontend.GameMovies;
+        Waddamburo.Game.Gameplay.StageEffects.Squeezes = Shell.Frontend.Layouts;
         Shell.Gameplay.HelpingHand = request.Players is [{ HelpingHand: true }];
         Shell.Gameplay.Ghost = request.Ghost is { } ghost ? RemoteLaneFeed.FromReplay(ghost.Recording.Inputs) : null;
         if (request.Ghost is { } challenge)
@@ -277,6 +277,11 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
             Shell.Gameplay.Publish("player.replay", LumenHostValue.FromBoolean(request.Review is not null || lane == request.Ghost?.ReplayLane), lane);
             Shell.Gameplay.Publish("play.level", lane < players.Length && _song?.Level(players[lane].Course) is { } stars
                 ? LumenHostValue.FromNumber(stars) : LumenHostValue.Undefined, lane);
+            // Told before the play's own score is saved. Not beside an arcade score, which is on another scale.
+            var best = lane < players.Length && !_mode.SeveralSongs && !Shell.Arcade.ArcadeScore
+                ? Shell.Best((int)players[lane].Player, players[lane].Chart.ToString()) : null;
+            Shell.Gameplay.Publish("play.best", best is { Score: > 0 and var score }
+                ? LumenHostValue.FromNumber(score) : LumenHostValue.Undefined, lane);
             Shell.Gameplay.Publish("player.name", LumenHostValue.FromString(
                 TaikoGuest.Profiles[_play.Charts.Length == 2 ? lane : _side]?.DisplayName ?? Strings.T("setup.guest")), lane);
             // The name board's account picture, as on the menus' boards.
@@ -487,9 +492,8 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
 
     /// <summary>The active layout for this song's player count (null: the stock screen).</summary>
     /// <remarks>AI battle always plays the stock screen (its own lanes; no player layout yet).</remarks>
-    /// Green's frontend only: layouts (and their 4:3 squeeze) are made for Green's fixed 16:9 movies; skins lay themselves
-    /// out for any screen.
-    public string? ActiveLayout => Shell.Credit.AiBattle || !Shell.Frontend.GameMovies ? null
+    /// Only on a frontend that has them (<see cref="Frontends.Frontend.Layouts"/>).
+    public string? ActiveLayout => Shell.Credit.AiBattle || !Shell.Frontend.Layouts ? null
         : TwoPlayerLayouts ? Shell.Arcade.Layout2P : Shell.Arcade.Layout;
 
     /// <summary><paramref name="settings"/> with <paramref name="name"/> as the active layout for this song's player count.</summary>
@@ -533,8 +537,8 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         Shell.Application.Squeeze43 = fourThree(effects); // the editor's 4:3 toggle shows at once
     }
 
-    // A 4:3 screen (camera.aspect below 1, from a layout or a modchart): Green's frontend only, whose movies are 16:9 art.
-    private bool fourThree(ChartEffects effects) => Shell.Frontend.GameMovies && (
+    // A 4:3 screen (camera.aspect below 1, from a layout or a modchart): on a frontend with layouts only, whose movies are 16:9 art.
+    private bool fourThree(ChartEffects effects) => Shell.Frontend.Layouts && (
         new Waddamburo.Game.Gameplay.ChartModValues(effects.Mods).Value("camera", "aspect", TimeSpan.Zero) < 1
         || new Waddamburo.Game.Gameplay.ChartModValues(effects.Layout).Value("camera", "aspect", TimeSpan.Zero) < 1);
 
@@ -544,8 +548,8 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
     public bool CanEditEffects => canAuthor && _play.Charts.Length == 1;
 
     /// <summary>The layout editor and the Layouts menu: a local song for one or two players (not Waiwai, dan, online),
-    /// on Green's frontend (see <see cref="ActiveLayout"/>).</summary>
-    public bool CanEditLayout => canAuthor && Shell.Frontend.GameMovies;
+    /// on a frontend that has layouts.</summary>
+    public bool CanEditLayout => canAuthor && Shell.Frontend.Layouts;
 
     private bool canAuthor => Shell.Arcade.Home && !Shell.Headless && revealed && _play.Charts.Length is 1 or 2
         && _mode.UsesPlayerLayout && !_mode.SeveralSongs && _mode.RealPlay && !Shell.Match.InSong && Shell.Active.Id == FlowScenes.Gameplay;
@@ -708,7 +712,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         showVideo(time);
         return Shell.Gameplay.CreateSnapshot(time, _play.Paused ? _play.PauseInterpolation
             : Shell.Editor.FreezeAnimations && Shell.Editor.IsOpen ? 1 : interpolation,
-            Shell.Frontend.GameMovies ? Shell.Arcade.HiddenGreenVisuals : GreenVisual.None);
+            Shell.Frontend.Layouts ? Shell.Arcade.HiddenGreenVisuals : GreenVisual.None);
     }
 
     // Live drum input is judged per display frame (headless, per tick).
@@ -892,15 +896,14 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
             if (!musicFinished && _play.Music is { } outro)
                 Shell.Audio?.Mixer.Stop(outro.Handle, TimeSpan.FromSeconds(1));
             if (_mode.Shutter is { } closing)
+            {
                 overlay.Show(closing);
+                // The shutter takes the player's colour (traced Close(1) for the right drum's player, Close(2) for two).
+                overlay.Cover(side: Shell.Credit.TwoPlayers ? 2 : Shell.Credit.PlayerSide);
+            }
             _mode.ShutterClosing();
             _play.ShutterStartTick = Shell.Tick;
-            _play.ShutterClosing = false;
         }
-        // Close registers on the shutter's first frame; retry until it exists.
-        if (_play.ShutterStartTick >= 0 && !_play.ShutterClosing && overlay.Player is not null)
-            // The shutter takes the player's colour (traced Close(1) for the right drum's player, Close(2) for two).
-            _play.ShutterClosing = overlay.Cover(side: Shell.Credit.TwoPlayers ? 2 : Shell.Credit.PlayerSide);
         // ponytail: 70 ticks = traced Close -> results load (1.17 s); the close itself takes ~1 s.
         // (AI battle: no shutter; its delay already ends at the results.)
         if (input.Escape && !Shell.Arcade.Home || _play.ShutterStartTick >= 0 && (Shell.Tick - _play.ShutterStartTick >= 70
@@ -944,6 +947,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         var source = song.Descriptor.Key.Source.ToString();
         Shell.Gameplay.Publish("song.source", LumenHostValue.FromString(char.ToLowerInvariant(source[0]) + source[1..]));
         Shell.Gameplay.Publish("song.stage", showStage ? LumenHostValue.FromNumber(Shell.Credit.SongInfo.Stage) : LumenHostValue.Undefined);
+        Shell.Gameplay.Publish("song.stages", Shell.Arcade.Home ? LumenHostValue.Undefined : LumenHostValue.FromNumber(Shell.Arcade.SongsPerSession));
         Shell.Gameplay.Publish("song.finalStage", LumenHostValue.FromBoolean(Shell.Credit.SongInfo.Final));
         screen.ShowTitle(() =>
         {

@@ -172,7 +172,7 @@ internal sealed class TextureBake
         if (isNulm(archive.Key))
         {
             var nulm = LumenMovieContent.LoadNulm(archive.Key);
-            Waddamburo.Skins.Nijiiro.NijiiroPixelArt.Mark(archive.Key, nulm);
+            Frontends.FrontendModules.MovieRead(archive.Key, nulm);
             foreach (var texture in nulm.Textures)
                 if (texture.Upscalable && tool.Enlarges(texture.UpscaleFactor) && texture.Width * texture.Height >= 256)
                     yield return new UpscaleSource(texture);
@@ -217,11 +217,6 @@ internal sealed class TextureBake
         var gameplay = new SceneId("gameplay");
         SceneDefinition[] scenes =
         [
-            .. Waddamburo.Skins.Green.GreenScenes.Initial([Waddamburo.Skins.Green.GreenScenes.Results, Waddamburo.Skins.Green.GreenScenes.WaiwaiResults]),
-            Waddamburo.Skins.Green.GreenScenes.SongSelectScene([0]),
-            Waddamburo.Skins.Green.GreenScenes.SongSelectScene([0, 1], waiwai: true),
-            Waddamburo.Skins.Green.GreenScenes.SongSelectScene([0], aiBattle: true),
-            Waddamburo.Skins.Green.GreenScenes.Rainbow, Waddamburo.Skins.Green.GreenScenes.Shutter, Waddamburo.Skins.Green.GreenScenes.Fade,
             .. skin.OwnScenes,
             GameplaySceneComposition.CreateWaiwai(gameplay, layout),
             .. from side in Sides

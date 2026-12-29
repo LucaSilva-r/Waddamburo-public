@@ -115,7 +115,7 @@ internal sealed class SkinDevReload(GameShell shell, string root, Action forgetK
                 static problem => Console.Error.WriteLine($"Skin text styles ignored: {problem}"));
         // A translation's text (strings/<lang>.json): read again, drawn when the screen shows again.
         if (changed.Any(static file => Path.GetFileName(Path.GetDirectoryName(file)) == TranslationStrings.Folder))
-            shell.GreenSkin.TextureOverrides?.Strings.Reload();
+            shell.TextureOverrides?.Strings.Reload();
         // Custom skin shaders (shaders/*.slang): recompile and swap live without restarting the scene.
         var changedShaders = changed.Where(static file => Path.GetExtension(file).Equals(".slang", StringComparison.OrdinalIgnoreCase)).ToArray();
         if (changedShaders.Length > 0)

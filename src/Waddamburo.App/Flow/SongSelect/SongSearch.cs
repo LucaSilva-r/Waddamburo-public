@@ -289,7 +289,7 @@ internal sealed class SongSearch(GameShell shell, SongCatalogSnapshot catalog) :
         // Waiwai's folder lists only songs it has a composition for (SongSelectCatalogView): the count says the same.
         var waiwai = shell.Credit.Waiwai;
         // Green's song select lists up to 999 songs a folder; ours all of them.
-        var most = shell.Frontend.GameMovies ? Waddamburo.Skins.Green.Screens.SongSelectLimits.MaxFolderSongs : int.MaxValue;
+        var most = shell.Frontend.GameMovies ? SongSelectLimits.MaxFolderSongs : int.MaxValue;
         _ = Task.Run(() =>
         {
             try
