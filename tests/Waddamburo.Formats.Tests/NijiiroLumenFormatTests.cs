@@ -263,11 +263,11 @@ public sealed class NijiiroLumenFormatTests
             uint previewMs = 0,
             uint loopStart = 0,
             uint loopEnd = 0,
-            uint loopFlag = 0, uint delayMs = 0)
+            uint loopFlag = 0, uint delayMs = 0, uint marks = 0x8427FFFFu)
         {
             var start = (uint)tone.Position;
             writeU32(tone, 0);
-            writeU32(tone, 0x8427FFFFu); // wave tone meta header
+            writeU32(tone, marks); // wave tone meta header
             writeU32(tone, flags);
             var utf8 = Encoding.UTF8.GetBytes(name);
             tone.WriteByte((byte)(utf8.Length + 1));
@@ -322,7 +322,7 @@ public sealed class NijiiroLumenFormatTests
             writeContainerEntry("costume_decide_c"),
             writeWaveEntry("unused_empty", 0),
             writeWaveEntry("primal_loop", 512, flags: 0xC989Fu, gainDb: -7.0f, previewMs: 23_374, loopStart: 192_960, loopEnd: 999_999, loopFlag: 1),
-            writeWaveEntry("costume_decide_1_c", 256, flags: 0xC981Fu, gainDb: -2.0f),
+            writeWaveEntry("costume_decide_1_c", 256, flags: 0xC981Fu, gainDb: -2.0f, marks: 0x84F7BFFFu) // as song_3raclt's,
         };
 
         var toneBytes = tone.ToArray();

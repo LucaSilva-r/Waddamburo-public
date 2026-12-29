@@ -167,9 +167,10 @@ public sealed class Nus3BankIndex
             var entry = toneBody.Slice((int)eOff, (int)eSize);
             var metaHeader = BinaryPrimitives.ReadUInt32LittleEndian(entry[4..]);
 
-            // Container / random-selector TONE entries have low 16 bits != 0xFFFF (typically 0x007F)
-            // and store their name at +8. They carry no PACK stream and are skipped by vgmstream.
-            if ((metaHeader & 0xFFFF) != 0xFFFF)
+            // A sound's low 16 bits are 0xFFFF, or 0xBFFF (11 songs of version 39 and a few effects). Container /
+            // random-selector entries have others (0x007F) and store their name at +8; they carry no PACK stream and
+            // are skipped by vgmstream.
+            if ((metaHeader & 0xBFFF) != 0xBFFF)
             {
                 if (entry.Length > 9)
                 {
