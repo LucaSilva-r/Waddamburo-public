@@ -54,7 +54,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: true # Drumhead and Starter skin repositories
+          submodules: true # the Drumhead and Starter skins, the Green and Nijiiro frontends
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
@@ -116,7 +116,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: true # Drumhead and Starter skin repositories
+          submodules: true # the Drumhead and Starter skins, the Green and Nijiiro frontends
 
       - uses: actions/setup-dotnet@v6
         with:

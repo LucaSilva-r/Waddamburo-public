@@ -44,6 +44,7 @@ A picture of where the split runs, as of 2026-12-29 (branch `frontend-modules`).
 ```
 
 - Arrows go one way: the modules use the engine's code; the engine never names a type of a module.
+- Each game's folder is its own repository (`waddamburo-green`, `waddamburo-nijiiro`), a git submodule here.
 - Delete a game's folder and the build works without that game. Neither game needs the other.
 - `games/shared/skin` belongs to the engine: the menus of ours that both games show (settings, leaderboard, search, notices,
   TaikOnline page, lobby), with their buttons and fonts.

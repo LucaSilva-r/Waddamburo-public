@@ -73,7 +73,10 @@ Nijiiro's are modules; Waddamburo's is the engine's own.
 - `FrontendModule` (`App/Frontends`) is everything the shell asks of a frontend: its screens, hosts, skin, sounds, art,
   Don-chan, indicators, scene routes, flows and why it cannot start. `GameShell.Module` is the running one (null:
   Waddamburo's).
-- A module is one folder: `games/green`, `games/nijiiro`. In it `app` is its app-side code and `tests/app` that code's
+- A module is one folder and a repository of its own, here as a git submodule: `games/green`
+  ([waddamburo-green](https://github.com/LucaSilva-r/waddamburo-green)) and `games/nijiiro`
+  ([waddamburo-nijiiro](https://github.com/LucaSilva-r/waddamburo-nijiiro)). A change there is a commit in the submodule, pushed
+  first, then the engine's commit that moves to it. In it `app` is its app-side code and `tests/app` that code's
   tests (compiled into `Waddamburo.App` and its tests), `Waddamburo.Skins.*` its skin project, `skin` its packages (they
   ship as `skins/green` and `skins/nijiiro` beside the program). The app side registers itself through a partial method of
   `FrontendModules`: without the folder the call compiles to nothing, so there is no reflection and no `#if`.

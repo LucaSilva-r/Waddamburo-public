@@ -6,3 +6,11 @@
 	path = skins/starter
 	url = https://github.com/LucaSilva-r/waddamburo-starter-skin.git
 	branch = main
+[submodule "games/green"]
+	path = games/green
+	url = https://github.com/LucaSilva-r/waddamburo-green.git
+	branch = main
+[submodule "games/nijiiro"]
+	path = games/nijiiro
+	url = https://github.com/LucaSilva-r/waddamburo-nijiiro.git
+	branch = main
