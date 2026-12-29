@@ -9,7 +9,7 @@ namespace Waddamburo.App.Cli;
 /// (USRDIR/waddamburo-nightly, first a copy of the stable one) so it never writes the stable build's settings or
 /// scores; the cache stays shared.
 /// </summary>
-internal sealed record GameDataLayout(
+internal sealed partial record GameDataLayout(
     string Root,
     string Home,
     string LumenRoot,
@@ -87,6 +87,9 @@ internal sealed record GameDataLayout(
             var settings = Path.Combine(home, Waddamburo.Game.Flow.ArcadeSettings.FileName);
             if (File.Exists(settings) && !File.Exists(Path.Combine(shared, Waddamburo.Game.Flow.ArcadeSettings.FileName)))
                 File.Move(settings, Path.Combine(shared, Waddamburo.Game.Flow.ArcadeSettings.FileName));
+            settings = Path.Combine(shared, Waddamburo.Game.Flow.ArcadeSettings.FileName);
+            if (File.Exists(settings) && File.ReadAllText(settings) is var text && inContainer(text, shared) is var moved && moved != text)
+                File.WriteAllText(settings, moved);
         }
         return new GameDataLayout(fullRoot, home, lumen, donRoot, tja, soundRoot, font, fallbacks, bundled.Service)
         {
@@ -94,6 +97,14 @@ internal sealed record GameDataLayout(
             Bundled = (bundled.Title, [bundled.Hangul, bundled.Fallback]),
         };
     }
+
+    // iOS moves the app's files to a folder of a new name with every update: the paths kept in the settings (the
+    // libraries' folders) follow to the one the app is in now. Nothing changes where paths have no such folder.
+    internal static string inContainer(string settings, string home) =>
+        IosContainer().Match(home) is { Success: true } now ? IosContainer().Replace(settings, now.Value) : settings;
+
+    [System.Text.RegularExpressions.GeneratedRegex("(/private)?/var/mobile/Containers/Data/Application/[0-9A-Fa-f-]{36}(?=/)")]
+    private static partial System.Text.RegularExpressions.Regex IosContainer();
 
     // Not copied into a nightly's home: what it makes for itself, and the shared cache.
     private static readonly string[] NotSeeded = ["cache", "logs", "screenshots", "fonts"];
