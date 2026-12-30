@@ -368,7 +368,7 @@ internal sealed class UpscaleTool : IDisposable
             return texture with
             {
                 Width = (int)cached.Width, Height = (int)cached.Height, Rgba8 = [], Blocks = default, Bc7 = cached.Bc7, UpscaleKey = key,
-                Upscalable = false,
+                Upscalable = false, Astc = false, Opacity = Waddamburo.Formats.Nut.Bc7Opacity.Map(cached.Bc7.Span), // not the original's: another size
             };
         var pixels = Bc7.Decode(cached.Bc7.Span, (int)cached.Width, (int)cached.Height);
         _upscaled.AddOrUpdate(pixels, this);
@@ -379,6 +379,8 @@ internal sealed class UpscaleTool : IDisposable
             Rgba8 = ImmutableCollectionsMarshal.AsImmutableArray(pixels),
             Blocks = default,
             Bc7 = default,
+            Astc = false,
+            Opacity = default,
             UpscaleKey = key,
         };
     }

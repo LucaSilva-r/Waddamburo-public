@@ -77,6 +77,9 @@ public sealed class UpscaleToolTests
             Assert.Same(icon, tool.Enlarged(icon, bc7: true));
             Assert.True(SpinWait.SpinUntil(() => tool.Load(UpscaleTool.Key(new UpscaleSource(icon))) is not null, TimeSpan.FromSeconds(30)));
             Assert.Equal((24, 24, false), tool.Enlarged(icon, bc7: true) is var made ? (made.Width, made.Height, made.Upscalable) : default);
+            // A game texture brings its own blocks' transparency map: the larger picture needs one of its size.
+            var mapped = tool.ApplyCached(icon with { Opacity = new byte[4] }, UpscaleTool.Key(new UpscaleSource(icon)), bc7: true);
+            Assert.Equal((6 * 6 + 3) / 4, mapped.Opacity.Length);
         }
         finally
         {
