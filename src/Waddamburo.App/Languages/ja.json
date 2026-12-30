@@ -1068,6 +1068,7 @@
   "import.added": "すべてそろいました。曲を選曲に追加しました。",
   "import.songs": "ゲームの曲も入れる",
   "import.songs.hint": "オフ: 画面と音だけ（自分のTJAの曲で遊ぶ場合）。オン: ゲームの曲も選曲に加えます。どの画面でも遊べます。",
+  "import.use_folder": "このフォルダを使う",
   "import.choose": "選ぶ",
   "import.optional": "暗号化されている場合",
   "import.set": "準備完了",

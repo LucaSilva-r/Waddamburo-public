@@ -1068,6 +1068,7 @@
   "import.added": "Everything is there. The songs are added to Song Select.",
   "import.songs": "Add the game's songs",
   "import.songs.hint": "Off: only its screens and sounds, for playing your own TJA songs. On: its songs in Song Select too, whichever screens you use.",
+  "import.use_folder": "Use this folder",
   "import.choose": "Choose",
   "import.optional": "If encrypted",
   "import.set": "Ready",

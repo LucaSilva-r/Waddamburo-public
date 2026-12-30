@@ -71,9 +71,9 @@ if [ $WHAT = waddamburo -o $WHAT = all ]; then
   aarch64-none-elf-ar rcs $P/lib/libwaddamburo_text.a $O/text.o
   aarch64-none-elf-g++ $CF -std=c++17 -w -O3 -I$N/texture/third_party/bc7enc -c $N/texture/third_party/bc7enc/bc7enc.cpp -o $O/bc7enc.o
   aarch64-none-elf-g++ $CF -std=c++17 -w -O3 -I$N/texture/third_party/bc7enc -c $N/texture/third_party/bc7enc/bc7decomp.cpp -o $O/bc7decomp.o
-  # Arm's astcenc (BC7 to ASTC)
+  # Arm's astcenc (BC7 to ASTC); newlib has no posix_memalign, which its header calls.
   AOBJ=()
-  for f in $N/texture/third_party/astcenc/*.cpp; do aarch64-none-elf-g++ $CF -std=c++17 -w -O3 -ffp-contract=off -c $f -o $O/$(basename $f).o; AOBJ+=($O/$(basename $f).o); done
+  for f in $N/texture/third_party/astcenc/*.cpp; do aarch64-none-elf-g++ $CF -std=c++17 -w -O3 -ffp-contract=off -include $HERE/shim/compat/posix_memalign.h -c $f -o $O/$(basename $f).o; AOBJ+=($O/$(basename $f).o); done
   # lunasvg + plutovg (SVG textures), as native/texture/CMakeLists.txt builds them
   L=$N/texture/third_party/lunasvg LDEF="-DLUNASVG_BUILD -DLUNASVG_BUILD_STATIC -DPLUTOVG_BUILD -DPLUTOVG_BUILD_STATIC -DLUNASVG_DISABLE_LOAD_SYSTEM_FONTS -DPLUTOVG_DISABLE_FONT_FACE_CACHE_LOAD"
   LOBJ=()
@@ -82,6 +82,9 @@ if [ $WHAT = waddamburo -o $WHAT = all ]; then
   aarch64-none-elf-g++ $CF -std=c++17 -DWADDAMBURO_TEXTURE_BUILDING_LIBRARY=1 -DLUNASVG_BUILD_STATIC -I$N/texture/include -I$N/texture/third_party/astcenc -I$N/texture/third_party/bc7enc \
     -I$L/include -c $N/texture/src/texture.cpp -o $O/texture.o
   rm -f $P/lib/libwaddamburo_texture.a
-  aarch64-none-elf-ar rcs $P/lib/libwaddamburo_texture.a $O/texture.o $O/bc7enc.o $O/bc7decomp.o "${AOBJ[@]}" "${LOBJ[@]}"
+  # One object with our functions alone visible: bgfx's bimg has an astcenc of its own, another version.
+  aarch64-none-elf-ld -r --force-group-allocation -o $O/texture-all.o $O/texture.o $O/bc7enc.o $O/bc7decomp.o "${AOBJ[@]}" "${LOBJ[@]}"
+  aarch64-none-elf-objcopy --wildcard --keep-global-symbol='waddamburo_*' $O/texture-all.o
+  aarch64-none-elf-ar rcs $P/lib/libwaddamburo_texture.a $O/texture-all.o
   ls -la $P/lib/libwaddamburo_*.a
 fi

@@ -224,6 +224,32 @@ public static class SetupScreen
         ];
         menu.Push(new OverlayPage(() => folder, () => rows, Tag: Browser));
     }
+
+    /// <summary>The SD card's folders on the menu (the Switch has no picker of its own), one a page; the browser closes on a pick.</summary>
+    internal static void BrowseFolders(OverlayMenu menu, string folder, Action<string> picked, int depth = 0)
+    {
+        string[] folders;
+        try
+        {
+            folders = [.. Directory.EnumerateDirectories(folder).Where(static path => !Path.GetFileName(path).StartsWith('.')).Order(StringComparer.OrdinalIgnoreCase)];
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            folders = [];
+        }
+        OverlayRow[] rows =
+        [
+            new OverlayRow("..", Cyan: true, Enter: menu.Pop),
+            .. depth == 0 ? Array.Empty<OverlayRow>() : [new OverlayRow(Strings.T("import.use_folder"), Colour: static () => OverlayMenu.Green, Enter: () =>
+            {
+                for (var i = 0; i <= depth; i++)
+                    menu.Pop();
+                picked(folder);
+            })],
+            .. folders.Select(path => new OverlayRow(Path.GetFileName(path) + "/", Cyan: true, Enter: () => BrowseFolders(menu, path, picked, depth + 1))),
+        ];
+        menu.Push(new OverlayPage(() => folder, () => rows));
+    }
 }
 
 /// <summary>A file the player picked: its name and size as the system reports them (for the report), and how to open it.</summary>
