@@ -217,7 +217,7 @@ public static class SetupScreen
         [
             new OverlayRow("..", Cyan: true, Enter: menu.Pop), // up a folder (at the card's root: out of the browser)
             .. files.Length > 1 ? [new OverlayRow(Strings.T("first_setup.browse_all", files.Length), Enter: () => pick(files))] : Array.Empty<OverlayRow>(),
-            .. files.Select(path => (path, size: $"{new FileInfo(path).Length / 1048576.0:F0} MB"))
+            .. files.Select(path => (path, size: new FileInfo(path).Length is var length && length < 1 << 20 ? $"{(length + 1023) / 1024} KB" : $"{length / 1048576.0:F0} MB"))
                 .Select(file => new OverlayRow(Path.GetFileName(file.path), Value: () => file.size, Enter: () => pick([file.path]))),
             .. folders.Select(path => new OverlayRow(Path.GetFileName(path) + "/", Cyan: true, Enter: () => BrowseFiles(menu, path, endings, picked, depth + 1))),
             .. folders.Length + files.Length == 0 ? [new OverlayRow(Strings.T("first_setup.browse_empty"))] : Array.Empty<OverlayRow>(),

@@ -350,6 +350,7 @@ static time_t nx_local_to_utc(u64 ts) {
 }
 static FsFileSystem *sdmc_fs(void) { static FsFileSystem *fs; if (!fs) fs = fsdevGetDeviceFileSystem("sdmc"); return fs; }
 static const char *fs_path(const char *p) { return !strncmp(p, "sdmc:", 5) ? p + 5 : p; } // "/x" on the SD card
+const char *name_to_card(const char *path, char *out); void name_from_card(const char *name, char *out, size_t cap); // names.c
 
 // Synthetic files: /proc (Process.TotalProcessorTime/WorkingSet64, Waddamburo's performance recorder) and
 // /dev/urandom (Guid.NewGuid, RandomNumberGenerator via minipal). fds MEM_FD+i hold an in-memory snapshot.
@@ -531,7 +532,8 @@ int lx___xstat64(int v, const char *p, struct lx_stat *o) {
         o->st_mode = dir ? 0040777 : 0100666; o->st_nlink = 1; o->st_size = dir ? 0 : size; o->st_blksize = 4096;
         o->st_blocks = (o->st_size + 511) / 512;
         FsTimeStampRaw ts;
-        if (!dir && R_SUCCEEDED(fsFsGetFileTimeStampRaw(sdmc_fs(), fs_path(p), &ts)) && ts.is_valid) {
+        char card[FS_MAX_PATH];
+        if (!dir && name_to_card(fs_path(p), card) && R_SUCCEEDED(fsFsGetFileTimeStampRaw(sdmc_fs(), card, &ts)) && ts.is_valid) {
             o->st_mtim.tv_sec = nx_local_to_utc(ts.modified); o->st_atim.tv_sec = nx_local_to_utc(ts.accessed);
             o->st_ctim.tv_sec = nx_local_to_utc(ts.created);
         }
@@ -557,8 +559,8 @@ lx_DIR *lx_opendir(const char *p) {
     if ((p[0] == '/' || !strncmp(p, "sdmc:/", 6)) && sdmc_fs()) {
         lx_DIR *r = calloc(1, sizeof *r);
         snprintf(r->base, sizeof r->base, "%s", fs_path(p));
-        FsDir fd;
-        if (R_FAILED(fsFsOpenDirectory(sdmc_fs(), r->base, FsDirOpenMode_ReadDirs | FsDirOpenMode_ReadFiles, &fd))) { free(r); errno = ENOENT; return NULL; }
+        FsDir fd; char card[FS_MAX_PATH];
+        if (!name_to_card(r->base, card) || R_FAILED(fsFsOpenDirectory(sdmc_fs(), card, FsDirOpenMode_ReadDirs | FsDirOpenMode_ReadFiles, &fd))) { free(r); errno = ENOENT; return NULL; }
         s64 cap = 0, got;
         for (;;) {
             if (r->n == cap) r->buf = realloc(r->buf, (cap = cap ? cap * 2 : 64) * sizeof *r->buf);
@@ -580,9 +582,9 @@ struct lx_dirent64 *lx_readdir64(lx_DIR *d) {
         FsDirectoryEntry *f = &d->buf[d->i++];
         memset(&d->e, 0, sizeof d->e); d->e.d_reclen = sizeof d->e;
         d->e.d_type = f->type == FsDirEntryType_Dir ? 4 : 8;
-        snprintf(d->e.d_name, sizeof d->e.d_name, "%s", f->name);
+        name_from_card(f->name, d->e.d_name, sizeof d->e.d_name);
         char full[PATH_MAX + 260];
-        snprintf(full, sizeof full, "%s%s%s", d->base, d->base[strlen(d->base) - 1] == '/' ? "" : "/", f->name);
+        snprintf(full, sizeof full, "%s%s%s", d->base, d->base[strlen(d->base) - 1] == '/' ? "" : "/", d->e.d_name);
         sc_put(full, f->file_size, f->type == FsDirEntryType_Dir);
         return &d->e;
     }
@@ -1240,9 +1242,9 @@ int lx_rmdir(const char *p) {
     sc_drop(fs_path(p));
     int r = rmdir(p);
     if (r && errno == EIO && sdmc_fs()) {
-        char path[FS_MAX_PATH]; snprintf(path, sizeof path, "%s", fs_path(p));
+        char path[FS_MAX_PATH];
         FsDir d; s64 n = 0;
-        if (R_SUCCEEDED(fsFsOpenDirectory(sdmc_fs(), path, FsDirOpenMode_ReadDirs | FsDirOpenMode_ReadFiles, &d))) {
+        if (name_to_card(fs_path(p), path) && R_SUCCEEDED(fsFsOpenDirectory(sdmc_fs(), path, FsDirOpenMode_ReadDirs | FsDirOpenMode_ReadFiles, &d))) {
             if (R_SUCCEEDED(fsDirGetEntryCount(&d, &n)) && n > 0) errno = ENOTEMPTY;
             fsDirClose(&d);
         }

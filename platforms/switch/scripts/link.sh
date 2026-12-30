@@ -38,6 +38,7 @@ mkdir -p obj
 aarch64-none-elf-gcc $CF -I"$OUT/ext/sqlite-amalgamation-3530300" -c "$S/shim.c" -o obj/shim.o
 aarch64-none-elf-gcc $CF -c "$S/main.c" -o obj/main.o
 aarch64-none-elf-gcc $CF -c "$S/net.c" -o obj/net.o
+aarch64-none-elf-gcc $CF -c "$S/names.c" -o obj/names.o
 aarch64-none-elf-gcc $CF -c "$S/tls.c" -o obj/tls.o
 aarch64-none-elf-gcc $CF -c "$S/exc.S" -o obj/exc.o
 # The home-menu forwarder's program: patched nx-hbloader (deps), its title id in the NPDM; forwarder.c embeds both.
@@ -64,7 +65,7 @@ R=${R:-rt-link} N=${N:-natives/prefix/lib} B=${B:-bgfx/prefix/lib} F=${FFMPEG_LI
 NRO=${NRO:-$ROOT/out/package/Waddamburo.nro}
 aarch64-none-elf-g++ -specs="$DEVKITPRO/libnx/switch.specs" -g $ARCH -Wl,--eh-frame-hdr -Wl,--wrap=__syscall_thread_create \
   -Wl,--wrap=__syscall_thread_join -Wl,--wrap=nvMapCreate -Wl,--wrap=nvAddressSpaceMap -Wl,-Map,app.map -o app.elf \
-  obj/main.o obj/shim.o obj/net.o obj/tls.o obj/exc.o obj/forwarder.o obj/present.o obj/sdl3nx.o $R/app.o $R/libbootstrapper.o obj/cryptonx.o \
+  obj/main.o obj/shim.o obj/net.o obj/names.o obj/tls.o obj/exc.o obj/forwarder.o obj/present.o obj/sdl3nx.o $R/app.o $R/libbootstrapper.o obj/cryptonx.o \
   -Wl,--start-group $R/libRuntime.WorkstationGC.a $R/libSystem.Native.a $R/libSystem.Globalization.Native.a \
   $R/libSystem.IO.Compression.Native.a $R/libSystem.Net.Security.Native.a $R/libSystem.Security.Cryptography.Native.OpenSsl.a \
   $R/libbrotlienc.a $R/libbrotlidec.a $R/libbrotlicommon.a $R/libeventpipe-disabled.a $R/libstandalonegc-disabled.a \
