@@ -175,7 +175,8 @@ dotnet run --project src/Waddamburo.App -c Release -- "/path/to/USRDIR"
 
 `eng/package.sh macos` builds the ad-hoc signed `Waddamburo.app` and
 `out/package/Waddamburo-macos-arm64.zip`. Without a Developer ID signature, macOS asks once:
-right-click the app and choose Open. macOS releases do not update themselves yet.
+right-click the app and choose Open. macOS releases do not update themselves yet. Settings, scores and an imported
+Green are in `~/Library/Application Support/Waddamburo`, outside the app, so replacing it keeps them.
 
 ### iOS
 

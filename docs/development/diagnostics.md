@@ -174,6 +174,9 @@ caution screen, then one of the `data/movie/attract_cm_###.pam` commercials in t
 Waddamburo keeps its own files together in a `waddamburo` folder in that root: `config.cfg`,
 `accounts.json`, `scores.db` and `avatars`, plus `cache/upscaled` (upscaled textures) and
 `cache/vgmstream` (Nijiiro songs as sent to a phone); files from older versions move there on first start.
+Without a USRDIR of its own, a release keeps `waddamburo` and `custom_songs` next to itself, with the `Green` it imports
+beside them (`GameDataLayout.OwnFolder`): Program Files and the like use `%LOCALAPPDATA%\Waddamburo` instead, a Mac always
+`~/Library/Application Support/Waddamburo`. Up to v0.39.0 the two were inside that `Green`; the first start moves them up.
 Cabinet settings live in `waddamburo/config.cfg` (written with defaults on first run):
 `free_play`, `credits_per_coin`, `credits_1p`, `credits_2p`, `songs_per_session`,
 `fullscreen`, `console`, `auto_update` and `renderer` (`auto`, or `vulkan`/`gles`/`opengl`/`d3d11`/`metal` to force a GPU backend). Scores go to `server` (default `https://taikonline.com`; `server =` left empty plays offline). The file records its `config_version`; a

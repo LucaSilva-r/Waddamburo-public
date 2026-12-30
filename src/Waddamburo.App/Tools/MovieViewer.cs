@@ -49,7 +49,7 @@ internal static class MovieViewer
         Console.WriteLine($"Skin: {root}");
         var data = Environment.GetCommandLineArgs().FirstOrDefault(arg => arg.StartsWith("--data=", StringComparison.Ordinal))?[7..]
             ?? GameDataLayout.DefaultRoot();
-        var library = new Waddamburo.Editor.SkinLibrary(Path.Combine(Path.GetFullPath(data), "waddamburo"),
+        var library = new Waddamburo.Editor.SkinLibrary(GameDataLayout.OwnFolder(Path.GetFullPath(data), "waddamburo"),
             Waddamburo.Game.Scenes.InstalledSkins.Bundled, Waddamburo.Game.Scenes.InstalledSkins.Starter);
         while (true)
         {
@@ -231,7 +231,7 @@ internal static class MovieViewer
             invoke(invocation);
         var dataRoot = data ?? Environment.GetCommandLineArgs().FirstOrDefault(arg => arg.StartsWith("--data=", StringComparison.Ordinal))?[7..]
             ?? GameDataLayout.DefaultRoot();
-        var appHome = Boot.AppHome ?? Path.Combine(dataRoot, BuildInfo.Nightly ? "waddamburo-nightly" : "waddamburo");
+        var appHome = Boot.AppHome ?? GameDataLayout.OwnFolder(dataRoot, BuildInfo.Nightly ? "waddamburo-nightly" : "waddamburo");
         var translationPrefPath = Path.Combine(appHome, "translation-project.txt");
         string? savedTranslationRoot = null;
         try

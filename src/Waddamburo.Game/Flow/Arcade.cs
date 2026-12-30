@@ -145,7 +145,7 @@ public sealed partial record ArcadeSettings
         """,
         """
         # Song folders (home mode, or arcade_libraries; also set from the Settings menu). tja_folder: custom TJA songs, empty =
-        # custom_songs beside the game data. nijiiro_folder: a Nijiiro installation, empty = none.
+        # custom_songs beside the waddamburo folder. nijiiro_folder: a Nijiiro installation, empty = none.
         tja_folder =
         nijiiro_folder =
         # nijiiro_songs: list the Nijiiro installation's songs; false = only its screens are used.
@@ -882,7 +882,7 @@ public sealed partial record ArcadeSettings
     /// <summary>The forced GPU backend (vulkan, gles, opengl, d3d11, metal), or null for auto.</summary>
     public string? Renderer { get; init; }
 
-    /// <summary>The custom TJA library (null: custom_songs beside the game data).</summary>
+    /// <summary>The custom TJA library (null: custom_songs beside the waddamburo folder).</summary>
     public string? TjaFolder { get; init; }
 
     /// <summary>The player's active gameplay layout (modcharts/layouts/&lt;name&gt;.wddmod); null: the stock screen.</summary>

@@ -4,10 +4,10 @@ namespace Waddamburo.App.Cli;
 
 /// <summary>
 /// Resolves the stable paths used by a normal game boot from one USRDIR root. Waddamburo's own files
-/// (settings, accounts, scores, avatars, caches) live together in <see cref="Home"/>
-/// (USRDIR/waddamburo); custom_songs stays at the root, as the user's own song folder. A nightly keeps its own
-/// (USRDIR/waddamburo-nightly, first a copy of the stable one) so it never writes the stable build's settings or
-/// scores; the cache stays shared.
+/// (settings, accounts, scores, avatars, caches) live together in <see cref="Home"/>, the waddamburo folder;
+/// custom_songs beside it is the user's own song folder. Both are beside Waddamburo itself: in a game's USRDIR, or
+/// next to the Green it imports (<see cref="OwnFolder"/>). A nightly keeps its own (waddamburo-nightly, first a copy
+/// of the stable one) so it never writes the stable build's settings or scores; the cache stays shared.
 /// </summary>
 internal sealed partial record GameDataLayout(
     string Root,
@@ -44,12 +44,14 @@ internal sealed partial record GameDataLayout(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(root);
         var fullRoot = Path.GetFullPath(root);
-        requireDirectory(fullRoot, "game data root");
+        var top = above(fullRoot);
+        if (top is null) // Green beside Waddamburo is there only once imported.
+            requireDirectory(fullRoot, "game data root");
         requireGreen(fullRoot);
 
         var lumen = Path.Combine(fullRoot, "data", "lumendata", "packed");
         var don = Path.Combine(fullRoot, "data", "don3d");
-        var tja = Boot.TjaFolder ?? Path.Combine(fullRoot, "custom_songs");
+        var tja = Boot.TjaFolder ?? OwnFolder(fullRoot, "custom_songs");
         var sound = Path.Combine(fullRoot, "data", "sound");
         // None of the game data has to be there (docs/development/free-movies.md): without Don-chan's data
         // he is not drawn, without the sound data the game is silent, and a movie the data lacks is the engine's
@@ -63,13 +65,21 @@ internal sealed partial record GameDataLayout(
 
         // On a phone the game folder is one the player fills (from a PC): Waddamburo's own files go to the app's
         // private storage instead.
-        var stableHome = Boot.AppHome ?? Path.Combine(fullRoot, "waddamburo");
+        var stableHome = Boot.AppHome ?? OwnFolder(fullRoot, "waddamburo");
         if (Boot.AppHome is null)
             moveIntoHome(fullRoot, stableHome);
-        var home = BuildInfo.Nightly && Boot.AppHome is null ? Path.Combine(fullRoot, "waddamburo-nightly") : stableHome;
+        var home = BuildInfo.Nightly && Boot.AppHome is null ? OwnFolder(fullRoot, "waddamburo-nightly") : stableHome;
         if (home != stableHome && !Directory.Exists(home))
             seedNightly(stableHome, home);
         Directory.CreateDirectory(home);
+        if (top is not null)
+        {
+            var settings = Path.Combine(home, Waddamburo.Game.Flow.ArcadeSettings.FileName);
+            if (File.Exists(settings) && File.ReadAllText(settings) is var text && movedUp(text, fullRoot, top) is var moved && moved != text)
+                File.WriteAllText(settings, moved);
+            if (Directory.Exists(fullRoot) && !Directory.EnumerateFileSystemEntries(fullRoot).Any())
+                Directory.Delete(fullRoot);
+        }
         // The user's font when they supplied one, else the bundled one; the bundled fonts draw what it lacks.
         var bundled = BundledFonts.Extract(Path.Combine(home, "fonts"));
         var gameFont = fontOverride is null ? findTitleFont(fullRoot) : null;
@@ -96,6 +106,75 @@ internal sealed partial record GameDataLayout(
             CacheHome = stableHome, Shared = shared, GameFont = gameFont is not null,
             Bundled = (bundled.Title, [bundled.Hangul, bundled.Fallback]),
         };
+    }
+
+    /// <summary>
+    /// One of Waddamburo's own folders (waddamburo, custom_songs) for the game folder <paramref name="root"/>: inside a
+    /// game's USRDIR, beside the Green Waddamburo imports itself. Until v0.39.0 they were inside that Green too: moved up
+    /// at the first start.
+    /// </summary>
+    public static string OwnFolder(string root, string name)
+    {
+        if (above(root) is not { } top)
+            return Path.Combine(root, name);
+        // A nightly moves only its own: the stable build beside it may be older and still look in Green.
+        return moveUp(Path.GetFullPath(root), top, name, move: BuildInfo.Nightly == name.EndsWith("-nightly", StringComparison.Ordinal));
+    }
+
+    // The folder Waddamburo's own folders are in when it is not the game folder: the one its Green is in, unless that is
+    // a game's USRDIR itself (another release's, with a Green imported into it), whose folders are its own.
+    private static string? above(string root) =>
+        Boot.AppHome is null && !Waddamburo.Platform.Sdl.PlatformInfo.IsSwitch
+        && Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) == ImportRoot
+        && Path.GetDirectoryName(ImportRoot) is { } top && !Directory.Exists(Path.Combine(top, "data", "lumendata", "packed"))
+            ? top : null;
+
+    /// <summary>Where <paramref name="name"/> is, moved from <paramref name="from"/> to <paramref name="to"/> when it can be:
+    /// never over anything, and one that can't move stays in use where it is.</summary>
+    internal static string moveUp(string from, string to, string name, bool move = true)
+    {
+        string before = Path.Combine(from, name), now = Path.Combine(to, name);
+        if (!Directory.Exists(before))
+            return now;
+        if (!Directory.Exists(now))
+            return move && moved(before, now) ? now : before;
+        // Songs in both folders: the older one's join the others. Two homes don't mix, the one beside Waddamburo is used.
+        if (move && name == "custom_songs")
+            foreach (var entry in Directory.GetFileSystemEntries(before))
+                if (Path.Combine(now, Path.GetFileName(entry)) is var target && !Path.Exists(target))
+                    moved(entry, target);
+        return now;
+    }
+
+    private static bool moved(string from, string to)
+    {
+        // A relative link would point elsewhere from the new place.
+        if (new FileInfo(from).LinkTarget is { } link && !Path.IsPathFullyQualified(link))
+            return false;
+        try
+        {
+            Directory.Move(from, to); // a file too
+            Console.WriteLine($"Moved {from} to {to}.");
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"{from} stays: {exception.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>The settings with the folders moved out of <paramref name="from"/> named where they are now.</summary>
+    internal static string movedUp(string settings, string from, string to)
+    {
+        foreach (var name in new[] { "custom_songs", "waddamburo", "waddamburo-nightly" })
+        {
+            string before = Path.Combine(from, name), now = Path.Combine(to, name);
+            if (!Directory.Exists(before) && Directory.Exists(now))
+                settings = System.Text.RegularExpressions.Regex.Replace(settings,
+                    System.Text.RegularExpressions.Regex.Escape(before) + @"(?=[\\/|\s]|$)", _ => now);
+        }
+        return settings;
     }
 
     // iOS moves the app's files to a folder of a new name with every update: the paths kept in the settings (the
@@ -236,11 +315,11 @@ internal sealed partial record GameDataLayout(
         // A dump imported by the first start's setup (or one dropped next to a Katsu-Don USRDIR).
         if (HasGreen(ImportRoot))
             return ImportRoot;
-        // No Green anywhere: the folder an import will fill (made empty now), so the home (settings, scores) stays the
-        // same one after Settings › General › Import Taiko Green.
+        // No Green anywhere: the folder an import will fill (it makes it), so the home (settings, scores) stays the same
+        // one after Settings › General › Import Taiko Green.
         return directory is not null && Directory.Exists(Path.Combine(directory, "data", "lumendata", "packed"))
             ? directory
-            : Directory.CreateDirectory(ImportRoot).FullName;
+            : ImportRoot;
     }
 
     /// <summary>The Green the first start's setup filled (started even when not whole: START ANYWAY).</summary>
@@ -251,16 +330,23 @@ internal sealed partial record GameDataLayout(
         Path.GetDirectoryName(Environment.GetEnvironmentVariable("APPIMAGE") ?? Environment.ProcessPath);
 
     /// <summary>Where a PC's first start imports the player's own dump: Green beside Waddamburo (else this user's data
-    /// folder, when Waddamburo's own can't be written: Program Files).</summary>
+    /// folder, when Waddamburo's own can't be written: Program Files). A Mac's is always there: inside Waddamburo.app an
+    /// update would delete it, and beside the app is Applications.</summary>
     public static string ImportRoot { get; } = importRoot();
 
     private static string importRoot()
     {
+        var own = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Waddamburo");
+        if (OperatingSystem.IsMacOS() && ExecutableFolder is { } bundle && bundle.EndsWith(".app/Contents/MacOS", StringComparison.Ordinal))
+        {
+            Directory.CreateDirectory(own);
+            return moveUp(bundle, own, "Green"); // where v0.39.0 and before had it
+        }
         if (ExecutableFolder is { } folder)
             try
             {
                 var green = Path.Combine(folder, "Green");
-                if (Directory.Exists(green))
+                if (Directory.Exists(green) || Directory.Exists(Path.Combine(folder, BuildInfo.Nightly ? "waddamburo-nightly" : "waddamburo")))
                     return green;
                 // Not made here (every start asks): only whether Waddamburo's folder takes a file.
                 var probe = Path.Combine(folder, ".waddamburo-write-test");
@@ -271,7 +357,7 @@ internal sealed partial record GameDataLayout(
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
             }
-        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Waddamburo", "Green");
+        return Path.Combine(own, "Green");
     }
 
     /// <summary>Whether <paramref name="root"/> holds a Green the game can start on: Green's (not another release's,

@@ -19,7 +19,7 @@ public static class Boot
     public static string[] RestartArguments { get; private set; } = [];
 
     /// <summary>Where Waddamburo keeps its own files (settings, scores, caches) when they cannot live beside the game
-    /// data: the app's private storage on a phone. Null on desktop (USRDIR/waddamburo).</summary>
+    /// data: the app's private storage on a phone. Null on desktop (<see cref="Cli.GameDataLayout.OwnFolder"/>).</summary>
     public static string? AppHome { get; set; }
 
     /// <summary>Where the files a player opens themselves go (config.cfg, crash logs, screenshots) when
@@ -29,7 +29,7 @@ public static class Boot
     /// <summary>Opens the app's files in the system's file screen (a phone: its document provider); null where there is none.</summary>
     public static Action? OpenGameFiles { get; set; }
 
-    /// <summary>The custom TJA folder when the app keeps its own (the phone's Custom Songs); null: USRDIR/custom_songs.</summary>
+    /// <summary>The custom TJA folder when the app keeps its own (the phone's Custom Songs); null: custom_songs beside the waddamburo folder.</summary>
     public static string? TjaFolder { get; set; }
 
     /// <summary>Other releases' folders the app keeps (the phone's Arcade, Wii and Wii U subfolders), listed with

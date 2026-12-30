@@ -122,8 +122,10 @@ To change keys or set up a controller or MIDI drum, open **Escape → Settings �
 Open **Escape → Settings** to change language, volume, graphics, controls, and timing.
 See the [settings map](docs/settings-map.md) for all sections and submenus.
 
-- **Songs:** choose your TJA or osu! library in **Settings → Libraries**. With a copy of Green, TJA charts in
-  `USRDIR/custom_songs` are found too.
+- **Songs:** choose your TJA or osu! library in **Settings → Libraries**, or put TJA charts in a
+  `custom_songs` folder next to Waddamburo.
+- **Your files:** settings, scores and skins are in the `waddamburo` folder next to Waddamburo (on a Mac, in
+  `~/Library/Application Support/Waddamburo`). Keep it when you move or update the game.
 - **Slow PC?** Lower **Settings → Display → Render Resolution**.
 
 Press **F8 during a local single-player song** to open the effects editor. The current run becomes
@@ -248,8 +250,10 @@ or Nijiiro**でデータを選びます。キーが足りなければ、同じ�
 
 **Escape → Settings**から言語、音量、画質、操作、タイミングを変更できます。
 
-- **曲：** **Settings → Libraries**でTJAまたはosu!のライブラリを指定してください。グリーンVer.をお持ちの場合は、
-  `USRDIR/custom_songs`のTJA譜面も読み込まれます。
+- **曲：** **Settings → Libraries**でTJAまたはosu!のライブラリを指定するか、Waddamburoと同じ場所の`custom_songs`フォルダーに
+  TJA譜面を入れてください。
+- **データの場所：** 設定、スコア、スキンはWaddamburoと同じ場所の`waddamburo`フォルダーにあります（Macでは
+  `~/Library/Application Support/Waddamburo`）。移動や更新のときも残しておいてください。
 - **動作が重い場合：** **Settings → Display → Render Resolution**を下げてください。
 
 Windows・Linuxでのビルド、テスト、リリース用ファイルの作成、開発・翻訳への参加については、
