@@ -85,7 +85,8 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     public Func<Presentation.TextureBake?>? StartBake { get; init; }
 
     /// <summary>Without Taiko Green: start the game again into its import (<see cref="Boot.ImportGreenArgument"/>).</summary>
-    public Action? ImportGreen { get; init; }
+    /// <remarks>True: there is a whole Green already, which stays until the new one is whole.</remarks>
+    public Action<bool>? ImportGreen { get; init; }
 
     /// <summary>Start the game again into a frontend module's own import (<see cref="Boot.ImportGameArgument"/>), with the
     /// folder picked as a library of songs, if it is for one.</summary>
@@ -215,7 +216,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         () => title(page),
         () => rowsFor(page),
         Defaults: page is not (Page.Main or Page.Io or Page.Bookkeeping or Page.Connection or Page.Pads
-            or Page.Buttons or Page.AddSongs or Page.Releases or Page.WiiReleases or Page.NijiiroInstalls),
+            or Page.Buttons or Page.AddSongs or Page.Releases or Page.WiiReleases or Page.GreenGame or Page.NijiiroInstalls),
         // I/O TEST tests the drum, so it doesn't move there; SOUND TEST is driven by it (each move a ka, each pick a don).
         DrumTest: page is Page.Io,
         Back: page == Page.Main ? close : null,
@@ -285,8 +286,6 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
                 new(S("service.yes"), Enter: () => finish(() => SwitchMode?.Invoke(_settings with { Frontend = kind }))),
             ]));
     }
-
-    private void confirmImport() => confirmImport(S("service.import_green"), () => ImportGreen?.Invoke());
 
     private void confirmImport(string title, Action import) => _menu.Push(new OverlayPage(
         () => title,
@@ -713,7 +712,6 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             new(S("service.games"), 400, Cyan: true),
             .. greenRow(),
             .. Frontends.FrontendModules.For(FrontendKind.Nijiiro) is { } module ? [nijiiroRow(module)] : (Row[])[],
-            .. options(page).Where(static row => row.Label == S("settings.nijiiro_songs")),
             new(S("service.songs"), 400, Gap: true, Cyan: true),
             new(title(Page.AddSongs), 400, Enter: () => open(Page.AddSongs), Colour: static () => OverlayMenu.Green, Hint: S("service.add_songs.hint")),
             PlatformInfo.IsMobile
@@ -731,7 +729,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
                 groupRow(S("service.arcade_releases"), Page.Releases, arcadeFolders()),
                 groupRow(S("service.wii_releases"), Page.WiiReleases, wiiFolders()),
             ],
-            .. options(page).Where(static row => row.Label != S("settings.nijiiro_songs")).Select(static (row, index) => index == 0 ? row with { Gap = true } : row),
+            .. options(page).Select(static (row, index) => index == 0 ? row with { Gap = true } : row),
             new(S("service.rehash"), 400, Enter: () => _rehash?.Invoke(),
                 Hint: S("service.rehash.hint")),
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
@@ -753,13 +751,23 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             new(S("service.add_official"), 400, Gap: true, Enter: () => pick("official", null), Hint: S("service.add_official.hint")),
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
         ],
+        // A game that is there: its songs, its import. (One that isn't goes straight to its import.)
+        Page.GreenGame =>
+        [
+            .. options(page),
+            // Never over a Green a PC uses where the player keeps it.
+            .. ImportGreen is not null && !greenInPlace ? [new(S("service.import_again"), 400, Enter: importGreen, Colour: static () => OverlayMenu.Green,
+                Hint: S("service.import_again.hint"))] : (Row[])[],
+            new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
+        ],
         Page.NijiiroInstalls =>
         [
-            .. ArcadeSettings.Folders(_settings.NijiiroFolder).Select(folder => new Row(S("service.nijiiro").Trim(), 400, () => folderName(folder), 640,
+            .. options(page),
+            .. Frontends.FrontendModules.For(FrontendKind.Nijiiro) is { } nijiiro ? importRows(nijiiro) : [],
+            // Where it is used from (more of them come by Add Songs); a phone's is the one it imported.
+            .. (PlatformInfo.IsMobile ? [] : ArcadeSettings.Folders(_settings.NijiiroFolder)).Select(folder => new Row(S("service.game.folder"), 400, () => folderName(folder), 640,
                 Enter: () => set(s => s with { NijiiroFolder = ArcadeSettings.JoinFolders(ArcadeSettings.Folders(s.NijiiroFolder).Where(f => f != folder)) }),
                 Hint: problemOf(folder) ?? S("service.remove.hint"), Colour: folderColour(folder))),
-            new(S("service.add_official"), 400, Gap: true, Enter: () => pick("official", null), Hint: S("service.add_official.hint")),
-            .. Frontends.FrontendModules.For(FrontendKind.Nijiiro) is { } nijiiro ? importRows(nijiiro) : [],
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
         ],
         _ => [],
@@ -769,30 +777,36 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     private static IEnumerable<Row> gameFiles() => Boot.OpenGameFiles is { } files
         ? [new(S("menu.game_files"), 400, Enter: files, Colour: static () => OverlayMenu.Green, Hint: S("service.game_files.hint"))] : [];
 
-    // Taiko Green: there, or its import (the game starts again into it), also when files are missing.
+    private static bool greenInstalled => Boot.HasGreenData && !Boot.GreenIncomplete;
+
+    // A PC's Green outside the folder an import fills.
+    private static bool greenInPlace => !PlatformInfo.IsMobile && !PlatformInfo.IsSwitch && Boot.GreenRoot is { } root
+        && Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) != Cli.GameDataLayout.ImportRoot;
+
+    private void importGreen() => confirmImport(S("service.import_green"), () => ImportGreen?.Invoke(greenInstalled));
+
+    // Taiko Green: how it is, and its page; its import when it is not there or lacks files.
     private IEnumerable<Row> greenRow()
     {
-        var (there, import) = (Boot.HasGreenData && !Boot.GreenIncomplete, ImportGreen);
-        if (!there && import is null)
+        if (!greenInstalled && ImportGreen is null)
             return [];
         return [new Row(S("service.frontend.green"), 400,
-            () => S(there ? "service.game.installed" : Boot.HasGreenData ? "service.game.incomplete" : "service.game.not_installed"), 640,
-            Enter: there ? null : confirmImport, Colour: there ? static () => OverlayMenu.Green : static () => OverlayMenu.Yellow,
-            Hint: S("service.import_green.hint"))];
+            () => S(greenInstalled ? "service.game.installed" : Boot.HasGreenData ? "service.game.incomplete" : "service.game.not_installed"), 640,
+            // A cabinet's in its own place has neither a choice of songs nor an import.
+            Enter: !greenInstalled ? importGreen : greenInPlace && !options(Page.GreenGame).Any() ? null : () => open(Page.GreenGame), Colour: greenInstalled ? static () => OverlayMenu.Green : static () => OverlayMenu.Yellow,
+            Hint: S(greenInstalled ? "service.game.hint" : "service.import_green.hint"))];
     }
 
-    // Taiko Nijiiro: its installations where they are used in place (a PC, the Switch), else its import.
+    // Taiko Nijiiro: how it is, and its page; its import when it is not there.
     private Row nijiiroRow(Frontends.FrontendModule module)
     {
         var folders = ArcadeSettings.Folders(_settings.NijiiroFolder);
         var (state, problem) = nijiiroState(module, folders);
-        var importable = ImportGame is not null && module.Import is not null;
         return new Row(FrontendName(module.Kind), 400, () => S(state), 640,
-            Enter: !PlatformInfo.IsMobile && (folders.Count > 0 || !importable) ? () => open(Page.NijiiroInstalls)
-                : importable ? importRows(module).Single().Enter : null,
+            Enter: folders.Count == 0 && importRows(module).FirstOrDefault() is { } import ? import.Enter : () => open(Page.NijiiroInstalls),
             Colour: folders.Any(folder => problemOf(folder) is not null) || problem ? static () => OverlayMenu.Red
                 : folders.Count > 0 ? static () => OverlayMenu.Green : static () => OverlayMenu.Yellow,
-            Hint: folders.Select(problemOf).FirstOrDefault(static why => why is not null) ?? S("service.import_game.hint"));
+            Hint: folders.Select(problemOf).FirstOrDefault(static why => why is not null) ?? S(folders.Count > 0 ? "service.game.hint" : "service.import_game.hint"));
     }
 
     // Worked out once for the folders set: the rows are asked for every frame, and an SD card answers slowly.
@@ -879,7 +893,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     private IEnumerable<Row> importRows(Frontends.FrontendModule module)
     {
         if (ImportGame is { } import && module.Import is not null)
-            yield return new Row(module.ImportLabel, 400, Enter: () => confirmImport(module.ImportLabel, () => import(module.Kind, null)),
+            yield return new Row(string.IsNullOrEmpty(_settings.NijiiroFolder) ? module.ImportLabel : S("service.import_again"), 400, Enter: () => confirmImport(module.ImportLabel, () => import(module.Kind, null)),
                 Colour: static () => OverlayMenu.Green, Hint: S("service.import_game.hint"));
     }
 
@@ -970,7 +984,8 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         Page.AddSongs => S("service.add_songs"),
         Page.Releases => S("service.arcade_releases"),
         Page.WiiReleases => S("service.wii_releases"),
-        Page.NijiiroInstalls => S("service.nijiiro_installs"),
+        Page.GreenGame => S("service.frontend.green"),
+        Page.NijiiroInstalls => S("service.frontend.nijiiro"),
         _ => "",
     };
 

@@ -164,8 +164,9 @@ public static class Boot
         // Settings › Games & Songs › Taiko Green: the game started again into the setup (a phone's own, else the PC's file picker,
         // the Switch's pairing too), before the window; then on as usual, on the Green it filled when it did.
         string? imported = null;
-        if (s_startingUp && a.Raw.Contains(ImportGreenArgument))
-            imported = ImportGreen is { } platform ? platform() : desktopImport(a);
+        var again = a.Raw.Contains(ImportGreenAgainArgument);
+        if (s_startingUp && (again || a.Raw.Contains(ImportGreenArgument)))
+            imported = ImportGreen is { } platform ? platform(again) : desktopImport(a, again);
         GameDataLayout? early = null;
         Waddamburo.Game.Flow.ArcadeSettings? earlyArcade = null;
         try
@@ -187,6 +188,12 @@ public static class Boot
         ReleaseConsole.CrashFolder = Path.Combine(layout.Shared, "logs");
         ReleaseConsole.LogToFile();
         Console.WriteLine($"Game data: {layout.Root}");
+        // An import cut while it moved its files in (SongSyncStaging.PublishAll): the rest is moved in now.
+        try { Sync.SongSyncStaging.Recover(layout.Root); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Console.Error.WriteLine($"Taiko Green's import was not finished: {exception.Message}");
+        }
         // Cabinet settings (free play, credits, songs per session) beside the game data.
         var arcadePath = Path.Combine(layout.Shared, Waddamburo.Game.Flow.ArcadeSettings.FileName);
         var arcade = earlyArcade ?? Waddamburo.Game.Flow.ArcadeSettings.LoadOrCreate(arcadePath);
@@ -208,7 +215,7 @@ public static class Boot
                 Waddamburo.Game.Flow.ArcadeSettings.SaveMenuSettings(arcadePath, arcade = filled, mode: true);
         }
         // Green requires its own movies. Nijiiro loads its movies separately.
-        HasGreenData = Directory.Exists(layout.LumenRoot);
+        (HasGreenData, GreenRoot) = (Directory.Exists(layout.LumenRoot), layout.Root);
         if (!HasGreenData && Frontends.Frontend.For(arcade).GameMovies)
         {
             Console.WriteLine("No Taiko Green data: Waddamburo's frontend.");
@@ -308,7 +315,7 @@ public static class Boot
         {
             // Again on the same game data (an import may have filled another folder: a phone's Green/USRDIR).
             RestartArguments = [.. a.Raw.Where(argument => !argument.StartsWith("--benchmark", StringComparison.Ordinal)
-                && argument != ImportGreenArgument && !argument.StartsWith(ImportGameArgument, StringComparison.Ordinal)
+                && argument != ImportGreenArgument && argument != ImportGreenAgainArgument && !argument.StartsWith(ImportGameArgument, StringComparison.Ordinal)
                 && !argument.StartsWith(ImportLibraryArgument, StringComparison.Ordinal) && (imported is null || !argument.StartsWith("--game-data=", StringComparison.Ordinal))),
                 .. imported is null ? (string[])[] : [$"--game-data={imported}"], .. GameShell.RestartArguments];
             return RestartExitCode;
@@ -333,9 +340,16 @@ public static class Boot
     /// <summary>The restart argument that opens Green's import before the game (<see cref="ImportGreen"/>).</summary>
     public const string ImportGreenArgument = "--import-green";
 
+    /// <summary>The same with a whole Green there already: it stays as it is until the new one is whole.</summary>
+    public const string ImportGreenAgainArgument = "--import-green-again";
+
+    /// <summary>The folder Green's data is in (or would be).</summary>
+    public static string? GreenRoot { get; private set; }
+
     /// <summary>A phone's Green import (its setup screen): the game data folder it filled, or null when closed.
     /// Null on a PC and the Switch (the file picker's import, <see cref="Sync.DesktopSetup"/>).</summary>
-    public static Func<string?>? ImportGreen { get; set; }
+    /// <remarks>Given true: <see cref="ImportGreenAgainArgument"/>.</remarks>
+    public static Func<bool, string?>? ImportGreen { get; set; }
 
     /// <summary>The restart argument that opens a frontend module's import before the game, followed by the module's kind.</summary>
     public const string ImportGameArgument = "--import-game=";
@@ -349,12 +363,12 @@ public static class Boot
     /// <summary>A phone's file picker for one zip, 7z or rar; null: the system's, by <see cref="SdlApplication"/>.</summary>
     public static Action<Action<IReadOnlyList<Sync.ImportSource>>>? PickArchive { get; set; }
 
-    private static string? desktopImport(BootArguments a)
+    private static string? desktopImport(BootArguments a, bool again)
     {
         // Into the folder the game runs on (named on the command line, the Switch launcher's; else the one beside it).
         var into = Path.GetFullPath(a.GameDataRoot ?? GameDataLayout.DefaultRoot());
         Directory.CreateDirectory(into);
-        if (!Sync.DesktopSetup.Run(into, pairing: PlatformInfo.IsSwitch))
+        if (!Sync.DesktopSetup.Run(into, pairing: PlatformInfo.IsSwitch, again))
             return null;
         GameDataLayout.Chosen = into;
         return into;

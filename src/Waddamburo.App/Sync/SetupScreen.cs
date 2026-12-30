@@ -22,8 +22,10 @@ public static class SetupScreen
     /// </summary>
     // preparing: true while the setup is not ready yet (its first look at the folder): a page with nothing to pick until
     // then (the Switch is slow to answer meanwhile). shown: once that page is on screen, so the look can start.
+    // again: a whole Green is there already and stays until the new one is whole; a copy from a PC waits until it is chosen,
+    // and the game can be gone back to at any time (false: nothing new).
     public static bool Run(GreenSetup? setup, Func<Cli.GreenSetupProgress> status, string greenFolder,
-        string? shot = null, DeviceImport? import = null, Func<bool>? preparing = null, Action? shown = null)
+        string? shot = null, DeviceImport? import = null, Func<bool>? preparing = null, Action? shown = null, bool again = false)
     {
         var frames = 0;
         var (application, fonts) = OpenWindow();
@@ -31,7 +33,9 @@ public static class SetupScreen
         using var menu = new OverlayMenu(application, fonts.Service);
         using var painter = new OverlayPainter(application, fonts.Service);
         var startAnyway = false;
-        OverlayRow[] anyway() => status().Essentials && import?.Busy != true
+        OverlayRow[] anyway() => again
+            ? import?.Busy == true ? [] : [new OverlayRow(Strings.T("first_setup.back_to_game"), Enter: application.RequestQuit)]
+            : status().Essentials && import?.Busy != true
             ? [new OverlayRow(Strings.T("first_setup.start_anyway"), Enter: () => { startAnyway = true; application.RequestQuit(); })] : [];
         (string, RenderColor) blank = ("", OverlayMenu.White);
         // Asked every frame: the network's state at most every two seconds (a system call each time).
@@ -45,6 +49,8 @@ public static class SetupScreen
         }
         (string, RenderColor) bar()
         {
+            if (again) // every file is there: only a copy from the other device has something to show
+                return setup?.Fraction is { } part ? ($"[{new string('#', (int)(part * 30))}{new string('-', 30 - (int)(part * 30))}] {part:P0}", OverlayMenu.Green) : blank;
             var progress = status();
             // While a copy from the other device runs: its bytes (the files are counted once it is over).
             var filled = setup?.Fraction is { } fraction ? (int)(fraction * 30) : progress.Received * 30 / Math.Max(1, progress.Total);
@@ -55,7 +61,7 @@ public static class SetupScreen
         var fromPc = new OverlayPage(() => Strings.T("first_setup.title"), () =>
             [
                 .. anyway(),
-                .. import is null ? [] : new[] { new OverlayRow(Strings.T("first_setup.import_back"), Enter: menu.Pop) },
+                .. import is null ? [] : new[] { new OverlayRow(Strings.T("first_setup.import_back"), Enter: () => { if (again) setup!.Pause(); menu.Pop(); }) },
             ],
             Centred: true, Legend: false, Body: () =>
             [
@@ -71,7 +77,7 @@ public static class SetupScreen
             [
                 online() ? (OverlayMenu.upper(Strings.T("first_setup.step_connect")), OverlayMenu.Cyan)
                     : (OverlayMenu.upper(Strings.T("first_setup.offline")), OverlayMenu.Red),
-                (OverlayMenu.upper(Strings.T(status().Essentials ? "first_setup.essentials" : "first_setup.auto")), OverlayMenu.Green),
+                (OverlayMenu.upper(Strings.T(!again && status().Essentials ? "first_setup.essentials" : "first_setup.auto")), OverlayMenu.Green),
                 (OverlayMenu.upper(Strings.T("first_setup.copy", greenFolder)), OverlayMenu.White),
             ]);
         if (import is null)
@@ -119,20 +125,20 @@ public static class SetupScreen
                     (Strings.T("first_setup.import_after"), OverlayMenu.Cyan),
                 ]);
             // Welcome: where Green's files come from.
-            menu.Open(new OverlayPage(() => Strings.T("first_setup.welcome_title"), () =>
+            menu.Open(new OverlayPage(() => Strings.T(again ? "service.import_green" : "first_setup.welcome_title"), () =>
                 [
                     new OverlayRow(Strings.T(desktop("first_setup.choose_import", "first_setup.choose_import_pc")), Enter: () => menu.Push(steps)),
-                    .. setup is null ? [] : new[] { new OverlayRow(Strings.T("first_setup.choose_pc"), Enter: () => menu.Push(fromPc)) },
+                    .. setup is null ? [] : new[] { new OverlayRow(Strings.T("first_setup.choose_pc"), Enter: () => { setup.Start(); menu.Push(fromPc); }) },
                     .. anyway(),
                 ],
                 Centred: true, Legend: false, Body: () =>
                 [
                     blank,
-                    (Strings.T("first_setup.welcome"), OverlayMenu.White),
+                    (Strings.T(again ? "first_setup.welcome_again" : "first_setup.welcome"), OverlayMenu.White),
                     blank,
                     (Strings.T("first_setup.welcome_ask"), OverlayMenu.Yellow),
                     // A PC: an extracted Green is used where it is, Waddamburo dropped into its USRDIR.
-                    .. PlatformInfo.IsMobile ? [] : new[] { blank, (Strings.T("first_setup.welcome_extracted_pc"), OverlayMenu.Cyan) },
+                    .. PlatformInfo.IsMobile || again ? [] : new[] { blank, (Strings.T("first_setup.welcome_extracted_pc"), OverlayMenu.Cyan) },
                 ]), home: true);
             if (Environment.GetEnvironmentVariable("WADDAMBURO_SETUP_PAGE") is { } page) // --setup-preview of the other pages
                 foreach (var next in page switch { "steps" => [steps], "importing" => [steps, importing], "pc" => new[] { fromPc }, _ => [] })
@@ -163,10 +169,10 @@ public static class SetupScreen
             var presses = new SdlKeyboardSnapshot(keys.Presses.Select(static press => press.Key));
             menu.Tick(presses, keys, menu.Page?.Tag == Browser && presses.IsDown(SdlKeyboardKey.Escape));
             // Complete from a PC: on by itself. An import's result stays until START (its notes are read first).
-            if (status().Complete && import is not { Busy: true } && import?.Message is null)
+            if ((again ? setup?.Done == true : status().Complete) && import is not { Busy: true } && import?.Message is null)
                 application.RequestQuit();
         });
-        return startAnyway || status().Complete || import?.Ready == true;
+        return startAnyway || (again ? setup?.Done == true : status().Complete) || import?.Ready == true;
     }
 
     /// <summary>A window for menus alone, before the game's own: the setup's and the other imports'.</summary>
@@ -270,6 +276,11 @@ public sealed class DeviceImport(string root, Action<Action<IReadOnlyList<Import
     /// <summary>How files are picked (the Switch's: the setup screen's own SD card browser).</summary>
     public Action<Action<IReadOnlyList<ImportSource>>> Picker { get; set; } = pick;
 
+    /// <summary>A whole Green is there: the new files wait beside it and are moved in together once every one was read, so
+    /// a damaged dump or a closed game changes nothing.</summary>
+    // ponytail: closed midway, what was read stays in the staging folder until the next import or sync of Green.
+    public bool Again { get; init; }
+
     private volatile Cli.DumpImport? _current;
     private volatile string? _done;
     private volatile bool _failed, _busy;
@@ -295,8 +306,8 @@ public sealed class DeviceImport(string root, Action<Action<IReadOnlyList<Import
     public string? Report { get; private set; }
 
     /// <summary>How the import goes, or how it went (null before one).</summary>
-    public (string Text, bool Failed)? Message => _current is { } current && _busy
-        ? (Strings.T("first_setup.importing", Volatile.Read(ref _index) + 1, _count, current.Progress, current.Files), false)
+    public (string Text, bool Failed)? Message => _busy && _current is not { } ? (Strings.T("first_setup.import_opening"), false)
+        : _current is { } current && _busy ? (Strings.T("first_setup.importing", Volatile.Read(ref _index) + 1, _count, current.Progress, current.Files), false)
         : _done is { } done ? (done, _failed) : null;
 
     public void Pick()
@@ -310,12 +321,15 @@ public sealed class DeviceImport(string root, Action<Action<IReadOnlyList<Import
         if (sources.Count == 0 || _busy)
             return;
         (_busy, _count, _index, _done, Note, Report) = (true, sources.Count, 0, null, null, null);
-        var import = _current = new Cli.DumpImport(root, Cli.GreenData.Match);
+        Ready = false;
+        var import = new Cli.DumpImport(Again ? SongSyncStaging.StagedFolder(root) : root, Cli.GreenData.Match) { Installed = Again ? root : null };
+        _current = Again ? null : import; // first what an earlier one left is cleared
         _ = Task.Run(() =>
         {
             var report = new System.Text.StringBuilder();
             var started = DateTimeOffset.Now;
             var problem = false;
+            var publishing = false;
             report.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"Waddamburo {BuildInfo.Version} import, {started:yyyy-MM-dd HH:mm:ss zzz}");
             report.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"Device: {Boot.DeviceName}, {System.Runtime.InteropServices.RuntimeInformation.OSDescription}, "
                 + $"{System.Runtime.InteropServices.RuntimeInformation.OSArchitecture}, .NET {Environment.Version}");
@@ -335,6 +349,9 @@ public sealed class DeviceImport(string root, Action<Action<IReadOnlyList<Import
                 if (Directory.Exists(root))
                     foreach (var leftover in Directory.EnumerateFiles(root, "*.import", SearchOption.AllDirectories))
                         File.Delete(leftover);
+                if (Again)
+                    SongSyncStaging.Clean(root);
+                _current = import;
                 string? broken = null;
                 foreach (var source in sources)
                 {
@@ -376,6 +393,17 @@ public sealed class DeviceImport(string root, Action<Action<IReadOnlyList<Import
                     }
                     Interlocked.Increment(ref _index);
                 }
+                if (Again && (broken is not null || import.Files == 0))
+                {
+                    (_done, _failed, problem) = (broken is null ? Strings.T("first_setup.import_none") : Strings.T("first_setup.import_damaged_again", broken), true, true);
+                    report.AppendLine().AppendLine("Green was left as it was.");
+                    return;
+                }
+                if (Again)
+                {
+                    publishing = true;
+                    SongSyncStaging.PublishAll(root);
+                }
                 var missing = Cli.GreenData.Missing(root);
                 var required = missing.Where(static path => !Cli.GreenData.IsSongFile(path)).ToList();
                 (_done, _failed) = (broken is not null && required.Count > 0 ? Strings.T("first_setup.import_damaged", broken, required.Count)
@@ -403,6 +431,9 @@ public sealed class DeviceImport(string root, Action<Action<IReadOnlyList<Import
             }
             finally
             {
+                if (Again && !publishing) // a publication cut midway is ended at the next start: its files stay
+                    try { SongSyncStaging.Clean(root); }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
                 var written = WriteReport(report.ToString(), started, root);
                 Report = problem ? written : null;
                 _busy = false;
@@ -444,12 +475,27 @@ public sealed class GreenSetup : IDisposable
     private long _fetched, _total;
     private volatile string? _message;
 
-    public GreenSetup(string name)
+    private volatile bool _active;
+    private CancellationTokenSource? _run; // the copy running, under _stop
+
+    /// <param name="name">How other devices list this one.</param>
+    /// <param name="wait">Looks for a PC only once <see cref="Start"/> says so (a Green is there already).</param>
+    public GreenSetup(string name, bool wait = false)
     {
-        Name = name;
+        (Name, _active) = (name, !wait);
         try { _pairing = new PairingListener(name); }
         catch (System.Net.Sockets.SocketException exception) { (_message, Failed) = (Strings.T("transfer.failed", exception.Message), true); }
         _copy = Task.Run(loop);
+    }
+
+    public void Start() => _active = true;
+
+    /// <summary>Stops the copy (it goes on where it was at the next <see cref="Start"/>).</summary>
+    public void Pause()
+    {
+        _active = false;
+        lock (_stop)
+            _run?.Cancel();
     }
 
     public string Name { get; }
@@ -480,12 +526,16 @@ public sealed class GreenSetup : IDisposable
 
     private async Task loop()
     {
-        var token = _stop.Token;
-        while (!token.IsCancellationRequested)
+        var closed = _stop.Token;
+        while (!closed.IsCancellationRequested)
         {
+            using var run = CancellationTokenSource.CreateLinkedTokenSource(closed);
+            var token = run.Token;
+            lock (_stop)
+                _run = run;
             try
             {
-                if (SyncWire.Paired().Any(static device => device.Serves) && ReceivedLibraries.GreenFolder is { } folder)
+                if (_active && SyncWire.Paired().Any(static device => device.Serves) && ReceivedLibraries.GreenFolder is { } folder)
                 {
                     var servers = await SyncClient.FindAsync(TimeSpan.FromSeconds(1.5), token).ConfigureAwait(false);
                     if (servers.Count == 0)
@@ -509,15 +559,24 @@ public sealed class GreenSetup : IDisposable
                     }
                 }
             }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            catch (OperationCanceledException) when (closed.IsCancellationRequested)
             {
                 return;
+            }
+            catch (Exception) when (!_active) // paused
+            {
+                (_message, Failed, _total) = (null, false, 0);
             }
             catch (Exception exception) when (exception is IOException or System.Net.Sockets.SocketException or OperationCanceledException or InvalidDataException or UnauthorizedAccessException)
             {
                 (_message, Failed, _total) = (Strings.T("transfer.failed", exception.Message), true, 0);
             }
-            try { await Task.Delay(3000, token).ConfigureAwait(false); }
+            finally
+            {
+                lock (_stop)
+                    _run = null;
+            }
+            try { await Task.Delay(_active ? 3000 : 300, closed).ConfigureAwait(false); }
             catch (OperationCanceledException) { return; }
         }
     }
@@ -539,7 +598,8 @@ internal static class SetupPreview
             var arrived = (int)Math.Min(Total, (Environment.TickCount64 - start) / 2);
             return new Cli.GreenSetupProgress(arrived, arrived, Total, arrived > Total / 3);
         }, "Android/data/org.waddamburo.game/files/Green", shot,
-            new DeviceImport(ReceivedLibraries.GreenFolder, static _ => { })); // the import row, picking nothing
+            new DeviceImport(ReceivedLibraries.GreenFolder, static _ => { }), // the import row, picking nothing
+            again: Environment.GetEnvironmentVariable("WADDAMBURO_SETUP_PAGE") == "again");
         return 0;
     }
 }

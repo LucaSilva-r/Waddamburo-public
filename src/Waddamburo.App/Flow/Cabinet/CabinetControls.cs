@@ -98,7 +98,7 @@ internal sealed class CabinetControls(GameShell shell, InputLatches input, Actio
         if (settings.SkinFolder != initialSkin || settings.Language != before.Language || settings.EnglishTitles != before.EnglishTitles
             || settings.TjaFolder != before.TjaFolder || settings.OsuFolder != before.OsuFolder || settings.OsuStableFolder != before.OsuStableFolder
             || settings.NijiiroFolder != before.NijiiroFolder || settings.StockFolders != before.StockFolders
-            || settings.ArcadeLibraries != before.ArcadeLibraries || settings.NijiiroSongs != before.NijiiroSongs || Cli.SongArchive.Added != _addedAtStart
+            || settings.ArcadeLibraries != before.ArcadeLibraries || settings.NijiiroSongs != before.NijiiroSongs || settings.GreenSongs != before.GreenSongs || Cli.SongArchive.Added != _addedAtStart
             || settings.CacheFolder != before.CacheFolder)
         {
             Console.WriteLine("Service menu left: a setting read at start changed, restarting.");

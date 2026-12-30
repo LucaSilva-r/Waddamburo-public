@@ -111,6 +111,7 @@ public sealed partial record ArcadeSettings
         optional("nijiiro_layout", static s => s.NijiiroLayout, static (s, v) => s with { NijiiroLayout = v }),
         optional("nijiiro_layout_2p", static s => s.NijiiroLayout2P, static (s, v) => s with { NijiiroLayout2P = v }),
         optional("nijiiro_folder", static s => s.NijiiroFolder, static (s, v) => s with { NijiiroFolder = v }),
+        flag("green_songs", static s => s.GreenSongs, static (s, v) => s with { GreenSongs = v }),
         flag("nijiiro_songs", static s => s.NijiiroSongs, static (s, v) => s with { NijiiroSongs = v }),
         text("nijiiro_datatable_key", static s => s.NijiiroDatatableKey, static (s, v) => s with { NijiiroDatatableKey = v }),
         text("nijiiro_fumen_key", static s => s.NijiiroFumenKey, static (s, v) => s with { NijiiroFumenKey = v }),

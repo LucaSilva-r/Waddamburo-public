@@ -19,6 +19,11 @@ public sealed class DumpImport(string root, Func<string, string?> match)
     /// (converted), and stays.</summary>
     public Func<string, long, bool>? Kept { get; init; }
 
+    /// <summary>Where the files are already, when root is a folder of its own for the new ones: one there at its size is
+    /// not written to root.</summary>
+    // ponytail: by size alone, as a resumed import; a damaged file of the right size stays.
+    public string? Installed { get; init; }
+
     /// <summary>A file is in its place, whole (written now, or found there): its path. From the thread that imports.</summary>
     public Action<string>? Landed { get; init; }
 
@@ -162,9 +167,10 @@ public sealed class DumpImport(string root, Func<string, string?> match)
         // A file met again in this import (an update over the base) is always written; one only left by an earlier,
         // cut import is kept when its size matches.
         var first = _seen.Add(path);
-        if (first && new FileInfo(target) is { Exists: true } existing && (existing.Length == size || Kept?.Invoke(target, size) == true))
+        var here = Installed is null ? target : Path.Combine(Installed, path);
+        if (first && new FileInfo(here) is { Exists: true } existing && (existing.Length == size || Kept?.Invoke(here, size) == true))
         {
-            Landed?.Invoke(target);
+            Landed?.Invoke(here);
             Interlocked.Increment(ref _files);
             return null;
         }

@@ -11,7 +11,7 @@ internal enum SettingsPage
 {
     Main, General, Game, Video, Lyrics, Drums, Controller, Pads, Buttons, Touch, Io,
     Sound, AudioAdvanced, Display, Scaling, Performance, Skin, SongSelect, Visuals, Stage, Lane, Hud,
-    Libraries, AddSongs, Releases, WiiReleases, NijiiroInstalls, Network, Connection, Coin, Cards, Bookkeeping, Developer
+    Libraries, GreenGame, AddSongs, Releases, WiiReleases, NijiiroInstalls, Network, Connection, Coin, Cards, Bookkeeping, Developer
 }
 
 /// <summary>
@@ -165,11 +165,16 @@ internal static class SettingsCatalog
         new(Setting: toggle("settings.upload_custom_songs", static s => s.UploadCustomSongs, static (s, v) => s with { UploadCustomSongs = v })),
         new(Setting: toggle("settings.upload_banner", static s => s.UploadBanner, static (s, v) => s with { UploadBanner = v })),
         new(Setting: toggle("settings.online_relay_only", static s => s.OnlineRelayOnly, static (s, v) => s with { OnlineRelayOnly = v })),
+        // A cabinet without the other libraries has the game's own songs alone.
+        new(SettingsPage.GreenGame),
+        new(Setting: toggle("settings.green_songs", static s => s.GreenSongs, static (s, v) => s with { GreenSongs = v }),
+            Shown: static s => s.EveryLibrary && Boot.HasGreenData),
+        new(SettingsPage.NijiiroInstalls),
+        new(Setting: toggle("settings.nijiiro_songs", static s => s.NijiiroSongs, static (s, v) => s with { NijiiroSongs = v }),
+            Shown: static s => !string.IsNullOrEmpty(s.NijiiroFolder)),
         new(SettingsPage.Libraries),
         new(Setting: toggle("settings.arcade_libraries", static s => s.ArcadeLibraries, static (s, v) => s with { ArcadeLibraries = v }),
             Shown: static s => !s.Home),
-        new(Setting: toggle("settings.nijiiro_songs", static s => s.NijiiroSongs, static (s, v) => s with { NijiiroSongs = v }),
-            Shown: static s => !string.IsNullOrEmpty(s.NijiiroFolder)),
         // Cache folder: this PC's user cache (the default; follows the user wherever the game is), the game
         // folder, or a path written in config.cfg (shown as custom, kept when chosen again).
         new(Setting: new(T("settings.cache_folder"),

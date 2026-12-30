@@ -148,6 +148,8 @@ public sealed partial record ArcadeSettings
         # custom_songs beside the waddamburo folder. nijiiro_folder: a Nijiiro installation, empty = none.
         tja_folder =
         nijiiro_folder =
+        # green_songs: list Taiko Green's songs; false = only its screens are used.
+        green_songs = true
         # nijiiro_songs: list the Nijiiro installation's songs; false = only its screens are used.
         nijiiro_songs = true
         # nijiiro_datatable_key / nijiiro_fumen_key: the AES keys Nijiiro's encrypted data tables and charts open with,
@@ -914,6 +916,9 @@ public sealed partial record ArcadeSettings
 
     /// <summary>Nijiiro installations, separated by | (null: none); see <see cref="Folders"/>.</summary>
     public string? NijiiroFolder { get; init; }
+
+    /// <summary>Taiko Green's songs are listed; off: it is there for its screens alone (its sync to other devices stays).</summary>
+    public bool GreenSongs { get; init; } = true;
 
     /// <summary>The Nijiiro installations' songs are listed; off: they are there for the screens alone (what an import without
     /// the songs sets).</summary>

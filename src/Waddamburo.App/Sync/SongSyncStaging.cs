@@ -99,6 +99,24 @@ internal sealed class SongSyncStaging
         published?.Invoke();
     }
 
+    /// <summary>Moves everything staged into its place, as one publication: cut midway, <see cref="Recover"/> ends it.</summary>
+    public static void PublishAll(string folder)
+    {
+        var staging = StagedFolder(folder);
+        if (!Directory.Exists(staging))
+            return;
+        lock (PublishLock)
+        {
+            recover(folder);
+            var journal = Path.Combine(folder, JournalName);
+            File.WriteAllLines(journal + ".part", Directory.EnumerateFiles(staging, "*", SearchOption.AllDirectories)
+                .Select(path => "+" + Path.GetRelativePath(staging, path).Replace('\\', '/')));
+            File.Move(journal + ".part", journal, overwrite: true);
+            recover(folder);
+        }
+        Clean(folder);
+    }
+
     public static void Recover(string folder)
     {
         lock (PublishLock)

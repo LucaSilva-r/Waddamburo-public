@@ -60,11 +60,11 @@ internal sealed class GameFolder(Activity activity)
     /// PC over Wi-Fi or USB tethering, a picked archive, a file manager) and what is still missing; once the boot's
     /// essentials are there the player may start anyway. The game data folder, or null when it was closed.
     /// </summary>
-    public string? Import()
+    public string? Import(bool again)
     {
         var green = Path.Combine(Root, Green);
         // Pairing listens only while the setup waits (later, Settings › Sync songs pairs and syncs).
-        using var setup = new GreenSetup(DeviceName);
+        using var setup = new GreenSetup(DeviceName, wait: again);
         var status = new GreenSetupProgress(0, 0, GreenData.FileCount, false);
         using var stop = new CancellationTokenSource();
         // Counted every three seconds off the screen's thread (~20,000 files).
@@ -78,9 +78,9 @@ internal sealed class GameFolder(Activity activity)
             }
         });
         // Imported into the folder the count looks at (a USRDIR copied in whole is completed where it is).
-        var import = new DeviceImport(gameRoot(green), Pick);
+        var import = new DeviceImport(gameRoot(green), Pick) { Again = again };
         var started = SetupScreen.Run(setup, () => Volatile.Read(ref status),
-            $"Android/data/{activity.PackageName}/files/{Green}", import: import);
+            $"Android/data/{activity.PackageName}/files/{Green}", import: import, again: again);
         stop.Cancel();
         poll.Wait();
         if (!started)

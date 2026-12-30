@@ -68,10 +68,10 @@ internal sealed class GameFolder(string root)
     /// Settings › Games &amp; Songs › Taiko Green (the game started again into it): the setup screen says how to send Green (from a
     /// PC over Wi-Fi, a picked archive, or the Files app). The game data folder, or null when it was closed.
     /// </summary>
-    public string? Import()
+    public string? Import(bool again)
     {
         var green = Path.Combine(Root, Green);
-        using var setup = new GreenSetup(DeviceName);
+        using var setup = new GreenSetup(DeviceName, wait: again);
         var status = new GreenSetupProgress(0, 0, GreenData.FileCount, false);
         using var stop = new CancellationTokenSource();
         var poll = Task.Run(async () =>
@@ -84,7 +84,7 @@ internal sealed class GameFolder(string root)
             }
         });
         var started = SetupScreen.Run(setup, () => Volatile.Read(ref status), $"Files › On My iPhone › Waddamburo › {Green}",
-            import: new DeviceImport(gameRoot(green), ArchivePicker.Pick));
+            import: new DeviceImport(gameRoot(green), ArchivePicker.Pick) { Again = again }, again: again);
         stop.Cancel();
         poll.Wait();
         if (!started)

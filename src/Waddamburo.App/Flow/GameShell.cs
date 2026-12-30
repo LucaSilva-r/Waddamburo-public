@@ -893,9 +893,9 @@ internal sealed partial class GameShell : IDisposable
                 StartBake = StartBake,
                 LibraryProblems = _libraries.Problems,
                 SwitchMode = options.ArcadePath is { } modePath ? settings => _cabinet.SwitchMode(modePath, settings) : null,
-                ImportGreen = () =>
+                ImportGreen = again =>
                 {
-                    RestartArguments = [Boot.ImportGreenArgument];
+                    RestartArguments = [again ? Boot.ImportGreenAgainArgument : Boot.ImportGreenArgument];
                     RequestRestart();
                 },
                 ImportGame = (kind, library) =>

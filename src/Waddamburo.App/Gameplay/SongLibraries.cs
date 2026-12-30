@@ -114,6 +114,9 @@ internal sealed class SongLibraries : IDisposable
                     break;
             }
         }
+        // Not listed here (green_songs off): another device's import can still take it.
+        if (!arcade.GreenSongs && libraries.All(static library => library.Kind != "green") && StockCatalogProvider.IsStockData(green))
+            libraries.Add(Sync.SyncLibrary.Of("green", "Green", ("data", green)) with { OpenCatalog = () => new StockCatalogProvider(green) });
         if (modcharts is not null)
             libraries.Add(Sync.SyncLibrary.ForLayouts(modcharts));
         if (Sync.NijiiroSync.WholeGame(arcade) is { } game)
@@ -221,6 +224,9 @@ internal sealed class SongLibraries : IDisposable
         if (snapshot.Categories.IsEmpty && !arcade.Home)
         {
             libraries.Dispose();
+            // A cabinet can't run without songs: the games' own are listed after all, rather than no start.
+            if (!arcade.GreenSongs || !arcade.NijiiroSongs)
+                return load(dataRoot, arcade with { GreenSongs = true, NijiiroSongs = true }, defaultTjaFolder, percent, building);
             throw new EmptyCatalogException(snapshot.Diagnostics.FirstOrDefault(static diagnostic => diagnostic.Severity == CatalogDiagnosticSeverity.Error)?.Message
                 // Such as a Nijiiro folder left out for want of vgmstream.
                 ?? problems.Select(static problem => $"{problem.Item1}: {problem.Item2}").FirstOrDefault()
@@ -246,7 +252,7 @@ internal sealed class SongLibraries : IDisposable
             .OrderByDescending(static root => Cli.GameDataLayout.ReleaseOf(root).Order)
             .ToList() : [];
         // The running game's data is Green, the newest release: it comes first whatever the others are.
-        List<string> roots = [.. StockCatalogProvider.IsStockData(dataRoot) ? [dataRoot] : Array.Empty<string>(), .. others];
+        List<string> roots = [.. (arcade.GreenSongs || !arcade.EveryLibrary) && StockCatalogProvider.IsStockData(dataRoot) ? [dataRoot] : Array.Empty<string>(), .. others];
         // Wii and Wii U discs set among them: the WII and WII U libraries.
         var folders = arcade.EveryLibrary ? [.. ArcadeSettings.Folders(arcade.StockFolders), .. Boot.StockFolders, .. received] : Array.Empty<string>();
         List<WiiUCatalogProvider> wiiU = [.. folders.Select(WiiUCatalogProvider.FindRoot).OfType<string>()

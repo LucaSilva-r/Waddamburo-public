@@ -168,11 +168,11 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
     {
         var now = get();
         var changed = now.TjaFolder != _atStart.TjaFolder || now.NijiiroFolder != _atStart.NijiiroFolder || now.OsuFolder != _atStart.OsuFolder || now.OsuStableFolder != _atStart.OsuStableFolder
-            || now.StockFolders != _atStart.StockFolders || now.NijiiroSongs != _atStart.NijiiroSongs || Cli.SongArchive.Added != _addedAtStart
+            || now.StockFolders != _atStart.StockFolders || now.NijiiroSongs != _atStart.NijiiroSongs || now.GreenSongs != _atStart.GreenSongs || Cli.SongArchive.Added != _addedAtStart
             || now.CacheFolder != _atStart.CacheFolder
             || now.Language != _atStart.Language || now.EnglishTitles != _atStart.EnglishTitles;
         return changed || _baked
-            ? $"{now.TjaFolder}|{now.NijiiroFolder}|{now.StockFolders}|{now.OsuFolder}|{now.OsuStableFolder}|{now.CacheFolder}|{now.Language}|{now.EnglishTitles}|{now.NijiiroSongs}|{Cli.SongArchive.Added}|{_baked}" : "";
+            ? $"{now.TjaFolder}|{now.NijiiroFolder}|{now.StockFolders}|{now.OsuFolder}|{now.OsuStableFolder}|{now.CacheFolder}|{now.Language}|{now.EnglishTitles}|{now.NijiiroSongs}|{now.GreenSongs}|{Cli.SongArchive.Added}|{_baked}" : "";
     }
 
     /// <summary>The choices shown (the pause choices, or a prompt's).</summary>

@@ -64,18 +64,23 @@ public sealed class SongArchiveTests
     [Fact]
     public void GamesAndSongsAreOnOnePageAndGeneralHasNoImport()
     {
-        using var service = new ServiceMenu(null!, "", new Bookkeeping(null)) { ImportGreen = static () => { }, ImportGame = static (_, _) => { } };
+        using var service = new ServiceMenu(null!, "", new Bookkeeping(null)) { ImportGreen = static _ => { }, ImportGame = static (_, _) => { } };
         var root = service.Root(new ArcadeSettings { Home = true }, openDevices: static () => { });
         OverlayRow[] rows(Page page) => Assert.Single(root.Rows().Where(static row => row.Opens != null).Select(static row => row.Opens!()), p => Equals(p.Tag, page)).Rows();
         Assert.DoesNotContain(rows(Page.General), static row => row.Label == Strings.T("service.import_green") || row.Label == Strings.T("service.import_nijiiro"));
         var games = rows(Page.Libraries);
-        Assert.Contains(games, static row => row.Label == Strings.T("service.frontend.green"));
+        var green = Assert.Single(games, static row => row.Label == Strings.T("service.frontend.green"));
         // Not there yet: picking it goes to its import.
         var nijiiro = Assert.Single(games, static row => row.Label == Strings.T("service.frontend.nijiiro"));
         Assert.Equal(Strings.T("service.game.not_installed"), nijiiro.Value!());
         service.Menu.Open(root, home: true);
         nijiiro.Enter!();
         Assert.Equal(Strings.T("service.import_nijiiro"), service.Menu.Page!.Title());
+        service.Menu.Pop();
+        // Installed: its songs and its import, nothing else.
+        green.Enter!();
+        Assert.Equal([Strings.T("settings.green_songs"), Strings.T("service.import_again"), Strings.T("service.exit")],
+            service.Menu.Page!.Rows().Select(static row => row.Label));
         service.Menu.Pop();
         Assert.Single(games, static row => row.Label == Strings.T("service.add_songs")).Enter!();
         var from = service.Menu.Page!.Rows();

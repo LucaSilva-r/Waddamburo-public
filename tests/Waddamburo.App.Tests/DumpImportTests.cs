@@ -39,6 +39,45 @@ public sealed class DumpImportTests
         }
     }
 
+    // Imported again over a whole Green: nothing of it changes unless the new files were all read.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ImportAgainChangesGreenOnlyWhenTheDumpIsWhole(bool damaged)
+    {
+        const string Changed = "data/config/common/config.xml", Movie = "data/lumendata/packed/song_select/packeddata.ddp";
+        var root = Directory.CreateTempSubdirectory("green-again").FullName;
+        try
+        {
+            foreach (var path in (string[])[Changed, Movie])
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(root, path))!);
+                File.WriteAllText(Path.Combine(root, path), "old");
+            }
+            using var zip = new MemoryStream();
+            using (var archive = new ZipArchive(zip, ZipArchiveMode.Create, leaveOpen: true))
+                foreach (var path in (string[])[Changed, Movie])
+                {
+                    using var writer = new StreamWriter(archive.CreateEntry("USRDIR/" + path, CompressionLevel.NoCompression).Open());
+                    writer.Write("newer " + path);
+                }
+            var bytes = zip.ToArray();
+            if (damaged) // the second file's own header: the first is read whole before it breaks
+                bytes.AsSpan(bytes.AsSpan(4).IndexOf("PK\x03\x04"u8) + 4, 4).Clear();
+            var import = new Sync.DeviceImport(root, picked => picked([new Sync.ImportSource("dump.zip", bytes.Length, () => new MemoryStream(bytes))])) { Again = true };
+            import.Pick();
+            Assert.True(SpinWait.SpinUntil(() => !import.Busy, TimeSpan.FromSeconds(30)));
+            Assert.Equal(damaged, import.Message!.Value.Failed);
+            Assert.Equal(damaged ? "old" : "newer " + Changed, File.ReadAllText(Path.Combine(root, Changed)));
+            Assert.Equal(damaged ? "old" : "newer " + Movie, File.ReadAllText(Path.Combine(root, Movie)));
+            Assert.Equal(2, Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Count()); // nothing left behind
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     [Fact]
     public void ZipImportTakesOnlyGreensFilesAndResumes()
     {
