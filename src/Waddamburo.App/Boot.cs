@@ -228,6 +228,7 @@ public static class Boot
         layout.MoveGameCacheTo(layout.Cache(arcade.CacheFolder));
         Console.WriteLine($"Cache: {layout.Cache(arcade.CacheFolder)}");
         Waddamburo.Platform.Sdl.Media.OpusCache.CacheDirectory = layout.AudioCache(arcade.CacheFolder);
+        Presentation.GameGlyphs.CacheFolder = Path.Combine(layout.Cache(arcade.CacheFolder), "letters");
         Waddamburo.App.Audio.SongLoudness.CacheFile = Path.Combine(layout.Cache(arcade.CacheFolder), "loudness.tsv");
         // The online test reports on the console, whatever the settings say.
         if (a.HasPrefix("--online-test"))

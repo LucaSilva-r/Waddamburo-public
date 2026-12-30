@@ -19,7 +19,6 @@ internal sealed class SongTitleTextureCache : ISongBoardTextureService, IDisposa
     private readonly Dictionary<RasterKey, Task<RgbaTextSurface>> _pending = [];
     private readonly Dictionary<RasterKey, Exception> _failures = [];
     private readonly LinkedList<RasterKey> _leastRecentlyUsed = [];
-    private readonly SemaphoreSlim _rasterizer = new(1, 1);
     private bool _disposed;
 
     private readonly bool _english;
@@ -257,22 +256,10 @@ internal sealed class SongTitleTextureCache : ISongBoardTextureService, IDisposa
         _leastRecentlyUsed.Clear();
     }
 
-    private async Task<RgbaTextSurface> rasterizeAsync(
-        TitleRequest request,
-        SongTitleTextProfile profile,
-        uint rasterScale,
-        bool squash)
-    {
-        await _rasterizer.WaitAsync().ConfigureAwait(false);
-        try
-        {
-            return await Task.Run(() => rasterize(request, profile, rasterScale, squash)).ConfigureAwait(false);
-        }
-        finally
-        {
-            _rasterizer.Release();
-        }
-    }
+    private static readonly WorkThread s_rasterizer = new("titles");
+
+    private Task<RgbaTextSurface> rasterizeAsync(TitleRequest request, SongTitleTextProfile profile, uint rasterScale, bool squash) =>
+        s_rasterizer.Run(() => rasterize(request, profile, rasterScale, squash));
 
     // The feature board's header banner (the genre name tab, 256x56): the name kept to its aspect,
     // shrunk to fit.

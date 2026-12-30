@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Diagnostics;
 using Waddamburo.Formats.Text;
 using Waddamburo.Game.Scenes;
 using Waddamburo.Lumen.Rendering;
@@ -144,8 +145,6 @@ internal sealed class TextFieldTextures : IDisposable
     private readonly Dictionary<(LumenNativeSurfaceKey Key, int Scale), Task<RgbaTextSurface?>> _drawing = [];
     // Texts the game's letters lack, drawn in our font.
     private readonly HashSet<LumenNativeSurfaceKey> _lacking = [];
-    // One text at a time: the letters already drawn are kept in GameGlyphs, which only this chain uses.
-    private Task _worker = Task.CompletedTask;
     private readonly Dictionary<int, float> _margins = [];
 
     /// <remarks><paramref name="asynchronous"/>: the game's own letters are drawn on a worker; else, and in runs of a tick
@@ -268,7 +267,6 @@ internal sealed class TextFieldTextures : IDisposable
                 if (_drawing.Count >= MostDrawing)
                     return null;
                 _drawing[(key, scale)] = drawing = draw(letters, sheet, text, style, least, down, scale, w, h);
-                _worker = drawing;
             }
             if (!asynchronous || application.OneTickPerFrame)
                 Task.WaitAny(drawing);
@@ -296,19 +294,41 @@ internal sealed class TextFieldTextures : IDisposable
         return upload((key, scale), surface);
     }
 
-    private Task<RgbaTextSurface?> draw(GameGlyphs letters, string sheet, string text, TextStyle style, float least, float down, int scale, uint w, uint h) =>
-        _worker.ContinueWith(_ =>
+    // For the log of a player whose texts come late: how long they waited for the worker, and how long they took.
+    private long _drawn, _late, _latest, _took, _longest, _free;
+
+    private void note(long asked, long started)
+    {
+        var now = Stopwatch.GetTimestamp();
+        var (late, took) = (started - Math.Max(asked, _free), now - started);
+        (_drawn, _late, _took, _free) = (_drawn + 1, _late + late, _took + took, now);
+        (_latest, _longest) = (Math.Max(_latest, late), Math.Max(_longest, took));
+    }
+
+    private void report()
+    {
+        static double ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
+        if (_drawn > 0)
+            Console.WriteLine(FormattableString.Invariant($"Texts: {_drawn} drawn in the game's letters, {ms(_took / _drawn):F1} ms each (longest {ms(_longest):F0}), started {ms(_late / _drawn):F1} ms late (longest {ms(_latest):F0})."));
+    }
+
+    private Task<RgbaTextSurface?> draw(GameGlyphs letters, string sheet, string text, TextStyle style, float least, float down, int scale, uint w, uint h)
+    {
+        var asked = Stopwatch.GetTimestamp();
+        return GameGlyphs.Worker.Run(() =>
         {
+            var started = Stopwatch.GetTimestamp();
             // Pooled: a title's pixels are over a megabyte at 2x, and new ones per title made the collector stop the game.
             var buffer = ArrayPool<byte>.Shared.Rent(checked((int)(w * h * 4)));
             if (letters.Render(sheet, text, style, least, down, scale, w, h, buffer) is { } surface)
             {
-                straighten(surface);
+                note(asked, started);
                 return surface;
             }
             ArrayPool<byte>.Shared.Return(buffer);
-            return null;
-        }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+            return (RgbaTextSurface?)null;
+        });
+    }
 
     // What the worker has finished goes to the GPU, still shown or not (scrolled past, it may come back).
     private void takeDrawn()
@@ -439,6 +459,8 @@ internal sealed class TextFieldTextures : IDisposable
 
     public void Dispose()
     {
+        report();
+        GameGlyphs.End();
         release();
         if (LumenTextSurface.Margin == margin)
             LumenTextSurface.Margin = null;

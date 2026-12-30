@@ -1,10 +1,13 @@
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Xml.Linq;
 using Microsoft.Win32.SafeHandles;
 using Waddamburo.Formats.Nut;
 using Waddamburo.Formats.Text;
+using Waddamburo.Platform.Sdl;
 using Waddamburo.Platform.Sdl.Rendering;
 using Waddamburo.Platform.Sdl.Text;
 
@@ -19,8 +22,12 @@ internal sealed class GameGlyphs
 {
     private readonly record struct Glyph(int U, int V, int Width, int Height);
 
-    private sealed class Font(float point, float line, float pitch, Dictionary<char, Glyph> glyphs, SafeFileHandle file, int sheetWidth)
+    private sealed class Font(float point, float line, float pitch, Dictionary<char, Glyph> glyphs, SafeFileHandle file, int sheetWidth, string? kept)
     {
+        /// <summary>The file its letters are kept in from one start to the next.</summary>
+        public string? Kept => kept;
+        /// <summary>Letters read from the sheet and not in that file yet.</summary>
+        public List<char> Fresh { get; } = [];
         public float Point => point;
         public float Line => line;
         public float Pitch => pitch;
@@ -50,6 +57,13 @@ internal sealed class GameGlyphs
     private GameGlyphs(string folder, bool english) =>
         (_folder, _languages) = (folder, english ? ["en", "jp", "tw", "kr"] : ["jp", "en", "tw", "kr"]);
 
+    /// <summary>Where the letters read so far are kept (null: nowhere): a letter is two dozen reads all over a sheet of
+    /// tens of megabytes, tens of milliseconds on a hard disk or an SD card, and one read of all of them at the next start.</summary>
+    public static string? CacheFolder { get; set; }
+
+    /// <summary>The thread the letters are read and drawn on.</summary>
+    public static WorkThread Worker { get; } = new("text");
+
     /// <summary>The installation's letters; null: none (its texts are drawn in our font).</summary>
     public static GameGlyphs? Current { get; private set; }
 
@@ -73,6 +87,82 @@ internal sealed class GameGlyphs
             if (english)
                 Current?.load("en", name);
         }
+    }
+
+    /// <summary>Reads the letters of the song titles ahead, while no text waits: only the first start has any to read.</summary>
+    public static void Prepare(IEnumerable<string> titles)
+    {
+        if (Current is not { } letters)
+            return;
+        Worker.WhenIdle(() =>
+        {
+            var wanted = new HashSet<(Font, char)>();
+            foreach (var title in titles)
+                if (letters.pick("64", title) is { } font)
+                    foreach (var letter in title)
+                        if (!char.IsWhiteSpace(letter) && !font.Alpha.ContainsKey(letter))
+                            wanted.Add((font, letter));
+            foreach (var (font, letter) in wanted)
+                Worker.WhenIdle(() => alpha(font, letter));
+            Worker.WhenIdle(letters.keep);
+        });
+    }
+
+    /// <summary>The game ends: the letters read are kept for the next start.</summary>
+    public static void End() => Current?.end();
+
+    private void end() => Worker.Run(() => { keep(); return true; }).Wait(2000);
+
+    /// <summary>Writes the letters read since the last time to their files.</summary>
+    private void keep()
+    {
+        Font[] fonts;
+        lock (_fonts)
+            fonts = [.. _fonts.Values.OfType<Font>()];
+        foreach (var font in fonts)
+            keep(font);
+    }
+
+    private static void keep(Font font)
+    {
+        if (font.Kept is not { } path || font.Fresh.Count == 0)
+            return;
+        try
+        {
+            using var file = new MemoryStream();
+            foreach (var letter in font.Fresh)
+            {
+                file.WriteByte((byte)letter);
+                file.WriteByte((byte)(letter >> 8));
+                file.Write(font.Alpha[letter]);
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            using var to = new FileStream(path, FileMode.Append);
+            to.Write(file.GetBuffer(), 0, (int)file.Length);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"Nijiiro: letters not kept ({exception.Message}).");
+        }
+        font.Fresh.Clear();
+    }
+
+    // Letter after letter: its code, then its pixels, as many as the sheet's list says. A last one cut short is read again.
+    private static void readKept(Font font)
+    {
+        if (font.Kept is not { } path || !File.Exists(path))
+            return;
+        var file = File.ReadAllBytes(path);
+        var at = 0;
+        while (at + 2 <= file.Length && font.Glyphs.TryGetValue((char)(file[at] | file[at + 1] << 8), out var glyph)
+            && at + 2 + glyph.Width * glyph.Height is var end && end <= file.Length)
+        {
+            font.Alpha[(char)(file[at] | file[at + 1] << 8)] = file[(at + 2)..end];
+            at = end;
+        }
+        if (at < file.Length)
+            using (var cut = File.OpenWrite(path))
+                cut.SetLength(at);
     }
 
     /// <summary>Whether these letters can wear a style: one of our movies' (their own have nothing else). Flat outlines
@@ -150,7 +240,7 @@ internal sealed class GameGlyphs
     /// <summary>
     /// Draws a field's text; null when no sheet has all its letters. <paramref name="name"/>: the Japanese sheet's name
     /// (30, 64, 32_B ...). <paramref name="moved"/>: how far the field's box was moved down for our own font; NaN: a field
-    /// of our movies', laid out as our renderer does.
+    /// of our movies', laid out as our renderer does. The pixels are straight alpha, as textures are.
     /// </summary>
     public RgbaTextSurface? Render(string name, string text, TextStyle style, float smallest, float moved, int scale,
         uint width, uint height, byte[]? buffer = null)
@@ -182,7 +272,9 @@ internal sealed class GameGlyphs
 
         var size = checked((int)(width * height * 4));
         var pixels = buffer is not null && buffer.Length >= size ? buffer : new byte[size];
-        pixels.AsSpan(0, size).Clear();
+        // Clear pixels have the outermost layer's colour: a texture drawn between screen pixels mixes them in.
+        var outermost = style.Layers.Where(static layer => (layer.Top & 0xff) != 0).MaxBy(static layer => layer.Grow)?.Top ?? 0;
+        MemoryMarshal.Cast<byte, uint>(pixels.AsSpan(0, size)).Fill(BinaryPrimitives.ReverseEndianness(outermost) & 0xffffff);
         float scaleY = unit * scale, scaleX = scaleY * squeeze;
         // The other languages' letters are moved to where the Japanese ones come out.
         var japanese = load("jp", name) ?? font;
@@ -294,7 +386,10 @@ internal sealed class GameGlyphs
                 glyphs[(char)code] = glyph;
         }
         float space = glyphs.TryGetValue('　', out var full) ? full.Height : number(node, "fontSize");
-        var font = new Font(point, space, number(node, "fontSize"), glyphs, file, sheetWidth);
+        // Another sheet of the same name (another release, a font pack) has another file.
+        var font = new Font(point, space, number(node, "fontSize"), glyphs, file, sheetWidth, CacheFolder is null ? null : Path.Combine(CacheFolder,
+            $"{Path.GetFileName(path)}-{length:x}-{File.GetLastWriteTimeUtc(path + ".nutexb").Ticks:x}-{File.GetLastWriteTimeUtc(path + ".xml").Ticks:x}.letters"));
+        readKept(font);
         if (glyphs.TryGetValue('H', out var cap))
         {
             var rows = alpha(font, 'H');
@@ -319,7 +414,12 @@ internal sealed class GameGlyphs
         for (var y = 0; y < glyph.Height; y++)
             for (var x = 0; x < glyph.Width; x++)
                 made[y * glyph.Width + x] = decoded[((y + glyph.V - top * 4) * columns * 4 + x + glyph.U - left * 4) * 4 + 3] is >= Noise and var ink ? ink : (byte)0;
-        return font.Alpha[letter] = made;
+        font.Alpha[letter] = made;
+        font.Fresh.Add(letter);
+        // (a write is slow on an SD card: many at once)
+        if (font.Fresh.Count >= 64)
+            keep(font);
+        return made;
     }
 
     private Mask mask(MaskKey key)
@@ -358,9 +458,10 @@ internal sealed class GameGlyphs
         if (Math.Min(key.ScaleX, key.ScaleY) is > 1 and var steep)
             for (var at = 0; at < ink.Length; at++)
                 ink[at] = Math.Clamp((ink[at] - 0.5f) * steep + 0.5f, 0, 1);
+        var coverage = Array.ConvertAll(ink, static value => (byte)(Math.Min(value, 1) * 255 + 0.5f));
         if (key.Grow > 0)
-            ink = grow(ink, width, height, key.Grow);
-        return _masks[key] = new(Array.ConvertAll(ink, static value => (byte)(Math.Min(value, 1) * 255 + 0.5f)), width, height, pad);
+            coverage = grow(coverage, width, height, key.Grow);
+        return _masks[key] = new(coverage, width, height, pad);
     }
 
     // Which of the letter's pixels, along one side, make each drawn one. Smaller than the sheet: the average of what it
@@ -385,71 +486,126 @@ internal sealed class GameGlyphs
         return made;
     }
 
-    // The outline as the game draws it: the letter stamped around itself, on a circle. The game stamps it 16 times, which
-    // is enough at its size: enlarged, a dot's stamps come apart, so there is one every two pixels, and a circle halfway in.
-    private static float[] grow(float[] ink, int width, int height, float distance)
+    // The outline as the game draws it, the letter stamped around itself on a circle, but by rows: the letter widened by
+    // one pixel after another, and each of the circle's rows takes the one as wide as the circle is there. Stamping it (16
+    // times in the game, 70 for a clean edge at 1080p) took ten times as long, most of the time a text needed.
+    private static byte[] grow(byte[] ink, int width, int height, float distance)
     {
-        var clear = new float[ink.Length];
-        Array.Fill(clear, 1);
-        // Read past the edges as empty: a row above and below, and a vector's width aside.
-        var stride = width + Vector<float>.Count + 1;
-        var padded = new float[stride * (height + 2)];
-        for (var y = 0; y < height; y++)
-            ink.AsSpan(y * width, width).CopyTo(padded.AsSpan((y + 1) * stride + 1));
-        // Most of a letter's cell is empty.
-        int inkTop = 0, inkBottom = height;
-        while (inkTop < inkBottom && !ink.AsSpan(inkTop * width, width).ContainsAnyExcept(0f))
-            inkTop++;
-        while (inkBottom > inkTop && !ink.AsSpan((inkBottom - 1) * width, width).ContainsAnyExcept(0f))
-            inkBottom--;
-        var turns = Math.Max(16, (int)(distance * MathF.PI));
-        for (var turn = 0; turn < turns; turn++)
-            stamp(distance, turn / (float)turns);
-        for (var turn = 0; turn < turns / 2; turn++)
-            stamp(distance / 2, turn / (turns / 2f));
-        return Array.ConvertAll(clear, static value => 1 - value);
-
-        void stamp(float far, float turn)
+        // As heavy as the stamps, which overlap at the edge.
+        distance += 0.5f;
+        var made = new byte[ink.Length];
+        var wide = (byte[])ink.Clone();
+        var next = new byte[ink.Length];
+        var last = (int)MathF.Ceiling(distance);
+        // Where the circle is `reach` wide on either side, from its widest row to its narrowest.
+        var rows = new float[last + 1];
+        for (var y = 0; y <= last; y++)
+            rows[y] = y <= distance ? MathF.Sqrt(distance * distance - y * y) : -1;
+        for (var reach = 0; reach <= last; reach++)
         {
-            var (sin, cos) = MathF.SinCos(turn * MathF.Tau);
-            int left = (int)MathF.Floor(cos * far), top = (int)MathF.Floor(sin * far);
-            float right = cos * far - left, bottom = sin * far - top;
-            Vector<float> a = new(right * bottom), b = new((1 - right) * bottom), c = new(right * (1 - bottom)), d = new((1 - right) * (1 - bottom));
-            for (var y = Math.Max(0, inkTop + top); y < Math.Min(height, inkBottom + top + 1); y++)
+            for (var y = 0; y <= last; y++)
             {
-                var row = (y - top + 1) * stride + 1;
-                var end = Math.Min(width, width + left + 1);
-                for (var x = Math.Max(0, left); x < end; x += Vector<float>.Count)
+                // The last pixel in, and the one the edge goes through, by as much as is in.
+                var part = rows[y] < 0 ? reach == 0 ? distance + 1 - y : 0 : rows[y] + 1 - reach;
+                if (part <= 0 || part > 1 && (int)rows[y] != reach)
+                    continue;
+                var weight = (int)(Math.Min(part, 1) * 256);
+                over(made, wide, width, height, y, weight);
+                if (y > 0)
+                    over(made, wide, width, height, -y, weight);
+            }
+            if (reach == last)
+                break;
+            for (var y = 0; y < height; y++)
+                widen(ink.AsSpan(y * width, width), wide.AsSpan(y * width, width), next.AsSpan(y * width, width), reach + 1);
+            (wide, next) = (next, wide);
+        }
+        return made;
+    }
+
+    // to = the brightest of `before` and the letter moved `by` pixels left and right.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static void widen(ReadOnlySpan<byte> ink, ReadOnlySpan<byte> before, Span<byte> to, int by)
+    {
+        before.CopyTo(to);
+        if (by >= to.Length)
+            return;
+        brighten(to[by..], ink[..^by]);
+        brighten(to[..^by], ink[by..]);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static void brighten(Span<byte> to, ReadOnlySpan<byte> with)
+    {
+        var at = 0;
+        for (; at <= to.Length - Vector<byte>.Count; at += Vector<byte>.Count)
+            Vector.Max(new Vector<byte>(to[at..]), new Vector<byte>(with[at..])).CopyTo(to[at..]);
+        for (; at < to.Length; at++)
+            to[at] = Math.Max(to[at], with[at]);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static void over(byte[] made, byte[] wide, int width, int height, int down, int weight)
+    {
+        int first = Math.Max(0, down), end = Math.Min(height, height + down);
+        if (first >= end)
+            return;
+        var to = made.AsSpan(first * width, (end - first) * width);
+        var from = wide.AsSpan((first - down) * width, to.Length);
+        if (weight >= 256)
+        {
+            brighten(to, from);
+            return;
+        }
+        var at = 0;
+        var share = new Vector<ushort>((ushort)weight);
+        for (; at <= to.Length - Vector<byte>.Count; at += Vector<byte>.Count)
+        {
+            Vector.Widen(new Vector<byte>(from[at..]), out var low, out var high);
+            Vector.Max(new Vector<byte>(to[at..]), Vector.Narrow((low * share) >> 8, (high * share) >> 8)).CopyTo(to[at..]);
+        }
+        for (; at < to.Length; at++)
+            to[at] = Math.Max(to[at], (byte)(from[at] * weight >> 8));
+    }
+
+    // Straight alpha, over what is there; colour 0xRRGGBBAA.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static void paint(byte[] pixels, int width, int height, Mask mask, int left, int top, uint colour)
+    {
+        uint opacity = colour & 0xff, ink = BinaryPrimitives.ReverseEndianness(colour) & 0xffffff;
+        uint red = colour >> 24, green = (colour >> 16) & 0xff, blue = (colour >> 8) & 0xff;
+        var all = MemoryMarshal.Cast<byte, uint>(pixels.AsSpan());
+        int from = Math.Max(0, -left), to = Math.Min(mask.Width, width - left);
+        if (from >= to)
+            return;
+        for (var y = Math.Max(0, -top); y < mask.Height && top + y < height; y++)
+        {
+            var coverage = mask.Coverage.AsSpan(y * mask.Width + from, to - from);
+            var row = all.Slice((top + y) * width + left + from, coverage.Length);
+            for (var x = 0; x < coverage.Length; x++)
+            {
+                uint alpha = coverage[x];
+                if (alpha == 0)
+                    continue;
+                if (opacity != 255)
+                    alpha = alpha * opacity / 255;
+                var under = row[x];
+                if (alpha == 255)
+                    row[x] = ink | 0xff000000;
+                else if ((under & 0xffffff) == ink)
+                    row[x] = ink | (alpha + ((under >> 24) * (255 - alpha) + 127) / 255) << 24;
+                else
                 {
-                    var at = row + x - left;
-                    var alpha = new Vector<float>(padded, at - stride - 1) * a + new Vector<float>(padded, at - stride) * b
-                        + new Vector<float>(padded, at - 1) * c + new Vector<float>(padded, at) * d;
-                    if (x + Vector<float>.Count <= width)
-                        (new Vector<float>(clear, y * width + x) * (Vector<float>.One - alpha)).CopyTo(clear, y * width + x);
-                    else
-                        for (var i = 0; x + i < width; i++)
-                            clear[y * width + x + i] *= 1 - alpha[i];
+                    // The colours by what each shows of itself.
+                    var kept = (under >> 24) * (255 - alpha);
+                    uint mine = alpha * 255, sum = mine + kept;
+                    if (sum == 0)
+                        continue;
+                    uint mix(uint value, uint below) => (value * mine + below * kept + sum / 2) / sum;
+                    row[x] = mix(red, under & 0xff) | mix(green, (under >> 8) & 0xff) << 8 | mix(blue, (under >> 16) & 0xff) << 16
+                        | (sum + 127) / 255 << 24;
                 }
             }
         }
-    }
-
-    // Premultiplied, over what is there; colour 0xRRGGBBAA.
-    private static void paint(byte[] pixels, int width, int height, Mask mask, int left, int top, uint colour)
-    {
-        uint red = colour >> 24, green = (colour >> 16) & 0xff, blue = (colour >> 8) & 0xff, opacity = colour & 0xff;
-        for (var y = Math.Max(0, -top); y < mask.Height && top + y < height; y++)
-            for (var x = Math.Max(0, -left); x < mask.Width && left + x < width; x++)
-            {
-                var alpha = mask.Coverage[y * mask.Width + x] * opacity / 255;
-                if (alpha == 0)
-                    continue;
-                var at = ((top + y) * width + left + x) * 4;
-                byte over(uint value, byte under) => (byte)((value * alpha + under * (255 - alpha) + 127) / 255);
-                pixels[at] = over(red, pixels[at]);
-                pixels[at + 1] = over(green, pixels[at + 1]);
-                pixels[at + 2] = over(blue, pixels[at + 2]);
-                pixels[at + 3] = over(255, pixels[at + 3]);
-            }
     }
 }

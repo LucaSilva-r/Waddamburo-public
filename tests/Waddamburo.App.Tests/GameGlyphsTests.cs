@@ -87,6 +87,38 @@ public sealed class GameGlyphsTests : IDisposable
         return (left, top, right - left + 1, bottom - top + 1);
     }
 
+    // Letters read once come from their file at the next start; one whose sheet changed does not.
+    [NativeTextureFact]
+    public void LettersAreKeptForTheNextStart()
+    {
+        GameGlyphs.CacheFolder = Path.Combine(_folder, "letters");
+        try
+        {
+            sheet("jp_64", "ABH", 8);
+            byte[] drawn()
+            {
+                GameGlyphs.Use(_folder, english: false);
+                var pixels = GameGlyphs.Current!.Render("64", "AB", White, 16, 0, 1, 64, 32)!.Pixels;
+                GameGlyphs.End();
+                return pixels;
+            }
+            var first = drawn();
+            var kept = Assert.Single(Directory.GetFiles(GameGlyphs.CacheFolder));
+            Assert.Equal(3 * (2 + 8 * 8), new FileInfo(kept).Length); // A, B and H
+            File.AppendAllText(kept, "A cut"); // the game ended while writing
+            Assert.Equal(first, drawn());
+            Assert.Equal(3 * (2 + 8 * 8), new FileInfo(kept).Length);
+            File.WriteAllBytes(kept, [.. File.ReadAllBytes(kept).Select((value, at) => at % 66 < 2 ? value : (byte)0)]);
+            Assert.NotEqual(first, drawn()); // from the file indeed
+            File.SetLastWriteTimeUtc(Path.Combine(_folder, "jp_64.nutexb"), new DateTime(2020, 1, 1));
+            Assert.Equal(first, drawn());
+        }
+        finally
+        {
+            GameGlyphs.CacheFolder = null;
+        }
+    }
+
     [NativeTextureFact]
     public void OurOwnFieldsAreCentredShrunkAndBrokenIntoLines()
     {

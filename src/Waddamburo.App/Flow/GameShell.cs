@@ -1010,6 +1010,7 @@ internal sealed partial class GameShell : IDisposable
             // Waddamburo's frontend never shows a movie of the game's: a slot without one of ours shows a placeholder.
             MovieContent.PackagesOnly = () => !Frontend.GameMovies;
             Module?.SetUpMovies(this);
+            Presentation.GameGlyphs.Prepare([.. _libraries.Snapshot.Songs.Values.Select(song => TitleOf(song.Title))]);
             _presenter = new ScenePresenter(Application, MovieContent, () => Arcade.UpscaleTextures && Application.ShowUpscaled ? Upscale?.Scale ?? 0 : 0);
             Scenes = new SceneSwitcher(this, _presenter, flowOf, blackLoadingFrame);
             MovieContent.Reuse = _presenter.Reuse;

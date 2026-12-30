@@ -25,6 +25,8 @@ public static partial class SwitchSystemTls
     private sealed class TlsStream(nint connection, Socket socket) : Stream
     {
         private int _closed;
+        // An open connection waits in a read nearly all the time.
+        private readonly WorkThread _reader = new("tls");
 
         public override bool CanRead => true;
         public override bool CanWrite => true;
@@ -47,10 +49,10 @@ public static partial class SwitchSystemTls
 
         // The service blocks (in short sleeps): off the caller's thread.
         public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
-            Task.Run(() => Read(buffer, offset, count), cancellationToken);
+            _reader.Run(() => Read(buffer, offset, count));
 
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
-            new(Task.Run(() => Read(buffer.Span), cancellationToken));
+            new(_reader.Run(() => Read(buffer.Span)));
 
         public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
 
@@ -79,6 +81,7 @@ public static partial class SwitchSystemTls
             {
                 nxtls_close(connection);
                 socket.Dispose();
+                _reader.Dispose();
             }
             base.Dispose(disposing);
         }
