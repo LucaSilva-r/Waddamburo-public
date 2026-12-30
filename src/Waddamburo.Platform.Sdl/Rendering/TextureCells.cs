@@ -1,3 +1,5 @@
+using Waddamburo.Formats.Nut;
+
 namespace Waddamburo.Platform.Sdl.Rendering;
 
 /// <summary>
@@ -78,13 +80,13 @@ internal sealed class TextureCells
             {
                 TextureBlockFormat.Bc1 => bc1(block),
                 TextureBlockFormat.Bc3 => bc3(block),
-                _ => Bc7Alpha(block),
+                _ => Bc7Opacity.Of(block),
             };
         }
         return create(blocks, width, height);
     }
 
-    /// <summary>From the opacity map ASTC art carries: two bits per block, 1 transparent, 2 opaque.</summary>
+    /// <summary>From the opacity map a picture was loaded with: two bits per block, 1 transparent, 2 opaque.</summary>
     public static TextureCells? FromOpacity(ReadOnlySpan<byte> opacity, int width, int height)
     {
         if (width < MinimumSide || height < MinimumSide) return null;
@@ -118,33 +120,5 @@ internal sealed class TextureCells
             all &= alpha switch { 0 => Empty, 255 => Opaque, _ => 0 };
         }
         return all;
-    }
-
-    /// <summary>A BC7 block's alpha from its end points alone: anything not surely transparent or opaque is mixed.</summary>
-    internal static byte Bc7Alpha(ReadOnlySpan<byte> block)
-    {
-        var bits = new UInt128(BitConverter.ToUInt64(block[8..]), BitConverter.ToUInt64(block));
-        uint take(int at, int count) => (uint)(bits >> at) & ((1u << count) - 1);
-        var mode = System.Numerics.BitOperations.TrailingZeroCount(block[0]);
-        switch (mode)
-        {
-            case 0 or 1 or 2 or 3: // no alpha
-                return Opaque;
-            case 4 when take(5, 2) == 0: // (else alpha is swapped with a colour)
-                return ends(take(38, 6), take(44, 6), 63);
-            case 5 when take(6, 2) == 0:
-                return ends(take(50, 8), take(58, 8), 255);
-            case 6:
-                return ends(take(49, 7) << 1 | take(63, 1), take(56, 7) << 1 | take(64, 1), 255);
-            case 7:
-                var (a, b) = (ends(take(74, 5) << 1 | take(94, 1), take(79, 5) << 1 | take(95, 1), 63),
-                    ends(take(84, 5) << 1 | take(96, 1), take(89, 5) << 1 | take(97, 1), 63));
-                return (byte)(a & b);
-            default:
-                return 0;
-        }
-
-        static byte ends(uint first, uint second, uint full) =>
-            first == 0 && second == 0 ? Empty : first == full && second == full ? Opaque : (byte)0;
     }
 }

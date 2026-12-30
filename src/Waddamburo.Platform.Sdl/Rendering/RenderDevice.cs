@@ -191,13 +191,15 @@ internal sealed unsafe partial class RenderDevice : IDisposable
     /// <summary>A frame's backdrop can be drawn frosted (<see cref="RenderFrame.BlurredQuads"/>).</summary>
     public bool BlursBackdrop => _blurProgram is not null;
 
-    public RenderTextureId UploadBc7(uint width, uint height, ReadOnlySpan<byte> blocks)
+    /// <remarks>opacity: what its blocks show (Bc7Opacity.Map); empty: worked out here, tens of milliseconds on a slow device.</remarks>
+    public RenderTextureId UploadBc7(uint width, uint height, ReadOnlySpan<byte> blocks, ReadOnlySpan<byte> opacity = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         checkBc7(width, height, blocks);
         var id = new RenderTextureId(_nextTextureId++);
         _textures.Add(id.Value, BgfxSupport.CreateBc7(width, height, blocks));
-        setCells(id, TextureCells.FromBlocks(TextureBlockFormat.Bc7, blocks, (int)width, (int)height));
+        setCells(id, opacity.IsEmpty ? TextureCells.FromBlocks(TextureBlockFormat.Bc7, blocks, (int)width, (int)height)
+            : TextureCells.FromOpacity(opacity, (int)width, (int)height));
         return id;
     }
 

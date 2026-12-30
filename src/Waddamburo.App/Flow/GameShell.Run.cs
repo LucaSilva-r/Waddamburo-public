@@ -231,7 +231,10 @@ internal sealed partial class GameShell
                     if (GameActions.Pressed(keyboard, GameAction.Screenshot))
                         Application.CaptureNextFrame = saveScreenshot;
                     if (!keyboard.Presses.IsEmpty)
+                    {
                         _presence.Pressed();
+                        _pressedAt = Environment.TickCount64;
+                    }
                     // The notice sidebar (live presses only reach this callback; not over a lane, nor while the
                     // search field takes the letters). The attract's demo play is not a song being played.
                     if (_notices is not null && (!Scenes.OnLane || _gameplay.Demo) && !_search.IsOpen && !Room.Typing

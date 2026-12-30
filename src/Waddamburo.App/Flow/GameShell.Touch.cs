@@ -11,13 +11,18 @@ namespace Waddamburo.App.Flow;
 // the cards being taken, the background work held back while a lane plays.
 internal sealed partial class GameShell
 {
+    // When a key, button or drum was last hit.
+    private long _pressedAt = -3000;
+
     private void publishFrameState()
     {
         if (SceneTextures.Upscaler is { } upscaler)
             upscaler.Paused = Scenes.OnLane || Bake?.Running == true;
         if (_libraries.MetadataCache is { } metadataCache)
-            // Not during the attract demo: its notice shows there, and a held check stayed on screen the whole demo.
-            metadataCache.Paused = Scenes.OnLane && !_gameplay.Demo;
+            // Not during the attract demo: its notice shows there, and a held check stayed on screen the whole demo. Held
+            // while the player moves through a menu too: on an SD card or a hard disk, the check's thousands of files come
+            // between the screen and its art and letters.
+            metadataCache.Paused = Scenes.OnLane && !_gameplay.Demo || Environment.TickCount64 - _pressedAt < 3000;
         if (_notices is not null)
             _notices.Toasts = Arcade.Notifications;
         tickCards();

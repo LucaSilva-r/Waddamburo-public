@@ -102,16 +102,17 @@ public sealed partial class LumenPlayer
         ImmutableArray<LmbString> strings)
     {
         var frameCount = checked((int)sprite.DeclaredFrameCount);
-        var builders = Enumerable.Range(0, frameCount)
-            .Select(_ => ImmutableArray.CreateBuilder<LmbTimelineCommand>())
-            .ToArray();
+        // A frame's commands follow one another: each run is copied once, at its size (a growing list per frame took 1 KB
+        // even for an empty one, a hundred megabytes over a game's movies).
+        var frames = new ImmutableArray<LmbTimelineCommand>[frameCount];
+        Array.Fill(frames, []);
         int? ordinaryFrame = null;
         int? keyFrame = null;
-        var keyBuilders = new Dictionary<int, ImmutableArray<LmbTimelineCommand>.Builder>();
+        var keyFrames = new Dictionary<int, ImmutableArray<LmbTimelineCommand>>();
         var labels = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var command in sprite.Timeline)
+        for (var at = 0; at < sprite.Timeline.Length; at++)
         {
-            switch (command)
+            switch (sprite.Timeline[at])
             {
                 case { Kind: LmbCommandKind.ShowFrame } show when show.Frame < (uint)frameCount:
                     ordinaryFrame = (int)show.Frame;
@@ -120,8 +121,7 @@ public sealed partial class LumenPlayer
                 case { Kind: LmbCommandKind.FrameKey } key when key.Frame < (uint)frameCount:
                     ordinaryFrame = null;
                     keyFrame = (int)key.Frame;
-                    if (!keyBuilders.ContainsKey(keyFrame.Value))
-                        keyBuilders.Add(keyFrame.Value, ImmutableArray.CreateBuilder<LmbTimelineCommand>());
+                    keyFrames.TryAdd(keyFrame.Value, []);
                     break;
                 case { Kind: LmbCommandKind.FrameLabel } label
                     when label.StringIndex < (uint)strings.Length
@@ -130,10 +130,15 @@ public sealed partial class LumenPlayer
                     labels.TryAdd(strings[checked((int)label.StringIndex)].Value, checked((int)label.Frame));
                     break;
                 default:
+                    var first = at;
+                    while (at + 1 < sprite.Timeline.Length
+                        && sprite.Timeline[at + 1].Kind is not (LmbCommandKind.ShowFrame or LmbCommandKind.FrameKey or LmbCommandKind.FrameLabel))
+                        at++;
+                    var run = sprite.Timeline.AsSpan(first, at + 1 - first);
                     if (ordinaryFrame is int frame)
-                        builders[frame].Add(command);
-                    else if (keyFrame is int key)
-                        keyBuilders[key].Add(command);
+                        frames[frame] = frames[frame].AddRange(run);
+                    else if (keyFrame is int of)
+                        keyFrames[of] = keyFrames[of].AddRange(run);
                     break;
             }
         }
@@ -142,8 +147,8 @@ public sealed partial class LumenPlayer
             sprite.ExportStringIndex is uint exportIndex && exportIndex < strings.Length
                 ? strings[checked((int)exportIndex)].Value
                 : null,
-            builders.Select(builder => builder.ToImmutable()).ToImmutableArray(),
-            keyBuilders.ToImmutableDictionary(pair => pair.Key, pair => pair.Value.ToImmutable()),
+            [.. frames],
+            keyFrames.ToImmutableDictionary(),
             labels.ToImmutableDictionary(StringComparer.Ordinal));
     }
 

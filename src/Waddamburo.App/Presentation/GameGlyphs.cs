@@ -102,8 +102,9 @@ internal sealed class GameGlyphs
                     foreach (var letter in title)
                         if (!char.IsWhiteSpace(letter) && !font.Alpha.ContainsKey(letter))
                             wanted.Add((font, letter));
-            foreach (var (font, letter) in wanted)
-                Worker.WhenIdle(() => alpha(font, letter));
+            // In the order they have on the sheet, a strip of it at a time: a strip holds dozens, and is one read.
+            foreach (var strip in wanted.GroupBy(static letter => (letter.Item1, letter.Item1.Glyphs[letter.Item2].V / StripRows)))
+                Worker.WhenIdle(() => readStrip(strip.Key.Item1, [.. strip.Select(static letter => letter.Item2)]));
             Worker.WhenIdle(letters.keep);
         });
     }
@@ -400,7 +401,20 @@ internal sealed class GameGlyphs
         return font;
     }
 
-    private static byte[] alpha(Font font, char letter)
+    private const int StripRows = 128;
+
+    private static void readStrip(Font font, char[] letters)
+    {
+        var top = letters.Min(letter => font.Glyphs[letter].V) / 4;
+        var bottom = letters.Max(letter => (font.Glyphs[letter].V + font.Glyphs[letter].Height + 3) / 4);
+        var strip = new byte[(bottom - top) * font.SheetWidth * 4];
+        RandomAccess.Read(font.File, strip, (long)top * font.SheetWidth * 4);
+        foreach (var letter in letters)
+            alpha(font, letter, strip, top);
+    }
+
+    // strip: the sheet from its row of blocks stripTop on, when that is read already.
+    private static byte[] alpha(Font font, char letter, byte[]? strip = null, int stripTop = 0)
     {
         if (font.Alpha.TryGetValue(letter, out var known))
             return known;
@@ -408,7 +422,14 @@ internal sealed class GameGlyphs
         int left = glyph.U / 4, top = glyph.V / 4, columns = (glyph.U + glyph.Width + 3) / 4 - left, rows = (glyph.V + glyph.Height + 3) / 4 - top;
         var blocks = new byte[columns * rows * 16];
         for (var row = 0; row < rows; row++)
-            RandomAccess.Read(font.File, blocks.AsSpan(row * columns * 16, columns * 16), ((long)(top + row) * (font.SheetWidth / 4) + left) * 16);
+        {
+            var to = blocks.AsSpan(row * columns * 16, columns * 16);
+            var at = ((long)(top + row) * (font.SheetWidth / 4) + left) * 16;
+            if (strip is null)
+                RandomAccess.Read(font.File, to, at);
+            else
+                strip.AsSpan((int)(at - (long)stripTop * font.SheetWidth * 4), to.Length).CopyTo(to);
+        }
         var decoded = Bc7.Decode(blocks, columns * 4, rows * 4);
         var made = new byte[glyph.Width * glyph.Height];
         for (var y = 0; y < glyph.Height; y++)

@@ -116,7 +116,8 @@ public sealed class LumenMovieContent
                 {
                     Bc7 = layer.Data,
                     Astc = layer.Format == NutexbFile.FormatAstc,
-                    Opacity = layer.Opacity,
+                    // (made here, on the loading thread: the upload is on the one that draws)
+                    Opacity = layer.Format == NutexbFile.FormatBc7 ? Bc7Opacity.Map(layer.Data.Span) : layer.Opacity,
                     UpscaleFactor = 2,
                 });
             }
@@ -775,7 +776,7 @@ public sealed record LumenTextureContent(
     /// <summary><see cref="Bc7"/> holds ASTC 4x4 blocks instead (a phone's imported art; the same size), with their <see cref="Opacity"/>.</summary>
     public bool Astc { get; init; }
 
-    /// <summary>The ASTC blocks' opacity map (<see cref="NutexbLayer.Opacity"/>).</summary>
+    /// <summary>What the <see cref="Bc7"/> blocks show (<see cref="NutexbLayer.Opacity"/>); may be empty for BC7.</summary>
     public ReadOnlyMemory<byte> Opacity { get; init; }
 
     /// <summary>What stays once the GPU has it. Not the small opacity map either: a slice of the picture's file, it keeps the whole file.</summary>

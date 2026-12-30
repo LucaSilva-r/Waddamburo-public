@@ -440,6 +440,12 @@ public sealed class ScoreStore : IDisposable
         try
         {
             _connection.Open();
+            // 16 MB of pages (2 by default): each list of songs goes through most of the file, and an SD card is slow.
+            using (var cache = _connection.CreateCommand())
+            {
+                cache.CommandText = "PRAGMA cache_size = -16384";
+                cache.ExecuteNonQuery();
+            }
             migrate();
         }
         catch
@@ -996,15 +1002,12 @@ public sealed class ScoreStore : IDisposable
     {
         lock (_connection)
         {
-            using (var changes = _connection.CreateCommand())
+            // This connection's writes so far. Not as a query: a list asks for thousands of charts at once.
+            var now = SQLitePCL.raw.sqlite3_total_changes(_connection.Handle);
+            if (now != _bestsChanges)
             {
-                changes.CommandText = "SELECT total_changes()"; // this connection's writes so far: no file access
-                var now = (long)changes.ExecuteScalar()!;
-                if (now != _bestsChanges)
-                {
-                    _bests.Clear();
-                    _bestsChanges = now;
-                }
+                _bests.Clear();
+                _bestsChanges = now;
             }
             if (!_bests.TryGetValue(baid, out var bests))
                 _bests[baid] = bests = queryBests(baid);

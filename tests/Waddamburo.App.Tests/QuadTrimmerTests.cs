@@ -82,7 +82,7 @@ public sealed class QuadTrimmerTests
         for (var block = 0; block < blocks.Length / 16; block++)
         {
             var alphas = Enumerable.Range(0, 16).Select(i => decoded[((block / 64 * 4 + i / 4) * Side + block % 64 * 4 + i % 4) * 4 + 3]).ToArray();
-            var kind = TextureCells.Bc7Alpha(blocks.AsSpan(block * 16, 16));
+            var kind = Waddamburo.Formats.Nut.Bc7Opacity.Of(blocks.AsSpan(block * 16, 16));
             if ((kind & 1) != 0) { clear++; Assert.All(alphas, static alpha => Assert.Equal(0, alpha)); }
             if ((kind & 2) != 0) { solid++; Assert.All(alphas, static alpha => Assert.Equal(255, alpha)); }
         }

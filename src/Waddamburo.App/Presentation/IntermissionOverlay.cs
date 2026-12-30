@@ -269,7 +269,7 @@ internal static class SceneTextures
         if (!texture.Bc7.IsEmpty)
         {
             var bc7 = texture.Astc ? application.UploadAstc(width, height, texture.Bc7.Span, texture.Opacity.Span)
-                : application.SupportsBc7 ? application.UploadBc7(width, height, texture.Bc7.Span)
+                : application.SupportsBc7 ? application.UploadBc7(width, height, texture.Bc7.Span, texture.Opacity.Span)
                 : application.UploadRgba8(width, height, texture.Pixels(), atlas);
             if (texture.Upscalable)
                 application.MarkSharp(bc7, texture.Width, texture.Height);

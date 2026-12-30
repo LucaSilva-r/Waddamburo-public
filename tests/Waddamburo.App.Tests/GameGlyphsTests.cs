@@ -112,6 +112,12 @@ public sealed class GameGlyphsTests : IDisposable
             Assert.NotEqual(first, drawn()); // from the file indeed
             File.SetLastWriteTimeUtc(Path.Combine(_folder, "jp_64.nutexb"), new DateTime(2020, 1, 1));
             Assert.Equal(first, drawn());
+            // Read ahead, many letters at once: the same ones.
+            File.SetLastWriteTimeUtc(Path.Combine(_folder, "jp_64.nutexb"), new DateTime(2020, 1, 2));
+            GameGlyphs.Use(_folder, english: false);
+            GameGlyphs.Prepare(["AB"]);
+            Assert.True(SpinWait.SpinUntil(() => Directory.GetFiles(GameGlyphs.CacheFolder).Length == 3, 5000));
+            Assert.Equal(first, drawn());
         }
         finally
         {

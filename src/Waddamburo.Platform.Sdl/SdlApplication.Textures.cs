@@ -22,11 +22,11 @@ public sealed unsafe partial class SdlApplication
     /// <summary>Overlays can blur what is under them (frosted glass); else they darken it.</summary>
     public bool BlursBackdrop => _renderer?.BlursBackdrop ?? false;
 
-    public RenderTextureId UploadBc7(uint width, uint height, ReadOnlySpan<byte> blocks)
+    public RenderTextureId UploadBc7(uint width, uint height, ReadOnlySpan<byte> blocks, ReadOnlySpan<byte> opacity = default)
     {
         ensureOwnerThread();
         ObjectDisposedException.ThrowIf(_disposed, this);
-        return _renderer!.UploadBc7(width, height, blocks);
+        return _renderer!.UploadBc7(width, height, blocks, opacity);
     }
 
     /// <summary>Whether the GPU draws this block format natively (false before the renderer starts).</summary>
