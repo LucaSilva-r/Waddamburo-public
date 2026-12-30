@@ -312,19 +312,19 @@ internal sealed class ScenePresenter(SdlApplication application, DirectoryLumenM
     /// </summary>
     public void Hold(int tick, bool black, Func<RenderFrame> loadingFrame)
     {
-        if (_heldFrame is null && _lastFrame is not null)
+        if (_heldFrame is null && (black || _lastFrame is not null))
         {
             _heldBlack = black || _lastHadIntermission;
             if (_heldBlack)
                 _heldFrame = loadingFrame();
             else
             {
-                _heldFrame = _lastFrame.Detached(); // the frame's quads are reused by the next frame
+                _heldFrame = _lastFrame!.Detached(); // the frame's quads are reused by the next frame
                 _heldTextures = _textures;
                 SceneTextures.Retain(_heldTextures);
             }
         }
-        _holdUntilTick = tick + 2;
+        _holdUntilTick = tick + 3; // its scripts need two ticks to set it up (song select showed its default board for one)
         _heldNotPresented = true;
     }
 

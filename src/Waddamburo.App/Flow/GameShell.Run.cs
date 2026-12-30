@@ -197,7 +197,9 @@ internal sealed partial class GameShell
             if (DiagnosticSwitches.NoticeOpen)
                 _notices?.Toggle();
             _indicatorTextures = SceneTextures.Upload(Application, _indicators.Scene);
-            // Everything is up: the check screen goes, the first scene takes the window.
+            // Everything is up: the check screen goes, the first scene takes the window (black until its scripts, and the
+            // menus', have run: they hide what the movies start with).
+            _presenter.Hold(Tick, black: true, blackLoadingFrame);
             _boot?.Done();
             _boot?.Dispose();
             _boot = null;
