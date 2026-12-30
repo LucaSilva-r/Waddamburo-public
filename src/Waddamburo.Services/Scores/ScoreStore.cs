@@ -1380,12 +1380,20 @@ public sealed class ScoreStore : IDisposable
     }
 
     /// <summary>The player's best result on each course played, by course hash: 1 red, 2 gold.</summary>
-    public Dictionary<string, int> DanBests(long baid)
+    public Dictionary<string, int> DanBests(long baid) =>
+        DanPasses(baid).ToDictionary(static best => best.Key, static best => (best.Value + 2) / 3, StringComparer.Ordinal);
+
+    /// <summary>The player's best pass per dan course (<see cref="Waddamburo.Game.Dan.DanCourseResult.PassOf"/>).</summary>
+    public Dictionary<string, int> DanPasses(long baid)
     {
         lock (_connection)
         {
             using var command = _connection.CreateCommand();
-            command.CommandText = "SELECT course_hash, MAX(result_level) FROM dan_plays WHERE baid = $baid GROUP BY course_hash";
+            command.CommandText = """
+                SELECT course_hash, MAX(CASE WHEN result_level = 0 THEN 0
+                    ELSE (result_level - 1) * 3 + CASE WHEN miss > 0 THEN 1 WHEN good > 0 THEN 2 ELSE 3 END END)
+                FROM dan_plays WHERE baid = $baid GROUP BY course_hash
+                """;
             command.Parameters.AddWithValue("$baid", baid);
             using var reader = command.ExecuteReader();
             var bests = new Dictionary<string, int>(StringComparer.Ordinal);

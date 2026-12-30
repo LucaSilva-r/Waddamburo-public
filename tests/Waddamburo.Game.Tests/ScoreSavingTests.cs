@@ -870,6 +870,8 @@ public sealed class ScoreSavingTests
 
             Assert.Equal(1, store.DanBests(5)["course"]);
             Assert.Empty(store.DanBests(6));
+            // A full combo's red pass is above one with bads, and below a gold one.
+            Assert.Equal(3, store.DanPasses(5)["course"]);
             Assert.Empty(store.PendingPlays(5, 10));
             var pending = store.PendingDanPlays(5, 10);
             Assert.Equal(2, pending.Count);

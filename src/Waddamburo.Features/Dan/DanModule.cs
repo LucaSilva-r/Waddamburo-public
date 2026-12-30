@@ -154,11 +154,26 @@ public sealed class DanModule(CreditState credit, Func<ScoreStore?> scores, Func
     public int Challenge { get; set; }
 
     /// <summary>The course run the next results show; null: a song's.</summary>
-    public DanCourseResult? Result { get; set; }
+    public DanCourseResult? Result
+    {
+        get;
+        set
+        {
+            field = value;
+            KeptOver = null;
+        }
+    }
+
+    /// <summary>The player's best pass of the course before <see cref="Result"/> was kept (0: none); null: it was not kept.</summary>
+    public int? KeptOver { get; set; }
 
     /// <summary>The playing drum's player's best result per course hash (the course list's stamps).</summary>
     public IReadOnlyDictionary<string, int> Bests() => TaikoGuest.Profiles[credit.PlayerSide] is { } player && scores() is { } store
         ? store.DanBests(player.Baid) : new Dictionary<string, int>();
+
+    /// <summary>The same as passes, full combos told apart (<see cref="DanCourseResult.PassOf"/>).</summary>
+    public IReadOnlyDictionary<string, int> Passes() => TaikoGuest.Profiles[credit.PlayerSide] is { } player && scores() is { } store
+        ? store.DanPasses(player.Baid) : new Dictionary<string, int>();
 
     /// <summary>
     /// Keeps a finished run (failed runs aren't kept, here or on the server). False: not kept (failed, no store, or the
@@ -170,7 +185,9 @@ public sealed class DanModule(CreditState credit, Func<ScoreStore?> scores, Func
             return false;
         try
         {
+            var before = store.DanPasses(record.Baid).GetValueOrDefault(record.Result.Course.Hash);
             store.SaveDan(record);
+            KeptOver = before;
             return true;
         }
         catch (Exception exception) when (exception is Microsoft.Data.Sqlite.SqliteException or IOException)

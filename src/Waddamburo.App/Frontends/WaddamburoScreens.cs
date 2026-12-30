@@ -80,7 +80,7 @@ internal sealed class WaddamburoScreens : IScreenCompositions
     /// gameplay contract (Green's composition filtered); our own gameplay composition when our movies outgrow it.
     /// </summary>
     public SceneDefinition Gameplay(SceneId id, Random random, Formats.Layout.EnsoLayout layout, GameplaySceneComposition.ThemedSkin? theme = null,
-        int side = 0, bool twoPlayers = false, bool dojo = false)
+        int side = 0, bool twoPlayers = false, bool dojo = false, Waddamburo.Catalog.SongKey? song = null)
     {
         var all = Placed(id, random, side, twoPlayers, dojo);
         // The presentation draws skin backgrounds below the layout and decorations above it.

@@ -147,6 +147,8 @@
   "custom_upload.banner_skin": "スキン編集中はスコアが保存されません",
   "song_select.hashes_copied": "{0}の譜面ハッシュをコピーしました（Daniフォルダのカスタム段位道場用）。",
   "song_select.no_music": "この曲の音源がありません（音源のある旧バージョンを追加してください）",
+  "song_select.no_audio_file": "音源ファイルが見つかりません（.tjaのWAVE）",
+  "song_select.chart_failed": "この曲を読み込めませんでした: {0}",
   "settings.upload_banner": "スコア送信無効の表示",
   "settings.upload_banner.hint": "スコアが送信されないとき画面上部に表示します（アップロードがオフのカスタム曲、送信しない譜面、オート）。",
   "settings.online_relay_only": "オンライン：中継のみ",

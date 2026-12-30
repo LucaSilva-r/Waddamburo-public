@@ -10,6 +10,14 @@
       "sample": "123450"
     },
     {
+      "name": "play.rankedScore",
+      "kind": "state",
+      "type": "number",
+      "scope": "play",
+      "description": "The score as it is ranked, up to 1,000,000: play.score itself, except where the player shows the chart's own scoring (arcade score).",
+      "sample": "123450"
+    },
+    {
       "name": "play.best",
       "kind": "state",
       "type": "number",

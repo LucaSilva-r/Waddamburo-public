@@ -950,7 +950,10 @@ internal sealed partial class GameShell : IDisposable
             Catalog = WhileLoading(() => createSceneCatalog(options.StartScene));
             Credit.WaiwaiOutcome = () => Gameplay.WaiwaiOutcome ?? _diagnosticWaiwai;
             if (Options.StartScene is StartScene.DaniResultFail or StartScene.DaniResultClear)
+            {
                 Dan.Result = diagnosticDan(Options.StartScene == StartScene.DaniResultClear);
+                Dan.KeptOver = 0;
+            }
             // Stock songs as supportinfo.xml lists them; any other song three steps below each course it has.
             // ponytail: three everywhere for custom songs, whether or not simplifying changes their charts.
             Hosts = createHosts(flow, snapshot, diagnosticResult, song => song.Key.Source == SongSourceKind.Stock

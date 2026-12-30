@@ -19,10 +19,11 @@ public interface IScreenCompositions
 
     /// <summary>
     /// A song's gameplay screen (<paramref name="id"/>: gameplay, calibration or benchmark) at the layout's places;
-    /// <paramref name="theme"/>: the song's skin, where the frontend has skins.
+    /// <paramref name="theme"/>: the song's skin, where the frontend has skins; <paramref name="song"/>: what is played, where
+    /// songs have parts of their own.
     /// </summary>
     SceneDefinition Gameplay(SceneId id, Random random, Formats.Layout.EnsoLayout layout, GameplaySceneComposition.ThemedSkin? theme = null,
-        int side = 0, bool twoPlayers = false, bool dojo = false);
+        int side = 0, bool twoPlayers = false, bool dojo = false, Catalog.SongKey? song = null);
 
     /// <summary>AI battle's gameplay screen: the player's lane, AI-don's and what is between them.</summary>
     SceneDefinition AiBattle(SceneId id, Formats.Layout.EnsoLayout layout) => GameplaySceneComposition.CreateAiBattle(id, layout);

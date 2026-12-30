@@ -18,6 +18,14 @@ public sealed record DanCourseResult(DanCourse Course, IReadOnlyList<DanSongResu
     public static int LevelOf(DanCourse course, in DanProgress total, IReadOnlyList<DanProgress>? songEnds = null) =>
         !DanExams.Passes(course, total, gold: false, songEnds) ? 0 : DanExams.Passes(course, total, gold: true, songEnds) ? 2 : 1;
 
+    /// <summary>
+    /// The pass with its full combo: 0 failed, 1 to 3 red (with bads, without, all good), 4 to 6 gold the same way.
+    /// </summary>
+    public static int PassOf(int level, int bads, int oks) => level == 0 ? 0 : (level - 1) * 3 + (bads > 0 ? 1 : oks > 0 ? 2 : 3);
+
+    /// <summary>This play's <see cref="PassOf"/>.</summary>
+    public int Pass => PassOf(Level, Total.Bads, Total.Oks);
+
     /// <summary>The progress at each finished song's end.</summary>
     public IReadOnlyList<DanProgress> SongEnds { get; init; } = [];
 }

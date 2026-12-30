@@ -893,9 +893,11 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             _emit = (name, arguments) => emit(name, arguments);
             _publishItem = publishItem;
             publish("play.score", LumenHostValue.FromNumber(0));
+            publish("play.rankedScore", LumenHostValue.FromNumber(0));
             publish("play.gauge", LumenHostValue.FromNumber(0));
             void updateScore(long award, bool popup = true)
             {
+                publish("play.rankedScore", LumenHostValue.FromNumber(score.Shown));
                 publish("play.score", LumenHostValue.FromNumber(shownScore()));
                 // A miss adds nothing: nothing pops up.
                 if (popup && award > 0 && !_hiddenVisuals.HasFlag(GameplayVisual.ScorePopups)) emit("score.added", LumenHostValue.FromNumber(award));
@@ -1029,6 +1031,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             danPanel?.Begin();
             void publishPlay()
             {
+                publish("play.rankedScore", LumenHostValue.FromNumber(score.Shown));
                 publish("play.score", LumenHostValue.FromNumber(shownScore()));
                 publish("play.combo", LumenHostValue.FromNumber(score.Combo));
                 publish("play.maxCombo", LumenHostValue.FromNumber(maxCombo));

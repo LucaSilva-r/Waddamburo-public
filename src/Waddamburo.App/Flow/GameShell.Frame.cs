@@ -450,7 +450,7 @@ internal sealed partial class GameShell
             && !Waddamburo.Game.SongSelect.SongSelectCatalogView.IsSpine(silent.Descriptor.Key))
         {
             top.Add(Painter.Rect(380, bannerY, 520, 26, new RenderColor(0.45f, 0.32f, 0.05f, 0.85f)));
-            top.Add(Painter.Text(Strings.T("song_select.no_music"), 640, bannerY + 13, 508, 22));
+            top.Add(Painter.Text(Strings.T(silent.Descriptor.Key.Source == Waddamburo.Catalog.SongSourceKind.Tja ? "song_select.no_audio_file" : "song_select.no_music"), 640, bannerY + 13, 508, 22));
         }
         // Banners over the 1280 box: fitted to the stage, kept at its top (the touch controls below keep their places).
         FitInPlace(top, centred: true, atTop: true);

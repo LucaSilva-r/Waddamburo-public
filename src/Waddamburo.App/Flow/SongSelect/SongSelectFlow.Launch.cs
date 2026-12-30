@@ -51,7 +51,7 @@ internal sealed partial class SongSelectFlow
             var theme = waiwai || aiBattle ? null : Shell.Skins.Resolve(song.Descriptor, category, Shell.Arcade.GameplaySkin);
             var scene = aiBattle ? Shell.Screens.AiBattle(FlowScenes.Gameplay, Shell.EnsoLayout)
                 : waiwai ? GameplaySceneComposition.CreateWaiwai(FlowScenes.Gameplay, Shell.EnsoLayout)
-                : Shell.Screens.Gameplay(FlowScenes.Gameplay, Random.Shared, Shell.EnsoLayout, theme, side, twoPlayers, dojo);
+                : Shell.Screens.Gameplay(FlowScenes.Gameplay, Random.Shared, Shell.EnsoLayout, theme, side, twoPlayers, dojo, request.Song);
             return new Prefetched(request.Song, side, twoPlayers, waiwai, theme, scene);
         });
     }
@@ -263,6 +263,7 @@ internal sealed partial class SongSelectFlow
             or NotSupportedException or IOException or OverflowException or ArgumentException)
         {
             Console.Error.WriteLine($"Cannot play selected chart: {exception.Message}");
+            Shell.Sync.Notices.AddLocal(Strings.T("song_select.chart_failed", exception.Message), Waddamburo.Services.Online.NoticeSeverity.Warning);
             AbandonCover();
             Shell.Scenes.Show(FlowScenes.SongSelect);
             return;
@@ -335,7 +336,7 @@ internal sealed partial class SongSelectFlow
             : prefetched?.Scene ?? (waiwai is not null
             ? GameplaySceneComposition.CreateWaiwai(FlowScenes.Gameplay, Shell.EnsoLayout)
             : Shell.Screens.Gameplay(FlowScenes.Gameplay, Random.Shared, Shell.EnsoLayout, theme, side,
-                twoPlayers: twoPlayers, dojo: Shell.Gameplay.Dan is not null)));
+                twoPlayers: twoPlayers, dojo: Shell.Gameplay.Dan is not null, request.Song)));
         gameplay.Prepare(charts, song, side, waiwai);
         gameplay.AiSession = _cover.AiSetup is { IsCompletedSuccessfully: true } setup ? setup.Result : null;
         _cover.AiSetup = null;

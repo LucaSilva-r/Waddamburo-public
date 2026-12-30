@@ -32,6 +32,7 @@ public static class WdNames
     public static ImmutableArray<WdName> All { get; } =
     [
         new("play.score", WdKind.State, "number", "play", "This drum's score.", "123450"),
+        new("play.rankedScore", WdKind.State, "number", "play", "The score as it is ranked, up to 1,000,000: play.score itself, except where the player shows the chart's own scoring (arcade score).", "123450"),
         new("play.best", WdKind.State, "number", "play", "This player's best score on this chart before this play; no value without one (a guest, a first play, a dan course).", "987650"),
         new("play.skipHits", WdKind.State, "number", "play", "The song skip's rim hits so far (player.songSkip), 0 when the count was given up; no value before the first.", "4"),
         new("play.combo", WdKind.State, "number", "play", "Notes hit in a row; 0 after a miss.", "57"),
