@@ -521,8 +521,8 @@ internal sealed partial class GameShell
             }
         // The F5 HUD last of all, over every button: it keeps to its corner. The version mark too: always there, no setting.
         var hudFrom = top.Count;
-        if (Frontend.VersionMark)
-            top.Add(Painter.Text(BuildInfo.Mark, 1272, 708, 260, 18, anchor: 1, alpha: 0.75f));
+        if (Frontend.VersionMark) // (bottom left: Nijiiro's network icon has the other corner)
+            top.Add(Painter.Text(BuildInfo.Mark, 8, 708, 260, 14, anchor: 0, alpha: 0.75f));
         top.AddRange(_performance.Quads());
         FitInPlace(top, hudFrom);
         _hudQuads = top.Count - hudFrom;
