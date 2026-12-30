@@ -108,6 +108,8 @@ public sealed partial record ArcadeSettings
         optional("tja_folder", static s => s.TjaFolder, static (s, v) => s with { TjaFolder = v }),
         optional("layout", static s => s.Layout, static (s, v) => s with { Layout = v }),
         optional("layout_2p", static s => s.Layout2P, static (s, v) => s with { Layout2P = v }),
+        optional("nijiiro_layout", static s => s.NijiiroLayout, static (s, v) => s with { NijiiroLayout = v }),
+        optional("nijiiro_layout_2p", static s => s.NijiiroLayout2P, static (s, v) => s with { NijiiroLayout2P = v }),
         optional("nijiiro_folder", static s => s.NijiiroFolder, static (s, v) => s with { NijiiroFolder = v }),
         flag("nijiiro_songs", static s => s.NijiiroSongs, static (s, v) => s with { NijiiroSongs = v }),
         text("nijiiro_datatable_key", static s => s.NijiiroDatatableKey, static (s, v) => s with { NijiiroDatatableKey = v }),
@@ -180,12 +182,8 @@ public sealed partial record ArcadeSettings
         flag("upload_banner", static s => s.UploadBanner, static (s, v) => s with { UploadBanner = v }),
         flag("discord_presence", static s => s.DiscordPresence, static (s, v) => s with { DiscordPresence = v }),
         flag("notifications", static s => s.Notifications, static (s, v) => s with { Notifications = v }),
-        choice("green_visual_preset", static s => s.VisualPreset, static (s, v) => s with { VisualPreset = v },
-            [("full", GreenVisualPreset.Full), ("simple", GreenVisualPreset.Simple),
-             ("super_simple", GreenVisualPreset.SuperSimple), ("custom", GreenVisualPreset.Custom)]),
-        // Keep the custom switches independent of the currently selected preset, in either file order.
-        .. GreenVisualOptions().Select(option => flag(option.Key, s => (s.CustomHiddenVisuals & option.Visual) == 0,
-            (s, show) => s with { CustomHiddenVisuals = show ? s.CustomHiddenVisuals & ~option.Visual : s.CustomHiddenVisuals | option.Visual })),
+        .. visualKeys("green", static s => s.GreenVisuals, static (s, v) => s with { GreenVisuals = v }),
+        .. visualKeys("nijiiro", static s => s.NijiiroVisuals, static (s, v) => s with { NijiiroVisuals = v }),
         flag("green_mouse_buttons", static s => s.GreenMouseButtons, static (s, v) => s with { GreenMouseButtons = v }),
         new("skin", static (s, value, _) => s with { SkinFolder = value }, static s => s.SkinFolder),
         new("gameplay_skin", static (s, value, _) => s with { GameplaySkin = value.Length > 0 ? value : "auto" }, static s => s.GameplaySkin),
@@ -273,4 +271,14 @@ public sealed partial record ArcadeSettings
     ];
 
     private static readonly Dictionary<string, Key> KeysByName = Keys.ToDictionary(static key => key.Name);
+
+    // A game's gameplay visuals: its preset, and the custom switches, independent of the selected preset in either file order.
+    private static IEnumerable<Key> visualKeys(string game, Func<ArcadeSettings, VisualChoice> get, Func<ArcadeSettings, VisualChoice, ArcadeSettings> set) =>
+    [
+        choice(game + "_visual_preset", s => get(s).Preset, (s, v) => set(s, get(s) with { Preset = v }),
+            [("full", GameplayVisualPreset.Full), ("simple", GameplayVisualPreset.Simple),
+             ("super_simple", GameplayVisualPreset.SuperSimple), ("custom", GameplayVisualPreset.Custom)]),
+        .. VisualOptions().Select(option => flag(game + option.Key["green".Length..], s => (get(s).CustomHidden & option.Visual) == 0,
+            (s, show) => set(s, get(s) with { CustomHidden = show ? get(s).CustomHidden & ~option.Visual : get(s).CustomHidden | option.Visual }))),
+    ];
 }

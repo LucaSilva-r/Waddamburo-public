@@ -9,7 +9,7 @@ Replaces the browser upload page (removed) and the folder-by-folder release copy
 
 ## Importing gameplay layouts on mobile
 
-In Green, pause a local song and open **Layouts**. A solo song lists 1P layouts
+In Green or Nijiiro, pause a local song and open **Layouts**. A solo song lists 1P layouts
 and a two-player song lists 2P layouts. Choose a layout to apply it and save the
 selection for that player count.
 
@@ -19,7 +19,8 @@ selection for that player count.
   sending device and sync again to update them.
 - **File manager**. Start the app once. In the Waddamburo folder containing
   `config.cfg`, copy individual `.wddmod` files into `modcharts/layouts/` for
-  one player or `modcharts/layouts-2p/` for two. Reopen the Layouts menu.
+  one player or `modcharts/layouts-2p/` for two (Nijiiro: `layouts-nijiiro` and `layouts-nijiiro-2p`; a layout made for one
+  game does not fit the other). Reopen the Layouts menu.
   These local copies stay separate even if a synced layout has the same name.
 
 The sync library ID is `layouts`. Each sender shares only its local layout files,

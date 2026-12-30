@@ -4,20 +4,27 @@ namespace Waddamburo.App.Gameplay;
 
 /// <summary>
 /// The player's gameplay layouts: &lt;modcharts&gt;/layouts/&lt;name&gt;.wddmod for one player, layouts-2p for two (applied
-/// alike to both lanes), one of each active (the settings' layout and layout_2p). Waiwai has none.
+/// alike to both lanes), one of each active (the settings' layout and layout_2p). Those are Green's; Nijiiro's are in
+/// layouts-nijiiro and layouts-nijiiro-2p. Waiwai has none.
 /// </summary>
 internal static class PlayerLayouts
 {
     // A slash cannot occur in a saved layout's file name on any platform.
     public const string FourThree = "builtin/4x3";
 
-    /// <summary>The folder of one player's (or two players') layouts; the functions below take it.</summary>
-    public static string Folder(string modcharts, bool twoPlayers = false) => Path.Combine(modcharts, twoPlayers ? "layouts-2p" : "layouts");
+    public const string Green = "layouts", Nijiiro = "layouts-nijiiro";
+
+    /// <summary>Every game's folders, one player's and two players'.</summary>
+    public static readonly string[] FolderNames = [Name(Green, false), Name(Green, true), Name(Nijiiro, false), Name(Nijiiro, true)];
+
+    public static string Name(string game, bool twoPlayers) => twoPlayers ? game + "-2p" : game;
+
+    /// <summary>The folder of one player's (or two players') layouts for a game; the functions below take it.</summary>
+    public static string Folder(string modcharts, bool twoPlayers = false, string game = Green) => Path.Combine(modcharts, Name(game, twoPlayers));
 
     public static void EnsureFolders(string modcharts)
     {
-        Directory.CreateDirectory(Folder(modcharts));
-        Directory.CreateDirectory(Folder(modcharts, true));
+        foreach (var name in FolderNames) Directory.CreateDirectory(Path.Combine(modcharts, name));
     }
 
     public static string PathOf(string folder, string name) => Path.Combine(folder, name + ChartModFile.Extension);
@@ -76,7 +83,8 @@ internal static class PlayerLayouts
 /// <summary>Read-only layout mirrors. Saved selections refer to a sender and name, never an absolute path.</summary>
 internal sealed class SyncedLayouts
 {
-    private readonly Dictionary<string, string>[] _paths = [new(StringComparer.Ordinal), new(StringComparer.Ordinal)];
+    private readonly Dictionary<string, Dictionary<string, string>> _paths = // by folder name
+        PlayerLayouts.FolderNames.ToDictionary(static name => name, static _ => new Dictionary<string, string>(StringComparer.Ordinal), StringComparer.Ordinal);
 
     public SyncedLayouts(IEnumerable<string> libraries)
     {
@@ -85,8 +93,7 @@ internal sealed class SyncedLayouts
             var device = Directory.GetParent(library)!.Name;
             foreach (var file in Sync.SyncLibrary.ForLayouts(library).Files())
             {
-                var lane = file.Path.StartsWith("layouts-2p/", StringComparison.Ordinal) ? 1 : 0;
-                _paths[lane][$"sync/{device}/{Path.GetFileNameWithoutExtension(file.Full)}"] = file.Full;
+                _paths[file.Path[..file.Path.IndexOf('/')]][$"sync/{device}/{Path.GetFileNameWithoutExtension(file.Full)}"] = file.Full;
             }
         }
     }
@@ -95,10 +102,10 @@ internal sealed class SyncedLayouts
 
     public static string Display(string key) => IsSynced(key) ? Strings.T("layouts.synced", Path.GetFileName(key)) : key;
 
-    public IEnumerable<string> Keys(bool twoPlayers) => _paths[twoPlayers ? 1 : 0].Keys
+    public IEnumerable<string> Keys(string localFolder) => _paths[Path.GetFileName(localFolder)].Keys
         .OrderBy(static key => Path.GetFileName(key), StringComparer.CurrentCultureIgnoreCase);
 
-    public string? Resolve(string localFolder, bool twoPlayers, string key) =>
-        IsSynced(key) ? _paths[twoPlayers ? 1 : 0].GetValueOrDefault(key)
+    public string? Resolve(string localFolder, string key) =>
+        IsSynced(key) ? _paths[Path.GetFileName(localFolder)].GetValueOrDefault(key)
         : Path.GetFileName(key) == key ? PlayerLayouts.PathOf(localFolder, key) : null;
 }

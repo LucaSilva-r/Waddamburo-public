@@ -144,7 +144,7 @@ This is compiled in even with **both games left out**.
 | Don-chan's 3D renderer (`SdlDonRenderer`) | 1,850 | both games | hard: it draws with the platform's GPU code |
 | Don-chan's model and animation readers (`Formats/Nud`, `Don`, `Ssbh`) | 1,400 | the renderer | only together with it |
 | Don-chan's motions and outfits (`Game/Don`, `DonPresentationController`) | 550 | both games | yes, but both need it, so it needs a shared place |
-| Green's hidden visuals (`GreenVisual`) and song themes (`GameplaySkinResolver`) | 250 | Green | partly: settings and gameplay read them |
+| The games' hidden visuals (`GameplayVisual`) and song themes (`GameplaySkinResolver`) | 250 | Green | partly: settings and gameplay read them |
 | Gameplay screen layout (`GameplaySceneComposition`) | 450 | everyone | no: Waddamburo's gameplay uses the same places |
 
 ## Check it yourself

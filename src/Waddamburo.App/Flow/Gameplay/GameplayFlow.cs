@@ -485,27 +485,27 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
 
     private readonly SyncedLayouts _syncedLayouts = new(Sync.ReceivedLibraries.Folders(Sync.SyncLibrary.Layouts));
 
-    public IReadOnlyList<string> LayoutNames() => [.. PlayerLayouts.Names(LayoutFolder), .. _syncedLayouts.Keys(TwoPlayerLayouts)];
+    public IReadOnlyList<string> LayoutNames() => [.. PlayerLayouts.Names(LayoutFolder), .. _syncedLayouts.Keys(LayoutFolder)];
 
     /// <summary>The folder of the local layouts for this song's player count.</summary>
-    public string LayoutFolder => PlayerLayouts.Folder(EditorModchartFolder, TwoPlayerLayouts);
+    public string LayoutFolder => PlayerLayouts.Folder(EditorModchartFolder, TwoPlayerLayouts, Shell.Frontend.LayoutRules?.Folder ?? PlayerLayouts.Green);
 
     /// <summary>The active layout for this song's player count (null: the stock screen).</summary>
     /// <remarks>AI battle always plays the stock screen (its own lanes; no player layout yet).</remarks>
     /// Only on a frontend that has them (<see cref="Frontends.Frontend.Layouts"/>).
     public string? ActiveLayout => Shell.Credit.AiBattle || !Shell.Frontend.Layouts ? null
-        : TwoPlayerLayouts ? Shell.Arcade.Layout2P : Shell.Arcade.Layout;
+        : Shell.Arcade.ActiveLayout(TwoPlayerLayouts);
 
     /// <summary><paramref name="settings"/> with <paramref name="name"/> as the active layout for this song's player count.</summary>
     public ArcadeSettings WithActiveLayout(ArcadeSettings settings, string? name) =>
-        TwoPlayerLayouts ? settings with { Layout2P = name } : settings with { Layout = name };
+        settings.WithActiveLayout(TwoPlayerLayouts, name);
 
     private PlayableChart applyLayout(PlayableChart chart) => ActiveLayout == PlayerLayouts.FourThree
-        ? ChartModFile.ApplyLayout(chart, EffectsEditorSession.FourThreePreset(TwoPlayerLayouts))
+        ? ChartModFile.ApplyLayout(chart, EffectsEditorSession.FourThreePreset(TwoPlayerLayouts, Shell.Frontend.LayoutRules?.FourThree))
         : PlayerModcharts.ApplyLayout(ActiveLayoutPath, chart);
 
     // Only user layouts have a file.
-    private string? ActiveLayoutPath => ActiveLayout is { } name && name != PlayerLayouts.FourThree ? _syncedLayouts.Resolve(LayoutFolder, TwoPlayerLayouts, name) : null;
+    private string? ActiveLayoutPath => ActiveLayout is { } name && name != PlayerLayouts.FourThree ? _syncedLayouts.Resolve(LayoutFolder, name) : null;
 
     /// <summary>
     /// The active layout changed (picked in the pause menu): the song on screen takes it at once, as a song start would.
@@ -712,7 +712,7 @@ internal sealed partial class GameplayFlow(GameShell shell) : FlowScene(shell)
         showVideo(time);
         return Shell.Gameplay.CreateSnapshot(time, _play.Paused ? _play.PauseInterpolation
             : Shell.Editor.FreezeAnimations && Shell.Editor.IsOpen ? 1 : interpolation,
-            Shell.Frontend.Layouts ? Shell.Arcade.HiddenGreenVisuals : GreenVisual.None);
+            Shell.Frontend.LayoutRules is { } rules ? Shell.Arcade.HiddenVisuals & rules.Visuals : GameplayVisual.None);
     }
 
     // Live drum input is judged per display frame (headless, per tick).

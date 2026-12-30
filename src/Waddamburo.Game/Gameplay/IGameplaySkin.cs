@@ -63,7 +63,7 @@ public interface INoteFlights
 public interface ILaneMovies : ITaikoLongNoteMovies
 {
     /// <summary>Apply display preferences to effects inside the lane movies, including after a pause.</summary>
-    void SetHiddenVisuals(Flow.GreenVisual hidden) { }
+    void SetHiddenVisuals(Flow.GameplayVisual hidden) { }
 
     /// <summary>A provider state of the lane changed (or is told for the first time).</summary>
     void State(string name, LumenHostValue value);

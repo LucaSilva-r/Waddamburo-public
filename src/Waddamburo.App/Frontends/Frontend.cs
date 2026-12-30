@@ -31,7 +31,10 @@ internal sealed record Frontend(string Name, bool GameMovies, bool GameSounds, b
 
     /// <summary>The player rearranges its gameplay screen: layouts and their editor, the 4:3 squeeze, hidden visuals (else its
     /// movies lay themselves out for any screen).</summary>
-    public bool Layouts { get; init; }
+    public bool Layouts => LayoutRules is not null;
+
+    /// <summary>What of that is the game's own (null: it has none of it).</summary>
+    public LayoutRules? LayoutRules { get; init; }
 
     /// <summary>A second player joining in Song Select goes through the entry (else a hit of the other drum joins right there).</summary>
     public bool JoinsThroughEntry { get; init; }
@@ -61,3 +64,10 @@ internal sealed record Frontend(string Name, bool GameMovies, bool GameSounds, b
     /// <summary>The game's module's; a game this app was built without leaves Waddamburo's.</summary>
     public static Frontend For(ArcadeSettings settings) => FrontendModules.For(settings.Frontend)?.Frontend ?? Waddamburo;
 }
+
+/// <summary>A game's gameplay layouts and visuals. Its layouts have folders and settings of their own: the games' screens are
+/// built differently, so a layout made for one would be wrong on the other.</summary>
+/// <param name="Folder">The layouts' folder in modcharts (two players': with "-2p").</param>
+/// <param name="FourThree">The built-in 4:3 screen.</param>
+/// <param name="Visuals">The visuals its screen has, which the player may hide.</param>
+internal sealed record LayoutRules(string Folder, Waddamburo.Editor.EffectsEditorSession.FourThreePlace FourThree, GameplayVisual Visuals);

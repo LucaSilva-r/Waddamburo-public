@@ -72,9 +72,10 @@ internal sealed class BenchmarkFlow(GameShell shell) : FlowScene(shell)
         var authored = _chart;
         if (Play?.Layout is { } path)
         {
-            if (!Shell.Frontend.Layouts)
-                throw new ArgumentException("--play-layout needs a frontend with layouts (Green's).");
-            var tracks = ChartModFile.ReadTracks(File.ReadAllBytes(path), null);
+            if (Shell.Frontend.LayoutRules is not { } rules)
+                throw new ArgumentException("--play-layout needs a frontend with layouts (Green's, Nijiiro's).");
+            var tracks = path == Waddamburo.App.Gameplay.PlayerLayouts.FourThree ? Waddamburo.Editor.EffectsEditorSession.FourThreePreset(TwoPlayers, rules.FourThree)
+                : ChartModFile.ReadTracks(File.ReadAllBytes(path), null);
             _chart = ChartModFile.ApplyLayout(_chart, tracks);
             Shell.Application.Squeeze43 = tracks.TryGetValue("camera.aspect", out var aspect) && aspect.Any(key => key.Value < 1);
         }
@@ -127,7 +128,8 @@ internal sealed class BenchmarkFlow(GameShell shell) : FlowScene(shell)
     }
 
     public override LumenRenderSnapshot CreateSnapshot(float interpolation) =>
-        Shell.Gameplay.CreateSnapshot(chartTime(), interpolation);
+        Shell.Gameplay.CreateSnapshot(chartTime(), interpolation,
+            Play is not null && Shell.Frontend.LayoutRules is { } rules ? Shell.Arcade.HiddenVisuals & rules.Visuals : GameplayVisual.None);
 
     // The bot's presses only: the player's keys do nothing here.
     public override void UpdateFrame(SdlKeyboardSnapshot keys)

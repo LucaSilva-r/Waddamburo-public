@@ -341,8 +341,9 @@ dotnet run --project src/Waddamburo.App -- /path/to/USRDIR --no-crash-screen \
   --screenshot=/tmp/play.bmp
 ```
 
-For a Green capture, add `--play-layout=/path/to/layout.wddmod` to apply a saved layout
-and `--play-enso=miku` to select an installed theme. Use `--window-size=960x720` for a 4:3 layout.
+On Green's and Nijiiro's frontends, add `--play-layout=/path/to/layout.wddmod` to apply a saved layout
+(`builtin/4x3`: the built-in 4:3 screen); the profile's hidden visuals apply too. On Green's, `--play-enso=miku` selects
+an installed theme. Use `--window-size=960x720` for a 4:3 layout.
 With `--play-players=2`, supply a two-player layout so each lane uses its own tracks.
 Omitting the theme keeps the repeatable original mix. These options leave player settings unchanged.
 

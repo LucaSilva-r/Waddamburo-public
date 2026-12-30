@@ -119,13 +119,16 @@ public sealed class TaikoLumenPresentation
         _stage = new StageEffects(_mods, _geometry, targetMoves: !chart.Effects.JudgeMoves.IsEmpty, _layout);
         positionBoardClips();
         StageEffects.Prime(_background.Concat(_foreground));
-        // ponytail: only the gauge has a separate part movie; share more pivots here if another element gets one.
         var layers = _background.Concat(_foreground).ToArray();
         LumenSceneLayer? withRole(Func<string, bool> wanted) => layers.Find(layer =>
             _roles?.GetValueOrDefault(layer.Player) is { } role && wanted(role));
         if (withRole(static role => role.StartsWith("gage_don_1p_", StringComparison.Ordinal)) is { } gauge
             && withRole(static role => role == "gage_fire_1p") is { } fire)
             StageEffects.SharePivot(gauge, fire);
+        // The board's parts that are movies of their own turn and scale with it.
+        if (withRole(static role => role == "lane_obi") is { } panel)
+            foreach (var part in layers.Where(layer => isBoardPart(_roles?.GetValueOrDefault(layer.Player))))
+                StageEffects.SharePivot(panel, part);
         judgement.Judged += onJudged;
     }
 
@@ -500,9 +503,12 @@ public sealed class TaikoLumenPresentation
     // A skin's own movie places its parts itself; the game's (told by a translator) are arranged from here.
     private static bool ours(LumenPlayer movie) => movie is { UsesProvider: true, Translated: false };
 
+    private static bool isBoardPart(string? role) => role is "taiko" or "combo_number" or "score" or "course" or "option";
+
     private void positionBoardClips()
     {
-        if (_roles?.GetValueOrDefault(_board) != "lane_obi" || ours(_board)) return;
+        // A board whose score is a movie of its own has none of these clips: its layout moves the movies themselves.
+        if (_roles?.GetValueOrDefault(_board) != "lane_obi" || ours(_board) || _roles.Any(static pair => pair.Value == "score")) return;
         var framing = _layout.IsEmpty ? _mods : _layout;
         var crop = -(float)framing.Value("board", "x", TimeSpan.Zero);
         _compactScore = _geometry.LaneExtension > 0 && crop >= 176;
@@ -564,6 +570,8 @@ public sealed class TaikoLumenPresentation
         }
         if (target == "rollcounter")
             return _stage.Place(extendLane(layer), "playfield", false, time, includeCamera: false);
+        if (target is "score" or "course") // on the board, then moved from there
+            return _stage.Place(layer, "board", false, time, includeCamera: false);
         if (target == "scoregain")
             return _stage.Place(layer, null, false, time, includeCamera: false);
         return extendLane(layer);
@@ -577,10 +585,16 @@ public sealed class TaikoLumenPresentation
         // Flights start at the displaced ring but still land on the gauge. Move each
         // sprite as a unit along the longer arc so circles stay round in flight.
         if (_flies(layer.Player))
-            return layer with { HorizontalBand = (500 - layer.Transform.X, 1100 - layer.Transform.X, _geometry.LaneExtension),
-                PreserveQuadWidth = true };
+            return layer with { HorizontalBand = band(500, 1100), PreserveQuadWidth = true };
         if (_roles?.GetValueOrDefault(layer.Player) is not ("lane" or "lane_hit" or "lane_obi")) return layer;
-        return layer with { HorizontalBand = (700 - layer.Transform.X, 1200 - layer.Transform.X, _geometry.LaneExtension) };
+        return layer with { HorizontalBand = band(700, 1200) };
+
+        // In the movie's own units.
+        (float, float, float) band(float left, float right)
+        {
+            var unit = layer.Transform.M11 == 0 ? 1 : layer.Transform.M11;
+            return ((left - layer.Transform.X) / unit, (right - layer.Transform.X) / unit, _geometry.LaneExtension / unit);
+        }
     }
 
     private string? targetOf(LumenSceneLayer layer, LumenSceneLayer? character) =>

@@ -485,7 +485,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             link(Page.Drums),
             link(Page.Sound),
             link(Page.Display),
-            .. _settings.WaddamburoFrontend ? [link(Page.Skin)] : Frontends.Frontend.For(_settings).Layouts ? [link(Page.GreenVisuals)] : (Row[])[],
+            .. _settings.WaddamburoFrontend ? [link(Page.Skin)] : Frontends.Frontend.For(_settings).Layouts ? [link(Page.Visuals)] : (Row[])[],
             .. PlatformInfo.IsMobile ? (Row[])[] : [link(Page.Libraries)],
             link(Page.Network),
             .. _home ? (Row[])[] : [link(Page.Coin), link(Page.Bookkeeping)],
@@ -563,8 +563,9 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             .. _home && _canCalibrate
                 ? [new Row(Strings.T("settings.calibrate"), 400, Enter: () => run(HomeMenuAction.Calibrate),
                     Hint: Strings.T("settings.calibrate.hint"))] : (Row[])[],
-            // What shows during a song is with Green's visuals; Waddamburo's Skin page is the skin's own.
-            .. !Frontends.Frontend.For(_settings).Layouts ? songVisuals() : [submenu(Page.SongSelect, "section.song_select.hint")],
+            // What shows during a song is with a game's visuals; Waddamburo's Skin page is the skin's own.
+            .. Frontends.Frontend.For(_settings).Layouts ? [] : songVisuals(),
+            .. _settings.WaddamburoFrontend || !SettingsCatalog.Any(Page.SongSelect, _settings) ? (Row[])[] : [submenu(Page.SongSelect, "section.song_select.hint")],
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
         ],
         // A song's lyrics (#45): on/off and their look, previewed over the menu while this page is open.
@@ -600,14 +601,14 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             new(S("service.bookkeeping_initialize"), Gap: true, Enter: book.Reset),
             new(S("service.exit"), Enter: _menu.Pop),
         ],
-        Page.GreenVisuals =>
+        Page.Visuals =>
         [
             .. options(page),
             submenu(Page.Stage, "section.stage.hint"),
             submenu(Page.Lane, "section.lane.hint"),
             submenu(Page.Hud, "section.hud.hint"),
             .. songVisuals(),
-            new(S("section.reset_visuals"), 400, Gap: true, Enter: () => set(s => s with { VisualPreset = GreenVisualPreset.Full, CustomHiddenVisuals = GreenVisual.None })),
+            new(S("section.reset_visuals"), 400, Gap: true, Enter: () => set(static s => s.WithVisuals(default))),
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
         ],
         Page.Display or Page.Scaling or Page.Performance or Page.AudioAdvanced or Page.SongSelect
@@ -820,7 +821,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         Page.Display => Strings.T("section.display"),
         Page.AudioAdvanced => Strings.T("section.audio_advanced"),
         Page.SongSelect => Strings.T("section.song_select"),
-        Page.GreenVisuals => Strings.T("section.green_visuals"),
+        Page.Visuals => Strings.T("section.green_visuals"),
         Page.Developer => Strings.T("section.developer"),
         Page.Coin => S("service.coin_options"),
         Page.Game => S("service.game_options"),

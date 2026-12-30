@@ -8,6 +8,11 @@ namespace Waddamburo.Editor;
 /// <summary>Layout mode: the player's gameplay layout, every value constant (a single key at beat 0).</summary>
 public sealed partial class EffectsEditorSession
 {
+    /// <summary>Where a game's 4:3 screen puts one element (without its *_p2): the factors on its height and size, and its move.</summary>
+    public delegate (double Height, double Scale, double X, double Y) FourThreePlace(string element, bool twoPlayers, bool lower);
+
+    private readonly FourThreePlace _fourThree;
+
     // The elements a layout can change: a two-player layout's second lane as *_p2 too.
     private readonly string[] _layoutTargets;
     private readonly bool _twoPlayerLayout;
@@ -16,29 +21,33 @@ public sealed partial class EffectsEditorSession
             .. twoPlayers ? ChartMods.Elements.Where(static t => t != "camera").Append("notes").Select(static t => t + ChartMods.SecondLane) : []];
 
     /// <summary>The editor's 4:3 adjustment applied to stock values, without a layout file.</summary>
-    public static IReadOnlyDictionary<string, ImmutableArray<ChartModKeyframe>> FourThreePreset(bool twoPlayers) =>
-        aspectValues(layoutTargets(twoPlayers), twoPlayers, true, key => ChartMods.Default(key[(key.IndexOf('.') + 1)..]))
+    public static IReadOnlyDictionary<string, ImmutableArray<ChartModKeyframe>> FourThreePreset(bool twoPlayers, FourThreePlace? place = null) =>
+        aspectValues(layoutTargets(twoPlayers), twoPlayers, place ?? GreenFourThree, true, key => ChartMods.Default(key[(key.IndexOf('.') + 1)..]))
             .ToImmutableDictionary(pair => pair.Key, pair => ImmutableArray.Create(new ChartModKeyframe(0, pair.Value)));
 
-    private static Dictionary<string, double> aspectValues(string[] targets, bool twoPlayers, bool fourThree, Func<string, double> current)
+    private static Dictionary<string, double> aspectValues(string[] targets, bool twoPlayers, FourThreePlace place, bool fourThree,
+        Func<string, double> current)
     {
         var values = new Dictionary<string, double> { ["camera.aspect"] = fourThree ? .75 : 1 };
         foreach (var target in targets)
         {
-            var factor = FourThreeHeight(target, twoPlayers);
-            if (factor != 1)
-                values[target + ".scaley"] = current(target + ".scaley") * (fourThree ? factor : 1 / factor);
-            var scale = FourThreeScale(target);
+            var (height, scale, x, y) = place(ChartMods.BaseTarget(target), twoPlayers, target.EndsWith(ChartMods.SecondLane, StringComparison.Ordinal));
+            if (height != 1)
+                values[target + ".scaley"] = current(target + ".scaley") * (fourThree ? height : 1 / height);
             if (scale != 1)
                 values[target + ".scale"] = current(target + ".scale") * (fourThree ? scale : 1 / scale);
-            if (ChartMods.BaseTarget(target) is "board" or "playfield")
-                values[target + ".x"] = current(target + ".x") + (fourThree ? -LaneShift : LaneShift);
-            var dy = FourThreeOffsetY(target, twoPlayers);
-            if (dy != 0)
-                values[target + ".y"] = current(target + ".y") + (fourThree ? dy : -dy);
+            if (x != 0)
+                values[target + ".x"] = current(target + ".x") + (fourThree ? x : -x);
+            if (y != 0)
+                values[target + ".y"] = current(target + ".y") + (fourThree ? y : -y);
         }
         return values;
     }
+
+    /// <summary>Green's 4:3 screen. Nijiiro's starts from it (its module).</summary>
+    public static (double Height, double Scale, double X, double Y) GreenFourThree(string element, bool twoPlayers, bool lower) =>
+        (FourThreeHeight(element, twoPlayers), FourThreeScale(element), element is "board" or "playfield" ? -LaneShift : 0,
+            FourThreeOffsetY(lower ? element + ChartMods.SecondLane : element, twoPlayers));
 
     // Extend the scenery past the lane seams. Two lanes meet in the middle, so the
     // top and bottom strips both have more space to cover than the solo top strip.
@@ -114,7 +123,7 @@ public sealed partial class EffectsEditorSession
         var fourThree = FourThree;
         if (ImGui.Checkbox("4:3 screen", ref fourThree))
         {
-            var values = aspectValues(_layoutTargets, _twoPlayerLayout, fourThree, key => _preview.ValueAt(key, 0d));
+            var values = aspectValues(_layoutTargets, _twoPlayerLayout, _fourThree, fourThree, key => _preview.ValueAt(key, 0d));
             Edit(_history.Current.SetValuesAt(0, values, true), fourThree ? "4:3 screen" : "16:9 screen");
         }
     }

@@ -61,6 +61,7 @@ internal sealed class HomeControls : IDisposable
         HomeMenu.LayoutNames = gameplay.LayoutNames;
         HomeMenu.ActiveLayout = () => gameplay.ActiveLayout;
         HomeMenu.TwoPlayerLayouts = () => gameplay.TwoPlayerLayouts;
+        HomeMenu.LayoutFolder = () => Path.GetFileName(gameplay.LayoutFolder);
         SettingsCatalog.Skins = shell.Skins.Names;
         _restart = new QuickRestart(gameplay.Restart, () => TimeSpan.FromMilliseconds(shell.Arcade.RetryHoldMs));
         _overlay = new HomePauseOverlay(shell.Painter);

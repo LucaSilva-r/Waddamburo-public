@@ -891,6 +891,27 @@ public sealed partial record ArcadeSettings
     /// <summary>The active layout for two players (modcharts/layouts-2p); null: the stock screen.</summary>
     public string? Layout2P { get; init; }
 
+    /// <summary>Nijiiro's active layouts, one and two players (modcharts/layouts-nijiiro, layouts-nijiiro-2p).</summary>
+    public string? NijiiroLayout { get; init; }
+    public string? NijiiroLayout2P { get; init; }
+
+    /// <summary>The running frontend's active layout.</summary>
+    public string? ActiveLayout(bool twoPlayers) => (NijiiroFrontend, twoPlayers) switch
+    {
+        (false, false) => Layout,
+        (false, true) => Layout2P,
+        (true, false) => NijiiroLayout,
+        (true, true) => NijiiroLayout2P,
+    };
+
+    public ArcadeSettings WithActiveLayout(bool twoPlayers, string? name) => (NijiiroFrontend, twoPlayers) switch
+    {
+        (false, false) => this with { Layout = name },
+        (false, true) => this with { Layout2P = name },
+        (true, false) => this with { NijiiroLayout = name },
+        (true, true) => this with { NijiiroLayout2P = name },
+    };
+
     /// <summary>Nijiiro installations, separated by | (null: none); see <see cref="Folders"/>.</summary>
     public string? NijiiroFolder { get; init; }
 
@@ -1057,7 +1078,7 @@ public sealed partial record ArcadeSettings
         ArgumentNullException.ThrowIfNull(text);
         var settings = new ArcadeSettings();
         string? unknown = null;
-        var hasVisualPreset = false;
+        var keys = new HashSet<string>();
         foreach (var (raw, index) in text.Split('\n').Select((line, index) => (line, index + 1)))
         {
             var line = raw.Split('#')[0].Trim();
@@ -1068,7 +1089,7 @@ public sealed partial record ArcadeSettings
                 throw new InvalidDataException($"{FileName} line {index}: expected 'key = value'.");
             var key = line[..separator].Trim().ToLowerInvariant();
             var value = line[(separator + 1)..].Trim();
-            hasVisualPreset |= key == "green_visual_preset";
+            keys.Add(key);
             settings = key switch
             {
                 _ when KeysByName.TryGetValue(key, out var known) => known.Read(settings, value, index),
@@ -1091,8 +1112,10 @@ public sealed partial record ArcadeSettings
         if (settings.CreditsTwoPlayers < settings.CreditsOnePlayer)
             throw new InvalidDataException($"{FileName}: credits_2p must be at least credits_1p.");
         // Preserve files that set individual switches without specifying a preset.
-        if (!hasVisualPreset && settings.CustomHiddenVisuals != GreenVisual.None)
-            settings = settings with { VisualPreset = GreenVisualPreset.Custom };
+        if (!keys.Contains("green_visual_preset") && settings.GreenVisuals.CustomHidden != GameplayVisual.None)
+            settings = settings with { GreenVisuals = settings.GreenVisuals with { Preset = GameplayVisualPreset.Custom } };
+        if (!keys.Contains("nijiiro_visual_preset") && settings.NijiiroVisuals.CustomHidden != GameplayVisual.None)
+            settings = settings with { NijiiroVisuals = settings.NijiiroVisuals with { Preset = GameplayVisualPreset.Custom } };
         return settings;
 
         ArcadeSettings unknownSetting(string message)

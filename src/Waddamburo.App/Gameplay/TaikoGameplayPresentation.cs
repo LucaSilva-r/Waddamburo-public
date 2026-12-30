@@ -48,7 +48,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
     Action<int?, GameplaySoundEvent, int>? playEventSound = null, Func<TimeSpan>? drumDebounce = null)
 {
     private Lane[] _lanes = [];
-    private readonly Dictionary<LumenPlayer, GreenVisual> _visuals = [];
+    private readonly Dictionary<LumenPlayer, GameplayVisual> _visuals = [];
     private WaiwaiVoltage? _stage;
     private LumenSceneLayer? _sharedTitle;
     private LumenSceneLayer[] _shared = []; // two players: drawn once, over both lanes
@@ -176,8 +176,8 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         foreach (var entry in layers)
         {
             if (role(entry.Definition) == "lane") _laneFill = entry.Layer;
-            var visual = GreenGameplayVisuals.ForRole(role(entry.Definition));
-            if (visual != GreenVisual.None)
+            var visual = GameplayVisuals.ForRole(role(entry.Definition));
+            if (visual != GameplayVisual.None)
                 _visuals[entry.Layer.Player] = visual;
         }
         _backgrounds = [.. layers.Where(static entry => entry.Definition.HostId == LayerRoles.Background).Select(static entry => entry.Layer)];
@@ -495,9 +495,9 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             : (0, 1);
 
     // Don is composited separately, including when embedded in a balloon. Keep playable cues at full strength.
-    internal const GreenVisual VideoHud = GreenVisual.Board | GreenVisual.Nameplate | GreenVisual.SongInfo
-        | GreenVisual.Gauge | GreenVisual.GaugeFire | GreenVisual.ScorePopups | GreenVisual.Combo
-        | GreenVisual.RollCount | GreenVisual.Runners | GreenVisual.GoGo;
+    internal const GameplayVisual VideoHud = GameplayVisual.Board | GameplayVisual.Nameplate | GameplayVisual.SongInfo
+        | GameplayVisual.Gauge | GameplayVisual.GaugeFire | GameplayVisual.ScorePopups | GameplayVisual.Combo
+        | GameplayVisual.RollCount | GameplayVisual.Runners | GameplayVisual.GoGo;
 
     // 1P's lane band ends here (stage pixels): the under-the-lane video fills the stage below it.
     // ponytail: Green's 1P layout measured on screen; a layout editor move of the lane does not move it.
@@ -506,7 +506,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
     /// <remarks>Lasts until the next one (its quads are reused).</remarks>
     private (List<LumenSceneLayer> Back, List<LumenSceneLayer> Front)[] _parts = [];
     private readonly List<LumenSceneLayer> _backs = [], _backdrops = [], _frameLayers = [];
-    private GreenVisual _hidden;
+    private GameplayVisual _hidden;
     private float _interpolation;
     private Func<LumenPlayer, float>? _beats;
     private Predicate<LumenSceneLayer>? _hiddenLayer;
@@ -522,7 +522,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         return _interpolation;
     }
 
-    public LumenRenderSnapshot CreateSnapshot(TimeSpan time, float interpolation, GreenVisual hidden = GreenVisual.None)
+    public LumenRenderSnapshot CreateSnapshot(TimeSpan time, float interpolation, GameplayVisual hidden = GameplayVisual.None)
     {
         _drawnAt = time;
         if (_lanes.Length == 0)
@@ -576,8 +576,8 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             {
                 var layer = frame[index];
                 var visual = _visuals.GetValueOrDefault(layer.Player);
-                var fixedPosition = visual is GreenVisual.SongInfo or GreenVisual.Banner
-                    || (visual == GreenVisual.Nameplate && (layer.Ui is not null || Video is { Squeezed: true }));
+                var fixedPosition = visual is GameplayVisual.SongInfo or GameplayVisual.Banner
+                    || (visual == GameplayVisual.Nameplate && (layer.Ui is not null || Video is { Squeezed: true }));
                 var dy = fixedPosition ? 0 : offset;
                 var alpha = layer.Player == _laneFill?.Player ? opacity : (visual & VideoHud) != 0 ? uiOpacity : 1;
                 if (dy != 0 || alpha != 1)
@@ -592,7 +592,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         foreach (var layer in _shared)
             frame.Add(_sharedTitle is { } title && layer == title ? PlaceOverlay(layer, "songinfo") : layer);
         frame.AddRange(_decorations);
-        if (hidden != GreenVisual.None)
+        if (hidden != GameplayVisual.None)
             frame.RemoveAll(_hiddenLayer ??= layer => !visible(layer));
         _interpolation = interpolation;
         var beats = _beats ??= beatsOf;
@@ -601,7 +601,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
         if (Video is { } video)
             snapshot = withVideo(snapshot, video, interpolation, beats);
         foreach (var lane in _lanes)
-            snapshot = lane.Tint(snapshot, (hidden & GreenVisual.Character) != 0, uiOpacity);
+            snapshot = lane.Tint(snapshot, (hidden & GameplayVisual.Character) != 0, uiOpacity);
         return snapshot;
     }
 
@@ -898,7 +898,7 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
             {
                 publish("play.score", LumenHostValue.FromNumber(shownScore()));
                 // A miss adds nothing: nothing pops up.
-                if (popup && award > 0) emit("score.added", LumenHostValue.FromNumber(award));
+                if (popup && award > 0 && !_hiddenVisuals.HasFlag(GameplayVisual.ScorePopups)) emit("score.added", LumenHostValue.FromNumber(award));
             }
             LumenPlayer[] noteMovies = [.. NoteMovieNames.Where(layers.ContainsKey).Select(name => layers[name].Player)];
             gameMovies.StartNotes(noteMovies);
@@ -1523,6 +1523,8 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
 
         public void RemoveNote(int index) => _presentation.RemoveNote(index);
 
+        private GameplayVisual _hiddenVisuals; // a pop-up may share its movie with the score (Nijiiro's): then it is not made at all
+
         public void FlashTarget() => _gameMovies.FlashTarget();
 
         /// <summary>The layout editor's "Show hidden": the 100-combo announcement again whenever it is gone.</summary>
@@ -1543,13 +1545,14 @@ internal sealed class TaikoGameplayPresentation(IGameplaySkin gameplaySkin, Acti
                 : _previewRoll ? LumenHostValue.FromNumber(42) : LumenHostValue.Undefined);
         }
 
-        public (List<LumenSceneLayer> Back, List<LumenSceneLayer> Front) CreateLayers(TimeSpan time, GreenVisual hidden)
+        public (List<LumenSceneLayer> Back, List<LumenSceneLayer> Front) CreateLayers(TimeSpan time, GameplayVisual hidden)
         {
+            _hiddenVisuals = hidden;
             _gameMovies.SetHiddenVisuals(hidden);
             return _presentation.CreateLayers(shown(time),
-                (hidden & GreenVisual.Character) == 0 ? _character?.Layer : null, _characterSlot,
-                showBars: (hidden & GreenVisual.Bars) == 0, showText: (hidden & GreenVisual.NoteText) == 0,
-                showFlights: (hidden & GreenVisual.Flights) == 0);
+                (hidden & GameplayVisual.Character) == 0 ? _character?.Layer : null, _characterSlot,
+                showBars: (hidden & GameplayVisual.Bars) == 0, showText: (hidden & GameplayVisual.NoteText) == 0,
+                showFlights: (hidden & GameplayVisual.Flights) == 0);
         }
 
         /// <summary>The beat clock's interpolation for this lane's beat-driven movies, else null.</summary>

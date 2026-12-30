@@ -10,7 +10,7 @@ namespace Waddamburo.App.Home;
 internal enum SettingsPage
 {
     Main, General, Game, Video, Lyrics, Drums, Controller, Pads, Buttons, Touch, Io,
-    Sound, AudioAdvanced, Display, Scaling, Performance, Skin, SongSelect, GreenVisuals, Stage, Lane, Hud,
+    Sound, AudioAdvanced, Display, Scaling, Performance, Skin, SongSelect, Visuals, Stage, Lane, Hud,
     Libraries, Releases, WiiReleases, NijiiroInstalls, Network, Connection, Coin, Cards, Bookkeeping, Developer
 }
 
@@ -358,10 +358,10 @@ internal static class SettingsCatalog
         new(Setting: new(T("settings.long_titles"), static s => s.SquashTitles ? 1 : 0, static (s, v) => s with { SquashTitles = v != 0 },
             static (value, _) => 1 - value, 0, static value => T(value != 0 ? "settings.long_titles.squash" : "settings.long_titles.shrink"), 1,
             Hint: T("settings.long_titles.hint"))),
-        // Song Select and Gameplay visuals are only linked on Green's frontend.
+        // Song Select is only linked on Green's frontend, Gameplay visuals on a game's.
         new(SettingsPage.SongSelect),
-        new(Setting: toggle("settings.random_song_folder", static s => s.RandomSongFolder, static (s, v) => s with { RandomSongFolder = v })),
-        new(SettingsPage.GreenVisuals),
+        new(Setting: toggle("settings.random_song_folder", static s => s.RandomSongFolder, static (s, v) => s with { RandomSongFolder = v }), Shown: static s => !s.NijiiroFrontend),
+        new(SettingsPage.Visuals),
         new(Setting: toggle("settings.arcade_hud", static s => s.ArcadeHud, static (s, v) => s with { ArcadeHud = v })),
         // 0 follows the menus' language, then each language the translation project has text in.
         new(SettingsPage.General),
@@ -372,8 +372,8 @@ internal static class SettingsCatalog
             static value => value == 0 || value > TextureLanguages.Count ? T("settings.texture_language.auto") : Name(TextureLanguages[value - 1]),
             int.MaxValue, Hint: T("settings.texture_language.hint")), Shown: static s => Frontends.Frontend.For(s).GameMovies && TextureLanguages.Count > 1),
         new(SettingsPage.SongSelect),
-        new(Setting: toggle("settings.show_oni", static s => s.ShowOni, static (s, v) => s with { ShowOni = v })),
-        new(SettingsPage.GreenVisuals),
+        new(Setting: toggle("settings.show_oni", static s => s.ShowOni, static (s, v) => s with { ShowOni = v }), Shown: static s => !s.NijiiroFrontend),
+        new(SettingsPage.Visuals),
         new(Setting: new(T("settings.gameplay_skin"), skinIndex,
             static (s, v) => s with { GameplaySkin = (v = Math.Min(v, Skins.Count + 1)) switch { 0 => "auto", 1 => "original", _ => Skins[v - 2] } },
             static (value, step) => Math.Min(value + Math.Sign(step), Skins.Count + 1), 0,
@@ -383,9 +383,9 @@ internal static class SettingsCatalog
                 1 => T("settings.gameplay_skin.original"),
                 _ => value - 2 < Skins.Count ? Skins[value - 2] : T("settings.gameplay_skin.auto"),
             },
-            int.MaxValue, Hint: T("settings.gameplay_skin.hint"))),
+            int.MaxValue, Hint: T("settings.gameplay_skin.hint")), Shown: static s => !s.NijiiroFrontend),
         new(SettingsPage.SongSelect),
-        new(Setting: toggle("settings.hide_tutorials", static s => s.TutorialSeen, static (s, v) => s with { TutorialSeen = v })),
+        new(Setting: toggle("settings.hide_tutorials", static s => s.TutorialSeen, static (s, v) => s with { TutorialSeen = v }), Shown: static s => !s.NijiiroFrontend),
         // Development builds only.
         .. BuildInfo.Dev ? (Row[])[
             new(SettingsPage.Developer),
@@ -399,9 +399,9 @@ internal static class SettingsCatalog
         new(Shown: static s => !s.WaddamburoFrontend, Setting: toggle("service.timer_freeze", static s => s.TimerFreeze, static (s, v) => s with { TimerFreeze = v })),
         new(Shown: static s => Frontends.Frontend.For(s).Waiwai, Setting: toggle("settings.waiwai_first", static s => s.WaiwaiFirst, static (s, v) => s with { WaiwaiFirst = v })),
         new(Shown: static s => s.NijiiroFrontend, Setting: toggle("settings.glitch_ura", static s => s.GlitchUra, static (s, v) => s with { GlitchUra = v })),
-        new(SettingsPage.GreenVisuals),
-        new(Setting: choice("settings.green_visual_preset", static s => (int)s.VisualPreset,
-            static (s, v) => s with { VisualPreset = (GreenVisualPreset)v },
+        new(SettingsPage.Visuals),
+        new(Setting: choice("settings.green_visual_preset", static s => (int)s.Visuals.Preset,
+            static (s, v) => s.WithVisuals(s.Visuals with { Preset = (GameplayVisualPreset)v }),
             "settings.green_visual_preset.full", "settings.green_visual_preset.simple",
             "settings.green_visual_preset.super_simple", "settings.green_visual_preset.custom")),
         .. visualRows(),
@@ -487,21 +487,22 @@ internal static class SettingsCatalog
 
     private static IEnumerable<Row> visualRows()
     {
-        foreach (var group in ArcadeSettings.GreenVisualOptions().GroupBy(option => visualPage(option.Visual)))
+        foreach (var group in ArcadeSettings.VisualOptions().GroupBy(option => visualPage(option.Visual)))
         {
             yield return new(group.Key);
             foreach (var (visual, key) in group)
-                yield return new(Setting: toggle("settings." + key, s => s.Shows(visual), (s, show) => s.WithVisibility(visual, show)));
+                yield return new(Setting: toggle("settings." + key, s => s.Shows(visual), (s, show) => s.WithVisibility(visual, show)),
+                    Shown: s => Frontends.Frontend.For(s).LayoutRules is not { } rules || (rules.Visuals & visual) != 0);
         }
     }
 
-    private static SettingsPage visualPage(GreenVisual visual) => visual switch
+    private static SettingsPage visualPage(GameplayVisual visual) => visual switch
     {
-        GreenVisual.Background or GreenVisual.Stage or GreenVisual.Dancers or GreenVisual.Crowd or GreenVisual.Runners
-            or GreenVisual.RollDancers or GreenVisual.CharacterBackdrop or GreenVisual.Character => SettingsPage.Stage,
-        GreenVisual.GoGo or GreenVisual.NoteMotion or GreenVisual.DrumLights or GreenVisual.Flashes or GreenVisual.HitRings
-            or GreenVisual.Flights or GreenVisual.NoteText or GreenVisual.Bars or GreenVisual.Great or GreenVisual.Good
-            or GreenVisual.Miss => SettingsPage.Lane,
+        GameplayVisual.Background or GameplayVisual.Stage or GameplayVisual.Dancers or GameplayVisual.Crowd or GameplayVisual.Runners
+            or GameplayVisual.RollDancers or GameplayVisual.CharacterBackdrop or GameplayVisual.Character => SettingsPage.Stage,
+        GameplayVisual.GoGo or GameplayVisual.NoteMotion or GameplayVisual.DrumLights or GameplayVisual.Flashes or GameplayVisual.HitRings
+            or GameplayVisual.Flights or GameplayVisual.NoteText or GameplayVisual.Bars or GameplayVisual.Great or GameplayVisual.Good
+            or GameplayVisual.Miss => SettingsPage.Lane,
         _ => SettingsPage.Hud,
     };
 

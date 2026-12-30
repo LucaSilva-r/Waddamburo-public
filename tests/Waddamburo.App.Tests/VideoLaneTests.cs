@@ -35,7 +35,7 @@ public sealed class VideoLaneTests
     [InlineData("onp_don", false)]
     [InlineData("action_fusen_1p", false)]
     public void UiOpacityLeavesTheLaneAndPlayableCuesIndependent(string role, bool fades) =>
-        Assert.Equal(fades, (GreenGameplayVisuals.ForRole(role) & VideoHud) != 0);
+        Assert.Equal(fades, (GameplayVisuals.ForRole(role) & VideoHud) != 0);
 
     [Fact]
     public void FullVideoKeepsItsLaneThroughPreRollAndFades()

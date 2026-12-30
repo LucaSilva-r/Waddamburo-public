@@ -6,6 +6,9 @@ namespace Waddamburo.App.Tests;
 
 public sealed class LayoutSyncTests
 {
+    private static readonly (string Game, bool Two)[] Folders =
+        [(PlayerLayouts.Green, false), (PlayerLayouts.Green, true), (PlayerLayouts.Nijiiro, false), (PlayerLayouts.Nijiiro, true)];
+
     [Fact]
     public void OnlyLayoutsAreOfferedAndLocalNamesCanCoexistWithBothSyncedPlayerCounts()
     {
@@ -18,16 +21,16 @@ public sealed class LayoutSyncTests
             PlayerLayouts.EnsureFolders(local);
             var library = SyncLibrary.ForLayouts(sender);
             Assert.Empty(library.Files());
-            foreach (var two in new[] { false, true })
+            foreach (var (game, two) in Folders)
             {
-                var folder = PlayerLayouts.Folder(sender, two);
+                var folder = PlayerLayouts.Folder(sender, two, game);
                 PlayerLayouts.Create(folder);
                 File.WriteAllText(Path.Combine(folder, "notes.txt"), "not a layout");
                 PlayerLayouts.Create(Path.Combine(folder, "backup"));
             }
             File.WriteAllText(Path.Combine(sender, "chart.wddmod"), "song-specific");
             var files = library.Files().OrderBy(file => file.Path, StringComparer.Ordinal).ToArray();
-            Assert.Equal(["layouts-2p/Layout 1.wddmod", "layouts/Layout 1.wddmod"], files.Select(file => file.Path));
+            Assert.Equal(["layouts-2p/Layout 1.wddmod", "layouts-nijiiro-2p/Layout 1.wddmod", "layouts-nijiiro/Layout 1.wddmod", "layouts/Layout 1.wddmod"], files.Select(file => file.Path));
             foreach (var file in files)
             {
                 var path = SyncClient.SafePath(mirror, file.Path)!;
@@ -36,18 +39,18 @@ public sealed class LayoutSyncTests
             }
 
             var synced = new SyncedLayouts([mirror]);
-            foreach (var two in new[] { false, true })
+            foreach (var (game, two) in Folders)
             {
-                var folder = PlayerLayouts.Folder(local, two);
+                var folder = PlayerLayouts.Folder(local, two, game);
                 Assert.True(Directory.Exists(folder));
                 var name = PlayerLayouts.Create(folder);
-                var key = Assert.Single(synced.Keys(two));
-                Assert.Equal(PlayerLayouts.PathOf(folder, name), synced.Resolve(folder, two, name));
-                Assert.Equal(PlayerLayouts.PathOf(PlayerLayouts.Folder(mirror, two), name), synced.Resolve(folder, two, key));
-                Assert.Null(synced.Resolve(folder, two, "sync/unknown/Layout 1"));
-                Assert.Null(synced.Resolve(folder, two, "../other"));
+                var key = Assert.Single(synced.Keys(folder));
+                Assert.Equal(PlayerLayouts.PathOf(folder, name), synced.Resolve(folder, name));
+                Assert.Equal(PlayerLayouts.PathOf(PlayerLayouts.Folder(mirror, two, game), name), synced.Resolve(folder, key));
+                Assert.Null(synced.Resolve(folder, "sync/unknown/Layout 1"));
+                Assert.Null(synced.Resolve(folder, "../other"));
                 PlayerLayouts.Remove(folder, name);
-                Assert.True(File.Exists(synced.Resolve(folder, two, key)));
+                Assert.True(File.Exists(synced.Resolve(folder, key)));
             }
         }
         finally { root.Delete(true); }

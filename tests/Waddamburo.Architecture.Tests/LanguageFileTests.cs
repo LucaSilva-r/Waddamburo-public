@@ -13,8 +13,8 @@ public sealed partial class LanguageFileTests
     private static HashSet<string> referenced(HashSet<string> english)
     {
         var prefixes = english.Select(static key => key[..(key.IndexOf('.') + 1)]).ToHashSet();
-        // SettingsCatalog.visualRows builds labels from the keys in ArcadeSettings.GreenVisualOptions.
-        var visuals = File.ReadAllText(Path.Combine(FindRoot(), "src", "Waddamburo.Game", "Flow", "GreenVisual.cs"));
+        // SettingsCatalog.visualRows builds labels from the keys in ArcadeSettings.VisualOptions.
+        var visuals = File.ReadAllText(Path.Combine(FindRoot(), "src", "Waddamburo.Game", "Flow", "GameplayVisual.cs"));
         return [.. VisualKey().Matches(visuals).Select(static match => "settings." + match.Groups[1].Value),
             .. new[] { Path.Combine("src", "Waddamburo.App"), Path.Combine("games", "green", "app"), Path.Combine("games", "nijiiro", "app") }
             .Select(folder => Path.Combine(FindRoot(), folder)).Where(Directory.Exists)

@@ -36,10 +36,12 @@ public sealed partial class EffectsEditorSession : IDisposable
     public EffectsEditorSession(SdlApplication application, PlayableChart chart, IEffectsEditorTransport transport, EffectEditorFiles? files = null, Action<ChartEffects>? replaceEffects = null,
         Func<TimeSpan, IReadOnlyList<StageEffectElement>>? elements = null,
         Func<string, TaikoCourse?, EffectEditorSource>? openTja = null, string? tjaPath = null, bool layout = false,
-        string? layoutName = null, Func<string, EffectEditorFiles?>? renameLayout = null, bool twoPlayers = false)
+        string? layoutName = null, Func<string, EffectEditorFiles?>? renameLayout = null, bool twoPlayers = false,
+        FourThreePlace? fourThree = null)
     {
         _layout = layout;
         _twoPlayerLayout = twoPlayers;
+        _fourThree = fourThree ?? GreenFourThree;
         _layoutTargets = layoutTargets(twoPlayers);
         _layoutName = layoutName ?? "";
         _renameLayout = renameLayout;

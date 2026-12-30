@@ -28,10 +28,10 @@ public sealed record SyncLibrary(string Id, string Kind, string Name, IReadOnlyL
     internal const string Layouts = "layouts";
 
     internal static SyncLibrary ForLayouts(string modcharts) => new(Layouts, Layouts, "Gameplay Layouts",
-        [("layouts", Gameplay.PlayerLayouts.Folder(modcharts)), ("layouts-2p", Gameplay.PlayerLayouts.Folder(modcharts, true))]);
+        [.. Gameplay.PlayerLayouts.FolderNames.Select(name => (name, Path.Combine(modcharts, name)))]);
 
     internal static bool IsLayout(string path, long size) =>
-        path.Split('/') is ["layouts" or "layouts-2p", var file]
+        path.Split('/') is [var folder, var file] && Gameplay.PlayerLayouts.FolderNames.Contains(folder)
         && file.Length > ChartModFile.Extension.Length && file.EndsWith(ChartModFile.Extension, StringComparison.Ordinal)
         && file.IndexOfAny(['\\', ':', '\t', '\r', '\n']) < 0 && size is > 0 and <= ChartModFile.MaxBytes;
 

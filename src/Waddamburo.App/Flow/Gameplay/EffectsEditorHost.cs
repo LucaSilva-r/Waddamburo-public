@@ -33,7 +33,7 @@ internal sealed class EffectsEditorHost(GameShell shell, GameplayFlow gameplay, 
         _session = layout
             ? new EffectsEditorSession(shell.Application, gameplay.LayoutEditorChart, gameplay.Training!, gameplay.LayoutFiles(),
                 gameplay.ReplaceEditorEffects, gameplay.LayoutElements, layout: true, layoutName: gameplay.ActiveLayout, renameLayout: renameLayout,
-                twoPlayers: gameplay.TwoPlayerLayouts)
+                twoPlayers: gameplay.TwoPlayerLayouts, fourThree: shell.Frontend.LayoutRules?.FourThree)
             : new EffectsEditorSession(shell.Application, stockLayout(), gameplay.Training!, gameplay.EditorFiles(),
                 gameplay.ReplaceEditorEffects, gameplay.EditorElements, gameplay.LoadEditorTja, gameplay.EditorTjaPath());
     }

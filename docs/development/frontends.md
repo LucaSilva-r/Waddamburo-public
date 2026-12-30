@@ -152,7 +152,7 @@ whole code is ours (`games/green/skin/entry`, `games/green/skin/song_select`), o
   names are the engine's (`Game.Flow.ResultNames`).
 - `GameMovies` says only whether the game's movies may load. How a frontend's screens behave is declared beside it, with a
   skin of ours as the default: `TakesPointer` (their own buttons; else the engine's corner buttons, the touch drum, a click
-  is a don), `Layouts` (layouts, the 4:3 squeeze, hidden visuals), `JoinsThroughEntry`, `FolderFirst`, `RollBoard`. A new
+  is a don), `LayoutRules` (layouts, the 4:3 squeeze, hidden visuals: a game's own layout folder, 4:3 numbers and visuals), `JoinsThroughEntry`, `FolderFirst`, `RollBoard`. A new
   difference between frontends is a new such property, never a second meaning of an old one.
 - Screen hosts are the frontend's own: `GreenScreenHosts` (Skins.Green) for the game's movies, `WaddamburoScreenHosts`
   (App/Frontends) for ours: no bindings, only the engine's sessions (entry, Song Select) and when a screen ends.

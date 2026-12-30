@@ -27,7 +27,7 @@ public sealed partial class SettingsMenuTests
         var sections = root.Rows().Where(row => row.Opens != null).Select(row => row.Opens!().Tag).ToArray();
         Assert.Equal(Page.General, sections[0]);
         Assert.Equal(native, sections.Contains(Page.Skin));
-        Assert.Equal(!native, sections.Contains(Page.GreenVisuals));
+        Assert.Equal(!native, sections.Contains(Page.Visuals));
         Assert.Equal(!home, sections.Contains(Page.Coin));
         Assert.Equal(!home, sections.Contains(Page.Bookkeeping));
         Assert.Contains(general.Rows(), r => r.Label == Strings.T("settings.language"));
@@ -39,12 +39,12 @@ public sealed partial class SettingsMenuTests
         Assert.Contains(general.Rows(), r => r.Label == Strings.T("service.version"));
         Assert.Contains(game.Rows(), r => r.Label == Strings.T("settings.audio_offset"));
         Assert.Equal(home ? 8 : 10, sections.Count(section => !Equals(section, Page.Developer)));
-        var songVisuals = native ? game : child(root, Page.GreenVisuals);
+        var songVisuals = native ? game : child(root, Page.Visuals);
         Assert.Equal(7, child(songVisuals, Page.Video).Rows().Count(r => r.Step != null));
         Assert.Equal(8, child(songVisuals, Page.Lyrics).Rows().Count(r => r.Step != null));
         if (!native)
         {
-            var visuals = child(root, Page.GreenVisuals);
+            var visuals = child(root, Page.Visuals);
             Assert.Equal(3, child(game, Page.SongSelect).Rows().Count(r => r.Step != null));
             Assert.Equal(29, new[] { Page.Stage, Page.Lane, Page.Hud }.Sum(p => child(visuals, p).Rows().Count(r => r.Step != null)));
         }

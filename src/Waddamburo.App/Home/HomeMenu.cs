@@ -62,6 +62,9 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
 
     /// <summary>The active layout for the song's player count, and whether that count is two (the page's title says so).</summary>
     public static Func<string?> ActiveLayout { get; set; } = static () => null;
+    public static Func<string> LayoutFolder { get; set; } = static () => PlayerLayouts.Green;
+
+    /// <summary>Whether they are two players'.</summary>
     public static Func<bool> TwoPlayerLayouts { get; set; } = static () => false;
 
     /// <summary>The layout the picked layout action is for (null: the stock screen).</summary>
@@ -134,7 +137,7 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
     /// <summary>A line above the choices (the restart prompt's reason), or null.</summary>
     public string? Message => _restartPrompt ? T("menu.restart_message") : _audioPrompt ? T("menu.audio_message")
         : PlatformInfo.IsMobile && _layoutsPage && _layoutPick is null && _layoutsNames.Length == 1
-            ? T("layouts.import", TwoPlayerLayouts() ? "layouts-2p" : "layouts") : null;
+            ? T("layouts.import", LayoutFolder()) : null;
 
     /// <summary>What the player picked to report the replay for (with <see cref="HomeMenuAction.Report"/>): a server reason.</summary>
     public string ReportReason { get; private set; } = "cheating";

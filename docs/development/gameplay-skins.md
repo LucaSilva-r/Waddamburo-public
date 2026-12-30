@@ -8,7 +8,8 @@ the player character visible.
 
 Changing any switch copies the current choices into Custom. Switching presets keeps that custom
 setup until you edit a switch again or use Reset Visual Effects. The selected preset and the custom
-switches persist as `green_visual_preset` and `green_show_*` in `config.cfg`. A hidden layer stays hidden
+switches persist as `green_visual_preset` and `green_show_*` in `config.cfg`, Nijiiro's own as `nijiiro_visual_preset` and
+`nijiiro_show_*`. A hidden layer stays hidden
 even if a custom layout moves it. Background videos and lyrics have their own settings.
 
 A gameplay skin is one of the game's themed `enso_<name>` archives in
