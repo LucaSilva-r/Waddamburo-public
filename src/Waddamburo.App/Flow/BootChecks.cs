@@ -141,19 +141,29 @@ internal sealed class BootChecks : IDisposable
         return Await(work);
     }
 
-    /// <summary>The part under way goes on on a background thread while the screen keeps drawing; its result once done.</summary>
+    /// <summary>The rest of the part under way runs on a background thread while the screen keeps drawing; its result once done.</summary>
     public T Await<T>(Func<T> work)
     {
-        var task = Task.Run(work);
-        while (!task.IsCompleted)
-        {
-            present();
-            Thread.Sleep(15);
-        }
-        var result = task.GetAwaiter().GetResult(); // a failure is thrown here, on the loading thread
+        var result = Meanwhile(work);
         Done();
         present();
         return result;
+    }
+
+    // Not the pool's: its few threads may all be busy with what the game does in the background.
+    private readonly WorkThread _loading = new("boot");
+    private readonly int _window = Environment.CurrentManagedThreadId;
+
+    /// <summary>A step of the part under way runs on a background thread while the screen keeps drawing; its result once done.
+    /// Everything slow that needs neither the window nor the GPU loads like this: a screen that stands still looks crashed.</summary>
+    public T Meanwhile<T>(Func<T> work)
+    {
+        if (Environment.CurrentManagedThreadId != _window)
+            return work(); // a step within one
+        var task = _loading.Run(work);
+        while (Task.WaitAny([task], 15) < 0)
+            present();
+        return task.GetAwaiter().GetResult();
     }
 
     /// <summary>
@@ -203,11 +213,23 @@ internal sealed class BootChecks : IDisposable
     /// <summary>One frame of the screen (the part under way goes on).</summary>
     public void Draw() => present();
 
+    private long _presented;
+    private string _shown = "the start";
+
     private void present()
     {
+        // Diagnostic: WADDAMBURO_PROFILE=1 says where the screen stood still.
+        if (DiagnosticSwitches.Profile && _presented != 0 && System.Diagnostics.Stopwatch.GetElapsedTime(_presented) is { TotalMilliseconds: > 60 } still)
+            Console.Error.WriteLine($"Profile boot: still for {still.TotalMilliseconds:F0} ms after {_shown}.");
+        _shown = _checks is [.., var last] ? last.Name : "the start";
+        _presented = System.Diagnostics.Stopwatch.GetTimestamp();
         if (!_application.PumpAndPresent(_menu.Frame(), out _))
             throw new BootClosedException();
     }
 
-    public void Dispose() => _menu.Dispose();
+    public void Dispose()
+    {
+        _loading.Dispose();
+        _menu.Dispose();
+    }
 }

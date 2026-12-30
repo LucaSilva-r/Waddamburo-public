@@ -246,9 +246,9 @@ internal sealed class HomeControls : IDisposable
     {
         if (!home)
             return;
-        _resume = new ResumeCountdown((LumenGameSceneInstance)loader
+        _resume = new ResumeCountdown(_shell.WhileLoading(() => (LumenGameSceneInstance)loader
             .LoadAsync(ResumeCountdown.Definition(new SceneId("resume-countdown"), own?.Movie), CancellationToken.None)
-            .AsTask().GetAwaiter().GetResult());
+            .AsTask().GetAwaiter().GetResult()));
         _resumeTick = own?.Tick;
         _resumeTextures = SceneTextures.Upload(_shell.Application, _resume.Scene);
     }

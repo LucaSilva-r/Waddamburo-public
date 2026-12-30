@@ -21,9 +21,10 @@ internal sealed class IntermissionOverlay(SdlApplication application, LumenGameS
         new(ReferenceEqualityComparer.Instance);
 
     /// <summary>Loads an intermission once and keeps it (the rainbow must never stall a song's start).</summary>
-    public void Preload(SceneDefinition definition)
+    public void Preload(SceneDefinition definition, Action<Action> loading)
     {
-        var scene = load(definition);
+        LumenGameSceneInstance scene = null!;
+        loading(() => scene = load(definition));
         _kept[definition] = (scene, SceneTextures.Upload(application, scene));
     }
 

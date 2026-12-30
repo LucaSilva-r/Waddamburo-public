@@ -138,6 +138,7 @@ public sealed class NijiiroCatalogProviderTests
             File.WriteAllBytes(Path.Combine(data, "fumen", "abc", "abc_m.bin"), []);
             File.WriteAllBytes(Path.Combine(data, "sound", "song_abc.nus3bank"), []);
 
+            var read = Assert.Single(new NijiiroCatalogProvider(install, keys: keys).ReadMusicEntries());
             var cache = new CatalogMetadataCache(Path.Combine(install, "metadata.db"));
             var provider = new NijiiroCatalogProvider(install, keys: keys) { MetadataCache = cache };
             await provider.ScanAsync(null, default);
@@ -151,6 +152,10 @@ public sealed class NijiiroCatalogProviderTests
             Assert.Equal([TaikoCourse.Easy, TaikoCourse.Oni], song.Charts.Select(static chart => chart.Course!.Value));
             Assert.Equal([2, 8], song.Charts.Select(static chart => chart.Level!.Value));
             Assert.Equal("Vocaloid", Assert.Single(contribution.Categories).Name);
+            // After a scan the screens' songs come from what it found, the same as from the files.
+            var again = Assert.Single(provider.ReadMusicEntries());
+            Assert.Equal((read.Id, 2, 8), (again.Id, again.Stars[0], again.Stars[3]));
+            Assert.Equal(read.Stars, again.Stars);
 
             // Usable with the configured key; without it (or with a malformed one) nothing decrypts, and it says so.
             Assert.Null(provider.Problem);

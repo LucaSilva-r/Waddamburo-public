@@ -24,9 +24,12 @@ internal sealed partial class GameShell
     }
 
     // The skin's settings movie: none, or one that does not load, leaves the built-in settings.
+    private Waddamburo.Game.Scenes.LumenGameSceneInstance? overlayMovie(string name) =>
+        WhileLoading(() => Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, name));
+
     private void loadSettingsMovie()
     {
-        if (!Arcade.Home || Service is null || Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "settings") is not { } scene)
+        if (!Arcade.Home || Service is null || overlayMovie("settings") is not { } scene)
             return;
         addBack(scene, "board/back");
         var textures = SceneTextures.Upload(Application, scene);
@@ -39,7 +42,7 @@ internal sealed partial class GameShell
     // The skin's leaderboard movie (Waddamburo's frontend, home): none, or one that does not load, leaves the built-in board.
     private void loadScoreMovie()
     {
-        if (!Arcade.Home || Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "scores") is not { } scene)
+        if (!Arcade.Home || overlayMovie("scores") is not { } scene)
             return;
         addBack(scene, "back");
         var textures = SceneTextures.Upload(Application, scene);
@@ -58,7 +61,7 @@ internal sealed partial class GameShell
     // The skin's search movie (Waddamburo's frontend): none, or one that does not load, leaves the built-in search.
     private void loadSearchMovie()
     {
-        if (Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "search") is not { } scene)
+        if (overlayMovie("search") is not { } scene)
             return;
         addBack(scene, "back");
         var textures = SceneTextures.Upload(Application, scene);
@@ -87,7 +90,7 @@ internal sealed partial class GameShell
 
     private void loadCardMovie()
     {
-        if (Sync.Pairing is null || Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "card") is not { } scene)
+        if (Sync.Pairing is null || overlayMovie("card") is not { } scene)
             return;
         var textures = SceneTextures.Upload(Application, scene);
         _cardMovie = new Presentation.CardMovie(scene, (snapshot, into) => SceneTextures.ComposeInto(snapshot, into, textures, "Card", ResolveSurfaceFunc));
@@ -96,7 +99,7 @@ internal sealed partial class GameShell
     // The skin's notices movie (Waddamburo's frontend): none, or one that does not load, leaves the built-in notices.
     private void loadNoticeMovie()
     {
-        if (_notices is null || Presentation.SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "notices") is not { } scene)
+        if (_notices is null || overlayMovie("notices") is not { } scene)
             return;
         addBack(scene, "back");
         var textures = SceneTextures.Upload(Application, scene);

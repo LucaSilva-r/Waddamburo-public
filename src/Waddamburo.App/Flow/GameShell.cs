@@ -577,6 +577,21 @@ internal sealed partial class GameShell : IDisposable
         }
     }
 
+    /// <summary>
+    /// Loads something slow that needs neither the window nor the GPU: during the start on a thread of its own, the check
+    /// screen drawing on; later right here.
+    /// </summary>
+    internal void WhileLoading(Action work)
+    {
+        if (_boot is { } boot)
+            boot.Meanwhile(() => { work(); return true; });
+        else
+            work();
+    }
+
+    /// <inheritdoc cref="WhileLoading(Action)"/>
+    internal T WhileLoading<T>(Func<T> work) => _boot is { } boot ? boot.Meanwhile(work) : work();
+
     // Green with files missing (a copy cut short, a broken dump) still starts, on stand-ins: say so, or its screens just
     // look like two skins mixed. In the background: a phone's storage takes seconds over the ~2,500 files.
     private void checkGreenData(string root) => _ = Task.Run(() =>
@@ -710,7 +725,7 @@ internal sealed partial class GameShell : IDisposable
         try
         {
             _boot.Begin("NETWORK SERVICE");
-            Sync = new ScoreSync(Arcade, options.ScoresPath, Accounts, () => Arcade.UploadCustomSongs, CanUploadChart, () => Arcade.CardReader);
+            Sync = WhileLoading(() => new ScoreSync(Arcade, options.ScoresPath, Accounts, () => Arcade.UploadCustomSongs, CanUploadChart, () => Arcade.CardReader));
             // Not fatal: the game plays offline (scores wait for the server). Its first answer, up to 3 s.
             if (Sync.Health is { } health)
             {
@@ -769,7 +784,7 @@ internal sealed partial class GameShell : IDisposable
             Assets = new CatalogAssetRouter([.. _libraries.Providers, ReceivedSongs]);
             _uploadCharts = new ConcurrentDictionary<string, CatalogAssetKey>(snapshot.Songs.Values.SelectMany(static song => song.Charts)
                 .Select(static chart => new KeyValuePair<string, CatalogAssetKey>(chart.Key.ToString(), chart.ChartAsset)), StringComparer.Ordinal);
-            Sync.UploadPending();
+            WhileLoading(Sync.UploadPending);
             // Next to the settings file (USRDIR/waddamburo), like the favourites; none without one.
             Modcharts = Options.ArcadePath is { } settingsFile ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settingsFile))!, "modcharts") : null;
             // The one layout of earlier versions becomes the first of the list, and stays the active one.
@@ -780,7 +795,7 @@ internal sealed partial class GameShell : IDisposable
                 ArcadeSettings.SaveMenuSettings(config, Arcade);
             }
             ChartHashes = new ChartHashes(Sync.Scores, Assets.LoadChartAsync) { Jobs = Sync.Jobs, JobName = Strings.T("job.hash_library") };
-            SongCatalog = new SongSelectCatalogView(snapshot);
+            SongCatalog = WhileLoading(() => new SongSelectCatalogView(snapshot));
             // Server crowns need every chart's hash before song select lists it.
             if (Sync.Online)
                 ChartHashes.HashLibraryInBackground(snapshot.Songs.Values);
@@ -789,7 +804,7 @@ internal sealed partial class GameShell : IDisposable
                 new Waddamburo.Features.Dan.OnlineDanCourses(options.ScoresPath is { } scores
                     ? Path.Combine(Path.GetDirectoryName(scores)!, "dan-courses.json") : null, Online.UpdateGate.Server(Arcade), Arcade.ServerInsecure),
                 new Waddamburo.Features.Dan.TjaDanCourses(Arcade.TjaFolder ?? options.TjaRoot, Waddamburo.Providers.Tja.TjaCatalogProvider.RelativeChartPath));
-            Events = new Waddamburo.Features.Events.EventsModule(Online.UpdateGate.Server(Arcade), Arcade.ServerInsecure);
+            Events = WhileLoading(() => new Waddamburo.Features.Events.EventsModule(Online.UpdateGate.Server(Arcade), Arcade.ServerInsecure));
 
             _boot.Begin("I/O");
             if (ApplyControls(warn: true) is { Count: > 0 } controls)
@@ -798,7 +813,7 @@ internal sealed partial class GameShell : IDisposable
             if (Frontend.Mascot)
                 _boot.Begin("DON-CHAN");
             var donRoot = Module?.DonRoot(Arcade, options.DonRoot);
-            DonRenderer = donRoot is null || !Frontend.Mascot ? null : Application.CreateDonRenderer(donRoot);
+            DonRenderer = donRoot is null || !Frontend.Mascot ? null : Application.CreateDonRenderer(donRoot, WhileLoading);
             if (DonRenderer is not null && cacheRoot is { } pictures)
                 DonRenderer.PortraitCache = Path.Combine(pictures, "costume-pictures");
             Don = DonRenderer is null ? null : new DonPresentationController(DonRenderer);
@@ -832,17 +847,17 @@ internal sealed partial class GameShell : IDisposable
             _spectrum = Audio is null ? null : new AudioSpectrum(Audio.Mixer.Format.SampleRate);
             Previews = Audio is null
                 ? null
-                : new SongPreviewController(Audio, Assets, FindJingle("JINGLE_GENRE.nub") ?? Module?.SelectMusic(Arcade, aiBattle: false),
+                : WhileLoading(() => new SongPreviewController(Audio, Assets, FindJingle("JINGLE_GENRE.nub") ?? Module?.SelectMusic(Arcade, aiBattle: false),
                     FindJingle("JINGLE_WAIGENRE.nub"), FindJingle("JINGLE_AIBTL_GENRE.nub") ?? Module?.SelectMusic(Arcade, aiBattle: true))
                 {
                     // A song's beat comes from its first chart (they share their audio and its tempo).
                     Beats = new MusicBeats(song => FindSong(song)?.Descriptor.Charts.FirstOrDefault() is { } chart
                         ? Assets.LoadChartAsync(chart.Key, chart.ChartAsset).AsTask().GetAwaiter().GetResult() : null),
-                };
+                });
             Jukebox = Previews is null ? null : new MenuJukebox(Previews, () => Select.ListedFolders());
             _mpris = Jukebox is null ? null : MprisPlayer.Start(Jukebox, jukeboxTitle);
             _boot.Begin("SOUND DATA");
-            Sounds = Audio is null ? null : createSounds(Audio, options.SoundRoot, options.ArcadePath);
+            Sounds = Audio is null ? null : WhileLoading(() => createSounds(Audio, options.SoundRoot, options.ArcadePath));
             _boot.Begin("GRAPHICS");
             Titles = new SongTitleTextureCache(Application, options.FontPath, asynchronous: !Headless, english: Arcade.EnglishTitles,
                 squash: () => Arcade.SquashTitles, assetRoot: assetRoot);
@@ -852,9 +867,9 @@ internal sealed partial class GameShell : IDisposable
                 .Select(module => module.Art(Application, options.FontPath, dataRoot)).FirstOrDefault(static art => art is not null), asynchronous: !Headless);
             if (_art.Game is { } gameArt)
                 Waddamburo.Platform.Sdl.Rendering.LumenRenderFrameAdapter.NearestSurfaces = gameArt.IsPixelArt;
-            AiBattle.Levels = Waddamburo.Game.Gameplay.GhostTuning.Load(dataRoot);
-            AiBattle.Ranks = Waddamburo.Game.Gameplay.AiBattleRanks.Load(dataRoot);
-            var support = Waddamburo.Game.Gameplay.SupportInfo.Load(dataRoot);
+            AiBattle.Levels = WhileLoading(() => Waddamburo.Game.Gameplay.GhostTuning.Load(dataRoot));
+            AiBattle.Ranks = WhileLoading(() => Waddamburo.Game.Gameplay.AiBattleRanks.Load(dataRoot));
+            var support = WhileLoading(() => Waddamburo.Game.Gameplay.SupportInfo.Load(dataRoot));
             _performance = new PerformanceOverlay(Application, () => Audio)
             {
                 Online = () => Room?.Session?.Link is { State: Waddamburo.Services.Online.PeerLinkState.Direct or Waddamburo.Services.Online.PeerLinkState.Relayed } link
@@ -915,9 +930,9 @@ internal sealed partial class GameShell : IDisposable
                 },
                 () => TimeSpan.FromMilliseconds(Arcade.DrumDebounceMs));
             // Other releases' installs (home's stock folders) name skins for the songs Green lacks.
-            Skins = new GameplaySkinResolver(Path.GetFullPath(assetRoot), GameplaySkinResolver.MusicInfos(
-                [dataRoot, .. Arcade.Home ? ArcadeSettings.Folders(Arcade.StockFolders).Select(Waddamburo.Providers.Stock.StockCatalogProvider.FindDataRoot).OfType<string>() : []]));
-            EnsoLayout = GameplaySceneComposition.LoadLayout(assetRoot);
+            Skins = WhileLoading(() => new GameplaySkinResolver(Path.GetFullPath(assetRoot), GameplaySkinResolver.MusicInfos(
+                [dataRoot, .. Arcade.Home ? ArcadeSettings.Folders(Arcade.StockFolders).Select(Waddamburo.Providers.Stock.StockCatalogProvider.FindDataRoot).OfType<string>() : []])));
+            EnsoLayout = WhileLoading(() => GameplaySceneComposition.LoadLayout(assetRoot));
 
             (var diagnosticResult, _diagnosticWaiwai) = diagnosticResults(options.StartScene);
             _diagnosticResult = diagnosticResult;
@@ -930,12 +945,9 @@ internal sealed partial class GameShell : IDisposable
                 _boot.Warn(Strings.T("boot.ai_battle_missing"));
             }
 
-            if (Boot.HasGreenData && Interactive)
-                checkGreenData(Path.GetDirectoryName(dataRoot)!);
-
             _boot.Begin("MOVIES");
             var flow = new GameFlowSession();
-            Catalog = createSceneCatalog(options.StartScene);
+            Catalog = WhileLoading(() => createSceneCatalog(options.StartScene));
             Credit.WaiwaiOutcome = () => Gameplay.WaiwaiOutcome ?? _diagnosticWaiwai;
             if (Options.StartScene is StartScene.DaniResultFail or StartScene.DaniResultClear)
                 Dan.Result = diagnosticDan(Options.StartScene == StartScene.DaniResultClear);
@@ -952,7 +964,7 @@ internal sealed partial class GameShell : IDisposable
                 Setup = new Frontends.WaddamburoSetup(this, waddamburoBook, options.ScoresPath) { SeatFirst = Frontend.ScriptedScreens };
             else if (Arcade.Home && Options.Accounts is { } setupBook)
                 _playerSetup = new PlayerSetupController(this, setupBook, options.FontPath, options.ServiceFontPath ?? options.FontPath, options.ScoresPath);
-            (MovieContent, Upscale) = GameMovieContent.Create(Application, Skin, Path.GetFullPath(assetRoot), cacheRoot, () => Arcade);
+            (MovieContent, Upscale) = WhileLoading(() => GameMovieContent.Create(Application, Skin, Path.GetFullPath(assetRoot), cacheRoot, () => Arcade));
             // Movie packages (USRDIR/waddamburo/movies/<archive>/<movie>) replace the game's movies one by one.
             var skinHome = options.ArcadePath is { } home ? Path.GetDirectoryName(Path.GetFullPath(home)) : null;
             var chosen = InstalledSkins.Choose(skinHome, Arcade.WaddamburoFrontend ? Arcade.SkinFolder : "", SkinDevReload.Folder, embedded: !Frontend.GameMovies);
@@ -1009,7 +1021,7 @@ internal sealed partial class GameShell : IDisposable
             MovieContent.PreferBundled = () => Arcade.FreeMovies || !Frontend.GameMovies;
             // Waddamburo's frontend never shows a movie of the game's: a slot without one of ours shows a placeholder.
             MovieContent.PackagesOnly = () => !Frontend.GameMovies;
-            Module?.SetUpMovies(this);
+            WhileLoading(() => Module?.SetUpMovies(this));
             _presenter = new ScenePresenter(Application, MovieContent, () => Arcade.UpscaleTextures && Application.ShowUpscaled ? Upscale?.Scale ?? 0 : 0);
             Scenes = new SceneSwitcher(this, _presenter, flowOf, blackLoadingFrame);
             MovieContent.Reuse = _presenter.Reuse;
@@ -1036,9 +1048,9 @@ internal sealed partial class GameShell : IDisposable
             Overlay = new IntermissionOverlay(Application, _loader, Skin);
             // The intermissions are loaded once, up front: the rainbow must never stall a song's start.
             foreach (var intermission in new[] { Screens.Rainbow, Screens.Shutter, Screens.Fade, Screens.DanCover, Screens.DanExitCover, Screens.DanShutter })
-                Overlay.Preload(intermission);
+                Overlay.Preload(intermission, WhileLoading);
             foreach (var intermission in Screens.OwnIntermissions)
-                Overlay.Preload(intermission);
+                Overlay.Preload(intermission, WhileLoading);
             _loader.Prepare = prepareMovie; // after the intermissions: they load before the shell's state exists
             Sounds?.PreloadMusic();
 
@@ -1066,7 +1078,7 @@ internal sealed partial class GameShell : IDisposable
             Lobby.Alone += OnlineMode.Alone;
             Match = new OnlineMatch(this);
             CustomUploadPrompt = new CustomUploadPrompt(this, options.ServiceFontPath ?? options.FontPath);
-            DeviceTransfer = new DeviceTransfer(this, _libraries.SyncLibraries(dataRoot, Modcharts));
+            DeviceTransfer = new DeviceTransfer(this, WhileLoading(() => _libraries.SyncLibraries(dataRoot, Modcharts)));
             // TaikOnline's pages draw costume icons from here, never from the website (lives as long as the game).
             _assetBridge = Waddamburo.App.Sync.AssetBridge.Start(dataRoot);
             _inputOverlays = [_search, _scores, OnlineMode.Overlay, CustomUploadPrompt, .. _notices is null ? (IInputOverlay[])[] : [_notices], Modal];

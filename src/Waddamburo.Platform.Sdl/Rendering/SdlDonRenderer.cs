@@ -215,7 +215,7 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
     private long _previewDrawn; // Stopwatch timestamp of the last preview drawn: at most 30 a second
     private bool _disposed;
 
-    internal SdlDonRenderer(RenderDevice compositor, string assetRoot)
+    internal SdlDonRenderer(RenderDevice compositor, string assetRoot, Action<Action> loading)
     {
         _compositor = compositor;
         _assetRoot = Path.GetFullPath(assetRoot ?? throw new ArgumentNullException(nameof(assetRoot)));
@@ -225,20 +225,23 @@ public sealed unsafe partial class SdlDonRenderer : IDisposable, IGpuRenderPrepa
         _nijiiro = File.Exists(Path.Combine(_assetRoot, NijiiroMotions, "don_norm_loop.nuanmb"));
         // Every motion up front (~80 files, ~4 MB): reading one as it first played stalled that frame
         // (Go-Go, fever and combo motions mid-song). Files of another shape are not motions.
-        foreach (var file in _nijiiro ? Directory.EnumerateFiles(Path.Combine(_assetRoot, NijiiroMotions), "*.nuanmb")
-            : Directory.EnumerateFiles(Path.Combine(_assetRoot, "ani"), "*.bin"))
+        loading(() =>
         {
-            var name = Path.GetFileNameWithoutExtension(file);
-            if (name == "don_bind")
-                continue;
-            try
+            foreach (var file in _nijiiro ? Directory.EnumerateFiles(Path.Combine(_assetRoot, NijiiroMotions), "*.nuanmb")
+                : Directory.EnumerateFiles(Path.Combine(_assetRoot, "ani"), "*.bin"))
             {
-                loadMotion(name);
+                var name = Path.GetFileNameWithoutExtension(file);
+                if (name == "don_bind")
+                    continue;
+                try
+                {
+                    loadMotion(name);
+                }
+                catch (InvalidDataException)
+                {
+                }
             }
-            catch (InvalidDataException)
-            {
-            }
-        }
+        });
         if (_nijiiro)
             loadNijiiroRig();
         else

@@ -167,7 +167,7 @@ internal sealed partial class GameShell
         _boot?.Begin("SYSTEM SETUP");
         try
         {
-            Coordinator.StartAsync(initialScene).AsTask().GetAwaiter().GetResult();
+            WhileLoading(() => Coordinator.StartAsync(initialScene).AsTask().GetAwaiter().GetResult());
         }
         catch (Exception exception) when (_boot is not null)
         {
@@ -178,15 +178,15 @@ internal sealed partial class GameShell
             Scenes.Activate();
             Console.WriteLine($"Showing {Active.Id} at launch.");
             var which = Module?.Indicators(this) ?? Frontends.FrontendIndicators.Waddamburo;
-            _indicators = new((LumenGameSceneInstance)_loader.LoadAsync(new SceneDefinition(SceneDefinition.CurrentVersion,
-                new SceneId("system-indicators"), which.Movies), CancellationToken.None).AsTask().GetAwaiter().GetResult(), which);
+            _indicators = new(WhileLoading(() => (LumenGameSceneInstance)_loader.LoadAsync(new SceneDefinition(SceneDefinition.CurrentVersion,
+                new SceneId("system-indicators"), which.Movies), CancellationToken.None).AsTask().GetAwaiter().GetResult()), which);
             _home.LoadResume(_loader, which.ResumeTimer);
             loadNoticeMovie();
             loadCardMovie();
             loadSettingsMovie();
             Modal.Settings = SettingsMovie;
             loadScoreMovie();
-            if (Arcade.Home && SkinOverlayMovie.Load(_overlayLoader, _overlayContent, "modal") is { } modal)
+            if (Arcade.Home && overlayMovie("modal") is { } modal)
             {
                 var textures = SceneTextures.Upload(Application, modal);
                 Modal.Override = new ModalMovie(modal, (snapshot, into) => SceneTextures.ComposeInto(snapshot, into, textures, "Modal", ResolveSurfaceFunc));
@@ -201,6 +201,9 @@ internal sealed partial class GameShell
             _boot?.Done();
             _boot?.Dispose();
             _boot = null;
+            // (not while the game loads: both would read the same disk)
+            if (Boot.HasGreenData && Interactive)
+                checkGreenData(Path.GetFullPath(Path.Combine(Options.AssetRoot, "..", "..", "..")));
 
             ApplyRecording();
             if (s_shots is not null)

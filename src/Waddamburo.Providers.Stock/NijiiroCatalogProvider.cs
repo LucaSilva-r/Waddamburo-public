@@ -156,6 +156,7 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
         var songs = new List<SongDescriptor>();
         var categories = new SortedDictionary<int, List<SongKey>>();
         var stars = new Dictionary<string, int[]>(StringComparer.Ordinal);
+        var playable = new Dictionary<string, bool[]>(StringComparer.Ordinal);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         for (var index = 0; index < music.Count; index++)
         {
@@ -198,6 +199,7 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
             if (charts.Count == 0)
                 continue;
             stars[id] = levels;
+            playable[id] = [.. Enumerable.Range(0, Courses.Length).Select(course => charts.Any(chart => chart.Course == (TaikoCourse)course))];
             var title = titles.GetValueOrDefault("song_" + id);
             var subtitle = titles.GetValueOrDefault("song_sub_" + id);
             var tempoPath = chartPath(id, Courses[(int)charts[^1].Course!.Value], "");
@@ -227,6 +229,7 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
             list.Add(key);
         }
         _stars = stars;
+        s_playable[_root] = playable;
         progress?.Report(new CatalogScanProgress(Id, "complete", music.Count, music.Count));
         return ValueTask.FromResult(new SongCatalogContribution(
             Id,
@@ -261,6 +264,10 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
         return result;
     }
 
+    // The songs the last scan of each installation found with their courses: asking for the files again, one by one, took half
+    // a minute on the Switch's SD card.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Dictionary<string, bool[]>> s_playable = new(StringComparer.Ordinal);
+
     private static readonly string[] s_sectionFields = ["easy", "normal", "hard", "oni", "ura"];
 
     /// <summary>
@@ -270,6 +277,7 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
     public IReadOnlyList<NijiiroMusicEntry> ReadMusicEntries()
     {
         var entries = new List<NijiiroMusicEntry>();
+        var scanned = s_playable.GetValueOrDefault(_root);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         // Releases before AI battle have no such table.
         var sections = File.Exists(Path.Combine(_root, "datatable", "music_ai_section.bin"))
@@ -281,14 +289,15 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
         {
             if (text(entry, "id") is not { } id || !SongId().IsMatch(id) || !seen.Add(id))
                 continue;
-            if (!File.Exists(audioPath(id)))
+            var found = scanned?.GetValueOrDefault(id);
+            if (scanned is not null ? found is null : !File.Exists(audioPath(id)))
                 continue;
             var stars = new int[Courses.Length];
             var branches = new bool[Courses.Length];
             var hasChart = false;
             for (var c = 0; c < Courses.Length; c++)
             {
-                if (!File.Exists(chartPath(id, Courses[c], "")))
+                if (found is not null ? !found[c] : !File.Exists(chartPath(id, Courses[c], "")))
                     continue;
                 hasChart = true;
                 stars[c] = entry.TryGetProperty(StarFields[c], out var s) && s.TryGetInt32(out var sv) && sv is > 0 and <= 10 ? sv : 0;

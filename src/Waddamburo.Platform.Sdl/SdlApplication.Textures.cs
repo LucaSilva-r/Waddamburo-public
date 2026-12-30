@@ -109,11 +109,13 @@ public sealed unsafe partial class SdlApplication
         _renderer!.ReleaseTexture(texture);
     }
 
-    public SdlDonRenderer CreateDonRenderer(string assetRoot)
+    /// <param name="assetRoot">The game's Don-chan folder.</param>
+    /// <param name="loading">Runs the reading that needs no GPU (on another thread while something draws).</param>
+    public SdlDonRenderer CreateDonRenderer(string assetRoot, Action<Action>? loading = null)
     {
         ensureOwnerThread();
         ObjectDisposedException.ThrowIf(_disposed, this);
-        return new SdlDonRenderer(_renderer!, assetRoot);
+        return new SdlDonRenderer(_renderer!, assetRoot, loading ?? (static work => work()));
     }
 
     /// <summary>A texture to draw whole frames into (the editor's scene thumbnails and previews).</summary>
