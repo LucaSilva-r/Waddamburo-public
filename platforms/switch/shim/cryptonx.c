@@ -1,9 +1,11 @@
-// .NET's hashing/HMAC and AES-256-CBC entry points (System.Security.Cryptography.Native) on mbedTLS 2.28 (devkitPro portlib).
-// The OpenSSL-backed originals stay linked but weakened (link-inner.sh): these win. Everything else in that
-// library (TLS, X.509, RSA, other ciphers, ...) still needs OpenSSL, which cannot load here: those calls fail.
+// .NET's hashing/HMAC, AES-256-CBC and RSA encryption entry points (System.Security.Cryptography.Native) on mbedTLS 2.28
+// (devkitPro portlib). The OpenSSL-backed originals stay linked but weakened (scripts/link.sh): these win. Everything else
+// in that library (TLS, X.509, signatures, other ciphers, ...) still needs OpenSSL, which cannot load here: those calls fail.
 // ponytail: no SHA-3/SHAKE (mbedTLS 2.28 has none); EVP_MD* is a const mbedtls_md_info_t*.
 #include <mbedtls/aes.h>
 #include <mbedtls/md.h>
+#include <mbedtls/pk.h>
+#include <mbedtls/rsa.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -151,4 +153,65 @@ void randomGet(void *buffer, size_t length); // libnx
 int32_t CryptoNative_GetRandomBytes(uint8_t *buffer, int32_t length) {
     if (length > 0) randomGet(buffer, (size_t)length);
     return 1;
+}
+
+// RSA encryption (the keys of a Nijiiro library travel wrapped with it when libraries are synced): make a key, export or
+// read a public one, OAEP. ponytail: no private key export or import and no signatures, those still call into OpenSSL.
+typedef mbedtls_pk_context EVP_PKEY;
+enum { ALGORITHM_RSA = 6, PADDING_OAEP = 1, SPKI_MAX = 2400 }; // SPKI_MAX: a 16384-bit key, the largest .NET allows
+static int rng(void *unused, unsigned char *buffer, size_t length) { (void)unused; randomGet(buffer, length); return 0; }
+
+static EVP_PKEY *pkey_new(void) {
+    EVP_PKEY *k = malloc(sizeof *k);
+    if (k) mbedtls_pk_init(k);
+    return k;
+}
+void CryptoNative_EvpPkeyDestroy(EVP_PKEY *k, void *extra) { (void)extra; if (k) { mbedtls_pk_free(k); free(k); } }
+int32_t CryptoNative_EvpPKeyBits(EVP_PKEY *k) { return k ? (int32_t)mbedtls_pk_get_bitlen(k) : 0; }
+
+EVP_PKEY *CryptoNative_RsaGenerateKey(int32_t bits) {
+    EVP_PKEY *k = pkey_new();
+    if (k && (mbedtls_pk_setup(k, mbedtls_pk_info_from_type(MBEDTLS_PK_RSA))
+        || mbedtls_rsa_gen_key(mbedtls_pk_rsa(*k), rng, NULL, bits, 65537))) { CryptoNative_EvpPkeyDestroy(k, NULL); return NULL; }
+    return k;
+}
+EVP_PKEY *CryptoNative_DecodeSubjectPublicKeyInfo(const uint8_t *der, int32_t n, int32_t algorithm) {
+    EVP_PKEY *k = n > 0 && algorithm == ALGORITHM_RSA ? pkey_new() : NULL;
+    if (k && (mbedtls_pk_parse_public_key(k, der, n) || !mbedtls_pk_can_do(k, MBEDTLS_PK_RSA))) {
+        CryptoNative_EvpPkeyDestroy(k, NULL); return NULL;
+    }
+    return k;
+}
+// mbedTLS writes from the buffer's end and cannot tell the size alone: both calls encode.
+static int32_t spki(EVP_PKEY *k, uint8_t *out) {
+    uint8_t der[SPKI_MAX];
+    int n = k ? mbedtls_pk_write_pubkey_der(k, der, sizeof der) : -1;
+    if (n < 0) return -1;
+    if (out) memcpy(out, der + sizeof der - n, n);
+    return n;
+}
+int32_t CryptoNative_GetSubjectPublicKeyInfoSize(EVP_PKEY *k) { return spki(k, NULL); }
+int32_t CryptoNative_EncodeSubjectPublicKeyInfo(EVP_PKEY *k, uint8_t *out) { return spki(k, out); }
+
+static mbedtls_rsa_context *rsa_with(EVP_PKEY *k, int32_t padding, const EVP_MD *md) {
+    if (!k || (padding == PADDING_OAEP && !md)) return NULL;
+    mbedtls_rsa_context *rsa = mbedtls_pk_rsa(*k);
+    if (padding == PADDING_OAEP) mbedtls_rsa_set_padding(rsa, MBEDTLS_RSA_PKCS_V21, mbedtls_md_get_type(md));
+    else mbedtls_rsa_set_padding(rsa, MBEDTLS_RSA_PKCS_V15, MBEDTLS_MD_NONE);
+    return rsa;
+}
+int32_t CryptoNative_RsaEncrypt(EVP_PKEY *k, void *extra, const uint8_t *src, int32_t n, int32_t padding, const EVP_MD *md, uint8_t *out, int32_t room) {
+    (void)extra;
+    mbedtls_rsa_context *rsa = rsa_with(k, padding, md);
+    if (!rsa || n < 0 || room < (int32_t)mbedtls_rsa_get_len(rsa)
+        || mbedtls_rsa_pkcs1_encrypt(rsa, rng, NULL, MBEDTLS_RSA_PUBLIC, n, src, out)) return -1;
+    return (int32_t)mbedtls_rsa_get_len(rsa);
+}
+int32_t CryptoNative_RsaDecrypt(EVP_PKEY *k, void *extra, const uint8_t *src, int32_t n, int32_t padding, const EVP_MD *md, uint8_t *out, int32_t room) {
+    (void)extra;
+    size_t written = 0;
+    mbedtls_rsa_context *rsa = rsa_with(k, padding, md);
+    if (!rsa || n != (int32_t)mbedtls_rsa_get_len(rsa) || room < 0
+        || mbedtls_rsa_pkcs1_decrypt(rsa, rng, NULL, MBEDTLS_RSA_PRIVATE, &written, src, out, room)) return -1;
+    return (int32_t)written;
 }
