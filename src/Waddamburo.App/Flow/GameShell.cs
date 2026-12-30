@@ -1081,7 +1081,7 @@ internal sealed partial class GameShell : IDisposable
             Lobby.Alone += OnlineMode.Alone;
             Match = new OnlineMatch(this);
             CustomUploadPrompt = new CustomUploadPrompt(this, options.ServiceFontPath ?? options.FontPath);
-            DeviceTransfer = new DeviceTransfer(this, WhileLoading(() => _libraries.SyncLibraries(dataRoot, Modcharts)));
+            DeviceTransfer = new DeviceTransfer(this, WhileLoading(() => _libraries.SyncLibraries(dataRoot, Modcharts, Arcade)));
             // TaikOnline's pages draw costume icons from here, never from the website (lives as long as the game).
             _assetBridge = Waddamburo.App.Sync.AssetBridge.Start(dataRoot);
             _inputOverlays = [_search, _scores, OnlineMode.Overlay, CustomUploadPrompt, .. _notices is null ? (IInputOverlay[])[] : [_notices], Modal];

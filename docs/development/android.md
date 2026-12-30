@@ -112,6 +112,11 @@ once more, never on a PC, whose dump is what the game runs from).
 folder, which stays as it is: it is only looked through. iOS has the same import, with its own picker (`ArchivePicker`); the Switch uses an unpacked dump on its SD card, as a PC does, picked in a browser of its own (`SetupScreen.BrowseFolders`). `NijiiroImportTests` runs it on a
 real dump when these are set: `WADDAMBURO_NIJIIRO_DUMP` (a zip or a folder) and `WADDAMBURO_NIJIIRO_KEY`.
 
+**From a PC** (every device): `NijiiroFromPc` finds a paired PC that offers its whole Nijiiro, or shows the code to pair one; the
+same import then copies the files it wants (`SyncClient.CopyAsync`), with the PC's keys and the same checks. A phone's goes into
+`Nijiiro/`, the others' into `waddamburo/Nijiiro from PC/`, never into a dump the player put there. See
+[song-sync-plan.md](song-sync-plan.md), step 5.
+
 ## Custom songs from an archive
 
 Settings › Games & Songs › Add Songs › **From a zip, 7z or rar** unpacks TJA songs into `Custom Songs/` while the game runs (`SongArchive`

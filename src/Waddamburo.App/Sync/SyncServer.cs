@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Waddamburo.Catalog;
 using Waddamburo.Game.Flow;
+using Waddamburo.Providers.Stock;
 
 namespace Waddamburo.App.Sync;
 
@@ -19,6 +20,9 @@ public sealed record SyncLibrary(string Id, string Kind, string Name, IReadOnlyL
     private static readonly string[] StableDatabases = ["osu!.db", "collection.db"];
     internal Func<ISongCatalogProvider>? OpenCatalog { get; init; }
     internal NijiiroSync? Nijiiro { get; init; }
+
+    /// <summary>A whole game for another device's import, not a library: listed only to the ones that ask for it.</summary>
+    internal NijiiroKeys? GameKeys { get; init; }
 
     /// <summary>A library of <paramref name="kind"/> made of <paramref name="parts"/>; its id follows the folders.</summary>
     public static SyncLibrary Of(string kind, string name, params (string Part, string Folder)[] parts) =>
@@ -124,7 +128,7 @@ public sealed class SyncServer : IDisposable
         _ = Task.Run(accept);
         _ = Task.Run(() => // listed ahead: the first request is answered at once
         {
-            foreach (var library in libraries)
+            foreach (var library in libraries.Where(static library => library.GameKeys is null))
                 summary(library);
         });
     }
@@ -247,7 +251,8 @@ public sealed class SyncServer : IDisposable
                         break;
                     case ("libraries", _):
                         // id, kind, name, bytes, files
-                        await answer(stream, string.Join('\n', _libraries.Where(library => library.Nijiiro is null || request is [_, _, "nijiiro-v1"]).Select(library =>
+                        await answer(stream, string.Join('\n', _libraries.Where(library => request.ElementAtOrDefault(2) == NijiiroSync.Game ? library.GameKeys is not null
+                            : library.GameKeys is null && (library.Nijiiro is null || request is [_, _, "nijiiro-v1"])).Select(library =>
                         {
                             var (bytes, count) = summary(library);
                             return $"{library.Id}\t{library.Kind}\t{SyncWire.clean(library.Name)}\t{bytes}\t{count}";
@@ -264,10 +269,10 @@ public sealed class SyncServer : IDisposable
                             await SyncWire.WriteLengthAsync(stream, SyncWire.Failed, _stop.Token).ConfigureAwait(false);
                         }
                         break;
-                    case ("nijiiro-config", 4) when find(request[2])?.Nijiiro is { } nijiiro:
+                    case ("nijiiro-config", 4) when find(request[2]) is { } keyed && (keyed.GameKeys ?? keyed.Nijiiro?.Keys) is { } keys:
                         try
                         {
-                            await answer(stream, NijiiroSync.WrapKeys(nijiiro.Keys, request[3])).ConfigureAwait(false);
+                            await answer(stream, NijiiroSync.WrapKeys(keys, request[3])).ConfigureAwait(false);
                         }
                         catch (Exception exception) when (exception is CryptographicException or FormatException)
                         {

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using Waddamburo.Game.Flow;
 using Waddamburo.Platform.Sdl.Media;
 using Waddamburo.Providers.Stock;
 
@@ -10,6 +11,16 @@ internal sealed class NijiiroSync(NijiiroKeys keys)
 {
     public const string Kind = "nijiiro";
     public const string Part = "nijiiro";
+
+    /// <summary>The whole game, for another device's import: its kind, and what asks for it.</summary>
+    public const string Game = "nijiiro-game";
+
+    /// <summary>This device's own Nijiiro to send whole; null: it has none, or one changed for a phone (its pictures).</summary>
+    public static SyncLibrary? WholeGame(ArcadeSettings arcade) =>
+        Boot.ImportFolder is null && Frontends.FrontendModules.For(FrontendKind.Nijiiro) is { } module
+        && module.Problem(arcade, full: false) is null && Path.GetDirectoryName(module.MovieRoot(arcade)) is { } data
+            ? SyncLibrary.Of(Game, "Nijiiro", ("Data/x64", data)) with { GameKeys = NijiiroKeys.Parse(arcade.NijiiroDatatableKey, arcade.NijiiroFumenKey) }
+            : null;
 
     /// <summary>Asks for the music as it is, not converted.</summary>
     public const string Banks = "banks";

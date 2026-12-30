@@ -47,9 +47,9 @@ internal sealed class SongLibraries : IDisposable
     /// <summary>
     /// The libraries another device can mirror from this one (song sync): each install's folders as its provider reads
     /// them. Received libraries are left out (a device serves its own). Nijiiro music is converted when a paired
-    /// receiver that cannot play it asks to sync its library.
+    /// receiver that cannot play it asks to sync its library. The whole Nijiiro is among them, for another device's import.
     /// </summary>
-    public List<Sync.SyncLibrary> SyncLibraries(string greenData, string? modcharts)
+    public List<Sync.SyncLibrary> SyncLibraries(string greenData, string? modcharts, ArcadeSettings arcade)
     {
         var received = Sync.ReceivedLibraries.Root is { } root ? Path.GetFullPath(root) + Path.DirectorySeparatorChar : null;
         bool own(string folder) => received is null || !Path.GetFullPath(folder).StartsWith(received, StringComparison.Ordinal);
@@ -116,6 +116,8 @@ internal sealed class SongLibraries : IDisposable
         }
         if (modcharts is not null)
             libraries.Add(Sync.SyncLibrary.ForLayouts(modcharts));
+        if (Sync.NijiiroSync.WholeGame(arcade) is { } game)
+            libraries.Add(game);
         return libraries;
     }
 

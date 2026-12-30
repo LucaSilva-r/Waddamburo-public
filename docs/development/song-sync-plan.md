@@ -77,7 +77,7 @@ reservation on Windows):
   (path, size, Unix time), `song-assets <library>` (shared files and each song's asset paths), `file <library> <path>` (the bytes), and
   `transfer-progress <library> <transfer id> <total bytes> <received bytes> <state>` (the sender's progress card).
   Clients that can receive Nijiiro pass `nijiiro-v1` to `libraries` and request its private configuration with
-  `nijiiro-config <library> <ephemeral public key>`.
+  `nijiiro-config <library> <ephemeral public key>`. `libraries nijiiro-game` lists the whole games instead (step 5).
 
 A request is one UTF-8 line, tab-separated; an answer is an 8-byte little-endian length then the bytes (negative:
 refused / missing / failed). A connection carries any number of requests; four connections fetch at once.
@@ -112,6 +112,10 @@ osu! when none is set here). Completed songs from an interrupted sync become ava
    converted stays converted (`NijiiroSync.Converted`): changing over would fetch every song again; remove it on the
    receiver to start over. Datatables and fumen are copied as-is. Existing configured keys are wrapped to the receiver's ephemeral
    public key and stored in its app-private sync config for that library. Other installations keep their own keys.
+5. **The whole Nijiiro.** *2026-12-30.* A PC whose Nijiiro frontend is complete also offers all of it (`NijiiroSync.WholeGame`, kind
+   `nijiiro-game`), only to a device that asks with `libraries nijiiro-game`: not a library to mirror, but a source for the import
+   (`NijiiroImport`), which picks the files it needs from `list` and fetches them with `file`. A file that is gone or changed stops
+   it. Older senders list nothing of that kind, older receivers never see it. A phone's own copy (converted pictures) isn't offered.
 
 ## Open points
 

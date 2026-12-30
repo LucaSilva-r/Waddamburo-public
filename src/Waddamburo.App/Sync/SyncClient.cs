@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Waddamburo.Platform.Sdl.Media;
+using Waddamburo.Providers.Stock;
 
 namespace Waddamburo.App.Sync;
 
@@ -71,7 +72,14 @@ public sealed class SyncClient(SyncDevice device, PairedDevice pair)
     }
 
     public async Task<List<RemoteLibrary>> LibrariesAsync(CancellationToken cancellationToken = default) =>
-        [.. (await askAsync(cancellationToken, "libraries", "nijiiro-v1").ConfigureAwait(false)).Split('\n', StringSplitOptions.RemoveEmptyEntries)
+        await librariesAsync("nijiiro-v1", cancellationToken).ConfigureAwait(false);
+
+    /// <summary>The device's whole Nijiiro, for an import here; null: it has none (or is of a version that can't send it).</summary>
+    public async Task<RemoteLibrary?> NijiiroAsync(CancellationToken cancellationToken = default) =>
+        (await librariesAsync(NijiiroSync.Game, cancellationToken).ConfigureAwait(false)).FirstOrDefault(static library => library.Kind == NijiiroSync.Game);
+
+    private async Task<List<RemoteLibrary>> librariesAsync(string takes, CancellationToken cancellationToken) =>
+        [.. (await askAsync(cancellationToken, "libraries", takes).ConfigureAwait(false)).Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(static line => line.Split('\t')).Where(static parts => parts.Length == 5)
             .Select(static parts => new RemoteLibrary(parts[0], parts[1], parts[1] == SyncLibrary.Layouts ? Strings.T("sync.layouts") : parts[2], long.Parse(parts[3], CultureInfo.InvariantCulture),
                 int.Parse(parts[4], CultureInfo.InvariantCulture)))];
@@ -97,15 +105,11 @@ public sealed class SyncClient(SyncDevice device, PairedDevice pair)
         {
             throw new IOException(Strings.T("sync.nijiiro.prepare_failed"), exception);
         }
-        var remote = inventory.Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .Select(static line => line.Split('\t')).Where(static parts => parts.Length == 3)
-            .Select(static parts => (Path: parts[0], Size: long.Parse(parts[1], CultureInfo.InvariantCulture), Time: long.Parse(parts[2], CultureInfo.InvariantCulture)))
-            .ToList();
+        var remote = listed(inventory);
         if (library.Kind == SyncLibrary.Layouts && remote.Any(file => !SyncLibrary.IsLayout(file.Path, file.Size)))
             throw new InvalidDataException("The other device listed an invalid layout.");
         SongSyncStaging.Recover(folder);
-        if (remote.Any(file => file.Size < 0 || SongSyncStaging.IsInternal(file.Path) || SafePath(folder, file.Path) is null))
-            throw new InvalidDataException("The other device listed an invalid library file.");
+        requireSafe(remote, folder);
         var local = Local(folder);
         // FAT/exFAT keep times to 2 s: within that the file is the same.
         var fetch = remote.Where(file => !local.TryGetValue(file.Path, out var here) || here.Size != file.Size || Math.Abs(here.Time - file.Time) > 2).ToList();
@@ -134,6 +138,58 @@ public sealed class SyncClient(SyncDevice device, PairedDevice pair)
         }
         return new MirrorPlan(fetch, fetch.Where(file => !SongSyncStaging.IsStaged(folder, file)).Sum(static file => file.Size),
             remove, local.Count) { Manifest = manifest };
+    }
+
+    private static List<(string Path, long Size, long Time)> listed(string inventory) =>
+        [.. inventory.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(static line => line.Split('\t')).Where(static parts => parts.Length == 3)
+            .Select(static parts => (parts[0], long.Parse(parts[1], CultureInfo.InvariantCulture), long.Parse(parts[2], CultureInfo.InvariantCulture)))];
+
+    private static void requireSafe(List<(string Path, long Size, long Time)> remote, string folder)
+    {
+        if (remote.Any(file => file.Size < 0 || SongSyncStaging.IsInternal(file.Path) || SafePath(folder, file.Path) is null))
+            throw new InvalidDataException("The other device listed an invalid library file.");
+    }
+
+    /// <summary>Every file of <paramref name="library"/>, each with a place inside <paramref name="folder"/>.</summary>
+    public async Task<List<(string Path, long Size, long Time)>> FilesAsync(RemoteLibrary library, string folder, CancellationToken cancellationToken = default)
+    {
+        var remote = listed(await askAsync(cancellationToken, "list", library.Id).ConfigureAwait(false));
+        requireSafe(remote, folder);
+        return remote;
+    }
+
+    /// <summary>Copies files of <paramref name="library"/> into <paramref name="folder"/>, in order, four at a time; each is said once
+    /// it is whole in its place. Stops at one the device doesn't have as it listed it.</summary>
+    public async Task CopyAsync(RemoteLibrary library, string folder, IReadOnlyList<(string Path, long Size, long Time)> files,
+        Action<string> landed, CancellationToken cancellationToken = default)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        await fetchAllAsync(library, files, files.Sum(static file => file.Size), static _ => false, path => SafePath(folder, path)!,
+            (path, there) =>
+            {
+                try
+                {
+                    landed(there ? SafePath(folder, path)! : throw new InvalidDataException($"{path} changed on {device.Name}."));
+                }
+                catch
+                {
+                    stop.Cancel(); // the other three too
+                    throw;
+                }
+            }, fetched: null, stop.Token).ConfigureAwait(false);
+    }
+
+    /// <summary>The keys that open <paramref name="library"/> (Nijiiro's), sealed on the way for this call alone.</summary>
+    public async Task<NijiiroKeys> KeysAsync(RemoteLibrary library, CancellationToken cancellationToken = default)
+    {
+        using var rsa = RSA.Create(2048);
+        var payload = await askAsync(cancellationToken, "nijiiro-config", library.Id, NijiiroSync.PublicKey(rsa)).ConfigureAwait(false);
+        try { return NijiiroSync.UnwrapKeys(rsa, payload); }
+        catch (Exception exception) when (exception is CryptographicException or FormatException)
+        {
+            throw new InvalidDataException("The sender's Nijiiro key configuration could not be read.", exception);
+        }
     }
 
     /// <summary>
@@ -199,25 +255,35 @@ public sealed class SyncClient(SyncDevice device, PairedDevice pair)
         Action? published = null, CancellationToken cancellationToken = default)
     {
         if (library.Kind == NijiiroSync.Kind)
-        {
-            using var rsa = RSA.Create(2048);
-            var payload = await askAsync(cancellationToken, "nijiiro-config", library.Id, NijiiroSync.PublicKey(rsa)).ConfigureAwait(false);
-            try { NijiiroSync.WriteConfig(folder, NijiiroSync.UnwrapKeys(rsa, payload)); }
-            catch (Exception exception) when (exception is CryptographicException or FormatException)
-            {
-                throw new InvalidDataException("The sender's Nijiiro key configuration could not be read.", exception);
-            }
-        }
+            NijiiroSync.WriteConfig(folder, await KeysAsync(library, cancellationToken).ConfigureAwait(false));
         Directory.CreateDirectory(folder);
         SongSyncStaging.Recover(folder);
         if (library.Kind != "green")
             File.WriteAllText(Path.Combine(folder, ReceivedLibraries.Marker), $"{library.Kind}\t{SyncWire.clean(library.Name)}\n");
         var staging = new SongSyncStaging(folder, plan);
-        var queue = new Queue<(string Path, long Size, long Time)>(staging.OrderedFiles);
+        await fetchAllAsync(library, staging.OrderedFiles, plan.FetchBytes, file => SongSyncStaging.IsStaged(folder, file), staging.Destination,
+            (path, _) => staging.Ready(path, published), fetched, cancellationToken, () =>
+            {
+                staging.Finish(published);
+                SongSyncStaging.Clean(folder); // partial files too: they are written in the staging folder
+                // No walks of the whole library here (each one stalls a Switch): only what this sync touched.
+                if (plan.Remove.Count > 0)
+                    deleteEmptyFolders(folder);
+                recordTimes(folder, plan.Fetch, plan.Remove);
+            }).ConfigureAwait(false);
+    }
+
+    // Fetches files four at a time, in order, to where destination says; ready gets each one's path and whether it came
+    // (false: gone or changed on the other device since it listed it). The other device shows how far it is until ended is over.
+    private async Task fetchAllAsync(RemoteLibrary library, IEnumerable<(string Path, long Size, long Time)> files, long total,
+        Func<(string Path, long Size, long Time), bool> have, Func<string, string> destinationOf, Action<string, bool> ready,
+        Action<long>? fetched, CancellationToken cancellationToken, Action? ended = null)
+    {
+        var queue = new Queue<(string Path, long Size, long Time)>(files);
         long receivedBytes = 0;
-        var finished = plan.FetchBytes > 0 ? new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously) : null;
+        var finished = total > 0 ? new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously) : null;
         if (finished is not null)
-            _ = reportProgressAsync(library.Id, plan.FetchBytes, () => Interlocked.Read(ref receivedBytes), finished.Task);
+            _ = reportProgressAsync(library.Id, total, () => Interlocked.Read(ref receivedBytes), finished.Task);
 
         void reportBytes(long bytes)
         {
@@ -238,12 +304,13 @@ public sealed class SyncClient(SyncDevice device, PairedDevice pair)
                         if (!queue.TryDequeue(out file))
                             return;
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (SongSyncStaging.IsStaged(folder, file))
+                    if (have(file))
                     {
-                        staging.Ready(file.Path, published);
+                        ready(file.Path, true);
                         continue;
                     }
-                    var destination = staging.Destination(file.Path);
+                    var destination = destinationOf(file.Path);
+                    var came = false;
                     for (var attempt = 0; ; attempt++)
                     {
                         try
@@ -256,6 +323,7 @@ public sealed class SyncClient(SyncDevice device, PairedDevice pair)
                             connectedTo = _address;
                             connection ??= await SyncWire.ConnectAsync(connectedTo, SyncWire.SyncPort, cancellationToken).ConfigureAwait(false);
                             await fetchAsync(connection.GetStream(), library, file.Path, file.Size, file.Time, destination, reportBytes, cancellationToken).ConfigureAwait(false);
+                            came = true;
                             break;
                         }
                         catch (SyncRefusedException refused) when (refused.Code == SyncWire.Missing)
@@ -281,7 +349,7 @@ public sealed class SyncClient(SyncDevice device, PairedDevice pair)
                             await Task.Delay(TimeSpan.FromSeconds(Math.Min(2 * (attempt + 1), 10)), cancellationToken).ConfigureAwait(false);
                         }
                     }
-                    staging.Ready(file.Path, published);
+                    ready(file.Path, came);
                 }
             }
             finally
@@ -304,12 +372,7 @@ public sealed class SyncClient(SyncDevice device, PairedDevice pair)
                 await watch.ConfigureAwait(false);
             }
             cancellationToken.ThrowIfCancellationRequested();
-            staging.Finish(published);
-            SongSyncStaging.Clean(folder); // partial files too: they are written in the staging folder
-            // No walks of the whole library here (each one stalls a Switch): only what this sync touched.
-            if (plan.Remove.Count > 0)
-                deleteEmptyFolders(folder);
-            recordTimes(folder, plan.Fetch, plan.Remove);
+            ended?.Invoke();
             success = true;
         }
         finally

@@ -69,6 +69,9 @@ legitimately obtained copy. It is tested with version 39; other versions may mis
 2. The import checks that everything is there and starts Nijiiro's screens, or says what is missing. The game's own songs are
    left out unless you ask for them (**Add the game's songs**).
 
+Is it on your PC already? On your phone, Switch or another PC, set **Take it from** to **From a PC**: a paired PC with Waddamburo
+open sends its Nijiiro, with the songs if you want them, and there is no key to type.
+
 To play only its songs, with another frontend's screens, turn **Use its screens** off there, or on a PC choose the copy in
 **Settings → Games & Songs → Add Songs → Another Taiko Release**: the same page opens if a key is still missing. Older
 versions (such as 0.4 and 0.8) have no screens Waddamburo can use, but their songs can be added this way, without keys.
@@ -196,6 +199,9 @@ chmod +x Waddamburo-x86_64.AppImage
    暗号化されている場合はキーを入力してください。キーは同梱していません。
 2. 必要なものがそろっていればニジイロの画面が始まり、足りなければ何が足りないかを表示します。ゲームの曲は、選んだとき
    （**Add the game's songs**）だけ取り込みます。
+
+すでにPCで使っている場合は、スマートフォン、Switch、別のPCで**Take it from**を**From a PC**にします。Waddamburoを開いている
+ペアリング済みPCからニジイロを（希望すれば曲も）受け取れます。キーの入力は不要です。
 
 ほかの画面で曲だけを使う場合は、同じページで**Use its screens**をオフにするか、PCでは**Settings → Games & Songs → Add Songs →
 Another Taiko Release**でデータを選びます。キーが足りなければ、同じページが開きます。古いバージョン（0.4や0.8など）の画面は

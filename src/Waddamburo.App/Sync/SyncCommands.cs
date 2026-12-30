@@ -13,11 +13,11 @@ namespace Waddamburo.App.Sync;
 /// </summary>
 internal static class SyncCommands
 {
-    public static int Run(string[] args, string greenData, string modcharts, Func<Gameplay.SongLibraries> libraries)
+    public static int Run(string[] args, string greenData, string modcharts, Waddamburo.Game.Flow.ArcadeSettings arcade, Func<Gameplay.SongLibraries> libraries)
     {
         try
         {
-            return run(args, greenData, modcharts, libraries);
+            return run(args, greenData, modcharts, arcade, libraries);
         }
         catch (Exception exception) when (exception is IOException or System.Net.Sockets.SocketException or InvalidDataException)
         {
@@ -26,7 +26,7 @@ internal static class SyncCommands
         }
     }
 
-    private static int run(string[] args, string greenData, string modcharts, Func<Gameplay.SongLibraries> libraries)
+    private static int run(string[] args, string greenData, string modcharts, Waddamburo.Game.Flow.ArcadeSettings arcade, Func<Gameplay.SongLibraries> libraries)
     {
         string? option(string name) => args.FirstOrDefault(arg => arg.StartsWith(name + "=", StringComparison.Ordinal))?[(name.Length + 1)..];
         if (option("--sync-home") is { } home)
@@ -75,7 +75,7 @@ internal static class SyncCommands
         if (args.Contains("--sync-serve"))
         {
             using var loaded = libraries();
-            var offered = loaded.SyncLibraries(greenData, modcharts);
+            var offered = loaded.SyncLibraries(greenData, modcharts, arcade);
             foreach (var library in offered)
                 Console.WriteLine($"  {library.Id,-24} {library.Name}  ({string.Join(", ", library.Parts.Select(static part => part.Folder))})");
             using var server = new SyncServer(offered, Boot.DeviceName);

@@ -195,11 +195,15 @@ public static class Boot
         // Started by the Translation Studio: the game's own movies (Green's frontend), the ones being translated.
         else if (a.HasPrefix("--translation="))
             arcade = arcade with { WaddamburoFrontend = false, FreeMovies = false };
+        // Song sync: pairs and toggles in the home; libraries mirrored from other devices beside them (a phone
+        // sets its own, with its Green folder). Before the imports: one can come from a paired PC.
+        Sync.SyncWire.Folder = Path.Combine(layout.CacheHome, "sync"); // stable home: a nightly shares the pairs
+        Sync.ReceivedLibraries.Root ??= Path.Combine(layout.CacheHome, "received");
         // Settings › Games & Songs: the import of a game with a module of its own: started again into that import, then on with what it set.
         if (s_startingUp && Frontends.FrontendModules.All.FirstOrDefault(module => a.Raw.Contains(ImportGameArgument + module.Kind)) is { Import: { } import })
         {
             Waddamburo.Platform.Sdl.Media.OpusCache.CacheDirectory = layout.AudioCache(arcade.CacheFolder);
-            if (import(new Frontends.ImportPlace(arcade, ImportFolder, layout.Root,
+            if (import(new Frontends.ImportPlace(arcade, ImportFolder, ImportFolder ?? layout.CacheHome,
                 a.Raw.FirstOrDefault(static argument => argument.StartsWith(ImportLibraryArgument, StringComparison.Ordinal))?[ImportLibraryArgument.Length..])) is { } filled)
                 Waddamburo.Game.Flow.ArcadeSettings.SaveMenuSettings(arcadePath, arcade = filled, mode: true);
         }
@@ -254,12 +258,8 @@ public static class Boot
         // One-off: every stock and Nijiiro chart, hashed, for the server to import as ranked (see ChartExport).
         if (a.ExportCharts is not null)
             return ChartExport.Run(Path.GetFullPath(Path.Combine(layout.LumenRoot, "..", "..")), arcade, a.ExportCharts);
-        // Song sync: pairs and toggles in the home; libraries mirrored from other devices beside them (a phone
-        // sets its own, with its Green folder).
-        Sync.SyncWire.Folder = Path.Combine(layout.CacheHome, "sync"); // stable home: a nightly shares the pairs
-        Sync.ReceivedLibraries.Root ??= Path.Combine(layout.CacheHome, "received");
         if (a.SyncCommand is not null)
-            return Sync.SyncCommands.Run(a.Raw, Path.Combine(layout.Root, "data"), Path.Combine(layout.Shared, "modcharts"),
+            return Sync.SyncCommands.Run(a.Raw, Path.Combine(layout.Root, "data"), Path.Combine(layout.Shared, "modcharts"), arcade,
                 () => Gameplay.SongLibraries.Load(Path.Combine(layout.Root, "data"), arcade, layout.TjaRoot));
         var accounts = Waddamburo.Services.Scores.AccountBook.Load(layout.Home);
         // Phones: a newer release keeps this build off TaikOnline until it is installed (no self-update there).
