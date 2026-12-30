@@ -107,4 +107,21 @@ public sealed class SyncTimesTests
         value.CopyTo(sfo, dataTable);
         return sfo;
     }
+
+    // A Nijiiro library received as Ogg Opus stays so; any other takes the music as it is.
+    [Fact]
+    public void OnlyALibraryReceivedConvertedStaysConverted()
+    {
+        var root = Directory.CreateTempSubdirectory("waddamburo-sync").FullName;
+        try
+        {
+            Assert.False(NijiiroSync.Converted(root));
+            var sound = Directory.CreateDirectory(Path.Combine(root, "sound")).FullName;
+            File.WriteAllText(Path.Combine(sound, "song_a.nus3bank"), "");
+            Assert.False(NijiiroSync.Converted(root));
+            File.WriteAllText(Path.Combine(sound, "song_b.ogg"), "");
+            Assert.True(NijiiroSync.Converted(root));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
 }

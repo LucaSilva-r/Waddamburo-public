@@ -11,6 +11,14 @@ internal sealed class NijiiroSync(NijiiroKeys keys)
     public const string Kind = "nijiiro";
     public const string Part = "nijiiro";
 
+    /// <summary>Asks for the music as it is, not converted.</summary>
+    public const string Banks = "banks";
+
+    /// <summary>Whether a received library's music came converted (from before <see cref="Banks"/>): it stays so, as changing
+    /// over would fetch every song again.</summary>
+    public static bool Converted(string root) => Directory.Exists(Path.Combine(root, "sound"))
+        && Directory.EnumerateFiles(Path.Combine(root, "sound"), "song_*.ogg").Any();
+
     public NijiiroKeys Keys { get; } = keys;
 
     public static bool Includes(string path) => path.StartsWith(Part + "/datatable/", StringComparison.Ordinal)

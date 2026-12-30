@@ -137,9 +137,9 @@ public sealed class SyncServer : IDisposable
         long[] sizes;
         try
         {
-            sizes = library.Nijiiro is null && library.Kind != SyncLibrary.Layouts
-                ? [.. list(library).Values.Select(static file => file.Size)]
-                : [.. library.Files().Select(static file => file.Size)]; // estimate without converting
+            sizes = library.Kind != SyncLibrary.Layouts
+                ? [.. list(library, banks: library.Nijiiro is not null).Values.Select(static file => file.Size)]
+                : [.. library.Files().Select(static file => file.Size)];
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -253,10 +253,10 @@ public sealed class SyncServer : IDisposable
                             return $"{library.Id}\t{library.Kind}\t{SyncWire.clean(library.Name)}\t{bytes}\t{count}";
                         }))).ConfigureAwait(false);
                         break;
-                    case ("list", 3) when find(request[2]) is { } library:
+                    case ("list", 3 or 4) when find(request[2]) is { } library:
                         try
                         {
-                            var files = list(library, client.Client);
+                            var files = list(library, client.Client, banks: wantsBanks(request));
                             await answer(stream, string.Join('\n', files.Select(static pair => $"{pair.Key}\t{pair.Value.Size}\t{pair.Value.Time}"))).ConfigureAwait(false);
                         }
                         catch (IOException) when (library.Nijiiro is not null)
@@ -274,8 +274,8 @@ public sealed class SyncServer : IDisposable
                             await SyncWire.WriteLengthAsync(stream, SyncWire.Failed, _stop.Token).ConfigureAwait(false);
                         }
                         break;
-                    case ("song-assets", 3) when find(request[2]) is { OpenCatalog: not null } songs:
-                        var paths = new HashSet<string>(list(songs).Keys, StringComparer.Ordinal);
+                    case ("song-assets", 3 or 4) when find(request[2]) is { OpenCatalog: not null } songs:
+                        var paths = new HashSet<string>(list(songs, banks: wantsBanks(request)).Keys, StringComparer.Ordinal);
                         try
                         {
                             var manifest = await SongSyncManifest.CreateAsync(songs, paths, _stop.Token).ConfigureAwait(false);
@@ -294,8 +294,8 @@ public sealed class SyncServer : IDisposable
                         else
                             await SyncWire.WriteLengthAsync(stream, SyncWire.Failed, _stop.Token).ConfigureAwait(false);
                         break;
-                    case ("file", 4) when find(request[2]) is { } library && list(library).TryGetValue(request[3], out var file):
-                        await send(stream, file.Full).ConfigureAwait(false);
+                    case ("file", 4) when find(request[2]) is { } library && fileOf(library, request[3]) is { } file:
+                        await send(stream, file).ConfigureAwait(false);
                         break;
                     default:
                         await SyncWire.WriteLengthAsync(stream, SyncWire.Missing, _stop.Token).ConfigureAwait(false);
@@ -312,28 +312,37 @@ public sealed class SyncServer : IDisposable
 
     private SyncLibrary? find(string id) => _libraries.FirstOrDefault(library => library.Id == id);
 
-    private Dictionary<string, (long Size, long Time, string Full)> list(SyncLibrary library, Socket? requestingSocket = null)
+    // A receiver that plays Nijiiro's own banks takes them as they are; one from before that (or without the decoder) gets
+    // Ogg Opus. ponytail: drop the conversion once nobody runs a version before 2027.
+    private static bool wantsBanks(string[] request) => request is [_, _, _, NijiiroSync.Banks];
+
+    private string? fileOf(SyncLibrary library, string path) =>
+        library.Nijiiro is not null && list(library, banks: true).TryGetValue(path, out var bank) ? bank.Full
+        : library.Nijiiro is not null && NijiiroSync.IsBank(path) ? null // gone: nothing to convert for
+        : list(library).TryGetValue(path, out var file) ? file.Full : null;
+
+    private Dictionary<string, (long Size, long Time, string Full)> list(SyncLibrary library, Socket? requestingSocket = null, bool banks = false)
     {
         // Refresh the layout inventory on each list request, then reuse it for the individual downloads.
         if (library.Kind == SyncLibrary.Layouts && requestingSocket is not null)
             return storeList(library, library.Files());
         lock (_lists)
-            if (_lists.TryGetValue(library.Id, out var kept))
+            if (_lists.TryGetValue(banks ? library.Id + NijiiroSync.Banks : library.Id, out var kept))
                 return kept;
-        if (library.Nijiiro is not null)
+        if (library.Nijiiro is not null && !banks)
         {
             lock (_prepareLocks.GetOrAdd(library.Id, static _ => new object()))
                 return storeList(library, prepareAudio(library, library.Files().ToList(), NijiiroSync.IsBank, NijiiroSync.PrepareAudio, requestingSocket));
         }
-        return storeList(library, library.Files());
+        return storeList(library, library.Files(), banks);
     }
 
     private Dictionary<string, (long Size, long Time, string Full)> storeList(SyncLibrary library,
-        IEnumerable<(string Path, long Size, long Time, string Full)> inventory)
+        IEnumerable<(string Path, long Size, long Time, string Full)> inventory, bool banks = false)
     {
         var files = inventory.ToDictionary(static file => file.Path, static file => (file.Size, file.Time, file.Full), StringComparer.Ordinal);
         lock (_lists)
-            _lists[library.Id] = files;
+            _lists[banks ? library.Id + NijiiroSync.Banks : library.Id] = files;
         return files;
     }
 

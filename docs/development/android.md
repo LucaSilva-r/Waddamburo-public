@@ -116,7 +116,7 @@ real dump when these are set: `WADDAMBURO_NIJIIRO_DUMP` (a zip or a folder) and 
 
 Afterwards select the paired PC in Settings › Network › Devices to mirror its libraries into `Received/` (`ReceivedLibraries`): see
 [song-sync-plan.md](song-sync-plan.md). `Arcade/`, `Wii/`, `Wii U/` stay for releases copied by hand.
-The PC prepares Nijiiro music as Ogg Opus and transfers the library's configured keys to app-private storage.
+The PC sends Nijiiro music as it is (as Ogg Opus to versions before 2027) and transfers the library's configured keys to app-private storage.
 Android plays these converted libraries using its bundled decoder.
 
 ## Lifecycle

@@ -47,7 +47,7 @@ internal sealed class SongLibraries : IDisposable
     /// <summary>
     /// The libraries another device can mirror from this one (song sync): each install's folders as its provider reads
     /// them. Received libraries are left out (a device serves its own). Nijiiro music is converted when a paired
-    /// receiver asks to sync its library.
+    /// receiver that cannot play it asks to sync its library.
     /// </summary>
     public List<Sync.SyncLibrary> SyncLibraries(string greenData, string? modcharts)
     {
@@ -274,7 +274,7 @@ internal sealed class SongLibraries : IDisposable
             return (Folder: root, Installation: new NijiiroCatalogProvider(root, keys: keys.FirstOrDefault())
             {
                 MetadataCache = metadataCache,
-                ConvertedAudio = true,
+                ConvertedAudio = Sync.NijiiroSync.Converted(root),
                 AlternateKeys = [.. keys.Skip(1)],
             });
         });

@@ -28,7 +28,7 @@ internal sealed record SongSyncManifest(string[] Shared, string[][] Songs)
                 {
                     if (stream is not FileStream file || library.RelativePath(file.Name) is not { } raw)
                         throw new IOException("A song file is outside the library inventory. Retry after the source library is stable.");
-                    var path = library.Nijiiro is null ? raw : NijiiroSync.ReceiverPath(raw);
+                    var path = paths.Contains(raw) ? raw : NijiiroSync.ReceiverPath(raw);
                     if (!paths.Contains(path))
                         throw new IOException("A song file is outside the library inventory. Retry after the source library is stable.");
                     files.Add(path);

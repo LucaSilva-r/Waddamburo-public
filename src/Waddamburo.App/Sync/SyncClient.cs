@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Waddamburo.Platform.Sdl.Media;
 
 namespace Waddamburo.App.Sync;
 
@@ -81,10 +82,15 @@ public sealed class SyncClient(SyncDevice device, PairedDevice pair)
     /// </summary>
     public async Task<MirrorPlan> PlanAsync(RemoteLibrary library, string folder, CancellationToken cancellationToken = default)
     {
-        string inventory;
+        string? inventory = null;
+        string[] banks = library.Kind == NijiiroSync.Kind && NativeAudioDecoder.GameSounds is not null
+            && !NijiiroSync.Converted(Path.Combine(folder, NijiiroSync.Part)) ? [NijiiroSync.Banks] : [];
         try
         {
-            inventory = await askWithTimeoutAsync(library.Kind == NijiiroSync.Kind ? TimeSpan.FromHours(1) : StandardQueryWait,
+            if (banks.Length > 0)
+                try { inventory = await askAsync(cancellationToken, "list", library.Id, NijiiroSync.Banks).ConfigureAwait(false); }
+                catch (SyncRefusedException exception) when (exception.Code == SyncWire.Missing) { banks = []; } // an older sender: converted
+            inventory ??= await askWithTimeoutAsync(library.Kind == NijiiroSync.Kind ? TimeSpan.FromHours(1) : StandardQueryWait,
                 ["list", library.Id], cancellationToken).ConfigureAwait(false);
         }
         catch (SyncRefusedException exception) when (library.Kind == NijiiroSync.Kind && exception.Code == SyncWire.Failed)
@@ -110,7 +116,7 @@ public sealed class SyncClient(SyncDevice device, PairedDevice pair)
         {
             try
             {
-                var json = await askAsync(cancellationToken, "song-assets", library.Id).ConfigureAwait(false);
+                var json = await askAsync(cancellationToken, ["song-assets", library.Id, .. banks]).ConfigureAwait(false);
                 manifest = JsonSerializer.Deserialize(json, SongSyncJson.Default.SongSyncManifest);
                 if (manifest is null || manifest.Shared is null || manifest.Songs is null
                     || manifest.Shared.Any(path => !names.Contains(path))

@@ -139,13 +139,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         if (_picking is { } library && SdlApplication.TryTakePickedFolder(out var folder))
         {
             _picking = null;
-            set(s => library switch
-            {
-                "tja" => s with { TjaFolder = folder },
-                "osu" => s with { OsuFolder = folder },
-                "osu-stable" => s with { OsuStableFolder = folder },
-                _ => HomeControls.AddOfficialFolder(s, folder, _menu.Alert, guide(folder)),
-            });
+            picked(library, folder);
         }
         if (_listening)
         {
@@ -383,9 +377,22 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
 
     private void pick(string library, string? start)
     {
+        if (PlatformInfo.IsSwitch) // no system folder picker: the SD card's folders on the menu
+        {
+            Sync.SetupScreen.BrowseFolders(_menu, "/", folder => picked(library, folder));
+            return;
+        }
         _picking = library;
         application.PickFolder(start);
     }
+
+    private void picked(string library, string folder) => set(s => library switch
+    {
+        "tja" => s with { TjaFolder = folder },
+        "osu" => s with { OsuFolder = folder },
+        "osu-stable" => s with { OsuStableFolder = folder },
+        _ => HomeControls.AddOfficialFolder(s, folder, _menu.Alert, guide(folder)),
+    });
 
     // The coin switch's place in ArcadeSettings.Buttons (the service switch's follows).
     private const int CoinButton = 7, ScreenshotButton = 9;

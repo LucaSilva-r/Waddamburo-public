@@ -106,15 +106,17 @@ osu! when none is set here). Completed songs from an interrupted sync become ava
    catalog (+1 song, +1 category).
 3. **Screens.** Settings › Network › Devices lists paired devices and offers Add a device and Connect to a PC. On the phone,
    select a paired PC to see its libraries and run Sync now. First-start setup pairs, then mirrors Green by itself.
-4. **Nijiiro.** The sender converts up to four song banks at a time to Ogg Opus (`OpusCache`)
-   when the receiver starts a sync. The selection page estimates the size from the source files, and the transfer uses the converted
-   sizes. Datatables and fumen are copied as-is. Existing configured keys are wrapped to the receiver's ephemeral
+4. **Nijiiro.** The music banks travel as they are (since 2026-12-30: the receiver asks for them with `banks` after `list`
+   and `song-assets`) and the receiver plays them with the Nijiiro module's decoder. A receiver from before, or without that
+   module, doesn't ask: the sender then converts up to four banks at a time to Ogg Opus (`OpusCache`). A library received
+   converted stays converted (`NijiiroSync.Converted`): changing over would fetch every song again; remove it on the
+   receiver to start over. Datatables and fumen are copied as-is. Existing configured keys are wrapped to the receiver's ephemeral
    public key and stored in its app-private sync config for that library. Other installations keep their own keys.
 
 ## Open points
 
 - Music formats: check that each platform's bundled decoder covers the raw formats used by its supported
-  libraries. Nijiiro uses Ogg Opus for sync.
+  libraries. Nijiiro's banks need its module (see step 4).
 - Big libraries: boot scan time of ~15,000 songs' raw files on a phone.
 - osu!: the whole folder travels (lazer's every beatmap and skin, stable's Songs of every mode): a taiko-only list if
   the size bothers anyone. Not yet tried end to end on a receiver.
