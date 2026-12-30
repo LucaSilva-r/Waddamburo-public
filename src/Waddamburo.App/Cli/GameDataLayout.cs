@@ -86,7 +86,8 @@ internal sealed partial record GameDataLayout(
         var font = fontOverride is null ? gameFont ?? bundled.Title : Path.GetFullPath(fontOverride);
         if (!File.Exists(font))
             throw new FileNotFoundException($"The title font does not exist: {font}", font);
-        string[] fallbacks = font == bundled.Title ? [bundled.Hangul, bundled.Fallback] : [bundled.Title, bundled.Hangul, bundled.Fallback];
+        // The title font among them whichever font titles use: a skin's Latin font takes its Japanese from there.
+        string[] fallbacks = [bundled.Title, bundled.Hangul, bundled.Fallback];
         // A phone's settings move once from the private home to the player's folder (logs start there afresh).
         var shared = Boot.UserHome ?? home;
         if (shared != home)
@@ -104,7 +105,7 @@ internal sealed partial record GameDataLayout(
         return new GameDataLayout(fullRoot, home, lumen, donRoot, tja, soundRoot, font, fallbacks, bundled.Service)
         {
             CacheHome = stableHome, Shared = shared, GameFont = gameFont is not null,
-            Bundled = (bundled.Title, [bundled.Hangul, bundled.Fallback]),
+            Bundled = (bundled.Title, fallbacks),
         };
     }
 
@@ -316,7 +317,7 @@ internal sealed partial record GameDataLayout(
         if (HasGreen(ImportRoot))
             return ImportRoot;
         // No Green anywhere: the folder an import will fill (it makes it), so the home (settings, scores) stays the same
-        // one after Settings › General › Import Taiko Green.
+        // one after Settings › Games & Songs › Taiko Green.
         return directory is not null && Directory.Exists(Path.Combine(directory, "data", "lumendata", "packed"))
             ? directory
             : ImportRoot;

@@ -55,11 +55,24 @@ public sealed class DumpImport(string root, Func<string, string?> match)
             return [];
         if (head[..read] is [(byte)'P', (byte)'K', ..])
         {
-            using var zip = new System.IO.Compression.ZipArchive(source, System.IO.Compression.ZipArchiveMode.Read, leaveOpen: true);
+            using var zip = openZip(source);
             return [.. zip.Entries.Select(static entry => (entry.FullName, entry.Length))];
         }
         using var archive = ArchiveFactory.OpenArchive(source);
         return [.. archive.Entries.Where(static entry => entry.Key is not null).Select(static entry => (entry.Key!, entry.Size))];
+    }
+
+    // Zips from Japanese Windows name their files in Shift-JIS, unmarked: read so when they are no UTF-8.
+    // ponytail: Shift-JIS alone; another code page's names come out wrong, as they do elsewhere.
+    private static System.IO.Compression.ZipArchive openZip(Stream source)
+    {
+        var zip = new System.IO.Compression.ZipArchive(source, System.IO.Compression.ZipArchiveMode.Read, leaveOpen: true);
+        if (!zip.Entries.Any(static entry => entry.FullName.Contains('\uFFFD')))
+            return zip;
+        zip.Dispose();
+        source.Position = 0;
+        System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+        return new System.IO.Compression.ZipArchive(source, System.IO.Compression.ZipArchiveMode.Read, leaveOpen: true, System.Text.Encoding.GetEncoding(932));
     }
 
     /// <summary>Imports one source (seekable: a file).</summary>
@@ -83,7 +96,7 @@ public sealed class DumpImport(string root, Func<string, string?> match)
             // Zip through .NET's own reader: SharpCompress's (0.50.4) ends some large deflated entries a few KB early.
             // Loose files first, then update packages by name (DATA.BIN, the base, before DATA00010.BIN and on): the
             // order a cabinet applies them in, so the newest copy of a file wins.
-            using var zip = new System.IO.Compression.ZipArchive(source, System.IO.Compression.ZipArchiveMode.Read, leaveOpen: true);
+            using var zip = openZip(source);
             foreach (var entry in zip.Entries.OrderBy(entry => isPackage(entry.FullName, entry.Length))
                          .ThenBy(entry => isPackage(entry.FullName, entry.Length) ? entry.Name : "", StringComparer.OrdinalIgnoreCase))
                 take(entry.FullName, entry.FullName.EndsWith('/'), entry.Length, entry.Open, magic, token);

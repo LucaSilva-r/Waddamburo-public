@@ -60,12 +60,12 @@ internal sealed class GameFolder(string root)
         if (GreenData.Missing(green) is [])
             return verified(green);
 
-        // No Green: the game starts on Waddamburo's own skin; Settings › Import Taiko Green runs Import.
+        // No Green: the game starts on Waddamburo's own skin; Settings › Games & Songs › Taiko Green runs Import.
         return Directory.CreateDirectory(gameRoot(green)).FullName;
     }
 
     /// <summary>
-    /// Settings › Import Taiko Green (the game started again into it): the setup screen says how to send Green (from a
+    /// Settings › Games &amp; Songs › Taiko Green (the game started again into it): the setup screen says how to send Green (from a
     /// PC over Wi-Fi, a picked archive, or the Files app). The game data folder, or null when it was closed.
     /// </summary>
     public string? Import()

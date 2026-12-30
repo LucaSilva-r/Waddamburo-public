@@ -92,7 +92,7 @@ internal sealed class SongLibraries : IDisposable
                         .. dlc is null ? [] : new[] { ("dlc", Path.GetDirectoryName(dlc)!) }]) with { OpenCatalog = () => new WiiUCatalogProvider(content) });
                     break;
                 case NijiiroCatalogProvider nijiiro when !nijiiro.ConvertedAudio && own(nijiiro.Root):
-                    libraries.Add(Sync.SyncLibrary.Of(Sync.NijiiroSync.Kind, $"Nijiiro ({nijiiro.NewestSong})", (Sync.NijiiroSync.Part, nijiiro.Root)) with
+                    libraries.Add(Sync.SyncLibrary.Of(Sync.NijiiroSync.Kind, $"Nijiiro songs ({nijiiro.NewestSong})", (Sync.NijiiroSync.Part, nijiiro.Root)) with
                     {
                         OpenCatalog = () => new NijiiroCatalogProvider(nijiiro.Root, keys: nijiiro.Keys),
                         Nijiiro = new Sync.NijiiroSync(nijiiro.Keys),

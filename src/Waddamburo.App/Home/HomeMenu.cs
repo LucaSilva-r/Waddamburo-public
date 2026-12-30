@@ -152,6 +152,7 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
     // Leaving the settings asks for a restart when a setting that applies at start changed, or after a
     // bake (the memory it used goes back with the restart); "Later" is not asked again for the same state.
     private readonly ArcadeSettings _atStart = get();
+    private readonly int _addedAtStart = Cli.SongArchive.Added; // songs from an archive: listed from the next start
     private bool _restartPrompt;
     // Leaving the settings after an audio output change asks to apply it now (back to the attract) or at the next start;
     // "Later" is not asked again for the same settings.
@@ -167,11 +168,11 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
     {
         var now = get();
         var changed = now.TjaFolder != _atStart.TjaFolder || now.NijiiroFolder != _atStart.NijiiroFolder || now.OsuFolder != _atStart.OsuFolder || now.OsuStableFolder != _atStart.OsuStableFolder
-            || now.StockFolders != _atStart.StockFolders
+            || now.StockFolders != _atStart.StockFolders || now.NijiiroSongs != _atStart.NijiiroSongs || Cli.SongArchive.Added != _addedAtStart
             || now.CacheFolder != _atStart.CacheFolder
             || now.Language != _atStart.Language || now.EnglishTitles != _atStart.EnglishTitles;
         return changed || _baked
-            ? $"{now.TjaFolder}|{now.NijiiroFolder}|{now.StockFolders}|{now.OsuFolder}|{now.OsuStableFolder}|{now.CacheFolder}|{now.Language}|{now.EnglishTitles}|{_baked}" : "";
+            ? $"{now.TjaFolder}|{now.NijiiroFolder}|{now.StockFolders}|{now.OsuFolder}|{now.OsuStableFolder}|{now.CacheFolder}|{now.Language}|{now.EnglishTitles}|{now.NijiiroSongs}|{Cli.SongArchive.Added}|{_baked}" : "";
     }
 
     /// <summary>The choices shown (the pause choices, or a prompt's).</summary>

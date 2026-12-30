@@ -87,7 +87,7 @@ The player's own files sit in the app folder's `Waddamburo/`: `config.cfg` (move
 arcade mode and the rest), `logs/` (crash files and `latest.log` from the first moment) and `screenshots/`. Accounts,
 scores and caches stay private. Since Android 11 file managers can't open `Android/data`, so `GameFilesProvider` (a
 DocumentsProvider) shows the whole app folder as a "Waddamburo" location in the system's file screen and picker, read
-and write; MIUI hides that screen, so Settings › General has **Game Files** to open it (as does a failed
+and write; MIUI hides that screen, so Settings › General and Games & Songs › Add Songs have **Game Files** to open it (as does a failed
 import's page). Only listed
 files are written: the release's (`S111_00.md5`) and those its updates add (`S111_01`-`_13`, `+` lines in the list,
 optional). Each file is written as `.import` and moved in when whole; one already there at its size is skipped, so a
@@ -95,7 +95,7 @@ retry resumes. PC test: `Waddamburo --import-green <Green folder> <sources...>`.
 
 ## Nijiiro
 
-Settings › General › **Import Taiko Nijiiro** restarts into the module's own import (`FrontendModule.Import`,
+Settings › Games & Songs › **Taiko Nijiiro** restarts into the module's own import (`FrontendModule.Import`,
 `games/nijiiro/app/NijiiroImport*.cs`; the argument is `--import-game=Nijiiro`), whole or not at all: anything missing, damaged or
 unreadable stops it, says so and leaves the settings alone. It takes one archive (`DumpImport`, as Green's) and the keys, into the
 app folder's `Nijiiro/`:
@@ -111,6 +111,13 @@ once more, never on a PC, whose dump is what the game runs from).
 `import-source.txt` names the archive: the same one again resumes, another starts over. A PC runs the same screen on an unpacked
 folder, which stays as it is: it is only looked through. iOS has the same import, with its own picker (`ArchivePicker`); the Switch uses an unpacked dump on its SD card, as a PC does, picked in a browser of its own (`SetupScreen.BrowseFolders`). `NijiiroImportTests` runs it on a
 real dump when these are set: `WADDAMBURO_NIJIIRO_DUMP` (a zip or a folder) and `WADDAMBURO_NIJIIRO_KEY`.
+
+## Custom songs from an archive
+
+Settings › Games & Songs › Add Songs › **From a zip, 7z or rar** unpacks TJA songs into `Custom Songs/` while the game runs (`SongArchive`
+over `DumpImport`; every system has it). The library's folders are category/song: an archive with both keeps them, a pack of songs
+becomes a category of its name, a single song goes into `Added Songs/`. Files already there are never written over. Leaving the
+settings asks for the restart that lists them.
 
 ## Syncing
 

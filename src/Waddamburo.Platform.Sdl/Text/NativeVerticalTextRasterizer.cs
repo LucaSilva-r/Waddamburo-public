@@ -52,7 +52,7 @@ public static unsafe partial class NativeVerticalTextRasterizer
     private static string chain(string fontPath)
     {
         var full = Path.GetFullPath(fontPath);
-        return string.Join('\n', [full, .. OwnFallback.TryGetValue(full, out var own) ? [own] : Array.Empty<string>(), .. FallbackFonts]);
+        return string.Join('\n', [full, .. OwnFallback.TryGetValue(full, out var own) ? [own] : Array.Empty<string>(), .. FallbackFonts.Where(font => font != full)]);
     }
 
     public static RgbaTextSurface RenderSongTitle(

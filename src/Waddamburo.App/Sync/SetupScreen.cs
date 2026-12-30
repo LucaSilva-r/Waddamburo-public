@@ -79,7 +79,7 @@ public static class SetupScreen
         else
         {
             if (PlatformInfo.IsSwitch) // no system file picker: the SD card's folders on the menu
-                import.Picker = picked => browse(menu, "/", 0, picked);
+                import.Picker = picked => BrowseFiles(menu, "/", Dumps, picked);
             // The import's own page: the bar and what is being read; picking again or going back once it is over.
             var importing = new OverlayPage(() => Strings.T("first_setup.import_title"), () =>
                 import.Busy ? [] :
@@ -192,14 +192,14 @@ public static class SetupScreen
 
     // One folder of the SD card: its folders, then the game files in it (A picks one; a folder of several, a DATA*.BIN
     // set, can be taken whole). depth: the browser's pages below this one, all closed on a pick.
-    private static void browse(OverlayMenu menu, string folder, int depth, Action<IReadOnlyList<ImportSource>> picked)
+    internal static void BrowseFiles(OverlayMenu menu, string folder, string[] endings, Action<IReadOnlyList<ImportSource>> picked, int depth = 0)
     {
         string[] folders, files;
         try
         {
             folders = [.. Directory.EnumerateDirectories(folder).Where(static path => !Path.GetFileName(path).StartsWith('.'))
                 .Order(StringComparer.OrdinalIgnoreCase)];
-            files = [.. Directory.EnumerateFiles(folder).Where(static path => Dumps.Contains(Path.GetExtension(path).ToLowerInvariant()))
+            files = [.. Directory.EnumerateFiles(folder).Where(path => endings.Contains(Path.GetExtension(path).ToLowerInvariant()))
                 .Order(StringComparer.OrdinalIgnoreCase)];
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -219,7 +219,7 @@ public static class SetupScreen
             .. files.Length > 1 ? [new OverlayRow(Strings.T("first_setup.browse_all", files.Length), Enter: () => pick(files))] : Array.Empty<OverlayRow>(),
             .. files.Select(path => (path, size: $"{new FileInfo(path).Length / 1048576.0:F0} MB"))
                 .Select(file => new OverlayRow(Path.GetFileName(file.path), Value: () => file.size, Enter: () => pick([file.path]))),
-            .. folders.Select(path => new OverlayRow(Path.GetFileName(path) + "/", Cyan: true, Enter: () => browse(menu, path, depth + 1, picked))),
+            .. folders.Select(path => new OverlayRow(Path.GetFileName(path) + "/", Cyan: true, Enter: () => BrowseFiles(menu, path, endings, picked, depth + 1))),
             .. folders.Length + files.Length == 0 ? [new OverlayRow(Strings.T("first_setup.browse_empty"))] : Array.Empty<OverlayRow>(),
         ];
         menu.Push(new OverlayPage(() => folder, () => rows, Tag: Browser));

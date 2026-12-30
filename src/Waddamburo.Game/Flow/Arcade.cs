@@ -339,7 +339,7 @@ public sealed partial record ArcadeSettings
 
         """,
         """
-        # stock_folders (also in Settings > Libraries): other Taiko no Tatsujin releases' game data (an RPCS3 game
+        # stock_folders (also in Settings > Games & Songs): other Taiko no Tatsujin releases' game data (an RPCS3 game
         # folder, its USRDIR or USRDIR/data), separated by |. Their songs join the game's own; a song several have comes
         # from the newest release. nijiiro_folder takes several installations the same way.
         stock_folders =
@@ -382,7 +382,7 @@ public sealed partial record ArcadeSettings
 
         """,
         """
-        # arcade_libraries (also in the service menu's Song Libraries): a cabinet lists the other libraries
+        # arcade_libraries (also in the service menu's Games & Songs): a cabinet lists the other libraries
         # set above too (custom TJA, osu!, other releases), as home mode does; false = the game's own songs only.
         arcade_libraries = false
 

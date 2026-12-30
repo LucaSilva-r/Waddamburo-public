@@ -25,7 +25,7 @@ charts are included**, and Waddamburo does not help you get them.
 1. Download `Waddamburo.exe` for Windows x64 or `Waddamburo-x86_64.AppImage` for
    Linux x64 from [Releases](https://github.com/LucaSilva-r/Waddamburo-public/releases).
 2. Put it in an empty folder and launch it.
-3. Choose your songs in **Settings → Libraries** (TJA or osu!).
+3. Choose your songs in **Settings → Games & Songs** (TJA or osu!).
 4. Choose your player account or **Guest**, and play!
 
 <details>
@@ -49,7 +49,7 @@ Waddamburo can show the screens and play the songs of **Taiko no Tatsujin Green 
 legitimately obtained copy. Other versions are unverified.
 
 1. Put Waddamburo in your copy's **`USRDIR` folder**, next to the `data` folder, and launch it. Or choose
-   **Settings → General → Import Taiko Green** and pick the dump of your own copy.
+   **Settings → Games & Songs → Taiko Green** and pick the dump of your own copy.
 2. Optional: Waddamburo ships its own title font (Mochiy Pop P One). To use the original one instead, place your
    legitimately obtained **DFPKanTeiRyu-XB** at `USRDIR/data/font/font.ttf` (create the `font` folder if needed) and
    restart.
@@ -63,14 +63,14 @@ On these screens, **"Waddamburo"** and its version always show in a corner: this
 Waddamburo can also show the screens and play the songs of **Taiko no Tatsujin Nijiiro Ver.** from your own,
 legitimately obtained copy. It is tested with version 39; other versions may miss songs or screens. Green is not needed.
 
-1. Open **Settings → General → Import Taiko Nijiiro** and choose your own dump. On a PC it is the unpacked folder, used where
+1. Open **Settings → Games & Songs → Taiko Nijiiro** and choose your own dump. On a PC it is the unpacked folder, used where
    it is; on Android it is one zip, 7z or rar file, which the game copies for itself (about 2 GB, 6 GB with the songs). If its
    files are encrypted, enter their key; Waddamburo does not include it.
 2. The import checks that everything is there and starts Nijiiro's screens, or says what is missing. The game's own songs are
    left out unless you ask for them (**Add the game's songs**).
 
 To play only its songs, with another frontend's screens, turn **Use its screens** off there, or on a PC choose the copy in
-**Settings → Libraries → Add a Release or Nijiiro**: the same page opens if a key is still missing. Older
+**Settings → Games & Songs → Add Songs → Another Taiko Release**: the same page opens if a key is still missing. Older
 versions (such as 0.4 and 0.8) have no screens Waddamburo can use, but their songs can be added this way, without keys.
 
 The **"Waddamburo"** mark shows on these screens as well.
@@ -122,8 +122,8 @@ To change keys or set up a controller or MIDI drum, open **Escape → Settings �
 Open **Escape → Settings** to change language, volume, graphics, controls, and timing.
 See the [settings map](docs/settings-map.md) for all sections and submenus.
 
-- **Songs:** choose your TJA or osu! library in **Settings → Libraries**, or put TJA charts in a
-  `custom_songs` folder next to Waddamburo.
+- **Songs:** choose your TJA or osu! library in **Settings → Games & Songs**, or put TJA charts in a
+  `custom_songs` folder next to Waddamburo. **Add Songs** there also takes them from a zip, 7z or rar, phones included.
 - **Your files:** settings, scores and skins are in the `waddamburo` folder next to Waddamburo (on a Mac, in
   `~/Library/Application Support/Waddamburo`). Keep it when you move or update the game.
 - **Slow PC?** Lower **Settings → Display → Render Resolution**.
@@ -160,7 +160,7 @@ contributions, see the [Build and development guide](BUILDING.md).
    Windows x64用の`Waddamburo.exe`、またはLinux x64用の
    `Waddamburo-x86_64.AppImage`をダウンロードします。
 2. 空のフォルダーに置いて起動します。
-3. **Settings → Libraries**で曲のライブラリ（TJAまたはosu!）を選びます。
+3. **Settings → Games & Songs**で曲のライブラリ（TJAまたはosu!）を選びます。
 4. 自分のアカウントまたは**Guest**を選んでプレイします。
 
 Linuxではファイルの権限設定でAppImageの実行を許可するか、置いたフォルダーで次を実行します。
@@ -178,7 +178,7 @@ chmod +x Waddamburo-x86_64.AppImage
 他のバージョンでの動作は未確認です。
 
 1. ゲームデータの**`USRDIR`フォルダー**内（`data`フォルダーと同じ階層）にWaddamburoを置いて起動します。
-   または、**Settings → General → Import Taiko Green**から、お持ちのゲームのダンプを選びます。
+   または、**Settings → Games & Songs → Taiko Green**から、お持ちのゲームのダンプを選びます。
 2. 任意：Waddamburoは独自の書体（Mochiy Pop P One）を同梱しています。オリジナルの書体を使う場合は、正規に入手した
    **DFPKanTeiRyu-XB**を`USRDIR/data/font/font.ttf`に置き（`font`フォルダーがなければ作成）、再起動してください。
 
@@ -191,14 +191,14 @@ chmod +x Waddamburo-x86_64.AppImage
 正規に入手した**太鼓の達人 ニジイロVer.**をお持ちの場合も、その画面と曲をWaddamburoで使えます。バージョン39で動作を
 確認しています。他のバージョンでは、一部の曲や画面が使えないことがあります。グリーンVer.は必要ありません。
 
-1. **Settings → General → Import Taiko Nijiiro**を開き、ご自身のダンプを選びます。PCでは展開済みのフォルダーをその場所の
+1. **Settings → Games & Songs → Taiko Nijiiro**を開き、ご自身のダンプを選びます。PCでは展開済みのフォルダーをその場所の
    まま使います。Androidでは1つのzip、7z、rarファイルを選ぶと、ゲームがコピーします（約2 GB、曲も入れると約6 GB）。データが
    暗号化されている場合はキーを入力してください。キーは同梱していません。
 2. 必要なものがそろっていればニジイロの画面が始まり、足りなければ何が足りないかを表示します。ゲームの曲は、選んだとき
    （**Add the game's songs**）だけ取り込みます。
 
-ほかの画面で曲だけを使う場合は、同じページで**Use its screens**をオフにするか、PCでは**Settings → Libraries → Add a Release
-or Nijiiro**でデータを選びます。キーが足りなければ、同じページが開きます。古いバージョン（0.4や0.8など）の画面は
+ほかの画面で曲だけを使う場合は、同じページで**Use its screens**をオフにするか、PCでは**Settings → Games & Songs → Add Songs →
+Another Taiko Release**でデータを選びます。キーが足りなければ、同じページが開きます。古いバージョン（0.4や0.8など）の画面は
 使えませんが、曲はこの方法でキーなしで追加できます。
 
 これらの画面にも**「Waddamburo」**の表示が出ます。
@@ -250,7 +250,7 @@ or Nijiiro**でデータを選びます。キーが足りなければ、同じ�
 
 **Escape → Settings**から言語、音量、画質、操作、タイミングを変更できます。
 
-- **曲：** **Settings → Libraries**でTJAまたはosu!のライブラリを指定するか、Waddamburoと同じ場所の`custom_songs`フォルダーに
+- **曲：** **Settings → Games & Songs**でTJAまたはosu!のライブラリを指定するか、Waddamburoと同じ場所の`custom_songs`フォルダーに
   TJA譜面を入れてください。
 - **データの場所：** 設定、スコア、スキンはWaddamburoと同じ場所の`waddamburo`フォルダーにあります（Macでは
   `~/Library/Application Support/Waddamburo`）。移動や更新のときも残しておいてください。

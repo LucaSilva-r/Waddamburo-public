@@ -78,6 +78,8 @@ internal sealed class CabinetControls(GameShell shell, InputLatches input, Actio
         shell.RequestRestart();
     }
 
+    private readonly int _addedAtStart = Cli.SongArchive.Added;
+
     // The service menu's EXIT: its settings are saved and take effect, and the attract loop starts from the logo.
     // Those read only at start (languages, song folders, the audio device, the cache) restart the game.
     private void leave(ArcadeSettings settings, string initialSkin)
@@ -96,7 +98,7 @@ internal sealed class CabinetControls(GameShell shell, InputLatches input, Actio
         if (settings.SkinFolder != initialSkin || settings.Language != before.Language || settings.EnglishTitles != before.EnglishTitles
             || settings.TjaFolder != before.TjaFolder || settings.OsuFolder != before.OsuFolder || settings.OsuStableFolder != before.OsuStableFolder
             || settings.NijiiroFolder != before.NijiiroFolder || settings.StockFolders != before.StockFolders
-            || settings.ArcadeLibraries != before.ArcadeLibraries
+            || settings.ArcadeLibraries != before.ArcadeLibraries || settings.NijiiroSongs != before.NijiiroSongs || Cli.SongArchive.Added != _addedAtStart
             || settings.CacheFolder != before.CacheFolder)
         {
             Console.WriteLine("Service menu left: a setting read at start changed, restarting.");

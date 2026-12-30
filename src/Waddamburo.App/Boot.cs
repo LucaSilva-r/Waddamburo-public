@@ -161,7 +161,7 @@ public static class Boot
         // The Switch's launcher names its folder (/switch/taiko/USRDIR): made when it is not there yet.
         if (PlatformInfo.IsSwitch && a.GameDataRoot is not null)
             Directory.CreateDirectory(a.GameDataRoot);
-        // Settings › General › Import Taiko Green: the game started again into the setup (a phone's own, else the PC's file picker,
+        // Settings › Games & Songs › Taiko Green: the game started again into the setup (a phone's own, else the PC's file picker,
         // the Switch's pairing too), before the window; then on as usual, on the Green it filled when it did.
         string? imported = null;
         if (s_startingUp && a.Raw.Contains(ImportGreenArgument))
@@ -195,7 +195,7 @@ public static class Boot
         // Started by the Translation Studio: the game's own movies (Green's frontend), the ones being translated.
         else if (a.HasPrefix("--translation="))
             arcade = arcade with { WaddamburoFrontend = false, FreeMovies = false };
-        // Settings › General › Import of a game with a module of its own: started again into that import, then on with what it set.
+        // Settings › Games & Songs: the import of a game with a module of its own: started again into that import, then on with what it set.
         if (s_startingUp && Frontends.FrontendModules.All.FirstOrDefault(module => a.Raw.Contains(ImportGameArgument + module.Kind)) is { Import: { } import })
         {
             Waddamburo.Platform.Sdl.Media.OpusCache.CacheDirectory = layout.AudioCache(arcade.CacheFolder);
@@ -216,7 +216,7 @@ public static class Boot
         if (arcade.Frontend is not Waddamburo.Game.Flow.FrontendKind.Waddamburo && (module is null || module.Problem(arcade, full: false) is not null))
         {
             Strings.Use(arcade.Language); // the notice says it in the player's language
-            FrontendProblem = module is { Import: not null } && module.Problem(arcade, full: false) is { } why ? Strings.T("notices.frontend_left_out", module.ImportLabel, why) : null;
+            FrontendProblem = module is { Import: not null } && module.Problem(arcade, full: false) is { } why ? Strings.T("notices.frontend_left_out", Home.ServiceMenu.FrontendName(arcade.Frontend), why) : null;
             Console.Error.WriteLine($"{arcade.Frontend} frontend unavailable. Using Waddamburo for this launch. {FrontendProblem}");
             arcade = arcade with { WaddamburoFrontend = true };
         }

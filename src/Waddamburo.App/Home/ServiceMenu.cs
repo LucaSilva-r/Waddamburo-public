@@ -141,6 +141,8 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             _picking = null;
             picked(library, folder);
         }
+        if (_archives.TryDequeue(out var archive))
+            addSongs(archive);
         if (_listening)
         {
             listening();
@@ -213,7 +215,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         () => title(page),
         () => rowsFor(page),
         Defaults: page is not (Page.Main or Page.Io or Page.Bookkeeping or Page.Connection or Page.Pads
-            or Page.Buttons or Page.Releases or Page.WiiReleases or Page.NijiiroInstalls),
+            or Page.Buttons or Page.AddSongs or Page.Releases or Page.WiiReleases or Page.NijiiroInstalls),
         // I/O TEST tests the drum, so it doesn't move there; SOUND TEST is driven by it (each move a ka, each pick a don).
         DrumTest: page is Page.Io,
         Back: page == Page.Main ? close : null,
@@ -240,7 +242,8 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         }
     }
 
-    private static string frontendName(FrontendKind kind) => S(kind switch
+    /// <summary>A frontend as the menu names it.</summary>
+    internal static string FrontendName(FrontendKind kind) => S(kind switch
     {
         FrontendKind.Green => "service.frontend.green",
         FrontendKind.Nijiiro => "service.frontend.nijiiro",
@@ -257,14 +260,14 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         ]));
 
     private Row frontendRow(FrontendKind kind) => kind == _settings.Frontend
-        ? new(frontendName(kind), Cyan: true)
-        : new(frontendName(kind), Enter: () => confirmFrontend(kind));
+        ? new(FrontendName(kind), Cyan: true)
+        : new(FrontendName(kind), Enter: () => confirmFrontend(kind));
 
     private void confirmFrontend(FrontendKind kind)
     {
         if (Frontends.FrontendModules.For(kind)?.Problem(_settings, full: true) is { } problem)
         {
-            _menu.Push(new OverlayPage(() => frontendName(kind), () => [.. importRows(Frontends.FrontendModules.For(kind)!), new(S("service.exit"), Enter: _menu.Pop)],
+            _menu.Push(new OverlayPage(() => FrontendName(kind), () => [.. importRows(Frontends.FrontendModules.For(kind)!), new(S("service.exit"), Enter: _menu.Pop)],
                 Centred: true, Body: () => [(problem, OverlayMenu.White)]));
             return;
         }
@@ -493,7 +496,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             link(Page.Sound),
             link(Page.Display),
             .. _settings.WaddamburoFrontend ? [link(Page.Skin)] : Frontends.Frontend.For(_settings).Layouts ? [link(Page.Visuals)] : (Row[])[],
-            .. PlatformInfo.IsMobile ? (Row[])[] : [link(Page.Libraries)],
+            link(Page.Libraries),
             link(Page.Network),
             .. _home ? (Row[])[] : [link(Page.Coin), link(Page.Bookkeeping)],
             .. SettingsCatalog.Any(Page.Developer, _settings) ? [link(Page.Developer)] : (Row[])[],
@@ -517,20 +520,12 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
                     Enter: () => SdlApplication.OpenUrl(newer.Page), Hint: S("service.download_update.hint")),
             ],
             new(S("service.clock"), 400, () => DateTime.Now.ToString("yyyy/MM/dd ddd HH:mm:ss", CultureInfo.InvariantCulture).ToUpperInvariant(), 560, Cyan: true),
-            // The frontend: Taiko Green's screens, Nijiiro's, or Waddamburo's own (frontends.md). Restarts the game.
-            // Without Green: its import instead (the game starts again into it); Green's frontend once it is there. Both
-            // when Green is there with files missing.
-            .. ImportGreen is not null && (!Boot.HasGreenData || Boot.GreenIncomplete)
-                ? [new Row(S("service.import_green"), 400, Enter: confirmImport, Colour: static () => OverlayMenu.Green, Hint: S("service.import_green.hint"))]
-                : (Row[])[],
-            .. Frontends.FrontendModules.All.Where(module => PlatformInfo.IsMobile // no Libraries page there: its songs are added here too
-                || module.Problem(_settings, full: false) is not null).SelectMany(importRows),
             // A phone's files (custom songs, screenshots, config.cfg, logs) in the system's file screen, which MIUI and others hide.
-            .. Boot.OpenGameFiles is not { } files ? (Row[])[] :
-                [new(S("menu.game_files"), 400, Enter: files, Colour: static () => OverlayMenu.Green, Hint: S("service.game_files.hint"))],
+            .. gameFiles(),
+            // The frontend: Taiko Green's screens, Nijiiro's, or Waddamburo's own (frontends.md). Restarts the game.
             .. SwitchMode is null ? (Row[])[] :
             [
-                new(S("service.frontend"), 400, () => $"{{{frontendName(_settings.Frontend)}}}", 560,
+                new(S("service.frontend"), 400, () => $"{{{FrontendName(_settings.Frontend)}}}", 560,
                     Enter: chooseFrontend, Colour: static () => OverlayMenu.Green, Hint: S("service.frontend.hint")),
             ],
             // Waddamburo's frontend is home only: no arcade mode to switch to.
@@ -712,23 +707,42 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             ],
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
         ],
+        // The games whose screens Waddamburo can show (one copy of each, its songs with it), then the libraries of songs alone.
         Page.Libraries =>
         [
-            new(S("service.tja_songs"), 400, () => folderName(_settings.TjaFolder ?? _defaultTja), 640,
-                Enter: () => pick("tja", _settings.TjaFolder ?? _defaultTja),
-                Hint: problemOf(_settings.TjaFolder ?? _defaultTja) ?? S("service.folder.hint"), Colour: folderColour(_settings.TjaFolder ?? _defaultTja)),
-            osuRow(S("service.osu_songs"), "osu", _settings.OsuFolder, Providers.OsuLazer.OsuLazerCatalogProvider.FindDataFolder),
-            osuRow(S("service.osu_stable_songs"), "osu-stable", _settings.OsuStableFolder, Providers.OsuLazer.OsuLazerCatalogProvider.FindStableFolder),
-            // The official libraries, each on its own page (a list of every release no longer fits one).
-            new(S("service.official_songs"), 400, Gap: true),
-            groupRow(S("service.arcade_releases"), Page.Releases, arcadeFolders()),
-            groupRow(S("service.wii_releases"), Page.WiiReleases, wiiFolders()),
-            groupRow(S("service.nijiiro_installs"), Page.NijiiroInstalls, ArcadeSettings.Folders(_settings.NijiiroFolder)),
-            new(S("service.add_official"), 400, Enter: () => pick("official", null),
-                Hint: S("service.add_official.hint")),
-            .. options(page),
-            new(S("service.rehash"), 400, Gap: true, Enter: () => _rehash?.Invoke(),
+            new(S("service.games"), 400, Cyan: true),
+            .. greenRow(),
+            .. Frontends.FrontendModules.For(FrontendKind.Nijiiro) is { } module ? [nijiiroRow(module)] : (Row[])[],
+            .. options(page).Where(static row => row.Label == S("settings.nijiiro_songs")),
+            new(S("service.songs"), 400, Gap: true, Cyan: true),
+            new(title(Page.AddSongs), 400, Enter: () => open(Page.AddSongs), Colour: static () => OverlayMenu.Green, Hint: S("service.add_songs.hint")),
+            PlatformInfo.IsMobile
+                ? new(S("service.tja_songs"), 400, () => folderName(_settings.TjaFolder ?? _defaultTja), 640, Enter: Boot.OpenGameFiles, Hint: S("service.game_files.hint"))
+                : new(S("service.tja_songs"), 400, () => folderName(_settings.TjaFolder ?? _defaultTja), 640,
+                    Enter: () => pick("tja", _settings.TjaFolder ?? _defaultTja),
+                    Hint: problemOf(_settings.TjaFolder ?? _defaultTja) ?? S("service.folder.hint"), Colour: folderColour(_settings.TjaFolder ?? _defaultTja)),
+            // osu!lazer's database can't be read on the Switch (no Realm there).
+            .. PlatformInfo.IsMobile || PlatformInfo.IsSwitch ? (Row[])[]
+                : [osuRow(S("service.osu_songs"), "osu", _settings.OsuFolder, Providers.OsuLazer.OsuLazerCatalogProvider.FindDataFolder)],
+            .. PlatformInfo.IsMobile ? (Row[])[] :
+            [
+                osuRow(S("service.osu_stable_songs"), "osu-stable", _settings.OsuStableFolder, Providers.OsuLazer.OsuLazerCatalogProvider.FindStableFolder),
+                // Each on its own page (a list of every release no longer fits one).
+                groupRow(S("service.arcade_releases"), Page.Releases, arcadeFolders()),
+                groupRow(S("service.wii_releases"), Page.WiiReleases, wiiFolders()),
+            ],
+            .. options(page).Where(static row => row.Label != S("settings.nijiiro_songs")).Select(static (row, index) => index == 0 ? row with { Gap = true } : row),
+            new(S("service.rehash"), 400, Enter: () => _rehash?.Invoke(),
                 Hint: S("service.rehash.hint")),
+            new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
+        ],
+        // Where from: only what this device can do.
+        Page.AddSongs =>
+        [
+            new(S("service.add_archive"), 400, Enter: pickArchive, Hint: S("service.add_archive.hint")),
+            .. PlatformInfo.IsMobile ? (Row[])[] : [new(S("service.add_official"), 400, Enter: () => pick("official", null), Hint: S("service.add_official.hint"))],
+            .. _home && _openDevices is { } devices ? [new(S("service.add_from_pc"), 400, Enter: devices, Hint: S("service.add_from_pc.hint"))] : (Row[])[],
+            .. gameFiles(),
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
         ],
         Page.Releases or Page.WiiReleases =>
@@ -750,6 +764,116 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         ],
         _ => [],
     };
+
+    // A phone's files (custom songs, screenshots, config.cfg, logs) in the system's file screen, which MIUI and others hide.
+    private static IEnumerable<Row> gameFiles() => Boot.OpenGameFiles is { } files
+        ? [new(S("menu.game_files"), 400, Enter: files, Colour: static () => OverlayMenu.Green, Hint: S("service.game_files.hint"))] : [];
+
+    // Taiko Green: there, or its import (the game starts again into it), also when files are missing.
+    private IEnumerable<Row> greenRow()
+    {
+        var (there, import) = (Boot.HasGreenData && !Boot.GreenIncomplete, ImportGreen);
+        if (!there && import is null)
+            return [];
+        return [new Row(S("service.frontend.green"), 400,
+            () => S(there ? "service.game.installed" : Boot.HasGreenData ? "service.game.incomplete" : "service.game.not_installed"), 640,
+            Enter: there ? null : confirmImport, Colour: there ? static () => OverlayMenu.Green : static () => OverlayMenu.Yellow,
+            Hint: S("service.import_green.hint"))];
+    }
+
+    // Taiko Nijiiro: its installations where they are used in place (a PC, the Switch), else its import.
+    private Row nijiiroRow(Frontends.FrontendModule module)
+    {
+        var folders = ArcadeSettings.Folders(_settings.NijiiroFolder);
+        var (state, problem) = nijiiroState(module, folders);
+        var importable = ImportGame is not null && module.Import is not null;
+        return new Row(FrontendName(module.Kind), 400, () => S(state), 640,
+            Enter: !PlatformInfo.IsMobile && (folders.Count > 0 || !importable) ? () => open(Page.NijiiroInstalls)
+                : importable ? importRows(module).Single().Enter : null,
+            Colour: folders.Any(folder => problemOf(folder) is not null) || problem ? static () => OverlayMenu.Red
+                : folders.Count > 0 ? static () => OverlayMenu.Green : static () => OverlayMenu.Yellow,
+            Hint: folders.Select(problemOf).FirstOrDefault(static why => why is not null) ?? S("service.import_game.hint"));
+    }
+
+    // Worked out once for the folders set: the rows are asked for every frame, and an SD card answers slowly.
+    private (string Folders, string State, bool Problem)? _nijiiro;
+
+    private (string State, bool Problem) nijiiroState(Frontends.FrontendModule module, IReadOnlyList<string> folders)
+    {
+        if (_nijiiro is not { } known || known.Folders != (_settings.NijiiroFolder ?? ""))
+        {
+            var (state, problem) = folders.Count == 0 ? ("service.game.not_installed", false)
+                : module.Problem(_settings, full: false) is null ? ("service.game.installed", false)
+                : folders.Any(static folder => Sync.ImportMark.Finished(folder, songs: true)) ? ("service.game.songs_only", false)
+                : ("service.game.incomplete", true);
+            _nijiiro = known = (_settings.NijiiroFolder ?? "", state, problem);
+        }
+        return (known.State, known.Problem);
+    }
+
+    // The pickers answer on other threads.
+    private readonly System.Collections.Concurrent.ConcurrentQueue<Sync.ImportSource> _archives = new();
+
+    private void pickArchive()
+    {
+        void picked(IReadOnlyList<Sync.ImportSource> sources)
+        {
+            foreach (var source in sources.Take(1))
+                _archives.Enqueue(source);
+        }
+        if (PlatformInfo.IsSwitch)
+            Sync.SetupScreen.BrowseFiles(_menu, "/", [".zip", ".7z", ".rar"], picked);
+        else if (Boot.PickArchive is { } pick)
+            pick(picked);
+        else
+            SdlApplication.PickFiles("zip, 7z, rar", "zip;7z;rar", many: false, files => picked([.. files.Select(static file =>
+                new Sync.ImportSource(Path.GetFileName(file), new FileInfo(file).Length, () => File.OpenRead(file)))]));
+    }
+
+    // Custom songs out of an archive, on a page of its own until it is over; the library lists them at the next start,
+    // which leaving the settings asks for.
+    private void addSongs(Sync.ImportSource source)
+    {
+        var stop = new CancellationTokenSource();
+        Cli.DumpImport? import = null;
+        Tuple<string, RenderColor>? ended = null; // a reference: set by the import's thread
+        var library = _settings.TjaFolder ?? _defaultTja;
+        _ = Task.Run(() =>
+        {
+            Tuple<string, RenderColor> result;
+            try
+            {
+                var charts = Cli.SongArchive.Add(source, library, started => Volatile.Write(ref import, started), stop.Token);
+                result = charts == 0 ? new(S("service.add_archive.none", source.Name), OverlayMenu.Red)
+                    : new(S("service.add_archive.done", charts, folderName(library)), OverlayMenu.Green);
+            }
+            catch (OperationCanceledException)
+            {
+                result = new(S("service.add_archive.cancelled"), OverlayMenu.Yellow);
+            }
+            catch (Exception exception) // whatever a damaged or locked archive makes its reader throw
+            {
+                Console.Error.WriteLine($"Songs not added from an archive: {exception}");
+                result = new(S("transfer.failed", exception.Message), OverlayMenu.Red);
+            }
+            Volatile.Write(ref ended, result);
+        }, CancellationToken.None);
+        void back()
+        {
+            if (Volatile.Read(ref ended) is null)
+                stop.Cancel();
+            else
+                _menu.Pop();
+        }
+        _menu.Push(new OverlayPage(() => title(Page.AddSongs),
+            () => [new(S(Volatile.Read(ref ended) is null ? "transfer.cancel" : "service.ok"), Enter: back)],
+            Centred: true, Back: back, Body: () =>
+            [
+                (source.Name, OverlayMenu.White),
+                Volatile.Read(ref ended) is { } end ? (end.Item1, end.Item2)
+                    : (S("service.add_archive.adding", Volatile.Read(ref import)?.Progress ?? 0), OverlayMenu.Yellow),
+            ]));
+    }
 
     // A module's import: the game starts again into it.
     private IEnumerable<Row> importRows(Frontends.FrontendModule module)
@@ -843,6 +967,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         Page.Buttons => S("service.button_bindings"),
         Page.Touch => S("settings.touch_drum"),
         Page.Libraries => S("service.song_libraries"),
+        Page.AddSongs => S("service.add_songs"),
         Page.Releases => S("service.arcade_releases"),
         Page.WiiReleases => S("service.wii_releases"),
         Page.NijiiroInstalls => S("service.nijiiro_installs"),
