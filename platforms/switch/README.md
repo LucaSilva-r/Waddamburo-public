@@ -60,7 +60,7 @@ it does not hand faults to the game's exception handler (a caught NullReferenceE
 - **SDL3**: `shim/sdl3nx.c` is the subset Waddamburo calls (window, focus and HOME-menu events, 8 pads from a 1 kHz HID
   thread, audout at 48 kHz mixing bound streams with per-stream gain on its own thread). Text input opens the system
   keyboard (swkbd); dialogs are stubs.
-- **Crypto**: hashing, HMAC, AES-256-CBC and RSA encryption on mbedTLS (`shim/cryptonx.c` overrides the OpenSSL-backed `CryptoNative_*`).
+- **Crypto**: hashing, HMAC and AES-256-CBC on mbedTLS (`shim/cryptonx.c` overrides the OpenSSL-backed `CryptoNative_*`).
 - **Network**: BSD sockets, DNS and epoll on libnx (`shim/net.c`); TLS through the console's ssl service (`shim/tls.c`).
 
 ## HOME-menu icon (forwarder)

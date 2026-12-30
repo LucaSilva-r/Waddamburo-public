@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Waddamburo.Platform.Sdl;
 using Waddamburo.Platform.Sdl.Media;
 using Waddamburo.Providers.Stock;
 
@@ -180,9 +181,18 @@ public sealed class SyncClient(SyncDevice device, PairedDevice pair)
             }, fetched: null, stop.Token).ConfigureAwait(false);
     }
 
-    /// <summary>The keys that open <paramref name="library"/> (Nijiiro's), sealed on the way for this call alone.</summary>
+    /// <summary>The keys that open <paramref name="library"/> (Nijiiro's).</summary>
     public async Task<NijiiroKeys> KeysAsync(RemoteLibrary library, CancellationToken cancellationToken = default)
     {
+        try
+        {
+            return NijiiroSync.ReadKeys(await askAsync(cancellationToken, "nijiiro-config", library.Id).ConfigureAwait(false));
+        }
+        catch (SyncRefusedException exception) when (exception.Code == SyncWire.Missing && !PlatformInfo.IsSwitch)
+        {
+            // An older sender only gives them encrypted (which the Switch can't open).
+        }
+        // ponytail: goes with the converted music, once nobody runs a version before 2027.
         using var rsa = RSA.Create(2048);
         var payload = await askAsync(cancellationToken, "nijiiro-config", library.Id, NijiiroSync.PublicKey(rsa)).ConfigureAwait(false);
         try { return NijiiroSync.UnwrapKeys(rsa, payload); }

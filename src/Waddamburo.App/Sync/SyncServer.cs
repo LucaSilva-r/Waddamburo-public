@@ -269,10 +269,11 @@ public sealed class SyncServer : IDisposable
                             await SyncWire.WriteLengthAsync(stream, SyncWire.Failed, _stop.Token).ConfigureAwait(false);
                         }
                         break;
-                    case ("nijiiro-config", 4) when find(request[2]) is { } keyed && (keyed.GameKeys ?? keyed.Nijiiro?.Keys) is { } keys:
+                    case ("nijiiro-config", 3 or 4) when find(request[2]) is { } keyed && (keyed.GameKeys ?? keyed.Nijiiro?.Keys) is { } keys:
                         try
                         {
-                            await answer(stream, NijiiroSync.WrapKeys(keys, request[3])).ConfigureAwait(false);
+                            // Encrypted for the versions before 2027, which ask so. (The pair's token crosses the network readable, so it kept nothing.)
+                            await answer(stream, request.Length == 3 ? NijiiroSync.WriteKeys(keys) : NijiiroSync.WrapKeys(keys, request[3])).ConfigureAwait(false);
                         }
                         catch (Exception exception) when (exception is CryptographicException or FormatException)
                         {

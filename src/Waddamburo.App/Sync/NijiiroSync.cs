@@ -71,7 +71,7 @@ internal sealed class NijiiroSync(NijiiroKeys keys)
         rsa.ImportSubjectPublicKeyInfo(encoded, out var consumed);
         if (consumed != encoded.Length || rsa.KeySize != 2048)
             throw new CryptographicException("Invalid sync key.");
-        var data = Encoding.ASCII.GetBytes(serialize(values));
+        var data = Encoding.ASCII.GetBytes(WriteKeys(values));
         try { return Convert.ToBase64String(rsa.Encrypt(data, RSAEncryptionPadding.OaepSHA256)); }
         finally { CryptographicOperations.ZeroMemory(data); }
     }
@@ -81,11 +81,11 @@ internal sealed class NijiiroSync(NijiiroKeys keys)
     public static NijiiroKeys UnwrapKeys(RSA rsa, string payload)
     {
         var data = rsa.Decrypt(Convert.FromBase64String(payload), RSAEncryptionPadding.OaepSHA256);
-        try { return parse(Encoding.ASCII.GetString(data)); }
+        try { return ReadKeys(Encoding.ASCII.GetString(data)); }
         finally { CryptographicOperations.ZeroMemory(data); }
     }
 
-    public static NijiiroKeys[] ReadConfig(string folder) => [.. configLines(folder).Select(line => parse(line.Replace('\t', '\n')))];
+    public static NijiiroKeys[] ReadConfig(string folder) => [.. configLines(folder).Select(line => ReadKeys(line.Replace('\t', '\n')))];
 
     private static string[] configLines(string folder)
     {
@@ -96,7 +96,7 @@ internal sealed class NijiiroSync(NijiiroKeys keys)
     public static void WriteConfig(string folder, NijiiroKeys keys)
     {
         var path = configPath(folder);
-        var line = serialize(keys).Replace('\n', '\t');
+        var line = WriteKeys(keys).Replace('\n', '\t');
         var previous = configLines(folder);
         if (previous.FirstOrDefault() == line)
             return;
@@ -121,11 +121,11 @@ internal sealed class NijiiroSync(NijiiroKeys keys)
     private static string configPath(string folder) => Path.Combine(SyncWire.Folder, "nijiiro",
         Path.GetFileName(Path.GetDirectoryName(folder))!, Path.GetFileName(folder) + ".cfg");
 
-    private static string serialize(NijiiroKeys keys) =>
+    public static string WriteKeys(NijiiroKeys keys) =>
         $"{(keys.Datatable is { } datatable ? Convert.ToHexString(datatable) : "")}\n"
         + (keys.Fumen is { } fumen ? Convert.ToHexString(fumen) : "");
 
-    private static NijiiroKeys parse(string payload)
+    public static NijiiroKeys ReadKeys(string payload)
     {
         if (payload.Split('\n') is not [var tables, var charts]
             || (tables.Length > 0 && (tables.Length != 64 || !tables.All(char.IsAsciiHexDigit)))
