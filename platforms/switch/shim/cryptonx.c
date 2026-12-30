@@ -1,7 +1,8 @@
-// .NET's hashing/HMAC entry points (System.Security.Cryptography.Native) on mbedTLS 2.28 (devkitPro portlib).
+// .NET's hashing/HMAC and AES-256-CBC entry points (System.Security.Cryptography.Native) on mbedTLS 2.28 (devkitPro portlib).
 // The OpenSSL-backed originals stay linked but weakened (link-inner.sh): these win. Everything else in that
-// library (TLS, X.509, RSA, AES, ...) still needs OpenSSL, which cannot load here: those calls fail.
+// library (TLS, X.509, RSA, other ciphers, ...) still needs OpenSSL, which cannot load here: those calls fail.
 // ponytail: no SHA-3/SHAKE (mbedTLS 2.28 has none); EVP_MD* is a const mbedtls_md_info_t*.
+#include <mbedtls/aes.h>
 #include <mbedtls/md.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -110,6 +111,39 @@ int32_t CryptoNative_HmacOneShot(const EVP_MD *type, const uint8_t *key, int32_t
     if (mdSize) *mdSize = mbedtls_md_get_size(type);
     return 1;
 }
+
+// AES-256-CBC (a Nijiiro dump's tables and charts). .NET does the padding itself and only passes whole blocks.
+// ponytail: this one cipher; any other EvpAes*/EvpDes* getter still calls into the missing OpenSSL (a jump to 0).
+typedef struct { mbedtls_aes_context aes; uint8_t iv[16], first[16]; int32_t enc; } CIPHER_CTX;
+const void *CryptoNative_EvpAes256Cbc(void) { static const char id; return &id; }
+void CryptoNative_EvpCipherDestroy(CIPHER_CTX *c) { if (c) { mbedtls_aes_free(&c->aes); free(c); } }
+CIPHER_CTX *CryptoNative_EvpCipherCreate2(const void *type, const uint8_t *key, int32_t keyBits, const uint8_t *iv, int32_t enc) {
+    if (type != CryptoNative_EvpAes256Cbc() || !key || !iv || (keyBits > 0 && keyBits != 256)) return NULL;
+    CIPHER_CTX *c = malloc(sizeof *c);
+    if (!c) return NULL;
+    mbedtls_aes_init(&c->aes);
+    c->enc = enc;
+    memcpy(c->iv, iv, 16); memcpy(c->first, iv, 16);
+    if (enc ? mbedtls_aes_setkey_enc(&c->aes, key, 256) : mbedtls_aes_setkey_dec(&c->aes, key, 256)) {
+        CryptoNative_EvpCipherDestroy(c); return NULL;
+    }
+    return c;
+}
+int32_t CryptoNative_EvpCipherCtxSetPadding(CIPHER_CTX *c, int32_t padding) { return c && padding == 0; }
+int32_t CryptoNative_EvpCipherReset(CIPHER_CTX *c, const uint8_t *iv, int32_t ivLength) {
+    if (!c || (iv && ivLength != 16)) return 0;
+    if (iv) memcpy(c->first, iv, 16);
+    memcpy(c->iv, c->first, 16);
+    return 1;
+}
+int32_t CryptoNative_EvpCipherUpdate(CIPHER_CTX *c, uint8_t *out, int32_t *outLength, const uint8_t *in, int32_t n) {
+    *outLength = 0;
+    if (!c || n < 0 || n % 16) return 0;
+    if (n && mbedtls_aes_crypt_cbc(&c->aes, c->enc ? MBEDTLS_AES_ENCRYPT : MBEDTLS_AES_DECRYPT, n, c->iv, in, out)) return 0;
+    *outLength = n;
+    return 1;
+}
+int32_t CryptoNative_EvpCipherFinalEx(CIPHER_CTX *c, uint8_t *out, int32_t *outLength) { (void)out; *outLength = 0; return c != NULL; }
 
 // RandomNumberGenerator (a websocket masks every frame it sends with it): the console's CSPRNG (libnx randomGet) for
 // OpenSSL's RAND_bytes, which this build does not have.
