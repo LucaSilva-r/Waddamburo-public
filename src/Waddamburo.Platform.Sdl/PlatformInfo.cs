@@ -18,6 +18,9 @@ public static class PlatformInfo
     /// </summary>
     public static bool IsSwitch { get; } = AppContext.TryGetSwitch("Waddamburo.Switch", out var value) && value;
 
+    /// <summary>The layout and modchart editors: they draw with ImGui, which only the desktop builds have.</summary>
+    public static bool HasEditors => !IsMobile && !IsSwitch;
+
     /// <summary>
     /// The audio output's native burst in frames (Android: AudioManager's OUTPUT_FRAMES_PER_BUFFER), set by the
     /// platform before audio opens; 0 unknown.

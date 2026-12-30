@@ -136,7 +136,7 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
 
     /// <summary>A line above the choices (the restart prompt's reason), or null.</summary>
     public string? Message => _restartPrompt ? T("menu.restart_message") : _audioPrompt ? T("menu.audio_message")
-        : PlatformInfo.IsMobile && _layoutsPage && _layoutPick is null && _layoutsNames.Length == 1
+        : !PlatformInfo.HasEditors && _layoutsPage && _layoutPick is null && _layoutsNames.Length == 1
             ? T("layouts.import", LayoutFolder()) : null;
 
     /// <summary>What the player picked to report the replay for (with <see cref="HomeMenuAction.Report"/>): a server reason.</summary>
@@ -322,7 +322,7 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
             LayoutName = _layoutsNames[Selection - 1];
             if (LayoutName == PlayerLayouts.FourThree || SyncedLayouts.IsSynced(LayoutName)) return close(HomeMenuAction.UseLayout);
             _layoutPick = LayoutName;
-            _choices = PlatformInfo.IsMobile ? ["layouts.use", "layouts.remove", "menu.back"] : ["layouts.use", "layouts.edit", "layouts.remove", "menu.back"];
+            _choices = PlatformInfo.HasEditors ? ["layouts.use", "layouts.edit", "layouts.remove", "menu.back"] : ["layouts.use", "layouts.remove", "menu.back"];
             Selection = 0;
             return HomeMenuAction.None;
         }
@@ -366,7 +366,7 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
         var active = ActiveLayout();
         _layoutsNames = [PlayerLayouts.FourThree, .. LayoutNames()];
         _choices = ["layouts.stock", .. _layoutsNames.Select(name => "=" + (name == active ? "● " : "") + (name == PlayerLayouts.FourThree ? T("layouts.four_three") : SyncedLayouts.Display(name))),
-            .. PlatformInfo.IsMobile ? (string[])[] : ["layouts.new"], "menu.back"]; // the layout editor is desktop-only (ImGui)
+            .. PlatformInfo.HasEditors ? (string[])["layouts.new"] : [], "menu.back"]; // the layout editor is desktop-only (ImGui)
         Selection = active is null ? 0 : Math.Max(0, Array.IndexOf(_layoutsNames, active) + 1);
     }
 
@@ -375,7 +375,7 @@ internal sealed class HomeMenu(Func<ArcadeSettings> get, Action<ArcadeSettings> 
         if (_removePrompt)
         {
             _removePrompt = false;
-            _choices = PlatformInfo.IsMobile ? ["layouts.use", "layouts.remove", "menu.back"] : ["layouts.use", "layouts.edit", "layouts.remove", "menu.back"];
+            _choices = PlatformInfo.HasEditors ? ["layouts.use", "layouts.edit", "layouts.remove", "menu.back"] : ["layouts.use", "layouts.remove", "menu.back"];
             Selection = Array.IndexOf(_choices, "layouts.remove");
             return HomeMenuAction.None;
         }

@@ -24,9 +24,9 @@ internal sealed class EffectsEditorHost(GameShell shell, GameplayFlow gameplay, 
     /// <summary>The effects editor on the playing chart, or (<paramref name="layout"/>) on the player's gameplay layout.</summary>
     public void Open(bool layout = false)
     {
-        // The editors draw with ImGui, which has no phone build (choosing a layout still works there).
+        // The editors draw with ImGui, which has no phone or Switch build (choosing a layout still works there).
         if (layout && (gameplay.ActiveLayout is null or PlayerLayouts.FourThree || SyncedLayouts.IsSynced(gameplay.ActiveLayout))) return;
-        if (_session is not null || PlatformInfo.IsMobile || !(layout ? gameplay.CanEditLayout : gameplay.CanEditEffects)
+        if (_session is not null || !PlatformInfo.HasEditors || !(layout ? gameplay.CanEditLayout : gameplay.CanEditEffects)
             || !closeHomeMenu())
             return;
         gameplay.BeginEffectsEditing(autoplay: layout);

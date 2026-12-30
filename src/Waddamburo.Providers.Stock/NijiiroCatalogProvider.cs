@@ -125,14 +125,22 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
 
     public ValueTask<SongCatalogContribution> ScanAsync(IProgress<CatalogScanProgress>? progress, CancellationToken cancellationToken)
     {
+        progress?.Report(new CatalogScanProgress(Id, "discover", 0, null));
+        var music = musicinfo();
+        _musicinfo = null; // a later scan reads the file again
+        // The first start asks for the date of every chart and sound file, a minute on the Switch's SD card: the first half
+        // of the progress. ponytail: 14 files a song (V39.06), the bar waits at half when a release has more.
+        var half = 0;
+        void walked(int files)
+        {
+            half = music.Count;
+            progress?.Report(new CatalogScanProgress(Id, "discover", Math.Min(files / 14, half), half * 2));
+        }
         // The key hash keeps installs opened with different keys apart; the keys themselves are not stored.
         using var cached = MetadataCache?.Open(_root, (ConvertedAudio ? "nijiiro-opus-v1-" : "nijiiro-v1-") +
             Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
-                [.. allKeys().SelectMany(static keys => (keys.Datatable ?? []).Concat(keys.Fumen ?? []))])), sourceTree: true, within: ["fumen", "sound"], cancellationToken);
-        progress?.Report(new CatalogScanProgress(Id, "discover", 0, null));
+                [.. allKeys().SelectMany(static keys => (keys.Datatable ?? []).Concat(keys.Fumen ?? []))])), sourceTree: true, within: ["fumen", "sound"], walked, cancellationToken);
         var diagnostics = new List<CatalogDiagnostic>();
-        var music = musicinfo();
-        _musicinfo = null; // a later scan reads the file again
         var titles = new Dictionary<string, (string Japanese, string English)>(StringComparer.Ordinal);
         foreach (var entry in table("wordlist"))
         {
@@ -152,7 +160,7 @@ public sealed partial class NijiiroCatalogProvider : ISongCatalogProvider, ICata
         for (var index = 0; index < music.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            progress?.Report(new CatalogScanProgress(Id, "inspect", index, music.Count));
+            progress?.Report(new CatalogScanProgress(Id, "inspect", half + index, half + music.Count));
             var entry = music[index];
             if (text(entry, "id") is not { } id || !SongId().IsMatch(id) || !seen.Add(id))
                 continue;

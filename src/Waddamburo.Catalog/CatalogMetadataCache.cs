@@ -17,12 +17,13 @@ public sealed class CatalogMetadataCache(string databasePath)
     /// <summary>A source tree is a game installation: links are followed and unreadable folders passed over, as
     /// plain file probes would. Otherwise links are left out and an unreadable folder fails the scan (user libraries).
     /// <paramref name="within"/> keeps the inventory to those folders and files below the root (the rest of an
-    /// installation is never walked): everything the scan asks about must lie in them.</summary>
+    /// installation is never walked): everything the scan asks about must lie in them.
+    /// <paramref name="walked"/> hears the files found so far while they are walked (never from a stored inventory).</summary>
     public CatalogMetadataScope Open(string root, string parserVersion, bool sourceTree = false,
-        IReadOnlyList<string>? within = null, CancellationToken cancellationToken = default)
+        IReadOnlyList<string>? within = null, Action<int>? walked = null, CancellationToken cancellationToken = default)
     {
         _ = _preloaded.Value;
-        var scope = new CatalogMetadataScope(this, databasePath, root, parserVersion, sourceTree, within, cancellationToken, WalkInstallations);
+        var scope = new CatalogMetadataScope(this, databasePath, root, parserVersion, sourceTree, within, cancellationToken, WalkInstallations, walked);
         lock (_opened) _opened.Add(scope.InventoryKey);
         return scope;
     }
@@ -153,7 +154,7 @@ public sealed class CatalogMetadataScope : IDisposable
     public int Hits { get; private set; }
     public int Misses { get; private set; }
 
-    internal CatalogMetadataScope(CatalogMetadataCache owner, string database, string root, string version, bool sourceTree, IReadOnlyList<string>? within, CancellationToken cancellation, bool walkNow = false)
+    internal CatalogMetadataScope(CatalogMetadataCache owner, string database, string root, string version, bool sourceTree, IReadOnlyList<string>? within, CancellationToken cancellation, bool walkNow = false, Action<int>? walked = null)
     {
         _cancellation = cancellation;
         _owner = owner;
@@ -219,7 +220,7 @@ public sealed class CatalogMetadataScope : IDisposable
             }
         }
         if (!_fromSnapshot)
-            foreach (var (path, stamp) in walk(_root, sourceTree, within, cancellation))
+            foreach (var (path, stamp) in walk(_root, sourceTree, within, cancellation, walked: walked))
                 _files[path] = stamp;
     }
 
@@ -227,7 +228,7 @@ public sealed class CatalogMetadataScope : IDisposable
         new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
 
     private static Dictionary<string, Stamp> walk(string root, bool sourceTree, IReadOnlyList<string>? within, CancellationToken cancellation,
-        Func<bool>? held = null)
+        Func<bool>? held = null, Action<int>? walked = null)
     {
         var found = newInventory();
         var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = sourceTree,
@@ -244,6 +245,8 @@ public sealed class CatalogMetadataScope : IDisposable
             // A linked file is stamped by what it points at (its own size and time never change); a dead link is no file.
             if (target(file) is { } real)
                 found[file.FullName] = new Stamp(real.Length, real.LastWriteTimeUtc.Ticks);
+            if (found.Count % 100 == 0)
+                walked?.Invoke(found.Count);
         }
         return found;
     }

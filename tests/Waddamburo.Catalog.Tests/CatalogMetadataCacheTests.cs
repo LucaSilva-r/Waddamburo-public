@@ -89,6 +89,20 @@ public sealed partial class CatalogMetadataCacheTests : IDisposable
     }
 
     [Fact]
+    public async Task AWalkSaysHowFarItIsAndAStoredInventoryDoesNot()
+    {
+        for (var index = 0; index < 250; index++)
+            File.WriteAllText(Path.Combine(Root, $"many{index}.tja"), "x");
+        List<int> heard = [];
+        using (new CatalogMetadataCache(Database).Open(Root, "v1", sourceTree: true, walked: heard.Add)) { }
+        Assert.Equal([100, 200], heard);
+        var again = new CatalogMetadataCache(Database);
+        using (again.Open(Root, "v1", sourceTree: true, walked: heard.Add)) { }
+        await again.Revalidations;
+        Assert.Equal(2, heard.Count);
+    }
+
+    [Fact]
     public async Task APausedCheckWaitsUntilResumed()
     {
         var cache = new CatalogMetadataCache(Database);

@@ -64,7 +64,7 @@ public sealed partial class StockCatalogProvider : ISongCatalogProvider, ICatalo
         CancellationToken cancellationToken)
     {
         using var cached = MetadataCache?.Open(_root, "stock-v1", sourceTree: true,
-            within: ["fumen", "sound/bgm", "config", "musicinfo.xml"], cancellationToken);
+            within: ["fumen", "sound/bgm", "config", "musicinfo.xml"], cancellationToken: cancellationToken);
         _scan = cached;
         try
         {
