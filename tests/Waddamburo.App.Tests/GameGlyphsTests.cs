@@ -87,42 +87,20 @@ public sealed class GameGlyphsTests : IDisposable
         return (left, top, right - left + 1, bottom - top + 1);
     }
 
-    // Letters read once come from their file at the next start; one whose sheet changed does not.
+    // Read from the file or from the whole sheet in memory (jp_64 is; the 32 of a menu in English is not): the same letters.
     [NativeTextureFact]
-    public void LettersAreKeptForTheNextStart()
+    public void LettersComeTheSameFromTheSheetInMemory()
     {
-        GameGlyphs.CacheFolder = Path.Combine(_folder, "letters");
-        try
-        {
-            sheet("jp_64", "ABH", 8);
-            byte[] drawn()
-            {
-                GameGlyphs.Use(_folder, english: false);
-                var pixels = GameGlyphs.Current!.Render("64", "AB", White, 16, 0, 1, 64, 32)!.Pixels;
-                GameGlyphs.End();
-                return pixels;
-            }
-            var first = drawn();
-            var kept = Assert.Single(Directory.GetFiles(GameGlyphs.CacheFolder));
-            Assert.Equal(3 * (2 + 8 * 8), new FileInfo(kept).Length); // A, B and H
-            File.AppendAllText(kept, "A cut"); // the game ended while writing
-            Assert.Equal(first, drawn());
-            Assert.Equal(3 * (2 + 8 * 8), new FileInfo(kept).Length);
-            File.WriteAllBytes(kept, [.. File.ReadAllBytes(kept).Select((value, at) => at % 66 < 2 ? value : (byte)0)]);
-            Assert.NotEqual(first, drawn()); // from the file indeed
-            File.SetLastWriteTimeUtc(Path.Combine(_folder, "jp_64.nutexb"), new DateTime(2020, 1, 1));
-            Assert.Equal(first, drawn());
-            // Read ahead, many letters at once: the same ones.
-            File.SetLastWriteTimeUtc(Path.Combine(_folder, "jp_64.nutexb"), new DateTime(2020, 1, 2));
-            GameGlyphs.Use(_folder, english: false);
-            GameGlyphs.Prepare(["AB"]);
-            Assert.True(SpinWait.SpinUntil(() => Directory.GetFiles(GameGlyphs.CacheFolder).Length == 3, 5000));
-            Assert.Equal(first, drawn());
-        }
-        finally
-        {
-            GameGlyphs.CacheFolder = null;
-        }
+        sheet("jp_64", "ABH", 8);
+        sheet("jp_32_B", "ABH", 8);
+        byte[] draw(string name) => GameGlyphs.Current!.Render(name, "AB", White, 16, 0, 1, 64, 32)!.Pixels;
+        GameGlyphs.Use(_folder, english: true);
+        GameGlyphs.Worker.WhenIdle(static () => { }).Wait();
+        var expected = draw("32_B");
+        // From memory indeed: the file is another by now.
+        using (var file = File.Open(Path.Combine(_folder, "jp_64.nutexb"), FileMode.Open, FileAccess.Write, FileShare.ReadWrite))
+            file.Write(new byte[64 * 16]);
+        Assert.Equal(expected, draw("64"));
     }
 
     [NativeTextureFact]

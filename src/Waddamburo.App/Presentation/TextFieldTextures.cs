@@ -460,7 +460,6 @@ internal sealed class TextFieldTextures : IDisposable
     public void Dispose()
     {
         report();
-        GameGlyphs.End();
         release();
         if (LumenTextSurface.Margin == margin)
             LumenTextSurface.Margin = null;

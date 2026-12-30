@@ -22,18 +22,17 @@ internal sealed class GameGlyphs
 {
     private readonly record struct Glyph(int U, int V, int Width, int Height);
 
-    private sealed class Font(float point, float line, float pitch, Dictionary<char, Glyph> glyphs, SafeFileHandle file, int sheetWidth, string? kept)
+    private sealed class Font(float point, float line, float pitch, Dictionary<char, Glyph> glyphs, SafeFileHandle file, int sheetWidth, int sheetHeight)
     {
-        /// <summary>The file its letters are kept in from one start to the next.</summary>
-        public string? Kept => kept;
-        /// <summary>Letters read from the sheet and not in that file yet.</summary>
-        public List<char> Fresh { get; } = [];
+        /// <summary>The whole sheet, once it is read (null until then, or for good: a sheet hardly used).</summary>
+        public byte[]? Sheet { get; set; }
         public float Point => point;
         public float Line => line;
         public float Pitch => pitch;
         public Dictionary<char, Glyph> Glyphs => glyphs;
         public SafeFileHandle File => file;
         public int SheetWidth => sheetWidth;
+        public int SheetHeight => sheetHeight;
         public Dictionary<char, byte[]> Alpha { get; } = [];
         /// <summary>How far below its line's centre the letter H comes out, in font sizes.</summary>
         public float Ink;
@@ -51,15 +50,12 @@ internal sealed class GameGlyphs
     private const byte Noise = 8;
     private readonly Dictionary<MaskKey, Mask> _masks = [];
     private readonly Dictionary<string, Font?> _fonts = [];
+    private readonly HashSet<Font> _wholes = [];
     private readonly string _folder;
     private readonly string[] _languages;
 
     private GameGlyphs(string folder, bool english) =>
         (_folder, _languages) = (folder, english ? ["en", "jp", "tw", "kr"] : ["jp", "en", "tw", "kr"]);
-
-    /// <summary>Where the letters read so far are kept (null: nowhere): a letter is two dozen reads all over a sheet of
-    /// tens of megabytes, tens of milliseconds on a hard disk or an SD card, and one read of all of them at the next start.</summary>
-    public static string? CacheFolder { get; set; }
 
     /// <summary>The thread the letters are read and drawn on.</summary>
     public static WorkThread Worker { get; } = new("text");
@@ -83,87 +79,44 @@ internal sealed class GameGlyphs
         // The usual sheets' lists are read now, where a screen loads anyway (~10 ms each), not on the frame that needs one.
         foreach (var name in (string[])["30", "64", "32_EB", "32_B", "32_DB"])
         {
-            Current?.load("jp", name);
+            var japanese = Current?.load("jp", name);
             if (english)
-                Current?.load("en", name);
+                Current?.readSheet(Current.load("en", name));
+            // (menu words only, which English has its own letters for)
+            if (!english || !name.StartsWith("32", StringComparison.Ordinal))
+                Current?.readSheet(japanese);
         }
     }
 
-    /// <summary>Reads the letters of the song titles ahead, while no text waits: only the first start has any to read.</summary>
-    public static void Prepare(IEnumerable<string> titles)
+    /// <summary>
+    /// Reads a whole sheet into memory, a piece at a time while no text waits. A letter by itself is two dozen reads all
+    /// over the sheet, tens of milliseconds on an SD card or a hard disk, and a list of songs always has new ones.
+    /// </summary>
+    private void readSheet(Font? font)
     {
-        if (Current is not { } letters)
-            return;
-        Worker.WhenIdle(() =>
+        const int Piece = 4 << 20;
+        if (font is null || !_wholes.Add(font))
+            return; // (English has one 32 for the three)
+        // (pinned: collections leave it where it is instead of moving 64 MB)
+        byte[]? sheet = null;
+        var whole = 0;
+        var size = font.SheetWidth * font.SheetHeight;
+        for (var at = 0; at < size; at += Piece)
         {
-            var wanted = new HashSet<(Font, char)>();
-            foreach (var title in titles)
-                if (letters.pick("64", title) is { } font)
-                    foreach (var letter in title)
-                        if (!char.IsWhiteSpace(letter) && !font.Alpha.ContainsKey(letter))
-                            wanted.Add((font, letter));
-            // In the order they have on the sheet, a strip of it at a time: a strip holds dozens, and is one read.
-            foreach (var strip in wanted.GroupBy(static letter => (letter.Item1, letter.Item1.Glyphs[letter.Item2].V / StripRows)))
-                Worker.WhenIdle(() => readStrip(strip.Key.Item1, [.. strip.Select(static letter => letter.Item2)]));
-            Worker.WhenIdle(letters.keep);
-        });
-    }
-
-    /// <summary>The game ends: the letters read are kept for the next start.</summary>
-    public static void End() => Current?.end();
-
-    private void end() => Worker.Run(() => { keep(); return true; }).Wait(2000);
-
-    /// <summary>Writes the letters read since the last time to their files.</summary>
-    private void keep()
-    {
-        Font[] fonts;
-        lock (_fonts)
-            fonts = [.. _fonts.Values.OfType<Font>()];
-        foreach (var font in fonts)
-            keep(font);
-    }
-
-    private static void keep(Font font)
-    {
-        if (font.Kept is not { } path || font.Fresh.Count == 0)
-            return;
-        try
-        {
-            using var file = new MemoryStream();
-            foreach (var letter in font.Fresh)
+            var from = at;
+            Worker.WhenIdle(() =>
             {
-                file.WriteByte((byte)letter);
-                file.WriteByte((byte)(letter >> 8));
-                file.Write(font.Alpha[letter]);
-            }
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            using var to = new FileStream(path, FileMode.Append);
-            to.Write(file.GetBuffer(), 0, (int)file.Length);
+                if (Current != this)
+                    return; // other letters since
+                sheet ??= GC.AllocateUninitializedArray<byte>(size, pinned: true);
+                for (int done = from, end = Math.Min(from + Piece, size); done < end;)
+                    done += RandomAccess.Read(font.File, sheet.AsSpan(done, end - done), done) is > 0 and var read ? read
+                        : throw new EndOfStreamException();
+                // (a piece that failed leaves it out: its letters are read one by one)
+                if ((whole += Math.Min(Piece, size - from)) == size)
+                    font.Sheet = sheet;
+            });
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            Console.Error.WriteLine($"Nijiiro: letters not kept ({exception.Message}).");
-        }
-        font.Fresh.Clear();
-    }
-
-    // Letter after letter: its code, then its pixels, as many as the sheet's list says. A last one cut short is read again.
-    private static void readKept(Font font)
-    {
-        if (font.Kept is not { } path || !File.Exists(path))
-            return;
-        var file = File.ReadAllBytes(path);
-        var at = 0;
-        while (at + 2 <= file.Length && font.Glyphs.TryGetValue((char)(file[at] | file[at + 1] << 8), out var glyph)
-            && at + 2 + glyph.Width * glyph.Height is var end && end <= file.Length)
-        {
-            font.Alpha[(char)(file[at] | file[at + 1] << 8)] = file[(at + 2)..end];
-            at = end;
-        }
-        if (at < file.Length)
-            using (var cut = File.OpenWrite(path))
-                cut.SetLength(at);
     }
 
     /// <summary>Whether these letters can wear a style: one of our movies' (their own have nothing else). Flat outlines
@@ -364,7 +317,6 @@ internal sealed class GameGlyphs
         var node = XDocument.Load(path + ".xml").Root?.Element("font") ?? throw new InvalidDataException("no font in its xml");
         int number(XElement from, string key) => int.Parse(from.Attribute(key)?.Value ?? throw new InvalidDataException($"no {key}"), CultureInfo.InvariantCulture);
         int sheetWidth = number(node, "texWidth"), sheetHeight = number(node, "texHeight"), point = number(node, "fontPoint");
-        // Only a letter's own rows are read from the sheet (the Japanese 64's is 64 MB).
         var file = File.OpenHandle(path + ".nutexb", options: FileOptions.RandomAccess);
         Span<byte> footer = stackalloc byte[0x2C];
         var length = RandomAccess.GetLength(file);
@@ -387,10 +339,7 @@ internal sealed class GameGlyphs
                 glyphs[(char)code] = glyph;
         }
         float space = glyphs.TryGetValue('　', out var full) ? full.Height : number(node, "fontSize");
-        // Another sheet of the same name (another release, a font pack) has another file.
-        var font = new Font(point, space, number(node, "fontSize"), glyphs, file, sheetWidth, CacheFolder is null ? null : Path.Combine(CacheFolder,
-            $"{Path.GetFileName(path)}-{length:x}-{File.GetLastWriteTimeUtc(path + ".nutexb").Ticks:x}-{File.GetLastWriteTimeUtc(path + ".xml").Ticks:x}.letters"));
-        readKept(font);
+        var font = new Font(point, space, number(node, "fontSize"), glyphs, file, sheetWidth, sheetHeight);
         if (glyphs.TryGetValue('H', out var cap))
         {
             var rows = alpha(font, 'H');
@@ -401,20 +350,7 @@ internal sealed class GameGlyphs
         return font;
     }
 
-    private const int StripRows = 128;
-
-    private static void readStrip(Font font, char[] letters)
-    {
-        var top = letters.Min(letter => font.Glyphs[letter].V) / 4;
-        var bottom = letters.Max(letter => (font.Glyphs[letter].V + font.Glyphs[letter].Height + 3) / 4);
-        var strip = new byte[(bottom - top) * font.SheetWidth * 4];
-        RandomAccess.Read(font.File, strip, (long)top * font.SheetWidth * 4);
-        foreach (var letter in letters)
-            alpha(font, letter, strip, top);
-    }
-
-    // strip: the sheet from its row of blocks stripTop on, when that is read already.
-    private static byte[] alpha(Font font, char letter, byte[]? strip = null, int stripTop = 0)
+    private static byte[] alpha(Font font, char letter)
     {
         if (font.Alpha.TryGetValue(letter, out var known))
             return known;
@@ -425,10 +361,10 @@ internal sealed class GameGlyphs
         {
             var to = blocks.AsSpan(row * columns * 16, columns * 16);
             var at = ((long)(top + row) * (font.SheetWidth / 4) + left) * 16;
-            if (strip is null)
-                RandomAccess.Read(font.File, to, at);
+            if (font.Sheet is { } sheet)
+                sheet.AsSpan((int)at, to.Length).CopyTo(to);
             else
-                strip.AsSpan((int)(at - (long)stripTop * font.SheetWidth * 4), to.Length).CopyTo(to);
+                RandomAccess.Read(font.File, to, at);
         }
         var decoded = Bc7.Decode(blocks, columns * 4, rows * 4);
         var made = new byte[glyph.Width * glyph.Height];
@@ -436,10 +372,6 @@ internal sealed class GameGlyphs
             for (var x = 0; x < glyph.Width; x++)
                 made[y * glyph.Width + x] = decoded[((y + glyph.V - top * 4) * columns * 4 + x + glyph.U - left * 4) * 4 + 3] is >= Noise and var ink ? ink : (byte)0;
         font.Alpha[letter] = made;
-        font.Fresh.Add(letter);
-        // (a write is slow on an SD card: many at once)
-        if (font.Fresh.Count >= 64)
-            keep(font);
         return made;
     }
 
