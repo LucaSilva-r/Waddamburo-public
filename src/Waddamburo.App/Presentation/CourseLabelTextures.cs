@@ -9,7 +9,8 @@ namespace Waddamburo.App.Presentation;
 /// <summary>
 /// A chart's name on Green's course boards (chart.art): a white patch over the board's baked course name with the name
 /// in vertical black type, the layout of the Brazilian translation's course board overrides (104x584: patch 50 wide
-/// at 26,70, text from its top, squeezed), 138 tall: the baked name ends above that and a tenth star starts 142 down.
+/// at 26,70, text from its top, squeezed). The name has 138 of height, down to a tenth star's tip; the patch only the
+/// 80 the baked おに takes (every board of a set is the oni one), or it would cut that star.
 /// Drawn at twice the board's size. Never evicted (a few names per song).
 /// </summary>
 internal sealed class CourseLabelTextures(SdlApplication application, string fontPath) : IDisposable
@@ -18,6 +19,8 @@ internal sealed class CourseLabelTextures(SdlApplication application, string fon
     // The song box's Oni column (the list's detail): its orange in place of the board's white.
     private const string DetailPrefix = "course-label-detail:";
     private const int Scale = 2;
+    private const int PatchHeight = 80;
+    private const int DetailTextHeight = 126; // the song box's stars start sooner
     private const int MaxLetters = 12; // longer: the first 11 and an ellipsis
 
     /// <summary>The label's size in board pixels, from the top left of the script's clip (placed at 25,70 of the board art).</summary>
@@ -42,13 +45,19 @@ internal sealed class CourseLabelTextures(SdlApplication application, string fon
         int width = (int)Placement.Width * Scale, height = (int)Placement.Height * Scale;
         // As the translation's .override files are written (parsed from text: the reader takes numbers as floats).
         var text = JsonValue.Create($"[look=black][size={28 * Scale}]{name}[/size][/look]").ToJsonString();
+        var fill = detail ? "ffa218" : "ffffff";
         var layout = JsonNode.Parse($$$"""
             {"Boxes":[
-              {"Kind":"rectangle","X":{{{Scale}}},"Y":0,"Width":{{{50 * Scale}}},"Height":{{{height}}},"Linear":[1,0,0,1],"Fill":{"Type":"solid","Color":"{{{(detail ? "#ffa218" : "#ffffff")}}}"}},
-              {"Text":{{{text}}},"RichText":true,"Id":"t1","X":0,"Y":0,"Width":{{{width}}},"Height":{{{height}}},"Padding":[0,{{{5 * Scale}}},0,{{{5 * Scale}}}],
+              {"Kind":"rectangle","X":{{{Scale}}},"Y":0,"Width":{{{50 * Scale}}},"Height":{{{PatchHeight * Scale}}},"Linear":[1,0,0,1],"Fill":{"Type":"solid","Color":"#{{{fill}}}"}},
+              {"Text":{{{text}}},"RichText":true,"Id":"t1","X":0,"Y":0,"Width":{{{width}}},"Height":{{{(detail ? DetailTextHeight * Scale : height)}}},"Padding":[0,{{{5 * Scale}}},0,{{{5 * Scale}}}],
                "Linear":[1,0,0,1],"Settings":{"align":"left","valign":"center","vertical":true,"fit":"squeeze"}}]}
             """);
         var pixels = TextureOverrideRenderer.Render(TextureTextComposition.Read(layout, width, height), width, height, fontPath);
+        // What is clear takes the patch's colour: filtered, black there drew a grey line along the patch's edges.
+        var colour = Convert.FromHexString(fill);
+        for (var at = 0; at < pixels.Length; at += 4)
+            if (pixels[at + 3] == 0)
+                colour.CopyTo(pixels, at);
         return _uploaded[key.Value] = application.UploadRgba8((uint)width, (uint)height, pixels);
     }
 
