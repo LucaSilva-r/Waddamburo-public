@@ -148,7 +148,7 @@ No user-library corpus or asset-backed visual compatibility claim is implied.
 ### Embedded TJA courses
 
 Put a standalone `COURSE:Dan` (or `COURSE:6`) file and its audio anywhere under the TJA library.
-After restarting, open **Dan Dojo → TJA**. Each file contributes one course named by its title.
+After restarting, open **Dan Dojo → TJA** (on Nijiiro's screens, the entry's Dan-i Dojo board, at home). Each file contributes one course named by its title.
 The charts stay out of regular song folders and search. Missing audio locks the course.
 These courses are local and unranked. Editing the TJA file resets its best result.
 

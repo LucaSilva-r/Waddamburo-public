@@ -1762,6 +1762,46 @@
       "sample": "true"
     },
     {
+      "name": "dan.series.count",
+      "kind": "state",
+      "type": "number",
+      "scope": "entry",
+      "description": "How many dan series there are to choose from: the length of the dan.series lists. No value where there is no choice (a cabinet has its own).",
+      "sample": "17"
+    },
+    {
+      "name": "dan.series.current",
+      "kind": "state",
+      "type": "number",
+      "scope": "entry",
+      "description": "The series session.start \"dan\" opens, by its place in the lists from 0.",
+      "sample": "0"
+    },
+    {
+      "name": "dan.series.name",
+      "kind": "list",
+      "type": "text",
+      "scope": "entry",
+      "description": "A dan series' name.",
+      "sample": "Nijiiro 2025"
+    },
+    {
+      "name": "dan.series.courses",
+      "kind": "list",
+      "type": "number",
+      "scope": "entry",
+      "description": "How many courses a dan series has.",
+      "sample": "19"
+    },
+    {
+      "name": "dan.series.playable",
+      "kind": "list",
+      "type": "number",
+      "scope": "entry",
+      "description": "How many of them can be played: all their songs are there.",
+      "sample": "19"
+    },
+    {
       "name": "entry.music",
       "kind": "request",
       "type": "name: text",
@@ -2048,6 +2088,14 @@
       "scope": "entry",
       "description": "The players have joined: start the game in this mode. normal goes to song select, dan to the dan dojo's course select.",
       "sample": "dan"
+    },
+    {
+      "name": "dan.series.pick",
+      "kind": "request",
+      "type": "place: number",
+      "scope": "entry",
+      "description": "The dan series session.start \"dan\" opens, by its place in the dan.series lists.",
+      "sample": "0"
     },
     {
       "name": "transition.phase",

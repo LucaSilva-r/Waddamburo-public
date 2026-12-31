@@ -1021,6 +1021,8 @@
   "nijiiro.board_refresh_comment": "Look for rooms again!",
   "nijiiro.board_back": "Back",
   "nijiiro.board_back_comment": "Go back to the last menu.",
+  "nijiiro.dojo_courses": "Courses: %s",
+  "nijiiro.dojo_playable": "Playable: %s",
   "nijiiro.room_host": "Host: %s",
   "nijiiro.room_locked": "Needs a password",
   "nijiiro.code_seconds": "{0} s left",

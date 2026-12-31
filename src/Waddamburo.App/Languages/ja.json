@@ -1021,6 +1021,8 @@
   "nijiiro.board_refresh_comment": "もう一度 ルームをさがす",
   "nijiiro.board_back": "もどる",
   "nijiiro.board_back_comment": "前の画面にもどる",
+  "nijiiro.dojo_courses": "コース数：%s",
+  "nijiiro.dojo_playable": "プレイ可能：%s",
   "nijiiro.room_host": "ホスト：%s",
   "nijiiro.room_locked": "パスワードが必要",
   "nijiiro.code_seconds": "のこり{0}秒",
