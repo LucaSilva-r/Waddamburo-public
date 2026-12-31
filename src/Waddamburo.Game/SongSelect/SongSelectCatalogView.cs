@@ -238,7 +238,7 @@ public sealed class SongSelectCatalogView
                 .Where(category => source is null || category.Key.Source == source)
                 // The Wii libraries' per-disc folders (WiiLibraryProvider), listed instead of the genres when grouped by game.
                 .Where(category => category.Key.StableId.StartsWith("release:", StringComparison.Ordinal) == (byGame && wii(source)))
-                .Select(category => (category.Key, category.Name, Songs: category.Songs.Select(key => snapshot.Songs[key]),
+                .Select(category => (category.Key, category.Name, Songs: filed(category.Key.Source, category.Songs.Select(key => snapshot.Songs[key])),
                     Descriptor: (SongCategoryDescriptor?)category)));
         // The search's songs this mode lists (Waiwai: those with a composition); a search with none (nothing matched,
         // or a single player's search Waiwai can't play, kept when a second drum joins) is not listed at all.
@@ -436,6 +436,10 @@ public sealed class SongSelectCatalogView
 
     // An osu! library's folders (lazer or stable) by the browse's grouping; its collections come from the provider's
     // collection categories. A grouping with no folder (no collections) lists every song.
+    // The player's own TJA songs in alphabetical order, by their romaji title where they have one (ESE's TITLE); a game's in its own.
+    private static IEnumerable<SongDescriptor> filed(SongSourceKind source, IEnumerable<SongDescriptor> songs) => source != SongSourceKind.Tja ? songs
+        : songs.OrderBy(static song => Romaji.SortKey(song.Title.English ?? song.Title.Primary), StringComparer.Ordinal);
+
     private static IEnumerable<(CategoryKey Key, string Name, IEnumerable<SongDescriptor> Songs, SongCategoryDescriptor? Descriptor)> browsed(
         SongCatalogSnapshot snapshot, SongBrowse browse, SongSourceKind library, int? folderLimit)
     {

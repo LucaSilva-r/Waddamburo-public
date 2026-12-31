@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Waddamburo.Game.SongSelect;
 
@@ -6,7 +7,7 @@ namespace Waddamburo.Game.SongSelect;
 /// Kana to romaji for searching without a Japanese keyboard. Both sides end up in one spelling (kunrei-like:
 /// si, ti, tu, hu, zi, sya), so "shi" and "si" both find し. Kanji are left as they are (no reading data).
 /// </summary>
-public static class Romaji
+public static partial class Romaji
 {
     private static readonly string[] Syllables =
     [
@@ -55,6 +56,36 @@ public static class Romaji
         }
         return builder.ToString();
     }
+
+    /// <summary>
+    /// What <paramref name="title"/> is filed under in alphabetical order: kana as romaji is written (し is shi), accents,
+    /// case and symbols left out. Kanji stay (no reading data) and come after the letters.
+    /// </summary>
+    public static string SortKey(string title)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        var text = System.Text.Ascii.IsValid(title) ? title
+            : Kana().Replace(Loans.Aggregate(title.Normalize(NormalizationForm.FormKC),
+                static (word, loan) => word.Replace(loan.Kana, loan.Latin, StringComparison.Ordinal)), static run => Hepburn.Aggregate(FromKana(run.Value),
+                static (word, spelling) => word.Replace(spelling.From, spelling.To, StringComparison.Ordinal))).Normalize(NormalizationForm.FormD);
+        var key = new StringBuilder(text.Length);
+        foreach (var c in text)
+            if (char.IsLetterOrDigit(c))
+                key.Append(char.ToLowerInvariant(c));
+            else if (char.IsWhiteSpace(c) && key.Length > 0 && key[^1] != ' ')
+                key.Append(' ');
+        return key.Length > 0 ? key.ToString() : title;
+    }
+
+    [GeneratedRegex("[ぁ-ゖァ-ヶー]+")]
+    private static partial Regex Kana();
+
+    // Sounds the search's spelling folds into others.
+    private static readonly (string Kana, string Latin)[] Loans =
+        [("ファ", "fa"), ("フィ", "fi"), ("フェ", "fe"), ("フォ", "fo"), ("ティ", "ti"), ("ディ", "di")];
+
+    private static readonly (string From, string To)[] Hepburn =
+        [("sy", "sh"), ("si", "shi"), ("ty", "ch"), ("ti", "chi"), ("tu", "tsu"), ("zy", "j"), ("zi", "ji"), ("hu", "fu")];
 
     /// <summary>Romaji as people type it, in <see cref="FromKana"/>'s spelling.</summary>
     public static string Fold(string query)

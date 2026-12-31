@@ -5,6 +5,10 @@ libraries. Configure it with one absolute library root and a stable provider ID;
 several folders (`tja_folder`, split by `|`) are one provider each, joined by
 `MergedCatalogProvider`: the first folder wins a song that lies at the same place in
 several, and a chart file identical to an earlier folder's is that folder's song.
+
+Song Select lists each TJA folder alphabetically by romaji: `TITLEEN`, or `TITLE` where
+`TITLEJA` holds the Japanese title, else the title with its kana romanised. A title in
+kanji alone has no reading and comes after the letters.
 It recursively discovers `.tja` files without traversing symbolic-link directories
 and publishes one validated contribution through the shared catalog interface.
 
