@@ -16,9 +16,6 @@ namespace Waddamburo.App.Home;
 /// </summary>
 internal sealed class HomeControls : IDisposable
 {
-    private static readonly HashSet<SceneId> AttractScenes =
-        [FlowScenes.Logo, FlowScenes.Title, FlowScenes.Caution, FlowScenes.Movie];
-
     private readonly GameShell _shell;
     private readonly GameplayFlow _gameplay;
     private readonly CalibrationFlow _calibration;
@@ -258,7 +255,7 @@ internal sealed class HomeControls : IDisposable
     /// then the quick restart. True: the controls took the tick (the scene does not advance).
     /// </summary>
     /// <summary>The menu is open over the attract or its demo play, which go on under it (muted).</summary>
-    public bool AttractUnderMenu => _menu.IsOpen && (AttractScenes.Contains(active) || active == FlowScenes.Gameplay && _gameplay.Demo);
+    public bool AttractUnderMenu => _menu.IsOpen && (_shell.InAttract || active == FlowScenes.Gameplay && _gameplay.Demo);
 
     /// <summary>The attract goes silent while it plays on under the fade into the entry.</summary>
     public void MuteAttract(bool muted) => _audio.MuteAttract(muted);
@@ -396,7 +393,7 @@ internal sealed class HomeControls : IDisposable
     /// </summary>
     public void FollowFocus()
     {
-        _audio.Scope(AttractScenes.Contains(active) || active == FlowScenes.Gameplay && _gameplay.Demo ? MenuVolumeScope.Attract
+        _audio.Scope(_shell.InAttract || active == FlowScenes.Gameplay && _gameplay.Demo ? MenuVolumeScope.Attract
             : active == FlowScenes.Entry || active == FlowScenes.SongSelect || active == FlowScenes.DaniSelect
                 ? MenuVolumeScope.Menus : MenuVolumeScope.Song);
         // Lost and back within one poll (the Switch's HOME menu suspends the game): the pause check still sees it
@@ -522,16 +519,16 @@ internal sealed class HomeControls : IDisposable
             return true;
         }
         // The attract, the entry (and its player setup), Song Select and the shop: settings, back to the title.
-        if (!AttractScenes.Contains(active) && active != FlowScenes.Entry && active != FlowScenes.SongSelect && active != FlowScenes.RewardShop)
+        if (!_shell.InAttract && active != FlowScenes.Entry && active != FlowScenes.SongSelect && active != FlowScenes.RewardShop)
             return false;
-        if (_shell.Overlay.IsShown || _shell.Coordinator.Flow.State == GameFlowState.TransitionPending || _restart.Black != 0)
+        if (_shell.Overlay.IsShown || _shell.Scenes.FadePending || _shell.Coordinator.Flow.State == GameFlowState.TransitionPending || _restart.Black != 0)
             return true;
         _pauseInterpolation = _lastInterpolation;
-        _menu.Open(gameplay: false, attract: AttractScenes.Contains(active), songSelect: active == FlowScenes.SongSelect,
+        _menu.Open(gameplay: false, attract: _shell.InAttract, songSelect: active == FlowScenes.SongSelect,
             inRoom: active == FlowScenes.SongSelect && _shell.Room.Session is not null, quit: home,
             rewards: active == FlowScenes.SongSelect && _shell.Frontend.Rewards && _shell.Rewards.PendingSide(_shell.Players.JoinedSides) is not null);
         // The attract goes on muted under the menu; the entry's and Song Select's music hold.
-        if (AttractScenes.Contains(active))
+        if (_shell.InAttract)
             _audio.MuteAttract(true);
         else
             _audio.HoldMenuMusic(true);

@@ -29,7 +29,10 @@ internal sealed partial class GameShell
         publishTouch();
     }
 
-    // The startup screens (boot to title) of a skin: a touch anywhere goes on to the entry, no buttons of ours either.
+    /// <summary>The attract loop's screens are on (its demo play is <see cref="GameplayFlow.Demo"/>'s).</summary>
+    public bool InAttract => flowOf(Active.Id).ScreenFor(Active.Id) is ScreenKind.Attract or ScreenKind.Title;
+
+    // The startup screens (boot to title) of a skin: a touch anywhere goes on to the entry.
     private bool startupScene() => Active.Id == FlowScenes.Boot || Active.Id == FlowScenes.Logo || Active.Id == FlowScenes.Title
         || Active.Id == FlowScenes.Caution || Active.Id == FlowScenes.Movie;
 
@@ -40,10 +43,12 @@ internal sealed partial class GameShell
         // always: touch_drum (auto: until a controller or keys play; off) governs the drum alone, so a player without a
         // controller still reaches every menu.
         Application.TouchDrumEnabled = Arcade.TouchDrum != TouchDrumMode.Off;
+        // The startup screens and the attract's demo play: a touch anywhere goes on to the entry.
+        var startup = startupScene() || _gameplay.Demo && Scenes.OnLane;
         // A game's screens that only wait for a don: a tap anywhere is one, no drum over them. Retry, dan select, the reward
         // shop, the tutorials and the AI story (rims page, the face confirms) and the arcade's entry and song select need
         // both: they keep the drum.
-        Application.TapPad = flowOf(Active.Id).TakesPointer || Scenes.OnLane ? null
+        Application.TapPad = startup ? 1 : flowOf(Active.Id).TakesPointer || Scenes.OnLane ? null
             : Active.Id == FlowScenes.Result || Active.Id == FlowScenes.GameOver || Active.Id == FlowScenes.AiRemind
                 || Active.Id == FlowScenes.AiRankUp || Active.Id == FlowScenes.AiReward ? 1 : null;
         SdlDonRenderer.ResolutionScale = Arcade.DonResolution / 100f;
@@ -63,8 +68,6 @@ internal sealed partial class GameShell
         // Waddamburo's own screens draw their buttons (pause, search, notices, scores, an overlay's close): the touch ones
         // are Green's. They stay over a lane (the touch drum) and under an overlay that does not take the pointer.
         updatePointerModes();
-        // The startup screens (boot to title) of a skin: a touch anywhere goes on to the entry, no buttons of ours either.
-        var startup = startupScene();
         // Green's song select and entry draw the top-right buttons in their movie (songTool_*: ResolveSurface).
         var movieTools = Frontend.CornerButtons && (greenListActive() || providerEntry()) && !Application.OverlayOpen;
         var taikOnline = taikOnlinePage();
@@ -80,8 +83,8 @@ internal sealed partial class GameShell
             _laneButtonsTick = Tick;
             Active.Player.ButtonAt(-1e6f, -1e6f);
         }
-        // The attract (its demo play too) shows no buttons of ours: a touch anywhere starts; an overlay over it keeps its back.
-        var attract = (startup || _gameplay.Demo && Scenes.OnLane) && !Application.OverlayOpen;
+        // The attract (its demo play too) shows the settings button alone (touchKeys); an overlay over it keeps its back.
+        var attract = startup && !Application.OverlayOpen;
         // In Green's top-right row, a skin's panel (notices, leaderboard) has its own close there: no back over it.
         Application.TouchBack = !skinButtons && !attract && !(lane && Active.Player.HasButtons)
             && !(ours && Application.OverlayOpen && _skinOverlay);

@@ -548,9 +548,14 @@ internal sealed partial class GameShell
         // A row along the top, right of the back button: over a lane (its notes and drag are below).
         static TouchKey[] row(params (SdlKeyboardKey Key, string Label)[] keys) =>
             [.. keys.Select((entry, index) => key(entry.Key, entry.Label, 100 + index * 150, 8, 140, 63))];
+        var corner = _performance.Visible ? toolbarEdge(true) - 158 : 1122; // the top right, left of the FPS box
+        // The attract: the way to the settings on a touch screen (a touch anywhere else starts). None on a cabinet.
+        if (InAttract || _gameplay.Demo && Scenes.OnLane)
+            return PlatformInfo.IsMobile || Arcade.Home && Application.TouchActive
+                ? [key(SdlKeyboardKey.Escape, Strings.T("menu.settings"), Scenes.OnLane ? 565 : corner, 8, 150, 63)] : []; // over the demo: clear of its title
         if (Active.Id == FlowScenes.SongSelect && !_search.IsOpen)
             return [key(GameActions.Key(GameAction.Scores), Strings.T("touch.scores"),
-                Frontend.TakesPointer && Frontend.CornerButtons ? 1052 : _performance.Visible ? toolbarEdge(true) - 158 : 1122, 8, 150, 63)];
+                Frontend.TakesPointer && Frontend.CornerButtons ? 1052 : corner, 8, 150, 63)];
         if (_gameplay.Reviewing && _gameplay.Training is not null)
             return row((SdlKeyboardKey.Space, Strings.T("touch.pause")),
                 (SdlKeyboardKey.Down, Strings.T("touch.slower")), (SdlKeyboardKey.Up, Strings.T("touch.faster")),
