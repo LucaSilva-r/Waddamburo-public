@@ -10,7 +10,7 @@ Use left and right when you aren't editing a value to jump between sections. The
 | --- | --- | --- |
 | General | Language, Song Titles, Notifications, Texture language on Green, version, available update, clock, frontend switch, Game Mode on non-mobile Green, AppImage desktop entry or Switch forwarder where supported | |
 | Gameplay | Auto Play, Audio Offset, Input Offset, Timing Indicator, Green's Timer Freeze, arcade Number of Stages, Calibrate Audio from Home song selection | Song Select on Green, Background Video and Lyrics on the stock skin |
-| Controls | Mouse Controls, Drum Debounce, Retry Hold, Green's Mouse Buttons | Controller, Drum Pad Bindings, Button Bindings, Touch Drum on mobile, I/O Test |
+| Controls | Mouse Controls, Drum Debounce, Retry Hold, Green's Mouse Buttons | Controller, Drum Pad Bindings, Button Bindings, Banapass Cards, Touch Drum on mobile, I/O Test |
 | Sound | Master, music, drum, effects, voice, menu and attract volumes, stereo panning, mute in background, drum sound in songs | Advanced Audio |
 | Display | Fullscreen, Resolution, Refresh Rate, Render Resolution (not on mobile), VSync, Frame Queue, Frame Limit, Interface Size, Long Titles | Scaling & Borders, Performance |
 | Skin · Waddamburo | Skin picker and the active skin's options. The stock skin includes screen shape, note animation, flying notes, Go-Go effects, combo announcements, points, gauge, judgement counts, drum animation and hit judgement. | |
@@ -30,7 +30,8 @@ Use left and right when you aren't editing a value to jump between sections. The
 | Gameplay visuals (stock skin: Gameplay) → Lyrics | Enable lyrics, position X and Y, scale, outline RGB and background, with live preview |
 | Controls → Controller | In Menus, Vibration, First Controller |
 | Controls → Drum Pad Bindings | Player, keyboard/controller/MIDI, guided setup, four pad bindings and reset |
-| Controls → Button Bindings | Device and Home actions including screenshot. Arcade has coin, service, screenshot and both card buttons. |
+| Controls → Button Bindings | Device and Home actions including screenshot. Arcade has coin, service and screenshot. |
+| Controls → Banapass Cards | Device, then each drum's card number and the key that inserts it (arcade mode) |
 | Controls → Touch Drum | Mode, layout and opacity. Single has size, tilt and height. Split has edit and reset. |
 | Controls → I/O Test | Test pad inputs. Arcade also tests drum sounds in Sound. |
 | Sound → Advanced Audio | Output Mode on Windows and Linux. Shared has Audio Buffer, Exclusive has Exclusive Period, ASIO has driver, outputs and buffer. Non-mobile, non-ASIO output also has a device picker. |

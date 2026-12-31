@@ -93,7 +93,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     public Action<FrontendKind, string?>? ImportGame { get; init; }
 
     /// <summary>A pad or button is waiting for its input (every key is that input then, Backspace too).</summary>
-    public bool Listening => IsOpen && _listening;
+    public bool Listening => IsOpen && (_listening || _typing is not null);
 
     /// <summary>
     /// Opens on <paramref name="settings"/>; <paramref name="credits"/> were left (shown, then dropped).
@@ -147,6 +147,11 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         if (_listening)
         {
             listening();
+            return;
+        }
+        if (_typing is not null)
+        {
+            typing(pulses, escape);
             return;
         }
         if (_touchEditing)
@@ -339,6 +344,45 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         });
     }
 
+    // BANAPASS CARDS: the drum whose card number is being typed; a number is 20 digits, whatever is between them.
+    private const int CardDigits = 20;
+    private int? _typing;
+    private readonly OverlayTextField _card = new(CardDigits, static letter => char.IsAsciiDigit(letter) ? letter : null);
+
+    private void typeCard(int drum)
+    {
+        _typing = drum;
+        _card.Set((drum == 0 ? _settings.Card1P : _settings.Card2P) ?? "");
+        application.TakeTypedText();
+        application.StartTextInput();
+    }
+
+    // Enter keeps a whole number (none: the card is removed), Escape what was there.
+    private void typing(SdlKeyboardSnapshot pulses, bool escape)
+    {
+        _menu.Tick(SdlKeyboardSnapshot.Empty, SdlKeyboardSnapshot.Empty, false); // the blink only
+        escape |= pulses.IsDown(SdlKeyboardKey.Escape);
+        if (!escape)
+        {
+            _card.Edit(application.TakeTypedText(), pulses);
+            if (_card.OpenSystemKeyboard(application, S("service.card_number"), pulses)
+                || !pulses.IsDown(SdlKeyboardKey.Enter) || _card.Text.Length is not (0 or CardDigits))
+                return;
+            var number = _card.Text.Length == 0 ? null : _card.Text;
+            set(s => _typing == 0 ? s with { Card1P = number } : s with { Card2P = number });
+            _drum?.Invoke(true);
+        }
+        _typing = null;
+        application.StopTextInput();
+    }
+
+    // The number whole only while it is typed: anyone who reads it can play on the card.
+    private Row cardRow(int drum) => new(S("service.card_number"), 400,
+        () => _typing == drum ? _card.Shown(typing: true)
+            : (drum == 0 ? _settings.Card1P : _settings.Card2P) is { Length: > 4 } number ? $"**** {number[^4..]}" : S("service.not_set"), 640,
+        Enter: () => typeCard(drum),
+        Hint: _typing == drum ? S("service.card_number.typing", _card.Text.Length, CardDigits) : S("service.card_number.hint"));
+
     private void set(Func<ArcadeSettings, ArcadeSettings> change)
     {
         _settings = change(_settings);
@@ -360,7 +404,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             var target = selectedBinding;
             set(s => target < 4
                 ? s with { Controls = ControlBindings.Bind(s.Controls, _player * 4 + target, captured, replace: _guided > 0, _device) }
-                : s with { Buttons = ControlBindings.BindButton(s.Buttons, buttons[target - 4], captured) });
+                : s with { Buttons = ControlBindings.BindButton(s.Buttons, target - 4, captured) });
             if (_guided > 1)
             {
                 _menu.Selection++;
@@ -397,34 +441,37 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
     });
 
     // The coin switch's place in ArcadeSettings.Buttons (the service switch's follows).
-    private const int CoinButton = 7, ScreenshotButton = 9;
+    private const int CoinButton = 7, ScreenshotButton = 9, CardButton = 10;
 
     // The buttons on DRUM CONTROLS (indexes in ArcadeSettings.Buttons): a cabinet's coin and service switches; at home
     // the buttons beside the drum.
-    private int[] buttons => _home ? [.. Enumerable.Range(0, CoinButton), ScreenshotButton] : [CoinButton, CoinButton + 1, ScreenshotButton, ScreenshotButton + 1, ScreenshotButton + 2];
+    private int[] buttons => _home ? [.. Enumerable.Range(0, CoinButton), ScreenshotButton] : [CoinButton, CoinButton + 1, ScreenshotButton];
 
-    private string[] buttonNames => _home ? [.. HomeMenu.ButtonLabels.Select(static name => Strings.T(name.Label))] : [S("service.button.coin"), S("service.button.service"), S("service.button.screenshot"), S("service.button.card_1p"), S("service.button.card_2p")];
+    private string[] buttonNames => _home ? [.. HomeMenu.ButtonLabels.Select(static name => Strings.T(name.Label))] : [S("service.button.coin"), S("service.button.service"), S("service.button.screenshot")];
 
     private const int FirstPadRow = 3; // Player, Device, Set Up All Pads
+    // The selected row's binding: a drum pad (0-3), or a button's place in ArcadeSettings.Buttons + 4; -1: none.
     private int selectedBinding => _menu.Page?.Tag switch
     {
         Page.Pads when _menu.Selection - FirstPadRow is >= 0 and < 4 => _menu.Selection - FirstPadRow,
-        Page.Buttons when _menu.Selection >= 1 && _menu.Selection <= buttons.Length => _menu.Selection - 1 + 4,
+        Page.Buttons when _menu.Selection >= 1 && _menu.Selection <= buttons.Length => buttons[_menu.Selection - 1] + 4,
+        // Device, then each drum's number and key.
+        Page.BanapassCards when _menu.Selection is 2 or 4 => CardButton + _menu.Selection / 2 - 1 + 4,
         _ => -1,
     };
 
     private Row deviceRow() =>
         new(S("service.device"), 400, () => $"{{{Devices[_device]}}}", 640, step => _device = wrap(_device, step, 0, PlatformInfo.IsMobile ? 1 : 2), () => true);
 
-    private Row bindingRow(string name, int pad) => new(name, 400,
+    private Row bindingRow(string name, int pad, string? hint = null) => new(name, 400,
         () => _listening && selectedBinding == pad ? (_tick / 18 % 2 == 0 ? Prompts[_device] : "") : padValue(pad), 640,
-        Enter: () => listen(0), Hint: S("service.pad.hint"));
+        Enter: () => listen(0), Hint: hint ?? S("service.pad.hint"));
 
-    // A pad's (0-3) or a button's (4 on, see buttons) inputs on the shown device, by name.
+    // A pad's (0-3) or a button's (4 on, see selectedBinding) inputs on the shown device, by name.
     // line: a drum pad's second line, its inputs after the first four.
     private string padValue(int pad, int line = 0)
     {
-        var names = ControlBindings.Inputs(pad < 4 ? _settings.Controls[_player * 4 + pad] : _settings.Buttons[buttons[pad - 4]])
+        var names = ControlBindings.Inputs(pad < 4 ? _settings.Controls[_player * 4 + pad] : _settings.Buttons[pad - 4])
             .Where(token => ControlBindings.OnDevice(token, _device)).Select(ControlBindings.Describe).ToArray();
         if (line == 1)
             // Controllers and MIDI take any number: past the eighth, how many more.
@@ -444,7 +491,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         string kept(string list) => string.Join(", ", ControlBindings.Inputs(list).Where(token => !ControlBindings.OnDevice(token, _device)));
         set(s => target < 4
             ? s with { Controls = s.Controls.With(_player * 4 + target, kept(s.Controls[_player * 4 + target])) }
-            : s with { Buttons = s.Buttons.With(buttons[target - 4], kept(s.Buttons[buttons[target - 4]])) });
+            : s with { Buttons = s.Buttons.With(target - 4, kept(s.Buttons[target - 4])) });
         _drum?.Invoke(false);
         return true;
     }
@@ -664,6 +711,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
             link(Page.Controller) with { X = 400 },
             link(Page.Pads) with { X = 400 },
             link(Page.Buttons) with { X = 400 },
+            submenu(Page.BanapassCards, "service.banapass_cards.hint"),
             .. PlatformInfo.IsMobile ? [link(Page.Touch) with { X = 400 }] : (Row[])[],
             link(Page.Io) with { X = 400 },
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
@@ -689,7 +737,19 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         Page.Buttons =>
         [
             deviceRow(),
-            .. buttonNames.Select((name, index) => bindingRow(name, index + 4)),
+            .. buttonNames.Select((name, index) => bindingRow(name, buttons[index] + 4,
+                _home ? $"{Strings.T(HomeMenu.ButtonLabels[index].Hint)} {S("service.button.hint")}" : null)),
+            new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
+        ],
+        Page.BanapassCards =>
+        [
+            deviceRow(),
+            .. Enumerable.Range(0, 2).SelectMany(drum => new Row[]
+            {
+                new(S(drum == 0 ? "service.button.card_1p" : "service.button.card_2p"), 400, Gap: true, Cyan: true),
+                cardRow(drum),
+                bindingRow(S("service.card_key"), CardButton + drum + 4, S("service.card_key.hint")),
+            }),
             new(S("service.exit"), 400, Gap: true, Enter: _menu.Pop),
         ],
         Page.Touch =>
@@ -991,6 +1051,7 @@ internal sealed class ServiceMenu(SdlApplication application, string fontPath, B
         Page.Controller => S("service.device.controller"),
         Page.Pads => S("service.pad_bindings"),
         Page.Buttons => S("service.button_bindings"),
+        Page.BanapassCards => S("service.banapass_cards"),
         Page.Touch => S("settings.touch_drum"),
         Page.Libraries => S("service.song_libraries"),
         Page.AddSongs => S("service.add_songs"),

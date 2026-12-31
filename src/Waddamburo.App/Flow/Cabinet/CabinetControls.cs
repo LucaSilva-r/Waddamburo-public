@@ -57,7 +57,7 @@ internal sealed class CabinetControls(GameShell shell, InputLatches input, Actio
         input.Take(keys); // the latched drum hits, Space and F1 go nowhere
         input.TakeCoins(keys);
         var pulses = input.Pulses(keys);
-        service.Tick(pulses, keys, pressed && !opening || pulses.IsDown(SdlKeyboardKey.Backspace));
+        service.Tick(pulses, keys, pressed && !opening || !service.Listening && pulses.IsDown(SdlKeyboardKey.Backspace));
         return true;
     }
 

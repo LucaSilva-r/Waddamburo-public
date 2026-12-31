@@ -9,7 +9,7 @@ namespace Waddamburo.App.Home;
 /// <summary>Pages shared by the settings catalog and the service menu.</summary>
 internal enum SettingsPage
 {
-    Main, General, Game, Video, Lyrics, Drums, Controller, Pads, Buttons, Touch, Io,
+    Main, General, Game, Video, Lyrics, Drums, Controller, Pads, Buttons, BanapassCards, Touch, Io,
     Sound, AudioAdvanced, Display, Scaling, Performance, Skin, SongSelect, Visuals, Stage, Lane, Hud,
     Libraries, GreenGame, AddSongs, TjaFolders, Releases, WiiReleases, NijiiroInstalls, Network, Connection, Coin, Cards, Bookkeeping, Developer
 }

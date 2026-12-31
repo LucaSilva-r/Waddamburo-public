@@ -112,6 +112,7 @@ The missing player can join from Song Select by hitting their drum.
 | **F11** | Toggle fullscreen |
 | **Space** | Skip startup screens |
 | **L** | Open or close the selected song's rankings in Song Select (single-player) |
+| **P** | Add or remove the selected song as a favourite in Song Select |
 | **Hold Q** | Restart during a song or its results |
 
 To change keys or set up a controller or MIDI drum, open **Escape → Settings → Controls**.

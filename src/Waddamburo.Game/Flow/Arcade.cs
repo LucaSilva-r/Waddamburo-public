@@ -354,9 +354,9 @@ public sealed partial record ArcadeSettings
         # counted as a coin in the bookkeeping).
         button_coin = f2
         button_service = f3
-        # A card without a card reader: button_card_1p / button_card_2p (unbound until set in DRUM CONTROLS) insert
+        # A card without a card reader: button_card_1p / button_card_2p (unbound until set) insert
         # the Banapass access code card_1p / card_2p (20 digits, the card's back or TaikOnline) as if read, starting
-        # the entry like a paired card. Anyone who can read this file can play on these cards.
+        # the entry like a paired card. All four are in the Settings menu too: Controls > Banapass Cards. Anyone who can read this file can play on these cards.
         button_card_1p =
         button_card_2p =
         card_1p =

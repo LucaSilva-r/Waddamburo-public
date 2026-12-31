@@ -38,6 +38,24 @@ public sealed partial class SettingsMenuTests
         }
     }
 
+    /// <summary>Both drums' card and its key, in either mode; a number shows its last four digits only.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BanapassCardsAreSetUpInControls(bool home)
+    {
+        using var service = new ServiceMenu(null!, "", new Bookkeeping(null));
+        var settings = new ArcadeSettings { Home = home, Card2P = "12345678901234567890" };
+        settings = settings with { Buttons = settings.Buttons.With(10, "f5").With(11, "f6") };
+        var controls = child(service.Root(settings), Page.Drums);
+        var values = child(controls, Page.BanapassCards).Rows().Where(static row => row.Selectable && row.Value is not null).Select(static row => row.Value!()).ToArray();
+        Assert.Equal(5, values.Length); // the device, then number and key twice
+        Assert.Contains("F5", values[2], StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("**** 7890", values[3]);
+        Assert.Contains("F6", values[4], StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(child(controls, Page.Buttons).Rows(), static row => row.Label.Contains("Card", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void CategoriesKeepWaddamburosOptions() => checkCategories(native: true, home: true);
 
